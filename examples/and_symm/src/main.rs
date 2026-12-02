@@ -9,7 +9,7 @@
 pub mod typing {
     use proofcarry::claims::*;
 
-    pub fn and_symm<P, Q>(h: And<Q, P>) -> And<P, Q>
+    pub const fn and_symm<P, Q>(h: And<Q, P>) -> And<P, Q>
     where
         P: Claim,
         Q: Claim,

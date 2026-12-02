@@ -14,12 +14,20 @@ A receipt would have to be generic over a value, and there is no way to write th
 as a Rust type. The attempt is still generated and still expected to fail, so the
 day it starts building will be noticed rather than assumed.
 
-Tried: `CanAdd<B>` bounds on type parameters — the two sides stay distinct
-projections, so the compiler cannot unify them.
+The attempt is now written as const parameters, which is as close as Rust can get:
 
-Next ideas: const generics with a bound on the index; unroll a small range and
-record the range in the claim; carry the step case as its own receipt and assemble
-the whole claim from it.
+    pub const fn add_comm<const A: usize, const B: usize>() -> SameNumber<{ A + B }, { B + A }>
+
+and it fails with "generic parameters may not be used in const operations" — the
+arithmetic over symbolic numbers (`generic_const_exprs`) is not stable. So the
+claim is expressible but not provable, which is the honest state.
+
+Tried: `Succ`-built numerals with a `CanAdd` trait so trait search could add them.
+That worked and was abandoned: it was re-deriving arithmetic rather than using the
+arithmetic Rust already has.
+
+Next ideas: unroll a small range and record the range in the claim; carry the step
+case as its own receipt and assemble the whole claim from it.
 
 ### Proofs with holes
 
@@ -40,14 +48,13 @@ a `P` — which also matches how `Implies` will need to work for iff.
 The transcriber knows `And.intro`, `And.left`, `And.right`, `Or.inl`, `Or.inr`, and
 reflexivity. Any other maker is refused by name rather than approximated.
 
-## Known warts
+## Boundaries that are Rust's, not ours
 
-Type aliases are transparent, so a diagnostic prints `Succ<Succ<Zero>>` where the
-source said `Two`. The message itself is right — "cannot add `Count<4>` to
-`Succ<Succ<Zero>>`" — but the numeral has been spelled out.
-
-Making the numerals real types rather than aliases would fix the wording and cost
-the step-by-step semantics, which is the thing worth keeping.
+Operators cannot appear in a `const fn` body: an operator is a trait method call,
+and const trait methods are not stable. This is why numbers are Rust's primitives
+with the arithmetic in the type, rather than a numeric tower with operator surface
+syntax. `num_traits` shows the same shape — it is excellent vocabulary for generic
+numeric code, and it has no `const fn` anywhere.
 
 ## Not attempted yet
 

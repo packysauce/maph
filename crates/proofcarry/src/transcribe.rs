@@ -5,9 +5,10 @@
 //! module per route, so the same claim is checked by more than one checker side
 //! by side.
 //!
-//! Every receipt is accompanied by broken variants that must *not* build, and by
-//! a control that must build — without the control, a broken kit makes every
-//! broken variant look killed.
+//! Every receipt is a `const fn`, so it can be used while compiling. Every receipt
+//! is accompanied by broken variants that must *not* build, and by a control that
+//! must build — without the control, a broken kit makes every broken variant look
+//! killed.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -17,20 +18,17 @@ use crate::sheet::{Claim, Nat, Proof, Refusal, Shape, Sheet};
 /// One way of carrying a claim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Route {
-    /// Hand it to the typechecker as a value of a type.
+    /// A claim about structure, handed to the typechecker as a value of a type.
     Typing,
-    /// Hand it to trait search, using numbers built out of makers.
-    Makers,
-    /// Hand it to compile-time evaluation, using numbers carried in the type.
-    Count,
+    /// A claim about numbers, handed to the compiler's own arithmetic.
+    Numbers,
 }
 
 impl Route {
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim() {
             "typing" => Some(Route::Typing),
-            "makers" => Some(Route::Makers),
-            "count" => Some(Route::Count),
+            "numbers" => Some(Route::Numbers),
             _ => None,
         }
     }
@@ -38,8 +36,7 @@ impl Route {
     pub fn name(self) -> &'static str {
         match self {
             Route::Typing => "typing",
-            Route::Makers => "makers",
-            Route::Count => "count",
+            Route::Numbers => "numbers",
         }
     }
 }
@@ -47,8 +44,7 @@ impl Route {
 fn explain(route: Route) -> &'static str {
     match route {
         Route::Typing => "the typechecker, as a value of a type",
-        Route::Makers => "trait search, with numbers built out of makers",
-        Route::Count => "compile-time running, with numbers carried in the type",
+        Route::Numbers => "the compiler's own arithmetic, at compile time",
     }
 }
 
@@ -90,6 +86,14 @@ pub struct Products {
     pub refused: Vec<(String, Refusal)>,
 }
 
+/// What one route managed to write.
+struct Rendered {
+    items: String,
+    goal: String,
+    /// True when the receipt takes no arguments, so it can be called in a constant.
+    callable: bool,
+}
+
 /// Turn a written form into example crates.
 pub fn transcribe(sheet: &Sheet, routes: &BTreeMap<String, Vec<Route>>) -> Products {
     let mut out = Products::default();
@@ -103,19 +107,17 @@ pub fn transcribe(sheet: &Sheet, routes: &BTreeMap<String, Vec<Route>>) -> Produ
             continue;
         };
 
-        let mut carried: Vec<(Route, String)> = Vec::new();
+        let mut carried: Vec<(Route, Rendered)> = Vec::new();
 
         for &route in chosen {
             if claim.is_value_quantified() {
                 // The transcriber reaches for the general receipt anyway, and the
                 // compiler refusing it is the useful part.
-                if matches!(route, Route::Makers | Route::Typing)
-                    && let Ok(items) = render(claim, route, true)
-                {
+                if let Ok(rendered) = render(claim, route, true) {
                     out.cases.push(Case {
                         name: format!("{}__unproved", claim.name),
                         owner: format!("{}(not carried)", claim.name),
-                        source: case_source(&items),
+                        source: case_source(&rendered.items),
                         expect: Expect::Fail,
                     });
                 }
@@ -136,28 +138,28 @@ pub fn transcribe(sheet: &Sheet, routes: &BTreeMap<String, Vec<Route>>) -> Produ
             let owner = format!("{}_{}", claim.name, route.name());
 
             match render(claim, route, false) {
-                Ok(items) => {
+                Ok(rendered) => {
                     // The control: the shipped receipt itself.
                     out.cases.push(Case {
                         name: format!("{owner}__control"),
                         owner: owner.clone(),
-                        source: case_source(&items),
+                        source: case_source(&rendered.items),
                         expect: Expect::Build,
                     });
 
                     for (suffix, broken) in mutants(claim) {
-                        if let Ok(items) = render(&broken, route, false) {
+                        if let Ok(broken) = render(&broken, route, false) {
                             out.cases.push(Case {
                                 name: format!("{owner}__{suffix}"),
                                 owner: owner.clone(),
-                                source: case_source(&items),
+                                source: case_source(&broken.items),
                                 expect: Expect::Fail,
                             });
                         }
                     }
 
                     if !claim.type_params.is_empty() {
-                        let mut source = case_source(&items);
+                        let mut source = case_source(&rendered.items);
                         let data_types = vec!["u32"; claim.type_params.len()].join(", ");
                         let _ = write!(
                             source,
@@ -174,7 +176,7 @@ pub fn transcribe(sheet: &Sheet, routes: &BTreeMap<String, Vec<Route>>) -> Produ
                     }
 
                     out.ledger.push((owner, claim.assumptions.clone()));
-                    carried.push((route, items));
+                    carried.push((route, rendered));
                 }
                 Err(why) => out.refused.push((claim.name.clone(), why)),
             }
@@ -193,7 +195,7 @@ fn case_source(items: &str) -> String {
     format!("#![allow(dead_code)]\n\nuse proofcarry::claims::*;\n\n{items}")
 }
 
-fn example(claim: &Claim, carried: &[(Route, String)]) -> Example {
+fn example(claim: &Claim, carried: &[(Route, Rendered)]) -> Example {
     let name = claim.name.clone();
 
     let manifest = format!(
@@ -207,16 +209,27 @@ fn example(claim: &Claim, carried: &[(Route, String)]) -> Example {
     main.push_str("\n//! One proof, checked by every route that will carry it.\n\n");
     main.push_str("#![allow(dead_code)]\n\n");
 
-    for (route, items) in carried {
+    for (route, rendered) in carried {
         let _ = writeln!(main, "/// Route: {}.", explain(*route));
         let _ = writeln!(main, "pub mod {} {{", route.name());
         main.push_str("    use proofcarry::claims::*;\n\n");
-        for line in items.lines() {
+        for line in rendered.items.lines() {
             if line.is_empty() {
                 main.push('\n');
             } else {
                 let _ = writeln!(main, "    {line}");
             }
+        }
+        if rendered.callable {
+            // Calling it in a constant is what makes the receipt compile-time in
+            // practice rather than only in principle.
+            let _ = writeln!(main);
+            let _ = writeln!(main, "    /// The receipt, evaluated while compiling.");
+            let _ = writeln!(
+                main,
+                "    pub const RECEIPT: {} = {}();",
+                rendered.goal, claim.name
+            );
         }
         main.push_str("}\n\n");
     }
@@ -236,51 +249,39 @@ fn example(claim: &Claim, carried: &[(Route, String)]) -> Example {
 
 // --- rendering ------------------------------------------------------------
 
-/// The receipt items, with no wrapper. The wrapper differs by container — an
-/// example crate module or a break-it test — so it is not the receipt's business.
-fn render(claim: &Claim, route: Route, attempt: bool) -> Result<String, Refusal> {
-    let goal = shape(&claim.goal, route, attempt)?;
+/// The receipt, as a `const fn` with no wrapper. The wrapper differs by container
+/// — an example crate module or a break-it test — so it is not the receipt's
+/// business.
+fn render(claim: &Claim, route: Route, attempt: bool) -> Result<Rendered, Refusal> {
+    let goal = shape(&claim.goal, route)?;
 
     let mut generics: Vec<String> = claim.type_params.iter().map(|v| camel(v)).collect();
-    if attempt {
-        for p in &claim.params {
-            if matches!(p.ty, Shape::Nat(_)) {
-                generics.push(camel(&p.name));
-            }
-        }
-    }
-
-    let mut items = String::new();
-
-    if claim.params.is_empty() {
-        let body = if attempt {
-            "Same::refl()".to_string()
-        } else {
-            proof(&claim.proof)?
-        };
-        let _ = write!(items, "pub const RECEIPT: {goal} = {body};\n");
-        return Ok(items);
-    }
-
-    let mut args = Vec::new();
-    for p in &claim.params {
-        args.push(format!("{}: {}", p.name, shape(&p.ty, route, attempt)?));
-    }
-
-    // Every claim is about claims, never about data: `P` and `Q` come from
-    // `P Q : Prop` on the Lean side, so the receipt refuses to be instantiated at
-    // anything that is not a claim.
     let mut bounds: Vec<String> = claim
         .type_params
         .iter()
         .map(|v| format!("{}: Claim", camel(v)))
         .collect();
+    let mut args: Vec<String> = Vec::new();
+
     if attempt {
-        // The unproved attempt needs the solver bounds it would have needed.
-        for (a, b) in sum_bounds(&claim.goal) {
-            bounds.push(format!("{a}: CanAdd<{b}>"));
+        // A claim about every number is expressible as const parameters, which is
+        // precisely where the compiler runs out of road.
+        for p in &claim.params {
+            if matches!(p.ty, Shape::Nat(_)) {
+                generics.push(format!("const {}: usize", camel(&p.name)));
+            }
+        }
+    } else {
+        for p in &claim.params {
+            args.push(format!("{}: {}", p.name, shape(&p.ty, route)?));
         }
     }
+
+    let bare = if generics.is_empty() {
+        String::new()
+    } else {
+        format!("<{}>", generics.join(", "))
+    };
 
     let where_tail = if bounds.is_empty() {
         String::new()
@@ -289,75 +290,77 @@ fn render(claim: &Claim, route: Route, attempt: bool) -> Result<String, Refusal>
         for bound in &bounds {
             let _ = writeln!(clause, "    {bound},");
         }
+        bounds.clear();
         clause
     };
 
-    let bare = if generics.is_empty() {
-        String::new()
-    } else {
-        format!("<{}>", generics.join(", "))
-    };
-
-    // The unproved attempt is what the transcriber would have reached for, which
-    // is reflexivity — and the compiler refusing it is the useful part.
     let body = if attempt {
-        "Same::refl()".to_string()
+        // What the transcriber would have reached for, and what the compiler
+        // refuses: reflexivity where the two sides are not known to agree.
+        "SameNumber::refl()".to_string()
     } else {
         proof(&claim.proof)?
     };
 
-    let _ = write!(
-        items,
-        "pub fn {}{bare}({}) -> {goal}{where_tail} {{\n    {body}\n}}\n",
+    let items = format!(
+        "pub const fn {}{bare}({}) -> {goal}{where_tail} {{\n    {body}\n}}\n",
         claim.name,
         args.join(", "),
     );
 
-    Ok(items)
+    Ok(Rendered {
+        items,
+        goal,
+        callable: claim.params.is_empty() && !attempt,
+    })
 }
 
-fn shape(s: &Shape, route: Route, attempt: bool) -> Result<String, Refusal> {
+fn shape(s: &Shape, route: Route) -> Result<String, Refusal> {
     match s {
-        Shape::Var(v) => Ok(camel(v)),
-        Shape::Nat(n) => Ok(match route {
-            Route::Count if !attempt => nat_count(n),
-            _ => nat_makers(n),
-        }),
-        Shape::Same(l, r) => {
-            if route == Route::Typing {
+        Shape::Var(v) => {
+            if route != Route::Typing {
                 return Err(Refusal::RouteUnsupported(
-                    "sameness has no typing route; use makers or count".into(),
+                    "a claim about structure has no `numbers` route; use `typing`".into(),
                 ));
             }
-            let render_nat = |n: &Nat| {
-                if route == Route::Count && !attempt {
-                    nat_count(n)
-                } else {
-                    nat_makers(n)
-                }
-            };
-            Ok(format!("Same<{}, {}>", render_nat(l), render_nat(r)))
+            Ok(camel(v))
         }
-        Shape::And(a, b) => Ok(format!(
-            "And<{}, {}>",
-            shape(a, route, attempt)?,
-            shape(b, route, attempt)?
+        Shape::Nat(_) => Err(Refusal::RouteUnsupported(
+            "a bare number is a value, not a claim".into(),
         )),
-        Shape::Or(a, b) => Ok(format!(
-            "Or<{}, {}>",
-            shape(a, route, attempt)?,
-            shape(b, route, attempt)?
-        )),
+        Shape::Same(l, r) => {
+            if route != Route::Numbers {
+                return Err(Refusal::RouteUnsupported(
+                    "a claim about numbers has no `typing` route; use `numbers`".into(),
+                ));
+            }
+            Ok(format!("SameNumber<{}, {}>", number(l), number(r)))
+        }
+        Shape::And(a, b) => {
+            if route != Route::Typing {
+                return Err(Refusal::RouteUnsupported(
+                    "a claim about structure has no `numbers` route; use `typing`".into(),
+                ));
+            }
+            Ok(format!("And<{}, {}>", shape(a, route)?, shape(b, route)?))
+        }
+        Shape::Or(a, b) => {
+            if route != Route::Typing {
+                return Err(Refusal::RouteUnsupported(
+                    "a claim about structure has no `numbers` route; use `typing`".into(),
+                ));
+            }
+            Ok(format!("Or<{}, {}>", shape(a, route)?, shape(b, route)?))
+        }
         Shape::Refutes(_) => Err(Refusal::RouteUnsupported(
-            "negation has no receipt shape yet; a proof of \u{00ac}P needs a type, not a trait"
-                .into(),
+            "negation has no receipt shape yet; a proof of ¬P needs a type, not a trait".into(),
         )),
     }
 }
 
 fn proof(p: &Proof) -> Result<String, Refusal> {
     match p {
-        Proof::Refl => Ok("Same::refl()".into()),
+        Proof::Refl => Ok("SameNumber::refl()".into()),
         Proof::Var(v) => Ok(v.clone()),
         Proof::Take { part, of } => Ok(format!("{}.{}", proof(of)?, part)),
         Proof::Maker { name, parts } => match name.as_str() {
@@ -388,77 +391,22 @@ fn missing(maker: &str, want: usize) -> Refusal {
 
 // --- numbers --------------------------------------------------------------
 
-fn nat_makers(n: &Nat) -> String {
+/// A number in a const generic position. Bare literals need no braces; anything
+/// larger is an expression and does.
+fn number(n: &Nat) -> String {
     match n {
-        Nat::Lit(k) => numeral(*k),
-        Nat::Var(v) => camel(v),
-        Nat::Succ(x) => format!("Succ<{}>", nat_makers(x)),
-        Nat::Add(a, b) => format!("Sum<{}, {}>", nat_makers(a), nat_makers(b)),
+        Nat::Lit(k) => k.to_string(),
+        other => format!("{{ {} }}", number_expr(other)),
     }
 }
 
-fn nat_count(n: &Nat) -> String {
-    match n {
-        Nat::Lit(k) => format!("Count<{k}>"),
-        Nat::Var(v) => format!("Count<{}>", camel(v)),
-        Nat::Succ(x) => format!("Count<{{ {} + 1 }}>", nat_expr(x)),
-        Nat::Add(a, b) => format!("Count<{{ {} + {} }}>", nat_expr(a), nat_expr(b)),
-    }
-}
-
-fn nat_expr(n: &Nat) -> String {
+fn number_expr(n: &Nat) -> String {
     match n {
         Nat::Lit(k) => k.to_string(),
         Nat::Var(v) => camel(v),
-        Nat::Succ(x) => format!("{} + 1", nat_expr(x)),
-        Nat::Add(a, b) => format!("{} + {}", nat_expr(a), nat_expr(b)),
+        Nat::Succ(x) => format!("{} + 1", number_expr(x)),
+        Nat::Add(a, b) => format!("{} + {}", number_expr(a), number_expr(b)),
     }
-}
-
-fn numeral(k: u64) -> String {
-    match k {
-        0 => "Zero".into(),
-        1 => "One".into(),
-        2 => "Two".into(),
-        3 => "Three".into(),
-        4 => "Four".into(),
-        5 => "Five".into(),
-        k => {
-            let mut s = String::from("Zero");
-            for _ in 0..k {
-                s = format!("Succ<{s}>");
-            }
-            s
-        }
-    }
-}
-
-/// Pairs of value parameters that the goal adds together.
-fn sum_bounds(shape: &Shape) -> Vec<(String, String)> {
-    fn walk(shape: &Shape, out: &mut Vec<(String, String)>) {
-        match shape {
-            Shape::And(a, b) | Shape::Or(a, b) => {
-                walk(a, out);
-                walk(b, out);
-            }
-            Shape::Refutes(a) => walk(a, out),
-            Shape::Same(l, r) => {
-                for n in [l, r] {
-                    if let Nat::Add(a, b) = n
-                        && let (Nat::Var(a), Nat::Var(b)) = (&**a, &**b)
-                    {
-                        out.push((camel(a), camel(b)));
-                    }
-                }
-            }
-            Shape::Var(_) | Shape::Nat(_) => {}
-        }
-    }
-    let mut out = Vec::new();
-    walk(shape, &mut out);
-    out.sort();
-    out.dedup();
-    out
 }
 
 // --- broken variants ------------------------------------------------------

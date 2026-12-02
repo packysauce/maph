@@ -167,7 +167,7 @@ fn routes() -> Result<BTreeMap<String, Vec<Route>>, String> {
                 Some(route) => chosen.push(route),
                 None => {
                     return Err(format!(
-                        "{where_}: `{word}` is not a route\n  try: typing, makers, count"
+                        "{where_}: `{word}` is not a route\n  try: typing, numbers"
                     ));
                 }
             }

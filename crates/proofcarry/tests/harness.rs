@@ -25,9 +25,9 @@ fn a_claim_that_builds_when_it_should_not_is_toothless() {
         Case {
             name: "built_anyway".into(),
             owner: "built_anyway".into(),
-            source:
-                "use proofcarry::claims::*;\npub const RECEIPT: Same<Two, Two> = Same::refl();\n"
-                    .into(),
+            source: "use proofcarry::claims::*;\n\
+                     pub const RECEIPT: SameNumber<2, 2> = SameNumber::refl();\n"
+                .into(),
             expect: Expect::Fail,
         },
     );
@@ -47,9 +47,9 @@ fn a_failing_control_is_not_counted_as_a_kill() {
         Case {
             name: "control".into(),
             owner: "control".into(),
-            source:
-                "use proofcarry::claims::*;\npub const RECEIPT: Same<Two, Three> = Same::refl();\n"
-                    .into(),
+            source: "use proofcarry::claims::*;\n\
+                     pub const RECEIPT: SameNumber<2, 3> = SameNumber::refl();\n"
+                .into(),
             expect: Expect::Build,
         },
     );

@@ -10,16 +10,34 @@ so the compiler refuses the build.
 
 Two routes, because rustc already contains more than one checker:
 
-| route | what it hands the claim to | cost |
-| --- | --- | --- |
-| `typing` | the typechecker, as a value of a type | free |
-| `makers` | trait search, numbers built out of `Succ` | one solver step per unit |
-| `count` | compile-time running, numbers carried in the type | one evaluation |
+| route | what it hands the claim to |
+| --- | --- |
+| `typing` | the typechecker, as a value of a type |
+| `numbers` | the compiler's own arithmetic, at compile time |
 
-Same claim, different checkers. They must agree. Both routes read as
-arithmetic — the makers route as `Sum<Two, Two>`, the count route as
-`Count<{ 2 + 2 }>` — and the semantics behind each is inspectable: `Sum` is sugar
-for a projection, and `CanAdd`'s two impls are the whole definition of addition.
+**Numbers are Rust's numbers.** There is no tower of successors here and no
+attempt to re-derive arithmetic: `usize` is the ground, just as Lean stands on its
+own arithmetic. What gets checked is whether Rust's compile-time evaluator agrees
+with the claim, and a sum that would overflow is an error rather than a quiet wrap.
+
+Every receipt is a `const fn`, so it can be used while compiling:
+
+```rust
+pub const fn two_plus_two() -> SameNumber<{ 2 + 2 }, 4> {
+    SameNumber::refl()
+}
+
+pub const RECEIPT: SameNumber<{ 2 + 2 }, 4> = two_plus_two();
+```
+
+The claim is provable exactly when `SameNumber`'s two numbers turn out to be one
+number. A wrong claim says so plainly: `expected 5, found 4`.
+
+Receipts cannot use operators in their bodies, and that is a Rust boundary rather
+than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call
+non-const operator in constant functions". `num_traits` has the same shape — good
+vocabulary for generic numeric code, and no `const fn` anywhere. So the arithmetic
+lives in the type, where the compiler evaluates it.
 
 ## The rule that makes it worth anything
 
@@ -44,11 +62,12 @@ reported green.
 | assumption | something taken as true without proof |
 | ledger | what each receipt stands on |
 | toothless | a check that could not have failed |
+| const fn | a receipt you can use while compiling |
 | one-sitting core | the part you must trust, small enough to read in one go |
 
 | where | job |
 | --- | --- |
-| `crates/proofcarry/src/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `Same`, `Implies`, `Refutes`, numerals |
+| `crates/proofcarry/src/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `SameNumber`, `Implies`, `Refutes`, and the sealed `Claim` marker |
 | `crates/proofcarry/src/sheet.rs` | the written form, and named refusals for anything it cannot carry |
 | `crates/proofcarry/src/transcribe.rs` | written form in, example crates out; also makes the broken variants |
 | `crates/proofcarry/src/breakit.rs` | builds the broken variants and reports what was killed |

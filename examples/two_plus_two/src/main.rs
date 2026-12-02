@@ -5,18 +5,16 @@
 
 #![allow(dead_code)]
 
-/// Route: trait search, with numbers built out of makers.
-pub mod makers {
+/// Route: the compiler's own arithmetic, at compile time.
+pub mod numbers {
     use proofcarry::claims::*;
 
-    pub const RECEIPT: Same<Sum<Two, Two>, Four> = Same::refl();
-}
+    pub const fn two_plus_two() -> SameNumber<{ 2 + 2 }, 4> {
+        SameNumber::refl()
+    }
 
-/// Route: compile-time running, with numbers carried in the type.
-pub mod count {
-    use proofcarry::claims::*;
-
-    pub const RECEIPT: Same<Count<{ 2 + 2 }>, Count<4>> = Same::refl();
+    /// The receipt, evaluated while compiling.
+    pub const RECEIPT: SameNumber<{ 2 + 2 }, 4> = two_plus_two();
 }
 
 fn main() {
