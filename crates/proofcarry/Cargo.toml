@@ -1,0 +1,17 @@
+[package]
+name = "proofcarry"
+version = "0.1.0"
+edition = "2024"
+description = "Proofs written in Lean, re-checked by the Rust compiler."
+
+[lib]
+name = "proofcarry"
+path = "src/lib.rs"
+
+[[bin]]
+name = "carry"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

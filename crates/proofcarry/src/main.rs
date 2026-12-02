@@ -1,0 +1,375 @@
+//! The command.
+//!
+//!   carry write       Lean writes the written form
+//!   carry transcribe  written form -> example crates
+//!   carry breakit     build the broken variants, report what was killed
+//!   carry check       transcribe, build everything, then break it
+//!   carry ledger      compare what receipts stand on against what is accepted
+//!   carry all         write, then check
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+
+use proofcarry::breakit;
+use proofcarry::sheet::Sheet;
+use proofcarry::transcribe::{self, Route};
+
+const SHEET: &str = "proofsheet.json";
+const CONFIG: &str = "sources/claims.txt";
+const ACCEPTED: &str = "sources/accepted.json";
+const EXAMPLES: &str = "examples";
+const CORE: &str = "crates/proofcarry";
+const WORK: &str = "target";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let command = args.first().map(String::as_str).unwrap_or("all");
+
+    let outcome = match command {
+        "write" => write(),
+        "transcribe" => transcribe_examples(),
+        "breakit" => breakit_only(),
+        "check" => check(),
+        "ledger" => ledger_only(),
+        "all" => write().and_then(|()| check()),
+        other => Err(format!(
+            "unknown command `{other}`\n  try: write, transcribe, breakit, check, ledger, all"
+        )),
+    };
+
+    if let Err(why) = outcome {
+        eprintln!("\ncarry: {why}");
+        std::process::exit(1);
+    }
+}
+
+// --- verbs ----------------------------------------------------------------
+
+/// Ask Lean for the written form.
+fn write() -> Result<(), String> {
+    let status = Command::new("lake")
+        .args(["build", "ProofCarry.Write"])
+        .status()
+        .map_err(|e| format!("running lake: {e}"))?;
+    if !status.success() {
+        return Err("lake failed; the written form was not updated".into());
+    }
+
+    let sheet = Sheet::load(SHEET).map_err(|e| e.to_string())?;
+    println!(
+        "sheet: {} claim(s) from {}",
+        sheet.claims.len(),
+        sheet.source
+    );
+    for claim in &sheet.claims {
+        println!("  {:<24} {}", claim.name, claim.statement);
+    }
+    Ok(())
+}
+
+/// Written form in, example crates out. No building.
+fn transcribe_examples() -> Result<(), String> {
+    let products = products()?;
+    write_products(&products)?;
+    print_refusals(&products);
+    println!(
+        "transcribed: {} example crate(s), {} variant(s)",
+        products.examples.len(),
+        products.cases.len()
+    );
+    Ok(())
+}
+
+/// Build the broken variants and report.
+fn breakit_only() -> Result<(), String> {
+    let products = products()?;
+    let report = run_variants(&products)?;
+    print_coverage(&products, &report);
+    refuse_if_kit_broken(&report)?;
+    if report.toothless().is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} toothless claim(s)", report.toothless().len()))
+    }
+}
+
+/// The whole path: transcribe, build the examples, then break them.
+fn check() -> Result<(), String> {
+    let products = products()?;
+    write_products(&products)?;
+    print_refusals(&products);
+
+    let built = cargo(&["check", "--quiet", "--workspace"])?;
+
+    let report = run_variants(&products)?;
+    print_coverage(&products, &report);
+    refuse_if_kit_broken(&report)?;
+
+    ledger(&products)?;
+
+    if !built {
+        return Err("the example crates did not build".into());
+    }
+
+    let toothless = report.toothless();
+    if toothless.is_empty() {
+        println!("\nevery example builds, every broken variant was killed.");
+        Ok(())
+    } else {
+        Err(format!(
+            "{} toothless claim(s): {}",
+            toothless.len(),
+            toothless
+                .iter()
+                .map(|r| r.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    }
+}
+
+/// Just the ledger gate.
+fn ledger_only() -> Result<(), String> {
+    let products = products()?;
+    ledger(&products)
+}
+
+// --- pieces ---------------------------------------------------------------
+
+fn products() -> Result<transcribe::Products, String> {
+    let sheet = Sheet::load(SHEET).map_err(|e| e.to_string())?;
+    let routes = routes()?;
+    Ok(transcribe::transcribe(&sheet, &routes))
+}
+
+fn routes() -> Result<BTreeMap<String, Vec<Route>>, String> {
+    let text = std::fs::read_to_string(CONFIG).map_err(|e| format!("{CONFIG}: {e}"))?;
+    let mut out = BTreeMap::new();
+
+    for (i, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let where_ = format!("{CONFIG}:{}", i + 1);
+        let (name, rest) = line
+            .split_once(':')
+            .ok_or_else(|| format!("{where_}: expected `name : route, route`"))?;
+
+        let mut chosen = Vec::new();
+        for word in rest.split(',') {
+            let word = word.trim();
+            if word.is_empty() {
+                continue;
+            }
+            match Route::parse(word) {
+                Some(route) => chosen.push(route),
+                None => {
+                    return Err(format!(
+                        "{where_}: `{word}` is not a route\n  try: typing, makers, count"
+                    ));
+                }
+            }
+        }
+        if chosen.is_empty() {
+            return Err(format!("{where_}: no routes given"));
+        }
+        out.insert(name.trim().to_string(), chosen);
+    }
+
+    Ok(out)
+}
+
+fn write_products(products: &transcribe::Products) -> Result<(), String> {
+    let root = Path::new(EXAMPLES);
+    std::fs::create_dir_all(root).map_err(|e| format!("{EXAMPLES}: {e}"))?;
+
+    // Drop last run's example crates, but never a crate we did not write.
+    for entry in std::fs::read_dir(root).map_err(|e| format!("{EXAMPLES}: {e}"))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let ours = std::fs::read_to_string(path.join("src/main.rs"))
+            .map(|text| text.starts_with("// @generated by carry"))
+            .unwrap_or(false);
+        if !ours {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if !products.examples.iter().any(|x| x.name == name) {
+            std::fs::remove_dir_all(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+
+    for example in &products.examples {
+        let dir = root.join(&example.name);
+        std::fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(dir.join("Cargo.toml"), &example.manifest)
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(dir.join("src/main.rs"), &example.main)
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+
+    write_workspace(products)?;
+
+    let cases = Path::new(WORK).join("cases");
+    std::fs::create_dir_all(&cases).map_err(|e| format!("{}: {e}", cases.display()))?;
+    for entry in std::fs::read_dir(&cases).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    for case in &products.cases {
+        std::fs::write(cases.join(format!("{}.rs", case.name)), &case.source)
+            .map_err(|e| e.to_string())?;
+    }
+
+    let ledger: BTreeMap<&String, &Vec<String>> =
+        products.ledger.iter().map(|(m, a)| (m, a)).collect();
+    let text = serde_json::to_string_pretty(&ledger).map_err(|e| e.to_string())?;
+    std::fs::write(Path::new(WORK).join("assumptions.json"), text).map_err(|e| e.to_string())?;
+
+    // We decide what the examples say; rustfmt decides how they look, so the
+    // generated tree stays formatted for whoever reads it next.
+    if !cargo(&["fmt", "--all", "--quiet"]).unwrap_or(false) {
+        eprintln!("carry: could not format the generated examples");
+    }
+
+    Ok(())
+}
+
+/// The example crates are workspace members, so the members list is part of what
+/// we generate: a claim that stops being carried takes its crate with it.
+fn write_workspace(products: &transcribe::Products) -> Result<(), String> {
+    let mut text = String::from("# @generated by carry. Do not edit.\n[workspace]\nmembers = [\n");
+    text.push_str("    \"crates/proofcarry\",\n");
+    for example in &products.examples {
+        text.push_str(&format!("    \"examples/{}\",\n", example.name));
+    }
+    text.push_str("]\nresolver = \"3\"\n");
+
+    std::fs::write("Cargo.toml", text).map_err(|e| format!("Cargo.toml: {e}"))
+}
+
+fn run_variants(products: &transcribe::Products) -> Result<breakit::Report, String> {
+    if products.cases.is_empty() {
+        return Err("no variants were generated; nothing would be tested".into());
+    }
+    breakit::run(
+        &products.cases,
+        Path::new(CORE),
+        &Path::new(WORK).join("breakit"),
+    )
+    .map_err(|e| format!("running the broken variants: {e}"))
+}
+
+fn refuse_if_kit_broken(report: &breakit::Report) -> Result<(), String> {
+    let broken = report.broken_controls();
+    if broken.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "the break-it kit is broken, so nothing in this run can be trusted:\n  {}",
+        broken
+            .iter()
+            .map(|r| r.name.as_str())
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    ))
+}
+
+fn cargo(args: &[&str]) -> Result<bool, String> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let status = Command::new(cargo)
+        .args(args)
+        .env("CARGO_TARGET_DIR", Path::new(WORK).join("nested"))
+        .env("CARGO_TERM_COLOR", "never")
+        .status()
+        .map_err(|e| format!("running cargo: {e}"))?;
+    Ok(status.success())
+}
+
+fn ledger(products: &transcribe::Products) -> Result<(), String> {
+    let accepted: BTreeMap<String, Vec<String>> = match std::fs::read_to_string(ACCEPTED) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{ACCEPTED}: {e}"))?,
+        Err(_) => BTreeMap::new(),
+    };
+
+    let mut problems = Vec::new();
+    for (claim, assumptions) in &products.ledger {
+        let ok = accepted.get(claim).cloned().unwrap_or_default();
+        for a in assumptions {
+            if !ok.contains(a) {
+                problems.push(format!("{claim} stands on `{a}`"));
+            }
+        }
+    }
+
+    for (claim, why) in &products.refused {
+        println!("  not carried: {claim} — {why}");
+    }
+
+    if problems.is_empty() {
+        println!("\nledger: every receipt stands on nothing but what is accepted.");
+        Ok(())
+    } else {
+        Err(format!(
+            "add these to {ACCEPTED} if you accept them:\n  {}",
+            problems.join("\n  ")
+        ))
+    }
+}
+
+// --- reporting ------------------------------------------------------------
+
+fn print_refusals(products: &transcribe::Products) {
+    for (claim, why) in &products.refused {
+        println!("refused: {claim} — {why}");
+    }
+}
+
+fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
+    println!(
+        "\n  {:<20} {:<16} {:<7} killed",
+        "example", "routes", "built"
+    );
+    for example in &products.examples {
+        let routes = example
+            .routes
+            .iter()
+            .map(|r| r.name())
+            .collect::<Vec<_>>()
+            .join(",");
+
+        let mut killed = 0;
+        let mut expected = 0;
+        let mut built = true;
+        for route in &example.routes {
+            let owner = format!("{}_{}", example.name, route.name());
+            let (k, e) = report.killed_for(&owner);
+            killed += k;
+            expected += e;
+            built &= report.control_ok_for(&owner);
+        }
+
+        println!(
+            "  {:<20} {:<16} {:<7} {killed}/{expected}",
+            example.name,
+            routes,
+            if built { "ok" } else { "BROKEN" }
+        );
+    }
+
+    let (killed, expected) = report.killed();
+    let toothless = report.toothless();
+    println!(
+        "\n{killed}/{expected} broken variants killed; {} toothless",
+        toothless.len()
+    );
+}

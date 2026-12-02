@@ -1,0 +1,11 @@
+# Which claims get a receipt, and by which route.
+#
+#   typing   hand the claim to the typechecker as a value of a type
+#   makers   numbers made of makers, decided by trait search
+#   count    numbers carried in the type, decided by compile-time running
+#
+# A claim with no line here is refused, not skipped.
+
+two_plus_two : makers, count
+and_symm     : typing
+add_comm     : makers

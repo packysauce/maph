@@ -1,0 +1,12 @@
+name = "proofcarry"
+version = "0.1.0"
+defaultTargets = ["ProofCarry"]
+
+[[lean_lib]]
+name = "ProofCarry"
+roots = ["ProofCarry"]
+
+[[lean_lib]]
+name = "Starter"
+srcDir = "sources"
+roots = ["Starter"]
