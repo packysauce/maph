@@ -34,6 +34,7 @@ deriving Inhabited, Repr
 inductive Proof where
   | refl
   | hole
+  | lemma (name : String)
   | var (s : String)
   | maker (name : String) (parts : List Proof)
   | take (part : String) (of : Proof)
@@ -73,6 +74,7 @@ partial def Shape.toJson : Shape → Json
 partial def Proof.toJson : Proof → Json
   | .refl => Json.str "refl"
   | .hole => Json.str "hole"
+  | .lemma n => Json.mkObj [("lemma", Json.str n)]
   | .var s => Json.mkObj [("var", Json.str s)]
   | .maker n parts =>
     Json.mkObj [("maker", Json.mkObj [
@@ -271,7 +273,12 @@ private def readClaim (env : Environment) (name : Name) : CommandElabM Claim := 
           return (names, body)
       match readProof plocals inner with
       | some p => pure p
-      | none => throwError "carry: no rule for the proof of {name}\nthe claim was not carried"
+      | none =>
+        -- Not a failure: the proof leans on a lemma we do not take apart. Say so,
+        -- and let the Rust side decide whether it needed the proof at all.
+        let head := inner.consumeMData.getAppFn
+        let called := (head.constName?.map (fun n => n.toString)).getD "?"
+        pure (.lemma called)
 
   return {
     name := shortName name

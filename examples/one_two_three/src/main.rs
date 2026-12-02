@@ -3,7 +3,7 @@
 
 //! One proof, checked by every route that will carry it.
 
-#![allow(dead_code)]
+#![allow(dead_code, unused_imports)]
 
 use proofcarry::claims::*;
 

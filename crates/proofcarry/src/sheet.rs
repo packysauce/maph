@@ -53,6 +53,8 @@ pub enum Shape {
 pub enum Proof {
     /// A reflexive proof: both sides already are one thing.
     Refl,
+    /// The proof is an application of a named lemma, which is not read into.
+    Lemma(String),
     /// A place the proof has not been filled in.
     Hole,
     /// A hypothesis, by name.
@@ -101,7 +103,7 @@ impl Claim {
         fn found(p: &Proof) -> bool {
             match p {
                 Proof::Hole => true,
-                Proof::Var(_) | Proof::Refl => false,
+                Proof::Var(_) | Proof::Refl | Proof::Lemma(_) => false,
                 Proof::Maker { parts, .. } => parts.iter().any(found),
                 Proof::Take { of, .. } => found(of),
             }

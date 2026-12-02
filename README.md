@@ -14,6 +14,33 @@ Two routes, because rustc already contains more than one checker:
 | --- | --- |
 | `typing` | the typechecker, as a value of a type |
 | `numbers` | the compiler's own arithmetic, at compile time |
+| `bounded N` | every value below `N`, swept while compiling |
+
+The third exists because of what the first two cannot say. *For every number* is not
+expressible: arithmetic over const parameters is unstable, so `SameNumber<{ x + y },
+{ y + x }>` is refused before it can run. What is expressible is the honest subset,
+and the artifact says which one it is:
+
+```rust
+/// The range this is checked over. Not a proof for every number.
+pub const BOUND: usize = 16;
+
+/// Every combination below the bound, checked while compiling.
+const _: () = {
+    let mut x = 0;
+    while x < BOUND {
+        let mut y = 0;
+        while y < BOUND {
+            assert!(transposes(x, y));
+            y += 1;
+        }
+        x += 1;
+    }
+};
+```
+
+A wrong body fails the build: `E0080: evaluation panicked: assertion failed:
+transposes(x, y)`.
 
 **Numbers are Rust's numbers.** There is no tower of successors here and no
 attempt to re-derive arithmetic: `usize` is the ground, just as Lean stands on its

@@ -1,11 +1,13 @@
 # Which claims get a receipt, and by which route.
 #
-#   typing    a claim about structure, handed to the typechecker
-#   numbers   a claim about numbers, handed to the compiler's own arithmetic
+#   typing          a claim about structure, handed to the typechecker
+#   numbers         a claim about numbers, handed to the compiler's own arithmetic
+#   bounded N       a claim about every number, swept for every value below N
 #
 # A claim with no line here is refused, not skipped.
 
 two_plus_two   : numbers
 one_two_three  : numbers
 and_symm       : typing
+transposes     : bounded 16
 four_plus_four : numbers

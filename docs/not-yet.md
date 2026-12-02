@@ -17,13 +17,22 @@ A receipt would have to be generic over a value, and there is no way to write th
 as a Rust type. The attempt is still generated and still expected to fail, so the
 day it starts building will be noticed rather than assumed.
 
-The attempt is now written as const parameters, which is as close as Rust can get:
+**Carried, as a bounded sweep.** `transposes` is checked for every pair below a
+declared bound, and the artifact says so:
+
+    pub const BOUND: usize = 16;
+
+    const _: () = { /* every pair below BOUND, while compiling */ };
+
+That is a real check of a real subset, not a proof of the whole.
+
+**Still refused: the unbounded form.** The attempt is written as const parameters,
+which is as close as Rust can get:
 
     pub const fn add_comm<const A: usize, const B: usize>() -> SameNumber<{ A + B }, { B + A }>
 
 and it fails with "generic parameters may not be used in const operations" — the
-arithmetic over symbolic numbers (`generic_const_exprs`) is not stable. So the
-claim is expressible but not provable, which is the honest state.
+arithmetic over symbolic numbers (`generic_const_exprs`) is not stable.
 
 Tried: `Succ`-built numerals with a `CanAdd` trait so trait search could add them.
 That worked and was abandoned: it was re-deriving arithmetic rather than using the

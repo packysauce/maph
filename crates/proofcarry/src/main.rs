@@ -170,19 +170,39 @@ fn routes() -> Result<BTreeMap<String, Vec<Route>>, String> {
             .ok_or_else(|| format!("{where_}: expected `name : route, route`"))?;
 
         let mut chosen = Vec::new();
-        for word in rest.split(',') {
-            let word = word.trim();
-            if word.is_empty() {
+        for part in rest.split(',') {
+            let mut words = part.split_whitespace();
+            let Some(word) = words.next() else {
                 continue;
-            }
-            match Route::parse(word) {
-                Some(route) => chosen.push(route),
-                None => {
+            };
+            let argument = words.next();
+
+            let route = match (word, argument) {
+                ("typing", None) => Route::Typing,
+                ("numbers", None) => Route::Numbers,
+                ("bounded", Some(n)) => match n.parse() {
+                    Ok(up_to) => Route::Bounded(up_to),
+                    Err(_) => {
+                        return Err(format!(
+                            "{where_}: `{n}` is not a bound\n  try: `bounded 16`"
+                        ));
+                    }
+                },
+                ("bounded", None) => {
                     return Err(format!(
-                        "{where_}: `{word}` is not a route\n  try: typing, numbers"
+                        "{where_}: `bounded` needs a bound\n  try: `bounded 16`"
                     ));
                 }
-            }
+                (word, Some(_)) => {
+                    return Err(format!("{where_}: `{word}` does not take an argument"));
+                }
+                (word, None) => {
+                    return Err(format!(
+                        "{where_}: `{word}` is not a route\n  try: typing, numbers, bounded"
+                    ));
+                }
+            };
+            chosen.push(route);
         }
         if chosen.is_empty() {
             return Err(format!("{where_}: no routes given"));

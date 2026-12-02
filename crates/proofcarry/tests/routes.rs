@@ -158,47 +158,27 @@ fn every_receipt_arrives_with_a_control_and_broken_variants() {
 }
 
 #[test]
-fn a_claim_about_every_number_is_refused_and_its_attempt_is_kept() {
+fn a_claim_with_a_hole_is_refused_outright() {
     let claim = Claim {
-        name: "add_comm".into(),
-        statement: "∀ (a b : Nat), a + b = b + a".into(),
+        name: "four_plus_four".into(),
+        statement: "4 + 4 = 8".into(),
         type_params: vec![],
-        params: vec![
-            Param {
-                name: "a".into(),
-                ty: Shape::Nat(Nat::Var("a".into())),
-            },
-            Param {
-                name: "b".into(),
-                ty: Shape::Nat(Nat::Var("b".into())),
-            },
-        ],
-        goal: Shape::Same(
-            add(Nat::Var("a".into()), Nat::Var("b".into())),
-            add(Nat::Var("b".into()), Nat::Var("a".into())),
-        ),
+        params: vec![],
+        goal: Shape::Same(add(lit(4), lit(4)), lit(8)),
         proof: Proof::Hole,
         assumptions: vec!["sorryAx".into()],
     };
 
-    let out = transcribe(&sheet(claim), &routes("add_comm", &[Route::Numbers]));
+    let out = transcribe(&sheet(claim), &routes("four_plus_four", &[Route::Numbers]));
 
-    assert!(
-        out.examples.is_empty(),
-        "a refused claim must not get an example crate"
+    assert!(out.examples.is_empty(), "a hole must not yield a receipt");
+    assert_eq!(
+        out.refused,
+        vec![("four_plus_four".to_string(), Refusal::Hole)]
     );
-    assert_eq!(out.refused, vec![("add_comm".to_string(), Refusal::Hole)]);
-
-    let attempt = out
-        .cases
-        .iter()
-        .find(|c| c.name == "add_comm__unproved")
-        .expect("the attempt should be kept as a broken variant");
-    assert_eq!(attempt.expect, Expect::Fail);
     assert!(
-        attempt.source.contains("const A: usize"),
-        "the attempt should be as general as the claim:\n{}",
-        attempt.source
+        out.cases.is_empty(),
+        "there is no proof to attempt, so nothing should be built"
     );
 }
 
@@ -268,5 +248,77 @@ fn the_fingerprint_travels_with_the_receipt() {
     assert!(
         only_example(&out).main.contains(&stamp),
         "the stamp in the artifact is not the claim's fingerprint"
+    );
+}
+
+fn transposes() -> Claim {
+    Claim {
+        name: "transposes".into(),
+        statement: "∀ (x y : Nat), x + y = y + x".into(),
+        type_params: vec![],
+        params: vec![
+            Param {
+                name: "x".into(),
+                ty: Shape::Nat(Nat::Var("x".into())),
+            },
+            Param {
+                name: "y".into(),
+                ty: Shape::Nat(Nat::Var("y".into())),
+            },
+        ],
+        goal: Shape::Same(
+            add(Nat::Var("x".into()), Nat::Var("y".into())),
+            add(Nat::Var("y".into()), Nat::Var("x".into())),
+        ),
+        proof: Proof::Lemma("Nat.add_comm".into()),
+        assumptions: vec![],
+    }
+}
+
+#[test]
+fn a_claim_about_every_number_is_carried_by_the_sweep() {
+    let out = transcribe(
+        &sheet(transposes()),
+        &routes("transposes", &[Route::Bounded(16)]),
+    );
+    let main = &only_example(&out).main;
+
+    assert!(
+        main.contains("pub const fn transposes(x: usize, y: usize) -> bool"),
+        "the claim did not become a question:\n{main}"
+    );
+    assert!(
+        main.contains("x + y == y + x"),
+        "the sweep does not ask what was claimed:\n{main}"
+    );
+    assert!(
+        main.contains("pub const BOUND: usize = 16;"),
+        "the range is not declared:\n{main}"
+    );
+    assert!(
+        main.contains("while x < BOUND") && main.contains("assert!(transposes(x, y));"),
+        "nothing is swept:\n{main}"
+    );
+    assert!(
+        main.contains("Not a proof for every number"),
+        "the artifact implies more than it checks:\n{main}"
+    );
+}
+
+#[test]
+fn the_same_claim_is_refused_by_a_route_that_cannot_sweep() {
+    let out = transcribe(
+        &sheet(transposes()),
+        &routes("transposes", &[Route::Numbers]),
+    );
+
+    assert!(out.examples.is_empty());
+    assert_eq!(
+        out.refused,
+        vec![("transposes".to_string(), Refusal::ValueQuantified)]
+    );
+    assert!(
+        out.cases.iter().any(|c| c.name == "transposes__unproved"),
+        "the general attempt should be kept and expected to fail"
     );
 }

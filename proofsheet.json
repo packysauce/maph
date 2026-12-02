@@ -30,6 +30,18 @@
    "goal": {"and": [{"var": "P"}, {"var": "Q"}]},
    "assumptions": []},
   {"type_params": [],
+   "statement": "∀ (x y : Nat), x + y = y + x",
+   "proof": {"lemma": "Nat.add_comm"},
+   "params":
+   [{"ty": {"nat": {"var": "x"}}, "name": "x"},
+    {"ty": {"nat": {"var": "y"}}, "name": "y"}],
+   "name": "transposes",
+   "goal":
+   {"same":
+    [{"add": [{"var": "x"}, {"var": "y"}]},
+     {"add": [{"var": "y"}, {"var": "x"}]}]},
+   "assumptions": []},
+  {"type_params": [],
    "statement": "4 + 4 = 8",
    "proof": "hole",
    "params": [],
