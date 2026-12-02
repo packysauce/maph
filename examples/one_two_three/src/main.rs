@@ -5,24 +5,36 @@
 
 #![allow(dead_code)]
 
+use proofcarry::claims::*;
+
 /// Route: the compiler's own arithmetic, at compile time.
 pub mod numbers {
     use proofcarry::claims::*;
 
-    /// The left side, as a node.
-    pub const LEFT: Node = Node::Sum(
-        &Node::Sum(&Node::Number(1), &Node::Number(2)),
-        &Node::Number(3),
-    );
+    /// The claim, as a type: declared once, never instantiated.
+    pub struct OneTwoThree;
 
-    /// The right side, as a node.
-    pub const RIGHT: Node = Node::Number(6);
+    impl Sheet for OneTwoThree {
+        /// The left side, as a node.
+        const LEFT: Node = Node::Sum(
+            &Node::Sum(&Node::Number(1), &Node::Number(2)),
+            &Node::Number(3),
+        );
+
+        /// The right side, as a node.
+        const RIGHT: Node = Node::Number(6);
+    }
 
     /// Both sides come to the same number.
-    pub const RECEIPT: SameNumber<{ LEFT.value() }, { RIGHT.value() }> = SameNumber::refl();
+    pub const RECEIPT: SameNumber<{ OneTwoThree::LEFT_VALUE }, { OneTwoThree::RIGHT_VALUE }> =
+        SameNumber::refl();
 }
 
 fn main() {
     println!("{}", "one_two_three — 1 + 2 + 3 = 6");
-    println!("  {:?} = {:?}", numbers::LEFT, numbers::RIGHT);
+    println!(
+        "  {:?} = {:?}",
+        numbers::OneTwoThree::LEFT,
+        numbers::OneTwoThree::RIGHT
+    );
 }

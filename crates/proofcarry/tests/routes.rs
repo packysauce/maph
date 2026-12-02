@@ -79,7 +79,7 @@ fn only_example(products: &Products) -> &Example {
 }
 
 #[test]
-fn a_number_claim_yields_a_node_you_could_recognise() {
+fn a_number_claim_yields_a_type_you_could_recognise() {
     let out = transcribe(
         &sheet(two_plus_two()),
         &routes("two_plus_two", &[Route::Numbers]),
@@ -87,17 +87,21 @@ fn a_number_claim_yields_a_node_you_could_recognise() {
     let main = &only_example(&out).main;
 
     assert!(
-        main.contains("pub const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));"),
-        "the claim did not survive as a node:\n{main}"
+        main.contains("pub struct TwoPlusTwo;"),
+        "the claim should be a type:\n{main}"
     );
     assert!(
-        main.contains("pub const RIGHT: Node = Node::Number(4);"),
-        "the claimed side is not a node either:\n{main}"
+        main.contains("const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));"),
+        "the left side did not survive as a node:\n{main}"
+    );
+    assert!(
+        main.contains("const RIGHT: Node = Node::Number(4);"),
+        "the right side is not a node either:\n{main}"
     );
 }
 
 #[test]
-fn the_receipt_compares_the_two_nodes_rather_than_restating_arithmetic() {
+fn the_receipt_is_derived_from_the_claim_rather_than_restating_it() {
     let out = transcribe(
         &sheet(two_plus_two()),
         &routes("two_plus_two", &[Route::Numbers]),
@@ -106,9 +110,9 @@ fn the_receipt_compares_the_two_nodes_rather_than_restating_arithmetic() {
 
     assert!(
         main.contains(
-            "pub const RECEIPT: SameNumber<{ LEFT.value() }, { RIGHT.value() }> = SameNumber::refl();"
+            "pub const RECEIPT: SameNumber<{ TwoPlusTwo::LEFT_VALUE }, { TwoPlusTwo::RIGHT_VALUE }>"
         ),
-        "the receipt should be about the nodes:\n{main}"
+        "the receipt should read the claim's derived values:\n{main}"
     );
 }
 

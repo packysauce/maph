@@ -71,12 +71,17 @@ fn write() -> Result<(), String> {
 /// Written form in, example crates out. No building.
 fn transcribe_examples() -> Result<(), String> {
     let products = products()?;
-    write_products(&products)?;
+    let changed = write_products(&products)?;
     print_refusals(&products);
     println!(
-        "transcribed: {} example crate(s), {} variant(s)",
+        "transcribed: {} example crate(s), {} variant(s){}",
         products.examples.len(),
-        products.cases.len()
+        products.cases.len(),
+        if changed {
+            ", rewritten"
+        } else {
+            ", already current"
+        }
     );
     Ok(())
 }
@@ -97,7 +102,7 @@ fn breakit_only() -> Result<(), String> {
 /// The whole path: transcribe, build the examples, then break them.
 fn check() -> Result<(), String> {
     let products = products()?;
-    write_products(&products)?;
+    let stale = write_products(&products)?;
     print_refusals(&products);
 
     let built = cargo(&["check", "--quiet", "--workspace"])?;
@@ -110,6 +115,13 @@ fn check() -> Result<(), String> {
 
     if !built {
         return Err("the example crates did not build".into());
+    }
+
+    if stale {
+        return Err(
+            "the generated tree was out of date and has been rewritten; review and commit it"
+                .into(),
+        );
     }
 
     let toothless = report.toothless();
@@ -181,7 +193,8 @@ fn routes() -> Result<BTreeMap<String, Vec<Route>>, String> {
     Ok(out)
 }
 
-fn write_products(products: &transcribe::Products) -> Result<(), String> {
+/// Returns whether anything on disk actually changed.
+fn write_products(products: &transcribe::Products) -> Result<bool, String> {
     let root = Path::new(EXAMPLES);
     std::fs::create_dir_all(root).map_err(|e| format!("{EXAMPLES}: {e}"))?;
 
@@ -206,13 +219,19 @@ fn write_products(products: &transcribe::Products) -> Result<(), String> {
         }
     }
 
+    let mut written: Vec<(std::path::PathBuf, Option<String>)> = Vec::new();
+
     for example in &products.examples {
         let dir = root.join(&example.name);
         std::fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))?;
-        std::fs::write(dir.join("Cargo.toml"), &example.manifest)
-            .map_err(|e| format!("{}: {e}", dir.display()))?;
-        std::fs::write(dir.join("src/main.rs"), &example.main)
-            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        for (path, body) in [
+            (dir.join("Cargo.toml"), &example.manifest),
+            (dir.join("src/main.rs"), &example.main),
+        ] {
+            let before = std::fs::read_to_string(&path).ok();
+            std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
+            written.push((path, before));
+        }
     }
 
     write_workspace(products)?;
@@ -241,7 +260,17 @@ fn write_products(products: &transcribe::Products) -> Result<(), String> {
         eprintln!("carry: could not format the generated examples");
     }
 
-    Ok(())
+    // Text cannot be produced while compiling, so the written tree is a step of its
+    // own — and it has to say when it was stale, rather than quietly catching up.
+    let mut changed = false;
+    for (path, before) in written {
+        let after = std::fs::read_to_string(&path).ok();
+        if before != after {
+            changed = true;
+        }
+    }
+
+    Ok(changed)
 }
 
 /// The example crates are workspace members, so the members list is part of what

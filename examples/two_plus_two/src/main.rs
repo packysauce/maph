@@ -5,21 +5,33 @@
 
 #![allow(dead_code)]
 
+use proofcarry::claims::*;
+
 /// Route: the compiler's own arithmetic, at compile time.
 pub mod numbers {
     use proofcarry::claims::*;
 
-    /// The left side, as a node.
-    pub const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));
+    /// The claim, as a type: declared once, never instantiated.
+    pub struct TwoPlusTwo;
 
-    /// The right side, as a node.
-    pub const RIGHT: Node = Node::Number(4);
+    impl Sheet for TwoPlusTwo {
+        /// The left side, as a node.
+        const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));
+
+        /// The right side, as a node.
+        const RIGHT: Node = Node::Number(4);
+    }
 
     /// Both sides come to the same number.
-    pub const RECEIPT: SameNumber<{ LEFT.value() }, { RIGHT.value() }> = SameNumber::refl();
+    pub const RECEIPT: SameNumber<{ TwoPlusTwo::LEFT_VALUE }, { TwoPlusTwo::RIGHT_VALUE }> =
+        SameNumber::refl();
 }
 
 fn main() {
     println!("{}", "two_plus_two — 2 + 2 = 4");
-    println!("  {:?} = {:?}", numbers::LEFT, numbers::RIGHT);
+    println!(
+        "  {:?} = {:?}",
+        numbers::TwoPlusTwo::LEFT,
+        numbers::TwoPlusTwo::RIGHT
+    );
 }

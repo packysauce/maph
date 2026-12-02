@@ -5,6 +5,8 @@
 
 #![allow(dead_code)]
 
+use proofcarry::claims::*;
+
 /// Route: the typechecker, as a value of a type.
 pub mod typing {
     use proofcarry::claims::*;

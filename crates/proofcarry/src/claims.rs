@@ -116,6 +116,25 @@ impl Node {
     }
 }
 
+/// A claim, as a type.
+///
+/// Never instantiated. That is what makes it a compile-time object, and it is the
+/// shape a derive would generate later.
+///
+/// **Declared** is what the claim says; **derived** is what follows from it, worked
+/// out in a const context. Nothing restates a number.
+pub trait Sheet {
+    /// Declared: the left side, as a node.
+    const LEFT: Node;
+    /// Declared: the right side, as a node.
+    const RIGHT: Node;
+
+    /// Derived: what the left side comes to.
+    const LEFT_VALUE: usize = Self::LEFT.value();
+    /// Derived: what the right side comes to.
+    const RIGHT_VALUE: usize = Self::RIGHT.value();
+}
+
 /// The claim that two numbers are the same number.
 ///
 /// The only maker is `refl`, and it exists for `SameNumber<N, N>` alone, so the
