@@ -365,8 +365,8 @@ fn print_refusals(products: &transcribe::Products) {
 
 fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
     println!(
-        "\n  {:<20} {:<16} {:<7} killed",
-        "example", "routes", "built"
+        "\n  {:<20} {:<16} {:<7} {:<8} fingerprint",
+        "example", "routes", "built", "killed"
     );
     for example in &products.examples {
         let routes = example
@@ -387,11 +387,14 @@ fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
             built &= report.control_ok_for(&owner);
         }
 
+        let killed_shown = format!("{killed}/{expected}");
         println!(
-            "  {:<20} {:<16} {:<7} {killed}/{expected}",
+            "  {:<20} {:<16} {:<7} {:<8} {:016x}",
             example.name,
             routes,
-            if built { "ok" } else { "BROKEN" }
+            if built { "ok" } else { "BROKEN" },
+            killed_shown,
+            example.fingerprint as u64
         );
     }
 

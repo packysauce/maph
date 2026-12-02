@@ -70,6 +70,8 @@ pub struct Case {
 #[derive(Debug, Clone)]
 pub struct Example {
     pub name: String,
+    /// What the claim says, hashed. Identity by content, not by name.
+    pub fingerprint: u128,
     pub manifest: String,
     pub main: String,
     pub routes: Vec<Route>,
@@ -248,10 +250,59 @@ fn example(claim: &Claim, carried: &[(Route, Rendered)]) -> Example {
 
     Example {
         name,
+        fingerprint: fingerprint(&canonical(&claim.goal)),
         manifest,
         main,
         routes: carried.iter().map(|(r, _)| *r).collect(),
     }
+}
+
+// --- identity -------------------------------------------------------------
+
+/// The claim as text, the same whichever route carries it. This is what gets
+/// hashed: a statement that changes shape changes its fingerprint, even if it keeps
+/// its name.
+fn canonical(shape: &Shape) -> String {
+    match shape {
+        Shape::Var(v) => format!("var({v})"),
+        Shape::Nat(n) => canonical_nat(n),
+        Shape::And(a, b) => format!("and({}, {})", canonical(a), canonical(b)),
+        Shape::Or(a, b) => format!("or({}, {})", canonical(a), canonical(b)),
+        Shape::Refutes(a) => format!("not({})", canonical(a)),
+        Shape::Same(l, r) => format!("same({}, {})", canonical_nat(l), canonical_nat(r)),
+    }
+}
+
+fn canonical_nat(n: &Nat) -> String {
+    match n {
+        Nat::Lit(k) => format!("lit({k})"),
+        Nat::Var(v) => format!("var({v})"),
+        Nat::Succ(x) => format!("succ({})", canonical_nat(x)),
+        Nat::Add(a, b) => format!("add({}, {})", canonical_nat(a), canonical_nat(b)),
+    }
+}
+
+/// FNV-1a over the canonical text. Not a security hash: this is identity, so that
+/// the same claim is the same claim across runs, and a changed claim says so.
+/// The width and the algorithm are the ones the record store already uses.
+fn fingerprint(text: &str) -> u128 {
+    const OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
+    const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+
+    let mut hash = OFFSET;
+    for byte in text.as_bytes() {
+        hash ^= *byte as u128;
+        hash = hash.wrapping_mul(PRIME);
+    }
+    hash
+}
+
+fn stamped(items: String, claim: &Claim) -> String {
+    let stamp = fingerprint(&canonical(&claim.goal));
+    format!(
+        "/// Identifies this claim by what it says, not by what it is called.\n\
+         pub const FINGERPRINT: u128 = 0x{stamp:032x};\n\n{items}"
+    )
 }
 
 // --- rendering ------------------------------------------------------------
@@ -295,7 +346,7 @@ fn render(claim: &Claim, route: Route, attempt: bool) -> Result<Rendered, Refusa
             );
 
             Ok(Rendered {
-                items,
+                items: stamped(items, claim),
                 goal,
                 callable: false,
             })
@@ -333,7 +384,7 @@ fn render(claim: &Claim, route: Route, attempt: bool) -> Result<Rendered, Refusa
             );
 
             Ok(Rendered {
-                items,
+                items: stamped(items, claim),
                 goal,
                 callable: claim.params.is_empty(),
             })
@@ -383,7 +434,7 @@ fn attempt_receipt(claim: &Claim, route: Route) -> Result<Rendered, Refusal> {
     );
 
     Ok(Rendered {
-        items,
+        items: stamped(items, claim),
         goal,
         callable: false,
     })

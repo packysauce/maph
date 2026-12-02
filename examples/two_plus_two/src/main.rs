@@ -11,6 +11,9 @@ use proofcarry::claims::*;
 pub mod numbers {
     use proofcarry::claims::*;
 
+    /// Identifies this claim by what it says, not by what it is called.
+    pub const FINGERPRINT: u128 = 0x635b4970b881a3a267d9daf8e2bb04da;
+
     /// The claim, as a type: declared once, never instantiated.
     pub struct TwoPlusTwo;
 

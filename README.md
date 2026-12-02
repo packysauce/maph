@@ -43,6 +43,11 @@ pub const RECEIPT: SameNumber<{ TwoPlusTwo::LEFT_VALUE }, { TwoPlusTwo::RIGHT_VA
 inspect. `LEFT_VALUE` and `RIGHT_VALUE` are derived by `Sheet`, worked out in a const
 context, so nothing restates a number. The receipt reads the derived values.
 
+Each receipt also carries a **fingerprint**: FNV-1a over the claim's canonical text,
+so a claim is identified by what it says rather than by what it is called. Rename it
+and the fingerprint holds; change the statement and it moves. That is the same idea
+the record store uses to tell a stale derivation from a current one.
+
 ```
 $ cargo run -p two_plus_two
 two_plus_two — 2 + 2 = 4

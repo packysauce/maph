@@ -222,3 +222,51 @@ fn a_receipt_only_applies_to_claims_and_not_to_data() {
     assert_eq!(misuse.expect, Expect::Fail);
     assert!(misuse.source.contains("and_symm::<u32, u32>"));
 }
+
+#[test]
+fn a_claim_is_identified_by_what_it_says_not_by_its_name() {
+    let same = transcribe(
+        &sheet(two_plus_two()),
+        &routes("two_plus_two", &[Route::Numbers]),
+    );
+    let again = transcribe(
+        &sheet(two_plus_two()),
+        &routes("two_plus_two", &[Route::Numbers]),
+    );
+
+    let mut changed = two_plus_two();
+    changed.statement = "2 + 2 = 5".into();
+    changed.goal = Shape::Same(add(lit(2), lit(2)), lit(5));
+    let different = transcribe(&sheet(changed), &routes("two_plus_two", &[Route::Numbers]));
+
+    assert_eq!(
+        only_example(&same).fingerprint,
+        only_example(&again).fingerprint,
+        "the same claim must fingerprint the same way across runs"
+    );
+    assert_ne!(
+        only_example(&same).fingerprint,
+        only_example(&different).fingerprint,
+        "a claim that changed shape kept its old identity"
+    );
+}
+
+#[test]
+fn the_fingerprint_travels_with_the_receipt() {
+    let out = transcribe(
+        &sheet(two_plus_two()),
+        &routes("two_plus_two", &[Route::Numbers]),
+    );
+    let stamp = format!("0x{:032x}", only_example(&out).fingerprint);
+
+    assert!(
+        only_example(&out)
+            .main
+            .contains("pub const FINGERPRINT: u128 = "),
+        "the artifact does not say which claim it proves"
+    );
+    assert!(
+        only_example(&out).main.contains(&stamp),
+        "the stamp in the artifact is not the claim's fingerprint"
+    );
+}

@@ -11,6 +11,9 @@ use proofcarry::claims::*;
 pub mod typing {
     use proofcarry::claims::*;
 
+    /// Identifies this claim by what it says, not by what it is called.
+    pub const FINGERPRINT: u128 = 0xa2b4eb655dc04b382608321e599c20ee;
+
     pub const fn and_symm<P, Q>(h: And<Q, P>) -> And<P, Q>
     where
         P: Claim,
