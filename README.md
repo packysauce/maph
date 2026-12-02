@@ -16,7 +16,10 @@ Two routes, because rustc already contains more than one checker:
 | `makers` | trait search, numbers built out of `Succ` | one solver step per unit |
 | `count` | compile-time running, numbers carried in the type | one evaluation |
 
-Same claim, different checkers. They must agree.
+Same claim, different checkers. They must agree. Both routes read as
+arithmetic — the makers route as `Sum<Two, Two>`, the count route as
+`Count<{ 2 + 2 }>` — and the semantics behind each is inspectable: `Sum` is sugar
+for a projection, and `CanAdd`'s two impls are the whole definition of addition.
 
 ## The rule that makes it worth anything
 

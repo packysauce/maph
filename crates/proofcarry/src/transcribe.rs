@@ -278,7 +278,7 @@ fn render(claim: &Claim, route: Route, attempt: bool) -> Result<String, Refusal>
     if attempt {
         // The unproved attempt needs the solver bounds it would have needed.
         for (a, b) in sum_bounds(&claim.goal) {
-            bounds.push(format!("{a}: Sum<{b}>"));
+            bounds.push(format!("{a}: CanAdd<{b}>"));
         }
     }
 
@@ -393,7 +393,7 @@ fn nat_makers(n: &Nat) -> String {
         Nat::Lit(k) => numeral(*k),
         Nat::Var(v) => camel(v),
         Nat::Succ(x) => format!("Succ<{}>", nat_makers(x)),
-        Nat::Add(a, b) => format!("<{} as Sum<{}>>::Out", nat_makers(a), nat_makers(b)),
+        Nat::Add(a, b) => format!("Sum<{}, {}>", nat_makers(a), nat_makers(b)),
     }
 }
 

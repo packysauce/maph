@@ -14,7 +14,7 @@ A receipt would have to be generic over a value, and there is no way to write th
 as a Rust type. The attempt is still generated and still expected to fail, so the
 day it starts building will be noticed rather than assumed.
 
-Tried: `Sum<B>` bounds on type parameters — the two sides stay distinct
+Tried: `CanAdd<B>` bounds on type parameters — the two sides stay distinct
 projections, so the compiler cannot unify them.
 
 Next ideas: const generics with a bound on the index; unroll a small range and
@@ -39,6 +39,15 @@ a `P` — which also matches how `Implies` will need to work for iff.
 
 The transcriber knows `And.intro`, `And.left`, `And.right`, `Or.inl`, `Or.inr`, and
 reflexivity. Any other maker is refused by name rather than approximated.
+
+## Known warts
+
+Type aliases are transparent, so a diagnostic prints `Succ<Succ<Zero>>` where the
+source said `Two`. The message itself is right — "cannot add `Count<4>` to
+`Succ<Succ<Zero>>`" — but the numeral has been spelled out.
+
+Making the numerals real types rather than aliases would fix the wording and cost
+the step-by-step semantics, which is the thing worth keeping.
 
 ## Not attempted yet
 

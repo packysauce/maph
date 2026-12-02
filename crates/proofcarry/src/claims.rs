@@ -50,6 +50,11 @@ mod sealed {
 /// Without this, a receipt for `P ∧ Q → Q ∧ P` would also accept `u32` and
 /// `String` as the "claims" — true of the swap, but not what was proved. The
 /// seal is private, so only the claim types below can ever implement it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is data, not a claim",
+    label = "a receipt only applies to claims",
+    note = "a claim is `False`, `True`, `And<P, Q>`, `Or<P, Q>` or `Same<A, B>`"
+)]
 pub trait Claim: sealed::Sealed {}
 
 impl sealed::Sealed for False {}
@@ -82,9 +87,10 @@ pub trait Refutes<P> {
 
 // --- numbers, as makers ---------------------------------------------------
 //
-// Adding is one step at a time and the trait solver picks the steps. That costs
-// one solver step per unit of the number, which is the point: it is a route, not
-// a representation.
+// Adding is two cases and the solver picks between them. Those two impls are the
+// entire semantics of summing: nothing hidden, nothing to trust. That costs one
+// solver step per unit of the number, which is the point — it is a route, not a
+// representation.
 
 /// No units.
 pub struct Zero;
@@ -98,21 +104,34 @@ pub type Three = Succ<Two>;
 pub type Four = Succ<Three>;
 pub type Five = Succ<Four>;
 
-/// Adding, one step at a time.
-pub trait Sum<Rhs> {
+/// One number can be added to another.
+#[diagnostic::on_unimplemented(
+    message = "cannot add `{Rhs}` to `{Self}`",
+    label = "this sum is not defined",
+    note = "addition is defined one step at a time, by `CanAdd<Zero>` and `CanAdd<Succ<R>>`"
+)]
+pub trait CanAdd<Rhs> {
     type Out;
 }
 
-impl<L> Sum<Zero> for L {
+/// Base case: adding nothing changes nothing.
+impl<L> CanAdd<Zero> for L {
     type Out = L;
 }
 
-impl<L, R> Sum<Succ<R>> for L
+/// Step case: one more on the right, one more in the answer.
+impl<L, R> CanAdd<Succ<R>> for L
 where
-    L: Sum<R>,
+    L: CanAdd<R>,
 {
-    type Out = Succ<<L as Sum<R>>::Out>;
+    type Out = Succ<<L as CanAdd<R>>::Out>;
 }
+
+/// The sum of two numbers.
+///
+/// Sugar over the projection, so a claim can say `Sum<Two, Two>` instead of
+/// `<Two as CanAdd<Two>>::Out`. The two impls above are what it means.
+pub type Sum<L, R> = <L as CanAdd<R>>::Out;
 
 // --- numbers, as counts ---------------------------------------------------
 //

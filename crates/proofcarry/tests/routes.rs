@@ -68,7 +68,7 @@ fn the_makers_route_uses_named_numerals() {
     let main = &only_example(&out).main;
 
     assert!(
-        main.contains("Same<<Two as Sum<Two>>::Out, Four>"),
+        main.contains("Same<Sum<Two, Two>, Four>"),
         "expected named numerals:\n{main}"
     );
 }

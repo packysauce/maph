@@ -9,7 +9,7 @@
 pub mod makers {
     use proofcarry::claims::*;
 
-    pub const RECEIPT: Same<<Two as Sum<Two>>::Out, Four> = Same::refl();
+    pub const RECEIPT: Same<Sum<Two, Two>, Four> = Same::refl();
 }
 
 /// Route: compile-time running, with numbers carried in the type.
