@@ -176,3 +176,51 @@ fn a_claim_with_no_route_is_refused_by_name() {
     assert_eq!(out.refused.len(), 1);
     assert!(matches!(out.refused[0].1, Refusal::RouteUnsupported(_)));
 }
+
+#[test]
+fn a_receipt_only_applies_to_claims_and_not_to_data() {
+    let claim = Claim {
+        name: "and_symm".into(),
+        statement: "∀ {P Q : Prop}, Q ∧ P → P ∧ Q".into(),
+        type_params: vec!["P".into(), "Q".into()],
+        params: vec![Param {
+            name: "h".into(),
+            ty: Shape::And(
+                Box::new(Shape::Var("Q".into())),
+                Box::new(Shape::Var("P".into())),
+            ),
+        }],
+        goal: Shape::And(
+            Box::new(Shape::Var("P".into())),
+            Box::new(Shape::Var("Q".into())),
+        ),
+        proof: Proof::Maker {
+            name: "And.intro".into(),
+            parts: vec![
+                Proof::Take {
+                    part: "right".into(),
+                    of: Box::new(Proof::Var("h".into())),
+                },
+                Proof::Take {
+                    part: "left".into(),
+                    of: Box::new(Proof::Var("h".into())),
+                },
+            ],
+        },
+        assumptions: vec![],
+    };
+
+    let out = transcribe(&sheet(claim), &routes("and_symm", &[Route::Typing]));
+    let main = &only_example(&out).main;
+
+    assert!(main.contains("P: Claim,"), "no bound on P:\n{main}");
+    assert!(main.contains("Q: Claim,"), "no bound on Q:\n{main}");
+
+    let misuse = out
+        .cases
+        .iter()
+        .find(|c| c.name.ends_with("__not_a_claim"))
+        .expect("instantiating at data types must be a broken variant");
+    assert_eq!(misuse.expect, Expect::Fail);
+    assert!(misuse.source.contains("and_symm::<u32, u32>"));
+}

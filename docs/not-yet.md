@@ -26,6 +26,15 @@ the whole claim from it.
 A `sorry` appears as an assumption named `sorryAx`. The claim is refused and the
 assumption is recorded, so it cannot quietly become a receipt.
 
+### Negation
+
+A proof of `¬P` needs to be a *type*, and the core currently spells it as a trait
+(`Refutes<P>`), so there is nothing to render. The transcriber refuses it by name
+rather than emitting a trait where a type belongs.
+
+Next idea: make negation a type — `Refutes<P>` as a claim whose only maker takes
+a `P` — which also matches how `Implies` will need to work for iff.
+
 ### Anything without a maker rule
 
 The transcriber knows `And.intro`, `And.left`, `And.right`, `Or.inl`, `Or.inr`, and

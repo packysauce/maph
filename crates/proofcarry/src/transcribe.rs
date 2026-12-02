@@ -156,6 +156,23 @@ pub fn transcribe(sheet: &Sheet, routes: &BTreeMap<String, Vec<Route>>) -> Produ
                         }
                     }
 
+                    if !claim.type_params.is_empty() {
+                        let mut source = case_source(&items);
+                        let data_types = vec!["u32"; claim.type_params.len()].join(", ");
+                        let _ = write!(
+                            source,
+                            "\n/// Not what was proved: these are data, not claims.\n\
+                             fn misuse() {{\n    let _ = {}::<{data_types}>;\n}}\n",
+                            claim.name
+                        );
+                        out.cases.push(Case {
+                            name: format!("{owner}__not_a_claim"),
+                            owner: owner.clone(),
+                            source,
+                            expect: Expect::Fail,
+                        });
+                    }
+
                     out.ledger.push((owner, claim.assumptions.clone()));
                     carried.push((route, items));
                 }
@@ -250,21 +267,29 @@ fn render(claim: &Claim, route: Route, attempt: bool) -> Result<String, Refusal>
         args.push(format!("{}: {}", p.name, shape(&p.ty, route, attempt)?));
     }
 
-    // The attempt needs the solver bounds it would have needed for real.
-    let bounds = if attempt {
-        sum_bounds(&claim.goal)
-    } else {
-        Vec::new()
-    };
+    // Every claim is about claims, never about data: `P` and `Q` come from
+    // `P Q : Prop` on the Lean side, so the receipt refuses to be instantiated at
+    // anything that is not a claim.
+    let mut bounds: Vec<String> = claim
+        .type_params
+        .iter()
+        .map(|v| format!("{}: Claim", camel(v)))
+        .collect();
+    if attempt {
+        // The unproved attempt needs the solver bounds it would have needed.
+        for (a, b) in sum_bounds(&claim.goal) {
+            bounds.push(format!("{a}: Sum<{b}>"));
+        }
+    }
+
     let where_tail = if bounds.is_empty() {
         String::new()
     } else {
-        let joined = bounds
-            .iter()
-            .map(|(a, b)| format!("{a}: Sum<{b}>"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        format!("\nwhere {joined}")
+        let mut clause = String::from("\nwhere\n");
+        for bound in &bounds {
+            let _ = writeln!(clause, "    {bound},");
+        }
+        clause
     };
 
     let bare = if generics.is_empty() {
@@ -323,7 +348,10 @@ fn shape(s: &Shape, route: Route, attempt: bool) -> Result<String, Refusal> {
             shape(a, route, attempt)?,
             shape(b, route, attempt)?
         )),
-        Shape::Refutes(a) => Ok(format!("Refutes<{}>", shape(a, route, attempt)?)),
+        Shape::Refutes(_) => Err(Refusal::RouteUnsupported(
+            "negation has no receipt shape yet; a proof of \u{00ac}P needs a type, not a trait"
+                .into(),
+        )),
     }
 }
 

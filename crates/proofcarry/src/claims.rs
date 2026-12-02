@@ -41,6 +41,32 @@ impl<T> Same<T, T> {
     }
 }
 
+mod sealed {
+    pub trait Sealed {}
+}
+
+/// A type that means a claim, not data.
+///
+/// Without this, a receipt for `P ∧ Q → Q ∧ P` would also accept `u32` and
+/// `String` as the "claims" — true of the swap, but not what was proved. The
+/// seal is private, so only the claim types below can ever implement it.
+pub trait Claim: sealed::Sealed {}
+
+impl sealed::Sealed for False {}
+impl Claim for False {}
+
+impl sealed::Sealed for True {}
+impl Claim for True {}
+
+impl<P: Claim, Q: Claim> sealed::Sealed for And<P, Q> {}
+impl<P: Claim, Q: Claim> Claim for And<P, Q> {}
+
+impl<P: Claim, Q: Claim> sealed::Sealed for Or<P, Q> {}
+impl<P: Claim, Q: Claim> Claim for Or<P, Q> {}
+
+impl<A, B> sealed::Sealed for Same<A, B> {}
+impl<A, B> Claim for Same<A, B> {}
+
 /// A proof that `P` gives `Q`.
 ///
 /// This cannot be a plain function type: a closure would hide whether it ever
