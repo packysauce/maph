@@ -10,6 +10,9 @@ nothing is ever guessed.
 
     add_comm : ∀ (a b : Nat), a + b = b + a
 
+(Not a starter claim — `sources/Starter.lean` keeps one honest hole instead,
+`four_plus_four`. This is the boundary it stands for.)
+
 A receipt would have to be generic over a value, and there is no way to write that
 as a Rust type. The attempt is still generated and still expected to fail, so the
 day it starts building will be noticed rather than assumed.
@@ -30,6 +33,8 @@ Next ideas: unroll a small range and record the range in the claim; carry the st
 case as its own receipt and assemble the whole claim from it.
 
 ### Proofs with holes
+
+    four_plus_four : 4 + 4 = 8 := by sorry
 
 A `sorry` appears as an assumption named `sorryAx`. The claim is refused and the
 assumption is recorded, so it cannot quietly become a receipt.

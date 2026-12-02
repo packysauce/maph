@@ -237,6 +237,12 @@ fn example(claim: &Claim, carried: &[(Route, Rendered)]) -> Example {
     let message = format!("{name} — {}", claim.statement.replace('\n', " "));
     let _ = writeln!(main, "fn main() {{");
     let _ = writeln!(main, "    println!(\"{{}}\", \"{}\");", rust_str(&message));
+    if carried.iter().any(|(route, _)| *route == Route::Numbers) {
+        let _ = writeln!(
+            main,
+            "    println!(\"  {{:?}} = {{:?}}\", numbers::LEFT, numbers::RIGHT);"
+        );
+    }
     let _ = writeln!(main, "}}");
 
     Example {
@@ -249,33 +255,96 @@ fn example(claim: &Claim, carried: &[(Route, Rendered)]) -> Example {
 
 // --- rendering ------------------------------------------------------------
 
-/// The receipt, as a `const fn` with no wrapper. The wrapper differs by container
-/// — an example crate module or a break-it test — so it is not the receipt's
-/// business.
+/// The receipt, with no wrapper. The wrapper differs by container — an example
+/// crate module or a break-it test — so it is not the receipt's business.
 fn render(claim: &Claim, route: Route, attempt: bool) -> Result<Rendered, Refusal> {
+    if attempt {
+        return attempt_receipt(claim, route);
+    }
+
+    match route {
+        Route::Numbers => {
+            let Shape::Same(left, right) = &claim.goal else {
+                return Err(Refusal::RouteUnsupported(
+                    "a `numbers` claim must be about numbers".into(),
+                ));
+            };
+            let goal = shape(&claim.goal, route)?;
+            let items = format!(
+                "/// The left side, as a node.\n\
+                 pub const LEFT: Node = {};\n\n\
+                 /// The right side, as a node.\n\
+                 pub const RIGHT: Node = {};\n\n\
+                 /// Both sides come to the same number.\n\
+                 pub const RECEIPT: SameNumber<{{ LEFT.value() }}, {{ RIGHT.value() }}> = SameNumber::refl();\n",
+                node(left)?,
+                node(right)?,
+            );
+            Ok(Rendered {
+                items,
+                goal,
+                callable: false,
+            })
+        }
+        Route::Typing => {
+            let goal = shape(&claim.goal, route)?;
+
+            let generics: Vec<String> = claim.type_params.iter().map(|v| camel(v)).collect();
+            let mut args = Vec::new();
+            for p in &claim.params {
+                args.push(format!("{}: {}", p.name, shape(&p.ty, route)?));
+            }
+
+            let bare = if generics.is_empty() {
+                String::new()
+            } else {
+                format!("<{}>", generics.join(", "))
+            };
+
+            let where_tail = if claim.type_params.is_empty() {
+                String::new()
+            } else {
+                let mut clause = String::from("\nwhere\n");
+                for v in &claim.type_params {
+                    let _ = writeln!(clause, "    {}: Claim,", camel(v));
+                }
+                clause
+            };
+
+            let body = proof(&claim.proof)?;
+            let items = format!(
+                "pub const fn {}{bare}({}) -> {goal}{where_tail} {{\n    {body}\n}}\n",
+                claim.name,
+                args.join(", "),
+            );
+
+            Ok(Rendered {
+                items,
+                goal,
+                callable: claim.params.is_empty(),
+            })
+        }
+    }
+}
+
+/// What the transcriber would have reached for if the claim were finished: a
+/// receipt as general as the claim, which is exactly where the compiler runs out
+/// of road.
+fn attempt_receipt(claim: &Claim, route: Route) -> Result<Rendered, Refusal> {
     let goal = shape(&claim.goal, route)?;
 
     let mut generics: Vec<String> = claim.type_params.iter().map(|v| camel(v)).collect();
+    for p in &claim.params {
+        if matches!(p.ty, Shape::Nat(_)) {
+            generics.push(format!("const {}: usize", camel(&p.name)));
+        }
+    }
+
     let mut bounds: Vec<String> = claim
         .type_params
         .iter()
         .map(|v| format!("{}: Claim", camel(v)))
         .collect();
-    let mut args: Vec<String> = Vec::new();
-
-    if attempt {
-        // A claim about every number is expressible as const parameters, which is
-        // precisely where the compiler runs out of road.
-        for p in &claim.params {
-            if matches!(p.ty, Shape::Nat(_)) {
-                generics.push(format!("const {}: usize", camel(&p.name)));
-            }
-        }
-    } else {
-        for p in &claim.params {
-            args.push(format!("{}: {}", p.name, shape(&p.ty, route)?));
-        }
-    }
 
     let bare = if generics.is_empty() {
         String::new()
@@ -294,24 +363,15 @@ fn render(claim: &Claim, route: Route, attempt: bool) -> Result<Rendered, Refusa
         clause
     };
 
-    let body = if attempt {
-        // What the transcriber would have reached for, and what the compiler
-        // refuses: reflexivity where the two sides are not known to agree.
-        "SameNumber::refl()".to_string()
-    } else {
-        proof(&claim.proof)?
-    };
-
     let items = format!(
-        "pub const fn {}{bare}({}) -> {goal}{where_tail} {{\n    {body}\n}}\n",
+        "pub const fn {}{bare}() -> {goal}{where_tail} {{\n    SameNumber::refl()\n}}\n",
         claim.name,
-        args.join(", "),
     );
 
     Ok(Rendered {
         items,
         goal,
-        callable: claim.params.is_empty() && !attempt,
+        callable: false,
     })
 }
 
@@ -406,6 +466,18 @@ fn number_expr(n: &Nat) -> String {
         Nat::Var(v) => camel(v),
         Nat::Succ(x) => format!("{} + 1", number_expr(x)),
         Nat::Add(a, b) => format!("{} + {}", number_expr(a), number_expr(b)),
+    }
+}
+
+/// A number, as a tree of sums.
+fn node(n: &Nat) -> Result<String, Refusal> {
+    match n {
+        Nat::Lit(k) => Ok(format!("Node::Number({k})")),
+        Nat::Succ(x) => Ok(format!("Node::Sum(&{}, &Node::Number(1))", node(x)?)),
+        Nat::Add(a, b) => Ok(format!("Node::Sum(&{}, &{})", node(a)?, node(b)?)),
+        Nat::Var(_) => Err(Refusal::RouteUnsupported(
+            "a node cannot be built from a name that is not a number yet".into(),
+        )),
     }
 }
 

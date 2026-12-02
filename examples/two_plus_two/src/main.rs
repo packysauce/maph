@@ -9,14 +9,17 @@
 pub mod numbers {
     use proofcarry::claims::*;
 
-    pub const fn two_plus_two() -> SameNumber<{ 2 + 2 }, 4> {
-        SameNumber::refl()
-    }
+    /// The left side, as a node.
+    pub const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));
 
-    /// The receipt, evaluated while compiling.
-    pub const RECEIPT: SameNumber<{ 2 + 2 }, 4> = two_plus_two();
+    /// The right side, as a node.
+    pub const RIGHT: Node = Node::Number(4);
+
+    /// Both sides come to the same number.
+    pub const RECEIPT: SameNumber<{ LEFT.value() }, { RIGHT.value() }> = SameNumber::refl();
 }
 
 fn main() {
     println!("{}", "two_plus_two — 2 + 2 = 4");
+    println!("  {:?} = {:?}", numbers::LEFT, numbers::RIGHT);
 }

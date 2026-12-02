@@ -3,6 +3,7 @@
 members = [
     "crates/proofcarry",
     "examples/two_plus_two",
+    "examples/one_two_three",
     "examples/and_symm",
 ]
 resolver = "3"

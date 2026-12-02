@@ -9,14 +9,17 @@ holding the proof.
 
 namespace Claim
 
-/-- The dumb one: both sides already compute to the same number. -/
+/-- The smallest thing there is. -/
 theorem two_plus_two : 2 + 2 = 4 := rfl
+
+/-- Not flat: the node is a sum of a sum. -/
+theorem one_two_three : (1 + 2) + 3 = 6 := rfl
 
 /-- Swapping the two halves of a pair. -/
 theorem and_symm {P Q : Prop} (h : Q ∧ P) : P ∧ Q := ⟨h.2, h.1⟩
 
-/-- The one that is not finished: the climb from zero has not been written. -/
-theorem add_comm (a b : Nat) : a + b = b + a := by
+/-- Not finished, so nothing is carried for it. -/
+theorem four_plus_four : 4 + 4 = 8 := by
   sorry
 
 end Claim

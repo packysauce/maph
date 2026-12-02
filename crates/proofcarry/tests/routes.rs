@@ -79,7 +79,7 @@ fn only_example(products: &Products) -> &Example {
 }
 
 #[test]
-fn a_number_claim_is_answered_by_the_compilers_own_arithmetic() {
+fn a_number_claim_yields_a_node_you_could_recognise() {
     let out = transcribe(
         &sheet(two_plus_two()),
         &routes("two_plus_two", &[Route::Numbers]),
@@ -87,13 +87,17 @@ fn a_number_claim_is_answered_by_the_compilers_own_arithmetic() {
     let main = &only_example(&out).main;
 
     assert!(
-        main.contains("pub const fn two_plus_two() -> SameNumber<{ 2 + 2 }, 4>"),
-        "the sum should be left to the compiler:\n{main}"
+        main.contains("pub const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));"),
+        "the claim did not survive as a node:\n{main}"
+    );
+    assert!(
+        main.contains("pub const RIGHT: Node = Node::Number(4);"),
+        "the claimed side is not a node either:\n{main}"
     );
 }
 
 #[test]
-fn the_receipt_is_callable_while_compiling() {
+fn the_receipt_compares_the_two_nodes_rather_than_restating_arithmetic() {
     let out = transcribe(
         &sheet(two_plus_two()),
         &routes("two_plus_two", &[Route::Numbers]),
@@ -101,8 +105,10 @@ fn the_receipt_is_callable_while_compiling() {
     let main = &only_example(&out).main;
 
     assert!(
-        main.contains("pub const RECEIPT: SameNumber<{ 2 + 2 }, 4> = two_plus_two();"),
-        "nothing calls the receipt in a constant:\n{main}"
+        main.contains(
+            "pub const RECEIPT: SameNumber<{ LEFT.value() }, { RIGHT.value() }> = SameNumber::refl();"
+        ),
+        "the receipt should be about the nodes:\n{main}"
     );
 }
 

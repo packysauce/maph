@@ -8,6 +8,15 @@
    "name": "two_plus_two",
    "goal": {"same": [{"add": [{"lit": 2}, {"lit": 2}]}, {"lit": 4}]},
    "assumptions": []},
+  {"type_params": [],
+   "statement": "1 + 2 + 3 = 6",
+   "proof": "refl",
+   "params": [],
+   "name": "one_two_three",
+   "goal":
+   {"same":
+    [{"add": [{"add": [{"lit": 1}, {"lit": 2}]}, {"lit": 3}]}, {"lit": 6}]},
+   "assumptions": []},
   {"type_params": ["P", "Q"],
    "statement": "∀ {P Q : Prop}, Q ∧ P → P ∧ Q",
    "proof":
@@ -21,14 +30,9 @@
    "goal": {"and": [{"var": "P"}, {"var": "Q"}]},
    "assumptions": []},
   {"type_params": [],
-   "statement": "∀ (a b : Nat), a + b = b + a",
+   "statement": "4 + 4 = 8",
    "proof": "hole",
-   "params":
-   [{"ty": {"nat": {"var": "a"}}, "name": "a"},
-    {"ty": {"nat": {"var": "b"}}, "name": "b"}],
-   "name": "add_comm",
-   "goal":
-   {"same":
-    [{"add": [{"var": "a"}, {"var": "b"}]},
-     {"add": [{"var": "b"}, {"var": "a"}]}]},
+   "params": [],
+   "name": "four_plus_four",
+   "goal": {"same": [{"add": [{"lit": 4}, {"lit": 4}]}, {"lit": 8}]},
    "assumptions": ["sorryAx"]}]}

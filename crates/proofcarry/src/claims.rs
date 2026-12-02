@@ -95,6 +95,27 @@ pub trait Refutes<P> {
 // Overflow is not a special case. Const evaluation treats it as an error, so a
 // sum that would wrap fails to compile rather than quietly being wrong.
 
+/// A piece of arithmetic, as something you can look at.
+///
+/// This is the point of the sheet surviving into the artifact: a claim about
+/// numbers becomes a tree of sums rather than an opaque compiler expression, so
+/// you can print it, match on it, and see what was actually claimed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Node {
+    Number(usize),
+    Sum(&'static Node, &'static Node),
+}
+
+impl Node {
+    /// What this node comes to. Overflow is an error here, not a wrap.
+    pub const fn value(&self) -> usize {
+        match self {
+            Node::Number(n) => *n,
+            Node::Sum(left, right) => left.value() + right.value(),
+        }
+    }
+}
+
 /// The claim that two numbers are the same number.
 ///
 /// The only maker is `refl`, and it exists for `SameNumber<N, N>` alone, so the

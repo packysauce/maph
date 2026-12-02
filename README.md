@@ -17,21 +17,43 @@ Two routes, because rustc already contains more than one checker:
 
 **Numbers are Rust's numbers.** There is no tower of successors here and no
 attempt to re-derive arithmetic: `usize` is the ground, just as Lean stands on its
-own arithmetic. What gets checked is whether Rust's compile-time evaluator agrees
-with the claim, and a sum that would overflow is an error rather than a quiet wrap.
+own arithmetic.
 
-Every receipt is a `const fn`, so it can be used while compiling:
+A claim about numbers survives as a **node** — a tree of sums you can print, match
+on, and inspect — and the receipt is the compiler evaluating both sides:
 
 ```rust
-pub const fn two_plus_two() -> SameNumber<{ 2 + 2 }, 4> {
-    SameNumber::refl()
-}
+/// The left side, as a node.
+pub const LEFT: Node = Node::Sum(&Node::Number(2), &Node::Number(2));
 
-pub const RECEIPT: SameNumber<{ 2 + 2 }, 4> = two_plus_two();
+/// The right side, as a node.
+pub const RIGHT: Node = Node::Number(4);
+
+/// Both sides come to the same number.
+pub const RECEIPT: SameNumber<{ LEFT.value() }, { RIGHT.value() }> = SameNumber::refl();
 ```
 
-The claim is provable exactly when `SameNumber`'s two numbers turn out to be one
-number. A wrong claim says so plainly: `expected 5, found 4`.
+```
+$ cargo run -p two_plus_two
+two_plus_two — 2 + 2 = 4
+  Sum(Number(2), Number(2)) = Number(4)
+```
+
+Nesting is preserved rather than flattened, which the printed statement often is
+not: `1 + 2 + 3 = 6` yields `Sum(Sum(Number(1), Number(2)), Number(3))`.
+
+The claim is provable exactly when the two nodes come to one number. A wrong claim
+says so plainly: `expected 6, found 3`. Overflow is not a special case — const
+evaluation treats it as an error, so a sum that would wrap fails to compile.
+
+Structural claims are `const fn` receipts instead, since there is no node:
+
+```rust
+pub const fn and_symm<P, Q>(h: And<Q, P>) -> And<P, Q>
+where
+    P: Claim,
+    Q: Claim,
+```
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call
