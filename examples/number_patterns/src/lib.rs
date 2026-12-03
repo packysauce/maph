@@ -17,8 +17,8 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{
-    Below, BitLength, DivMod, Gcd, Minus, Next, NonZero, Odd, Plus, Power, SameAs, Shape, Times,
-    Twice, TwicePlusOne, Zero, gcd, number,
+    AtMost, Below, BitLength, DivMod, Gcd, Minus, Next, NonZero, Odd, Plus, Power, SameAs, Shape,
+    Times, Twice, TwicePlusOne, Zero, gcd, number,
 };
 use proofcarry::typed::{ProofView, Tree};
 
@@ -348,6 +348,42 @@ where
 {
 }
 
+/// `(X, Y)` lies inside the cone `y ≤ k·x`.
+///
+/// This is the discrete shape of a growth bound: the admissible region is the
+/// wedge between the axis and a ray of slope `k`.
+///
+/// ```
+/// use number_patterns::assert_inside_cone;
+/// use proofcarry::binary::number;
+///
+/// assert_inside_cone::<number!(3), number!(2), number!(1)>();
+/// ```
+///
+/// `(3, 4)` is outside the cone of slope one:
+///
+/// ```compile_fail
+/// use number_patterns::assert_inside_cone;
+/// use proofcarry::binary::number;
+///
+/// assert_inside_cone::<number!(3), number!(4), number!(1)>();
+/// ```
+pub trait InsideCone<K> {}
+
+impl<X, Y, K> InsideCone<K> for (X, Y)
+where
+    K: Times<X>,
+    Y: AtMost<<K as Times<X>>::Output>,
+{
+}
+
+/// Ask whether a point lies inside a cone.
+pub fn assert_inside_cone<X, Y, K>()
+where
+    (X, Y): InsideCone<K>,
+{
+}
+
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
 /// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
@@ -472,6 +508,13 @@ mod tests {
             fits_under_next_power::<number!(65535)>(),
             "below the next power of two"
         );
+    }
+
+    #[test]
+    fn cones_admit_and_refuse() {
+        assert_inside_cone::<number!(3), number!(2), number!(1)>();
+        assert_inside_cone::<number!(5), number!(5), number!(1)>();
+        assert_inside_cone::<number!(4), number!(8), number!(2)>();
     }
 
     #[test]

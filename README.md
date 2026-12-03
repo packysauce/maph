@@ -134,7 +134,8 @@ multiplications. The all-ones polynomial is cheaper still: `DensePolyAt` compute
 `1 + x + … + x^32` as `(x^33 − 1)/(x − 1)` — one power, one subtraction, one
 division — and checks the remainder is zero. Circles work the same way:
 `OnCircle<R>` is `x² + y² = r²`, so the Pythagorean points (3,4,5), (5,12,13),
-(8,15,17), and (7,24,25) all check. Coprimality is a receipt: `gcd` computes the
+(8,15,17), and (7,24,25) all check. A cone is a predicate too: `InsideCone<K>` is
+`y ≤ k·x`, the discrete shape of a growth bound. Coprimality is a receipt: `gcd` computes the
 greatest shared divisor, and `SharedDivisor<{ … }>` is a type that only exists
 when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. Subtraction
 is a statement: `Minus` keeps results canonical (`2 − 2` is `Zero`, never
