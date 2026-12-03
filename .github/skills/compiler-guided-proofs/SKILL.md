@@ -15,8 +15,10 @@ trait, and once that existed it exposed a latent bug in `Times`.
 
 ## The loop
 
-1. ✍️ Write the claim as the user would write it. Do not stub the vocabulary.
-2. 🧨 Compile. Read the errors as an ordered work list.
+1. ✍️ Write the claim as the user would write it. Do not stub the vocabulary —
+   expect it **not** to compile.
+2. 🧨 Compile. Read the errors as an ordered work list; they are the spec's
+   shopping list.
 3. 🧱 Implement only what the errors name.
 4. 🔁 Recompile until the claim passes unchanged.
 5. 🔬 Audit **value and shape** for every operation the claim used.
@@ -88,6 +90,27 @@ What that trust owes in return:
   arithmetic.
 
 A green build is evidence, not proof of intent. Ask what the test would have caught.
+
+### Deliberate non-compilation
+
+Faith also means knowingly writing code that will not compile and reading the error
+as guidance. There are two forms, and they must not be confused:
+
+- 🔍 **The probe draft** — the claim written before its vocabulary exists. It is
+  *expected* to fail, it is deleted or fixed once the work lands, and its value is
+  entirely in the error list. `examples/odd_square_mod_eight` first failed on one
+  missing trait and one wrong `Times` shape, in that order.
+- 🔒 **The `compile_fail` doctest** — a refusal that is *supposed* to stay failing
+  forever. It is a claim about what the system will not accept.
+
+The rules that keep the two honest:
+
+- ✅ A probe only counts if the final claim compiles **unchanged**. If the claim moved
+  while the API was built, the probe proved less than it looked like it did.
+- ✅ A `compile_fail` doctest only counts if the diagnostic names the intended
+  symbol. A failure for a missing import or a typo is not a refusal.
+- 🚫 Never leave a probe in the tree. A draft that fails on purpose is a tool; a draft
+  that fails on accident is a broken build.
 
 ## Naming
 
