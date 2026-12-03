@@ -666,6 +666,31 @@ where
 /// Ask the type system whether a number is prime.
 pub fn assert_prime<N: Prime>() {}
 
+/// Whether a value is prime, by trial division to the square root.
+///
+/// This is the value engine beside the type-level `Prime`: the same answer,
+/// computed once at const time instead of walked as trait obligations.
+///
+/// ```
+/// use proofcarry::binary::is_prime;
+///
+/// assert!(is_prime(97));
+/// assert!(!is_prime(65535));
+/// ```
+pub const fn is_prime(value: usize) -> bool {
+    if value < 2 {
+        return false;
+    }
+    let mut divisor = 2;
+    while divisor <= value / divisor {
+        if value % divisor == 0 {
+            return false;
+        }
+        divisor += 1;
+    }
+    true
+}
+
 /// A borrow arrived from the less significant bit.
 pub struct Borrow;
 
@@ -1348,6 +1373,22 @@ mod tests {
         prime::<number!(11)>();
         prime::<number!(13)>();
         prime::<number!(97)>();
+    }
+
+    #[test]
+    fn the_prime_engine_agrees_with_known_values() {
+        assert!(!is_prime(0));
+        assert!(!is_prime(1));
+        assert!(is_prime(2));
+        assert!(is_prime(3));
+        assert!(!is_prime(4));
+        assert!(!is_prime(15));
+        assert!(is_prime(97));
+        assert!(is_prime(251));
+        assert!(is_prime(1009));
+        assert!(is_prime(4093));
+        assert!(is_prime(65521));
+        assert!(!is_prime(65535));
     }
 
     #[test]
