@@ -1,0 +1,34 @@
+[package]
+name = "binary-multiplication"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Refusal probes only build when asked for, so `cargo test` stays green.
+[features]
+probes-that-must-fail = []
+
+[[bin]]
+name = "products_ok"
+path = "src/bin/products_ok.rs"
+
+[[bin]]
+name = "ceiling_ok"
+path = "src/bin/ceiling_ok.rs"
+
+[[bin]]
+name = "odd_squares_ok"
+path = "src/bin/odd_squares_ok.rs"
+
+[[bin]]
+name = "wrong_product_bad"
+path = "src/bin/wrong_product_bad.rs"
+required-features = ["probes-that-must-fail"]
+
+[[bin]]
+name = "even_square_bad"
+path = "src/bin/even_square_bad.rs"
+required-features = ["probes-that-must-fail"]
+
+# Each probe stands alone; the root workspace does not build it.
+[workspace]

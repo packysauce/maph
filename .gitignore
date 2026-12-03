@@ -1,2 +1,5 @@
 /target
 /.lake
+
+spikes/*/target
+spikes/*/Cargo.lock

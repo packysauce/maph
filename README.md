@@ -184,6 +184,10 @@ cargo run -p and_symm
 cargo run -p number_patterns          # one universal claim, one instance check
 ```
 
+The probes that produced `proofcarry::binary` live in `spikes/`. Each is its own
+workspace with its own README, and the root workspace neither builds nor tests
+them.
+
 A proof is a crate in `examples/`. Each depends on `proofcarry` and nothing else,
 and each route gets its own module inside it — so one proof, several checkers, side
 by side. `carry` generates those crates and the workspace members list; add a claim
