@@ -17,8 +17,8 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{
-    Below, BitLength, Gcd, Minus, Next, Odd, Plus, Power, Shape, Times, Twice, TwicePlusOne, Zero,
-    gcd, number,
+    Below, BitLength, Gcd, Minus, Next, Odd, Plus, Power, SameAs, Shape, Times, Twice, TwicePlusOne,
+    Zero, gcd, number,
 };
 use proofcarry::typed::{ProofView, Tree};
 
@@ -179,6 +179,58 @@ where
 {
 }
 
+/// `x^32 + x^31`, as a type-level function.
+///
+/// The exponent is cheap: 32 is `100000` in binary, so square-and-multiply takes
+/// five squarings and no multiplications. The cost moves to the value, which
+/// doubles in bit length with every squaring.
+pub trait HighDegreeAt {
+    type Output;
+}
+
+impl<X> HighDegreeAt for X
+where
+    X: Power<number!(32)>,
+    X: Power<number!(31)>,
+    <X as Power<number!(32)>>::Output: Plus<<X as Power<number!(31)>>::Output>,
+{
+    type Output =
+        <<X as Power<number!(32)>>::Output as Plus<<X as Power<number!(31)>>::Output>>::Output;
+}
+
+/// `(X, Y)` lies on `y = x^32 + x^31`.
+///
+/// ```
+/// use number_patterns::assert_on_high_degree;
+/// use proofcarry::binary::number;
+///
+/// assert_on_high_degree::<number!(2), number!(6442450944)>();
+/// ```
+///
+/// One off is not on it:
+///
+/// ```compile_fail
+/// use number_patterns::assert_on_high_degree;
+/// use proofcarry::binary::number;
+///
+/// assert_on_high_degree::<number!(2), number!(6442450945)>();
+/// ```
+pub trait OnHighDegree {}
+
+impl<X, Y> OnHighDegree for (X, Y)
+where
+    X: HighDegreeAt,
+    <X as HighDegreeAt>::Output: SameAs<Y>,
+{
+}
+
+/// Ask whether a point lies on `y = x^32 + x^31`.
+pub fn assert_on_high_degree<X, Y>()
+where
+    (X, Y): OnHighDegree,
+{
+}
+
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
 /// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
@@ -303,6 +355,21 @@ mod tests {
             fits_under_next_power::<number!(65535)>(),
             "below the next power of two"
         );
+    }
+
+    #[test]
+    fn a_high_degree_polynomial_checks_its_points() {
+        fn at<X>() -> usize
+        where
+            X: HighDegreeAt,
+            <X as HighDegreeAt>::Output: Shape,
+        {
+            <<X as HighDegreeAt>::Output as Shape>::COUNT
+        }
+
+        assert_eq!(at::<number!(1)>(), 2);
+        assert_eq!(at::<number!(2)>(), 6_442_450_944);
+        assert_eq!(at::<number!(3)>(), 2_470_693_585_135_788);
     }
 
     #[test]
