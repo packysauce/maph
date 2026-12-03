@@ -153,8 +153,12 @@ numeric code, and it has no `const fn` anywhere.
 - The borrow-checking route: "each thing used exactly once" has no surface here yet.
 - Reading the computable part of Lean for the `count` route from real definitions,
   instead of from literals written in the claim.
-- **A tactic that fuzzes its own argument**, sketched as
-  `trait Tactic { fn fuzz(&self, graph: &CallableVersionOfTheGraph) }`.
+- **A tactic that fuzzes its own argument** — started, in
+  [`crates/proofcarry-tactic`](../crates/proofcarry-tactic/src/lib.rs). The
+  vocabulary is `Mirror` (the callable twin), `Mutation` (a claim that knows how
+  to damage itself), `Case`, `Witness`, and `Verdict`. It runs the property
+  experiment and the mutation experiment over one corpus and reports survivors.
+  Shrinking, persistence, and the connection to `breakit` are still open.
 
   The breaker ([`breakit`](../crates/proofcarry/src/breakit.rs)) already does the
   shape of this: it builds deliberately false variants and requires each one to

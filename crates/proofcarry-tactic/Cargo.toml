@@ -1,0 +1,7 @@
+[package]
+name = "proofcarry-tactic"
+version = "0.1.0"
+edition = "2024"
+description = "Fuzzing a claim's callable twin, and the damaged siblings that should die."
+
+[dependencies]

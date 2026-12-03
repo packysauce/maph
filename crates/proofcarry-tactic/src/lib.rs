@@ -1,0 +1,231 @@
+//! Fuzzing a claim's callable twin.
+//!
+//! A claim here is a type, and a type cannot be called. To push data through an
+//! argument you need a [`Mirror`]: the same statement written as a function of
+//! values. Nothing guarantees a mirror says what its type says — that is what
+//! this crate is for, and why a mirror is never evidence on its own.
+//!
+//! Two experiments run over one set of cases, and they are not the same
+//! experiment:
+//!
+//! - **property** — the mirror must *hold* on every case. This guards
+//!   completeness: a claim too strict rejects what it should accept.
+//! - **mutation** — a damage d [`Sibling`] must *fail* on at least one case.
+//!   This guards soundness: a statement too weak accepts what it should reject.
+//!
+//! A sibling that no case can kill is a [`survivor`](Verdict::survivors), and it
+//! is the interesting result. It means the statement does not separate two
+//! different things — the claim is under-specified, not proved.
+//!
+//! The case that kills a sibling is a [`Witness`]. It belongs to neither side:
+//! the claim cannot produce it (it only says what holds), and the sibling cannot
+//! either (it only fails). It exists only in the exchange, and what it leaves
+//! behind is a smaller question.
+
+#![forbid(unsafe_code)]
+
+/// One concrete input, handed to a claim.
+///
+/// Values, not types: this is the whole reason the crate exists. A `Case` is
+/// what the two experiments share, and therefore the only thing that can carry
+/// information from one to the other.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Case(pub Vec<usize>);
+
+impl Case {
+    /// A case from any list of numbers.
+    pub fn new(values: impl Into<Vec<usize>>) -> Self {
+        Self(values.into())
+    }
+
+    /// The `i`th value, or zero if the case is shorter. Mirrors are written to
+    /// be total: a short case is a wrong case, not a panic.
+    pub fn at(&self, i: usize) -> usize {
+        self.0.get(i).copied().unwrap_or(0)
+    }
+}
+
+/// The callable twin of a claim.
+///
+/// A claim is a type; a type cannot be called. A mirror is the same statement
+/// written as a function of values, so a machine can push [`Case`]s through it.
+///
+/// Two honest warnings:
+///
+/// - A mirror can encode the same mistake as its type. Property testing alone
+///   would then confirm the mirror agrees with itself, which proves nothing.
+///   This is why [`Mutation`] exists and why a surviving sibling matters more
+///   than a passing case.
+/// - A mirror is sampling, so it can only ever refute. It kills claims. It
+///   cannot establish one — the finite sweep and the citation keep that job.
+pub trait Mirror {
+    /// Does the claim hold for this case?
+    fn holds(&self, case: &Case) -> bool;
+}
+
+/// A deliberately damaged copy of a claim, with a name to blame.
+///
+/// A sibling is a *different value* of the same type, never the same value
+/// mutated in place. A thing that could both hold and be broken at once would
+/// be grading itself.
+pub struct Sibling<M> {
+    /// What was broken, in words.
+    pub name: &'static str,
+    /// The broken thing itself.
+    pub mirror: M,
+}
+
+impl<M> Sibling<M> {
+    /// Name a damaged copy.
+    pub fn new(name: &'static str, mirror: M) -> Self {
+        Self { name, mirror }
+    }
+}
+
+/// A claim that knows how to damage itself.
+///
+/// Implementors return siblings that *should* be caught. If one is not, the
+/// claim is not wrong — the statement is too weak to tell the two apart, which
+/// is a different and more useful finding.
+pub trait Mutation: Mirror + Sized {
+    /// The damaged copies that a good statement should reject.
+    fn siblings(&self) -> Vec<Sibling<Self>>;
+}
+
+/// The case that separates a claim from one of its damaged siblings.
+///
+/// The claim cannot produce one (it only says what holds), and the sibling
+/// cannot either (it only fails). A witness exists only while both are being
+/// run against the same data, which is why it is the thing worth printing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Witness {
+    /// Which sibling this case kills.
+    pub sibling: &'static str,
+    /// The smallest case found, after shrinking.
+    pub case: Case,
+}
+
+/// What one run found.
+#[derive(Debug, Default)]
+pub struct Verdict {
+    /// How many cases were pushed through the claim itself.
+    pub checked: usize,
+    /// Cases the claim itself rejected. Any entry here is a bug in the claim or
+    /// in the shaping of the cases — never a result to build on.
+    pub false_alarms: Vec<Case>,
+    /// One killing case per sibling that died.
+    pub witnesses: Vec<Witness>,
+    /// Siblings no case could kill. The statement does not separate them.
+    pub survivors: Vec<&'static str>,
+}
+
+impl Verdict {
+    /// Did the claim hold everywhere it was asked to?
+    pub fn held(&self) -> bool {
+        self.false_alarms.is_empty()
+    }
+
+    /// Did every damaged sibling die?
+    pub fn killed(&self) -> (usize, usize) {
+        (
+            self.witnesses.len(),
+            self.witnesses.len() + self.survivors.len(),
+        )
+    }
+}
+
+/// Run both experiments over one set of cases.
+///
+/// Property first, then mutation: a claim that rejects its own data cannot be
+/// judged by what its siblings do.
+pub fn fuzz<M: Mutation>(claim: &M, cases: &[Case]) -> Verdict {
+    let mut verdict = Verdict::default();
+    verdict.checked = cases.len();
+
+    for case in cases {
+        if !claim.holds(case) {
+            verdict.false_alarms.push(case.clone());
+        }
+    }
+
+    for sibling in claim.siblings() {
+        let mut killed_by: Option<&Case> = None;
+        for case in cases {
+            if claim.holds(case) != sibling.mirror.holds(case) {
+                killed_by = Some(case);
+                break;
+            }
+        }
+        match killed_by {
+            Some(case) => verdict.witnesses.push(Witness {
+                sibling: sibling.name,
+                case: case.clone(),
+            }),
+            None => verdict.survivors.push(sibling.name),
+        }
+    }
+
+    verdict
+}
+
+/// Shrink a killing case by halving its values, keeping only the moves that
+/// still kill.
+///
+/// The result is the smallest witness this search can find, and a smaller
+/// witness is a smaller question: "why does it fail at 3?" beats "why does it
+/// fail at 8417?".
+pub fn shrink<M: Mutation>(claim: &M, sibling: &str, case: &Case) -> Case {
+    let Some(target) = claim.siblings().into_iter().find(|s| s.name == sibling) else {
+        return case.clone();
+    };
+    let mut best = case.clone();
+    let mut step = 1usize;
+    while step < 64 {
+        let mut improved = false;
+        for i in 0..best.0.len() {
+            let value = best.0[i];
+            if value < step {
+                continue;
+            }
+            let mut candidate = best.clone();
+            candidate.0[i] = value - step;
+            if claim.holds(&candidate) != target.mirror.holds(&candidate) {
+                best = candidate;
+                improved = true;
+            }
+        }
+        if !improved {
+            step *= 2;
+        }
+    }
+    best
+}
+
+/// A deterministic source of cases, so a failure reproduces from a seed.
+///
+/// No dependency, no entropy: the same seed gives the same run on every machine,
+/// which is the only property a fuzzer needs to be trustworthy.
+pub struct Seed(u64);
+
+impl Seed {
+    /// Start from a number. Any number.
+    pub fn new(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+
+    /// The next pseudo-random number.
+    pub fn next(&mut self) -> u64 {
+        // xorshift64*: small, deterministic, good enough to spread cases out.
+        let mut x = self.0;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.0 = x;
+        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    /// A value in `0..bound`, or 0 when the bound is 0.
+    pub fn below(&mut self, bound: u64) -> u64 {
+        if bound == 0 { 0 } else { self.next() % bound }
+    }
+}
