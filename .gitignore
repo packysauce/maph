@@ -6,3 +6,6 @@
 blender/*.blend
 blender/*.blend1
 blender/textures/
+
+# Blender python cache
+blender/__pycache__/
