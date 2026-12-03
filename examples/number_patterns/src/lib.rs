@@ -384,6 +384,42 @@ where
 {
 }
 
+/// `(X, Y)` lies strictly outside the cone `y ≤ k·x`.
+///
+/// Outside needs no negation: `y > k·x` is `Below`, a positive predicate like
+/// `AtMost`, just strict.
+///
+/// ```
+/// use number_patterns::assert_outside_cone;
+/// use proofcarry::binary::number;
+///
+/// assert_outside_cone::<number!(3), number!(4), number!(1)>();
+/// ```
+///
+/// The boundary is inside, not outside:
+///
+/// ```compile_fail
+/// use number_patterns::assert_outside_cone;
+/// use proofcarry::binary::number;
+///
+/// assert_outside_cone::<number!(3), number!(3), number!(1)>();
+/// ```
+pub trait OutsideCone<K> {}
+
+impl<X, Y, K> OutsideCone<K> for (X, Y)
+where
+    K: Times<X>,
+    <K as Times<X>>::Output: Below<Y>,
+{
+}
+
+/// Ask whether a point lies strictly outside a cone.
+pub fn assert_outside_cone<X, Y, K>()
+where
+    (X, Y): OutsideCone<K>,
+{
+}
+
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
 /// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
@@ -508,6 +544,19 @@ mod tests {
             fits_under_next_power::<number!(65535)>(),
             "below the next power of two"
         );
+    }
+
+    #[test]
+    fn a_cone_can_be_tight_for_a_set() {
+        // (1, 2), (2, 3), (3, 5): the ratios are 2, 1.5, and 5/3, so the least
+        // integer slope that holds all three is 2.
+        assert_inside_cone::<number!(1), number!(2), number!(2)>();
+        assert_inside_cone::<number!(2), number!(3), number!(2)>();
+        assert_inside_cone::<number!(3), number!(5), number!(2)>();
+
+        // Slope one is too tight, and the witnesses say so.
+        assert_outside_cone::<number!(1), number!(2), number!(1)>();
+        assert_outside_cone::<number!(3), number!(5), number!(1)>();
     }
 
     #[test]
