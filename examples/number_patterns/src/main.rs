@@ -1,13 +1,17 @@
-use number_patterns::{Neighbors, neighbors_multiply_even, odd_square_is_odd, square_of, tower};
-use proofcarry::binary::{Next, Shape, bits, is_odd, number};
-use proofcarry::typed::{ProofView, Tree};
+use number_patterns::{
+    assert_shares_only_one, neighbors_multiply_even, odd_square_is_odd, square_of, tower,
+};
+use proofcarry::binary::{Next, Shape, bits, gcd, is_odd, number};
 
 type Three = number!(3);
+type Eight = number!(8);
+type Nine = number!(9);
+type Ten = number!(10);
 type TwoFiftyFive = number!(255);
+type TwoFiftySix = number!(256);
 
 const THREE_SQUARED: usize = square_of::<Three>();
 const TWO_FIFTY_FIVE_SQUARED: usize = square_of::<TwoFiftyFive>();
-const NEIGHBORS: Neighbors<8> = Neighbors::new();
 
 fn main() {
     println!("Squares of odd numbers");
@@ -21,13 +25,19 @@ fn main() {
     println!("bits(255) = {}", bits::<TwoFiftyFive>());
     println!("is_odd(255) = {}", is_odd::<TwoFiftyFive>());
 
-    println!("\nNeighbors, one pair at a time:");
-    print!("{}", NEIGHBORS.value_view(&mut Tree).tree());
+    println!("\nShared divisors, computed:");
+    println!("gcd(8, 9) = {}", gcd::<Eight, Nine>());
+    println!("gcd(8, 10) = {}", gcd::<Eight, Ten>());
+    println!("gcd(255, 256) = {}", gcd::<TwoFiftyFive, TwoFiftySix>());
+    assert_shares_only_one::<{ gcd::<Eight, Nine>() }>();
+    assert_shares_only_one::<{ gcd::<TwoFiftyFive, TwoFiftySix>() }>();
+    println!("8 and 9 carry SharedDivisor<1>; 8 and 10 would be refused.");
+
     println!("next after 8 is {}", <number!(8) as Next>::Output::COUNT);
     println!(
         "n(n+1) is even for every n: {}",
         neighbors_multiply_even::<number!(255)>()
     );
 
-    println!("\nThe square claim covers every odd number; the coprime claim checks one pair.");
+    println!("\nThe square claim covers every odd number; gcd receipts cover the pairs named.");
 }

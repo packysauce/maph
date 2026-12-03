@@ -221,6 +221,26 @@ pub const fn is_odd<S: Shape>() -> bool {
     S::COUNT % 2 == 1
 }
 
+/// The greatest whole number that divides both, by Euclid's remainder loop.
+///
+/// ```
+/// use proofcarry::binary::{gcd, number};
+///
+/// assert_eq!(gcd::<number!(8), number!(9)>(), 1);
+/// assert_eq!(gcd::<number!(8), number!(10)>(), 2);
+/// assert_eq!(gcd::<number!(0), number!(9)>(), 9);
+/// ```
+pub const fn gcd<A: Shape, B: Shape>() -> usize {
+    let mut a = A::COUNT;
+    let mut b = B::COUNT;
+    while b != 0 {
+        let remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    a
+}
+
 /// `N` is at most `L`.
 ///
 /// Comparison is structural: `Twice<A>` against `Twice<L>` asks only whether

@@ -6,16 +6,19 @@
 //! Neighbours multiplying to an even number is *total*: three impls, one per
 //! constructor, and every whole number satisfies it without any check.
 //!
-//! The coprime claim is still an instance check. Stating "no shared divisor
-//! larger than one" needs divisibility, which the tower does not express yet.
+//! The coprime claim is a receipt. `gcd` computes the greatest shared divisor
+//! over the tower, and `SharedDivisor<{ … }>` is a type that exists only when
+//! it is one — so a pair that shares a factor is refused by name. A statement
+//! for every pair still needs subtraction, which the tower does not have yet.
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{Odd, Shape, Times, Twice, TwicePlusOne, Zero, number};
+use proofcarry::binary::{Odd, Shape, Times, Twice, TwicePlusOne, Zero, gcd, number};
 use proofcarry::typed::{ProofView, Tree};
 
-/// A value-language receipt beside the statements below.
+/// Value-language receipts: parity, and a pair that shares only one.
 const _: () = assert!(proofcarry::binary::is_odd::<number!(255)>());
+const _: () = assert!(gcd::<number!(8), number!(9)>() == 1);
 
 /// Every odd whole number has an odd square.
 ///
@@ -72,67 +75,36 @@ pub fn neighbors_multiply_even<N: NeighborsMultiplyEven>() -> &'static str {
     "the product is even"
 }
 
-/// Euclid's remainder calculation for the two actual numbers.
-#[derive(Debug, ProofView)]
-struct SharedDivisor {
-    #[detail]
-    difference: usize,
-    #[detail]
-    greatest_shared_divisor: usize,
-}
-
-/// A checked instance of "neighboring whole numbers are coprime".
+/// The greatest shared divisor of a pair, as a type.
 ///
-/// The greatest shared divisor is calculated, not assumed. This checks one
-/// pair, rather than proving the general statement for all whole numbers.
+/// The number is computed, so this type only exists for the pair you name.
+pub struct SharedDivisor<const GCD: usize>;
+
+/// Numbers with no shared divisor larger than one.
+pub trait SharesOnlyOne {}
+
+impl SharesOnlyOne for SharedDivisor<1> {}
+
+/// Ask the type system to confirm a computed shared divisor.
+///
+/// A pair with a factor in common is refused, and the error names the divisor:
 ///
 /// ```compile_fail
-/// use number_patterns::Neighbors;
-/// const TOO_BIG: Neighbors<{ usize::MAX }> = Neighbors::new();
+/// use number_patterns::assert_shares_only_one;
+/// use proofcarry::binary::{gcd, number};
+///
+/// assert_shares_only_one::<{ gcd::<number!(8), number!(10)>() }>();
 /// ```
-#[derive(Debug, ProofView)]
-pub struct Neighbors<const LOWER: usize> {
-    #[detail]
-    lower: usize,
-    #[detail]
-    upper: usize,
-    #[step]
-    shared_divisor: SharedDivisor,
-}
-
-impl<const LOWER: usize> Neighbors<LOWER> {
-    pub const fn new() -> Self {
-        let upper = match LOWER.checked_add(1) {
-            Some(upper) => upper,
-            None => panic!("the next number does not fit in usize"),
-        };
-        let mut a = LOWER;
-        let mut b = upper;
-        while b != 0 {
-            let remainder = a % b;
-            a = b;
-            b = remainder;
-        }
-        assert!(a == 1, "the neighbors must be coprime");
-        Self {
-            lower: LOWER,
-            upper,
-            shared_divisor: SharedDivisor {
-                difference: upper - LOWER,
-                greatest_shared_divisor: a,
-            },
-        }
-    }
+pub fn assert_shares_only_one<const GCD: usize>()
+where
+    SharedDivisor<GCD>: SharesOnlyOne,
+{
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proofcarry::binary::{Next, number};
-
-    const NEIGHBORS: Neighbors<8> = Neighbors::new();
-    const START: Neighbors<0> = Neighbors::new();
-    const LARGE_NEIGHBORS: Neighbors<{ usize::MAX - 1 }> = Neighbors::new();
+    use proofcarry::binary::Next;
 
     #[test]
     fn odd_squares_are_odd_for_every_number_we_name() {
@@ -182,20 +154,20 @@ mod tests {
     }
 
     #[test]
-    fn neighboring_numbers_have_one_as_their_greatest_shared_divisor() {
-        assert_eq!(NEIGHBORS.shared_divisor.difference, 1);
-        assert_eq!(NEIGHBORS.shared_divisor.greatest_shared_divisor, 1);
-        assert_eq!(START.shared_divisor.greatest_shared_divisor, 1);
-        assert_eq!(LARGE_NEIGHBORS.shared_divisor.greatest_shared_divisor, 1);
+    fn greatest_shared_divisor_is_computed() {
+        assert_eq!(gcd::<number!(8), number!(9)>(), 1);
+        assert_eq!(gcd::<number!(8), number!(10)>(), 2);
+        assert_eq!(gcd::<number!(255), number!(256)>(), 1);
+        assert_eq!(gcd::<number!(0), number!(9)>(), 9);
+        assert_eq!(gcd::<number!(0), number!(0)>(), 0);
+        assert_shares_only_one::<{ gcd::<number!(8), number!(9)>() }>();
+        assert_shares_only_one::<{ gcd::<number!(255), number!(256)>() }>();
     }
 
     #[test]
-    fn both_claims_draw_their_evidence() {
+    fn the_tower_draws_its_constructors() {
         let square_tree = tower::<number!(3)>();
         assert!(square_tree.contains("TwicePlusOne"));
         assert!(square_tree.contains("Zero"));
-        let neighbor_tree = NEIGHBORS.value_view(&mut Tree).tree();
-        assert!(neighbor_tree.contains("lower = 8, upper = 9"));
-        assert!(neighbor_tree.contains("greatest_shared_divisor = 1"));
     }
 }

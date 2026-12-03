@@ -41,6 +41,10 @@ one per constructor, and holds for every number with no discharge at all.
 `proofcarry::binary` re-derives arithmetic deliberately for this, and stays out
 of `claims` so the one-sitting core keeps standing on `usize`.
 
+**Carried as receipts.** `gcd` computes a greatest shared divisor over the tower,
+and `SharedDivisor<{ … }>` is a type that only exists when the answer is one. A
+wrong pair is refused by name — `SharedDivisor<2>: SharesOnlyOne`.
+
 Tried: `Succ`-built unary numerals with a `CanAdd` trait. They worked, and were
 replaced by the binary tower because resolution cost grew with the number.
 
