@@ -158,7 +158,10 @@ numeric code, and it has no `const fn` anywhere.
   vocabulary is `Mirror` (the callable twin), `Mutation` (a claim that knows how
   to damage itself), `Case`, `Witness`, and `Verdict`. It runs the property
   experiment and the mutation experiment over one corpus and reports survivors.
-  Shrinking, persistence, and the connection to `breakit` are still open.
+  `claim!` writes the struct, the variants, the `Mirror` and the `Mutation` from
+  a single declaration, so a new statement costs one body and its faults rather
+  than four impls. Shrinking, persistence, and the connection to `breakit` are
+  still open.
 
   The breaker ([`breakit`](../crates/proofcarry/src/breakit.rs)) already does the
   shape of this: it builds deliberately false variants and requires each one to

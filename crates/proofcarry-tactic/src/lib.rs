@@ -17,12 +17,18 @@
 //! is the interesting result. It means the statement does not separate two
 //! different things — the claim is under-specified, not proved.
 //!
+//! Writing a mirror by hand means a struct, an enum of faults, a `Mirror` impl
+//! and a `Mutation` impl for every statement. [`claim!`] writes all four from one
+//! declaration, so the only thing a person types is the mathematics.
+//!
 //! The case that kills a sibling is a [`Witness`]. It belongs to neither side:
 //! the claim cannot produce it (it only says what holds), and the sibling cannot
 //! either (it only fails). It exists only in the exchange, and what it leaves
 //! behind is a smaller question.
 
 #![forbid(unsafe_code)]
+
+mod macros;
 
 /// One concrete input, handed to a claim.
 ///
