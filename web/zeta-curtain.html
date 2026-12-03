@@ -488,5 +488,37 @@ canvas.addEventListener('wheel', (e) => {
 window.addEventListener('resize', draw);
 draw();
 </script>
+
+<style>
+  .sticky-note {
+    position: fixed; top: 22px; right: 22px; width: 320px;
+    padding: 16px 18px 16px;
+    background: linear-gradient(160deg, #fff7a8, #ffe873);
+    color: #24200f;
+    font: 600 15px/1.4 "Comic Sans MS", "Chalkboard SE", "Marker Felt", "Bradley Hand", cursive;
+    transform: rotate(-2.5deg);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, .5), inset 0 0 22px rgba(255, 255, 255, .35);
+    border-radius: 2px 14px 4px 10px;
+    pointer-events: none; z-index: 10;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  .sticky-note::before {
+    content: ""; position: absolute; top: -11px; left: 50%;
+    transform: translateX(-50%) rotate(1.5deg);
+    width: 96px; height: 22px;
+    background: rgba(255, 255, 255, .6);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+  }
+  .sticky-note small {
+    display: block; margin-top: 9px; font-weight: 400;
+    font-size: 12px; color: #6b5a1c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
+<div class="sticky-note">
+  this is a picture of the hypothesis.<br>
+  inferring things from this picture says jack shit about the proof lol
+  <small>evidence, not proof — the claims live in the crates and their doctests</small>
+</div>
 </body>
 </html>

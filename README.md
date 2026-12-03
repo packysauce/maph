@@ -204,6 +204,10 @@ Each uses Euler–Maclaurin above the line and the gamma-ratio form of the
 functional equation below it. The values were checked against a float64 replica:
 `ζ(2) = 1.644934`, `ζ(½) = −1.460355`, and `|ζ(½ + 14.134725i)| ≈ 1e-7`.
 
+**These are pictures of the hypothesis, not evidence for it.** A beautiful image
+of zeros on a line proves nothing about zeros on a line; the claims live in the
+crates and their doctests, and the sticky note on each page says so.
+
 ## The rule that makes it worth anything
 
 A receipt that builds proves nothing on its own — the translation could be wrong
