@@ -15,6 +15,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the remainder is below the divisor" | `DivMod`, `divide` | the tower, swept against the kernel |
 | "this one is Alpoge's" | a `lemma` in the written form | a person |
 | "there is a number, and it is seven" | `Exists<7, P>` | the compiler, if `P` can be built |
+| "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
+| "a ≤ b and b ≤ c, so a ≤ c" | `assert_at_most_transitive` | the compiler, per triple |
 | "nobody knows yet" | a blank with a note | a person |
 
 ## 🧩 the three verbs
@@ -39,10 +41,14 @@ on). Everything else in the repo is vocabulary for those three.
 
 - ⛔ `∀` over an arbitrary type — no sentence for it. The finite sweep is the
   honest cousin
-- ⚠️ `∃` is now sayable — `Exists<WITNESS, P>` — but the witness and the property
-  are not yet tied together at the type level. The compiler checks that a proof
-  was handed over, not that it is *about* that number. A property family
-  (`trait About<const N: usize>`) is the next move
+- ⚠️ `∃` is now sayable — `Exists<WITNESS, P>` — and discoverable, through `Find`:
+  the witness comes out of a `const fn` rather than being declared. What is still
+  missing is the tie between witness and property; the compiler checks that a
+  proof was handed over, not that it is *about* that number
+- ⚠️ Bounds compose through **rules**, not derivations — `assert_at_most_transitive`
+  and `assert_at_most_plus_preserved` are checks over one triple, because a
+  blanket impl would overlap every structural one. The sweep in
+  `tests/order_rules.rs` is what makes the impls agree
 - ⛔ induction — the engine of most real proofs, and there is no word for it
 - ⛔ numbers other than `Nat`, claims about types, and anything computed by
   recursion

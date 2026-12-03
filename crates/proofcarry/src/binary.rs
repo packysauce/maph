@@ -562,6 +562,62 @@ pub const fn divide(n: usize, d: usize) -> (usize, usize) {
     (n / d, n % d)
 }
 
+/// The smallest divisor of `n` at or above two, or `n` itself when it is prime.
+///
+/// The value-level search behind a [`Find`]: the compiler runs this in a
+/// `const`, so a witness can be discovered rather than declared.
+pub const fn first_divisor(n: usize) -> usize {
+    if n < 4 {
+        return n;
+    }
+    let mut d = 2;
+    while d * d <= n {
+        if n % d == 0 {
+            return d;
+        }
+        d += 1;
+    }
+    n
+}
+
+/// The smallest prime strictly above `n`.
+///
+/// Reuses [`is_prime`], so there is one idea of primality in the crate, not two.
+pub const fn first_prime_above(n: usize) -> usize {
+    let mut candidate = n + 1;
+    while !is_prime(candidate) {
+        candidate += 1;
+    }
+    candidate
+}
+
+/// A property that can name its own first witness.
+///
+/// `Exists` is introduction: you have the number, so you may say it exists. This
+/// is discovery: you have only the property, and the witness comes out of a
+/// `const fn` the compiler runs.
+///
+/// ```
+/// use proofcarry::binary::{Find, first_divisor};
+///
+/// /// "A number divides sixteen, besides one and sixteen."
+/// pub struct DivisorOf16;
+/// impl Find for DivisorOf16 {
+///     const FIRST: usize = first_divisor(16);
+/// }
+///
+/// // Discovered, not declared.
+/// const _: () = assert!(<DivisorOf16 as Find>::FIRST == 2);
+/// ```
+///
+/// It works one property at a time and cannot be asked generically: a type
+/// parameter in a const expression is `error: generic parameters may not be used
+/// in const operations`. Naming the property is what makes the search run.
+pub trait Find {
+    /// The smallest number the property holds for.
+    const FIRST: usize;
+}
+
 pub const fn quotient_of<N, D>() -> usize
 where
     N: DivMod<D>,
@@ -1170,6 +1226,57 @@ impl<A, L> Below<TwicePlusOne<L>> for TwicePlusOne<A> where A: Below<L> {}
 impl<A, L> Below<Twice<L>> for TwicePlusOne<A> where A: AtMost<L> {}
 
 /// Ask the type system whether `N` is at most `L`.
+/// Order is transitive: from `A ≤ B` and `B ≤ C`, conclude `A ≤ C`.
+///
+/// This is a **check**, not a derivation. Coherence forbids writing
+/// `impl<A, B, C> AtMost<C> for A where A: AtMost<B>, B: AtMost<C>` — it would
+/// overlap every structural impl — so the rule is a function that compiles only
+/// when all three bounds hold. What that buys is not power but agreement: the
+/// impls are forced to be consistent with one another, which is the part that
+/// could otherwise be silently wrong.
+///
+/// ```
+/// use proofcarry::binary::{assert_at_most_transitive, number};
+///
+/// // 1 ≤ 5 and 5 ≤ 9, so 1 ≤ 9.
+/// assert_at_most_transitive::<number!(1), number!(5), number!(9)>();
+/// ```
+///
+/// And a chain that does not hold is refused:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{assert_at_most_transitive, number};
+///
+/// assert_at_most_transitive::<number!(9), number!(5), number!(7)>();
+/// ```
+pub const fn assert_at_most_transitive<A, B, C>()
+where
+    A: AtMost<B>,
+    B: AtMost<C>,
+    A: AtMost<C>,
+{
+}
+
+/// Adding the same number on both sides preserves the order.
+///
+/// `a ≤ b` gives `a + c ≤ b + c`. The addition is the tower's own, so the rule
+/// is checked against the same shapes the rest of the crate reasons about.
+///
+/// ```
+/// use proofcarry::binary::{assert_at_most_plus_preserved, number};
+///
+/// // 2 ≤ 5 gives 2 + 7 ≤ 5 + 7.
+/// assert_at_most_plus_preserved::<number!(2), number!(5), number!(7)>();
+/// ```
+pub const fn assert_at_most_plus_preserved<A, B, C>()
+where
+    A: AtMost<B>,
+    A: Plus<C>,
+    B: Plus<C>,
+    <A as Plus<C>>::Output: AtMost<<B as Plus<C>>::Output>,
+{
+}
+
 pub fn assert_at_most<N: AtMost<L>, L>() {}
 
 /// Ask the type system whether `N` is strictly below `L`.
