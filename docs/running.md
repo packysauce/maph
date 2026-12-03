@@ -43,3 +43,18 @@ the `std` feature, because none of it decides whether a claim holds.
 The number types' `ProofView` impls live in `typed.rs` rather than `binary.rs`
 for exactly this reason: drawing a number is a party mode, and it needs a
 `String`.
+
+## Where Lean lives
+
+`lean/` is a corner, not a stage. It holds real Lean declarations
+(`lean/sources/Starter.lean`), the reader that turns their elaborated terms into
+the written form (`lean/ProofCarry/Emit.lean`), and the sheet that comes out
+(`lean/proofsheet.json`).
+
+```sh
+cargo run -p proofcarry -- write   # needs lake; regenerates the sheet
+cargo run -p proofcarry -- check   # needs nothing but Rust; reads the sheet
+```
+
+`check` is the pipeline. `write` is the verification step that keeps the fixture
+honest, and the only thing in the repo that wants a Lean toolchain installed.

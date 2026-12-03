@@ -26,7 +26,7 @@ The vocabulary, and where each piece lives.
 | `examples/<claim>/` | one proof per crate, depending on `proofcarry` and nothing else |
 
 Lean is the proposer, Rust is the checker. Lean fills in the proof and writes
-`proofsheet.json`; everything downstream is Rust, including the thing under test.
+`lean/proofsheet.json`; everything downstream is Rust, including the thing under test.
 For generated Rust receipts, `claims` is the trusted core, with no dependencies
 and a crate-wide `#![forbid(unsafe_code)]`. The hand-written symbolic proof also
 relies on the rule checker in `proof`. The typed proof relies on the semantics of

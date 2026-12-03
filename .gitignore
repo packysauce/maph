@@ -9,3 +9,6 @@ blender/textures/
 
 # Blender python cache
 blender/__pycache__/
+
+# Lean verification corner build output
+lean/.lake/

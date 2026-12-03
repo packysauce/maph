@@ -15,7 +15,10 @@ use proofcarry::breakit;
 use proofcarry::sheet::Sheet;
 use proofcarry::transcribe::{self, Route};
 
-const SHEET: &str = "proofsheet.json";
+/// Written by Lean, in the verification corner. The checker reads it as a
+/// fixture: nothing in the Rust pipeline needs Lean installed.
+const SHEET: &str = "lean/proofsheet.json";
+const LEAN_DIR: &str = "lean";
 const CONFIG: &str = "sources/claims.txt";
 const ACCEPTED: &str = "sources/accepted.json";
 const EXAMPLES: &str = "examples";
@@ -50,6 +53,7 @@ fn main() {
 fn write() -> Result<(), String> {
     let status = Command::new("lake")
         .args(["build", "ProofCarry.Write"])
+        .current_dir(LEAN_DIR)
         .status()
         .map_err(|e| format!("running lake: {e}"))?;
     if !status.success() {
