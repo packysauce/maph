@@ -199,6 +199,9 @@ Three self-contained pages, all computing ζ in place:
 - `web/zeta-landscape.html` — `Re(s)` across, `Im(s)` away, height = `log(1+|ζ|)`.
 - `web/zeta-curtain.html` — `Im(s)` upward as the height, depth = `log(1+|ζ|)`, so
   the zeros are the folds and the critical seam is the pale column.
+- `web/zeta-horizon.html` — an endless plane: drag to look, WASD to walk, wheel to
+  rise. Relief comes from screen-space derivatives, so the surface never leaves
+  the plane it is drawn on.
 
 Each uses Euler–Maclaurin above the line and the gamma-ratio form of the
 functional equation below it. The values were checked against a float64 replica:
