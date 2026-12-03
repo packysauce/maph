@@ -29,7 +29,9 @@ on). Everything else in the repo is vocabulary for those three.
 - 🕳 **Leave it blank** — a type with a status and a note saying exactly what has
   to exist. Never silence, never a guess. In the runtime experiment a blank is a
   third answer, `Unknown`, the way `Poll` has `Pending`: not a pass, not a
-  failure, and impossible to mistake for either
+  failure, and impossible to mistake for either. The two dimensions stay apart —
+  `Poll` outside (is there an answer yet?), `Result` inside (and does it stand?)
+  — because "not yet" and "no" are different questions
 
 ## 📏 the rules of the dialect
 

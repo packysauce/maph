@@ -1,6 +1,6 @@
 //! A shape declared before its body exists.
 
-use proofcarry_tactic::{Case, Mirror, claim, fuzz};
+use proofcarry_tactic::{Case, Mirror, UNKNOWN, claim, fuzz};
 
 claim! {
     /// "Every number above two is the sum of two primes." — the shape, not the
@@ -14,8 +14,5 @@ fn a_blank_shape_can_be_declared() {
     assert!(!verdict.held(), "a blank sweep has proved nothing");
     assert_eq!(verdict.undecided.len(), 2);
     assert!(verdict.false_alarms.is_empty(), "a blank is not a failure");
-    assert_eq!(
-        SumOfTwoPrimes::SOUND.answer(&Case::new([4])),
-        proofcarry_tactic::Answer::Unknown
-    );
+    assert_eq!(SumOfTwoPrimes::SOUND.answer(&Case::new([4])), UNKNOWN);
 }

@@ -28,6 +28,8 @@
 
 #![forbid(unsafe_code)]
 
+use core::task::Poll;
+
 mod macros;
 
 /// One concrete input, handed to a claim.
@@ -51,44 +53,40 @@ impl Case {
     }
 }
 
+/// A definite refutation.
+///
+/// Today it is a marker: the answer "no" and nothing else. It is a type rather
+/// than a `bool` because the useful version carries evidence — the case that
+/// broke the statement — and that is a receipt for the negation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Refuted;
+
 /// What a mirror says about one case.
 ///
-/// `bool` forces every statement into yes or no, and a statement whose body is
-/// not written yet is neither. A blank has to be *sayable*, or the honest thing
-/// — not knowing — gets recorded as a pass.
+/// Two dimensions, kept apart, because they are not the same question:
 ///
-/// The shape is `std::task::Poll`'s: one arm means finished, one means not yet,
-/// and the caller cannot fold the second into the first by accident. It has a
-/// third arm because a statement can also be *wrong*, which is a definite answer
-/// and not the same as unfinished.
+/// - the **outer** one is `Poll`: is there an answer yet?
+/// - the **inner** one is `Result`: and if so, does the statement stand?
 ///
-/// `Poll::Pending` carries a `Waker` — a promise that the runtime will come
-/// back. `Unknown` carries nothing, and that is the honest difference: nothing
-/// will complete a blank unless a person writes the body, which is why a blank
-/// belongs in a list of holes rather than in a queue.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Answer {
-    /// The statement holds for this case.
-    Holds,
-    /// It does not.
-    Fails,
-    /// The body is not written yet. Not a pass, not a failure.
-    Unknown,
-}
+/// A `bool` collapses both, and a statement whose body is not written yet is
+/// neither yes nor no — it is *not ready*. Building it this way means the
+/// failure lives inside the finished value, exactly as a future's error lives
+/// inside `Ready`, and it leaves room for a pending case that some worker will
+/// eventually answer (a `Waker`) versus one that nothing will (our blank).
+///
+/// The three constants read as sentences: [`HOLDS`], [`REFUTED`], [`UNKNOWN`].
+pub type Answer = core::task::Poll<Result<(), Refuted>>;
 
-impl Answer {
-    /// Lift an ordinary yes/no into an answer.
-    pub const fn of(holds: bool) -> Self {
-        if holds { Self::Holds } else { Self::Fails }
-    }
+/// The statement holds for this case.
+pub const HOLDS: Answer = Answer::Ready(Ok(()));
 
-    /// Is this a definite yes?
-    pub const fn is_holds(self) -> bool {
-        matches!(self, Self::Holds)
-    }
-}
+/// The statement is false for this case.
+pub const REFUTED: Answer = Answer::Ready(Err(Refuted));
 
-/// A statement whose body is not written yet.
+/// Nothing has been said yet: the body is not written.
+pub const UNKNOWN: Answer = Answer::Pending;
+
+/// A statement whose body is not written yet./// A statement whose body is not written yet.
 ///
 /// Passing this where a body would go is how a shape gets declared before it can
 /// be answered: the mirror says [`Answer::Unknown`], the sweep reports an
@@ -104,13 +102,13 @@ pub trait IntoAnswer {
 
 impl IntoAnswer for bool {
     fn into_answer(self) -> Answer {
-        Answer::of(self)
+        if self { HOLDS } else { REFUTED }
     }
 }
 
 impl IntoAnswer for Blank {
     fn into_answer(self) -> Answer {
-        Answer::Unknown
+        UNKNOWN
     }
 }
 
@@ -141,7 +139,7 @@ pub trait Mirror {
 
     /// A definite yes, for the places that only care about the ordinary case.
     fn holds(&self, case: &Case) -> bool {
-        self.answer(case).is_holds()
+        self.answer(case) == HOLDS
     }
 }
 
@@ -229,9 +227,9 @@ pub fn fuzz<M: Mutation>(claim: &M, cases: &[Case]) -> Verdict {
 
     for case in cases {
         match claim.answer(case) {
-            Answer::Holds => {}
-            Answer::Fails => verdict.false_alarms.push(case.clone()),
-            Answer::Unknown => verdict.undecided.push(case.clone()),
+            Poll::Ready(Ok(())) => {}
+            Poll::Ready(Err(Refuted)) => verdict.false_alarms.push(case.clone()),
+            Poll::Pending => verdict.undecided.push(case.clone()),
         }
     }
 
@@ -242,12 +240,13 @@ pub fn fuzz<M: Mutation>(claim: &M, cases: &[Case]) -> Verdict {
             // not know, nothing has been learned.
             let claim_says = claim.answer(case);
             let sibling_says = sibling.mirror.answer(case);
-            if claim_says != Answer::Unknown
-                && sibling_says != Answer::Unknown
-                && claim_says != sibling_says
-            {
-                killed_by = Some(case);
-                break;
+            match (claim_says, sibling_says) {
+                // Both finished, and they disagree: the sibling is dead.
+                (Poll::Ready(a), Poll::Ready(b)) if a != b => {
+                    killed_by = Some(case);
+                    break;
+                }
+                _ => {}
             }
         }
         match killed_by {
