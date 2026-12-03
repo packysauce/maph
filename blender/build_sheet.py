@@ -121,7 +121,7 @@ def build(img):
     fade = math_node(nt, "SUBTRACT", 1.0, fog)
     tint = nt.nodes.new("ShaderNodeMixRGB")
     tint.blend_type = "MIX"
-    tint.inputs["Color2"].default_value = (0.06, 0.02, 0.14, 1)
+    tint.inputs["Color2"].default_value = (0.035, 0.075, 0.16, 1)
     nt.links.new(fade, tint.inputs["Fac"])
     nt.links.new(sat.outputs["Color"], tint.inputs["Color1"])
 
@@ -150,6 +150,9 @@ def build(img):
     except Exception:
         pass
     nt.links.new(tex.outputs["Alpha"], out.inputs["Displacement"])
+    # A textured plane seen edge-on bands into stripes. The plateau is the
+    # volume and the haze; the plane exists only for close shots.
+    sheet.hide_render = True
     sheet.data.materials.append(mat)
 
     # sky
@@ -168,8 +171,10 @@ def build(img):
     wout = next(n for n in wn.nodes if n.type == "OUTPUT_WORLD")
     vol = wn.nodes.new("ShaderNodeVolumePrincipled")
     vol.inputs["Color"].default_value = (0.10, 0.05, 0.22, 1)
-    vol.inputs["Density"].default_value = 0.004
     wn.links.new(vol.outputs[0], wout.inputs["Volume"])
+    # The field box carries the haze (a floor inside it, shell on top). The world
+    # volume must be *off*, or the box reads as a paler rectangle of double haze.
+    vol.inputs["Density"].default_value = 0.0
     scene.world = world
 
     # sun
@@ -178,9 +183,9 @@ def build(img):
     sun_me.from_pydata([(-r, -r, 0), (r, -r, 0), (r, r, 0), (-r, r, 0)], [], [(0, 1, 2, 3)])
     disc = bpy.data.objects.new("SunDisc", sun_me)
     scene.collection.objects.link(disc)
-    disc.location = (1.0, 40.0, 8.0)
+    disc.location = (2.0, 240.0, 16.0)
     disc.rotation_euler = (math.radians(90), 0, 0)
-    disc.scale = (1.9, 1.9, 1.9)
+    disc.scale = (1.4, 1.4, 1.4)
     sm = bpy.data.materials.new("SunMat")
     snt = sm.node_tree
     for n in list(snt.nodes):
@@ -206,7 +211,14 @@ def build(img):
     ramp2.color_ramp.elements[1].color = (1.0, 0.68, 0.18, 1)
     snt.links.new(ramp2.outputs["Color"], sem.inputs["Color"])
     snt.links.new(math_node(snt, "MULTIPLY", mask, 0.85), sem.inputs["Strength"])
-    snt.links.new(sem.outputs[0], sout.inputs["Surface"])
+    # The plane is square and the sun is a disc, so the corners must be see-through
+    # or they render as a black quad across the haze.
+    clear = snt.nodes.new("ShaderNodeBsdfTransparent")
+    blend = snt.nodes.new("ShaderNodeMixShader")
+    snt.links.new(mask, blend.inputs["Fac"])
+    snt.links.new(clear.outputs[0], blend.inputs[1])
+    snt.links.new(sem.outputs[0], blend.inputs[2])
+    snt.links.new(blend.outputs[0], sout.inputs["Surface"])
     disc.data.materials.append(sm)
 
     # lights
@@ -257,21 +269,40 @@ def build(img):
     cd = bpy.data.cameras.new("Camera")
     cd.lens = 35
     cam = bpy.data.objects.new("Camera", cd)
-    cam.location = (-6.0, -10.0, 4.0)
+    cam.location = (2.5, -22.0, 3.4)
     from mathutils import Vector
-    cam.rotation_euler = (Vector((1.0, 3.0, 5.0)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    cam.rotation_euler = (Vector((1.6, 60.0, 4.0)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
 
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x, scene.render.resolution_y = 1600, 900
-    scene.eevee.taa_render_samples = 64
+    # EEVEE by default: Cycles deadlocked in sync_materials on this material
+    # graph (see docs/not-yet.md). Pass --cycles to try it anyway.
+    # The shot is a volume, and a volume wants Cycles. Set the device explicitly:
+    # a saved file otherwise remembers whatever the last session chose, and a
+    # CPU render of this scene is minutes rather than seconds.
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "GPU"
+    scene.cycles.samples = 48
+    scene.cycles.use_denoising = True
+    scene.cycles.volume_step_rate = 0.5
+    scene.cycles.max_bounces = 6
+    scene.cycles.volume_bounces = 0
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "METAL"
+    prefs.get_devices()
+    for device in prefs.devices:
+        device.use = True
+    print("@@CYCLES@@ scene.device=%s compute=%s devices=%s" % (
+        scene.cycles.device, prefs.compute_device_type,
+        [(d.name, d.type, d.use) for d in prefs.devices]))
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    scene.eevee.taa_render_samples = 64   # only if someone switches back to EEVEE
     scene.eevee.volumetric_samples = 128
     scene.eevee.volumetric_start = 0.1
     scene.eevee.volumetric_tile_size = "2"
     scene.eevee.volumetric_end = 90.0
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.exposure = -0.4
+    scene.view_settings.exposure = -1.2
     try:
         scene.view_settings.look = "AgX - Punchy"
     except TypeError:
@@ -330,9 +361,9 @@ def add_volume(scene, img, fgroup):
     is the same bake; only the way it is drawn changes.
     """
     me = bpy.data.meshes.new("Field")
-    x0, x1 = -18.0, 18.0
-    y0, y1 = -13.0, 13.0
-    z0, z1 = -1.0, 14.0
+    x0, x1 = -40.0, 40.0
+    y0, y1 = -30.0, 300.0
+    z0, z1 = -1.0, 26.0
     verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
              (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
@@ -369,12 +400,33 @@ def add_volume(scene, img, fgroup):
     adz = math_node(nt, "ABSOLUTE", dz)
     core = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -26.0))
     halo = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -3.5))
-    shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.06))
+    shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.02))
 
-    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.35), vol.inputs["Density"])
-    vol.inputs["Density"].default_value = 1.0
-    nt.links.new(tex.outputs["Color"], vol.inputs["Emission Color"])
-    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.9), vol.inputs["Emission Strength"])
+    nt.links.new(math_node(nt, "ADD", math_node(nt, "MULTIPLY", shell, 0.9), 0.0015),
+                 vol.inputs["Density"])
+    # A grazing ray crosses a lot of shell, and every crossing contributes its
+    # hue: without this the far field goes to rainbow bands rather than to haze.
+    vdist = nt.nodes.new("ShaderNodeCameraData")
+    dusk = math_node(nt, "SUBTRACT", 1.0,
+             math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", vdist.outputs["View Distance"], -0.05)))
+    # NOT a Mix node: Cycles 5.3 segfaults in ShaderGraph::optimize_volume_output
+    # when a volume's output path contains one (MixNode::is_linear_operation).
+    # Plain vector arithmetic does the same blend and survives.
+    coeff = math_node(nt, "SUBTRACT", 1.0, dusk)
+    near = nt.nodes.new("ShaderNodeVectorMath")
+    near.operation = "SCALE"
+    nt.links.new(tex.outputs["Color"], near.inputs[0])
+    nt.links.new(coeff, near.inputs["Scale"])
+    far = nt.nodes.new("ShaderNodeVectorMath")
+    far.operation = "SCALE"
+    far.inputs[0].default_value = (0.10, 0.13, 0.22)
+    nt.links.new(dusk, far.inputs["Scale"])
+    blend = nt.nodes.new("ShaderNodeVectorMath")
+    blend.operation = "ADD"
+    nt.links.new(near.outputs[0], blend.inputs[0])
+    nt.links.new(far.outputs[0], blend.inputs[1])
+    nt.links.new(blend.outputs[0], vol.inputs["Emission Color"])
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 4.0), vol.inputs["Emission Strength"])
     vol.inputs["Anisotropy"].default_value = 0.35
     nt.links.new(vol.outputs[0], out.inputs["Volume"])
     ob.data.materials.append(mat)

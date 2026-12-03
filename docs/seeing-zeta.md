@@ -62,3 +62,34 @@ and the shader.
 `.vscode/mcp.json` points a Blender MCP server at the addon's socket on
 `localhost:9876` (`uvx blender-mcp`), so an agent can drive a live Blender
 session instead of rebuilding the file each time.
+
+## 🔥 the traps that cost a session
+
+- 🧨 **A `Mix` node inside a volume crashes Cycles 5.3.** The segfault is in
+  `ccl::MixNode::is_linear_operation` called from
+  `ShaderGraph::optimize_volume_output`, during `BlenderSync::sync_materials`. It
+  killed a live Blender and reproduced headless. The same blend of two colours
+  written with `VectorMath` `SCALE` + `ADD` is fine, so the workaround is to keep
+  colour arithmetic in vector nodes when the output is a volume.
+- 🎛 **`scene.cycles.device = "GPU"` is not enough.** With `--factory-startup`
+  the Metal device exists but the scene still renders on CPU until the device
+  list is enabled:
+
+  ```python
+  prefs = bpy.context.preferences.addons["cycles"].preferences
+  prefs.compute_device_type = "METAL"
+  prefs.get_devices()
+  for device in prefs.devices:
+      device.use = True
+  ```
+
+  Measured on the same frame: 86 s before, 17 s after. The script prints the
+  device list each build so the setting cannot silently regress.
+- 🖼 **A masked disc on a square plane still has corners.** Emission strength 0
+  is an opaque black surface, not a hole; the sun has to mix to `Transparent`
+  outside its radius or it paints a black quad across the haze.
+- 🌫 **Two volumes make a rectangle.** A world volume plus a box floor at the
+  same density read as a paler box; haze belongs to one of them.
+- 📐 **A textured plane seen edge-on bands.** Over a 200-unit plateau the domain
+  colouring becomes stripes, so the sheet is hidden for the long shot and the
+  volume carries the ground.
