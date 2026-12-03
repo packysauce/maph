@@ -79,6 +79,21 @@ pub struct SquareRootErrorTerm {
 - 🎨 `examples/generalized_riemann_hypothesis` is the worked example: a cited root,
   two wired steps, two blanks.
 
+## When a premise feeds several steps
+
+A typed chain cannot share a node: each nesting is a new type. When the argument
+is a DAG, add a ledger — a mutable context with `node(kind, label)` and
+`depends_on(node, premise)` — and build it in a `const fn` so capacity overruns
+fail to compile.
+
+- 🕸️ Ids let one premise feed several steps and one step take several premises.
+- ⚠️ The ledger is untyped: it records that a premise was handed over, not that
+  the conclusion follows. Keep the typed chain for the wiring guarantee and the
+  ledger for sharing and rendering.
+- 🎨 `ledger()` for a terminal, `mermaid()` for a viewer.
+- 📏 Capacities are const generics; an argument that outgrows its ledger is a
+  compile error, not a dropped edge.
+
 ## Sharp edges
 
 These each cost real time; they are not hypothetical.

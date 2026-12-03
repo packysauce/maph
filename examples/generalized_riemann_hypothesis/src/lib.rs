@@ -40,6 +40,7 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{AtMost, BitLength, Shape, Times};
+use proofcarry::ledger::{Graph, Kind, NodeId};
 use proofcarry::typed::{ProofView, Tree};
 
 /// The citation this argument stands on.
@@ -331,10 +332,114 @@ pub fn obligations() -> String {
     proving_grh().value_view(&mut Tree).tree()
 }
 
+/// The same argument as a DAG: shared premises, two directions, three leaf kinds.
+pub type ArgumentGraph = Graph<10, 12>;
+
+/// The ledger plus the ids a reader is most likely to ask about.
+pub struct Argument {
+    pub graph: ArgumentGraph,
+    pub statement: NodeId,
+    pub pinning: NodeId,
+    pub least: NodeId,
+}
+
+/// Build the argument by recording what each step needs and provides.
+pub const fn build_argument() -> Argument {
+    let mut graph = Graph::new();
+
+    let statement = graph.node(
+        Kind::Claim,
+        "every nontrivial zero of every Dirichlet L-function has real part one half",
+    );
+    let functional = graph.node(
+        Kind::Cited,
+        "analytic continuation and the functional equation",
+    );
+    let region = graph.node(Kind::Cited, "a zero-free region short of the line");
+    let formula = graph.node(Kind::Cited, "the explicit formula");
+    let strong = graph.node(Kind::Cited, "the source's square-root error term");
+    let pinning = graph.node(Kind::Blank, "the step from a sharp error to pinned zeros");
+    let zeros = graph.node(Kind::Claim, "zeros on the line");
+    let least = graph.node(
+        Kind::Blank,
+        "a prime in the residue class below the squared bit length",
+    );
+    let bits = graph.node(Kind::Checked, "bits(q)^2 <= q^2");
+    let error = graph.node(Kind::Checked, "x <= x * (log x)^4");
+
+    graph.depends_on(functional, statement);
+    graph.depends_on(region, functional);
+    graph.depends_on(formula, functional);
+    graph.depends_on(strong, formula);
+    graph.depends_on(strong, error);
+    graph.depends_on(pinning, strong);
+    graph.depends_on(pinning, region);
+    graph.depends_on(zeros, pinning);
+    graph.depends_on(least, zeros);
+    graph.depends_on(least, formula);
+    graph.depends_on(least, bits);
+
+    Argument {
+        graph,
+        statement,
+        pinning,
+        least,
+    }
+}
+
+/// The argument, built while compiling.
+pub const ARGUMENT: Argument = build_argument();
+
+/// The argument as an indented ledger.
+pub fn argument_ledger() -> String {
+    ARGUMENT.graph.ledger()
+}
+
+/// The argument as Mermaid, for a graph viewer.
+pub fn argument_mermaid() -> String {
+    ARGUMENT.graph.mermaid()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proofcarry::binary::number;
+
+    #[test]
+    fn the_argument_is_a_dag_with_three_leaf_kinds() {
+        let graph = &ARGUMENT.graph;
+        assert_eq!(graph.len(), 10);
+        assert_eq!(graph.edge_count(), 11);
+        assert_eq!(graph.count(Kind::Claim), 2);
+        assert_eq!(graph.count(Kind::Cited), 4);
+        assert_eq!(graph.count(Kind::Blank), 2);
+        assert_eq!(graph.count(Kind::Checked), 2);
+        assert_eq!(graph.in_degree(ARGUMENT.statement), 0);
+        assert_eq!(graph.in_degree(ARGUMENT.pinning), 2);
+        assert_eq!(graph.in_degree(ARGUMENT.least), 3);
+    }
+
+    #[test]
+    fn the_ledger_and_the_mermaid_agree() {
+        let ledger = argument_ledger();
+        assert_eq!(
+            ledger
+                .lines()
+                .filter(|line| line.starts_with("[blank]"))
+                .count(),
+            2
+        );
+        assert_eq!(
+            ledger
+                .lines()
+                .filter(|line| line.starts_with("[checked]"))
+                .count(),
+            2
+        );
+        let mermaid = argument_mermaid();
+        assert!(mermaid.starts_with("graph TD"));
+        assert_eq!(mermaid.matches("-->").count(), 11);
+    }
 
     #[test]
     fn the_tree_names_its_source() {

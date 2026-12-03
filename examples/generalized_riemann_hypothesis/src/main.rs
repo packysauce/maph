@@ -1,13 +1,27 @@
 use generalized_riemann_hypothesis::{
-    BLANKS, PROOF_BLANKS, bound, explicit_error, obligations, tree,
+    ARGUMENT, BLANKS, PROOF_BLANKS, argument_ledger, bound, explicit_error, tree,
 };
 use proofcarry::binary::number;
+use proofcarry::ledger::Kind;
 
 fn main() {
     println!("Generalized Riemann hypothesis");
     println!("Every nontrivial zero of every Dirichlet L-function has real part one half.\n");
 
-    println!("The argument, from the top down:\n");
+    println!("The argument graph — every node, and what it stands on:\n");
+    print!("{}", argument_ledger());
+
+    let graph = &ARGUMENT.graph;
+    println!(
+        "\n{} claims, {} cited, {} checked, {} blanks, {} edges.",
+        graph.count(Kind::Claim),
+        graph.count(Kind::Cited),
+        graph.count(Kind::Checked),
+        graph.count(Kind::Blank),
+        graph.edge_count(),
+    );
+
+    println!("\nThe consequence tree, as types:\n");
     print!("{}", tree());
 
     println!("\nThe least-prime bound, computed from the tower:");
@@ -17,7 +31,7 @@ fn main() {
         bound::<number!(65535)>()
     );
 
-    println!("\nThe explicit formula's error term, square root squared away:");
+    println!("\nThe error term, square root squared away:");
     println!(
         "  x = 255:   x · (log2 x)^4 = {}",
         explicit_error::<number!(255)>()
@@ -26,20 +40,16 @@ fn main() {
         "  x = 65535: x · (log2 x)^4 = {}",
         explicit_error::<number!(65535)>()
     );
-    println!("  and x <= x · (log2 x)^4 is checked for the numbers above.");
 
     println!("\nBlanks to fill next:");
     for (index, blank) in BLANKS.iter().enumerate() {
         println!("  {}. {blank}", index + 1);
     }
-
-    println!("\nWhat proving it would take:\n");
-    print!("{}", obligations());
-
-    println!("\nThe proof-side blank:");
     for blank in PROOF_BLANKS {
-        println!("  - {blank}");
+        println!("  + {blank}");
     }
 
-    println!("\nBoth directions meet at the explicit formula: the same hinge, two premises.");
+    println!(
+        "\nThe explicit formula is the hinge: one type, two premises. The DAG renders as Mermaid via argument_mermaid()."
+    );
 }

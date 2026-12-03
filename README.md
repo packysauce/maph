@@ -166,6 +166,13 @@ that a premise was handed over; it does not check that the conclusion follows.
 The status is the human claim, the audit is the evidence, and the difference
 between them is the faith the project keeps.
 
+A typed chain cannot share a node — each nesting is a new type — so an argument
+with a shared premise is a DAG in a ledger instead: a mutable context with
+`node(kind, label)` and `depends_on(node, premise)`, built in a `const fn`, where
+ids let one premise feed several steps. The typed trees keep the wiring
+guarantee; the ledger adds sharing and rendering (`ledger()` for a terminal,
+`mermaid()` for a viewer).
+
 ## The rule that makes it worth anything
 
 A receipt that builds proves nothing on its own — the translation could be wrong
