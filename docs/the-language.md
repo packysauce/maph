@@ -16,6 +16,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "this one is Alpoge's" | a `lemma` in the written form | a person |
 | "there is a number, and it is seven" | `Exists<7, P>` | the compiler, if `P` can be built |
 | "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
+| "every number below N" | `ForAll<N, F, P>` with one proof per index | the compiler, if the tuple can be filled |
 | "a ≤ b and b ≤ c, so a ≤ c" | `assert_at_most_transitive` | the compiler, per triple |
 | "nobody knows yet" | a blank with a note | a person |
 
@@ -39,8 +40,9 @@ on). Everything else in the repo is vocabulary for those three.
 
 ## 🚧 where the grammar stops
 
-- ⛔ `∀` over an arbitrary type — no sentence for it. The finite sweep is the
-  honest cousin
+- ⚠️ `∀` over an **arbitrary** type is still out of reach, but the bounded form is
+  sayable: `ForAll<N, F, P>` holds a proof per index, so the tuple can only be
+  built when every one exists. Unbounded `∀` remains the sweep or the citation
 - ⚠️ `∃` is now sayable — `Exists<WITNESS, P>` — and discoverable, through `Find`:
   the witness comes out of a `const fn` rather than being declared. What is still
   missing is the tie between witness and property; the compiler checks that a

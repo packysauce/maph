@@ -135,6 +135,88 @@ pub trait Sheet {
     const RIGHT_VALUE: usize = Self::RIGHT.value();
 }
 
+/// A property, asked about one number at a time.
+///
+/// `Exists` names a witness; a bounded universal has to hold for *every* number
+/// below a bound, and there is no single number to name. What there is instead
+/// is a family: give it an index, get the claim that index makes.
+///
+/// ```ignore
+/// pub struct Equals<const V: usize>;
+/// impl<const V: usize> Family for Equals<V> {
+///     type At<const K: usize> = SameNumber<K, V>;
+/// }
+/// ```
+///
+/// `Eq<0>::At<0>` is `SameNumber<0, 0>`, which `refl` fills. `Eq<0>::At<1>` is
+/// `SameNumber<1, 0>`, which nothing fills — so a family is exactly the shape of
+/// statement a universal needs.
+pub trait Family {
+    /// What this property claims about `K`.
+    type At<const K: usize>: Claim;
+}
+
+/// The claim that every number below `N` satisfies a family.
+///
+/// The proofs are held as a tuple, one per index, so the claim can only be built
+/// when *all* of them exist — there is no way to fill it for some indices and
+/// skip the rest. The tuple type is what pins the count: `ForAll<3, F, (_, _, _)>`
+/// and `ForAll<4, F, (_, _, _, _)>` are different claims.
+///
+/// ```ignore
+/// // "Every number below one is zero." True for the only index that exists.
+/// let all: ForAll<1, Equals<0>, _> = ForAll::proofs((SameNumber::refl(),));
+/// ```
+///
+/// Above four or five indices the tuple becomes unpleasant to write, and a macro
+/// that spells the indices out is the obvious next move. That is a convenience,
+/// not a limitation: the claim is already the right shape.
+///
+/// A family that never holds has nothing to hand over, so the universal cannot
+/// be built:
+///
+/// ```compile_fail
+/// use proofcarry::claims::{False, Family, ForAll};
+///
+/// struct Never;
+/// impl Family for Never {
+///     type At<const K: usize> = False;
+/// }
+///
+/// // There is no value of type `False` to put in the tuple.
+/// let none: ForAll<1, Never, (False,)> = ForAll::proofs(());
+/// ```
+pub struct ForAll<const N: usize, F: Family, P: Copy> {
+    proofs: P,
+    _family: core::marker::PhantomData<F>,
+}
+
+impl<const N: usize, F: Family, P: Copy> ForAll<N, F, P> {
+    /// The proofs, one per number below the bound.
+    pub const fn proofs(proofs: P) -> Self {
+        Self { proofs, _family: core::marker::PhantomData }
+    }
+
+    /// What was handed over.
+    pub const fn held(&self) -> &P {
+        &self.proofs
+    }
+
+    /// The bound these proofs cover.
+    pub const fn bound(&self) -> usize {
+        N
+    }
+}
+
+impl<const N: usize, F: Family, P: Copy> sealed::Sealed for ForAll<N, F, P> {}
+impl<const N: usize, F: Family, P: Copy> Copy for ForAll<N, F, P> {}
+impl<const N: usize, F: Family, P: Copy> Clone for ForAll<N, F, P> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<const N: usize, F: Family, P: Copy> Claim for ForAll<N, F, P> {}
+
 /// The claim that a number exists, and here it is.
 ///
 /// The other shapes are closed: `And` holds both halves, `Or` holds one, and
