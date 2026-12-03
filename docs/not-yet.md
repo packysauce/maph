@@ -184,3 +184,13 @@ numeric code, and it has no `const fn` anywhere.
   generate the data, demand the proof holds. A tactic wants both at once: every
   generated input must pass the real argument *and* fail the broken one. Anything
   that fails only the second half is a test, not a proof.
+
+  The pair has proper names. Logically it is **soundness and completeness**:
+  property testing guards completeness — a proof too strict rejects what it should
+  accept — and mutation guards soundness, where a checker too weak accepts what it
+  should reject. In the testing literature the bridge between the two is the
+  **coupling effect** (DeMillo, Lipton & Sayward): killing mutants that differ by
+  small syntactic changes is taken as a proxy for catching real faults. That is a
+  hypothesis rather than a theorem, which is exactly why a tactic resting on it
+  should say so out loud. Comparing two implementations on the same generated
+  inputs has its own name too: **differential testing**.
