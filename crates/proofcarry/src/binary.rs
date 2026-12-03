@@ -423,8 +423,9 @@ where
 
 /// Both odd: keep the smaller, and replace the larger by half the difference.
 ///
-/// For odd `2A+1` and `2B+1` the half-difference is just `A − B`, so the tails
-/// do the work and the pair shrinks at every step.
+/// This is the odd/odd step of Stein's algorithm. For odd `2A+1` and `2B+1` the
+/// half-difference is just `A − B`, so the tails do the work and the pair shrinks
+/// at every step.
 pub trait OddStep<A, B> {
     type Output;
 }
@@ -449,7 +450,10 @@ impl<A, B> OddStep<A, B> for Same {
     type Output = TwicePlusOne<A>;
 }
 
-/// The greatest whole number that divides both, by halving.
+/// The greatest whole number that divides both, by the binary gcd.
+///
+/// This is Stein's algorithm: no division, only parity, subtraction, and
+/// halving.
 ///
 /// - `gcd(0, b) = b`
 /// - one even, one odd: halve the even one

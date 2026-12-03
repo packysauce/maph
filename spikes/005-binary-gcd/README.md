@@ -3,8 +3,9 @@
 **Question:** can the greatest shared divisor be a type-level function over the
 tower, matching the value engine for every pair?
 
-**Method, in words:** halve the even ones. When both are odd, keep the smaller
-and replace the larger by half the difference. Stop when one side is zero.
+**Method, in words:** Stein's algorithm, usually called the binary gcd. Halve
+the even ones; when both are odd, keep the smaller and replace the larger by half
+the difference. Stop when one side is zero.
 
 ## Claims
 

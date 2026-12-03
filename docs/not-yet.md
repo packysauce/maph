@@ -50,8 +50,8 @@ wrong pair is refused by name — `SharedDivisor<2>: SharesOnlyOne`.
 `Next<N> − N = One` is an equality of types rather than a checked value.
 
 **Carried as a statement: the greatest shared divisor.** `Gcd<A, B>` is computed
-in the tower by the binary gcd — halve the even ones, replace the larger by half
-the difference, stop when one side is zero. It matches the value engine on every
+in the tower by the binary gcd — Stein's algorithm: halve the even ones, replace
+the larger by half the difference, stop when one side is zero. It matches the value engine on every
 pair below 32, so `Gcd<N, Next<N>> = One` is a type equality and not a receipt.
 
 Tried: `Succ`-built unary numerals with a `CanAdd` trait. They worked, and were

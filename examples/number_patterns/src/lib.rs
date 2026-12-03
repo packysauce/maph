@@ -106,7 +106,7 @@ pub fn neighbors_differ_by_one<N: NeighborsDifferByOne>() -> &'static str {
     "the difference is one"
 }
 
-/// The greatest shared divisor, computed as a type.
+/// The greatest shared divisor, computed as a type with Stein's algorithm.
 pub const fn shared_divisor<A, B>() -> usize
 where
     A: Gcd<B>,
@@ -117,8 +117,9 @@ where
 
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
-/// The claim is an equality of types, so a wrong shared divisor is a compile
-/// error rather than a failed assertion.
+/// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
+/// smaller and halve the difference. The claim is an equality of types, so a
+/// wrong shared divisor is a compile error rather than a failed assertion.
 pub trait NeighborsShareOnlyOne {}
 impl<N> NeighborsShareOnlyOne for N
 where
@@ -134,7 +135,8 @@ pub fn neighbors_share_only_one<N: NeighborsShareOnlyOne>() -> &'static str {
 
 /// The greatest shared divisor of a pair, as a type.
 ///
-/// The number is computed, so this type only exists for the pair you name.
+/// The number comes from `gcd`, which uses Stein's algorithm, so this type only
+/// exists for the pair you name.
 pub struct SharedDivisor<const GCD: usize>;
 
 /// Numbers with no shared divisor larger than one.
@@ -144,7 +146,8 @@ impl SharesOnlyOne for SharedDivisor<1> {}
 
 /// Ask the type system to confirm a computed shared divisor.
 ///
-/// A pair with a factor in common is refused, and the error names the divisor:
+/// The number comes from `gcd`, which uses Euclid's remainder loop. A pair with
+/// a factor in common is refused, and the error names the divisor:
 ///
 /// ```compile_fail
 /// use number_patterns::assert_shares_only_one;

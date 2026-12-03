@@ -125,8 +125,8 @@ when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. Subtracti
 is a statement: `Minus` keeps results canonical (`2 − 2` is `Zero`, never
 `Twice<Zero>`) and refuses to underflow, so "neighbours differ by one" is an
 equality of types. So is the greatest shared divisor: `Gcd<A, B>` halves and
-subtracts its way to the answer, which makes `Gcd<N, Next<N>> = One` an equality
-of types as well. Run `cargo run -p number_patterns` to see them.
+subtracts its way to the answer with Stein's algorithm, which makes
+`Gcd<N, Next<N>> = One` an equality of types as well. Run `cargo run -p number_patterns` to see them.
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call
