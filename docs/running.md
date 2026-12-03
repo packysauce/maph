@@ -1,0 +1,30 @@
+# Running it
+
+```sh
+cargo run -p proofcarry -- all        # Lean writes the sheet, then build and break
+cargo run -p proofcarry -- check      # transcribe, build the examples, break them
+cargo run -p proofcarry -- breakit    # just the broken variants
+cargo run -p proofcarry -- ledger     # what receipts stand on vs. what you accept
+cargo test                            # the harness's own tests
+
+cargo run -p two_plus_two             # look at a proof
+cargo run -p and_symm
+cargo run -p number_patterns          # one universal claim, one instance check
+cargo run -p odd_square_mod_eight     # every odd square leaves one modulo eight
+cargo run -p generalized_riemann_hypothesis   # a cited root, wired steps, named blanks
+```
+
+The probes that produced `proofcarry::binary` are folded into
+`crates/proofcarry/tests/` as dense sweeps: subtraction, gcd, and divmod each
+check value and shape for hundreds of pairs while compiling.
+
+A proof is a crate in `examples/`. Each depends on `proofcarry` and nothing else,
+and each route gets its own module inside it — so one proof, several checkers, side
+by side. `carry` generates those crates and the workspace members list; add a claim
+to `sources/claims.txt` and one appears.
+
+`sources/claims.txt` says which claims get a receipt and by which route. A claim
+with no line there is refused, not skipped.
+
+Anything the transcriber cannot carry is refused **by name** and written to
+[`docs/not-yet.md`](docs/not-yet.md) — a work list, not a wall.

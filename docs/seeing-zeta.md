@@ -1,0 +1,64 @@
+# Seeing ζ
+
+Four pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point at
+where to look and show you a counterexample, and that is all.
+
+- `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
+  critical line marked. Drag to pan, wheel to zoom.
+- `web/zeta-landscape.html` — `Re(s)` across, `Im(s)` away, height = `log(1+|ζ|)`.
+- `web/zeta-curtain.html` — `Im(s)` upward as the height, depth = `log(1+|ζ|)`, so
+  the zeros are the folds and the critical seam is the pale column.
+- `web/zeta-horizon.html` — an endless plane: drag to look, WASD to walk, wheel to
+  rise. Relief comes from screen-space derivatives, so the surface never leaves
+  the plane it is drawn on.
+
+For flying rather than orbiting, there is a Blender scene with no mesh in it:
+
+```
+blender -b --factory-startup -P blender/build_sheet.py
+```
+
+There is no surface mesh. Two things carry the picture. A quad holds the domain
+colouring with its height in the texture's alpha, and a bump turns that slope
+into a normal, so the plane stays flat and its shading does the work. Above it,
+a slab of emissive fog whose density is `exp(-k |z - h(x,y)|)` -- the field's
+level set rendered as light, which is a signed distance field that was never
+given a sign. Open `blender/riemann.blend`, `Shift+`` for Fly Navigation, WASD
+through the zeros.
+
+The fog attenuates through a `Falloff` node group with three knobs -- `Radius`,
+`Camera Rate`, `Mix`. Radius and the `Falloff` Empty place a sphere of
+attention; `Camera Rate` decays with view distance; `Mix` crossfades the two.
+A third factor is the distance from the critical line, `exp(-|sigma - 1/2| / 2.5)`,
+so the region of interest is the one that glows.
+
+The ribbon reads solid because of three ratios, each learned by measuring:
+density stays modest (~0.9) so it does not attenuate its own emission; the
+halo is emission-only, because a scattering halo fills the box with lit fog and
+flattens everything; and a backlight with volumetric shadows lets the ribbon
+occlude the glow it sits in. The box hugs the data -- 36 x 26 x 15 around a 32 x
+21.6 field -- because a 520-unit box integrates to soup. Emission in a Blender volume is
+independent of density: density only scatters and absorbs, which is why
+dropping it to zero makes a frame *brighter*.
+
+EEVEE dithers its volumes; 128 samples gets it settled, and Cycles resolves it
+properly if a still matters more than a frame rate.
+
+`zeta_ref.py` holds the float64 ζ and the palette. Every bake is checked against
+the alternating series `eta(s)/(1 - 2^(1-s))` before a texel is written: ζ's own
+partial sums converge only for `Re(s) > 1`, and everything interesting lives
+where they don't. The check earned its keep — it caught a Lanczos gamma that took
+`log(t.x)` and `exp(-t.x)` of a complex `t`, 168× wrong by `|t| = 6`, which had
+been wrong in every page above for as long as the left half-plane had been drawn.
+
+Blender traps paid for along the way, all recorded in the scripts: the `LOGARITHM`
+math node takes a base and defaults it to `0.5`, so `log(n)` is quietly
+`-log2(n)`; `CompositorNodeComposite` does not exist in 5.3, so a compositor tree
+ends at a Group Output; Glare's type and quality are input sockets taking display
+names (`'Bloom'`, `'High'`); and an image created with `alpha=False` discards the
+alpha you write into it, which is how a height field can vanish between the bake
+and the shader.
+
+`.vscode/mcp.json` points a Blender MCP server at the addon's socket on
+`localhost:9876` (`uvx blender-mcp`), so an agent can drive a live Blender
+session instead of rebuilding the file each time.
