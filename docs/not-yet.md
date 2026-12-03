@@ -171,3 +171,16 @@ numeric code, and it has no `const fn` anywhere.
   The failure mode to design against: a fuzzer that only produces cases the mirror
   already rejects. That is a toothless tactic wearing a lab coat, and the control
   has to catch it.
+
+  The lineage is property-based testing: QuickCheck in Haskell (properties as
+  functions, inputs drawn at random, failures shrunk to the smallest example),
+  Hypothesis in Python (same idea, sharper engine, plus a database of past
+  failures), `proptest` in Rust (strategies, shrinking, a persisted regression
+  corpus). None of them apply to a *type*, which is the whole point: they need the
+  callable mirror.
+
+  Worth keeping straight, because the names blur: `breakit` is **mutation**
+  testing — damage the proof, demand it dies. Property testing is the dual —
+  generate the data, demand the proof holds. A tactic wants both at once: every
+  generated input must pass the real argument *and* fail the broken one. Anything
+  that fails only the second half is a test, not a proof.
