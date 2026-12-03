@@ -215,7 +215,15 @@ each vertex reads its own position, takes `sigma` and `t` from it, sums
 `n^-s` over 64 terms, adds the five Euler-Maclaurin corrections, and sets its own
 height. Everything downstream — height, argument, colour — is a node output, and
 the variables (`T Scale`, `Height`, `Max Height`, `Hue Shift`) are sockets on the
-modifier. Open it, `Shift+`` for Fly Navigation, WASD through the zeros.
+modifier. Open it, `Shift+`` for Fly Navigation, WASD through the zeros. The scene is
+dressed as a retro-vaporwave landscape — banded sun, neon grid that fades with
+distance, magenta and cyan key lights, compositor bloom — and `dress()` in the
+same script builds that too, so the look is reproducible rather than applied by
+hand.
+
+`.vscode/mcp.json` points a Blender MCP server at the addon's socket on
+`localhost:9876` (`uvx blender-mcp`), so an agent can drive a live Blender
+session instead of rebuilding the file each time.
 
 `build_scene.py` is the float64 reference: the same arithmetic transcribed in
 numpy, checked against the alternating series `eta(s)/(1 - 2^(1-s))` before a

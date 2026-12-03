@@ -311,10 +311,182 @@ def _em_ref(sigma, t, terms):
     return acc + ns * N / (s - 1) + ns / 2 + s / 12 * ns / N - p / 720 * ns / N**3 + q / 30240 * ns / N**5
 
 
+def _math(nt, op, a, b=None):
+    n = nt.nodes.new("ShaderNodeMath")
+    n.operation = op
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def dress(scene):
+    """Retro vaporwave: neon grid, banded sun, bloom. All of it is a look, not a claim."""
+    from mathutils import Vector
+
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.eevee.taa_render_samples = 64
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 900
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.55
+    try:
+        scene.view_settings.look = "AgX - Punchy"
+    except TypeError:
+        pass
+
+    # sky: indigo at the horizon, violet overhead
+    w = scene.world
+    w.use_nodes = True
+    wn = w.node_tree
+    bg = wn.nodes["Background"]
+    tc = wn.nodes.new("ShaderNodeTexCoord")
+    grad = wn.nodes.new("ShaderNodeTexGradient")
+    grad.gradient_type = "LINEAR"
+    ramp = wn.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.05, 0.01, 0.12, 1)
+    ramp.color_ramp.elements[1].color = (0.22, 0.03, 0.30, 1)
+    wn.links.new(tc.outputs["Generated"], grad.inputs["Vector"])
+    wn.links.new(grad.outputs["Color"], ramp.inputs["Fac"])
+    wn.links.new(ramp.outputs["Color"], bg.inputs[0])
+
+    # floor: a grid that fades with distance
+    floor_me = bpy.data.meshes.new("GridFloor")
+    s_ = 120.0
+    floor_me.from_pydata([(-s_, -s_, 0), (s_, -s_, 0), (s_, s_, 0), (-s_, s_, 0)], [], [(0, 1, 2, 3)])
+    floor = bpy.data.objects.new("GridFloor", floor_me)
+    scene.collection.objects.link(floor)
+    floor.location.z = -0.02
+    floor.scale = (10, 10, 1)
+    gm = bpy.data.materials.new("GridMat")
+    gnt = gm.node_tree
+    for n in list(gnt.nodes):
+        gnt.nodes.remove(n)
+    out = gnt.nodes.new("ShaderNodeOutputMaterial")
+    em = gnt.nodes.new("ShaderNodeEmission")
+    tcg = gnt.nodes.new("ShaderNodeTexCoord")
+    sepg = gnt.nodes.new("ShaderNodeSeparateXYZ")
+    gnt.links.new(tcg.outputs["Object"], sepg.inputs[0])
+    lines = []
+    for comp in (sepg.outputs["X"], sepg.outputs["Y"]):
+        f = _math(gnt, "FRACT", _math(gnt, "DIVIDE", comp, 2.0))
+        d = _math(gnt, "ABSOLUTE", _math(gnt, "SUBTRACT", f, 0.5))
+        lines.append(_math(gnt, "LESS_THAN", d, 0.012))
+    grid = _math(gnt, "MAXIMUM", lines[0], lines[1])
+    rad = _math(gnt, "SQRT", _math(gnt, "ADD",
+            _math(gnt, "MULTIPLY", sepg.outputs["X"], sepg.outputs["X"]),
+            _math(gnt, "MULTIPLY", sepg.outputs["Y"], sepg.outputs["Y"])))
+    fade = _math(gnt, "EXPONENT", _math(gnt, "MULTIPLY", rad, -0.045))
+    grid = _math(gnt, "MULTIPLY", grid, fade)
+    em.inputs["Color"].default_value = (1.0, 0.25, 0.85, 1)
+    gnt.links.new(_math(gnt, "MULTIPLY", grid, 1.1), em.inputs["Strength"])
+    gnt.links.new(em.outputs[0], out.inputs["Surface"])
+    floor.data.materials.append(gm)
+
+    # sun: a disc cut by horizontal bands
+    sun_me = bpy.data.meshes.new("SunDisc")
+    r = 11.0
+    sun_me.from_pydata([(-r, -r, 0), (r, -r, 0), (r, r, 0), (-r, r, 0)], [], [(0, 1, 2, 3)])
+    sun = bpy.data.objects.new("SunDisc", sun_me)
+    scene.collection.objects.link(sun)
+    sun.location = (1.2, 46.0, 7.2)
+    sun.rotation_euler = (math.radians(90), 0, 0)
+    sun.scale = (1.25, 1.25, 1.25)
+    sm = bpy.data.materials.new("SunMat")
+    snt = sm.node_tree
+    for n in list(snt.nodes):
+        snt.nodes.remove(n)
+    sout = snt.nodes.new("ShaderNodeOutputMaterial")
+    sem = snt.nodes.new("ShaderNodeEmission")
+    stc = snt.nodes.new("ShaderNodeTexCoord")
+    ssep = snt.nodes.new("ShaderNodeSeparateXYZ")
+    snt.links.new(stc.outputs["Generated"], ssep.inputs[0])
+    dx = _math(snt, "SUBTRACT", ssep.outputs["X"], 0.5)
+    dy = _math(snt, "SUBTRACT", ssep.outputs["Y"], 0.5)
+    rad = _math(snt, "SQRT", _math(snt, "ADD", _math(snt, "MULTIPLY", dx, dx),
+                                            _math(snt, "MULTIPLY", dy, dy)))
+    disc = _math(snt, "LESS_THAN", rad, 0.5)
+    bands = _math(snt, "GREATER_THAN", _math(snt, "FRACT",
+                  _math(snt, "MULTIPLY", ssep.outputs["Y"], 14.0)), 0.55)
+    low = _math(snt, "LESS_THAN", ssep.outputs["Y"], 0.45)
+    keep = _math(snt, "SUBTRACT", 1.0, _math(snt, "MULTIPLY", bands, low))
+    mask = _math(snt, "MULTIPLY", disc, keep)
+    sramp = snt.nodes.new("ShaderNodeValToRGB")
+    snt.links.new(ssep.outputs["Y"], sramp.inputs["Fac"])
+    sramp.color_ramp.elements[0].color = (1.0, 0.08, 0.52, 1)
+    sramp.color_ramp.elements[1].color = (1.0, 0.68, 0.18, 1)
+    snt.links.new(sramp.outputs["Color"], sem.inputs["Color"])
+    snt.links.new(_math(snt, "MULTIPLY", mask, 0.85), sem.inputs["Strength"])
+    snt.links.new(sem.outputs[0], sout.inputs["Surface"])
+    sun.data.materials.append(sm)
+
+    # the terrain: saturate and let it glow
+    mat = bpy.data.objects["ZetaSurface"].data.materials[0]
+    nt = mat.node_tree
+    attr = next(n for n in nt.nodes if n.type == "ATTRIBUTE")
+    hs = nt.nodes.new("ShaderNodeHueSaturation")
+    hs.inputs["Saturation"].default_value = 1.55
+    hs.inputs["Value"].default_value = 0.95
+    for l in list(nt.links):
+        if l.from_node == attr and l.to_socket.name == "Color":
+            target = l.to_socket
+            nt.links.remove(l)
+            nt.links.new(attr.outputs["Color"], hs.inputs["Color"])
+            nt.links.new(hs.outputs["Color"], target)
+    for n in nt.nodes:
+        if n.type == "EMISSION":
+            n.inputs["Strength"].default_value = 0.95
+
+    for name, loc, colour, energy in (("MagentaKey", (-7.0, -6.0, 6.0), (1.0, 0.12, 0.72), 420.0),
+                                      ("CyanRim", (7.5, 3.0, 5.0), (0.12, 0.85, 1.0), 300.0)):
+        ld = bpy.data.lights.new(name, "AREA")
+        ld.size, ld.energy, ld.color = 9.0, energy, colour
+        ob = bpy.data.objects.new(name, ld)
+        scene.collection.objects.link(ob)
+        ob.location = loc
+        ob.rotation_euler = (Vector((0.5, 2.0, 0.6)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    bpy.data.objects["Sun"].data.energy = 0.6
+
+    # bloom, plus a whisper of dispersion
+    ng = bpy.data.node_groups.new("Bloom", "CompositorNodeTree")
+    ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    rl = ng.nodes.new("CompositorNodeRLayers")
+    gl = ng.nodes.new("CompositorNodeGlare")
+    ld = ng.nodes.new("CompositorNodeLensdist")
+    go = ng.nodes.new("NodeGroupOutput")
+    for sock, val in (("Type", "Bloom"), ("Quality", "High")):
+        try:
+            gl.inputs[sock].default_value = val
+        except Exception:
+            pass
+    for sock, val in (("Threshold", 0.35), ("Size", 0.9)):
+        try:
+            gl.inputs[sock].default_value = val
+        except Exception:
+            pass
+    try:
+        ld.inputs["Dispersion"].default_value = 0.015
+    except Exception:
+        pass
+    ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
+    ng.links.new(gl.outputs["Image"], ld.inputs["Image"])
+    ng.links.new(ld.outputs["Image"], go.inputs["Image"])
+    scene.compositing_node_group = ng
+
+    cam = bpy.data.objects["Camera"]
+    cam.location = (4.9, -9.8, 3.6)
+    cam.data.lens = 32
+    cam.rotation_euler = (Vector((0.0, 6.0, 1.2)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ng, _ = build()
     ob = scene(ng)
+    dress(bpy.context.scene)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     print("@@SAVED@@", BLEND)
 
