@@ -136,7 +136,10 @@ already carries its bound as a type: log base two is the constructor count, so
 `(log q)²` is `Times<BitLength<Q>, BitLength<Q>>`, and `bits(q)² ≤ q²` is checked
 rather than asserted. The explicit formula's error term is typed the same way:
 squaring the square-root inequality leaves `x · (log x)⁴`, computed with `Times`
-and a fourth power of the bit length.
+and a fourth power of the bit length. A second tree runs the other way, from the
+statement down: analytic continuation and the functional equation, a zero-free
+region short of the line, and then the one gap that would close it — a positivity
+argument. The crate names that gap and does not pretend to fill it.
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call

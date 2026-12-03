@@ -1,4 +1,6 @@
-use generalized_riemann_hypothesis::{BLANKS, bound, explicit_error, tree};
+use generalized_riemann_hypothesis::{
+    BLANKS, PROOF_BLANKS, bound, explicit_error, obligations, tree,
+};
 use proofcarry::binary::number;
 
 fn main() {
@@ -31,5 +33,15 @@ fn main() {
         println!("  {}. {blank}", index + 1);
     }
 
-    println!("\nOne leaf is cited. Three steps are wired. Two blanks are named.");
+    println!("\nWhat proving it would take:\n");
+    print!("{}", obligations());
+
+    println!("\nThe proof-side blank:");
+    for blank in PROOF_BLANKS {
+        println!("  - {blank}");
+    }
+
+    println!(
+        "\nConsequences: one leaf cited, three steps wired, two blanks named. Proving: one gap, positivity."
+    );
 }

@@ -78,6 +78,11 @@ formula's error term is typed too: squaring the square-root inequality leaves
 the sum over primes, and the sum over zeros. Filling it is a future crate, not a
 claim about today.
 
+A second tree in the same crate runs from the statement down: analytic
+continuation, the functional equation, a zero-free region short of the line, and
+the positivity argument that closes the last strip. That argument is the gap; the
+crate cites the source for it and does not reproduce it.
+
 ### Proofs with holes
 
     four_plus_four : 4 + 4 = 8 := by sorry

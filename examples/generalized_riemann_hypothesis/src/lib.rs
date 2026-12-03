@@ -136,6 +136,78 @@ where
 {
 }
 
+/// What proving GRH would have to start from.
+#[derive(ProofView)]
+pub struct Statement {
+    #[detail]
+    pub text: &'static str,
+}
+
+/// Classical: L-functions continue and satisfy a functional equation.
+#[derive(ProofView)]
+pub struct FunctionalEquation {
+    #[step]
+    pub statement: Statement,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// Classical: a zero-free region that reaches partway to the line.
+#[derive(ProofView)]
+pub struct ZeroFreeRegion {
+    #[step]
+    pub functional_equation: FunctionalEquation,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// The gap: a positivity statement that pushes every zero onto the line.
+///
+/// A zero-free region, however wide, never closes the last strip. What closes it
+/// is a positivity argument — Li's numbers, a Weil functional, or whatever the
+/// source used. This crate does not reproduce it.
+#[derive(ProofView)]
+pub struct PositivityCriterion {
+    #[step]
+    pub region: ZeroFreeRegion,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// The blanks on the proving side.
+pub const PROOF_BLANKS: [&str; 1] =
+    ["needs the source's positivity argument, which this crate does not reproduce"];
+
+/// The proving direction: statement, classical ingredients, then the gap.
+pub const fn proving_grh() -> PositivityCriterion {
+    PositivityCriterion {
+        region: ZeroFreeRegion {
+            functional_equation: FunctionalEquation {
+                statement: Statement {
+                    text: "every nontrivial zero of every Dirichlet L-function has real part one half",
+                },
+                status: "cited",
+                note: "analytic continuation and the functional equation are classical",
+            },
+            status: "cited",
+            note: "a zero-free region short of the line is classical",
+        },
+        status: "blank",
+        note: PROOF_BLANKS[0],
+    }
+}
+
+/// Draw the proving direction.
+pub fn obligations() -> String {
+    proving_grh().value_view(&mut Tree).tree()
+}
+
 /// A sentence taken on trust, with the source that said it.
 #[derive(ProofView)]
 pub struct Assumed {
@@ -248,6 +320,18 @@ pub fn tree() -> String {
 mod tests {
     use super::*;
     use proofcarry::binary::number;
+
+    #[test]
+    fn the_proving_tree_ends_in_the_positivity_gap() {
+        let tree = obligations();
+        assert!(tree.contains("FunctionalEquation"));
+        assert!(tree.contains("ZeroFreeRegion"));
+        assert!(tree.contains("PositivityCriterion"));
+        assert_eq!(tree.matches("status = \"blank\"").count(), 1);
+        for blank in PROOF_BLANKS {
+            assert!(tree.contains(blank), "missing proof blank: {blank}");
+        }
+    }
 
     #[test]
     fn the_tree_names_its_source() {
