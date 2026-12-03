@@ -155,6 +155,168 @@ where
         TwicePlusOne<<<Twice<<N as Times<M>>::Output> as Plus<N>>::Output as Plus<M>>::Output>;
 }
 
+/// A borrow arrived from the less significant bit.
+pub struct Borrow;
+
+/// No borrow arrived.
+pub struct NoBorrow;
+
+/// Append a 0 bit, or stay zero.
+///
+/// This is where subtraction keeps its canonical shape: `Twice<_>` of a zero
+/// tail would be a leading zero, so the zero is kept instead.
+pub trait PackTwice {
+    type Output;
+}
+
+impl PackTwice for Zero {
+    type Output = Zero;
+}
+impl<N> PackTwice for Twice<N> {
+    type Output = Twice<Twice<N>>;
+}
+impl<N> PackTwice for TwicePlusOne<N> {
+    type Output = Twice<TwicePlusOne<N>>;
+}
+
+/// Subtraction with a borrow coming in. Prefer [`Minus`].
+pub trait MinusWithBorrow<Rhs, In> {
+    type Output;
+    type OutBorrow;
+}
+
+impl MinusWithBorrow<Zero, NoBorrow> for Zero {
+    type Output = Zero;
+    type OutBorrow = NoBorrow;
+}
+
+impl<A> MinusWithBorrow<Zero, NoBorrow> for Twice<A> {
+    type Output = Twice<A>;
+    type OutBorrow = NoBorrow;
+}
+impl<A> MinusWithBorrow<Zero, NoBorrow> for TwicePlusOne<A> {
+    type Output = TwicePlusOne<A>;
+    type OutBorrow = NoBorrow;
+}
+
+impl<A> MinusWithBorrow<Zero, Borrow> for Twice<A>
+where
+    A: MinusWithBorrow<TwicePlusOne<Zero>, NoBorrow>,
+{
+    type Output = TwicePlusOne<<A as MinusWithBorrow<TwicePlusOne<Zero>, NoBorrow>>::Output>;
+    type OutBorrow = <A as MinusWithBorrow<TwicePlusOne<Zero>, NoBorrow>>::OutBorrow;
+}
+
+impl<A> MinusWithBorrow<Zero, Borrow> for TwicePlusOne<A>
+where
+    A: PackTwice,
+{
+    type Output = <A as PackTwice>::Output;
+    type OutBorrow = NoBorrow;
+}
+
+impl<A, B> MinusWithBorrow<Twice<B>, NoBorrow> for Twice<A>
+where
+    A: MinusWithBorrow<B, NoBorrow>,
+    <A as MinusWithBorrow<B, NoBorrow>>::Output: PackTwice,
+{
+    type Output = <<A as MinusWithBorrow<B, NoBorrow>>::Output as PackTwice>::Output;
+    type OutBorrow = <A as MinusWithBorrow<B, NoBorrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<Twice<B>, Borrow> for Twice<A>
+where
+    A: MinusWithBorrow<B, Borrow>,
+{
+    type Output = TwicePlusOne<<A as MinusWithBorrow<B, Borrow>>::Output>;
+    type OutBorrow = <A as MinusWithBorrow<B, Borrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<TwicePlusOne<B>, NoBorrow> for Twice<A>
+where
+    A: MinusWithBorrow<B, Borrow>,
+{
+    type Output = TwicePlusOne<<A as MinusWithBorrow<B, Borrow>>::Output>;
+    type OutBorrow = <A as MinusWithBorrow<B, Borrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<TwicePlusOne<B>, Borrow> for Twice<A>
+where
+    A: MinusWithBorrow<B, Borrow>,
+    <A as MinusWithBorrow<B, Borrow>>::Output: PackTwice,
+{
+    type Output = <<A as MinusWithBorrow<B, Borrow>>::Output as PackTwice>::Output;
+    type OutBorrow = <A as MinusWithBorrow<B, Borrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<Twice<B>, NoBorrow> for TwicePlusOne<A>
+where
+    A: MinusWithBorrow<B, NoBorrow>,
+{
+    type Output = TwicePlusOne<<A as MinusWithBorrow<B, NoBorrow>>::Output>;
+    type OutBorrow = <A as MinusWithBorrow<B, NoBorrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<Twice<B>, Borrow> for TwicePlusOne<A>
+where
+    A: MinusWithBorrow<B, NoBorrow>,
+    <A as MinusWithBorrow<B, NoBorrow>>::Output: PackTwice,
+{
+    type Output = <<A as MinusWithBorrow<B, NoBorrow>>::Output as PackTwice>::Output;
+    type OutBorrow = <A as MinusWithBorrow<B, NoBorrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<TwicePlusOne<B>, NoBorrow> for TwicePlusOne<A>
+where
+    A: MinusWithBorrow<B, NoBorrow>,
+    <A as MinusWithBorrow<B, NoBorrow>>::Output: PackTwice,
+{
+    type Output = <<A as MinusWithBorrow<B, NoBorrow>>::Output as PackTwice>::Output;
+    type OutBorrow = <A as MinusWithBorrow<B, NoBorrow>>::OutBorrow;
+}
+
+impl<A, B> MinusWithBorrow<TwicePlusOne<B>, Borrow> for TwicePlusOne<A>
+where
+    A: MinusWithBorrow<B, Borrow>,
+{
+    type Output = TwicePlusOne<<A as MinusWithBorrow<B, Borrow>>::Output>;
+    type OutBorrow = <A as MinusWithBorrow<B, Borrow>>::OutBorrow;
+}
+
+/// Subtraction that refuses to underflow.
+///
+/// The result is canonical: `2 − 2` is `Zero`, never `Twice<Zero>`.
+///
+/// ```
+/// use proofcarry::binary::{Minus, count, number};
+///
+/// assert_eq!(count::<<number!(5) as Minus<number!(3)>>::Output>(), 2);
+/// assert_eq!(count::<<number!(9) as Minus<number!(9)>>::Output>(), 0);
+/// ```
+///
+/// A larger number cannot be taken from a smaller one:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Minus, number};
+///
+/// fn need<A, B>()
+/// where
+///     A: Minus<B>,
+/// {}
+///
+/// need::<number!(0), number!(1)>();
+/// ```
+pub trait Minus<Rhs> {
+    type Output;
+}
+
+impl<A, B> Minus<B> for A
+where
+    A: MinusWithBorrow<B, NoBorrow, OutBorrow = NoBorrow>,
+{
+    type Output = <A as MinusWithBorrow<B, NoBorrow>>::Output;
+}
+
 /// What a whole number is, in terms a value can compute with.
 ///
 /// The tower says *which* number a type is; these consts say *how much*.
@@ -365,6 +527,45 @@ mod tests {
         assert_below::<number!(15), number!(16)>();
         assert_below::<number!(1023), number!(1024)>();
         assert_below::<number!(0), number!(1)>();
+    }
+
+    #[test]
+    fn subtraction_is_canonical() {
+        const fn bit_length(value: usize) -> usize {
+            if value == 0 {
+                0
+            } else {
+                usize::BITS as usize - value.leading_zeros() as usize
+            }
+        }
+
+        fn check<A, B>()
+        where
+            A: Shape + Minus<B>,
+            B: Shape,
+            <A as Minus<B>>::Output: Shape,
+        {
+            let a = count::<A>();
+            let b = count::<B>();
+            assert_eq!(count::<<A as Minus<B>>::Output>(), a - b);
+            assert_eq!(bits::<<A as Minus<B>>::Output>(), bit_length(a - b));
+        }
+
+        check::<number!(0), number!(0)>();
+        check::<number!(1), number!(0)>();
+        check::<number!(1), number!(1)>();
+        check::<number!(2), number!(1)>();
+        check::<number!(3), number!(2)>();
+        check::<number!(4), number!(1)>();
+        check::<number!(4), number!(3)>();
+        check::<number!(8), number!(1)>();
+        check::<number!(8), number!(7)>();
+        check::<number!(16), number!(15)>();
+        check::<number!(255), number!(1)>();
+        check::<number!(255), number!(128)>();
+        check::<number!(256), number!(255)>();
+        check::<number!(65535), number!(32768)>();
+        check::<number!(65535), number!(65535)>();
     }
 
     #[test]

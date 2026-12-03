@@ -45,11 +45,15 @@ of `claims` so the one-sitting core keeps standing on `usize`.
 and `SharedDivisor<{ … }>` is a type that only exists when the answer is one. A
 wrong pair is refused by name — `SharedDivisor<2>: SharesOnlyOne`.
 
+**Carried as a statement: subtraction.** `Minus` keeps results canonical
+(`2 − 2` is `Zero`, not `Twice<Zero>`) and refuses underflow, so
+`Next<N> − N = One` is an equality of types rather than a checked value.
+
 Tried: `Succ`-built unary numerals with a `CanAdd` trait. They worked, and were
 replaced by the binary tower because resolution cost grew with the number.
 
-Next idea: type-level subtraction, so that shared-divisor arguments can be stated
-for every pair rather than checked one pair at a time.
+Next idea: type-level Stein gcd, so coprimality becomes a statement rather than a
+receipt.
 
 ### Proofs with holes
 

@@ -1,5 +1,6 @@
 use number_patterns::{
-    assert_shares_only_one, neighbors_multiply_even, odd_square_is_odd, square_of, tower,
+    assert_shares_only_one, difference, neighbors_differ_by_one, neighbors_multiply_even,
+    odd_square_is_odd, square_of, tower,
 };
 use proofcarry::binary::{Next, Shape, bits, gcd, is_odd, number};
 
@@ -9,6 +10,7 @@ type Nine = number!(9);
 type Ten = number!(10);
 type TwoFiftyFive = number!(255);
 type TwoFiftySix = number!(256);
+type One = number!(1);
 
 const THREE_SQUARED: usize = square_of::<Three>();
 const TWO_FIFTY_FIVE_SQUARED: usize = square_of::<TwoFiftyFive>();
@@ -38,6 +40,12 @@ fn main() {
         "n(n+1) is even for every n: {}",
         neighbors_multiply_even::<number!(255)>()
     );
+
+    println!("\nDifferences, computed:");
+    println!("4 − 1 = {}", difference::<number!(4), One>());
+    println!("255 − 1 = {}", difference::<TwoFiftyFive, One>());
+    println!("255 − 255 = {}", difference::<TwoFiftyFive, TwoFiftyFive>());
+    println!("255 and 256: {}", neighbors_differ_by_one::<TwoFiftyFive>());
 
     println!("\nThe square claim covers every odd number; gcd receipts cover the pairs named.");
 }

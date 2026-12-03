@@ -10,6 +10,7 @@ that survived live in `crates/proofcarry/src/binary.rs` and
 | `001-binary-peano` | can whole numbers be a base-2 tower of types, with parity by shape? | validated |
 | `002-binary-multiplication` | can the tower multiply, carry and all — and how far does the solver go? | validated, 65535² |
 | `003-complete-parity` | can a claim hold for every number with finitely many impls? | validated, three impls |
+| `004-binary-subtraction` | can subtraction stay canonical and refuse underflow? | validated, 528 pairs |
 
 Each directory has its own README with the claim table, the diagnostics it
 expects, and what the probe did not show.

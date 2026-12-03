@@ -111,7 +111,7 @@ the generic proof function itself is checked for claim types.
 The names stored in the value are labels, not evidence. The separate
 `proofcarry::proof` module still offers a const-checked symbolic language.
 
-`number_patterns` holds three claims. "Every odd number's square is odd" needs
+`number_patterns` holds four claims. "Every odd number's square is odd" needs
 the number you name: one blanket impl, discharged per number. "n(n+1) is even"
 is **total** — three impls, one per constructor, so every whole number satisfies
 it with no check at all. Numbers are types in `proofcarry::binary`;
@@ -119,11 +119,12 @@ it with no check at all. Numbers are types in `proofcarry::binary`;
 a ceiling like `N: Below<number!(16)>` costs a handful of impls rather than one
 per value. `Shape` carries the number and its bit width as associated consts, so
 the same tower reads in value language too — `count`, `bits`, `is_odd`, and
-`gcd` are const fns over any shape. Coprimality is now a receipt: `gcd` computes
-the greatest shared divisor, and `SharedDivisor<{ … }>` is a type that only
-exists when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. A
-statement for every pair still needs subtraction, which the tower does not have
-yet. Run `cargo run -p number_patterns` to see them.
+`gcd` are const fns over any shape. Coprimality is a receipt: `gcd` computes the
+greatest shared divisor, and `SharedDivisor<{ … }>` is a type that only exists
+when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. Subtraction
+is a statement: `Minus` keeps results canonical (`2 − 2` is `Zero`, never
+`Twice<Zero>`) and refuses to underflow, so "neighbours differ by one" is an
+equality of types. Run `cargo run -p number_patterns` to see them.
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call

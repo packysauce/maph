@@ -8,12 +8,14 @@
 //!
 //! The coprime claim is a receipt. `gcd` computes the greatest shared divisor
 //! over the tower, and `SharedDivisor<{ … }>` is a type that exists only when
-//! it is one — so a pair that shares a factor is refused by name. A statement
-//! for every pair still needs subtraction, which the tower does not have yet.
+//! it is one — so a pair that shares a factor is refused by name.
+//!
+//! Subtraction returns canonical types and refuses to underflow, so
+//! "neighbours differ by one" is an equality of types, not a checked value.
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{Odd, Shape, Times, Twice, TwicePlusOne, Zero, gcd, number};
+use proofcarry::binary::{Minus, Next, Odd, Shape, Times, Twice, TwicePlusOne, Zero, gcd, number};
 use proofcarry::typed::{ProofView, Tree};
 
 /// Value-language receipts: parity, and a pair that shares only one.
@@ -73,6 +75,32 @@ impl<N> NeighborsMultiplyEven for TwicePlusOne<N> {}
 /// Ask for the claim. Every whole number satisfies it.
 pub fn neighbors_multiply_even<N: NeighborsMultiplyEven>() -> &'static str {
     "the product is even"
+}
+
+/// The difference, as a number you can print.
+pub const fn difference<A, B>() -> usize
+where
+    A: Minus<B>,
+    <A as Minus<B>>::Output: Shape,
+{
+    <<A as Minus<B>>::Output as Shape>::COUNT
+}
+
+/// `Next<N> − N` is one, for every number you name.
+///
+/// The claim is an equality of types, so a wrong difference is a compile error
+/// rather than a failed assertion.
+pub trait NeighborsDifferByOne {}
+impl<N> NeighborsDifferByOne for N
+where
+    N: Next,
+    <N as Next>::Output: Minus<N, Output = number!(1)>,
+{
+}
+
+/// Ask for the difference claim.
+pub fn neighbors_differ_by_one<N: NeighborsDifferByOne>() -> &'static str {
+    "the difference is one"
 }
 
 /// The greatest shared divisor of a pair, as a type.
@@ -150,6 +178,26 @@ mod tests {
         assert_eq!(
             neighbors_multiply_even::<number!(255)>(),
             "the product is even"
+        );
+    }
+
+    #[test]
+    fn neighbours_differ_by_one_claimed_as_types() {
+        assert_eq!(difference::<number!(9), number!(8)>(), 1);
+        assert_eq!(difference::<number!(256), number!(255)>(), 1);
+        assert_eq!(difference::<number!(4), number!(1)>(), 3);
+        assert_eq!(difference::<number!(255), number!(255)>(), 0);
+        assert_eq!(
+            neighbors_differ_by_one::<number!(8)>(),
+            "the difference is one"
+        );
+        assert_eq!(
+            neighbors_differ_by_one::<number!(255)>(),
+            "the difference is one"
+        );
+        assert_eq!(
+            neighbors_differ_by_one::<number!(65535)>(),
+            "the difference is one"
         );
     }
 
