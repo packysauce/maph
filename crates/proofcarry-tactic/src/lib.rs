@@ -51,6 +51,74 @@ impl Case {
     }
 }
 
+/// What a mirror says about one case.
+///
+/// `bool` forces every statement into yes or no, and a statement whose body is
+/// not written yet is neither. A blank has to be *sayable*, or the honest thing
+/// — not knowing — gets recorded as a pass.
+///
+/// The shape is `std::task::Poll`'s: one arm means finished, one means not yet,
+/// and the caller cannot fold the second into the first by accident. It has a
+/// third arm because a statement can also be *wrong*, which is a definite answer
+/// and not the same as unfinished.
+///
+/// `Poll::Pending` carries a `Waker` — a promise that the runtime will come
+/// back. `Unknown` carries nothing, and that is the honest difference: nothing
+/// will complete a blank unless a person writes the body, which is why a blank
+/// belongs in a list of holes rather than in a queue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// The statement holds for this case.
+    Holds,
+    /// It does not.
+    Fails,
+    /// The body is not written yet. Not a pass, not a failure.
+    Unknown,
+}
+
+impl Answer {
+    /// Lift an ordinary yes/no into an answer.
+    pub const fn of(holds: bool) -> Self {
+        if holds { Self::Holds } else { Self::Fails }
+    }
+
+    /// Is this a definite yes?
+    pub const fn is_holds(self) -> bool {
+        matches!(self, Self::Holds)
+    }
+}
+
+/// A statement whose body is not written yet.
+///
+/// Passing this where a body would go is how a shape gets declared before it can
+/// be answered: the mirror says [`Answer::Unknown`], the sweep reports an
+/// undecided case, and nothing is recorded as proved.
+#[derive(Clone, Copy, Debug)]
+pub struct Blank;
+
+/// What a body may be: a yes/no, or an admission that it is not written yet.
+pub trait IntoAnswer {
+    /// The answer this body stands for.
+    fn into_answer(self) -> Answer;
+}
+
+impl IntoAnswer for bool {
+    fn into_answer(self) -> Answer {
+        Answer::of(self)
+    }
+}
+
+impl IntoAnswer for Blank {
+    fn into_answer(self) -> Answer {
+        Answer::Unknown
+    }
+}
+
+/// Lift a body into an answer, whichever kind of body it is.
+pub fn answer_of(body: impl IntoAnswer) -> Answer {
+    body.into_answer()
+}
+
 /// The callable twin of a claim.
 ///
 /// A claim is a type; a type cannot be called. A mirror is the same statement
@@ -65,8 +133,16 @@ impl Case {
 /// - A mirror is sampling, so it can only ever refute. It kills claims. It
 ///   cannot establish one — the finite sweep and the citation keep that job.
 pub trait Mirror {
-    /// Does the claim hold for this case?
-    fn holds(&self, case: &Case) -> bool;
+    /// What the statement says about this case.
+    ///
+    /// Required, because `Unknown` is a real answer and a trait that cannot
+    /// express it will quietly turn blanks into failures or into passes.
+    fn answer(&self, case: &Case) -> Answer;
+
+    /// A definite yes, for the places that only care about the ordinary case.
+    fn holds(&self, case: &Case) -> bool {
+        self.answer(case).is_holds()
+    }
 }
 
 /// A deliberately damaged copy of a claim, with a name to blame.
@@ -119,6 +195,9 @@ pub struct Verdict {
     /// Cases the claim itself rejected. Any entry here is a bug in the claim or
     /// in the shaping of the cases — never a result to build on.
     pub false_alarms: Vec<Case>,
+    /// Cases the claim itself could not answer. A blank sweep proves nothing,
+    /// and saying so is the whole point of having the third answer.
+    pub undecided: Vec<Case>,
     /// One killing case per sibling that died.
     pub witnesses: Vec<Witness>,
     /// Siblings no case could kill. The statement does not separate them.
@@ -126,9 +205,9 @@ pub struct Verdict {
 }
 
 impl Verdict {
-    /// Did the claim hold everywhere it was asked to?
+    /// Did the claim hold everywhere it was asked to, and answer everywhere?
     pub fn held(&self) -> bool {
-        self.false_alarms.is_empty()
+        self.false_alarms.is_empty() && self.undecided.is_empty()
     }
 
     /// Did every damaged sibling die?
@@ -149,15 +228,24 @@ pub fn fuzz<M: Mutation>(claim: &M, cases: &[Case]) -> Verdict {
     verdict.checked = cases.len();
 
     for case in cases {
-        if !claim.holds(case) {
-            verdict.false_alarms.push(case.clone());
+        match claim.answer(case) {
+            Answer::Holds => {}
+            Answer::Fails => verdict.false_alarms.push(case.clone()),
+            Answer::Unknown => verdict.undecided.push(case.clone()),
         }
     }
 
     for sibling in claim.siblings() {
         let mut killed_by: Option<&Case> = None;
         for case in cases {
-            if claim.holds(case) != sibling.mirror.holds(case) {
+            // A sibling only dies on a definite difference. If either side does
+            // not know, nothing has been learned.
+            let claim_says = claim.answer(case);
+            let sibling_says = sibling.mirror.answer(case);
+            if claim_says != Answer::Unknown
+                && sibling_says != Answer::Unknown
+                && claim_says != sibling_says
+            {
                 killed_by = Some(case);
                 break;
             }

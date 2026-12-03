@@ -27,7 +27,9 @@ on). Everything else in the repo is vocabulary for those three.
 - 📚 **Cite it** — a leaf that names its source and stops. The wiring is still
   checked; the entailment is not
 - 🕳 **Leave it blank** — a type with a status and a note saying exactly what has
-  to exist. Never silence, never a guess
+  to exist. Never silence, never a guess. In the runtime experiment a blank is a
+  third answer, `Unknown`, the way `Poll` has `Pending`: not a pass, not a
+  failure, and impossible to mistake for either
 
 ## 📏 the rules of the dialect
 

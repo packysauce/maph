@@ -32,6 +32,27 @@
 /// were given.
 #[macro_export]
 macro_rules! claim {
+    // The shape without the body: everything a filled claim has, except that the
+    // statement answers `Unknown` rather than guessing. A blank is not a failure
+    // and not a pass, and the verdict reports it as such.
+    (
+        $(#[$meta:meta])*
+        $name:ident ( $($arg:ident : $ty:ty),+ $(,)? ) -> bool blank
+        $(
+            $(#[$fmeta:meta])*
+            fault $fault_fn:ident $label:literal ( $($farg:ident : $fty:ty),+ $(,)? ) $fault:block
+        )*
+    ) => {
+        $crate::claim! {
+            $(#[$meta])*
+            $name ( $($arg: $ty),+ ) -> bool { $crate::Blank }
+            $(
+                $(#[$fmeta])*
+                fault $fault_fn $label ( $($farg: $fty),+ ) $fault
+            )*
+        }
+    };
+
     (
         $(#[$meta:meta])*
         $name:ident ( $($arg:ident : $ty:ty),+ $(,)? ) -> bool $sound:block
@@ -51,7 +72,7 @@ macro_rules! claim {
             pub const SOUND: Self = Self { variant: 0 };
 
             /// Every variant, named. Index 0 is the claim itself.
-            pub const VARIANTS: &'static [(&'static str, fn($($ty),+) -> bool)] = &[
+            pub const VARIANTS: &'static [(&'static str, fn($($ty),+) -> $crate::Answer)] = &[
                 ("sound", __pc_sound),
                 $( ($label, $fault_fn), )*
             ];
@@ -63,16 +84,20 @@ macro_rules! claim {
         }
 
         #[allow(non_snake_case)]
-        fn __pc_sound($($arg: $ty),+) -> bool $sound
+        fn __pc_sound($($arg: $ty),+) -> $crate::Answer {
+            $crate::answer_of($sound)
+        }
 
         $(
             $(#[$fmeta])*
             #[allow(non_snake_case)]
-            fn $fault_fn($($farg: $fty),+) -> bool $fault
+            fn $fault_fn($($farg: $fty),+) -> $crate::Answer {
+                $crate::answer_of($fault)
+            }
         )*
 
         impl $crate::Mirror for $name {
-            fn holds(&self, case: &$crate::Case) -> bool {
+            fn answer(&self, case: &$crate::Case) -> $crate::Answer {
                 let (_, variant) = Self::VARIANTS[self.variant];
                 // One repetition per argument, so the count comes from the
                 // declaration rather than from arithmetic in macro land.
