@@ -209,11 +209,16 @@ For flying rather than orbiting, there is a Blender scene with no mesh in it:
 blender -b --factory-startup -P blender/build_sheet.py
 ```
 
-The surface is gone. What is left is the plane of values: a quad, the domain
-colouring baked into it, and the relief living in the shader. Height rides in
-the texture's alpha, a Bump node turns its slope into a normal, and the sheet
-stays flat while its shading carries the landscape. Open `blender/riemann.blend`,
-`Shift+`` for Fly Navigation, WASD along the zeros.
+There is no surface mesh. Two things carry the picture. A quad holds the domain
+colouring with its height in the texture's alpha, and a bump turns that slope
+into a normal, so the plane stays flat and its shading does the work. Above it,
+a slab of emissive fog whose density is `exp(-k |z - h(x,y)|)` -- the field's
+level set rendered as light, which is a signed distance field that was never
+given a sign. Open `blender/riemann.blend`, `Shift+`` for Fly Navigation, WASD
+through the zeros.
+
+EEVEE dithers its volumes; 128 samples gets it settled, and Cycles resolves it
+properly if a still matters more than a frame rate.
 
 `zeta_ref.py` holds the float64 ζ and the palette. Every bake is checked against
 the alternating series `eta(s)/(1 - 2^(1-s))` before a texel is written: ζ's own

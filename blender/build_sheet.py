@@ -244,17 +244,19 @@ def build(img):
     cd = bpy.data.cameras.new("Camera")
     cd.lens = 28
     cam = bpy.data.objects.new("Camera", cd)
-    cam.location = (0.6, -5.0, 2.6)
+    cam.location = (1.0, -13.0, 5.2)
     from mathutils import Vector
-    cam.rotation_euler = (Vector((0.2, 6.0, 0.8)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    cam.rotation_euler = (Vector((0.1, 5.0, 1.2)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
 
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x, scene.render.resolution_y = 1600, 900
     scene.eevee.taa_render_samples = 64
-    scene.eevee.volumetric_samples = 64
-    scene.eevee.volumetric_end = 240.0
+    scene.eevee.volumetric_samples = 128
+    scene.eevee.volumetric_start = 0.1
+    scene.eevee.volumetric_tile_size = "2"
+    scene.eevee.volumetric_end = 90.0
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.exposure = -0.4
     try:
@@ -263,11 +265,68 @@ def build(img):
         pass
 
 
+def add_volume(scene, img):
+    """A slab of glowing fog shaped by the field.
+
+    Density falls off with the distance from the height surface, so the
+    picture is the level set |z - h(x,y)| ~ 0 rendered as light. The field
+    is the same bake; only the way it is drawn changes.
+    """
+    me = bpy.data.meshes.new("Field")
+    x0, x1 = -60.0, 60.0
+    y0, y1 = -26.0, 26.0
+    z0, z1 = -0.5, 6.0
+    verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+             (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    me.from_pydata(verts, [], faces)
+    ob = bpy.data.objects.new("Field", me)
+    scene.collection.objects.link(ob)
+
+    mat = bpy.data.materials.new("FieldMat")
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (1.0 / (SIGMA[1] - SIGMA[0]),
+                                             1.0 / ((T_RANGE[1] - T_RANGE[0]) * T_SCALE), 1.0)
+    mapping.inputs["Location"].default_value = (0.5, 0.5, 0.0)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "EXTEND"
+    tex.interpolation = "Linear"
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+
+    # |z - h(x,y)|, the distance to the surface, is what makes this a shell
+    zscale = math_node(nt, "MULTIPLY", tex.outputs["Alpha"], HMAX * 1.15)
+    dz = math_node(nt, "SUBTRACT", sep.outputs["Z"], zscale)
+    adz = math_node(nt, "ABSOLUTE", dz)
+    shell = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -9.0))
+
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.35), vol.inputs["Density"])
+    vol.inputs["Density"].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], vol.inputs["Emission Color"])
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.9), vol.inputs["Emission Strength"])
+    vol.inputs["Anisotropy"].default_value = 0.25
+    nt.links.new(vol.outputs[0], out.inputs["Volume"])
+    ob.data.materials.append(mat)
+    print("@@VOLUME@@ box %.0fx%.0fx%.1f, shell falloff 1.8" % (x1 - x0, y1 - y0, z1 - z0))
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rgb, height = bake()
     img = write_exr(rgb, height)
     build(img)
+    add_volume(bpy.context.scene, img)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     print("@@SAVED@@", BLEND)
     bpy.context.scene.render.filepath = os.path.join(HERE, "preview.png")
