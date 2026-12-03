@@ -1,0 +1,82 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #10131a;
+  color: #f0eee9;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1440px; margin: auto; padding: 0 42px 44px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 0; border-bottom: 1px solid #2a2e36; }
+.brand { color: #e6e5e0; text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
+.brand-mark { display: inline-grid; place-items: center; width: 27px; height: 27px; margin-right: 7px; background: #d7ed9f; color: #172019; border-radius: 8px; font-size: 19px; }
+.brand-divider { color: #6b747a; margin: 0 7px; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, summary:focus-visible, .diagram-scroll:focus-visible { outline: 3px solid #d7ed9f; outline-offset: 3px; }
+.refresh { padding: 9px 14px; border: 1px solid #3c4148; border-radius: 8px; color: #e4e6e0; background: #1b2028; font-size: 12px; font-weight: 650; }
+.refresh span { font-size: 16px; margin-right: 5px; }
+.refresh:disabled { opacity: .6; cursor: wait; }
+.intro { padding: 55px 0 42px; max-width: 760px; }
+.eyebrow { color: #abc98a; font-size: 10px; font-weight: 750; letter-spacing: .16em; margin: 0 0 14px; }
+.eyebrow-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #cbe89d; }
+h1 { font-size: clamp(36px, 5vw, 58px); line-height: 1.05; letter-spacing: -.055em; margin: 0 0 20px; }
+h1 em { font-family: Georgia, serif; font-weight: 400; color: #d7ed9f; }
+.lead { color: #bcc1bb; font-size: 17px; line-height: 1.65; max-width: 620px; margin: 0; }
+.lead strong { color: #f2f1e9; }
+.key { display: inline-flex; gap: 10px; align-items: center; margin-top: 21px; padding: 9px 12px; border: 1px solid #3b4739; border-radius: 8px; background: #1c2721; color: #c9d8bd; font-size: 12px; }
+.key-icon { color: #d7ed9f; }
+.proof { background: #191d25; border: 1px solid #343943; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 60px #0003; }
+.proof-top { display: flex; justify-content: space-between; align-items: start; gap: 20px; padding: 28px 30px 20px; }
+.proof-top .eyebrow { margin-bottom: 9px; }
+h2 { font-size: 25px; letter-spacing: -.035em; margin: 0; }
+.proof-subtitle { margin: 7px 0 0; color: #a7afb2; font-size: 13px; }
+.status-wrap { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #39493b; border-radius: 50px; color: #d2e7b5; font-size: 11px; white-space: nowrap; }
+.status-wrap:has([data-error="true"]) { border-color: #784b4b; color: #ffb7af; }
+.status-dot, .legend-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #b7dc8d; }
+.status-wrap:has([data-error="true"]) .status-dot { background: #ff9a91; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 30px; border-top: 1px solid #2c323b; border-bottom: 1px solid #2c323b; }
+.switcher { display: flex; padding: 3px; border: 1px solid #343a43; border-radius: 8px; background: #13171e; white-space: nowrap; }
+.switch { border: 0; border-radius: 5px; padding: 7px 11px; color: #aeb8b7; background: transparent; font-size: 11px; font-weight: 650; }
+.switch[aria-pressed="true"] { background: #3a463a; color: #e2f4c8; }
+#view-description { color: #939fa2; margin: 0; font-size: 11px; text-align: right; }
+.diagram-scroll { overflow: auto; background-color: #141820; background-image: radial-gradient(#30363d 1px, transparent 1px); background-size: 20px 20px; }
+#diagram { min-width: max-content; }
+.graph { display: block; margin: auto; }
+.edge { fill: none; stroke: #71877e; stroke-width: 1.5; }
+.arrow { fill: #a7c7a6; }
+.node-box { fill: #222a2e; stroke: #4a6155; stroke-width: 1; }
+.node-premise .node-box { fill: #22252f; stroke: #4d546e; }
+.node-root .node-box { fill: #2b3b2b; stroke: #a5cb85; stroke-width: 1.5; }
+.node-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; fill: #aed7a4; }
+.node-premise .node-tag { fill: #b3bde5; }
+.node-root .node-tag { fill: #d5efb0; }
+.node-formula { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #f1f0e9; }
+.diagram-footer { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; padding: 13px 30px; color: #9aa5a4; font-size: 11px; border-top: 1px solid #303640; }
+.legend-dot { width: 8px; height: 8px; margin-right: 5px; }
+.legend-dot.premise { background: #9ba8d5; }
+.legend-dot.step { background: #8ebba0; }
+.legend-dot.result { background: #d4efaa; }
+.scroll-hint { margin-left: auto; color: #7d8a8b; }
+details { border-top: 1px solid #303640; padding: 14px 30px; color: #b2bcb8; font-size: 12px; }
+summary { cursor: pointer; }
+.text-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 16px; margin-top: 16px; }
+.text-panels section { min-width: 0; }
+.text-panels h3 { margin: 0 0 8px; color: #e4e6e0; font-size: 13px; }
+.debug-note { margin: 0 0 8px; color: #a7afb2; }
+.text-panels pre { max-height: 480px; margin: 0; }
+pre { overflow: auto; padding: 16px; border-radius: 8px; background: #10141b; color: #d5ded2; font: 12px/1.6 ui-monospace, monospace; }
+.note { display: flex; align-items: start; gap: 12px; margin-top: 20px; color: #9daaa6; font-size: 12px; line-height: 1.6; }
+.note p { margin: 0; max-width: 840px; }
+.note strong { color: #d2dbd3; }
+.note-icon { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid #687c70; border-radius: 50%; color: #b8d2ba; font-size: 11px; font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@media (max-width: 700px) {
+  main { padding: 0 18px 30px; }
+  .intro { padding: 38px 0 30px; }
+  .proof-top, .toolbar { flex-direction: column; align-items: start; }
+  .proof-top { padding: 22px 20px; }
+  .toolbar { padding: 12px 20px; }
+  #view-description { text-align: left; }
+  .diagram-footer, details { padding-left: 20px; padding-right: 20px; }
+  .scroll-hint { margin-left: 0; }
+}

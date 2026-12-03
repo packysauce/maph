@@ -42,9 +42,11 @@ const _: () = {
 A wrong body fails the build: `E0080: evaluation panicked: assertion failed:
 transposes(x, y)`.
 
-**Numbers are Rust's numbers.** There is no tower of successors here and no
-attempt to re-derive arithmetic: `usize` is the ground, just as Lean stands on its
-own arithmetic.
+**Numbers are Rust's numbers** in generated receipts. Nothing in `claims`
+re-derives arithmetic: `usize` is the ground, just as Lean stands on its own
+arithmetic. Claims that must hold for *every* number need something smaller than
+a value, so `proofcarry::binary` adds a separate binary tower of numbers as
+types. It stays out of the one-sitting core.
 
 A claim is a **type**, never instantiated, and it is split the way any
 compile-time object is: what is *declared* and what is *derived*.
@@ -97,6 +99,28 @@ where
     Q: Claim,
 ```
 
+`and_or_distrib` is a nested type and a value built from the same steps.
+The type walk needs no value; the value walk reads the actual step fields.
+`ProofView` derives both walks, which can feed different `Renderer` implementations.
+Both walks run at runtime; the value walk shows the whole proof, not an execution
+trace. Rust checks the input and output types of the steps through `Evaluate`,
+which also evaluates them at runtime.
+Run `cargo run -p and_or_distrib` to see both views and the Lean term.
+The displayed `P`, `Q`, and `R` are stand-in Rust types for the generic positions;
+the generic proof function itself is checked for claim types.
+The names stored in the value are labels, not evidence. The separate
+`proofcarry::proof` module still offers a const-checked symbolic language.
+
+`number_patterns` holds three claims. "Every odd number's square is odd" needs
+the number you name: one blanket impl, discharged per number. "n(n+1) is even"
+is **total** — three impls, one per constructor, so every whole number satisfies
+it with no check at all. Numbers are types in `proofcarry::binary`;
+`number!(255)` spells one, and comparison (`Below`, `AtMost`) is pure depth, so
+a ceiling like `N: Below<number!(16)>` costs a handful of impls rather than one
+per value. The coprime claim is still a checked instance: "no shared divisor
+larger than one" needs divisibility, which the tower does not express yet. Run
+`cargo run -p number_patterns` to see them.
+
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call
 non-const operator in constant functions". `num_traits` has the same shape — good
@@ -132,6 +156,7 @@ reported green.
 | where | job |
 | --- | --- |
 | `crates/proofcarry/src/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `SameNumber`, `Implies`, `Refutes`, and the sealed `Claim` marker |
+| `crates/proofcarry/src/binary.rs` | whole numbers as types: parity by shape, addition, multiplication |
 | `crates/proofcarry/src/sheet.rs` | the written form, and named refusals for anything it cannot carry |
 | `crates/proofcarry/src/transcribe.rs` | written form in, example crates out; also makes the broken variants |
 | `crates/proofcarry/src/breakit.rs` | builds the broken variants and reports what was killed |
@@ -140,8 +165,10 @@ reported green.
 
 Lean is the proposer, Rust is the checker. Lean fills in the proof and writes
 `proofsheet.json`; everything downstream is Rust, including the thing under test.
-`claims` is the only part you have to trust, which is why it is a module with no
-dependencies wearing a crate-wide `#![forbid(unsafe_code)]`.
+For generated Rust receipts, `claims` is the trusted core, with no dependencies
+and a crate-wide `#![forbid(unsafe_code)]`. The hand-written symbolic proof also
+relies on the rule checker in `proof`. The typed proof relies on the semantics of
+its `Evaluate` implementations, and its Lean rendering is separately checked by Lean.
 
 ## Running it
 
@@ -154,6 +181,7 @@ cargo test                            # the harness's own tests
 
 cargo run -p two_plus_two             # look at a proof
 cargo run -p and_symm
+cargo run -p number_patterns          # one universal claim, one instance check
 ```
 
 A proof is a crate in `examples/`. Each depends on `proofcarry` and nothing else,

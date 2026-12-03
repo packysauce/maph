@@ -8,6 +8,10 @@
 //!
 //! - [`claims`] — the one-sitting core. The only part you have to trust, and it
 //!   uses nothing outside the standard library.
+//! - [`binary`] — whole numbers as types, for claims about every number.
+//! - [`derive`] — a proof as a tree, printable as a tree or as a Lean term.
+//! - [`proof`] — a symbolic proof checked at compile time or runtime.
+//! - [`render`] — draw tree lines at compile time or at runtime.
 //! - [`sheet`] — the written form a proof is read into, and named refusals for
 //!   anything it cannot carry.
 //! - [`transcribe`] — written form in, example crates out.
@@ -17,7 +21,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod binary;
 pub mod breakit;
 pub mod claims;
+pub mod derive;
+pub mod proof;
+pub mod render;
 pub mod sheet;
 pub mod transcribe;
+pub mod typed;
+
+extern crate self as proofcarry;

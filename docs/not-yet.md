@@ -6,16 +6,15 @@ nothing is ever guessed.
 
 ## Refused today
 
-### Claims about every number
+### Identities between two numbers
 
     add_comm : ∀ (a b : Nat), a + b = b + a
 
-(Not a starter claim — `sources/Starter.lean` keeps one honest hole instead,
-`four_plus_four`. This is the boundary it stands for.)
-
-A receipt would have to be generic over a value, and there is no way to write that
-as a Rust type. The attempt is still generated and still expected to fail, so the
-day it starts building will be noticed rather than assumed.
+An identity, not a fact about one number's shape. The binary tower makes it
+*sayable*: `Plus<A, B>` and `Plus<B, A>` are types, and the compiler checks the
+identity for every pair you name. It is still refused *generically* — the trait
+solver does not induct over two symbolic numbers, so no single impl proves it for
+all `A` and `B`.
 
 **Carried, as a bounded sweep.** `transposes` is checked for every pair below a
 declared bound, and the artifact says so:
@@ -34,12 +33,19 @@ which is as close as Rust can get:
 and it fails with "generic parameters may not be used in const operations" — the
 arithmetic over symbolic numbers (`generic_const_exprs`) is not stable.
 
-Tried: `Succ`-built numerals with a `CanAdd` trait so trait search could add them.
-That worked and was abandoned: it was re-deriving arithmetic rather than using the
-arithmetic Rust already has.
+**Now carried: structural claims.** A claim whose truth follows from the shape of
+one number is universal. `number_patterns` proves "every odd number's square is
+odd" with one blanket impl over the tower; the compiler discharges it for each
+number named. Shape-decided claims go further: "n(n+1) is even" is three impls,
+one per constructor, and holds for every number with no discharge at all.
+`proofcarry::binary` re-derives arithmetic deliberately for this, and stays out
+of `claims` so the one-sitting core keeps standing on `usize`.
 
-Next ideas: unroll a small range and record the range in the claim; carry the step
-case as its own receipt and assemble the whole claim from it.
+Tried: `Succ`-built unary numerals with a `CanAdd` trait. They worked, and were
+replaced by the binary tower because resolution cost grew with the number.
+
+Next idea: type-level subtraction, so that shared-divisor arguments can be stated
+for every pair rather than checked one pair at a time.
 
 ### Proofs with holes
 
@@ -61,6 +67,13 @@ a `P` — which also matches how `Implies` will need to work for iff.
 
 The transcriber knows `And.intro`, `And.left`, `And.right`, `Or.inl`, `Or.inr`, and
 reflexivity. Any other maker is refused by name rather than approximated.
+
+`Or.elim` (proof by cases) is one of those. `examples/and_or_distrib` carries it by
+hand instead, as a nested Rust type and value. The type checker connects both
+branches through `Evaluate`; type and value views walk the same steps. The
+Lean term comes from the value and `lake env lean` re-checks it. The name
+labels are not proof evidence. Hand-written example crates are left alone by
+`carry` and kept in the workspace members.
 
 ## Boundaries that are Rust's, not ours
 
