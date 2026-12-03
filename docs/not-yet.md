@@ -63,8 +63,13 @@ computation plus a shape check.
 
 **Carried: divisibility and division.** `DivisibleBy<D>` compares gcds, so it works
 for any divisor, and `DivMod<D>` computes quotient and remainder one bit per step
-without search. Division by zero has no impl. What is still missing is a *prime*
-predicate, which needs these two plus a bounded search.
+without search. Division by zero has no impl.
+
+**Carried: primality.** `Prime` searches divisors from two to the square root. A
+divisor makes the remainder zero, `NotZero` fails, and the search fails to
+resolve — the answer "not prime". Depth grows with √n, so the consuming crate
+sets `recursion_limit`: 128 covers primes up to about a thousand, 65521 needs a
+few thousand. A composite at very large size overflows before it refuses.
 
 ### The analytical tower
 

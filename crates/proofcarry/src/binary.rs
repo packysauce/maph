@@ -49,6 +49,52 @@ impl Even for Zero {}
 impl<N> Even for Twice<N> {}
 impl<N> Odd for TwicePlusOne<N> {}
 
+/// Two types are the same type.
+///
+/// ```
+/// use proofcarry::binary::{SameAs, number};
+///
+/// fn same<A: SameAs<B>, B>() {}
+/// same::<number!(8), number!(8)>();
+/// ```
+///
+/// Eight and nine are not the same:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{SameAs, number};
+///
+/// fn same<A: SameAs<B>, B>() {}
+/// same::<number!(8), number!(9)>();
+/// ```
+pub trait SameAs<T> {}
+
+impl<T> SameAs<T> for T {}
+
+/// A number that is not zero, as a shape.
+pub trait NotZero {}
+
+impl<N> NotZero for Twice<N> {}
+impl<N> NotZero for TwicePlusOne<N> {}
+
+/// A number greater than one.
+pub trait AboveOne {}
+
+impl<N> AboveOne for Twice<N> {}
+impl<N> AboveOne for TwicePlusOne<Twice<N>> {}
+impl<N> AboveOne for TwicePlusOne<TwicePlusOne<N>> {}
+
+/// Ask the type system whether a number is greater than one.
+///
+/// One is not:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{AboveOne, number};
+///
+/// fn need<N: AboveOne>() {}
+/// need::<number!(1)>();
+/// ```
+pub fn assert_above_one<N: AboveOne>() {}
+
 /// A number that is not zero. Division by zero has no impl.
 pub trait NonZero {}
 
@@ -518,6 +564,107 @@ where
 {
     <<N as DivMod<D>>::Remainder as Shape>::COUNT
 }
+
+/// `A` and `B` leave the same remainder modulo `M`.
+///
+/// ```
+/// use proofcarry::binary::{Congruent, number};
+///
+/// fn need<A: Congruent<B, M>, B, M>() {}
+/// need::<number!(9), number!(1), number!(8)>();
+/// need::<number!(15), number!(3), number!(4)>();
+/// ```
+///
+/// Nine and two differ modulo eight:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Congruent, number};
+///
+/// fn need<A: Congruent<B, M>, B, M>() {}
+/// need::<number!(9), number!(2), number!(8)>();
+/// ```
+pub trait Congruent<Rhs, M> {}
+
+impl<A, B, M> Congruent<B, M> for A
+where
+    A: DivMod<M>,
+    B: DivMod<M>,
+    <A as DivMod<M>>::Remainder: SameAs<<B as DivMod<M>>::Remainder>,
+{
+}
+
+/// One step of the divisibility search: keep going while `d² < n`, stop when
+/// `d² > n`.
+///
+/// The ordering is of `d²` against `n`, so `Larger` means the square root has
+/// been passed and `Smaller` means there are divisors left to try.
+pub trait DivisorSearch<N, D> {}
+
+impl<N, D> DivisorSearch<N, D> for Larger {}
+
+impl<N, D> DivisorSearch<N, D> for Smaller
+where
+    D: Next,
+    N: DivMod<D>,
+    <N as DivMod<D>>::Remainder: NotZero,
+    N: PrimeCheck<<D as Next>::Output>,
+{
+}
+
+impl<N, D> DivisorSearch<N, D> for Same
+where
+    D: Next,
+    N: DivMod<D>,
+    <N as DivMod<D>>::Remainder: NotZero,
+    N: PrimeCheck<<D as Next>::Output>,
+{
+}
+
+/// No divisor of `N` from `D` upward, as far as the square root.
+///
+/// A divisor makes the remainder zero, `NotZero` fails, and the whole search
+/// fails to resolve — which is the answer "not prime".
+pub trait PrimeCheck<D> {}
+
+impl<N, D> PrimeCheck<D> for N
+where
+    N: AboveOne,
+    D: Times<D>,
+    <D as Times<D>>::Output: Compare<N>,
+    <<D as Times<D>>::Output as Compare<N>>::Ordering: DivisorSearch<N, D>,
+{
+}
+
+/// `N` is prime: greater than one, with no divisor up to its square root.
+///
+/// ```
+/// use proofcarry::binary::{Prime, number};
+///
+/// fn need<N: Prime>() {}
+/// need::<number!(2)>();
+/// need::<number!(7)>();
+/// need::<number!(97)>();
+/// ```
+///
+/// Fifteen is not prime:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Prime, number};
+///
+/// fn need<N: Prime>() {}
+/// need::<number!(15)>();
+/// ```
+pub trait Prime {}
+
+impl<N> Prime for N
+where
+    N: AboveOne,
+    N: PrimeCheck<Twice<TwicePlusOne<Zero>>>,
+{
+}
+
+/// Ask the type system whether a number is prime.
+pub fn assert_prime<N: Prime>() {}
 
 /// A borrow arrived from the less significant bit.
 pub struct Borrow;
@@ -1175,6 +1322,32 @@ mod tests {
         check::<number!(7), number!(255)>();
         check::<number!(65535), number!(256)>();
         check::<number!(65535), number!(65535)>();
+    }
+
+    #[test]
+    fn congruence_compares_remainders() {
+        fn need<A, B, M>()
+        where
+            A: Congruent<B, M>,
+        {
+        }
+
+        need::<number!(9), number!(1), number!(8)>();
+        need::<number!(0), number!(8), number!(8)>();
+        need::<number!(15), number!(3), number!(4)>();
+        need::<number!(255), number!(1), number!(2)>();
+    }
+
+    #[test]
+    fn primes_and_composites_are_told_apart() {
+        fn prime<N: Prime>() {}
+        prime::<number!(2)>();
+        prime::<number!(3)>();
+        prime::<number!(5)>();
+        prime::<number!(7)>();
+        prime::<number!(11)>();
+        prime::<number!(13)>();
+        prime::<number!(97)>();
     }
 
     #[test]

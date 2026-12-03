@@ -103,9 +103,11 @@ These each cost real time; they are not hypothetical.
 - **A textbook rule can loop.** `gcd(|a − b| / 2, b)` type-checks and then asks for
   itself when `b` is the larger number. Keep the **smaller** operand and put the
   half-difference in the larger one's place.
-- **Overflow is not a diagnosis.** `E0275` from trait recursion means the rule does not
-  terminate, not that the limit is too low. Raising `recursion_limit` hides the bug;
-  1024 pairs then compiled at the *default* limit once the rule was fixed.
+- **Overflow is not a diagnosis — in either direction.** `E0275` can mean the rule
+  does not terminate *or* that a genuine search is deeper than the limit. Check
+  termination first (a looping gcd rule overflowed 1024 pairs even at 4096), then
+  measure depth (the primality search needs about √n and 65521 needs 4096). Raising
+  the limit hides a loop; refusing to raise it blocks a search.
 - **`where N < 16` is not Rust.** `where` takes trait bounds. Const parameters take no
   predicates. A range bound is a witness type with one impl per value, or a structural
   `Below` on the tower (eleven impls for any power-of-two ceiling).
