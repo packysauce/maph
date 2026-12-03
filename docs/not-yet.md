@@ -153,3 +153,21 @@ numeric code, and it has no `const fn` anywhere.
 - The borrow-checking route: "each thing used exactly once" has no surface here yet.
 - Reading the computable part of Lean for the `count` route from real definitions,
   instead of from literals written in the claim.
+- **A tactic that fuzzes its own argument**, sketched as
+  `trait Tactic { fn fuzz(&self, graph: &CallableVersionOfTheGraph) }`.
+
+  The breaker ([`breakit`](../crates/proofcarry/src/breakit.rs)) already does the
+  shape of this: it builds deliberately false variants and requires each one to
+  fail. What it does not do is *find* the variants — they are written by hand, one
+  case at a time.
+
+  The crux is the parenthetical. A proof is a type, and types are not callable; to
+  fuzz one you need a **runtime mirror** of the same argument that a value can be
+  pushed through. This repo already keeps that pair by habit: a shape trait
+  (`DivMod<D>`) and a `const fn` that reads it (`quotient_of`). A tactic would make
+  the pair explicit and the fuzz cases *derived from the claim's own shape* rather
+  than chosen.
+
+  The failure mode to design against: a fuzzer that only produces cases the mirror
+  already rejects. That is a toothless tactic wearing a lab coat, and the control
+  has to catch it.
