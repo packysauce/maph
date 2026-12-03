@@ -87,6 +87,31 @@ pub fn assert_divisible_by_four<N: DivisibleByFour>() {}
 /// ```
 pub fn assert_divisible_by_eight<N: DivisibleByEight>() {}
 
+/// How many bits a number takes, as a type.
+///
+/// `bits` gives the same answer as a value; this gives it as a tower type, so it
+/// can be squared with `Times`. In the tower the bit length *is* the constructor
+/// count, which is why log base two is free.
+pub trait BitLength {
+    type Output;
+}
+
+impl BitLength for Zero {
+    type Output = Zero;
+}
+impl<N: BitLength> BitLength for Twice<N>
+where
+    <N as BitLength>::Output: Next,
+{
+    type Output = <<N as BitLength>::Output as Next>::Output;
+}
+impl<N: BitLength> BitLength for TwicePlusOne<N>
+where
+    <N as BitLength>::Output: Next,
+{
+    type Output = <<N as BitLength>::Output as Next>::Output;
+}
+
 /// The next whole number: add one, carrying through trailing ones.
 pub trait Next {
     type Output;
@@ -867,6 +892,28 @@ mod tests {
         check::<number!(255), number!(85)>();
         check::<number!(65535), number!(65534)>();
         check::<number!(65535), number!(43690)>();
+    }
+
+    #[test]
+    fn bit_length_matches_the_value_engine() {
+        fn check<Q>()
+        where
+            Q: Shape + BitLength,
+            <Q as BitLength>::Output: Shape,
+        {
+            assert_eq!(count::<<Q as BitLength>::Output>(), bits::<Q>());
+        }
+
+        check::<number!(0)>();
+        check::<number!(1)>();
+        check::<number!(2)>();
+        check::<number!(3)>();
+        check::<number!(4)>();
+        check::<number!(7)>();
+        check::<number!(8)>();
+        check::<number!(255)>();
+        check::<number!(256)>();
+        check::<number!(65535)>();
     }
 
     #[test]

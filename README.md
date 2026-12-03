@@ -128,6 +128,14 @@ equality of types. So is the greatest shared divisor: `Gcd<A, B>` halves and
 subtracts its way to the answer with Stein's algorithm, which makes
 `Gcd<N, Next<N>> = One` an equality of types as well. Run `cargo run -p number_patterns` to see them.
 
+`generalized_riemann_hypothesis` carries an argument for GRH from a cited root
+down. The steps are wired into one type chain, the citation is named, and the two
+steps the tower cannot reach yet are typed **blanks** — nodes with
+`status = "blank"` and a note saying what has to exist next. The least-prime blank
+already carries its bound as a type: log base two is the constructor count, so
+`(log q)²` is `Times<BitLength<Q>, BitLength<Q>>`, and `bits(q)² ≤ q²` is checked
+rather than asserted.
+
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call
 non-const operator in constant functions". `num_traits` has the same shape — good

@@ -70,8 +70,11 @@ are writable; neither is existential.
 GRH is a statement about zeros of L-functions, which needs complex analysis the
 tower does not have. `examples/generalized_riemann_hypothesis` carries the
 argument from a cited root down anyway: the wiring is a type chain, and the two
-steps the tower cannot reach are typed blanks with notes. Filling either blank is
-a future crate, not a claim about today.
+steps the tower cannot reach are typed blanks with notes. The least-prime blank
+now names a computed bound — the squared bit length, `Times<BitLength<Q>,
+BitLength<Q>>` — and the arithmetic fact `bits(q)² ≤ q²` is checked. The existence
+of the prime is still the blank. Filling it is a future crate, not a claim about
+today.
 
 ### Proofs with holes
 
