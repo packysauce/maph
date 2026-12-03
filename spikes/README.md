@@ -12,6 +12,7 @@ that survived live in `crates/proofcarry/src/binary.rs` and
 | `003-complete-parity` | can a claim hold for every number with finitely many impls? | validated, three impls |
 | `004-binary-subtraction` | can subtraction stay canonical and refuse underflow? | validated, 528 pairs |
 | `005-binary-gcd` | can the greatest shared divisor be a type-level function? | validated, 1024 pairs |
+| `006-binary-divmod` | can the tower divide one bit at a time? | validated, 997 pairs |
 
 Each directory has its own README with the claim table, the diagnostics it
 expects, and what the probe did not show.

@@ -2,7 +2,7 @@ use number_patterns::{
     assert_shares_only_one, difference, neighbors_differ_by_one, neighbors_multiply_even,
     neighbors_share_only_one, odd_square_is_odd, shared_divisor, square_of, tower,
 };
-use proofcarry::binary::{Next, Shape, bits, gcd, is_odd, number};
+use proofcarry::binary::{Next, Shape, bits, gcd, is_odd, number, quotient_of, remainder_of};
 
 type Three = number!(3);
 type Eight = number!(8);
@@ -46,6 +46,18 @@ fn main() {
     println!("255 − 1 = {}", difference::<TwoFiftyFive, One>());
     println!("255 − 255 = {}", difference::<TwoFiftyFive, TwoFiftyFive>());
     println!("255 and 256: {}", neighbors_differ_by_one::<TwoFiftyFive>());
+
+    println!("\nDivision, one bit at a time:");
+    println!(
+        "13 ÷ 5 = {} remainder {}",
+        quotient_of::<number!(13), number!(5)>(),
+        remainder_of::<number!(13), number!(5)>()
+    );
+    println!(
+        "255 ÷ 16 = {} remainder {}",
+        quotient_of::<number!(255), number!(16)>(),
+        remainder_of::<number!(255), number!(16)>()
+    );
 
     println!("\nShared divisors, as types:");
     println!("gcd(8, 9) = {}", shared_divisor::<Eight, Nine>());

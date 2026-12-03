@@ -49,6 +49,12 @@ impl Even for Zero {}
 impl<N> Even for Twice<N> {}
 impl<N> Odd for TwicePlusOne<N> {}
 
+/// A number that is not zero. Division by zero has no impl.
+pub trait NonZero {}
+
+impl<N> NonZero for Twice<N> {}
+impl<N> NonZero for TwicePlusOne<N> {}
+
 /// Numbers divisible by four: two zero bits at the bottom, or zero.
 pub trait DivisibleByFour {}
 
@@ -380,6 +386,137 @@ where
     <B as Power<E>>::Output: Shape,
 {
     <<B as Power<E>>::Output as Shape>::COUNT
+}
+
+/// One bit of long division: given the quotient so far, the doubled remainder
+/// plus the bit, and the divisor, decide the carry.
+pub trait Carry<Q, V, D> {
+    type Quotient;
+    type Remainder;
+}
+
+impl<Q, V, D> Carry<Q, V, D> for Smaller
+where
+    Q: PackTwice,
+{
+    type Quotient = <Q as PackTwice>::Output;
+    type Remainder = V;
+}
+
+impl<Q, V, D> Carry<Q, V, D> for Larger
+where
+    V: Minus<D>,
+{
+    type Quotient = TwicePlusOne<Q>;
+    type Remainder = <V as Minus<D>>::Output;
+}
+
+impl<Q, V, D> Carry<Q, V, D> for Same
+where
+    V: Minus<D>,
+{
+    type Quotient = TwicePlusOne<Q>;
+    type Remainder = <V as Minus<D>>::Output;
+}
+
+/// Division with remainder, one bit per step.
+///
+/// The outer constructor is the low bit and the tail is `floor(n/2)`, so
+/// recursing on the tail is long division from the high end:
+/// `n = 2t + b`, `t = dq + r` gives `n = d(2q) + (2r + b)`. The carry is one
+/// exactly when `2r + b >= d`, and it can never be more because `r < d`.
+///
+/// ```
+/// use proofcarry::binary::{DivMod, number, quotient_of, remainder_of};
+///
+/// assert_eq!(quotient_of::<number!(13), number!(5)>(), 2);
+/// assert_eq!(remainder_of::<number!(13), number!(5)>(), 3);
+/// ```
+///
+/// Zero is not a divisor:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{DivMod, number};
+///
+/// fn need<N: DivMod<D>, D>() {}
+/// need::<number!(1), number!(0)>();
+/// ```
+pub trait DivMod<D> {
+    type Quotient;
+    type Remainder;
+}
+
+impl<D> DivMod<D> for Zero
+where
+    D: NonZero,
+{
+    type Quotient = Zero;
+    type Remainder = Zero;
+}
+
+impl<N, D> DivMod<D> for Twice<N>
+where
+    D: NonZero,
+    N: DivMod<D>,
+    <N as DivMod<D>>::Quotient: PackTwice,
+    <N as DivMod<D>>::Remainder: PackTwice,
+    <<N as DivMod<D>>::Remainder as PackTwice>::Output: Compare<D>,
+    <<<N as DivMod<D>>::Remainder as PackTwice>::Output as Compare<D>>::Ordering:
+        Carry<<N as DivMod<D>>::Quotient, <<N as DivMod<D>>::Remainder as PackTwice>::Output, D>,
+{
+    type Quotient =
+        <<<<N as DivMod<D>>::Remainder as PackTwice>::Output as Compare<D>>::Ordering as Carry<
+            <N as DivMod<D>>::Quotient,
+            <<N as DivMod<D>>::Remainder as PackTwice>::Output,
+            D,
+        >>::Quotient;
+    type Remainder =
+        <<<<N as DivMod<D>>::Remainder as PackTwice>::Output as Compare<D>>::Ordering as Carry<
+            <N as DivMod<D>>::Quotient,
+            <<N as DivMod<D>>::Remainder as PackTwice>::Output,
+            D,
+        >>::Remainder;
+}
+
+impl<N, D> DivMod<D> for TwicePlusOne<N>
+where
+    D: NonZero,
+    N: DivMod<D>,
+    <N as DivMod<D>>::Quotient: PackTwice,
+    TwicePlusOne<<N as DivMod<D>>::Remainder>: Compare<D>,
+    <TwicePlusOne<<N as DivMod<D>>::Remainder> as Compare<D>>::Ordering:
+        Carry<<N as DivMod<D>>::Quotient, TwicePlusOne<<N as DivMod<D>>::Remainder>, D>,
+{
+    type Quotient =
+        <<TwicePlusOne<<N as DivMod<D>>::Remainder> as Compare<D>>::Ordering as Carry<
+            <N as DivMod<D>>::Quotient,
+            TwicePlusOne<<N as DivMod<D>>::Remainder>,
+            D,
+        >>::Quotient;
+    type Remainder =
+        <<TwicePlusOne<<N as DivMod<D>>::Remainder> as Compare<D>>::Ordering as Carry<
+            <N as DivMod<D>>::Quotient,
+            TwicePlusOne<<N as DivMod<D>>::Remainder>,
+            D,
+        >>::Remainder;
+}
+
+/// The quotient the tower computes.
+pub const fn quotient_of<N, D>() -> usize
+where
+    N: DivMod<D>,
+    <N as DivMod<D>>::Quotient: Shape,
+{
+    <<N as DivMod<D>>::Quotient as Shape>::COUNT
+}
+
+/// The remainder the tower computes.
+pub const fn remainder_of<N, D>() -> usize
+where
+    N: DivMod<D>,
+    <N as DivMod<D>>::Remainder: Shape,
+{
+    <<N as DivMod<D>>::Remainder as Shape>::COUNT
 }
 
 /// A borrow arrived from the less significant bit.
@@ -1013,6 +1150,31 @@ mod tests {
         assert_eq!(remainder::<number!(15), number!(8)>(), 7);
         assert_eq!(remainder::<number!(16), number!(8)>(), 0);
         assert_eq!(remainder::<number!(65535), number!(256)>(), 255);
+    }
+
+    #[test]
+    fn division_matches_the_value_engine() {
+        fn check<N, D>()
+        where
+            N: Shape + DivMod<D>,
+            D: Shape + NonZero,
+            <N as DivMod<D>>::Quotient: Shape,
+            <N as DivMod<D>>::Remainder: Shape,
+        {
+            let n = count::<N>();
+            let d = count::<D>();
+            assert_eq!(quotient_of::<N, D>(), n / d);
+            assert_eq!(remainder_of::<N, D>(), n % d);
+            assert!(remainder_of::<N, D>() < d);
+        }
+
+        check::<number!(0), number!(1)>();
+        check::<number!(13), number!(5)>();
+        check::<number!(255), number!(16)>();
+        check::<number!(255), number!(255)>();
+        check::<number!(7), number!(255)>();
+        check::<number!(65535), number!(256)>();
+        check::<number!(65535), number!(65535)>();
     }
 
     #[test]

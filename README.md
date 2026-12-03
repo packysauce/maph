@@ -205,7 +205,7 @@ reported green.
 | where | job |
 | --- | --- |
 | `crates/proofcarry/src/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `SameNumber`, `Implies`, `Refutes`, and the sealed `Claim` marker |
-| `crates/proofcarry/src/binary.rs` | whole numbers as types: parity by shape, addition, subtraction, multiplication, gcd, powers, bit counts |
+| `crates/proofcarry/src/binary.rs` | whole numbers as types: parity by shape, addition, subtraction, multiplication, division, gcd, powers, bit counts |
 | `crates/proofcarry/src/sheet.rs` | the written form, and named refusals for anything it cannot carry |
 | `crates/proofcarry/src/transcribe.rs` | written form in, example crates out; also makes the broken variants |
 | `crates/proofcarry/src/breakit.rs` | builds the broken variants and reports what was killed |

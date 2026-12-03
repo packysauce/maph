@@ -61,9 +61,10 @@ replaced by the binary tower because resolution cost grew with the number.
 is three `Twice` constructors, so `odd_square_mod_eight` proves `8 | n² − 1` by
 computation plus a shape check.
 
-Next idea: divisibility in general — "some `d` divides `n`" — which needs either a
-quotient witness the caller supplies, or a gcd comparison (`gcd(d, n) = d`). Both
-are writable; neither is existential.
+**Carried: divisibility and division.** `DivisibleBy<D>` compares gcds, so it works
+for any divisor, and `DivMod<D>` computes quotient and remainder one bit per step
+without search. Division by zero has no impl. What is still missing is a *prime*
+predicate, which needs these two plus a bounded search.
 
 ### The analytical tower
 
