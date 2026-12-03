@@ -135,6 +135,66 @@ pub trait Sheet {
     const RIGHT_VALUE: usize = Self::RIGHT.value();
 }
 
+/// The claim that a number exists, and here it is.
+///
+/// The other shapes are closed: `And` holds both halves, `Or` holds one, and
+/// `SameNumber` holds an equation. None of them can say *"something is"* — there
+/// is nowhere to put the something. This one carries it in the type, which is
+/// what a dependent pair is: the witness, and what holds for it.
+///
+/// ```
+/// use proofcarry::claims::{Exists, SameNumber};
+///
+/// // There is a number, and it is seven.
+/// let there_is = Exists::<7, SameNumber<7, 7>>::witness(SameNumber::refl());
+/// assert_eq!(there_is.witness_value(), 7);
+/// ```
+///
+/// And one that cannot be handed over, because the property has no maker:
+///
+/// ```compile_fail
+/// use proofcarry::claims::{Exists, SameNumber};
+///
+/// // Seven is not eight, so there is no proof to pass.
+/// let nothing = Exists::<7, SameNumber<7, 8>>::witness(SameNumber::refl());
+/// ```
+///
+/// The proof is handed over rather than invented: a maker that took no argument
+/// could prove the existence of anything, which is exactly the shape of a bad
+/// claim. Handing it over means the property has to be fillable *before* the
+/// existence can be.
+///
+/// # What the compiler checks, and what it does not
+///
+/// It checks that some proof was supplied. It does not check that the proof is
+/// *about* the witness — `P` is a claim, not a function of the witness. That is
+/// the same line the rest of the crate draws: the wiring is the compiler's, the
+/// entailment is the reader's.
+#[derive(Clone, Copy)]
+pub struct Exists<const WITNESS: usize, P: Claim> {
+    proof: P,
+}
+
+impl<const WITNESS: usize, P: Claim> Exists<WITNESS, P> {
+    /// Hand over the proof of the property, and name the number it is about.
+    pub const fn witness(proof: P) -> Self {
+        Self { proof }
+    }
+
+    /// The number this claim exists about.
+    pub const fn witness_value(&self) -> usize {
+        WITNESS
+    }
+
+    /// The proof that was handed over.
+    pub const fn proof(&self) -> P {
+        self.proof
+    }
+}
+
+impl<const WITNESS: usize, P: Claim> sealed::Sealed for Exists<WITNESS, P> {}
+impl<const WITNESS: usize, P: Claim> Claim for Exists<WITNESS, P> {}
+
 /// The claim that two numbers are the same number.
 ///
 /// The only maker is `refl`, and it exists for `SameNumber<N, N>` alone, so the

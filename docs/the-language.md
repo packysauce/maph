@@ -14,6 +14,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "n and n+1 share only one" | `SharesOnlyOne` | the tower |
 | "the remainder is below the divisor" | `DivMod`, `divide` | the tower, swept against the kernel |
 | "this one is Alpoge's" | a `lemma` in the written form | a person |
+| "there is a number, and it is seven" | `Exists<7, P>` | the compiler, if `P` can be built |
 | "nobody knows yet" | a blank with a note | a person |
 
 ## 🧩 the three verbs
@@ -38,8 +39,10 @@ on). Everything else in the repo is vocabulary for those three.
 
 - ⛔ `∀` over an arbitrary type — no sentence for it. The finite sweep is the
   honest cousin
-- ⛔ `∃` — no sentence yet, which is why "there is a divisor" has to be spelled as
-  a division you already did
+- ⚠️ `∃` is now sayable — `Exists<WITNESS, P>` — but the witness and the property
+  are not yet tied together at the type level. The compiler checks that a proof
+  was handed over, not that it is *about* that number. A property family
+  (`trait About<const N: usize>`) is the next move
 - ⛔ induction — the engine of most real proofs, and there is no word for it
 - ⛔ numbers other than `Nat`, claims about types, and anything computed by
   recursion
