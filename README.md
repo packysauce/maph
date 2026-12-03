@@ -20,8 +20,10 @@ rules run through the code:
 - 🕳 **Blanks are types.** What cannot be checked is a type with a status and a
   note saying what has to exist — never a silent assumption.
 
-The aim is not to replace a proof assistant. It is to make a claim's *wiring*
-something a person can follow and a compiler can refuse.
+The aim is not to replace a proof assistant. It is a small pseudo-DSL for writing
+proofs a person can follow: a claim as a type, a checker as the compiler, and what
+a receipt stands on said out loud. [What you can say today](docs/the-language.md)
+is the honest grammar — including the sentences it cannot form yet.
 
 The trust boundary is a build boundary:
 

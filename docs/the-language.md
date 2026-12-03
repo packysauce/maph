@@ -1,0 +1,59 @@
+# The language, such as it is
+
+A small grammar, arrived at by accident and worth saying out loud: a **noun** (the
+claim), a **verb** (how it gets checked), and a **reason** (what the receipt stands
+on). Everything else in the repo is vocabulary for those three.
+
+## 🗣 what you can say today
+
+| you want to say | how you say it | who checks it |
+| --- | --- | --- |
+| "2 + 2 = 4" | a theorem, route `numbers` | rustc's arithmetic, while compiling |
+| "a ∧ b → b ∧ a" | `And<P, Q>` and a receipt function, route `typing` | the typechecker |
+| "every n below 16" | route `bounded 16` | the compiler, once per case |
+| "n and n+1 share only one" | `SharesOnlyOne` | the tower |
+| "the remainder is below the divisor" | `DivMod`, `divide` | the tower, swept against the kernel |
+| "this one is Alpoge's" | a `lemma` in the written form | a person |
+| "nobody knows yet" | a blank with a note | a person |
+
+## 🧩 the three verbs
+
+- 🧱 **Prove it here** — `typing`, `numbers`, or `bounded N`. The receipt is a type,
+  and the compiler is the judge
+- 📚 **Cite it** — a leaf that names its source and stops. The wiring is still
+  checked; the entailment is not
+- 🕳 **Leave it blank** — a type with a status and a note saying exactly what has
+  to exist. Never silence, never a guess
+
+## 📏 the rules of the dialect
+
+- 🗣 **Plain names, credited sources.** `SharesOnlyOne`, with Stein's algorithm in
+  the docstring rather than the identifier
+- 🧨 **A receipt must be breakable.** Its broken variants have to fail, or it is
+  reported toothless
+- 🎚 **Every rule of speech is a type.** If you cannot say it in the grammar, the
+  claim is refused *by name*
+
+## 🚧 where the grammar stops
+
+- ⛔ `∀` over an arbitrary type — no sentence for it. The finite sweep is the
+  honest cousin
+- ⛔ `∃` — no sentence yet, which is why "there is a divisor" has to be spelled as
+  a division you already did
+- ⛔ induction — the engine of most real proofs, and there is no word for it
+- ⛔ numbers other than `Nat`, claims about types, and anything computed by
+  recursion
+
+## 🧭 the shape of an addition
+
+Every extension so far has been one of three moves, and the next one will be too:
+
+1. **a new noun** — a claim type, so a whole class of statements becomes sayable
+   (`Exists`, `ForAll`)
+2. **a new verb** — another way to be checked, with its own broken variants
+   (`bounded`, the tactic's mirror)
+3. **a new reason** — a leaf kind, so the ledger can say what a receipt stands on
+   without pretending it stands on nothing
+
+When the three dialects converge on one surface, that will be the DSL. Until then
+this card is the honest description of what a person can say.
