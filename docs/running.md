@@ -28,3 +28,18 @@ with no line there is refused, not skipped.
 
 Anything the transcriber cannot carry is refused **by name** and written to
 [`docs/not-yet.md`](docs/not-yet.md) — a work list, not a wall.
+
+## The trust boundary is a build boundary
+
+```sh
+cargo check -p proofcarry --no-default-features
+```
+
+That compiles `claims`, `binary` and `order` — the meat — with `core` only: no
+`std`, no allocator, and one build-time dependency (the proc macro that spells
+numbers). Everything that renders, transcribes, or touches a file lives behind
+the `std` feature, because none of it decides whether a claim holds.
+
+The number types' `ProofView` impls live in `typed.rs` rather than `binary.rs`
+for exactly this reason: drawing a number is a party mode, and it needs a
+`String`.

@@ -10,6 +10,10 @@
 //!   uses nothing outside the standard library.
 //! - [`binary`] — whole numbers as types, for claims about every number.
 //! - [`order`] — the type-level trichotomy, spoken to `core::cmp::Ordering`.
+//!
+//! The first three are the meat, and they compile with `--no-default-features`:
+//! no `std`, no allocator, nothing to trust but `core`. Everything else is a
+//! party mode.
 //! - [`ledger`] — an argument as a DAG, with shared premises and named leaves.
 //! - [`derive`] — a proof as a tree, printable as a tree or as a Lean term.
 //! - [`proof`] — a symbolic proof checked at compile time or runtime.
@@ -21,18 +25,30 @@
 //!
 //! The `carry` binary drives them: `carry write`, `carry check`.
 
+#![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 
 pub mod binary;
-pub mod breakit;
 pub mod claims;
-pub mod derive;
-pub mod ledger;
 pub mod order;
+
+// The party modes: files, strings, and the binary. Nothing here is trusted to
+// decide whether a claim holds, so nothing here has to be small.
+#[cfg(feature = "std")]
+pub mod breakit;
+#[cfg(feature = "std")]
+pub mod derive;
+#[cfg(feature = "std")]
+pub mod ledger;
+#[cfg(feature = "std")]
 pub mod proof;
+#[cfg(feature = "std")]
 pub mod render;
+#[cfg(feature = "std")]
 pub mod sheet;
+#[cfg(feature = "std")]
 pub mod transcribe;
+#[cfg(feature = "std")]
 pub mod typed;
 
 extern crate self as proofcarry;

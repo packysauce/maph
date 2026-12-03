@@ -26,8 +26,6 @@
 //! assert_odd::<number!(6)>();
 //! ```
 
-use crate::typed::{ProofView, Renderer};
-
 pub use proofcarry_macros::number;
 
 /// Zero. The end of every number.
@@ -1179,37 +1177,6 @@ pub fn assert_even<N: Even>() -> &'static str {
     "even by shape"
 }
 
-impl ProofView for Zero {
-    fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
-        renderer.node("Zero", "0".to_owned(), Vec::new())
-    }
-    fn value_view<R: Renderer>(&self, renderer: &mut R) -> R::Output {
-        renderer.node("Zero", "0".to_owned(), Vec::new())
-    }
-}
-
-impl<N: ProofView + Shape> ProofView for Twice<N> {
-    fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
-        let child = N::type_view(renderer);
-        renderer.node("Twice", format!("{}", 2 * N::COUNT), vec![child])
-    }
-    fn value_view<R: Renderer>(&self, renderer: &mut R) -> R::Output {
-        let child = self.0.value_view(renderer);
-        renderer.node("Twice", format!("{}", 2 * N::COUNT), vec![child])
-    }
-}
-
-impl<N: ProofView + Shape> ProofView for TwicePlusOne<N> {
-    fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
-        let child = N::type_view(renderer);
-        renderer.node("TwicePlusOne", format!("{}", 2 * N::COUNT + 1), vec![child])
-    }
-    fn value_view<R: Renderer>(&self, renderer: &mut R) -> R::Output {
-        let child = self.0.value_view(renderer);
-        renderer.node("TwicePlusOne", format!("{}", 2 * N::COUNT + 1), vec![child])
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1539,6 +1506,7 @@ mod tests {
 
     #[test]
     fn the_tree_draws_the_constructors() {
+        use crate::typed::ProofView;
         let tree = <number!(6) as ProofView>::type_view(&mut crate::typed::Tree).tree();
         assert!(tree.contains("Twice "));
         assert!(tree.contains("TwicePlusOne"));

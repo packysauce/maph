@@ -23,6 +23,16 @@ rules run through the code:
 The aim is not to replace a proof assistant. It is to make a claim's *wiring*
 something a person can follow and a compiler can refuse.
 
+The trust boundary is a build boundary:
+
+```sh
+cargo check -p proofcarry --no-default-features   # the meat: claims, numbers, ordering
+```
+
+No `std`, no allocator, one build-time macro for spelling numbers. Renderers,
+transcribers and the CLI live behind the `std` feature, because none of them
+decide whether a claim holds.
+
 ## 👀 start here
 
 - 🧾 **Read a proof** — `cargo run -p two_plus_two`. Twelve lines of claim, one

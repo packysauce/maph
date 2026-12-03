@@ -31,6 +31,7 @@
 
 use std::marker::PhantomData;
 
+use crate::binary::{Shape, Twice, TwicePlusOne, Zero};
 use crate::claims::{And, Or};
 pub use proofcarry_macros::ProofView;
 
@@ -363,5 +364,38 @@ impl<C: Lean, L: Lean, R: Lean> Lean for Cases<C, L, R> {
             self.right_name,
             self.right.lean()
         )
+    }
+}
+
+// The number types know how to draw themselves. Kept here, not in `binary`, so
+// the core can build without an allocator.
+impl ProofView for Zero {
+    fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
+        renderer.node("Zero", "0".to_owned(), Vec::new())
+    }
+    fn value_view<R: Renderer>(&self, renderer: &mut R) -> R::Output {
+        renderer.node("Zero", "0".to_owned(), Vec::new())
+    }
+}
+
+impl<N: ProofView + Shape> ProofView for Twice<N> {
+    fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
+        let child = N::type_view(renderer);
+        renderer.node("Twice", format!("{}", 2 * N::COUNT), vec![child])
+    }
+    fn value_view<R: Renderer>(&self, renderer: &mut R) -> R::Output {
+        let child = self.0.value_view(renderer);
+        renderer.node("Twice", format!("{}", 2 * N::COUNT), vec![child])
+    }
+}
+
+impl<N: ProofView + Shape> ProofView for TwicePlusOne<N> {
+    fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
+        let child = N::type_view(renderer);
+        renderer.node("TwicePlusOne", format!("{}", 2 * N::COUNT + 1), vec![child])
+    }
+    fn value_view<R: Renderer>(&self, renderer: &mut R) -> R::Output {
+        let child = self.0.value_view(renderer);
+        renderer.node("TwicePlusOne", format!("{}", 2 * N::COUNT + 1), vec![child])
     }
 }
