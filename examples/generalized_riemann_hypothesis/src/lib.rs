@@ -6,6 +6,15 @@
 //! **Source.** Reported proved by Alpoge and Claude (2026). This crate cites
 //! that source and proves nothing itself.
 //!
+//! **The picture.** The familiar image is a domain coloring of zeta: the
+//! argument of the function mapped to hue, zeros where every hue meets, all on
+//! the critical line `Re(s) = 1/2`. A picture is evidence, not proof.
+//!
+//! Encoding "this point lies on that line" is definitional: `OnLine(rho)` *is*
+//! `Re(rho) = 1/2`, so `Zero(rho) -> OnLine(rho)` is the hypothesis restated and
+//! the encoding adds nothing. What carries content here is the explicit formula —
+//! the bridge between zeros and primes — and the arithmetic checked around it.
+//!
 //! Two trees meet at the same statement, and at the same **hinge**:
 //!
 //! - ⬇️ Consequences: cited root, wired steps, two blanks.
