@@ -220,8 +220,15 @@ through the zeros.
 The fog attenuates through a `Falloff` node group with three knobs -- `Radius`,
 `Camera Rate`, `Mix`. Radius and the `Falloff` Empty place a sphere of
 attention; `Camera Rate` decays with view distance; `Mix` crossfades the two.
-A small floor under the emission keeps a haze in the gaps, so the ribbon reads
-as a lit structure rather than a hole. Emission in a Blender volume is
+A third factor is the distance from the critical line, `exp(-|sigma - 1/2| / 2.5)`,
+so the region of interest is the one that glows.
+
+The ribbon reads solid because of three ratios, each learned by measuring:
+density stays modest (~0.9) so it does not attenuate its own emission; the
+halo is emission-only, because a scattering halo fills the box with lit fog and
+flattens everything; and a backlight with volumetric shadows lets the ribbon
+occlude the glow it sits in. The box hugs the data -- 36 x 26 x 15 around a 32 x
+21.6 field -- because a 520-unit box integrates to soup. Emission in a Blender volume is
 independent of density: density only scatters and absorbs, which is why
 dropping it to zero makes a frame *brighter*.
 

@@ -29,6 +29,7 @@ T_RANGE = (-90.0, 90.0)
 PX_X, PX_Y = 512, 2048
 T_SCALE = 0.12
 HMAX = 2.6
+Z_SCALE = 9.0
 HUE_SHIFT = 0.32
 DRIFT = 0.02
 
@@ -240,13 +241,25 @@ def build(img):
     ng.links.new(ld.outputs["Image"], go.inputs["Image"])
     scene.compositing_node_group = ng
 
+    # a sun behind the wall, so the ribbon occludes the glow it sits in
+    ld = bpy.data.lights.new("SunLamp", "SUN")
+    ld.energy, ld.color = 3.5, (1.0, 0.55, 0.75)
+    lamp = bpy.data.objects.new("SunLamp", ld)
+    scene.collection.objects.link(lamp)
+    from mathutils import Vector as V
+    lamp.rotation_euler = (V((0, 0, 0)) - V((0.4, 1.0, 0.25))).to_track_quat("-Z", "Y").to_euler()
+    try:
+        scene.eevee.use_volumetric_shadows = True
+    except Exception:
+        pass
+
     # camera, low over the sheet
     cd = bpy.data.cameras.new("Camera")
-    cd.lens = 28
+    cd.lens = 35
     cam = bpy.data.objects.new("Camera", cd)
-    cam.location = (1.0, -13.0, 5.2)
+    cam.location = (-6.0, -10.0, 4.0)
     from mathutils import Vector
-    cam.rotation_euler = (Vector((0.1, 5.0, 1.2)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    cam.rotation_euler = (Vector((1.0, 3.0, 5.0)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
 
@@ -317,9 +330,9 @@ def add_volume(scene, img, fgroup):
     is the same bake; only the way it is drawn changes.
     """
     me = bpy.data.meshes.new("Field")
-    x0, x1 = -60.0, 60.0
-    y0, y1 = -26.0, 26.0
-    z0, z1 = -0.5, 6.0
+    x0, x1 = -18.0, 18.0
+    y0, y1 = -13.0, 13.0
+    z0, z1 = -1.0, 14.0
     verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
              (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
@@ -350,16 +363,19 @@ def add_volume(scene, img, fgroup):
     nt.links.new(tc.outputs["Object"], sep.inputs[0])
 
     # |z - h(x,y)|, the distance to the surface, is what makes this a shell
-    zscale = math_node(nt, "MULTIPLY", tex.outputs["Alpha"], HMAX * 1.15)
+    # Vertical exaggeration, the two shells, and the line of interest.
+    zscale = math_node(nt, "MULTIPLY", tex.outputs["Alpha"], Z_SCALE)
     dz = math_node(nt, "SUBTRACT", sep.outputs["Z"], zscale)
     adz = math_node(nt, "ABSOLUTE", dz)
-    shell = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -9.0))
+    core = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -26.0))
+    halo = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -3.5))
+    shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.06))
 
     nt.links.new(math_node(nt, "MULTIPLY", shell, 0.35), vol.inputs["Density"])
     vol.inputs["Density"].default_value = 1.0
     nt.links.new(tex.outputs["Color"], vol.inputs["Emission Color"])
     nt.links.new(math_node(nt, "MULTIPLY", shell, 0.9), vol.inputs["Emission Strength"])
-    vol.inputs["Anisotropy"].default_value = 0.25
+    vol.inputs["Anisotropy"].default_value = 0.35
     nt.links.new(vol.outputs[0], out.inputs["Volume"])
     ob.data.materials.append(mat)
     print("@@VOLUME@@ box %.0fx%.0fx%.1f, shell falloff 1.8" % (x1 - x0, y1 - y0, z1 - z0))
