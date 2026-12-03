@@ -68,6 +68,56 @@ impl<N> DivisibleByEight for Twice<Twice<Twice<N>>> {}
 /// Ask the type system whether a number is divisible by four.
 pub fn assert_divisible_by_four<N: DivisibleByFour>() {}
 
+/// Numbers divisible by sixteen: four zero bits at the bottom, or zero.
+pub trait DivisibleBySixteen {}
+
+impl DivisibleBySixteen for Zero {}
+impl<N> DivisibleBySixteen for Twice<Twice<Twice<Twice<N>>>> {}
+
+/// Ask the type system whether a number is divisible by sixteen.
+pub fn assert_divisible_by_sixteen<N: DivisibleBySixteen>() {}
+
+/// `N` is divisible by `D` when their greatest shared divisor is `D`.
+///
+/// This works for any divisor, not only powers of two:
+///
+/// ```
+/// use proofcarry::binary::{assert_divisible, number};
+///
+/// assert_divisible::<number!(3), number!(15)>();
+/// assert_divisible::<number!(4), number!(12)>();
+/// ```
+///
+/// Six does not divide fifteen:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{assert_divisible, number};
+///
+/// assert_divisible::<number!(6), number!(15)>();
+/// ```
+pub trait DivisibleBy<D> {}
+
+impl<N, D> DivisibleBy<D> for N where D: Gcd<N, Output = D> {}
+
+/// Ask the type system whether `D` divides `N`.
+pub fn assert_divisible<D, N>()
+where
+    N: DivisibleBy<D>,
+{
+}
+
+/// The remainder of `N` divided by `D`, as a value.
+///
+/// ```
+/// use proofcarry::binary::{number, remainder};
+///
+/// assert_eq!(remainder::<number!(15), number!(8)>(), 7);
+/// assert_eq!(remainder::<number!(16), number!(8)>(), 0);
+/// ```
+pub const fn remainder<N: Shape, D: Shape>() -> usize {
+    N::COUNT % D::COUNT
+}
+
 /// Ask the type system whether a number is divisible by eight.
 ///
 /// ```
@@ -226,6 +276,110 @@ where
     type Output = TwicePlusOne<
         <<<<N as Times<M>>::Output as PackTwice>::Output as Plus<N>>::Output as Plus<M>>::Output,
     >;
+}
+
+/// Halve an even number. Odd numbers cannot be halved.
+///
+/// ```
+/// use proofcarry::binary::{Halve, count, number};
+///
+/// assert_eq!(count::<<number!(8) as Halve>::Output>(), 4);
+/// ```
+///
+/// Three is odd, so it has no half:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Halve, number};
+///
+/// fn need<N: Halve>() {}
+/// need::<number!(3)>();
+/// ```
+pub trait Halve {
+    type Output;
+}
+
+impl Halve for Zero {
+    type Output = Zero;
+}
+impl<N> Halve for Twice<N> {
+    type Output = N;
+}
+
+/// Exponentiation by square-and-multiply, halving the exponent each step.
+///
+/// ```
+/// use proofcarry::binary::{Power, count, number};
+///
+/// assert_eq!(count::<<number!(2) as Power<number!(8)>>::Output>(), 256);
+/// assert_eq!(count::<<number!(3) as Power<number!(3)>>::Output>(), 27);
+/// assert_eq!(count::<<number!(0) as Power<number!(0)>>::Output>(), 1);
+/// ```
+pub trait Power<Exp> {
+    type Output;
+}
+
+impl<B> Power<Zero> for B {
+    type Output = TwicePlusOne<Zero>;
+}
+
+impl<B, E> Power<Twice<E>> for B
+where
+    B: Power<E>,
+    <B as Power<E>>::Output: Times<<B as Power<E>>::Output>,
+{
+    type Output = <<B as Power<E>>::Output as Times<<B as Power<E>>::Output>>::Output;
+}
+
+impl<B, E> Power<TwicePlusOne<E>> for B
+where
+    B: Power<E>,
+    <B as Power<E>>::Output: Times<<B as Power<E>>::Output>,
+    B: Times<<<B as Power<E>>::Output as Times<<B as Power<E>>::Output>>::Output>,
+{
+    type Output =
+        <B as Times<<<B as Power<E>>::Output as Times<<B as Power<E>>::Output>>::Output>>::Output;
+}
+
+/// How many one bits a number has.
+///
+/// ```
+/// use proofcarry::binary::{Popcount, ones, number};
+///
+/// assert_eq!(ones::<number!(255)>(), 8);
+/// assert_eq!(ones::<number!(8)>(), 1);
+/// ```
+pub trait Popcount {
+    type Output;
+}
+
+impl Popcount for Zero {
+    type Output = Zero;
+}
+impl<N: Popcount> Popcount for Twice<N> {
+    type Output = <N as Popcount>::Output;
+}
+impl<N: Popcount> Popcount for TwicePlusOne<N>
+where
+    <N as Popcount>::Output: Next,
+{
+    type Output = <<N as Popcount>::Output as Next>::Output;
+}
+
+/// The number of one bits, as a value.
+pub const fn ones<N: Popcount>() -> usize
+where
+    <N as Popcount>::Output: Shape,
+{
+    <<N as Popcount>::Output as Shape>::COUNT
+}
+
+/// A power, as a number you can print.
+pub const fn power<B, E>() -> usize
+where
+    B: Power<E>,
+    <B as Power<E>>::Output: Shape,
+{
+    <<B as Power<E>>::Output as Shape>::COUNT
 }
 
 /// A borrow arrived from the less significant bit.
@@ -793,6 +947,72 @@ mod tests {
         assert_below::<number!(15), number!(16)>();
         assert_below::<number!(1023), number!(1024)>();
         assert_below::<number!(0), number!(1)>();
+    }
+
+    #[test]
+    fn halving_drops_one_zero_bit() {
+        assert_eq!(count::<<number!(0) as Halve>::Output>(), 0);
+        assert_eq!(count::<<number!(2) as Halve>::Output>(), 1);
+        assert_eq!(count::<<number!(8) as Halve>::Output>(), 4);
+        assert_eq!(bits::<<number!(8) as Halve>::Output>(), 3);
+    }
+
+    #[test]
+    fn powers_match_the_value_engine() {
+        fn check<B, E>(expected: usize)
+        where
+            B: Power<E>,
+            <B as Power<E>>::Output: Shape,
+        {
+            let got = power::<B, E>();
+            assert_eq!(got, expected);
+            let minimal = if got == 0 {
+                0
+            } else {
+                usize::BITS as usize - got.leading_zeros() as usize
+            };
+            assert_eq!(bits::<<B as Power<E>>::Output>(), minimal);
+        }
+
+        check::<number!(2), number!(0)>(1);
+        check::<number!(2), number!(1)>(2);
+        check::<number!(2), number!(8)>(256);
+        check::<number!(2), number!(16)>(65536);
+        check::<number!(3), number!(3)>(27);
+        check::<number!(0), number!(0)>(1);
+        check::<number!(0), number!(3)>(0);
+        check::<number!(1), number!(255)>(1);
+    }
+
+    #[test]
+    fn popcount_matches_the_value_engine() {
+        fn check<N>(expected: usize)
+        where
+            N: Shape + Popcount,
+            <N as Popcount>::Output: Shape,
+        {
+            assert_eq!(ones::<N>(), expected);
+            assert_eq!(ones::<N>(), count::<N>().count_ones() as usize);
+        }
+
+        check::<number!(0)>(0);
+        check::<number!(1)>(1);
+        check::<number!(3)>(2);
+        check::<number!(7)>(3);
+        check::<number!(8)>(1);
+        check::<number!(255)>(8);
+        check::<number!(65535)>(16);
+    }
+
+    #[test]
+    fn divisibility_and_remainders_agree_with_the_values() {
+        assert_divisible::<number!(3), number!(15)>();
+        assert_divisible::<number!(4), number!(12)>();
+        assert_divisible::<number!(8), number!(64)>();
+        assert_divisible_by_sixteen::<number!(64)>();
+        assert_eq!(remainder::<number!(15), number!(8)>(), 7);
+        assert_eq!(remainder::<number!(16), number!(8)>(), 0);
+        assert_eq!(remainder::<number!(65535), number!(256)>(), 255);
     }
 
     #[test]

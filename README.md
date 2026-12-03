@@ -118,8 +118,11 @@ it with no check at all. Numbers are types in `proofcarry::binary`;
 `number!(255)` spells one, and comparison (`Below`, `AtMost`) is pure depth, so
 a ceiling like `N: Below<number!(16)>` costs a handful of impls rather than one
 per value. `Shape` carries the number and its bit width as associated consts, so
-the same tower reads in value language too — `count`, `bits`, `is_odd`, and
-`gcd` are const fns over any shape. Coprimality is a receipt: `gcd` computes the
+the same tower reads in value language too — `count`, `bits`, `is_odd`, `gcd`,
+`power`, `ones`, and `remainder` are const fns over any shape. `Halve` drops one
+zero bit, `Power` squares its way through the exponent, `Popcount` counts ones,
+and `DivisibleBy<D>` compares gcds, so it works for any divisor rather than only
+powers of two. Coprimality is a receipt: `gcd` computes the
 greatest shared divisor, and `SharedDivisor<{ … }>` is a type that only exists
 when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. Subtraction
 is a statement: `Minus` keeps results canonical (`2 − 2` is `Zero`, never
@@ -202,7 +205,7 @@ reported green.
 | where | job |
 | --- | --- |
 | `crates/proofcarry/src/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `SameNumber`, `Implies`, `Refutes`, and the sealed `Claim` marker |
-| `crates/proofcarry/src/binary.rs` | whole numbers as types: parity by shape, addition, multiplication |
+| `crates/proofcarry/src/binary.rs` | whole numbers as types: parity by shape, addition, subtraction, multiplication, gcd, powers, bit counts |
 | `crates/proofcarry/src/sheet.rs` | the written form, and named refusals for anything it cannot carry |
 | `crates/proofcarry/src/transcribe.rs` | written form in, example crates out; also makes the broken variants |
 | `crates/proofcarry/src/breakit.rs` | builds the broken variants and reports what was killed |

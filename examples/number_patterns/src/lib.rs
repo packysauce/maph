@@ -17,7 +17,8 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{
-    Gcd, Minus, Next, Odd, Shape, Times, Twice, TwicePlusOne, Zero, gcd, number,
+    Below, BitLength, Gcd, Minus, Next, Odd, Power, Shape, Times, Twice, TwicePlusOne, Zero, gcd,
+    number,
 };
 use proofcarry::typed::{ProofView, Tree};
 
@@ -115,6 +116,21 @@ where
     <<A as Gcd<B>>::Output as Shape>::COUNT
 }
 
+/// Ask whether `N < 2^bits(N)` for a number you name.
+///
+/// The bit length is the exponent, so this is the first claim that needs
+/// exponentiation rather than multiplication. It is stated per number rather
+/// than as a blanket impl: the solver cannot pick a `Power` impl for an
+/// unconstrained exponent projection, so the bound resolves at each call site.
+pub fn fits_under_next_power<N>() -> &'static str
+where
+    N: BitLength,
+    number!(2): Power<<N as BitLength>::Output>,
+    N: Below<<number!(2) as Power<<N as BitLength>::Output>>::Output>,
+{
+    "below the next power of two"
+}
+
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
 /// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
@@ -210,6 +226,34 @@ mod tests {
         assert_eq!(
             neighbors_multiply_even::<number!(255)>(),
             "the product is even"
+        );
+    }
+
+    #[test]
+    fn every_number_fits_under_the_next_power_of_two() {
+        assert_eq!(
+            fits_under_next_power::<number!(0)>(),
+            "below the next power of two"
+        );
+        assert_eq!(
+            fits_under_next_power::<number!(1)>(),
+            "below the next power of two"
+        );
+        assert_eq!(
+            fits_under_next_power::<number!(2)>(),
+            "below the next power of two"
+        );
+        assert_eq!(
+            fits_under_next_power::<number!(3)>(),
+            "below the next power of two"
+        );
+        assert_eq!(
+            fits_under_next_power::<number!(255)>(),
+            "below the next power of two"
+        );
+        assert_eq!(
+            fits_under_next_power::<number!(65535)>(),
+            "below the next power of two"
         );
     }
 
