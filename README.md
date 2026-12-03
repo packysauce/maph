@@ -18,7 +18,7 @@ including the thing under test.
 | `examples/` | one proof per crate — several checkers side by side for the same claim |
 | `web/` | four self-contained pages that compute ζ in the browser |
 | `blender/` | the ζ scene you can fly through |
-| `docs/` | the long-form: [argument](docs/argument.md), [seeing ζ](docs/seeing-zeta.md), [surfaces](docs/surfaces.md), [running it](docs/running.md), [not yet](docs/not-yet.md) |
+| `docs/` | the long-form: [argument](docs/argument.md), [seeing ζ](docs/seeing-zeta.md), [surfaces](docs/surfaces.md), [running it](docs/running.md), [not yet](docs/not-yet.md), and [how this got thought of](docs/insights.md) |
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
 
 ## ▶️ run it
