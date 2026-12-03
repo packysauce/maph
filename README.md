@@ -190,6 +190,14 @@ ids let one premise feed several steps. The typed trees keep the wiring
 guarantee; the ledger adds sharing and rendering (`ledger()` for a terminal,
 `mermaid()` for a viewer).
 
+## Seeing ζ
+
+`web/domain-coloring.html` is a self-contained page: a fragment shader computes ζ
+across the plane, colours the argument as hue, draws `|ζ|` halving rings, and
+marks the critical line at `Re(s) = ½`. Drag to pan, wheel to zoom. The shader
+uses Euler–Maclaurin above the line and the gamma-ratio form of the functional
+equation below it.
+
 ## The rule that makes it worth anything
 
 A receipt that builds proves nothing on its own — the translation could be wrong

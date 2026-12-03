@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The critical line, coloured</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06070b; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .panel {
+    position: fixed; left: 16px; bottom: 16px;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #cfd6e4; background: rgba(6, 7, 11, .72);
+    border: 1px solid rgba(207, 214, 228, .18);
+    border-radius: 8px; padding: 10px 12px; pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+  .panel b { color: #fff; font-weight: 600; }
+  .hint { color: #7f8aa3; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel">
+  <b>ζ(s)</b> · hue = arg, rings = |ζ| halving<br>
+  <span class="hint">drag to pan · wheel to zoom · the line is Re(s) = ½</span>
+</div>
+<script>
+const canvas = document.getElementById('view');
+const gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
+if (!gl) {
+  document.body.innerHTML = '<p style="color:#fff;font:14px monospace;padding:24px">WebGL unavailable.</p>';
+  throw new Error('no webgl');
+}
+
+const vert = `
+attribute vec2 a_pos;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+`;
+
+const frag = `
+precision highp float;
+
+uniform vec2  u_res;
+uniform vec2  u_center;
+uniform float u_span;
+
+const float PI = 3.141592653589793;
+
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+vec2 cdiv(vec2 a, vec2 b) { float d = dot(b, b); return vec2(a.x*b.x + a.y*b.y, a.y*b.x - a.x*b.y) / d; }
+vec2 cexp(vec2 z) { float e = exp(z.x); return vec2(e*cos(z.y), e*sin(z.y)); }
+vec2 csin(vec2 z) {
+  float eb = exp(z.y), rb = 1.0 / eb;
+  float ch = 0.5 * (eb + rb);
+  float sh = 0.5 * (eb - rb);
+  return vec2(sin(z.x) * ch, cos(z.x) * sh);
+}
+vec2 cpowr(float base, vec2 z) { return cexp(cmul(vec2(log(base), 0.0), z)); }
+
+// Lanczos, g = 7, coefficients unrolled for GLSL ES 1.0.
+// GLSL ES forbids recursion, so the reflection is a separate entry point.
+vec2 cgamma_lanczos(vec2 z) {
+  z -= vec2(1.0, 0.0);
+  vec2 x = vec2(0.99999999999980993, 0.0);
+  x += cdiv(vec2(676.5203681218851, 0.0),   z + vec2(1.0, 0.0));
+  x += cdiv(vec2(-1259.1392167224028, 0.0), z + vec2(2.0, 0.0));
+  x += cdiv(vec2(771.32342877765313, 0.0),  z + vec2(3.0, 0.0));
+  x += cdiv(vec2(-176.61502916214059, 0.0), z + vec2(4.0, 0.0));
+  x += cdiv(vec2(12.507343278686905, 0.0),  z + vec2(5.0, 0.0));
+  x += cdiv(vec2(-0.13857109526572012, 0.0),z + vec2(6.0, 0.0));
+  x += cdiv(vec2(9.9843695780195716e-6, 0.0), z + vec2(7.0, 0.0));
+  x += cdiv(vec2(1.5056327351493116e-7, 0.0), z + vec2(8.0, 0.0));
+  vec2 t = z + vec2(7.5, 0.0);
+  vec2 halfz = z + vec2(0.5, 0.0);
+  vec2 powt = cexp(cmul(halfz, vec2(log(t.x), 0.0)));
+  vec2 e_t = vec2(exp(-t.x), 0.0);
+  return vec2(sqrt(2.0 * PI), 0.0) * cmul(cmul(powt, e_t), x);
+}
+
+vec2 cgamma(vec2 z) {
+  if (z.x < 0.5) {
+    vec2 s = csin(cmul(vec2(PI, 0.0), z));
+    return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2(1.0, 0.0) - z)));
+  }
+  return cgamma_lanczos(z);
+}
+
+// Euler–Maclaurin, valid (as an asymptotic series) across the strip.
+vec2 zeta_em(vec2 s) {
+  int N = int(clamp(48.0 + 3.0 * abs(s.y), 48.0, 200.0));
+  vec2 sum = vec2(0.0, 0.0);
+  for (int n = 1; n <= 200; n++) {
+    if (n >= N) break;
+    float ln = log(float(n));
+    float mag = exp(-s.x * ln);
+    sum += mag * vec2(cos(-s.y * ln), sin(-s.y * ln));
+  }
+  float Nf = float(N);
+  vec2 nms = cexp(cmul(vec2(-log(Nf), 0.0), s)); // N^{-s}, complex multiply
+  vec2 n1ms = nms * Nf;                          // N^{1-s}
+  vec2 t1 = cdiv(n1ms, s - vec2(1.0, 0.0));
+  vec2 t2 = 0.5 * nms;
+  vec2 nms1 = nms / Nf;
+  vec2 t3 = cmul(s / 12.0, nms1);
+  vec2 p = cmul(cmul(s, s + vec2(1.0, 0.0)), s + vec2(2.0, 0.0));
+  vec2 t4 = cmul(-p / 720.0, nms1 / (Nf * Nf));
+  vec2 q = cmul(p, cmul(s + vec2(3.0, 0.0), s + vec2(4.0, 0.0)));
+  vec2 t5 = cmul(q / 30240.0, nms1 / (Nf * Nf * Nf * Nf));
+  return sum + t1 + t2 + t3 + t4 + t5;
+}
+
+vec2 zeta(vec2 s) {
+  if (s.x < 0.5) {
+    vec2 one = vec2(1.0, 0.0);
+    vec2 halfv = vec2(0.5, 0.0);
+    // chi(s) = pi^(s - 1/2) * Gamma((1-s)/2) / Gamma(s/2).
+    // The gamma ratio is far better conditioned in float32 than
+    // sin(pi s / 2) * Gamma(1 - s), whose factors run to e^(pi t / 2).
+    vec2 chi = cmul(
+      cpowr(PI, s - halfv),
+      cdiv(cgamma((one - s) * 0.5), cgamma(s * 0.5))
+    );
+    return cmul(chi, zeta_em(one - s));
+  }
+  return zeta_em(s);
+}
+
+vec3 hsv(vec3 c) {
+  vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0);
+  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.x;
+  vec2 s = u_center + uv * u_span;
+
+  vec2 z = zeta(s);
+  float mag = length(z);
+  float phase = atan(z.y, z.x);
+
+  float hue = phase / (2.0 * PI) + 0.5;
+  float l = log(mag + 1e-12);
+  // Rings live in log space, so the picture looks the same at every zoom.
+  float rings = 0.78 + 0.22 * cos(2.0 * PI * l * 2.0);
+  vec3 col = hsv(vec3(hue, 0.9, 1.0)) * rings;
+  // Only a genuinely tiny modulus goes dark: the zero itself, at any zoom.
+  col *= smoothstep(-9.0, -5.5, l);
+
+  // Axes.
+  float px = u_span / u_res.x;
+  col = mix(col, vec3(0.55, 0.62, 0.78), 1.0 - smoothstep(0.0, px * 1.2, abs(s.y)));
+  col = mix(col, vec3(0.55, 0.62, 0.78), 1.0 - smoothstep(0.0, px * 1.2, abs(s.x)));
+
+  // The critical line.
+  float on_line = 1.0 - smoothstep(0.0, px * 1.6, abs(s.x - 0.5));
+  col = mix(col, vec3(1.0, 0.96, 0.86), on_line * 0.35);
+
+  // The pole at s = 1.
+  float pole = 1.0 - smoothstep(0.0, px * 6.0, length(s - vec2(1.0, 0.0)));
+  col = mix(col, vec3(1.0), pole);
+
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+`;
+
+function compile(type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(sh));
+  }
+  return sh;
+}
+
+const program = gl.createProgram();
+gl.attachShader(program, compile(gl.VERTEX_SHADER, vert));
+gl.attachShader(program, compile(gl.FRAGMENT_SHADER, frag));
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  throw new Error(gl.getProgramInfoLog(program));
+}
+gl.useProgram(program);
+
+const buffer = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(program, 'a_pos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const uRes = gl.getUniformLocation(program, 'u_res');
+const uCenter = gl.getUniformLocation(program, 'u_center');
+const uSpan = gl.getUniformLocation(program, 'u_span');
+
+let center = [0.5, 15.0];
+let span = 8.0;
+
+function draw() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(canvas.clientWidth * dpr);
+  const h = Math.floor(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  gl.viewport(0, 0, w, h);
+  gl.uniform2f(uRes, w, h);
+  gl.uniform2f(uCenter, center[0], center[1]);
+  gl.uniform1f(uSpan, span);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+let dragging = false;
+let last = [0, 0];
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  last = [e.clientX, e.clientY];
+  canvas.classList.add('dragging');
+});
+window.addEventListener('pointerup', () => {
+  dragging = false;
+  canvas.classList.remove('dragging');
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const dx = (e.clientX - last[0]) / rect.width * span;
+  const dy = (e.clientY - last[1]) / rect.width * span;
+  center[0] -= dx;
+  center[1] += dy;
+  last = [e.clientX, e.clientY];
+  draw();
+});
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const factor = Math.exp(e.deltaY * 0.001);
+  span = Math.min(Math.max(span * factor, 0.05), 200.0);
+  draw();
+}, { passive: false });
+
+window.addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>
