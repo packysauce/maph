@@ -1,0 +1,356 @@
+"""Build the Riemann landscape out of geometry nodes.
+
+Run:  blender -b --factory-startup -P blender/build_nodes.py
+
+Every vertex reads its own (sigma, t) out of its position and evaluates
+zeta there, in the graph. Nothing is baked, nothing is textured, and no
+value is smuggled in from outside: the height of a point is a node output.
+
+Euler-Maclaurin is good for Re(s) > 0, so the window stops at sigma = 0.02
+and the chi reflection -- and the gamma function with it -- never appears.
+"""
+
+import bpy
+import math
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLEND = os.path.join(HERE, "riemann_nodes.blend")
+
+TERMS = 64
+GRID_X, GRID_Y = 160, 320
+SIGMA = (0.02, 1.8)
+T_RANGE = (-60.0, 60.0)
+T_SCALE = 0.12
+HEIGHT = 1.15
+HMAX = 2.6
+
+
+def build():
+    ng = bpy.data.node_groups.new("RiemannZeta", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+
+    def exposed(name, kind, default, lo=None, hi=None):
+        s = ng.interface.new_socket(name, in_out="INPUT", socket_type=kind)
+        s.default_value = default
+        if lo is not None:
+            s.min_value = lo
+        if hi is not None:
+            s.max_value = hi
+        return s
+
+    f_t_scale = exposed("T Scale", "NodeSocketFloat", T_SCALE, 0.01, 1.0)
+    f_height = exposed("Height", "NodeSocketFloat", HEIGHT, 0.0, 10.0)
+    f_hmax = exposed("Max Height", "NodeSocketFloat", HMAX, 0.1, 20.0)
+    f_hue = exposed("Hue Shift", "NodeSocketFloat", 0.32, 0.0, 1.0)
+
+    nodes, links = ng.nodes, ng.links
+    gin = nodes.new("NodeGroupInput")
+    gout = nodes.new("NodeGroupOutput")
+    gin.location = (-1400, 0)
+
+    def feed(sock, value):
+        if isinstance(value, (int, float)):
+            sock.default_value = value
+        else:
+            links.new(value, sock)
+
+    def mn(op, a=None, b=None, c=None, loc=None):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        if loc:
+            n.location = loc
+        for i, v in enumerate((a, b, c)):
+            if v is not None:
+                feed(n.inputs[i], v)
+        return n.outputs[0]
+
+    def ln_(x, loc=None):
+        # Blender's LOGARITHM takes a base and defaults it to 0.5; log(n) would
+        # silently be -log2(n), which flips both the sign and the scale.
+        return mn("LOGARITHM", x, 2.718281828459045, loc=loc)
+
+    def cmul(a, b, loc):
+        re = mn("SUBTRACT", mn("MULTIPLY", a[0], b[0], loc=loc),
+                  mn("MULTIPLY", a[1], b[1]), loc=loc)
+        im = mn("ADD", mn("MULTIPLY", a[0], b[1], loc=loc),
+                  mn("MULTIPLY", a[1], b[0]), loc=loc)
+        return (re, im)
+
+    def cdiv(a, b, loc):
+        d = mn("ADD", mn("MULTIPLY", b[0], b[0], loc=loc),
+                 mn("MULTIPLY", b[1], b[1]), loc=loc)
+        re = mn("DIVIDE", mn("ADD", mn("MULTIPLY", a[0], b[0], loc=loc),
+                                 mn("MULTIPLY", a[1], b[1], loc=loc)), d, loc=loc)
+        im = mn("DIVIDE", mn("SUBTRACT", mn("MULTIPLY", a[1], b[0], loc=loc),
+                                  mn("MULTIPLY", a[0], b[1], loc=loc)), d, loc=loc)
+        return (re, im)
+
+    def cadd(a, b, loc):
+        return (mn("ADD", a[0], b[0], loc=loc), mn("ADD", a[1], b[1], loc=loc))
+
+    # ---- where am I? -------------------------------------------------------
+    pos = nodes.new("GeometryNodeInputPosition")
+    pos.location = (-1400, 400)
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    sep.location = (-1200, 400)
+    links.new(pos.outputs[0], sep.inputs[0])
+
+    centre_s = (SIGMA[0] + SIGMA[1]) / 2
+    sigma = mn("ADD", sep.outputs[0], centre_s, loc=(-1000, 420))
+    t = mn("DIVIDE", sep.outputs[1],
+             gin.outputs["T Scale"], loc=(-1000, 300))
+
+    # ---- sum over n: each term is its own rung of the graph -----------------
+    sum_re = mn("ADD", 0.0, 0.0, loc=(-1000, 120))
+    sum_im = mn("ADD", 0.0, 0.0, loc=(-1000, 20))
+
+    for n in range(1, TERMS + 1):
+        x, y = -900 + n * 26, 120 - (n % 2) * 90
+        ln = ln_(float(n), loc=(x, y + 200))
+        mag = mn("EXPONENT", mn("MULTIPLY", sigma, mn("MULTIPLY", ln, -1.0)), loc=(x, y + 120))
+        ang = mn("MULTIPLY", t, mn("MULTIPLY", ln, -1.0), loc=(x, y + 60))
+        re = mn("MULTIPLY", mag, mn("COSINE", ang, loc=(x, y + 20)), loc=(x, y))
+        im = mn("MULTIPLY", mag, mn("SINE", ang, loc=(x, y - 20)), loc=(x, y - 40))
+        sum_re = mn("ADD", sum_re, re, loc=(x, y - 80))
+        sum_im = mn("ADD", sum_im, im, loc=(x, y - 110))
+
+    # ---- Euler-Maclaurin corrections ---------------------------------------
+    loc = (1000, 600)
+    N = float(TERMS)
+    lnN = ln_(N, loc=loc)
+    nms_mag = mn("EXPONENT", mn("MULTIPLY", sigma, mn("MULTIPLY", lnN, -1.0)), loc=loc)
+    nms_ang = mn("MULTIPLY", t, mn("MULTIPLY", lnN, -1.0), loc=loc)
+    Nms = (mn("MULTIPLY", nms_mag, mn("COSINE", nms_ang), loc=loc),
+           mn("MULTIPLY", nms_mag, mn("SINE", nms_ang), loc=loc))
+    N1ms = (mn("MULTIPLY", Nms[0], N, loc=loc), mn("MULTIPLY", Nms[1], N, loc=loc))
+    nms1 = (mn("DIVIDE", Nms[0], N, loc=loc), mn("DIVIDE", Nms[1], N, loc=loc))
+
+    s = (sigma, t)
+    t1 = cdiv(N1ms, (mn("SUBTRACT", sigma, 1.0, loc=loc), t), loc)
+    t2 = (mn("MULTIPLY", Nms[0], 0.5, loc=loc), mn("MULTIPLY", Nms[1], 0.5, loc=loc))
+    t3 = cmul((mn("DIVIDE", sigma, 12.0, loc=loc), mn("DIVIDE", t, 12.0, loc=loc)), nms1, loc)
+    p = cmul(cmul(s, (mn("ADD", sigma, 1.0, loc=loc), t), loc),
+             (mn("ADD", sigma, 2.0, loc=loc), t), loc)
+    t4 = cmul((mn("DIVIDE", p[0], -720.0, loc=loc), mn("DIVIDE", p[1], -720.0, loc=loc)),
+              (mn("DIVIDE", nms1[0], N * N, loc=loc), mn("DIVIDE", nms1[1], N * N, loc=loc)), loc)
+    q = cmul(p, cmul((mn("ADD", sigma, 3.0, loc=loc), t),
+                     (mn("ADD", sigma, 4.0, loc=loc), t), loc), loc)
+    t5 = cmul((mn("DIVIDE", q[0], 30240.0, loc=loc), mn("DIVIDE", q[1], 30240.0, loc=loc)),
+              (mn("DIVIDE", nms1[0], N**4, loc=loc), mn("DIVIDE", nms1[1], N**4, loc=loc)), loc)
+
+    z = (sum_re, sum_im)
+    for part in (t1, t2, t3, t4, t5):
+        z = cadd(z, part, loc)
+
+    # ---- the picture -------------------------------------------------------
+    mag = mn("SQRT", mn("ADD", mn("MULTIPLY", z[0], z[0], loc=loc),
+                            mn("MULTIPLY", z[1], z[1], loc=loc)), loc=loc)
+    h = mn("MINIMUM", ln_(mn("ADD", mag, 1.0, loc=loc), loc=loc),
+             gin.outputs["Max Height"], loc=loc)
+    height = mn("MULTIPLY", h, gin.outputs["Height"], loc=loc)
+
+    # Hue is the argument of zeta -- except that on this window the argument is
+    # nearly constant, so a slow drift along t keeps the picture legible.
+    phase = mn("DIVIDE", mn("ARCTAN2", z[1], z[0], loc=loc), 2 * math.pi, loc=loc)
+    drift = mn("MULTIPLY", t, 0.02, loc=loc)
+    hue = mn("FRACT", mn("ADD", mn("ADD", phase, drift, loc=loc),
+                         gin.outputs["Hue Shift"], loc=loc), loc=loc)
+
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.location = (1400, -300)
+    links.new(hue, ramp.inputs["Fac"])
+    stops = [(0.00, (0.90, 0.15, 0.35)), (0.17, (0.95, 0.65, 0.15)), (0.33, (0.85, 0.90, 0.25)),
+             (0.50, (0.20, 0.80, 0.55)), (0.67, (0.15, 0.65, 0.92)), (0.83, (0.45, 0.30, 0.90))]
+    els = ramp.color_ramp.elements
+    els[0].position, els[0].color = stops[0][0], (*stops[0][1], 1)
+    els[1].position, els[1].color = stops[-1][0], (*stops[-1][1], 1)
+    for p_, c_ in stops[1:-1]:
+        e = els.new(p_)
+        e.color = (*c_, 1)
+
+    dbg = nodes.new("GeometryNodeStoreNamedAttribute")
+    dbg.location = (1200, -600)
+    dbg.data_type = "FLOAT"
+    dbg.domain = "POINT"
+    dbg.inputs["Name"].default_value = "zeta_mag"
+    links.new(gin.outputs["Geometry"], dbg.inputs["Geometry"])
+    links.new(mag, dbg.inputs["Value"])
+
+    smag = nodes.new("GeometryNodeStoreNamedAttribute")
+    smag.location = (1200, -800)
+    smag.data_type = "FLOAT"
+    smag.domain = "POINT"
+    smag.inputs["Name"].default_value = "zeta_sigma"
+    links.new(dbg.outputs["Geometry"], smag.inputs["Geometry"])
+    links.new(sigma, smag.inputs["Value"])
+
+    sh = nodes.new("GeometryNodeStoreNamedAttribute")
+    sh.location = (1200, -1000)
+    sh.data_type = "FLOAT"
+    sh.domain = "POINT"
+    sh.inputs["Name"].default_value = "zeta_height"
+    links.new(smag.outputs["Geometry"], sh.inputs["Geometry"])
+    links.new(height, sh.inputs["Value"])
+
+    ssum = nodes.new("GeometryNodeStoreNamedAttribute")
+    ssum.location = (1200, -1200)
+    ssum.data_type = "FLOAT"
+    ssum.domain = "POINT"
+    ssum.inputs["Name"].default_value = "zeta_sum"
+    links.new(sh.outputs["Geometry"], ssum.inputs["Geometry"])
+    links.new(mn("SQRT", mn("ADD", mn("MULTIPLY", sum_re, sum_re), mn("MULTIPLY", sum_im, sum_im))), ssum.inputs["Value"])
+
+    setpos = nodes.new("GeometryNodeSetPosition")
+    setpos.location = (1600, 200)
+    links.new(ssum.outputs["Geometry"], setpos.inputs["Geometry"])
+    combine = nodes.new("ShaderNodeCombineXYZ")
+    combine.location = (1400, 100)
+    links.new(height, combine.inputs["Z"])
+    links.new(combine.outputs[0], setpos.inputs["Offset"])
+
+    store = nodes.new("GeometryNodeStoreNamedAttribute")
+    store.location = (1800, 200)
+    store.data_type = "FLOAT_COLOR"
+    store.domain = "POINT"
+    store.inputs["Name"].default_value = "zeta_colour"
+    links.new(setpos.outputs["Geometry"], store.inputs["Geometry"])
+    links.new(ramp.outputs["Color"], store.inputs["Value"])
+    links.new(store.outputs["Geometry"], gout.inputs[0])
+
+    gt = gin.outputs["T Scale"]
+    print("@@GRAPH@@ nodes=%d links=%d" % (len(nodes), len(links)))
+    return ng, gt
+
+
+def scene(ng):
+    S = bpy.context.scene
+    mod = bpy.data.objects.new("ZetaSurface", bpy.data.meshes.new("base"))
+    S.collection.objects.link(mod)
+    gn = mod.modifiers.new("RiemannZeta", "NODES")
+    gn.node_group = ng
+
+    # The grid itself: a plane in the (sigma, t) plane, displaced by the graph.
+    grid = bpy.data.meshes.new("grid")
+    gx, gy = GRID_X, GRID_Y
+    w = SIGMA[1] - SIGMA[0]
+    h = (T_RANGE[1] - T_RANGE[0]) * T_SCALE
+    import numpy as np
+    xs = np.linspace(-w / 2, w / 2, gx)
+    ys = np.linspace(-h / 2, h / 2, gy)
+    co = np.zeros((gx * gy, 3), dtype=np.float32)
+    co[:, 0] = np.tile(xs, gy)
+    co[:, 1] = np.repeat(ys, gx)
+    grid.vertices.add(len(co))
+    grid.vertices.foreach_set("co", co.ravel())
+    idx = np.arange(gx * gy).reshape(gy, gx)
+    quads = np.stack([idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(),
+                      idx[1:, 1:].ravel(), idx[1:, :-1].ravel()], axis=1)
+    n = len(quads)
+    grid.loops.add(n * 4)
+    grid.loops.foreach_set("vertex_index", quads.ravel().astype(np.int32))
+    grid.polygons.add(n)
+    grid.polygons.foreach_set("loop_start", np.arange(0, n * 4, 4, dtype=np.int32))
+    grid.update()
+    mod.data = grid
+
+    mat = bpy.data.materials.new("ZetaColour")
+    nt = mat.node_tree
+    bsdf = next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED")
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "zeta_colour"
+    nt.links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.6
+    emit = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(attr.outputs["Color"], emit.inputs["Color"])
+    emit.inputs["Strength"].default_value = 0.18
+    mix = nt.nodes.new("ShaderNodeAddShader")
+    out = next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL")
+    nt.links.new(bsdf.outputs["BSDF"], mix.inputs[0])
+    nt.links.new(emit.outputs["Emission"], mix.inputs[1])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mod.data.materials.append(mat)
+
+    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    sun.data.energy = 2.0
+    sun.data.angle = math.radians(6)
+    sun.rotation_euler = (math.radians(52), math.radians(8), math.radians(35))
+    S.collection.objects.link(sun)
+
+    world = bpy.data.worlds.new("Night")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.03, 0.06, 1)
+    S.world = world
+
+    cd = bpy.data.cameras.new("Camera")
+    cd.lens = 35
+    cam = bpy.data.objects.new("Camera", cd)
+    cam.location = (3.6, -8.5, 3.4)
+    from mathutils import Vector
+    cam.rotation_euler = (Vector((0.8, 3.0, 0.9)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    S.collection.objects.link(cam)
+    S.camera = cam
+
+    S.render.engine = "BLENDER_EEVEE"
+    S.render.resolution_x = 1600
+    S.render.resolution_y = 900
+    S.eevee.taa_render_samples = 32
+    S.view_settings.view_transform = "AgX"
+    return mod
+
+
+def _em_ref(sigma, t, terms):
+    s = complex(sigma, t)
+    acc = sum(complex(math.exp(-sigma * math.log(n))) * complex(math.cos(-t * math.log(n)), math.sin(-t * math.log(n)))
+              for n in range(1, terms + 1))
+    N = float(terms)
+    ns = complex(math.exp(-sigma * math.log(N))) * complex(math.cos(-t * math.log(N)), math.sin(-t * math.log(N)))
+    p = s * (s + 1) * (s + 2)
+    q = p * (s + 3) * (s + 4)
+    return acc + ns * N / (s - 1) + ns / 2 + s / 12 * ns / N - p / 720 * ns / N**3 + q / 30240 * ns / N**5
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    ng, _ = build()
+    ob = scene(ng)
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+    print("@@SAVED@@", BLEND)
+
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    ev = ob.evaluated_get(dg)
+    me = ev.to_mesh()
+    import numpy as np
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    print("@@MESH@@ verts=%d z=%.3f..%.3f" % (len(co), co[:, 2].min(), co[:, 2].max()))
+    import math as _m
+    mag_attr = me.attributes.get("zeta_mag")
+    sig_attr = me.attributes.get("zeta_sigma")
+    if mag_attr:
+        ma = np.empty(len(me.vertices), dtype=np.float32)
+        mag_attr.data.foreach_get("value", ma)
+        sa = np.empty(len(me.vertices), dtype=np.float32)
+        sig_attr.data.foreach_get("value", sa)
+        gx = GRID_X
+        for (i, j) in [(0, 0), (gx // 2, GRID_Y // 2), (gx - 1, GRID_Y - 1), (gx // 2, GRID_Y // 4)]:
+            k = j * gx + i
+            sig = sa[k]; tv = co[k, 1] / T_SCALE
+            ref = abs(_em_ref(sig, tv, TERMS))
+            ha = np.empty(len(me.vertices), dtype=np.float32)
+            me.attributes["zeta_height"].data.foreach_get("value", ha)
+            sa2 = np.empty(len(me.vertices), dtype=np.float32)
+            me.attributes["zeta_sum"].data.foreach_get("value", sa2)
+            print("@@SAMPLE@@ sigma=%.3f t=%7.2f  |zeta|=%.4f (py %.4f)  |sum|=%.4f  height=%.3f  z=%.3f" % (
+                sig, tv, ma[k], ref, sa2[k], ha[k], co[k, 2]))
+    print("@@MAG@@ min=%.4f max=%.4f" % (ma.min(), ma.max()))
+    ev.to_mesh_clear()
+    bpy.context.scene.render.filepath = os.path.join(HERE, "preview_nodes.png")
+    bpy.ops.render.render(write_still=True)
+    print("@@RENDER@@", bpy.context.scene.render.filepath)
+
+
+main()

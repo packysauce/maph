@@ -203,31 +203,34 @@ Four self-contained pages and a Blender scene, all computing ζ in place:
   rise. Relief comes from screen-space derivatives, so the surface never leaves
   the plane it is drawn on.
 
-For flying rather than orbiting, `blender/build_scene.py` bakes the surface into
-real geometry and saves `blender/riemann.blend`:
+For flying rather than orbiting, two Blender scenes:
 
 ```
-blender -b --factory-startup -P blender/build_scene.py
+blender -b --factory-startup -P blender/build_nodes.py    # riemann_nodes.blend
+blender -b --factory-startup -P blender/build_scene.py    # riemann.blend
 ```
 
-Open it, `Shift+`` for Fly Navigation, WASD through the zeros. The arithmetic
-stays in the script: numpy in float64, checked against the alternating series
-`eta(s)/(1 - 2^(1-s))` before a single texel is baked, because ζ's own partial
-sums converge only for `Re(s) > 1` and the reflection hides its mistakes below
-`Re(s) = 1/2`. That check is not decorative — it caught a Lanczos gamma that took
-`log(t.x)` and `exp(-t.x)` of a complex `t`, which is 168× wrong by `|t| = 6` and
-had been wrong in every page above for as long as the left half-plane had been
-drawn.
+`build_nodes.py` is the real one. It builds a geometry-nodes graph of 894 nodes:
+each vertex reads its own position, takes `sigma` and `t` from it, sums
+`n^-s` over 64 terms, adds the five Euler-Maclaurin corrections, and sets its own
+height. Everything downstream — height, argument, colour — is a node output, and
+the variables (`T Scale`, `Height`, `Max Height`, `Hue Shift`) are sockets on the
+modifier. Open it, `Shift+`` for Fly Navigation, WASD through the zeros.
 
-Each uses Euler–Maclaurin above the line and the gamma-ratio form of the
-functional equation below it. The values were checked against a float64 replica:
-`ζ(2) = 1.644934`, `ζ(½) = −1.460355`, and `|ζ(½ + 14.134725i)| ≈ 1e-7`.
+`build_scene.py` is the float64 reference: the same arithmetic transcribed in
+numpy, checked against the alternating series `eta(s)/(1 - 2^(1-s))` before a
+single vertex is written, and baked into a 1.2M-vertex mesh.
 
-**These are pictures of the hypothesis, not proofs of it.** A picture can point
-at where to look and can show you a counterexample — one zero visibly off the
-line would be a disproof — but it cannot prove a statement about all zeros. If
-one gives you an idea, chase it; the claims live in the crates and their
-doctests.
+The window stops at `sigma = 0.02`. Euler-Maclaurin is good for `Re(s) > 0`, so
+the reflection `chi` — and the gamma function with it — never appears. That is
+also why the check matters: ζ's own partial sums converge only for `Re(s) > 1`,
+and everything interesting lives where they don't. The check earned its keep. It
+caught a Lanczos gamma that took `log(t.x)` and `exp(-t.x)` of a complex `t`,
+168× wrong by `|t| = 6`, which had been wrong in every page above for as long as
+the left half-plane had been drawn.
+
+Blender has its own trap, recorded in `build_nodes.py`: the `LOGARITHM` math node
+takes a base and defaults it to `0.5`, so `log(n)` is quietly `-log2(n)`.
 
 ## The rule that makes it worth anything
 
