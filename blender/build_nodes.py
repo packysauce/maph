@@ -13,8 +13,11 @@ and the chi reflection -- and the gamma function with it -- never appears.
 import bpy
 import math
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)   # so the bake can import zeta_ref
 BLEND = os.path.join(HERE, "riemann_nodes.blend")
 
 TERMS = 64
@@ -106,7 +109,7 @@ def build():
     sum_re = mn("ADD", 0.0, 0.0, loc=(-1000, 120))
     sum_im = mn("ADD", 0.0, 0.0, loc=(-1000, 20))
 
-    for n in range(1, TERMS + 1):
+    for n in range(1, TERMS):   # sum to N-1, then correct at N
         x, y = -900 + n * 26, 120 - (n % 2) * 90
         ln = ln_(float(n), loc=(x, y + 200))
         mag = mn("EXPONENT", mn("MULTIPLY", sigma, mn("MULTIPLY", ln, -1.0)), loc=(x, y + 120))
@@ -303,12 +306,46 @@ def scene(ng):
 def _em_ref(sigma, t, terms):
     s = complex(sigma, t)
     acc = sum(complex(math.exp(-sigma * math.log(n))) * complex(math.cos(-t * math.log(n)), math.sin(-t * math.log(n)))
-              for n in range(1, terms + 1))
+              for n in range(1, terms))
     N = float(terms)
     ns = complex(math.exp(-sigma * math.log(N))) * complex(math.cos(-t * math.log(N)), math.sin(-t * math.log(N)))
     p = s * (s + 1) * (s + 2)
     q = p * (s + 3) * (s + 4)
     return acc + ns * N / (s - 1) + ns / 2 + s / 12 * ns / N - p / 720 * ns / N**3 + q / 30240 * ns / N**5
+
+
+GROUND_SIGMA = (-16.0, 16.0)
+GROUND_T = (-90.0, 90.0)
+GROUND_PX = 2048
+GROUND_PX_X = 512
+
+
+def ground_texture():
+    """The flat domain colouring that the landscape stands on.
+
+    Baked in float64 beside the graph -- the graph computes the surface, this
+    computes the plane it rises from, and both use the same palette.
+    """
+    import numpy as np
+    import zeta_ref
+
+    sigma = np.linspace(*GROUND_SIGMA, GROUND_PX_X)
+    t = np.linspace(*GROUND_T, GROUND_PX)
+    gs, gt = np.meshgrid(sigma, t)
+    _, rgb = zeta_ref.colours(gs, gt, hue_shift=0.32, drift=0.02)
+    rgb = np.power(np.clip(rgb, 0, 1), 2.2)
+
+    tex = os.path.join(HERE, "textures")
+    os.makedirs(tex, exist_ok=True)
+    img = bpy.data.images.new("Ground", GROUND_PX_X, GROUND_PX, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    flat = np.concatenate([rgb, np.ones((GROUND_PX, GROUND_PX_X, 1))], axis=2).astype(np.float32)
+    img.pixels.foreach_set(flat.ravel())
+    img.filepath_raw = os.path.join(tex, "ground.exr")
+    img.file_format = "OPEN_EXR"
+    img.save()
+    print("@@GROUND@@", img.filepath_raw, (GROUND_PX_X, GROUND_PX))
+    return img
 
 
 def _math(nt, op, a, b=None):
@@ -352,39 +389,61 @@ def dress(scene):
     wn.links.new(tc.outputs["Generated"], grad.inputs["Vector"])
     wn.links.new(grad.outputs["Color"], ramp.inputs["Fac"])
     wn.links.new(ramp.outputs["Color"], bg.inputs[0])
+    wout = next(n for n in wn.nodes if n.type == "OUTPUT_WORLD")
+    vol = wn.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (0.10, 0.05, 0.22, 1)
+    vol.inputs["Density"].default_value = 0.004
+    vol.inputs["Anisotropy"].default_value = 0.3
+    wn.links.new(vol.outputs[0], wout.inputs["Volume"])
+    scene.eevee.volumetric_samples = 64
+    scene.eevee.volumetric_end = 220.0
 
-    # floor: a grid that fades with distance
-    floor_me = bpy.data.meshes.new("GridFloor")
-    s_ = 120.0
-    floor_me.from_pydata([(-s_, -s_, 0), (s_, -s_, 0), (s_, s_, 0), (-s_, s_, 0)], [], [(0, 1, 2, 3)])
-    floor = bpy.data.objects.new("GridFloor", floor_me)
-    scene.collection.objects.link(floor)
-    floor.location.z = -0.02
-    floor.scale = (10, 10, 1)
-    gm = bpy.data.materials.new("GridMat")
+    # ground: the domain colouring itself, stretched to the horizon
+    old = bpy.data.objects.get("GridFloor") or bpy.data.objects.get("Ground")
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    gme = bpy.data.meshes.new("Ground")
+    g = 200.0
+    gme.from_pydata([(-g, -g, 0), (g, -g, 0), (g, g, 0), (-g, g, 0)], [], [(0, 1, 2, 3)])
+    ground = bpy.data.objects.new("Ground", gme)
+    scene.collection.objects.link(ground)
+    ground.location.z = -0.015
+    gm = bpy.data.materials.new("GroundMat")
     gnt = gm.node_tree
     for n in list(gnt.nodes):
         gnt.nodes.remove(n)
-    out = gnt.nodes.new("ShaderNodeOutputMaterial")
-    em = gnt.nodes.new("ShaderNodeEmission")
-    tcg = gnt.nodes.new("ShaderNodeTexCoord")
-    sepg = gnt.nodes.new("ShaderNodeSeparateXYZ")
-    gnt.links.new(tcg.outputs["Object"], sepg.inputs[0])
-    lines = []
-    for comp in (sepg.outputs["X"], sepg.outputs["Y"]):
-        f = _math(gnt, "FRACT", _math(gnt, "DIVIDE", comp, 2.0))
-        d = _math(gnt, "ABSOLUTE", _math(gnt, "SUBTRACT", f, 0.5))
-        lines.append(_math(gnt, "LESS_THAN", d, 0.012))
-    grid = _math(gnt, "MAXIMUM", lines[0], lines[1])
-    rad = _math(gnt, "SQRT", _math(gnt, "ADD",
-            _math(gnt, "MULTIPLY", sepg.outputs["X"], sepg.outputs["X"]),
-            _math(gnt, "MULTIPLY", sepg.outputs["Y"], sepg.outputs["Y"])))
-    fade = _math(gnt, "EXPONENT", _math(gnt, "MULTIPLY", rad, -0.045))
-    grid = _math(gnt, "MULTIPLY", grid, fade)
-    em.inputs["Color"].default_value = (1.0, 0.25, 0.85, 1)
-    gnt.links.new(_math(gnt, "MULTIPLY", grid, 1.1), em.inputs["Strength"])
-    gnt.links.new(em.outputs[0], out.inputs["Surface"])
-    floor.data.materials.append(gm)
+    gout = gnt.nodes.new("ShaderNodeOutputMaterial")
+    gem = gnt.nodes.new("ShaderNodeEmission")
+    guv = gnt.nodes.new("ShaderNodeTexCoord")
+    gmap = gnt.nodes.new("ShaderNodeMapping")
+    gtex = gnt.nodes.new("ShaderNodeTexImage")
+    gtex.image = ground_texture()
+    gtex.extension = "EXTEND"
+    gtex.interpolation = "Cubic"
+    span_x = GROUND_SIGMA[1] - GROUND_SIGMA[0]
+    span_y = (GROUND_T[1] - GROUND_T[0]) * T_SCALE
+    gmap.inputs["Scale"].default_value = (1.0 / span_x, 1.0 / span_y, 1.0)
+    gmap.inputs["Location"].default_value = (0.5, 0.5, 0.0)
+    gnt.links.new(guv.outputs["Object"], gmap.inputs["Vector"])
+    gnt.links.new(gmap.outputs["Vector"], gtex.inputs["Vector"])
+    gsat = gnt.nodes.new("ShaderNodeHueSaturation")
+    gsat.inputs["Saturation"].default_value = 1.55
+    gsat.inputs["Value"].default_value = 0.55
+    gnt.links.new(gtex.outputs["Color"], gsat.inputs["Color"])
+    # distance fade: the far field dissolves into the sky instead of smearing
+    cam = gnt.nodes.new("ShaderNodeCameraData")
+    fogf = _math(gnt, "EXPONENT", _math(gnt, "MULTIPLY",
+                 cam.outputs["View Distance"], -0.035))
+    fade = _math(gnt, "SUBTRACT", 1.0, fogf)
+    mixn = gnt.nodes.new("ShaderNodeMixRGB")
+    mixn.blend_type = "MIX"
+    mixn.inputs["Color2"].default_value = (0.06, 0.02, 0.14, 1)
+    gnt.links.new(fade, mixn.inputs["Fac"])
+    gnt.links.new(gsat.outputs["Color"], mixn.inputs["Color1"])
+    gnt.links.new(mixn.outputs["Color"], gem.inputs["Color"])
+    gem.inputs["Strength"].default_value = 0.55
+    gnt.links.new(gem.outputs[0], gout.inputs["Surface"])
+    ground.data.materials.append(gm)
 
     # sun: a disc cut by horizontal bands
     sun_me = bpy.data.meshes.new("SunDisc")

@@ -216,14 +216,18 @@ each vertex reads its own position, takes `sigma` and `t` from it, sums
 height. Everything downstream — height, argument, colour — is a node output, and
 the variables (`T Scale`, `Height`, `Max Height`, `Hue Shift`) are sockets on the
 modifier. Open it, `Shift+`` for Fly Navigation, WASD through the zeros. The scene is
-dressed as a retro-vaporwave landscape — banded sun, neon grid that fades with
-distance, magenta and cyan key lights, compositor bloom — and `dress()` in the
+dressed as a retro-vaporwave landscape — banded sun, magenta and cyan key
+lights, compositor bloom, and a ground plane that is the domain colouring
+itself, stretched past the fog so the landscape stands on the plane of values
+rather than on a grid — and `dress()` in the
 same script builds that too, so the look is reproducible rather than applied by
 hand.
 
 `.vscode/mcp.json` points a Blender MCP server at the addon's socket on
 `localhost:9876` (`uvx blender-mcp`), so an agent can drive a live Blender
 session instead of rebuilding the file each time.
+
+`zeta_ref.py` holds the float64 ζ and the palette both scripts use.
 
 `build_scene.py` is the float64 reference: the same arithmetic transcribed in
 numpy, checked against the alternating series `eta(s)/(1 - 2^(1-s))` before a
