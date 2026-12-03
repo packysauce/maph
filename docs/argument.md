@@ -25,3 +25,32 @@ with a shared premise is a DAG in a ledger instead: a mutable context with
 ids let one premise feed several steps. The typed trees keep the wiring
 guarantee; the ledger adds sharing and rendering (`ledger()` for a terminal,
 `mermaid()` for a viewer).
+
+## 🫀 one AST, two languages
+
+Lean's term and this project's types are the same object seen twice. That is not
+a coincidence to be exploited — it is Curry–Howard, and it is why a transcriber
+can exist at all without understanding any mathematics.
+
+| Lean | here, as a type | here, as a value |
+| --- | --- | --- |
+| `True` | `True` | its only maker |
+| `False` | `False` | none, which is the point |
+| `P ∧ Q` | `And<P, Q>` | `{ left, right }` |
+| `P ∨ Q` | `Or<P, Q>` | `Left(p)` or `Right(q)` |
+| `P → Q` | `Implies<P, Q>` | a function |
+| `¬P` | `Refutes<P>` | a witness that `P` has no value |
+| `a = b` | `SameNumber<A, B>` | `refl()` |
+| `x` (a hypothesis) | a parameter | the value handed in |
+| `Nat.zero` / `Nat.succ` | `Zero` / `Twice`+`TwicePlusOne` | the shape itself |
+| a lemma call | a trait bound | whatever satisfies it |
+
+The analogy stops exactly where Lean's elaborator is smarter than a typechecker:
+`∀` over an arbitrary type, induction, and anything computed by recursion have no
+row here. What replaces them is honest rather than clever — a finite sweep
+(`bounded N`), a citation, or a blank.
+
+Which means the pipe is one-way and shallow by design: **eat Lean, poop Rust.**
+Lean elicits the term, the emitter reads the part of the tree that has a row in
+this table, and the Rust compiler re-derives the proof by trying to build the
+type. If the row is missing, the claim is refused by name — never approximated.
