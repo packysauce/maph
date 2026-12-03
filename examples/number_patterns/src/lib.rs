@@ -17,8 +17,8 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{
-    Below, BitLength, Gcd, Minus, Next, Odd, Power, Shape, Times, Twice, TwicePlusOne, Zero, gcd,
-    number,
+    Below, BitLength, Gcd, Minus, Next, Odd, Plus, Power, Shape, Times, Twice, TwicePlusOne, Zero,
+    gcd, number,
 };
 use proofcarry::typed::{ProofView, Tree};
 
@@ -129,6 +129,54 @@ where
     N: Below<<number!(2) as Power<<N as BitLength>::Output>>::Output>,
 {
     "below the next power of two"
+}
+
+/// The point above `X` on the curve `y = x² + 1`.
+///
+/// A curve is a type-level function: give it the coordinate, get the height.
+pub trait CurveAt {
+    type Output;
+}
+
+impl<X> CurveAt for X
+where
+    X: Times<X>,
+    <X as Times<X>>::Output: Plus<number!(1)>,
+{
+    type Output = <<X as Times<X>>::Output as Plus<number!(1)>>::Output;
+}
+
+/// `(X, Y)` lies on the curve `y = x² + 1`.
+///
+/// ```
+/// use number_patterns::assert_on_curve;
+/// use proofcarry::binary::number;
+///
+/// assert_on_curve::<number!(3), number!(10)>();
+/// ```
+///
+/// `(3, 9)` is not on it:
+///
+/// ```compile_fail
+/// use number_patterns::assert_on_curve;
+/// use proofcarry::binary::number;
+///
+/// assert_on_curve::<number!(3), number!(9)>();
+/// ```
+pub trait OnSquarePlusOne {}
+
+impl<X, Y> OnSquarePlusOne for (X, Y)
+where
+    X: Times<X>,
+    <X as Times<X>>::Output: Plus<number!(1), Output = Y>,
+{
+}
+
+/// Ask whether a point lies on `y = x² + 1`.
+pub fn assert_on_curve<X, Y>()
+where
+    (X, Y): OnSquarePlusOne,
+{
 }
 
 /// `Gcd<N, Next<N>>` is one, for every number you name.
@@ -255,6 +303,25 @@ mod tests {
             fits_under_next_power::<number!(65535)>(),
             "below the next power of two"
         );
+    }
+
+    #[test]
+    fn the_curve_has_a_form_and_its_points_check() {
+        assert_on_curve::<number!(0), number!(1)>();
+        assert_on_curve::<number!(1), number!(2)>();
+        assert_on_curve::<number!(2), number!(5)>();
+        assert_on_curve::<number!(3), number!(10)>();
+
+        fn at<X>() -> usize
+        where
+            X: CurveAt,
+            <X as CurveAt>::Output: Shape,
+        {
+            <<X as CurveAt>::Output as Shape>::COUNT
+        }
+        assert_eq!(at::<number!(0)>(), 1);
+        assert_eq!(at::<number!(3)>(), 10);
+        assert_eq!(at::<number!(9)>(), 82);
     }
 
     #[test]

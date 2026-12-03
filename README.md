@@ -124,7 +124,9 @@ zero bit, `Power` squares its way through the exponent, `Popcount` counts ones,
 and `DivisibleBy<D>` compares gcds, so it works for any divisor rather than only
 powers of two. `Prime` searches divisors up to the square root, so its depth
 grows with √n and a consumer crate raises `recursion_limit` to match: 128 covers
-primes up to about a thousand, and 65521 needs a few thousand. Coprimality is a receipt: `gcd` computes the
+primes up to about a thousand, and 65521 needs a few thousand. A curve is a trait
+too: `CurveAt` is `y = x² + 1` as a type-level function, and `OnSquarePlusOne` is
+the locus as a predicate over points — `(3, 10)` checks, `(3, 9)` is refused. Coprimality is a receipt: `gcd` computes the
 greatest shared divisor, and `SharedDivisor<{ … }>` is a type that only exists
 when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. Subtraction
 is a statement: `Minus` keeps results canonical (`2 − 2` is `Zero`, never
