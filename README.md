@@ -204,9 +204,11 @@ Each uses Euler–Maclaurin above the line and the gamma-ratio form of the
 functional equation below it. The values were checked against a float64 replica:
 `ζ(2) = 1.644934`, `ζ(½) = −1.460355`, and `|ζ(½ + 14.134725i)| ≈ 1e-7`.
 
-**These are pictures of the hypothesis, not evidence for it.** A beautiful image
-of zeros on a line proves nothing about zeros on a line; the claims live in the
-crates and their doctests, and the sticky note on each page says so.
+**These are pictures of the hypothesis, not proofs of it.** A picture can point
+at where to look and can show you a counterexample — one zero visibly off the
+line would be a disproof — but it cannot prove a statement about all zeros. If
+one gives you an idea, chase it; the claims live in the crates and their
+doctests.
 
 ## The rule that makes it worth anything
 
