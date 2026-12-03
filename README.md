@@ -134,7 +134,9 @@ steps the tower cannot reach yet are typed **blanks** — nodes with
 `status = "blank"` and a note saying what has to exist next. The least-prime blank
 already carries its bound as a type: log base two is the constructor count, so
 `(log q)²` is `Times<BitLength<Q>, BitLength<Q>>`, and `bits(q)² ≤ q²` is checked
-rather than asserted.
+rather than asserted. The explicit formula's error term is typed the same way:
+squaring the square-root inequality leaves `x · (log x)⁴`, computed with `Times`
+and a fourth power of the bit length.
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call

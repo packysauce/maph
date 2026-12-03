@@ -12,9 +12,15 @@
 //! type that says exactly what has to exist next. Fill one, and the compiler
 //! tells you what it unlocked.
 //!
-//! The least-prime blank already carries its bound as a type: log base two is the
-//! constructor count, so `(log q)^2` is `Times<BitLength<Q>, BitLength<Q>>`. The
-//! existence of the prime is still blank; the arithmetic around it is checked.
+//! Two pieces of arithmetic around the blanks are already typed:
+//!
+//! - `(log q)^2` for the least-prime bound, via [`BitLength`] and `Times`.
+//! - `x · (log x)^4` for the explicit formula's error term, which is the
+//!   square-root inequality with both sides squared, so no square root appears.
+//!
+//! The logarithms are bit lengths, which is log base two. The base change is a
+//! constant factor, and that constant belongs to the blank, not to this
+//! arithmetic.
 //!
 //! The claim language is deliberately closed — only the one-sitting core can
 //! mint a `Claim` — so an assumption needs its own carrier rather than a new
@@ -37,7 +43,7 @@ pub const SOURCE: &str = "Alpoge & Claude (2026)";
 
 /// The blanks still to be filled, top down.
 pub const BLANKS: [&str; 2] = [
-    "needs the explicit formula and its square-root error",
+    "needs psi(x), the sum over primes, and the sum over zeros",
     "needs a prime in the residue class below the squared bit length",
 ];
 
@@ -66,6 +72,46 @@ where
     <<Q as SquaredBitLength>::Output as Shape>::COUNT
 }
 
+/// `(log x)^4`, as a type: the log factor in the explicit formula's error term.
+pub trait FourthBitLength {
+    type Output;
+}
+
+impl<Q> FourthBitLength for Q
+where
+    Q: SquaredBitLength,
+    <Q as SquaredBitLength>::Output: Times<<Q as SquaredBitLength>::Output>,
+{
+    type Output =
+        <<Q as SquaredBitLength>::Output as Times<<Q as SquaredBitLength>::Output>>::Output;
+}
+
+/// `x · (log x)^4`, as a type.
+///
+/// The explicit formula's error under GRH is `sqrt(x) · (log x)^2`. Squaring
+/// both sides removes the square root and leaves only multiplication:
+/// `(psi(x) - x)^2 <= x · (log x)^4`.
+pub trait ExplicitErrorTerm {
+    type Output;
+}
+
+impl<Q> ExplicitErrorTerm for Q
+where
+    Q: FourthBitLength,
+    Q: Times<<Q as FourthBitLength>::Output>,
+{
+    type Output = <Q as Times<<Q as FourthBitLength>::Output>>::Output;
+}
+
+/// The explicit error term, as a number you can print.
+pub const fn explicit_error<Q>() -> usize
+where
+    Q: ExplicitErrorTerm,
+    <Q as ExplicitErrorTerm>::Output: Shape,
+{
+    <<Q as ExplicitErrorTerm>::Output as Shape>::COUNT
+}
+
 /// The bound is never larger than the square itself.
 ///
 /// `bits(q) <= q`, so `bits(q)^2 <= q^2`. This is the arithmetic half of the
@@ -75,6 +121,18 @@ impl<Q> BoundIsBelowSquare for Q
 where
     Q: Times<Q> + SquaredBitLength,
     <Q as SquaredBitLength>::Output: AtMost<<Q as Times<Q>>::Output>,
+{
+}
+
+/// The error term is at least the main term.
+///
+/// `x · (log x)^4 >= x` because the log factor is at least one for every
+/// representable `x`. A degenerate error term would make the blank meaningless.
+pub trait ErrorAtLeastMain {}
+impl<Q> ErrorAtLeastMain for Q
+where
+    Q: ExplicitErrorTerm,
+    Q: AtMost<<Q as ExplicitErrorTerm>::Output>,
 {
 }
 
@@ -116,11 +174,22 @@ pub struct WiderZeroFreeRegion {
     pub note: &'static str,
 }
 
+/// The explicit formula, which turns zeros into a statement about primes.
+#[derive(ProofView)]
+pub struct ExplicitFormula {
+    #[step]
+    pub region: WiderZeroFreeRegion,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
 /// The explicit formula gains a square-root error term.
 #[derive(ProofView)]
 pub struct SquareRootErrorTerm {
     #[step]
-    pub region: WiderZeroFreeRegion,
+    pub formula: ExplicitFormula,
     #[detail]
     pub status: &'static str,
     #[detail]
@@ -138,29 +207,33 @@ pub struct LeastPrimeIsSmall {
     pub note: &'static str,
 }
 
-/// The whole argument: one citation, two wired steps, two blanks.
+/// The whole argument: one citation, three wired steps, two blanks.
 pub const fn proof() -> LeastPrimeIsSmall {
     LeastPrimeIsSmall {
         error: SquareRootErrorTerm {
-            region: WiderZeroFreeRegion {
-                zeros: ZerosOnTheLine {
-                    grh: RiemannHypothesis {
-                        assumed: Assumed {
-                            source: SOURCE,
-                            statement: "every nontrivial zero has real part one half",
+            formula: ExplicitFormula {
+                region: WiderZeroFreeRegion {
+                    zeros: ZerosOnTheLine {
+                        grh: RiemannHypothesis {
+                            assumed: Assumed {
+                                source: SOURCE,
+                                statement: "every nontrivial zero has real part one half",
+                            },
                         },
+                        status: "cited",
+                        note: "GRH, restated",
                     },
                     status: "cited",
-                    note: "GRH, restated",
+                    note: "a zero-free region up to the line follows",
                 },
-                status: "cited",
-                note: "a zero-free region up to the line follows",
+                status: "blank",
+                note: BLANKS[0],
             },
-            status: "blank",
-            note: "needs the explicit formula and its square-root error",
+            status: "cited",
+            note: "the error term becomes square-root sized, once the formula is in hand",
         },
         status: "blank",
-        note: "needs a prime in the residue class below the squared bit length",
+        note: BLANKS[1],
     }
 }
 
@@ -193,10 +266,20 @@ mod tests {
             "RiemannHypothesis",
             "ZerosOnTheLine",
             "WiderZeroFreeRegion",
+            "ExplicitFormula",
             "SquareRootErrorTerm",
             "LeastPrimeIsSmall",
         ] {
             assert!(tree.contains(step), "missing {step}");
+        }
+    }
+
+    #[test]
+    fn the_blanks_are_named_in_the_tree() {
+        let tree = tree();
+        assert_eq!(tree.matches("status = \"blank\"").count(), BLANKS.len());
+        for blank in BLANKS {
+            assert!(tree.contains(blank), "missing blank: {blank}");
         }
     }
 
@@ -222,11 +305,19 @@ mod tests {
     }
 
     #[test]
-    fn the_blanks_are_named_in_the_tree() {
-        let tree = tree();
-        assert_eq!(tree.matches("status = \"blank\"").count(), BLANKS.len());
-        for blank in BLANKS {
-            assert!(tree.contains(blank), "missing blank: {blank}");
-        }
+    fn the_explicit_error_is_x_times_the_fourth_power_of_the_bit_length() {
+        assert_eq!(explicit_error::<number!(0)>(), 0);
+        assert_eq!(explicit_error::<number!(1)>(), 1);
+        assert_eq!(explicit_error::<number!(255)>(), 255 * 4096);
+        assert_eq!(explicit_error::<number!(65535)>(), 65535 * 65536);
+    }
+
+    #[test]
+    fn the_error_is_at_least_the_main_term() {
+        fn claim<Q: ErrorAtLeastMain>() {}
+        claim::<number!(0)>();
+        claim::<number!(1)>();
+        claim::<number!(255)>();
+        claim::<number!(65535)>();
     }
 }
