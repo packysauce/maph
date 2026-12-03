@@ -17,14 +17,21 @@
   }
   .panel b { color: #fff; font-weight: 600; }
   .hint { color: #7f8aa3; }
+  .coord {
+    position: fixed; pointer-events: none;
+    font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #93a0ba; text-shadow: 0 0 5px #05060a, 0 0 2px #05060a;
+    transform: translate(-50%, -50%); white-space: nowrap;
+  }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="coords"></div>
 <div class="panel">
   <b>|ζ(σ + it)|</b> · height = log(1 + |ζ|), hue = arg ζ<br>
   <span class="hint">σ across, t away · the bright ridge is Re(s) = ½</span><br>
-  <span class="hint">drag to orbit · wheel to zoom</span>
+  <span class="hint">axes: σ, log(1+|ζ|), t · drag to orbit · wheel to zoom</span>
 </div>
 <script>
 'use strict';
@@ -196,16 +203,58 @@ for (let j = 0; j < NY - 1; j++) {
   }
 }
 
-// The critical line, floating just above the surface.
-const line = [];
+// Axes, ticks, and the critical line, as coloured segments.
+const lineVerts = [];
+const AXIS_X = [0.42, 0.50, 0.66];
+const AXIS_Y = [0.48, 0.64, 0.50];
+const AXIS_Z = [0.64, 0.56, 0.40];
+const CURVE = [1.0, 0.97, 0.88];
+
+function plot(sig, t, h) {
+  return [sig, h * HEIGHT, t * 0.12];
+}
+
+function segment(a, b, c) {
+  lineVerts.push(a[0], a[1], a[2], c[0], c[1], c[2]);
+  lineVerts.push(b[0], b[1], b[2], c[0], c[1], c[2]);
+}
+function tick(at, along, size, c) {
+  const a = [at[0] - along[0] * size, at[1] - along[1] * size, at[2] - along[2] * size];
+  const b = [at[0] + along[0] * size, at[1] + along[1] * size, at[2] + along[2] * size];
+  segment(a, b, c);
+}
+
+segment(plot(RE0, IM0, 0), plot(RE1, IM0, 0), AXIS_X);
+segment(plot(RE0, IM0, 0), plot(RE0, IM1, 0), AXIS_Y);
+segment(plot(RE0, IM0, 0), plot(RE0, IM0, HMAX), AXIS_Z);
+
+const labels = [];
+for (const sig of [-2, -1, 0, 0.5, 1]) {
+  const p = plot(sig, IM0, 0);
+  tick(p, [0, 0.012, 0], 0.6, AXIS_X);
+  labels.push({ text: sig === 0.5 ? '\u00bd' : String(sig).replace('-', '\u2212'), p });
+}
+for (const t of [10, 20, 30, 40]) {
+  const p = plot(RE0, t, 0);
+  tick(p, [0.06, 0, 0], 0.6, AXIS_Y);
+  labels.push({ text: String(t), p });
+}
+for (const h of [0, 1, 2]) {
+  const p = plot(RE0, IM0, h);
+  tick(p, [0.06, 0, 0], 0.6, AXIS_Z);
+  labels.push({ text: String(h), p });
+}
+
+let prev = null;
 for (let j = 0; j < NY; j++) {
   const t = IM0 + (IM1 - IM0) * (j / (NY - 1));
-  const sig = 0.5;
-  const z = zeta(sig, t);
+  const z = zeta(0.5, t);
   const h = Math.min(Math.log(1 + Math.hypot(z[0], z[1])), HMAX);
-  line.push(sig, h * HEIGHT + 0.05, t * 0.12);
+  const p = plot(0.5, t, h);
+  if (prev) segment(prev, p, CURVE);
+  prev = p;
 }
-const lineBuffer = new Float32Array(line);
+const lineBuffer = new Float32Array(lineVerts);
 
 // ---------- shaders ----------
 const vert = `
@@ -239,12 +288,18 @@ void main() {
 
 const lineVert = `
 attribute vec3 a_pos;
+attribute vec3 a_col;
 uniform mat4 u_mvp;
-void main() { gl_Position = u_mvp * vec4(a_pos, 1.0); }
+varying vec3 v_col;
+void main() {
+  gl_Position = u_mvp * vec4(a_pos, 1.0);
+  v_col = a_col;
+}
 `;
 const lineFrag = `
 precision highp float;
-void main() { gl_FragColor = vec4(1.0, 0.97, 0.88, 1.0); }
+varying vec3 v_col;
+void main() { gl_FragColor = vec4(v_col, 1.0); }
 `;
 
 function compile(type, src) {
@@ -318,6 +373,14 @@ function cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[
 function dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
 
 // ---------- camera ----------
+const labelEls = labels.map((l) => {
+  const el = document.createElement('div');
+  el.className = 'coord';
+  el.textContent = l.text;
+  document.body.appendChild(el);
+  return el;
+});
+
 let yaw = -0.55, pitch = 0.42, distance = 7.2;
 const target = [(RE0 + RE1) / 2, 0.7, (IM0 + IM1) * 0.12 * 0.42];
 
@@ -362,15 +425,30 @@ function draw() {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
   gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
 
-  // OES_element_index_uint is needed for 32-bit indices.
   gl.useProgram(lines);
   gl.uniformMatrix4fv(gl.getUniformLocation(lines, 'u_mvp'), false, mvp);
   const lPos = gl.getAttribLocation(lines, 'a_pos');
+  const lCol = gl.getAttribLocation(lines, 'a_col');
   gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
   gl.enableVertexAttribArray(lPos);
-  gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 0, 0);
-  gl.lineWidth(2);
-  gl.drawArrays(gl.LINE_STRIP, 0, lineBuffer.length / 3);
+  gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(lCol);
+  gl.vertexAttribPointer(lCol, 3, gl.FLOAT, false, 24, 12);
+  gl.drawArrays(gl.LINES, 0, lineBuffer.length / 6);
+
+  // Labels, projected through the same matrix as the geometry.
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  for (let i = 0; i < labels.length; i++) {
+    const p = labels[i].p;
+    const x = mvp[0]*p[0] + mvp[4]*p[1] + mvp[8]*p[2] + mvp[12];
+    const y = mvp[1]*p[0] + mvp[5]*p[1] + mvp[9]*p[2] + mvp[13];
+    const w = mvp[3]*p[0] + mvp[7]*p[1] + mvp[11]*p[2] + mvp[15];
+    const el = labelEls[i];
+    if (w <= 0.01) { el.style.display = 'none'; continue; }
+    el.style.display = 'block';
+    el.style.left = ((x / w * 0.5 + 0.5) * cw) + 'px';
+    el.style.top = ((0.5 - y / w * 0.5) * ch) + 'px';
+  }
 }
 
 // 32-bit indices need the extension; fall back gracefully.
