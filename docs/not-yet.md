@@ -49,11 +49,16 @@ wrong pair is refused by name — `SharedDivisor<2>: SharesOnlyOne`.
 (`2 − 2` is `Zero`, not `Twice<Zero>`) and refuses underflow, so
 `Next<N> − N = One` is an equality of types rather than a checked value.
 
+**Carried as a statement: the greatest shared divisor.** `Gcd<A, B>` is computed
+in the tower by the binary gcd — halve the even ones, replace the larger by half
+the difference, stop when one side is zero. It matches the value engine on every
+pair below 32, so `Gcd<N, Next<N>> = One` is a type equality and not a receipt.
+
 Tried: `Succ`-built unary numerals with a `CanAdd` trait. They worked, and were
 replaced by the binary tower because resolution cost grew with the number.
 
-Next idea: type-level Stein gcd, so coprimality becomes a statement rather than a
-receipt.
+Next idea: divisibility itself — "some `d` divides `n`" — which needs an
+existential the type system cannot write.
 
 ### Proofs with holes
 

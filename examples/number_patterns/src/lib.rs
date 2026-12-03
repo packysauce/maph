@@ -6,16 +6,19 @@
 //! Neighbours multiplying to an even number is *total*: three impls, one per
 //! constructor, and every whole number satisfies it without any check.
 //!
-//! The coprime claim is a receipt. `gcd` computes the greatest shared divisor
-//! over the tower, and `SharedDivisor<{ … }>` is a type that exists only when
-//! it is one — so a pair that shares a factor is refused by name.
+//! Coprimality is both. `gcd` computes the greatest shared divisor over the
+//! tower, `SharedDivisor<{ … }>` turns a computed answer into a type, and
+//! `Gcd<A, B>` computes it as a type outright — so `Gcd<N, Next<N>> = One` is an
+//! equality of types.
 //!
 //! Subtraction returns canonical types and refuses to underflow, so
 //! "neighbours differ by one" is an equality of types, not a checked value.
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{Minus, Next, Odd, Shape, Times, Twice, TwicePlusOne, Zero, gcd, number};
+use proofcarry::binary::{
+    Gcd, Minus, Next, Odd, Shape, Times, Twice, TwicePlusOne, Zero, gcd, number,
+};
 use proofcarry::typed::{ProofView, Tree};
 
 /// Value-language receipts: parity, and a pair that shares only one.
@@ -101,6 +104,32 @@ where
 /// Ask for the difference claim.
 pub fn neighbors_differ_by_one<N: NeighborsDifferByOne>() -> &'static str {
     "the difference is one"
+}
+
+/// The greatest shared divisor, computed as a type.
+pub const fn shared_divisor<A, B>() -> usize
+where
+    A: Gcd<B>,
+    <A as Gcd<B>>::Output: Shape,
+{
+    <<A as Gcd<B>>::Output as Shape>::COUNT
+}
+
+/// `Gcd<N, Next<N>>` is one, for every number you name.
+///
+/// The claim is an equality of types, so a wrong shared divisor is a compile
+/// error rather than a failed assertion.
+pub trait NeighborsShareOnlyOne {}
+impl<N> NeighborsShareOnlyOne for N
+where
+    N: Next,
+    <N as Next>::Output: Gcd<N, Output = number!(1)>,
+{
+}
+
+/// Ask for the coprime claim as a type.
+pub fn neighbors_share_only_one<N: NeighborsShareOnlyOne>() -> &'static str {
+    "the shared divisor is one"
 }
 
 /// The greatest shared divisor of a pair, as a type.
@@ -198,6 +227,26 @@ mod tests {
         assert_eq!(
             neighbors_differ_by_one::<number!(65535)>(),
             "the difference is one"
+        );
+    }
+
+    #[test]
+    fn greatest_shared_divisor_is_a_type_now() {
+        assert_eq!(shared_divisor::<number!(8), number!(10)>(), 2);
+        assert_eq!(shared_divisor::<number!(8), number!(9)>(), 1);
+        assert_eq!(shared_divisor::<number!(255), number!(256)>(), 1);
+        assert_eq!(shared_divisor::<number!(65535), number!(43690)>(), 21845);
+        assert_eq!(
+            neighbors_share_only_one::<number!(8)>(),
+            "the shared divisor is one"
+        );
+        assert_eq!(
+            neighbors_share_only_one::<number!(255)>(),
+            "the shared divisor is one"
+        );
+        assert_eq!(
+            neighbors_share_only_one::<number!(65535)>(),
+            "the shared divisor is one"
         );
     }
 

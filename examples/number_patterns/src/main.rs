@@ -1,6 +1,6 @@
 use number_patterns::{
     assert_shares_only_one, difference, neighbors_differ_by_one, neighbors_multiply_even,
-    odd_square_is_odd, square_of, tower,
+    neighbors_share_only_one, odd_square_is_odd, shared_divisor, square_of, tower,
 };
 use proofcarry::binary::{Next, Shape, bits, gcd, is_odd, number};
 
@@ -47,5 +47,19 @@ fn main() {
     println!("255 − 255 = {}", difference::<TwoFiftyFive, TwoFiftyFive>());
     println!("255 and 256: {}", neighbors_differ_by_one::<TwoFiftyFive>());
 
-    println!("\nThe square claim covers every odd number; gcd receipts cover the pairs named.");
+    println!("\nShared divisors, as types:");
+    println!("gcd(8, 9) = {}", shared_divisor::<Eight, Nine>());
+    println!("gcd(8, 10) = {}", shared_divisor::<Eight, Ten>());
+    println!(
+        "gcd(255, 256) = {}",
+        shared_divisor::<TwoFiftyFive, TwoFiftySix>()
+    );
+    println!(
+        "255 and 256: {}",
+        neighbors_share_only_one::<TwoFiftyFive>()
+    );
+
+    println!(
+        "\nSquares, products, and differences are statements; gcd is both a receipt and a type."
+    );
 }
