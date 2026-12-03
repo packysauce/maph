@@ -208,6 +208,57 @@ Peano became a tax with no payoff, and you were the one to say so.
 
 ---
 
+## 🪆 Don't flatten a distinction the domain actually has
+
+Five corrections in a row, all the same move: a type had merged two things that
+are not the same in the mathematics, and each one was caught by asking where the
+information lives.
+
+### Put the witness in the type
+> "how can you get that trait without *already* knowing 7?"
+
+The first `Exists` took the proof and named the number in a value. Saying *"there
+is an n"* with the n outside the type is a wrapper; putting it in the type makes
+the claim itself say which number. Introduction carries the witness.
+
+### Discovery is a different verb from introduction
+> the same question, pushed one step further
+
+Knowing that a property holds for *some* n does not produce n. That gap is not a
+flaw — it is the difference between having a witness and finding one. Naming it
+separately gave `Find`: a `const fn` the compiler runs, so the witness is
+computed rather than declared.
+
+### The unit of expression is one function, not four impls
+> "if the structs we need and the fns we use have the same fields and properties,
+> then we can use a macro to generate both"
+
+True, and the boundary is sharp: what has the same shape can be generated, and
+what does not — a claim type whose fillability depends on a computed constant —
+cannot. The macro writes the plumbing; the sentence stays written by a person.
+
+### A statement can be unfinished, and that is neither true nor false
+> "is there still an expressive way to write the shapes if you aren't ready to
+> fill the body yet?"
+
+`bool` cannot say *not yet*, so a blank body had nowhere to stand and would have
+been recorded as either a pass or a failure. Giving it a third answer is what
+makes declaring a shape before its mathematics honest.
+
+### Readiness is not truth, and failure is not readiness
+> "Futures can also say notReady"
+> "`Future<Output = Result<T>>`"
+
+The third answer started as a flat three-way enum, which merged two questions
+into one list. The correction is exact: `Poll` outside — *is there an answer
+yet?* — and `Result` inside — *and does it stand?* The failure lives in the
+finished value, the way a future's error lives in `Ready`.
+
+Every one of these made a type stricter by making it say less at once. None of
+them added a feature.
+
+---
+
 ## 🪜 Habits worth carrying
 
 1. Write the code that cannot compile yet, then read the errors as a task list.
@@ -220,3 +271,4 @@ Peano became a tax with no payoff, and you were the one to say so.
 8. Hold tensions — *solid and ethereal* — instead of resolving them early.
 9. Ask for the mechanism behind a colour before accepting the colour.
 10. Put the mathematics into the art direction, not the caption.
+11. When a type merges two questions, un-merge them — the nesting is the design.
