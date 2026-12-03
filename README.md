@@ -192,11 +192,17 @@ guarantee; the ledger adds sharing and rendering (`ledger()` for a terminal,
 
 ## Seeing ζ
 
-`web/domain-coloring.html` is a self-contained page: a fragment shader computes ζ
-across the plane, colours the argument as hue, draws `|ζ|` halving rings, and
-marks the critical line at `Re(s) = ½`. Drag to pan, wheel to zoom. The shader
-uses Euler–Maclaurin above the line and the gamma-ratio form of the functional
-equation below it.
+Three self-contained pages, all computing ζ in place:
+
+- `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
+  critical line marked. Drag to pan, wheel to zoom.
+- `web/zeta-landscape.html` — `Re(s)` across, `Im(s)` away, height = `log(1+|ζ|)`.
+- `web/zeta-curtain.html` — `Im(s)` upward as the height, depth = `log(1+|ζ|)`, so
+  the zeros are the folds and the critical seam is the pale column.
+
+Each uses Euler–Maclaurin above the line and the gamma-ratio form of the
+functional equation below it. The values were checked against a float64 replica:
+`ζ(2) = 1.644934`, `ζ(½) = −1.460355`, and `|ζ(½ + 14.134725i)| ≈ 1e-7`.
 
 ## The rule that makes it worth anything
 
