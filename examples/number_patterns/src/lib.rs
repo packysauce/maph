@@ -299,6 +299,55 @@ where
 {
 }
 
+/// The square of a number, as a type.
+pub trait Squared {
+    type Output;
+}
+
+impl<N> Squared for N
+where
+    N: Times<N>,
+{
+    type Output = <N as Times<N>>::Output;
+}
+
+/// `(X, Y)` lies on the circle of radius `R`: `x² + y² = r²`.
+///
+/// ```
+/// use number_patterns::assert_on_circle;
+/// use proofcarry::binary::number;
+///
+/// assert_on_circle::<number!(3), number!(4), number!(5)>();
+/// ```
+///
+/// `(3, 4)` is not on the radius-six circle:
+///
+/// ```compile_fail
+/// use number_patterns::assert_on_circle;
+/// use proofcarry::binary::number;
+///
+/// assert_on_circle::<number!(3), number!(4), number!(6)>();
+/// ```
+pub trait OnCircle<R> {}
+
+impl<X, Y, R> OnCircle<R> for (X, Y)
+where
+    X: Squared,
+    Y: Squared,
+    R: Squared,
+    <X as Squared>::Output: Plus<<Y as Squared>::Output>,
+    <<X as Squared>::Output as Plus<<Y as Squared>::Output>>::Output:
+        SameAs<<R as Squared>::Output>,
+{
+}
+
+/// Ask whether a point lies on a circle.
+pub fn assert_on_circle<X, Y, R>()
+where
+    (X, Y): OnCircle<R>,
+{
+}
+
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
 /// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
@@ -423,6 +472,15 @@ mod tests {
             fits_under_next_power::<number!(65535)>(),
             "below the next power of two"
         );
+    }
+
+    #[test]
+    fn pythagorean_points_sit_on_their_circle() {
+        assert_on_circle::<number!(3), number!(4), number!(5)>();
+        assert_on_circle::<number!(5), number!(12), number!(13)>();
+        assert_on_circle::<number!(8), number!(15), number!(17)>();
+        assert_on_circle::<number!(7), number!(24), number!(25)>();
+        assert_on_circle::<number!(0), number!(5), number!(5)>();
     }
 
     #[test]
