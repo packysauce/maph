@@ -17,8 +17,8 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{
-    Below, BitLength, Gcd, Minus, Next, Odd, Plus, Power, SameAs, Shape, Times, Twice, TwicePlusOne,
-    Zero, gcd, number,
+    Below, BitLength, Gcd, Minus, Next, Odd, Plus, Power, SameAs, Shape, Times, Twice,
+    TwicePlusOne, Zero, gcd, number,
 };
 use proofcarry::typed::{ProofView, Tree};
 
