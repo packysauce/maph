@@ -1,0 +1,278 @@
+"""The plane of values: zeta's domain colouring as a sheet to the horizon.
+
+Run:  blender -b --factory-startup -P blender/build_sheet.py
+
+There is no surface mesh. The sheet is a quad, the colouring is a bake, and
+the relief lives in the shader: a height channel drives a bump, so the plane
+stays flat and its shading carries the landscape. The math is float64 in
+zeta_ref.py, checked against the alternating series before anything is baked.
+"""
+
+import bpy
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import zeta_ref  # noqa: E402
+
+BLEND = os.path.join(HERE, "riemann.blend")
+TEX = os.path.join(HERE, "textures")
+
+SIGMA = (-16.0, 16.0)
+T_RANGE = (-90.0, 90.0)
+PX_X, PX_Y = 512, 2048
+T_SCALE = 0.12
+HMAX = 2.6
+HUE_SHIFT = 0.32
+DRIFT = 0.02
+
+
+def bake():
+    sigma = np.linspace(*SIGMA, PX_X)
+    t = np.linspace(*T_RANGE, PX_Y)
+    gs, gt = np.meshgrid(sigma, t)
+
+    print("@@CHECK@@ zeta(2)   =", abs(zeta_ref.zeta(np.array(2.0), np.array(0.0))), "(1.6449340668)")
+    print("@@CHECK@@ |zeta(1/2)| =", abs(zeta_ref.zeta(np.array(0.5), np.array(0.0))), "(1.4603545088)")
+    for (sg, tv) in [(0.01, 2.0), (0.76, 2.17)]:
+        print("@@CHECK@@ sigma=%.3f t=%6.3f  ours=%.8f  alternating=%.8f" % (
+            sg, tv, abs(zeta_ref.zeta(np.array(sg), np.array(tv))), abs(zeta_ref.alternating_zeta(sg, tv))))
+
+    mag, rainbow = zeta_ref.colours(gs, gt, hue_shift=HUE_SHIFT, drift=DRIFT)
+    height = np.minimum(np.log1p(mag), HMAX) / HMAX
+
+    # A duotone by height carries the relief; the phase rainbow rides on top at
+    # a third strength so the domain colouring is still in the picture.
+    deep = np.array([0.10, 0.02, 0.22])
+    hot = np.array([0.05, 0.95, 0.85])
+    t_ = height[..., None]
+    duo = deep * (1 - t_) + hot * t_
+    rgb = np.power(np.clip(0.65 * duo + 0.35 * rainbow, 0, 1), 2.2)
+    return rgb, height
+
+
+def write_exr(rgb, height):
+    os.makedirs(TEX, exist_ok=True)
+    img = bpy.data.images.new("Sheet", PX_X, PX_Y, alpha=True, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    flat = np.concatenate([rgb, height[..., None]], axis=2).astype(np.float32)
+    img.pixels.foreach_set(flat.ravel())
+    img.filepath_raw = os.path.join(TEX, "sheet.exr")
+    img.file_format = "OPEN_EXR"
+    img.save()
+    print("@@TEX@@ %s  alpha %.3f..%.3f" % (img.filepath_raw, height.min(), height.max()))
+    return img
+
+
+def math_node(nt, op, a, b=None):
+    n = nt.nodes.new("ShaderNodeMath")
+    n.operation = op
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def build(img):
+    scene = bpy.context.scene
+
+    gme = bpy.data.meshes.new("Sheet")
+    g = 300.0
+    gme.from_pydata([(-g, -g, 0), (g, -g, 0), (g, g, 0), (-g, g, 0)], [], [(0, 1, 2, 3)])
+    sheet = bpy.data.objects.new("Sheet", gme)
+    scene.collection.objects.link(sheet)
+
+    mat = bpy.data.materials.new("SheetMat")
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    # object coordinates -> texture space, so a texel sits at its own (sigma, t)
+    mapping.inputs["Scale"].default_value = (1.0 / (SIGMA[1] - SIGMA[0]),
+                                             1.0 / ((T_RANGE[1] - T_RANGE[0]) * T_SCALE), 1.0)
+    mapping.inputs["Location"].default_value = (0.5, 0.5, 0.0)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "EXTEND"
+    tex.interpolation = "Linear"
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+
+    sat = nt.nodes.new("ShaderNodeHueSaturation")
+    sat.inputs["Saturation"].default_value = 1.55
+    sat.inputs["Value"].default_value = 0.95
+    nt.links.new(tex.outputs["Color"], sat.inputs["Color"])
+
+    cam_data = nt.nodes.new("ShaderNodeCameraData")
+    fog = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", cam_data.outputs["View Distance"], -0.075))
+    fade = math_node(nt, "SUBTRACT", 1.0, fog)
+    tint = nt.nodes.new("ShaderNodeMixRGB")
+    tint.blend_type = "MIX"
+    tint.inputs["Color2"].default_value = (0.06, 0.02, 0.14, 1)
+    nt.links.new(fade, tint.inputs["Fac"])
+    nt.links.new(sat.outputs["Color"], tint.inputs["Color1"])
+
+    # the deformation: height rides in alpha, the normal comes from its slope
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Distance"].default_value = 1.4
+    nt.links.new(tex.outputs["Alpha"], bump.inputs["Height"])
+    nt.links.new(math_node(nt, "MULTIPLY", fog, 6.0), bump.inputs["Strength"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.42
+    nt.links.new(tint.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    glow = nt.nodes.new("ShaderNodeEmission")
+    glow.inputs["Strength"].default_value = 0.12
+    nt.links.new(tint.outputs["Color"], glow.inputs["Color"])
+    add = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(bsdf.outputs["BSDF"], add.inputs[0])
+    nt.links.new(glow.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs["Shader"], out.inputs["Surface"])
+
+    # Cycles would honour this as real geometry; EEVEE does the bump.
+    try:
+        mat.displacement_method = "BOTH"
+    except Exception:
+        pass
+    nt.links.new(tex.outputs["Alpha"], out.inputs["Displacement"])
+    sheet.data.materials.append(mat)
+
+    # sky
+    world = bpy.data.worlds.new("Sky")
+    world.use_nodes = True
+    wn = world.node_tree
+    bg = wn.nodes["Background"]
+    wtc = wn.nodes.new("ShaderNodeTexCoord")
+    grad = wn.nodes.new("ShaderNodeTexGradient")
+    ramp = wn.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.05, 0.01, 0.12, 1)
+    ramp.color_ramp.elements[1].color = (0.22, 0.03, 0.30, 1)
+    wn.links.new(wtc.outputs["Generated"], grad.inputs["Vector"])
+    wn.links.new(grad.outputs["Color"], ramp.inputs["Fac"])
+    wn.links.new(ramp.outputs["Color"], bg.inputs[0])
+    wout = next(n for n in wn.nodes if n.type == "OUTPUT_WORLD")
+    vol = wn.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (0.10, 0.05, 0.22, 1)
+    vol.inputs["Density"].default_value = 0.004
+    wn.links.new(vol.outputs[0], wout.inputs["Volume"])
+    scene.world = world
+
+    # sun
+    sun_me = bpy.data.meshes.new("SunDisc")
+    r = 11.0
+    sun_me.from_pydata([(-r, -r, 0), (r, -r, 0), (r, r, 0), (-r, r, 0)], [], [(0, 1, 2, 3)])
+    disc = bpy.data.objects.new("SunDisc", sun_me)
+    scene.collection.objects.link(disc)
+    disc.location = (1.0, 40.0, 8.0)
+    disc.rotation_euler = (math.radians(90), 0, 0)
+    disc.scale = (1.9, 1.9, 1.9)
+    sm = bpy.data.materials.new("SunMat")
+    snt = sm.node_tree
+    for n in list(snt.nodes):
+        snt.nodes.remove(n)
+    sout = snt.nodes.new("ShaderNodeOutputMaterial")
+    sem = snt.nodes.new("ShaderNodeEmission")
+    stc = snt.nodes.new("ShaderNodeTexCoord")
+    ssep = snt.nodes.new("ShaderNodeSeparateXYZ")
+    snt.links.new(stc.outputs["Generated"], ssep.inputs[0])
+    dx = math_node(snt, "SUBTRACT", ssep.outputs["X"], 0.5)
+    dy = math_node(snt, "SUBTRACT", ssep.outputs["Y"], 0.5)
+    rad = math_node(snt, "SQRT", math_node(snt, "ADD", math_node(snt, "MULTIPLY", dx, dx),
+                                            math_node(snt, "MULTIPLY", dy, dy)))
+    mask = math_node(snt, "LESS_THAN", rad, 0.5)
+    bands = math_node(snt, "GREATER_THAN", math_node(snt, "FRACT",
+                    math_node(snt, "MULTIPLY", ssep.outputs["Y"], 14.0)), 0.55)
+    low = math_node(snt, "LESS_THAN", ssep.outputs["Y"], 0.45)
+    keep = math_node(snt, "SUBTRACT", 1.0, math_node(snt, "MULTIPLY", bands, low))
+    mask = math_node(snt, "MULTIPLY", mask, keep)
+    ramp2 = snt.nodes.new("ShaderNodeValToRGB")
+    snt.links.new(ssep.outputs["Y"], ramp2.inputs["Fac"])
+    ramp2.color_ramp.elements[0].color = (1.0, 0.08, 0.52, 1)
+    ramp2.color_ramp.elements[1].color = (1.0, 0.68, 0.18, 1)
+    snt.links.new(ramp2.outputs["Color"], sem.inputs["Color"])
+    snt.links.new(math_node(snt, "MULTIPLY", mask, 0.85), sem.inputs["Strength"])
+    snt.links.new(sem.outputs[0], sout.inputs["Surface"])
+    disc.data.materials.append(sm)
+
+    # lights
+    for name, loc, colour, energy in (("MagentaKey", (-9.0, -6.0, 4.0), (1.0, 0.12, 0.72), 900.0),
+                                      ("CyanRim", (9.0, 4.0, 5.0), (0.12, 0.85, 1.0), 700.0)):
+        ld = bpy.data.lights.new(name, "AREA")
+        ld.size, ld.energy, ld.color = 12.0, energy, colour
+        ob = bpy.data.objects.new(name, ld)
+        scene.collection.objects.link(ob)
+        ob.location = loc
+        from mathutils import Vector
+        ob.rotation_euler = (Vector((0.0, 6.0, 0.0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+    # bloom
+    ng = bpy.data.node_groups.new("Bloom", "CompositorNodeTree")
+    ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    rl = ng.nodes.new("CompositorNodeRLayers")
+    gl = ng.nodes.new("CompositorNodeGlare")
+    ld = ng.nodes.new("CompositorNodeLensdist")
+    go = ng.nodes.new("NodeGroupOutput")
+    for sock, val in (("Type", "Bloom"), ("Quality", "High"), ("Threshold", 0.35), ("Size", 0.9)):
+        try:
+            gl.inputs[sock].default_value = val
+        except Exception:
+            pass
+    try:
+        ld.inputs["Dispersion"].default_value = 0.015
+    except Exception:
+        pass
+    ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
+    ng.links.new(gl.outputs["Image"], ld.inputs["Image"])
+    ng.links.new(ld.outputs["Image"], go.inputs["Image"])
+    scene.compositing_node_group = ng
+
+    # camera, low over the sheet
+    cd = bpy.data.cameras.new("Camera")
+    cd.lens = 28
+    cam = bpy.data.objects.new("Camera", cd)
+    cam.location = (0.6, -5.0, 2.6)
+    from mathutils import Vector
+    cam.rotation_euler = (Vector((0.2, 6.0, 0.8)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 900
+    scene.eevee.taa_render_samples = 64
+    scene.eevee.volumetric_samples = 64
+    scene.eevee.volumetric_end = 240.0
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.4
+    try:
+        scene.view_settings.look = "AgX - Punchy"
+    except TypeError:
+        pass
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rgb, height = bake()
+    img = write_exr(rgb, height)
+    build(img)
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+    print("@@SAVED@@", BLEND)
+    bpy.context.scene.render.filepath = os.path.join(HERE, "preview.png")
+    bpy.ops.render.render(write_still=True)
+    print("@@RENDER@@", bpy.context.scene.render.filepath)
+
+
+main()

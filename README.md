@@ -203,46 +203,36 @@ Four self-contained pages and a Blender scene, all computing ζ in place:
   rise. Relief comes from screen-space derivatives, so the surface never leaves
   the plane it is drawn on.
 
-For flying rather than orbiting, two Blender scenes:
+For flying rather than orbiting, there is a Blender scene with no mesh in it:
 
 ```
-blender -b --factory-startup -P blender/build_nodes.py    # riemann_nodes.blend
-blender -b --factory-startup -P blender/build_scene.py    # riemann.blend
+blender -b --factory-startup -P blender/build_sheet.py
 ```
 
-`build_nodes.py` is the real one. It builds a geometry-nodes graph of 894 nodes:
-each vertex reads its own position, takes `sigma` and `t` from it, sums
-`n^-s` over 64 terms, adds the five Euler-Maclaurin corrections, and sets its own
-height. Everything downstream — height, argument, colour — is a node output, and
-the variables (`T Scale`, `Height`, `Max Height`, `Hue Shift`) are sockets on the
-modifier. Open it, `Shift+`` for Fly Navigation, WASD through the zeros. The scene is
-dressed as a retro-vaporwave landscape — banded sun, magenta and cyan key
-lights, compositor bloom, and a ground plane that is the domain colouring
-itself, stretched past the fog so the landscape stands on the plane of values
-rather than on a grid — and `dress()` in the
-same script builds that too, so the look is reproducible rather than applied by
-hand.
+The surface is gone. What is left is the plane of values: a quad, the domain
+colouring baked into it, and the relief living in the shader. Height rides in
+the texture's alpha, a Bump node turns its slope into a normal, and the sheet
+stays flat while its shading carries the landscape. Open `blender/riemann.blend`,
+`Shift+`` for Fly Navigation, WASD along the zeros.
+
+`zeta_ref.py` holds the float64 ζ and the palette. Every bake is checked against
+the alternating series `eta(s)/(1 - 2^(1-s))` before a texel is written: ζ's own
+partial sums converge only for `Re(s) > 1`, and everything interesting lives
+where they don't. The check earned its keep — it caught a Lanczos gamma that took
+`log(t.x)` and `exp(-t.x)` of a complex `t`, 168× wrong by `|t| = 6`, which had
+been wrong in every page above for as long as the left half-plane had been drawn.
+
+Blender traps paid for along the way, all recorded in the scripts: the `LOGARITHM`
+math node takes a base and defaults it to `0.5`, so `log(n)` is quietly
+`-log2(n)`; `CompositorNodeComposite` does not exist in 5.3, so a compositor tree
+ends at a Group Output; Glare's type and quality are input sockets taking display
+names (`'Bloom'`, `'High'`); and an image created with `alpha=False` discards the
+alpha you write into it, which is how a height field can vanish between the bake
+and the shader.
 
 `.vscode/mcp.json` points a Blender MCP server at the addon's socket on
 `localhost:9876` (`uvx blender-mcp`), so an agent can drive a live Blender
 session instead of rebuilding the file each time.
-
-`zeta_ref.py` holds the float64 ζ and the palette both scripts use.
-
-`build_scene.py` is the float64 reference: the same arithmetic transcribed in
-numpy, checked against the alternating series `eta(s)/(1 - 2^(1-s))` before a
-single vertex is written, and baked into a 1.2M-vertex mesh.
-
-The window stops at `sigma = 0.02`. Euler-Maclaurin is good for `Re(s) > 0`, so
-the reflection `chi` — and the gamma function with it — never appears. That is
-also why the check matters: ζ's own partial sums converge only for `Re(s) > 1`,
-and everything interesting lives where they don't. The check earned its keep. It
-caught a Lanczos gamma that took `log(t.x)` and `exp(-t.x)` of a complex `t`,
-168× wrong by `|t| = 6`, which had been wrong in every page above for as long as
-the left half-plane had been drawn.
-
-Blender has its own trap, recorded in `build_nodes.py`: the `LOGARITHM` math node
-takes a base and defaults it to `0.5`, so `log(n)` is quietly `-log2(n)`.
 
 ## The rule that makes it worth anything
 
