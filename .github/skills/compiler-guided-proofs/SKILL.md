@@ -54,6 +54,27 @@ where
 - 🎯 Core keeps a targeted battery through the nasty cases: zero, `1 × 1`, borrow
   chains (`8 − 1`, `256 − 255`), and width boundaries.
 
+## Blanks are types
+
+When the vocabulary cannot reach the claim yet, do not delete the claim and do not
+fake it. Represent the missing step as a named node with a status and a note saying
+exactly what has to exist:
+
+```rust
+#[derive(ProofView)]
+pub struct SquareRootErrorTerm {
+    #[step] pub region: WiderZeroFreeRegion,
+    #[detail] pub status: &'static str, // "blank"
+    #[detail] pub note: &'static str,   // what has to exist next
+}
+```
+
+- 🧷 The compiler still checks the *wiring*: every step consumes the previous type.
+- 🕳️ The blank is a typed TODO with a position in the argument, not an absence.
+- 🎯 Fill one and the compiler tells you what it unlocked.
+- 🎨 `examples/generalized_riemann_hypothesis` is the worked example: a cited root,
+  two wired steps, two blanks.
+
 ## Sharp edges
 
 These each cost real time; they are not hypothetical.

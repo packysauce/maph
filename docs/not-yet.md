@@ -65,6 +65,14 @@ Next idea: divisibility in general — "some `d` divides `n`" — which needs ei
 quotient witness the caller supplies, or a gcd comparison (`gcd(d, n) = d`). Both
 are writable; neither is existential.
 
+### The analytical tower
+
+GRH is a statement about zeros of L-functions, which needs complex analysis the
+tower does not have. `examples/generalized_riemann_hypothesis` carries the
+argument from a cited root down anyway: the wiring is a type chain, and the two
+steps the tower cannot reach are typed blanks with notes. Filling either blank is
+a future crate, not a claim about today.
+
 ### Proofs with holes
 
     four_plus_four : 4 + 4 = 8 := by sorry

@@ -10,5 +10,6 @@ members = [
     "examples/and_or_distrib",
     "examples/number_patterns",
     "examples/odd_square_mod_eight",
+    "examples/generalized_riemann_hypothesis",
 ]
 resolver = "3"
