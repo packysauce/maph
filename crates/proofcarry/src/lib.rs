@@ -9,6 +9,7 @@
 //! - [`claims`] — the one-sitting core. The only part you have to trust, and it
 //!   uses nothing outside the standard library.
 //! - [`binary`] — whole numbers as types, for claims about every number.
+//! - [`order`] — the type-level trichotomy, spoken to `core::cmp::Ordering`.
 //! - [`ledger`] — an argument as a DAG, with shared premises and named leaves.
 //! - [`derive`] — a proof as a tree, printable as a tree or as a Lean term.
 //! - [`proof`] — a symbolic proof checked at compile time or runtime.
@@ -27,6 +28,7 @@ pub mod breakit;
 pub mod claims;
 pub mod derive;
 pub mod ledger;
+pub mod order;
 pub mod proof;
 pub mod render;
 pub mod sheet;
