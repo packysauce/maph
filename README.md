@@ -117,9 +117,11 @@ is **total** — three impls, one per constructor, so every whole number satisfi
 it with no check at all. Numbers are types in `proofcarry::binary`;
 `number!(255)` spells one, and comparison (`Below`, `AtMost`) is pure depth, so
 a ceiling like `N: Below<number!(16)>` costs a handful of impls rather than one
-per value. The coprime claim is still a checked instance: "no shared divisor
-larger than one" needs divisibility, which the tower does not express yet. Run
-`cargo run -p number_patterns` to see them.
+per value. `Shape` carries the number and its bit width as associated consts, so
+the same tower reads in value language too — `count`, `bits`, and `is_odd` are
+const fns over any shape. The coprime claim is still a checked instance: "no
+shared divisor larger than one" needs divisibility, which the tower does not
+express yet. Run `cargo run -p number_patterns` to see them.
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call

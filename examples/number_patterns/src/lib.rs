@@ -11,8 +11,11 @@
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{Count, Odd, Times, Twice, TwicePlusOne, Zero};
+use proofcarry::binary::{Odd, Shape, Times, Twice, TwicePlusOne, Zero, number};
 use proofcarry::typed::{ProofView, Tree};
+
+/// A value-language receipt beside the statements below.
+const _: () = assert!(proofcarry::binary::is_odd::<number!(255)>());
 
 /// Every odd whole number has an odd square.
 ///
@@ -45,7 +48,7 @@ pub fn odd_square_is_odd<N: OddHasOddSquare>() -> &'static str {
 pub const fn square_of<N>() -> usize
 where
     N: Times<N>,
-    <N as Times<N>>::Output: Count,
+    <N as Times<N>>::Output: Shape,
 {
     <N as Times<N>>::Output::COUNT
 }
@@ -142,10 +145,10 @@ mod tests {
 
     #[test]
     fn the_tower_spells_the_number_it_was_given() {
-        assert_eq!(<number!(0) as Count>::COUNT, 0);
-        assert_eq!(<number!(6) as Count>::COUNT, 6);
-        assert_eq!(<number!(2048) as Count>::COUNT, 2048);
-        assert_eq!(<number!(65535) as Count>::COUNT, 65535);
+        assert_eq!(<number!(0) as Shape>::COUNT, 0);
+        assert_eq!(<number!(6) as Shape>::COUNT, 6);
+        assert_eq!(<number!(2048) as Shape>::COUNT, 2048);
+        assert_eq!(<number!(65535) as Shape>::COUNT, 65535);
         assert_eq!(
             <number!(65535) as Times<number!(65535)>>::Output::COUNT,
             4_294_836_225

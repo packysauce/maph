@@ -77,6 +77,14 @@ labels are not proof evidence. Hand-written example crates are left alone by
 
 ## Boundaries that are Rust's, not ours
 
+### Associated consts and const parameters are not the same door
+
+Arithmetic over a generic `N::COUNT` works in a const initializer and in a
+`const fn` body, so values can be generic. The same const cannot be an array
+length, a const generic argument, or a binding inside an inline `const {}` block
+— those are type positions, and they need `generic_const_exprs`. `Shape` keeps
+the numbers; the marker traits keep the obligations.
+
 Operators cannot appear in a `const fn` body: an operator is a trait method call,
 and const trait methods are not stable. This is why numbers are Rust's primitives
 with the arithmetic in the type, rather than a numeric tower with operator surface

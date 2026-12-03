@@ -155,21 +155,70 @@ where
         TwicePlusOne<<<Twice<<N as Times<M>>::Output> as Plus<N>>::Output as Plus<M>>::Output>;
 }
 
-/// The whole number a type stands for.
+/// What a whole number is, in terms a value can compute with.
+///
+/// The tower says *which* number a type is; these consts say *how much*.
+/// Arithmetic over a generic `N::COUNT` is fine in a const initializer. The
+/// same const cannot be an array length or another const argument — that needs
+/// `generic_const_exprs`. Values may be generic; type positions may not.
 ///
 /// Counts are `usize`, so a number that does not fit in `usize` is an error.
-pub trait Count {
+pub trait Shape {
+    /// The number itself.
     const COUNT: usize;
+    /// How many bits it takes. Zero takes none.
+    const BITS: usize;
 }
 
-impl Count for Zero {
+impl Shape for Zero {
     const COUNT: usize = 0;
+    const BITS: usize = 0;
 }
-impl<N: Count> Count for Twice<N> {
+impl<N: Shape> Shape for Twice<N> {
     const COUNT: usize = 2 * N::COUNT;
+    const BITS: usize = N::BITS + 1;
 }
-impl<N: Count> Count for TwicePlusOne<N> {
+impl<N: Shape> Shape for TwicePlusOne<N> {
     const COUNT: usize = 2 * N::COUNT + 1;
+    const BITS: usize = N::BITS + 1;
+}
+
+/// The number a type stands for.
+///
+/// ```
+/// use proofcarry::binary::{count, number};
+///
+/// assert_eq!(count::<number!(255)>(), 255);
+/// ```
+pub const fn count<S: Shape>() -> usize {
+    S::COUNT
+}
+
+/// How many bits a number takes.
+///
+/// ```
+/// use proofcarry::binary::{bits, number};
+///
+/// assert_eq!(bits::<number!(255)>(), 8);
+/// assert_eq!(bits::<number!(0)>(), 0);
+/// ```
+pub const fn bits<S: Shape>() -> usize {
+    S::BITS
+}
+
+/// Whether a number is odd, in value language.
+///
+/// This is a receipt, not a statement: it answers for the number you name.
+/// `Odd` and `Even` are the statements, because a bound needs a type.
+///
+/// ```
+/// use proofcarry::binary::{is_odd, number};
+///
+/// assert!(is_odd::<number!(255)>());
+/// assert!(!is_odd::<number!(6)>());
+/// ```
+pub const fn is_odd<S: Shape>() -> bool {
+    S::COUNT % 2 == 1
 }
 
 /// `N` is at most `L`.
@@ -228,7 +277,7 @@ impl ProofView for Zero {
     }
 }
 
-impl<N: ProofView + Count> ProofView for Twice<N> {
+impl<N: ProofView + Shape> ProofView for Twice<N> {
     fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
         let child = N::type_view(renderer);
         renderer.node("Twice", format!("{}", 2 * N::COUNT), vec![child])
@@ -239,7 +288,7 @@ impl<N: ProofView + Count> ProofView for Twice<N> {
     }
 }
 
-impl<N: ProofView + Count> ProofView for TwicePlusOne<N> {
+impl<N: ProofView + Shape> ProofView for TwicePlusOne<N> {
     fn type_view<R: Renderer>(renderer: &mut R) -> R::Output {
         let child = N::type_view(renderer);
         renderer.node("TwicePlusOne", format!("{}", 2 * N::COUNT + 1), vec![child])
@@ -256,11 +305,11 @@ mod tests {
 
     #[test]
     fn the_macro_spells_the_number_it_was_given() {
-        assert_eq!(<number!(0) as Count>::COUNT, 0);
-        assert_eq!(<number!(1) as Count>::COUNT, 1);
-        assert_eq!(<number!(6) as Count>::COUNT, 6);
-        assert_eq!(<number!(255) as Count>::COUNT, 255);
-        assert_eq!(<number!(2048) as Count>::COUNT, 2048);
+        assert_eq!(<number!(0) as Shape>::COUNT, 0);
+        assert_eq!(<number!(1) as Shape>::COUNT, 1);
+        assert_eq!(<number!(6) as Shape>::COUNT, 6);
+        assert_eq!(<number!(255) as Shape>::COUNT, 255);
+        assert_eq!(<number!(2048) as Shape>::COUNT, 2048);
     }
 
     #[test]
@@ -296,6 +345,31 @@ mod tests {
         assert_below::<number!(15), number!(16)>();
         assert_below::<number!(1023), number!(1024)>();
         assert_below::<number!(0), number!(1)>();
+    }
+
+    #[test]
+    fn shape_carries_value_and_width() {
+        assert_eq!(count::<number!(0)>(), 0);
+        assert_eq!(count::<number!(255)>(), 255);
+        assert_eq!(bits::<number!(0)>(), 0);
+        assert_eq!(bits::<number!(1)>(), 1);
+        assert_eq!(bits::<number!(255)>(), 8);
+        assert_eq!(bits::<number!(65535)>(), 16);
+        assert!(is_odd::<number!(255)>());
+        assert!(!is_odd::<number!(6)>());
+    }
+
+    #[test]
+    fn a_generic_caller_computes_with_any_shape() {
+        fn describe<S: Shape>() -> (usize, usize, bool) {
+            (count::<S>(), bits::<S>(), is_odd::<S>())
+        }
+        assert_eq!(describe::<number!(6)>(), (6, 3, false));
+        assert_eq!(describe::<number!(255)>(), (255, 8, true));
+
+        // A value-language receipt: compiled, not run.
+        const RECEIPT: () = assert!(is_odd::<number!(255)>());
+        assert_eq!(RECEIPT, ());
     }
 
     #[test]

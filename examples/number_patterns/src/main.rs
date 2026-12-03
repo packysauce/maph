@@ -1,5 +1,5 @@
 use number_patterns::{Neighbors, neighbors_multiply_even, odd_square_is_odd, square_of, tower};
-use proofcarry::binary::{Count, Next, number};
+use proofcarry::binary::{Next, Shape, bits, is_odd, number};
 use proofcarry::typed::{ProofView, Tree};
 
 type Three = number!(3);
@@ -18,6 +18,8 @@ fn main() {
 
     println!("\nThe tower that spells 255:");
     print!("{}", tower::<TwoFiftyFive>());
+    println!("bits(255) = {}", bits::<TwoFiftyFive>());
+    println!("is_odd(255) = {}", is_odd::<TwoFiftyFive>());
 
     println!("\nNeighbors, one pair at a time:");
     print!("{}", NEIGHBORS.value_view(&mut Tree).tree());
