@@ -192,7 +192,7 @@ guarantee; the ledger adds sharing and rendering (`ledger()` for a terminal,
 
 ## Seeing ζ
 
-Three self-contained pages, all computing ζ in place:
+Four self-contained pages and a Blender scene, all computing ζ in place:
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
   critical line marked. Drag to pan, wheel to zoom.
@@ -202,6 +202,22 @@ Three self-contained pages, all computing ζ in place:
 - `web/zeta-horizon.html` — an endless plane: drag to look, WASD to walk, wheel to
   rise. Relief comes from screen-space derivatives, so the surface never leaves
   the plane it is drawn on.
+
+For flying rather than orbiting, `blender/build_scene.py` bakes the surface into
+real geometry and saves `blender/riemann.blend`:
+
+```
+blender -b --factory-startup -P blender/build_scene.py
+```
+
+Open it, `Shift+`` for Fly Navigation, WASD through the zeros. The arithmetic
+stays in the script: numpy in float64, checked against the alternating series
+`eta(s)/(1 - 2^(1-s))` before a single texel is baked, because ζ's own partial
+sums converge only for `Re(s) > 1` and the reflection hides its mistakes below
+`Re(s) = 1/2`. That check is not decorative — it caught a Lanczos gamma that took
+`log(t.x)` and `exp(-t.x)` of a complex `t`, which is 168× wrong by `|t| = 6` and
+had been wrong in every page above for as long as the left half-plane had been
+drawn.
 
 Each uses Euler–Maclaurin above the line and the gamma-ratio form of the
 functional equation below it. The values were checked against a float64 replica:

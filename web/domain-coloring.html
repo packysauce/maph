@@ -56,6 +56,8 @@ vec2 csin(vec2 z) {
   float sh = 0.5 * (eb - rb);
   return vec2(sin(z.x) * ch, cos(z.x) * sh);
 }
+vec2 clog(vec2 z) { return vec2(log(length(z)), atan(z.y, z.x)); }
+
 vec2 cpowr(float base, vec2 z) { return cexp(cmul(vec2(log(base), 0.0), z)); }
 
 // Lanczos, g = 7, coefficients unrolled for GLSL ES 1.0.
@@ -73,9 +75,10 @@ vec2 cgamma_lanczos(vec2 z) {
   x += cdiv(vec2(1.5056327351493116e-7, 0.0), z + vec2(8.0, 0.0));
   vec2 t = z + vec2(7.5, 0.0);
   vec2 halfz = z + vec2(0.5, 0.0);
-  vec2 powt = cexp(cmul(halfz, vec2(log(t.x), 0.0)));
-  vec2 e_t = vec2(exp(-t.x), 0.0);
-  return vec2(sqrt(2.0 * PI), 0.0) * cmul(cmul(powt, e_t), x);
+  // t^(z-1/2) * e^-t, both complex. log(t.x) and exp(-t.x) throw away
+  // the imaginary part and are 168x wrong by |t| = 6.
+  vec2 w = cexp(cmul(halfz, clog(t)) - t);
+  return vec2(sqrt(2.0 * PI), 0.0) * cmul(w, x);
 }
 
 vec2 cgamma(vec2 z) {
