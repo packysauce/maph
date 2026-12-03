@@ -160,6 +160,47 @@ pub struct ExplicitFormula<Premise> {
     pub note: &'static str,
 }
 
+/// The error term stays inside a growth cone: `bits(error) ≤ k · bits(x)`.
+///
+/// Growth bounds live in log coordinates, and the bit length is this tower's
+/// logarithm. A fixed *linear* slope cannot hold — `error / x` grows like
+/// `log⁴ x` — which is why the cone is measured in bits.
+///
+/// ```
+/// use generalized_riemann_hypothesis::assert_error_in_growth_cone;
+/// use proofcarry::binary::number;
+///
+/// // x = 255: 8 bits; error = 1044480: 21 bits; and 21 <= 3 * 8.
+/// assert_error_in_growth_cone::<number!(255), number!(3)>();
+/// ```
+///
+/// Slope two is too tight at this size:
+///
+/// ```compile_fail
+/// use generalized_riemann_hypothesis::assert_error_in_growth_cone;
+/// use proofcarry::binary::number;
+///
+/// assert_error_in_growth_cone::<number!(255), number!(2)>();
+/// ```
+pub trait ErrorWithinGrowthCone<K> {}
+
+impl<X, K> ErrorWithinGrowthCone<K> for X
+where
+    X: ExplicitErrorTerm + BitLength,
+    <X as ExplicitErrorTerm>::Output: BitLength,
+    K: Times<<X as BitLength>::Output>,
+    <<X as ExplicitErrorTerm>::Output as BitLength>::Output:
+        AtMost<<K as Times<<X as BitLength>::Output>>::Output>,
+{
+}
+
+/// Ask whether the error term stays inside a growth cone.
+pub fn assert_error_in_growth_cone<X, K>()
+where
+    X: ErrorWithinGrowthCone<K>,
+{
+}
+
 /// A sentence taken on trust, with the source that said it.
 #[derive(ProofView)]
 pub struct Assumed {
@@ -527,6 +568,17 @@ mod tests {
         claim::<number!(8)>();
         claim::<number!(255)>();
         claim::<number!(65535)>();
+    }
+
+    #[test]
+    fn the_error_stays_inside_a_growth_cone() {
+        fn cone<X, K>()
+        where
+            X: ErrorWithinGrowthCone<K>,
+        {
+        }
+        cone::<number!(255), number!(3)>();
+        cone::<number!(65535), number!(2)>();
     }
 
     #[test]
