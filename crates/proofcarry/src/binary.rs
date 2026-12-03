@@ -546,6 +546,22 @@ where
 }
 
 /// The quotient the tower computes.
+/// Division on plain numbers: the reference both levels agree to.
+///
+/// The tower computes quotients with bit recursion; a mirror computes them with
+/// arithmetic on values. Both are checked against *this*, so there is one place
+/// where "what division means" is written down, and the sweep that compares the
+/// type level to it is the same function a runtime mirror calls.
+///
+/// A zero divisor is not a claim anyone makes here, so it answers `(0, 0)`
+/// rather than refusing: totality is kinder than a panic in a `const fn`.
+pub const fn divide(n: usize, d: usize) -> (usize, usize) {
+    if d == 0 {
+        return (0, 0);
+    }
+    (n / d, n % d)
+}
+
 pub const fn quotient_of<N, D>() -> usize
 where
     N: DivMod<D>,

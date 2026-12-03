@@ -85,6 +85,9 @@ dependencies = [
 [[package]]
 name = "proofcarry-tactic"
 version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
 
 [[package]]
 name = "quote"

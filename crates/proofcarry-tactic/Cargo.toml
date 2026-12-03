@@ -5,3 +5,4 @@ edition = "2024"
 description = "Fuzzing a claim's callable twin, and the damaged siblings that should die."
 
 [dependencies]
+proofcarry = { path = "../proofcarry" }

@@ -1,5 +1,6 @@
 //! The first user of the tactic: division's quotient and remainder.
 
+use proofcarry::binary::divide;
 use proofcarry_tactic::{Case, Mirror, Mutation, Seed, Sibling, fuzz, shrink};
 
 /// Where the "only when large" sibling goes wrong. Nothing in the first sweep
@@ -36,7 +37,8 @@ impl Mirror for QuotientAndRemainder {
             // The claim is about non-zero divisors; say nothing about the rest.
             return true;
         }
-        let (mut q, r) = (n / d, n % d);
+        // The same kernel the compile-time sweep checks the tower against.
+        let (mut q, r) = divide(n, d);
         match self.fault {
             Fault::OffByOneQuotient => q += 1,
             Fault::OnlyWhenLarge if n > LARGE => q += 1,

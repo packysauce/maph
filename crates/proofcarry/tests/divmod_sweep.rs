@@ -2,7 +2,7 @@
 //!
 //! Folded in from the probe that produced this operation.
 
-use proofcarry::binary::{DivMod, NonZero, Shape, bits, count, number};
+use proofcarry::binary::{DivMod, NonZero, Shape, bits, count, divide, number};
 
 const fn bit_length(value: usize) -> usize {
     if value == 0 {
@@ -23,8 +23,9 @@ where
     let d = count::<D>();
     let q = count::<<N as DivMod<D>>::Quotient>();
     let r = count::<<N as DivMod<D>>::Remainder>();
-    assert!(q == n / d, "wrong quotient");
-    assert!(r == n % d, "wrong remainder");
+    let (want_q, want_r) = divide(n, d);
+    assert!(q == want_q, "wrong quotient");
+    assert!(r == want_r, "wrong remainder");
     assert!(r < d, "remainder not below the divisor");
     assert!(
         bits::<<N as DivMod<D>>::Quotient>() == bit_length(q),
