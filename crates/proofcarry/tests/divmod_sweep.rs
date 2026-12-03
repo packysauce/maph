@@ -1,9 +1,41 @@
+//! Every pair in a dense range: value and canonical shape, checked while compiling.
+//!
+//! Folded in from the probe that produced this operation.
 
-use binary_gcd::audit;
-use proofcarry::binary::number;
+use proofcarry::binary::{DivMod, NonZero, Shape, bits, count, number};
 
-// Every ordered pair below 32: value and canonical shape checked while compiling.
-const _: () = audit::<number!(0), number!(0)>();
+const fn bit_length(value: usize) -> usize {
+    if value == 0 {
+        0
+    } else {
+        usize::BITS as usize - value.leading_zeros() as usize
+    }
+}
+
+const fn audit<N, D>()
+where
+    N: Shape + DivMod<D>,
+    D: Shape + NonZero,
+    <N as DivMod<D>>::Quotient: Shape,
+    <N as DivMod<D>>::Remainder: Shape,
+{
+    let n = count::<N>();
+    let d = count::<D>();
+    let q = count::<<N as DivMod<D>>::Quotient>();
+    let r = count::<<N as DivMod<D>>::Remainder>();
+    assert!(q == n / d, "wrong quotient");
+    assert!(r == n % d, "wrong remainder");
+    assert!(r < d, "remainder not below the divisor");
+    assert!(
+        bits::<<N as DivMod<D>>::Quotient>() == bit_length(q),
+        "quotient is not canonical"
+    );
+    assert!(
+        bits::<<N as DivMod<D>>::Remainder>() == bit_length(r),
+        "remainder is not canonical"
+    );
+}
+
 const _: () = audit::<number!(0), number!(1)>();
 const _: () = audit::<number!(0), number!(2)>();
 const _: () = audit::<number!(0), number!(3)>();
@@ -35,7 +67,6 @@ const _: () = audit::<number!(0), number!(28)>();
 const _: () = audit::<number!(0), number!(29)>();
 const _: () = audit::<number!(0), number!(30)>();
 const _: () = audit::<number!(0), number!(31)>();
-const _: () = audit::<number!(1), number!(0)>();
 const _: () = audit::<number!(1), number!(1)>();
 const _: () = audit::<number!(1), number!(2)>();
 const _: () = audit::<number!(1), number!(3)>();
@@ -67,7 +98,6 @@ const _: () = audit::<number!(1), number!(28)>();
 const _: () = audit::<number!(1), number!(29)>();
 const _: () = audit::<number!(1), number!(30)>();
 const _: () = audit::<number!(1), number!(31)>();
-const _: () = audit::<number!(2), number!(0)>();
 const _: () = audit::<number!(2), number!(1)>();
 const _: () = audit::<number!(2), number!(2)>();
 const _: () = audit::<number!(2), number!(3)>();
@@ -99,7 +129,6 @@ const _: () = audit::<number!(2), number!(28)>();
 const _: () = audit::<number!(2), number!(29)>();
 const _: () = audit::<number!(2), number!(30)>();
 const _: () = audit::<number!(2), number!(31)>();
-const _: () = audit::<number!(3), number!(0)>();
 const _: () = audit::<number!(3), number!(1)>();
 const _: () = audit::<number!(3), number!(2)>();
 const _: () = audit::<number!(3), number!(3)>();
@@ -131,7 +160,6 @@ const _: () = audit::<number!(3), number!(28)>();
 const _: () = audit::<number!(3), number!(29)>();
 const _: () = audit::<number!(3), number!(30)>();
 const _: () = audit::<number!(3), number!(31)>();
-const _: () = audit::<number!(4), number!(0)>();
 const _: () = audit::<number!(4), number!(1)>();
 const _: () = audit::<number!(4), number!(2)>();
 const _: () = audit::<number!(4), number!(3)>();
@@ -163,7 +191,6 @@ const _: () = audit::<number!(4), number!(28)>();
 const _: () = audit::<number!(4), number!(29)>();
 const _: () = audit::<number!(4), number!(30)>();
 const _: () = audit::<number!(4), number!(31)>();
-const _: () = audit::<number!(5), number!(0)>();
 const _: () = audit::<number!(5), number!(1)>();
 const _: () = audit::<number!(5), number!(2)>();
 const _: () = audit::<number!(5), number!(3)>();
@@ -195,7 +222,6 @@ const _: () = audit::<number!(5), number!(28)>();
 const _: () = audit::<number!(5), number!(29)>();
 const _: () = audit::<number!(5), number!(30)>();
 const _: () = audit::<number!(5), number!(31)>();
-const _: () = audit::<number!(6), number!(0)>();
 const _: () = audit::<number!(6), number!(1)>();
 const _: () = audit::<number!(6), number!(2)>();
 const _: () = audit::<number!(6), number!(3)>();
@@ -227,7 +253,6 @@ const _: () = audit::<number!(6), number!(28)>();
 const _: () = audit::<number!(6), number!(29)>();
 const _: () = audit::<number!(6), number!(30)>();
 const _: () = audit::<number!(6), number!(31)>();
-const _: () = audit::<number!(7), number!(0)>();
 const _: () = audit::<number!(7), number!(1)>();
 const _: () = audit::<number!(7), number!(2)>();
 const _: () = audit::<number!(7), number!(3)>();
@@ -259,7 +284,6 @@ const _: () = audit::<number!(7), number!(28)>();
 const _: () = audit::<number!(7), number!(29)>();
 const _: () = audit::<number!(7), number!(30)>();
 const _: () = audit::<number!(7), number!(31)>();
-const _: () = audit::<number!(8), number!(0)>();
 const _: () = audit::<number!(8), number!(1)>();
 const _: () = audit::<number!(8), number!(2)>();
 const _: () = audit::<number!(8), number!(3)>();
@@ -291,7 +315,6 @@ const _: () = audit::<number!(8), number!(28)>();
 const _: () = audit::<number!(8), number!(29)>();
 const _: () = audit::<number!(8), number!(30)>();
 const _: () = audit::<number!(8), number!(31)>();
-const _: () = audit::<number!(9), number!(0)>();
 const _: () = audit::<number!(9), number!(1)>();
 const _: () = audit::<number!(9), number!(2)>();
 const _: () = audit::<number!(9), number!(3)>();
@@ -323,7 +346,6 @@ const _: () = audit::<number!(9), number!(28)>();
 const _: () = audit::<number!(9), number!(29)>();
 const _: () = audit::<number!(9), number!(30)>();
 const _: () = audit::<number!(9), number!(31)>();
-const _: () = audit::<number!(10), number!(0)>();
 const _: () = audit::<number!(10), number!(1)>();
 const _: () = audit::<number!(10), number!(2)>();
 const _: () = audit::<number!(10), number!(3)>();
@@ -355,7 +377,6 @@ const _: () = audit::<number!(10), number!(28)>();
 const _: () = audit::<number!(10), number!(29)>();
 const _: () = audit::<number!(10), number!(30)>();
 const _: () = audit::<number!(10), number!(31)>();
-const _: () = audit::<number!(11), number!(0)>();
 const _: () = audit::<number!(11), number!(1)>();
 const _: () = audit::<number!(11), number!(2)>();
 const _: () = audit::<number!(11), number!(3)>();
@@ -387,7 +408,6 @@ const _: () = audit::<number!(11), number!(28)>();
 const _: () = audit::<number!(11), number!(29)>();
 const _: () = audit::<number!(11), number!(30)>();
 const _: () = audit::<number!(11), number!(31)>();
-const _: () = audit::<number!(12), number!(0)>();
 const _: () = audit::<number!(12), number!(1)>();
 const _: () = audit::<number!(12), number!(2)>();
 const _: () = audit::<number!(12), number!(3)>();
@@ -419,7 +439,6 @@ const _: () = audit::<number!(12), number!(28)>();
 const _: () = audit::<number!(12), number!(29)>();
 const _: () = audit::<number!(12), number!(30)>();
 const _: () = audit::<number!(12), number!(31)>();
-const _: () = audit::<number!(13), number!(0)>();
 const _: () = audit::<number!(13), number!(1)>();
 const _: () = audit::<number!(13), number!(2)>();
 const _: () = audit::<number!(13), number!(3)>();
@@ -451,7 +470,6 @@ const _: () = audit::<number!(13), number!(28)>();
 const _: () = audit::<number!(13), number!(29)>();
 const _: () = audit::<number!(13), number!(30)>();
 const _: () = audit::<number!(13), number!(31)>();
-const _: () = audit::<number!(14), number!(0)>();
 const _: () = audit::<number!(14), number!(1)>();
 const _: () = audit::<number!(14), number!(2)>();
 const _: () = audit::<number!(14), number!(3)>();
@@ -483,7 +501,6 @@ const _: () = audit::<number!(14), number!(28)>();
 const _: () = audit::<number!(14), number!(29)>();
 const _: () = audit::<number!(14), number!(30)>();
 const _: () = audit::<number!(14), number!(31)>();
-const _: () = audit::<number!(15), number!(0)>();
 const _: () = audit::<number!(15), number!(1)>();
 const _: () = audit::<number!(15), number!(2)>();
 const _: () = audit::<number!(15), number!(3)>();
@@ -515,7 +532,6 @@ const _: () = audit::<number!(15), number!(28)>();
 const _: () = audit::<number!(15), number!(29)>();
 const _: () = audit::<number!(15), number!(30)>();
 const _: () = audit::<number!(15), number!(31)>();
-const _: () = audit::<number!(16), number!(0)>();
 const _: () = audit::<number!(16), number!(1)>();
 const _: () = audit::<number!(16), number!(2)>();
 const _: () = audit::<number!(16), number!(3)>();
@@ -547,7 +563,6 @@ const _: () = audit::<number!(16), number!(28)>();
 const _: () = audit::<number!(16), number!(29)>();
 const _: () = audit::<number!(16), number!(30)>();
 const _: () = audit::<number!(16), number!(31)>();
-const _: () = audit::<number!(17), number!(0)>();
 const _: () = audit::<number!(17), number!(1)>();
 const _: () = audit::<number!(17), number!(2)>();
 const _: () = audit::<number!(17), number!(3)>();
@@ -579,7 +594,6 @@ const _: () = audit::<number!(17), number!(28)>();
 const _: () = audit::<number!(17), number!(29)>();
 const _: () = audit::<number!(17), number!(30)>();
 const _: () = audit::<number!(17), number!(31)>();
-const _: () = audit::<number!(18), number!(0)>();
 const _: () = audit::<number!(18), number!(1)>();
 const _: () = audit::<number!(18), number!(2)>();
 const _: () = audit::<number!(18), number!(3)>();
@@ -611,7 +625,6 @@ const _: () = audit::<number!(18), number!(28)>();
 const _: () = audit::<number!(18), number!(29)>();
 const _: () = audit::<number!(18), number!(30)>();
 const _: () = audit::<number!(18), number!(31)>();
-const _: () = audit::<number!(19), number!(0)>();
 const _: () = audit::<number!(19), number!(1)>();
 const _: () = audit::<number!(19), number!(2)>();
 const _: () = audit::<number!(19), number!(3)>();
@@ -643,7 +656,6 @@ const _: () = audit::<number!(19), number!(28)>();
 const _: () = audit::<number!(19), number!(29)>();
 const _: () = audit::<number!(19), number!(30)>();
 const _: () = audit::<number!(19), number!(31)>();
-const _: () = audit::<number!(20), number!(0)>();
 const _: () = audit::<number!(20), number!(1)>();
 const _: () = audit::<number!(20), number!(2)>();
 const _: () = audit::<number!(20), number!(3)>();
@@ -675,7 +687,6 @@ const _: () = audit::<number!(20), number!(28)>();
 const _: () = audit::<number!(20), number!(29)>();
 const _: () = audit::<number!(20), number!(30)>();
 const _: () = audit::<number!(20), number!(31)>();
-const _: () = audit::<number!(21), number!(0)>();
 const _: () = audit::<number!(21), number!(1)>();
 const _: () = audit::<number!(21), number!(2)>();
 const _: () = audit::<number!(21), number!(3)>();
@@ -707,7 +718,6 @@ const _: () = audit::<number!(21), number!(28)>();
 const _: () = audit::<number!(21), number!(29)>();
 const _: () = audit::<number!(21), number!(30)>();
 const _: () = audit::<number!(21), number!(31)>();
-const _: () = audit::<number!(22), number!(0)>();
 const _: () = audit::<number!(22), number!(1)>();
 const _: () = audit::<number!(22), number!(2)>();
 const _: () = audit::<number!(22), number!(3)>();
@@ -739,7 +749,6 @@ const _: () = audit::<number!(22), number!(28)>();
 const _: () = audit::<number!(22), number!(29)>();
 const _: () = audit::<number!(22), number!(30)>();
 const _: () = audit::<number!(22), number!(31)>();
-const _: () = audit::<number!(23), number!(0)>();
 const _: () = audit::<number!(23), number!(1)>();
 const _: () = audit::<number!(23), number!(2)>();
 const _: () = audit::<number!(23), number!(3)>();
@@ -771,7 +780,6 @@ const _: () = audit::<number!(23), number!(28)>();
 const _: () = audit::<number!(23), number!(29)>();
 const _: () = audit::<number!(23), number!(30)>();
 const _: () = audit::<number!(23), number!(31)>();
-const _: () = audit::<number!(24), number!(0)>();
 const _: () = audit::<number!(24), number!(1)>();
 const _: () = audit::<number!(24), number!(2)>();
 const _: () = audit::<number!(24), number!(3)>();
@@ -803,7 +811,6 @@ const _: () = audit::<number!(24), number!(28)>();
 const _: () = audit::<number!(24), number!(29)>();
 const _: () = audit::<number!(24), number!(30)>();
 const _: () = audit::<number!(24), number!(31)>();
-const _: () = audit::<number!(25), number!(0)>();
 const _: () = audit::<number!(25), number!(1)>();
 const _: () = audit::<number!(25), number!(2)>();
 const _: () = audit::<number!(25), number!(3)>();
@@ -835,7 +842,6 @@ const _: () = audit::<number!(25), number!(28)>();
 const _: () = audit::<number!(25), number!(29)>();
 const _: () = audit::<number!(25), number!(30)>();
 const _: () = audit::<number!(25), number!(31)>();
-const _: () = audit::<number!(26), number!(0)>();
 const _: () = audit::<number!(26), number!(1)>();
 const _: () = audit::<number!(26), number!(2)>();
 const _: () = audit::<number!(26), number!(3)>();
@@ -867,7 +873,6 @@ const _: () = audit::<number!(26), number!(28)>();
 const _: () = audit::<number!(26), number!(29)>();
 const _: () = audit::<number!(26), number!(30)>();
 const _: () = audit::<number!(26), number!(31)>();
-const _: () = audit::<number!(27), number!(0)>();
 const _: () = audit::<number!(27), number!(1)>();
 const _: () = audit::<number!(27), number!(2)>();
 const _: () = audit::<number!(27), number!(3)>();
@@ -899,7 +904,6 @@ const _: () = audit::<number!(27), number!(28)>();
 const _: () = audit::<number!(27), number!(29)>();
 const _: () = audit::<number!(27), number!(30)>();
 const _: () = audit::<number!(27), number!(31)>();
-const _: () = audit::<number!(28), number!(0)>();
 const _: () = audit::<number!(28), number!(1)>();
 const _: () = audit::<number!(28), number!(2)>();
 const _: () = audit::<number!(28), number!(3)>();
@@ -931,7 +935,6 @@ const _: () = audit::<number!(28), number!(28)>();
 const _: () = audit::<number!(28), number!(29)>();
 const _: () = audit::<number!(28), number!(30)>();
 const _: () = audit::<number!(28), number!(31)>();
-const _: () = audit::<number!(29), number!(0)>();
 const _: () = audit::<number!(29), number!(1)>();
 const _: () = audit::<number!(29), number!(2)>();
 const _: () = audit::<number!(29), number!(3)>();
@@ -963,7 +966,6 @@ const _: () = audit::<number!(29), number!(28)>();
 const _: () = audit::<number!(29), number!(29)>();
 const _: () = audit::<number!(29), number!(30)>();
 const _: () = audit::<number!(29), number!(31)>();
-const _: () = audit::<number!(30), number!(0)>();
 const _: () = audit::<number!(30), number!(1)>();
 const _: () = audit::<number!(30), number!(2)>();
 const _: () = audit::<number!(30), number!(3)>();
@@ -995,7 +997,6 @@ const _: () = audit::<number!(30), number!(28)>();
 const _: () = audit::<number!(30), number!(29)>();
 const _: () = audit::<number!(30), number!(30)>();
 const _: () = audit::<number!(30), number!(31)>();
-const _: () = audit::<number!(31), number!(0)>();
 const _: () = audit::<number!(31), number!(1)>();
 const _: () = audit::<number!(31), number!(2)>();
 const _: () = audit::<number!(31), number!(3)>();
@@ -1027,14 +1028,10 @@ const _: () = audit::<number!(31), number!(28)>();
 const _: () = audit::<number!(31), number!(29)>();
 const _: () = audit::<number!(31), number!(30)>();
 const _: () = audit::<number!(31), number!(31)>();
+const _: () = audit::<number!(65535), number!(1)>();
+const _: () = audit::<number!(65535), number!(7)>();
+const _: () = audit::<number!(65535), number!(256)>();
+const _: () = audit::<number!(65535), number!(65535)>();
 
 #[test]
 fn the_sweep_is_compiled_in() {}
-
-// Depth probes: consecutive values, common factors, and a full-width pair.
-const _: () = audit::<number!(65535), number!(65534)>();
-const _: () = audit::<number!(65535), number!(65535)>();
-const _: () = audit::<number!(65535), number!(1)>();
-const _: () = audit::<number!(65535), number!(32768)>();
-const _: () = audit::<number!(65535), number!(65533)>();
-const _: () = audit::<number!(65535), number!(43690)>();

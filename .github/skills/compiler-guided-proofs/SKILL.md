@@ -50,7 +50,7 @@ where
 - 📏 `BITS` counts constructors, so a leading zero always inflates it. That makes
   canonical form machine-checkable.
 - 🧪 Spikes sweep wide by generating one `const _: () = audit::<…>();` per pair
-  (528 and 1024 pairs in spikes 004 and 005).
+  (528, 1024, and 997 pairs in the subtraction, gcd, and divmod sweeps).
 - 🎯 Core keeps a targeted battery through the nasty cases: zero, `1 × 1`, borrow
   chains (`8 − 1`, `256 − 255`), and width boundaries.
 

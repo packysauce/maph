@@ -114,6 +114,16 @@ Lean term comes from the value and `lake env lean` re-checks it. The name
 labels are not proof evidence. Hand-written example crates are left alone by
 `carry` and kept in the workspace members.
 
+## What the probes taught
+
+- 🔁 A symmetric rule can loop: `gcd(|a − b| / 2, b)` asks for itself when the
+  second number is larger. Keep the smaller operand.
+- 🧷 A green value test is not a shape test: `Times` once returned `1 × 1` with a
+  hidden leading zero. Every operation now audits `count` and `bits`.
+- 🌊 `E0275` from trait recursion means the rule does not terminate, not that the
+  limit is low. Raising `recursion_limit` hid it; the fixed rules compile at the
+  default.
+
 ## Boundaries that are Rust's, not ours
 
 ### Associated consts and const parameters are not the same door

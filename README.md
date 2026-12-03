@@ -235,9 +235,9 @@ cargo run -p odd_square_mod_eight     # every odd square leaves one modulo eight
 cargo run -p generalized_riemann_hypothesis   # a cited root, wired steps, named blanks
 ```
 
-The probes that produced `proofcarry::binary` live in `spikes/`. Each is its own
-workspace with its own README, and the root workspace neither builds nor tests
-them.
+The probes that produced `proofcarry::binary` are folded into
+`crates/proofcarry/tests/` as dense sweeps: subtraction, gcd, and divmod each
+check value and shape for hundreds of pairs while compiling.
 
 A proof is a crate in `examples/`. Each depends on `proofcarry` and nothing else,
 and each route gets its own module inside it — so one proof, several checkers, side

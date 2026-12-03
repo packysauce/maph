@@ -1,7 +1,32 @@
-use binary_subtraction::audit;
-use proofcarry::binary::number;
+//! Every pair in a dense range: value and canonical shape, checked while compiling.
+//!
+//! Folded in from the probe that produced this operation.
 
-// Every pair below 32 with a >= b: value and canonical shape checked while compiling.
+use proofcarry::binary::{Minus, Shape, bits, count, number};
+
+const fn bit_length(value: usize) -> usize {
+    if value == 0 {
+        0
+    } else {
+        usize::BITS as usize - value.leading_zeros() as usize
+    }
+}
+
+const fn audit<A, B>()
+where
+    A: Shape + Minus<B>,
+    B: Shape,
+    <A as Minus<B>>::Output: Shape,
+{
+    let expected = count::<A>() - count::<B>();
+    let got = count::<<A as Minus<B>>::Output>();
+    assert!(got == expected, "wrong difference");
+    assert!(
+        bits::<<A as Minus<B>>::Output>() == bit_length(got),
+        "difference is not canonical"
+    );
+}
+
 const _: () = audit::<number!(0), number!(0)>();
 const _: () = audit::<number!(1), number!(0)>();
 const _: () = audit::<number!(1), number!(1)>();
@@ -530,8 +555,9 @@ const _: () = audit::<number!(31), number!(28)>();
 const _: () = audit::<number!(31), number!(29)>();
 const _: () = audit::<number!(31), number!(30)>();
 const _: () = audit::<number!(31), number!(31)>();
+const _: () = audit::<number!(65535), number!(32768)>();
+const _: () = audit::<number!(65535), number!(65535)>();
+const _: () = audit::<number!(32768), number!(1)>();
 
 #[test]
-fn the_sweep_is_compiled_in() {
-    // The assertions above are evaluated by the compiler; nothing to run.
-}
+fn the_sweep_is_compiled_in() {}
