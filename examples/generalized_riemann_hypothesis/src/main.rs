@@ -41,7 +41,5 @@ fn main() {
         println!("  - {blank}");
     }
 
-    println!(
-        "\nConsequences: one leaf cited, three steps wired, two blanks named. Proving: one gap, positivity."
-    );
+    println!("\nBoth directions meet at the explicit formula: the same hinge, two premises.");
 }

@@ -6,17 +6,21 @@
 //! **Source.** Reported proved by Alpoge and Claude (2026). This crate cites
 //! that source and proves nothing itself.
 //!
-//! The tower reaches arithmetic today, not analysis, so the argument is built
-//! from the top down: the root is cited, the immediate consequences are wired,
-//! and the deeper steps are named **blanks**. A blank is not a failure; it is a
-//! type that says exactly what has to exist next. Fill one, and the compiler
-//! tells you what it unlocked.
+//! Two trees meet at the same statement, and at the same **hinge**:
+//!
+//! - ⬇️ Consequences: cited root, wired steps, two blanks.
+//! - ⬆️ Proving: the statement, the classical ingredients, the source's sharp
+//!   error term, and the one step this crate does not reproduce.
+//!
+//! The hinge is [`ExplicitFormula`]. Going down it converts zeros into primes;
+//! going up it is the tool whose error term the source sharpened. One type, two
+//! premises — that is the connection between the directions.
 //!
 //! Two pieces of arithmetic around the blanks are already typed:
 //!
-//! - `(log q)^2` for the least-prime bound, via [`BitLength`] and `Times`.
-//! - `x · (log x)^4` for the explicit formula's error term, which is the
-//!   square-root inequality with both sides squared, so no square root appears.
+//! - `(log q)^2` for the least-prime bound, via `BitLength` and `Times`.
+//! - `x · (log x)^4` for the error term, which is the square-root inequality with
+//!   both sides squared, so no square root appears.
 //!
 //! The logarithms are bit lengths, which is log base two. The base change is a
 //! constant factor, and that constant belongs to the blank, not to this
@@ -41,16 +45,17 @@ use proofcarry::typed::{ProofView, Tree};
 /// The citation this argument stands on.
 pub const SOURCE: &str = "Alpoge & Claude (2026)";
 
-/// The blanks still to be filled, top down.
+/// The blanks on the consequence side, top down.
 pub const BLANKS: [&str; 2] = [
     "needs psi(x), the sum over primes, and the sum over zeros",
     "needs a prime in the residue class below the squared bit length",
 ];
 
+/// The blank on the proving side.
+pub const PROOF_BLANKS: [&str; 1] =
+    ["needs the step from a sharp explicit-formula error to pinned zeros"];
+
 /// The square of a number's bit length, as a type.
-///
-/// This is the `(log q)^2` in the least-prime bound, with log base two measured
-/// by the constructor count.
 pub trait SquaredBitLength {
     type Output;
 }
@@ -72,7 +77,7 @@ where
     <<Q as SquaredBitLength>::Output as Shape>::COUNT
 }
 
-/// `(log x)^4`, as a type: the log factor in the explicit formula's error term.
+/// `(log x)^4`, as a type: the log factor in the error term.
 pub trait FourthBitLength {
     type Output;
 }
@@ -88,8 +93,8 @@ where
 
 /// `x · (log x)^4`, as a type.
 ///
-/// The explicit formula's error under GRH is `sqrt(x) · (log x)^2`. Squaring
-/// both sides removes the square root and leaves only multiplication:
+/// The error under GRH is `sqrt(x) · (log x)^2`. Squaring both sides removes the
+/// square root and leaves only multiplication:
 /// `(psi(x) - x)^2 <= x · (log x)^4`.
 pub trait ExplicitErrorTerm {
     type Output;
@@ -113,9 +118,6 @@ where
 }
 
 /// The bound is never larger than the square itself.
-///
-/// `bits(q) <= q`, so `bits(q)^2 <= q^2`. This is the arithmetic half of the
-/// least-prime blank, and it is checked rather than asserted.
 pub trait BoundIsBelowSquare {}
 impl<Q> BoundIsBelowSquare for Q
 where
@@ -125,15 +127,122 @@ where
 }
 
 /// The error term is at least the main term.
-///
-/// `x · (log x)^4 >= x` because the log factor is at least one for every
-/// representable `x`. A degenerate error term would make the blank meaningless.
 pub trait ErrorAtLeastMain {}
 impl<Q> ErrorAtLeastMain for Q
 where
     Q: ExplicitErrorTerm,
     Q: AtMost<<Q as ExplicitErrorTerm>::Output>,
 {
+}
+
+/// The hinge: the explicit formula, used in both directions.
+///
+/// Going down, it turns a zero-free region into a statement about primes.
+/// Going up, it is the tool whose error term the source sharpened. The same type
+/// takes either premise.
+#[derive(ProofView)]
+pub struct ExplicitFormula<Premise> {
+    #[step]
+    pub premise: Premise,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// A sentence taken on trust, with the source that said it.
+#[derive(ProofView)]
+pub struct Assumed {
+    #[detail]
+    pub source: &'static str,
+    #[detail]
+    pub statement: &'static str,
+}
+
+/// The generalized Riemann hypothesis, as the root of the consequence tree.
+#[derive(ProofView)]
+pub struct RiemannHypothesis {
+    #[step]
+    pub assumed: Assumed,
+}
+
+/// Every nontrivial zero of every Dirichlet L-function lies on the line.
+#[derive(ProofView)]
+pub struct ZerosOnTheLine {
+    #[step]
+    pub grh: RiemannHypothesis,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// The zero-free region widens to the line.
+#[derive(ProofView)]
+pub struct WiderZeroFreeRegion {
+    #[step]
+    pub zeros: ZerosOnTheLine,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// The explicit formula gains a square-root error term.
+#[derive(ProofView)]
+pub struct SquareRootErrorTerm<Premise> {
+    #[step]
+    pub formula: Premise,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// The least prime in an arithmetic progression is small.
+#[derive(ProofView)]
+pub struct LeastPrimeIsSmall {
+    #[step]
+    pub error: SquareRootErrorTerm<ExplicitFormula<WiderZeroFreeRegion>>,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
+
+/// The consequence direction: cited root, wired steps, two blanks.
+pub const fn proof() -> LeastPrimeIsSmall {
+    LeastPrimeIsSmall {
+        error: SquareRootErrorTerm {
+            formula: ExplicitFormula {
+                premise: WiderZeroFreeRegion {
+                    zeros: ZerosOnTheLine {
+                        grh: RiemannHypothesis {
+                            assumed: Assumed {
+                                source: SOURCE,
+                                statement: "every nontrivial zero has real part one half",
+                            },
+                        },
+                        status: "cited",
+                        note: "GRH, restated",
+                    },
+                    status: "cited",
+                    note: "a zero-free region up to the line follows",
+                },
+                status: "blank",
+                note: BLANKS[0],
+            },
+            status: "cited",
+            note: "the error term becomes square-root sized, once the formula is in hand",
+        },
+        status: "blank",
+        note: BLANKS[1],
+    }
+}
+
+/// Draw the consequence direction.
+pub fn tree() -> String {
+    proof().value_view(&mut Tree).tree()
 }
 
 /// What proving GRH would have to start from.
@@ -165,38 +274,52 @@ pub struct ZeroFreeRegion {
     pub note: &'static str,
 }
 
-/// The gap: a positivity statement that pushes every zero onto the line.
-///
-/// A zero-free region, however wide, never closes the last strip. What closes it
-/// is a positivity argument — Li's numbers, a Weil functional, or whatever the
-/// source used. This crate does not reproduce it.
+/// The source's contribution: a square-root error term, sharp enough to pin zeros.
 #[derive(ProofView)]
-pub struct PositivityCriterion {
+pub struct StrongErrorTerm<Premise> {
     #[step]
-    pub region: ZeroFreeRegion,
+    pub formula: Premise,
     #[detail]
     pub status: &'static str,
     #[detail]
     pub note: &'static str,
 }
 
-/// The blanks on the proving side.
-pub const PROOF_BLANKS: [&str; 1] =
-    ["needs the source's positivity argument, which this crate does not reproduce"];
+/// The step from a sharp error term to every zero being pinned on the line.
+///
+/// This is the proof-side blank: the source supplies the error term, and this
+/// crate has not reproduced the argument that turns it into zero locations.
+#[derive(ProofView)]
+pub struct ZeroPinning<Premise> {
+    #[step]
+    pub error: Premise,
+    #[detail]
+    pub status: &'static str,
+    #[detail]
+    pub note: &'static str,
+}
 
-/// The proving direction: statement, classical ingredients, then the gap.
-pub const fn proving_grh() -> PositivityCriterion {
-    PositivityCriterion {
-        region: ZeroFreeRegion {
-            functional_equation: FunctionalEquation {
-                statement: Statement {
-                    text: "every nontrivial zero of every Dirichlet L-function has real part one half",
+/// The proving direction: statement, classical ingredients, source error, gap.
+pub const fn proving_grh() -> ZeroPinning<StrongErrorTerm<ExplicitFormula<ZeroFreeRegion>>> {
+    ZeroPinning {
+        error: StrongErrorTerm {
+            formula: ExplicitFormula {
+                premise: ZeroFreeRegion {
+                    functional_equation: FunctionalEquation {
+                        statement: Statement {
+                            text: "every nontrivial zero of every Dirichlet L-function has real part one half",
+                        },
+                        status: "cited",
+                        note: "analytic continuation and the functional equation are classical",
+                    },
+                    status: "cited",
+                    note: "a zero-free region short of the line is classical",
                 },
                 status: "cited",
-                note: "analytic continuation and the functional equation are classical",
+                note: "the same hinge, now as the tool the source sharpened",
             },
             status: "cited",
-            note: "a zero-free region short of the line is classical",
+            note: "the source's square-root error term",
         },
         status: "blank",
         note: PROOF_BLANKS[0],
@@ -208,130 +331,10 @@ pub fn obligations() -> String {
     proving_grh().value_view(&mut Tree).tree()
 }
 
-/// A sentence taken on trust, with the source that said it.
-#[derive(ProofView)]
-pub struct Assumed {
-    #[detail]
-    pub source: &'static str,
-    #[detail]
-    pub statement: &'static str,
-}
-
-/// The generalized Riemann hypothesis, as the root of this argument.
-#[derive(ProofView)]
-pub struct RiemannHypothesis {
-    #[step]
-    pub assumed: Assumed,
-}
-
-/// Every nontrivial zero of every Dirichlet L-function lies on the line.
-#[derive(ProofView)]
-pub struct ZerosOnTheLine {
-    #[step]
-    pub grh: RiemannHypothesis,
-    #[detail]
-    pub status: &'static str,
-    #[detail]
-    pub note: &'static str,
-}
-
-/// The zero-free region widens to the line.
-#[derive(ProofView)]
-pub struct WiderZeroFreeRegion {
-    #[step]
-    pub zeros: ZerosOnTheLine,
-    #[detail]
-    pub status: &'static str,
-    #[detail]
-    pub note: &'static str,
-}
-
-/// The explicit formula, which turns zeros into a statement about primes.
-#[derive(ProofView)]
-pub struct ExplicitFormula {
-    #[step]
-    pub region: WiderZeroFreeRegion,
-    #[detail]
-    pub status: &'static str,
-    #[detail]
-    pub note: &'static str,
-}
-
-/// The explicit formula gains a square-root error term.
-#[derive(ProofView)]
-pub struct SquareRootErrorTerm {
-    #[step]
-    pub formula: ExplicitFormula,
-    #[detail]
-    pub status: &'static str,
-    #[detail]
-    pub note: &'static str,
-}
-
-/// The least prime in an arithmetic progression is small.
-#[derive(ProofView)]
-pub struct LeastPrimeIsSmall {
-    #[step]
-    pub error: SquareRootErrorTerm,
-    #[detail]
-    pub status: &'static str,
-    #[detail]
-    pub note: &'static str,
-}
-
-/// The whole argument: one citation, three wired steps, two blanks.
-pub const fn proof() -> LeastPrimeIsSmall {
-    LeastPrimeIsSmall {
-        error: SquareRootErrorTerm {
-            formula: ExplicitFormula {
-                region: WiderZeroFreeRegion {
-                    zeros: ZerosOnTheLine {
-                        grh: RiemannHypothesis {
-                            assumed: Assumed {
-                                source: SOURCE,
-                                statement: "every nontrivial zero has real part one half",
-                            },
-                        },
-                        status: "cited",
-                        note: "GRH, restated",
-                    },
-                    status: "cited",
-                    note: "a zero-free region up to the line follows",
-                },
-                status: "blank",
-                note: BLANKS[0],
-            },
-            status: "cited",
-            note: "the error term becomes square-root sized, once the formula is in hand",
-        },
-        status: "blank",
-        note: BLANKS[1],
-    }
-}
-
-/// Draw the argument, blanks and all.
-///
-/// The value walk carries the notes; the type walk would show only shapes.
-pub fn tree() -> String {
-    proof().value_view(&mut Tree).tree()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use proofcarry::binary::number;
-
-    #[test]
-    fn the_proving_tree_ends_in_the_positivity_gap() {
-        let tree = obligations();
-        assert!(tree.contains("FunctionalEquation"));
-        assert!(tree.contains("ZeroFreeRegion"));
-        assert!(tree.contains("PositivityCriterion"));
-        assert_eq!(tree.matches("status = \"blank\"").count(), 1);
-        for blank in PROOF_BLANKS {
-            assert!(tree.contains(blank), "missing proof blank: {blank}");
-        }
-    }
 
     #[test]
     fn the_tree_names_its_source() {
@@ -365,6 +368,30 @@ mod tests {
         for blank in BLANKS {
             assert!(tree.contains(blank), "missing blank: {blank}");
         }
+    }
+
+    #[test]
+    fn the_proving_tree_ends_in_the_pinning_gap() {
+        let tree = obligations();
+        for step in [
+            "FunctionalEquation",
+            "ZeroFreeRegion",
+            "StrongErrorTerm",
+            "ExplicitFormula",
+            "ZeroPinning",
+        ] {
+            assert!(tree.contains(step), "missing {step}");
+        }
+        assert_eq!(tree.matches("status = \"blank\"").count(), 1);
+        for blank in PROOF_BLANKS {
+            assert!(tree.contains(blank), "missing proof blank: {blank}");
+        }
+    }
+
+    #[test]
+    fn the_explicit_formula_is_the_hinge() {
+        assert!(tree().contains("ExplicitFormula"));
+        assert!(obligations().contains("ExplicitFormula"));
     }
 
     #[test]

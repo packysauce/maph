@@ -137,9 +137,10 @@ already carries its bound as a type: log base two is the constructor count, so
 rather than asserted. The explicit formula's error term is typed the same way:
 squaring the square-root inequality leaves `x · (log x)⁴`, computed with `Times`
 and a fourth power of the bit length. A second tree runs the other way, from the
-statement down: analytic continuation and the functional equation, a zero-free
-region short of the line, and then the one gap that would close it — a positivity
-argument. The crate names that gap and does not pretend to fill it.
+statement down: analytic continuation, the functional equation, a zero-free region
+short of the line, then the source's sharpened square-root error term, and finally
+the step this crate does not reproduce — pinning every zero to the line. The two
+directions meet at the same `ExplicitFormula` type: one hinge, two premises.
 
 Receipts cannot use operators in their bodies, and that is a Rust boundary rather
 than a choice: calling a trait method from a `const fn` is `E0015`, "cannot call

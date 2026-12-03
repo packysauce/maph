@@ -79,9 +79,11 @@ the sum over primes, and the sum over zeros. Filling it is a future crate, not a
 claim about today.
 
 A second tree in the same crate runs from the statement down: analytic
-continuation, the functional equation, a zero-free region short of the line, and
-the positivity argument that closes the last strip. That argument is the gap; the
-crate cites the source for it and does not reproduce it.
+continuation, the functional equation, a zero-free region short of the line, the
+source's sharpened square-root error term, and then the step from a sharp error to
+pinned zeros. That last step is the gap; the crate cites the source for the error
+term and does not reproduce the argument that finishes it. The two directions meet
+at the same `ExplicitFormula` type, instantiated with different premises.
 
 ### Proofs with holes
 
