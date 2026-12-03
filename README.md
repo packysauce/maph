@@ -189,6 +189,7 @@ cargo test                            # the harness's own tests
 cargo run -p two_plus_two             # look at a proof
 cargo run -p and_symm
 cargo run -p number_patterns          # one universal claim, one instance check
+cargo run -p odd_square_mod_eight     # every odd square leaves one modulo eight
 ```
 
 The probes that produced `proofcarry::binary` live in `spikes/`. Each is its own

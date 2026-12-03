@@ -49,6 +49,44 @@ impl Even for Zero {}
 impl<N> Even for Twice<N> {}
 impl<N> Odd for TwicePlusOne<N> {}
 
+/// Numbers divisible by four: two zero bits at the bottom, or zero.
+pub trait DivisibleByFour {}
+
+/// Numbers divisible by eight: three zero bits at the bottom, or zero.
+///
+/// In the tower the low bits *are* the residue mod 2^k, so divisibility by a
+/// power of two is a shape check — no division and no gcd. `Even` is the k = 1
+/// case.
+pub trait DivisibleByEight {}
+
+impl DivisibleByFour for Zero {}
+impl<N> DivisibleByFour for Twice<Twice<N>> {}
+
+impl DivisibleByEight for Zero {}
+impl<N> DivisibleByEight for Twice<Twice<Twice<N>>> {}
+
+/// Ask the type system whether a number is divisible by four.
+pub fn assert_divisible_by_four<N: DivisibleByFour>() {}
+
+/// Ask the type system whether a number is divisible by eight.
+///
+/// ```
+/// use proofcarry::binary::{assert_divisible_by_eight, number};
+///
+/// assert_divisible_by_eight::<number!(0)>();
+/// assert_divisible_by_eight::<number!(8)>();
+/// assert_divisible_by_eight::<number!(80)>();
+/// ```
+///
+/// Twelve has only two zero bits at the bottom:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{assert_divisible_by_eight, number};
+///
+/// assert_divisible_by_eight::<number!(12)>();
+/// ```
+pub fn assert_divisible_by_eight<N: DivisibleByEight>() {}
+
 /// The next whole number: add one, carrying through trailing ones.
 pub trait Next {
     type Output;
@@ -125,34 +163,44 @@ impl<N> Times<Zero> for TwicePlusOne<N> {
 impl<N, M> Times<Twice<M>> for Twice<N>
 where
     N: Times<M>,
+    <N as Times<M>>::Output: PackTwice,
+    <<N as Times<M>>::Output as PackTwice>::Output: PackTwice,
 {
-    type Output = Twice<Twice<<N as Times<M>>::Output>>;
+    type Output = <<<N as Times<M>>::Output as PackTwice>::Output as PackTwice>::Output;
 }
 
 impl<N, M> Times<TwicePlusOne<M>> for Twice<N>
 where
     N: Times<M>,
-    Twice<<N as Times<M>>::Output>: Plus<N>,
+    <N as Times<M>>::Output: PackTwice,
+    <<N as Times<M>>::Output as PackTwice>::Output: Plus<N>,
+    <<<N as Times<M>>::Output as PackTwice>::Output as Plus<N>>::Output: PackTwice,
 {
-    type Output = Twice<<Twice<<N as Times<M>>::Output> as Plus<N>>::Output>;
+    type Output =
+        <<<<N as Times<M>>::Output as PackTwice>::Output as Plus<N>>::Output as PackTwice>::Output;
 }
 
 impl<N, M> Times<Twice<M>> for TwicePlusOne<N>
 where
     N: Times<M>,
-    Twice<<N as Times<M>>::Output>: Plus<M>,
+    <N as Times<M>>::Output: PackTwice,
+    <<N as Times<M>>::Output as PackTwice>::Output: Plus<M>,
+    <<<N as Times<M>>::Output as PackTwice>::Output as Plus<M>>::Output: PackTwice,
 {
-    type Output = Twice<<Twice<<N as Times<M>>::Output> as Plus<M>>::Output>;
+    type Output =
+        <<<<N as Times<M>>::Output as PackTwice>::Output as Plus<M>>::Output as PackTwice>::Output;
 }
 
 impl<N, M> Times<TwicePlusOne<M>> for TwicePlusOne<N>
 where
     N: Times<M>,
-    Twice<<N as Times<M>>::Output>: Plus<N>,
-    <Twice<<N as Times<M>>::Output> as Plus<N>>::Output: Plus<M>,
+    <N as Times<M>>::Output: PackTwice,
+    <<N as Times<M>>::Output as PackTwice>::Output: Plus<N>,
+    <<<N as Times<M>>::Output as PackTwice>::Output as Plus<N>>::Output: Plus<M>,
 {
-    type Output =
-        TwicePlusOne<<<Twice<<N as Times<M>>::Output> as Plus<N>>::Output as Plus<M>>::Output>;
+    type Output = TwicePlusOne<
+        <<<<N as Times<M>>::Output as PackTwice>::Output as Plus<N>>::Output as Plus<M>>::Output,
+    >;
 }
 
 /// A borrow arrived from the less significant bit.
@@ -759,6 +807,37 @@ mod tests {
         check::<number!(256), number!(255)>();
         check::<number!(65535), number!(32768)>();
         check::<number!(65535), number!(65535)>();
+    }
+
+    #[test]
+    fn multiplication_is_canonical() {
+        fn check<A, B>()
+        where
+            A: Shape + Times<B>,
+            B: Shape,
+            <A as Times<B>>::Output: Shape,
+        {
+            let a = count::<A>();
+            let b = count::<B>();
+            let got = count::<<A as Times<B>>::Output>();
+            assert_eq!(got, a * b);
+            let minimal = if got == 0 {
+                0
+            } else {
+                usize::BITS as usize - got.leading_zeros() as usize
+            };
+            assert_eq!(bits::<<A as Times<B>>::Output>(), minimal);
+        }
+
+        check::<number!(0), number!(0)>();
+        check::<number!(0), number!(5)>();
+        check::<number!(1), number!(1)>();
+        check::<number!(1), number!(7)>();
+        check::<number!(2), number!(3)>();
+        check::<number!(3), number!(3)>();
+        check::<number!(5), number!(7)>();
+        check::<number!(255), number!(255)>();
+        check::<number!(65535), number!(2)>();
     }
 
     #[test]

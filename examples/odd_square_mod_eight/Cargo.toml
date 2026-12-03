@@ -1,0 +1,8 @@
+[package]
+name = "odd_square_mod_eight"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+proofcarry = { path = "../../crates/proofcarry" }

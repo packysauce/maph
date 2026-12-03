@@ -36,6 +36,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "odd_square_mod_eight"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
 name = "one_two_three"
 version = "0.1.0"
 dependencies = [

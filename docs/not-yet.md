@@ -57,8 +57,13 @@ pair below 32, so `Gcd<N, Next<N>> = One` is a type equality and not a receipt.
 Tried: `Succ`-built unary numerals with a `CanAdd` trait. They worked, and were
 replaced by the binary tower because resolution cost grew with the number.
 
-Next idea: divisibility itself — "some `d` divides `n`" — which needs an
-existential the type system cannot write.
+**Carried for powers of two.** Divisibility by `2^k` is a shape: `DivisibleByEight`
+is three `Twice` constructors, so `odd_square_mod_eight` proves `8 | n² − 1` by
+computation plus a shape check.
+
+Next idea: divisibility in general — "some `d` divides `n`" — which needs either a
+quotient witness the caller supplies, or a gcd comparison (`gcd(d, n) = d`). Both
+are writable; neither is existential.
 
 ### Proofs with holes
 
