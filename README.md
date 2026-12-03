@@ -130,7 +130,9 @@ the locus as a predicate over points — `(3, 10)` checks, `(3, 9)` is refused.
 Degree is cheap in depth: `HighDegreeAt` computes `x^32 + x^31` with five
 squarings, because 32 is `100000` in binary. What grows is the value — `x = 4`
 overflows `usize` — and the term count, which Horner's rule trades for
-multiplications. Coprimality is a receipt: `gcd` computes the
+multiplications. The all-ones polynomial is cheaper still: `DensePolyAt` computes
+`1 + x + … + x^32` as `(x^33 − 1)/(x − 1)` — one power, one subtraction, one
+division — and checks the remainder is zero. Coprimality is a receipt: `gcd` computes the
 greatest shared divisor, and `SharedDivisor<{ … }>` is a type that only exists
 when it is one — 8 and 10 are refused by name as `SharedDivisor<2>`. Subtraction
 is a statement: `Minus` keeps results canonical (`2 − 2` is `Zero`, never

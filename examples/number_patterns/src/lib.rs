@@ -17,8 +17,8 @@
 #![forbid(unsafe_code)]
 
 use proofcarry::binary::{
-    Below, BitLength, Gcd, Minus, Next, Odd, Plus, Power, SameAs, Shape, Times, Twice,
-    TwicePlusOne, Zero, gcd, number,
+    Below, BitLength, DivMod, Gcd, Minus, Next, NonZero, Odd, Plus, Power, SameAs, Shape, Times,
+    Twice, TwicePlusOne, Zero, gcd, number,
 };
 use proofcarry::typed::{ProofView, Tree};
 
@@ -231,6 +231,74 @@ where
 {
 }
 
+/// All 33 coefficients of `1 + x + … + x^32`, as one quotient.
+///
+/// The all-ones polynomial is a geometric series: `(x^33 − 1) / (x − 1)`. That is
+/// one power, one subtraction, and one division — no chain of 32 terms. The
+/// remainder must be zero, so the identity is checked rather than assumed.
+pub trait DensePolyAt {
+    type Output;
+}
+
+impl<X> DensePolyAt for X
+where
+    X: Power<number!(33)>,
+    <X as Power<number!(33)>>::Output: Minus<number!(1)>,
+    X: Minus<number!(1)>,
+    <X as Minus<number!(1)>>::Output: NonZero,
+    <<X as Power<number!(33)>>::Output as Minus<number!(1)>>::Output:
+        DivMod<<X as Minus<number!(1)>>::Output>,
+    <<<X as Power<number!(33)>>::Output as Minus<number!(1)>>::Output as DivMod<
+        <X as Minus<number!(1)>>::Output,
+    >>::Remainder: SameAs<Zero>,
+{
+    type Output = <<<X as Power<number!(33)>>::Output as Minus<number!(1)>>::Output as DivMod<
+        <X as Minus<number!(1)>>::Output,
+    >>::Quotient;
+}
+
+/// `(X, Y)` lies on `y = 1 + x + … + x^32`.
+///
+/// ```
+/// use number_patterns::assert_on_dense_poly;
+/// use proofcarry::binary::number;
+///
+/// assert_on_dense_poly::<number!(2), number!(8589934591)>();
+/// ```
+///
+/// A different total is not on it, and `x = 1` has no divisor:
+///
+/// ```compile_fail
+/// use number_patterns::assert_on_dense_poly;
+/// use proofcarry::binary::number;
+///
+/// assert_on_dense_poly::<number!(2), number!(8589934590)>();
+/// ```
+///
+/// `x = 1` makes the divisor zero, so that point has no quotient:
+///
+/// ```compile_fail
+/// use number_patterns::assert_on_dense_poly;
+/// use proofcarry::binary::number;
+///
+/// assert_on_dense_poly::<number!(1), number!(1)>();
+/// ```
+pub trait OnDensePoly {}
+
+impl<X, Y> OnDensePoly for (X, Y)
+where
+    X: DensePolyAt,
+    <X as DensePolyAt>::Output: SameAs<Y>,
+{
+}
+
+/// Ask whether a point lies on `y = 1 + x + … + x^32`.
+pub fn assert_on_dense_poly<X, Y>()
+where
+    (X, Y): OnDensePoly,
+{
+}
+
 /// `Gcd<N, Next<N>>` is one, for every number you name.
 ///
 /// `Gcd` runs Stein's algorithm — halve the even ones, and for two odds keep the
@@ -355,6 +423,20 @@ mod tests {
             fits_under_next_power::<number!(65535)>(),
             "below the next power of two"
         );
+    }
+
+    #[test]
+    fn the_dense_polynomial_is_one_quotient() {
+        fn at<X>() -> usize
+        where
+            X: DensePolyAt,
+            <X as DensePolyAt>::Output: Shape,
+        {
+            <<X as DensePolyAt>::Output as Shape>::COUNT
+        }
+
+        assert_eq!(at::<number!(2)>(), 8_589_934_591);
+        assert_eq!(at::<number!(3)>(), 2_779_530_283_277_761);
     }
 
     #[test]
