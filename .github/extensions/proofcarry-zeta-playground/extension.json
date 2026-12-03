@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "proofcarry-zeta-playground",
+      "displayName": "Riemann's Revenge",
+      "description": "A playground for the zeta function: domain coloring, a curtain, a landscape, and an endless horizon.",
+      "actions": [
+        {
+          "name": "refresh",
+          "description": "Re-reads the four views from the workspace and reports which are available."
+        },
+        {
+          "name": "select_view",
+          "description": "Selects which view the playground shows.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "enum": ["plane", "curtain", "landscape", "horizon"]
+              }
+            },
+            "required": ["view"]
+          }
+        }
+      ]
+    }
+  ]
+}
