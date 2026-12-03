@@ -71,6 +71,10 @@ pub struct SquareRootErrorTerm {
 
 - 🧷 The compiler still checks the *wiring*: every step consumes the previous type.
 - 🕳️ The blank is a typed TODO with a position in the argument, not an absence.
+- 🍃 Every leaf is one of three: **checked** (the tower proves it), **cited**
+  (someone else did, with the source named), or **blank** (named, not yet known).
+- ⚠️ Wiring is not entailment. `Node<Premise>` records that a premise was handed
+  over; it does not check the conclusion follows. Say so in the docs.
 - 🎯 Fill one and the compiler tells you what it unlocked.
 - 🎨 `examples/generalized_riemann_hypothesis` is the worked example: a cited root,
   two wired steps, two blanks.
