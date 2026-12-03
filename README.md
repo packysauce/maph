@@ -217,6 +217,14 @@ level set rendered as light, which is a signed distance field that was never
 given a sign. Open `blender/riemann.blend`, `Shift+`` for Fly Navigation, WASD
 through the zeros.
 
+The fog attenuates through a `Falloff` node group with three knobs -- `Radius`,
+`Camera Rate`, `Mix`. Radius and the `Falloff` Empty place a sphere of
+attention; `Camera Rate` decays with view distance; `Mix` crossfades the two.
+A small floor under the emission keeps a haze in the gaps, so the ribbon reads
+as a lit structure rather than a hole. Emission in a Blender volume is
+independent of density: density only scatters and absorbs, which is why
+dropping it to zero makes a frame *brighter*.
+
 EEVEE dithers its volumes; 128 samples gets it settled, and Cycles resolves it
 properly if a still matters more than a frame rate.
 

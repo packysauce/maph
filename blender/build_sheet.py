@@ -265,7 +265,51 @@ def build(img):
         pass
 
 
-def add_volume(scene, img):
+def falloff_group(scene):
+    """The pluggable shape: an Empty drives a sphere, the camera drives a
+    distance term, and one Mix slider crossfades between them."""
+    ng = bpy.data.node_groups.new("Falloff", "ShaderNodeTree")
+
+    def sock(name, default, lo, hi):
+        s = ng.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
+        s.default_value = default
+        s.min_value = lo
+        s.max_value = hi
+    sock("Radius", 45.0, 1.0, 400.0)
+    sock("Camera Rate", 0.012, 0.0, 0.5)
+    sock("Mix", 0.4, 0.0, 1.0)
+    ng.interface.new_socket("Factor", in_out="OUTPUT", socket_type="NodeSocketFloat")
+
+    gin = ng.nodes.new("NodeGroupInput")
+    gout = ng.nodes.new("NodeGroupOutput")
+    empty = bpy.data.objects.new("Falloff", None)
+    empty.empty_display_type = "SPHERE"
+    empty.empty_display_size = 6.0
+    scene.collection.objects.link(empty)
+    empty.location = (0.0, 0.0, 1.8)
+
+    tc = ng.nodes.new("ShaderNodeTexCoord")
+    tc.object = empty
+    vlen = ng.nodes.new("ShaderNodeVectorMath")
+    vlen.operation = "LENGTH"
+    ng.links.new(tc.outputs["Object"], vlen.inputs[0])
+    sphere = math_node(ng, "EXPONENT",
+                       math_node(ng, "DIVIDE", vlen.outputs["Value"],
+                                 math_node(ng, "MULTIPLY", gin.outputs["Radius"], -1.0)))
+    camd = ng.nodes.new("ShaderNodeCameraData")
+    cam = math_node(ng, "EXPONENT",
+                    math_node(ng, "MULTIPLY", camd.outputs["View Distance"],
+                              math_node(ng, "MULTIPLY", gin.outputs["Camera Rate"], -1.0)))
+    mix = ng.nodes.new("ShaderNodeMix")
+    mix.data_type = "FLOAT"
+    ng.links.new(gin.outputs["Mix"], mix.inputs["Factor"])
+    ng.links.new(sphere, mix.inputs[2])
+    ng.links.new(cam, mix.inputs[3])
+    ng.links.new(mix.outputs[0], gout.inputs[0])
+    return ng
+
+
+def add_volume(scene, img, fgroup):
     """A slab of glowing fog shaped by the field.
 
     Density falls off with the distance from the height surface, so the
@@ -326,7 +370,7 @@ def main():
     rgb, height = bake()
     img = write_exr(rgb, height)
     build(img)
-    add_volume(bpy.context.scene, img)
+    add_volume(bpy.context.scene, img, falloff_group(bpy.context.scene))
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     print("@@SAVED@@", BLEND)
     bpy.context.scene.render.filepath = os.path.join(HERE, "preview.png")
