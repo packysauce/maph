@@ -5,6 +5,7 @@ cargo run -p proofcarry -- all        # Lean writes the sheet, then build and br
 cargo run -p proofcarry -- check      # transcribe, build the examples, break them
 cargo run -p proofcarry -- breakit    # just the broken variants
 cargo run -p proofcarry -- ledger     # what receipts stand on vs. what you accept
+cargo run -p proofcarry -- lean       # the tree, written back out as Lean (needs lake)
 cargo test                            # the harness's own tests
 
 cargo run -p two_plus_two             # look at a proof
@@ -54,7 +55,20 @@ the written form (`lean/ProofCarry/Emit.lean`), and the sheet that comes out
 ```sh
 cargo run -p proofcarry -- write   # needs lake; regenerates the sheet
 cargo run -p proofcarry -- check   # needs nothing but Rust; reads the sheet
+cargo run -p proofcarry -- lean    # needs lake; writes the tree back out as Lean
 ```
+
+## The return trip
+
+`write` reads Lean into Rust. `lean` writes it back, which the written form allows
+because it is already Lean-shaped: `refl`, a lemma by name, a maker applied to its
+parts, a field taken out of a value. `lean::ToLean` is the trait; `Nat`, `Shape`,
+`Param`, `Proof` and `Claim` implement it.
+
+The output goes to `lean/sources/Generated.lean`, and lake is asked to take it. Lean
+accepting the file is the round trip closing — the same tree, checked in Rust, in a
+syntax a kernel reads. A claim that cannot be rendered is **refused by name**:
+a hole has no term, and `sorry` would compile without meaning it.
 
 `check` is the pipeline. `write` is the verification step that keeps the fixture
 honest, and the only thing in the repo that wants a Lean toolchain installed.

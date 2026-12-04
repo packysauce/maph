@@ -42,9 +42,7 @@ use crate::ratio::{Ratio, SameRatio};
 /// ```
 pub struct Complex<const RN: usize, const RD: usize, const IN: usize, const ID: usize>;
 
-impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize>
-    Complex<RN, RD, IN, ID>
-{
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> Complex<RN, RD, IN, ID> {
     /// The point, provided both parts are in lowest terms.
     pub const fn new() -> Self {
         // building the parts is what checks them
@@ -108,13 +106,13 @@ pub struct Reflected<
 >;
 
 impl<
-        const AN: usize,
-        const AD: usize,
-        const BN: usize,
-        const BD: usize,
-        const IN: usize,
-        const ID: usize,
-    > Reflected<AN, AD, BN, BD, IN, ID>
+    const AN: usize,
+    const AD: usize,
+    const BN: usize,
+    const BD: usize,
+    const IN: usize,
+    const ID: usize,
+> Reflected<AN, AD, BN, BD, IN, ID>
 {
     /// Hand over the reflection, or refuse.
     pub const fn witness() -> Self {
@@ -127,23 +125,23 @@ impl<
 }
 
 impl<
-        const AN: usize,
-        const AD: usize,
-        const BN: usize,
-        const BD: usize,
-        const IN: usize,
-        const ID: usize,
-    > Copy for Reflected<AN, AD, BN, BD, IN, ID>
+    const AN: usize,
+    const AD: usize,
+    const BN: usize,
+    const BD: usize,
+    const IN: usize,
+    const ID: usize,
+> Copy for Reflected<AN, AD, BN, BD, IN, ID>
 {
 }
 impl<
-        const AN: usize,
-        const AD: usize,
-        const BN: usize,
-        const BD: usize,
-        const IN: usize,
-        const ID: usize,
-    > Clone for Reflected<AN, AD, BN, BD, IN, ID>
+    const AN: usize,
+    const AD: usize,
+    const BN: usize,
+    const BD: usize,
+    const IN: usize,
+    const ID: usize,
+> Clone for Reflected<AN, AD, BN, BD, IN, ID>
 {
     fn clone(&self) -> Self {
         *self

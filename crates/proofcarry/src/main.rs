@@ -13,6 +13,7 @@ use std::process::Command;
 
 use proofcarry::breakit;
 use proofcarry::fuzz;
+use proofcarry::lean::sheet_to_lean;
 use proofcarry::sheet::Sheet;
 use proofcarry::transcribe::{self, Route};
 
@@ -37,9 +38,10 @@ fn main() {
         "fuzz" => fuzz_phase(),
         "check" => check(),
         "ledger" => ledger_only(),
+        "lean" => lean(),
         "all" => write().and_then(|()| check()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, all"
         )),
     };
 
@@ -109,6 +111,39 @@ fn write() -> Result<(), String> {
     for claim in &sheet.claims {
         println!("  {:<24} {}", claim.name, claim.statement);
     }
+    Ok(())
+}
+
+/// The written form, back out as Lean.
+///
+/// The one direction that leaves the crate: the tree is printed in the syntax it
+/// came from, and lake is asked whether it takes. Anything the sheet cannot render is
+/// refused by name instead of being printed as `sorry`.
+fn lean() -> Result<(), String> {
+    let sheet = Sheet::load(SHEET).map_err(|e| e.to_string())?;
+    let (text, refused) = sheet_to_lean(&sheet);
+
+    let path = format!("{LEAN_DIR}/sources/Generated.lean");
+    std::fs::write(&path, text).map_err(|e| format!("writing {path}: {e}"))?;
+    println!("wrote {path}");
+
+    for reason in &refused {
+        println!("  refused {reason}");
+    }
+
+    let status = Command::new("lake")
+        .args(["build", "Generated"])
+        .current_dir(LEAN_DIR)
+        .status()
+        .map_err(|e| format!("running lake: {e}"))?;
+    if !status.success() {
+        return Err("Lean refused the generated file".into());
+    }
+    println!(
+        "lean: {} claim(s) written, {} refused, and lake accepted the file",
+        sheet.claims.len() - refused.len(),
+        refused.len()
+    );
     Ok(())
 }
 

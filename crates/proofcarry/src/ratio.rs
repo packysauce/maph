@@ -137,9 +137,7 @@ pub type Half = Ratio<1, 2>;
 /// ```
 pub struct SameRatio<const AN: usize, const AD: usize, const BN: usize, const BD: usize>;
 
-impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize>
-    SameRatio<AN, AD, BN, BD>
-{
+impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> SameRatio<AN, AD, BN, BD> {
     /// Hand over the equality, or refuse.
     pub const fn witness() -> Self {
         assert!(

@@ -114,14 +114,14 @@ pub struct BracketClearsHorn<
 >;
 
 impl<
-        const K: usize,
-        const XN: usize,
-        const XD: usize,
-        const LN: usize,
-        const LD: usize,
-        const HN: usize,
-        const HD: usize,
-    > BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
+    const K: usize,
+    const XN: usize,
+    const XD: usize,
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+> BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
 {
     /// Hand over the bracket, or refuse.
     pub const fn witness() -> Self {
@@ -143,25 +143,25 @@ impl<
 }
 
 impl<
-        const K: usize,
-        const XN: usize,
-        const XD: usize,
-        const LN: usize,
-        const LD: usize,
-        const HN: usize,
-        const HD: usize,
-    > Copy for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
+    const K: usize,
+    const XN: usize,
+    const XD: usize,
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+> Copy for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
 {
 }
 impl<
-        const K: usize,
-        const XN: usize,
-        const XD: usize,
-        const LN: usize,
-        const LD: usize,
-        const HN: usize,
-        const HD: usize,
-    > Clone for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
+    const K: usize,
+    const XN: usize,
+    const XD: usize,
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+> Clone for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
 {
     fn clone(&self) -> Self {
         *self
@@ -169,25 +169,25 @@ impl<
 }
 
 impl<
-        const K: usize,
-        const XN: usize,
-        const XD: usize,
-        const LN: usize,
-        const LD: usize,
-        const HN: usize,
-        const HD: usize,
-    > crate::claims::sealed::Sealed for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
+    const K: usize,
+    const XN: usize,
+    const XD: usize,
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+> crate::claims::sealed::Sealed for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
 {
 }
 impl<
-        const K: usize,
-        const XN: usize,
-        const XD: usize,
-        const LN: usize,
-        const LD: usize,
-        const HN: usize,
-        const HD: usize,
-    > Claim for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
+    const K: usize,
+    const XN: usize,
+    const XD: usize,
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+> Claim for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
 {
 }
 
@@ -225,7 +225,10 @@ impl<const LO: usize, const HI: usize> SignChange<LO, HI> {
     /// this crate — the crate checks everything that follows from it, starting
     /// with the fact that the two whole numbers really are adjacent.
     pub const fn cited() -> Self {
-        assert!(HI == LO + 1, "a sign change brackets adjacent whole numbers");
+        assert!(
+            HI == LO + 1,
+            "a sign change brackets adjacent whole numbers"
+        );
         Self
     }
 
@@ -268,5 +271,4 @@ impl<const LO: usize, const HI: usize> Claim for SignChange<LO, HI> {}
 ///
 /// The count is what makes the list a *certificate*: without it, a list of
 /// sign changes proves only that those zeros are clear, not that they are all.
-pub const CERTIFICATE_PARTS: [&str; 3] =
-    ["the signs", "the horn arithmetic", "the count"];
+pub const CERTIFICATE_PARTS: [&str; 3] = ["the signs", "the horn arithmetic", "the count"];

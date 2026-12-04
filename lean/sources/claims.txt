@@ -1,0 +1,12 @@
+# Which claims get a receipt, and by which route.
+#
+#   name : route, route
+#
+# Routes: `typing` (structure), `numbers` (arithmetic), `bounded N` (every case
+# below N). A claim with no line here is refused, not skipped.
+
+two_plus_two  : numbers
+one_two_three : numbers
+and_symm      : typing
+transposes    : bounded 16
+four_plus_four : numbers      # the proof is a hole, so this is refused on purpose

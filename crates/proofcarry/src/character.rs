@@ -608,7 +608,10 @@ impl<const A: usize, const B: usize> Clone for MultiplicativeOnCircle<A, B> {
     }
 }
 
-impl<const A: usize, const B: usize> crate::claims::sealed::Sealed for MultiplicativeOnCircle<A, B> {}
+impl<const A: usize, const B: usize> crate::claims::sealed::Sealed
+    for MultiplicativeOnCircle<A, B>
+{
+}
 impl<const A: usize, const B: usize> Claim for MultiplicativeOnCircle<A, B> {}
 
 /// Every character mod four, at one argument — the family, written down.

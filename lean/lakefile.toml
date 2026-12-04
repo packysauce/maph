@@ -10,3 +10,8 @@ roots = ["ProofCarry"]
 name = "Starter"
 srcDir = "sources"
 roots = ["Starter"]
+
+[[lean_lib]]
+name = "Generated"
+srcDir = "sources"
+roots = ["Generated"]

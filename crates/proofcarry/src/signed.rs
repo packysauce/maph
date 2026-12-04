@@ -43,7 +43,10 @@ impl<const NEGATIVE: bool, const N: usize, const D: usize> Directed<NEGATIVE, N,
     pub const fn new() -> Self {
         assert!(D != 0, "a fraction needs a denominator");
         assert!(gcd(N, D) == 1, "the magnitude must be in lowest terms");
-        assert!(!(NEGATIVE && N == 0), "there is one zero, and it is not negative");
+        assert!(
+            !(NEGATIVE && N == 0),
+            "there is one zero, and it is not negative"
+        );
         Self
     }
 
@@ -64,7 +67,11 @@ impl<const NEGATIVE: bool, const N: usize, const D: usize> Directed<NEGATIVE, N,
 
     /// The same number, pointing the other way.
     pub const fn negated(&self) -> (bool, usize, usize) {
-        if N == 0 { (false, 0, 1) } else { (!NEGATIVE, N, D) }
+        if N == 0 {
+            (false, 0, 1)
+        } else {
+            (!NEGATIVE, N, D)
+        }
     }
 }
 
@@ -87,10 +94,7 @@ impl<const NEGATIVE: bool, const N: usize, const D: usize> Clone for Directed<NE
 /// // -2 + 1 = -1
 /// assert_eq!(add((true, 2, 1), (false, 1, 1)), (true, 1, 1));
 /// ```
-pub const fn add(
-    a: (bool, usize, usize),
-    b: (bool, usize, usize),
-) -> (bool, usize, usize) {
+pub const fn add(a: (bool, usize, usize), b: (bool, usize, usize)) -> (bool, usize, usize) {
     let left = a.1 * b.2;
     let right = b.1 * a.2;
     let denominator = a.2 * b.2;
@@ -112,16 +116,17 @@ pub const fn add(
 /// // (-1/2) * (-1/2) = 1/4
 /// assert_eq!(multiply((true, 1, 2), (true, 1, 2)), (false, 1, 4));
 /// ```
-pub const fn multiply(
-    a: (bool, usize, usize),
-    b: (bool, usize, usize),
-) -> (bool, usize, usize) {
+pub const fn multiply(a: (bool, usize, usize), b: (bool, usize, usize)) -> (bool, usize, usize) {
     canonical(a.0 != b.0, a.1 * b.1, a.2 * b.2)
 }
 
 /// Put a triple into the one canonical shape: lowest terms, and a zero that is
 /// not negative.
-pub const fn canonical(negative: bool, numerator: usize, denominator: usize) -> (bool, usize, usize) {
+pub const fn canonical(
+    negative: bool,
+    numerator: usize,
+    denominator: usize,
+) -> (bool, usize, usize) {
     assert!(denominator != 0, "a fraction needs a denominator");
     let divisor = gcd(numerator, denominator);
     if numerator == 0 {

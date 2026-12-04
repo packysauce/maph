@@ -67,8 +67,7 @@ use proofcarry::typed::{ProofView, Tree};
 /// is the square-root case, which is the shape this argument already compares
 /// against by squaring — see `proofcarry::ratio::RootBound`, where the margin is
 /// checked to be one half and nothing is ever evaluated.
-pub const MARGIN_TO_BOUND: &str =
-    "margin 1/2 -> exponent 1/2 -> compare squares, no roots needed";
+pub const MARGIN_TO_BOUND: &str = "margin 1/2 -> exponent 1/2 -> compare squares, no roots needed";
 
 /// The citation this argument stands on.
 pub const SOURCE: &str = "Alpoge & Claude (2026)";

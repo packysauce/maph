@@ -59,7 +59,10 @@ fn the_trivial_zeros_are_half_turns() {
 fn pi_is_rules_not_a_number() {
     assert_eq!(Pi::NAME, "pi");
     assert_eq!(Pi::RULES.len(), 3);
-    assert!(Pi::RULES[2].says.contains("whole number"), "the sine rule is about integers");
+    assert!(
+        Pi::RULES[2].says.contains("whole number"),
+        "the sine rule is about integers"
+    );
 }
 
 #[test]
@@ -68,7 +71,11 @@ fn every_rule_says_where_it_comes_from() {
     // thing this project is not allowed to have
     for rule in Pi::RULES {
         assert!(!rule.says.is_empty(), "a rule with no statement");
-        assert!(!rule.status.is_empty(), "a rule with no provenance: {}", rule.says);
+        assert!(
+            !rule.status.is_empty(),
+            "a rule with no provenance: {}",
+            rule.says
+        );
     }
 }
 
@@ -112,9 +119,18 @@ fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
     assert_eq!(GammaAtWhole::<0>::value(), 1);
 
     // the recurrence really climbs: Gamma(n+1) = n Gamma(n)
-    assert_eq!(GammaAtWhole::<1>::from_recurrence(), 1 * GammaAtWhole::<0>::from_recurrence());
-    assert_eq!(GammaAtWhole::<6>::from_recurrence(), 6 * GammaAtWhole::<5>::from_recurrence());
-    assert_eq!(GammaAtWhole::<9>::from_recurrence(), 9 * GammaAtWhole::<8>::from_recurrence());
+    assert_eq!(
+        GammaAtWhole::<1>::from_recurrence(),
+        1 * GammaAtWhole::<0>::from_recurrence()
+    );
+    assert_eq!(
+        GammaAtWhole::<6>::from_recurrence(),
+        6 * GammaAtWhole::<5>::from_recurrence()
+    );
+    assert_eq!(
+        GammaAtWhole::<9>::from_recurrence(),
+        9 * GammaAtWhole::<8>::from_recurrence()
+    );
 
     // the half-integer rule is where pi enters, and it is cited
     assert!(GammaAtHalf::rule().says.contains("square root of pi"));

@@ -45,7 +45,10 @@ fn hugging_the_pole_needs_a_gentler_horn() {
     let refused = std::panic::catch_unwind(|| {
         BracketClearsHorn::<70, 999, 1000, 1413, 100, 1414, 100>::witness()
     });
-    assert!(refused.is_err(), "the builder refuses what the arithmetic refuses");
+    assert!(
+        refused.is_err(),
+        "the builder refuses what the arithmetic refuses"
+    );
 }
 
 #[test]
@@ -83,7 +86,10 @@ fn non_adjacent_whole_numbers_are_refused() {
 fn the_certificate_is_three_parts() {
     use proofcarry::interval::CERTIFICATE_PARTS;
     assert_eq!(CERTIFICATE_PARTS.len(), 3);
-    assert!(CERTIFICATE_PARTS[2].contains("count"), "the count is what makes it a certificate");
+    assert!(
+        CERTIFICATE_PARTS[2].contains("count"),
+        "the count is what makes it a certificate"
+    );
 }
 
 #[test]
