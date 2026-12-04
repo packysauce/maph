@@ -16,7 +16,6 @@
 //! here is checked, not assumed — multiplicativity becomes a fact about
 //! coprimality, and the character's total becomes a count.
 
-use crate::binary::{self, Find};
 use crate::claims::Claim;
 use crate::ratio::gcd;
 
@@ -158,3 +157,94 @@ impl<const Q: usize, const PHI: usize> Clone for SumsToTotient<Q, PHI> {
 
 impl<const Q: usize, const PHI: usize> crate::claims::sealed::Sealed for SumsToTotient<Q, PHI> {}
 impl<const Q: usize, const PHI: usize> Claim for SumsToTotient<Q, PHI> {}
+
+/// The character mod four: `1` on `1`, `-1` on `3`, `0` on the evens.
+///
+/// The smallest non-principal character, and the reason the sign had to exist: its
+/// values are `1, 0, -1, 0`, and `-1 = e^(i pi)` in the roots of unity.
+///
+/// ```
+/// use proofcarry::character::ModFour;
+///
+/// let chi = ModFour::new();
+/// assert_eq!(chi.value(1), (false, 1, 1));   // +1
+/// assert_eq!(chi.value(3), (true, 1, 1));    // -1
+/// assert_eq!(chi.value(2), (false, 0, 1));   //  0
+/// ```
+pub struct ModFour;
+
+impl ModFour {
+    /// The character.
+    pub const fn new() -> Self {
+        Self
+    }
+
+    /// The value at `a`, as `(negative, numerator, denominator)`.
+    pub const fn value(&self, a: usize) -> (bool, usize, usize) {
+        match a % 4 {
+            1 => (false, 1, 1),
+            3 => (true, 1, 1),
+            _ => (false, 0, 1),
+        }
+    }
+}
+
+impl Copy for ModFour {}
+impl Clone for ModFour {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+/// The claim that the character mod four is multiplicative at a given pair.
+///
+/// Checked by integer arithmetic on the residues: `chi(ab) = chi(a) chi(b)`, with
+/// the values carried as directed fractions so the sign survives.
+///
+/// ```
+/// use proofcarry::character::ModFourMultiplicative;
+///
+/// // 3 and 3 are both -1, and 9 is 1 mod 4
+/// let ok = ModFourMultiplicative::<3, 3>::witness();
+/// # let _ = ok;
+/// ```
+///
+/// # A claim that can never refuse
+///
+/// Multiplicativity holds for *every* pair, so this witness is a **verification**,
+/// not a gate: there is no input that makes it panic. That is worth saying out
+/// loud, because the rest of the crate's claims do refuse, and a reader should be
+/// able to tell which kind they are holding.
+///
+/// ```text
+/// a gate       refuses something real     e.g. Principal<0>, TrivialZero<0>
+/// a check      can only ever succeed      this one
+/// ```
+///
+/// Where a claim has no failing case, its value is the arithmetic it runs, not the
+/// refusal it saves.
+pub struct ModFourMultiplicative<const A: usize, const B: usize>;
+
+impl<const A: usize, const B: usize> ModFourMultiplicative<A, B> {
+    /// Hand over the pair, or refuse.
+    pub const fn witness() -> Self {
+        let chi = ModFour::new();
+        let left = chi.value(A * B);
+        let right = crate::signed::multiply(chi.value(A), chi.value(B));
+        assert!(
+            left.0 == right.0 && left.1 == right.1 && left.2 == right.2,
+            "the character is not multiplicative here"
+        );
+        Self
+    }
+}
+
+impl<const A: usize, const B: usize> Copy for ModFourMultiplicative<A, B> {}
+impl<const A: usize, const B: usize> Clone for ModFourMultiplicative<A, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const A: usize, const B: usize> crate::claims::sealed::Sealed for ModFourMultiplicative<A, B> {}
+impl<const A: usize, const B: usize> Claim for ModFourMultiplicative<A, B> {}

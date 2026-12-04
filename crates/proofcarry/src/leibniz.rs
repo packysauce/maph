@@ -1,0 +1,138 @@
+//! The one place a character, a sign, and `pi` meet.
+//!
+//! The character mod four fed a reciprocal gives the alternating odd series:
+//!
+//! ```text
+//! chi(1)/1 + chi(2)/2 + chi(3)/3 + chi(4)/4 + ...  =  1 - 1/3 + 1/5 - 1/7 + ...
+//! ```
+//!
+//! and that sum is `pi/4` (Madhava, 1400s; Leibniz, 1674). Three things the crate
+//! already had now touch: [`crate::character::ModFour`] chooses the signs,
+//! [`crate::signed::Directed`] carries them, and [`crate::symbol::Pi`] names the
+//! limit. This module proves the part that integer arithmetic can prove — the
+//! pairs shrink — and cites the part it cannot.
+
+use crate::character::ModFour;
+use crate::ratio::gcd;
+use crate::symbol::Rule;
+
+/// The `k`-th positive pair of the series, `1/(2k+1) - 1/(2k+3)`.
+///
+/// Every pair is positive, because the odd denominators are increasing.
+///
+/// ```
+/// use proofcarry::leibniz::pair;
+///
+/// // 1 - 1/3 = 2/3
+/// assert_eq!(pair(0), (2, 3));
+/// // 1/3 - 1/5 = 2/15
+/// assert_eq!(pair(1), (2, 15));
+/// ```
+pub const fn pair(k: usize) -> (usize, usize) {
+    let low = 2 * k + 1;
+    let high = 2 * k + 3;
+    let numerator = 2;
+    let denominator = low * high;
+    let divisor = gcd(numerator, denominator);
+    (numerator / divisor, denominator / divisor)
+}
+
+/// The sum of the first `n` terms, as a directed value.
+///
+/// Term `n` is `chi(n)/n`, so the count is over `n` and not over the nonzero terms:
+/// the even ones contribute nothing and leave the sum where it was.
+///
+/// ```
+/// use proofcarry::leibniz::partial_sum;
+///
+/// assert_eq!(partial_sum(1), (false, 1, 1));     // 1
+/// assert_eq!(partial_sum(2), (false, 1, 1));     // + 0
+/// assert_eq!(partial_sum(3), (false, 2, 3));     // - 1/3
+/// assert_eq!(partial_sum(5), (false, 13, 15));   // + 1/5
+/// ```
+pub const fn partial_sum(terms: usize) -> (bool, usize, usize) {
+    let chi = ModFour::new();
+    let mut negative = false;
+    let mut numerator = 0usize;
+    let mut denominator = 1usize;
+    let mut n = 1usize;
+    while n <= terms {
+        let (chi_negative, chi_numerator, chi_denominator) = chi.value(n);
+        if chi_numerator != 0 {
+            let added = crate::signed::multiply(
+                (chi_negative, chi_numerator, chi_denominator),
+                (false, 1, n),
+            );
+            (negative, numerator, denominator) =
+                crate::signed::add((negative, numerator, denominator), added);
+        }
+        n += 1;
+    }
+    (negative, numerator, denominator)
+}
+
+/// The claim that pair `K` is positive and smaller than pair `K - 1`.
+///
+/// This is the whole reason the series converges: the pairs shrink towards zero,
+/// so the partial sums interleave around a limit and squeeze it. Everything here is
+/// integer arithmetic — no analysis, no floats.
+///
+/// ```
+/// use proofcarry::leibniz::ShrinkingPair;
+///
+/// // 2/3 is bigger than 2/15
+/// let _ = ShrinkingPair::<1>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::leibniz::ShrinkingPair;
+/// // there is no pair zero to shrink from
+/// const FIRST: ShrinkingPair<0> = ShrinkingPair::<0>::witness();
+/// ```
+pub struct ShrinkingPair<const K: usize>;
+
+impl<const K: usize> ShrinkingPair<K> {
+    /// Hand over the index, or refuse.
+    pub const fn witness() -> Self {
+        assert!(K >= 1, "shrinking needs a previous pair to shrink from");
+        let (small_numerator, small_denominator) = pair(K);
+        let (large_numerator, large_denominator) = pair(K - 1);
+        assert!(small_numerator != 0, "a pair must have size");
+        assert!(
+            small_numerator * large_denominator < large_numerator * small_denominator,
+            "the pairs are not shrinking"
+        );
+        Self
+    }
+}
+
+impl<const K: usize> Copy for ShrinkingPair<K> {}
+impl<const K: usize> Clone for ShrinkingPair<K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const K: usize> crate::claims::sealed::Sealed for ShrinkingPair<K> {}
+impl<const K: usize> crate::claims::Claim for ShrinkingPair<K> {}
+
+/// What the shrinking buys, and what it does not.
+///
+/// The pairs shrinking proves a limit exists. It does not tell you the limit, and
+/// nothing in the tower can: identifying it as `pi/4` is a fact about a series, and
+/// series belong to analysis. It enters here the only way analysis ever enters —
+/// as a named rule with a source.
+pub const LIMIT: Rule = Rule {
+    says: "the alternating odd series sums to pi/4",
+    status: "Madhava of Sangamagrama (c. 1400); Leibniz (1674)",
+};
+
+/// The sum, named: `L(1, chi_4) = pi/4`.
+pub struct LeibnizAtOne;
+
+impl LeibnizAtOne {
+    /// The rule that stands behind the name.
+    pub const fn rule() -> Rule {
+        LIMIT
+    }
+}

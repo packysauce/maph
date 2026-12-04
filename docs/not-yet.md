@@ -277,9 +277,25 @@ and two of its facts are *checked* rather than assumed:
 - the total over a residue system, which is Euler's totient, counted by a `const fn`
 
 Every other character needs a sign: the character mod 4 takes the values
-`1, 0, -1, 0`. `-1` is `e^(i pi)`, and the *angle* is available while the **sign**
-is not, because the tower has no signed integers.
+`1, 0, -1, 0`. That sign now exists, as `signed::Directed<NEG, N, D>`, and it is a
+**wrapper**, not a change to the tower: `Minus` still refuses to underflow, because
+a refusal is information, and a directed number is a different object that says so
+in its name. Nothing about counting got weaker to make room.
 
-So the gap to "say GRH properly" is one type wide: a sign, or equivalently a
-signed `Ratio`. Everything else — the roots of unity, the orthogonality, the
-totient — is already here.
+With the sign in hand, `character::ModFour` gives `1, 0, -1, 0` and
+`leibniz::{pair, partial_sum, ShrinkingPair}` proves the pairs shrink — so the
+alternating odd series squeezes to a single point. That point is `pi/4` by
+citation, which is where series identifications live, since the arithmetic here
+says only that the limit is *somewhere inside*.
+
+What is still missing before GRH can be *stated* as a type:
+
+- `chi` as a map to `RootOfUnity<N, k>` rather than to small integers, so a general
+  `q` works and not just 4;
+- `L(s, chi)` — a sum over `n` carrying a `log n` turn, which needs the symbol in an
+  exponent and not only as an angle;
+- the sign of `L`'s value, which is a statement about a limit and so is cited no
+  matter how much of the arithmetic around it is checked.
+
+So the gap is no longer "one type wide". It is one *identification* wide: the
+arithmetic around the limit is checkable, and only the limit itself is named.

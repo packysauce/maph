@@ -33,6 +33,7 @@ pub mod character;
 pub mod claims;
 pub mod complex;
 pub mod interval;
+pub mod leibniz;
 pub mod order;
 pub mod ratio;
 
@@ -52,6 +53,7 @@ pub mod proof;
 pub mod render;
 #[cfg(feature = "std")]
 pub mod sheet;
+pub mod signed;
 pub mod symbol;
 #[cfg(feature = "std")]
 pub mod transcribe;

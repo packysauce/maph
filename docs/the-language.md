@@ -24,6 +24,10 @@ on). Everything else in the repo is vocabulary for those three.
 | "this prime's factor repeats every 2pi/log p" | `EulerTurn<p>` | the compiler, with the turn as a symbol |
 | "this character is multiplicative here" | `Multiplicative<q, a, b>` | the compiler, by `gcd` |
 | "the character's total is this" | `SumsToTotient<q, phi>` | the compiler, by counting |
+| "-1 is a number you can hold" | `Directed<true, 1, 1>` — the sign wraps the tower | the compiler, in a `const fn` body |
+| "chi of 3 is minus one" | `ModFour` — values `1, 0, -1, 0` | the compiler, by residue |
+| "these pairs shrink towards zero" | `ShrinkingPair<k>` — `1/(2k+1) - 1/(2k+3)` | the compiler, cross-multiplied |
+| "the sum comes to pi/4" | `LeibnizAtOne` — the part arithmetic proves, plus one citation | the compiler for the squeeze, Madhava for the value |
 | "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
 | "every number below N" | `ForAll<N, F, P>` with one proof per index | the compiler, if the tuple can be filled |
 | "for every n, there is a prime between n and 2n" | `ForAll` + `Witnessed` + a `const fn` search | the compiler, per index |

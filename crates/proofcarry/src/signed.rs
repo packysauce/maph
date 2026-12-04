@@ -1,0 +1,134 @@
+//! Numbers with a direction.
+//!
+//! The tower counts upwards and refuses to go below zero: `Minus` is a subtraction
+//! that will not underflow. That is right for counting and wrong for the plane,
+//! where a character takes the value `-1` and a zero sits at `-2`.
+//!
+//! # The design call
+//!
+//! The sign is a **wrapper**, not a change to the tower. `Minus` keeps refusing to
+//! underflow, because a refusal is information; a directed number is a different
+//! object, and it says so in its name. Nothing about counting gets weaker.
+//!
+//! The canonical form is one flag, one magnitude, one denominator, with exactly
+//! one zero: `+0/1`. A negative zero is refused, because two names for one number
+//! is how comparisons start lying.
+
+use crate::ratio::gcd;
+
+/// A fraction with a direction: `-N/D` when the flag is set, `+N/D` otherwise.
+///
+/// ```
+/// use proofcarry::signed::Directed;
+///
+/// // -2, which the tower cannot say on its own
+/// let minus_two = Directed::<true, 2, 1>::new();
+/// assert!(minus_two.is_negative());
+/// assert_eq!(minus_two.magnitude(), (2, 1));
+///
+/// // and +1/2, the ordinary kind
+/// let half = Directed::<false, 1, 2>::new();
+/// assert!(!half.is_negative());
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::signed::Directed;
+/// // there is exactly one zero, and it is not negative
+/// const NEG_ZERO: Directed<true, 0, 1> = Directed::<true, 0, 1>::new();
+/// ```
+pub struct Directed<const NEGATIVE: bool, const N: usize, const D: usize>;
+
+impl<const NEGATIVE: bool, const N: usize, const D: usize> Directed<NEGATIVE, N, D> {
+    /// The number, provided it is in canonical form.
+    pub const fn new() -> Self {
+        assert!(D != 0, "a fraction needs a denominator");
+        assert!(gcd(N, D) == 1, "the magnitude must be in lowest terms");
+        assert!(!(NEGATIVE && N == 0), "there is one zero, and it is not negative");
+        Self
+    }
+
+    /// Is it below zero?
+    pub const fn is_negative(&self) -> bool {
+        NEGATIVE
+    }
+
+    /// Is it zero?
+    pub const fn is_zero(&self) -> bool {
+        N == 0
+    }
+
+    /// The size, without the direction.
+    pub const fn magnitude(&self) -> (usize, usize) {
+        (N, D)
+    }
+
+    /// The same number, pointing the other way.
+    pub const fn negated(&self) -> (bool, usize, usize) {
+        if N == 0 { (false, 0, 1) } else { (!NEGATIVE, N, D) }
+    }
+}
+
+impl<const NEGATIVE: bool, const N: usize, const D: usize> Copy for Directed<NEGATIVE, N, D> {}
+impl<const NEGATIVE: bool, const N: usize, const D: usize> Clone for Directed<NEGATIVE, N, D> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+/// Add two directed fractions, as triples `(negative, numerator, denominator)`.
+///
+/// ```
+/// use proofcarry::signed::add;
+///
+/// // -2 + 3 = 1
+/// assert_eq!(add((true, 2, 1), (false, 3, 1)).0, false);
+/// assert_eq!(add((true, 2, 1), (false, 3, 1)).1, 1);
+///
+/// // -2 + 1 = -1
+/// assert_eq!(add((true, 2, 1), (false, 1, 1)), (true, 1, 1));
+/// ```
+pub const fn add(
+    a: (bool, usize, usize),
+    b: (bool, usize, usize),
+) -> (bool, usize, usize) {
+    let left = a.1 * b.2;
+    let right = b.1 * a.2;
+    let denominator = a.2 * b.2;
+    let (negative, numerator) = if a.0 == b.0 {
+        (a.0, left + right)
+    } else if left >= right {
+        (a.0, left - right)
+    } else {
+        (b.0, right - left)
+    };
+    canonical(negative, numerator, denominator)
+}
+
+/// Multiply two directed fractions.
+///
+/// ```
+/// use proofcarry::signed::multiply;
+///
+/// // (-1/2) * (-1/2) = 1/4
+/// assert_eq!(multiply((true, 1, 2), (true, 1, 2)), (false, 1, 4));
+/// ```
+pub const fn multiply(
+    a: (bool, usize, usize),
+    b: (bool, usize, usize),
+) -> (bool, usize, usize) {
+    canonical(a.0 != b.0, a.1 * b.1, a.2 * b.2)
+}
+
+/// Put a triple into the one canonical shape: lowest terms, and a zero that is
+/// not negative.
+pub const fn canonical(negative: bool, numerator: usize, denominator: usize) -> (bool, usize, usize) {
+    assert!(denominator != 0, "a fraction needs a denominator");
+    let divisor = gcd(numerator, denominator);
+    if numerator == 0 {
+        (false, 0, 1)
+    } else if divisor == 0 {
+        (negative, numerator, denominator)
+    } else {
+        (negative, numerator / divisor, denominator / divisor)
+    }
+}
