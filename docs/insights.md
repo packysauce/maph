@@ -800,3 +800,13 @@ them added a feature.
     without a compiler and some of it by people who are dead, and what this repository adds is shapes,
     refusals and a ledger of its own mistakes. Humility here is not a formality; it is arithmetic.
 
+55. **The beano has a literature, and its name for the idea is "interval propagation".** Bracket rather
+    than compute, push the bracket through the expression, and refuse when it gets too wide -- that is
+    Gappa and Flocq (Boldo, Melquiond, de Dinechin) for floating-point programs, VCFloat2 (Appel and
+    Kellison) for C, and Johansson's arbitrary-precision work for zeta, L-functions and Gamma, where the
+    unit of cost is the bit.
+
+    Two things this changes: it makes the trick a technique rather than a quirk, and it shows the two
+    functions we are missing to be one -- `Bracket::div` and `Bracket::intersect`. Everything else the
+    interval machinery needs is already there, including the width law that makes composition sound.
+
