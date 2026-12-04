@@ -58,3 +58,67 @@ rungs, in levels (one level is a doubling), from one level up to any height you 
 ```
 
 The bounds themselves are analytic and cited. What is checked is that the ladder is a ladder.
+
+## 📐 does a slope along the line say anything?
+
+A statement about **positions** on the line is a tautology: a point on the line is on the line.
+A statement about **rates** is not, because a rate integrates into a position. Three places where
+the slopes do real work.
+
+### 1. the phase's slope *is* the zero density
+
+With `zeta(1/2 + it) = R(t) e^{i theta(t)}`,
+
+```text
+  (log R)'  =  Im( zeta'/zeta )        the modulus' slope
+  theta'    =  Re( zeta'/zeta )        the phase's slope
+  N(T)      =  theta(T)/pi + 1 + S(T)  so   N'(T) = theta'(T)/pi + S'(T)
+```
+
+`theta'(t)` is explicit -- about `(1/2) log(t / 2 pi)` -- so the slope of the phase is an average
+anyone can write down plus `S'`, the fluctuation. A statement about the slope is a statement about
+the *local density of zeros*. Not a tautology: the subject.
+
+### 2. the modulus' slope is how zeros get kept out
+
+`Re(zeta'/zeta) = (log |zeta|)'`. Along a line, integrating that slope gives `log |zeta|` back, so
+a bound on the slope is a bound on how much the logarithm can move -- and a zero makes it dive to
+`-infinity`. That is exactly the shape of the classical zero-free region: the `3-4-1` inequality
+bounds real parts of `log L`, i.e. **slopes**, at `sigma` slightly above one. The whole method is
+a gradient method. What is missing is doing it at `sigma = 1/2`, where no zero-free region is
+known to exist.
+
+### 3. the slope *at* a zero is the cone's steepness
+
+`|zeta'(rho)|` is the slope of the cone at the point (see
+[what-a-zero-looke-like](what-a-zero-looks-like.md)). A uniform lower bound on it along the line
+would give, at once, that zeros are **simple** and that they do not crowd: two zeros at distance
+`delta` force the slope between them to be at least `something / delta`. So "control the gradient"
+is not a reformulation of the count, it is a stronger statement with consequences the count does
+not have.
+
+### 4. and why a slope bound is worth more than a value bound
+
+```text
+  a speed bound A over a span T      value <= A * T
+  a value bound V                    speed <= 2 V, and no better
+```
+
+A quantity held inside `[-V, V]` can still jump from edge to edge, so the best a value bound buys
+is `2V` -- while a speed bound buys `A * T`, which for a long span is far tighter. The sharp form
+is Cauchy-Schwarz:
+
+```text
+  S(T)^2  <=  T * integral of S'^2
+```
+
+so a **mean square** of the slope gives a pointwise bound on the wobble. That is how the typical
+size `sqrt(log log T)` arises: the mean square of `zeta'/zeta` on the line is what is actually
+estimated, and the gap between that and a pointwise bound at the worst height is where the
+hypothesis sits.
+
+[`gradient::SpeedLimitsTheValue`](../crates/proofcarry/src/gradient.rs),
+[`gradient::ValueLimitsTheSpeed`](../crates/proofcarry/src/gradient.rs) and
+[`gradient::MeanSquareBoundsTheValue`](../crates/proofcarry/src/gradient.rs) hold the three
+inequalities, exactly, in integers.
+

@@ -490,3 +490,17 @@ them added a feature.
     The rule: when a framing, a question, or a correction came from the user, the module doc says so
     in the first paragraph and the ledger says so in the habit itself. Not politeness -- provenance.
 
+30. **A statement about positions on the line is a tautology; a statement about rates is not.**
+    "The zeros are on `Re s = 1/2`" has no content once you are on the line. But
+    `Re(zeta'/zeta)` along a line is `(log |zeta|)'`, and its integral is the logarithm back --
+    which is precisely the classical zero-free region: the 3-4-1 inequality bounds **real parts of
+    logs**, i.e. slopes, just above `sigma = 1`. The method was always a gradient method. The open
+    problem is running it at `sigma = 1/2`, not finding a gradient to use.
+
+    And the asymmetry is what makes the question worth asking: a speed bound over a span bounds the
+    value (`value <= speed * span`), while a value bound buys only twice the value in speed,
+    because a bounded quantity can still jump from edge to edge. Cauchy-Schwarz sharpens it to
+    `value^2 <= span * mean square of the slope`, which is exactly how the typical size
+    `sqrt(log log T)` appears: the mean square is what is estimated, and the worst height is what is
+    not.
+

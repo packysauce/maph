@@ -77,6 +77,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "a zero is a cone with a wreath round it" | `circulation::AZeroIsACone<order>` | the compiler, in turns |
 | "zeros up to a height are average plus wobble" | `circulation::CountSplitsIntoMirrorAndWobble<average, wobble>` | the compiler |
 | "the wobble is smaller if the hypothesis holds" | `error::WobbleLadder<levels>` | the compiler, in levels |
+| "a slope bound is stronger than a position bound" | `gradient::SpeedLimitsTheValue<span, speed>` | the compiler, in integers |
+| "a value bound only buys twice the value" | `gradient::ValueLimitsTheSpeed<value>` | the compiler |
+| "a mean square of the slope bounds the value" | `gradient::MeanSquareBoundsTheValue<steps>` | the compiler, by Cauchy-Schwarz |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
