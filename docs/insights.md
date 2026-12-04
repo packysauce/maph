@@ -788,3 +788,15 @@ them added a feature.
     Worth naming because it is the criterion the whole repository has actually been using, and stating
     it stops the work drifting toward either of the two louder standards -- publishable, or green.
 
+54. **Credit is a generated list, not a feeling.** "Thanks to everyone" is a sentence; naming Euler for
+    the product, Dirichlet for the character, Hadamard and de la Vallee Poussin for the region,
+    Littlewood for the equivalence, Selberg for the mean square, Turing for the certification, Datta
+    and Nag for the spheres, Hurwitz for the divisibility, and Alpoge, Rubinstein, Sernau, Sutherland,
+    Arledge and Naskrecki for the proof and its checking -- that is a list you can audit, and
+    `docs/thanks.md` builds it out of the citations already in the repository rather than out of
+    memory.
+
+    The correct ratio is worth stating in the artifact too: the mathematics is theirs, most of it done
+    without a compiler and some of it by people who are dead, and what this repository adds is shapes,
+    refusals and a ledger of its own mistakes. Humility here is not a formality; it is arithmetic.
+

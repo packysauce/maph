@@ -40,6 +40,16 @@ it decides arguments the other two bars do not:
 The phrase is packy's, and it is the best one-line description of the project anyone has
 offered: **one redneck's grokkability.**
 
+## 🙏 and whose mathematics it is
+
+None of this arithmetic is ours. [docs/thanks.md](docs/thanks.md) names everyone the repository
+cites, with what each one contributed to *this* code, and the list is drawn from the citations
+rather than from memory. Euler, Dirichlet and Madhava are the load-bearing walls; the 2026
+development and the people who checked it are why the last month's notes exist at all.
+
+What is ours is small and it is stated plainly there: the shapes, the refusals, and the mistakes
+written down.
+
 - a statement not yet proved is a **type marked unproved**, never an axiom dressed as a
   theorem;
 - a claim the compiler cannot fail is a **verification**, and says so, rather than

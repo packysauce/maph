@@ -1,0 +1,65 @@
+# 🙏 who this actually stands on
+
+Every name below appears somewhere in this repository's own citations. Nothing here was remembered
+at the end from a bibliography; the list came out of the docs, and each line says what that person
+contributed to *this* repository, not what they contributed to mathematics — the second thing is
+ungraspably larger.
+
+## 📐 the arithmetic it borrows outright
+
+| name | what we took | where |
+|---|---|---|
+| **Euclid** (via Euler's method) | refuting "the largest prime" by building a bigger one | `progression`, `coins` |
+| **Euler** | the product over primes; the case `q = 4` of Dirichlet before Dirichlet | `progression::EulerProductLog`, `symbol` |
+| **Dirichlet** | primes in an arithmetic progression, 1837, and the character that makes it work | `argument`, `character` |
+| **Madhava**, **Leibniz** | `1 - 1/3 + 1/5 - ... = pi/4` — the alternating odd series | `leibniz`, `progression::SeriesValue` |
+| **Hadamard**, **de la Vallée Poussin** | the zero-free region, and the cosine identity that produces it | `region`, `foundation` |
+| **Backlund** | `S(t) = O(log t)` — the wobble's unconditional size | `error::WobbleLadder` |
+| **Littlewood** | `S(t) = O(log t / log log t)` is *equivalent* to the hypothesis | `error`, `circulation` |
+| **Selberg** | the mean square `(T/2 pi^2) log log T` — why the typical size is a square root | `error`, `gradient` |
+| **Turing** | counting zeros by the continuous argument, and certifying the count | `circulation` |
+| **Schoenfeld**, **von Koch**, **Vinogradov**, **Korobov** | the explicit and best-known error terms for `psi(x) - x` | `error`, `error-terms` |
+| **Trudgian** (twice), **Brent-Platt-Trudgian**, **Platt**, **Simonič**, **Leong**, **Amberger** | explicit bounds on `S(t)`, on sums over zeros, and on `zeta'/zeta` | `literature`, `error-terms` |
+| **Delves**, **Lyness** (and **Li**, **Ioakimidis**, **Anastasselou**) | the argument principle as a root-finder | `circulation`, `literature` |
+| **Nye**, **Berry** (via the literature) | the honest statement of the vortex picture | `literature` |
+| **Gauss** | the lemniscate sine, the arithmetic–geometric mean, the constant `w` | `lemniscate` |
+| **Hurwitz** | complex multiplication forcing divisibility by inert primes | `lemniscate::InertPrimesDivideTheDerivatives` |
+| **Chowla**, **Selberg** | the period formula that ties a Gamma value to an `L`-value | `alpoge-claude`, `error-terms` |
+| **Kronecker** | the quadratic character of a real field | `quadratic` |
+| **Fano** | the multiplication table of the octonions | `octonion` |
+| **Hamilton**, **Cayley** | the quaternions and the octonions, and the two laws they cost | `quaternion`, `octonion` |
+| **Datta**, **Nag** | zeros of real-coefficient quaternionic functions are spheres, and only for real targets | `quaternion`, `octonion`, `literature` |
+| **Gentili**, **Stoppato**, **Struppa**, **Ghiloni**, **Perotti** | slice regularity, and the zero sets it produces | `literature` |
+| **Voight** | what a zeta of a quaternion algebra actually is | `literature` |
+| **Webb**, **Nye**, **Kaplansky**, **Westbury** | the shape of a normed division algebra | `octonion::NormedDivisionAlgebra` |
+
+## 🔬 the 2026 proof, and everyone who checked it
+
+| name | what they did |
+|---|---|
+| **Levent Alpöge** | announced the formal proof of RH and GRH for Dirichlet `L`-functions on 20 November 2026 |
+| **Michael Rubinstein** | the outline and the study guides this repository's account is read off, and independent kernel checks |
+| **Luke Sernau** | the shortened development, about 76,000 code lines against 17 million |
+| **Andrew Sutherland** | independent verification of the original and both shorter editions |
+| **Elliot Arledge**, **Bartosz Naskręcki** | an independent rebuild with receipts, and a status dashboard |
+| **Brian Conrey**, **Dan Goldston** | checking the earlier 41.6% → 67.2% result |
+
+## 🚩 and what this repository is, next to all that
+
+Small. The contribution here is not mathematics and was never going to be. It is:
+
+- **shapes** — the same claim written as a type that a compiler can refuse, so that the step is
+  checkable rather than quoted;
+- **a refusal inventory** — seventy-five programs that must not build, because a claim that cannot
+  fail is decoration;
+- **a ledger of mistakes**, including two from a single afternoon, so the errors are part of the
+  artifact instead of a gap in it.
+
+Nothing above would exist to be shaped without the people in those tables, most of whom worked
+without a compiler to help them and several of whom are dead. The humility is not a formality: it is
+the correct ratio.
+
+---
+
+*If a name is missing, it is a bug in this file rather than a judgement about the person. The list is
+generated from the citations, so adding a citation should mean adding a line here.*
