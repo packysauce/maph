@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (8, 19),
+        (8, 21),
         "the state counts drifted from the document"
     );
 }

@@ -15,8 +15,33 @@ pub struct EulerProduct;
 pub struct AbelSummation;
 
 /// `functional equation`.
-#[math(tool(name = "functional equation", have = "part", needs = "limits"))]
+///
+/// It needs two things it never declared: the **archimedean factor** `Gamma((s+a)/2)` that completes the series, and
+/// the **root number** `tau/sqrt(q)` that multiplies the reflected side. Both were in the crate — `symbol::Gamma`
+/// with its three rules, and `gauss`'s `tau^2 = chi(-1) q` — and the table said the equation waited on `limits`
+/// alone, which is the analytic half and not the whole of it.
+#[math(tool(
+    name = "functional equation",
+    have = "part",
+    needs = "limits;archimedean factor;root number"
+))]
 pub struct FunctionalEquation;
+
+/// `archimedean factor`.
+///
+/// `Gamma((s+a)/2)` is a **symbol with rules** in [`crate::symbol`]: the recurrence, the factorial at whole points,
+/// and `Gamma(1/2) = sqrt(pi)`, which is where Gamma meets pi. `GammaAtWhole` checks the recurrence against two
+/// factorial algorithms. So the factor's arithmetic is whole; what is not is the continuous argument.
+#[math(tool(name = "archimedean factor", have = "part", needs = ""))]
+pub struct ArchimedeanFactor;
+
+/// `root number`.
+///
+/// The constant `tau(chi)/sqrt(q)` that multiplies the reflected side of the functional equation. Its **arithmetic**
+/// is done: `|tau|^2 = q` and `tau^2 = chi(-1) q`, both claims in [`crate::gauss`]. What is not is `tau` for a
+/// character the crate has no table for -- the field `Q(zeta_q)` has to exist first.
+#[math(tool(name = "root number", have = "part", needs = "kronecker and gauss"))]
+pub struct RootNumber;
 
 /// `divisors`.
 #[math(tool(name = "divisors", have = "part", needs = ""))]

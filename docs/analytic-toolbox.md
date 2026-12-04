@@ -1,9 +1,12 @@
 # 🧰 the analytic toolbox: what we have, and what is missing
 
-An inventory, not a verdict. It started as twenty-one tools and is now **thirty-four**, in two rounds. The
-first three extra arrived by writing down the *rate* of each error term; the next ten arrived by asking
-whether the **2026 argument's own steps** were on the table, and they were not. **Five are whole, eleven are
-partial, eighteen are not started.**
+An inventory, not a verdict. It started as twenty-one tools; the first three extra arrived by writing down the
+*rate* of each error term, the next ten by asking whether the **2026 argument's own steps** were on the table, and
+the last five by asking what a node actually *waits on* — `second moment`, `linear algebra`, and the three the
+functional equation needed all along (`archimedean factor`, `root number`) which it had never declared.
+
+The counts are **not written here any more.** They were a sentence that went stale every time a tool moved; they are
+in the generated [`docs/report.html`](report.html), which fails the build when it drifts.
 
 The statuses are not prose any more: they are the `have` column of
 [`toolbox::TOOLS`](../crates/proofcarry/src/toolbox.rs), and the advice at the bottom is **computed** from
