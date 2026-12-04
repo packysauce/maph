@@ -321,3 +321,22 @@ Two limits found while building it, both now written down where they bite:
 - The two classes' reciprocal sums are slow: each is about half of `log log x`, and the
   lagging class only passes one at `x = 10^6`. That is exactly why the theorem needs a
   theorem — a sweep that stopped at `10^5` would suggest class one is short.
+
+## 5️⃣ what a zero-free region needs beyond the square
+
+`region` now makes zero-free regions: the trigonometric identity is held as
+coefficients, the height's logarithm is a bit length, and the margin is checked
+against the height so a wrong one is refused. `margin_at` generates the widest margin
+the argument reaches at a given height instead of asking anyone to guess it.
+
+The seam is the step from a square to a statement about `zeta`. That
+`3 + 4 cos + cos 2 = 2(1 + cos)^2 >= 0` is arithmetic and is checked. That this forces
+`|zeta(sigma)^3 zeta(sigma + it)^4 zeta(sigma + 2it)| >= 1` needs the Euler product
+taken as a limit, and the limit is analysis. So `ZeroFree::premise()` names it rather
+than proving it, and the honest reading is: the region's *shape* is checked, its
+*existence* is cited.
+
+That also explains the one refusal worth staring at. `ZeroFree<1, 2, h>` is refused at
+every height, because a margin of a half is not what this argument reaches — a half
+forever is GRH. A constructor that accepted it would be quietly claiming the
+hypothesis.

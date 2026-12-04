@@ -1722,6 +1722,28 @@ mod tests {
 /// assert_eq!(factorial(1), 1);
 /// assert_eq!(factorial(5), 120);
 /// ```
+/// How many bits it takes to write `n`: the floor of `log2(n) + 1`, for positive `n`.
+///
+/// The crate's stand-in for a logarithm when a bound only needs the *shape* of one.
+/// `log` is a symbol with rules and no value; a bit length is an integer and has both.
+///
+/// ```
+/// use proofcarry::binary::bit_length;
+///
+/// assert_eq!(bit_length(1), 1);
+/// assert_eq!(bit_length(2), 2);
+/// assert_eq!(bit_length(1_000_000), 20);
+/// ```
+pub const fn bit_length(n: usize) -> usize {
+    let mut bits = 0;
+    let mut value = n;
+    while value > 0 {
+        bits += 1;
+        value >>= 1;
+    }
+    bits
+}
+
 pub const fn factorial(n: usize) -> usize {
     let mut product = 1usize;
     let mut k = n;

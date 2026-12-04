@@ -37,6 +37,7 @@ pub mod leibniz;
 pub mod order;
 pub mod progression;
 pub mod ratio;
+pub mod region;
 
 // The party modes: files, strings, and the binary. Nothing here is trusted to
 // decide whether a claim holds, so nothing here has to be small.
