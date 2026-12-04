@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (5, 14),
+        (5, 15),
         "the state counts drifted from the document"
     );
 }
@@ -111,17 +111,18 @@ fn every_missing_tool_is_either_startable_or_waiting() {
         );
     }
     // and the frontier is the unstarted ones with nothing unmet
-    assert_eq!(frontier_size(), 4);
+    assert_eq!(frontier_size(), 3);
 }
 
 #[test]
 fn the_leverage_moved_off_the_euler_product_when_it_was_built() {
     // it is on the map now, so it brings nothing further by being finished again
     assert_eq!(reachable_after(1), 0);
-    // and the biggest remaining edge is poisson, which is the root of the automorphic chain
-    assert_eq!(reachable_after(18), 3);
-    // a root still brings only itself
-    assert_eq!(reachable_after(10), 1);
+    // and limits now carries the most: it was a root with no outgoing edge at all
+    // poisson alone unlocks only itself, because theta modularity also needs limits
+    assert_eq!(reachable_after(18), 1);
+    // and limits, which was a root with no outgoing edge at all, now brings the functional equation
+    assert_eq!(reachable_after(10), 2);
 }
 
 #[test]
@@ -204,7 +205,7 @@ fn the_join_is_a_node_with_two_prerequisites() {
     ));
     // the explicit formula waits on exactly those two
     let join = TheTwoErrorTermsAreJoinedOnlyByANode::tool(24);
-    assert_eq!(join.needs, &[22, 23]);
+    assert_eq!(join.needs, &[22, 23, 10]);
     assert!(!proofcarry::toolbox::is_built(join));
     // and one side alone is not enough to reach it: each brings only itself
     assert_eq!(proofcarry::toolbox::reachable_after(22), 1);

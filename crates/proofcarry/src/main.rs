@@ -878,12 +878,16 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
             Have::Refused => {}
             Have::None => {}
         }
+        // a half-built tool can still be blocked, and saying only "part" hides that -- which is how the
+        // missing edges out of `limits` went unnoticed for a whole session
         let state = if is_built(tool) {
             "built"
         } else if is_refused(tool) {
             "REFUSED"
+        } else if is_partial(tool) && is_blocked(tool) {
+            "part, blocked"
         } else if is_partial(tool) {
-            "part"
+            "part, ready"
         } else if on_the_frontier(tool) {
             "FRONTIER"
         } else {

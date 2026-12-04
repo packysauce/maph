@@ -180,6 +180,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the main term cancels without being evaluated" | `bound::TheUnknownCancels` | the compiler, every coefficient pair |
 | "uniform in q means q is absent" | `bound::UniformityIsAbsence` | the compiler, dependent against uniform |
 | "the period, the h and the conductor are one law" | `bound::ThreeImpossibilitiesOneLaw` | the compiler, one call three symbols |
+| "a nested family of brackets intersects" | `limit::ANestedFamilyIntersects` | the compiler, width exactly 1/k |
+| "the limit is unique without a real number" | `limit::TheLimitIsUnique` | the compiler, the tail beats every 1/k |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

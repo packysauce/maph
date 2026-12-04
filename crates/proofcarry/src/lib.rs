@@ -91,6 +91,7 @@ pub mod handoff;
 pub mod interval;
 pub mod leibniz;
 pub mod lemniscate;
+pub mod limit;
 pub mod log2;
 pub mod monomial;
 pub mod octonion;

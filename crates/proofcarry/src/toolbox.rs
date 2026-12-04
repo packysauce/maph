@@ -408,7 +408,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 3,
         name: "functional equation",
         have: Have::Part,
-        needs: &[],
+        needs: &[10],
     },
     Tool {
         number: 4,
@@ -444,12 +444,12 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 9,
         name: "littlewood",
         have: Have::None,
-        needs: &[6, 7, 8],
+        needs: &[6, 7, 8, 10],
     },
     Tool {
         number: 10,
         name: "limits",
-        have: Have::None,
+        have: Have::Part,
         needs: &[],
     },
     Tool {
@@ -480,7 +480,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 15,
         name: "N(T)",
         have: Have::Part,
-        needs: &[6],
+        needs: &[6, 8],
     },
     Tool {
         number: 16,
@@ -504,7 +504,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 19,
         name: "theta modularity",
         have: Have::None,
-        needs: &[18],
+        needs: &[18, 10],
     },
     Tool {
         number: 20,
@@ -537,7 +537,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 24,
         name: "explicit formula",
         have: Have::None,
-        needs: &[22, 23],
+        needs: &[22, 23, 10],
     },
     // The 2026 argument's own steps, which the twenty-one never listed. These are the moves the paper
     // contributes -- the classical inventory has the *inputs* (Landau, zero density, theta lifts, Hecke)
@@ -672,15 +672,19 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
                 || matches!((root, log), (Rate::Log, Rate::Root)),
             "the two error terms have the same rate"
         );
-        // and one node takes both, and takes nothing else
+        // and one node takes both of them, plus the limit the sum over zeros needs
         let join = Self::tool(24);
         assert!(
-            join.needs.len() == 2,
-            "the explicit formula does not take both inputs"
+            join.needs.len() == 3,
+            "the explicit formula does not take both errors and a limit"
         );
         assert!(
             join.needs[0] == 22 && join.needs[1] == 23,
             "the explicit formula waits on something other than the two error terms"
+        );
+        assert!(
+            join.needs[2] == 10,
+            "the explicit formula does not wait on limits, which an infinite sum is"
         );
         assert!(
             !is_built(join),
@@ -893,8 +897,8 @@ pub const fn reachable_after(finish: usize) -> usize {
 /// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, reachable_after};
 ///
 /// let _ = TheFrontierIsWhatHasNothingMissing::witness();
-/// // the euler product is built now, so the biggest remaining edge is poisson
-/// assert!(reachable_after(18) >= 3);
+/// // poisson alone no longer unlocks theta modularity: that also needs limits
+/// assert_eq!(reachable_after(18), 1);
 /// ```
 pub struct TheFrontierIsWhatHasNothingMissing;
 
@@ -1282,10 +1286,14 @@ impl TheAnswerDependsOnTheGoal {
             Some(12) => {}
             _ => panic!("landau's bottleneck stopped being the L-function"),
         }
-        // theta lifts: the same question about a different goal is a different answer
+        // theta lifts: a different goal, and now a **tie** -- poisson and limits each carry half
+        assert!(
+            load_of(20, 18) == DEMAND / 2 && load_of(20, 10) == DEMAND / 2,
+            "the theta lifts stopped splitting their demand between poisson and limits"
+        );
         match heaviest_startable(20) {
-            Some(18) => {}
-            _ => panic!("the theta lifts' bottleneck stopped being poisson summation"),
+            Some(18) | Some(10) => {}
+            _ => panic!("the theta lifts' bottleneck is neither poisson nor limits"),
         }
         // and the two loads are on different tubes, so this is not one answer twice
         assert!(

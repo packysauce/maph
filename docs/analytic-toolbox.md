@@ -250,7 +250,41 @@ let ratio = Bound::times(Frac::new(5,1), h)
 `ratio_cancelling` **refuses** two different unknowns -- because then the ratio genuinely depends on their
 ratio, which is the question being asked.
 
-So nodes 13 and 33 are **part-built** and node 10 is the last one that is still genuinely refused a shape.
+So nodes 13 and 33 are **part-built**. And node 10, `limits`, is the fourth: it was the crate's oldest
+refusal -- *"the reals are complete"* and nothing else since `foundation` -- and it is a bracket problem.
+
+### 📐 limits, and the missing edges it revealed
+
+[`limit`](../crates/proofcarry/src/limit.rs) carries a limit as a **nested family of brackets that
+shrinks**: no real number appears, `epsilon` is `1/k` for a whole `k`, and the limit is what survives the
+intersection. `Nest::<8>::around_one()` is `[1 - 1/(2k), 1 + 1/(2k)]`, which is nested, is non-empty, has
+width exactly `1/k`, and contains one -- which is the whole of "this converges to one" without naming a real.
+
+Building it exposed the real problem, which was in the **table**:
+
+```text
+  10  limits          have: missing      needs: nothing      NOTHING NEEDS IT
+```
+
+A foundation with no outgoing edge. Every analytic tool rests on limits -- an analytic continuation is a
+limit, the explicit formula's sum over zeros is a limit, an integral is a limit -- and the table had it as a
+leaf, so its advice recommended branches and never foundations. The edges were missing:
+
+```text
+  3  functional equation   now needs 10
+  9  littlewood            now needs 10
+ 24  explicit formula      now needs 10
+ 19  theta modularity      now needs 10
+ 15  N(T)                  now needs 8    (zeros are counted BY the argument principle)
+```
+
+**The advice moved.** Poisson used to be the top recommendation at three; it is now one, because theta
+modularity also needs limits and Poisson alone was never going to unlock it. `limits` took the lead.
+
+And the display was hiding this: a half-built tool showed as `part` whether or not its own prerequisites were
+met. It now says `part, blocked` or `part, ready`, which is how a missing edge becomes visible instead of
+looking like progress.
+
 The remaining real obstacles are the three theorems, which are analysis, not representation.
 
 ### 🎯 where the argument is stuck

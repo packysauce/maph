@@ -1385,3 +1385,24 @@ them added a feature.
     question to ask of any node that looks impossible: **is the obstruction a value, or the absence of one?**
     If it is the absence, the symbol algebra usually already has it. The remaining real obstacles in the table
     are the three theorems, which are analysis and not representation.
+
+96. **A foundation with no outgoing edge is a table error, and the display was hiding it.** `limits` had been
+    the crate's oldest refusal -- "the reals are complete" as a named principle and nothing else -- and
+    building it turned out to be a bracket problem, not a real-number problem: a limit is a **nested family
+    of brackets that shrinks**, epsilon is `1/k` for a whole `k`, and the limit is what survives the
+    intersection. `Nest::<8>::around_one()` has width exactly `1/k` per step, which is what makes "beats
+    every 1/k" a statement about integers.
+
+    But the real find was in the graph. `10 limits` had **no outgoing edge at all**: every analytic tool rests
+    on limits -- a continuation is a limit, a sum over zeros is a limit, an integral is a limit -- and the
+    table had it as a leaf, so its advice recommended branches and never foundations. Five edges were
+    missing (3, 9, 24, 19, and 15 which needs the argument principle rather than limits directly).
+
+    **The advice moved.** Poisson had been the top recommendation at three, and dropped to one, because theta
+    modularity also needs limits: Poisson alone was never going to unlock anything. `limits` took the lead.
+    A missing edge does not just understate a node, it *misattributes* the recommendation.
+
+    And two display bugs are why it went unnoticed for several rounds: a half-built tool printed `part`
+    whether or not its own prerequisites were met, so a blocked prerequisite looked like progress. It now
+    says `part, blocked` or `part, ready`. **A column that cannot show a distinction is how the distinction
+    gets lost.**
