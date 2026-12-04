@@ -198,3 +198,12 @@ impl BeltTrick {
         2
     }
 }
+
+impl Copy for BeltTrick {}
+impl Clone for BeltTrick {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for BeltTrick {}
+impl crate::claims::Claim for BeltTrick {}

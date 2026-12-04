@@ -5,4 +5,7 @@ edition = "2024"
 description = "Fuzzing a claim's callable twin, and the damaged siblings that should die."
 
 [dependencies]
+
+# Only the tests reach for it, so it is a dev-dependency and the library stays dependency-free.
+[dev-dependencies]
 proofcarry = { path = "../proofcarry" }

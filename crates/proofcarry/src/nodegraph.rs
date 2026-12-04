@@ -167,10 +167,10 @@ impl Graph {
 
     /// Feed an input socket, refusing a link that points forwards.
     pub fn feed(&mut self, to: u32, name: &str, from: Source) -> Result<(), NotABackwardLink> {
-        if let Source::Back { node, .. } = from {
-            if node >= to {
-                return Err(NotABackwardLink);
-            }
+        if let Source::Back { node, .. } = from
+            && node >= to
+        {
+            return Err(NotABackwardLink);
         }
         let index = to as usize;
         self.nodes[index].inputs.push(Input {

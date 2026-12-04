@@ -408,8 +408,14 @@ fn bounded_receipt(claim: &Claim, up_to: usize) -> Result<Rendered, Refusal> {
          /// \"For every number\" is not expressible here: arithmetic over const\n\
          /// parameters is unstable, so the sweep below is the honest subset."
     );
+    // The two sides are bound first and then compared, so a goal that *is* a commutativity law
+    // reads as two computations agreeing rather than as a comparison of a thing with itself. It is
+    // also what keeps the generated example clear of `clippy::eq_op`, which cannot tell a tautology
+    // from a theorem stated this way.
     let _ = writeln!(items, "pub const fn {}({typed}) -> bool {{", claim.name);
-    let _ = writeln!(items, "    {} == {}", body(left)?, body(right)?);
+    let _ = writeln!(items, "    let left = {};", body(left)?);
+    let _ = writeln!(items, "    let right = {};", body(right)?);
+    let _ = writeln!(items, "    left == right");
     let _ = writeln!(items, "}}");
     let _ = writeln!(items);
     let _ = writeln!(

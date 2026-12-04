@@ -40,6 +40,29 @@
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
+//
+// The lints that are wrong about this crate, each for a stated reason. Everything not listed here is
+// kept, and the two that catch a check which *cannot fail* are denied in the `lint` gate.
+//
+// A constant assertion is how a claim is made here: `assert!(X::BITS == 0)` is a real gate that fails
+// when the impl changes, so the lint that calls it vacuous is about ordinary code and not this one.
+#![allow(clippy::assertions_on_constants)]
+// The explicit spellings are the point. `n % d == 0` says what it checks; `is_multiple_of` is shorter
+// and hides the arithmetic the module is about.
+#![allow(
+    clippy::manual_is_multiple_of,
+    clippy::manual_checked_ops,
+    clippy::manual_rem_euclid,
+    clippy::manual_div_ceil
+)]
+// A marker type has one value, so a `Default` would be a second name for the same thing.
+#![allow(clippy::new_without_default)]
+// `fn ... -> ()` on a witness is deliberate: a claim hands over nothing to use, and the empty return
+// keeps it from being mistaken for a computation.
+#![allow(clippy::unused_unit)]
+// `a >= b + 1` is how a strict comparison over unsigned numbers is written, and the simplification
+// hides the strictness rather than clarifying it.
+#![allow(clippy::int_plus_one)]
 
 pub mod algebra;
 pub mod binary;

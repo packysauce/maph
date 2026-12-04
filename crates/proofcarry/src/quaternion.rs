@@ -829,7 +829,6 @@ impl APlaneTurnIsANegationOnTheLine {
 /// let _ = TheTwoMinusesAreDifferent::witness();
 ///
 /// // same magnitude, same effect on their axis, not the same number
-
 /// let from_line = Component::minus_one_on_the_line();
 /// let from_plane = Component::minus_one_around_a_plane();
 /// assert_eq!(from_line.magnitude(), from_plane.magnitude());

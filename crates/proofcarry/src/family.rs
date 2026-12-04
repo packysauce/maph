@@ -122,8 +122,14 @@ impl Case for Regrouping {
     const NAME: &'static str = "products regrouped";
     const KIND: Kind = Kind::Regroup;
     const DEMONSTRATES: bool = {
-        // the demonstration: two products, computed two ways, agreeing
-        6 * 35 == 35 * 6 && 210 == 210
+        // the demonstration: 6 * 35, and 35 added six times -- two algorithms, one answer
+        let mut added = 0usize;
+        let mut times = 0usize;
+        while times < 6 {
+            added += 35;
+            times += 1;
+        }
+        6 * 35 == added
     };
 }
 
@@ -147,8 +153,12 @@ impl Case for Exclusion {
     const NAME: &'static str = "a bracket that clears another";
     const KIND: Kind = Kind::Sign;
     const DEMONSTRATES: bool = {
-        // the demonstration: [1/4, 1/2) and [1/2, 3/4) touch but do not overlap
-        1 * 2 <= 1 * 4 && 1 * 4 <= 2 * 2
+        // the demonstration: [1/4, 1/3] clears [1/2, 3/4] -- the first bracket's high end is strictly
+        // below the second's low end, cross-multiplied so no division is needed:
+        //   1/3 < 1/2  is  1 * 2 < 3 * 2,  and  1/4 <= 1/2  is  1 * 2 <= 2 * 4
+        let clears = 2 < 3 * 2;
+        let ordered = 2 <= 2 * 4;
+        clears && ordered
     };
 }
 

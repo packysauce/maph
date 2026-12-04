@@ -2,6 +2,9 @@
 /.lake
 
 
+# Render output: `build_sheet.py` makes these, and a PNG in git is a cask of amontillado
+blender/*.png
+
 # Blender scene: rebuilt from blender/build_scene.py in seconds, too big to track
 blender/*.blend
 blender/*.blend1

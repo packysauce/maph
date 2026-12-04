@@ -133,7 +133,7 @@ impl<const COSINE: i64> PositiveAt<COSINE> {
     /// The polynomial at this cosine, in integers.
     pub const fn value() -> i64 {
         let [quadratic, linear, constant] = as_a_square();
-        quadratic * COSINE * COSINE + linear * COSINE + constant as i64
+        quadratic * COSINE * COSINE + linear * COSINE + constant
     }
 
     /// Hand over the cosine, or refuse.

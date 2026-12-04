@@ -143,9 +143,7 @@ pub const FOUND: [usize; 4] = {
         let mut j = i + 1;
         while j < out.len() {
             if out[j] < out[i] {
-                let swap = out[i];
-                out[i] = out[j];
-                out[j] = swap;
+                out.swap(i, j);
             }
             j += 1;
         }

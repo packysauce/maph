@@ -38,7 +38,10 @@ fn main() {
         "verify" => verify(),
         #[cfg(feature = "registry")]
         "nodes" => nodes(),
-        "all" => write().and_then(|()| check()).and_then(|()| node_suite()),
+        "all" => write()
+            .and_then(|()| check())
+            .and_then(|()| style())
+            .and_then(|()| node_suite()),
         other => Err(format!(
             "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, nodes, all"
         )),
@@ -51,6 +54,101 @@ fn main() {
 }
 
 // --- verbs ----------------------------------------------------------------
+
+/// The house style, where it is mechanically checkable: a type that offers a witness must be a claim.
+///
+/// A claim here is a unit struct with a `const fn witness()` that panics when it cannot prove itself,
+/// registered as an `impl Claim` so the rest of the machinery can see it. A witness with no
+/// registration still compiles and still runs in its doctest, so nothing catches it -- which is exactly
+/// the gap a reader discovers six months later. This does.
+///
+/// The scan is textual on purpose: it reads the same source a reader reads, so it cannot disagree with
+/// what is on the page. It only sees impls written `impl NAME {`, so a claim generic over a constant is
+/// out of its reach -- a limit named rather than hidden.
+fn style() -> Result<(), String> {
+    let directory = "crates/proofcarry/src";
+    let entries = std::fs::read_dir(directory).map_err(|e| format!("reading {directory}: {e}"))?;
+    let mut examined = 0usize;
+    let mut problems: Vec<String> = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|e| format!("walking {directory}: {e}"))?
+            .path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("reading {path:?}: {e}"))?;
+        for name in claim_shaped(&text) {
+            examined += 1;
+            if !text.contains(&format!("impl crate::claims::Claim for {name}")) {
+                problems.push(format!(
+                    "{:?}: `{name}` has a witness but no `impl Claim`",
+                    path.file_name().unwrap_or_default()
+                ));
+            }
+        }
+    }
+    if problems.is_empty() {
+        println!("style: {examined} claim(s) with a witness, every one registered");
+        return Ok(());
+    }
+    for problem in &problems {
+        println!("  {problem}");
+    }
+    Err(format!("{} unregistered claim(s)", problems.len()))
+}
+
+/// The non-generic types whose own `impl` block offers a `witness`.
+///
+/// The block's extent is found by counting braces rather than by looking for the next `impl`: a loose
+/// boundary is what made the first version of this scan report `Frac` and `Graph`, whose impl blocks are
+/// long enough to swallow a neighbour that does have a witness.
+fn claim_shaped(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("pub struct ") {
+        let after = &rest[at + "pub struct ".len()..];
+        let name: String = after
+            .chars()
+            .take_while(|character| character.is_alphanumeric() || *character == '_')
+            .collect();
+        if !name.is_empty() {
+            let needle = format!("impl {name} ");
+            if let Some(start) = text.find(&needle) {
+                let block = &text[start..];
+                if let Some(end) = matching_brace(block)
+                    && block[..end].contains("pub const fn witness")
+                {
+                    found.push(name);
+                }
+            }
+        }
+        rest = after;
+    }
+    found
+}
+
+/// The index just past the brace that closes the first `{` in this text.
+fn matching_brace(text: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut opened = false;
+    for (at, character) in text.char_indices() {
+        match character {
+            '{' => {
+                depth += 1;
+                opened = true;
+            }
+            '}' => {
+                depth = depth.saturating_sub(1);
+                if opened && depth == 0 {
+                    return Some(at + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
 
 /// The node suite, when the registry is built. Without it there is nothing to walk, and saying so
 /// silently is the point: a feature that is off cannot fail.
@@ -85,7 +183,7 @@ fn nodes() -> Result<(), String> {
     // the linker's order is not a promise, so present it in a stable one
     specs.sort_by_key(|spec| spec.name);
 
-    println!("{:<14} {:<28} {}", "node", "declared refs", "derived");
+    println!("{:<14} {:<28} derived", "node", "declared refs");
     let mut edges = 0usize;
     let mut problems: Vec<String> = Vec::new();
     for spec in &specs {
@@ -229,7 +327,7 @@ fn write() -> Result<(), String> {
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 5] = [
+    let steps: [(&str, &str, Vec<&str>); 6] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -240,6 +338,22 @@ fn verify() -> Result<(), String> {
             "suite",
             "cargo",
             vec!["test", "--workspace", "--all-features"],
+        ),
+        (
+            // The lints that catch a check which cannot fail. Everything else clippy says about this
+            // crate is allowed in `lib.rs` with a reason; these two are the crate's own rule as a gate.
+            "lint",
+            "cargo",
+            vec![
+                "clippy",
+                "--workspace",
+                "--all-features",
+                "--",
+                "-D",
+                "clippy::eq_op",
+                "-D",
+                "clippy::identity_op",
+            ],
         ),
         (
             "pipeline",

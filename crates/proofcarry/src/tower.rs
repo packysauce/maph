@@ -202,7 +202,7 @@ impl GaussianPackingMixesTheSlots {
 
     /// What componentwise multiplication would have given.
     pub const fn componentwise() -> (i64, i64) {
-        (2 * 3, 1 * 1)
+        (2 * 3, 1)
     }
 
     /// Hand over the counterexample, or refuse.

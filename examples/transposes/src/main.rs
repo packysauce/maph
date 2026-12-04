@@ -19,7 +19,9 @@ pub mod bounded {
     /// "For every number" is not expressible here: arithmetic over const
     /// parameters is unstable, so the sweep below is the honest subset.
     pub const fn transposes(x: usize, y: usize) -> bool {
-        x + y == y + x
+        let left = x + y;
+        let right = y + x;
+        left == right
     }
 
     /// The range this is checked over. Not a proof for every number.

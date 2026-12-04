@@ -18,12 +18,15 @@ all of it:
 | `carry all` breaking every claim on purpose | canaries — a check that cannot fail is not a check |
 | the ledger: every receipt and what it stands on | an audit log |
 | `#print axioms` in the generated Lean | a dependency audit |
-| `carry verify` — five steps, one table | a health check |
+| `carry verify` — six steps, one table | a health check |
 
 Which is the honest pitch: the same instincts, pointed at arithmetic. Fail loudly, refuse
 rather than guess, never let a check pass because it could not run.
 
 ## 📏 the standard it is held to
+
+The working conventions live in [docs/style.md](docs/style.md), and `carry all` checks the parts of them
+that a machine can see.
 
 **One person's grokkability, not the world's.** Not "is this a contribution to mathematics",
 and not "would a referee accept it" -- *can the person who wrote it read the whole thing and

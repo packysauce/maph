@@ -122,6 +122,10 @@ impl ConvertsInto<Rational> for Signed {}
 impl ConvertsInto<Real> for Rational {}
 
 /// One declared edge, as the compiler's own answer: this only compiles if the impl is there.
+///
+/// `A` is *deliberately* unused in the body. The whole content is the bound, so a lint that wants the
+/// parameter used is asking for the check to be weakened.
+#[allow(clippy::extra_unused_type_parameters)]
 const fn edge<A: ConvertsInto<B>, B>() -> bool {
     true
 }

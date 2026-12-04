@@ -222,8 +222,10 @@ impl Verdict {
 /// Property first, then mutation: a claim that rejects its own data cannot be
 /// judged by what its siblings do.
 pub fn fuzz<M: Mutation>(claim: &M, cases: &[Case]) -> Verdict {
-    let mut verdict = Verdict::default();
-    verdict.checked = cases.len();
+    let mut verdict = Verdict {
+        checked: cases.len(),
+        ..Verdict::default()
+    };
 
     for case in cases {
         match claim.answer(case) {
@@ -306,8 +308,8 @@ impl Seed {
         Self(seed | 1)
     }
 
-    /// The next pseudo-random number.
-    pub fn next(&mut self) -> u64 {
+    /// The next pseudo-random number. Not `Iterator::next`: this generator has no `Item` and no end.
+    pub fn take(&mut self) -> u64 {
         // xorshift64*: small, deterministic, good enough to spread cases out.
         let mut x = self.0;
         x ^= x >> 12;
@@ -319,6 +321,6 @@ impl Seed {
 
     /// A value in `0..bound`, or 0 when the bound is 0.
     pub fn below(&mut self, bound: u64) -> u64 {
-        if bound == 0 { 0 } else { self.next() % bound }
+        if bound == 0 { 0 } else { self.take() % bound }
     }
 }

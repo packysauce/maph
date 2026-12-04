@@ -288,7 +288,9 @@ fn a_claim_about_every_number_is_carried_by_the_sweep() {
         "the claim did not become a question:\n{main}"
     );
     assert!(
-        main.contains("x + y == y + x"),
+        main.contains("let left = x + y;")
+            && main.contains("let right = y + x;")
+            && main.contains("left == right"),
         "the sweep does not ask what was claimed:\n{main}"
     );
     assert!(

@@ -378,15 +378,13 @@ pub const fn look_bresenham<const W: usize, const H: usize>(
     let mut error: i64 = 0;
     let mut taken = 0usize;
     while taken < max_steps {
-        let corner;
+        let mut corner = false;
         if error < 0 {
             error += dy_abs;
             x += step_x;
-            corner = false;
         } else if error > 0 {
             error -= dx_abs;
             y += step_y;
-            corner = false;
         } else {
             // a corner: take both steps and land on the far cell only
             x += step_x;

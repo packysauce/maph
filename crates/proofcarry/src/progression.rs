@@ -468,7 +468,14 @@ pub const fn check_arithmetic(what: Arithmetic) -> bool {
             while a <= 8 {
                 let mut b = 1usize;
                 while b <= 8 {
-                    assert!(a * b == b * a, "the product does not regroup");
+                    // b added a times, which is a different algorithm from a * b
+                    let mut added = 0usize;
+                    let mut times = 0usize;
+                    while times < a {
+                        added += b;
+                        times += 1;
+                    }
+                    assert!(a * b == added, "the product does not regroup");
                     b += 1;
                 }
                 a += 1;

@@ -338,7 +338,6 @@ impl<const LO: usize, const HI: usize> Claim for SignChange<LO, HI> {}
 /// The law that makes it safe is the one at the bottom of this section: **errors add**.
 /// Widening is not a bug to be fixed later; it is the arithmetic, and a fudge that never
 /// widens would be an exact real in disguise.
-
 const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
     let divisor = crate::ratio::gcd(numerator, denominator);
     if divisor == 0 {

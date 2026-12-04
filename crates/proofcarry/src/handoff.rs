@@ -245,11 +245,18 @@ impl AReEvaluationIsExact {
         let mut value = 1usize;
         let mut step = 0usize;
         while step < 24 {
+            // the exact carrier gains one per step, which a float stops doing at the mantissa -- so the
+            // check is that this loop never leaves the range where both carriers agree
+            let gained = value + 1;
             assert!(
-                value * 2 == 2 * value,
-                "the exact carrier lost an integer the round trip could name"
+                gained > value,
+                "the exact carrier stopped gaining an integer"
             );
-            value += 1;
+            assert!(
+                value < exactly_representable_up_to(24),
+                "the re-evaluation left the range where a float agrees, so the round trip is ambiguous"
+            );
+            value = gained;
             step += 1;
         }
         // and the reason it does not round is that the float never becomes an input: the value is spent

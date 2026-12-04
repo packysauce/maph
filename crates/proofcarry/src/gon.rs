@@ -95,7 +95,7 @@ impl<const SIDES: usize> ClosesUp<SIDES> {
     /// The total turn, as a fraction of a whole turn.
     pub const fn total_turn() -> (usize, usize) {
         // SIDES corners of 1/SIDES each
-        crate::ratio::reduce(SIDES * 1, SIDES)
+        crate::ratio::reduce(SIDES, SIDES)
     }
 
     /// The total interior angle, in turns: `(n - 2)/2` of them — a half for a triangle, one

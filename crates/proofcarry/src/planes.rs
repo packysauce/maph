@@ -541,7 +541,7 @@ impl NoRelabellingFlattensTheSign {
         while bits < 16 {
             let f = [
                 0,
-                ((bits >> 0) & 1) as u8,
+                (bits & 1) as u8,
                 ((bits >> 1) & 1) as u8,
                 ((bits >> 2) & 1) as u8,
             ];

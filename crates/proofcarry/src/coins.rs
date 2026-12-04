@@ -257,3 +257,21 @@ impl Frobenius {
         true
     }
 }
+
+impl Copy for FrobeniusNumber {}
+impl Clone for FrobeniusNumber {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for FrobeniusNumber {}
+impl crate::claims::Claim for FrobeniusNumber {}
+
+impl Copy for Frobenius {}
+impl Clone for Frobenius {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for Frobenius {}
+impl crate::claims::Claim for Frobenius {}
