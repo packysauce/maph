@@ -160,5 +160,6 @@ pub mod transcribe;
 pub mod tube;
 #[cfg(feature = "std")]
 pub mod typed;
+pub mod unitary;
 
 extern crate self as proofcarry;

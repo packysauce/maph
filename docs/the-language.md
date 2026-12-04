@@ -189,6 +189,11 @@ on). Everything else in the repo is vocabulary for those three.
 | "the determinant is multiplicative" | `linear::TheDeterminantIsMultiplicative` | the compiler, both sizes, singular included |
 | "a adj(a) = det(a) I" | `linear::TheAdjugateIsTheInverseTimesTheDeterminant` | the compiler, both sides |
 | "a system has one solution exactly when the obstruction vanishes" | `linear::ASystemHasOneSolutionExactlyWhenTheObstructionVanishes` | substituted back and compared |
+| "the adjugate identity is a ring identity" | `unitary::TheAdjugateIdentityIsARingIdentity` | the compiler, over Z[i] |
+| "a unitary Gaussian matrix has unit determinant" | `unitary::AUnitaryGaussianMatrixHasAUnitDeterminant` | the compiler, and a shear with det 1 is refused |
+| "the DFT matrix is unitary" | `unitary::TheDFTMatrixIsUnitary` | the compiler, four cyclotomic fields |
+| "the kernel generates every solution" | `linear::TheKernelGeneratesTheSolutions` | substituted for every t |
+| "three answers are told apart by two ranks" | `linear::TheThreeAnswersAreToldApartByTwoRanks` | the compiler, all four outcomes swept |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

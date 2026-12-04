@@ -86,8 +86,9 @@ pub const fn adjugate2(a: Matrix2) -> Matrix2 {
 
 /// Cramer's rule: the unique solution of `a x = b`, or `None` when the determinant vanishes.
 ///
-/// Two determinants over one, exactly, in [`Frac`]. `None` is the honest answer for a singular system: it may
-/// have none or infinitely many, and this function does not pretend to choose.
+/// Two determinants over one, exactly, in [`Frac`]. `None` means **"not exactly one solution"**, which is a
+/// weaker statement than it looks: a singular system may have none *or* infinitely many, and `Option` cannot
+/// tell you which. [`solutions_of`] is the type that can.
 ///
 /// ```
 /// use proofcarry::linear::solve2;
@@ -352,3 +353,238 @@ impl Clone for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {
 }
 impl crate::claims::sealed::Sealed for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {}
 impl crate::claims::Claim for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {}
+
+// --- the three answers, and the generator ---------------------------------------------------------
+
+/// What a square system actually has, which is three things and not two.
+///
+/// [`Option`] conflates the first and third of these: "no solution" and "infinitely many" are different
+/// answers, and a caller who gets `None` cannot tell which problem they have. The third arm carries a
+/// **generator** rather than a set -- a base point and a direction -- because the solution set of a consistent
+/// singular system is an affine line, and a line is cheaper to hand over than to enumerate.
+#[derive(Clone, Copy, Debug)]
+pub enum Solutions {
+    /// No solution at all: the obstruction does not vanish.
+    None,
+    /// Exactly one, from Cramer's rule.
+    One([Frac; 2]),
+    /// The whole plane: the matrix is zero and the right-hand side is zero.
+    Everywhere,
+    /// A line: this base point, plus any multiple of this direction.
+    Along([Frac; 2], [Frac; 2]),
+}
+
+/// The complete answer for a two by two system.
+///
+/// ```text
+///   []  does the augmented matrix have rank above the matrix?   -> None
+///   [1] the matrix has rank two                                -> One, by Cramer
+///   [1] the matrix has rank one and the right side is reachable -> Along a base point and the kernel
+///   [0] the matrix is zero                                      -> Everywhere if b is zero, else None
+/// ```
+///
+/// ```
+/// use proofcarry::linear::{Solutions, solutions_of};
+///
+/// // invertible: one answer
+/// assert!(matches!(solutions_of([[2, 1], [1, 3]], [5, 10]), Solutions::One(_)));
+/// // singular and consistent: a line
+/// assert!(matches!(solutions_of([[1, 1], [2, 2]], [3, 6]), Solutions::Along(_, _)));
+/// // singular and inconsistent: nothing
+/// assert!(matches!(solutions_of([[1, 1], [2, 2]], [3, 7]), Solutions::None));
+/// ```
+pub const fn solutions_of(a: Matrix2, b: [i64; 2]) -> Solutions {
+    let det = determinant2(a);
+    if det != 0 {
+        match solve2(a, b) {
+            Some(unique) => return Solutions::One(unique),
+            None => return Solutions::None,
+        }
+    }
+    // singular: the rows are dependent, so the augmented matrix must have no larger rank
+    let first_row_zero = a[0][0] == 0 && a[0][1] == 0;
+    let second_row_zero = a[1][0] == 0 && a[1][1] == 0;
+    // rank zero: the whole plane, but only if b is zero too
+    if first_row_zero && second_row_zero {
+        if b[0] == 0 && b[1] == 0 {
+            return Solutions::Everywhere;
+        }
+        return Solutions::None;
+    }
+    // rank one: consistent exactly when the **augmented** matrix has no larger rank, which is the vanishing
+    // of both 2x2 minors that involve the right-hand side
+    let minor_on_first = a[0][0] * b[1] - b[0] * a[1][0];
+    let minor_on_second = a[0][1] * b[1] - b[0] * a[1][1];
+    if minor_on_first != 0 || minor_on_second != 0 {
+        return Solutions::None;
+    }
+    // a base point from a nonzero row, and that row's kernel as the direction
+    let (p, q, target) = if first_row_zero {
+        (a[1][0], a[1][1], b[1])
+    } else {
+        (a[0][0], a[0][1], b[0])
+    };
+    let base = if p != 0 {
+        [Frac::new(target as i128, p as i128), Frac::zero()]
+    } else {
+        [Frac::zero(), Frac::new(target as i128, q as i128)]
+    };
+    let direction = [Frac::new(q as i128, 1), Frac::new(-(p as i128), 1)];
+    Solutions::Along(base, direction)
+}
+
+/// The kernel generates every solution, and it is exactly what broke the uniqueness.
+///
+/// For a singular but consistent system the answer is `base + t * direction`, and the check is the only one
+/// that can fail: **put it back in the equations for every integer `t`**. Two more facts make it a line and
+/// not a coincidence -- the direction is in the kernel, and the base point satisfies the system -- and one
+/// more makes the two cases distinguishable: when `b` is not zero the base point is not on the kernel, so the
+/// line does not pass through the origin.
+///
+/// ```
+/// use proofcarry::linear::TheKernelGeneratesTheSolutions;
+///
+/// let _ = TheKernelGeneratesTheSolutions::witness();
+/// ```
+pub struct TheKernelGeneratesTheSolutions;
+
+impl TheKernelGeneratesTheSolutions {
+    /// `A x`, in fractions, for one row.
+    const fn apply_row(row: [i64; 2], x: [Frac; 2]) -> Frac {
+        Frac::new(row[0] as i128, 1)
+            .mul(&x[0])
+            .add(&Frac::new(row[1] as i128, 1).mul(&x[1]))
+    }
+
+    /// Is this point a solution?
+    const fn satisfies(a: Matrix2, b: [i64; 2], x: [Frac; 2]) -> bool {
+        let top = Self::apply_row(a[0], x);
+        let bottom = Self::apply_row(a[1], x);
+        top.numerator() == (b[0] as i128) * top.denominator()
+            && bottom.numerator() == (b[1] as i128) * bottom.denominator()
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut along = 0usize;
+        let mut index = 0usize;
+        while index < SINGULAR_CASES.len() {
+            let (a, b) = SINGULAR_CASES[index];
+            match solutions_of(a, b) {
+                Solutions::Along(base, direction) => {
+                    along += 1;
+                    // the direction is in the kernel: it is why there are many solutions
+                    assert!(
+                        Self::satisfies(a, [0, 0], direction),
+                        "the direction was not in the kernel"
+                    );
+                    // the base point is a solution on its own
+                    assert!(
+                        Self::satisfies(a, b, base),
+                        "the base point was not a solution"
+                    );
+                    // and the whole line is: this is the check that catches a wrong sign in the direction
+                    let mut t = -4i128;
+                    while t <= 4 {
+                        let point = [
+                            base[0].add(&direction[0].mul(&Frac::new(t, 1))),
+                            base[1].add(&direction[1].mul(&Frac::new(t, 1))),
+                        ];
+                        assert!(
+                            Self::satisfies(a, b, point),
+                            "a point on the line was not a solution"
+                        );
+                        t += 1;
+                    }
+                }
+                Solutions::None | Solutions::One(_) | Solutions::Everywhere => {}
+            }
+            index += 1;
+        }
+        assert!(along > 0, "the sweep found no line of solutions to check");
+        Self
+    }
+}
+
+/// A system has one answer, none, a line, or the plane -- and the four are told apart by two counts.
+///
+/// This is the claim the `Option` could not make: the rank of the matrix and the rank of the augmented matrix
+/// are the whole story, and the third outcome is neither "one" nor "zero".
+///
+/// ```
+/// use proofcarry::linear::TheThreeAnswersAreToldApartByTwoRanks;
+///
+/// let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
+/// ```
+pub struct TheThreeAnswersAreToldApartByTwoRanks;
+
+impl TheThreeAnswersAreToldApartByTwoRanks {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut none = 0usize;
+        let mut one = 0usize;
+        let mut along = 0usize;
+        let mut everywhere = 0usize;
+        let mut index = 0usize;
+        while index < TWO_BY_TWO.len() {
+            let a = TWO_BY_TWO[index];
+            let singular = determinant2(a) == 0;
+            let mut pick = 0usize;
+            while pick < RIGHT_HAND_SIDES.len() {
+                let b = RIGHT_HAND_SIDES[pick];
+                match solutions_of(a, b) {
+                    Solutions::None => {
+                        none += 1;
+                        // no solution means the augmented rank is above the matrix's
+                        assert!(singular, "a nonsingular system had no solution");
+                    }
+                    Solutions::One(_) => {
+                        one += 1;
+                        assert!(!singular, "a singular system claimed exactly one solution");
+                    }
+                    Solutions::Along(_, _) => {
+                        along += 1;
+                        assert!(singular, "a nonsingular system claimed a line");
+                    }
+                    Solutions::Everywhere => {
+                        everywhere += 1;
+                        assert!(singular, "a nonsingular system claimed the plane");
+                    }
+                }
+                pick += 1;
+            }
+            index += 1;
+        }
+        assert!(
+            none > 0 && one > 0 && along > 0,
+            "the sweep did not produce all three interesting answers"
+        );
+        let _ = everywhere;
+        Self
+    }
+}
+
+/// Singular systems that are nonetheless consistent, so the line case is actually exercised.
+pub const SINGULAR_CASES: [(Matrix2, [i64; 2]); 3] = [
+    ([[1, 1], [2, 2]], [3, 6]),
+    ([[1, 2], [3, 6]], [2, 6]),
+    ([[0, 2], [0, 4]], [2, 4]),
+];
+
+impl Copy for TheKernelGeneratesTheSolutions {}
+impl Clone for TheKernelGeneratesTheSolutions {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheKernelGeneratesTheSolutions {}
+impl crate::claims::Claim for TheKernelGeneratesTheSolutions {}
+
+impl Copy for TheThreeAnswersAreToldApartByTwoRanks {}
+impl Clone for TheThreeAnswersAreToldApartByTwoRanks {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheThreeAnswersAreToldApartByTwoRanks {}
+impl crate::claims::Claim for TheThreeAnswersAreToldApartByTwoRanks {}

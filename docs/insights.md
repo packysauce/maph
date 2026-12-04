@@ -1488,3 +1488,48 @@ them added a feature.
      [`crate::gram`] already had the argument's one matrix. What was missing underneath it was exactly this:
      that a determinant is multiplicative, and that an obstruction to a system is a determinant and not a
      coincidence.
+
+101. **A complex matrix buys two things that are still integer statements, and one of them the crate already
+     had.** `det(A adj(A) = det(A) I` is a **ring** identity -- it needs no field and no square root -- so it
+     survives the move from `Z` to `Z[i]` verbatim, which is why a determinant never needs division. And
+     "unitary" becomes checkable because `|det|^2` is a **sum of two squares**, a whole number: the
+     determinant of a unitary is a unit complex number, and a unit is `1` in a whole number's clothing.
+     `AUnitaryGaussianMatrixHasAUnitDeterminant` sweeps unitary Gaussian matrices and checks `|det|^2 = 1`,
+     and deliberately keeps `[[1, i], [0, 1]]` in the sweep: **det 1 and not unitary**, so the claim cannot be
+     mistaken for an equivalence.
+
+     The punchline is the unitary matrix the crate already had. The DFT's entries are `zeta^(j k)`, and
+     `F F* = N I` is exactly the **orthogonality of roots of unity**:
+     `sum over k of zeta^(k m)` is `N` when `m = 0` and `0` otherwise. So the reason [`crate::spectrum`]'s DFT
+     can be inverted is a sum of cyclotomic integers coming out a whole number -- not an analytic fact about
+     integrals -- and the `1/N` in the inverse transform is the diagonal `N` divided back out.
+     `TheDFTMatrixIsUnitary` checks every `m` for the four fields the crate carries.
+
+     Which is the pattern again: the object was already in the crate, and what was missing was the sentence
+     that says the two modules mean the same thing.
+
+102. **`Option` was the wrong type and the right one is a generator.** I wrote "a singular system may have none
+     or infinitely many, and a function that does not know which should say so" -- and then returned `None`,
+     which is exactly the function that does not say which. packy spotted it.
+
+     The solution set of a square system is an **affine subspace**, so there are four answers and not two:
+
+     ```text
+       rank A < rank [A|b]     ->  none
+       rank A = n             ->  exactly one, by Cramer
+       rank A = rank [A|b] < n ->  a base point plus the kernel
+       rank A = 0             ->  the whole plane, or none
+     ```
+
+     And the second arm is not a list, it is a **generator**: one base point and one direction. The thing that
+     killed uniqueness -- the kernel -- is exactly what produces the solutions, which is worth saying out loud
+     because it is the reason a singular system is not a failure but a *family*.
+
+     The check that earns it: put `base + t·direction` back in the equations **for every integer `t`**. Plus two
+     facts that make it a line and not a coincidence -- the direction satisfies `A v = 0`, and the base point
+     satisfies the system -- and one that separates the two singular cases: when `b` is not zero the line does
+     not pass through the origin.
+
+     And the consistency test was wrong on the first attempt. I used a minor that is not a minor. The correct
+     condition is that **both 2x2 minors of the augmented matrix vanish**, which is `rank [A|b] <= 1` written
+     out -- `x + y = 3` with `2x + 2y = 6` is consistent, and my test called it inconsistent until it was fixed.

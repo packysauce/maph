@@ -76,3 +76,91 @@ fn the_determinant_is_multiplicative_at_both_sizes() {
     let singular = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
     assert_eq!(determinant3(singular), 0);
 }
+
+// --- the three answers, and the generator -------------------------------------------------------
+
+use proofcarry::linear::{
+    SINGULAR_CASES, Solutions, TheKernelGeneratesTheSolutions,
+    TheThreeAnswersAreToldApartByTwoRanks, solutions_of,
+};
+
+const KERNEL: TheKernelGeneratesTheSolutions = TheKernelGeneratesTheSolutions::witness();
+const RANKS: TheThreeAnswersAreToldApartByTwoRanks =
+    TheThreeAnswersAreToldApartByTwoRanks::witness();
+
+#[test]
+fn the_three_answer_claims_evaluate_at_compile_time() {
+    let _ = (KERNEL, RANKS);
+}
+
+#[test]
+fn a_consistent_singular_system_hands_over_a_line_not_a_none() {
+    // x + y = 3 with the second equation saying the same thing
+    match solutions_of([[1, 1], [2, 2]], [3, 6]) {
+        Solutions::Along(base, direction) => {
+            // the base point satisfies it
+            let sum = base[0].add(&base[1]);
+            assert_eq!((sum.numerator(), sum.denominator()), (3, 1));
+            // and the direction is in the kernel: it is why there are many
+            let null = direction[0].add(&direction[1]);
+            assert_eq!(null.numerator(), 0);
+        }
+        other => panic!("expected a line, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_inconsistent_singular_system_says_none() {
+    // x + y = 3 and x + y = 3.5: the obstruction does not vanish
+    assert!(matches!(
+        solutions_of([[1, 1], [2, 2]], [3, 7]),
+        Solutions::None
+    ));
+    // and the zero matrix is the plane, or nothing
+    assert!(matches!(
+        solutions_of([[0, 0], [0, 0]], [0, 0]),
+        Solutions::Everywhere
+    ));
+    assert!(matches!(
+        solutions_of([[0, 0], [0, 0]], [0, 1]),
+        Solutions::None
+    ));
+}
+
+#[test]
+fn every_point_on_the_line_is_a_solution() {
+    for (a, b) in SINGULAR_CASES {
+        if let Solutions::Along(base, direction) = solutions_of(a, b) {
+            for t in -5..=5i128 {
+                let x = base[0].add(&direction[0].mul(&Frac::new(t, 1)));
+                let y = base[1].add(&direction[1].mul(&Frac::new(t, 1)));
+                for row in 0..2usize {
+                    let left = Frac::new(a[row][0] as i128, 1)
+                        .mul(&x)
+                        .add(&Frac::new(a[row][1] as i128, 1).mul(&y));
+                    let right = Frac::new(b[row] as i128, 1);
+                    assert_eq!(
+                        left.numerator() * right.denominator(),
+                        right.numerator() * left.denominator(),
+                        "t = {t}, row {row}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn option_is_the_wrong_type_and_this_one_is_not() {
+    // the two cases an Option cannot tell apart are different variants here
+    let consistent = solutions_of([[1, 1], [2, 2]], [3, 6]);
+    let inconsistent = solutions_of([[1, 1], [2, 2]], [3, 7]);
+    assert!(matches!(consistent, Solutions::Along(_, _)));
+    assert!(matches!(inconsistent, Solutions::None));
+    // and solve2's None means "not exactly one", which is now said precisely
+    assert!(solve2([[1, 1], [2, 2]], [3, 6]).is_none());
+    assert!(matches!(
+        solutions_of([[1, 1], [2, 2]], [3, 6]),
+        Solutions::Along(_, _)
+    ));
+}
