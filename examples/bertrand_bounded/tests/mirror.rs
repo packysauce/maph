@@ -5,7 +5,8 @@
 //! of it, run over generated cases. One macro writes all of it.
 
 use proofcarry::binary::is_prime;
-use proofcarry_tactic::{Case, Mirror, Seed, claim, fuzz, shrink};
+use proofcarry::fuzz::{ClaimRun, MARKER};
+use proofcarry_tactic::{Case, Mirror, Seed, Verdict, claim, fuzz, shrink};
 
 claim! {
     /// "There is a prime strictly between n and 2n."
@@ -91,6 +92,7 @@ fn widening_reaches_the_hidden_one() {
     cases.extend(swept(200));
     cases.extend(swept_large(200));
     let verdict = fuzz(&HasPrimeBetween::SOUND, &cases);
+    print_run(&verdict, &cases);
     assert_eq!(verdict.killed(), (2, 2));
 
     let large = verdict
@@ -101,4 +103,19 @@ fn widening_reaches_the_hidden_one() {
     let small = shrink(&HasPrimeBetween::SOUND, large.sibling, &large.case);
     println!("smallest witness: n = {}", small.at(0));
     assert!(small.at(0) > 1000);
+}
+
+/// Print the line `carry fuzz` reads.
+fn print_run(verdict: &Verdict, _cases: &[Case]) {
+    let run = ClaimRun {
+        claim: "HasPrimeBetween".into(),
+        checked: verdict.checked,
+        killed: verdict
+            .witnesses
+            .iter()
+            .map(|w| (w.sibling.to_string(), format!("n = {}", w.case.at(0))))
+            .collect(),
+        survivors: verdict.survivors.iter().map(|s| s.to_string()).collect(),
+    };
+    println!("{MARKER}{}", serde_json::to_string(&run).unwrap());
 }

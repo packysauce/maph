@@ -73,6 +73,7 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 ```sh
 cargo run -p proofcarry -- check    # transcribe, build the examples, break them
 cargo run -p proofcarry -- breakit  # just the broken variants
+cargo run -p proofcarry -- fuzz     # every mirror, compared with fuzz/report.json
 cargo run -p proofcarry -- ledger   # what each receipt stands on
 cargo test                          # the harness's own tests
 

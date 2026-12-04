@@ -55,6 +55,17 @@ fn the_attribute_form_says_the_same_thing() {
     assert!(!narrow_window(5), "the fault is a real function too");
 
     let verdict = fuzz(&HAS_PRIME_BETWEEN::SOUND, &shaped());
+    let run = proofcarry::fuzz::ClaimRun {
+        claim: "has_prime_between (attribute)".into(),
+        checked: verdict.checked,
+        killed: verdict
+            .witnesses
+            .iter()
+            .map(|w| (w.sibling.to_string(), format!("n = {}", w.case.at(0))))
+            .collect(),
+        survivors: verdict.survivors.iter().map(|s| s.to_string()).collect(),
+    };
+    println!("{}{}", proofcarry::fuzz::MARKER, serde_json::to_string(&run).unwrap());
     assert!(verdict.held());
     assert_eq!(verdict.killed(), (1, 1), "the fault dies at n = 3");
     assert!(verdict.survivors.is_empty());

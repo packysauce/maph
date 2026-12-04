@@ -39,6 +39,8 @@ pub mod breakit;
 #[cfg(feature = "std")]
 pub mod derive;
 #[cfg(feature = "std")]
+pub mod fuzz;
+#[cfg(feature = "std")]
 pub mod ledger;
 #[cfg(feature = "std")]
 pub mod proof;

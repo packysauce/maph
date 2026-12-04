@@ -23,6 +23,7 @@ dependencies = [
  "proofcarry",
  "proofcarry-macros",
  "proofcarry-tactic",
+ "serde_json",
 ]
 
 [[package]]

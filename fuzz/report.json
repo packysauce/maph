@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "claims": {
+    "HasPrimeBetween": {
+      "claim": "HasPrimeBetween",
+      "checked": 438,
+      "killed": {
+        "gives up past 1000": "n = 1384",
+        "only looks at n+1 and n+2": "n = 3"
+      },
+      "survivors": []
+    },
+    "has_prime_between (attribute)": {
+      "claim": "has_prime_between (attribute)",
+      "checked": 238,
+      "killed": {
+        "narrows the window to n+2": "n = 3"
+      },
+      "survivors": []
+    }
+  }
+}

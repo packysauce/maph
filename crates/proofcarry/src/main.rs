@@ -12,6 +12,7 @@ use std::path::Path;
 use std::process::Command;
 
 use proofcarry::breakit;
+use proofcarry::fuzz;
 use proofcarry::sheet::Sheet;
 use proofcarry::transcribe::{self, Route};
 
@@ -33,11 +34,12 @@ fn main() {
         "write" => write(),
         "transcribe" => transcribe_examples(),
         "breakit" => breakit_only(),
+        "fuzz" => fuzz_phase(),
         "check" => check(),
         "ledger" => ledger_only(),
         "all" => write().and_then(|()| check()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, check, ledger, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, all"
         )),
     };
 
@@ -48,6 +50,44 @@ fn main() {
 }
 
 // --- verbs ----------------------------------------------------------------
+
+/// The fuzz phase: run every mirror, and compare with the committed report.
+fn fuzz_phase() -> Result<(), String> {
+    const REPORT: &str = "fuzz/report.json";
+    let path = std::path::Path::new(REPORT);
+
+    let fresh = fuzz::collect()?;
+    if fresh.claims.is_empty() {
+        return Err("no @@FUZZ@@ lines in the test output; is any mirror wired in?".into());
+    }
+
+    let previous = fuzz::Report::load(path)?;
+    let regressions = match &previous {
+        Some(before) => fresh.regressions(before),
+        None => Vec::new(),
+    };
+
+    println!("{}", fresh.summary());
+    for (name, run) in &fresh.claims {
+        for (sibling, case) in &run.killed {
+            println!("  killed   {name}: {sibling} at {case}");
+        }
+        for sibling in &run.survivors {
+            println!("  SURVIVED {name}: {sibling}");
+        }
+    }
+
+    fresh.save(path)?;
+    println!("report: {REPORT}");
+
+    if !regressions.is_empty() {
+        for line in &regressions {
+            eprintln!("regression: {line}");
+        }
+        return Err("a mirror lost its teeth since the last run".into());
+    }
+    Ok(())
+}
 
 /// Ask Lean for the written form.
 fn write() -> Result<(), String> {
