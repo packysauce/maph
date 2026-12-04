@@ -12,9 +12,4 @@ and_symm       : typing
 transposes     : bounded 16
 classes_add    : numbers
 phi_four       : numbers
-one_mod_four_prime   : numbers
-three_mod_four_prime : numbers
-next_one_mod_four    : numbers
-next_three_mod_four  : numbers
-finite_class_bound   : numbers
 four_plus_four : numbers

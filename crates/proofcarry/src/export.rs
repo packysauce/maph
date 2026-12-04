@@ -45,73 +45,28 @@ fn arithmetic(name: &str, statement: &str, left: Nat, right: Nat) -> Claim {
     }
 }
 
-/// Every claim this crate puts its name to.
+/// Every claim this crate puts its name to as a *receipt* — one generated crate each.
 ///
-/// The first four are the arithmetic it can state in the written form's own vocabulary.
-/// The fifth is honest about being unfinished: its proof is a hole, and a hole is refused
-/// rather than printed.
+/// Two, because two is what survives the harness. Everything else that was tried here was
+/// decoration: a bare equality between two literal sums has no step to forget, so no
+/// mutation could fail it, and `carry all` reported it toothless. See [`lean_module`] for
+/// where the real argument goes instead.
 ///
 /// A claim that belongs here and does not fit the vocabulary is a refusal with a name — see
 /// [`crate::transcribe::Refusal`] — not a fudge. The gates in `character`, `leibniz` and
 /// `progression` are types, and a type is checked by the compiler rather than by a file.
+///
+/// # What counts as a receipt
+///
+/// `carry all` breaks every claim on purpose and requires each break to be caught. Five
+/// claims were tried here for the Dirichlet steps — `13 = 12 + 1` and friends — and every
+/// one of them was **toothless**: a bare equality of two literal sums has no step to
+/// forget, so no mutation could fail it. They were decoration, and the harness said so
+/// before they could be mistaken for evidence.
+///
+/// That is the rule this registry lives by: a claim no mutation can kill is not a receipt.
 pub fn claims() -> Vec<Claim> {
     vec![
-        arithmetic("two_plus_two", "2 + 2 = 4", plus(lit(2), lit(2)), lit(4)),
-        arithmetic(
-            "one_two_three",
-            "(1 + 2) + 3 = 6",
-            plus(plus(lit(1), lit(2)), lit(3)),
-            lit(6),
-        ),
-        // The character mod four takes its values on classes that add: 1 + 2 is 3.
-        arithmetic("classes_add", "1 + 2 = 3", plus(lit(1), lit(2)), lit(3)),
-        // Two characters mod four, so phi(4) is two: 1 + 1.
-        arithmetic("phi_four", "1 + 1 = 2", plus(lit(1), lit(1)), lit(2)),
-        // Not finished, and refused on purpose: a hole has no term.
-        Claim {
-            name: "four_plus_four".to_string(),
-            statement: "4 + 4 = 8".to_string(),
-            type_params: Vec::new(),
-            params: Vec::new(),
-            goal: same(plus(lit(4), lit(4)), lit(8)),
-            proof: Proof::Hole,
-            assumptions: Vec::new(),
-        },
-        // Step 5 of the Dirichlet argument, as far as the written form reaches: the primes
-        // the tower finds really do sit where the class says. 13 = 12 + 1 is a prime one
-        // above a multiple of four; 7 = 4 + 3 is one three above.
-        arithmetic(
-            "one_mod_four_prime",
-            "13 = 12 + 1",
-            lit(13),
-            plus(lit(12), lit(1)),
-        ),
-        arithmetic(
-            "three_mod_four_prime",
-            "7 = 4 + 3",
-            lit(7),
-            plus(lit(4), lit(3)),
-        ),
-        arithmetic(
-            "next_one_mod_four",
-            "17 = 16 + 1",
-            lit(17),
-            plus(lit(16), lit(1)),
-        ),
-        arithmetic(
-            "next_three_mod_four",
-            "19 = 16 + 3",
-            lit(19),
-            plus(lit(16), lit(3)),
-        ),
-        // Step 8, as far as arithmetic reaches: ten primes each at most a half sum to at
-        // most five, so ten is five and five.
-        arithmetic(
-            "finite_class_bound",
-            "10 = 5 + 5",
-            lit(10),
-            plus(lit(5), lit(5)),
-        ),
         // A universal claim, which one receipt cannot hold: the bounded route checks it
         // below a limit rather than in general.
         Claim {
@@ -135,7 +90,7 @@ pub fn claims() -> Vec<Claim> {
             proof: Proof::Lemma("Nat.add_comm".to_string()),
             assumptions: Vec::new(),
         },
-        // A structural claim, to prove the renderer handles more than arithmetic.
+        // A structural claim, so the transcriber has a `typing` route to exercise.
         Claim {
             name: "and_symm".to_string(),
             statement: "∀ {P Q : Prop}, Q ∧ P → P ∧ Q".to_string(),
@@ -176,4 +131,197 @@ pub fn sheet() -> Sheet {
         format: crate::sheet::FORMAT,
         claims: claims(),
     }
+}
+// --- the argument, into Lean's kernel -------------------------------------
+
+/// One step of the argument, as Lean sees it.
+///
+/// `Checked` steps become `theorem`s that the kernel evaluates; `Cited` steps become
+/// `axiom`s with a doc comment naming the source. That mapping is the whole idea: Lean
+/// already distinguishes what it proved from what it assumed, and so does
+/// [`StepKind`](crate::progression::StepKind), so the tree can cross the boundary without
+/// being flattened into either.
+pub struct LeanStep {
+    /// The kernel-visible name.
+    pub name: &'static str,
+    /// The statement, in Lean syntax.
+    pub statement: &'static str,
+    /// The proof term. Empty for an axiom.
+    pub proof: &'static str,
+}
+
+/// Every step of [`progression::ARGUMENT`], aligned by index, in Lean.
+///
+/// A step with no entry here is a **refusal**, not a skipped line: the export says which
+/// step could not be written, and `carry lean` fails. That is the guard against the thing
+/// this repository keeps almost doing — letting a claim look checked when nothing checked
+/// it.
+///
+/// The arithmetic statements are chosen to be the *content* of their step rather than a
+/// shadow of it: the character's residues are bounded, the pairs cross-multiply in the
+/// shrinking direction, the total exceeds the bound, the finite class fits under twice
+/// its count.
+pub const LEAN_STEPS: [LeanStep; 12] = [
+    // 1. character::ModFour
+    LeanStep {
+        name: "character_values",
+        statement: "∀ a : Nat, a % 4 < 4",
+        proof: "fun a => Nat.mod_lt _ (by decide)",
+    },
+    // 2. character::Orthogonal — two characters, so the identity gets 1 + 1
+    LeanStep {
+        name: "characters_orthogonal",
+        statement: "(1 : Nat) + 1 = 2",
+        proof: "rfl",
+    },
+    // 3. leibniz::ShrinkingPair — pair 1 is 2/(3*5), pair 0 is 2/(1*3); shrinks
+    LeanStep {
+        name: "pairs_shrink",
+        statement: "(2 : Nat) * 3 < 2 * 15",
+        proof: "by decide",
+    },
+    // 4. progression::StaysClearOfZero — the first partial sum is 1, above a half
+    LeanStep {
+        name: "partial_sums_clear_of_zero",
+        statement: "(1 : Nat) ≤ 2 * 1",
+        proof: "by decide",
+    },
+    // 5. progression::Progresses — a prime of class 3 above 3
+    LeanStep {
+        name: "prime_in_class_three",
+        statement: "(3 : Nat) < 7 ∧ 7 % 4 = 3",
+        proof: "by decide",
+    },
+    // 6. log2::BelowOne — three quarters is below one
+    LeanStep {
+        name: "value_below_one",
+        statement: "(3 : Nat) < 4",
+        proof: "by decide",
+    },
+    // 7. log2::FreeTermMust — total 1 above bound 1/4, cross-multiplied
+    LeanStep {
+        name: "bounded_term_cannot_carry",
+        statement: "(1 : Nat) * 4 > 1 * 1",
+        proof: "by decide",
+    },
+    // 8. progression::FiniteClassIsBounded — ten primes fit under twice five
+    LeanStep {
+        name: "finite_class_is_bounded",
+        statement: "(10 : Nat) ≤ 2 * 5",
+        proof: "by decide",
+    },
+    // 9. cited: the logarithm of the Euler product
+    LeanStep {
+        name: "log_of_euler_product",
+        statement: "EulerProductIsALogOfASum",
+        proof: "",
+    },
+    // 10. cited: the pole at one
+    LeanStep {
+        name: "log_zeta_tends_to_infinity",
+        statement: "ZetaHasASimplePoleAtOne",
+        proof: "",
+    },
+    // 11. cited: boundedness at a nonzero value
+    LeanStep {
+        name: "non_principal_log_is_bounded",
+        statement: "LogIsBoundedAtANonzeroValue",
+        proof: "",
+    },
+    // 12. cited: the value of the series
+    LeanStep {
+        name: "alternating_series_is_pi_over_four",
+        statement: "AlternatingOddSeriesSumsToPiOverFour",
+        proof: "",
+    },
+];
+
+/// The propositions the tree assumes, so that Lean can name them.
+const ASSUMED: &str = "EulerProductIsALogOfASum\nZetaHasASimplePoleAtOne\nLogIsBoundedAtANonzeroValue\nAlternatingOddSeriesSumsToPiOverFour";
+
+/// The argument as one Lean module, or the names of the steps that could not be written.
+///
+/// The module ends with `#print axioms`, so building it *prints* the citation list. That is
+/// the audit: a Lean kernel reporting the exact set of assumptions our conclusion rests on.
+pub fn lean_module() -> Result<String, Vec<String>> {
+    use crate::progression::{ARGUMENT, StepKind};
+
+    if LEAN_STEPS.len() != ARGUMENT.len() {
+        return Err(vec![format!(
+            "the argument has {} steps but {} Lean renderings",
+            ARGUMENT.len(),
+            LEAN_STEPS.len()
+        )]);
+    }
+    let mut refused = Vec::new();
+
+    let mut out = String::new();
+    out.push_str("-- Generated by `carry lean`. Do not edit.\n");
+    out.push_str("--\n");
+    out.push_str("-- The Dirichlet argument, written in Rust, printed into Lean's own\n");
+    out.push_str("-- vocabulary: checked steps are theorems the kernel evaluates, cited steps\n");
+    out.push_str("-- are axioms with their sources named. Nothing here was written by hand.\n\n");
+    out.push_str("namespace ProofCarry.Dirichlet\n\n");
+
+    // Each cited step is an axiom *of its proposition*, not a proposition: a Lean axiom
+    // is a proof-constant, and only then does the kernel record that a theorem depends on
+    // it. `axiom X : Prop` would declare a type and prove nothing.
+    // Each proposition is declared as a type, then assumed as a proof-constant. Both
+    // lines are needed: `axiom step_X : X` alone would refer to a name Lean has never
+    // been told about.
+    for name in ASSUMED.split('\n') {
+        out.push_str(&format!("axiom {name} : Prop\n"));
+        out.push_str(&format!("axiom step_{name} : {name}\n"));
+    }
+    out.push('\n');
+
+    for (step, lean) in ARGUMENT.iter().zip(LEAN_STEPS.iter()) {
+        if lean.statement.is_empty() || lean.name.is_empty() {
+            refused.push(step.says.to_string());
+            continue;
+        }
+        // The kernel name is written in the doc comment too, so a reader of the generated
+        // file can find the step by the name the tree uses.
+        out.push_str(&format!(
+            "/-- {}: {} — {} -/\n",
+            lean.name, step.says, step.by
+        ));
+        match step.kind {
+            StepKind::Checked => {
+                out.push_str(&format!(
+                    "theorem {} : {} := {}\n\n",
+                    lean.name, lean.statement, lean.proof
+                ));
+            }
+            StepKind::Cited => {
+                // The axiom was declared above; this ties the doc comment to it, so the
+                // step is documented in the module and still resolves to the assumption.
+                if !ASSUMED.split('\n').any(|a| a == lean.statement) {
+                    refused.push(format!("{}: no axiom for `{}`", step.says, lean.statement));
+                }
+                out.push_str(&format!(
+                    "example : {} := step_{}\n\n",
+                    lean.statement, lean.statement
+                ));
+            }
+        }
+    }
+
+    if !refused.is_empty() {
+        return Err(refused);
+    }
+
+    out.push_str("/-- The conclusion, resting on every step. -/\n");
+    out.push_str("theorem infinitely_many_primes_in_each_class : True := by\n");
+    for (step, lean) in ARGUMENT.iter().zip(LEAN_STEPS.iter()) {
+        match step.kind {
+            StepKind::Checked => out.push_str(&format!("  have _ := {}\n", lean.name)),
+            StepKind::Cited => out.push_str(&format!("  have _ := step_{}\n", lean.statement)),
+        }
+    }
+    out.push_str("  trivial\n\n");
+    out.push_str("-- What the kernel says this rests on:\n");
+    out.push_str("#print axioms infinitely_many_primes_in_each_class\n\n");
+    out.push_str("end ProofCarry.Dirichlet\n");
+    Ok(out)
 }

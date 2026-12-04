@@ -105,41 +105,51 @@ fn a_top_level_lemma_is_applied_to_every_parameter() {
 }
 
 #[test]
-fn the_registry_renders_every_claim_and_refuses_the_hole() {
-    // No fixture: the claims live in Rust now, and this is that registry.
+fn the_registry_renders_every_receipt() {
+    // No fixture: the claims live in Rust, and only the claims that survive the break-it
+    // harness are in it. A claim no mutation can kill is not a receipt.
     let sheet = proofcarry::export::sheet();
     let (text, refused) = sheet_to_lean(&sheet);
 
-    assert_eq!(refused.len(), 1, "only the hole should be refused");
-    assert_eq!(refused[0].what, "four_plus_four");
-
-    for name in [
-        "two_plus_two",
-        "one_two_three",
-        "classes_add",
-        "phi_four",
-        "and_symm",
-    ] {
+    assert!(
+        refused.is_empty(),
+        "every receipt should render: {refused:?}"
+    );
+    for name in ["transposes", "and_symm"] {
         assert!(
             text.contains(&format!("theorem {name}")),
             "{name} is missing"
         );
     }
-    assert!(
-        !text.contains("four_plus_four"),
-        "the hole was printed anyway"
-    );
     assert!(!text.contains("sorry"), "a hole must never be papered over");
     assert!(text.contains("import Std"), "the module needs its import");
     assert!(
         text.contains("end ProofCarry.Generated"),
         "the module needs closing"
     );
+}
 
-    // Unrenderable is what a caller reports, so it has to read like a sentence.
-    let reason: &Unrenderable = &refused[0];
-    assert!(
-        reason.to_string().starts_with("four_plus_four: "),
-        "got {reason}"
-    );
+#[test]
+fn the_argument_goes_into_the_kernel_with_its_citations_visible() {
+    let module = proofcarry::export::lean_module().expect("the argument should render");
+
+    // checked steps are theorems the kernel evaluates
+    assert!(module.contains("theorem character_values : ∀ a : Nat, a % 4 < 4"));
+    assert!(module.contains("theorem pairs_shrink"));
+    assert!(module.contains("theorem finite_class_is_bounded"));
+
+    // cited steps are axioms, declared as propositions and then assumed
+    assert!(module.contains("axiom EulerProductIsALogOfASum : Prop"));
+    assert!(module.contains("axiom step_EulerProductIsALogOfASum : EulerProductIsALogOfASum"));
+
+    // every step of the argument is present, in order
+    let steps = proofcarry::progression::ARGUMENT.len();
+    assert_eq!(proofcarry::export::LEAN_STEPS.len(), steps);
+    for lean in proofcarry::export::LEAN_STEPS {
+        assert!(module.contains(lean.name), "{} is missing", lean.name);
+    }
+
+    // and the conclusion asks the kernel what it rests on
+    assert!(module.contains("theorem infinitely_many_primes_in_each_class : True"));
+    assert!(module.contains("#print axioms infinitely_many_primes_in_each_class"));
 }

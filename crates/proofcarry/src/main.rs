@@ -195,8 +195,30 @@ fn verify() -> Result<(), String> {
 ///
 /// A claim the renderer cannot write is refused by name instead of printed as `sorry`.
 fn lean() -> Result<(), String> {
+    // The argument itself, into the kernel: theorems for the checked steps, axioms for
+    // the cited ones, and `#print axioms` on the conclusion.
+    let mut text = String::from("import Std\n");
+    match proofcarry::export::lean_module() {
+        Ok(module) => text.push_str(&module),
+        Err(refused) => {
+            for step in refused {
+                println!("  refused {step}");
+            }
+            return Err("the argument could not be written to Lean".into());
+        }
+    };
+    // And the receipts, which are what the transcriber built crates for. Their module
+    // carries its own `import`, which has to be hoisted: Lean wants every import first.
     let sheet = proofcarry::export::sheet();
-    let (text, refused) = sheet_to_lean(&sheet);
+    let (claims, refused) = sheet_to_lean(&sheet);
+    for line in claims.lines() {
+        if line.starts_with("import ") {
+            continue;
+        }
+        text.push('\n');
+        text.push_str(line);
+    }
+    text.push('\n');
 
     let path = format!("{LEAN_DIR}/sources/Generated.lean");
     std::fs::write(&path, text).map_err(|e| format!("writing {path}: {e}"))?;
@@ -215,7 +237,8 @@ fn lean() -> Result<(), String> {
         return Err("Lean refused the generated file".into());
     }
     println!(
-        "lean: {} claim(s) written, {} refused, and lake accepted the file",
+        "lean: the argument's {} steps and the receipts for {} claim(s) written, {} refused, and lake accepted the file",
+        proofcarry::progression::ARGUMENT.len(),
         sheet.claims.len() - refused.len(),
         refused.len()
     );

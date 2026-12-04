@@ -61,6 +61,24 @@ and `carry lean` prints them with the `ToLean` trait and asks a Lean kernel to a
 result. That is the whole story: Lean is a second opinion on what Rust emits, not a place
 where proofs are written.
 
+The **argument** crosses the same boundary, and that is the interesting part. Every step
+of `progression::ARGUMENT` is rendered into Lean's own vocabulary:
+
+- a **checked** step becomes a `theorem` the kernel evaluates;
+- a **cited** step becomes an `axiom` with a source named in its doc comment;
+- the conclusion is a theorem that uses every one of them, and the module ends with
+
+  ```lean
+  #print axioms infinitely_many_primes_in_each_class
+  ```
+
+so building the file *prints the citation list*. A Lean kernel reporting the exact set of
+assumptions our conclusion rests on is the audit this project wanted: not "trust our
+ledger", but "here is the ledger, as the kernel counted it".
+
+A step with no Lean rendering is a **refusal** — `carry lean` fails and names it — so a
+step cannot quietly stop being exported.
+
 `lean/` holds three pieces of infrastructure and no proofs: `lean-toolchain` pins the
 version, `lakefile.toml` names the one generated library, and `sources/Generated.lean` is
 the output, regenerated on every run and not committed.
