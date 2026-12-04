@@ -56,6 +56,7 @@ pub mod leibniz;
 pub mod log2;
 pub mod order;
 pub mod progression;
+pub mod quaternion;
 pub mod ratio;
 pub mod real;
 pub mod region;

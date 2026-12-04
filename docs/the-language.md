@@ -62,6 +62,10 @@ on). Everything else in the repo is vocabulary for those three.
 | "a polygon's corners turn exactly one turn" | `gon::ClosesUp<n>`, `gon::TurningNumber<n>` | the compiler, in turns |
 | "this path names that fraction, already reduced" | `stern::Mediant<P, num, den>`, `Unimodular<P>` | the compiler, by walking the path |
 | "a rotor turns by half of what it squares to" | `rotor::HalfAngle<K, N>` | the compiler, in turns |
+| "`i*i` is not the number `-1`" | `quaternion::Flip::Plane` vs `Flip::Line` — same magnitude, different objects | the compiler, and adding them is refused |
+| "the plane's minus may be spent as a value" | `APlaneTurnIsANegationOnTheLine::witness()` | the compiler, once you hold it |
+| "the critical line is a hyperplane here" | `quaternion::ReflectionFixesTheHyperplane` | the compiler, in three dimensions |
+| "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
 | "a prime that is 3 mod 4 sits above every bound we tried" | `Progresses<N, 3>` — found by search | the compiler, at each bound |

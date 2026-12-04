@@ -375,3 +375,26 @@ them added a feature.
     twelve leaves of the Dirichlet argument record their statement instead of spelling it.
     What is left in the back end is syntax and nothing else: `Emitter` is the only code in
     the repository that knows the words `theorem` and `:=`.
+
+22. **The same number can be two different objects, and the representation has to say which.**
+    `pi` used as a number is a category error, and so is `i*i = -1` written without saying
+    what kind of minus it is. There is a minus that means *a point to the left of the real
+    origin* and a minus that means *a plane turned over, your answer is somewhere else*; they
+    have the same magnitude, they act the same way on that axis, and they are not the same
+    thing. Writing `i*i` with a signed integer silently makes the second one the first, which
+    is exactly the fudge the project exists to refuse.
+
+    The fix is not a comment. It is an unsigned magnitude plus a **flip** — *line*, *plane*,
+    or both — and the two flips compose as the Klein four-group: two of any minus is positive
+    again, which is also why `{1, i, j, k}` multiply like `Z/2 x Z/2`. Adding a line minus to
+    a plane minus is *refused*, because a value and a location do not add. The bridge exists
+    and is a claim you have to hold: a half turn around a plane **is** a negation when applied
+    to a real number, so `APlaneTurnIsANegationOnTheLine` lets you spend one as the other.
+
+    Two implementation traps came with it. First, the product's own minus signs come from the
+    table (`i*i = -1`), so they are *plane* minuses — negating them with the line's flip makes
+    `i*i` come out as the value `-1` and the bug hides in plain sight. Second, letting the
+    product call the bridge's `witness()` to settle a component made `witness()` and `mul`
+    call each other forever: the product needs a merge that does not ask permission, and the
+    refusal stays where callers can see it.
+
