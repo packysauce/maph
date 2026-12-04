@@ -152,3 +152,30 @@ Three things that cost time and are worth knowing:
 What a real VDB would buy, beyond honesty: proper filtering and mipmaps through
 Cycles' volume stack, slicing, and a phase grid as a second named grid so the
 colour stops being a texture sample and becomes data.
+
+## ⚡ is zeta in the node graph fast enough? measured
+
+The volume shader is the thing Cycles compiles onto the GPU, so zeta can live
+there too: no bake, no texture, no shell. The only question was cost, and it has
+been measured rather than guessed.
+
+| what | nodes | render | time |
+| --- | --- | --- | --- |
+| 16 terms, no corrections | 202 | 256² at 16 spp | 0.21 s |
+| 64 terms, no corrections | ~500 | 256² at 16 spp | 0.36 s |
+| 64 terms, no corrections | ~500 | 512² at 32 spp | 1.98 s |
+| 64 terms + five Euler-Maclaurin corrections | 875 | 384² at 16 spp | 0.82 s |
+
+So the graph is **not** the bottleneck. 875 unrolled nodes over a half-million
+shading points is under a second on an M4 Max.
+
+Two honest notes rather than a victory lap:
+
+- 🎯 The first version summed `n^-s` with **no corrections**, and the image shows
+  a column of evenly spaced dots at sigma = 1/2. Those are the *Dirichlet
+  polynomial's* zeros, spaced about `2 pi / log N`, not zeta's at 14.13, 21.02,
+  ... The graph was visibly computing the series it was told to.
+- ⚠️ With the corrections added the result bands rather than resolving zeros, so
+  the port is **not verified**. The Python oracle in `zeta_ref.py` is the checker:
+  the next step is to sample the same `(sigma, t)` from both and diff, before any
+  of this replaces the bake.
