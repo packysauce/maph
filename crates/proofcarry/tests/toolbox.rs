@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (5, 18),
+        (5, 19),
         "the state counts drifted from the document"
     );
 }
@@ -111,7 +111,7 @@ fn every_missing_tool_is_either_startable_or_waiting() {
         );
     }
     // and the frontier is the unstarted ones with nothing unmet
-    assert_eq!(frontier_size(), 3);
+    assert_eq!(frontier_size(), 2);
 }
 
 #[test]

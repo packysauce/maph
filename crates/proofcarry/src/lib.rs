@@ -134,6 +134,7 @@ pub mod expr;
 #[cfg(feature = "std")]
 pub mod fuzz;
 #[cfg(feature = "std")]
+pub mod inert;
 pub mod kronecker;
 #[cfg(feature = "std")]
 pub mod lean;

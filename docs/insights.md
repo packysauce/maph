@@ -1624,3 +1624,20 @@ them added a feature.
      Two more small ones from the same hour: `mu(1) = 1` by convention while `1` is everybody's square, so a
      "Mobius vanishes on squares" sweep has to start at two; and a `dft` of length 8 needs `Zeta8`, since
      `Zeta4` reduces `jk mod 4` and silently gives a **different transform** than the one you asked for.
+
+107. **Chebyshev's bias, caught by a build.** Writing the inert-prime count I asserted the obvious thing: among
+     the primes, `+= 1` and `-= 1` classes trade the lead, so the error is even-handed. The build refused. For
+     `d = -4` the inert primes are `p = 3 mod 4`, and they lead at four fifths of the limits below four hundred
+     while the `1 mod 4` side leads at **none of them**. I then widened the window to three thousand in a
+     scratch script and it still held, which is when I stopped calling it sampling noise and called it
+     Chebyshev's bias.
+
+     So the claim became the true one: the lead has a **preferred side**. And the reason it matters here is the
+     sentence it separates: **the residue classes halve exactly over a period** (checked, all twelve
+     discriminants) and **the primes inherit the halving only on average**. "The density is one half" and "the
+     count is half" are different statements, and the gap between them is exactly what node 22 and node 23 are.
+
+     Two mechanical notes. A prefix count recomputed at every limit blew the const evaluator's step budget
+     (`long_running_const_eval`), so the sweep keeps a **running total** instead -- the same numbers, one pass.
+     And `inert`, `split`, `ramified` partition the primes by construction, which is a cheaper check than any
+     bound: `inert + split + ramified == prime_count`, so nothing can fall between the classes.

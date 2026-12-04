@@ -203,6 +203,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "parseval is the second moment computed twice" | `moment::ParsevalIsTheSecondMomentComputedTwoWays` | the compiler, four sequences |
 | "the finite explicit formula has no error" | `explicit::TheSumOverTheDualIndexIsTheMainTerm` | the compiler, four fields, twelve degrees |
 | "a count is not an ordering" | `explicit::APrefixIsNotAnOrdering` | the compiler, a band of two that sits at the top |
+| "every prime is inert, split, or ramified" | `inert::TheClassificationIsAPartition` | the compiler, twelve discriminants |
+| "over a period the residues halve" | `inert::TheResiduesSplitEvenly` | the compiler, twelve discriminants |
+| "the lead has a preferred side" | `inert::TheLeadHasAPreferredSign` | the compiler, the running count to four hundred |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

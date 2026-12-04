@@ -545,7 +545,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 25,
         name: "inert-prime count",
-        have: Have::None,
+        have: Have::Part,
         needs: &[2, 11],
     },
     Tool {
