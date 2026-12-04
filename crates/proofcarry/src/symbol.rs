@@ -66,6 +66,10 @@ impl Pi {
 
     /// Is `pi` **half a period**? Yes — and this is the reading the crate computes with.
     ///
+    /// It is **packy's** reading: "pi is a half-circle operator". He was right, and the shape of
+    /// the rightness is that the operator is what the symbol names while the decimal is only what
+    /// a projection of it looks like on a coordinate line.
+    ///
     /// The circle's period is `2 pi`, so translation by `pi` is a symmetry with order two,
     /// and it is the *only* non-identity symmetry with order two. That operator is what
     /// the symbol names; the decimal is a projection of it onto a coordinate line.
