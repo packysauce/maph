@@ -19,6 +19,7 @@
 use std::fmt;
 
 use crate::sheet::{Claim, Nat, Param, Proof, Shape, Sheet};
+use crate::spelling;
 
 /// Something the written form has no Lean syntax for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,18 +68,25 @@ impl ToLean for Nat {
 
 impl ToLean for Shape {
     fn to_lean(&self) -> Result<String, Unrenderable> {
-        Ok(match self {
-            Shape::Var(name) => name.clone(),
-            Shape::Nat(_) => {
-                return Err(Unrenderable::new(
-                    "a bare number",
-                    "a bare number is a value, not a claim",
-                ));
-            }
-            Shape::And(left, right) => format!("({} ∧ {})", left.to_lean()?, right.to_lean()?),
-            Shape::Or(left, right) => format!("({} ∨ {})", left.to_lean()?, right.to_lean()?),
-            Shape::Refutes(inner) => format!("({} → False)", inner.to_lean()?),
-            Shape::Same(left, right) => format!("({} = {})", left.to_lean()?, right.to_lean()?),
+        // Every spelling comes from `spelling::SPELLINGS`; this only renders children.
+        let (name, children) = match self {
+            Shape::Var(v) => ("var", vec![v.clone()]),
+            Shape::Nat(n) => ("nat", vec![n.to_lean()?]),
+            Shape::And(a, b) => ("and", vec![a.to_lean()?, b.to_lean()?]),
+            Shape::Or(a, b) => ("or", vec![a.to_lean()?, b.to_lean()?]),
+            Shape::Refutes(a) => ("refutes", vec![a.to_lean()?]),
+            Shape::Same(l, r) => ("same", vec![l.to_lean()?, r.to_lean()?]),
+        };
+        spelling::render(spelling::Dialect::Lean, name, &children).ok_or_else(|| {
+            let gap = spelling::spelling(name).map(|row| row.gap).unwrap_or("");
+            Unrenderable::new(
+                format!("a `{name}` shape"),
+                if gap.is_empty() {
+                    "this shape has no Lean reading, or the wrong number of children"
+                } else {
+                    gap
+                },
+            )
         })
     }
 }

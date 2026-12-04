@@ -59,6 +59,8 @@ pub mod render;
 #[cfg(feature = "std")]
 pub mod sheet;
 pub mod signed;
+#[cfg(feature = "std")]
+pub mod spelling;
 pub mod symbol;
 #[cfg(feature = "std")]
 pub mod transcribe;

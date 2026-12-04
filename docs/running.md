@@ -128,3 +128,18 @@ Three things this measurement makes clear:
 
 The fixture in `sources/Starter.lean` is fully inside the readable set: 5 theorems, 4
 carried and 1 refused for its hole, and the 4 render back to Lean that lake accepts.
+
+## Adding a shape is a row
+
+The written form's six shapes used to be spelled out three times: as Rust types, as
+Lean source, and as the canonical string that fingerprints a claim. `spelling::SPELLINGS`
+is now the one table — a dialect is a column, a shape is a row — so adding `↔` or `∃`
+means one row plus whatever the shape means, not three matches kept in agreement by
+hand.
+
+Each row also carries the reason it has no spelling in a dialect it cannot reach, so
+"a bare number is a value, not a claim" lives next to the row it describes instead of
+in a second `match`.
+
+`tests/spelling.rs` pins the columns, the arity, and the round trip of the fixture
+sheet, so a change to a template has to be a deliberate one.

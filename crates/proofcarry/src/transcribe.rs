@@ -255,14 +255,17 @@ fn example(claim: &Claim, carried: &[(Route, Rendered)]) -> Example {
 /// hashed: a statement that changes shape changes its fingerprint, even if it keeps
 /// its name.
 fn canonical(shape: &Shape) -> String {
-    match shape {
-        Shape::Var(v) => format!("var({v})"),
-        Shape::Nat(n) => canonical_nat(n),
-        Shape::And(a, b) => format!("and({}, {})", canonical(a), canonical(b)),
-        Shape::Or(a, b) => format!("or({}, {})", canonical(a), canonical(b)),
-        Shape::Refutes(a) => format!("not({})", canonical(a)),
-        Shape::Same(l, r) => format!("same({}, {})", canonical_nat(l), canonical_nat(r)),
-    }
+    // The templates live in `spelling`; this only renders the children.
+    let (name, children) = match shape {
+        Shape::Var(v) => ("var", vec![v.clone()]),
+        Shape::Nat(n) => ("nat", vec![canonical_nat(n)]),
+        Shape::And(a, b) => ("and", vec![canonical(a), canonical(b)]),
+        Shape::Or(a, b) => ("or", vec![canonical(a), canonical(b)]),
+        Shape::Refutes(a) => ("refutes", vec![canonical(a)]),
+        Shape::Same(l, r) => ("same", vec![canonical_nat(l), canonical_nat(r)]),
+    };
+    crate::spelling::render(crate::spelling::Dialect::Canonical, name, &children)
+        .unwrap_or_default()
 }
 
 fn canonical_nat(n: &Nat) -> String {
@@ -524,46 +527,40 @@ fn attempt_receipt(claim: &Claim, route: Route) -> Result<Rendered, Refusal> {
 }
 
 fn shape(s: &Shape, route: Route) -> Result<String, Refusal> {
-    match s {
-        Shape::Var(v) => {
-            if route != Route::Typing {
-                return Err(Refusal::RouteUnsupported(
-                    "a claim about structure has no `numbers` route; use `typing`".into(),
-                ));
-            }
-            Ok(camel(v))
-        }
-        Shape::Nat(_) => Err(Refusal::RouteUnsupported(
-            "a bare number is a value, not a claim".into(),
-        )),
-        Shape::Same(l, r) => {
-            if route != Route::Numbers {
-                return Err(Refusal::RouteUnsupported(
-                    "a claim about numbers has no `typing` route; use `numbers`".into(),
-                ));
-            }
-            Ok(format!("SameNumber<{}, {}>", number(l), number(r)))
-        }
-        Shape::And(a, b) => {
-            if route != Route::Typing {
-                return Err(Refusal::RouteUnsupported(
-                    "a claim about structure has no `numbers` route; use `typing`".into(),
-                ));
-            }
-            Ok(format!("And<{}, {}>", shape(a, route)?, shape(b, route)?))
-        }
-        Shape::Or(a, b) => {
-            if route != Route::Typing {
-                return Err(Refusal::RouteUnsupported(
-                    "a claim about structure has no `numbers` route; use `typing`".into(),
-                ));
-            }
-            Ok(format!("Or<{}, {}>", shape(a, route)?, shape(b, route)?))
-        }
-        Shape::Refutes(_) => Err(Refusal::RouteUnsupported(
-            "negation has no receipt shape yet; a proof of ¬P needs a type, not a trait".into(),
-        )),
+    // Which *route* a shape belongs to is a separate question from how it is spelled:
+    // structure goes to the typechecker, numbers to the compiler's arithmetic.
+    let needs_typing = matches!(s, Shape::Var(_) | Shape::And(_, _) | Shape::Or(_, _));
+    if needs_typing && route != Route::Typing {
+        return Err(Refusal::RouteUnsupported(
+            "a claim about structure has no `numbers` route; use `typing`".into(),
+        ));
     }
+    if matches!(s, Shape::Same(_, _)) && route != Route::Numbers {
+        return Err(Refusal::RouteUnsupported(
+            "a claim about numbers has no `typing` route; use `numbers`".into(),
+        ));
+    }
+
+    let (name, children) = match s {
+        Shape::Var(v) => ("var", vec![camel(v)]),
+        Shape::Nat(n) => ("nat", vec![number(n)]),
+        Shape::Same(l, r) => ("same", vec![number(l), number(r)]),
+        Shape::And(a, b) => ("and", vec![shape(a, route)?, shape(b, route)?]),
+        Shape::Or(a, b) => ("or", vec![shape(a, route)?, shape(b, route)?]),
+        Shape::Refutes(a) => ("refutes", vec![shape(a, route)?]),
+    };
+
+    crate::spelling::render(crate::spelling::Dialect::Rust, name, &children).ok_or_else(
+        || match s {
+            Shape::Nat(_) => {
+                Refusal::RouteUnsupported("a bare number is a value, not a claim".into())
+            }
+            Shape::Refutes(_) => Refusal::RouteUnsupported(
+                "negation has no receipt shape yet; a proof of ¬P needs a type, not a trait".into(),
+            ),
+            _ => Refusal::RouteUnsupported(format!("no Rust spelling for `{name}`")),
+        },
+    )
 }
 
 fn proof(p: &Proof) -> Result<String, Refusal> {
