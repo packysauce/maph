@@ -96,6 +96,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a compression stops at its floor" | `rate::CompressionFloor<start, floor>` | the compiler |
 | "one behaviour, every case in the family" | `family::Shown<CASE>` reading `CASE`'s constants | the compiler, once per family |
 | "the family covers every kind" | `family::Complete` | the compiler, by counting the kinds |
+| "in every field, a nonzero element is invertible" | `algebra::InversesExist<F>` — one impl, every member | the compiler, by search over each modulus |
+| "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |

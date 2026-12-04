@@ -698,3 +698,19 @@ them added a feature.
     What is left is exactly the useful part: constants on the marker, one generic `const fn`, and a
     family that can be *counted* for completeness rather than assumed.
 
+47. **A generic fact is only as strong as its axioms, and only as wide as its members.** `impl<F:
+    Field> InversesExist for F` works exactly as hoped: one impl, every lawful member, and the inverse
+    is *found by search* rather than looked up. Two things have to be checked or the fact is empty,
+    and both are now claims.
+
+    **One member makes it a singleton.** A generic impl over a trait with one implementor has been
+    proved about one object. `TwoHonestMembers` refuses two fields with the same modulus, and refuses
+    a family whose only "field" is the one being discussed.
+
+    **Axioms that contain the conclusion make it a tautology.** If `Field` *required* invertibility,
+    then `Field => Inverses` would prove only its own premise. So the axioms are the ones that
+    distinguish the family, and every law -- inverses, distributivity, commutativity -- is demonstrated
+    by the implementor searching its whole modulus in a `const` block. The ring mod six passes
+    distributivity and commutativity and fails invertibility, which is what a law should look like:
+    it separates the members it should separate.
+
