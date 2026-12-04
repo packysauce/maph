@@ -114,3 +114,41 @@ session instead of rebuilding the file each time.
   the window can never show more than the data knows, and the distance haze
   lives in the world volume instead of in the box's floor — so the box can end
   without a visible wall.
+
+## 🧊 OpenVDB: proven, not adopted
+
+Today the volume is a **mesh with a volume shader** — a 2D field extruded into a
+density shell, `exp(-k |z - h(x,y)|)`. That is an approximation of a volume, not a
+volume dataset.
+
+It doesn't have to be. `openvdb` **is importable inside Blender's Python**, so the
+field can be baked to a real grid and rendered as a `Volume` object. Verified end
+to end in one sitting:
+
+```python
+import openvdb as vdb
+
+grid = vdb.FloatGrid(background=0.0)
+grid.copyFromArray(volume)          # shape (NX, NY, NZ), indexed x, y, z
+grid.name = "density"
+vdb.write("/tmp/zeta.vdb", grids=[grid])
+
+bpy.ops.object.volume_add(location=(0.5, 0.0, 6.0))
+ob = bpy.context.active_object
+ob.data.filepath = "/tmp/zeta.vdb"
+ob.scale = (1.0 / NX, 21.6 / NY, 12.0 / NZ)   # voxel 1 → world units
+```
+
+Three things that cost time and are worth knowing:
+
+- 📐 **Index order is `[x][y][z]`.** A numpy array built as `(z, x, y)` writes
+  without complaint and renders as the wrong volume entirely.
+- 🧾 **`ob.data.grids` stays empty** until the file is evaluated; do not read it
+  as a load check. `ob.dimensions` picking up the grid's extent is the signal
+  that the file was read.
+- 🚫 `Volume` has no `.reload()` in 5.3; `ob.data.update_tag()` plus a
+  `view_layer.update()` is the equivalent.
+
+What a real VDB would buy, beyond honesty: proper filtering and mipmaps through
+Cycles' volume stack, slicing, and a phase grid as a second named grid so the
+colour stops being a texture sample and becomes data.
