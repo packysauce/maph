@@ -105,6 +105,10 @@ on). Everything else in the repo is vocabulary for those three.
 | "a bit is a monomial at exponent = position" | `monomial::ABitIsAMonomial` | the compiler, mask to polynomial and back |
 | "the exponent is priced in bits, the coefficient in one multiply" | `monomial::TheArgumentsArePricedDifferently` | the compiler |
 | "the derivative is the linear term" | `monomial::TheDerivativeIsTheLinearTerm` | the compiler, by the leftover dividing by h squared |
+| "the power rule peels one exponent" | `calculus::PowerRulePeelsOne` | the compiler, over eight powers |
+| "the product rule holds" | `calculus::TheProductRule` | the compiler, at ten integers |
+| "the chain rule holds" | `calculus::TheChainRule` | the compiler, composed and multiplied out |
+| "integration loses the constant" | `calculus::IntegrationLosesTheConstant` | the compiler, on two antiderivatives |
 | "two fields fit in one word, stride two" | `tower::TupleSurvivesTheTower` | the compiler, interleave and back |
 | "a Gaussian packing loses the componentwise product" | `tower::GaussianPackingMixesTheSlots` | the compiler, on `(2+i)(3+i)` |
 | "the split tower restores it and pays in halves" | `tower::SplitComplexRestores` | the compiler, on the idempotent pair |

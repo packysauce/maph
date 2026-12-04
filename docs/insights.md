@@ -913,3 +913,15 @@ them added a feature.
     list is the only thing that can say whether it was. A line algorithm cannot supply an Euler product,
     and the fact that both are "algorithms" is not a connection.
 
+64. **The power rule is a `Pred`, not a bit shift, and that distinction is the whole of it.** Peeling one
+    exponent is one constructor off a Peano number; a bit shift would divide the exponent by two, which is
+    `Twice`, not differentiation. The coefficient is a multiply, and that is where the rule stops being
+    structural -- which is exactly the boundary between what a type can carry and what arithmetic has to
+    do.
+
+    The product and chain rules are then checkable outright, because for polynomials there is no error
+    term: `(fg)' = f'g + fg'` and `(f o g)' = (f' o g) g'` hold at every integer, so a sweep is a proof
+    for the degrees tested. And integration is the interesting one: it is a **relation**, not a function,
+    because the constant is lost -- `antiderivative` returns `None` when a coefficient refuses to divide,
+    and two different polynomials share a derivative. Same shape as zero-versus-null, one derivative up.
+

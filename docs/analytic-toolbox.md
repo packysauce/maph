@@ -127,7 +127,7 @@ above. The honest accounting: **one item moved, one item half-moved, and sixteen
 
 | # | item | before | after the detour |
 |---|---|---|---|
-| 5 | **the derivative as an operator** | missing | **partly there**: [`monomial::derivative`](../crates/proofcarry/src/monomial.rs) shifts a polynomial's exponents, and `TheDerivativeIsTheLinearTerm` checks Taylor's theorem as a divisibility -- the leftover after subtracting `h * p'(x)` is a multiple of `h^2`, exactly, with no limit. Polynomial only, not analytic functions. |
+| 5 | **the derivative as an operator** | missing | **the three rules are checked**: [`calculus`](../crates/proofcarry/src/calculus.rs) has the power rule (one exponent peeled, not a bit shift), the product rule and the chain rule, each verified by evaluation rather than argued. [`monomial::TheDerivativeIsTheLinearTerm`](../crates/proofcarry/src/monomial.rs) adds Taylor as an exact divisibility. Polynomials only, not analytic functions -- and integration is a *relation*, since the constant is lost. |
 | 7 | **a contour integral on a rectangle** | missing | **the enumerator exists**: `camera::look_supercover` walks a lattice path exactly, corners included. A contour integral is a sum along such a path; the path is now a solved problem and the *integrand* is not. |
 | 16 | **zero-density estimates** | missing | unchanged as machinery, but the detour produced a second instance of the counting-versus-sampling rule: the brute scan is sound because it counts every cell, Bresenham is not because it samples one per step -- the same lesson as `gradient::SampledMaxIsNotABound`, in a spatial costume. |
 
