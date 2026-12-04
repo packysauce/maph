@@ -214,7 +214,14 @@ So today a family is only useful when its claim does not depend on the value of
 the per-index work in a `const fn` that refuses at compile time (`E0080`); the
 family supplies the count, the search supplies the meaning.
 
-Two ways this could change, both unproven: a family parameterised by a *type*
-built from `K` rather than by the value (which needs `number!(K)` from a generic
-`K`), or a claim type whose maker reads `K` — which is what `Witnessed` already
-does, at the cost of the claim being uniform.
+One route works and is now in the core: **gate the claim on the shape, not the
+value.** The tower's shapes are the bits, so evenness is `K: Even` rather than
+`K % 2 == 0`, and `binary::HasProperty<K, Evenness>::even()` simply does not
+exist for an odd shape. `E0277` replaces `E0747`, and the claim is a real type
+that `ForAll` can hold.
+
+What it costs: the index has to be a *type*, so a universal over fifteen numbers
+needs fifteen `number!` spellings rather than one count. The count and the
+spellings are the same information in two places, and a macro to derive one from
+the other is the obvious next step — unproven, and only worth it if a second
+shape-claim needs it.

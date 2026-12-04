@@ -41,7 +41,7 @@ impl<P: Copy, Q: Copy> Clone for Or<P, Q> {
 }
 impl<P: Copy, Q: Copy> Copy for Or<P, Q> {}
 
-mod sealed {
+pub(crate) mod sealed {
     pub trait Sealed {}
 }
 

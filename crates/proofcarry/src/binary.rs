@@ -562,6 +562,71 @@ pub const fn divide(n: usize, d: usize) -> (usize, usize) {
     (n / d, n % d)
 }
 
+/// A property a *shape* can satisfy, named so that a claim can be gated on it.
+///
+/// This is the way around [`Family`](crate::claims::Family)'s limit. A family
+/// cannot compute its claim from the value of an index — `{ K % 2 }` is refused
+/// as a generic const operation — but the tower's shapes *are* the bits, so
+/// evenness is a trait on the shape rather than a modulo on the value.
+#[derive(Clone, Copy)]
+pub struct Evenness;
+
+/// The odd counterpart of [`Evenness`].
+#[derive(Clone, Copy)]
+pub struct Oddness;
+
+/// "`K` has this property", decided by the shape of `K` and nothing else.
+///
+/// The makers are what gate it: `HasProperty::<K, Evenness>::even()` exists only
+/// when `K: Even`, so an odd shape has no way to produce the value.
+///
+/// ```
+/// use proofcarry::binary::{Evenness, HasProperty, Oddness, Twice, TwicePlusOne, Zero};
+///
+/// type One = TwicePlusOne<Zero>;
+/// type Two = Twice<One>;              // 10 in binary
+/// type Three = TwicePlusOne<Two>;     // 11 in binary
+///
+/// let even = HasProperty::<Two, Evenness>::even();
+/// let odd = HasProperty::<Three, Oddness>::odd();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Evenness, HasProperty, Twice, TwicePlusOne, Zero};
+/// type One = TwicePlusOne<Zero>;
+/// type Two = Twice<One>;
+/// type Three = TwicePlusOne<Two>;
+/// // three is not even, so there is no maker to call
+/// let wrong = HasProperty::<Three, Evenness>::even();
+/// ```
+pub struct HasProperty<K, P> {
+    _marker: core::marker::PhantomData<(K, P)>,
+}
+
+impl<K, P> Copy for HasProperty<K, P> {}
+impl<K, P> Clone for HasProperty<K, P> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K: Even> HasProperty<K, Evenness> {
+    /// The proof that `K` is even: its shape is a doubling.
+    pub const fn even() -> Self {
+        Self { _marker: core::marker::PhantomData }
+    }
+}
+
+impl<K: Odd> HasProperty<K, Oddness> {
+    /// The proof that `K` is odd: its shape ends in a one.
+    pub const fn odd() -> Self {
+        Self { _marker: core::marker::PhantomData }
+    }
+}
+
+impl<K, P> crate::claims::sealed::Sealed for HasProperty<K, P> {}
+impl<K, P> crate::claims::Claim for HasProperty<K, P> {}
+
 /// The smallest divisor of `n` at or above two, or `n` itself when it is prime.
 ///
 /// The value-level search behind a [`Find`]: the compiler runs this in a
