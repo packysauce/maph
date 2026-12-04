@@ -237,8 +237,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the slider breaks the guess and not the theorem" | `demo::TheSliderBreaksTheGuessAndNotTheTheorem` | the compiler, four families, thirteen positions |
 | "a division by zero is not a counterexample" | `domain::ADivisionByZeroIsNotACounterexample` | the compiler, five numerators against a zero denominator |
 | "the renderer cannot change the verdict" | `domain::TheRendererCannotChangeTheVerdict` | the compiler, seven denominators against five renders |
-| "the sentinel can be forged by a real answer" | `domain::TheSentinelCanBeForgedByARealAnswer` | the compiler, four quotients and one -1 |
-| "one number cannot hold three sentences" | `domain::OneNumberCannotHoldThreeSentences` | the compiler, three kinds of no-answer |
+| "a refusal is not an absence" | `domain::ARefusalIsNotAnAbsence` | the compiler, a carried complex value against nothing |
+| "three sentences need three carriers" | `domain::ThreeSentencesNeedThreeCarriers` | the compiler, three kinds of no-answer and their statuses |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

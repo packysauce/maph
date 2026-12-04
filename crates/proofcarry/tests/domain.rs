@@ -88,73 +88,75 @@ fn a_quotient_never_approximates_a_division_by_zero() {
 }
 
 use proofcarry::domain::{
-    NON_VALUE, NoAnswer, OneNumberCannotHoldThreeSentences, TheSentinelCanBeForgedByARealAnswer,
-    sentinel_of, sentinel_quotient,
+    ARefusalIsNotAnAbsence, KINDS, NoAnswer, Status, ThreeSentencesNeedThreeCarriers,
 };
 
-const FORGED: TheSentinelCanBeForgedByARealAnswer = TheSentinelCanBeForgedByARealAnswer::witness();
-const SENTENCES: OneNumberCannotHoldThreeSentences = OneNumberCannotHoldThreeSentences::witness();
+const REFUSAL: ARefusalIsNotAnAbsence = ARefusalIsNotAnAbsence::witness();
+const THREE: ThreeSentencesNeedThreeCarriers = ThreeSentencesNeedThreeCarriers::witness();
 
 #[test]
-fn the_sentinel_claims_evaluate_and_are_distinct_from_the_earlier_ones() {
-    let _ = (FORGED, SENTENCES, ZERO, RENDERER);
+fn the_symbolic_claims_evaluate_alongside_the_earlier_ones() {
+    let _ = (REFUSAL, THREE, ZERO, RENDERER);
 }
 
 #[test]
-fn a_real_answer_wears_the_sentinel_and_no_caller_can_tell() {
-    // every one of these is -1, and three of them are legitimate answers
-    assert_eq!(sentinel_quotient(-3, 3), NON_VALUE);
-    assert_eq!(sentinel_quotient(-7, 7), NON_VALUE);
-    assert_eq!(sentinel_quotient(5, -5), NON_VALUE);
-    // and this one is the refusal
-    assert_eq!(sentinel_quotient(5, 0), NON_VALUE);
-    // so counting the sentinel counts refusals and answers together
-    let inputs = [(-3i64, 3i64), (-7, 7), (5, -5), (5, 0)];
-    let sentinel_hits = inputs
-        .iter()
-        .filter(|(n, d)| sentinel_quotient(*n, *d) == NON_VALUE)
-        .count();
-    assert_eq!(sentinel_hits, 4, "the sentinel did not swallow every case");
-    let real_answers = inputs
-        .iter()
-        .filter(|(n, d)| {
-            Quotient {
-                numerator: *n,
-                denominator: *d,
-            }
-            .value()
-            .is_some()
-        })
-        .count();
+fn nothing_here_is_a_raw_minus_one() {
+    // three distinct values, and none of them is a number standing in for an idea
+    let elsewhere = NoAnswer::Elsewhere { re: 0, im: 1 };
+    let out = NoAnswer::OutOfModel {
+        model: "the rationals",
+    };
+    let forbidden = NoAnswer::Forbidden;
+    assert_ne!(elsewhere, out);
+    assert_ne!(out, forbidden);
+    assert_ne!(elsewhere, forbidden);
+    // and the absence carries nothing, while the other two carry what they have
+    assert!(!forbidden.carries_something());
+    assert!(elsewhere.carries_something());
+    assert!(out.carries_something());
+}
+
+#[test]
+fn an_elsewhere_keeps_its_object() {
+    // the root of minus one is refused as a real and retained as a unit
+    let root = NoAnswer::Elsewhere { re: 0, im: 1 };
+    assert_eq!(root.modulus_squared(), Some(1));
+    // and a modulus of three is three, not a sentinel
+    let triple = NoAnswer::Elsewhere { re: 0, im: 3 };
+    assert_eq!(triple.modulus_squared(), Some(9));
+    // while the absence answers with nothing at all
+    assert_eq!(NoAnswer::Forbidden.modulus_squared(), None);
+}
+
+#[test]
+fn the_status_says_who_vouched_for_the_refusal() {
     assert_eq!(
-        real_answers, 3,
-        "the typed version should keep three of the four"
+        NoAnswer::Elsewhere { re: 0, im: 1 }.status(),
+        Status::Forced
+    );
+    assert_eq!(NoAnswer::Forbidden.status(), Status::Forced);
+    assert_eq!(
+        NoAnswer::OutOfModel {
+            model: "the rationals"
+        }
+        .status(),
+        Status::Chosen,
+        "calling a zero denominator outside the model is a choice and should say so"
     );
 }
 
 #[test]
-fn three_sentences_really_do_collapse_to_one_number() {
-    let values: Vec<i64> = NoAnswer::ALL.iter().map(|k| sentinel_of(*k)).collect();
-    assert_eq!(values.len(), 3);
-    assert!(values.iter().all(|v| *v == NON_VALUE));
-    let mut unique = values.clone();
-    unique.sort_unstable();
-    unique.dedup();
-    assert_eq!(unique.len(), 1, "the sentinel distinguished two kinds");
-}
-
-#[test]
-fn the_typed_refusal_keeps_what_the_sentinel_drops() {
-    // the four-way distinction the sentinel cannot make is the one the enum can
-    let kinds = NoAnswer::ALL;
-    for left in 0..kinds.len() {
-        for right in (left + 1)..kinds.len() {
-            assert_ne!(
-                kinds[left], kinds[right],
-                "the no-answer kinds are not distinguishable as values"
-            );
-            // while their sentinels are identical
-            assert_eq!(sentinel_of(kinds[left]), sentinel_of(kinds[right]));
-        }
-    }
+fn the_three_kinds_are_distinct_in_the_table() {
+    assert_eq!(KINDS.len(), 3);
+    let mut ranks: Vec<u8> = KINDS
+        .iter()
+        .map(|kind| match kind {
+            NoAnswer::Elsewhere { .. } => 0,
+            NoAnswer::OutOfModel { .. } => 1,
+            NoAnswer::Forbidden => 2,
+        })
+        .collect();
+    ranks.sort_unstable();
+    ranks.dedup();
+    assert_eq!(ranks.len(), 3, "two kinds collapsed");
 }

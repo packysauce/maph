@@ -1774,9 +1774,17 @@ that happens to follow one.
 
      And one number cannot hold the three sentences. "It exists in another plane" (complex where a real was
      asked), "it is outside our standard model" (out of domain), and "it is not defined here" (forbidden) are
-     three different facts, and `sentinel_of` maps all three to `-1` -- three collisions out of three pairs,
-     counted. `Verdict` is the same lesson at a higher altitude: three outcomes, and the third is a refusal to
-     judge rather than a second kind of false.
+     three different facts, and any projection onto one fixed carrier must drop the payload. `Verdict` is the
+     same lesson at a higher altitude: three outcomes, and the third is a refusal to judge rather than a second
+     kind of false.
+
+     Then the correction, which was right: **the `-1` should not have existed even as a foil.** This crate's own
+     idiom for a thing with no value and real rules is the symbolic one -- `symbol`'s markers with a stated
+     status, `period`'s "no value is not no object". So `NoAnswer` now **carries what it has**: `Elsewhere`
+     holds the complex value that was in the other plane, `OutOfModel` names which model it left, and only
+     `Forbidden` holds nothing -- and each kind declares whether its status is `Forced` or `Chosen`, because
+     calling a zero denominator "outside the model" is a decision, not a theorem. Writing the mistake down as a
+     number was a second mistake dressed as documentation.
 
      The general shape, which now has four instances in this crate (`Solutions`, `Verdict`, `NoAnswer`,
      `bound::Unknown`): **when a type can only say two things and the world says three, the extra meaning does

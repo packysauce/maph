@@ -280,170 +280,221 @@ impl crate::claims::sealed::Sealed for TheRendererCannotChangeTheVerdict {}
 impl crate::claims::Claim for TheRendererCannotChangeTheVerdict {}
 
 // ---------------------------------------------------------------------------
-// The non-value, and why one number cannot hold three sentences
+// Not a number: a symbol, carrying what it has and naming who says so
 // ---------------------------------------------------------------------------
+//
+// The oldest way to say "no answer" is to return `-1`, and it is wrong twice over. It is **answerable** --
+// `-3/3` is a legitimate `-1`, so no caller can tell a refusal from a result -- and it is **lossy**, because
+// three different facts collapse onto one number.
+//
+// But the fix is not a bigger number. This crate has a better idiom for a thing that has no value and does have
+// rules: [`crate::symbol`]'s markers with a stated status, and [`crate::period::Period`]'s "no value is not no
+// object". So a refusal here is a **symbol that carries what it actually has** and names who vouches for it.
 
-/// The oldest way to say "no answer": return `-1`.
-pub const NON_VALUE: i64 = -1;
-
-/// Ways of having no answer. They are not the same sentence.
+/// One kind of no-answer, with what it carries and who says so.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoAnswer {
-    /// The answer exists, in another place: complex where a real was asked for.
-    Elsewhere,
-    /// The question is outside the model being used.
-    OutOfModel,
-    /// The operation is not defined at all here.
+    /// The answer exists, in another place: the complex value is **carried**, not discarded.
+    Elsewhere {
+        /// The real part of the value that is in the other plane.
+        re: i64,
+        /// Its imaginary part.
+        im: i64,
+    },
+    /// The question lies outside the model, which is named rather than implied.
+    OutOfModel {
+        /// Which model the question left.
+        model: &'static str,
+    },
+    /// The operation is not defined here, and there is nothing to carry -- which is itself the information.
     Forbidden,
 }
 
+/// Who vouches for a kind of no-answer being that kind.
+///
+/// The [`crate::symbol::Rule`] idiom: a claim written in English is an assumption until something checks it, so
+/// the assumption says which side of the line it is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// A theorem: the refusal is forced.
+    Forced,
+    /// A choice: this crate decided the question is outside the model.
+    Chosen,
+}
+
 impl NoAnswer {
-    /// Every way of having no answer that this crate names.
-    pub const ALL: [NoAnswer; 3] = [
-        NoAnswer::Elsewhere,
-        NoAnswer::OutOfModel,
-        NoAnswer::Forbidden,
-    ];
-}
+    /// What a kind of no-answer is allowed to do, and where that permission comes from.
+    ///
+    /// ```
+    /// use proofcarry::domain::{NoAnswer, Status};
+    ///
+    /// // a real root of a negative number is forced out of the reals, and the complex value is right there
+    /// let elsewhere = NoAnswer::Elsewhere { re: 0, im: 1 };
+    /// assert_eq!(elsewhere.status(), Status::Forced);
+    /// // but calling a zero denominator "outside the model" is our choice, not a theorem
+    /// let out = NoAnswer::OutOfModel { model: "rationals" };
+    /// assert_eq!(out.status(), Status::Chosen);
+    /// ```
+    pub const fn status(self) -> Status {
+        match self {
+            NoAnswer::Elsewhere { .. } => Status::Forced,
+            NoAnswer::OutOfModel { .. } => Status::Chosen,
+            NoAnswer::Forbidden => Status::Forced,
+        }
+    }
 
-/// The sentinel answer: `-1` for every kind of nothing, because a number has one slot.
-///
-/// ```
-/// use proofcarry::domain::{NoAnswer, NON_VALUE, sentinel_of};
-///
-/// // three different sentences, one number
-/// assert_eq!(sentinel_of(NoAnswer::Elsewhere), NON_VALUE);
-/// assert_eq!(sentinel_of(NoAnswer::Forbidden), NON_VALUE);
-/// ```
-pub const fn sentinel_of(_kind: NoAnswer) -> i64 {
-    NON_VALUE
-}
+    /// Whether this kind of no-answer carries something.
+    ///
+    /// ```
+    /// use proofcarry::domain::NoAnswer;
+    ///
+    /// // "elsewhere" has the value in hand: refusing a real is not refusing everything
+    /// assert!(NoAnswer::Elsewhere { re: 0, im: 1 }.carries_something());
+    /// // and "forbidden" has nothing at all
+    /// assert!(!NoAnswer::Forbidden.carries_something());
+    /// ```
+    pub const fn carries_something(self) -> bool {
+        match self {
+            NoAnswer::Elsewhere { .. } | NoAnswer::OutOfModel { .. } => true,
+            NoAnswer::Forbidden => false,
+        }
+    }
 
-/// A quotient answered with the sentinel instead of a refusal.
-///
-/// ```
-/// use proofcarry::domain::{sentinel_quotient, NON_VALUE};
-///
-/// assert_eq!(sentinel_quotient(6, 0), NON_VALUE);
-/// // and a perfectly good answer that happens to *be* the sentinel
-/// assert_eq!(sentinel_quotient(-3, 3), NON_VALUE);
-/// ```
-pub const fn sentinel_quotient(numerator: i64, denominator: i64) -> i64 {
-    if denominator == 0 {
-        NON_VALUE
-    } else {
-        numerator / denominator
+    /// The squared modulus of the carried value, when there is one -- which is how a refusal keeps its object.
+    ///
+    /// ```
+    /// use proofcarry::domain::NoAnswer;
+    ///
+    /// // i has modulus one, so the root of minus one is refused *as a real* and kept as a unit
+    /// assert_eq!(NoAnswer::Elsewhere { re: 0, im: 1 }.modulus_squared(), Some(1));
+    /// assert_eq!(NoAnswer::Forbidden.modulus_squared(), None);
+    /// ```
+    pub const fn modulus_squared(self) -> Option<i64> {
+        match self {
+            NoAnswer::Elsewhere { re, im } => Some(re * re + im * im),
+            NoAnswer::OutOfModel { .. } => None,
+            NoAnswer::Forbidden => None,
+        }
     }
 }
 
-/// The sentinel can be **forged by a real answer**, so a caller can never tell the two apart.
-///
-/// ```
-/// use proofcarry::domain::TheSentinelCanBeForgedByARealAnswer;
-///
-/// let _ = TheSentinelCanBeForgedByARealAnswer::witness();
-/// ```
-pub struct TheSentinelCanBeForgedByARealAnswer;
+/// A stable number for each kind of no-answer, because `==` on the enum is not const.
+const fn rank_of(kind: NoAnswer) -> u8 {
+    match kind {
+        NoAnswer::Elsewhere { .. } => 0,
+        NoAnswer::OutOfModel { .. } => 1,
+        NoAnswer::Forbidden => 2,
+    }
+}
 
-impl TheSentinelCanBeForgedByARealAnswer {
+/// Every kind of no-answer this crate names.
+pub const KINDS: [NoAnswer; 3] = [
+    NoAnswer::Elsewhere { re: 0, im: 1 },
+    NoAnswer::OutOfModel {
+        model: "the rationals",
+    },
+    NoAnswer::Forbidden,
+];
+
+/// Refusing a real is not refusing a thing: the other plane keeps the value.
+///
+/// ```
+/// use proofcarry::domain::ARefusalIsNotAnAbsence;
+///
+/// let _ = ARefusalIsNotAnAbsence::witness();
+/// ```
+pub struct ARefusalIsNotAnAbsence;
+
+impl ARefusalIsNotAnAbsence {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // a real, unremarkable answer that is exactly the sentinel
-        let real = sentinel_quotient(-3, 3);
-        let nothing = sentinel_quotient(6, 0);
-        assert!(real == NON_VALUE, "the forged answer was not the sentinel");
+        // the square root of minus one is refused as a real and carried as a unit complex number
+        let root = NoAnswer::Elsewhere { re: 0, im: 1 };
         assert!(
-            nothing == NON_VALUE,
-            "the refused answer was not the sentinel"
+            root.carries_something(),
+            "the other-plane answer was discarded instead of carried"
         );
         assert!(
-            real == nothing,
-            "the two answers differed, so the sentinel was out of band after all"
+            matches!(root.modulus_squared(), Some(1)),
+            "the carried value was not a unit"
         );
-        // and the typed version keeps them apart, which is the whole difference
-        let real_value = Quotient {
-            numerator: -3,
-            denominator: 3,
-        }
-        .value();
-        let no_value = Quotient {
-            numerator: 6,
-            denominator: 0,
-        }
-        .value();
+        // while a genuine absence carries nothing, and the type says which is which
         assert!(
-            matches!(real_value, Some(_)),
-            "a real answer was refused by the typed version"
+            !NoAnswer::Forbidden.carries_something(),
+            "an absence claimed to carry something"
         );
         assert!(
-            no_value.is_none(),
-            "a division by zero produced a value in the typed version"
+            matches!(NoAnswer::Forbidden.modulus_squared(), None),
+            "an absence produced a modulus"
         );
-        // so the one case the sentinel cannot survive is the one where the answer is the sentinel
+        // so the two are different shapes of answer, not one shape with a flag
         assert!(
-            !matches!(real_value, None),
-            "the typed version collapsed the forged answer too"
+            root.carries_something() != NoAnswer::Forbidden.carries_something(),
+            "a carried answer and an absence were the same shape"
         );
         Self
     }
 }
 
-/// Three ways of having no answer, and one number cannot tell them apart.
+/// Three sentences need three carriers, so no single number can hold them.
+///
+/// The `-1` convention fails by pigeonhole: `Elsewhere` carries a value, `OutOfModel` carries a name, and
+/// `Forbidden` carries nothing, so a projection onto one fixed carrier must either drop the payload or invent
+/// one. This claim states that arithmetically rather than by appeal.
 ///
 /// ```
-/// use proofcarry::domain::OneNumberCannotHoldThreeSentences;
+/// use proofcarry::domain::ThreeSentencesNeedThreeCarriers;
 ///
-/// let _ = OneNumberCannotHoldThreeSentences::witness();
+/// let _ = ThreeSentencesNeedThreeCarriers::witness();
 /// ```
-pub struct OneNumberCannotHoldThreeSentences;
+pub struct ThreeSentencesNeedThreeCarriers;
 
-impl OneNumberCannotHoldThreeSentences {
+impl ThreeSentencesNeedThreeCarriers {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // count the distinct sentinels the three sentences produce
-        let mut distinct = 0usize;
+        // two kinds carry and one does not, so the carrier is not uniform
+        let mut carrying = 0usize;
+        let mut empty = 0usize;
         let mut index = 0usize;
-        while index < NoAnswer::ALL.len() {
-            let here = sentinel_of(NoAnswer::ALL[index]);
-            let mut first = true;
-            let mut earlier = 0usize;
-            while earlier < index {
-                if sentinel_of(NoAnswer::ALL[earlier]) == here {
-                    first = false;
-                }
-                earlier += 1;
-            }
-            if first {
-                distinct += 1;
+        while index < KINDS.len() {
+            if KINDS[index].carries_something() {
+                carrying += 1;
+            } else {
+                empty += 1;
             }
             index += 1;
         }
-        assert!(
-            NoAnswer::ALL.len() == 3,
-            "the number of no-answer kinds changed, so the count below is stale"
-        );
-        assert!(
-            distinct == 1,
-            "the sentinel distinguished the kinds, which a single number cannot"
-        );
-        // so the map from three sentences to one number is not injective: two must collide
+        assert!(carrying > 0 && empty > 0, "every kind had the same carrier");
+        // and the kinds are distinguishable, so nothing above is an alias
         let mut left = 0usize;
-        let mut collisions = 0usize;
-        while left < NoAnswer::ALL.len() {
+        while left < KINDS.len() {
             let mut right = left + 1;
-            while right < NoAnswer::ALL.len() {
-                if sentinel_of(NoAnswer::ALL[left]) == sentinel_of(NoAnswer::ALL[right]) {
-                    collisions += 1;
-                }
+            while right < KINDS.len() {
+                // the kinds are told apart by a rank, because `==` on the enum is not const
+                assert!(
+                    rank_of(KINDS[left]) != rank_of(KINDS[right]),
+                    "two kinds of no-answer were the same value"
+                );
                 right += 1;
             }
             left += 1;
         }
+        // and the statuses are not uniform either: one of these is our choice, not a theorem
+        let mut forced = 0usize;
+        let mut chosen = 0usize;
+        let mut index = 0usize;
+        while index < KINDS.len() {
+            match KINDS[index].status() {
+                Status::Forced => forced += 1,
+                Status::Chosen => chosen += 1,
+            }
+            index += 1;
+        }
         assert!(
-            collisions == 3,
-            "three sentences over one value should collide in all three pairs"
+            forced > 0 && chosen > 0,
+            "the refusals were all of one status, so the label carried no information"
         );
-        // and the verdict type is the same lesson at a different altitude: three outcomes, not two
+        // and the verdict type is the same lesson at another altitude: three outcomes, not two
         assert!(Verdict::ALL.len() == 3, "the verdict type lost an outcome");
         assert!(
             !matches!(verdict(0, false), Verdict::Broken),
@@ -453,20 +504,20 @@ impl OneNumberCannotHoldThreeSentences {
     }
 }
 
-impl Copy for TheSentinelCanBeForgedByARealAnswer {}
-impl Clone for TheSentinelCanBeForgedByARealAnswer {
+impl Copy for ARefusalIsNotAnAbsence {}
+impl Clone for ARefusalIsNotAnAbsence {
     fn clone(&self) -> Self {
         *self
     }
 }
-impl crate::claims::sealed::Sealed for TheSentinelCanBeForgedByARealAnswer {}
-impl crate::claims::Claim for TheSentinelCanBeForgedByARealAnswer {}
+impl crate::claims::sealed::Sealed for ARefusalIsNotAnAbsence {}
+impl crate::claims::Claim for ARefusalIsNotAnAbsence {}
 
-impl Copy for OneNumberCannotHoldThreeSentences {}
-impl Clone for OneNumberCannotHoldThreeSentences {
+impl Copy for ThreeSentencesNeedThreeCarriers {}
+impl Clone for ThreeSentencesNeedThreeCarriers {
     fn clone(&self) -> Self {
         *self
     }
 }
-impl crate::claims::sealed::Sealed for OneNumberCannotHoldThreeSentences {}
-impl crate::claims::Claim for OneNumberCannotHoldThreeSentences {}
+impl crate::claims::sealed::Sealed for ThreeSentencesNeedThreeCarriers {}
+impl crate::claims::Claim for ThreeSentencesNeedThreeCarriers {}
