@@ -6,7 +6,7 @@ a design decision with a price tag — written down here so the price is visible
 ## 📦 what is actually trusted
 
 ```text
-  lean/sources/Generated.lean   generated, never committed's cousin: written by `carry lean`
+  lean/sources/Generated.lean   written by `carry lean`, and gitignored
   import Std                    Std and nothing else
   #print axioms                 propext, Quot.sound, Classical.choice
 ```
