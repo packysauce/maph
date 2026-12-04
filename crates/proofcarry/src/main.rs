@@ -38,12 +38,13 @@ fn main() {
         "verify" => verify(),
         #[cfg(feature = "registry")]
         "nodes" => nodes(),
+        "toolbox" => toolbox_graph(),
         "all" => write()
             .and_then(|()| check())
             .and_then(|()| style())
             .and_then(|()| node_suite()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, nodes, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, nodes, toolbox, all"
         )),
     };
 
@@ -855,4 +856,92 @@ fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
         "\n{killed}/{expected} broken variants killed; {} toothless",
         toothless.len()
     );
+}
+
+/// The analytic toolbox as a graph: what is built, what is one edge away, and what an edge would unlock.
+fn toolbox_graph() -> Result<(), String> {
+    use proofcarry::toolbox::{
+        Have, TOOLS, frontier_size, is_blocked, is_built, is_partial, is_startable,
+        on_the_frontier, reachable_after,
+    };
+
+    println!(
+        "{:<3} {:<24} {:<8} {:<10} {}",
+        "#", "tool", "have", "prereqs", "state"
+    );
+    let mut whole = 0usize;
+    let mut part = 0usize;
+    for tool in TOOLS.iter() {
+        match tool.have {
+            Have::Whole => whole += 1,
+            Have::Part => part += 1,
+            Have::None => {}
+        }
+        let state = if is_built(tool) {
+            "built"
+        } else if is_partial(tool) {
+            "part"
+        } else if on_the_frontier(tool) {
+            "FRONTIER"
+        } else {
+            "blocked"
+        };
+        let needs = if tool.needs.is_empty() {
+            "-".to_string()
+        } else {
+            tool.needs
+                .iter()
+                .map(|number| number.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let have = match tool.have {
+            Have::Whole => "whole",
+            Have::Part => "part",
+            Have::None => "-",
+        };
+        println!(
+            "{:<3} {:<24} {:<8} {:<10} {}",
+            tool.number, tool.name, have, needs, state
+        );
+    }
+
+    let blocked = TOOLS.iter().filter(|tool| is_blocked(tool)).count();
+    println!();
+    println!(
+        "{whole} whole, {part} part, {} not started; {} on the frontier, {blocked} blocked",
+        TOOLS.len() - whole - part,
+        frontier_size()
+    );
+    // the leverage of everything unfinished, split by whether a session could start it today
+    let mut startable: Vec<(usize, usize, &str, bool)> = Vec::new();
+    let mut waiting: Vec<(usize, usize, &str, bool)> = Vec::new();
+    for tool in TOOLS.iter().filter(|tool| !is_built(tool)) {
+        let entry = (
+            reachable_after(tool.number),
+            tool.number,
+            tool.name,
+            is_partial(tool),
+        );
+        if is_startable(tool) {
+            startable.push(entry);
+        } else {
+            waiting.push(entry);
+        }
+    }
+    startable.sort_by(|left, right| right.cmp(left));
+    waiting.sort_by(|left, right| right.cmp(left));
+
+    println!();
+    println!("startable now, by what finishing one brings in a chain:");
+    for (brings, number, name, partial) in &startable {
+        let note = if *partial { "  (half-built)" } else { "" };
+        println!("  {number:>2} {name:<24} {brings}{note}");
+    }
+    println!();
+    println!("waiting on those, by what finishing one would then bring:");
+    for (brings, number, name, _) in &waiting {
+        println!("  {number:>2} {name:<24} {brings}");
+    }
+    Ok(())
 }

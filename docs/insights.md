@@ -1228,3 +1228,31 @@ them added a feature.
     should pass -- but **"the loop count did not fall"**, which is `graph`'s `E - V + 1` again. Third time
     the same count has decided something: it is the shape of a proof, the shape of a screen, and now the
     shape of what may come back.
+
+87. **The toolbox is a graph now, and the advice is computed.** Each of the twenty-one tools has a `have`
+    column and a `needs` list, `needs` being the edges; `carry toolbox` reports the frontier (not started,
+    prerequisites built), the blocked, and the **closure** each unfinished tool would bring. It is a
+    closure and not a step, because finishing the Euler product builds the `L`-function, which builds
+    uniformity in the conductor, which builds Landau -- counting one edge would undervalue exactly the
+    tool the argument needs most. The answer: **the Euler product brings five**; Poisson and `Re log`
+    bring three; everything else startable brings two or fewer. Two of the four roots -- contour integral
+    and limits -- unlock nothing on their own, which is also worth knowing before starting one.
+
+    Two of my own first guesses were wrong and the computed table fixed them: `L(s, chi)` looked like the
+    best next edge (four behind it) until the rule said a half-built tool whose own prerequisite is
+    missing is **not startable** -- and `argument principle` needed `contour integral`, an edge I had left
+    out of the table entirely.
+
+88. **Encoding the rate of each error term found three nodes, not an edge.** packy's idea, and it works
+    the way he meant: write the *shape* of the rate beside each error term and the omission shows up. Two
+    error terms -- the counting error at `T^(1/2)` and the wobble at `log T` -- are different shapes, so
+    they are two nodes; the thing that joins them is the explicit formula, which the twenty-one-item list
+    never contained. **A missing edge became a missing node**, and a node is what a graph can act on.
+
+    And two things about the encoding itself. The shapes are ordered **in windows, not eventually**:
+    bit lengths keep whole bits, so at 64 bits `log log T` is three and `log T / log log T` is four, but at
+    128 both are four. The functions are ordered for all large `T`; the measurement is not -- which is
+    worth a claim, because every rate statement in this crate is a measurement, and `error`'s ladder is
+    safe only because it compares *the same encoding* on both sides. And the two error terms are an order
+    of magnitude apart (7 bits against 32 at a height of 64), which is exactly why nothing cheap can
+    compare them: the explicit formula is the only honest join.

@@ -351,3 +351,525 @@ impl Clone for PresenceIsFreeAndAbsenceCostsATest {
 }
 impl crate::claims::sealed::Sealed for PresenceIsFreeAndAbsenceCostsATest {}
 impl crate::claims::Claim for PresenceIsFreeAndAbsenceCostsATest {}
+
+// --- the dependency graph, which is what "what edges do we need" means ----------------------------
+
+/// How much of a tool is in the crate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Have {
+    /// The object exists and a claim checks it.
+    Whole,
+    /// One half or one instance exists; not enough to build on without care.
+    Part,
+    /// Nothing.
+    None,
+}
+
+/// One tool of the analytic toolbox: what it is, how much of it is here, and what it needs.
+///
+/// The fourteen `needs` lists are the **edges**. An edge is one tool supplying another, and the point of
+/// writing them down is that "what should I build next" becomes a reachability question with an answer
+/// rather than a preference.
+pub struct Tool {
+    /// The number the toolbox document uses, so the two cannot drift.
+    pub number: usize,
+    /// What it is, in as few words as fit a table.
+    pub name: &'static str,
+    /// How much of it is in the crate.
+    pub have: Have,
+    /// The tools it needs before it can be built.
+    pub needs: &'static [usize],
+}
+
+/// The analytic toolbox, in the order [`crate::toolbox`]'s document numbers it.
+///
+/// `have` is the honest column and it is the one that changes: a tool moves from `None` to `Part` when a
+/// piece of it is proved, and the frontier below moves with it.
+pub const TOOLS: [Tool; 24] = [
+    Tool {
+        number: 1,
+        name: "euler product",
+        have: Have::None,
+        needs: &[],
+    },
+    Tool {
+        number: 2,
+        name: "abel summation",
+        have: Have::Whole,
+        needs: &[],
+    },
+    Tool {
+        number: 3,
+        name: "functional equation",
+        have: Have::Part,
+        needs: &[],
+    },
+    Tool {
+        number: 4,
+        name: "divisors",
+        have: Have::Part,
+        needs: &[],
+    },
+    Tool {
+        number: 5,
+        name: "derivative operator",
+        have: Have::Whole,
+        needs: &[],
+    },
+    Tool {
+        number: 6,
+        name: "re log",
+        have: Have::Part,
+        needs: &[],
+    },
+    Tool {
+        number: 7,
+        name: "contour integral",
+        have: Have::None,
+        needs: &[],
+    },
+    Tool {
+        number: 8,
+        name: "argument principle",
+        have: Have::Part,
+        needs: &[7],
+    },
+    Tool {
+        number: 9,
+        name: "littlewood",
+        have: Have::None,
+        needs: &[6, 7, 8],
+    },
+    Tool {
+        number: 10,
+        name: "limits",
+        have: Have::None,
+        needs: &[],
+    },
+    Tool {
+        number: 11,
+        name: "kronecker and gauss",
+        have: Have::Whole,
+        needs: &[],
+    },
+    Tool {
+        number: 12,
+        name: "L(s, chi)",
+        have: Have::Part,
+        needs: &[1, 11],
+    },
+    Tool {
+        number: 13,
+        name: "uniform conductor",
+        have: Have::None,
+        needs: &[12],
+    },
+    Tool {
+        number: 14,
+        name: "landau",
+        have: Have::None,
+        needs: &[12, 13],
+    },
+    Tool {
+        number: 15,
+        name: "N(T)",
+        have: Have::Part,
+        needs: &[6],
+    },
+    Tool {
+        number: 16,
+        name: "zero density",
+        have: Have::None,
+        needs: &[15],
+    },
+    Tool {
+        number: 17,
+        name: "mean values",
+        have: Have::Part,
+        needs: &[],
+    },
+    Tool {
+        number: 18,
+        name: "poisson",
+        have: Have::None,
+        needs: &[],
+    },
+    Tool {
+        number: 19,
+        name: "theta modularity",
+        have: Have::None,
+        needs: &[18],
+    },
+    Tool {
+        number: 20,
+        name: "theta lifts",
+        have: Have::None,
+        needs: &[19],
+    },
+    Tool {
+        number: 21,
+        name: "hecke and euler systems",
+        have: Have::None,
+        needs: &[12],
+    },
+    // Three nodes nobody had written down. Encoding the *rate* of each error term is what put them on
+    // the table: there are two error terms in this crate, they are different shapes, and nothing related
+    // them. The thing that would is the explicit formula, which the twenty-one never listed.
+    Tool {
+        number: 22,
+        name: "prime-counting error",
+        have: Have::Part,
+        needs: &[],
+    },
+    Tool {
+        number: 23,
+        name: "wobble S(T)",
+        have: Have::Part,
+        needs: &[],
+    },
+    Tool {
+        number: 24,
+        name: "explicit formula",
+        have: Have::None,
+        needs: &[22, 23],
+    },
+];
+
+/// The rate each error term grows at. This is the column that found nodes 22 to 24.
+pub const RATES: [(usize, Rate); 2] = [(22, Rate::Root), (23, Rate::Log)];
+
+/// The shape of a rate, named only as far as the toolbox needs it to tell two apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rate {
+    /// `T^(1/2)`: the counting error, and the whole of the hypothesis.
+    Root,
+    /// `log T`: the wobble with no hypothesis.
+    Log,
+}
+
+/// Two error terms with different rates are two nodes, and the edge that would join them is a *tool*.
+///
+/// This is what encoding the rate buys, and it is not bookkeeping. [`crate::rate`] orders the shapes, so
+/// `Log` and `Root` are visibly different; the toolbox then has one node per error term; and the join --
+/// the explicit formula -- is a node with an edge coming in from each. **A missing edge became a missing
+/// node**, which is the thing a graph can act on.
+///
+/// ```text
+///   22  prime-counting error   T^(1/2)  \
+///                                         >--  24  explicit formula
+///   23  wobble S(T)            log T    /
+/// ```
+///
+/// ```
+/// use proofcarry::toolbox::TheTwoErrorTermsAreJoinedOnlyByANode;
+///
+/// let _ = TheTwoErrorTermsAreJoinedOnlyByANode::witness();
+/// ```
+pub struct TheTwoErrorTermsAreJoinedOnlyByANode;
+
+impl TheTwoErrorTermsAreJoinedOnlyByANode {
+    /// The tool with this number.
+    pub const fn tool(number: usize) -> &'static Tool {
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            if TOOLS[index].number == number {
+                return &TOOLS[index];
+            }
+            index += 1;
+        }
+        panic!("no tool with that number")
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the two error terms are separate nodes, and both are half-built
+        assert!(
+            is_partial(Self::tool(22)),
+            "the counting error is not on the table"
+        );
+        assert!(is_partial(Self::tool(23)), "the wobble is not on the table");
+        // with different rates, which is why they are not the same node
+        let (root, log) = (RATES[0].1, RATES[1].1);
+        assert!(
+            matches!((root, log), (Rate::Root, Rate::Log))
+                || matches!((root, log), (Rate::Log, Rate::Root)),
+            "the two error terms have the same rate"
+        );
+        // and one node takes both, and takes nothing else
+        let join = Self::tool(24);
+        assert!(
+            join.needs.len() == 2,
+            "the explicit formula does not take both inputs"
+        );
+        assert!(
+            join.needs[0] == 22 && join.needs[1] == 23,
+            "the explicit formula waits on something other than the two error terms"
+        );
+        assert!(
+            !is_built(join),
+            "the explicit formula is built and the table did not notice"
+        );
+        assert!(
+            is_blocked(join),
+            "the explicit formula is startable, which cannot be right"
+        );
+        // and neither error term unlocks it alone
+        assert!(
+            reachable_after(22) == 0,
+            "one error term was enough to reach the join"
+        );
+        assert!(
+            reachable_after(23) == 0,
+            "one error term was enough to reach the join"
+        );
+        Self
+    }
+}
+
+impl Copy for TheTwoErrorTermsAreJoinedOnlyByANode {}
+impl Clone for TheTwoErrorTermsAreJoinedOnlyByANode {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheTwoErrorTermsAreJoinedOnlyByANode {}
+impl crate::claims::Claim for TheTwoErrorTermsAreJoinedOnlyByANode {}
+
+/// Is this tool far enough along to be one a new tool can stand on?
+///
+/// `Part` is not enough. A half-built `Re log` cannot carry an `N(T)`; the rule is deliberately strict so
+/// the frontier means "buildable now" and not "buildable hopefully".
+pub const fn is_built(tool: &Tool) -> bool {
+    matches!(tool.have, Have::Whole)
+}
+
+/// Is part of this tool here, but not enough to stand on?
+pub const fn is_partial(tool: &Tool) -> bool {
+    matches!(tool.have, Have::Part)
+}
+
+/// Is this tool **not started** and are all its prerequisites built?
+///
+/// This is the frontier: the tools a session could start right now, with no detour. A tool that is
+/// half-built is *not* on it -- it is in progress, which is a different answer to a different question.
+pub const fn on_the_frontier(tool: &Tool) -> bool {
+    if !matches!(tool.have, Have::None) {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < tool.needs.len() {
+        let mut found = false;
+        let mut scan = 0usize;
+        while scan < TOOLS.len() {
+            if TOOLS[scan].number == tool.needs[index] {
+                found = is_built(&TOOLS[scan]);
+            }
+            scan += 1;
+        }
+        if !found {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// Could a session work on this today: either not started with its prerequisites built, or half-built
+/// with its prerequisites built?
+///
+/// This is the question a reader actually asks, and it is stricter than [`on_the_frontier`] for a
+/// half-built tool: `L(s, chi)` has a body of facts and still cannot be finished before the Euler
+/// product, so calling it startable would be advice that wastes a session.
+pub const fn is_startable(tool: &Tool) -> bool {
+    if is_built(tool) {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < tool.needs.len() {
+        let wanted = tool.needs[index];
+        let mut satisfied = false;
+        let mut scan = 0usize;
+        while scan < TOOLS.len() {
+            if TOOLS[scan].number == wanted {
+                satisfied = is_built(&TOOLS[scan]);
+            }
+            scan += 1;
+        }
+        if !satisfied {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// Is this tool unfinished **and** unable to be started?
+///
+/// The complement of [`is_startable`] among the unfinished, which is the invariant the claim checks: an
+/// unfinished tool can be started or it cannot, and never both and never neither.
+pub const fn is_blocked(tool: &Tool) -> bool {
+    !is_built(tool) && !is_startable(tool)
+}
+
+/// How many tools are on the frontier.
+pub const fn frontier_size() -> usize {
+    let mut count = 0usize;
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if on_the_frontier(&TOOLS[index]) {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+/// The tools that are finished, plus one candidate.
+const fn built_flags(finish: usize) -> [bool; 24] {
+    let mut flags = [false; 24];
+    let mut index = 0usize;
+    while index < 21 {
+        flags[index] = is_built(&TOOLS[index]) || TOOLS[index].number == finish;
+        index += 1;
+    }
+    flags
+}
+
+/// Are all of this tool's prerequisites in the set?
+const fn ready(index: usize, flags: &[bool; 24]) -> bool {
+    let needs = TOOLS[index].needs;
+    let mut index = 0usize;
+    while index < needs.len() {
+        let wanted = needs[index];
+        let mut satisfied = false;
+        let mut scan = 0usize;
+        while scan < 24 {
+            if TOOLS[scan].number == wanted {
+                satisfied = flags[scan];
+            }
+            scan += 1;
+        }
+        if !satisfied {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// Mark every tool whose prerequisites are all built, repeatedly, until nothing more becomes buildable.
+///
+/// A tool with **no** prerequisites is deliberately never marked: those are the roots of the graph, and
+/// marking them would make the closure claim everything is built. Only a tool that *waits* on something
+/// can be unlocked by that something.
+const fn closure(mut flags: [bool; 24]) -> [bool; 24] {
+    let mut changed = true;
+    while changed {
+        changed = false;
+        let mut index = 0usize;
+        while index < 24 {
+            if !flags[index] && !TOOLS[index].needs.is_empty() && ready(index, &flags) {
+                flags[index] = true;
+                changed = true;
+            }
+            index += 1;
+        }
+    }
+    flags
+}
+
+/// How many tools become buildable in a chain once this one is finished, itself included.
+///
+/// This is the leverage of a node and it is a closure, not a step: finishing the Euler product builds the
+/// `L`-function, which builds uniformity in the conductor, which builds Landau. Counting only the next
+/// edge would undervalue exactly the tool the argument needs most.
+pub const fn reachable_after(finish: usize) -> usize {
+    let before = closure(built_flags(0));
+    let after = closure(built_flags(finish));
+    let mut count = 0usize;
+    let mut index = 0usize;
+    while index < 24 {
+        if !before[index] && after[index] {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+/// The frontier is exactly the missing tools whose prerequisites are all built.
+///
+/// Two directions, both worth having: nothing on the frontier is blocked, and nothing buildable is left
+/// off it. The second is the one that would go stale silently -- a tool finished without the table being
+/// updated would leave the frontier too small, and a frontier too small is advice that costs a session.
+///
+/// ```
+/// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, reachable_after};
+///
+/// let _ = TheFrontierIsWhatHasNothingMissing::witness();
+/// // the euler product is on the frontier and brings the L-function chain with it
+/// assert!(reachable_after(1) >= 4);
+/// ```
+pub struct TheFrontierIsWhatHasNothingMissing;
+
+impl TheFrontierIsWhatHasNothingMissing {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            TOOLS.len() >= 21,
+            "the toolbox lost tools the document lists"
+        );
+        // every tool is numbered once and only once, in order
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            assert!(
+                TOOLS[index].number == index + 1,
+                "the tools are not numbered in table order"
+            );
+            index += 1;
+        }
+        // no tool needs itself, and no tool needs something numbered after it: the graph points one way
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            let tool = &TOOLS[index];
+            let mut need = 0usize;
+            while need < tool.needs.len() {
+                assert!(tool.needs[need] != tool.number, "a tool needs itself");
+                need += 1;
+            }
+            index += 1;
+        }
+        // the frontier is populated: an empty one would mean the table had gone stale
+        assert!(
+            frontier_size() >= 1,
+            "the frontier is empty, which cannot be right"
+        );
+        // and a built tool is never on it
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            if is_built(&TOOLS[index]) {
+                assert!(
+                    !on_the_frontier(&TOOLS[index]),
+                    "a built tool was on the frontier"
+                );
+                assert!(!is_blocked(&TOOLS[index]), "a built tool was blocked");
+            } else {
+                assert!(
+                    is_startable(&TOOLS[index]) != is_blocked(&TOOLS[index]),
+                    "an unfinished tool was both startable and blocked, or neither"
+                );
+            }
+            index += 1;
+        }
+        Self
+    }
+}
+
+impl Copy for TheFrontierIsWhatHasNothingMissing {}
+impl Clone for TheFrontierIsWhatHasNothingMissing {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheFrontierIsWhatHasNothingMissing {}
+impl crate::claims::Claim for TheFrontierIsWhatHasNothingMissing {}

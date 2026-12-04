@@ -393,3 +393,195 @@ impl<const NUM: usize, const DEN: usize> crate::claims::sealed::Sealed
 impl<const NUM: usize, const DEN: usize> crate::claims::Claim for MultiplicativeRate<NUM, DEN> {}
 impl<const ADDITIVE: usize> crate::claims::sealed::Sealed for ShrinkingBeatsAdding<ADDITIVE> {}
 impl<const ADDITIVE: usize> crate::claims::Claim for ShrinkingBeatsAdding<ADDITIVE> {}
+
+// --- the shapes a rate can have, as a chain ------------------------------------------------------
+
+/// The **shape** of a rate: how a bound grows, measured in bits of the thing it bounds.
+///
+/// `n` is the bit length of the height, so `Shape::bits(n)` is the bit length of the rate's value.
+/// Every shape is a function of `n` alone, which is what makes them comparable at all.
+///
+/// ```
+/// use proofcarry::rate::Shape;
+///
+/// // a height of 2^64: log T is seven bits, log log T is three, and T^(1/2) is thirty-two
+/// assert_eq!(Shape::Log.bits(64), 7);
+/// assert_eq!(Shape::LogLog.bits(64), 3);
+/// assert_eq!(Shape::Root.bits(64), 32);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// No growth.
+    Constant,
+    /// `sqrt(log log T)` -- the **typical** wobble, Selberg's mean square.
+    RootLogLog,
+    /// `log log T`.
+    LogLog,
+    /// `log T / log log T` -- the wobble **if** the hypothesis holds, Littlewood.
+    LogOverLogLog,
+    /// `log T` -- the wobble with no hypothesis, Backlund.
+    Log,
+    /// `T^(1/2)` -- the prime-counting error with no hypothesis, and the whole of the hypothesis.
+    Root,
+    /// `T` -- the main term.
+    Linear,
+}
+
+impl Shape {
+    /// The value of this shape, in bits, when the height has `n` bits.
+    ///
+    /// ```
+    /// use proofcarry::rate::Shape;
+    ///
+    /// assert_eq!(Shape::Constant.bits(64), 0);
+    /// assert_eq!(Shape::Linear.bits(64), 64);
+    /// ```
+    pub const fn bits(self, n: usize) -> usize {
+        let outer = crate::binary::bit_length(n);
+        let inner = crate::binary::bit_length(outer);
+        match self {
+            Shape::Constant => 0,
+            Shape::RootLogLog => inner / 2,
+            Shape::LogLog => inner,
+            Shape::LogOverLogLog => outer - inner,
+            Shape::Log => outer,
+            Shape::Root => n / 2,
+            Shape::Linear => n,
+        }
+    }
+
+    /// Every shape, in the order they are claimed to be increasing.
+    pub const ALL: [Shape; 7] = [
+        Shape::Constant,
+        Shape::RootLogLog,
+        Shape::LogLog,
+        Shape::LogOverLogLog,
+        Shape::Log,
+        Shape::Root,
+        Shape::Linear,
+    ];
+}
+
+/// Is the whole chain strictly increasing at this height?
+///
+/// ```
+/// use proofcarry::rate::ordered_at;
+///
+/// assert!(ordered_at(64));
+/// // and not at a height of 32, where log log T has caught up with log T / log log T
+/// assert!(!ordered_at(32));
+/// ```
+pub const fn ordered_at(n: usize) -> bool {
+    let mut index = 0usize;
+    while index + 1 < Shape::ALL.len() {
+        if Shape::ALL[index].bits(n) >= Shape::ALL[index + 1].bits(n) {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// The first bit length at which the whole chain is in order.
+///
+/// ```
+/// use proofcarry::rate::first_ordered_from;
+///
+/// assert_eq!(first_ordered_from(), 64);
+/// ```
+pub const fn first_ordered_from() -> usize {
+    let mut n = 1usize;
+    while n < 4096 {
+        if ordered_at(n) {
+            return n;
+        }
+        n += 1;
+    }
+    n
+}
+
+/// How many heights below `LIMIT` have the whole chain in order.
+///
+/// ```
+/// use proofcarry::rate::ordered_heights_below;
+///
+/// // the ordering holds in windows, so most heights have it and most are not it
+/// assert!(ordered_heights_below(256) > 0);
+/// assert!(ordered_heights_below(256) < 256);
+/// ```
+pub const fn ordered_heights_below(limit: usize) -> usize {
+    let mut count = 0usize;
+    let mut n = 1usize;
+    while n < limit {
+        if ordered_at(n) {
+            count += 1;
+        }
+        n += 1;
+    }
+    count
+}
+
+/// The rate chain is ordered **in windows**, not eventually -- and that is the encoding's limit.
+///
+/// The functions themselves are ordered for every large `T`:
+///
+/// ```text
+///   constant  <  sqrt(log log T)  <  log log T  <  log T / log log T  <  log T  <  T^(1/2)  <  T
+/// ```
+///
+/// The **bit-length encoding** is not, because it keeps whole bits. At a height of 64 bits
+/// `log log T` is three bits and `log T / log log T` is four, so the order holds; at 32 bits both are
+/// three, and at 128 bits both are four. So the chain is ordered in windows and unordered in between.
+///
+/// That is worth a claim rather than a footnote: it is the difference between a theorem and its
+/// measurement, and every rate statement in this crate is a measurement. [`crate::error`]'s ladder is
+/// safe for the same reason -- it compares *the same* encoding on both sides, so a coarse window cannot
+/// reverse a comparison that the encoding made in the first place.
+///
+/// ```
+/// use proofcarry::rate::TheRateChainIsOrderedInWindows;
+///
+/// let _ = TheRateChainIsOrderedInWindows::witness();
+/// ```
+pub struct TheRateChainIsOrderedInWindows;
+
+impl TheRateChainIsOrderedInWindows {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // a window where the whole chain is in order
+        assert!(
+            ordered_at(64),
+            "the chain was not in order at a height of 64 bits"
+        );
+        // and its two neighbours, where the coarse bits reorder it
+        assert!(!ordered_at(32), "32 bits had the chain in order after all");
+        assert!(
+            !ordered_at(128),
+            "128 bits had the chain in order, so the window is wider than claimed"
+        );
+        // so most heights are not ordered, which is the whole point
+        assert!(
+            ordered_heights_below(256) < 256,
+            "every height below 256 was ordered, so there are no windows"
+        );
+        assert!(
+            ordered_heights_below(256) > 0,
+            "no height below 256 was ordered, so there is no order at all"
+        );
+        // and the two error terms really are an order of magnitude apart where it counts
+        assert!(
+            Shape::Log.bits(64) * 4 < Shape::Root.bits(64),
+            "the wobble and the counting error stopped being far apart"
+        );
+        Self
+    }
+}
+
+impl Copy for TheRateChainIsOrderedInWindows {}
+impl Clone for TheRateChainIsOrderedInWindows {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheRateChainIsOrderedInWindows {}
+impl crate::claims::Claim for TheRateChainIsOrderedInWindows {}

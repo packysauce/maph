@@ -1,8 +1,13 @@
 # 🧰 the analytic toolbox: what we have, and what is missing
 
-An inventory, not a verdict. Twenty-one tools that a proof of this shape uses. **Eight are present in
-some form. Thirteen are missing.** Each missing one is written in this crate's terms -- what object it
-would be, and what it would unlock.
+An inventory, not a verdict. It started as twenty-one tools and is now **twenty-four**, and the three
+extra arrived by writing down the *rate* of each error term -- see
+[the discovery](#-encoding-the-rate-found-three-nodes) below. **Three are whole, nine are partial, twelve
+are not started.**
+
+The statuses are not prose any more: they are the `have` column of
+[`toolbox::TOOLS`](../crates/proofcarry/src/toolbox.rs), and the advice at the bottom is **computed** from
+the `needs` edges by `carry toolbox`. Change a tool's state and the frontier moves by itself.
 
 ## 🅰️ the series itself
 
@@ -93,32 +98,92 @@ though the function is not.
 | 20 | **theta lifts along a unitary chain; the seesaw identity** | **missing** |
 | 21 | **Hecke `L`-values and Euler systems** | **missing** |
 
-## 🔢 the order worth building them in
+## 🕸️ the graph, and what the edges say
 
-1. **Euler product** -- it makes `region`'s premise statable, and it is the one thing four modules
-   already cite without having.
-2. **`Re log` and the derivative operator** -- 3-4-1 is an inequality about `Re log L`; today it is an
-   identity about cosine coefficients.
-3. **`Kronecker<d>`** -- turns `q = 4` into `q`, and unblocks the prime sum.
-4. **`L(s, chi)` with its product** -- so that statements about `L` stop being citations.
-5. **Contour integral, then the argument principle** -- `circulation` counts; it needs an integral to
-   count *with*.
-6. **`N(T)`** -- so `WobbleLadder` becomes a claim about a function instead of a ladder of levels.
-7. **Partial summation** -- so a sum over `n` can become a sum over primes.
-8. **The functional equation as an object** -- so the reflection is about functions.
-9. **Divisors** -- so pole and zero bookkeeping survives past one point.
-10. **Limits and completeness as machinery** -- everything above eventually needs a supremum.
+Each tool's `needs` is an **edge**, and the graph points one way: no tool needs itself, and nothing needs
+a tool numbered after it. Three things fall out, and none of them is a preference.
 
-## 📊 the count
+### 🚪 what can be started today
 
-| layer | present | missing |
+The frontier is the tools **not started** whose prerequisites are all *whole*. A half-built tool counts
+only if its own prerequisites are met -- `L(s, chi)` has a body of facts and still cannot be finished
+before the Euler product, so calling it startable would be advice that wastes a session.
+
+| # | tool | finishing it brings, in a chain |
 |---|---|---|
-| series | 1 / 4 | 3 |
-| complex | 3 / 6 | 3 |
-| characters and `L` | 3 / 4 | 1 |
-| counting | 2 / 3 | 1 |
-| automorphic | 1 / 4 | 3 |
-| **total** | **11 / 21** | **10** |
+| 1 | **Euler product** | **5** -- the `L`-function, uniformity, Landau, and Hecke |
+| 18 | **Poisson summation** | 3 -- theta modularity, theta lifts |
+| 6 | **`Re log`** (half-built) | 3 -- `N(T)`, then zero density |
+| 7 | **contour integral** | 2 -- the argument principle, and then Littlewood needs one more |
+| 3, 4, 10, 17 | functional equation, divisors, limits, mean values | 1 each -- edges inward, nothing outward yet |
+
+The number is a **closure, not a step**: finishing the Euler product builds `L(s, chi)`, which builds
+uniformity in the conductor, which builds Landau. Counting only the next edge would undervalue exactly
+the tool the argument needs most.
+
+### 🚧 what is waiting, and on what
+
+| # | tool | brings | waits on |
+|---|---|---|---|
+| 12 | `L(s, chi)` | 4 | 1, 11 |
+| 19 | theta modularity | 2 | 18 |
+| 15 | `N(T)` | 2 | 6 |
+| 21 | Hecke and Euler systems | 1 | 12 |
+| 20 | theta lifts | 1 | 19 |
+| 16 | zero density | 1 | 15 |
+| 14 | Landau | 1 | 12, 13 |
+| 13 | uniform conductor | 1 | 12 |
+| 9 | Littlewood | 1 | 6, 7, 8 |
+| 8 | argument principle | 1 | 7 |
+
+### 🧭 so which edge
+
+**The Euler product**, and it is not close: one node brings five, and the five are the spine of the 2026
+argument -- `L(s, chi)` with a product, uniformity across the conductor, Landau one-sidedness, and the
+Hecke values a Euler system needs. Everything else startable now brings three or fewer.
+
+The two honest alternatives are `Re log` (three, and it is already half-built) and Poisson (three, and it
+is the root of the whole automorphic chain). Neither is a detour; both are behind the Euler product on
+what they unlock.
+
+### 🔍 encoding the rate found three nodes
+
+The list above was written for one side of the subject. Write the **rate** of each error term beside its
+node and the omission shows up:
+
+```text
+  22  prime-counting error    T^(1/2)   part   --\
+                                                   >--  24  explicit formula   missing
+  23  wobble S(T)             log T     part   --/
+```
+
+Two error terms, two different shapes ([`rate::Shape`](../crates/proofcarry/src/rate.rs) orders them), so
+they are two nodes. The thing that joins them is the explicit formula,
+
+```text
+  psi(x) - x  =  - sum over zeros of x^rho / rho  -  log(2 pi)  -  ...
+```
+
+which is one edge in from each side. **The missing edge was a missing node**, and a node is what a graph
+can act on: it is now a row with two prerequisites, and `carry toolbox` reports it as blocked on exactly
+those two.
+
+Two more things fell out of writing the rate down, and both are worth keeping:
+
+- **the shapes are ordered only in windows.** The bit-length encoding keeps whole bits, so at a height of
+  64 bits `log log T` is three bits and `log T / log log T` is four, and at 128 bits both are four. The
+  functions are ordered for every large `T`; the *measurement* is not. `rate::TheRateChainIsOrderedInWindows`
+  pins that, because every rate statement in this crate is a measurement.
+- **the two error terms are an order of magnitude apart** at the heights that matter -- `log T` is seven
+  bits where `T^(1/2)` is thirty-two -- which is exactly why the explicit formula is the only honest way to
+  compare them, and why nothing cheaper will do.
+
+### 🌱 and the roots
+
+Four tools have **no prerequisites at all** -- Euler product, contour integral, limits, Poisson. A root is
+not an edge, and the frontier is mostly roots: it says the series and complex layers can be finished from
+what is here, while the automorphic layer is a chain hanging off Poisson, which has to be built from
+nothing.
 
 ## 🐇 what the rabbit hole actually changed
 

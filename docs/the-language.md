@@ -163,6 +163,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "a preview must keep what the shape is" | `preview::APreviewKeepsWhatTheShapeNeeds` | the compiler, `preserves & needs == needs` |
 | "a complex node may be polar or coloured, not a swatch" | `preview::admissible<shape, preview>` | the compiler, the bitmask |
 | "a recursive node has no picture" | `preview::OnlyTheRecursiveShapeHasNoPicture` | the compiler, its one preview cannot be drawn |
+| "the rate chain is ordered in windows, not eventually" | `rate::TheRateChainIsOrderedInWindows` | the compiler, 64 bits but not 32 or 128 |
+| "the two error terms are joined only by a node" | `toolbox::TheTwoErrorTermsAreJoinedOnlyByANode` | the compiler, two rates, two prerequisites |
+| "the frontier is what has nothing missing" | `toolbox::TheFrontierIsWhatHasNothingMissing` | the compiler, and `carry toolbox` computes the closure |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |
 | "a fold inside a loop is a lost check" | `handoff::OnlyTheSameLoopCountMayComeBack` | the compiler, the guard reads loops not node counts |

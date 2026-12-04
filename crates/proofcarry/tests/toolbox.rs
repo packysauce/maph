@@ -58,3 +58,163 @@ fn the_pile_is_quadratic_and_the_audit_is_not() {
     assert_eq!(observations(8) - observations(7), 7);
     assert_eq!(declared(8) - declared(7), 1);
 }
+
+// --- the analytic toolbox as a dependency graph ------------------------------------------------
+
+use proofcarry::toolbox::{
+    Have, TOOLS, TheFrontierIsWhatHasNothingMissing, frontier_size, is_blocked, is_built,
+    is_partial, is_startable, on_the_frontier, reachable_after,
+};
+
+const FRONTIER: TheFrontierIsWhatHasNothingMissing = TheFrontierIsWhatHasNothingMissing::witness();
+
+#[test]
+fn the_toolbox_claim_evaluates_at_compile_time() {
+    let _ = FRONTIER;
+}
+
+#[test]
+fn the_table_is_the_document() {
+    assert_eq!(
+        TOOLS.len(),
+        24,
+        "twenty-one from the first inventory, three from the rates"
+    );
+    for (index, tool) in TOOLS.iter().enumerate() {
+        assert_eq!(
+            tool.number,
+            index + 1,
+            "the tools are not numbered in order"
+        );
+    }
+    let whole = TOOLS.iter().filter(|tool| is_built(tool)).count();
+    let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
+    assert_eq!(
+        (whole, part),
+        (3, 9),
+        "the state counts drifted from the document"
+    );
+}
+
+#[test]
+fn every_missing_tool_is_either_startable_or_waiting() {
+    for tool in TOOLS.iter() {
+        if is_built(tool) {
+            assert!(!is_startable(tool));
+            continue;
+        }
+        assert_ne!(
+            is_startable(tool),
+            is_blocked(tool),
+            "{} is neither startable nor blocked",
+            tool.name
+        );
+    }
+    // and the frontier is the unstarted ones with nothing unmet
+    assert_eq!(frontier_size(), 4);
+}
+
+#[test]
+fn the_euler_product_is_the_edge_with_the_most_behind_it() {
+    // one node, five tools: the L-function, uniformity, Landau, Hecke, and itself
+    assert_eq!(reachable_after(1), 5);
+    // nothing else startable comes close
+    for tool in TOOLS.iter().filter(|tool| is_startable(tool)) {
+        if tool.number != 1 {
+            assert!(
+                reachable_after(tool.number) < reachable_after(1),
+                "{} rivals the euler product",
+                tool.name
+            );
+        }
+    }
+    // and a root brings only itself, which is the definition of a root
+    assert_eq!(reachable_after(10), 1);
+}
+
+#[test]
+fn the_roots_have_no_prerequisites() {
+    let roots: Vec<usize> = TOOLS
+        .iter()
+        .filter(|tool| tool.needs.is_empty())
+        .map(|tool| tool.number)
+        .collect();
+    for number in [1usize, 7, 10, 18] {
+        assert!(
+            roots.contains(&number),
+            "tool {number} stopped being a root"
+        );
+    }
+    // and a blocked tool always has at least one need: nothing else can block it
+    for tool in TOOLS.iter().filter(|tool| is_blocked(tool)) {
+        assert!(
+            !tool.needs.is_empty(),
+            "{} is blocked with nothing to wait on",
+            tool.name
+        );
+    }
+}
+
+#[test]
+fn the_states_are_the_three_this_table_allows() {
+    for tool in TOOLS.iter() {
+        let state = (is_built(tool), is_partial(tool), on_the_frontier(tool));
+        let valid = state == (true, false, false)
+            || state == (false, true, false)
+            || state == (false, false, true)
+            || (tool.have == Have::None && !on_the_frontier(tool));
+        assert!(valid, "{} is in no state the table allows", tool.name);
+    }
+}
+
+// --- the rate encoding, and the nodes it found ---------------------------------------------------
+
+use proofcarry::rate::{Shape, TheRateChainIsOrderedInWindows, ordered_at, ordered_heights_below};
+use proofcarry::toolbox::TheTwoErrorTermsAreJoinedOnlyByANode;
+
+const WINDOWS: TheRateChainIsOrderedInWindows = TheRateChainIsOrderedInWindows::witness();
+const JOIN: TheTwoErrorTermsAreJoinedOnlyByANode = TheTwoErrorTermsAreJoinedOnlyByANode::witness();
+
+#[test]
+fn the_rate_claims_evaluate_at_compile_time() {
+    let _ = (WINDOWS, JOIN);
+}
+
+#[test]
+fn the_rate_shapes_are_ordered_in_windows_not_eventually() {
+    // a window where the whole chain is in order, and its neighbours where it is not
+    assert!(ordered_at(64));
+    assert!(!ordered_at(32));
+    assert!(!ordered_at(128));
+    // so most heights are not ordered even though the functions are
+    assert!(ordered_heights_below(256) > 0);
+    assert!(ordered_heights_below(256) < 256);
+}
+
+#[test]
+fn the_two_error_terms_are_different_shapes() {
+    // log T is seven bits at a height of 64; T^(1/2) is thirty-two
+    assert_eq!(Shape::Log.bits(64), 7);
+    assert_eq!(Shape::Root.bits(64), 32);
+    // and the chain from nothing to the main term
+    assert_eq!(Shape::Constant.bits(64), 0);
+    assert_eq!(Shape::Linear.bits(64), 64);
+}
+
+#[test]
+fn the_join_is_a_node_with_two_prerequisites() {
+    // the two error terms are on the table and half-built
+    assert!(proofcarry::toolbox::is_partial(
+        TheTwoErrorTermsAreJoinedOnlyByANode::tool(22)
+    ));
+    assert!(proofcarry::toolbox::is_partial(
+        TheTwoErrorTermsAreJoinedOnlyByANode::tool(23)
+    ));
+    // the explicit formula waits on exactly those two
+    let join = TheTwoErrorTermsAreJoinedOnlyByANode::tool(24);
+    assert_eq!(join.needs, &[22, 23]);
+    assert!(!proofcarry::toolbox::is_built(join));
+    // and one side alone is not enough to reach it
+    assert_eq!(proofcarry::toolbox::reachable_after(22), 0);
+    assert_eq!(proofcarry::toolbox::reachable_after(23), 0);
+}
