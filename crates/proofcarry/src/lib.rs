@@ -68,6 +68,7 @@ pub mod progression;
 pub mod provenance;
 pub mod quadratic;
 pub mod quaternion;
+pub mod radix;
 pub mod rate;
 pub mod ratio;
 pub mod real;

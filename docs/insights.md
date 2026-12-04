@@ -835,3 +835,18 @@ them added a feature.
     better for containing it: `AtMostTwoIsFalse` computes all nine numbers from the three tuples, so the
     counterexample cannot rot.
 
+58. **Change the base and the bracket survives; the polynomial appears only when you evaluate digits.**
+    `beta^(b-1) <= n < beta^b` is the beano with `2` replaced, and the sweep over bases 2 to 16 confirms
+    nothing in it was special to binary -- only the *convenience* was, because `2^(b-1)` is a shift.
+
+    `digits(n, beta)` itself is a **staircase** in `beta`, not a polynomial: constant between edges and
+    one lower past each one, and the edges are exactly the roots of `beta^d = n`. So digit-count questions
+    become questions about powers. What *is* a polynomial in the base is the digit **string**:
+    `a0 + a1 beta + a2 beta^2 + ...`, of degree equal to its length, which is why writing a number in a
+    base and reading it back is a polynomial evaluation followed by an inverse -- and that round trip
+    holds in every base up to the sweep.
+
+    Two doc bugs on the way, both mine: `1000` has *two* digits in base 32, not three, because
+    `32^2 = 1024`; and I wrote the digits example most-significant-first against a function that is
+    least-significant-first.
+
