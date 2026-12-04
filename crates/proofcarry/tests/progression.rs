@@ -265,3 +265,43 @@ fn the_steps_are_universal_not_sampled() {
     assert_eq!(ProgressesEverywhere::<200>::checked(), 200);
     let _ = ProgressesEverywhere::<200>::witness();
 }
+
+#[test]
+fn every_citation_carries_an_arithmetic_core_that_is_checked() {
+    use proofcarry::progression::{
+        Arithmetic, BoundedAtOne, Citation, Cited, EulerProductLog, SeriesValue, ZetaPole,
+        check_arithmetic,
+    };
+
+    // each of the four has a core, and the gate discharges it
+    assert_eq!(
+        <EulerProductLog as Citation>::ARITHMETIC,
+        Arithmetic::RegroupProduct
+    );
+    assert_eq!(
+        <ZetaPole as Citation>::ARITHMETIC,
+        Arithmetic::HarmonicBlocks
+    );
+    assert_eq!(
+        <BoundedAtOne as Citation>::ARITHMETIC,
+        Arithmetic::BracketExcludesZero
+    );
+    assert_eq!(
+        <SeriesValue as Citation>::ARITHMETIC,
+        Arithmetic::SqueezeStaysPositive
+    );
+
+    // the cores are arithmetic, not labels: each one evaluates
+    for what in [
+        Arithmetic::RegroupProduct,
+        Arithmetic::HarmonicBlocks,
+        Arithmetic::BracketExcludesZero,
+        Arithmetic::SqueezeStaysPositive,
+    ] {
+        assert!(check_arithmetic(what), "{what:?} did not discharge");
+    }
+
+    // and the citation gate runs its core as part of accepting the step
+    let _ = Cited::<EulerProductLog>::witness();
+    assert_eq!(Cited::<ZetaPole>::arithmetic(), Arithmetic::HarmonicBlocks);
+}

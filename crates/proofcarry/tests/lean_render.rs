@@ -180,3 +180,19 @@ fn the_module_asserts_nothing_it_has_not_proved() {
         );
     }
 }
+
+#[test]
+fn the_four_citations_have_their_arithmetic_cores_translated() {
+    let module = proofcarry::export::lean_module().expect("the argument renders");
+
+    // each cited step contributes the part arithmetic can carry
+    for core in proofcarry::export::CITATION_CORES {
+        assert!(module.contains(core.name), "{} is missing", core.name);
+        assert!(
+            module.contains(core.statement),
+            "{} lost its statement",
+            core.name
+        );
+    }
+    assert_eq!(proofcarry::export::CITATION_CORES.len(), 4);
+}

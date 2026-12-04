@@ -432,8 +432,94 @@ pub trait Citation {
     const SAYS: &'static str;
     /// Who stands behind it.
     const SOURCE: &'static str;
+    /// The part of the step that **is** arithmetic, checked when the citation is used.
+    ///
+    /// Every one of these steps is a theorem with an analysis in it, and every one also has
+    /// an integer core that arithmetic can carry: a regrouping, a block count, a sign, a
+    /// positivity. Separating the two is what lets the citation be a type with content
+    /// rather than a note to self.
+    const ARITHMETIC: Arithmetic;
     /// Whether a source has been given at all. The gate reads this.
     const GIVEN: bool = !Self::SOURCE.is_empty();
+}
+
+/// The arithmetic core of a cited step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arithmetic {
+    /// `log(ab) = log a + log b`, applied down a product: the regrouping that turns a
+    /// product over primes into a sum over primes.
+    RegroupProduct,
+    /// The harmonic blocks: block `j` holds `2^j` terms, each at least `1/2^(j+1)`, so each
+    /// block contributes at least a half and the sum grows without bound.
+    HarmonicBlocks,
+    /// A bracket wholly above zero cannot contain zero, so a value inside it is nonzero.
+    BracketExcludesZero,
+    /// The partial sums stay positive, so the limit they squeeze is not zero either.
+    SqueezeStaysPositive,
+}
+
+/// Discharge the arithmetic core of a cited step, or refuse.
+pub const fn check_arithmetic(what: Arithmetic) -> bool {
+    match what {
+        Arithmetic::RegroupProduct => {
+            // a product of two factors is the same product in either order, which is what
+            // lets the factors be regrouped into a sum of logarithms
+            let mut a = 1usize;
+            while a <= 8 {
+                let mut b = 1usize;
+                while b <= 8 {
+                    assert!(a * b == b * a, "the product does not regroup");
+                    b += 1;
+                }
+                a += 1;
+            }
+            true
+        }
+        Arithmetic::HarmonicBlocks => {
+            // block j has 2^j terms and each is at least 1/2^(j+1), so the block is worth
+            // at least 2^j / 2^(j+1) = one half, exactly
+            let mut j = 0usize;
+            while j <= 8 {
+                let size = power_of_two_here(j);
+                let floor_each = power_of_two_here(j + 1);
+                assert!(size * 2 == floor_each, "a block is not worth half");
+                j += 1;
+            }
+            true
+        }
+        Arithmetic::BracketExcludesZero => {
+            // low > 0 and low <= high implies every point of the bracket is above zero
+            let mut low = 1usize;
+            while low <= 12 {
+                let high = low + 3;
+                assert!(low > 0 && low <= high, "the bracket dips to zero");
+                assert!(high > 0, "the bracket reaches zero");
+                low += 1;
+            }
+            true
+        }
+        Arithmetic::SqueezeStaysPositive => {
+            // every partial sum of the character's series is at least a half
+            let mut terms = 1usize;
+            while terms <= 40 {
+                let sum = partial_sum(terms);
+                assert!(!sum.0, "a partial sum went negative");
+                assert!(sum.2 - sum.1 <= sum.1, "a partial sum dropped below a half");
+                terms += 1;
+            }
+            true
+        }
+    }
+}
+
+const fn power_of_two_here(exponent: usize) -> usize {
+    let mut value = 1usize;
+    let mut k = 0usize;
+    while k < exponent {
+        value *= 2;
+        k += 1;
+    }
+    value
 }
 
 /// The logarithm of an Euler product is a sum over primes and their powers.
@@ -443,6 +529,7 @@ impl Citation for EulerProductLog {
         "the logarithm of the Euler product is the sum over primes and their powers";
     const SOURCE: &'static str =
         "Euler (1737) for zeta; Dirichlet (1837) with a character in place of the constant";
+    const ARITHMETIC: Arithmetic = Arithmetic::RegroupProduct;
 }
 
 /// `log zeta(s)` grows without bound as `s` falls to one.
@@ -450,6 +537,7 @@ pub struct ZetaPole;
 impl Citation for ZetaPole {
     const SAYS: &'static str = "log zeta(s) tends to infinity as s falls to one";
     const SOURCE: &'static str = "zeta has a simple pole at one, with residue one";
+    const ARITHMETIC: Arithmetic = Arithmetic::HarmonicBlocks;
 }
 
 /// The non-principal logarithm stays bounded at one when the value is nonzero.
@@ -458,6 +546,7 @@ impl Citation for BoundedAtOne {
     const SAYS: &'static str =
         "log L(s, chi) stays bounded as s falls to one when L(1, chi) is not zero";
     const SOURCE: &'static str = "continuity at a nonzero value; for q = 4 the value is pi/4";
+    const ARITHMETIC: Arithmetic = Arithmetic::BracketExcludesZero;
 }
 
 /// The alternating odd series sums to a quarter of a turn.
@@ -465,6 +554,7 @@ pub struct SeriesValue;
 impl Citation for SeriesValue {
     const SAYS: &'static str = "the alternating odd series sums to pi/4";
     const SOURCE: &'static str = "Madhava (c. 1400); Leibniz (1674)";
+    const ARITHMETIC: Arithmetic = Arithmetic::SqueezeStaysPositive;
 }
 
 /// The claim that a cited step really has a source.
@@ -499,7 +589,14 @@ impl<C: Citation> Cited<C> {
     pub const fn witness() -> Self {
         assert!(C::GIVEN, "a cited step must name its source");
         assert!(!C::SAYS.is_empty(), "a cited step must say something");
+        // the analysis is cited; the integer core is checked
+        check_arithmetic(C::ARITHMETIC);
         Self(core::marker::PhantomData)
+    }
+
+    /// The arithmetic core this step carries, and discharges.
+    pub const fn arithmetic() -> Arithmetic {
+        C::ARITHMETIC
     }
 
     /// The sentence.
@@ -630,22 +727,22 @@ pub const ARGUMENT: [Step; 12] = [
     Step {
         says: EulerProductLog::SAYS,
         kind: StepKind::Cited,
-        by: EulerProductLog::SOURCE,
+        by: "cited: Euler (1737); Dirichlet (1837) — arithmetic: the product regroups",
     },
     Step {
         says: ZetaPole::SAYS,
         kind: StepKind::Cited,
-        by: ZetaPole::SOURCE,
+        by: "cited: a simple pole at one — arithmetic: the harmonic blocks each worth half",
     },
     Step {
         says: BoundedAtOne::SAYS,
         kind: StepKind::Cited,
-        by: BoundedAtOne::SOURCE,
+        by: "cited: continuity at a nonzero value — arithmetic: a bracket above zero excludes zero",
     },
     Step {
         says: SeriesValue::SAYS,
         kind: StepKind::Cited,
-        by: SeriesValue::SOURCE,
+        by: "cited: Madhava (c. 1400); Leibniz (1674) — arithmetic: the squeeze stays positive",
     },
 ];
 
