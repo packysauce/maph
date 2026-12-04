@@ -29,13 +29,32 @@ fn same(left: Nat, right: Nat) -> Shape {
     Shape::Same(left, right)
 }
 
+/// The twelve discriminants are pairwise distinct — and the list is the crate's own constant, not a copy.
+///
+/// This is the claim `Proof::Decide` exists for. `kronecker::D_VALUES` is twelve integers and the claim is *about
+/// those twelve*, so nothing is approximated by a window: `decide` enumerates the same list the Rust side checks and
+/// the kernel verifies the term. The numbers travel as data from the constant through `Shape::Nodup` into the
+/// statement, so a discriminant cannot be wrong in Lean and right in Rust.
+fn discriminants_are_distinct() -> Claim {
+    let values: Vec<i64> = crate::kronecker::D_VALUES.to_vec();
+    Claim {
+        name: "discriminants_are_distinct".to_string(),
+        statement: "the twelve discriminants are pairwise distinct".to_string(),
+        type_params: Vec::new(),
+        params: Vec::new(),
+        goal: Shape::Nodup(values),
+        proof: Proof::Decide,
+        assumptions: Vec::new(),
+    }
+}
+
 /// Every claim this crate puts its name to as a *receipt* — one generated crate each.
 ///
 /// Two, because two is what survives the harness. Everything else tried here was decoration:
 /// a bare equality between two literal sums has no step to forget, so no mutation could fail
 /// it, and `carry all` reported it toothless.
 pub fn claims() -> Vec<Claim> {
-    vec![
+    let mut all = vec![
         // A universal claim, which one receipt cannot hold: the bounded route checks it
         // below a limit rather than in general.
         Claim {
@@ -59,6 +78,7 @@ pub fn claims() -> Vec<Claim> {
             proof: Proof::Lemma("Nat.add_comm".to_string()),
             assumptions: Vec::new(),
         },
+        discriminants_are_distinct(),
         // A structural claim, so the transcriber has a `typing` route to exercise.
         Claim {
             name: "and_symm".to_string(),
@@ -90,7 +110,8 @@ pub fn claims() -> Vec<Claim> {
             },
             assumptions: Vec::new(),
         },
-    ]
+    ];
+    all
 }
 
 /// The claims as one sheet, for the transcriber and the renderer.

@@ -595,6 +595,14 @@ impl crate::spelling::ShapeRenderer for RustWriter {
         ))
     }
 
+    fn distinct(&mut self, _values: &[i64]) -> Result<String, Refusal> {
+        // A Rust receipt for "these twelve are distinct" would have to *be* the enumeration. A generated crate is
+        // bytes; the enumeration is Lean's business, which is what `Proof::Decide` is for.
+        Err(Refusal::RouteUnsupported(
+            "a finite distinctness statement has no receipt shape; it renders to Lean only".into(),
+        ))
+    }
+
     fn refutes(&mut self, _inner: String) -> Result<String, Refusal> {
         Err(Refusal::RouteUnsupported(
             "negation has no receipt shape yet; a proof of ¬P needs a type, not a trait".into(),

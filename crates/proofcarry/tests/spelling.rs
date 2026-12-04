@@ -65,6 +65,11 @@ fn a_writer_sees_every_shape_once_and_in_order() {
         type Output = String;
         type Error = core::convert::Infallible;
 
+        fn distinct(&mut self, values: &[i64]) -> Result<String, Self::Error> {
+            self.calls.push(format!("distinct({})", values.len()));
+            Ok(format!("({} values)", values.len()))
+        }
+
         fn atom(&mut self, name: &str) -> Result<String, Self::Error> {
             self.calls.push(format!("atom({name})"));
             Ok(name.to_string())

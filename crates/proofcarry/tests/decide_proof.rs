@@ -30,21 +30,51 @@ fn a_hole_is_still_refused() {
     );
 }
 
-/// The claim that this crate could build with a `decide` proof would be a tautology, so it does not build one.
-///
-/// `Shape` is `Var`, `Nat`, `And`, `Or`, `Refutes`, `Same` — small enough that the only decidable statement
-/// available is `n = n` over literals. That is a beautiful way to say nothing, which is why the export carries two
-/// receipts and no `decide` claim, and why this file tests the *arm* rather than a use of it.
+/// The `decide` claim is about the crate's own twelve, and the numbers travel as data rather than as text.
 #[test]
-fn the_sheet_has_no_decide_claim_because_it_could_only_be_vacuous() {
+fn the_discriminants_reach_lean_from_the_constant() {
+    use proofcarry::sheet::Shape;
+
     let sheet = proofcarry::export::sheet();
-    assert!(
-        sheet
-            .claims
-            .iter()
-            .all(|claim| !matches!(claim.proof, Proof::Decide)),
-        "a `decide` claim exists, and with this Shape language it can only be a tautology"
+    let claim = sheet
+        .claims
+        .iter()
+        .find(|claim| claim.name == "discriminants_are_distinct")
+        .expect("the discriminants are not in the sheet");
+
+    let Shape::Nodup(values) = &claim.goal else {
+        panic!("the goal is not a finite distinctness statement");
+    };
+    assert_eq!(
+        values.as_slice(),
+        proofcarry::kronecker::D_VALUES,
+        "the statement's list and the crate's constant disagree"
     );
-    // and the two receipts are still there, so the absence is a decision and not an empty file
-    assert_eq!(sheet.claims.len(), 2);
+    assert!(matches!(claim.proof, Proof::Decide));
+
+    // and the rendered statement names every one of them
+    let rendered = claim
+        .goal
+        .to_lean()
+        .expect("a distinctness statement renders");
+    for value in proofcarry::kronecker::D_VALUES {
+        assert!(
+            rendered.contains(&value.to_string()),
+            "{value} is missing from the statement"
+        );
+    }
+    assert!(
+        rendered.contains("Nodup"),
+        "the statement is not a distinctness claim"
+    );
+}
+
+/// An empty list would be trivially distinct, so the renderer refuses it rather than producing a tautology.
+#[test]
+fn an_empty_list_is_refused() {
+    use proofcarry::sheet::Shape;
+    assert!(
+        Shape::Nodup(Vec::new()).to_lean().is_err(),
+        "the empty list rendered, so a tautology got a proof"
+    );
 }

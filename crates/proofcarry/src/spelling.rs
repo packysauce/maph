@@ -71,6 +71,14 @@ pub trait ShapeRenderer {
 
     /// The first side is impossible.
     fn refutes(&mut self, inner: Self::Output) -> Result<Self::Output, Self::Error>;
+
+    /// These integers are pairwise distinct.
+    ///
+    /// The list is **data**, so the statement is generated from the same constant the Rust side checks rather than
+    /// retyped in a second place. A dialect that cannot say it refuses, and the refusal is the point of having this
+    /// in the trait: a fingerprint can spell a list, and a theorem can only spell one whose entries it knows how to
+    /// render.
+    fn distinct(&mut self, values: &[i64]) -> Result<Self::Output, Self::Error>;
 }
 
 impl Shape {
@@ -103,6 +111,7 @@ impl Shape {
                 let inner = inner.render(writer)?;
                 writer.refutes(inner)
             }
+            Shape::Nodup(values) => writer.distinct(values),
         }
     }
 }
@@ -158,6 +167,10 @@ impl ShapeRenderer for Canonical {
 
     fn refutes(&mut self, inner: String) -> Result<String, Self::Error> {
         Ok(format!("not({inner})"))
+    }
+    fn distinct(&mut self, values: &[i64]) -> Result<String, core::convert::Infallible> {
+        let entries: Vec<String> = values.iter().map(i64::to_string).collect();
+        Ok(format!("nodup({})", entries.join(",")))
     }
 }
 

@@ -225,6 +225,17 @@ impl ShapeRenderer for LeanWriter {
         Ok(format!("({left} = {right})"))
     }
 
+    fn distinct(&mut self, values: &[i64]) -> Result<String, Unrenderable> {
+        if values.is_empty() {
+            return Err(Unrenderable::new(
+                "an empty list",
+                "the empty list is trivially distinct, so it would be a tautology wearing a proof",
+            ));
+        }
+        let entries: Vec<String> = values.iter().map(i64::to_string).collect();
+        Ok(format!("([{}] : List Int).Nodup", entries.join(", ")))
+    }
+
     fn both(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
         Ok(format!("({left} ∧ {right})"))
     }

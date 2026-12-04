@@ -45,6 +45,13 @@ pub enum Shape {
     Refutes(Box<Shape>),
     /// The two numbers are one number.
     Same(Nat, Nat),
+    /// A **finite list**, and the statement that its entries are pairwise distinct.
+    ///
+    /// This is what makes [`Proof::Decide`] honest. The list is carried as data, not as text, so the Lean statement
+    /// is *generated from* the crate's own constant and the two sides cannot drift. And the statement is genuinely
+    /// finite — the twelve are the subject, not a window over an infinite domain — so `decide` is proving the claim
+    /// rather than a shadow of it.
+    Nodup(Vec<i64>),
 }
 
 /// The proof, as far as the transcriber needs to know it.

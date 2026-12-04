@@ -95,14 +95,20 @@ a multi-hour build. `lean/.lake/` is 7.3 GB and gitignored; only `lakefile.toml`
 
 Each stage ends with `lake` accepting strictly more than the stage before.
 
-1. **`Proof::Decide` in the sheet** — done (`df7de2f`): the variant renders to `by decide` and `lake` accepts it.
-   **But nothing can use it yet**, and the reason is worth stating instead of discovering: `sheet::Shape` is
-   `Var`, `Nat`, `And`, `Or`, `Refutes`, `Same` — small enough that the only decidable statement the sheet can build
-   is `n = n` over literals. A first attempt emitted exactly that, `theorem … : (12 = 12) := by decide`, and `lake`
-   accepted it. It is a tautology, and shipping it would have been this document's own beano trick in a new place.
+1. **`Proof::Decide`, and a shape for it to be about.** Done. The variant renders to `by decide`; `Shape::Nodup`
+   carries a list **as data**, so the statement is generated from the crate's own constant. The first attempt used
+   `Shape::Same(Nat::Lit(12), Nat::Lit(12))`, emitted `theorem … : (12 = 12) := by decide`, and `lake` accepted it —
+   a tautology, and this document's own beano trick in a new place. The fix was not to abandon `decide` but to give
+   it a subject:
 
-   So the blocker is **the statement language, not the proof term**. The next stage is to let `Shape` name a finite
-   structure — a list, a predicate over a `Fin` bound — at which point a `decide` proof has something to be about.
+   ```lean
+   theorem discriminants_are_distinct :
+       ([-11, -8, -7, -4, -3, 5, 8, 12, 13, 17, 24, 28] : List Int).Nodup := by decide
+   ```
+
+   Accepted by `lake`, and the twelve numbers travel from `kronecker::D_VALUES` through `Shape::Nodup` into the
+   statement, so a discriminant cannot be right in Rust and wrong in Lean. An empty list is **refused** by the
+   renderer, because it is trivially distinct and would be a tautology wearing a proof.
 2. **Emit one claim end to end.** Take `answer::TheLiftDoublesAndThenStops` — seven closed equations — render it
    through stage 1, and require `lake build` to accept it. That establishes the pattern with a real claim instead of
    a hand-written example.
