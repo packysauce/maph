@@ -213,7 +213,7 @@ def build(img):
     scene.cycles.device = "GPU"
     scene.cycles.samples = 48
     scene.cycles.use_denoising = True
-    scene.cycles.volume_step_rate = 0.5
+    scene.cycles.volume_step_rate = 0.25
     scene.cycles.max_bounces = 6
     scene.cycles.volume_bounces = 0
     prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -335,11 +335,11 @@ def add_volume(scene, img, fgroup):
     zscale = math_node(nt, "MULTIPLY", tex.outputs["Alpha"], Z_SCALE)
     dz = math_node(nt, "SUBTRACT", sep.outputs["Z"], zscale)
     adz = math_node(nt, "ABSOLUTE", dz)
-    core = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -26.0))
+    core = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -42.0))
     halo = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -3.5))
-    shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.02))
+    shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.004))
 
-    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.9), vol.inputs["Density"])
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 1.2), vol.inputs["Density"])
     # A grazing ray crosses a lot of shell, and every crossing contributes its
     # hue: without this the far field goes to rainbow bands rather than to haze.
     vdist = nt.nodes.new("ShaderNodeCameraData")
@@ -362,7 +362,7 @@ def add_volume(scene, img, fgroup):
     nt.links.new(near.outputs[0], blend.inputs[0])
     nt.links.new(far.outputs[0], blend.inputs[1])
     nt.links.new(blend.outputs[0], vol.inputs["Emission Color"])
-    nt.links.new(math_node(nt, "MULTIPLY", shell, 4.0), vol.inputs["Emission Strength"])
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 16.0), vol.inputs["Emission Strength"])
     vol.inputs["Anisotropy"].default_value = 0.35
     nt.links.new(vol.outputs[0], out.inputs["Volume"])
     ob.data.materials.append(mat)

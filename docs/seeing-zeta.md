@@ -179,3 +179,10 @@ Two honest notes rather than a victory lap:
   the port is **not verified**. The Python oracle in `zeta_ref.py` is the checker:
   the next step is to sample the same `(sigma, t)` from both and diff, before any
   of this replaces the bake.
+
+- 🧊 **Solidity is a ratio, not a number.** Sharpening the density falloff (26 →
+  42) turns fog into sheets, but a thinner shell also means each ray spends less
+  time inside it, so emission has to go *up* by about the same factor (4 → 16)
+  while density stays modest (1.2) — otherwise the surface occludes its own
+  light and the frame goes black. The halo drops to 0.004 so the edges stay
+  crisp, and `volume_step_rate` goes to 0.25 or the thin shell bands.
