@@ -21,6 +21,7 @@ name = "bertrand_bounded"
 version = "0.1.0"
 dependencies = [
  "proofcarry",
+ "proofcarry-tactic",
 ]
 
 [[package]]

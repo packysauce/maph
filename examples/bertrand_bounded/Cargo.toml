@@ -5,3 +5,6 @@ edition = "2024"
 
 [dependencies]
 proofcarry = { path = "../../crates/proofcarry" }
+
+[dev-dependencies]
+proofcarry-tactic = { path = "../../crates/proofcarry-tactic" }
