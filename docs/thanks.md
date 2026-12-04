@@ -5,6 +5,34 @@ at the end from a bibliography; the list came out of the docs, and each line say
 contributed to *this* repository, not what they contributed to mathematics — the second thing is
 ungraspably larger.
 
+## 🧩 and what the gift actually was
+
+Not the theorems. **The objects compose.**
+
+Look at what this repository was able to hold in a `const fn`, in one afternoon, with no float, no epsilon
+and no limit anywhere:
+
+```text
+  det(A B) = det(A) det(B)          a ring identity
+  A adj(A) = det(A) I               a ring identity
+  F F*    = N I                     an orthogonality sum that comes out whole
+  sum of zeta^(j m)  =  N [m = 0]   the same, written once
+  |tau|^2  = q                      a modulus that comes out whole
+  |tr F|^2 = N or 2N                a modulus that comes out whole, split by parity
+```
+
+Every one of those is **an integer statement wearing analytic clothes**. That is not a coincidence and it is
+not cleverness on our part: it is a choice the people below made, centuries ago, about *which objects to
+define*. A determinant that needed a field could not be checked here. An orthogonality relation stated as an
+integral could not be checked here. Riemann, Dirichlet, Gauss and Jacobi picked the exact skeleton, and this
+repository is a small animal living in it.
+
+The honest other half: where the mathematics is *genuinely* analytic, this approach does not reach. The three
+theorems of the 2026 argument and the seesaw identity are in
+[`toolbox`](../crates/proofcarry/src/toolbox.rs) as nodes that stay blocked. So the gratitude is specific: we
+could ride this far **because of which relationships were built to be exact**, and the parts we cannot ride are
+the parts nobody made exact.
+
 ## 📐 the arithmetic it borrows outright
 
 | name | what we took | where |
