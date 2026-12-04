@@ -40,6 +40,12 @@ on). Everything else in the repo is vocabulary for those three.
 
 - 🗣 **Plain names, credited sources.** `SharesOnlyOne`, with Stein's algorithm in
   the docstring rather than the identifier
+- 🔤 **Two kinds of letter, two rules.** A *famous* symbol gets spelled out —
+  `zeta`, `pi`, `gamma` — because it is the thing being discussed. An *argument*
+  gets an ordinary programmer name — `x`, `y`, `n`, `d`, `i` — because it is
+  plumbing. No `rho`, no `sigma`, no `delta`: those are shorthands for
+  "the point", "the real part", "the margin", and the plain words are shorter to
+  read than the letters are to decode
 - 🧨 **A receipt must be breakable.** Its broken variants have to fail, or it is
   reported toothless
 - 🎚 **Every rule of speech is a type.** If you cannot say it in the grammar, the
