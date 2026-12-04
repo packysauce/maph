@@ -100,6 +100,14 @@ though the function is not.
 
 ## 🕸️ the graph, and what the edges say
 
+The picture is generated, not drawn: `carry toolbox graph` writes
+[`toolbox-graph.mmd`](toolbox-graph.mmd) from `toolbox::TOOLS`, so the diagram cannot drift from the table.
+An edge `A --> B` means **A needs B**, so the arrows point at foundations; colours are the states the rest
+of the crate already computes -- green built, blue ready, amber half-built but blocked, purple frontier,
+grey blocked.
+
+## 🕸️ the graph, and what the edges say
+
 Each tool's `needs` is an **edge**, and the graph points one way: no tool needs itself, and nothing needs
 a tool numbered after it. Three things fall out, and none of them is a preference.
 

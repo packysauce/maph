@@ -1,0 +1,82 @@
+```mermaid
+graph RL
+  n1["1 euler product"]:::built
+  n2["2 abel summation"]:::built
+  n3["3 functional equation"]:::halfBlocked
+  n4["4 divisors"]:::ready
+  n5["5 derivative operator"]:::built
+  n6["6 re log"]:::ready
+  n7["7 contour integral"]:::frontier
+  n8["8 argument principle"]:::halfBlocked
+  n9["9 littlewood"]:::blocked
+  n10["10 limits"]:::ready
+  n11["11 kronecker and gauss"]:::built
+  n12["12 L(s, chi)"]:::ready
+  n13["13 uniform conductor"]:::halfBlocked
+  n14["14 landau"]:::blocked
+  n15["15 N(T)"]:::halfBlocked
+  n16["16 zero density"]:::blocked
+  n17["17 mean values"]:::ready
+  n18["18 poisson"]:::frontier
+  n19["19 theta modularity"]:::blocked
+  n20["20 theta lifts"]:::blocked
+  n21["21 hecke and euler systems"]:::blocked
+  n22["22 prime-counting error"]:::ready
+  n23["23 wobble S(T)"]:::ready
+  n24["24 explicit formula"]:::blocked
+  n25["25 inert-prime count"]:::frontier
+  n26["26 twisted zero density"]:::blocked
+  n27["27 cm divisibility"]:::ready
+  n28["28 gram determinant"]:::halfBlocked
+  n29["29 seesaw identity"]:::blocked
+  n30["30 lift budget"]:::built
+  n31["31 theorems A and B"]:::blocked
+  n32["32 theorem C"]:::blocked
+  n33["33 the h cancels"]:::halfBlocked
+  n34["34 the exponent is one half"]:::blocked
+  n35["35 chowla-selberg period"]:::ready
+  n3 --> n10
+  n8 --> n7
+  n9 --> n6
+  n9 --> n7
+  n9 --> n8
+  n9 --> n10
+  n12 --> n1
+  n12 --> n11
+  n13 --> n12
+  n14 --> n12
+  n14 --> n13
+  n15 --> n6
+  n15 --> n8
+  n16 --> n15
+  n19 --> n18
+  n19 --> n10
+  n20 --> n19
+  n21 --> n12
+  n24 --> n22
+  n24 --> n23
+  n24 --> n10
+  n25 --> n2
+  n25 --> n11
+  n26 --> n16
+  n26 --> n11
+  n27 --> n11
+  n28 --> n27
+  n28 --> n35
+  n29 --> n19
+  n29 --> n28
+  n31 --> n29
+  n31 --> n30
+  n32 --> n30
+  n32 --> n21
+  n33 --> n31
+  n33 --> n32
+  n34 --> n14
+  n34 --> n33
+  classDef built fill:#0b3d20,stroke:#39d353,color:#d8ffe4
+  classDef ready fill:#0b2d3d,stroke:#39a9d3,color:#d8f0ff
+  classDef halfBlocked fill:#3d2f0b,stroke:#d3a939,color:#fff3d8
+  classDef frontier fill:#2d0b3d,stroke:#a939d3,color:#f3d8ff
+  classDef blocked fill:#1a1a1a,stroke:#555,color:#aaa
+  classDef refused fill:#3d0b0b,stroke:#d33939,color:#ffd8d8
+```

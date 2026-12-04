@@ -38,7 +38,10 @@ fn main() {
         "verify" => verify(),
         #[cfg(feature = "registry")]
         "nodes" => nodes(),
-        "toolbox" => toolbox_graph(args.get(1).map(String::as_str)),
+        "toolbox" => match args.get(1).map(String::as_str) {
+            Some("graph") => toolbox_mermaid(),
+            other => toolbox_graph(other),
+        },
         "all" => write()
             .and_then(|()| check())
             .and_then(|()| style())
@@ -1037,5 +1040,79 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
         Some(number) => println!("  heaviest startable: {number} {}", TOOLS[number - 1].name),
         None => println!("  nothing startable carries demand toward the goal"),
     }
+    Ok(())
+}
+
+/// The toolbox as Mermaid, generated from the table so the picture cannot drift from it.
+///
+/// An edge `A --> B` means **A needs B**, so the arrows point at foundations and the reader walks against
+/// them. Node classes are the states the rest of the crate already computes: built, ready, half-built but
+/// blocked, frontier, blocked, refused.
+fn toolbox_mermaid() -> Result<(), String> {
+    use proofcarry::toolbox::{
+        TOOLS, is_blocked, is_built, is_partial, is_refused, on_the_frontier,
+    };
+
+    let mut out = String::new();
+    out.push_str("```mermaid\ngraph RL\n");
+    for tool in TOOLS.iter() {
+        let class = if is_built(tool) {
+            "built"
+        } else if is_refused(tool) {
+            "refused"
+        } else if is_partial(tool) && is_blocked(tool) {
+            "halfBlocked"
+        } else if is_partial(tool) {
+            "ready"
+        } else if on_the_frontier(tool) {
+            "frontier"
+        } else {
+            "blocked"
+        };
+        out.push_str(&format!(
+            "  n{number}[\"{number} {name}\"]:::{class}\n",
+            number = tool.number,
+            name = tool.name
+        ));
+    }
+    for tool in TOOLS.iter() {
+        for need in tool.needs {
+            out.push_str(&format!("  n{} --> n{need}\n", tool.number));
+        }
+    }
+    out.push_str("  classDef built fill:#0b3d20,stroke:#39d353,color:#d8ffe4\n");
+    out.push_str("  classDef ready fill:#0b2d3d,stroke:#39a9d3,color:#d8f0ff\n");
+    out.push_str("  classDef halfBlocked fill:#3d2f0b,stroke:#d3a939,color:#fff3d8\n");
+    out.push_str("  classDef frontier fill:#2d0b3d,stroke:#a939d3,color:#f3d8ff\n");
+    out.push_str("  classDef blocked fill:#1a1a1a,stroke:#555,color:#aaa\n");
+    out.push_str("  classDef refused fill:#3d0b0b,stroke:#d33939,color:#ffd8d8\n");
+    out.push_str("```\n");
+
+    let path = "docs/toolbox-graph.mmd";
+    std::fs::write(path, &out).map_err(|e| format!("writing {path}: {e}"))?;
+    print!("{out}");
+    // a shape check: an edge whose endpoints are not both on the table would render as a phantom node
+    let mut missing = 0usize;
+    for tool in TOOLS.iter() {
+        for need in tool.needs {
+            if !TOOLS.iter().any(|other| other.number == *need) {
+                eprintln!(
+                    "carry: node {} needs {need}, which is not on the table",
+                    tool.number
+                );
+                missing += 1;
+            }
+        }
+    }
+    if missing > 0 {
+        return Err(format!(
+            "{missing} edge(s) point at nodes that do not exist"
+        ));
+    }
+    let edges: usize = TOOLS.iter().map(|tool| tool.needs.len()).sum();
+    eprintln!(
+        "carry: {} node(s), {edges} edge(s), written to {path}",
+        TOOLS.len()
+    );
     Ok(())
 }
