@@ -31,6 +31,12 @@
 //! refuses to be a single point. Every root of `x^n = 1` becomes a sphere of radius `sin(theta)`
 //! at height `cos(theta)`, and there is one such sphere for each of the `n` angles.
 //!
+//! **And only because the target is real.** Datta and Nag proved in 1987 that spheres in the
+//! solution set are "very markedly a special real phenomenon": for a non-real target the `n`th
+//! roots are `n` distinct points again, with no sphere anywhere. See
+//! [`crate::quaternion::OnlyRealTargetsForgetTheDirection`] for the smallest case, and
+//! [`docs/literature.md`](../../docs/literature.md) for what is cited and what is not.
+//!
 //! # And zeta still does not care
 //!
 //! Real coefficients again: `q^n = A(a, b) + B(a, b) u` holds here as well, because the algebra

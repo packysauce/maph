@@ -426,3 +426,20 @@ them added a feature.
     numbers, `same_as` compares the numbers *and* the provenance. A module that only has one of
     them will teach its reader the wrong lesson, whichever one it picks.
 
+25. **Check the literature before believing you invented it -- and read what it *rules out*.**
+    The sphere theorem here was derived from scratch and it is Datta and Nag, 1987: the zero set of
+    a quaternionic or octonionic analytic function with real coefficients is a union of
+    codimension-two spheres plus real points. Finding the paper did not just confirm the claim, it
+    **sharpened** it: the same paper notes that the `n`th roots of a *non-real* element are `n`
+    distinct points, so the sphere is emphatically a real-target phenomenon and a sentence like
+    "roots alias over the sphere" is only true while the target is central. That correction became
+    `OnlyRealTargetsForgetTheDirection`, which is a better claim than the one it replaced.
+
+    The other half of the lesson is what the literature refuses. There is no refereed extension of
+    zeta's argument to the octonions, and the reasons are structural, not lazy: slice-regular
+    theory is a power-series theory and analytic continuation is not a power series; the
+    interesting zeros sit where the Dirichlet series diverges; and non-associativity removes the
+    matrix representations that make the quaternionic case work. `docs/literature.md` keeps the
+    three tiers apart -- refereed, honest but different, and preprints that should not be trusted --
+    because the third tier is loud and the first tier is quiet.
+

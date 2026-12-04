@@ -1,0 +1,67 @@
+# 📚 what the literature says, and how much of it we can stand on
+
+The question that produced this page: *octonions and the constituent pieces of the Riemann
+hypothesis -- has anyone done that?*
+
+Short answer: **the geometry is real and thirty-eight years old; the zeta-function extension is
+not.** The spheres are a theorem. "Octonions prove RH" is a genre of preprint, and the reputable
+papers say something narrower and more interesting.
+
+## ✅ tier 1: refereed, and directly load-bearing
+
+| source | what it gives us | where we use it |
+|---|---|---|
+| **Datta, Nag**, *Zero-Sets of Quaternionic and Octonionic Analytic Functions with Central Coefficients*, Bull. London Math. Soc. **19** (1987) 329-334. `10.1112/blms/19.4.329` | The zero set of a quaternionic or octonionic analytic function with **central (real) coefficients** is a disjoint union of codimension-two spheres in `R^4`/`R^8` plus real points. And the `n`th roots of a **non-real** quaternion are `n` distinct points. | `quaternion::ZerosArriveInSpheres`, `quaternion::OnlyRealTargetsForgetTheDirection`, `octonion::ZerosArriveInSixSpheres` |
+| **Gentili, Stoppato, Struppa**, *Regular Functions of a Quaternionic Variable*, Springer 2013; 2nd ed. 2022. `10.1007/978-3-031-07531-5` | Slice regularity: the function theory that makes "analytic with real coefficients" a precise phrase, and the power-series representation our `q^n = A(a,b) + B(a,b)u` argument is a special case of. | `quaternion::RealCoefficientsIgnoreTheDirection` |
+| **Ghiloni, Perotti**, *Slice regular functions in several variables*, Math. Z. (2022). `10.1007/s00209-022-03066-9` | The several-variable theory over **quaternions and octonions both**, including the real dimension of zero sets of polynomials in each case. | `octonion::ZerosArriveInSixSpheres` |
+| **Ghiloni, Moretti, Perotti**, *Continuous slice functional calculus in quaternionic Hilbert spaces*, Rev. Math. Phys. **25** (2013). `10.1142/s0129055x13500062` | The **spherical spectrum**: a normal operator on quaternionic Hilbert space has a spectrum that is a union of spheres. That is where spheres show up on the operator side, i.e. the Hilbert-Polya side. | the shape of [`docs/not-yet.md`](not-yet.md), not a proof |
+| **Voight**, *Quaternion Algebras*, GTM 288, Springer 2021 (open access), ch. 29. `10.1007/978-3-030-56694-4_29` | The rigorous arithmetic statement: zeta functions attached to **central simple algebras** over global fields have analytic continuation and a functional equation. This is a zeta *of a quaternion algebra* -- an arithmetic object with Euler factors, not a zeta with a quaternionic argument. | the honest boundary of what "zeta over quaternions" can mean |
+| **Westbury**, *Hurwitz' theorem on composition algebras*. `10.48550/arxiv.1011.6197` | Hurwitz: a composition algebra has dimension 0, 1, 2, 4 or 8, via the Boos-Rost diagrammatic proof. | `octonion::NormedDivisionAlgebra` |
+| **Kaplansky**, *Infinite-Dimensional Quadratic Forms Admitting Composition*, Proc. AMS **4** (1953). `10.1090/s0002-9939-1953-0059895-7` | Even infinite dimension does not rescue the list. | `NormedDivisionAlgebra<16>` is the door closed, not a dimension missed |
+
+## 🧮 tier 2: a hypercomplex zeta, done honestly
+
+- **Sebbar, Struppa, Vajiac, Vajiac**, *A Zeta Function for Multicomplex Algebra*
+  (`10.48550/arxiv.1601.04785`). A Dedekind-like zeta for multicomplex numbers, and because that
+  algebra has idempotents, the zeta **factors** into a product of ordinary zetas over Gaussian
+  rationals.
+
+The lesson is the one we would want anyway: when a hypercomplex algebra is commutative and splits
+into idempotents, the zeta does not become a new object -- it becomes finitely many old objects in
+a product. Spheres only appear where the coefficients cannot see the direction.
+
+## ⚠️ tier 3: preprints that claim octonions and the hypothesis
+
+Read as claims, not results. All three are unreferenced by the tier-1 literature.
+
+- **Pogorui, Sarana, Franovsky**, *The zeta function of some algebraic variables*, Open J. Math.
+  Sci. (2026), `10.30538/oms2026.0319`. Abstract claims to extend zeta to finite-dimensional
+  **commutative** algebras *and* to prove the nontrivial zeros of the **quaternionic** zeta are
+  spherical. The quaternions are not commutative, so the two halves of that abstract cannot both
+  be about the same construction as stated.
+- **Araar**, *A Note on the Fueter Transform of the Riemann Xi-Function and the Zeros of Xi'*
+  (Zenodo, 2026), `10.5281/zenodo.23134892`. Slice-extends `xi` to the quaternions, where each zero
+  becomes a 2-sphere -- which is exactly the tier-1 geometry -- and then applies the Fueter map.
+  The first half is Datta-Nag restated; the second half is not something this repository can check.
+- **de Oliveira**, two Zenodo preprints (2026) constructing "`O_zeta`" with an `E8` dark sector,
+  a mass gap, and a proof of the generalised hypothesis. No theorem in either is stated in a form
+  that can be falsified, so nothing here is usable.
+
+## 🚧 what does not exist
+
+There is **no refereed extension of zeta's argument to the octonions**, and the reasons are not
+laziness:
+
+1. **No function theory worth the name.** Slice-regular and ordered-series theory works, and that
+   is enough for polynomials and power series. It is not enough for a meromorphic continuation,
+   because a continued zeta is not a power series in the variable -- it is a statement about a
+   specific complex function and its Euler product.
+2. **The interesting zeros are not on a slice where the series converges.** `Re s = 1/2` is outside
+   the half-plane of absolute convergence `Re s > 1`, so a slice-wise definition of `zeta(q)` gives
+   you the wrong function at exactly the place you care about.
+3. **Non-associativity blocks the usual tricks.** No associativity means no general matrix
+   representation, so the `r q conj(r)` conjugation that makes every slice a rotated copy has to be
+   replaced by the automorphism group, which for the octonions is the exceptional group `G2`.
+
+So: the **spheres are a theorem**, the **hyperplane is a corollary of a reflection**, and the
+**zeta stays a complex function**. What we have is the geometry, cited and checked.

@@ -1,9 +1,9 @@
 //! Two minuses, one line, one hyperplane — and the spheres a zero comes in.
 
 use proofcarry::quaternion::{
-    APlaneTurnIsANegationOnTheLine, Component, ConjugationKeepsTheTwo, Flip, Magnitude, Quaternion,
-    RealCoefficientsIgnoreTheDirection, ReflectionFixesTheHyperplane, TheTwoMinusesAreDifferent,
-    ZerosArriveInSpheres,
+    APlaneTurnIsANegationOnTheLine, Component, ConjugationKeepsTheTwo, Flip, Magnitude,
+    OnlyRealTargetsForgetTheDirection, Quaternion, RealCoefficientsIgnoreTheDirection,
+    ReflectionFixesTheHyperplane, TheTwoMinusesAreDifferent, ZerosArriveInSpheres,
 };
 
 // Every claim in the module is a `const fn`, so these are evaluated by the **compiler**, not by
@@ -15,6 +15,7 @@ const SPHERES: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();
 const DIRECTIONS_CLAIM: RealCoefficientsIgnoreTheDirection<5> =
     RealCoefficientsIgnoreTheDirection::<5>::witness();
 const CONJUGATION: ConjugationKeepsTheTwo = ConjugationKeepsTheTwo::witness();
+const PINNED: OnlyRealTargetsForgetTheDirection = OnlyRealTargetsForgetTheDirection::witness();
 
 // and so is the arithmetic itself
 const SQUARED: Quaternion = Quaternion::i().mul(&Quaternion::i());
@@ -234,4 +235,41 @@ fn the_compiler_checked_every_claim() {
     assert!(SQUARED.re().flip().same_as(&Flip::Plane));
     assert!(BACK_ON_THE_LINE.re().flip().same_as(&Flip::Plain));
     assert!(TURNED_I.same_as(&Quaternion::j()));
+}
+
+#[test]
+fn only_a_real_target_forgets_the_direction() {
+    // real target: every unit direction is a root, which is the sphere
+    let mut roots = 0;
+    for direction in [(1u64, 0u64, 0u64), (0, 3, 4), (1, 2, 2), (12, 3, 4)] {
+        let scale = [1u64, 5, 3, 13];
+        let index = roots;
+        let denominator = scale[index];
+        let unit = Quaternion::new(
+            Component::zero(),
+            Component::new(Magnitude::new(direction.0, denominator), Flip::Plain),
+            Component::new(Magnitude::new(direction.1, denominator), Flip::Plain),
+            Component::new(Magnitude::new(direction.2, denominator), Flip::Plain),
+        );
+        let squared = unit.mul(&unit);
+        assert!(squared.is_real());
+        assert_eq!(squared.re().flip(), Flip::Plane);
+        roots += 1;
+    }
+    assert_eq!(roots, 4);
+
+    // non-real target: 2j, reached by 1 + j and by nothing off the j axis
+    let target = OnlyRealTargetsForgetTheDirection::target();
+    let root = Quaternion::one()
+        .checked_add(&Quaternion::j())
+        .expect("1 + j is a point");
+    assert!(root.mul(&root).same_value(&target));
+
+    let sideways = Quaternion::new(
+        Component::one(),
+        Component::zero(),
+        Component::new(Magnitude::new(3, 5), Flip::Plain),
+        Component::new(Magnitude::new(4, 5), Flip::Plain),
+    );
+    assert!(!sideways.mul(&sideways).same_value(&target));
 }

@@ -649,6 +649,15 @@ impl Quaternion {
         total
     }
 
+    /// The same **numbers**, component by component, even where the two minuses were made
+    /// differently.
+    pub const fn same_value(&self, other: &Self) -> bool {
+        self.re.same_value(&other.re)
+            && self.imaginary[0].same_value(&other.imaginary[0])
+            && self.imaginary[1].same_value(&other.imaginary[1])
+            && self.imaginary[2].same_value(&other.imaginary[2])
+    }
+
     /// The same point, component by component? A `const` stand-in for a derived `==`.
     pub const fn same_as(&self, other: &Self) -> bool {
         self.re.same_as(&other.re)
@@ -980,6 +989,92 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
     }
 }
 
+/// The claim that **only a real target forgets the direction**.
+///
+/// This is the sharpening of [`ZerosArriveInSpheres`], and it is Datta and Nag's observation
+/// (Bulletin of the London Mathematical Society, 1987): spheres in the solution set are "very
+/// markedly a special *real* phenomenon". Their theorem says the zero set of an analytic function
+/// with **central** (real) coefficients is a union of codimension-two spheres plus real points, and
+/// that the nth roots of a **non-real** quaternion are `n` distinct points instead.
+///
+/// Two cases this arithmetic can reach, checked exactly:
+///
+/// ```text
+///   q * q = -1    every unit direction is a root      a sphere
+///   q * q = 2j    only the j direction is a root      a pin
+/// ```
+///
+/// ```
+/// use proofcarry::quaternion::{OnlyRealTargetsForgetTheDirection, Quaternion};
+///
+/// let _ = OnlyRealTargetsForgetTheDirection::witness();
+/// // 1 + j squares to 2j, exactly
+/// let root = Quaternion::one().checked_add(&Quaternion::j()).unwrap();
+/// assert!(root.mul(&root).same_value(&OnlyRealTargetsForgetTheDirection::target()));
+/// ```
+///
+/// The general statement is theirs; what is checked here is the smallest case that shows both
+/// behaviours, because the interesting roots of a general target are not rational.
+pub struct OnlyRealTargetsForgetTheDirection;
+
+impl OnlyRealTargetsForgetTheDirection {
+    /// The non-real target, `2j`.
+    pub const fn target() -> Quaternion {
+        Quaternion::new(
+            Component::zero(),
+            Component::zero(),
+            Component::new(Magnitude::new(2, 1), Flip::Plain),
+            Component::zero(),
+        )
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // a real target: every direction squares to it, so the roots are a sphere
+        let mut index = 0usize;
+        while index < DIRECTIONS.len() {
+            let direction = unit_imaginary(index);
+            let unit = Quaternion::new(Component::zero(), direction.0, direction.1, direction.2);
+            let squared = unit.mul(&unit);
+            assert!(
+                squared.re().flip().same_as(&Flip::Plane),
+                "a unit direction did not square to a real target"
+            );
+            assert!(
+                squared.imaginary()[0].is_zero()
+                    && squared.imaginary()[1].is_zero()
+                    && squared.imaginary()[2].is_zero(),
+                "a unit direction left an imaginary part behind"
+            );
+            index += 1;
+        }
+
+        // a non-real target: one direction reaches it, and only that one
+        let root = Quaternion::new(
+            Component::one(),
+            Component::zero(),
+            Component::one(),
+            Component::zero(),
+        );
+        assert!(
+            root.mul(&root).same_value(&Self::target()),
+            "1 + j did not square to 2j"
+        );
+        let elsewhere = unit_imaginary(1);
+        let wrong = Quaternion::new(Component::one(), elsewhere.0, elsewhere.1, elsewhere.2);
+        assert!(
+            !wrong.mul(&wrong).same_value(&Self::target()),
+            "a root in another direction reached the same target"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a real target takes every direction; a non-real one takes a single one"
+    }
+}
+
 /// The claim that a zero on one slice is a zero on the whole sphere.
 ///
 /// `(q - 1)^2 + 1` has the complex roots `1 plus or minus i`. Under this claim the roots are the sphere
@@ -1298,6 +1393,12 @@ impl Clone for ReflectionFixesTheHyperplane {
         *self
     }
 }
+impl Copy for OnlyRealTargetsForgetTheDirection {}
+impl Clone for OnlyRealTargetsForgetTheDirection {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl Copy for ConjugationKeepsTheTwo {}
 impl Clone for ConjugationKeepsTheTwo {
     fn clone(&self) -> Self {
@@ -1323,6 +1424,8 @@ impl crate::claims::sealed::Sealed for TheTwoMinusesAreDifferent {}
 impl crate::claims::Claim for TheTwoMinusesAreDifferent {}
 impl crate::claims::sealed::Sealed for ReflectionFixesTheHyperplane {}
 impl crate::claims::Claim for ReflectionFixesTheHyperplane {}
+impl crate::claims::sealed::Sealed for OnlyRealTargetsForgetTheDirection {}
+impl crate::claims::Claim for OnlyRealTargetsForgetTheDirection {}
 impl crate::claims::sealed::Sealed for ConjugationKeepsTheTwo {}
 impl crate::claims::Claim for ConjugationKeepsTheTwo {}
 impl<const DEGREE: usize> crate::claims::sealed::Sealed

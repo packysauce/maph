@@ -69,6 +69,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "`(a b) c` need not be `a (b c)`" | `octonion::TheBracketingMatters` | the compiler, with the counterexample |
 | "every one of the seven units is a plane, not a value" | `octonion::SevenPlaneMinuses` | the compiler, seven times |
 | "`x^4 = 1` has a sphere of roots here" | `octonion::RootsOfOneArriveAsSpheres<directions>` | the compiler, exactly |
+| "only a real target forgets the direction" | `quaternion::OnlyRealTargetsForgetTheDirection` (Datta and Nag, 1987) | the compiler, on the smallest case |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
