@@ -513,3 +513,15 @@ them added a feature.
     outranks an additive error bound. The comparison is checkable -- search for the first winning
     step and report it -- so the module does not assert the ordering, it finds it.
 
+32. **A bound on the wobble narrows nothing -- it *is* the statement.** `S(T)` and `psi(x) - x` are
+    two coordinates of one object, so "bound the wobble" and "bound the prime error" are one problem
+    with two spellings. The reason to care is not narrowing: Turing's method turns an explicit
+    inequality for `|S(t)|` *plus* a computed list into a proof that the list is complete, which is
+    why there is a refereed literature of constants for that inequality (Trudgian, twice; Amberger;
+    Brent-Platt-Trudgian) instead of a table of measured maxima. A computation knows only the heights
+    it looked at; a bound covers the gaps.
+
+    Worth saying plainly because the opposite impression is easy: bounding the wobble buys certified
+    counts and conditional theorems. It does not buy the hypothesis -- nothing about a count says
+    where the zeros are.
+

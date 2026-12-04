@@ -312,6 +312,104 @@ impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
     }
 }
 
+/// The claim that **a sampled maximum is not a bound** -- which is why explicit inequalities exist.
+///
+/// A computation can tell you how big a quantity was at the heights you looked at. It cannot tell
+/// you how big it was in between, and a bound has to cover the gaps. That is the whole reason there
+/// is a literature of explicit inequalities for `|S(t)|` rather than a table of measured values:
+/// Turing's method takes a bound and a computation and produces a *proof* that the list of zeros is
+/// complete, and a measured maximum cannot stand in for the bound.
+///
+/// The witness is the smallest version of the failure: a profile with one spike, sampled coarsely
+/// and then finely, where the coarse sample misses the peak entirely.
+///
+/// ```
+/// use proofcarry::gradient::SampledMaxIsNotABound;
+///
+/// let _ = SampledMaxIsNotABound::witness();
+/// // every other height: the spike is invisible
+/// assert_eq!(SampledMaxIsNotABound::coarse_max(), 1);
+/// // every height: it is there, and it is the largest value
+/// assert_eq!(SampledMaxIsNotABound::fine_max(), 9);
+/// assert!(SampledMaxIsNotABound::the_gap_hides_it());
+/// ```
+pub struct SampledMaxIsNotABound;
+
+impl SampledMaxIsNotABound {
+    /// How many heights are examined.
+    const HEIGHTS: usize = 16;
+
+    /// The profile: flat at one, with a single spike at the odd height.
+    const SPIKE_AT: usize = 7;
+    const SPIKE_HEIGHT: usize = 9;
+
+    const fn height(index: usize) -> usize {
+        if index == Self::SPIKE_AT {
+            Self::SPIKE_HEIGHT
+        } else {
+            1
+        }
+    }
+
+    /// The largest value on the coarse grid: every other height.
+    pub const fn coarse_max() -> usize {
+        let mut largest = 0usize;
+        let mut index = 0usize;
+        while index < Self::HEIGHTS {
+            let value = Self::height(index);
+            if value > largest {
+                largest = value;
+            }
+            index += 2;
+        }
+        largest
+    }
+
+    /// The largest value with no heights skipped.
+    pub const fn fine_max() -> usize {
+        let mut largest = 0usize;
+        let mut index = 0usize;
+        while index < Self::HEIGHTS {
+            let value = Self::height(index);
+            if value > largest {
+                largest = value;
+            }
+            index += 1;
+        }
+        largest
+    }
+
+    /// Does the coarse grid miss the largest value?
+    pub const fn the_gap_hides_it() -> bool {
+        Self::coarse_max() < Self::fine_max()
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::the_gap_hides_it(),
+            "the coarse grid happened to see the peak, which teaches nothing"
+        );
+        // and the other direction: a bound has to cover the fine maximum
+        assert!(
+            Self::fine_max() >= Self::coarse_max(),
+            "a finer grid found less than a coarser one"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a sampled maximum is not a bound, and a bound must cover the gaps"
+    }
+}
+
+impl Copy for SampledMaxIsNotABound {}
+impl Clone for SampledMaxIsNotABound {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl<const STEPS: usize> Copy for EqualityOnlyWhenAligned<STEPS> {}
 impl<const STEPS: usize> Clone for EqualityOnlyWhenAligned<STEPS> {
     fn clone(&self) -> Self {
@@ -337,6 +435,8 @@ impl<const STEPS: usize> Clone for MeanSquareBoundsTheValue<STEPS> {
     }
 }
 
+impl crate::claims::sealed::Sealed for SampledMaxIsNotABound {}
+impl crate::claims::Claim for SampledMaxIsNotABound {}
 impl<const STEPS: usize> crate::claims::sealed::Sealed for EqualityOnlyWhenAligned<STEPS> {}
 impl<const STEPS: usize> crate::claims::Claim for EqualityOnlyWhenAligned<STEPS> {}
 impl<const SPAN: usize, const SPEED: usize> crate::claims::sealed::Sealed

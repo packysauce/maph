@@ -161,3 +161,50 @@ the critical line as its mirror axis, zeros as nodes of destructive interference
 published as a would-be proof (SSRN, 2026). It is a conjecture with a picture attached. The
 picture is the good part; the proof is missing.
 
+## 📏 who has actually bounded the wobble
+
+A fair challenge: does bounding `S(T)` narrow anything, and has anyone done it? It narrows
+**nothing** -- and that is the point. A bound on `S` and a bound on `psi(x) - x` are the same
+information in two coordinates, so there is nothing to narrow; the bound *is* the statement. What it
+does do is three concrete jobs, and each has a literature.
+
+### 1. it certifies computed zero lists -- the load-bearing use
+
+Turing's method takes an explicit inequality `|S(t)| <= a + b log t` plus a computed list and returns
+a **proof that the list is complete**. A measured maximum cannot do this: a computation only knows the
+heights it looked at, and a bound has to cover the gaps
+([`gradient::SampledMaxIsNotABound`](../crates/proofcarry/src/gradient.rs)). So every zero
+verification rests on an inequality, and improving the constant improves every verification.
+
+| source | what it gives | status |
+|---|---|---|
+| **Trudgian**, *An improved upper bound for the argument of the Riemann zeta-function on the critical line*, Math. Comp. **81** (2012) `10.1090/s0025-5718-2011-02537-8` | `|S(t)| <= 0.1013 log t` for large `t`, plus the explicit two-constant form | refereed, 12 citations |
+| **Trudgian**, *... II*, J. Number Theory (2014) `10.1016/j.jnt.2013.07.017` | the next improvement | refereed, 44 citations |
+| **Amberger**, *Bounding the integral of the argument of the Riemann zeta function* (2025) `10.48550/arxiv.2512.23064` | bounds `|S_1(t_2) - S_1(t_1)|`, the quantity Turing's method actually consumes | preprint |
+| **Brent, Platt, Trudgian**, *Accurate estimation of sums over zeros*, Math. Comp. **90** (2021) `10.1090/mcom/3652` | sums over ordinates computed with rigorous error | refereed |
+| **Simonič**, *Explicit zero density estimate near the critical line*, JMAA (2020) `10.1016/j.jmaa.2020.124303` | how densely zeros can crowd, explicitly | refereed, 22 citations |
+
+### 2. it is the sharpest equivalent statement anyone has
+
+Littlewood's `S(T) = O(log T / log log T)` is *equivalent* to the hypothesis, so a bound on the wobble
+is not a means to an end -- it is the end, restated in the form that proofs actually use. Nearly every
+"assuming RH" theorem in the subject is proved by establishing an `S`-bound and integrating it.
+
+### 3. and the gradient bounds are a live field too
+
+The same is true of `Re(zeta'/zeta)`, one derivative up:
+
+| source | what it gives |
+|---|---|
+| **Leong**, *Explicit estimates for the logarithmic derivative and the reciprocal of the Riemann zeta function*, J. Number Theory (2026) `10.1016/j.jnt.2026.01.007` | `|zeta'/zeta|` and `|1/zeta|` explicit near `sigma = 1`; and `1/zeta << (log t)^{2/3} (log log t)^{1/4}` unconditionally in the Korobov-Vinogradov region |
+
+That last one is the shape of the whole method: a zero-free region converts into a bound on `1/zeta`,
+which is a bound on the *slope* of the logarithm, which integrates into a bound on the count. Exactly
+the chain in [error-terms](error-terms.md), with real constants.
+
+### what it does not do
+
+No bound on `S(T)` says anything about **where** a zero is. Only information about real parts does
+that. Bounding the wobble is the currency of the subject, not a mint: it buys certified counts and
+conditional theorems, and it does not buy the hypothesis.
+

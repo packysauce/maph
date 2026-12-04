@@ -1,17 +1,19 @@
 //! A slope bound is a stronger kind of statement than a position bound.
 
 use proofcarry::gradient::{
-    EqualityOnlyWhenAligned, MeanSquareBoundsTheValue, SpeedLimitsTheValue, ValueLimitsTheSpeed,
+    EqualityOnlyWhenAligned, MeanSquareBoundsTheValue, SampledMaxIsNotABound, SpeedLimitsTheValue,
+    ValueLimitsTheSpeed,
 };
 
 const FAST: SpeedLimitsTheValue<40, 3> = SpeedLimitsTheValue::<40, 3>::witness();
 const HELD: ValueLimitsTheSpeed<1> = ValueLimitsTheSpeed::<1>::witness();
 const SHARP: MeanSquareBoundsTheValue<4> = MeanSquareBoundsTheValue::<4>::witness();
 const TIGHT: EqualityOnlyWhenAligned<4> = EqualityOnlyWhenAligned::<4>::witness();
+const CERTIFIED: SampledMaxIsNotABound = SampledMaxIsNotABound::witness();
 
 #[test]
 fn a_speed_bound_integrates_into_a_value_bound() {
-    let _ = (FAST, HELD, SHARP, TIGHT);
+    let _ = (FAST, HELD, SHARP, TIGHT, CERTIFIED);
     assert_eq!(SpeedLimitsTheValue::<40, 3>::bound(), 120);
     assert_eq!(SpeedLimitsTheValue::<1, 1>::bound(), 1);
     assert_eq!(SpeedLimitsTheValue::<0, 5>::bound(), 0);
@@ -79,4 +81,13 @@ fn the_square_root_is_cancellation_not_analysis() {
             "a mixed walk of {steps} steps matched the aligned one"
         );
     }
+}
+
+#[test]
+fn a_computation_is_not_a_certificate() {
+    assert!(SampledMaxIsNotABound::says().contains("cover the gaps"));
+    // the coarse grid sees one; the fine grid sees nine
+    assert_eq!(SampledMaxIsNotABound::coarse_max(), 1);
+    assert_eq!(SampledMaxIsNotABound::fine_max(), 9);
+    assert!(SampledMaxIsNotABound::the_gap_hides_it());
 }
