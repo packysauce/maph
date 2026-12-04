@@ -1238,9 +1238,46 @@ where
 /// A recursion whose type grows has no frame to reuse and no signature to satisfy, and the
 /// type checker stops it long before any question about the stack.
 ///
-/// The escape is to drive the growth with a **value** instead of a type —
-/// [`Twice`] kept in a [`Shape::COUNT`], a `const` parameter, a `usize`. Values can loop.
-/// Types cannot.
+/// # When it *does* compile: move the growth into the value
+///
+/// Two escapes, and both of them keep the type fixed while the value carries the depth.
+///
+/// **Indirection** — a recursive enum. The type is one type at every depth; the chain lives
+/// on the heap:
+///
+/// ```
+/// use proofcarry::binary::{Shape, Twice, Zero};
+///
+/// enum Bits { Zero, Twice(Box<Bits>) }
+///
+/// fn twice(bits: Bits) -> Bits { Bits::Twice(Box::new(bits)) }
+///
+/// let deep = (0..64).fold(Bits::Twice(Box::new(Bits::Zero)), |b, _| twice(b));
+/// // one type, one size, sixty-five levels of value
+/// assert!(std::mem::size_of::<Bits>() <= 2 * std::mem::size_of::<usize>());
+/// # let _ = (deep, <Zero as Shape>::COUNT);
+/// ```
+///
+/// **Erasure** — `Box<dyn Any>`, where the return type is the same at every level and the
+/// value is a tower nobody can name:
+///
+/// ```
+/// use proofcarry::binary::{Twice, Zero};
+/// use std::any::Any;
+///
+/// fn runaway(value: Box<dyn Any>, steps: usize) -> Box<dyn Any> {
+///     if steps == 0 { value } else { runaway(Box::new(Twice(value)), steps - 1) }
+/// }
+///
+/// let built = runaway(Box::new(Zero), 32);
+/// assert!(built.is::<Twice<Box<dyn Any>>>());
+/// ```
+///
+/// The rule underneath both: **growth in the type is refused, growth in the value is not.**
+/// `tests/runaway.rs` measures the value side; the two refusals above are `compile_fail`.
+///
+/// The same rule shows up as a habit: drive unbounded things with a [`Shape::COUNT`], a
+/// `const` parameter, a `usize` — values can loop, and types cannot.
 ///
 /// # The one-way valve
 ///
