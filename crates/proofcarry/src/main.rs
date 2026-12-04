@@ -44,6 +44,7 @@ fn main() {
         },
         "claims" => claims(),
         "units" => units(),
+        "report" => report(args.iter().any(|arg| arg == "--check")),
         "codegen" => codegen(),
         "codegen-check" => codegen_is_current(),
         "all" => write()
@@ -51,7 +52,7 @@ fn main() {
             .and_then(|()| claims())
             .and_then(|()| node_suite()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, codegen, units, ledger, lean, verify, nodes, toolbox, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, codegen, units, report, ledger, lean, verify, nodes, toolbox, all"
         )),
     };
 
@@ -325,7 +326,7 @@ fn write() -> Result<(), String> {
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 7] = [
+    let steps: [(&str, &str, Vec<&str>); 8] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -395,6 +396,23 @@ fn verify() -> Result<(), String> {
                 "carry",
                 "--",
                 "codegen-check",
+            ],
+        ),
+        (
+            "report",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--features",
+                "registry,fuzz",
+                "--",
+                "report",
+                "--check",
             ],
         ),
     ];
@@ -1421,4 +1439,335 @@ fn units() -> Result<(), String> {
         "{} silent hole(s): declare the product or refuse it in physics::REFUSED",
         found.len()
     ))
+}
+
+// --- the report -------------------------------------------------------------
+//
+// The status page is **generated from the registries**, not written by hand. Every number in it comes from the same
+// source the gates check, so the page cannot claim progress the crate has not made -- and regenerating it is one
+// command instead of a paragraph of prose.
+
+/// Where the generated report lands.
+pub const REPORT: &str = "docs/report.html";
+
+/// Escape the five characters that would otherwise end a tag or an attribute.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+/// One number with its label.
+struct Figure {
+    value: String,
+    label: &'static str,
+}
+
+/// A table: a heading row and body rows, all plain text.
+struct Table {
+    title: &'static str,
+    head: Vec<&'static str>,
+    body: Vec<Vec<String>>,
+}
+
+/// The whole page, from live data.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
+pub fn render_report(rows: &[Row]) -> String {
+    use proofcarry::physics::{DECLARED, MARKERS, REFUSED, collisions, holes};
+    use proofcarry::registry::{claim_count, fuzzable, types};
+
+    let holes = holes();
+    let collisions = collisions();
+    let all_types: Vec<_> = types().collect();
+    let registered: Vec<&str> = all_types.iter().map(|spec| spec.name).collect();
+    let composed = all_types
+        .iter()
+        .filter(|spec| spec.refs.iter().any(|name| registered.contains(name)))
+        .count();
+    let lean_claims = proofcarry::export::sheet().claims.len();
+
+    let mut figures = vec![
+        Figure {
+            value: claim_count().to_string(),
+            label: "claims registered",
+        },
+        Figure {
+            value: fuzzable().to_string(),
+            label: "claims with a mirror",
+        },
+        Figure {
+            value: DECLARED.len().to_string(),
+            label: "declared unit products",
+        },
+        Figure {
+            value: REFUSED.len().to_string(),
+            label: "refused on purpose",
+        },
+        Figure {
+            value: holes.len().to_string(),
+            label: "silent holes",
+        },
+        Figure {
+            value: all_types.len().to_string(),
+            label: "types in the graph",
+        },
+        Figure {
+            value: composed.to_string(),
+            label: "composed types",
+        },
+        Figure {
+            value: lean_claims.to_string(),
+            label: "claims reaching Lean",
+        },
+    ];
+    figures.sort_by_key(|figure| figure.label);
+
+    let mut tables = Vec::new();
+
+    let mut units_body: Vec<Vec<String>> = DECLARED
+        .iter()
+        .map(|(left, right, output)| {
+            vec![
+                (*left).to_string(),
+                (*right).to_string(),
+                (*output).to_string(),
+                "declared".to_string(),
+            ]
+        })
+        .collect();
+    for (left, right, output) in REFUSED {
+        units_body.push(vec![
+            (*left).to_string(),
+            (*right).to_string(),
+            (*output).to_string(),
+            "refused".to_string(),
+        ]);
+    }
+    for hole in &holes {
+        units_body.push(vec![
+            hole.left.to_string(),
+            hole.right.to_string(),
+            hole.lands_on.to_string(),
+            "SILENT HOLE".to_string(),
+        ]);
+    }
+    units_body.sort();
+    tables.push(Table {
+        title: "The unit algebra",
+        head: vec!["left", "right", "product", "state"],
+        body: units_body,
+    });
+
+    tables.push(Table {
+        title: "Names the arithmetic cannot separate",
+        head: vec!["a", "b", "why"],
+        body: collisions
+            .iter()
+            .map(|collision| {
+                vec![
+                    collision.left.to_string(),
+                    collision.right.to_string(),
+                    "same exponent vector".to_string(),
+                ]
+            })
+            .collect(),
+    });
+
+    let mut type_body: Vec<Vec<String>> = all_types
+        .iter()
+        .map(|spec| {
+            let internal = spec.refs.iter().any(|name| registered.contains(name));
+            vec![
+                spec.name.to_string(),
+                if spec.refs.is_empty() {
+                    "-".to_string()
+                } else {
+                    spec.refs.join(", ")
+                },
+                if internal { "built" } else { "atom" }.to_string(),
+            ]
+        })
+        .collect();
+    type_body.sort();
+    tables.push(Table {
+        title: "The type graph",
+        head: vec!["type", "fields mention", "kind"],
+        body: type_body,
+    });
+
+    let mut lean_body: Vec<Vec<String>> = proofcarry::export::sheet()
+        .claims
+        .iter()
+        .map(|claim| {
+            let proof = match &claim.proof {
+                proofcarry::sheet::Proof::Refl => "rfl",
+                proofcarry::sheet::Proof::Decide => "by decide",
+                proofcarry::sheet::Proof::Lemma(name) => {
+                    return vec![claim.name.clone(), format!("lemma {name}")];
+                }
+                proofcarry::sheet::Proof::Hole => "hole",
+                proofcarry::sheet::Proof::Var(name) => {
+                    return vec![claim.name.clone(), format!("hypothesis {name}")];
+                }
+                proofcarry::sheet::Proof::Maker { name, .. } => {
+                    return vec![claim.name.clone(), format!("maker {name}")];
+                }
+                proofcarry::sheet::Proof::Take { part, .. } => {
+                    return vec![claim.name.clone(), format!("take {part}")];
+                }
+            };
+            vec![claim.name.clone(), proof.to_string()]
+        })
+        .collect();
+    lean_body.sort();
+    tables.push(Table {
+        title: "Claims that reach Lean",
+        head: vec!["claim", "proof"],
+        body: lean_body,
+    });
+
+    let mut fuzz_body: Vec<Vec<String>> =
+        proofcarry::registry::inventory::iter::<proofcarry::registry::FuzzSpec>()
+            .map(|spec| {
+                vec![
+                    spec.name.to_string(),
+                    spec.faults.len().to_string(),
+                    spec.faults.join(", "),
+                ]
+            })
+            .collect();
+    fuzz_body.sort();
+    tables.push(Table {
+        title: "Claims with a callable mirror, and their damaged siblings",
+        head: vec!["claim", "faults", "labels"],
+        body: fuzz_body,
+    });
+
+    tables.push(Table {
+        title: "The toolbox",
+        head: vec!["#", "tool", "have", "needs"],
+        body: rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| {
+                vec![
+                    (index + 1).to_string(),
+                    row.name.clone(),
+                    row.have.clone(),
+                    if row.needs.is_empty() {
+                        "-".to_string()
+                    } else {
+                        row.needs.join(", ")
+                    },
+                ]
+            })
+            .collect(),
+    });
+
+    let mut out = String::new();
+    out.push_str("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
+    out.push_str("<title>ProofCarry</title>\n<style>\n");
+    out.push_str(REPORT_STYLE);
+    out.push_str("</style>\n</head>\n<body>\n<main>\n");
+    out.push_str("<h1>ProofCarry</h1>\n");
+    out.push_str(
+        "<p class=\"sub\">Generated by <code>carry report</code> from the registries. \
+         Every number below is printed by the binary the gates check, so the page cannot \
+         claim progress the crate has not made.</p>\n",
+    );
+
+    out.push_str("<section class=\"figures\">\n");
+    for figure in &figures {
+        out.push_str(&format!(
+            "<div class=\"stat\"><span class=\"n\">{}</span><span class=\"l\">{}</span></div>\n",
+            escaped(&figure.value),
+            escaped(figure.label)
+        ));
+    }
+    out.push_str("</section>\n");
+
+    for table in &tables {
+        if table.body.is_empty() {
+            continue;
+        }
+        out.push_str(&format!("<h2>{}</h2>\n", escaped(table.title)));
+        out.push_str("<div class=\"panel\"><table>\n<thead><tr>");
+        for head in &table.head {
+            out.push_str(&format!("<th>{}</th>", escaped(head)));
+        }
+        out.push_str("</tr></thead>\n<tbody>\n");
+        for row in &table.body {
+            out.push_str("<tr>");
+            for cell in row {
+                let class = if cell == "SILENT HOLE" {
+                    " class=\"bad\""
+                } else if cell == "atom" {
+                    " class=\"muted\""
+                } else {
+                    ""
+                };
+                out.push_str(&format!("<td{class}>{}</td>", escaped(cell)));
+            }
+            out.push_str("</tr>\n");
+        }
+        out.push_str("</tbody>\n</table></div>\n");
+    }
+
+    out.push_str("</main>\n</body>\n</html>\n");
+    out
+}
+
+/// The page's styling: theme variables first, fallbacks second, so it reads in either scheme.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
+const REPORT_STYLE: &str = "\
+body { margin: 0; font: 15px/1.55 var(--vscode-font-family, system-ui, sans-serif); color: inherit; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+.sub { color: var(--vscode-descriptionForeground, GrayText); margin: 0 0 24px; font-size: 0.9rem; }
+h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 28px 0 8px;
+     color: var(--vscode-descriptionForeground, GrayText); font-weight: 600; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.stat { border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
+        border-radius: 6px; padding: 10px 12px; }
+.n { display: block; font-size: 1.5rem; font-weight: 650; line-height: 1.1;
+     font-variant-numeric: tabular-nums; }
+.l { font-size: 0.76rem; color: var(--vscode-descriptionForeground, GrayText); }
+.panel { overflow-x: auto; border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
+         border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; padding: 5px 10px;
+         border-bottom: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.25)); }
+th { font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em;
+     color: var(--vscode-descriptionForeground, GrayText); position: sticky; top: 0;
+     background: var(--vscode-editorWidget-background, transparent); }
+tbody tr:last-child td { border-bottom: none; }
+td.bad { color: var(--vscode-charts-red, #f14c4c); font-weight: 600; }
+td.muted { color: var(--vscode-descriptionForeground, GrayText); }
+code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 0.9em; }
+";
+
+/// Write the report, or check it is current.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
+fn report(check: bool) -> Result<(), String> {
+    let rows = read_toolbox()?;
+    let wanted = render_report(&rows);
+    if check {
+        let had = std::fs::read_to_string(REPORT).unwrap_or_default();
+        if had != wanted {
+            return Err(format!("{REPORT} is stale: run `carry report`"));
+        }
+        println!("report: {REPORT} matches the registries");
+        return Ok(());
+    }
+    std::fs::write(REPORT, &wanted).map_err(|error| format!("writing {REPORT}: {error}"))?;
+    println!("report: {REPORT} written, {} byte(s)", wanted.len());
+    Ok(())
+}
+
+/// Without the registries there is nothing to report, and saying so is the point.
+#[cfg(not(all(feature = "registry", feature = "fuzz")))]
+fn report(_check: bool) -> Result<(), String> {
+    Err("`carry report` needs the `registry` and `fuzz` features".to_string())
 }

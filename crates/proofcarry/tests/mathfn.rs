@@ -57,3 +57,43 @@ fn the_variant_table_starts_with_the_statement() {
         "a claim with no fault cannot be doubted"
     );
 }
+
+use proofcarry::mathfn::RatioPlusOne;
+
+/// The mutation experiment on a real mirror: the statement holds, and the plausible slip is caught.
+///
+/// `RatioPlusOne` computes with the crate's own `Frac`, so this is not a shape test — a case is two arguments and
+/// the identity is `a/b + 1 = (a+b)/b`.
+#[test]
+fn the_ratio_statement_holds_over_a_window_and_its_fault_dies() {
+    let (_, sound) = RatioPlusOne::VARIANTS[0];
+    let (_, fault) = RatioPlusOne::VARIANTS[1];
+
+    let mut killed = 0usize;
+    let mut survivors = Vec::new();
+    for top in 0usize..12 {
+        for bottom in 0usize..12 {
+            assert!(
+                sound(top, bottom),
+                "the statement failed at {top}/{bottom}, so the mirror is wrong"
+            );
+            if !fault(top, bottom) {
+                killed += 1;
+            }
+        }
+    }
+    assert!(
+        killed > 0,
+        "the fault survived the whole window, so the statement does not separate it"
+    );
+    if killed == 0 {
+        survivors.push("one_to_the_top");
+    }
+    assert!(survivors.is_empty());
+
+    // and the fault is not merely always false: at denominator one it agrees with the statement
+    assert!(
+        fault(3, 0),
+        "the fault disagreed even where a/b + 1 really is (a+1)/b, so it is a stub rather than a slip"
+    );
+}

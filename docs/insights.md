@@ -1889,3 +1889,16 @@ that happens to follow one.
      `TheProductTableHasNoSilentHoles` says every pair is declared, refused, or not a named unit, and there is no
      fourth state. Silence was the failure mode all along -- `limits` had no outgoing edge, `linear algebra` had no
      row, and this table had 46 pairs nobody had thought about.
+
+126. **A status page is a generated artifact, not a paragraph.** I had been writing the session's progress as hand-made
+     HTML, which is the same mistake as hand-writing the toolbox table: it can say whatever I believe. `carry report`
+     renders `docs/report.html` **from the registries** -- claim count, mirror count, the unit table with its hole
+     column, the collisions, the type graph with its atoms, the Lean theorems, the fuzz population, the toolbox -- and
+     `carry report --check` is the eighth gate, so a stale page fails the build exactly like a stale codegen.
+
+     The consequence worth keeping: **the page cannot claim progress the crate has not made.** A number on it either
+     came out of a registry or it is not there. That is the same asymmetry as `PresenceIsFreeAndAbsenceCostsATest`,
+     one level up: a generated figure is a `submit!`, and a figure I typed is a sentence I can be wrong about.
+
+     It also removes a real cost. Writing the page by hand took as long as a small module and produced one use; the
+     verb takes one command and produces a use per change.

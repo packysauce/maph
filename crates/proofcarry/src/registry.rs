@@ -228,3 +228,19 @@ fn names_after(text: &str, marker: &str) -> Vec<String> {
     }
     found
 }
+
+/// How many claims registered themselves. The same population `carry claims` walks.
+#[cfg(feature = "registry")]
+pub fn claim_count() -> usize {
+    inventory::iter::<ClaimSpec>().count()
+}
+
+/// The registered claims, in a stable order so a generated report is byte-stable.
+#[cfg(feature = "registry")]
+pub fn claim_names() -> Vec<(&'static str, &'static str)> {
+    let mut names: Vec<(&'static str, &'static str)> = inventory::iter::<ClaimSpec>()
+        .map(|spec| (spec.name, spec.module))
+        .collect();
+    names.sort_unstable();
+    names
+}
