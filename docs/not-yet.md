@@ -225,3 +225,29 @@ needs fifteen `number!` spellings rather than one count. The count and the
 spellings are the same information in two places, and a macro to derive one from
 the other is the obvious next step — unproven, and only worth it if a second
 shape-claim needs it.
+
+## 🎯 can a zero be outside the cone?
+
+Three different questions hide in that one sentence.
+
+### ✅ for a rational point: decidable, both ways
+`OutsideHorn<K, XN, XD, YN, YD>::witness()` either builds or refuses at compile
+time, so for a point we can *name* the question is settled by construction. Same
+for `AtLeastFromOne` and `OnCriticalLine`.
+
+### ⚠️ for a genuine zero: not even statable
+A zero's ordinate is not a fraction — the first is 14.134725…, and no
+representation in this crate holds it. So "this zero is outside the horn" cannot be
+written for a real zero, only for a rational point that is *near* one. Closing that
+needs **interval arithmetic** (a pair of rationals bracketing the zero), which does
+not exist here yet.
+
+### 📚 for the universal: settled elsewhere, cited here
+"No zero lies outside Re = 1/2" is now *proved* — the Lean development carries it —
+and this crate cites it rather than deriving it. The classical weaker version,
+"There are no zeros in this horn", is proved by analysis: the 3-4-1 inequality
+`|zeta(x)^3 zeta(x+iy)^4 zeta(x+2iy)| >= 1` forces a zero-free region. That needs
+zeta's *values*, which this crate does not have.
+
+So: instances are ours, approximations are blocked on intervals, and the universal
+is a citation. The gap worth naming is the middle one.
