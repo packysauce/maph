@@ -877,3 +877,15 @@ them added a feature.
     standing factor of two, and every product has a denominator to clear. Half the benefit of a bit is
     spent on the half.
 
+61. **A camera can be a type, if the direction is Pythagorean.** Distance along a ray is a square root in
+    general, which kills exactness. Restrict the direction to `(3,4)`, `(5,12)`, `(8,15)` and `|dir|` is an
+    integer, so a wall's distance is `(w - pos) . dir / |dir|` -- a rational -- and "nearest" is an integer
+    comparison. The projection `scale / distance` is then a rational over a rational, which is exactly what
+    `Bracket::divide_by_positive` was built for an hour earlier. The camera is `Sight`, the claim is
+    "this wall, and nothing nearer", and every number in it is exact.
+
+    And the cost is worth stating: a lattice ray is a **sparse fan**. It visits the cells on its line and
+    nothing else, so a direction whose line leaves the grid between cells sees nothing, and `look` refuses
+    rather than inventing a hit. A real raycaster marches every pixel column; this one can only speak about
+    the lines it can name -- which is the honest boundary between a renderer and a claim.
+

@@ -43,6 +43,7 @@
 
 pub mod algebra;
 pub mod binary;
+pub mod camera;
 pub mod character;
 pub mod circulation;
 pub mod claims;
