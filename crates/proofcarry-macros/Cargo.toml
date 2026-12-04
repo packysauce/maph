@@ -8,9 +8,10 @@ publish = false
 proc-macro = true
 
 [dependencies]
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
 # Attribute parsing. `FromMeta` is the entry point for attribute macros -- `FromDeriveInput` is derive-only,
 # and `#[math]` has to work on items that are not derives.
+#
 darling = "0.24"

@@ -90,21 +90,6 @@ pub fn proof_view(input: TokenStream) -> TokenStream {
     }.into()
 }
 
-/// The arguments of a `#[fault("label", path)]` attribute.
-struct FaultArgs {
-    label: syn::LitStr,
-    path: syn::Path,
-}
-
-impl syn::parse::Parse for FaultArgs {
-    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
-        let label: syn::LitStr = input.parse()?;
-        input.parse::<syn::Token![,]>()?;
-        let path: syn::Path = input.parse()?;
-        Ok(Self { label, path })
-    }
-}
-
 /// Turn a plain function into a claim the tactic can fuzz.
 ///
 /// The function is the mirror — the statement written as values. Each
@@ -141,8 +126,8 @@ pub fn fuzzable(_attributes: TokenStream, item: TokenStream) -> TokenStream {
             continue;
         }
         // #[fault("label", path)] — one fault per attribute, repeated as needed
-        match attribute.parse_args::<FaultArgs>() {
-            Ok(FaultArgs { label, path }) => faults.push((label.value(), path)),
+        match attribute.parse_args::<LegacyFault>() {
+            Ok(LegacyFault { label, path }) => faults.push((label, path)),
             Err(error) => return error.to_compile_error().into(),
         }
     }
@@ -350,6 +335,145 @@ pub fn derive_node(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     quoted.into()
 }
 
+/// A claim written as a **function**: the statement as values, plus the damaged siblings that should be caught.
+///
+/// Emits the function unchanged, a holder type named from it, the variant table, the four claim impls, the
+/// registry entry, and -- behind the `fuzz` feature, because they are only useful to something that runs the
+/// fuzzer -- the tactic crate's `Mirror` and `Mutation`. This is `fuzzable`'s whole capability, which is why
+/// that attribute is gone: two attributes with one job is how a reader learns the wrong one.
+fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+    let name = &function.sig.ident;
+    let holder = syn::Ident::new(
+        &name
+            .to_string()
+            .split('_')
+            .map(|word| {
+                let mut letters = word.chars();
+                match letters.next() {
+                    Some(first) => first.to_uppercase().chain(letters).collect::<String>(),
+                    None => String::new(),
+                }
+            })
+            .collect::<String>(),
+        name.span(),
+    );
+
+    let types: Vec<syn::Type> = function
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => Some((*typed.ty).clone()),
+            _ => None,
+        })
+        .collect();
+    let patterns: Vec<syn::Pat> = function
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => Some((*typed.pat).clone()),
+            _ => None,
+        })
+        .collect();
+    let pulls: Vec<proc_macro2::TokenStream> = patterns
+        .iter()
+        .map(|pat| quote!({ let #pat = case.at(next); next += 1; #pat }))
+        .collect();
+
+    let labels: Vec<&String> = args.faults.iter().map(|fault| &fault.label).collect();
+    let mut paths: Vec<syn::Path> = Vec::new();
+    for fault in &args.faults {
+        match syn::parse_str::<syn::Path>(&fault.path) {
+            Ok(path) => paths.push(path),
+            Err(error) => return error.to_compile_error().into(),
+        }
+    }
+    let paths: Vec<&syn::Path> = paths.iter().collect();
+    let claimed = match &args.name {
+        Some(name) => quote!(#name),
+        None => quote!(::core::stringify!(#holder)),
+    };
+    let says = match &args.says {
+        Some(says) => quote!(::core::option::Option::Some(#says)),
+        None => quote!(::core::option::Option::None),
+    };
+
+    quote! {
+        #function
+
+        /// The claim as a value: `SOUND` is the statement, the rest are its damaged siblings.
+        pub struct #holder {
+            variant: usize,
+        }
+
+        impl #holder {
+            /// The statement, exactly as written.
+            pub const SOUND: Self = Self { variant: 0 };
+
+            /// Every variant, named. Index zero is the statement itself.
+            pub const VARIANTS: &'static [(&'static str, fn(#(#types),*) -> bool)] = &[
+                ("sound", #name),
+                #( (#labels, #paths), )*
+            ];
+
+            /// Which variant this value is.
+            pub const fn variant(&self) -> usize {
+                self.variant
+            }
+
+            /// The claim's name, as the tables print it.
+            pub const MATH_NAME: &'static str = #claimed;
+
+            /// The sentence the claim says, when one was written.
+            pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+
+        impl ::core::marker::Copy for #holder {}
+        impl ::core::clone::Clone for #holder {
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+        impl crate::claims::sealed::Sealed for #holder {}
+        impl crate::claims::Claim for #holder {}
+
+        #[cfg(feature = "registry")]
+        ::proofcarry::registry::inventory::submit! {
+            ::proofcarry::registry::ClaimSpec {
+                name: <#holder>::MATH_NAME,
+                says: <#holder>::MATH_SAYS,
+                module: ::core::module_path!(),
+            }
+        }
+
+        // Only useful to something that runs the fuzzer, so it is behind the feature that pays for it.
+        #[cfg(feature = "fuzz")]
+        impl ::proofcarry_tactic::Mirror for #holder {
+            fn answer(&self, case: &::proofcarry_tactic::Case) -> ::proofcarry_tactic::Answer {
+                let (_, variant) = Self::VARIANTS[self.variant];
+                let mut next = 0usize;
+                ::proofcarry_tactic::answer_of(variant(#(#pulls),*))
+            }
+        }
+
+        #[cfg(feature = "fuzz")]
+        impl ::proofcarry_tactic::Mutation for #holder {
+            fn siblings(&self) -> ::std::vec::Vec<::proofcarry_tactic::Sibling<Self>> {
+                (1..Self::VARIANTS.len())
+                    .map(|index| {
+                        ::proofcarry_tactic::Sibling::new(
+                            Self::VARIANTS[index].0,
+                            Self { variant: index },
+                        )
+                    })
+                    .collect()
+            }
+        }
+    }
+    .into()
+}
+
 /// The arguments of `#[math]`.
 ///
 /// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
@@ -357,7 +481,7 @@ pub fn derive_node(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 ///
 /// Unknown keys are an error on purpose: an argument that arrives before the stage that reads it should fail
 /// loudly rather than be silently ignored.
-#[derive(Debug, darling::FromMeta)]
+#[derive(darling::FromMeta)]
 struct MathArgs {
     /// The sentence the claim says, for the generated tables.
     #[darling(default)]
@@ -365,6 +489,67 @@ struct MathArgs {
     /// The claim's name, when it differs from the type's.
     #[darling(default)]
     name: Option<String>,
+    /// Damaged siblings of a function-shaped claim, each of which should be caught.
+    #[darling(default, multiple, rename = "fault")]
+    faults: Vec<FaultArgs>,
+}
+
+/// The retired `fuzzable` attribute's own `#[fault]` parser, kept only until that macro is deleted.
+struct LegacyFault {
+    label: String,
+    path: syn::Path,
+}
+
+impl syn::parse::Parse for LegacyFault {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let label: syn::LitStr = input.parse()?;
+        input.parse::<syn::Token![,]>()?;
+        let path: syn::Path = input.parse()?;
+        Ok(Self {
+            label: label.value(),
+            path,
+        })
+    }
+}
+
+/// One `fault("label", path)` entry: a sibling that should fail where the statement holds.
+///
+/// Parsed by hand rather than derived, because the form is **positional** -- a label then a path -- and `darling`'s
+/// derive reads named fields. Both halves are held as text: the label as written, and the path as its token
+/// spelling, which is parsed once where the token stream is built. Making `syn::Path` a `darling` type for one
+/// position would be a dependency the rest of this file does not need.
+struct FaultArgs {
+    label: String,
+    path: String,
+}
+
+impl darling::FromMeta for FaultArgs {
+    fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
+        let [label, path] = items else {
+            return Err(darling::Error::custom(
+                "a fault takes exactly two arguments: a label and a path",
+            ));
+        };
+        let label = match label {
+            darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => text.value(),
+            other => {
+                return Err(darling::Error::custom(
+                    "the first argument of a fault is its label, as a string",
+                )
+                .with_span(other));
+            }
+        };
+        let path = match path {
+            darling::ast::NestedMeta::Meta(syn::Meta::Path(path)) => quote!(#path).to_string(),
+            other => {
+                return Err(darling::Error::custom(
+                    "the second argument of a fault is the sibling's path",
+                )
+                .with_span(other));
+            }
+        };
+        Ok(Self { label, path })
+    }
 }
 
 /// One attribute, on every top-level item kind: the claim plumbing, and the records the tables read.
@@ -399,7 +584,8 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
     let (name, generics) = match &parsed {
         syn::Item::Struct(item) => (item.ident.clone(), item.generics.clone()),
         syn::Item::Enum(item) => (item.ident.clone(), item.generics.clone()),
-        syn::Item::Impl(_) | syn::Item::Fn(_) | syn::Item::Mod(_) | syn::Item::Type(_) => {
+        syn::Item::Fn(function) => return function_claim(&args, function.clone()),
+        syn::Item::Impl(_) | syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
             return syn::Error::new_spanned(
                 parsed,

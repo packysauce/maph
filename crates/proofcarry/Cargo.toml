@@ -24,6 +24,9 @@ std = ["dep:serde", "dep:serde_json"]
 schema = ["std", "dep:schemars"]
 # Link-time registration of the node suite, so no central list exists to drift.
 registry = ["schema", "dep:inventory"]
+# A claim written as a function, fuzzed through the tactic crate's Mirror and Mutation traits. Off by default
+# because those impls are only useful to something that runs the fuzzer.
+fuzz = ["dep:proofcarry-tactic"]
 
 [dependencies]
 proofcarry-macros = { path = "../proofcarry-macros" }
@@ -31,3 +34,4 @@ serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 schemars = { version = "1", optional = true }
 inventory = { version = "0.3", optional = true }
+proofcarry-tactic = { path = "../proofcarry-tactic", optional = true }
