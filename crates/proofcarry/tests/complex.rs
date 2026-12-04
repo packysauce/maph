@@ -43,3 +43,20 @@ fn a_point_off_the_line_has_no_line_proof() {
     assert_eq!(off.re().numerator(), 1);
     assert_eq!(off.re().denominator(), 3);
 }
+
+#[test]
+fn the_horn_widens_with_height() {
+    use proofcarry::complex::{AtLeastFromOne, OutsideHorn};
+
+    // a fixed margin: 1/3 is 2/3 clear of one
+    let _strip = AtLeastFromOne::<1, 2, 1, 3>::witness();
+
+    // the horn: (1 - x) * y >= 1/K
+    // 1/3 + 3/4 i  ->  (2/3)(3/4) = 1/2   clears K = 2
+    let _low = OutsideHorn::<2, 1, 3, 3, 4>::witness();
+    // the same x higher up clears a much sharper horn: 1/2 * 30 = 15
+    let _high = OutsideHorn::<320, 1, 3, 30, 1>::witness();
+
+    // a point hugging one is inside even a gentle horn -- that refusal is the
+    // compile_fail case on OutsideHorn, where the same point cannot be built
+}

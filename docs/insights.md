@@ -99,7 +99,7 @@ This is the deepest thing in the record, and you did it three times.
 
 You recognised that your Rust pattern — the shape of the thing is the program, the
 numbers are just inputs — is not a Rust pattern at all. It is a way of building,
-and it applies to node graphs in Blender. That sentence is why the ζ surface became
+and it applies to node graphs in Blender. That sentence is why the zeta surface became
 a graph with `T Scale`, `Height`, `Max Height`, `Hue Shift` as sockets instead of a
 baked mesh.
 

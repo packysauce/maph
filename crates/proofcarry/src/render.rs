@@ -327,7 +327,7 @@ mod tests {
             depth: 2,
             last: true,
             rule: "leaf",
-            conclusion: "λ",
+            conclusion: "lambda",
         },
         Line {
             depth: 1,
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn const_and_runtime_match() {
-        let expected = "root ⊢ P ∨ Q\n├─ left ⊢ P\n│  └─ leaf ⊢ λ\n└─ right ⊢ Q\n";
+        let expected = "root ⊢ P ∨ Q\n├─ left ⊢ P\n│  └─ leaf ⊢ lambda\n└─ right ⊢ Q\n";
         assert_eq!(TEXT, expected);
         assert_eq!(tree(LINES), expected);
         assert_eq!(tree(&[]), "");
