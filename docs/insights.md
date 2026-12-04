@@ -1010,3 +1010,25 @@ them added a feature.
     question is "how many odd cones" and not "which ones". It is also the third thing the double cover
     turned out to buy, after the two in `cover.rs` -- and the first one that is about a surface rather
     than an angle.
+
+71. **A rate in the height is a potential at the pole, and compactifying only relocates it.** From the
+    lift, `1 - z = 2 / (t^2 + 1)` exactly, so `log t = -log(1 - z)/2 + O(1)`. A bound of the form
+    "grows like `log t`" is therefore a statement about the singularity at the point the closure adds:
+    no worse than `-log(1 - z)`, which is the Green's function of the sphere with its pole there. And
+    Littlewood's `log t / log log t` says the singularity is *softer than that logarithm* -- softer than
+    a pole (a power) and softer than a cone (a finite turn count), i.e. a shape neither of the two
+    integers in `cone` can name.
+
+    The refusal is one line and it is the useful part: the sphere is compact so it is bounded
+    (`|coordinate| <= 1`, checked), and the wobble is not, so no compactification can *remove* a rate.
+    It can only move it from `t -> infinity` to `z -> pole`. **The error term is the hole.**
+
+72. **`sqrt(x)` is a rotor, and `HalfTheBitsWithin` was the double cover all along.** `x^rho` with
+    `Re rho = 1/2` is `x^(1/2)`, and a half is `Rotor<1, 1>` -- a turn by `K/(2N)` with `K = N = 1` --
+    whose square is a whole turn, i.e. the main term `x^1`. So the gap between the known exponent and
+    the hypothesised one is **exactly one rotor**, and squaring the error lands on the main term with
+    `isqrt`'s bracket making the half unique. The bit-length statement in `error.rs` is the same
+    sentence in another unit, and its `SLACK` is the rounding that a 2:1 map cannot avoid -- which is
+    the same slack the cover forces everywhere else.
+
+    Found by asking whether the dimensions bought anything. They did not buy the rate; they named it.

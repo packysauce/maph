@@ -135,6 +135,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "q and -q are one rotation" | `sphere::TheDoubleCoverHidesTheSign` | the compiler, on `3/5 + (4/5)k` |
 | "the arc holds only so many separated points" | `sphere::ASeparationCapsTheCount<span, separation>` | the compiler, the greedy walk |
 | "no arc holds the zeros" | `sphere::TheZerosOutgrowAnyArc` | the compiler, the arc grows by one separation per zero |
+| "the distance to the pole is 2/(t^2+1)" | `sphere::TheDistanceToThePoleIsTheReciprocalSquare` | the compiler, and it inverts to the height |
+| "nothing on the sphere is unbounded" | `sphere::TheSphereIsBounded` | the compiler, every coordinate inside the unit interval |
+| "the error exponent is one rotor below the main term" | `error::TheErrorIsOneRotorBelowTheMainTerm` | the compiler, and `isqrt`'s bracket makes the half unique |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |

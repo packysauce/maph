@@ -77,6 +77,19 @@
 //! The step from four numbers to three rotations loses the **sign**, and nothing else. That is the
 //! "4D then 3D then 2D" feeling: not an artifact of drawing, but the double cover, counted.
 //!
+//! # What this does to a *rate*
+//!
+//! A rate in `t` is a rate in the distance to the pole, and the distance is exactly known:
+//!
+//! ```text
+//!   for the lift of (0, t):   1 - z  =  2 / (t^2 + 1)
+//!   and back:                 t^2    =  2 / (1 - z) - 1
+//! ```
+//!
+//! So `log t = -log(1 - z)/2 + O(1)`, and a bound of the form "grows like `log t`" is a statement
+//! about the **singularity at the compactification point**: it says no worse than `-log(1 - z)`,
+//! which is the Green's function of the sphere with its pole there.
+//!
 //! # The refusal: you can roll up the line, not the function
 //!
 //! The zeros are infinite. That is unconditional — the Euler product has infinitely many factors and
@@ -344,6 +357,127 @@ impl TheLiftLandsOnTheSphere {
             );
             index += 1;
         }
+        Self
+    }
+}
+
+/// The distance to the pole is exactly `2 / (t^2 + 1)`, so a rate in the height is a rate in the
+/// distance to the compactification point.
+///
+/// Nothing is tabulated: the distance is read off [`lift`] as `1 - z`, and then both identities are
+/// checked against the height that produced it.
+///
+/// ```
+/// use proofcarry::lemniscate::Frac;
+/// use proofcarry::sphere::{TheDistanceToThePoleIsTheReciprocalSquare, distance_to_the_pole};
+///
+/// // the height 3/2 is exactly 8/13 from the pole
+/// let distance = distance_to_the_pole(Frac::new(3, 2));
+/// assert_eq!(distance.numerator(), 8);
+/// assert_eq!(distance.denominator(), 13);
+/// let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
+/// ```
+pub struct TheDistanceToThePoleIsTheReciprocalSquare;
+
+/// `1 - z` for the lift of the point at height `t` on the critical line.
+///
+/// ```
+/// use proofcarry::lemniscate::Frac;
+/// use proofcarry::sphere::distance_to_the_pole;
+///
+/// // at height 1 the lift is (0, 1, 0), so the distance is 1
+/// let distance = distance_to_the_pole(Frac::one());
+/// assert_eq!(distance.numerator(), 1);
+/// assert_eq!(distance.denominator(), 1);
+/// ```
+pub const fn distance_to_the_pole(t: Frac) -> Frac {
+    let height = t.mul(&t);
+    Frac::new(2, 1).div(&height.add(&Frac::one()))
+}
+
+impl TheDistanceToThePoleIsTheReciprocalSquare {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let one = Frac::one();
+        let two = Frac::new(2, 1);
+        let mut index = 1usize;
+        let mut previous = two.div(&one);
+        while index <= 12 {
+            let t = Frac::new(index as i128, 2);
+            let distance = distance_to_the_pole(t);
+            // the identity, against the lift rather than against the formula
+            let lifted = lift(Frac::zero(), t);
+            assert!(
+                same(&distance, &one.sub(&lifted.z)),
+                "1 - z was not the distance to the pole"
+            );
+            // and it is exact and invertible: 2/(1 - z) - 1 is t squared
+            let recovered = two.div(&distance).sub(&one);
+            assert!(
+                same(&recovered, &t.mul(&t)),
+                "the distance did not invert to the height"
+            );
+            // closer to the pole as the height grows, and never there: the pole is not reached
+            assert!(
+                !distance.is_zero(),
+                "a finite height reached the point at infinity"
+            );
+            assert!(
+                distance.numerator() * previous.denominator()
+                    < previous.numerator() * distance.denominator(),
+                "the distance did not shrink as the height grew"
+            );
+            previous = distance;
+            index += 1;
+        }
+        Self
+    }
+}
+
+/// Nothing on the sphere is unbounded, so no rate can be *removed* by compactifying.
+///
+/// Every point of the unit sphere has all three coordinates between `-1` and `1`, which is a bound
+/// that no choice of point can escape. So a quantity that grows without bound cannot be a function
+/// on the closed sphere — it can only be moved to the point the closure adds, which is where it
+/// was already.
+///
+/// ```
+/// use proofcarry::sphere::TheSphereIsBounded;
+///
+/// let _ = TheSphereIsBounded::witness();
+/// ```
+pub struct TheSphereIsBounded;
+
+impl TheSphereIsBounded {
+    /// Is every coordinate of this point between minus one and one?
+    pub const fn holds(point: &OnSphere) -> bool {
+        let coordinates = [point.x, point.y, point.z];
+        let mut index = 0usize;
+        while index < 3 {
+            let value = coordinates[index];
+            if value.numerator() > value.denominator() || value.numerator() < -value.denominator() {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut index = 0usize;
+        while index < SAMPLES.len() {
+            let (a, b) = sample(index);
+            let point = lift(a, b);
+            assert!(
+                Self::holds(&point),
+                "a point of the sphere had a coordinate outside the unit interval"
+            );
+            index += 1;
+        }
+        // and the extreme is attained, so the bound is the best one: the poles
+        assert!(Self::holds(&north_pole()));
+        assert!(Self::holds(&south_pole()));
         Self
     }
 }
@@ -898,6 +1032,24 @@ impl<const SPAN: usize, const SEPARATION: usize> crate::claims::Claim
     for ASeparationCapsTheCount<SPAN, SEPARATION>
 {
 }
+
+impl Copy for TheDistanceToThePoleIsTheReciprocalSquare {}
+impl Clone for TheDistanceToThePoleIsTheReciprocalSquare {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheDistanceToThePoleIsTheReciprocalSquare {}
+impl crate::claims::Claim for TheDistanceToThePoleIsTheReciprocalSquare {}
+
+impl Copy for TheSphereIsBounded {}
+impl Clone for TheSphereIsBounded {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheSphereIsBounded {}
+impl crate::claims::Claim for TheSphereIsBounded {}
 
 impl Copy for TheEquatorIsOneRotationAway {}
 impl Clone for TheEquatorIsOneRotationAway {

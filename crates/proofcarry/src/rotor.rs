@@ -44,7 +44,7 @@ pub struct Rotor<const K: usize, const N: usize>;
 
 impl<const K: usize, const N: usize> Rotor<K, N> {
     /// The turn this rotor applies: `K / (2N)`, reduced.
-    pub fn turn() -> (usize, usize) {
+    pub const fn turn() -> (usize, usize) {
         assert!(N != 0, "a rotor needs a turn to halve");
         let divisor = gcd(K, 2 * N);
         if divisor == 0 {
@@ -55,7 +55,7 @@ impl<const K: usize, const N: usize> Rotor<K, N> {
     }
 
     /// The turn two of these apply: `K / N`, reduced.
-    pub fn twice() -> (usize, usize) {
+    pub const fn twice() -> (usize, usize) {
         let divisor = gcd(K, N);
         if divisor == 0 {
             (0, 1)

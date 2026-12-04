@@ -35,6 +35,26 @@
 //! error in counting primes has half the bit length of the range being counted.** Not half
 //! the value — half the *digits*. A range of a million numbers is twenty bits; the error in
 //! the count is ten bits, so a few thousand.
+//!
+//! # The exponent is a rotor
+//!
+//! `x^rho` with `Re rho = 1/2` is `x^(1/2)`, and a half is a thing this crate already has a type
+//! for: [`crate::rotor::Rotor`] is a turn by `K / (2N)`, so the exponent `1/2` is `Rotor<1, 1>` and
+//! the unconditional exponent `1` is **that rotor squared**. Squaring the error returns the main
+//! term exactly -- that is [`TheErrorIsOneRotorBelowTheMainTerm`] -- so the gap between the known
+//! exponent and the hypothesised one is one rotor and nothing else, and [`HalfTheBitsWithin`] is
+//! the same sentence written in bit lengths, with the slack being the rounding a two-to-one map
+//! cannot avoid.
+//!
+//! # And the height direction, where the sphere is
+//!
+//! The other error term in this subject is the wobble of `N(T)` about its mean, `S(T) = O(log T)`.
+//! That one is a rate in the **height**, and [`crate::sphere`] says what a rate in the height is
+//! once the line is rolled up: the distance to the compactification point is exactly
+//! `2 / (T^2 + 1)`, so `log T` is `-log(distance)/2`, and a logarithmic bound in `T` is a statement
+//! that the singularity at the pole is no worse than the Green's function there. Rolling up does
+//! not remove it -- the sphere is bounded and the wobble is not, so the rate can only *relocate*
+//! from `T -> infinity` to `z -> pole`.
 
 use crate::binary::bit_length;
 
@@ -58,6 +78,52 @@ pub const fn isqrt(n: usize) -> usize {
         r += 1;
     }
     r
+}
+
+/// The exponent `1/2` is a rotor, and squaring the error returns the main term.
+///
+/// `Rotor<1, 1>` is a half turn; applied twice it is a whole turn. Read as exponents, a half turn is
+/// `x^(1/2)` and a whole turn is `x^1`, so the whole of the classical statement is: **the error is
+/// one rotor below the main term, and squaring it lands exactly on the main term.**
+///
+/// The integer form of "exactly" is [`isqrt`]'s bracket: `r * r <= x < (r + 1) * (r + 1)`, so the
+/// half is unique -- there is one rotor that reaches each `x`, not a family of them.
+///
+/// ```
+/// use proofcarry::error::TheErrorIsOneRotorBelowTheMainTerm;
+///
+/// let _ = TheErrorIsOneRotorBelowTheMainTerm::witness();
+/// ```
+pub struct TheErrorIsOneRotorBelowTheMainTerm;
+
+impl TheErrorIsOneRotorBelowTheMainTerm {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the exponent 1/2, as a rotor
+        let (numerator, denominator) = crate::rotor::Rotor::<1, 1>::turn();
+        assert!(
+            numerator == 1 && denominator == 2,
+            "the half was not a half turn"
+        );
+        // squared, it is the main term's exponent
+        let (numerator, denominator) = crate::rotor::Rotor::<1, 1>::twice();
+        assert!(
+            numerator == 1 && denominator == 1,
+            "the half turn squared was not a whole turn"
+        );
+        // and in integers the half is unique: one root below, one above
+        let mut x = 1usize;
+        while x <= 4096 {
+            let root = isqrt(x);
+            assert!(root * root <= x, "the integer root overshot its square");
+            assert!(
+                (root + 1) * (root + 1) > x,
+                "two integer roots reached the same square, so the half was not unique"
+            );
+            x += 1;
+        }
+        Self
+    }
 }
 
 /// The claim that a square root halves a bit length, allowing `SLACK` bits of rounding.
@@ -273,6 +339,15 @@ impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {
         "typical <= hypothesis <= known, and the hypothesis one is strictly smaller"
     }
 }
+
+impl Copy for TheErrorIsOneRotorBelowTheMainTerm {}
+impl Clone for TheErrorIsOneRotorBelowTheMainTerm {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheErrorIsOneRotorBelowTheMainTerm {}
+impl crate::claims::Claim for TheErrorIsOneRotorBelowTheMainTerm {}
 
 impl<const MAX_LEVELS: usize> Copy for WobbleLadder<MAX_LEVELS> {}
 impl<const MAX_LEVELS: usize> Clone for WobbleLadder<MAX_LEVELS> {

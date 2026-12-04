@@ -2,10 +2,11 @@
 
 use proofcarry::lemniscate::Frac;
 use proofcarry::sphere::{
-    ASeparationCapsTheCount, OnSphere, TheDoubleCoverHidesTheSign, TheEquatorIsOneRotationAway,
-    TheHemisphereIsTheHalfPlane, TheLiftLandsOnTheSphere, TheLineIsAGreatCircle,
-    ThePoleIsTheOnlyPointAtInfinity, TheTurnIsAHalfTurn, TheTurnIsConjugationByK,
-    TheZerosOutgrowAnyArc, coordinates, half_turn, lift, north_pole, project, south_pole,
+    ASeparationCapsTheCount, OnSphere, TheDistanceToThePoleIsTheReciprocalSquare,
+    TheDoubleCoverHidesTheSign, TheEquatorIsOneRotationAway, TheHemisphereIsTheHalfPlane,
+    TheLiftLandsOnTheSphere, TheLineIsAGreatCircle, ThePoleIsTheOnlyPointAtInfinity,
+    TheSphereIsBounded, TheTurnIsAHalfTurn, TheTurnIsConjugationByK, TheZerosOutgrowAnyArc,
+    coordinates, distance_to_the_pole, half_turn, lift, north_pole, project, south_pole,
     to_the_equator,
 };
 
@@ -19,6 +20,9 @@ const DOUBLE_COVER: TheDoubleCoverHidesTheSign = TheDoubleCoverHidesTheSign::wit
 const EQUATOR: TheEquatorIsOneRotationAway = TheEquatorIsOneRotationAway::witness();
 const SEPARATION: ASeparationCapsTheCount<1000, 1> = ASeparationCapsTheCount::<1000, 1>::witness();
 const REFUSAL: TheZerosOutgrowAnyArc<1, 1000> = TheZerosOutgrowAnyArc::<1, 1000>::witness();
+const POTENTIAL: TheDistanceToThePoleIsTheReciprocalSquare =
+    TheDistanceToThePoleIsTheReciprocalSquare::witness();
+const BOUNDED: TheSphereIsBounded = TheSphereIsBounded::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
@@ -33,6 +37,8 @@ fn every_claim_evaluates_at_compile_time() {
         EQUATOR,
         SEPARATION,
         REFUSAL,
+        POTENTIAL,
+        BOUNDED,
     );
 }
 
@@ -184,4 +190,31 @@ fn a_separation_caps_the_count_and_the_zeros_beat_every_cap() {
     assert_eq!(TheZerosOutgrowAnyArc::<1, 1000>::required_arc(1002), 1001);
     assert!(TheZerosOutgrowAnyArc::<1, 1000>::overflows(1002));
     assert!(!TheZerosOutgrowAnyArc::<1, 1000>::overflows(1001));
+}
+
+#[test]
+fn a_rate_in_the_height_is_a_rate_in_the_distance_to_the_pole() {
+    // at height 1 the lift is (0, 1, 0), so the distance is exactly 1
+    let one = distance_to_the_pole(Frac::one());
+    assert_eq!((one.numerator(), one.denominator()), (1, 1));
+    // at height 3/2 it is exactly 8/13, and 2/(1 - 8/13) - 1 = 9/4 = (3/2)^2
+    let middle = distance_to_the_pole(Frac::new(3, 2));
+    assert_eq!((middle.numerator(), middle.denominator()), (8, 13));
+    // and it never reaches zero, which is why the pole is not a point of the plane
+    for height in 1..=40i128 {
+        assert!(!distance_to_the_pole(Frac::new(height, 1)).is_zero());
+    }
+}
+
+#[test]
+fn nothing_on_the_sphere_is_unbounded() {
+    // the poles are the extremes, and they are exactly one
+    assert!(TheSphereIsBounded::holds(&north_pole()));
+    assert!(TheSphereIsBounded::holds(&south_pole()));
+    for (a, b) in [(-1000, 1000), (37, -11), (0, 1)] {
+        let point = lift(Frac::new(a, 1), Frac::new(b, 1));
+        assert!(TheSphereIsBounded::holds(&point));
+    }
+    // so a quantity with no bound cannot be a function of a point on the closed sphere
+    assert_eq!(north_pole().z().numerator(), north_pole().z().denominator());
 }
