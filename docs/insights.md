@@ -1729,3 +1729,19 @@ them added a feature.
      Same audit, same hour: `ADroppedTermChangesNothing` asserted `cropped <= full` where cropping three terms
      moves the bound back by **exactly** three, and `TwoLimitsAgree` had three hand-picked wrong limits -- one of
      which the window literally ended on, so it could never have been refused.
+
+115. **The inverted normal.** Asked whether an attribute lets a matcher skip the arms it does not cover, I reached
+     for `#[non_exhaustive]` -- and it is the same attribute, pointed the other way. It does not waive coverage;
+     it **demands** a wildcard across a crate boundary, and on a single-variant enum it is the one thing that
+     stops the pattern being irrefutable. The name is a normal form, not a statement about matchers, and the flag
+     is a flag on the *type*, not on the *match*.
+
+     This is the same failure as the tautology I wrote an hour earlier: `derived <= own || own < derived`. In both
+     cases a phrase whose **default polarity** felt obvious meant the opposite, and in both cases one compiled
+     example settled it in seconds. The compiler is the only party here that cannot invert a normal quietly.
+
+     So the habit is small and mechanical: when a keyword's meaning turns on a negation -- `non_exhaustive`,
+     `deny`/`allow`, `unsafe`, `must_use`, `impl Trait` vs `dyn` -- **write the two-line probe before the
+     sentence**. Two files, two `rustc` calls, one of which is supposed to fail. The probe costs less than being
+     confidently wrong in prose, and it is the same trade this crate makes everywhere else: a claim is cheap
+     because checking it is cheaper than finding it.
