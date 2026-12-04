@@ -45,6 +45,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "log2 of 2^K is K" | `ExactLog<K>`, `LogsAdd<K, J>`, `LogsInvert<K>` | the compiler, by exponent arithmetic |
 | "log2 n is between two whole numbers" | `LogBracket<n>` — `2^(b-1) <= n < 2^b` | the compiler, for every n |
 | "a value below one has a log at most zero" | `BelowOne<num, den>` | the compiler, plus monotonicity |
+| "this step is cited, and here is who by" | `Cited<C>` with `Citation` on the type | the compiler, refusing an empty source |
 | "this is what we need from the reals" | `real::DEMANDS`, `AnsweredBy<row, supplier>` | the compiler, per row |
 | "pi is half a period" | `Pi::IS_HALF_A_PERIOD`, `HalfTurn<n>`, `TwoTorsion<n>` | the compiler, on every even circle |
 | "pi is a real and is not a ratio" | `Pi::IS_A_REAL_NUMBER`, `Pi::HAS_A_RATIO` | recorded, with the theorems named |

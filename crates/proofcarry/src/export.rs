@@ -213,25 +213,25 @@ pub const LEAN_STEPS: [LeanStep; 12] = [
     // 9. cited: the logarithm of the Euler product
     LeanStep {
         name: "log_of_euler_product",
-        statement: "EulerProductIsALogOfASum",
+        statement: "EulerProductLog",
         proof: "",
     },
     // 10. cited: the pole at one
     LeanStep {
         name: "log_zeta_tends_to_infinity",
-        statement: "ZetaHasASimplePoleAtOne",
+        statement: "ZetaPole",
         proof: "",
     },
     // 11. cited: boundedness at a nonzero value
     LeanStep {
         name: "non_principal_log_is_bounded",
-        statement: "LogIsBoundedAtANonzeroValue",
+        statement: "BoundedAtOne",
         proof: "",
     },
     // 12. cited: the value of the series
     LeanStep {
         name: "alternating_series_is_pi_over_four",
-        statement: "AlternatingOddSeriesSumsToPiOverFour",
+        statement: "SeriesValue",
         proof: "",
     },
 ];
@@ -247,8 +247,29 @@ pub const LEAN_STEPS: [LeanStep; 12] = [
 /// search lives.
 pub const FOUND_PRIMES: [(usize, usize); 4] = [(11, 3), (13, 1), (101, 1), (103, 3)];
 
-/// The propositions the tree assumes, so that Lean can name them.
-const ASSUMED: &str = "EulerProductIsALogOfASum\nZetaHasASimplePoleAtOne\nLogIsBoundedAtANonzeroValue\nAlternatingOddSeriesSumsToPiOverFour";
+/// The propositions the tree assumes, named after the citation types that carry them.
+///
+/// Derived rather than typed: `bare_name_of` reads the name out of the compiler, so a
+/// renamed citation renames its axiom instead of leaving a stale string behind.
+fn cited_propositions() -> [(&'static str, &'static str); 4] {
+    use crate::claims::bare_name_of;
+    use crate::progression::{BoundedAtOne, Citation, EulerProductLog, SeriesValue, ZetaPole};
+    [
+        (
+            bare_name_of::<EulerProductLog>(),
+            <EulerProductLog as Citation>::SAYS,
+        ),
+        (bare_name_of::<ZetaPole>(), <ZetaPole as Citation>::SAYS),
+        (
+            bare_name_of::<BoundedAtOne>(),
+            <BoundedAtOne as Citation>::SAYS,
+        ),
+        (
+            bare_name_of::<SeriesValue>(),
+            <SeriesValue as Citation>::SAYS,
+        ),
+    ]
+}
 
 /// The argument as one Lean module, or the names of the steps that could not be written.
 ///
@@ -286,7 +307,9 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     // Each proposition is declared as a type, then assumed as a proof-constant. Both
     // lines are needed: `axiom step_X : X` alone would refer to a name Lean has never
     // been told about.
-    for name in ASSUMED.split('\n') {
+    let citations = cited_propositions();
+    for (name, says) in citations {
+        out.push_str(&format!("/-- {} -/\n", says));
         out.push_str(&format!("axiom {name} : Prop\n"));
         out.push_str(&format!("axiom step_{name} : {name}\n"));
     }
@@ -313,7 +336,7 @@ pub fn lean_module() -> Result<String, Vec<String>> {
             StepKind::Cited => {
                 // The axiom was declared above; this ties the doc comment to it, so the
                 // step is documented in the module and still resolves to the assumption.
-                if !ASSUMED.split('\n').any(|a| a == lean.statement) {
+                if !citations.iter().any(|(name, _)| *name == lean.statement) {
                     refused.push(format!("{}: no axiom for `{}`", step.says, lean.statement));
                 }
                 out.push_str(&format!(

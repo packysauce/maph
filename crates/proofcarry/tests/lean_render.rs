@@ -138,9 +138,11 @@ fn the_argument_goes_into_the_kernel_with_its_citations_visible() {
     assert!(module.contains("theorem pairs_shrink"));
     assert!(module.contains("theorem finite_class_is_bounded"));
 
-    // cited steps are axioms, declared as propositions and then assumed
-    assert!(module.contains("axiom EulerProductIsALogOfASum : Prop"));
-    assert!(module.contains("axiom step_EulerProductIsALogOfASum : EulerProductIsALogOfASum"));
+    // cited steps are axioms, declared as propositions and then assumed — and their names
+    // come from the citation types, not from strings typed twice
+    assert!(module.contains("axiom EulerProductLog : Prop"));
+    assert!(module.contains("axiom step_EulerProductLog : EulerProductLog"));
+    assert!(module.contains("axiom ZetaPole : Prop"));
 
     // every step of the argument is present, in order
     let steps = proofcarry::progression::ARGUMENT.len();

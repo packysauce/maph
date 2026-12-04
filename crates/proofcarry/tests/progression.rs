@@ -197,3 +197,42 @@ fn a_finite_class_cannot_carry_a_divergence() {
     assert!(CITATIONS[1].says.contains("zeta"));
     assert!(CITATIONS[2].says.contains("bounded"));
 }
+
+#[test]
+fn every_cited_step_is_a_type_with_a_source() {
+    use proofcarry::progression::{
+        ARGUMENT, BoundedAtOne, Citation, Cited, EulerProductLog, SeriesValue, StepKind, ZetaPole,
+    };
+
+    // each citation carries its own sentence and source, and the gate accepts it
+    let _ = Cited::<EulerProductLog>::witness();
+    let _ = Cited::<ZetaPole>::witness();
+    let _ = Cited::<BoundedAtOne>::witness();
+    let _ = Cited::<SeriesValue>::witness();
+    assert!(Cited::<EulerProductLog>::source().contains("Euler"));
+    assert!(Cited::<SeriesValue>::source().contains("Madhava"));
+
+    // the argument's cited rows are built out of those types, not typed separately
+    let cited: Vec<&str> = ARGUMENT
+        .iter()
+        .filter(|s| s.kind == StepKind::Cited)
+        .map(|s| s.says)
+        .collect();
+    assert_eq!(cited.len(), 4);
+    for says in [
+        <EulerProductLog as Citation>::SAYS,
+        <ZetaPole as Citation>::SAYS,
+        <BoundedAtOne as Citation>::SAYS,
+        <SeriesValue as Citation>::SAYS,
+    ] {
+        assert!(
+            cited.contains(&says),
+            "the table dropped a citation: {says}"
+        );
+    }
+
+    // and every cited step in the table has a source that is not empty
+    for step in ARGUMENT.iter().filter(|s| s.kind == StepKind::Cited) {
+        assert!(!step.by.is_empty(), "{} has no source", step.says);
+    }
+}

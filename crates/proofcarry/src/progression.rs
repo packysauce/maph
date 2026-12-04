@@ -417,6 +417,112 @@ impl<const COUNT: usize, const NUM: usize, const DEN: usize> crate::claims::Clai
 {
 }
 
+// --- the cited steps, as types --------------------------------------------
+
+/// A statement taken on authority, carrying its own text and its own source.
+///
+/// A citation is a step of the argument like any other, so it gets a type rather than a
+/// string in a table: a step that names no source is refused, and a source cannot be
+/// edited without changing the type it belongs to.
+///
+/// The `SAYS` and `SOURCE` constants are what [`ARGUMENT`] prints, so the table cannot
+/// drift from the citations — it is built out of them.
+pub trait Citation {
+    /// The sentence this step contributes to the argument.
+    const SAYS: &'static str;
+    /// Who stands behind it.
+    const SOURCE: &'static str;
+    /// Whether a source has been given at all. The gate reads this.
+    const GIVEN: bool = !Self::SOURCE.is_empty();
+}
+
+/// The logarithm of an Euler product is a sum over primes and their powers.
+pub struct EulerProductLog;
+impl Citation for EulerProductLog {
+    const SAYS: &'static str =
+        "the logarithm of the Euler product is the sum over primes and their powers";
+    const SOURCE: &'static str =
+        "Euler (1737) for zeta; Dirichlet (1837) with a character in place of the constant";
+}
+
+/// `log zeta(s)` grows without bound as `s` falls to one.
+pub struct ZetaPole;
+impl Citation for ZetaPole {
+    const SAYS: &'static str = "log zeta(s) tends to infinity as s falls to one";
+    const SOURCE: &'static str = "zeta has a simple pole at one, with residue one";
+}
+
+/// The non-principal logarithm stays bounded at one when the value is nonzero.
+pub struct BoundedAtOne;
+impl Citation for BoundedAtOne {
+    const SAYS: &'static str =
+        "log L(s, chi) stays bounded as s falls to one when L(1, chi) is not zero";
+    const SOURCE: &'static str = "continuity at a nonzero value; for q = 4 the value is pi/4";
+}
+
+/// The alternating odd series sums to a quarter of a turn.
+pub struct SeriesValue;
+impl Citation for SeriesValue {
+    const SAYS: &'static str = "the alternating odd series sums to pi/4";
+    const SOURCE: &'static str = "Madhava (c. 1400); Leibniz (1674)";
+}
+
+/// The claim that a cited step really has a source.
+///
+/// This is the whole gate a citation can have: the mathematics is not ours, so the only
+/// thing that can be checked is that we said where it came from. An empty source is
+/// refused — that is a step smuggled in as common knowledge.
+///
+/// ```
+/// use proofcarry::progression::{Cited, EulerProductLog, ZetaPole};
+///
+/// let _ = Cited::<EulerProductLog>::witness();
+/// let _ = Cited::<ZetaPole>::witness();
+/// assert!(Cited::<EulerProductLog>::source().contains("Euler"));
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::progression::{Citation, Cited};
+///
+/// // a step someone declared and never sourced
+/// pub struct Asserted;
+/// impl Citation for Asserted {
+///     const SAYS: &'static str = "something true, surely";
+///     const SOURCE: &'static str = "";
+/// }
+/// const UNSOURCED: Cited<Asserted> = Cited::<Asserted>::witness();
+/// ```
+pub struct Cited<C: Citation>(core::marker::PhantomData<C>);
+
+impl<C: Citation> Cited<C> {
+    /// Hand over nothing, or refuse.
+    pub const fn witness() -> Self {
+        assert!(C::GIVEN, "a cited step must name its source");
+        assert!(!C::SAYS.is_empty(), "a cited step must say something");
+        Self(core::marker::PhantomData)
+    }
+
+    /// The sentence.
+    pub const fn says() -> &'static str {
+        C::SAYS
+    }
+
+    /// Who stands behind it.
+    pub const fn source() -> &'static str {
+        C::SOURCE
+    }
+}
+
+impl<C: Citation> Copy for Cited<C> {}
+impl<C: Citation> Clone for Cited<C> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<C: Citation> crate::claims::sealed::Sealed for Cited<C> {}
+impl<C: Citation> crate::claims::Claim for Cited<C> {}
+
 /// The three statements the completed argument would cite, and nothing else.
 ///
 /// The blank in `examples/dirichlet_mod_four` reduces to exactly this list once the
@@ -522,24 +628,24 @@ pub const ARGUMENT: [Step; 12] = [
         by: "progression::FiniteClassIsBounded",
     },
     Step {
-        says: "the logarithm of the Euler product is the sum over primes and their powers",
+        says: EulerProductLog::SAYS,
         kind: StepKind::Cited,
-        by: "Euler (1737); Dirichlet (1837)",
+        by: EulerProductLog::SOURCE,
     },
     Step {
-        says: "log zeta(s) tends to infinity as s falls to one",
+        says: ZetaPole::SAYS,
         kind: StepKind::Cited,
-        by: "zeta has a simple pole at one, with residue one",
+        by: ZetaPole::SOURCE,
     },
     Step {
-        says: "log L(s, chi) stays bounded as s falls to one when L(1, chi) is not zero",
+        says: BoundedAtOne::SAYS,
         kind: StepKind::Cited,
-        by: "continuity at a nonzero value; for q = 4 the value is pi/4",
+        by: BoundedAtOne::SOURCE,
     },
     Step {
-        says: "the alternating odd series sums to pi/4",
+        says: SeriesValue::SAYS,
         kind: StepKind::Cited,
-        by: "Madhava (c. 1400); Leibniz (1674)",
+        by: SeriesValue::SOURCE,
     },
 ];
 
