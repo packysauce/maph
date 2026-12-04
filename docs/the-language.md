@@ -75,6 +75,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a loop with no circulation holds no zeros" | `circulation::CirculationFreeHoldsNoZeros`, `HornIsCirculationFree<room>` | the compiler |
 | "a count says how many, never where" | `circulation::TwinPairCountsTwo` | the compiler, in turns |
 | "a zero is a cone with a wreath round it" | `circulation::AZeroIsACone<order>` | the compiler, in turns |
+| "a zero is a value and a pole is not" | `zero::AtPoint` — the reciprocal swaps them | the compiler |
+| "a zero-free region still has the pole in it" | `zero::NoZerosAllowsPoles` | the compiler, on three outcomes |
 | "zeros up to a height are average plus wobble" | `circulation::CountSplitsIntoMirrorAndWobble<average, wobble>` | the compiler |
 | "the wobble is smaller if the hypothesis holds" | `error::WobbleLadder<levels>` | the compiler, in levels |
 | "a slope bound is stronger than a position bound" | `gradient::SpeedLimitsTheValue<span, speed>` | the compiler, in integers |

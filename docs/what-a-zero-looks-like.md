@@ -40,3 +40,37 @@ doubling the distance doubles the height, and the wreaths equal the order.
 No torus. Nothing self-inverting, nothing needing a foreign axis. The local model is one linear
 map, and its picture is a cone with a wreath -- which is a better description than most of what
 gets published about it.
+
+## 🕳️ zero and null are different objects
+
+Three outcomes at a point, and only the middle one is a zero:
+
+```text
+  At::Some(n)   a value, and it is not zero
+  At::Zero      a value, and it is zero            the cone, apex on the floor
+  At::NoValue   no value here at all               the pole at s = 1
+```
+
+The distinction earns its keep because the **reciprocal swaps the two interesting cases**:
+
+```text
+  reciprocal( Zero )     =  NoValue         1/zeta has poles exactly at the zeros
+  reciprocal( NoValue )  =  Zero            zeta has a zero at 1's image, 1/zeta has one at 1's pole
+  reciprocal( Some(n) )  =  Some(1/n)
+```
+
+So "there are no zeros in this region" says nothing whatever about poles --
+[`region::ZeroFree`](../crates/proofcarry/src/region.rs) excludes one outcome of three, and the
+classical zero-free region **contains** `s = 1`. Nobody thinks that is a counterexample. A reader
+who conflates zero with no-value thinks the region has a hole in it; it has a pole in it, which is a
+different thing.
+
+And Rust made the same distinction, which is probably why it is easy to see: `0` is a value, `None`
+is the absence of one. The type-level version of absence in this crate is
+[`claims::False`](../crates/proofcarry/src/claims.rs) -- an **uninhabited** type, with no value to
+write down, which is exactly what a false claim is. Whereas zero is inhabited and ordinary:
+`SameNumber<0, 0>` has a witness like any other equality.
+
+[`zero::At`](../crates/proofcarry/src/zero.rs) holds it: three outcomes, a reciprocal that swaps two
+of them, and `NoZerosAllowsPoles` for the region statement.
+

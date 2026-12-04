@@ -525,3 +525,16 @@ them added a feature.
     counts and conditional theorems. It does not buy the hypothesis -- nothing about a count says
     where the zeros are.
 
+33. **Zero is a value; null is not; and the reciprocal is what makes the difference matter.**
+    Three outcomes at a point -- an ordinary value, a zero, no value at all -- and conflating the
+    last two makes "no zeros here" sound like a claim about holes. It is not: `1/zeta` has poles
+    exactly at the zeros of `zeta`, and a zero exactly at 1, so the reciprocal *swaps* the two
+    interesting cases. The classical zero-free region contains `s = 1` and is not thereby
+    incomplete.
+
+    Programmers have this one for free, which is why it is worth name-checking: `0` is a value,
+    `None` is the absence of one, and this crate's `claims::False` is *uninhabited* -- no value to
+    hold at all -- while `SameNumber<0, 0>` has a witness like any other equality. Zero is
+    inhabited; false is empty. Reading a zero as a null is how a correct theorem gets called
+    incomplete.
+
