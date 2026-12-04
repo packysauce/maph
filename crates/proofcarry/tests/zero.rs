@@ -2,14 +2,15 @@
 
 use proofcarry::claims::{False, SameNumber};
 use proofcarry::region::ZeroFree;
-use proofcarry::zero::{At, AtPoint, NoZerosAllowsPoles};
+use proofcarry::zero::{At, AtPoint, LimitIsNotASample, NoZerosAllowsPoles};
 
 const AT: AtPoint = AtPoint::witness();
 const REGION: NoZerosAllowsPoles = NoZerosAllowsPoles::witness();
+const APPROACH: LimitIsNotASample<64> = LimitIsNotASample::<64>::witness();
 
 #[test]
 fn three_outcomes_and_only_one_of_them_is_a_zero() {
-    let _ = (AT, REGION);
+    let _ = (AT, REGION, APPROACH);
     assert!(At::Zero.is_zero());
     assert!(At::Zero.has_a_value());
     assert!(!At::Zero.is_absent());
@@ -60,4 +61,17 @@ fn zero_is_inhabited_and_false_is_not() {
     // and "false" is an empty type: no value to hold, and no room taken
     assert_eq!(core::mem::size_of::<False>(), 0);
     assert!(core::mem::size_of::<Option<False>>() <= 1);
+}
+
+#[test]
+fn sliding_a_plane_at_the_line_learns_nothing() {
+    // every sample on the right of the line is nonzero, and the limit is zero
+    assert!(LimitIsNotASample::<64>::every_sample_is_nonzero());
+    assert!(LimitIsNotASample::<64>::eventually_below_one_over::<1>());
+    assert!(LimitIsNotASample::<64>::eventually_below_one_over::<8>());
+    assert!(LimitIsNotASample::<64>::eventually_below_one_over::<63>());
+    // but not below everything, because a finite sequence stops
+    assert!(!LimitIsNotASample::<64>::eventually_below_one_over::<64>());
+    assert!(!LimitIsNotASample::<8>::eventually_below_one_over::<8>());
+    assert!(LimitIsNotASample::<8>::says().contains("approach cannot see the line"));
 }

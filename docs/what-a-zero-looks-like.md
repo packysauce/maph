@@ -74,3 +74,43 @@ write down, which is exactly what a false claim is. Whereas zero is inhabited an
 [`zero::At`](../crates/proofcarry/src/zero.rs) holds it: three outcomes, a reciprocal that swaps two
 of them, and `NoZerosAllowsPoles` for the region statement.
 
+## 🪟 sliding a plane at the line
+
+The question: bring a vertical slice towards `Re s = 1/2` from the right. What is the limit?
+
+**The value.** `zeta` is analytic on the open strip (its only singularity is the pole at `s = 1`), so
+for every fixed `t`,
+
+```text
+  lim over sigma down to 1/2 of  zeta(sigma + it)  =  zeta(1/2 + it)
+```
+
+and the same is true of every derivative. The critical line is not a wall, not a natural boundary,
+and not a place where the function changes character -- it is simply where the zeros are conjectured
+to sit. The functional equation makes the two sides *determine* each other rather than block each
+other: `zeta(s) = chi(s) zeta(1 - s)`.
+
+**So the approach buys nothing, and that is provable in one line of arithmetic.** A limit can be zero
+while every sample is not:
+
+```text
+  samples   1/1, 1/2, 1/3, ...      never zero
+  limit     0                        zero
+```
+
+Being nonzero at every sample says nothing about the boundary value, and being zero at the boundary
+says nothing about the samples. Approaching from either side therefore cannot detect a zero that sits
+*on* the line -- [`zero::LimitIsNotASample`](../crates/proofcarry/src/zero.rs) is that observation as
+a claim, checked by comparing numerators and denominators.
+
+Two honest riders:
+
+- **uniformly in `t` there is no limit at all.** `zeta(1/2 + it)` is unbounded as `t` grows, so the
+  pointwise statement is the only one available, and it says nothing uniform.
+- **the Dirichlet series is the side that fails.** At `sigma <= 1` the series diverges; the *function*
+  has a limit at the line and the *series* has none. Anything that needs the series has already
+  stopped before the plane arrives.
+
+Which leaves the content where it was: not in the value at the line, and not in an approach to it, but
+in the line itself and in the slopes along it.
+

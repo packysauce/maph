@@ -538,3 +538,14 @@ them added a feature.
     inhabited; false is empty. Reading a zero as a null is how a correct theorem gets called
     incomplete.
 
+34. **A limit is not a sample, so an approach cannot see the line.** The values `1/n` are never zero
+    and their limit is zero. Every argument of the form "slide towards the critical line and see what
+    the values do" is therefore empty: nonzero samples say nothing about the boundary value, and a zero
+    at the boundary says nothing about the samples. Zeta is analytic on the open strip, so the
+    one-sided limit *is* the value -- true, and worth nothing.
+
+    The general lesson is about proofs, not about zeta: when a claim is about a set, an argument that
+    only ever samples the complement cannot settle it, however fine the sampling. That is also why
+    zero verification needs a *bound* covering the gaps rather than a table of measured values
+    (habit 32) -- the same error in a different costume.
+

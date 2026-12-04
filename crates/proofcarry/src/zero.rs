@@ -210,6 +210,98 @@ impl NoZerosAllowsPoles {
     }
 }
 
+/// The claim that **a limit can be zero while no sample is**: approaching the line from the right
+/// cannot detect a zero that sits *on* the line.
+///
+/// This is the honest answer to "slide a plane towards `Re s = 1/2` from the right, what is the
+/// limit?" -- the limit is the function's value there, because zeta is analytic on the open strip and
+/// the line is not a wall. So the approach buys nothing at all, and the arithmetic below is why: the
+/// values `1/n` are never zero, every one of them, and their limit is zero. Being nonzero at every
+/// sample says nothing about the boundary value, and being zero at the boundary says nothing about
+/// the samples.
+///
+/// ```text
+///   sample      1/1, 1/2, 1/3, ...      never zero
+///   limit       0                       zero
+/// ```
+///
+/// Which is why the hypothesis is not a statement about an approach, and why no amount of sliding a
+/// plane can settle it: the interesting claims are about the line itself, or about slopes, never
+/// about a limit from one side.
+///
+/// ```
+/// use proofcarry::zero::LimitIsNotASample;
+///
+/// let _ = LimitIsNotASample::<64>::witness();
+/// assert!(LimitIsNotASample::<64>::every_sample_is_nonzero());
+/// assert!(LimitIsNotASample::<64>::eventually_below_one_over::<8>());
+/// ```
+pub struct LimitIsNotASample<const SAMPLES: usize>;
+
+impl<const SAMPLES: usize> LimitIsNotASample<SAMPLES> {
+    /// The sample at index `index`, as `1/(index + 1)`: its numerator and denominator.
+    const fn sample(index: usize) -> (usize, usize) {
+        (1, index + 1)
+    }
+
+    /// Is every sample nonzero? Yes, and it is the numerator that says so.
+    pub const fn every_sample_is_nonzero() -> bool {
+        let mut index = 0usize;
+        while index < SAMPLES {
+            let (numerator, _) = Self::sample(index);
+            if numerator == 0 {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+
+    /// Do all samples past the first `BOUND` sit below `1 / BOUND`? Their limit is zero, and this is
+    /// the only sense in which a sequence of nonzero numbers "is" zero.
+    pub const fn eventually_below_one_over<const BOUND: usize>() -> bool {
+        assert!(BOUND != 0, "a bound needs a denominator");
+        if SAMPLES <= BOUND {
+            return false;
+        }
+        let mut index = BOUND;
+        while index < SAMPLES {
+            let (numerator, denominator) = Self::sample(index);
+            // 1/(index + 1) < 1/BOUND  <=>  BOUND < index + 1
+            if numerator * BOUND >= denominator {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(SAMPLES >= 2, "one sample is not a sequence");
+        assert!(
+            Self::every_sample_is_nonzero(),
+            "a sample was zero, which teaches nothing"
+        );
+        assert!(
+            Self::eventually_below_one_over::<1>(),
+            "the samples never got below one"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a limit can be zero while every sample is not, so an approach cannot see the line"
+    }
+}
+
+impl<const SAMPLES: usize> Copy for LimitIsNotASample<SAMPLES> {}
+impl<const SAMPLES: usize> Clone for LimitIsNotASample<SAMPLES> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl Copy for AtPoint {}
 impl Clone for AtPoint {
     fn clone(&self) -> Self {
@@ -223,6 +315,8 @@ impl Clone for NoZerosAllowsPoles {
     }
 }
 
+impl<const SAMPLES: usize> crate::claims::sealed::Sealed for LimitIsNotASample<SAMPLES> {}
+impl<const SAMPLES: usize> crate::claims::Claim for LimitIsNotASample<SAMPLES> {}
 impl crate::claims::sealed::Sealed for AtPoint {}
 impl crate::claims::Claim for AtPoint {}
 impl crate::claims::sealed::Sealed for NoZerosAllowsPoles {}
