@@ -278,3 +278,195 @@ impl Clone for TheRendererCannotChangeTheVerdict {
 }
 impl crate::claims::sealed::Sealed for TheRendererCannotChangeTheVerdict {}
 impl crate::claims::Claim for TheRendererCannotChangeTheVerdict {}
+
+// ---------------------------------------------------------------------------
+// The non-value, and why one number cannot hold three sentences
+// ---------------------------------------------------------------------------
+
+/// The oldest way to say "no answer": return `-1`.
+pub const NON_VALUE: i64 = -1;
+
+/// Ways of having no answer. They are not the same sentence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoAnswer {
+    /// The answer exists, in another place: complex where a real was asked for.
+    Elsewhere,
+    /// The question is outside the model being used.
+    OutOfModel,
+    /// The operation is not defined at all here.
+    Forbidden,
+}
+
+impl NoAnswer {
+    /// Every way of having no answer that this crate names.
+    pub const ALL: [NoAnswer; 3] = [
+        NoAnswer::Elsewhere,
+        NoAnswer::OutOfModel,
+        NoAnswer::Forbidden,
+    ];
+}
+
+/// The sentinel answer: `-1` for every kind of nothing, because a number has one slot.
+///
+/// ```
+/// use proofcarry::domain::{NoAnswer, NON_VALUE, sentinel_of};
+///
+/// // three different sentences, one number
+/// assert_eq!(sentinel_of(NoAnswer::Elsewhere), NON_VALUE);
+/// assert_eq!(sentinel_of(NoAnswer::Forbidden), NON_VALUE);
+/// ```
+pub const fn sentinel_of(_kind: NoAnswer) -> i64 {
+    NON_VALUE
+}
+
+/// A quotient answered with the sentinel instead of a refusal.
+///
+/// ```
+/// use proofcarry::domain::{sentinel_quotient, NON_VALUE};
+///
+/// assert_eq!(sentinel_quotient(6, 0), NON_VALUE);
+/// // and a perfectly good answer that happens to *be* the sentinel
+/// assert_eq!(sentinel_quotient(-3, 3), NON_VALUE);
+/// ```
+pub const fn sentinel_quotient(numerator: i64, denominator: i64) -> i64 {
+    if denominator == 0 {
+        NON_VALUE
+    } else {
+        numerator / denominator
+    }
+}
+
+/// The sentinel can be **forged by a real answer**, so a caller can never tell the two apart.
+///
+/// ```
+/// use proofcarry::domain::TheSentinelCanBeForgedByARealAnswer;
+///
+/// let _ = TheSentinelCanBeForgedByARealAnswer::witness();
+/// ```
+pub struct TheSentinelCanBeForgedByARealAnswer;
+
+impl TheSentinelCanBeForgedByARealAnswer {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // a real, unremarkable answer that is exactly the sentinel
+        let real = sentinel_quotient(-3, 3);
+        let nothing = sentinel_quotient(6, 0);
+        assert!(real == NON_VALUE, "the forged answer was not the sentinel");
+        assert!(
+            nothing == NON_VALUE,
+            "the refused answer was not the sentinel"
+        );
+        assert!(
+            real == nothing,
+            "the two answers differed, so the sentinel was out of band after all"
+        );
+        // and the typed version keeps them apart, which is the whole difference
+        let real_value = Quotient {
+            numerator: -3,
+            denominator: 3,
+        }
+        .value();
+        let no_value = Quotient {
+            numerator: 6,
+            denominator: 0,
+        }
+        .value();
+        assert!(
+            matches!(real_value, Some(_)),
+            "a real answer was refused by the typed version"
+        );
+        assert!(
+            no_value.is_none(),
+            "a division by zero produced a value in the typed version"
+        );
+        // so the one case the sentinel cannot survive is the one where the answer is the sentinel
+        assert!(
+            !matches!(real_value, None),
+            "the typed version collapsed the forged answer too"
+        );
+        Self
+    }
+}
+
+/// Three ways of having no answer, and one number cannot tell them apart.
+///
+/// ```
+/// use proofcarry::domain::OneNumberCannotHoldThreeSentences;
+///
+/// let _ = OneNumberCannotHoldThreeSentences::witness();
+/// ```
+pub struct OneNumberCannotHoldThreeSentences;
+
+impl OneNumberCannotHoldThreeSentences {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // count the distinct sentinels the three sentences produce
+        let mut distinct = 0usize;
+        let mut index = 0usize;
+        while index < NoAnswer::ALL.len() {
+            let here = sentinel_of(NoAnswer::ALL[index]);
+            let mut first = true;
+            let mut earlier = 0usize;
+            while earlier < index {
+                if sentinel_of(NoAnswer::ALL[earlier]) == here {
+                    first = false;
+                }
+                earlier += 1;
+            }
+            if first {
+                distinct += 1;
+            }
+            index += 1;
+        }
+        assert!(
+            NoAnswer::ALL.len() == 3,
+            "the number of no-answer kinds changed, so the count below is stale"
+        );
+        assert!(
+            distinct == 1,
+            "the sentinel distinguished the kinds, which a single number cannot"
+        );
+        // so the map from three sentences to one number is not injective: two must collide
+        let mut left = 0usize;
+        let mut collisions = 0usize;
+        while left < NoAnswer::ALL.len() {
+            let mut right = left + 1;
+            while right < NoAnswer::ALL.len() {
+                if sentinel_of(NoAnswer::ALL[left]) == sentinel_of(NoAnswer::ALL[right]) {
+                    collisions += 1;
+                }
+                right += 1;
+            }
+            left += 1;
+        }
+        assert!(
+            collisions == 3,
+            "three sentences over one value should collide in all three pairs"
+        );
+        // and the verdict type is the same lesson at a different altitude: three outcomes, not two
+        assert!(Verdict::ALL.len() == 3, "the verdict type lost an outcome");
+        assert!(
+            !matches!(verdict(0, false), Verdict::Broken),
+            "the verdict type collapsed 'not about this' back into 'false'"
+        );
+        Self
+    }
+}
+
+impl Copy for TheSentinelCanBeForgedByARealAnswer {}
+impl Clone for TheSentinelCanBeForgedByARealAnswer {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheSentinelCanBeForgedByARealAnswer {}
+impl crate::claims::Claim for TheSentinelCanBeForgedByARealAnswer {}
+
+impl Copy for OneNumberCannotHoldThreeSentences {}
+impl Clone for OneNumberCannotHoldThreeSentences {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for OneNumberCannotHoldThreeSentences {}
+impl crate::claims::Claim for OneNumberCannotHoldThreeSentences {}

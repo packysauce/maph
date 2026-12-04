@@ -86,3 +86,75 @@ fn a_quotient_never_approximates_a_division_by_zero() {
         Some(-3)
     );
 }
+
+use proofcarry::domain::{
+    NON_VALUE, NoAnswer, OneNumberCannotHoldThreeSentences, TheSentinelCanBeForgedByARealAnswer,
+    sentinel_of, sentinel_quotient,
+};
+
+const FORGED: TheSentinelCanBeForgedByARealAnswer = TheSentinelCanBeForgedByARealAnswer::witness();
+const SENTENCES: OneNumberCannotHoldThreeSentences = OneNumberCannotHoldThreeSentences::witness();
+
+#[test]
+fn the_sentinel_claims_evaluate_and_are_distinct_from_the_earlier_ones() {
+    let _ = (FORGED, SENTENCES, ZERO, RENDERER);
+}
+
+#[test]
+fn a_real_answer_wears_the_sentinel_and_no_caller_can_tell() {
+    // every one of these is -1, and three of them are legitimate answers
+    assert_eq!(sentinel_quotient(-3, 3), NON_VALUE);
+    assert_eq!(sentinel_quotient(-7, 7), NON_VALUE);
+    assert_eq!(sentinel_quotient(5, -5), NON_VALUE);
+    // and this one is the refusal
+    assert_eq!(sentinel_quotient(5, 0), NON_VALUE);
+    // so counting the sentinel counts refusals and answers together
+    let inputs = [(-3i64, 3i64), (-7, 7), (5, -5), (5, 0)];
+    let sentinel_hits = inputs
+        .iter()
+        .filter(|(n, d)| sentinel_quotient(*n, *d) == NON_VALUE)
+        .count();
+    assert_eq!(sentinel_hits, 4, "the sentinel did not swallow every case");
+    let real_answers = inputs
+        .iter()
+        .filter(|(n, d)| {
+            Quotient {
+                numerator: *n,
+                denominator: *d,
+            }
+            .value()
+            .is_some()
+        })
+        .count();
+    assert_eq!(
+        real_answers, 3,
+        "the typed version should keep three of the four"
+    );
+}
+
+#[test]
+fn three_sentences_really_do_collapse_to_one_number() {
+    let values: Vec<i64> = NoAnswer::ALL.iter().map(|k| sentinel_of(*k)).collect();
+    assert_eq!(values.len(), 3);
+    assert!(values.iter().all(|v| *v == NON_VALUE));
+    let mut unique = values.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), 1, "the sentinel distinguished two kinds");
+}
+
+#[test]
+fn the_typed_refusal_keeps_what_the_sentinel_drops() {
+    // the four-way distinction the sentinel cannot make is the one the enum can
+    let kinds = NoAnswer::ALL;
+    for left in 0..kinds.len() {
+        for right in (left + 1)..kinds.len() {
+            assert_ne!(
+                kinds[left], kinds[right],
+                "the no-answer kinds are not distinguishable as values"
+            );
+            // while their sentinels are identical
+            assert_eq!(sentinel_of(kinds[left]), sentinel_of(kinds[right]));
+        }
+    }
+}

@@ -1766,3 +1766,19 @@ its job: a demo whose boundary is everywhere has no edge to show.
 `core only` broke. This is the *second* time this exact hazard has bitten this crate, which means the habit is not
 "be careful" but "**anchor the insertion on the item together with its attribute**" -- never on a bare module name
 that happens to follow one.
+
+118. **The sentinel `-1` is the same mistake as `bool`, one altitude down.** Both put an out-of-band answer
+     in-band. `-1` is answerable: `sentinel_quotient(-3, 3)` is a perfectly good `-1`, so no caller can tell a
+     refusal from a result. The typed version separates `Some(-1)` from `None`, and the one case the sentinel
+     cannot survive is the one where the answer *is* the sentinel.
+
+     And one number cannot hold the three sentences. "It exists in another plane" (complex where a real was
+     asked), "it is outside our standard model" (out of domain), and "it is not defined here" (forbidden) are
+     three different facts, and `sentinel_of` maps all three to `-1` -- three collisions out of three pairs,
+     counted. `Verdict` is the same lesson at a higher altitude: three outcomes, and the third is a refusal to
+     judge rather than a second kind of false.
+
+     The general shape, which now has four instances in this crate (`Solutions`, `Verdict`, `NoAnswer`,
+     `bound::Unknown`): **when a type can only say two things and the world says three, the extra meaning does
+     not vanish -- it moves out of band and every caller has to remember it.** The fix is never a bigger number;
+     it is a variant.
