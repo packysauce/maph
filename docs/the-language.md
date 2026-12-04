@@ -59,6 +59,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "a square root halves the bit length" | `error::HalfTheBitsWithin<x, slack>` | the compiler, per size |
 | "nothing finite is big enough" | `ProgressesEverywhere<n>` — the bound is the only variable | the compiler |
 | "every amount from two is a sum of twos and threes" | `coins::Payable<n>`, `AddATwo<a, b>`, `EveryAmountAbove<n>` | the compiler, by induction |
+| "a polygon's corners turn exactly one turn" | `gon::ClosesUp<n>`, `gon::TurningNumber<n>` | the compiler, in turns |
 | "this path names that fraction, already reduced" | `stern::Mediant<P, num, den>`, `Unimodular<P>` | the compiler, by walking the path |
 | "a rotor turns by half of what it squares to" | `rotor::HalfAngle<K, N>` | the compiler, in turns |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
