@@ -47,6 +47,7 @@ pub mod derive;
 pub mod fuzz;
 #[cfg(feature = "std")]
 pub mod lean;
+#[cfg(feature = "std")]
 pub mod ledger;
 #[cfg(feature = "std")]
 pub mod proof;
