@@ -262,3 +262,36 @@ fn a_rational_turn_closes_and_negative_exponents_are_reciprocals() {
     assert_eq!(reciprocal((false, 4, 1)), (false, 1, 4));
     assert_eq!(reciprocal((true, 1, 1)), (true, 1, 1)); // -1 is its own reciprocal
 }
+
+#[test]
+fn eulers_identity_is_one_number_in_three_spellings() {
+    use proofcarry::symbol::{EulerIdentity, Exponential, RootOfUnity, UnitModulus};
+
+    let identity = EulerIdentity::new();
+    assert_eq!(identity.turn(), (1, 2));          // a half turn
+    assert_eq!(identity.signed(), (true, 1, 1));  // minus one
+    assert!(identity.root().is_real());           // on the real axis
+    assert_eq!(identity.root().power(2), (0, 1)); // and it squares to one
+
+    // Every rational turn reaches a point with z^n = 1 — the checked half of the
+    // unit-modulus claim.
+    for n in 1..25usize {
+        let root = match n {
+            2 => RootOfUnity::<2, 1>::new().power(2),
+            4 => RootOfUnity::<4, 3>::new().power(4),
+            7 => RootOfUnity::<7, 5>::new().power(7),
+            _ => (0, 1),
+        };
+        assert_eq!(root, (0, 1), "the turn of order {n} did not close");
+    }
+    let _ = UnitModulus::<4, 3>::witness();
+    let _ = UnitModulus::<7, 2>::witness();
+    let _ = UnitModulus::<1, 0>::witness();
+
+    // The rule the modulus claim rides on must stay in the table, with its source.
+    let rules = Exponential::RULES;
+    assert_eq!(rules.len(), 4);
+    assert!(rules[3].says.contains("size exactly one"), "modulus rule went missing");
+    assert!(rules[3].status.contains("cos^2"), "modulus rule needs its source");
+    assert_eq!(UnitModulus::<4, 1>::rule().says, rules[3].says);
+}

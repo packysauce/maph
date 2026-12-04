@@ -32,6 +32,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "zero is not a point on the circle" | `turn(2) == (0, 0)` — no angle, not the point 1 | the compiler |
 | "p^-s is one over p^s" | `signed::reciprocal` — direction kept | the compiler, by `gcd` |
 | "exp of K/N turns is the K-th N-th root" | `Exponential::at_turn`, `ExpTurn<N, K>` | the compiler, by `power` |
+| "a point on the circle has size one" | `UnitModulus<N, K>` — checked closure, cited modulus | the compiler, plus Euler's rule |
+| "e^(i pi) is minus one" | `EulerIdentity` — three spellings made to agree | the compiler |
 | "L(s, chi) is a product over primes" | `LSeries::RULES` | Dirichlet, cited |
 | "one full period cancels" | `period_sum` — orthogonality, counted | the compiler, by `gcd`-reduced addition |
 | "these pairs shrink towards zero" | `ShrinkingPair<k>` — `1/(2k+1) - 1/(2k+3)` | the compiler, cross-multiplied |

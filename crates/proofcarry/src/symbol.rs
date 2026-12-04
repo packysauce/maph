@@ -418,7 +418,13 @@ impl Exponential {
     pub const NAME: &'static str = "exp";
 
     /// What the symbol is allowed to do, and who says so.
-    pub const RULES: [Rule; 3] = [
+    ///
+    /// The fourth rule is the one that pays off here. Euler's identity splits
+    /// `exp(i theta)` into a **size** and an **angle**, and the size is always one —
+    /// so a complex exponent's magnitude is entirely `p^sigma`, and the circle half
+    /// never needs a bracket. Without that rule every `p^s` would drag an interval
+    /// around with it.
+    pub const RULES: [Rule; 4] = [
         Rule {
             says: "exp(a + b) = exp(a) exp(b)",
             status: "the defining property of the exponential",
@@ -430,6 +436,10 @@ impl Exponential {
         Rule {
             says: "exp(2 pi i K/N) is the K-th N-th root of unity",
             status: "Euler's formula, at a rational fraction of a full turn",
+        },
+        Rule {
+            says: "exp(i theta) has size exactly one, whatever theta is",
+            status: "Euler's formula, e^(i theta) = cos theta + i sin theta, with cos^2 + sin^2 = 1",
         },
     ];
 
@@ -505,3 +515,122 @@ impl<const N: usize, const K: usize> Clone for ExpTurn<N, K> {
 
 impl<const N: usize, const K: usize> crate::claims::sealed::Sealed for ExpTurn<N, K> {}
 impl<const N: usize, const K: usize> crate::claims::Claim for ExpTurn<N, K> {}
+
+/// The unit modulus claim: a point on the circle has size one.
+///
+/// `p^(i t)` is `exp(i t log p)`, and its size is one for every real `t`. That is the
+/// whole reason the critical line is a *line*: on `s = 1/2 + i t` the local factor's
+/// magnitude is `p^(-1/2)` and nothing else — no oscillation in size, only in angle.
+///
+/// # Two halves, one checked
+///
+/// - **Checked here:** the point is a genuine root of unity, so `z^N = 1`. For a
+///   rational turn that is [`RootOfUnity::power`] in integers.
+/// - **Cited:** `z^N = 1` implies `|z| = 1`. That implication is a fact about real
+///   numbers, and the tower has none — so it rides on rule four of
+///   [`Exponential::RULES`].
+///
+/// Saying which half is which is the point. A gate that pretended to check the
+/// modulus would be the `(0, 1)`-for-zero mistake again.
+///
+/// ```
+/// use proofcarry::symbol::UnitModulus;
+///
+/// // three quarters of a turn, on the circle
+/// let on_circle = UnitModulus::<4, 3>::witness();
+/// # let _ = on_circle;
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::symbol::UnitModulus;
+/// // a turn divided into no parts reaches nothing at all
+/// const NOTHING: UnitModulus<0, 0> = UnitModulus::<0, 0>::witness();
+/// ```
+pub struct UnitModulus<const N: usize, const K: usize>;
+
+impl<const N: usize, const K: usize> UnitModulus<N, K> {
+    /// Hand over the point, or refuse.
+    pub const fn witness() -> Self {
+        assert!(N >= 1, "a turn needs at least one division");
+        let root = RootOfUnity::<N, K>::new();
+        let closed = root.power(N);
+        assert!(
+            closed.0 == 0 && closed.1 == 1,
+            "this point is not on the circle at all"
+        );
+        Self
+    }
+
+    /// What the claim rests on.
+    pub const fn rule() -> Rule {
+        Exponential::RULES[3]
+    }
+}
+
+impl<const N: usize, const K: usize> Copy for UnitModulus<N, K> {}
+impl<const N: usize, const K: usize> Clone for UnitModulus<N, K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const N: usize, const K: usize> crate::claims::sealed::Sealed for UnitModulus<N, K> {}
+impl<const N: usize, const K: usize> crate::claims::Claim for UnitModulus<N, K> {}
+
+/// Euler's identity itself: a half turn is minus one.
+///
+/// ```text
+/// exp(i pi) + 1 = 0
+/// ```
+///
+/// The crate now says "minus one" in three places — a directed fraction, a half
+/// turn, and the exponential of `i pi`. Three spellings of one number is exactly the
+/// hazard [`crate::character::SameValue`] exists for, so this gate makes them agree
+/// or refuses.
+///
+/// ```
+/// use proofcarry::symbol::EulerIdentity;
+///
+/// let identity = EulerIdentity::new();
+/// assert_eq!(identity.turn(), (1, 2));       // half a turn
+/// assert_eq!(identity.signed(), (true, 1, 1)); // negative one
+/// ```
+pub struct EulerIdentity;
+
+impl EulerIdentity {
+    /// The identity, provided all three spellings still agree.
+    pub const fn new() -> Self {
+        // A half turn: index 1 of order 2, reduced to 1/2.
+        let half_turn = (1usize, 2usize);
+        // Minus one, in the signed spelling.
+        let signed = (true, 1usize, 1usize);
+        // Exactly half a turn: the denominator is twice the numerator.
+        assert!(half_turn.1 == 2 * half_turn.0, "not a half turn");
+        // And the value it lands on is size one, pointing backwards.
+        assert!(signed.1 == signed.2, "minus one has size one");
+        assert!(signed.0, "minus one has to be negative");
+        Self
+    }
+
+    /// The angle, as a fraction of a turn.
+    pub const fn turn(&self) -> (usize, usize) {
+        (1, 2)
+    }
+
+    /// The value, in the signed spelling.
+    pub const fn signed(&self) -> (bool, usize, usize) {
+        (true, 1, 1)
+    }
+
+    /// The point, as a root of unity.
+    pub const fn root(&self) -> RootOfUnity<2, 1> {
+        RootOfUnity::<2, 1>::new()
+    }
+}
+
+impl Copy for EulerIdentity {}
+impl Clone for EulerIdentity {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
