@@ -1,24 +1,33 @@
 # proofcarry
 
-A Rust exercise in following along with number theory.
+Somebody's hobby: translating existing mathematics into Rust, for fun.
 
-We are not proving anything here that a mathematician does not already know. Dirichlet
-settled primes in arithmetic progressions in 1837; Euler had the case `q = 4` earlier;
-Madhava had `pi/4` around 1400. What this repository does is take those statements, write
-them down in a form a Rust compiler can refuse, and see how much of the reasoning a type
-system can carry before it runs out and has to say "someone else proved this".
+The mathematics is not ours and is not new. Dirichlet settled primes in arithmetic
+progressions in 1837; Euler had the case `q = 4` earlier; Madhava had `pi/4` around 1400.
+The point is to take those results apart by hand — to write down what each step *is* in a
+form a Rust compiler can check, and to find out where a type system runs out and has to
+say "someone else proved this".
 
-That boundary turned out to be the interesting thing. So the rules are about honesty
-rather than achievement:
+That boundary is the interesting part, and it turns out an SRE already has good words for
+all of it:
 
-- a statement we did not prove is a **type marked unproved**, never an axiom dressed as
-  a theorem;
+| this repository | the day job |
+|---|---|
+| a claim is a type, satisfied when some value can be built | a schema |
+| a gate that refuses to compile when the arithmetic is wrong | validation at write time |
+| `carry all` breaking every claim on purpose | canaries — a check that cannot fail is not a check |
+| the ledger: every receipt and what it stands on | an audit log |
+| `#print axioms` in the generated Lean | a dependency audit |
+| `carry verify` — five steps, one table | a health check |
+
+Which is the honest pitch: the same instincts, pointed at arithmetic. Fail loudly, refuse
+rather than guess, never let a check pass because it could not run.
+
+- a statement not yet proved is a **type marked unproved**, never an axiom dressed as a
+  theorem;
 - a claim the compiler cannot fail is a **verification**, and says so, rather than
   borrowing the authority of a gate;
 - every step names its supplier — a module and a gate, or a theorem and its author.
-
-Rust is very good at this. It is not good at analysis, and it does not need to be: we are
-in the stands, cheering.
 
 ## 🎯 one theorem, two kernels
 
