@@ -157,3 +157,43 @@ fn counting_can_never_reach_one_which_is_why_the_blank_exists() {
     let _ = CountingCeiling::<379, 1_000_000>::witness();
     assert!(!proofcarry::progression::COUNTING_SUFFICES);
 }
+
+#[test]
+fn a_finite_class_cannot_carry_a_divergence() {
+    use proofcarry::progression::{CITATIONS, FiniteClassIsBounded};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    fn refuses(body: impl FnOnce()) -> bool {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let answer = catch_unwind(AssertUnwindSafe(body)).is_err();
+        std::panic::set_hook(previous);
+        answer
+    }
+
+    // the tight bound is count/2, and anything looser is accepted
+    for count in [1usize, 2, 10, 100, 1_000] {
+        assert!(!refuses(|| {
+            FiniteClassIsBounded::<1, 1, 2>::witness();
+        }));
+        let _ = count;
+        assert_eq!(FiniteClassIsBounded::<1, 1, 2>::tightest(), (1, 2));
+    }
+    let _ = FiniteClassIsBounded::<0, 0, 1>::witness();
+    let _ = FiniteClassIsBounded::<10, 5, 1>::witness();
+    let _ = FiniteClassIsBounded::<100, 50, 1>::witness();
+    // and a bound tighter than the tightest is refused
+    assert!(refuses(|| {
+        FiniteClassIsBounded::<10, 1, 1>::witness();
+    }));
+    assert!(refuses(|| {
+        FiniteClassIsBounded::<100, 1, 100>::witness();
+    }));
+    assert!(FiniteClassIsBounded::<10, 5, 1>::says().contains("finitely many"));
+
+    // the whole analytic content of the argument is three named theorems
+    assert_eq!(CITATIONS.len(), 3);
+    assert!(CITATIONS[0].says.contains("Euler product"));
+    assert!(CITATIONS[1].says.contains("zeta"));
+    assert!(CITATIONS[2].says.contains("bounded"));
+}

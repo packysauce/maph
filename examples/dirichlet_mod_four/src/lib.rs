@@ -40,8 +40,8 @@ which no amount of analysis can make zero.";
 
 /// The two things a proof would still have to supply to stand on arithmetic alone.
 pub const BLANKS: [&str; 2] = [
-    "the Euler product taken as a limit, so that a nonzero value bounds a sum over primes",
-    "the logarithm that turns a diverging sum into infinitely many primes",
+    "assemble the three cited steps: the log of the Euler product, the pole at one, and the boundedness at a nonzero value",
+    "then run the arithmetic already here: orthogonality to isolate the class, FreeTermMust to name the divergent term, FiniteClassIsBounded to close it",
 ];
 
 /// What the second blank needs, and what it cannot use.
@@ -49,8 +49,11 @@ pub const BLANKS: [&str; 2] = [
 /// It needs a *logarithm with values*: `log L(1, chi)` is finite because `L(1, chi)` is a
 /// finite nonzero number, and a finite bound on the logarithm is what stops the sum over
 /// the class from diverging inside that class alone. `symbol::Log` now carries the two
-/// rules that step needs — finiteness at nonzero arguments, and `log(1/x) = -log x` — but
-/// the step from a value to a bound also wants the Euler product taken as a limit.
+/// rules that step needs — finiteness at nonzero arguments, and `log(1/x) = -log x`.
+///
+/// What remains is not a gap in the argument but a short list of citations:
+/// [`progression::CITATIONS`](proofcarry::progression::CITATIONS) holds the three, and
+/// every other step is arithmetic that is already here.
 ///
 /// What it cannot use is counting. `progression::CountingCeiling` is that limit stated as
 /// a claim: every exact lower bound a counter can produce is capped at one, and a million

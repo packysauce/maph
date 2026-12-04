@@ -83,6 +83,12 @@ fn main() {
     println!("\nWhat this argument needed from the reals:");
     print!("{}", proofcarry::real::report());
 
+    println!("\nThe three cited steps that would finish it:");
+    for (i, rule) in proofcarry::progression::CITATIONS.iter().enumerate() {
+        println!("  {}. {}", i + 1, rule.says);
+        println!("     {}", rule.status);
+    }
+
     println!("\nBlanks a proof would still have to fill:");
     for (i, blank) in BLANKS.iter().enumerate() {
         println!("  {}. {blank}", i + 1);

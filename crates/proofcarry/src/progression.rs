@@ -340,3 +340,107 @@ impl<const COUNT: usize, const UP_TO: usize> crate::claims::Claim
     for CountingCeiling<COUNT, UP_TO>
 {
 }
+
+/// The claim that a **finite** set of primes cannot carry a divergent sum.
+///
+/// This is the last step of the argument, and it is pure arithmetic. Every prime is at
+/// least two, so each reciprocal is at most a half, so a class holding at most `COUNT`
+/// primes has a reciprocal sum of at most `COUNT/2` — a *finite* number.
+///
+/// Divergence means exceeding every number, so a finite class cannot supply it. That is
+/// the contrapositive the proof runs on: if the sum diverges, the class is not finite.
+///
+/// # It refuses a bound that is too generous to be safe
+///
+/// The bound you state must be at least `COUNT/2`, because `COUNT` terms each at most a
+/// half could in principle all be a half. A tighter claim is refused: `COUNT` primes
+/// under a bound of one is ten numbers each below a half, and ten halves is five.
+///
+/// ```
+/// use proofcarry::progression::FiniteClassIsBounded;
+///
+/// // ten primes cannot sum past five
+/// let _ = FiniteClassIsBounded::<10, 5, 1>::witness();
+/// // and a hundred cannot sum past fifty
+/// let _ = FiniteClassIsBounded::<100, 50, 1>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::progression::FiniteClassIsBounded;
+/// // ten primes could sum to five, so a bound of one is not safe
+/// const TOO_TIGHT: FiniteClassIsBounded<10, 1, 1> =
+///     FiniteClassIsBounded::<10, 1, 1>::witness();
+/// ```
+pub struct FiniteClassIsBounded<const COUNT: usize, const NUM: usize, const DEN: usize>;
+
+impl<const COUNT: usize, const NUM: usize, const DEN: usize> FiniteClassIsBounded<COUNT, NUM, DEN> {
+    /// Hand over the count and the claimed bound, or refuse.
+    pub const fn witness() -> Self {
+        assert!(DEN != 0, "a bound needs a denominator");
+        // count/2 <= num/den, cross-multiplied
+        assert!(
+            COUNT * DEN <= 2 * NUM,
+            "the bound is tighter than a finite class can promise"
+        );
+        Self
+    }
+
+    /// The tightest bound that is certainly safe, `COUNT/2`.
+    pub const fn tightest() -> (usize, usize) {
+        (COUNT, 2)
+    }
+
+    /// What the step says, in one line.
+    pub const fn says() -> &'static str {
+        "a class with finitely many primes has a reciprocal sum below every diverging value"
+    }
+}
+
+impl<const COUNT: usize, const NUM: usize, const DEN: usize> Copy
+    for FiniteClassIsBounded<COUNT, NUM, DEN>
+{
+}
+impl<const COUNT: usize, const NUM: usize, const DEN: usize> Clone
+    for FiniteClassIsBounded<COUNT, NUM, DEN>
+{
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const COUNT: usize, const NUM: usize, const DEN: usize> crate::claims::sealed::Sealed
+    for FiniteClassIsBounded<COUNT, NUM, DEN>
+{
+}
+impl<const COUNT: usize, const NUM: usize, const DEN: usize> crate::claims::Claim
+    for FiniteClassIsBounded<COUNT, NUM, DEN>
+{
+}
+
+/// The three statements the completed argument would cite, and nothing else.
+///
+/// The blank in `examples/dirichlet_mod_four` reduces to exactly this list once the
+/// arithmetic around it is in place. Each is a theorem with a source; none is an
+/// approximation; and together they are the whole analytic content of Dirichlet's method
+/// for `q = 4`.
+///
+/// ```
+/// use proofcarry::progression::CITATIONS;
+///
+/// assert_eq!(CITATIONS.len(), 3);
+/// assert!(CITATIONS[1].says.contains("zeta"));
+/// ```
+pub const CITATIONS: [Rule; 3] = [
+    Rule {
+        says: "the logarithm of the Euler product is the sum over primes and their powers",
+        status: "Euler (1737) for zeta; Dirichlet (1837) with a character in place of the constant",
+    },
+    Rule {
+        says: "log zeta(s) tends to infinity as s falls to one",
+        status: "zeta has a simple pole at one, with residue one",
+    },
+    Rule {
+        says: "log L(s, chi) stays bounded as s falls to one when L(1, chi) is not zero",
+        status: "continuity at a nonzero value; for q = 4 the value is pi/4",
+    },
+];
