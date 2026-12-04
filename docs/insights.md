@@ -630,3 +630,14 @@ them added a feature.
     drafts, and why "mirror the statement, audit the axioms, do not read the term" is the honest
     division of labour between a type system and a proof assistant.
 
+42. **Compressing the source does not compress the proof.** The 2026 development went from 17.4
+    million physical lines to about 113,000 in Sernau's compact edition -- 0.65%, a factor of 150 --
+    and the **fully elaborated** export went from 4.49 GB (readable) to 5.17 GB (compact). It grew.
+    Source is notation plus tactic scripts; the term is the proof, and it was never in the line count.
+
+    This is the Curry-Howard lesson with numbers attached: the representation is in the term, the term
+    is gigabytes, and no amount of source golfing changes that. What is finite and checkable is the
+    statement (a few lines, compared against a challenge file) and the axiom list (three). Line-count
+    claims are, in Morrison's phrase on the Lean Zulip, "usually a sign that the claims are nonsense"
+    when the code is not published.
+

@@ -94,3 +94,39 @@ So: the *mechanism* is legible now -- one-sided, inert primes, forced divisibili
 square-root trade -- and the *verification* is machine-checked by multiple independent kernels. It is
 not yet a refereed paper, and the honest position is "a formal proof whose checking has been reported
 in detail, with human-readable outlines still in progress".
+
+## 📉 the compression, with the numbers that exist
+
+The figures that are actually published, from Rubinstein's page, Sutherland's verification files and
+the [explorer](https://riemannhypothesissolved.com/shorter-riemann-hypothesis-proof/):
+
+| edition | files | physical lines | code lines |
+|---|---|---|---|
+| Alpoge-Claude original | 175,187 | 17,374,215 | 15,531,759 nonblank |
+| Sernau **readable** (25 Nov) | 803 | ~477,000 | ~300,000 |
+| Sernau **compact** (25 Nov) | 794 | ~113,000 | **~76,000** |
+
+So the compact edition is **0.65%** of the original by physical lines -- roughly 150 times fewer.
+
+**There is no 8,000-line edition that I can find**, and the explorer is blunt about the claims that
+have appeared since: on the Lean Zulip, Kim Morrison wrote that claims "not backed up by public code
+are usually a sign that the claims are nonsense"; a repository called `grh-ultra-compact-lean` was
+found to "just remove comments and empty lines", and its poster agreed. A DeepSeek-driven project
+reports **52,347 lines** with its own kernel check, which the explorer has not examined.
+
+### 🧨 and here is the thing worth knowing: the *term* did not shrink
+
+```text
+  source, compact edition   ~113,000 physical lines        (0.65% of the original)
+  fully elaborated export    5.17 GB compact               (4.49 GB readable)
+```
+
+Shorter source is **not** a smaller kernel proof. An export records fully elaborated proof terms, not
+source text -- and the compact edition's export is *larger* than the readable one's, because a
+different proof script elaborates to a different term.
+
+Which makes the Curry-Howard point quantitative: the argument is in the term, and the term is
+measured in **gigabytes**, not in lines. Compressing the source removes notation and the verbosity of
+tactic scripts; it does not compress the proof. The finite, checkable artefacts stay what they were:
+five statements of a few lines each, and three axioms.
+
