@@ -1641,3 +1641,17 @@ them added a feature.
      (`long_running_const_eval`), so the sweep keeps a **running total** instead -- the same numbers, one pass.
      And `inert`, `split`, `ramified` partition the primes by construction, which is a cheaper check than any
      bound: `inert + split + ramified == prime_count`, so nothing can fall between the classes.
+
+108. **Poisson is the engine, so it deserved to be a node.** `18 poisson` sat on the frontier with nothing unmet
+     while three other nodes leaned on it by implication. The identity "sum over the lattice = sum over the dual
+     lattice" reads like analysis and is **duality**: on `Z/8` the dual lattice is the other seven frequencies,
+     and the two faces of it are one line each.
+
+     Periodising a block of four **samples** its spectrum -- every second frequency survives, doubled, and
+     everything between is exactly zero. Decimating by two **folds** it -- itself plus its translate by four.
+     Neither needs an integral, and both are exact.
+
+     The part worth keeping is the negative check. Each test also asserts that the identity **fails** without
+     the factor of two, so the constant is load-bearing rather than a coincidence of zeros. This crate's rule
+     is that an assertion must be able to fail; the cheapest way to prove that for an identity is to run it one
+     notch wrong and watch it go red.

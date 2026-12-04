@@ -102,6 +102,7 @@ pub mod order;
 pub mod period;
 pub mod phase;
 pub mod planes;
+pub mod poisson;
 pub mod preview;
 pub mod progression;
 pub mod provenance;

@@ -206,6 +206,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "every prime is inert, split, or ramified" | `inert::TheClassificationIsAPartition` | the compiler, twelve discriminants |
 | "over a period the residues halve" | `inert::TheResiduesSplitEvenly` | the compiler, twelve discriminants |
 | "the lead has a preferred side" | `inert::TheLeadHasAPreferredSign` | the compiler, the running count to four hundred |
+| "periodising samples the spectrum" | `poisson::ThePeriodisationSamplesTheSpectrum` | the compiler, five blocks |
+| "decimating folds the spectrum" | `poisson::DecimationAliasesTheSpectrum` | the compiler, five sequences |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

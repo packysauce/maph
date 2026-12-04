@@ -497,7 +497,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 18,
         name: "poisson",
-        have: Have::None,
+        have: Have::Part,
         needs: &[],
     },
     Tool {

@@ -348,6 +348,29 @@ So the table grew by one node and two edges: **36 second moment**, needed by 26 
 edge of the same family as the `limits` ones -- **16 zero density** needs **24 the explicit formula**, because a
 density estimate is the explicit formula summed over zeros.
 
+### 🔁 poisson, now a node rather than a sentence
+
+`18 poisson` was one of the two starting nodes with nothing unmet, and it is the engine under
+`24 explicit formula`. The identity
+
+```text
+   the sum over the lattice   =   the sum over the dual lattice
+```
+
+looks like a statement about integrals. It is a statement about **duality**, and on `Z/8` it needs no integral,
+because the dual lattice is just the other seven frequencies:
+
+- **periodising** a block of four samples its spectrum -- only every second frequency survives, doubled, and
+  everything between is **exactly zero**;
+- **decimating** by two folds the spectrum -- it becomes itself plus its translate by four.
+
+[`poisson`](../crates/proofcarry/src/poisson.rs) checks both in exact arithmetic, with the factor of two carried
+rather than dropped. The tests also check the **negative**: remove the two and the identity fails, so the
+constant is load-bearing and the claim is not a coincidence of zeros.
+
+That is why the explicit formula needs no contour: the two index sets are duals, and the contour is only the
+bookkeeping that lets you swap the sum.
+
 ### ➰ the explicit formula, and why a count is not an ordering
 
 Node 24 was `None` and blocked on three partial tools. It is now `Part`, and the two things it gained are the
