@@ -88,3 +88,127 @@ pub fn proof_view(input: TokenStream) -> TokenStream {
         }
     }.into()
 }
+
+/// The arguments of a `#[fault("label", path)]` attribute.
+struct FaultArgs {
+    label: syn::LitStr,
+    path: syn::Path,
+}
+
+impl syn::parse::Parse for FaultArgs {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let label: syn::LitStr = input.parse()?;
+        input.parse::<syn::Token![,]>()?;
+        let path: syn::Path = input.parse()?;
+        Ok(Self { label, path })
+    }
+}
+
+/// Turn a plain function into a claim the tactic can fuzz.
+///
+/// The function is the mirror — the statement written as values. Each
+/// `#[fault("label" = path)]` names a sibling that should be caught, and the
+/// sibling stays an ordinary function so it can be read on its own.
+///
+/// ```ignore
+/// #[claim]
+/// #[fault("starts at n", starts_at_n)]
+/// fn has_prime_between(n: usize) -> bool {
+///     /* the statement */
+/// }
+///
+/// fn starts_at_n(n: usize) -> bool {
+///     /* the same, damaged */
+/// }
+/// ```
+///
+/// Generates, beside the function: a unit struct of the same name in
+/// `SCREAMING` form for the claim's value, a `Mirror` impl and a `Mutation` impl
+/// whose siblings are the named faults in declaration order. No enum, no match,
+/// no index bookkeeping.
+#[proc_macro_attribute]
+pub fn claim(_attributes: TokenStream, item: TokenStream) -> TokenStream {
+    let function = parse_macro_input!(item as syn::ItemFn);
+    let mut faults: Vec<(String, syn::Path)> = Vec::new();
+
+    for attribute in &function.attrs {
+        if !attribute.path().is_ident("fault") {
+            continue;
+        }
+        // #[fault("label", path)] — one fault per attribute, repeated as needed
+        match attribute.parse_args::<FaultArgs>() {
+            Ok(FaultArgs { label, path }) => faults.push((label.value(), path)),
+            Err(error) => return error.to_compile_error().into(),
+        }
+    }
+
+    // the fault attributes belong to this macro, not to the function
+    let mut clean = function.clone();
+    clean.attrs.retain(|a| !a.path().is_ident("fault"));
+
+    let name = &clean.sig.ident;
+    let holder = syn::Ident::new(&name.to_string().to_uppercase(), name.span());
+    let inputs: Vec<syn::Pat> = clean.sig.inputs.iter().filter_map(|arg| match arg {
+        syn::FnArg::Typed(typed) => Some((*typed.pat).clone()),
+        _ => None,
+    }).collect();
+    let types: Vec<_> = clean.sig.inputs.iter().filter_map(|arg| match arg {
+        syn::FnArg::Typed(typed) => Some((*typed.ty).clone()),
+        _ => None,
+    }).collect();
+
+    // one extraction expression per argument, so the count comes from the
+    // signature instead of arithmetic in macro land
+    let pulls: Vec<quote::__private::TokenStream> = inputs
+        .iter()
+        .map(|pat| quote!({ let #pat = case.at(next); next += 1; #pat }))
+        .collect();
+
+    let labels: Vec<String> = faults.iter().map(|(label, _)| label.clone()).collect();
+    let paths: Vec<syn::Path> = faults.iter().map(|(_, path)| path.clone()).collect();
+
+    let expanded = quote! {
+        #clean
+
+        /// The claim as a value: `SOUND` is the statement, the rest are faults.
+        #[allow(non_camel_case_types)]
+        #[derive(Clone, Copy)]
+        pub struct #holder {
+            variant: usize,
+        }
+
+        impl #holder {
+            /// The statement, exactly as written.
+            pub const SOUND: Self = Self { variant: 0 };
+
+            /// Every variant, named. Index 0 is the statement itself.
+            pub const VARIANTS: &'static [(&'static str, fn(#(#types),*) -> bool)] = &[
+                ("sound", #name),
+                #( (#labels, #paths), )*
+            ];
+
+            /// Which variant this value is.
+            pub const fn variant(&self) -> usize {
+                self.variant
+            }
+        }
+
+        impl ::proofcarry_tactic::Mirror for #holder {
+            fn answer(&self, case: &::proofcarry_tactic::Case) -> ::proofcarry_tactic::Answer {
+                let (_, variant) = Self::VARIANTS[self.variant];
+                let mut next = 0usize;
+                ::proofcarry_tactic::answer_of(variant(#(#pulls),*))
+            }
+        }
+
+        impl ::proofcarry_tactic::Mutation for #holder {
+            fn siblings(&self) -> Vec<::proofcarry_tactic::Sibling<Self>> {
+                (1..Self::VARIANTS.len())
+                    .map(|i| ::proofcarry_tactic::Sibling::new(Self::VARIANTS[i].0, Self { variant: i }))
+                    .collect()
+            }
+        }
+    };
+
+    expanded.into()
+}

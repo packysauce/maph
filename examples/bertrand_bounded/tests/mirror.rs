@@ -5,7 +5,7 @@
 //! of it, run over generated cases. One macro writes all of it.
 
 use proofcarry::binary::is_prime;
-use proofcarry_tactic::{Case, Mirror, Mutation, Seed, claim, fuzz, shrink};
+use proofcarry_tactic::{Case, Mirror, Seed, claim, fuzz, shrink};
 
 claim! {
     /// "There is a prime strictly between n and 2n."

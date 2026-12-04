@@ -7,4 +7,5 @@ edition = "2024"
 proofcarry = { path = "../../crates/proofcarry" }
 
 [dev-dependencies]
+proofcarry-macros = { path = "../../crates/proofcarry-macros" }
 proofcarry-tactic = { path = "../../crates/proofcarry-tactic" }
