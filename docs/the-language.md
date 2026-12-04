@@ -109,6 +109,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the split tower restores it and pays in halves" | `tower::SplitComplexRestores` | the compiler, on the idempotent pair |
 | "this camera sees that wall first" | `camera::NearestWallIsCertified` | the compiler, by scanning every cell on the ray |
 | "the wall projects to this height" | `camera::Sight::height_within(scale, low, high)` | the compiler, as a bracket |
+| "Bresenham steps through a corner between two walls" | `camera::BresenhamSlipsThroughCorners` | the compiler, on a diagonal gap |
+| "supercover closes it" | `camera::look_supercover` | the compiler, stopping at the corner |
 | "the family covers every kind" | `family::Complete` | the compiler, by counting the kinds |
 | "in every field, a nonzero element is invertible" | `algebra::InversesExist<F>` — one impl, every member | the compiler, by search over each modulus |
 | "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |

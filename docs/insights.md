@@ -889,3 +889,16 @@ them added a feature.
     rather than inventing a hit. A real raycaster marches every pixel column; this one can only speak about
     the lines it can name -- which is the honest boundary between a renderer and a claim.
 
+62. **The better line algorithm for occlusion is not Bresenham.** Swapping the brute scan for
+    Bresenham is the obvious improvement -- O(steps) instead of O(width x height) -- and it is the wrong
+    one for a raycaster, for a reason a demonstration makes obvious rather than an argument. Bresenham
+    visits **one cell per step**, and when the ideal line passes exactly through a corner it must choose
+    one side: the two cells meeting at that corner are never examined. Put walls at `(2,1)` and `(1,2)`
+    and look along `(1,1)` from `(1,1)`, and Bresenham sails through the gap while the ray genuinely
+    touches both walls.
+
+    Supercover -- every cell the ray touches, corners included -- closes it, and the corner test is a
+    cross-multiplication with no rounding: a tie *is* the corner. Three algorithms, three honest
+    positions: the brute scan is sound but pays the whole grid; Bresenham is fast and leaks; supercover
+    is fast and sound. "Better" needed a criterion before it needed an implementation.
+

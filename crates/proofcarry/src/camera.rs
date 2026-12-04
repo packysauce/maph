@@ -319,3 +319,290 @@ impl Clone for NearestWallIsCertified {
 }
 impl crate::claims::sealed::Sealed for NearestWallIsCertified {}
 impl crate::claims::Claim for NearestWallIsCertified {}
+
+/// The brute-force sight: scan **every** cell of the grid and keep those on the ray's line.
+///
+/// This is `Sight::look`, and it is O(width x height) for a single ray. Its virtue is that it is
+/// obviously sound: nothing on the line can be missed, because nothing is skipped.
+impl<const W: usize, const H: usize> Sight<W, H> {
+    /// The number of cells this sight examined. The scan does not depend on direction, only on the
+    /// size of the world.
+    pub const fn cells_examined() -> usize {
+        W * H
+    }
+}
+
+/// Where a march stopped, and how many steps it took to get there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stop {
+    /// The cell the march stopped in.
+    pub cell: (usize, usize),
+    /// The number of steps taken.
+    pub steps: usize,
+    /// Did it stop by crossing a corner?
+    pub corner: bool,
+}
+
+/// **Bresenham's line**, marched until it hits something: one cell per step, and on a perfect
+/// diagonal it steps straight across the corner.
+///
+/// O(steps) instead of the brute scan's O(width x height), and **unsound for occlusion**: when the
+/// ideal line passes exactly through a corner it steps to the far cell, and the two cells that touch
+/// that corner are never examined. [`BresenhamSlipsThroughCorners`] exhibits the gap.
+pub const fn look_bresenham<const W: usize, const H: usize>(
+    grid: &Grid<W, H>,
+    camera: Camera,
+    max_steps: usize,
+) -> Option<Stop> {
+    let dx = camera.direction_x;
+    let dy = camera.direction_y;
+    let step_x: i64 = if dx > 0 {
+        1
+    } else if dx < 0 {
+        -1
+    } else {
+        0
+    };
+    let step_y: i64 = if dy > 0 {
+        1
+    } else if dy < 0 {
+        -1
+    } else {
+        0
+    };
+    let dx_abs = if dx < 0 { -dx } else { dx };
+    let dy_abs = if dy < 0 { -dy } else { dy };
+
+    let mut x = camera.position_x;
+    let mut y = camera.position_y;
+    let mut error: i64 = 0;
+    let mut taken = 0usize;
+    while taken < max_steps {
+        let corner;
+        if error < 0 {
+            error += dy_abs;
+            x += step_x;
+            corner = false;
+        } else if error > 0 {
+            error -= dx_abs;
+            y += step_y;
+            corner = false;
+        } else {
+            // a corner: take both steps and land on the far cell only
+            x += step_x;
+            y += step_y;
+            corner = true;
+        }
+        taken += 1;
+        if x < 0 || y < 0 {
+            return Some(Stop {
+                cell: (0, 0),
+                steps: taken,
+                corner,
+            });
+        }
+        let cell = (x as usize, y as usize);
+        if grid.wall(cell.0, cell.1) {
+            return Some(Stop {
+                cell,
+                steps: taken,
+                corner,
+            });
+        }
+    }
+    None
+}
+
+/// **Supercover**, marched until it hits something: every cell the ray touches, corners included.
+///
+/// When the ideal line passes through a corner, both cells meeting there are examined, which closes
+/// the gap Bresenham slips through. The crossing times are compared by cross-multiplication, so a tie
+/// *is* the corner and there is no rounding anywhere.
+pub const fn look_supercover<const W: usize, const H: usize>(
+    grid: &Grid<W, H>,
+    camera: Camera,
+    max_steps: usize,
+) -> Option<Stop> {
+    let dx = camera.direction_x;
+    let dy = camera.direction_y;
+    let step_x: i64 = if dx > 0 {
+        1
+    } else if dx < 0 {
+        -1
+    } else {
+        0
+    };
+    let step_y: i64 = if dy > 0 {
+        1
+    } else if dy < 0 {
+        -1
+    } else {
+        0
+    };
+    let dx_abs = if dx < 0 { -dx } else { dx };
+    let dy_abs = if dy < 0 { -dy } else { dy };
+
+    let mut x = camera.position_x;
+    let mut y = camera.position_y;
+    // the next vertical crossing in units of 1/dx_abs, the next horizontal in units of 1/dy_abs
+    let mut cross_x: i64 = dy_abs;
+    let mut cross_y: i64 = dx_abs;
+    let mut taken = 0usize;
+    while taken < max_steps {
+        let next_vertical = cross_x * dy_abs;
+        let next_horizontal = cross_y * dx_abs;
+        let corner = next_vertical == next_horizontal;
+        // on a corner, both neighbours are touched before the diagonal step
+        if corner {
+            let beside_x = (x + step_x, y);
+            let beside_y = (x, y + step_y);
+            if beside_x.0 >= 0
+                && beside_x.1 >= 0
+                && grid.wall(beside_x.0 as usize, beside_x.1 as usize)
+            {
+                return Some(Stop {
+                    cell: (beside_x.0 as usize, beside_x.1 as usize),
+                    steps: taken + 1,
+                    corner: true,
+                });
+            }
+            if beside_y.0 >= 0
+                && beside_y.1 >= 0
+                && grid.wall(beside_y.0 as usize, beside_y.1 as usize)
+            {
+                return Some(Stop {
+                    cell: (beside_y.0 as usize, beside_y.1 as usize),
+                    steps: taken + 1,
+                    corner: true,
+                });
+            }
+            x += step_x;
+            y += step_y;
+            cross_x += dy_abs;
+            cross_y += dx_abs;
+        } else if next_vertical < next_horizontal {
+            x += step_x;
+            cross_x += dy_abs;
+        } else {
+            y += step_y;
+            cross_y += dx_abs;
+        }
+        taken += 1;
+        if x < 0 || y < 0 {
+            return Some(Stop {
+                cell: (0, 0),
+                steps: taken,
+                corner,
+            });
+        }
+        let cell = (x as usize, y as usize);
+        if grid.wall(cell.0, cell.1) {
+            return Some(Stop {
+                cell,
+                steps: taken,
+                corner,
+            });
+        }
+    }
+    None
+}
+
+/// The grid with a **diagonal gap**: two walls meeting only at a shared corner.
+///
+/// ```text
+///   ....
+///   .#..      camera at (1, 1), looking (1, 1)
+///   ..#.
+///   ....
+/// ```
+pub const DIAGONAL_GAP: [u64; 4] = [0b0000, 0b0100, 0b0010, 0b0000];
+
+/// The claim that **Bresenham slips through a corner** that supercover closes.
+///
+/// The camera stands at `(1, 1)` between two walls that touch only at the shared corner of `(2, 1)`
+/// and `(1, 2)`, and looks along `(1, 1)`. The ideal line passes exactly through that corner.
+///
+/// ```
+/// use proofcarry::camera::{BresenhamSlipsThroughCorners, DIAGONAL_GAP};
+///
+/// let _ = BresenhamSlipsThroughCorners::witness();
+/// // Bresenham sails past both walls
+/// assert_eq!(BresenhamSlipsThroughCorners::bresenham_stops_at(), (4, 4));
+/// // supercover stops at the corner, where the walls are
+/// assert_eq!(BresenhamSlipsThroughCorners::supercover_stops_at(), (2, 1));
+/// ```
+pub struct BresenhamSlipsThroughCorners;
+
+impl BresenhamSlipsThroughCorners {
+    /// The grid.
+    pub const fn grid() -> Grid<4, 4> {
+        Grid::<4, 4>::new(DIAGONAL_GAP)
+    }
+
+    /// The camera.
+    pub const fn camera() -> Camera {
+        Camera::new(1, 1, 1, 1)
+    }
+
+    /// Where Bresenham's march stops.
+    pub const fn bresenham_stops_at() -> (usize, usize) {
+        match look_bresenham::<4, 4>(&Self::grid(), Self::camera(), 8) {
+            Some(stop) => stop.cell,
+            None => (0, 0),
+        }
+    }
+
+    /// Where supercover's march stops.
+    pub const fn supercover_stops_at() -> (usize, usize) {
+        match look_supercover::<4, 4>(&Self::grid(), Self::camera(), 8) {
+            Some(stop) => stop.cell,
+            None => (0, 0),
+        }
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let (bx, by) = Self::bresenham_stops_at();
+        let (sx, sy) = Self::supercover_stops_at();
+        let past_the_walls = bx == 4 && by == 4;
+        assert!(
+            !wall_at(DIAGONAL_GAP, 4, 4, bx, by) || past_the_walls,
+            "Bresenham stopped on a real wall, so the gap was not exhibited"
+        );
+        assert!(
+            wall_at(DIAGONAL_GAP, 4, 4, sx, sy),
+            "supercover did not stop at a wall"
+        );
+        assert!(
+            bx != sx || by != sy,
+            "the two marches agreed, so there is nothing to compare"
+        );
+        assert!(
+            wall_at(DIAGONAL_GAP, 4, 4, 2, 1) && wall_at(DIAGONAL_GAP, 4, 4, 1, 2),
+            "the two walls are not where the story puts them"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "Bresenham steps through a corner between two walls; supercover closes the gap"
+    }
+}
+
+/// Is there a wall at `(x, y)` in a fixed grid?
+pub const fn wall_at(rows: [u64; 4], width: usize, height: usize, x: usize, y: usize) -> bool {
+    if x >= width || y >= height {
+        return true;
+    }
+    (rows[y] >> x) & 1 == 1
+}
+
+impl Copy for BresenhamSlipsThroughCorners {}
+impl Clone for BresenhamSlipsThroughCorners {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for BresenhamSlipsThroughCorners {}
+impl crate::claims::Claim for BresenhamSlipsThroughCorners {}

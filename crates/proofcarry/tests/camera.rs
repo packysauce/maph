@@ -1,6 +1,9 @@
 //! A camera in types: an exact ray, an exact distance, a wall that really is nearest.
 
-use proofcarry::camera::{CORRIDOR, Camera, Grid, NearestWallIsCertified, Sight};
+use proofcarry::camera::{
+    BresenhamSlipsThroughCorners, CORRIDOR, Camera, DIAGONAL_GAP, Grid, NearestWallIsCertified,
+    Sight, look_bresenham, look_supercover, wall_at,
+};
 
 const CERTIFIED: NearestWallIsCertified = NearestWallIsCertified::witness();
 
@@ -70,4 +73,45 @@ fn lattice_rays_are_a_sparse_fan() {
     // (5, 4) is open floor, so this direction has nothing to see inside the world
     let grid = Grid::<8, 8>::new(CORRIDOR);
     assert!(!grid.wall(5, 4));
+}
+
+#[test]
+fn the_brute_scan_examines_the_whole_world() {
+    // the scan is O(width x height) whatever the direction, and says so
+    assert_eq!(Sight::<8, 8>::cells_examined(), 64);
+    assert_eq!(Sight::<4, 4>::cells_examined(), 16);
+}
+
+#[test]
+fn bresenham_and_supercover_disagree_exactly_at_corners() {
+    let _ = BresenhamSlipsThroughCorners::witness();
+    // Bresenham sails through the diagonal gap and leaves the world
+    assert_eq!(BresenhamSlipsThroughCorners::bresenham_stops_at(), (4, 4));
+    // supercover stops at the wall beside the corner it crossed
+    assert_eq!(BresenhamSlipsThroughCorners::supercover_stops_at(), (2, 1));
+    // and the walls really are the diagonal pair
+    assert!(wall_at(DIAGONAL_GAP, 4, 4, 2, 1));
+    assert!(wall_at(DIAGONAL_GAP, 4, 4, 1, 2));
+}
+
+#[test]
+fn both_marches_agree_when_there_is_no_corner() {
+    // along a row there are no corners to cross, so the two algorithms must land in the same place
+    let grid = Grid::<8, 8>::new(CORRIDOR);
+    let camera = Camera::new(1, 1, 1, 0);
+    let line = look_bresenham(&grid, camera, 32).unwrap();
+    let cover = look_supercover(&grid, camera, 32).unwrap();
+    assert_eq!(line.cell, cover.cell);
+    assert_eq!(line.cell, (7, 1));
+    // and the step counts are the six columns it crossed
+    assert_eq!(line.steps, 6);
+    assert_eq!(cover.steps, 6);
+}
+
+#[test]
+fn the_march_is_shorter_than_the_scan() {
+    // the corridor is 8x8 = 64 cells; a march along a row costs 6 steps
+    let grid = Grid::<8, 8>::new(CORRIDOR);
+    let stop = look_supercover(&grid, Camera::new(1, 1, 1, 0), 32).unwrap();
+    assert!(stop.steps < Sight::<8, 8>::cells_examined());
 }
