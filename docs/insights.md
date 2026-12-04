@@ -850,3 +850,15 @@ them added a feature.
     `32^2 = 1024`; and I wrote the digits example most-significant-first against a function that is
     least-significant-first.
 
+59. **Binary is cheap because the two arguments of a monomial collapse into one position.** A term is
+    `coefficient * base^exponent` -- two numbers, plus a base the sum shares. Store it densely and the
+    exponent becomes the index and costs nothing, leaving the coefficient; store it sparsely and both
+    must be written, so the exponent must be *evaluated* by squaring at `bits(e) + popcount(e) - 2`
+    multiplications. In base two the coefficient is one bit and the exponent is where that bit sits, so
+    `0b1011` is `1 + 2 + 8` and membership is `(mask >> k) & 1`: a **coefficient read, costing no
+    multiplications at all**.
+
+    That is the whole reason the beano is cheap, stated in the language of the thing it is a special case
+    of. And it predicts where it stops being cheap: as soon as the coefficients need more than a bit, or
+    the exponents are large and sparse rather than positional.
+
