@@ -868,9 +868,11 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
         on_the_frontier, reachable_after,
     };
 
+    // the table is for reading, so prerequisites are names rather than numbers: a column of `16, 11, 36`
+    // forces a second lookup for every row, which is the whole cost the table exists to remove
     println!(
-        "{:<3} {:<24} {:<8} {:<10} {}",
-        "#", "tool", "have", "prereqs", "state"
+        "{:<3} {:<24} {:<8} {:<14} {}",
+        "#", "tool", "have", "state", "prereqs"
     );
     let mut whole = 0usize;
     let mut part = 0usize;
@@ -901,7 +903,13 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
         } else {
             tool.needs
                 .iter()
-                .map(|number| number.to_string())
+                .map(|number| {
+                    let prerequisite = TOOLS
+                        .iter()
+                        .find(|other| other.number == *number)
+                        .map_or("<missing>", |other| other.name);
+                    format!("{number} {prerequisite}")
+                })
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -912,8 +920,8 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
             Have::None => "-",
         };
         println!(
-            "{:<3} {:<24} {:<8} {:<10} {}",
-            tool.number, tool.name, have, needs, state
+            "{:<3} {:<24} {:<8} {:<14} {}",
+            tool.number, tool.name, have, state, needs
         );
     }
 
@@ -964,42 +972,60 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
     // has no goal of its own, so choosing one is the reader's first job, not ours.
     let goal = match goal {
         None => {
-            use proofcarry::toolbox::load_of;
-            println!("no goal given, so no flow: the graph has no goal of its own.\n");
-            println!(
-                "{:<3} {:<24} {:<22} {}",
-                "#", "if the goal is", "busiest buildable", "so the next move is"
-            );
-            let mut menu: Vec<(u64, usize, &str)> = TOOLS
+            // The advice is worth printing once per *destination*, not once per goal: when the frontier is
+            // empty every goal says "finish a half-built one", and a column repeating that 29 times is noise.
+            // So the map is inverted -- one row per busiest-buildable tool, with the goals that want it.
+            let goals: Vec<usize> = TOOLS
                 .iter()
                 .filter(|tool| !is_built(tool))
-                .map(|tool| {
-                    let heaviest = heaviest_startable(tool.number);
-                    let number = match heaviest {
-                        Some(number) => number,
-                        None => 0,
-                    };
-                    (load_of(tool.number, number), tool.number, tool.name)
-                })
+                .map(|tool| tool.number)
                 .collect();
-            menu.sort_by(|left, right| right.cmp(left));
-            for (dropped, number, name) in &menu {
-                let (heaviest, heaviest_name, advice) = match heaviest_startable(*number) {
-                    Some(found) => {
-                        let tool = &TOOLS[found - 1];
-                        let advice = if is_partial(tool) {
-                            "finish a half-built one"
-                        } else if tool.needs.is_empty() {
-                            "build a root"
-                        } else {
-                            "one edge below the goal"
-                        };
-                        (found, tool.name, advice)
-                    }
-                    None => (0, "nothing", "no path from what is buildable"),
+            let mut groups: Vec<(usize, String, Vec<usize>)> = Vec::new();
+            for number in &goals {
+                let heaviest = heaviest_startable(*number).unwrap_or(0);
+                let name = if heaviest == 0 {
+                    "nothing buildable".to_string()
+                } else {
+                    TOOLS[heaviest - 1].name.to_string()
                 };
-                let _ = dropped;
-                println!("{number:<3} {name:<24} {heaviest:>2} {heaviest_name:<19} {advice}");
+                match groups.iter_mut().find(|group| group.0 == heaviest) {
+                    Some(group) => group.2.push(*number),
+                    None => groups.push((heaviest, name, vec![*number])),
+                }
+            }
+            groups.sort_by(|left, right| right.2.len().cmp(&left.2.len()));
+            let advice = if groups
+                .iter()
+                .all(|group| group.0 != 0 && is_partial(&TOOLS[group.0 - 1]))
+            {
+                "finish a half-built one"
+            } else if groups.iter().any(|group| group.0 == 0) {
+                "some goals have no path from what is buildable"
+            } else {
+                "mixed: see the state column above"
+            };
+            println!(
+                "{}\n",
+                format!(
+                    "no goal given, so the graph has no goal of its own. For every unbuilt goal the next move is the same shape: {advice}."
+                ),
+            );
+            println!(
+                "{:<24} {:<6} {}",
+                "busiest buildable", "goals", "which goals want it"
+            );
+            for (heaviest, name, goals) in &groups {
+                let label = if *heaviest == 0 {
+                    name.clone()
+                } else {
+                    format!("{heaviest} {name}")
+                };
+                let listed = goals
+                    .iter()
+                    .map(|number| number.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                println!("{label:<24} {:<6} {listed}", goals.len());
             }
             println!("\npass a number to see that goal's flow: carry toolbox 14");
             return Ok(());
