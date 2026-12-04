@@ -131,6 +131,8 @@ pub mod argument;
 #[cfg(feature = "std")]
 pub mod breakit;
 #[cfg(feature = "std")]
+pub mod demo;
+#[cfg(feature = "std")]
 pub mod derive;
 #[cfg(feature = "std")]
 pub mod export;

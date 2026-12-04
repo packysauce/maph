@@ -233,6 +233,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the subtype enum also stops at acceleration" | `physics::TheSubtypeEnumAlsoStopsAtAcceleration` | the compiler, the ten live members |
 | "the four curves are channels, not rungs" | `preview::TheFourCurvesAreChannelsNotRungs` | the compiler, four channels against a ladder |
 | "a constant is not a curve" | `preview::TheConstantIsTheOneThingACurveCannotShow` | the compiler, nine integration steps |
+| "the slider is a stairstep" | `demo::TheSliderIsAStairstep` | the compiler, four families across the travel |
+| "the slider breaks the guess and not the theorem" | `demo::TheSliderBreaksTheGuessAndNotTheTheorem` | the compiler, four families, thirteen positions |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

@@ -1745,3 +1745,24 @@ them added a feature.
      sentence**. Two files, two `rustc` calls, one of which is supposed to fail. The probe costs less than being
      confidently wrong in prose, and it is the same trade this crate makes everywhere else: a claim is cheap
      because checking it is cheaper than finding it.
+
+116. **A slider that cannot go bad is showing you a proof, not a demo.** The animation makes a bound *felt* --
+drag past it and "shit goes bonkers" -- but which of two things it is doing changes everything. If the slider
+can break it, you are testing a **guess**, and one broken position kills the guess outright. If it cannot, you
+are showing a **theorem**, and the animation is decoration: pretty, convincing, and establishing nothing.
+
+`demo` holds both: `count(t) * t^2 <= moment` survives every position of the slider for every family, and
+`count(t) * t^3 <= moment` breaks at an exact threshold for a concentrated family and never breaks for a flat
+one. So the contrast is in the table, not in the narration. The point that a picture can establish and a proof
+cannot is the falsifying half: **a single counterexample kills a claim, and no number of frames ever establishes
+one.**
+
+My first attempt at the breaking guess was a halved constant, and it broke for *every* family -- including one
+that should have survived -- so there was no contrast at all. The claim failed on that, which is the check doing
+its job: a demo whose boundary is everywhere has no edge to show.
+
+117. **Inserting a module next to a gated one steals its gate.** `pub mod demo;` inserted between
+`#[cfg(feature = "std")]` and `pub mod derive;` gave `demo` the attribute and left `derive` ungated, so
+`core only` broke. This is the *second* time this exact hazard has bitten this crate, which means the habit is not
+"be careful" but "**anchor the insertion on the item together with its attribute**" -- never on a bare module name
+that happens to follow one.
