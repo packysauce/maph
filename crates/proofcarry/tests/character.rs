@@ -234,3 +234,31 @@ fn roots_of_unity_multiply_and_climb_to_one() {
     assert!(RootOfUnity::<4, 0>::new().is_real());
     assert!(!RootOfUnity::<4, 1>::new().is_real());
 }
+
+#[test]
+fn a_rational_turn_closes_and_negative_exponents_are_reciprocals() {
+    use proofcarry::signed::reciprocal;
+    use proofcarry::symbol::{ExpTurn, Exponential};
+
+    // every rational turn closes: N turns of K/N make whole turns
+    for n in 1..25usize {
+        for k in 0..n {
+            let (num, den) = Exponential::at_turn(k, n);
+            // k/n reduced, and N of them make zero turns
+            // n copies of the angle num/den of a turn must be a whole number of turns
+            assert_eq!(
+                (n * num) % den,
+                0,
+                "turn {k}/{n} did not close"
+            );
+        }
+    }
+    let _ = ExpTurn::<7, 5>::witness();
+    let _ = ExpTurn::<1, 0>::witness();
+    let _ = ExpTurn::<4, 2>::witness();
+
+    // p^-s is 1/p^s, and a reciprocal keeps the direction
+    assert_eq!(reciprocal((true, 2, 3)), (true, 3, 2));
+    assert_eq!(reciprocal((false, 4, 1)), (false, 1, 4));
+    assert_eq!(reciprocal((true, 1, 1)), (true, 1, 1)); // -1 is its own reciprocal
+}

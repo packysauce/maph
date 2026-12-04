@@ -30,6 +30,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a root and a sign are the same number" | `SameValue<0>`, `SameValue<2>` | the compiler, by reflection |
 | "angles add where the values multiply" | `MultiplicativeOnCircle<a, b>` | the compiler, modulo a turn |
 | "zero is not a point on the circle" | `turn(2) == (0, 0)` — no angle, not the point 1 | the compiler |
+| "p^-s is one over p^s" | `signed::reciprocal` — direction kept | the compiler, by `gcd` |
+| "exp of K/N turns is the K-th N-th root" | `Exponential::at_turn`, `ExpTurn<N, K>` | the compiler, by `power` |
 | "L(s, chi) is a product over primes" | `LSeries::RULES` | Dirichlet, cited |
 | "one full period cancels" | `period_sum` — orthogonality, counted | the compiler, by `gcd`-reduced addition |
 | "these pairs shrink towards zero" | `ShrinkingPair<k>` — `1/(2k+1) - 1/(2k+3)` | the compiler, cross-multiplied |

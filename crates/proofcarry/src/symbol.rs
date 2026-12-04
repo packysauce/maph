@@ -386,3 +386,122 @@ impl LSeries {
         },
     ];
 }
+
+/// The exponential, as a symbol: `exp(a) = e^a`.
+///
+/// Nothing in the crate has needed `e` before, because every use of `pi` so far has
+/// been an **angle** and angles are integers over a whole turn. Exponents break
+/// that: `p^s` is `exp(s log p)`, and `s` is generally complex.
+///
+/// # Why a symbol and not a number
+///
+/// There is no decimal for `e^a` and the tower has no real numbers at all. What the
+/// tower *can* hold is the **rule structure**: the exponential is the one map that
+/// turns addition into multiplication, so it needs exactly three rules and every one
+/// of them is algebraic.
+///
+/// # The bridge that makes this cheap
+///
+/// ```text
+/// exp(2 pi i K / N)  =  the K-th N-th root of unity
+/// ```
+///
+/// That single rule ties the whole of [`RootOfUnity`] into exponentials. It is why
+/// `p^{it}` is a **point on the circle** at angle `t log p` and not an alien object:
+/// the circle half of every complex exponent is already checked arithmetic. What is
+/// left over — the magnitude `p^sigma` — is real and belongs to
+/// [`crate::interval::Bracket`], not here.
+pub struct Exponential;
+
+impl Exponential {
+    /// The name, for printing.
+    pub const NAME: &'static str = "exp";
+
+    /// What the symbol is allowed to do, and who says so.
+    pub const RULES: [Rule; 3] = [
+        Rule {
+            says: "exp(a + b) = exp(a) exp(b)",
+            status: "the defining property of the exponential",
+        },
+        Rule {
+            says: "exp(0) = 1",
+            status: "the previous rule with b = -a, since 1 is the only such value",
+        },
+        Rule {
+            says: "exp(2 pi i K/N) is the K-th N-th root of unity",
+            status: "Euler's formula, at a rational fraction of a full turn",
+        },
+    ];
+
+    /// The point a rational fraction of a turn reaches, as `(numerator, denominator)`.
+    ///
+    /// ```
+    /// use proofcarry::symbol::Exponential;
+    ///
+    /// // a quarter of a turn is the fourth root of unity
+    /// assert_eq!(Exponential::at_turn(1, 4), (1, 4));
+    /// // no turn at all is the point one
+    /// assert_eq!(Exponential::at_turn(0, 1), (0, 1));
+    /// ```
+    pub const fn at_turn(turns: usize, per_turn: usize) -> (usize, usize) {
+        assert!(per_turn >= 1, "a turn needs at least one division");
+        let numerator = turns % per_turn;
+        let divisor = crate::ratio::gcd(numerator, per_turn);
+        if divisor == 0 {
+            (0, 1)
+        } else {
+            (numerator / divisor, per_turn / divisor)
+        }
+    }
+}
+
+/// The claim that a rational turn **closes**: repeated `N` times it returns to one.
+///
+/// This is the one thing about `exp` at a rational turn that the tower can check on
+/// its own, and it is not a formality: it says the point reached is a root of unity,
+/// so its powers cycle, so `p^{it}`'s values lie on the circle instead of spiralling.
+/// It is checked in integers by [`RootOfUnity::power`].
+///
+/// ```
+/// use proofcarry::symbol::ExpTurn;
+///
+/// // five sevenths of a turn, seven times, is one
+/// let closes = ExpTurn::<7, 5>::witness();
+/// # let _ = closes;
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::symbol::ExpTurn;
+/// // there is no turn divided into zero parts
+/// const NONE: ExpTurn<0, 0> = ExpTurn::<0, 0>::witness();
+/// ```
+pub struct ExpTurn<const N: usize, const K: usize>;
+
+impl<const N: usize, const K: usize> ExpTurn<N, K> {
+    /// Hand over the fraction of a turn, or refuse.
+    pub const fn witness() -> Self {
+        assert!(N >= 1, "a turn needs at least one division");
+        let root = RootOfUnity::<N, K>::new();
+        let closed = root.power(N);
+        assert!(
+            closed.0 == 0 && closed.1 == 1,
+            "the turn did not close: this point is not a root of unity"
+        );
+        Self
+    }
+
+    /// The point, as a root of unity.
+    pub const fn root() -> RootOfUnity<N, K> {
+        RootOfUnity::<N, K>::new()
+    }
+}
+
+impl<const N: usize, const K: usize> Copy for ExpTurn<N, K> {}
+impl<const N: usize, const K: usize> Clone for ExpTurn<N, K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const N: usize, const K: usize> crate::claims::sealed::Sealed for ExpTurn<N, K> {}
+impl<const N: usize, const K: usize> crate::claims::Claim for ExpTurn<N, K> {}

@@ -132,3 +132,19 @@ pub const fn canonical(negative: bool, numerator: usize, denominator: usize) -> 
         (negative, numerator / divisor, denominator / divisor)
     }
 }
+
+/// Turn a directed fraction upside down.
+///
+/// The reason exponents need a sign: `p^-s` is `1/p^s`, so a negative exponent is a
+/// reciprocal, and a reciprocal of a directed number points the same way.
+///
+/// ```
+/// use proofcarry::signed::reciprocal;
+///
+/// assert_eq!(reciprocal((true, 2, 3)), (true, 3, 2));
+/// assert_eq!(reciprocal((false, 4, 1)), (false, 1, 4));
+/// ```
+pub const fn reciprocal(a: (bool, usize, usize)) -> (bool, usize, usize) {
+    assert!(a.1 != 0, "zero has no reciprocal");
+    canonical(a.0, a.2, a.1)
+}
