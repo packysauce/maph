@@ -60,6 +60,16 @@ use proofcarry::binary::{AtMost, BitLength, Shape, Times};
 use proofcarry::ledger::{Graph, Kind, NodeId};
 use proofcarry::typed::{ProofView, Tree};
 
+/// Where the margin meets the bound.
+///
+/// The error term's *shape* is decided by how far the zeros sit from the pole:
+/// a margin `m` leaves each term decaying like `x^(1 - m)`. A margin of one half
+/// is the square-root case, which is the shape this argument already compares
+/// against by squaring — see `proofcarry::ratio::RootBound`, where the margin is
+/// checked to be one half and nothing is ever evaluated.
+pub const MARGIN_TO_BOUND: &str =
+    "margin 1/2 -> exponent 1/2 -> compare squares, no roots needed";
+
 /// The citation this argument stands on.
 pub const SOURCE: &str = "Alpoge & Claude (2026)";
 

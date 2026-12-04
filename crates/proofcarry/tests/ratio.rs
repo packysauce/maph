@@ -40,3 +40,20 @@ fn a_ratio_knows_whether_it_is_reduced() {
     assert!(Ratio::<1, 2>::new().is_reduced());
     assert!(Ratio::<3, 7>::new().is_reduced());
 }
+
+#[test]
+fn the_margin_decides_the_exponent() {
+    use proofcarry::ratio::RootBound;
+
+    let half = RootBound::<1, 2>::witness();
+    assert_eq!(half.exponent(), (1, 2), "margin 1/2 leaves x^(1/2)");
+
+    // the same margin written unlreduced is still a half
+    let same = RootBound::<2, 4>::witness();
+    assert_eq!(same.exponent(), (2, 4));
+
+    // and a different margin is a different exponent: 1/4 leaves 3/4, refused
+    // above by the compile_fail case, because a quarter is not a square root
+    fn is_a_claim<C: Claim>() {}
+    is_a_claim::<RootBound<1, 2>>();
+}

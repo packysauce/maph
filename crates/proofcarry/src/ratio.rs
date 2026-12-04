@@ -187,3 +187,59 @@ pub type IsHalf<const N: usize, const D: usize> = SameRatio<N, D, 1, 2>;
 pub const fn trivially() -> True {
     True
 }
+
+/// The claim that a margin leaves a square-root exponent.
+///
+/// If every zero keeps margin `m` from the pole, its term in the explicit
+/// formula decays like `x^(1 - m)`. The exponent is therefore `1 - m`, and the
+/// error bound's *shape* is decided by the margin alone — no values, no logs.
+///
+/// A margin of one half is the square-root case, which is the shape the
+/// generalized Riemann hypothesis predicts. Squaring both sides removes the root
+/// and leaves only multiplication, which is how the tower compares against it.
+///
+/// ```
+/// use proofcarry::ratio::RootBound;
+///
+/// // margin 1/2 leaves exponent 1/2: the square root
+/// let half = RootBound::<1, 2>::witness();
+/// // the same margin written differently is still one half
+/// let same = RootBound::<2, 4>::witness();
+/// # let _ = (half, same);
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::ratio::RootBound;
+/// // margin 1/4 leaves exponent 3/4, which is not a square root
+/// const NOT_A_ROOT: RootBound<1, 4> = RootBound::<1, 4>::witness();
+/// ```
+pub struct RootBound<const MN: usize, const MD: usize>;
+
+impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
+    /// Hand over the margin, or refuse.
+    pub const fn witness() -> Self {
+        assert!(MD != 0, "a margin needs a denominator");
+        assert!(MN <= MD, "a margin cannot exceed one");
+        // exponent = (MD - MN)/MD, and it is one half exactly when 2*(MD-MN) = MD
+        assert!(
+            (MD - MN) * 2 == MD,
+            "only a margin of one half leaves a square-root exponent"
+        );
+        Self
+    }
+
+    /// The exponent the margin leaves, as a fraction.
+    pub const fn exponent(&self) -> (usize, usize) {
+        (MD - MN, MD)
+    }
+}
+
+impl<const MN: usize, const MD: usize> Copy for RootBound<MN, MD> {}
+impl<const MN: usize, const MD: usize> Clone for RootBound<MN, MD> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const MN: usize, const MD: usize> sealed::Sealed for RootBound<MN, MD> {}
+impl<const MN: usize, const MD: usize> Claim for RootBound<MN, MD> {}
