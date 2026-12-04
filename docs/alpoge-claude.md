@@ -133,3 +133,21 @@ measured in **gigabytes**, not in lines. Compressing the source removes notation
 tactic scripts; it does not compress the proof. The finite, checkable artefacts stay what they were:
 five statements of a few lines each, and three axioms.
 
+### 📉 and why the compression rate is not a rate you may extrapolate
+
+A 150-fold cut in a week invites the joke that we will have read it a century ago by next month. The
+joke is exact arithmetic: **a compression has a floor**, and extrapolating a rate through its floor is
+nonsense.
+
+```text
+  start      17,374,215 lines
+  floor          76,000        where the compact edition stopped
+  rate           halving       and it took about eight halvings to get there
+```
+
+[`rate::CompressionFloor`](../crates/proofcarry/src/rate.rs) holds the arithmetic: repeated halving
+stops at the floor and stays, so "one more halving" past the floor is not a smaller proof, it is a
+contradiction. What actually got smaller was the **source**; what stayed put was the thing you read to
+understand the argument -- five statements of a few lines each, and the 45-page outline written by a
+person.
+

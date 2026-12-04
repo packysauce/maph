@@ -265,6 +265,90 @@ impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
     }
 }
 
+/// The claim that **a compression has a floor**, so extrapolating its rate runs through the floor
+/// and out the other side.
+///
+/// Halving a count is a fine rate until it meets the part that cannot go away. Squeeze forty
+/// thousand lines by a factor of two a week and the arithmetic will happily tell you the count is
+/// one line next month; keep going and it says the count is a fraction of a line, and then that you
+/// owed lines last Tuesday. Nothing about the rate changed -- the floor did the work.
+///
+/// ```text
+///   start      40,000 lines
+///   floor          20 lines      the statements, and the axioms they rest on
+///   halving         12 steps     and then it stops
+/// ```
+///
+/// ```
+/// use proofcarry::rate::CompressionFloor;
+///
+/// // forty thousand, halved, stops at twenty after twelve steps
+/// let _ = CompressionFloor::<40_000, 20>::witness();
+/// assert_eq!(CompressionFloor::<40_000, 20>::after(0), 40_000);
+/// assert_eq!(CompressionFloor::<40_000, 20>::after(12), 20);
+/// // and the same stepping again does not go below it
+/// assert_eq!(CompressionFloor::<40_000, 20>::after(400), 20);
+/// ```
+pub struct CompressionFloor<const START: usize, const FLOOR: usize>;
+
+impl<const START: usize, const FLOOR: usize> CompressionFloor<START, FLOOR> {
+    /// The count after `steps` halvings, stopping at the floor.
+    pub const fn after(steps: usize) -> usize {
+        assert!(
+            FLOOR >= 1,
+            "a floor of zero would be a compressive infinity"
+        );
+        assert!(START >= FLOOR, "the start is already below the floor");
+        let mut value = START;
+        let mut step = 0usize;
+        while step < steps {
+            if value <= FLOOR {
+                return FLOOR;
+            }
+            value /= 2;
+            step += 1;
+        }
+        if value < FLOOR { FLOOR } else { value }
+    }
+
+    /// The first step at which the count has reached the floor.
+    pub const fn steps_to_the_floor() -> usize {
+        let mut value = START;
+        let mut steps = 0usize;
+        while value > FLOOR && steps < 1024 {
+            value /= 2;
+            steps += 1;
+        }
+        steps
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(FLOOR >= 1 && START >= FLOOR, "not a well-formed floor");
+        assert_eq_free(Self::after(0), START);
+        assert_eq_free(Self::after(Self::steps_to_the_floor()), FLOOR);
+        // and it stays there, however many more steps anybody claims
+        assert_eq_free(Self::after(Self::steps_to_the_floor() * 100), FLOOR);
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a compression rate stops at its floor, so extrapolating through the floor is nonsense"
+    }
+}
+
+/// `assert_eq!` for constants, without the formatting machinery.
+pub const fn assert_eq_free(left: usize, right: usize) {
+    assert!(left == right, "the two values differ");
+}
+
+impl<const START: usize, const FLOOR: usize> Copy for CompressionFloor<START, FLOOR> {}
+impl<const START: usize, const FLOOR: usize> Clone for CompressionFloor<START, FLOOR> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl<const BUDGET: usize> Copy for QuadraticCostMeetsBudget<BUDGET> {}
 impl<const BUDGET: usize> Clone for QuadraticCostMeetsBudget<BUDGET> {
     fn clone(&self) -> Self {
@@ -290,6 +374,14 @@ impl<const ADDITIVE: usize> Clone for ShrinkingBeatsAdding<ADDITIVE> {
     }
 }
 
+impl<const START: usize, const FLOOR: usize> crate::claims::sealed::Sealed
+    for CompressionFloor<START, FLOOR>
+{
+}
+impl<const START: usize, const FLOOR: usize> crate::claims::Claim
+    for CompressionFloor<START, FLOOR>
+{
+}
 impl<const BUDGET: usize> crate::claims::sealed::Sealed for QuadraticCostMeetsBudget<BUDGET> {}
 impl<const BUDGET: usize> crate::claims::Claim for QuadraticCostMeetsBudget<BUDGET> {}
 impl<const PER_STEP: usize> crate::claims::sealed::Sealed for AdditiveRate<PER_STEP> {}

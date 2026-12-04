@@ -1,11 +1,13 @@
 //! Additive and multiplicative rate bounds, and which one wins.
 
 use proofcarry::rate::{
-    AdditiveRate, MultiplicativeRate, QuadraticCostMeetsBudget, ShrinkingBeatsAdding,
+    AdditiveRate, CompressionFloor, MultiplicativeRate, QuadraticCostMeetsBudget,
+    ShrinkingBeatsAdding,
 };
 
 const HALVING_WINS: ShrinkingBeatsAdding<1> = ShrinkingBeatsAdding::<1>::witness();
 const TRADE: QuadraticCostMeetsBudget<100> = QuadraticCostMeetsBudget::<100>::witness();
+const FLOOR: CompressionFloor<40_000, 20> = CompressionFloor::<40_000, 20>::witness();
 
 #[test]
 fn an_additive_rate_costs_a_step_per_unit() {
@@ -30,7 +32,7 @@ fn a_multiplicative_rate_costs_a_step_per_bit() {
 
 #[test]
 fn the_shrink_wins_inside_a_logarithm() {
-    let _ = (HALVING_WINS, TRADE);
+    let _ = (HALVING_WINS, TRADE, FLOOR);
     // from a thousand, with additive constant one, eight steps is enough
     assert_eq!(ShrinkingBeatsAdding::<1>::first_winning_step(), 8);
     assert!(ShrinkingBeatsAdding::<1>::wins_there());
@@ -70,4 +72,26 @@ fn a_quadratic_cost_against_a_linear_budget_leaves_a_square_root() {
         };
         assert!(steps * steps <= budget);
     }
+}
+
+#[test]
+fn a_compression_stops_at_its_floor() {
+    assert!(CompressionFloor::<40_000, 20>::says().contains("floor"));
+    assert_eq!(CompressionFloor::<40_000, 20>::after(0), 40_000);
+    let steps = CompressionFloor::<40_000, 20>::steps_to_the_floor();
+    assert_eq!(CompressionFloor::<40_000, 20>::after(steps), 20);
+    // and no number of further steps goes below it, which is the joke's arithmetic
+    for more in [1usize, 10, 100, 4_000] {
+        assert_eq!(
+            CompressionFloor::<40_000, 20>::after(steps + more),
+            20,
+            "after {} more steps",
+            steps + more
+        );
+    }
+    // the original figure: 17.4 million down to 76 thousand is a factor of about 229, not a lifetime
+    assert_eq!(
+        CompressionFloor::<17_374_215, 76_000>::steps_to_the_floor() <= 8,
+        true
+    );
 }
