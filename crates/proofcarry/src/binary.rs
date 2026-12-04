@@ -613,14 +613,18 @@ impl<K, P> Clone for HasProperty<K, P> {
 impl<K: Even> HasProperty<K, Evenness> {
     /// The proof that `K` is even: its shape is a doubling.
     pub const fn even() -> Self {
-        Self { _marker: core::marker::PhantomData }
+        Self {
+            _marker: core::marker::PhantomData,
+        }
     }
 }
 
 impl<K: Odd> HasProperty<K, Oddness> {
     /// The proof that `K` is odd: its shape ends in a one.
     pub const fn odd() -> Self {
-        Self { _marker: core::marker::PhantomData }
+        Self {
+            _marker: core::marker::PhantomData,
+        }
     }
 }
 

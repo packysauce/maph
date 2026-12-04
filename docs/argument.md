@@ -10,7 +10,10 @@ ends in one of three leaves:
 - 🧱 **Checked** — the tower can prove it. `bits(q)² ≤ q²` is a real leaf of this
   kind: `AtMost` resolves or the build fails.
 - 📚 **Cited** — someone else proved it. The leaf names the source and the branch
-  stops: "Alpoge & Claude (2026)", "the functional equation is classical".
+  stops: "Alpoge & Claude (2026)", "the functional equation is classical". A
+  citation should say what it is *worth* as well as who said it: the Alpoge–Claude
+  result arrives as a Lean development of 175,187 modules whose five theorems
+  rest on Lean's three standard axioms and were replayed through two kernels.
 - 🕳️ **Blank** — neither yet. A type with a status and a note saying exactly what
   has to exist: `psi(x), the sum over primes, and the sum over zeros`.
 

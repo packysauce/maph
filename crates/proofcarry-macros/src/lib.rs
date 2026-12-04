@@ -148,14 +148,24 @@ pub fn claim(_attributes: TokenStream, item: TokenStream) -> TokenStream {
 
     let name = &clean.sig.ident;
     let holder = syn::Ident::new(&name.to_string().to_uppercase(), name.span());
-    let inputs: Vec<syn::Pat> = clean.sig.inputs.iter().filter_map(|arg| match arg {
-        syn::FnArg::Typed(typed) => Some((*typed.pat).clone()),
-        _ => None,
-    }).collect();
-    let types: Vec<_> = clean.sig.inputs.iter().filter_map(|arg| match arg {
-        syn::FnArg::Typed(typed) => Some((*typed.ty).clone()),
-        _ => None,
-    }).collect();
+    let inputs: Vec<syn::Pat> = clean
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => Some((*typed.pat).clone()),
+            _ => None,
+        })
+        .collect();
+    let types: Vec<_> = clean
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => Some((*typed.ty).clone()),
+            _ => None,
+        })
+        .collect();
 
     // one extraction expression per argument, so the count comes from the
     // signature instead of arithmetic in macro land

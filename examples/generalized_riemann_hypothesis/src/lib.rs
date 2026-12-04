@@ -3,8 +3,16 @@
 //! **Statement.** Every nontrivial zero of every Dirichlet L-function has real
 //! part one half.
 //!
-//! **Source.** Reported proved by Alpoge and Claude (2026). This crate cites
-//! that source and proves nothing itself.
+//! **Source.** Proved by Alpoge and Claude (2026), announced 20 November and
+//! released as a Lean development: 175,187 modules, about 17 million lines,
+//! five theorems depending on Lean's three standard axioms. Rubinstein's
+//! record of the check reports every module compiling, a kernel replay
+//! accepting all 175,187, and the `nanoda` kernel verifying the 1,484,729
+//! declarations the theorems depend on, with no typechecker errors.
+//!
+//! That matters to this crate in one way: the root of the argument is a
+//! **citation to a machine-checked proof**, not to a claim in a paper. We prove
+//! nothing here; we say what the proof stands on.
 //!
 //! **The picture.** The familiar image is a domain coloring of zeta: the
 //! argument of the function mapped to hue, zeros where every hue meets, all on
@@ -54,6 +62,10 @@ use proofcarry::typed::{ProofView, Tree};
 
 /// The citation this argument stands on.
 pub const SOURCE: &str = "Alpoge & Claude (2026)";
+
+/// What the citation is worth: the verification, not the assertion.
+pub const SOURCE_CHECK: &str =
+    "Lean: 175,187 modules, five theorems, three standard axioms, nanoda-verified";
 
 /// The blanks on the consequence side, top down.
 pub const BLANKS: [&str; 2] = [

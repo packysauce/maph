@@ -65,11 +65,18 @@ fn the_attribute_form_says_the_same_thing() {
             .collect(),
         survivors: verdict.survivors.iter().map(|s| s.to_string()).collect(),
     };
-    println!("{}{}", proofcarry::fuzz::MARKER, serde_json::to_string(&run).unwrap());
+    println!(
+        "{}{}",
+        proofcarry::fuzz::MARKER,
+        serde_json::to_string(&run).unwrap()
+    );
     assert!(verdict.held());
     assert_eq!(verdict.killed(), (1, 1), "the fault dies at n = 3");
     assert!(verdict.survivors.is_empty());
     assert_eq!(HAS_PRIME_BETWEEN::VARIANTS[0].0, "sound");
-    assert_eq!(HAS_PRIME_BETWEEN::VARIANTS[1].0, "narrows the window to n+2");
+    assert_eq!(
+        HAS_PRIME_BETWEEN::VARIANTS[1].0,
+        "narrows the window to n+2"
+    );
     assert_eq!(HAS_PRIME_BETWEEN::SOUND.siblings().len(), 1);
 }

@@ -55,12 +55,16 @@ fn shaped() -> Vec<Case> {
 
 fn swept(count: usize) -> Vec<Case> {
     let mut seed = Seed::new(0xbeef);
-    (0..count).map(|_| Case::new([2 + seed.below(398) as usize])).collect()
+    (0..count)
+        .map(|_| Case::new([2 + seed.below(398) as usize]))
+        .collect()
 }
 
 fn swept_large(count: usize) -> Vec<Case> {
     let mut seed = Seed::new(0x1dea);
-    (0..count).map(|_| Case::new([1000 + seed.below(400) as usize])).collect()
+    (0..count)
+        .map(|_| Case::new([1000 + seed.below(400) as usize]))
+        .collect()
 }
 
 #[test]

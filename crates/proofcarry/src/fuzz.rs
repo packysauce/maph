@@ -41,7 +41,10 @@ impl ClaimRun {
 
     /// The line a test prints for this run.
     pub fn to_line(&self) -> String {
-        format!("{MARKER}{}", serde_json::to_string(self).expect("serialisable"))
+        format!(
+            "{MARKER}{}",
+            serde_json::to_string(self).expect("serialisable")
+        )
     }
 }
 
@@ -65,7 +68,8 @@ impl Report {
         if !path.is_file() {
             return Ok(None);
         }
-        let text = fs::read_to_string(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+        let text =
+            fs::read_to_string(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
         let report: Self = serde_json::from_str(&text)
             .map_err(|e| format!("{} is not a fuzz report: {e}", path.display()))?;
         if report.format != FORMAT {
@@ -81,7 +85,8 @@ impl Report {
     /// Write the report back, atomically.
     pub fn save(&self, path: &Path) -> Result<(), String> {
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("creating {}: {e}", parent.display()))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("creating {}: {e}", parent.display()))?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         let temp = PathBuf::from(format!("{}.tmp", path.display()));
@@ -130,7 +135,10 @@ pub fn collect() -> Result<Report, String> {
         .output()
         .map_err(|e| format!("running cargo test: {e}"))?;
     let text = String::from_utf8_lossy(&output.stdout);
-    let mut report = Report { format: FORMAT, claims: BTreeMap::new() };
+    let mut report = Report {
+        format: FORMAT,
+        claims: BTreeMap::new(),
+    };
     for line in text.lines() {
         if let Some(run) = ClaimRun::from_line(line) {
             report.claims.insert(run.claim.clone(), run);
@@ -154,7 +162,10 @@ mod tests {
         ClaimRun {
             claim: claim.into(),
             checked: 10,
-            killed: killed.iter().map(|k| (k.to_string(), "n = 1".to_string())).collect(),
+            killed: killed
+                .iter()
+                .map(|k| (k.to_string(), "n = 1".to_string()))
+                .collect(),
             survivors: survivors.iter().map(|s| s.to_string()).collect(),
         }
     }
@@ -174,7 +185,10 @@ mod tests {
         assert!(ClaimRun::from_line("not a marker line").is_none());
 
         // interleaved output: another test's text in front of the marker
-        let noisy = format!("test something ... ok @@FUZZ@@{}", &original.to_line()[MARKER.len()..]);
+        let noisy = format!(
+            "test something ... ok @@FUZZ@@{}",
+            &original.to_line()[MARKER.len()..]
+        );
         assert_eq!(ClaimRun::from_line(&noisy), Some(original));
     }
 
@@ -184,14 +198,20 @@ mod tests {
         let after = report(vec![run("Thing", &[], &["off by one"])]);
         let found = after.regressions(&before);
         assert_eq!(found.len(), 1);
-        assert!(found[0].contains("used to die and now survives"), "{found:?}");
+        assert!(
+            found[0].contains("used to die and now survives"),
+            "{found:?}"
+        );
     }
 
     #[test]
     fn a_claim_that_disappears_is_a_regression_too() {
         let before = report(vec![run("Thing", &["x"], &[])]);
         let after = report(vec![]);
-        assert_eq!(after.regressions(&before), vec!["Thing: gone from this run"]);
+        assert_eq!(
+            after.regressions(&before),
+            vec!["Thing: gone from this run"]
+        );
     }
 
     #[test]
