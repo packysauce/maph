@@ -192,3 +192,6 @@ extern crate self as proofcarry;
 
 /// Where `carry report` writes the generated page, relative to the repository root.
 pub const REPORT_PATH_IN_DOCS: &str = "docs/report.html";
+
+/// Where `carry codegen` writes the toolbox picture, relative to the repository root.
+pub const TOOLBOX_MAP_IN_DOCS: &str = "docs/toolbox-graph.mmd";
