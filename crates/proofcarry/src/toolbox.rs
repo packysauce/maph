@@ -704,7 +704,10 @@ impl TheFrontierIsWhatHasNothingMissing {
             );
             index += 1;
         }
-        // no tool needs itself, and no tool needs something numbered after it: the graph points one way
+        // No tool needs itself. It does **not** say a need is numbered before the tool: that was true when numbers
+        // were line order and stopped being true when they became sorted-name positions, which is the assumption that
+        // cost seven of thirty-seven tubes. The one-way property is enforced by `load_for`'s fixpoint now, and the
+        // names cannot dangle because `number_named` is a `const fn` that panics on a name it cannot find.
         let mut index = 0usize;
         while index < TOOLS.len() {
             let tool = &TOOLS[index];
