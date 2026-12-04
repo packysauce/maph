@@ -72,3 +72,84 @@ fn no_type_refers_to_itself_yet() {
         );
     }
 }
+
+/// The field edges and the type set are two spellings of one relation, so they must not drift apart.
+///
+/// `refs` is what the graph speaks in and `fields` is where the answer's address comes from. Both are written by
+/// the same derive invocation, which means a disagreement between them is not a fact about the crate -- it is the
+/// derive emitting two different stories. This is the check that the two halves are one.
+#[test]
+fn the_field_edges_are_the_same_relation_as_the_refs() {
+    for spec in types() {
+        let mut from_fields: Vec<&str> = spec.fields.iter().map(|(_, ty)| *ty).collect();
+        from_fields.sort_unstable();
+        from_fields.dedup();
+        assert_eq!(
+            spec.refs,
+            from_fields.as_slice(),
+            "{} says one thing in `refs` and another in `fields`",
+            spec.name
+        );
+        for (path, ty) in spec.fields {
+            assert!(!path.is_empty(), "{} has an edge with no path", spec.name);
+            assert!(!ty.is_empty(), "{} has an edge with no type", spec.name);
+        }
+    }
+}
+
+/// The reverse question answers with an address: a container and the field path it spells.
+///
+/// Checked against an independent scan of the same table rather than against one remembered example, because the
+/// only failure worth catching here is the walk disagreeing with the fields it is supposed to invert.
+#[test]
+fn the_reverse_walk_inverts_the_field_edges() {
+    use proofcarry::registry::{contained_by, reaches};
+
+    let registered: Vec<&str> = types().map(|spec| spec.name).collect();
+    for name in &registered {
+        let mut expected: Vec<&str> = types()
+            .filter(|spec| spec.fields.iter().any(|(_, ty)| ty == name))
+            .map(|spec| spec.name)
+            .collect();
+        expected.sort_unstable();
+
+        let mut got: Vec<&str> = contained_by(name).iter().map(|spec| spec.name).collect();
+        got.sort_unstable();
+        assert_eq!(
+            got, expected,
+            "the reverse walk disagrees with the fields for `{name}`"
+        );
+
+        // transitive containment contains the direct answer, and every name it adds is registered
+        let above = reaches(name);
+        for holder in &got {
+            assert!(
+                above.contains(holder),
+                "`{holder}` holds `{name}` but `reaches` did not find it"
+            );
+        }
+        for holder in &above {
+            assert!(
+                registered.contains(holder),
+                "`reaches({name})` named `{holder}`, which is not registered"
+            );
+        }
+    }
+}
+
+/// A path is what makes the answer usable, so the edges have to carry one: `im`, not just `Complex`.
+#[test]
+fn every_edge_carries_the_path_it_is_spelled_with() {
+    let mut paths = 0usize;
+    for spec in types() {
+        for (path, ty) in spec.fields {
+            assert!(!path.is_empty(), "{} has an edge with no path", spec.name);
+            assert!(!ty.is_empty(), "{} has an edge with no type", spec.name);
+            paths += 1;
+        }
+    }
+    assert!(
+        paths > 0,
+        "no edge carries a path, so `held by` has nothing to say"
+    );
+}

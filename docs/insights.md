@@ -1972,3 +1972,13 @@ that happens to follow one.
      that assertion, so the line was the `(12 = 12)` theorem wearing a const's clothes -- in a witness whose entire
      purpose is to be able to refuse. Removed. The two loops under it check something the type cannot: that every
      declared row names a marker that exists and multiplies to the output it claims.
+
+136. **A reverse lookup needs the macro, and only for the address.** The type graph records one edge -- `Refs` writes
+     "this type's fields mention `Complex`" -- so "who is made of this" is a scan over the same table, not a second
+     registry. What a scan could **not** answer was *which field*, because the derive deduplicated its findings to a
+     set of type names and threw the path away. The name and the type are in view at exactly one place, the derive,
+     so `complex.im` was unreachable until the edge carried `("im", "Complex")`. `carry nodes i64` now answers
+     `Complex.im, Complex.re, Knot.x, …`.
+
+     The general shape: **a relation emitted without its address is only half a relation.** Whoever asks "who holds
+     this" usually needs to be told where, and the place that could have said so is the place that saw both ends.

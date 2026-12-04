@@ -94,7 +94,7 @@ fn main() {
         "lean" => lean(),
         "verify" => verify(),
         #[cfg(feature = "registry")]
-        "nodes" => nodes(),
+        "nodes" => nodes(args.get(1).map(String::as_str)),
         "toolbox" => match args.get(1).map(String::as_str) {
             Some("graph") => codegen(),
             other => toolbox_graph(other),
@@ -207,7 +207,7 @@ fn claims() -> Result<(), String> {
 /// silently is the point: a feature that is off cannot fail.
 #[cfg(feature = "registry")]
 fn node_suite() -> Result<(), String> {
-    nodes()
+    nodes(None)
 }
 
 #[cfg(not(feature = "registry"))]
@@ -215,14 +215,14 @@ fn node_suite() -> Result<(), String> {
     Ok(())
 }
 
-/// The node suite: everything that registered itself, checked against its own schema.
+/// The type graph: what each registered type is made of, read off its fields by `#[derive(Refs)]`.
 ///
-/// Each `#[derive(Node)]` submitted a spec naming its refs; each spec also carries the **derived**
-/// schema. So the declared refs are compared with the `$ref`s actually present, and a ref that is
-/// declared and absent, or present and undeclared, is a failure. The graph is then walked for cycles,
-/// because a picture can only draw an acyclic one.
+/// With no argument it prints the forward edges. With a name it answers the two questions a reader actually has:
+/// **what is this made of**, all the way down, and **who is already made of it** -- by field, so the answer is
+/// `Source.im` rather than a bare type name. Only the derive sees a field and its type together, so the field name
+/// travels in the registry; the reverse direction is a scan over those same edges and not a second table.
 #[cfg(feature = "registry")]
-fn nodes() -> Result<(), String> {
+fn nodes(only: Option<&str>) -> Result<(), String> {
     let mut types: Vec<&proofcarry::registry::TypeSpec> = proofcarry::registry::types().collect();
     if types.is_empty() {
         return Err(
@@ -230,6 +230,71 @@ fn nodes() -> Result<(), String> {
         );
     }
     types.sort_by_key(|spec| spec.name);
+
+    if let Some(name) = only {
+        use proofcarry::registry::{contained_by, parts_of, reaches};
+        // A primitive has no `TypeSpec` of its own, and that is fine: the question "who is made of `i64`" is
+        // answerable from the edges alone. So the name does not have to be a registered type, only *mentioned*.
+        let holders: Vec<String> = contained_by(name)
+            .iter()
+            .flat_map(|spec| {
+                spec.fields
+                    .iter()
+                    .filter(|(_, ty)| *ty == name)
+                    .map(move |(path, _)| format!("{}.{path}", spec.name))
+            })
+            .collect();
+        let registered = types.iter().any(|spec| spec.name == name);
+        if !registered && holders.is_empty() {
+            let close: Vec<&str> = types
+                .iter()
+                .map(|spec| spec.name)
+                .filter(|candidate| candidate.to_lowercase().contains(&name.to_lowercase()))
+                .collect();
+            return Err(if close.is_empty() {
+                format!("no type is named or mentions `{name}`")
+            } else {
+                format!(
+                    "no type is named or mentions `{name}`; did you mean: {}",
+                    close.join(", ")
+                )
+            });
+        }
+
+        println!("{name}");
+        println!(
+            "  held by:        {}",
+            if holders.is_empty() {
+                "nothing registered -- a leaf nobody composes".to_string()
+            } else {
+                holders.join(", ")
+            }
+        );
+
+        let above = reaches(name);
+        println!(
+            "  reached by:     {}",
+            if above.is_empty() {
+                "nothing".to_string()
+            } else {
+                above.join(", ")
+            }
+        );
+
+        let own = parts_of(name);
+        println!(
+            "  made of:        {}",
+            if own.is_empty() {
+                "nothing registered -- an atom".to_string()
+            } else {
+                own.join(", ")
+            }
+        );
+
+        println!();
+        println!("  a claim needing one could take it from any holder above, or build one here.");
+        return Ok(());
+    }
     let registered: Vec<&str> = types.iter().map(|spec| spec.name).collect();
 
     println!("{:<16} {:<44} kinds", "type", "fields mention");
@@ -1693,12 +1758,31 @@ pub fn render_report(rows: &[Row]) -> String {
         .iter()
         .map(|spec| {
             let internal = spec.refs.iter().any(|name| registered.contains(name));
+            // The reverse edge, built from the same `(field, type)` pairs the derive wrote: whoever names this
+            // type in a field, with the path they spell it by.
+            let mut holders: Vec<String> = all_types
+                .iter()
+                .flat_map(|holder| {
+                    holder
+                        .fields
+                        .iter()
+                        .filter(|(_, ty)| *ty == spec.name)
+                        .map(move |(path, _)| format!("{}.{path}", holder.name))
+                })
+                .collect();
+            holders.sort();
+            holders.dedup();
             vec![
                 spec.name.to_string(),
                 if spec.refs.is_empty() {
                     "-".to_string()
                 } else {
                     spec.refs.join(", ")
+                },
+                if holders.is_empty() {
+                    "-".to_string()
+                } else {
+                    holders.join(", ")
                 },
                 if internal { "built" } else { "atom" }.to_string(),
             ]
@@ -1707,7 +1791,7 @@ pub fn render_report(rows: &[Row]) -> String {
     type_body.sort();
     tables.push(Table {
         title: "The type graph",
-        head: vec!["type", "fields mention", "kind"],
+        head: vec!["type", "made of", "held by", "kind"],
         body: type_body,
     });
 

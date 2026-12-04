@@ -98,6 +98,12 @@ pub struct TypeSpec {
     pub name: &'static str,
     /// The type names its fields mention, deduplicated and sorted.
     pub refs: &'static [&'static str],
+    /// The same edges, spelled the way the source spells them: `("im", "Complex")`.
+    ///
+    /// `refs` answers *what is this made of*; this answers *where* -- so the reverse question has an address to give
+    /// back rather than a name. Only the derive ever has both the field and its type in view, which is why the pair
+    /// is recorded there and nowhere else.
+    pub fields: &'static [(&'static str, &'static str)],
     /// Which module declares it, from `module_path!`.
     pub module: &'static str,
 }
@@ -109,6 +115,83 @@ inventory::collect!(TypeSpec);
 #[cfg(feature = "registry")]
 pub fn types() -> impl Iterator<Item = &'static TypeSpec> {
     inventory::iter::<TypeSpec>()
+}
+
+/// Every registered type whose fields mention `name`.
+///
+/// `Refs` writes **one** edge: a type names the types its fields mention. The question a reader actually asks is
+/// the other one -- *"who is already made of this"* -- and it is a scan over the same table rather than a second
+/// registry. That matters: a reverse table would be one more thing that can disagree with the fields, and it cannot
+/// say anything the forward edges do not already imply.
+#[cfg(feature = "registry")]
+pub fn contained_by(name: &str) -> Vec<&'static TypeSpec> {
+    let mut holders: Vec<&'static TypeSpec> = types()
+        .filter(|spec| spec.refs.iter().any(|reference| *reference == name))
+        .collect();
+    holders.sort_by_key(|spec| spec.name);
+    holders
+}
+
+/// What a type is made of, all the way down.
+///
+/// The forward closure to atoms. `Refs` gives one step; a reader wants the whole descent -- `Source` is `u8`, `u32`
+/// and `i64` before it is anything else -- and a cycle here would be a type that contains itself, so the walk is
+/// bounded by the number of types rather than left to recurse.
+#[cfg(feature = "registry")]
+pub fn parts_of(name: &str) -> Vec<&'static str> {
+    let all: Vec<&'static TypeSpec> = types().collect();
+    let mut seen: Vec<&'static str> = Vec::new();
+    let mut queue: Vec<&'static str> = vec![];
+    if let Some(spec) = all.iter().find(|spec| spec.name == name) {
+        queue.extend(spec.refs.iter().copied());
+    }
+    let mut rounds = 0usize;
+    while let Some(part) = queue.pop() {
+        if seen.contains(&part) {
+            continue;
+        }
+        seen.push(part);
+        if let Some(spec) = all.iter().find(|spec| spec.name == part) {
+            queue.extend(spec.refs.iter().copied());
+        }
+        rounds += 1;
+        assert!(
+            rounds <= all.len() * all.len(),
+            "the type graph has a cycle: a type contains itself"
+        );
+    }
+    seen.sort_unstable();
+    seen
+}
+
+/// Every type that contains `name`, however deeply.
+///
+/// The transitive answer to [`contained_by`]: the question "if a claim needs a complex number, what is already made
+/// of one" is usually about a type two or three steps up, not the struct that names it directly.
+#[cfg(feature = "registry")]
+pub fn reaches(name: &str) -> Vec<&'static str> {
+    let all: Vec<&'static TypeSpec> = types().collect();
+    let mut seen: Vec<&'static str> = Vec::new();
+    // The seed is a plain `&str`, not a registered name: `i64` has no `TypeSpec` and "who is made of `i64`" is a
+    // perfectly good question. Only the discovered names come back `'static`, because they come from the table.
+    let mut frontier: Vec<String> = vec![name.to_string()];
+    let mut rounds = 0usize;
+    while let Some(needle) = frontier.pop() {
+        for spec in &all {
+            if spec.refs.iter().any(|reference| *reference == needle) && !seen.contains(&spec.name)
+            {
+                seen.push(spec.name);
+                frontier.push(spec.name.to_string());
+            }
+        }
+        rounds += 1;
+        assert!(
+            rounds <= all.len() * all.len(),
+            "the type graph has a cycle: a type contains itself"
+        );
+    }
+    seen.sort_unstable();
+    seen
 }
 
 /// One claim that can be **fuzzed**: a statement written as values, and its damaged siblings.

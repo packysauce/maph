@@ -119,44 +119,44 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </table></div>
 <h2>The type graph</h2>
 <div class="panel"><table>
-<thead><tr><th scope="col">type</th><th scope="col">fields mention</th><th scope="col">kind</th></tr></thead>
+<thead><tr><th scope="col">type</th><th scope="col">made of</th><th scope="col">held by</th><th scope="col">kind</th></tr></thead>
 <tbody>
-<tr><td>Acceleration</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Answer</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Area</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Axis</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Channel</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Complex</td><td>i64</td><td class="muted">atom</td></tr>
-<tr><td>Connector</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Dim</td><td>i8</td><td class="muted">atom</td></tr>
-<tr><td>Frac</td><td>i128</td><td class="muted">atom</td></tr>
-<tr><td>Input</td><td>Source</td><td>built</td></tr>
-<tr><td>Kilograms</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Knot</td><td>i64</td><td class="muted">atom</td></tr>
-<tr><td>Line</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Metres</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>NoAnswer</td><td>Axis</td><td>built</td></tr>
-<tr><td>Node</td><td>Input</td><td>built</td></tr>
-<tr><td>Octave</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Operation</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Output</td><td>Connector</td><td>built</td></tr>
-<tr><td>PerSecond</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Period</td><td>i64</td><td class="muted">atom</td></tr>
-<tr><td>Plane</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Preview</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Quantity</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Quotient</td><td>i64</td><td class="muted">atom</td></tr>
-<tr><td>Radian</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Seconds</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Shape</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>SocketSpec</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Solid</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Source</td><td>i64, u32, u8</td><td class="muted">atom</td></tr>
-<tr><td>Status</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Structure</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Velocity</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Verdict</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Widget</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Acceleration</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Answer</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Area</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Axis</td><td>-</td><td>NoAnswer.Elsewhere.axis</td><td class="muted">atom</td></tr>
+<tr><td>Channel</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Complex</td><td>i64</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Connector</td><td>-</td><td>Output.connector</td><td class="muted">atom</td></tr>
+<tr><td>Dim</td><td>i8</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Frac</td><td>i128</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Input</td><td>Source</td><td>Node.inputs</td><td>built</td></tr>
+<tr><td>Kilograms</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Knot</td><td>i64</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Line</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Metres</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>NoAnswer</td><td>Axis</td><td>-</td><td>built</td></tr>
+<tr><td>Node</td><td>Input</td><td>-</td><td>built</td></tr>
+<tr><td>Octave</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Operation</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Output</td><td>Connector</td><td>-</td><td>built</td></tr>
+<tr><td>PerSecond</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Period</td><td>i64</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Plane</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Preview</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Quantity</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Quotient</td><td>i64</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Radian</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Seconds</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Shape</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>SocketSpec</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Solid</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Source</td><td>i64, u32, u8</td><td>Input.source</td><td class="muted">atom</td></tr>
+<tr><td>Status</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Structure</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Velocity</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Verdict</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Widget</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 </tbody>
 </table></div>
 <h2>What `carry` can do</h2>

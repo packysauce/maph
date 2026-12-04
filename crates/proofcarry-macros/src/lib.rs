@@ -610,35 +610,59 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
-/// Collect the type names a `syn::Type` mentions, so a struct's refs come from its **fields**.
-fn type_names(ty: &syn::Type, into: &mut Vec<String>, skip: &[String]) {
+/// One edge: the path a field is spelled with, and one type that path mentions.
+///
+/// The pair matters because the question is not only *"is this made of a complex number"* but *"what is that field
+/// called"* -- `complex.im`, not just `Complex`. The derive is the only place the name and the type are in view at
+/// the same time, so if the pair is not recorded here it is not recorded anywhere.
+type Edge = (String, String);
+
+/// Collect the edges a `syn::Type` mentions, under the path that reached it.
+fn edges_in(ty: &syn::Type, path: &str, into: &mut Vec<Edge>, skip: &[String]) {
     match ty {
-        syn::Type::Path(path) => {
-            if let Some(segment) = path.path.segments.last() {
+        syn::Type::Path(type_path) => {
+            if let Some(segment) = type_path.path.segments.last() {
                 let name = segment.ident.to_string();
                 if !skip.contains(&name) {
-                    into.push(name);
+                    into.push((path.to_string(), name));
                 }
                 if let syn::PathArguments::AngleBracketed(args) = &segment.arguments {
                     for argument in &args.args {
                         if let syn::GenericArgument::Type(inner) = argument {
-                            type_names(inner, into, skip);
+                            edges_in(inner, path, into, skip);
                         }
                     }
                 }
             }
         }
-        syn::Type::Array(array) => type_names(&array.elem, into, skip),
-        syn::Type::Slice(slice) => type_names(&slice.elem, into, skip),
-        syn::Type::Reference(reference) => type_names(&reference.elem, into, skip),
-        syn::Type::Paren(paren) => type_names(&paren.elem, into, skip),
-        syn::Type::Group(group) => type_names(&group.elem, into, skip),
+        syn::Type::Array(array) => edges_in(&array.elem, path, into, skip),
+        syn::Type::Slice(slice) => edges_in(&slice.elem, path, into, skip),
+        syn::Type::Reference(reference) => edges_in(&reference.elem, path, into, skip),
+        syn::Type::Paren(paren) => edges_in(&paren.elem, path, into, skip),
+        syn::Type::Group(group) => edges_in(&group.elem, path, into, skip),
         syn::Type::Tuple(tuple) => {
-            for element in &tuple.elems {
-                type_names(element, into, skip);
+            for (index, element) in tuple.elems.iter().enumerate() {
+                let dotted = format!("{path}.{index}");
+                edges_in(element, &dotted, into, skip);
             }
         }
         _ => {}
+    }
+}
+
+/// The fields of one variant or struct, as `(path, type)`.
+fn field_edges(fields: &syn::Fields, prefix: &str, into: &mut Vec<Edge>, skip: &[String]) {
+    for (index, field) in fields.iter().enumerate() {
+        let name = match &field.ident {
+            Some(ident) => ident.to_string(),
+            None => index.to_string(),
+        };
+        let path = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}.{name}")
+        };
+        edges_in(&field.ty, &path, into, skip);
     }
 }
 
@@ -672,36 +696,17 @@ pub fn derive_refs(input: TokenStream) -> TokenStream {
         })
         .collect();
 
-    let mut found: Vec<String> = Vec::new();
+    let mut edges: Vec<Edge> = Vec::new();
     match &input.data {
-        syn::Data::Struct(data) => match &data.fields {
-            syn::Fields::Named(named) => {
-                for field in &named.named {
-                    type_names(&field.ty, &mut found, &skip);
-                }
-            }
-            syn::Fields::Unnamed(unnamed) => {
-                for field in &unnamed.unnamed {
-                    type_names(&field.ty, &mut found, &skip);
-                }
-            }
-            syn::Fields::Unit => {}
-        },
+        syn::Data::Struct(data) => field_edges(&data.fields, "", &mut edges, &skip),
         syn::Data::Enum(data) => {
             for variant in &data.variants {
-                match &variant.fields {
-                    syn::Fields::Named(named) => {
-                        for field in &named.named {
-                            type_names(&field.ty, &mut found, &skip);
-                        }
-                    }
-                    syn::Fields::Unnamed(unnamed) => {
-                        for field in &unnamed.unnamed {
-                            type_names(&field.ty, &mut found, &skip);
-                        }
-                    }
-                    syn::Fields::Unit => {}
-                }
+                field_edges(
+                    &variant.fields,
+                    &variant.ident.to_string(),
+                    &mut edges,
+                    &skip,
+                );
             }
         }
         syn::Data::Union(_) => {
@@ -726,13 +731,20 @@ pub fn derive_refs(input: TokenStream) -> TokenStream {
         "Up",
         "Self",
     ];
-    found.retain(|name| !NOT_STRUCTURE.contains(&name.as_str()));
+    edges.retain(|(_, ty)| !NOT_STRUCTURE.contains(&ty.as_str()));
+    edges.sort();
+    edges.dedup();
 
+    let mut found: Vec<String> = edges.iter().map(|(_, ty)| ty.clone()).collect();
     found.sort();
     found.dedup();
     let refs = found.iter().map(|text| {
         let ident = syn::Ident::new(text, name.span());
         quote!(::core::stringify!(#ident))
+    });
+    let paths = edges.iter().map(|(path, ty)| {
+        let ident = syn::Ident::new(ty, name.span());
+        quote!((#path, ::core::stringify!(#ident)))
     });
 
     quote! {
@@ -741,6 +753,7 @@ pub fn derive_refs(input: TokenStream) -> TokenStream {
             ::proofcarry::registry::TypeSpec {
                 name: ::core::stringify!(#name),
                 refs: &[ #( #refs ),* ],
+                fields: &[ #( #paths ),* ],
                 module: ::core::module_path!(),
             }
         }
