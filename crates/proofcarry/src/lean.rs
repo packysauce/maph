@@ -71,48 +71,6 @@ pub trait Lean {
     fn render<V: LeanVisitor>(&self, visitor: &mut V) -> V::Output;
 }
 
-/// Define a leaf: a type whose whole content is a statement and the term that proves it.
-///
-/// The name the kernel sees is read from the type itself, so renaming the type renames the
-/// theorem. The statement and the proof are the only things written by hand, because they
-/// are the mathematics.
-///
-/// ```
-/// use proofcarry::lean::{Lean, LeanVisitor};
-///
-/// proofcarry::leaf!(pub TwoPlusTwo, "2 + 2 = 4", "rfl");
-///
-/// struct Names(Vec<String>);
-/// impl LeanVisitor for Names {
-///     type Output = String;
-///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
-///         format!("theorem {name} : {statement} := {proof}")
-///     }
-///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
-///         children.join("\n")
-///     }
-/// }
-///
-/// let mut visitor = Names(Vec::new());
-/// assert_eq!(TwoPlusTwo.render(&mut visitor), "theorem TwoPlusTwo : 2 + 2 = 4 := rfl");
-/// ```
-#[macro_export]
-macro_rules! leaf {
-    ($(#[$meta:meta])* $vis:vis $name:ident, $statement:literal, $proof:literal) => {
-        $(#[$meta])*
-        $vis struct $name;
-
-        impl $crate::lean::Lean for $name {
-            fn render<V: $crate::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
-                // the kernel name is the type's own name, so a rename renames the theorem
-                let full = ::core::any::type_name::<Self>();
-                let bare = full.rsplit("::").next().unwrap_or(full);
-                visitor.leaf(bare, $statement, $proof)
-            }
-        }
-    };
-}
-
 /// A visitor that counts leaves, so a caller can check a tree against a ledger without the
 /// count being a constant somewhere.
 #[derive(Default)]

@@ -371,6 +371,7 @@ them added a feature.
     The tell that a stage is missing: a hand-typed string that a second table has to agree
     with. That is what `LEAN_STEPS` was, and deleting it was cheaper than keeping it honest.
 
-    What the middle stage does *not* yet cover, and therefore what still gets written by hand:
-    `%`, `isPrime`, and `→`. Nine of the twelve leaves still spell their statement out,
-    because `Formula` has `+ * ^ < ≤ = ∧ ∀` and nothing else.
+    The middle stage now covers `+ * - % ^ < ≤ > = ∧ → ∀` and predicate application, so all
+    twelve leaves of the Dirichlet argument record their statement instead of spelling it.
+    What is left in the back end is syntax and nothing else: `Emitter` is the only code in
+    the repository that knows the words `theorem` and `:=`.

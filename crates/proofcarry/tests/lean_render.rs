@@ -141,8 +141,8 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         )
     );
     assert!(module.contains("∀ count : Nat, count ≤ (2 * count)"));
-    assert!(module.contains("∀ n d : Nat, n < d → n * 1 < d * 1"));
-    assert!(module.contains("∀ a : Nat, a % 4 < 4"));
+    assert!(module.contains("∀ n : Nat, ∀ d : Nat, (n < d → (n * 1) < (d * 1))"));
+    assert!(module.contains("∀ a : Nat, (a % 4) < 4"));
 
     // nothing is cited any more: every step is arithmetic or a reduction, and no axiom of
     // ours appears
@@ -189,7 +189,7 @@ fn the_module_asserts_nothing_it_has_not_proved() {
     // no axioms of ours, so the kernel's audit can only report its own standard ones
     assert!(!module.contains("\naxiom "), "no declaration of ours");
     assert!(module.contains(
-        "∀ bounded free total : Nat, bounded + free > total → bounded ≤ total → free > total - bounded"
+        "∀ bounded : Nat, ∀ free : Nat, ∀ total : Nat, ((bounded + free) > total → (bounded ≤ total → free > (total - bounded)))"
     ));
 
     // the primes Lean re-checks with its own search are in the module, separately
@@ -210,14 +210,17 @@ fn the_four_reductions_carry_their_arithmetic_into_lean() {
     let module = proofcarry::export::lean_module().expect("the argument renders");
 
     for (name, statement) in [
-        ("LogOfEulerProductRegroups", "∀ a b : Nat, a * b = b * a"),
+        (
+            "LogOfEulerProductRegroups",
+            "∀ a : Nat, ∀ b : Nat, (a * b) = (b * a)",
+        ),
         (
             "ZetaPoleBlocksEachHalf",
-            "∀ j : Nat, 2 ^ j * 2 = 2 ^ (j + 1)",
+            "∀ j : Nat, ((2 ^ j) * 2) = (2 ^ (j + 1))",
         ),
         (
             "NonzeroBracketExcludesZero",
-            "∀ lo hi : Nat, 0 < lo → lo ≤ hi → 0 < hi",
+            "∀ lo : Nat, ∀ hi : Nat, (0 < lo → (lo ≤ hi → 0 < hi))",
         ),
         ("SqueezeStaysPositive", "∀ n : Nat, 0 < (n + 1)"),
     ] {

@@ -8,7 +8,12 @@
 //! # The shape of a leaf
 //!
 //! ```ignore
-//! leaf!(pub CharacterValues, "∀ a : Nat, a % 4 < 4", "fun a => Nat.mod_lt _ (by decide)");
+//! leaf_recorded!(
+//!     pub CharacterValues,
+//!     Formula::forall("a", Formula::rel(Rel::Lt(
+//!         Term::var("a") % Term::lit(4), Term::lit(4)))),
+//!     "fun a => Nat.mod_lt _ (by decide)"
+//! );
 //! ```
 //!
 //! Three things, and only one of them is Lean: the name (from the type), the statement (the
@@ -23,19 +28,25 @@
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
 use crate::expr::{Formula, Rel, Term};
-use crate::{leaf, leaf_recorded};
+use crate::leaf_recorded;
 
-leaf!(
-    /// The character's value at every residue is a sign — no turn, a half turn, or nothing.
+leaf_recorded!(
+    /// The character's value at every residue is a sign — the index stays inside four.
     pub CharacterValues,
-    "∀ a : Nat, a % 4 < 4",
+    Formula::forall(
+        "a",
+        Formula::rel(Rel::Lt(
+            Term::var("a") % Term::lit(4),
+            Term::lit(4)
+        ))
+    ),
     "fun a => Nat.mod_lt _ (by decide)"
 );
 
-leaf!(
+leaf_recorded!(
     /// The characters mod four are orthogonal: the identity residue gets `phi(4)`.
     pub CharactersOrthogonal,
-    "(1 : Nat) + 1 = 2",
+    Formula::rel(Rel::Eq(Term::lit(1) + Term::lit(1), Term::lit(2))),
     "rfl"
 );
 
@@ -57,31 +68,76 @@ leaf_recorded!(
     "fun k => Nat.mul_lt_mul_of_pos_right (by omega) (by omega)"
 );
 
-leaf!(
-    /// Every partial sum stays above a half.
+leaf_recorded!(
+    /// Every partial sum stays above a half, cross-multiplied.
     pub PartialSumsClearOfZero,
-    "∀ terms : Nat, terms + 1 ≤ 2 * (terms + 1)",
+    Formula::forall(
+        "terms",
+        Formula::rel(Rel::Le(
+            Term::var("terms") + Term::lit(1),
+            Term::lit(2) * (Term::var("terms") + Term::lit(1))
+        ))
+    ),
     "fun terms => by omega"
 );
 
-leaf!(
-    /// A prime of class three sits above three, and is in its class.
+leaf_recorded!(
+    /// A prime of class three sits above three, and is in its class — the predicate is
+    /// Lean's own primality search, so the leaf does not assert it by hand.
     pub PrimeInClassThree,
-    "isPrime 7 = true ∧ 7 % 4 = 3",
+    Formula::rel(Rel::Eq(
+        Term::is("isPrime", Term::lit(7)),
+        Term::True
+    ))
+    .and(Formula::rel(Rel::Eq(
+        Term::lit(7) % Term::lit(4),
+        Term::lit(3)
+    ))),
     "by decide"
 );
 
-leaf!(
-    /// A value below one has a logarithm at most zero.
+leaf_recorded!(
+    /// A value below one has a logarithm at most zero: below one, at any scale.
     pub ValueBelowOne,
-    "∀ n d : Nat, n < d → n * 1 < d * 1",
+    Formula::forall(
+        "n",
+        Formula::forall(
+            "d",
+            Formula::rel(Rel::Lt(Term::var("n"), Term::var("d"))).implies(
+                Formula::rel(Rel::Lt(
+                    Term::var("n") * Term::lit(1),
+                    Term::var("d") * Term::lit(1)
+                ))
+            )
+        )
+    ),
     "fun n d h => by omega"
 );
 
-leaf!(
+leaf_recorded!(
     /// A bounded term cannot carry a sum past a threshold.
     pub BoundedTermCannotCarry,
-    "∀ bounded free total : Nat, bounded + free > total → bounded ≤ total → free > total - bounded",
+    Formula::forall(
+        "bounded",
+        Formula::forall(
+            "free",
+            Formula::forall(
+                "total",
+                Formula::rel(Rel::Gt(
+                    Term::var("bounded") + Term::var("free"),
+                    Term::var("total")
+                ))
+                .implies(
+                    Formula::rel(Rel::Le(Term::var("bounded"), Term::var("total"))).implies(
+                        Formula::rel(Rel::Gt(
+                            Term::var("free"),
+                            Term::var("total") - Term::var("bounded")
+                        ))
+                    )
+                )
+            )
+        )
+    ),
     "fun bounded free total h hb => by omega"
 );
 
@@ -98,24 +154,49 @@ leaf_recorded!(
     "fun count => by omega"
 );
 
-leaf!(
-    /// A product's logarithm is the sum of the factors' logarithms.
+leaf_recorded!(
+    /// A product's logarithm is the sum of the factors' logarithms — the regrouping.
     pub LogOfEulerProductRegroups,
-    "∀ a b : Nat, a * b = b * a",
+    Formula::forall(
+        "a",
+        Formula::forall(
+            "b",
+            Formula::rel(Rel::Eq(
+                Term::var("a") * Term::var("b"),
+                Term::var("b") * Term::var("a")
+            ))
+        )
+    ),
     "fun a b => Nat.mul_comm a b"
 );
 
-leaf!(
-    /// The harmonic blocks each contribute at least a half.
+leaf_recorded!(
+    /// The harmonic blocks each contribute at least a half — the exponent step.
     pub ZetaPoleBlocksEachHalf,
-    "∀ j : Nat, 2 ^ j * 2 = 2 ^ (j + 1)",
+    Formula::forall(
+        "j",
+        Formula::rel(Rel::Eq(
+            Term::lit(2).pow_term(Term::var("j")) * Term::lit(2),
+            Term::lit(2).pow_term(Term::var("j") + Term::lit(1))
+        ))
+    ),
     "fun j => by rw [Nat.pow_succ]"
 );
 
-leaf!(
+leaf_recorded!(
     /// A bracket above zero excludes zero.
     pub NonzeroBracketExcludesZero,
-    "∀ lo hi : Nat, 0 < lo → lo ≤ hi → 0 < hi",
+    Formula::forall(
+        "lo",
+        Formula::forall(
+            "hi",
+            Formula::rel(Rel::Lt(Term::lit(0), Term::var("lo"))).implies(
+                Formula::rel(Rel::Le(Term::var("lo"), Term::var("hi"))).implies(
+                    Formula::rel(Rel::Lt(Term::lit(0), Term::var("hi")))
+                )
+            )
+        )
+    ),
     "fun _ _ h hle => Nat.lt_of_lt_of_le h hle"
 );
 

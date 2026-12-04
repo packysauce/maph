@@ -24,7 +24,7 @@
 //! the operators recorded is what the kernel is told.
 
 use core::fmt;
-use core::ops::{Add, Mul};
+use core::ops::{Add, Mul, Rem, Sub};
 
 /// A term: something with a value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,6 +150,34 @@ impl Mul for Term {
     type Output = Term;
     fn mul(self, rhs: Term) -> Term {
         Term::Mul(Box::new(self), Box::new(rhs))
+    }
+}
+
+impl Sub for Term {
+    type Output = Term;
+    fn sub(self, rhs: Term) -> Term {
+        Term::Sub(Box::new(self), Box::new(rhs))
+    }
+}
+
+impl Sub for &Term {
+    type Output = Term;
+    fn sub(self, rhs: &Term) -> Term {
+        Term::Sub(Box::new(self.clone()), Box::new(rhs.clone()))
+    }
+}
+
+impl Rem for Term {
+    type Output = Term;
+    fn rem(self, rhs: Term) -> Term {
+        Term::Mod(Box::new(self), Box::new(rhs))
+    }
+}
+
+impl Rem for &Term {
+    type Output = Term;
+    fn rem(self, rhs: &Term) -> Term {
+        Term::Mod(Box::new(self.clone()), Box::new(rhs.clone()))
     }
 }
 
