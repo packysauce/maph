@@ -291,15 +291,70 @@ impl crate::claims::Claim for TheRendererCannotChangeTheVerdict {}
 // rules: [`crate::symbol`]'s markers with a stated status, and [`crate::period::Period`]'s "no value is not no
 // object". So a refusal here is a **symbol that carries what it actually has** and names who vouches for it.
 
+/// Which dimension an answer went into when it left the reals.
+///
+/// The point of naming an **axis** rather than carrying a value is that the sentinel `-1` is not a null: it is
+/// where the exit lands when you square it. Every axis squares to the same `-1`, so `-1` is a *shadow* -- it
+/// tells you the answer left the line, and it does not tell you which way.
+///
+/// ```
+/// use proofcarry::domain::Axis;
+///
+/// // every axis squares to the same number, which is why -1 cannot say which one
+/// assert_eq!(Axis::I.squared(), -1);
+/// assert_eq!(Axis::J.squared(), -1);
+/// assert_eq!(Axis::K.squared(), -1);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Axis {
+    /// The first axis beyond the line.
+    I,
+    /// The second.
+    J,
+    /// The third.
+    K,
+}
+
+impl Axis {
+    /// What the axis squares to: the sentinel, for every axis.
+    ///
+    /// ```
+    /// use proofcarry::domain::Axis;
+    ///
+    /// assert_eq!(Axis::I.squared(), -1);
+    /// ```
+    pub const fn squared(self) -> i64 {
+        match self {
+            Axis::I | Axis::J | Axis::K => -1,
+        }
+    }
+
+    /// A number for the axis, because `-1` cannot carry one.
+    ///
+    /// ```
+    /// use proofcarry::domain::Axis;
+    ///
+    /// // the axis is recoverable from the axis, and from nothing else
+    /// assert_ne!(Axis::I.rank(), Axis::J.rank());
+    /// assert_eq!(Axis::I.rank(), 0);
+    /// ```
+    pub const fn rank(self) -> u8 {
+        match self {
+            Axis::I => 0,
+            Axis::J => 1,
+            Axis::K => 2,
+        }
+    }
+}
+
 /// One kind of no-answer, with what it carries and who says so.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoAnswer {
-    /// The answer exists, in another place: the complex value is **carried**, not discarded.
+    /// The answer exists, in another dimension: the **axis** is carried, so the shadow is not mistaken for the
+    /// thing itself.
     Elsewhere {
-        /// The real part of the value that is in the other plane.
-        re: i64,
-        /// Its imaginary part.
-        im: i64,
+        /// Which axis the answer went out along.
+        axis: Axis,
     },
     /// The question lies outside the model, which is named rather than implied.
     OutOfModel {
@@ -328,8 +383,8 @@ impl NoAnswer {
     /// ```
     /// use proofcarry::domain::{NoAnswer, Status};
     ///
-    /// // a real root of a negative number is forced out of the reals, and the complex value is right there
-    /// let elsewhere = NoAnswer::Elsewhere { re: 0, im: 1 };
+    /// // a real root of a negative number is forced out of the reals, and the axis is right there
+    /// let elsewhere = NoAnswer::Elsewhere { axis: proofcarry::domain::Axis::I };
     /// assert_eq!(elsewhere.status(), Status::Forced);
     /// // but calling a zero denominator "outside the model" is our choice, not a theorem
     /// let out = NoAnswer::OutOfModel { model: "rationals" };
@@ -346,10 +401,10 @@ impl NoAnswer {
     /// Whether this kind of no-answer carries something.
     ///
     /// ```
-    /// use proofcarry::domain::NoAnswer;
+    /// use proofcarry::domain::{Axis, NoAnswer};
     ///
-    /// // "elsewhere" has the value in hand: refusing a real is not refusing everything
-    /// assert!(NoAnswer::Elsewhere { re: 0, im: 1 }.carries_something());
+    /// // "elsewhere" has the axis in hand: refusing the line is not refusing everything
+    /// assert!(NoAnswer::Elsewhere { axis: Axis::I }.carries_something());
     /// // and "forbidden" has nothing at all
     /// assert!(!NoAnswer::Forbidden.carries_something());
     /// ```
@@ -363,15 +418,19 @@ impl NoAnswer {
     /// The squared modulus of the carried value, when there is one -- which is how a refusal keeps its object.
     ///
     /// ```
-    /// use proofcarry::domain::NoAnswer;
+    /// use proofcarry::domain::{Axis, NoAnswer};
     ///
-    /// // i has modulus one, so the root of minus one is refused *as a real* and kept as a unit
-    /// assert_eq!(NoAnswer::Elsewhere { re: 0, im: 1 }.modulus_squared(), Some(1));
+    /// // the shadow of an axis is the unit in the reals, so refusing the line is not losing the answer
+    /// assert_eq!(NoAnswer::Elsewhere { axis: Axis::I }.modulus_squared(), Some(1));
     /// assert_eq!(NoAnswer::Forbidden.modulus_squared(), None);
     /// ```
     pub const fn modulus_squared(self) -> Option<i64> {
         match self {
-            NoAnswer::Elsewhere { re, im } => Some(re * re + im * im),
+            // the shadow of every axis is the unit in the reals, so the modulus cannot separate them
+            NoAnswer::Elsewhere { axis } => {
+                let shadow = axis.squared();
+                Some(shadow * shadow)
+            }
             NoAnswer::OutOfModel { .. } => None,
             NoAnswer::Forbidden => None,
         }
@@ -389,7 +448,7 @@ const fn rank_of(kind: NoAnswer) -> u8 {
 
 /// Every kind of no-answer this crate names.
 pub const KINDS: [NoAnswer; 3] = [
-    NoAnswer::Elsewhere { re: 0, im: 1 },
+    NoAnswer::Elsewhere { axis: Axis::I },
     NoAnswer::OutOfModel {
         model: "the rationals",
     },
@@ -409,14 +468,14 @@ impl ARefusalIsNotAnAbsence {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // the square root of minus one is refused as a real and carried as a unit complex number
-        let root = NoAnswer::Elsewhere { re: 0, im: 1 };
+        let root = NoAnswer::Elsewhere { axis: Axis::I };
         assert!(
             root.carries_something(),
-            "the other-plane answer was discarded instead of carried"
+            "the other-dimension answer was discarded instead of carried"
         );
         assert!(
             matches!(root.modulus_squared(), Some(1)),
-            "the carried value was not a unit"
+            "the shadow of the axis was not a unit"
         );
         // while a genuine absence carries nothing, and the type says which is which
         assert!(
@@ -482,6 +541,32 @@ impl ThreeSentencesNeedThreeCarriers {
         // and the statuses are not uniform either: one of these is our choice, not a theorem
         let mut forced = 0usize;
         let mut chosen = 0usize;
+        // and every axis squares to the same shadow, so the sentinel cannot say which dimension it was
+        let axes = [Axis::I, Axis::J, Axis::K];
+        let mut seen = 0usize;
+        let mut index = 0usize;
+        while index < axes.len() {
+            assert!(
+                axes[index].squared() == axes[0].squared(),
+                "two axes squared to different things, so -1 would distinguish them"
+            );
+            let mut earlier = 0usize;
+            let mut first = true;
+            while earlier < index {
+                if axes[earlier].rank() == axes[index].rank() {
+                    first = false;
+                }
+                earlier += 1;
+            }
+            if first {
+                seen += 1;
+            }
+            index += 1;
+        }
+        assert!(
+            seen == 3,
+            "the axes were not three distinct directions, so carrying one would mean nothing"
+        );
         let mut index = 0usize;
         while index < KINDS.len() {
             match KINDS[index].status() {

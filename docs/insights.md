@@ -1790,3 +1790,18 @@ that happens to follow one.
      `bound::Unknown`): **when a type can only say two things and the world says three, the extra meaning does
      not vanish -- it moves out of band and every caller has to remember it.** The fix is never a bigger number;
      it is a variant.
+
+119. **`-1` is not an invalid; it is where the exit lands.** The correction that mattered: the sentinel is a
+     *coordinate*, not a null. Every axis beyond the reals squares to `-1`, so `-1` is the **shadow** an
+     out-of-dimension answer casts back on the line. That is why it reads as "no answer" from inside -- you are
+     seeing the projection, not the thing, and the projection forgets which axis it came from.
+
+     So `NoAnswer::Elsewhere` carries an `Axis` and not a number: `i`, `j` and `k` are three distinct directions
+     that all square to the same `-1`. The claim `ThreeSentencesNeedThreeCarriers` now checks that the three axes
+     are distinct while their squares are identical, which is the whole content of "the sentinel indicates
+     out-of-dimension but cannot say which dimension".
+
+     The general lesson, and it took three attempts to get here: **a sentinel is information about the space,
+     not an error code about the operation.** `-1` as "invalid" is a lossy reading of a statement that is
+     actually exact -- *the answer moved one unit against the axis*. The first version wrote `-1` down as a
+     constant; the second carried a complex pair; the third carries the axis, which is the fact.

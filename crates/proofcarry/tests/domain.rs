@@ -88,7 +88,7 @@ fn a_quotient_never_approximates_a_division_by_zero() {
 }
 
 use proofcarry::domain::{
-    ARefusalIsNotAnAbsence, KINDS, NoAnswer, Status, ThreeSentencesNeedThreeCarriers,
+    ARefusalIsNotAnAbsence, Axis, KINDS, NoAnswer, Status, ThreeSentencesNeedThreeCarriers,
 };
 
 const REFUSAL: ARefusalIsNotAnAbsence = ARefusalIsNotAnAbsence::witness();
@@ -102,7 +102,7 @@ fn the_symbolic_claims_evaluate_alongside_the_earlier_ones() {
 #[test]
 fn nothing_here_is_a_raw_minus_one() {
     // three distinct values, and none of them is a number standing in for an idea
-    let elsewhere = NoAnswer::Elsewhere { re: 0, im: 1 };
+    let elsewhere = NoAnswer::Elsewhere { axis: Axis::I };
     let out = NoAnswer::OutOfModel {
         model: "the rationals",
     };
@@ -119,11 +119,12 @@ fn nothing_here_is_a_raw_minus_one() {
 #[test]
 fn an_elsewhere_keeps_its_object() {
     // the root of minus one is refused as a real and retained as a unit
-    let root = NoAnswer::Elsewhere { re: 0, im: 1 };
+    let root = NoAnswer::Elsewhere { axis: Axis::I };
     assert_eq!(root.modulus_squared(), Some(1));
     // and a modulus of three is three, not a sentinel
-    let triple = NoAnswer::Elsewhere { re: 0, im: 3 };
-    assert_eq!(triple.modulus_squared(), Some(9));
+    let triple = NoAnswer::Elsewhere { axis: Axis::K };
+    // the shadow of an axis is always the unit, whichever axis it is
+    assert_eq!(triple.modulus_squared(), Some(1));
     // while the absence answers with nothing at all
     assert_eq!(NoAnswer::Forbidden.modulus_squared(), None);
 }
@@ -131,7 +132,7 @@ fn an_elsewhere_keeps_its_object() {
 #[test]
 fn the_status_says_who_vouched_for_the_refusal() {
     assert_eq!(
-        NoAnswer::Elsewhere { re: 0, im: 1 }.status(),
+        NoAnswer::Elsewhere { axis: Axis::I }.status(),
         Status::Forced
     );
     assert_eq!(NoAnswer::Forbidden.status(), Status::Forced);
@@ -143,6 +144,35 @@ fn the_status_says_who_vouched_for_the_refusal() {
         Status::Chosen,
         "calling a zero denominator outside the model is a choice and should say so"
     );
+}
+
+#[test]
+fn every_axis_squares_to_the_same_shadow_so_the_shadow_cannot_name_the_axis() {
+    // the thesis: -1 is where the exit lands, not a null
+    for axis in [Axis::I, Axis::J, Axis::K] {
+        assert_eq!(
+            axis.squared(),
+            -1,
+            "{axis:?} did not square to the sentinel"
+        );
+    }
+    // and the axes are three distinct directions, recoverable only from the axis itself
+    let mut ranks: Vec<u8> = [Axis::I, Axis::J, Axis::K]
+        .iter()
+        .map(|a| a.rank())
+        .collect();
+    ranks.sort_unstable();
+    ranks.dedup();
+    assert_eq!(ranks.len(), 3, "the axes were not three directions");
+    // so the sentinel is a projection that forgets which dimension the answer went into
+    let shapes: Vec<i64> = [Axis::I, Axis::J, Axis::K]
+        .iter()
+        .map(|a| a.squared())
+        .collect();
+    let mut unique = shapes.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), 1, "the sentinel distinguished two axes");
 }
 
 #[test]
