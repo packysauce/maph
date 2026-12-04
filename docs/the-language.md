@@ -230,6 +230,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the UI vocabulary stops at acceleration" | `physics::TheUiVocabularyStopsAtAcceleration` | the compiler, four rungs against three socket names |
 | "the kilogram is finally used" | `physics::TheKilogramIsFinallyUsed` | the compiler, four kinematic units carry no mass |
 | "two routes to one energy" | `physics::TwoRoutesToOneEnergy` | the compiler, force·length against momentum·velocity |
+| "the subtype enum also stops at acceleration" | `physics::TheSubtypeEnumAlsoStopsAtAcceleration` | the compiler, the ten live members |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

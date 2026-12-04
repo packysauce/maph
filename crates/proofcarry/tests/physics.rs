@@ -203,3 +203,63 @@ fn the_chain_is_closed_in_both_directions() {
     assert!(same(Joules::DIM, ENERGY));
     assert!(same(Watts::DIM, POWER));
 }
+
+#[test]
+fn every_rung_yields_a_socket_spec_in_one_piece() {
+    use proofcarry::physics::{Acceleration, Jerk, socket_spec};
+
+    let position = socket_spec::<Metres>();
+    let velocity = socket_spec::<Velocity>();
+    let acceleration = socket_spec::<Acceleration>();
+    let jerk = socket_spec::<Jerk>();
+
+    for spec in [position, velocity, acceleration, jerk] {
+        assert_eq!(
+            spec.socket_type, "NodeSocketVector",
+            "a rung had the wrong type"
+        );
+        assert!(!spec.subtype.is_empty(), "a rung had an empty subtype");
+    }
+    // the three drawable rungs have distinct subtypes
+    assert_ne!(position.subtype, velocity.subtype);
+    assert_ne!(velocity.subtype, acceleration.subtype);
+    assert_ne!(position.subtype, acceleration.subtype);
+    // and the fourth is the fallback, not a dimension
+    assert_eq!(jerk.subtype, "NONE");
+}
+
+#[test]
+fn the_subtype_strings_are_members_of_the_live_enum() {
+    use proofcarry::physics::Acceleration;
+    use proofcarry::physics::{VECTOR_SUBTYPES, socket_spec};
+
+    // every subtype we emit is one the enum accepts, so no generated graph silently gets a typo
+    for subtype in [
+        socket_spec::<Metres>().subtype,
+        socket_spec::<Velocity>().subtype,
+        socket_spec::<Acceleration>().subtype,
+    ] {
+        assert!(
+            VECTOR_SUBTYPES.contains(&subtype),
+            "{subtype} is not a member of the live subtype enum"
+        );
+    }
+}
+
+#[test]
+fn the_enum_lists_ten_vector_subtypes_and_acceleration_is_the_last_dimension() {
+    use proofcarry::physics::VECTOR_SUBTYPES;
+
+    assert_eq!(VECTOR_SUBTYPES.len(), 10, "the enum changed size");
+    let acceleration_at = VECTOR_SUBTYPES
+        .iter()
+        .position(|name| *name == "ACCELERATION")
+        .expect("acceleration missing");
+    assert_eq!(acceleration_at, 7, "acceleration moved within the enum");
+    for beyond in &VECTOR_SUBTYPES[acceleration_at + 1..] {
+        assert!(
+            *beyond == "EULER" || *beyond == "XYZ",
+            "{beyond} is a dimension past acceleration, so the vocabulary does not stop"
+        );
+    }
+}

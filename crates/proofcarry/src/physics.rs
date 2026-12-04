@@ -93,19 +93,25 @@ pub fn socket_for<U: Kinematic>() -> Option<&'static str> {
 pub trait Kinematic: Unit {
     /// The socket subtype, or `None` when the UI has no word for this rung.
     const SOCKET: Option<&'static str>;
+    /// The `subtype` string to assign, which is the second half of declaring the socket.
+    const SUBTYPE: &'static str;
 }
 
 impl Kinematic for Metres {
     const SOCKET: Option<&'static str> = Some("SocketVectorTranslation");
+    const SUBTYPE: &'static str = "TRANSLATION";
 }
 impl Kinematic for Velocity {
     const SOCKET: Option<&'static str> = Some("SocketVectorVelocity");
+    const SUBTYPE: &'static str = "VELOCITY";
 }
 impl Kinematic for Acceleration {
     const SOCKET: Option<&'static str> = Some("SocketVectorAcceleration");
+    const SUBTYPE: &'static str = "ACCELERATION";
 }
 impl Kinematic for Jerk {
     const SOCKET: Option<&'static str> = None;
+    const SUBTYPE: &'static str = "NONE";
 }
 
 /// Each rung is the one above times a frequency, and its exponent drops by exactly one power of time.
@@ -649,3 +655,143 @@ impl Clone for TwoRoutesToOneEnergy {
 }
 impl crate::claims::sealed::Sealed for TwoRoutesToOneEnergy {}
 impl crate::claims::Claim for TwoRoutesToOneEnergy {}
+
+// ---------------------------------------------------------------------------
+// The socket spec: a dimension is *two writes*, so it must come from one source
+// ---------------------------------------------------------------------------
+
+/// What it takes to declare a dimensioned socket in Blender: a type **and** a subtype.
+///
+/// The interface API takes the type at construction and the subtype only as a second assignment, so a generated
+/// graph can have the right `socket_type` and the wrong `subtype` and nothing will complain. This type exists so
+/// the two cannot be produced separately: there is no constructor that yields one without the other.
+///
+/// ```
+/// use proofcarry::physics::{Acceleration, Velocity, socket_spec};
+/// use proofcarry::units::Metres;
+///
+/// assert_eq!(socket_spec::<Velocity>().subtype, "VELOCITY");
+/// assert_eq!(socket_spec::<Acceleration>().subtype, "ACCELERATION");
+/// // and a position is a length, so it is a `TRANSLATION` rather than a unit of its own
+/// assert_eq!(socket_spec::<Metres>().subtype, "TRANSLATION");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SocketSpec {
+    /// The `socket_type` argument to `NodeTreeInterface.new_socket`.
+    pub socket_type: &'static str,
+    /// The `subtype` to assign afterwards, which is the *second* write.
+    pub subtype: &'static str,
+}
+
+/// The socket spec for a kinematic quantity: both halves, always.
+pub fn socket_spec<U: Kinematic>() -> SocketSpec {
+    match U::SOCKET {
+        Some(_) => SocketSpec {
+            socket_type: "NodeSocketVector",
+            subtype: U::SUBTYPE,
+        },
+        // the UI has no dimension for this rung, so the fallback is a plain vector -- and the dimension is
+        // lost at the boundary rather than approximated
+        None => SocketSpec {
+            socket_type: "NodeSocketVector",
+            subtype: "NONE",
+        },
+    }
+}
+
+/// The `subtype` enum members the live `bpy` accepts, read off Blender 5.3.0.
+///
+/// The enum is **dynamic**: `bl_rna.properties["subtype"].enum_items` under-reports and only the `TypeError`
+/// message lists the real values, so this table is the error message transcribed rather than a guess.
+pub const VECTOR_SUBTYPES: [&str; 10] = [
+    "NONE",
+    "PIXEL",
+    "PERCENTAGE",
+    "FACTOR",
+    "TRANSLATION",
+    "DIRECTION",
+    "VELOCITY",
+    "ACCELERATION",
+    "EULER",
+    "XYZ",
+];
+
+/// A second slope is a dimension Blender will not draw: `JERK` is not in the subtype enum either.
+///
+/// ```
+/// use proofcarry::physics::TheSubtypeEnumAlsoStopsAtAcceleration;
+///
+/// let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
+/// ```
+pub struct TheSubtypeEnumAlsoStopsAtAcceleration;
+
+impl TheSubtypeEnumAlsoStopsAtAcceleration {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // acceleration is the last *dimensional* member of the enum
+        let mut index = 0usize;
+        let mut acceleration_at = usize::MAX;
+        while index < VECTOR_SUBTYPES.len() {
+            if same_str(VECTOR_SUBTYPES[index], "ACCELERATION") {
+                acceleration_at = index;
+            }
+            index += 1;
+        }
+        assert!(
+            acceleration_at != usize::MAX,
+            "acceleration was not in the enum, so this claim is about the wrong list"
+        );
+        // nothing past it is a dimension -- only shapes and identities
+        let mut later = acceleration_at + 1;
+        while later < VECTOR_SUBTYPES.len() {
+            assert!(
+                same_str(VECTOR_SUBTYPES[later], "EULER")
+                    || same_str(VECTOR_SUBTYPES[later], "XYZ"),
+                "a dimensional subtype came after acceleration, so the list is not in the order assumed"
+            );
+            later += 1;
+        }
+        // and the two words this crate needs and the UI does not have
+        let mut index = 0usize;
+        while index < VECTOR_SUBTYPES.len() {
+            assert!(
+                !same_str(VECTOR_SUBTYPES[index], "JERK"),
+                "the enum gained a jerk subtype, so the fallback is no longer necessary"
+            );
+            assert!(
+                !same_str(VECTOR_SUBTYPES[index], "FORCE")
+                    && !same_str(VECTOR_SUBTYPES[index], "MOMENTUM")
+                    && !same_str(VECTOR_SUBTYPES[index], "ENERGY"),
+                "the enum gained a mechanical subtype"
+            );
+            index += 1;
+        }
+        Self
+    }
+}
+
+/// String equality, because `==` on `&str` is not const.
+const fn same_str(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+impl Copy for TheSubtypeEnumAlsoStopsAtAcceleration {}
+impl Clone for TheSubtypeEnumAlsoStopsAtAcceleration {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheSubtypeEnumAlsoStopsAtAcceleration {}
+impl crate::claims::Claim for TheSubtypeEnumAlsoStopsAtAcceleration {}

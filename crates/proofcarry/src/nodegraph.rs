@@ -652,20 +652,31 @@ impl crate::claims::Claim for TheInstanceIndexWrapsAtBothEnds {}
 
 /// The **structure** of a socket: how many values it carries, and whether they vary per element.
 ///
-/// The node editor draws this as the socket's *shape*, separately from its colour, which is its type:
+/// The node editor draws this as the socket's *shape*, separately from its colour, which is its type. The live
+/// `structure_type` enum has exactly six members, and all six are here:
 ///
 /// ```text
+///   Auto     auto                decided by how the socket is used -- the top of the lattice
+///   Dynamic  a circle            may carry several structures
 ///   Single   a tall rectangle    one value
 ///   Field    a diamond           one value per element
 ///   Grid     four squares        values sampled over a surface or volume
 ///   List     three lines         an ordered run of one type
 /// ```
 ///
+/// `Auto` and `Dynamic` are not two more structures: they are the **unresolved** states, so they sit at the top
+/// and the four concrete ones are incomparable below them, except that a single value may be broadcast upward
+/// into a field.
+///
 /// Colour and shape are independent, so `Float`-shaped-`Single` and `Float`-shaped-`Field` are different
 /// sockets carrying the same type. [`crate::preview::Shape`] is the mathematical axis -- one number, two,
 /// a plane, a self-reference -- and this is the structural one. They agree on exactly one name, `Grid`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Structure {
+    /// Not decided: the node editor picks from how the socket is used.
+    Auto,
+    /// May carry more than one kind of structure.
+    Dynamic,
     /// One value.
     Single,
     /// One value per element.
@@ -691,6 +702,9 @@ pub enum Structure {
 /// ```
 pub const fn broadcasts_into(from: Structure, to: Structure) -> bool {
     match (from, to) {
+        // the unresolved states admit anything and are admitted anywhere: they are the top, not a rung
+        (Structure::Auto, _) | (_, Structure::Auto) => true,
+        (Structure::Dynamic, _) | (_, Structure::Dynamic) => true,
         (Structure::Single, Structure::Field) => true,
         (Structure::Single, Structure::Single) => true,
         (Structure::Field, Structure::Field) => true,
@@ -718,6 +732,8 @@ impl ABroadcastIsFreeAndASamplingIsNot {
             Structure::Grid,
             Structure::List,
         ];
+        let concrete = 4usize;
+        let _ = concrete;
         let mut free = 0usize;
         let mut refused = 0usize;
         let mut index = 0usize;
@@ -770,6 +786,14 @@ impl ABroadcastIsFreeAndASamplingIsNot {
             !broadcasts_into(Structure::Grid, Structure::List)
                 && !broadcasts_into(Structure::List, Structure::Grid),
             "a grid and a list were wired without a node"
+        );
+        // the unresolved states are the top of the lattice, in both directions
+        assert!(
+            broadcasts_into(Structure::Auto, Structure::Field)
+                && broadcasts_into(Structure::Field, Structure::Auto)
+                && broadcasts_into(Structure::Dynamic, Structure::List)
+                && broadcasts_into(Structure::List, Structure::Dynamic),
+            "an unresolved state refused a concrete one"
         );
         assert!(free > 0, "nothing was allowed");
         Self
