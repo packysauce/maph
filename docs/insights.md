@@ -380,6 +380,8 @@ them added a feature.
     the repository that knows the words `theorem` and `:=`.
 
 22. **The same number can be two different objects, and the representation has to say which.**
+    *Packy's distinction: `-1` the value and `-1` the answer-is-on-another-plane are different
+    representations, and the assistant's job was to find a shape for it.*
     `pi` used as a number is a category error, and so is `i*i = -1` written without saying
     what kind of minus it is. There is a minus that means *a point to the left of the real
     origin* and a minus that means *a plane turned over, your answer is somewhere else*; they
@@ -458,8 +460,10 @@ them added a feature.
     picture is showing the counting half and hiding the excluding half. Both are needed; only one
     of them is ever in the statement of the theorem.
 
-27. **A picture can be a working tool and a genre at the same time.** "Zeros are vortices" is a
-    picture, and it became an algorithm: Delves and Lyness, 1967, count the winding around a box
+27. **A picture can be a working tool and a genre at the same time.** *Packy's picture: a little
+    vortex down in the valley. The question that followed -- does anybody use it, and does it do
+    anything -- is what turned it into a search and a module.*
+    "Zeros are vortices" is a picture, and it became an algorithm: Delves and Lyness, 1967, count the winding around a box
     and subdivide, which is still how zeros of zeta and its partial sums get located and certified.
     Turing's method is the same idea along the line, with `S(T)` -- the continuous argument -- the
     quantity that turns a computed list into a proof of completeness. So the image earns its keep.
