@@ -1125,3 +1125,21 @@ them added a feature.
     packy's framing, kept because it is the reason the module exists: values are positions, edges are
     transformations, and a proof is a path. The tree renderer in `derive` is the span of this graph; the
     loops are what the span cannot see.
+
+81. **A toolbox is a graph of impls, and it is quadratic in its declarations.** packy's "piling up a
+    toolbox": an observation like "this number is related to that one by this property" is a relation,
+    and a relation with a name is a trait, so `impl ConvertsInto<Signed> for Whole` is a **directed edge**
+    and writing it is the whole act of adding it. Nodes are types, labels are traits, edges are impls,
+    and an **observation is a path**. A chain of `n` nodes declares `n - 1` edges and reaches `n(n-1)/2`
+    pairs, so **the pile is quadratic in its declarations and linear in its audit length** -- leverage
+    `n/2`. That is the "one redneck's grokkability" standard as arithmetic: what a person reads grows by
+    one per node, what they get grows by the node count.
+
+    The adjacency's `true`s are the compiler's answers (`edge::<A, B>()` only compiles when the impl
+    exists), and the closure is Floyd-Warshall in a `const fn`, so a deleted impl fails at the edge rather
+    than at the count.
+
+    And the two asymmetries, which are the honest part. **Presence is free; absence costs a test** --
+    nothing makes the compiler enumerate the edges it did *not* make, so a toolbox proves everything it
+    claims and cannot prove its own completeness. And **Rust refuses multigraphs**: the same trait on the
+    same pair twice is E0119, so the pile cannot hold a duplicate observation, which is a gift.

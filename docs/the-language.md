@@ -152,6 +152,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "the tube that would hold the spectrum is log T long" | `tube::TheTubeLengthIsTheErrorBound<length, density>` | the compiler, no fixed length survives the level count |
 | "a tree proves once and a graph owes one check per loop" | `graph::ATreeProvesOnceAndEachLoopOwesACheck<nodes, edges>` | the compiler, `E - V + 1` |
 | "the plane triangle's loop product is minus one" | `graph::ThePlaneTriangleIsCurvedByOneSign` | the compiler, both orientations, against `Quaternion` |
+| "an impl is an edge and an observation is a path" | `toolbox::TheChainClosesToEveryPair` | the compiler's own edge answers, closed by search |
+| "a toolbox is quadratic in its declarations" | `toolbox::AToolboxIsQuadraticInItsDeclarations<nodes>` | the compiler, `n-1` declared against `n(n-1)/2` observed |
+| "presence is free and absence costs a test" | `toolbox::PresenceIsFreeAndAbsenceCostsATest` | the compiler says yes; only a `compile_fail` says no |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |

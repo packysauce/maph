@@ -82,6 +82,7 @@ pub mod real;
 pub mod region;
 pub mod spectrum;
 pub mod sphere;
+pub mod toolbox;
 pub mod tower;
 pub mod wavelet;
 pub mod zero;
