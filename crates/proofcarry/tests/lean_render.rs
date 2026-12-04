@@ -235,3 +235,43 @@ fn nothing_here_claims_the_theorem() {
     assert!(InfinitelyMany::<3>.restricted_to(200).is_proved());
     assert_eq!(InfinitelyMany::<3>.restricted_to(200).bound(), 200);
 }
+
+#[test]
+fn the_rendering_cannot_drift_from_the_argument_it_renders() {
+    use proofcarry::progression::{ARGUMENT, StepKind};
+
+    // The two lists are matched by position, so the contract has to be checked per index.
+    // What can be checked mechanically: lengths agree, and each rendering is shaped like
+    // the kind of step it stands for — a checked step has a theorem and a proof, a cited
+    // step carries no proof term at all.
+    assert_eq!(proofcarry::export::LEAN_STEPS.len(), ARGUMENT.len());
+    for (i, (step, lean)) in ARGUMENT
+        .iter()
+        .zip(proofcarry::export::LEAN_STEPS.iter())
+        .enumerate()
+    {
+        assert!(!lean.name.is_empty(), "step {} has no name", i + 1);
+        match step.kind {
+            StepKind::Checked => {
+                assert!(
+                    !lean.statement.is_empty(),
+                    "step {} has no statement",
+                    i + 1
+                );
+                assert!(!lean.proof.is_empty(), "step {} has no proof", i + 1);
+            }
+            StepKind::Cited => {
+                assert!(
+                    lean.proof.is_empty(),
+                    "step {} is cited but carries a proof",
+                    i + 1
+                );
+            }
+        }
+    }
+
+    // What cannot be checked mechanically, said out loud: nothing ties the Lean *statement*
+    // to what the Rust gate proves. A true statement about a different thing passes Lean and
+    // passes this test. The only defence is Lean rejecting false statements, which bounds
+    // the damage to "true but possibly about something else".
+}

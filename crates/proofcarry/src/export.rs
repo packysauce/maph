@@ -140,6 +140,21 @@ pub fn sheet() -> Sheet {
 
 /// One step of the argument, as Lean sees it.
 ///
+/// # What is *not* guaranteed here
+///
+/// 🧨 The statement is a **hand-written string**. Nothing ties it to what the Rust gate
+/// actually proves: `pairs_shrink` proves "for every `k` below the bound" by walking, and the
+/// Lean statement beside it is the unrestricted `∀ k`, because that is the stronger theorem I
+/// chose to state. Both are true; they are not the same claim, and no check in this file can
+/// tell the difference.
+///
+/// What *is* checked: the two lists have the same length, a checked step carries a name, a
+/// statement and a proof term, and a cited step carries no proof term at all. That is a
+/// contract about *shape*, not about meaning.
+///
+/// The meaning is Lean's job, and Lean does catch part of it — a false statement fails the
+/// build. The hole it cannot catch is a statement that is true and about something else.
+///
 /// `Checked` steps become `theorem`s that the kernel evaluates; `Cited` steps become
 /// `axiom`s with a doc comment naming the source. That mapping is the whole idea: Lean
 /// already distinguishes what it proved from what it assumed, and so does
@@ -269,10 +284,27 @@ pub fn lean_module() -> Result<String, Vec<String>> {
         )]);
     }
 
+    // The alignment contract, checked per index. Length equality is not enough: the two
+    // lists are matched by position, so a step that changed kind without its rendering
+    // changing is exactly how a citation became an axiom once already.
     let mut refused = Vec::new();
-    for (step, lean) in ARGUMENT.iter().zip(LEAN_STEPS.iter()) {
-        if step.kind == StepKind::Checked && (lean.statement.is_empty() || lean.name.is_empty()) {
-            refused.push(step.says.to_string());
+    for (i, (step, lean)) in ARGUMENT.iter().zip(LEAN_STEPS.iter()).enumerate() {
+        match step.kind {
+            StepKind::Checked => {
+                if lean.name.is_empty() || lean.statement.is_empty() || lean.proof.is_empty() {
+                    refused.push(format!("step {}: a checked step with no theorem", i + 1));
+                }
+            }
+            StepKind::Cited => {
+                // A cited step is not translated, so it must carry no proof term at all.
+                // A non-empty one would be a proof we do not have.
+                if !lean.proof.is_empty() {
+                    refused.push(format!("step {}: a cited step carries a proof term", i + 1));
+                }
+            }
+        }
+        if lean.name.is_empty() {
+            refused.push(format!("step {}: no name at all", i + 1));
         }
     }
     if !refused.is_empty() {
