@@ -49,6 +49,7 @@ pub mod complex;
 pub mod cover;
 pub mod error;
 pub mod foundation;
+pub mod fourier;
 pub mod gon;
 pub mod interval;
 pub mod leibniz;
