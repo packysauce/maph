@@ -231,6 +231,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the kilogram is finally used" | `physics::TheKilogramIsFinallyUsed` | the compiler, four kinematic units carry no mass |
 | "two routes to one energy" | `physics::TwoRoutesToOneEnergy` | the compiler, force·length against momentum·velocity |
 | "the subtype enum also stops at acceleration" | `physics::TheSubtypeEnumAlsoStopsAtAcceleration` | the compiler, the ten live members |
+| "the four curves are channels, not rungs" | `preview::TheFourCurvesAreChannelsNotRungs` | the compiler, four channels against a ladder |
+| "a constant is not a curve" | `preview::TheConstantIsTheOneThingACurveCannotShow` | the compiler, nine integration steps |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

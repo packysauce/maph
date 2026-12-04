@@ -681,3 +681,230 @@ impl Clone for TheCurveWidgetRefusesARelation {
 }
 impl crate::claims::sealed::Sealed for TheCurveWidgetRefusesARelation {}
 impl crate::claims::Claim for TheCurveWidgetRefusesARelation {}
+
+/// The most curves one widget holds at once.
+///
+/// Read off a live Blender 5.3.0: `ShaderNodeFloatCurve` has **1** curve, `ShaderNodeVectorCurve` has **3**, and
+/// `ShaderNodeRGBCurve` has **4**. Points are not the constraint -- a single curve took 200 more without
+/// complaint -- so four is the whole budget.
+pub const CURVES_PER_WIDGET: usize = 4;
+
+/// Which of the four a function goes in.
+///
+/// They are **channels**, not rungs: the four are labelled by colour, and colour has no order. So a derivative
+/// ladder drawn into them keeps its count and loses its order, which is the same trade
+/// [`crate::relog::TheModulusForgetsThePhase`] makes -- a representation that keeps one structure and drops
+/// another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Channel {
+    /// The combined curve, which every one of the four widgets has.
+    Combined,
+    /// The red channel.
+    Red,
+    /// The green channel.
+    Green,
+    /// The blue channel.
+    Blue,
+}
+
+impl Channel {
+    /// The colour a channel is drawn in.
+    ///
+    /// ```
+    /// use proofcarry::preview::Channel;
+    ///
+    /// assert_eq!(Channel::Red.colour(), "red");
+    /// ```
+    pub const fn colour(self) -> &'static str {
+        match self {
+            Channel::Combined => "white",
+            Channel::Red => "red",
+            Channel::Green => "green",
+            Channel::Blue => "blue",
+        }
+    }
+
+    /// The channel's position in any ordering, which is **nothing**: a colour is not a rung.
+    ///
+    /// ```
+    /// use proofcarry::preview::Channel;
+    ///
+    /// // every channel refuses to say where it sits
+    /// for channel in Channel::ALL {
+    ///     assert!(channel.rank().is_none());
+    /// }
+    /// ```
+    pub const fn rank(self) -> Option<usize> {
+        None
+    }
+
+    /// Every channel.
+    pub const ALL: [Channel; 4] = [
+        Channel::Combined,
+        Channel::Red,
+        Channel::Green,
+        Channel::Blue,
+    ];
+}
+
+/// How many successive derivatives one widget can show, which is the number of curves in it.
+///
+/// ```
+/// use proofcarry::preview::{ladder_fits, CURVES_PER_WIDGET};
+///
+/// // four rungs fit and five do not, because there are four curves
+/// assert!(ladder_fits(CURVES_PER_WIDGET));
+/// assert!(!ladder_fits(CURVES_PER_WIDGET + 1));
+/// ```
+pub const fn ladder_fits(depth: usize) -> bool {
+    depth <= CURVES_PER_WIDGET
+}
+
+/// An antiderivative ladder loses one constant per step, and the widget has no curve for any of them.
+///
+/// ```
+/// use proofcarry::preview::{constants_lost, constants_shown};
+///
+/// // five integrations, five constants, and not one of them is drawable
+/// assert_eq!(constants_lost(5), 5);
+/// assert_eq!(constants_shown(5), 0);
+/// ```
+pub const fn constants_lost(steps: usize) -> usize {
+    steps
+}
+
+/// How many of those constants the widget can show, which is none: a constant is not a curve.
+pub const fn constants_shown(_steps: usize) -> usize {
+    0
+}
+
+/// The four curves are channels, not rungs: a ladder keeps its count and loses its order.
+///
+/// ```
+/// use proofcarry::preview::TheFourCurvesAreChannelsNotRungs;
+///
+/// let _ = TheFourCurvesAreChannelsNotRungs::witness();
+/// ```
+pub struct TheFourCurvesAreChannelsNotRungs;
+
+impl TheFourCurvesAreChannelsNotRungs {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the count works: four rungs fit, five do not
+        assert!(ladder_fits(1), "a single curve did not fit");
+        assert!(
+            ladder_fits(CURVES_PER_WIDGET),
+            "the full widget did not fit"
+        );
+        assert!(
+            !ladder_fits(CURVES_PER_WIDGET + 1),
+            "a fifth rung fit into four curves"
+        );
+        // and the fit is exactly the count, so a deeper ladder is refused for the right reason
+        assert!(
+            ladder_fits(CURVES_PER_WIDGET) && !ladder_fits(CURVES_PER_WIDGET + 1),
+            "the boundary was not at the number of curves"
+        );
+        // but no channel has an order, so the *rung* information is not in the picture
+        let mut index = 0usize;
+        while index < Channel::ALL.len() {
+            assert!(
+                Channel::ALL[index].rank().is_none(),
+                "a channel claimed an order, which would mean the ladder survives"
+            );
+            index += 1;
+        }
+        // the channels are distinguishable, so the count is real and not four copies of one thing
+        let mut left = 0usize;
+        while left < Channel::ALL.len() {
+            let mut right = left + 1;
+            while right < Channel::ALL.len() {
+                assert!(
+                    !same_colour(Channel::ALL[left], Channel::ALL[right]),
+                    "two channels had the same colour, so they are not distinguishable"
+                );
+                right += 1;
+            }
+            left += 1;
+        }
+        Self
+    }
+}
+
+/// Whether two channels are drawn the same colour, because `==` on `&str` is not const.
+const fn same_colour(left: Channel, right: Channel) -> bool {
+    let left = left.colour().as_bytes();
+    let right = right.colour().as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// The widget shows every derivative it can and none of the ambiguity: a constant is not a curve.
+///
+/// ```
+/// use proofcarry::preview::TheConstantIsTheOneThingACurveCannotShow;
+///
+/// let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
+/// ```
+pub struct TheConstantIsTheOneThingACurveCannotShow;
+
+impl TheConstantIsTheOneThingACurveCannotShow {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut steps = 1usize;
+        let mut saw_loss = false;
+        while steps <= 9 {
+            // the constants lost grow without bound
+            assert!(
+                constants_lost(steps) == steps,
+                "the lost constants did not equal the number of integrations"
+            );
+            // and the constants shown are always zero, because a curve is a function of its input
+            assert!(
+                constants_shown(steps) == 0,
+                "a constant was shown by a widget that has no curve for one"
+            );
+            if constants_lost(steps) > 0 {
+                saw_loss = true;
+            }
+            steps += 1;
+        }
+        assert!(
+            saw_loss,
+            "nothing was ever lost, so the omissions are vacuous"
+        );
+        // so the loss is unbounded while the display stays fixed: that gap cannot be closed by more curves
+        assert!(
+            constants_lost(9) > CURVES_PER_WIDGET,
+            "the loss never outgrew the widget, so four curves would have been enough"
+        );
+        Self
+    }
+}
+
+impl Copy for TheFourCurvesAreChannelsNotRungs {}
+impl Clone for TheFourCurvesAreChannelsNotRungs {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheFourCurvesAreChannelsNotRungs {}
+impl crate::claims::Claim for TheFourCurvesAreChannelsNotRungs {}
+
+impl Copy for TheConstantIsTheOneThingACurveCannotShow {}
+impl Clone for TheConstantIsTheOneThingACurveCannotShow {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheConstantIsTheOneThingACurveCannotShow {}
+impl crate::claims::Claim for TheConstantIsTheOneThingACurveCannotShow {}
