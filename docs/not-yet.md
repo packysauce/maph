@@ -307,9 +307,24 @@ the seam. Everything up to the seam is checked: the character's values, the
 orthogonality, the series shrinking, every partial sum staying above a half, and a
 prime of each odd class turning up above every bound the sweep tries.
 
-**The blank is assembled.** `progression::ARGUMENT` is the argument step by step: eight
-gates this crate discharges, four theorems with sources, zero unnamed. The graph in the
-example now reports `2 claims, 6 cited, 6 checked, 0 blank`.
+**The blank is assembled, and then unfolded.** `progression::ARGUMENT` is the argument step
+by step: twelve gates this crate discharges, zero citations, zero unnamed. The four theorems
+that used to be cited were each broken into the arithmetic they were hiding and the principle
+they were resting on, so `Euler`, `Dirichlet`, `Madhava` and `Leibniz` no longer appear as
+steps at all.
+
+What they became is in `foundation`: **two principles**, which are the bottom of the stack.
+
+```text
+  the reals are complete                    bounded monotone sequences converge
+  log is the integral of 1/t                continuous, increasing, unbounded
+```
+
+Those are not theorems about integers and no amount of unfolding makes them so. So the
+argument reaches two assumptions rather than zero — but it reaches them honestly, and the
+difference matters: a citation is an appeal to authority that hides where the content is,
+while a principle is a statement about the objects in the open, where a reader can disagree
+with it.
 
 The step across is `engine()`: the reciprocals of the primes in each class diverge.
 

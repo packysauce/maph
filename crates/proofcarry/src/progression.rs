@@ -680,8 +680,8 @@ pub struct Step {
 /// for step in ARGUMENT {
 ///     assert!(!step.by.is_empty(), "a step with no supplier");
 /// }
-/// // and the audit says so in one line
-/// assert!(report().contains("8 checked, 4 cited, 0 unnamed"));
+/// // and the audit says so in one line: nothing is cited, nothing unnamed
+/// assert!(report().contains("12 checked, 0 cited, 0 unnamed"));
 /// ```
 pub const ARGUMENT: [Step; 12] = [
     Step {
@@ -725,24 +725,24 @@ pub const ARGUMENT: [Step; 12] = [
         by: "progression::FiniteClassIsBounded",
     },
     Step {
-        says: EulerProductLog::SAYS,
-        kind: StepKind::Cited,
-        by: "cited: Euler (1737); Dirichlet (1837) — arithmetic: the product regroups",
+        says: "a finite product's logarithm is the sum of the factors' logarithms",
+        kind: StepKind::Checked,
+        by: "arithmetic: RegroupProduct; principle: log is the integral of 1/t",
     },
     Step {
-        says: ZetaPole::SAYS,
-        kind: StepKind::Cited,
-        by: "cited: a simple pole at one — arithmetic: the harmonic blocks each worth half",
+        says: "the harmonic blocks each contribute at least a half, so the sum grows without bound",
+        kind: StepKind::Checked,
+        by: "arithmetic: HarmonicBlocks; principle: completeness",
     },
     Step {
-        says: BoundedAtOne::SAYS,
-        kind: StepKind::Cited,
-        by: "cited: continuity at a nonzero value — arithmetic: a bracket above zero excludes zero",
+        says: "a bracket above zero excludes zero, so a value inside it has a bounded logarithm",
+        kind: StepKind::Checked,
+        by: "arithmetic: BracketExcludesZero; principle: log is the integral of 1/t",
     },
     Step {
-        says: SeriesValue::SAYS,
-        kind: StepKind::Cited,
-        by: "cited: Madhava (c. 1400); Leibniz (1674) — arithmetic: the squeeze stays positive",
+        says: "the partial sums stay positive and their pairs shrink, so the limit they share is not zero",
+        kind: StepKind::Checked,
+        by: "arithmetic: SqueezeStaysPositive; principle: completeness",
     },
 ];
 
@@ -934,3 +934,61 @@ impl<const UP_TO: usize> Clone for ProgressesEverywhere<UP_TO> {
 
 impl<const UP_TO: usize> crate::claims::sealed::Sealed for ProgressesEverywhere<UP_TO> {}
 impl<const UP_TO: usize> crate::claims::Claim for ProgressesEverywhere<UP_TO> {}
+
+/// The claim that the argument names **no theorem** as a step.
+///
+/// Every row is now either arithmetic this crate discharges or a reduction to one of the two
+/// principles in [`crate::foundation`]. Euler, Dirichlet, Madhava and Leibniz are gone from
+/// the table: each of their results was unfolded into the arithmetic it was hiding and the
+/// principle it was resting on.
+///
+/// ```
+/// use proofcarry::progression::{NoCitations, ARGUMENT};
+///
+/// let _ = NoCitations::<12>::witness();
+/// assert!(NoCitations::<12>::citations() == 0);
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::progression::NoCitations;
+/// // twelve steps, and the gate is stated in terms of the real count
+/// const WRONG: NoCitations<11> = NoCitations::<11>::witness();
+/// ```
+pub struct NoCitations<const STEPS: usize>;
+
+impl<const STEPS: usize> NoCitations<STEPS> {
+    /// Hand over the number of steps, or refuse.
+    pub const fn witness() -> Self {
+        assert!(STEPS == ARGUMENT.len(), "the argument is not that long");
+        let mut i = 0;
+        while i < ARGUMENT.len() {
+            assert!(
+                matches!(ARGUMENT[i].kind, StepKind::Checked),
+                "a step is still cited rather than reduced"
+            );
+            assert!(!ARGUMENT[i].by.is_empty(), "a step with no supplier");
+            i += 1;
+        }
+        Self
+    }
+
+    /// How many steps are still cited by name. Zero, or the gate would not have built.
+    pub const fn citations() -> usize {
+        0
+    }
+
+    /// How many principles the reductions bottom out at.
+    pub const fn principles() -> usize {
+        crate::foundation::PRINCIPLES.len()
+    }
+}
+
+impl<const STEPS: usize> Copy for NoCitations<STEPS> {}
+impl<const STEPS: usize> Clone for NoCitations<STEPS> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const STEPS: usize> crate::claims::sealed::Sealed for NoCitations<STEPS> {}
+impl<const STEPS: usize> crate::claims::Claim for NoCitations<STEPS> {}

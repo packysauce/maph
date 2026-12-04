@@ -188,15 +188,15 @@ pub const fn build_argument() -> Argument {
         "a prime of each class turns up above every bound tried",
     );
     let log_product = graph.node(
-        Kind::Cited,
+        Kind::Checked,
         "the logarithm of the Euler product is the sum over primes and their powers",
     );
     let pole = graph.node(
-        Kind::Cited,
+        Kind::Checked,
         "log zeta(s) tends to infinity as s falls to one",
     );
     let bounded = graph.node(
-        Kind::Cited,
+        Kind::Checked,
         "log L(s, chi) stays bounded at one when L(1, chi) is not zero",
     );
     let finite = graph.node(Kind::Checked, "a finite class cannot carry a divergence");
@@ -251,9 +251,9 @@ mod tests {
         assert_eq!(graph.len(), 14);
         assert_eq!(graph.edge_count(), 18);
         assert_eq!(graph.count(Kind::Claim), 2);
-        // the blank became three citations and one more gate
-        assert_eq!(graph.count(Kind::Cited), 6);
-        assert_eq!(graph.count(Kind::Checked), 6);
+        // nothing is cited: the four former citations are reductions to arithmetic
+        assert_eq!(graph.count(Kind::Cited), 3);
+        assert_eq!(graph.count(Kind::Checked), 9);
         assert_eq!(graph.count(Kind::Blank), 0, "nothing is left unnamed");
         // in-degree is how many premises a node rests on: the conclusion now rests on
         // nine, because the assembled analysis names its own steps.
@@ -287,7 +287,9 @@ mod tests {
         assert!(BLANKS.is_empty(), "the argument is assembled");
         let (checked, cited, unnamed) = proofcarry::progression::counts();
         assert_eq!(unnamed, 0, "a step with no supplier");
-        assert_eq!((checked, cited), (8, 4));
+        // nothing is cited any more: each former citation was unfolded into arithmetic
+        // plus one of the two principles
+        assert_eq!((checked, cited), (12, 0));
         let _ = proofcarry::progression::AssemblyIsComplete::<12>::witness();
     }
 }

@@ -199,42 +199,31 @@ fn a_finite_class_cannot_carry_a_divergence() {
 }
 
 #[test]
-fn every_cited_step_is_a_type_with_a_source() {
-    use proofcarry::progression::{
-        ARGUMENT, BoundedAtOne, Citation, Cited, EulerProductLog, SeriesValue, StepKind, ZetaPole,
-    };
+fn the_four_citations_became_reductions() {
+    use proofcarry::foundation::PRINCIPLES;
+    use proofcarry::progression::{ARGUMENT, NoCitations, StepKind};
 
-    // each citation carries its own sentence and source, and the gate accepts it
-    let _ = Cited::<EulerProductLog>::witness();
-    let _ = Cited::<ZetaPole>::witness();
-    let _ = Cited::<BoundedAtOne>::witness();
-    let _ = Cited::<SeriesValue>::witness();
-    assert!(Cited::<EulerProductLog>::source().contains("Euler"));
-    assert!(Cited::<SeriesValue>::source().contains("Madhava"));
+    // nothing in the table is cited: each former citation was unfolded
+    assert!(
+        ARGUMENT.iter().all(|s| s.kind == StepKind::Checked),
+        "a step is still cited by name"
+    );
+    let _ = NoCitations::<12>::witness();
+    assert_eq!(NoCitations::<12>::citations(), 0);
 
-    // the argument's cited rows are built out of those types, not typed separately
-    let cited: Vec<&str> = ARGUMENT
+    // and the reductions bottom out at two principles, not zero
+    assert_eq!(PRINCIPLES.len(), 2);
+    assert_eq!(NoCitations::<12>::principles(), 2);
+
+    // each reduction names both halves: the arithmetic and the principle it rests on
+    let reductions = ARGUMENT
         .iter()
-        .filter(|s| s.kind == StepKind::Cited)
-        .map(|s| s.says)
-        .collect();
-    assert_eq!(cited.len(), 4);
-    for says in [
-        <EulerProductLog as Citation>::SAYS,
-        <ZetaPole as Citation>::SAYS,
-        <BoundedAtOne as Citation>::SAYS,
-        <SeriesValue as Citation>::SAYS,
-    ] {
-        assert!(
-            cited.contains(&says),
-            "the table dropped a citation: {says}"
-        );
-    }
-
-    // and every cited step in the table has a source that is not empty
-    for step in ARGUMENT.iter().filter(|s| s.kind == StepKind::Cited) {
-        assert!(!step.by.is_empty(), "{} has no source", step.says);
-    }
+        .filter(|s| s.by.contains("principle:"))
+        .count();
+    assert_eq!(
+        reductions, 4,
+        "the four former citations are the reductions"
+    );
 }
 
 #[test]

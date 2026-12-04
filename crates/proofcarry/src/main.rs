@@ -16,8 +16,6 @@ use proofcarry::fuzz;
 use proofcarry::lean::sheet_to_lean;
 use proofcarry::transcribe::{self, Route};
 
-/// The claims live in Rust; Lean is only ever a second opinion on them.
-const EXPORT: &str = "proofcarry::export";
 const LEAN_DIR: &str = "lean";
 const CONFIG: &str = "sources/claims.txt";
 const ACCEPTED: &str = "sources/accepted.json";

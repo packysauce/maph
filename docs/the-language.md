@@ -56,6 +56,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "this region has no zeros in it" | `ZeroFree<margin, height>` — state it, it gates | the compiler, until the margin outgrows the height |
 | "make me the widest margin at this height" | `margin_at(height)` — a generator, not a guess | the compiler |
 | "3 + 4cos + cos2 is a square" | `IsASquare`, `PositiveAt<cosine>` | the compiler, in coefficients |
+| "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
 | "a prime that is 3 mod 4 sits above every bound we tried" | `Progresses<N, 3>` — found by search | the compiler, at each bound |
 | "the character's series never nears zero" | `StaysClearOfZero<terms>` | the compiler, in exact fractions |
 | "primes in each class never stop" | `progression::engine()` — the cited step | Euler and Dirichlet |

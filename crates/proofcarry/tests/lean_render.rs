@@ -139,14 +139,15 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
     assert!(module.contains("∀ n d : Nat, n < d → n * 1 < d * 1"));
     assert!(module.contains("∀ a : Nat, a % 4 < 4"));
 
-    // a citation is not translated: it is named as cited and left out
+    // nothing is cited any more: every step is arithmetic or a reduction, and no axiom of
+    // ours appears
     assert!(
         !module.contains("\naxiom "),
         "an assumption was printed as an axiom declaration"
     );
     assert!(
-        module.contains("cited, not translated:"),
-        "citations must be visible as such"
+        !module.contains("cited, not translated"),
+        "a citation survived the reduction"
     );
 
     // every checked step has a theorem, named after the step it renders
@@ -182,17 +183,25 @@ fn the_module_asserts_nothing_it_has_not_proved() {
 }
 
 #[test]
-fn the_four_citations_have_their_arithmetic_cores_translated() {
+fn the_four_reductions_carry_their_arithmetic_into_lean() {
     let module = proofcarry::export::lean_module().expect("the argument renders");
 
-    // each cited step contributes the part arithmetic can carry
-    for core in proofcarry::export::CITATION_CORES {
-        assert!(module.contains(core.name), "{} is missing", core.name);
-        assert!(
-            module.contains(core.statement),
-            "{} lost its statement",
-            core.name
-        );
+    for (name, statement) in [
+        (
+            "log_of_euler_product_regroups",
+            "∀ a b : Nat, a * b = b * a",
+        ),
+        (
+            "zeta_pole_blocks_each_half",
+            "∀ j : Nat, 2 ^ j * 2 = 2 ^ (j + 1)",
+        ),
+        (
+            "nonzero_bracket_excludes_zero",
+            "∀ lo hi : Nat, 0 < lo → lo ≤ hi → 0 < hi",
+        ),
+        ("squeeze_stays_positive", "∀ n : Nat, 0 < n + 1"),
+    ] {
+        assert!(module.contains(name), "{name} is missing");
+        assert!(module.contains(statement), "{name} lost its statement");
     }
-    assert_eq!(proofcarry::export::CITATION_CORES.len(), 4);
 }

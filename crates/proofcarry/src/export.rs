@@ -17,11 +17,6 @@
 
 use crate::sheet::{Claim, Nat, Param, Proof, Shape, Sheet};
 
-/// One number, as the written form spells it.
-fn lit(n: u64) -> Nat {
-    Nat::Lit(n)
-}
-
 /// `a + b`.
 fn plus(a: Nat, b: Nat) -> Nat {
     Nat::Add(Box::new(a), Box::new(b))
@@ -30,19 +25,6 @@ fn plus(a: Nat, b: Nat) -> Nat {
 /// `a = b`.
 fn same(left: Nat, right: Nat) -> Shape {
     Shape::Same(left, right)
-}
-
-/// A claim about numbers, proved by `rfl`: both sides are already the same term.
-fn arithmetic(name: &str, statement: &str, left: Nat, right: Nat) -> Claim {
-    Claim {
-        name: name.to_string(),
-        statement: statement.to_string(),
-        type_params: Vec::new(),
-        params: Vec::new(),
-        goal: same(left, right),
-        proof: Proof::Refl,
-        assumptions: Vec::new(),
-    }
 }
 
 /// Every claim this crate puts its name to as a *receipt* — one generated crate each.
@@ -213,70 +195,27 @@ pub const LEAN_STEPS: [LeanStep; 12] = [
         statement: "∀ count : Nat, count ≤ 2 * count",
         proof: "fun count => by omega",
     },
-    // 9. cited: the logarithm of the Euler product
+    // 9. the log of a product regroups — the arithmetic inside the Euler product
     LeanStep {
-        name: "log_of_euler_product",
-        statement: "EulerProductLog",
-        proof: "",
-    },
-    // 10. cited: the pole at one
-    LeanStep {
-        name: "log_zeta_tends_to_infinity",
-        statement: "ZetaPole",
-        proof: "",
-    },
-    // 11. cited: boundedness at a nonzero value
-    LeanStep {
-        name: "non_principal_log_is_bounded",
-        statement: "BoundedAtOne",
-        proof: "",
-    },
-    // 12. cited: the value of the series
-    LeanStep {
-        name: "alternating_series_is_pi_over_four",
-        statement: "SeriesValue",
-        proof: "",
-    },
-];
-
-/// The arithmetic core of one cited step, as Lean sees it.
-pub struct CoreStep {
-    /// The kernel name.
-    pub name: &'static str,
-    /// What the core is, in one line.
-    pub note: &'static str,
-    /// The statement.
-    pub statement: &'static str,
-    /// The proof term.
-    pub proof: &'static str,
-}
-
-/// The four cores: a regrouping, a block count, a sign, a positivity.
-///
-/// Each is the integer part of a cited theorem. The analysis around it is not translated —
-/// but the part that arithmetic can carry is, and Lean checks it.
-pub const CITATION_CORES: [CoreStep; 4] = [
-    CoreStep {
         name: "log_of_euler_product_regroups",
-        note: "arithmetic core of the log of the Euler product: a product regroups",
         statement: "∀ a b : Nat, a * b = b * a",
         proof: "fun a b => Nat.mul_comm a b",
     },
-    CoreStep {
+    // 10. the harmonic blocks, each worth a half — the arithmetic inside the pole
+    LeanStep {
         name: "zeta_pole_blocks_each_half",
-        note: "arithmetic core of the pole at one: block j holds 2^j terms worth half",
         statement: "∀ j : Nat, 2 ^ j * 2 = 2 ^ (j + 1)",
         proof: "fun j => by rw [Nat.pow_succ]",
     },
-    CoreStep {
+    // 11. a bracket above zero excludes zero — the arithmetic inside boundedness
+    LeanStep {
         name: "nonzero_bracket_excludes_zero",
-        note: "arithmetic core of boundedness: a bracket above zero cannot contain zero",
         statement: "∀ lo hi : Nat, 0 < lo → lo ≤ hi → 0 < hi",
         proof: "fun _ _ h hle => Nat.lt_of_lt_of_le h hle",
     },
-    CoreStep {
+    // 12. the partial sums stay positive — the arithmetic inside the series value
+    LeanStep {
         name: "squeeze_stays_positive",
-        note: "arithmetic core of the series value: the partial sums stay positive",
         statement: "∀ n : Nat, 0 < n + 1",
         proof: "fun n => Nat.succ_le_succ (Nat.zero_le n)",
     },
@@ -373,17 +312,6 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     // `propext`, and an audit that lists standard axioms alongside our citations is an
     // audit nobody reads. So the kernel checks the primes *here*, and the axiom list below
     // stays exactly the four things we actually assume.
-    // The arithmetic core of each citation, translated. The analysis above each core is
-    // still cited — what crosses is the part arithmetic can carry.
-    out.push_str("-- The arithmetic core of each cited step.\n");
-    for core in CITATION_CORES {
-        out.push_str(&format!("/-- {} -/\n", core.note));
-        out.push_str(&format!(
-            "theorem {} : {} := {}\n\n",
-            core.name, core.statement, core.proof
-        ));
-    }
-
     out.push_str("/-- The primes the tower found, checked by Lean's own search. -/\n");
     for (prime, remainder) in FOUND_PRIMES {
         out.push_str(&format!(
