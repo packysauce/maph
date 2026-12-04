@@ -1,0 +1,46 @@
+# 🚫 what this crate refuses
+
+The positive inventory is the language table in [the-language](the-language.md). This is the other
+half, and it is the half that is easier to get wrong: every claim in this crate is a `const fn` that
+either hands something over or **panics**, and every type is one that a wrong instance cannot name.
+
+Counted, not estimated:
+
+- **75** `compile_fail` doctests — programs that must *not* build.
+- **138** refusal messages inside `const fn` witnesses — the runtime half, which const evaluation
+  turns into build errors wherever a claim is used in a `const` context.
+- **46** modules, all but a handful carrying at least one.
+
+#️⃣ the four shapes of a refusal
+
+**1. the value is out of range.** `MiddleIsFixed<N>` refuses an odd `N`; `NormedDivisionAlgebra<DIM>`
+refuses 16; `WindsNTimes<0>` refuses a walk with no turn in it; a `Rotor` refuses a denominator of
+zero. The refusal is an `assert!` in a `const fn`, so it lands at the call site.
+
+**2. the two things are not the same kind.** `Component::checked_add` refuses to add a value's minus
+to a plane's minus. `ZeroFree` refuses a margin the height cannot support. `OutsideHorn` refuses a
+point inside the horn. These are the refusals that encode a *distinction*, and they are the ones
+worth reading.
+
+**3. the claim is false, so the type is empty.** `claims::False` is uninhabited; `HalfTheBitsWithin`
+refuses a slack it cannot deliver; `SameRatio` refuses a pair that is not in the same ratio. No
+amount of coaxing produces a value.
+
+**4. the structure cannot be built.** `binary`'s type-level arithmetic refuses a subtraction that
+would go below zero (17 `compile_fail` doctests, the densest module in the crate), and the valve
+refuses a type whose recursion grows — `E0747` for a computed const in type position, `E0720` for
+opaque types that keep expanding.
+
+# 🧨 why the negative half is the load-bearing half
+
+A claim that cannot fail is not a claim. The crate's own history has two of these, and both were
+found by asking what would break:
+
+- `Witnessed<P>` kept the witness in a *value* and the property in a *type*, so it could be filled
+  vacuously. Nothing refused anything, and the type looked like a proof.
+- five claims in `carry all` survived every mutation the fuzzer could apply. A claim no mutation can
+  kill is decoration.
+
+So the refusals are not hygiene. They are the part that makes the positive table mean something, and
+they are cheap to add: a wrong instance in a `compile_fail` doctest costs three lines and survives
+every refactor.

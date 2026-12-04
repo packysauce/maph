@@ -549,3 +549,10 @@ them added a feature.
     zero verification needs a *bound* covering the gaps rather than a table of measured values
     (habit 32) -- the same error in a different costume.
 
+35. **Count the refusals, not just the claims.** The positive inventory of this crate is a table
+    anyone can read off; the negative one had never been counted, and it turned out to be
+    seventy-five `compile_fail` doctests and a hundred and thirty-eight refusal messages across
+    forty-six modules. Ruling things out is the half that keeps the other half honest -- and it is
+    the half a reader can check without trusting the prose, because a program that must not build is
+    a fact about the compiler.
+
