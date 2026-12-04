@@ -10,7 +10,7 @@ would be, and what it would unlock.
 |---|---|---|
 | 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **missing as an object.** Cited four times in prose (`region`, `progression`, `argument`, `foundation`) and never built. `region::ZeroFree` rests on a premise it cannot even state. |
 | 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **missing** |
-| 3 | **analytic continuation / the functional equation** | **shape only**: `complex::Reflected` reflects a *point*; nothing reflects a *function*, and there is no `chi(s)` |
+| 3 | **analytic continuation / the functional equation** | **partly**: `symbol::Gamma` exists as a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. What is missing is the *function*: no `chi(s)`, no completed zeta, no continuation |
 | 4 | **meromorphic extension, poles, divisors** | **partly**: `zero::At` has the three outcomes; there is no function-with-a-divisor type |
 
 - **what 1 would be**: `Euler<'a>` -- the local factor as a rule-carrier, the product-to-series equality
@@ -36,17 +36,40 @@ would be, and what it would unlock.
 
 ## 🅲 characters and `L`-functions
 
+Corrected after being taken to task for it: this layer is much further along than the first pass said.
+
+**what is already here**
+
+| object | what it does |
+|---|---|
+| `character::Principal<Q>` | the principal character at **any** modulus, `1` on coprimes and `0` elsewhere, refusing `Q = 0` |
+| `character::Multiplicative<Q, A, B>` | multiplicativity at **any** modulus |
+| `character::SumsToTotient<Q, PHI>` | the sum of a character over the residues |
+| `character::turn(a)` | the character valued in roots of unity, as a `ChiValue` |
+| `character::ChiValue` | the **arithmetic of character values**: `multiply`, `sum_directed`, `as_point`, `same_as` |
+| `character::Orthogonal<A, TOTAL>` | orthogonality, counted |
+| `character::ValuesAreSigns<A>`, `period_sum`, `ModFour` and its friends | the `-4` character in full, and the period sum |
+| `progression::EulerProductLog` | *the logarithm of the Euler product is the sum over prime powers* -- Euler 1737, Dirichlet 1837 |
+| `progression::ZetaPole`, `BoundedAtOne`, `SeriesValue` | `log zeta` unbounded at one; `log L` bounded at one when `L(1, chi)` is not zero; the alternating odd series |
+
+Those four `progression` items are [`Citation`] objects: each names what it says, names its source, and
+names the **arithmetic core** the crate can actually check (`RegroupProduct`, `HarmonicBlocks`,
+`BracketExcludesZero`, `SqueezeStaysPositive`). So the facts about `L` are present as objects even
+though the function is not.
+
+**what is still missing**
+
 | # | tool | status |
 |---|---|---|
-| 11 | **Dirichlet characters modulo `q`** (Kronecker symbol, orthogonality, Gauss sums) | **`q = 4` only**: `character::ModFour`, `Principal<q>`, `Multiplicative`. No general `chi_d`. |
-| 12 | **`L(s, chi)` as an object** (Euler product, continuation, the exceptional real zero) | **missing**; only the fact `L(1, chi) != 0` exists, as one step of the Dirichlet argument |
-| 13 | **uniformity in the conductor** | **missing** -- the word does not appear in the crate |
-| 14 | **Landau's dichotomy** (at most one exceptional real zero) | **missing** |
+| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **missing** -- the general-q machinery is there; this one character is not, and `ModFour` is its `d = 4` case |
+| 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | **facts present, function absent** -- the four citations above say what is true of it; nothing holds the function |
+| 13 | **uniformity in the conductor** | **missing** -- the word appears nowhere in the crate |
+| 14 | **Landau's dichotomy** | **missing** |
 
-- **what 11 would be:** `Kronecker<d>` with the cases `d mod 4` and the multiplicativity rule; then
-  `Orthogonality<q>` as `character::Orthogonal` already does for `q = 4`.
-- **what 13 would be:** a bound carrying `q` as a parameter, so `for every modulus` is a quantifier the
-  compiler reads rather than a phrase in a doc.
+- **what 11 would be:** `Kronecker<d>` with the `d mod 4` cases and the multiplicativity rule; then
+  `Orthogonality<q>` generalises what `character::Orthogonal` already counts.
+- **what 12 would be:** `DirichletL<q, CHI>` carrying its product and continuation, so the four
+  citations above become *lemmas about a value* instead of *statements about a name*.
 
 ## 🅳 counting and zeros
 
@@ -92,7 +115,7 @@ would be, and what it would unlock.
 |---|---|---|
 | series | 1 / 4 | 3 |
 | complex | 3 / 6 | 3 |
-| characters and `L` | 1 / 4 | 3 |
+| characters and `L` | 2 / 4 | 2 |
 | counting | 2 / 3 | 1 |
 | automorphic | 1 / 4 | 3 |
-| **total** | **8 / 21** | **13** |
+| **total** | **10 / 21** | **11** |

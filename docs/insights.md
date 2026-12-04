@@ -668,3 +668,17 @@ them added a feature.
     The inventory also *orders* the work, which a verdict never does: the Euler product first, because
     it is the premise four modules already lean on without having it.
 
+45. **Check the inventory against the crate before publishing it.** A list of what is missing said
+    `q = 4 only` for characters and `no Gamma` along with it; the crate has `Principal<Q>`,
+    `Multiplicative<Q, A, B>`, `SumsToTotient`, `Orthogonal`, a full `ChiValue` arithmetic with
+    `multiply` and `sum_directed`, `turn`, `period_sum`, and `symbol::Gamma` with three rules -- one of
+    them checked against the tower's own factorial by `GammaAtWhole`. Worse, `progression` already
+    carries `EulerProductLog`, `ZetaPole`, `BoundedAtOne` and `SeriesValue` as `Citation` objects that
+    name their arithmetic core, which is the crate's whole way of holding a fact about an object it
+    does not have.
+
+    Two failures in one page: not reading the modules before describing them, and forgetting the design
+    -- facts live in citations, so "the function is absent" and "the fact is absent" are different
+    rows. The count moved from 8/21 to 10/21 with no new code at all, which is the tell that the
+    measuring was wrong rather than the crate.
+
