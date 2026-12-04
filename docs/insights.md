@@ -714,3 +714,17 @@ them added a feature.
     distributivity and commutativity and fails invertibility, which is what a law should look like:
     it separates the members it should separate.
 
+48. **The family trick lands on the missing tools that are *families*, and nowhere else.** Of the
+    eleven items the toolbox listed, the ones it reaches are the ones with members: a quadratic
+    character per modulus, an `L`-function per character, a functional equation per conductor. It
+    does nothing for a contour integral, Littlewood's lemma, or limits, because those are single
+    objects and there is nothing to be generic over -- which is a fact about the tools, not about the
+    trick.
+
+    `quadratic` is the demonstration: five laws (signs only, zero exactly off the coprimes,
+    multiplicativity, periodicity, and the parity at minus one) written **once** for every character,
+    and each character contributing only its own table -- derived from a rule in a `const` block, a
+    quadratic-residue search for a prime modulus and a residue test for four and eight. The wrong
+    table is refused in a `const` context, and four characters with four different periods keep the
+    family from being a singleton.
+

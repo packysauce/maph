@@ -61,7 +61,7 @@ though the function is not.
 
 | # | tool | status |
 |---|---|---|
-| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **missing** -- the general-q machinery is there; this one character is not, and `ModFour` is its `d = 4` case |
+| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **started**: [`quadratic`](../crates/proofcarry/src/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule. Gauss sums still missing, and the family stops at period eight |
 | 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | **facts present, function absent** -- the four citations above say what is true of it; nothing holds the function |
 | 13 | **uniformity in the conductor** | **missing** -- the word appears nowhere in the crate |
 | 14 | **Landau's dichotomy** | **missing** |
@@ -115,7 +115,7 @@ though the function is not.
 |---|---|---|
 | series | 1 / 4 | 3 |
 | complex | 3 / 6 | 3 |
-| characters and `L` | 2 / 4 | 2 |
+| characters and `L` | 2.5 / 4 | 1.5 |
 | counting | 2 / 3 | 1 |
 | automorphic | 1 / 4 | 3 |
-| **total** | **10 / 21** | **11** |
+| **total** | **10.5 / 21** | **10.5** |
