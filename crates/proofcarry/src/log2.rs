@@ -329,6 +329,106 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::Claim
 {
 }
 
+/// The claim that a term **bounded above** cannot be the one that supplies a total.
+///
+/// This is the sentence the Dirichlet argument actually needs, and it is arithmetic:
+/// if one summand is at most `BOUND` and the sum is above `TOTAL`, then the other
+/// summand alone is above `TOTAL - BOUND`.
+///
+/// With [`BelowOne`] supplying the bound at zero, the step reads: *the non-principal
+/// character's logarithm contributes nothing above zero, so everything above zero comes
+/// from the principal one — which is therefore the factor that diverges.*
+///
+/// The gate refuses a total that does not exceed the bound, because then the conclusion
+/// says nothing: a bounded term can explain a small total, and that is exactly the case
+/// the argument has to exclude.
+///
+/// ```
+/// use proofcarry::log2::FreeTermMust;
+///
+/// // the sum passes one, and one term is at most a quarter, so the other passes
+/// // three quarters on its own
+/// let _ = FreeTermMust::<1, 1, 1, 4>::witness();
+/// assert_eq!(FreeTermMust::<1, 1, 1, 4>::lower_bound(), (3, 4));
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::log2::FreeTermMust;
+/// // a total of a half does not exceed a bound of three quarters, so nothing follows
+/// const NOTHING_FOLLOWS: FreeTermMust<1, 2, 3, 4> = FreeTermMust::<1, 2, 3, 4>::witness();
+/// ```
+pub struct FreeTermMust<
+    const TOTAL_N: usize,
+    const TOTAL_D: usize,
+    const BOUND_N: usize,
+    const BOUND_D: usize,
+>;
+
+impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize>
+    FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
+{
+    /// Hand over the total and the bound, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            TOTAL_D != 0 && BOUND_D != 0,
+            "a fraction needs a denominator"
+        );
+        assert!(
+            TOTAL_N * BOUND_D > BOUND_N * TOTAL_D,
+            "the total does not exceed the bound, so the free term is unconstrained"
+        );
+        Self
+    }
+
+    /// What the free term must exceed: `TOTAL - BOUND`, exactly.
+    ///
+    /// ```
+    /// use proofcarry::log2::FreeTermMust;
+    ///
+    /// assert_eq!(FreeTermMust::<1, 1, 0, 1>::lower_bound(), (1, 1));
+    /// ```
+    pub const fn lower_bound() -> (usize, usize) {
+        // (TOTAL_N/TOTAL_D) - (BOUND_N/BOUND_D), over a common denominator.
+        let numerator = TOTAL_N * BOUND_D - BOUND_N * TOTAL_D;
+        let denominator = TOTAL_D * BOUND_D;
+        let divisor = crate::ratio::gcd(numerator, denominator);
+        if divisor == 0 {
+            (0, 1)
+        } else {
+            (numerator / divisor, denominator / divisor)
+        }
+    }
+
+    /// What the step rests on.
+    pub const fn rule() -> crate::symbol::Rule {
+        crate::symbol::Rule {
+            says: "a sum above a bound forces its unbounded term above the bound minus the other",
+            status: "arithmetic: if a + b > t and a <= u then b > t - u",
+        }
+    }
+}
+
+impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize> Copy
+    for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
+{
+}
+impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize> Clone
+    for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
+{
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize>
+    crate::claims::sealed::Sealed for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
+{
+}
+impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize>
+    crate::claims::Claim for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
+{
+}
+
 /// What the decomposition does and does not reach, in one place.
 pub const VERDICT: &str =
     "exact on powers of two, bracketed everywhere else, and never a real number";

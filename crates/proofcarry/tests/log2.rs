@@ -76,3 +76,26 @@ fn below_one_is_the_bound_the_dirichlet_argument_needs() {
     // and the crate says plainly what the whole fragment reaches
     assert!(VERDICT.contains("never a real number"));
 }
+
+#[test]
+fn a_bounded_term_cannot_carry_a_divergent_sum() {
+    use proofcarry::log2::FreeTermMust;
+
+    // the sum passes the threshold, one term is capped, so the other must carry it
+    let _ = FreeTermMust::<1, 1, 0, 1>::witness();
+    let _ = FreeTermMust::<1, 1, 1, 4>::witness();
+    let _ = FreeTermMust::<7, 4, 1, 2>::witness();
+    assert_eq!(FreeTermMust::<1, 1, 1, 4>::lower_bound(), (3, 4));
+    assert_eq!(FreeTermMust::<7, 4, 1, 2>::lower_bound(), (5, 4));
+
+    // the bound is exact: total minus cap, over a common denominator
+    assert_eq!(FreeTermMust::<3, 2, 1, 2>::lower_bound(), (1, 1));
+    assert_eq!(FreeTermMust::<2, 1, 1, 8>::lower_bound(), (15, 8));
+
+    // the contract the step rests on is a rule with a source, like every other
+    assert!(
+        FreeTermMust::<1, 1, 0, 1>::rule()
+            .status
+            .contains("arithmetic")
+    );
+}
