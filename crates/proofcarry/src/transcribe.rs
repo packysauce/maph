@@ -622,6 +622,11 @@ fn proof(p: &Proof) -> Result<String, Refusal> {
         Proof::Lemma(name) => Err(Refusal::RouteUnsupported(format!(
             "the proof is an application of `{name}`, which has no maker rule"
         ))),
+        // A decision procedure has no Rust receipt shape: the receipt would have to *be* the enumeration, and a
+        // generated crate is bytes, not a claim. Refused rather than faked, and the Lean side is where it goes.
+        Proof::Decide => Err(Refusal::RouteUnsupported(
+            "a `decide` proof renders to Lean but has no Rust receipt shape".into(),
+        )),
         Proof::Hole => Err(Refusal::Hole),
     }
 }

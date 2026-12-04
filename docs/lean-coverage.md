@@ -95,9 +95,14 @@ a multi-hour build. `lean/.lake/` is 7.3 GB and gitignored; only `lakefile.toml`
 
 Each stage ends with `lake` accepting strictly more than the stage before.
 
-1. **`Proof::Decide` in the sheet** — for the claims whose statement genuinely *is* finite, of which `D_VALUES`
-   and the twelve-discriminant sweeps are the honest examples. Not a general route: see the correction above. The
-   variant is still worth having because a real table deserves a real enumeration.
+1. **`Proof::Decide` in the sheet** — done (`df7de2f`): the variant renders to `by decide` and `lake` accepts it.
+   **But nothing can use it yet**, and the reason is worth stating instead of discovering: `sheet::Shape` is
+   `Var`, `Nat`, `And`, `Or`, `Refutes`, `Same` — small enough that the only decidable statement the sheet can build
+   is `n = n` over literals. A first attempt emitted exactly that, `theorem … : (12 = 12) := by decide`, and `lake`
+   accepted it. It is a tautology, and shipping it would have been this document's own beano trick in a new place.
+
+   So the blocker is **the statement language, not the proof term**. The next stage is to let `Shape` name a finite
+   structure — a list, a predicate over a `Fin` bound — at which point a `decide` proof has something to be about.
 2. **Emit one claim end to end.** Take `answer::TheLiftDoublesAndThenStops` — seven closed equations — render it
    through stage 1, and require `lake build` to accept it. That establishes the pattern with a real claim instead of
    a hand-written example.

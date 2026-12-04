@@ -253,6 +253,8 @@ impl ToLean for Proof {
     fn to_lean(&self) -> Result<String, Unrenderable> {
         Ok(match self {
             Proof::Refl => "rfl".to_string(),
+            // `by decide` runs the compiled decider; the kernel still checks the term it produces.
+            Proof::Decide => "by decide".to_string(),
             Proof::Lemma(name) => name.clone(),
             Proof::Hole => {
                 return Err(Unrenderable::new(

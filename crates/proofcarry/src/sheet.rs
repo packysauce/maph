@@ -55,6 +55,13 @@ pub enum Proof {
     Refl,
     /// The proof is an application of a named lemma, which is not read into.
     Lemma(String),
+    /// The proof is a **decision procedure**: Lean runs the decider and the kernel checks the answer.
+    ///
+    /// This is the honest rendering of a claim whose statement genuinely *is* finite — a table of twelve
+    /// discriminants, a list of primes below a bound. It is **not** a way to render a claim about every natural:
+    /// proving a window is proving a shadow of the statement, which is a beautiful way to say nothing. So the
+    /// variant is named for what it does rather than for the tactic, and the doc says when it is a lie.
+    Decide,
     /// A place the proof has not been filled in.
     Hole,
     /// A hypothesis, by name.
@@ -103,7 +110,7 @@ impl Claim {
         fn found(p: &Proof) -> bool {
             match p {
                 Proof::Hole => true,
-                Proof::Var(_) | Proof::Refl | Proof::Lemma(_) => false,
+                Proof::Var(_) | Proof::Refl | Proof::Lemma(_) | Proof::Decide => false,
                 Proof::Maker { parts, .. } => parts.iter().any(found),
                 Proof::Take { of, .. } => found(of),
             }
