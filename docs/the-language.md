@@ -34,6 +34,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "exp of K/N turns is the K-th N-th root" | `Exponential::at_turn`, `ExpTurn<N, K>` | the compiler, by `power` |
 | "a point on the circle has size one" | `UnitModulus<N, K>` — checked closure, cited modulus | the compiler, plus Euler's rule |
 | "e^(i pi) is minus one" | `EulerIdentity` — three spellings made to agree | the compiler |
+| "Gamma is the factorial on whole numbers" | `GammaAtWhole<N>` — recurrence vs two loops | the compiler, twice |
+| "Gamma(1/2) is the square root of pi" | `GammaAtHalf::rule()` — where the symbols meet | the Gaussian integral, cited |
 | "L(s, chi) is a product over primes" | `LSeries::RULES` | Dirichlet, cited |
 | "the characters sum to q at the identity" | `Orthogonal<1, 2>` — you state the total | the compiler |
 | "addition leaves the circle, multiplication stays" | `ChiValue::sum_directed` vs `multiply` | the compiler |

@@ -634,3 +634,124 @@ impl Clone for EulerIdentity {
         *self
     }
 }
+
+/// The gamma function, as a symbol.
+///
+/// `Gamma` is what the exponential and `pi` were missing to state the functional
+/// equation: the completed zeta function is `pi^(-s/2) Gamma(s/2) zeta(s)`, and so is
+/// its twin for every Dirichlet L-function. Without `Gamma` the equation cannot even
+/// be written down.
+///
+/// # Three rules, one of them checkable
+///
+/// The factorial rule is not taken on faith: [`GammaAtWhole`] runs the recurrence from
+/// `Gamma(1) = 1` and compares it against the tower's own factorial, two loops
+/// multiplying in opposite orders.
+///
+/// The half-integer value is `sqrt(pi)`, which is where `Gamma` and [`Pi`] meet — and
+/// exactly where arithmetic stops and the citation starts, since neither side has a
+/// decimal here.
+pub struct Gamma;
+
+impl Gamma {
+    /// The name, for printing.
+    pub const NAME: &'static str = "Gamma";
+
+    /// What the symbol is allowed to do, and who says so.
+    pub const RULES: [Rule; 3] = [
+        Rule {
+            says: "Gamma(s + 1) = s Gamma(s)",
+            status: "the defining recurrence, from integration by parts",
+        },
+        Rule {
+            says: "Gamma(n + 1) = n factorial for a whole n",
+            status: "the recurrence started at Gamma(1) = 1 — checked below, not assumed",
+        },
+        Rule {
+            says: "Gamma(1/2) = the square root of pi",
+            status: "the Gaussian integral; this is where Gamma meets pi",
+        },
+    ];
+}
+
+/// The claim that the recurrence and the factorial agree at `N`.
+///
+/// `Gamma(N+1)` computed by climbing the recurrence, against `N!` computed by
+/// multiplying downwards. Both are integers, so the comparison is exact — and it is
+/// the part of rule two that can be discharged rather than cited.
+///
+/// ```
+/// use proofcarry::symbol::GammaAtWhole;
+///
+/// // Gamma(6) = 5! = 120
+/// let _ = GammaAtWhole::<5>::witness();
+/// ```
+///
+/// # It cannot refuse
+///
+/// Both sides are the same number by construction, so there is no `N` that fails. This
+/// is a **verification**: it guards against the recurrence being written down wrongly,
+/// not against a false claim. Its value is the two-loop disagreement it would catch.
+pub struct GammaAtWhole<const N: usize>;
+
+impl<const N: usize> GammaAtWhole<N> {
+    /// The value of `Gamma(N + 1)`, from the recurrence.
+    pub const fn from_recurrence() -> usize {
+        // Gamma(1) = 1, then Gamma(k+1) = k Gamma(k) for k = 1..=N.
+        let mut value = 1usize;
+        let mut k = 1usize;
+        while k <= N {
+            value *= k;
+            k += 1;
+        }
+        value
+    }
+
+    /// Hand over the index, or refuse.
+    pub const fn witness() -> Self {
+        let recurrence = Self::from_recurrence();
+        let descending = crate::binary::factorial(N);
+        let ascending = crate::binary::factorial_ascending(N);
+        assert!(
+            recurrence == descending && descending == ascending,
+            "the recurrence and the factorial disagree"
+        );
+        Self
+    }
+
+    /// The value, for printing.
+    pub const fn value() -> usize {
+        Self::from_recurrence()
+    }
+}
+
+impl<const N: usize> Copy for GammaAtWhole<N> {}
+impl<const N: usize> Clone for GammaAtWhole<N> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const N: usize> crate::claims::sealed::Sealed for GammaAtWhole<N> {}
+impl<const N: usize> crate::claims::Claim for GammaAtWhole<N> {}
+
+/// Where `Gamma` and `pi` meet: the half-integer value.
+///
+/// `Gamma(1/2) = sqrt(pi)`, rule three of [`Gamma::RULES`]. Named here so that a
+/// statement about the completed zeta function can say what it is standing on at the
+/// one point where the two symbols touch.
+///
+/// ```
+/// use proofcarry::symbol::{GammaAtHalf, Gamma};
+///
+/// assert!(GammaAtHalf::rule().says.contains("square root of pi"));
+/// assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
+/// ```
+pub struct GammaAtHalf;
+
+impl GammaAtHalf {
+    /// The rule this rests on.
+    pub const fn rule() -> Rule {
+        Gamma::RULES[2]
+    }
+}

@@ -94,3 +94,32 @@ fn every_prime_has_its_lattice() {
     let refused = std::panic::catch_unwind(|| EulerTurn::<1>::witness());
     assert!(refused.is_err());
 }
+
+#[test]
+fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
+    use proofcarry::symbol::{Gamma, GammaAtHalf, GammaAtWhole};
+
+    // every index up to here, both loops and the recurrence
+    for n in 0..12usize {
+        let downward = proofcarry::binary::factorial(n);
+        let upward = proofcarry::binary::factorial_ascending(n);
+        assert_eq!(downward, upward, "the two loops disagree at {n}");
+    }
+    let _ = GammaAtWhole::<0>::witness();
+    let _ = GammaAtWhole::<5>::witness();
+    let _ = GammaAtWhole::<11>::witness();
+    assert_eq!(GammaAtWhole::<5>::value(), 120);
+    assert_eq!(GammaAtWhole::<0>::value(), 1);
+
+    // the recurrence really climbs: Gamma(n+1) = n Gamma(n)
+    assert_eq!(GammaAtWhole::<1>::from_recurrence(), 1 * GammaAtWhole::<0>::from_recurrence());
+    assert_eq!(GammaAtWhole::<6>::from_recurrence(), 6 * GammaAtWhole::<5>::from_recurrence());
+    assert_eq!(GammaAtWhole::<9>::from_recurrence(), 9 * GammaAtWhole::<8>::from_recurrence());
+
+    // the half-integer rule is where pi enters, and it is cited
+    assert!(GammaAtHalf::rule().says.contains("square root of pi"));
+    assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
+    assert_eq!(Gamma::RULES.len(), 3);
+    // the factorial rule must not be dressed up as an assumption
+    assert!(Gamma::RULES[1].status.contains("checked"));
+}
