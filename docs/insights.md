@@ -1554,3 +1554,31 @@ them added a feature.
      which is why the fourth and eighth roots of unity carry a `sqrt(2)` that the third and fifth do not. Same
      shape as `|tau|^2 = q`: a cyclotomic integer's modulus coming out whole, and the whole number being the
      phenomenon rather than an approximation to it.
+
+104. **Curry--Howard: "it is analytic" was the wrong objection, and the seesaw is a quantifier order.** I wrote
+     that the seesaw and the three theorems are "genuinely analytic, and no `const fn` will move them". packy
+     called it: a proposition is a type and a proof is a term, so anything *statable* is implementable. The
+     obstruction was never analysis -- it was that the types which turn analytic statements into types did not
+     exist. `limit::Nest`, `bound::Bound` and `interval::Bracket` now do.
+
+     And the seesaw is exactly such a statement:
+
+     ```text
+       exists c, for every m:  I(m) = c D(m)      the theorem
+       for every m, exists c:  I(m) = c D(m)      true of ANY two sequences
+     ```
+
+     **The content is the order of the quantifiers**, and that is checkable in the sharpest useful way: a pair
+     proportional at every step *but one*. The weak form holds, the strong form fails, and any argument short
+     of checking all the steps -- which is every argument that swaps the quantifiers -- would have called it
+     proved. `has_a_single_constant` *produces* the `c`, because a proof of `exists` should produce its
+     witness.
+
+     And the constant is the period, so "fixed" is `bound`'s absence: the unknown does not appear in the
+     answer. Which is the fourth time this session that one idea turned out to be another one at a different
+     level -- the period cancels, `h` cancels, `q` is absent, and the seesaw's `c` does not depend on `m`. One
+     law, four names.
+
+     The lesson worth keeping: **"this is analytic" is a statement about the mathematics a proof needs, not
+     about whether a type can hold the statement.** The honest version is "I have not built the type that makes
+     this statable", which is a to-do and not a verdict.

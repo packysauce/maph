@@ -569,7 +569,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 29,
         name: "seesaw identity",
-        have: Have::None,
+        have: Have::Part,
         needs: &[19, 28],
     },
     Tool {

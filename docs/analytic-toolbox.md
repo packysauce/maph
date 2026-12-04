@@ -323,6 +323,33 @@ say which.
 What is *not* left: the mathematics. A nested family has a common point, the limit is unique, and both are
 checked. What remains is one number type and one comparison, which is a refactor and not a theorem.
 
+### 🧮 the seesaw, and why "analysis" was the wrong word
+
+I wrote that the seesaw and the theorems are "genuinely analytic, and no `const fn` will move them". packy's
+correction: **Curry--Howard** — a proposition is a type and a proof is a term, so anything *statable* is
+implementable. The obstruction was never analysis; it was that the types making analytic statements into types
+did not exist. Three of them now do, and the seesaw fell out of one.
+
+The seesaw says the lifts on one side are **a fixed constant times** the lifts on the other. Written out:
+
+```text
+  exists c, for every m:  I(m) = c D(m)      <-- the theorem
+  for every m, exists c:  I(m) = c D(m)      <-- true of ANY two sequences at all
+```
+
+**The whole content is the order of the quantifiers**, and [`seesaw`](../crates/proofcarry/src/seesaw.rs) is
+that as a check. `has_a_single_constant` produces the `c` or refuses; `has_a_constant_at` always succeeds --
+which is why the swapped form is vacuous. The sharpest demonstration is a pair that is proportional at every
+step **but one**: the weak form holds, the strong form fails, and any argument short of checking all the steps
+would have called it proved.
+
+And the constant is the Chowla--Selberg period, so "fixed" is **[`bound`](../crates/proofcarry/src/bound.rs)'s
+absence**: the unknown does not appear in the answer. `TheConstantCancels` runs the ratio at six lifts and gets
+the same plain number every time, with no `omega` anywhere in it.
+
+Node 29 is **part-built** as a result. The three theorems are still the real analysis, and that is now a
+statement about *them* and not about what a type can hold.
+
 The remaining real obstacles elsewhere are the three theorems, which are analysis and not representation.
 
 ### 🎯 where the argument is stuck
