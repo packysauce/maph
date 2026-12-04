@@ -128,6 +128,8 @@ pub mod zero;
 // The party modes: files, strings, and the binary. Nothing here is trusted to
 // decide whether a claim holds, so nothing here has to be small.
 #[cfg(feature = "std")]
+pub mod answer;
+#[cfg(feature = "std")]
 pub mod argument;
 #[cfg(feature = "std")]
 pub mod breakit;

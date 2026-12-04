@@ -239,6 +239,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the renderer cannot change the verdict" | `domain::TheRendererCannotChangeTheVerdict` | the compiler, seven denominators against five renders |
 | "a refusal is not an absence" | `domain::ARefusalIsNotAnAbsence` | the compiler, a carried complex value against nothing |
 | "three sentences need three carriers" | `domain::ThreeSentencesNeedThreeCarriers` | the compiler, three kinds of no-answer and their statuses |
+| "the lift doubles and then stops" | `answer::TheLiftDoublesAndThenStops` | the compiler, four rungs and Hurwitz |
+| "the sentinel is the shadow of a lift" | `answer::TheSentinelIsTheShadowOfALift` | the compiler, four rungs projected onto the line |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
