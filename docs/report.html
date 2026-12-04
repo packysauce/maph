@@ -4,26 +4,25 @@
 <meta charset="utf-8">
 <title>ProofCarry</title>
 <style>
-body { margin: 0; font: 15px/1.55 var(--vscode-font-family, system-ui, sans-serif); color: inherit; }
-main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
-h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-.sub { color: var(--vscode-descriptionForeground, GrayText); margin: 0 0 24px; font-size: 0.9rem; }
-h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 28px 0 8px;
+:root { color-scheme: light dark; }
+h1 { font-size: 1.45rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+.sub { color: var(--vscode-descriptionForeground, GrayText); margin: 0 0 20px; font-size: 0.88rem; }
+h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 26px 0 8px;
      color: var(--vscode-descriptionForeground, GrayText); font-weight: 600; }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
 .stat { border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
-        border-radius: 6px; padding: 10px 12px; }
-.n { display: block; font-size: 1.5rem; font-weight: 650; line-height: 1.1;
+        border-radius: 6px; padding: 9px 11px; }
+.n { display: block; font-size: 1.45rem; font-weight: 650; line-height: 1.1;
      font-variant-numeric: tabular-nums; }
-.l { font-size: 0.76rem; color: var(--vscode-descriptionForeground, GrayText); }
+.l { font-size: 0.75rem; color: var(--vscode-descriptionForeground, GrayText); }
 .panel { overflow-x: auto; border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
-         border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+         border-radius: 6px; background: var(--vscode-editorWidget-background, Canvas); }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 5px 10px;
          border-bottom: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.25)); }
-th { font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em;
-     color: var(--vscode-descriptionForeground, GrayText); position: sticky; top: 0;
-     background: var(--vscode-editorWidget-background, transparent); }
+th { font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
+     color: var(--vscode-descriptionForeground, GrayText);
+     background: var(--vscode-editorWidget-background, Canvas); }
 tbody tr:last-child td { border-bottom: none; }
 td.bad { color: var(--vscode-charts-red, #f14c4c); font-weight: 600; }
 td.muted { color: var(--vscode-descriptionForeground, GrayText); }
@@ -46,7 +45,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </section>
 <h2>The unit algebra</h2>
 <div class="panel"><table>
-<thead><tr><th>left</th><th>right</th><th>product</th><th>state</th></tr></thead>
+<thead><tr><th scope="col">left</th><th scope="col">right</th><th scope="col">product</th><th scope="col">state</th></tr></thead>
 <tbody>
 <tr><td>Acceleration</td><td>Dimensionless</td><td>Acceleration</td><td>declared</td></tr>
 <tr><td>Acceleration</td><td>Kilograms</td><td>Newtons</td><td>declared</td></tr>
@@ -112,14 +111,14 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </table></div>
 <h2>Names the arithmetic cannot separate</h2>
 <div class="panel"><table>
-<thead><tr><th>a</th><th>b</th><th>why</th></tr></thead>
+<thead><tr><th scope="col">a</th><th scope="col">b</th><th scope="col">why</th></tr></thead>
 <tbody>
 <tr><td>Dimensionless</td><td>Radian</td><td>same exponent vector</td></tr>
 </tbody>
 </table></div>
 <h2>The type graph</h2>
 <div class="panel"><table>
-<thead><tr><th>type</th><th>fields mention</th><th>kind</th></tr></thead>
+<thead><tr><th scope="col">type</th><th scope="col">fields mention</th><th scope="col">kind</th></tr></thead>
 <tbody>
 <tr><td>Acceleration</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Answer</td><td>-</td><td class="muted">atom</td></tr>
@@ -161,7 +160,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </table></div>
 <h2>Claims that reach Lean</h2>
 <div class="panel"><table>
-<thead><tr><th>claim</th><th>proof</th></tr></thead>
+<thead><tr><th scope="col">claim</th><th scope="col">proof</th></tr></thead>
 <tbody>
 <tr><td>and_symm</td><td>maker And.intro</td></tr>
 <tr><td>discriminants_are_distinct</td><td>by decide</td></tr>
@@ -171,7 +170,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </table></div>
 <h2>Claims with a callable mirror, and their damaged siblings</h2>
 <div class="panel"><table>
-<thead><tr><th>claim</th><th>faults</th><th>labels</th></tr></thead>
+<thead><tr><th scope="col">claim</th><th scope="col">faults</th><th scope="col">labels</th></tr></thead>
 <tbody>
 <tr><td>DivisibilityIsReflexive</td><td>1</td><td>only for positives</td></tr>
 <tr><td>RatioPlusOne</td><td>1</td><td>add one to the top</td></tr>
@@ -179,7 +178,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </table></div>
 <h2>The toolbox</h2>
 <div class="panel"><table>
-<thead><tr><th>#</th><th>tool</th><th>have</th><th>needs</th></tr></thead>
+<thead><tr><th scope="col">#</th><th scope="col">tool</th><th scope="col">have</th><th scope="col">needs</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>euler product</td><td>whole</td><td>-</td></tr>
 <tr><td>2</td><td>abel summation</td><td>whole</td><td>-</td></tr>

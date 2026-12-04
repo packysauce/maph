@@ -189,3 +189,6 @@ pub mod unitary;
 pub mod units;
 
 extern crate self as proofcarry;
+
+/// Where `carry report` writes the generated page, relative to the repository root.
+pub const REPORT_PATH_IN_DOCS: &str = "docs/report.html";

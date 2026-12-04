@@ -1448,7 +1448,7 @@ fn units() -> Result<(), String> {
 // command instead of a paragraph of prose.
 
 /// Where the generated report lands.
-pub const REPORT: &str = "docs/report.html";
+pub const REPORT: &str = proofcarry::REPORT_PATH_IN_DOCS;
 
 /// Escape the five characters that would otherwise end a tag or an attribute.
 fn escaped(text: &str) -> String {
@@ -1695,7 +1695,7 @@ pub fn render_report(rows: &[Row]) -> String {
         out.push_str(&format!("<h2>{}</h2>\n", escaped(table.title)));
         out.push_str("<div class=\"panel\"><table>\n<thead><tr>");
         for head in &table.head {
-            out.push_str(&format!("<th>{}</th>", escaped(head)));
+            out.push_str(&format!("<th scope=\"col\">{}</th>", escaped(head)));
         }
         out.push_str("</tr></thead>\n<tbody>\n");
         for row in &table.body {
@@ -1720,34 +1720,41 @@ pub fn render_report(rows: &[Row]) -> String {
 }
 
 /// The page's styling: theme variables first, fallbacks second, so it reads in either scheme.
+///
+/// Three rules learned from rendering it inside the editor rather than opening it standalone:
+///
+/// - **`body` is left alone.** The host supplies typography, colour and outer padding; overriding `font` on `body`
+///   fights the window it is drawn in, and a page that looks right standalone looks wrong in a preview.
+/// - **No `position: sticky`.** A table inside `overflow-x: auto` is already a scroll container in both axes once
+///   `overflow-y` computes to `auto`, so a sticky header sticks to nothing and clips instead.
+/// - **An inner surface gets its own background.** The panels are meaningful surfaces, so they take the editor's
+///   widget background explicitly; a transparent panel behind a translucent border reads as a misaligned box.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 const REPORT_STYLE: &str = "\
-body { margin: 0; font: 15px/1.55 var(--vscode-font-family, system-ui, sans-serif); color: inherit; }
-main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
-h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-.sub { color: var(--vscode-descriptionForeground, GrayText); margin: 0 0 24px; font-size: 0.9rem; }
-h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 28px 0 8px;
+:root { color-scheme: light dark; }
+h1 { font-size: 1.45rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+.sub { color: var(--vscode-descriptionForeground, GrayText); margin: 0 0 20px; font-size: 0.88rem; }
+h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 26px 0 8px;
      color: var(--vscode-descriptionForeground, GrayText); font-weight: 600; }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
 .stat { border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
-        border-radius: 6px; padding: 10px 12px; }
-.n { display: block; font-size: 1.5rem; font-weight: 650; line-height: 1.1;
+        border-radius: 6px; padding: 9px 11px; }
+.n { display: block; font-size: 1.45rem; font-weight: 650; line-height: 1.1;
      font-variant-numeric: tabular-nums; }
-.l { font-size: 0.76rem; color: var(--vscode-descriptionForeground, GrayText); }
+.l { font-size: 0.75rem; color: var(--vscode-descriptionForeground, GrayText); }
 .panel { overflow-x: auto; border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
-         border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+         border-radius: 6px; background: var(--vscode-editorWidget-background, Canvas); }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 5px 10px;
          border-bottom: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.25)); }
-th { font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em;
-     color: var(--vscode-descriptionForeground, GrayText); position: sticky; top: 0;
-     background: var(--vscode-editorWidget-background, transparent); }
+th { font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
+     color: var(--vscode-descriptionForeground, GrayText);
+     background: var(--vscode-editorWidget-background, Canvas); }
 tbody tr:last-child td { border-bottom: none; }
 td.bad { color: var(--vscode-charts-red, #f14c4c); font-weight: 600; }
 td.muted { color: var(--vscode-descriptionForeground, GrayText); }
 code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 0.9em; }
 ";
-
 /// Write the report, or check it is current.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 fn report(check: bool) -> Result<(), String> {
