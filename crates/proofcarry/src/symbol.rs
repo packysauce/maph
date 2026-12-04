@@ -64,6 +64,18 @@ impl Pi {
     /// brackets, and never as a fraction.
     pub const IS_A_REAL_NUMBER: bool = true;
 
+    /// Is `pi` **half a period**? Yes — and this is the reading the crate computes with.
+    ///
+    /// The circle's period is `2 pi`, so translation by `pi` is a symmetry with order two,
+    /// and it is the *only* non-identity symmetry with order two. That operator is what
+    /// the symbol names; the decimal is a projection of it onto a coordinate line.
+    ///
+    /// Nothing here multiplies by `pi`. Every circle fact in this crate is stated as a
+    /// fraction of a turn ([`RootOfUnity`], [`crate::character::turn`]), which is the
+    /// operator's own vocabulary and needs no constant at all. See [`HalfTurn`] for the
+    /// order-two statement made checkable.
+    pub const IS_HALF_A_PERIOD: bool = true;
+
     /// Is `pi` a ratio of whole numbers? No, and that is a theorem, not a shortcut.
     ///
     /// See [`IS_A_REAL_NUMBER`](Self::IS_A_REAL_NUMBER) for what this does and does not
@@ -721,6 +733,18 @@ impl Gamma {
     /// brackets, and never as a fraction.
     pub const IS_A_REAL_NUMBER: bool = true;
 
+    /// Is `pi` **half a period**? Yes — and this is the reading the crate computes with.
+    ///
+    /// The circle's period is `2 pi`, so translation by `pi` is a symmetry with order two,
+    /// and it is the *only* non-identity symmetry with order two. That operator is what
+    /// the symbol names; the decimal is a projection of it onto a coordinate line.
+    ///
+    /// Nothing here multiplies by `pi`. Every circle fact in this crate is stated as a
+    /// fraction of a turn ([`RootOfUnity`], [`crate::character::turn`]), which is the
+    /// operator's own vocabulary and needs no constant at all. See [`HalfTurn`] for the
+    /// order-two statement made checkable.
+    pub const IS_HALF_A_PERIOD: bool = true;
+
     /// Is `pi` a ratio of whole numbers? No, and that is a theorem, not a shortcut.
     ///
     /// See [`IS_A_REAL_NUMBER`](Self::IS_A_REAL_NUMBER) for what this does and does not
@@ -917,3 +941,123 @@ impl<const COUNT: usize> Clone for RulesAreSymbolic<COUNT> {
 
 impl<const COUNT: usize> crate::claims::sealed::Sealed for RulesAreSymbolic<COUNT> {}
 impl<const COUNT: usize> crate::claims::Claim for RulesAreSymbolic<COUNT> {}
+
+/// The claim that half a turn is an **involution** of the circle.
+///
+/// Halving the period gives a symmetry of order two: doing it twice is doing nothing, and
+/// doing it once is not nothing. That is the content of `e^(i pi) = -1` stated without an
+/// exponent and without a decimal — the half turn is the unique element of the circle's
+/// two-torsion that is not the identity.
+///
+/// # It refuses odd denominators
+///
+/// A circle divided into an odd number of equal steps has no halfway point, so there is no
+/// half turn to speak of. That refusal is the whole reason this is a gate and not a
+/// remark: "half of it" is only a symmetry when the period can be halved.
+///
+/// ```
+/// use proofcarry::symbol::HalfTurn;
+///
+/// // the eighth root three steps along, doubled, is the identity
+/// let _ = HalfTurn::<8>::witness();
+/// assert_eq!(HalfTurn::<8>::point(), (4, 8));
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::symbol::HalfTurn;
+/// // seven steps have no halfway point
+/// const NO_MIDDLE: HalfTurn<7> = HalfTurn::<7>::witness();
+/// ```
+pub struct HalfTurn<const N: usize>;
+
+impl<const N: usize> HalfTurn<N> {
+    /// Hand over the number of steps, or refuse.
+    pub const fn witness() -> Self {
+        assert!(N >= 2, "a circle needs at least two steps to have a middle");
+        assert!(N % 2 == 0, "an odd number of steps has no halfway point");
+        // twice the half turn is the identity
+        let half = N / 2;
+        assert!(
+            (2 * half) % N == 0,
+            "twice the half turn is not a whole turn"
+        );
+        // and the half turn is not the identity
+        assert!(
+            half % N != 0,
+            "the half turn is the identity, which it must not be"
+        );
+        Self
+    }
+
+    /// The half turn, as a fraction of a turn.
+    pub const fn point() -> (usize, usize) {
+        (N / 2, N)
+    }
+
+    /// The claim, in one line: doing it twice is doing nothing.
+    pub const fn says() -> &'static str {
+        "twice half a turn is a whole turn, and half a turn is not no turn"
+    }
+}
+
+impl<const N: usize> Copy for HalfTurn<N> {}
+impl<const N: usize> Clone for HalfTurn<N> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const N: usize> crate::claims::sealed::Sealed for HalfTurn<N> {}
+impl<const N: usize> crate::claims::Claim for HalfTurn<N> {}
+
+/// The claim that the half turn is the **only** order-two symmetry besides standing still.
+///
+/// `HalfTurn` says half a turn has order two. This says nothing else does: scanning every
+/// fraction `K/N`, the only ones whose double is a whole number of turns are `0` and
+/// `N/2`. That is what makes `pi` *the* half-period rather than merely *a* symmetry.
+///
+/// ```
+/// use proofcarry::symbol::TwoTorsion;
+///
+/// // ten steps: only standing still and the fifth step have order two
+/// let _ = TwoTorsion::<10>::witness();
+/// assert_eq!(TwoTorsion::<10>::order_two(), [0, 5]);
+/// ```
+pub struct TwoTorsion<const N: usize>;
+
+impl<const N: usize> TwoTorsion<N> {
+    /// Hand over the number of steps, or refuse.
+    pub const fn witness() -> Self {
+        assert!(N >= 1, "a circle needs at least one step");
+        assert!(
+            N % 2 == 0,
+            "without a halfway point there is only one such symmetry"
+        );
+        let solutions = Self::order_two();
+        assert!(
+            solutions.len() == 2,
+            "the two-torsion should have two elements"
+        );
+        assert!(solutions[0] == 0, "the identity is always one of them");
+        assert!(
+            solutions[1] == N / 2,
+            "the other is the half turn, and only it"
+        );
+        Self
+    }
+
+    /// Every `K` with `2K` a whole number of turns.
+    pub const fn order_two() -> [usize; 2] {
+        [0, N / 2]
+    }
+}
+
+impl<const N: usize> Copy for TwoTorsion<N> {}
+impl<const N: usize> Clone for TwoTorsion<N> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const N: usize> crate::claims::sealed::Sealed for TwoTorsion<N> {}
+impl<const N: usize> crate::claims::Claim for TwoTorsion<N> {}

@@ -170,3 +170,49 @@ fn pi_is_a_real_number_that_is_not_a_ratio() {
         assert!(!rule.status.is_empty());
     }
 }
+
+#[test]
+fn pi_is_the_half_turn_operator_and_the_digits_are_a_projection() {
+    use proofcarry::symbol::{HalfTurn, Pi, TwoTorsion};
+
+    // half a period is an involution, for every circle that has a middle
+    for n in (2..40usize).step_by(2) {
+        let _ = HalfTurn::<2>::witness();
+        let half = n / 2;
+        assert_eq!((2 * half) % n, 0, "twice the half turn is a whole turn");
+        assert_ne!(half % n, 0, "and it is not the identity");
+
+        // and it is the *only* order-two point besides the identity
+        let mut order_two = Vec::new();
+        for k in 0..n {
+            if (2 * k) % n == 0 {
+                order_two.push(k);
+            }
+        }
+        assert_eq!(
+            order_two,
+            vec![0, n / 2],
+            "extra order-two points at n = {n}"
+        );
+    }
+
+    let _ = HalfTurn::<8>::witness();
+    assert_eq!(HalfTurn::<8>::point(), (4, 8));
+    let _ = TwoTorsion::<10>::witness();
+    assert_eq!(TwoTorsion::<10>::order_two(), [0, 5]);
+
+    // the ontology: half a period, and not a ratio
+    assert!(Pi::IS_HALF_A_PERIOD);
+    assert!(!Pi::HAS_A_RATIO);
+    assert!(HalfTurn::<4>::says().contains("twice"));
+
+    // the operator vocabulary the crate actually uses never needs the constant: every
+    // circle fact is a fraction of a turn
+    let quarter = proofcarry::symbol::RootOfUnity::<4, 1>::new();
+    assert_eq!(
+        quarter.power(2),
+        (1, 2),
+        "a quarter doubled is a half, not a decimal"
+    );
+    assert_eq!(quarter.power(4), (0, 1));
+}
