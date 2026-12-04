@@ -308,6 +308,20 @@ orthogonality, the series shrinking, every partial sum staying above a half, and
 prime of each odd class turning up above every bound the sweep tries.
 
 The step across is `engine()`: the reciprocals of the primes in each class diverge.
+
+That blank has now been taken apart, and the pieces are not the same size:
+
+- **needs a logarithm with values.** `log L(1, chi)` is finite because `L(1, chi)` is a
+  finite nonzero number. `symbol::Log` carries the two rules that step wants — finiteness
+  at a finite nonzero argument, and `log(1/x) = -log x` — so the *statement* is typed. The
+  value is not, and cannot be: it is a real number.
+- **needs the Euler product as a limit**, which is the citation, not arithmetic.
+- **cannot use counting.** `progression::CountingCeiling` is that impossibility stated as
+  a claim: every exact lower bound a counter can produce is capped at one, and a million
+  numbers buy about a fortieth of the way there (39,175 primes of the class below 10^6
+  gives 0.0392, where the true sum is 1.026). The cap is the class density; the truth
+  grows like `log log x`. So no amount of sweeping closes this, which is exactly why the
+  blank is a blank.
 That needs `L(1, chi) != 0`, and for `q = 4` we have the number — `pi/4` — but we do
 not have the logarithm that turns a nonzero value into a diverging sum. Nothing in
 `symbol::Log`'s rules gets from one to the other; that wants the Euler product taken

@@ -284,10 +284,14 @@ impl Log {
     pub const NAME: &'static str = "log";
 
     /// What the symbol is allowed to do, and who says so.
-    pub const RULES: [Rule; 3] = [
+    pub const RULES: [Rule; 5] = [
         Rule {
             says: "log(ab) = log a + log b",
             status: "the defining property of a logarithm",
+        },
+        Rule {
+            says: "log(1/x) = -log x",
+            status: "the first rule with b = 1/x, since the product is one",
         },
         Rule {
             says: "log 1 = 0",
@@ -296,6 +300,10 @@ impl Log {
         Rule {
             says: "log p is not zero once p is past one",
             status: "log is injective, and only 1 has logarithm zero",
+        },
+        Rule {
+            says: "log x is finite whenever x is finite, nonzero, and positive",
+            status: "the logarithm is continuous on the positive reals, and unbounded only at the ends",
         },
     ];
 }

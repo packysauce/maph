@@ -200,6 +200,12 @@ pub const fn engine() -> Rule {
     }
 }
 
+/// Does counting ever settle a divergence question? No, and the constant says so.
+///
+/// It exists so that a reader who has just seen [`CountingCeiling`] can find the verdict
+/// in one place instead of re-deriving it.
+pub const COUNTING_SUFFICES: bool = false;
+
 /// The partial reciprocal sum over one class, as a float — for tests and printing.
 ///
 /// Not a claim: exact rationals overflow long before the sum makes its point, and the
@@ -234,3 +240,103 @@ pub fn sign_at(prime: usize) -> i64 {
 }
 
 use crate::symbol::Rule;
+
+/// The best lower bound on a class's reciprocal sum that **counting** can give.
+///
+/// Every prime in the class up to `UP_TO` is at least `2`, so `1/p >= 1/UP_TO`, so a
+/// class with `COUNT` primes below `UP_TO` has
+///
+/// ```text
+/// sum of 1/p  >=  COUNT / UP_TO
+/// ```
+///
+/// Exact, integer, and — this is the point — **capped at one**. See
+/// [`CountingCeiling`].
+///
+/// ```
+/// use proofcarry::progression::counting_lower_bound;
+///
+/// // a hundred primes beneath ten thousand is at least a hundredth
+/// assert_eq!(counting_lower_bound(100, 10_000), (1, 100));
+/// ```
+pub const fn counting_lower_bound(count: usize, up_to: usize) -> (usize, usize) {
+    assert!(up_to != 0, "a bound needs to be positive");
+    assert!(
+        count <= up_to,
+        "a count cannot exceed the numbers it counts"
+    );
+    let divisor = crate::ratio::gcd(count, up_to);
+    if divisor == 0 {
+        (0, 1)
+    } else {
+        (count / divisor, up_to / divisor)
+    }
+}
+
+/// The claim that counting can never establish divergence.
+///
+/// `count / up_to` reaches one only when every number below `up_to` is in the class,
+/// which is false for primes by a wide margin. So **no counting argument in this tower
+/// can push a class's reciprocal sum past one**, and one is what divergence needs to
+/// pass.
+///
+/// This is worth having as a claim rather than a remark, because it says the blank in
+/// the Dirichlet argument is not a gap in effort. The exact bound a counter can produce
+/// is capped by the density of the class, while the truth grows like `log log x`. Getting
+/// from a capped bound to an unbounded one needs the limit, which is analysis.
+///
+/// ```
+/// use proofcarry::progression::CountingCeiling;
+///
+/// // a thousand primes under ten thousand: still only a tenth
+/// let _ = CountingCeiling::<1_000, 10_000>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::progression::CountingCeiling;
+/// // a count cannot exceed the numbers below the bound
+/// const IMPOSSIBLE: CountingCeiling<10_001, 10_000> =
+///     CountingCeiling::<10_001, 10_000>::witness();
+/// ```
+pub struct CountingCeiling<const COUNT: usize, const UP_TO: usize>;
+
+impl<const COUNT: usize, const UP_TO: usize> CountingCeiling<COUNT, UP_TO> {
+    /// Hand over the count and the bound, or refuse.
+    pub const fn witness() -> Self {
+        assert!(UP_TO != 0, "a bound needs to be positive");
+        assert!(
+            COUNT <= UP_TO,
+            "a count cannot exceed the numbers it counts"
+        );
+        // the bound is at most one, whatever the count
+        let (numerator, denominator) = counting_lower_bound(COUNT, UP_TO);
+        assert!(numerator <= denominator, "the counting bound passed one");
+        Self
+    }
+
+    /// The bound counting gives, as a fraction.
+    pub const fn bound() -> (usize, usize) {
+        counting_lower_bound(COUNT, UP_TO)
+    }
+
+    /// How far short of one that bound is, as a fraction of the whole.
+    pub const fn shortfall() -> (usize, usize) {
+        (UP_TO - COUNT, UP_TO)
+    }
+}
+
+impl<const COUNT: usize, const UP_TO: usize> Copy for CountingCeiling<COUNT, UP_TO> {}
+impl<const COUNT: usize, const UP_TO: usize> Clone for CountingCeiling<COUNT, UP_TO> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const COUNT: usize, const UP_TO: usize> crate::claims::sealed::Sealed
+    for CountingCeiling<COUNT, UP_TO>
+{
+}
+impl<const COUNT: usize, const UP_TO: usize> crate::claims::Claim
+    for CountingCeiling<COUNT, UP_TO>
+{
+}

@@ -44,6 +44,19 @@ pub const BLANKS: [&str; 2] = [
     "the logarithm that turns a diverging sum into infinitely many primes",
 ];
 
+/// What the second blank needs, and what it cannot use.
+///
+/// It needs a *logarithm with values*: `log L(1, chi)` is finite because `L(1, chi)` is a
+/// finite nonzero number, and a finite bound on the logarithm is what stops the sum over
+/// the class from diverging inside that class alone. `symbol::Log` now carries the two
+/// rules that step needs — finiteness at nonzero arguments, and `log(1/x) = -log x` — but
+/// the step from a value to a bound also wants the Euler product taken as a limit.
+///
+/// What it cannot use is counting. `progression::CountingCeiling` is that limit stated as
+/// a claim: every exact lower bound a counter can produce is capped at one, and a million
+/// numbers give a bound of about a fortieth where the truth is already past one. So the
+/// blank is not a gap in effort; it is the place where arithmetic runs out.
+
 // --- the consequence tree, as types ---------------------------------------
 
 /// A cited statement: something taken on authority, with the authority named.

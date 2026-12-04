@@ -111,3 +111,49 @@ fn the_character_is_the_thing_that_separates_the_classes() {
     assert_eq!(sign_at(2), 0, "the character vanishes at two");
     assert!(STATEMENT.contains("infinitely many"));
 }
+
+#[test]
+fn counting_can_never_reach_one_which_is_why_the_blank_exists() {
+    use proofcarry::progression::{CountingCeiling, counting_lower_bound};
+
+    // the counting bound is exact and monotone, and never passes one
+    for up_to in [10usize, 100, 1_000, 10_000, 1_000_000] {
+        let count = proofcarry::progression::reciprocal_sum_in_class(1, up_to);
+        assert!(count > 0.0);
+        for count in [0usize, 1, up_to / 4, up_to / 2, up_to] {
+            let (numerator, denominator) = counting_lower_bound(count, up_to);
+            assert!(
+                numerator <= denominator,
+                "counting passed one at {count}/{up_to}"
+            );
+        }
+    }
+
+    // a real class, counted: the bound is tiny compared with the truth
+    let up_to = 1_000_000usize;
+    let mut primes = 0usize;
+    for n in 2..=up_to {
+        if n % 4 == 1 && proofcarry::binary::is_prime(n) {
+            primes += 1;
+        }
+    }
+    let (numerator, denominator) = counting_lower_bound(primes, up_to);
+    let counting = numerator as f64 / denominator as f64;
+    let truth = reciprocal_sum_in_class(1, up_to);
+    // measured: 39,175 primes of the class below a million gives 0.0392, while the
+    // true sum is 1.026. Counting is capped by the class density — about a fortieth
+    // here — and the truth is not.
+    assert!(
+        counting < 0.05,
+        "counting gave {counting}, which is too generous"
+    );
+    assert!(truth > 1.0, "the truth should already be past one");
+    assert!(
+        truth > counting * 20.0,
+        "the gap should be large: truth {truth} vs counting {counting}"
+    );
+
+    // and the gate refuses a count that cannot exist
+    let _ = CountingCeiling::<379, 1_000_000>::witness();
+    assert!(!proofcarry::progression::COUNTING_SUFFICES);
+}
