@@ -777,3 +777,14 @@ them added a feature.
     Corollary worth keeping next to it: what makes small code trustworthy is not competence, it is being
     small enough to read and being written down when it fails. Authority is not the only currency.
 
+53. **The standard is one person's grokkability, not the world's.** Not "is this a contribution" and not
+    "would a referee take it" -- *can the person who wrote it read the whole thing and believe it*. It
+    is a lower bar than publication and a higher one than passing tests, and it settles arguments that
+    neither of those settles: a dependency goes out when it makes the audit longer than one person can
+    follow, however good the dependency; a claim is worthless when it cannot fail, because an
+    unfalsifiable check reads as reassurance; and a mistake gets written into the ledger rather than
+    quietly repaired, because the ledger is the one thing that cannot be re-derived from the code.
+
+    Worth naming because it is the criterion the whole repository has actually been using, and stating
+    it stops the work drifting toward either of the two louder standards -- publishable, or green.
+

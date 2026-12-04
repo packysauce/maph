@@ -23,6 +23,23 @@ all of it:
 Which is the honest pitch: the same instincts, pointed at arithmetic. Fail loudly, refuse
 rather than guess, never let a check pass because it could not run.
 
+## 📏 the standard it is held to
+
+**One person's grokkability, not the world's.** Not "is this a contribution to mathematics",
+and not "would a referee accept it" -- *can the person who wrote it read the whole thing and
+believe it*. That is a lower bar than publication and a higher one than passing tests, and
+it decides arguments the other two bars do not:
+
+- a dependency is out if it makes the audit longer than one person can follow, however good
+  the dependency is ([why no Mathlib](docs/why-no-mathlib.md));
+- a claim is worthless if it cannot fail, because an unfalsifiable check reads as reassurance
+  rather than evidence;
+- a mistake gets written down rather than quietly fixed, because the ledger is the only part
+  of this that cannot be re-derived from the code.
+
+The phrase is packy's, and it is the best one-line description of the project anyone has
+offered: **one redneck's grokkability.**
+
 - a statement not yet proved is a **type marked unproved**, never an axiom dressed as a
   theorem;
 - a claim the compiler cannot fail is a **verification**, and says so, rather than
