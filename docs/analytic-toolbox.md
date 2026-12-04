@@ -119,3 +119,25 @@ though the function is not.
 | counting | 2 / 3 | 1 |
 | automorphic | 1 / 4 | 3 |
 | **total** | **11 / 21** | **10** |
+
+## 🐇 what the rabbit hole actually changed
+
+A long detour through bit tricks, a Morton code, a raycaster and Bresenham, measured against the list
+above. The honest accounting: **one item moved, one item half-moved, and sixteen did not notice.**
+
+| # | item | before | after the detour |
+|---|---|---|---|
+| 5 | **the derivative as an operator** | missing | **partly there**: [`monomial::derivative`](../crates/proofcarry/src/monomial.rs) shifts a polynomial's exponents, and `TheDerivativeIsTheLinearTerm` checks Taylor's theorem as a divisibility -- the leftover after subtracting `h * p'(x)` is a multiple of `h^2`, exactly, with no limit. Polynomial only, not analytic functions. |
+| 7 | **a contour integral on a rectangle** | missing | **the enumerator exists**: `camera::look_supercover` walks a lattice path exactly, corners included. A contour integral is a sum along such a path; the path is now a solved problem and the *integrand* is not. |
+| 16 | **zero-density estimates** | missing | unchanged as machinery, but the detour produced a second instance of the counting-versus-sampling rule: the brute scan is sound because it counts every cell, Bresenham is not because it samples one per step -- the same lesson as `gradient::SampledMaxIsNotABound`, in a spatial costume. |
+
+And the sixteen that did not move, in the order they stayed put: the Euler product, partial summation,
+the functional equation, divisors, `Re log`, the argument principle as an *integral*, Littlewood's lemma,
+limits and completeness, `L(s, chi)` as a function, uniformity in the conductor, Landau's dichotomy,
+`N(T)`, mean values on a line, and the whole automorphic layer.
+
+Which is the answer to "does the detour help": a line algorithm cannot supply an Euler product. The
+detour was worth taking for the shapes it confirmed -- exactness under a Pythagorean restriction, the
+sound/unsound split between counting and sampling -- and it buys exactly one genuine tool, the polynomial
+derivative, on the list's fifth item.
+

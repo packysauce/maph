@@ -902,3 +902,14 @@ them added a feature.
     positions: the brute scan is sound but pays the whole grid; Bresenham is fast and leaks; supercover
     is fast and sound. "Better" needed a criterion before it needed an implementation.
 
+63. **Measure a detour against the list.** After a long rabbit hole of bits, Morton codes, a raycaster and
+    Bresenham, the honest count against the twenty-one missing tools is: one moved (the polynomial
+    derivative, via `TheDerivativeIsTheLinearTerm` -- Taylor as an exact divisibility rather than a limit),
+    one half-moved (the contour integral has gained its *path enumerator*, and still lacks an integrand),
+    one gained a second instance of a principle it already had (counting is sound, sampling is not), and
+    sixteen untouched.
+
+    Worth doing once per detour, because a good afternoon with a fun problem feels like progress and the
+    list is the only thing that can say whether it was. A line algorithm cannot supply an Euler product,
+    and the fact that both are "algorithms" is not a connection.
+

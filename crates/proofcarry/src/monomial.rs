@@ -248,3 +248,129 @@ impl crate::claims::sealed::Sealed for ABitIsAMonomial {}
 impl crate::claims::Claim for ABitIsAMonomial {}
 impl crate::claims::sealed::Sealed for TheArgumentsArePricedDifferently {}
 impl crate::claims::Claim for TheArgumentsArePricedDifferently {}
+
+/// The **derivative** of a polynomial given as terms: `c * x^e` becomes `c * e * x^(e-1)`.
+///
+/// This is the one piece of the analytic toolbox that the bit-and-lattice detour actually reached.
+/// Item five on the missing list is "the derivative as an operator", and for a polynomial the operator
+/// is a shift of the exponent and a multiply of the coefficient -- both of which the term
+/// representation already carries.
+///
+/// ```
+/// use proofcarry::monomial::{derivative, evaluate, Monomial};
+///
+/// // d/dx (3x^2 + 5x) = 6x + 5
+/// let terms = [
+///     Monomial { coefficient: 3, exponent: 2 },
+///     Monomial { coefficient: 5, exponent: 1 },
+/// ];
+/// let slope = derivative(&terms);
+/// assert_eq!(slope[0], Monomial { coefficient: 6, exponent: 1 });
+/// assert_eq!(slope[1], Monomial { coefficient: 5, exponent: 0 });
+/// assert_eq!(evaluate(&slope, 2), 17);
+/// ```
+pub const fn derivative(terms: &[Monomial]) -> [Monomial; 64] {
+    const ZERO: Monomial = Monomial {
+        coefficient: 0,
+        exponent: 0,
+    };
+    let mut out = [ZERO; 64];
+    let mut index = 0usize;
+    while index < terms.len() {
+        let term = terms[index];
+        if term.coefficient != 0 && term.exponent > 0 {
+            out[index] = Monomial {
+                coefficient: term.coefficient * term.exponent as u64,
+                exponent: term.exponent - 1,
+            };
+        }
+        index += 1;
+    }
+    out
+}
+
+/// The claim that the derivative really is the **linear term**: the leftover after subtracting
+/// `h * p'(x)` from `p(x + h) - p(x)` is a multiple of `h^2`.
+///
+/// That is Taylor's theorem read as a divisibility, and for a polynomial it is exact -- no remainder,
+/// no error term, no limit. It is the strongest form of "the derivative as an operator" this crate can
+/// hold without analysis.
+///
+/// ```
+/// use proofcarry::monomial::{TheDerivativeIsTheLinearTerm, Monomial};
+///
+/// let _ = TheDerivativeIsTheLinearTerm::witness();
+/// // at x = 2 with h = 3, the leftover for 3x^2 + 5x is a multiple of 9
+/// assert!(TheDerivativeIsTheLinearTerm::leftover_is_a_multiple_of_h_squared());
+/// ```
+pub struct TheDerivativeIsTheLinearTerm;
+
+impl TheDerivativeIsTheLinearTerm {
+    /// The polynomial the claim is about: `3x^2 + 5x + 7`.
+    pub const fn terms() -> [Monomial; 3] {
+        [
+            Monomial {
+                coefficient: 3,
+                exponent: 2,
+            },
+            Monomial {
+                coefficient: 5,
+                exponent: 1,
+            },
+            Monomial {
+                coefficient: 7,
+                exponent: 0,
+            },
+        ]
+    }
+
+    /// Does `p(x + h) - p(x) - h * p'(x)` divide by `h^2`, for every `x` and `h` in the sweep?
+    pub const fn leftover_is_a_multiple_of_h_squared() -> bool {
+        let terms = Self::terms();
+        let slope = derivative(&terms);
+        let mut x = 0u64;
+        while x <= 8 {
+            let mut h = 1u64;
+            while h <= 5 {
+                let forward = evaluate(&terms, x + h);
+                let here = evaluate(&terms, x);
+                let linear = h * evaluate(&slope, x);
+                let leftover = forward - here - linear;
+                if leftover % (h * h) != 0 {
+                    return false;
+                }
+                h += 1;
+            }
+            x += 1;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::leftover_is_a_multiple_of_h_squared(),
+            "the leftover was not a multiple of h squared"
+        );
+        // and the derivative is not zero, so the check is not vacuous
+        assert!(
+            evaluate(&derivative(&Self::terms()), 2) != 0,
+            "the slope was zero everywhere tested, so the claim proves nothing"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "the derivative is the linear term, and the leftover is a multiple of h squared"
+    }
+}
+
+impl Copy for TheDerivativeIsTheLinearTerm {}
+impl Clone for TheDerivativeIsTheLinearTerm {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheDerivativeIsTheLinearTerm {}
+impl crate::claims::Claim for TheDerivativeIsTheLinearTerm {}
