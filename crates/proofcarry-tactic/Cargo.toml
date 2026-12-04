@@ -7,9 +7,12 @@ description = "Fuzzing a claim's callable twin, and the damaged siblings that sh
 [features]
 # A fuzzer speaks bytes; `Case` speaks numbers. Off by default because the library is otherwise dependency-free.
 arbitrary = ["dep:arbitrary"]
+# Shrinking, so a killing case can be reported minimal. A dev-dependency only: the shipped library never needs it.
+proptest = ["dep:proptest"]
 
 [dependencies]
 arbitrary = { version = "1", optional = true, features = ["derive"] }
+proptest = { version = "1", optional = true }
 
 # Only the tests reach for it, so it is a dev-dependency and the library stays dependency-free.
 [dev-dependencies]

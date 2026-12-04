@@ -404,3 +404,33 @@ impl<'a> arbitrary::Arbitrary<'a> for Case {
         Ok(from_unstructured(bytes))
     }
 }
+
+/// A strategy that produces cases, so a failing case can be **shrunk** to a minimal one.
+///
+/// The fuzz target in `fuzz/` finds a tape that breaks a claim. A raw tape is not a witness: it is usually forty
+/// bytes where two would do, and the person reading it has to do the minimisation by hand. `proptest` does that
+/// minimisation, and it needs a strategy rather than a tape -- so this is the bridge, and the widths match
+/// [`from_bytes`] exactly: one byte per argument, at most [`MAX_ARGUMENTS`].
+///
+/// ```
+/// use proofcarry_tactic::{MAX_ARGUMENTS, case_strategy};
+/// use proptest::prelude::*;
+/// use proptest::strategy::ValueTree;
+///
+/// let mut runner = proptest::test_runner::TestRunner::deterministic();
+/// let case = case_strategy().new_tree(&mut runner).unwrap().current();
+/// assert!(case.0.len() <= MAX_ARGUMENTS);
+/// ```
+#[cfg(feature = "proptest")]
+pub fn case_strategy() -> impl proptest::strategy::Strategy<Value = Case> {
+    use proptest::prelude::*;
+    proptest::collection::vec(any::<u8>(), 0..=MAX_ARGUMENTS)
+        .prop_map(|bytes| Case(bytes.into_iter().map(usize::from).collect()))
+}
+
+/// The most arguments a generated case carries.
+///
+/// A mirror reads its arguments positionally out of a case, so a case longer than any mirror's arity is bytes the
+/// shrinker would have to remove before it could report a minimal witness. Sixteen is above every mirror here and
+/// far below a tape that is tedious to read.
+pub const MAX_ARGUMENTS: usize = 16;
