@@ -91,7 +91,7 @@ known to exist.
 ### 3. the slope *at* a zero is the cone's steepness
 
 `|zeta'(rho)|` is the slope of the cone at the point (see
-[what-a-zero-looke-like](what-a-zero-looks-like.md)). A uniform lower bound on it along the line
+[what a zero looks like](what-a-zero-looks-like.md)). A uniform lower bound on it along the line
 would give, at once, that zeros are **simple** and that they do not crowd: two zeros at distance
 `delta` force the slope between them to be at least `something / delta`. So "control the gradient"
 is not a reformulation of the count, it is a stronger statement with consequences the count does
