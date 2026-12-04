@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (6, 20),
+        (7, 19),
         "the state counts drifted from the document"
     );
 }
@@ -124,13 +124,14 @@ fn the_leverage_moved_off_the_euler_product_when_it_was_built() {
     assert_eq!(reachable_after(18), 3);
     // limits is whole now too, so it buys nothing further by being finished again
     assert_eq!(reachable_after(10), 0);
-    // and the biggest levers left are poisson and the seesaw, at three apiece
-    assert_eq!(reachable_after(18), 3);
-    assert_eq!(reachable_after(31), 3);
-    // nothing outranks them, which is what the advice table is sorted by
-    for node in 1..=36usize {
+    // contour is the biggest lever now that limits is whole: finishing it carries four tools
+    assert_eq!(reachable_after(7), 4);
+    // nothing outranks it, which is what the advice table is sorted by -- and the sweep covers the table,
+    // not a number that was true when this was written
+    let best = reachable_after(7);
+    for tool in TOOLS {
         assert!(
-            reachable_after(node) <= 3,
+            reachable_after(tool.number) <= best,
             "a tool unlocked more than the best lever, so the advice table needs rereading"
         );
     }

@@ -370,6 +370,24 @@ points of the image curve, and it can cut across the very thing being counted. T
 times around a region holding two roots. So a polygon approximates a curve and the argument principle is about
 the curve -- the same lesson as `explicit`'s band, in another coordinate system.
 
+### 📏 re log, whole: a size and not an argument
+
+`6 re log` was the cheapest thing on the path to zero density, and it turned out to be one identity:
+
+```text
+   Re log z  =  log |z|
+```
+
+Everything a proof does with it is one of two consequences. Additively it says a **sum of log-moduli is the
+log-modulus of a product**, which [`relog`](../crates/proofcarry/src/relog.rs) checks as `|ab|² = |a|²|b|²` --
+no logarithm is ever taken, because `log` is injective and squaring keeps everything an integer. Geometrically
+it says the level sets are **circles**, so `Re log` knows a number's size and nothing else about it.
+
+And that is why the map carries `re log` and `wobble S(T)` as **different tools**. Every root of unity has
+modulus one, so a phase contributes nothing to `Re log`: one tool is a size, the other is an argument, and
+nothing about one bounds the other. The claim `TheModulusForgetsThePhase` is that split made checkable -- and
+it also pins that the map is **not** injective, since `(3+4i)` and `(4+3i)` share a modulus.
+
 ### 🚰 limits, whole at last, and the three loops that still said twenty-four
 
 `10 limits` had the largest downstream reach of anything half-built -- eleven tools -- and no prerequisites. The

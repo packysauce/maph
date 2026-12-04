@@ -1704,3 +1704,28 @@ them added a feature.
 
      A literal that matches an old array length is the quietest possible bug: correct, compiling, and stale. The
      general rule is to sweep for every literal in the range of an index into a table that has ever grown.
+
+113. **An `is_some()` is a pattern match that throws the answer away.** Asked whether any of them could be
+     matches instead, the sweep found the real ones: `has_a_single_constant(...).is_some()` in the **seesaw**
+     discarded the constant, which is the entire theorem. `pattern Binding` in a signature is illegal in Rust --
+     `fn exists(Some(n): Option<T>)` is `E0005: refutable pattern in function argument`, and `Option` exists to
+     force the `None` arm -- but `let Some(x) = ... else { ... }` says the same thing inside a body and **does**
+     work in a `const fn`. A **single-variant enum** also works in a signature, because one variant is
+     irrefutable: `fn exists(Witnessed::Value(n): Witnessed)` compiles.
+
+     So the rule: match at the boundary, assert the **witness** rather than its existence, and let narrowed
+     types make the pattern irrefutable downstream. Three places got the treatment -- the seesaw's per-step
+     constants (now shown to agree for two lifts and disagree at the third, which is the sharpest form of the
+     quantifier difference), three `converges(...).is_some()` in `converge` (now assert `n = k + 1` exactly), and
+     `checked_add(a, -a).is_some()` in `quaternion` (now asserts the sum *is* zero).
+
+114. **`TheSqueezeHolds` did not squeeze.** It checked that the floor, the lower wall and the upper wall each
+     converged *separately* -- three facts, none of them the squeeze theorem. The repair derives the witness:
+     take the later of the two walls' bounds, show the squeezed sequence is inside the band from there **because
+     it is between them**, then check the derivation costs nothing (`own <= derived`). The first version of that
+     last assertion was `derived <= own || own < derived`, a **tautology** -- a check that cannot fail, which is
+     the exact mistake `qed` was written to catch and which clippy cannot see because it is not `eq_op`.
+
+     Same audit, same hour: `ADroppedTermChangesNothing` asserted `cropped <= full` where cropping three terms
+     moves the bound back by **exactly** three, and `TwoLimitsAgree` had three hand-picked wrong limits -- one of
+     which the window literally ended on, so it could never have been refused.

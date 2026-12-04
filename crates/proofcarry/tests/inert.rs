@@ -1,13 +1,13 @@
 //! The inert primes: the residues halve exactly, the primes inherit it only on average.
 
 use proofcarry::inert::{
-    TheClassificationIsAPartition, TheLeadHasAPreferredSign, TheResiduesSplitEvenly, inert,
+    TheClassificationIsAPartition, TheLeadIsNotLostInTheWindow, TheResiduesSplitEvenly, inert,
     is_prime, period, positive_residues, prime_count, ramified, split,
 };
 
 const PARTITION: TheClassificationIsAPartition = TheClassificationIsAPartition::witness();
 const HALVED: TheResiduesSplitEvenly = TheResiduesSplitEvenly::witness();
-const BIASED: TheLeadHasAPreferredSign = TheLeadHasAPreferredSign::witness();
+const BIASED: TheLeadIsNotLostInTheWindow = TheLeadIsNotLostInTheWindow::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {

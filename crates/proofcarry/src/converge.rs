@@ -222,29 +222,36 @@ impl TheReciprocalBeatsEveryEpsilon {
         while k <= 8 {
             match converges(RECIPROCAL, Target::ZERO, k) {
                 Some(bound) => assert!(
-                    bound <= k as usize + 1,
-                    "1/n needed more than n = k + 1 to fall below 1/k"
+                    bound == k as usize + 1,
+                    "1/n did not settle at exactly n = k + 1"
                 ),
                 None => panic!("1/n did not fall below 1/k inside the window"),
             }
             k += 1;
         }
-        // the same from the other side of zero
+        // the same from the other side of zero -- and matching hands back the witness, so the rate can be
+        // asserted rather than only the existence
         let mut k = 1i64;
         while k <= 8 {
-            assert!(
-                converges(NEGATED_RECIPROCAL, Target::ZERO, k).is_some(),
-                "-1/n did not converge to zero"
-            );
+            match converges(NEGATED_RECIPROCAL, Target::ZERO, k) {
+                Some(bound) => assert!(
+                    bound == k as usize + 1,
+                    "-1/n did not settle at exactly n = k + 1"
+                ),
+                None => panic!("-1/n did not converge to zero"),
+            }
             k += 1;
         }
         // and one plus 1/n closes on one, from above, at the same rate
         let mut k = 1i64;
         while k <= 6 {
-            assert!(
-                converges(ABOVE_ONE, Target::ONE, k).is_some(),
-                "1 + 1/n did not converge to one"
-            );
+            match converges(ABOVE_ONE, Target::ONE, k) {
+                Some(bound) => assert!(
+                    bound == k as usize + 1,
+                    "1 + 1/n did not settle at exactly n = k + 1"
+                ),
+                None => panic!("1 + 1/n did not converge to one"),
+            }
             k += 1;
         }
         Self
@@ -305,25 +312,30 @@ impl ADroppedTermChangesNothing {
         let tail = Scale::new([630, 504, 420, 360, 315, 280, 252], 2520);
         let mut k = 1i64;
         while k <= 8 {
-            let full = converges(RECIPROCAL, Target::ZERO, k);
-            let cropped = converges(tail, Target::ZERO, k);
-            assert!(
-                full.is_some() == cropped.is_some(),
-                "dropping terms changed whether the sequence converged"
-            );
-            k += 1;
-        }
-        // and the bound moves back by exactly the number of terms dropped
-        let mut k = 1i64;
-        while k <= 4 {
             match (
                 converges(RECIPROCAL, Target::ZERO, k),
                 converges(tail, Target::ZERO, k),
             ) {
-                (Some(full), Some(cropped)) => assert!(
-                    cropped <= full,
-                    "the cropped sequence settled later than the full one"
-                ),
+                (Some(_), Some(_)) => {}
+                (None, None) => panic!("neither window settled, so the crop proved nothing"),
+                _ => panic!("dropping terms changed whether the sequence converged"),
+            }
+            k += 1;
+        }
+        // and the bound moves back by exactly the number of terms dropped, once the drop is visible at all
+        let mut k = 1i64;
+        while k <= 8 {
+            match (
+                converges(RECIPROCAL, Target::ZERO, k),
+                converges(tail, Target::ZERO, k),
+            ) {
+                (Some(full), Some(cropped)) => {
+                    let expected = if full > 3 { full - 3 } else { 1 };
+                    assert!(
+                        cropped == expected,
+                        "cropping three terms did not move the bound back by three"
+                    );
+                }
                 _ => panic!("a sequence that converged stopped converging when cropped"),
             }
             k += 1;
@@ -343,36 +355,64 @@ pub struct TheSqueezeHolds;
 
 impl TheSqueezeHolds {
     /// Hand over the claim, or refuse.
+    ///
+    /// The witness is **derived** rather than recomputed: take the later of the two walls' bounds, and show the
+    /// squeezed sequence is inside the band from there **because it is between them**. Then check that the
+    /// derivation costs nothing -- the squeezed sequence's own witness is no later than the walls'.
     pub const fn witness() -> Self {
-        // 0  <=  1/(n+1)-ish  <=  1/n  <=  1 + 1/n, and both walls tend to zero from their side
+        // zero <= squeezed <= upper, and the upper wall closes on zero
         let floor = Scale::new([0, 0, 0, 0, 0, 0], 12);
-        let lower = Scale::new([6, 4, 3, 2, 1, 1], 12);
-        let middle = Scale::new([12, 6, 4, 3, 2, 2], 12);
+        let squeezed = Scale::new([3, 2, 2, 1, 1, 1], 12);
+        let upper = Scale::new([12, 6, 4, 3, 2, 2], 12);
+        let mut derived_somewhere = false;
         let mut k = 1i64;
-        while k <= 4 {
-            // the walls are inside a 1/k band...
-            let lower_bound = converges(lower, Target::ZERO, k);
-            let middle_bound = converges(middle, Target::ZERO, k);
-            assert!(
-                lower_bound.is_some(),
-                "the lower wall did not close on zero"
-            );
-            assert!(
-                middle_bound.is_some(),
-                "the upper wall did not close on zero"
-            );
-            // ...so the sequence squeezed between them does too
-            assert!(
-                converges(floor, Target::ZERO, k).is_some(),
-                "the squeezed sequence did not converge"
-            );
+        while k <= 5 {
+            // both walls close, so each has a witness
+            let wall = match converges(upper, Target::ZERO, k) {
+                Some(bound) => bound,
+                None => panic!("the upper wall did not close on zero"),
+            };
+            let flooring = match converges(floor, Target::ZERO, k) {
+                Some(bound) => bound,
+                None => panic!("the lower wall did not close on zero"),
+            };
+            // the derived witness is the later of the two
+            let derived = if wall > flooring { wall } else { flooring };
+            if derived > 1 {
+                derived_somewhere = true;
+            }
+            // and from there the squeezed sequence is inside the band *because it is bracketed*, term by term
+            let mut n = derived;
+            while n <= 6 {
+                assert!(
+                    floor.term(n) <= squeezed.term(n) && squeezed.term(n) <= upper.term(n),
+                    "the squeeze lost its order at a term past the derived bound"
+                );
+                assert!(
+                    within(squeezed.term(n), squeezed.scale, Target::ZERO, k),
+                    "a bracketed term was outside the band, so the bracket did not do the work"
+                );
+                n += 1;
+            }
+            // and the derivation is no worse than computing the squeezed sequence's own witness
+            match converges(squeezed, Target::ZERO, k) {
+                Some(own) => assert!(
+                    own <= derived,
+                    "the squeezed sequence's own witness came later than a witness that always works"
+                ),
+                None => panic!("the squeezed sequence did not converge, so the bracket failed"),
+            }
             k += 1;
         }
-        // the brackets really do bracket the squeezed sequence
+        assert!(
+            derived_somewhere,
+            "the walls never needed a later witness, so being bracketed proved nothing"
+        );
+        // and the order really does hold at every term, not only past the bound
         let mut n = 1usize;
         while n <= 6 {
             assert!(
-                floor.term(n) < lower.term(n) && lower.term(n) < middle.term(n),
+                floor.term(n) < squeezed.term(n) && squeezed.term(n) < upper.term(n),
                 "the squeeze lost its order"
             );
             n += 1;
@@ -392,27 +432,58 @@ pub struct TwoLimitsAgree;
 
 impl TwoLimitsAgree {
     /// Hand over the claim, or refuse.
+    ///
+    /// Not three examples but **every** fraction with a small numerator and denominator -- and the one value a
+    /// finite window *cannot* refuse is named at the end rather than being quietly left out: a target equal to
+    /// the last term is never refused, because the window ends on it.
     pub const fn witness() -> Self {
-        // 1/n converges to zero, so it does not converge to anything else: the gap would survive every k
-        let elsewhere = [Target::new(1, 1), Target::new(3, 2), Target::new(-1, 1)];
-        let mut which = 0usize;
-        while which < elsewhere.len() {
-            let target = elsewhere[which];
-            // one fixed k is enough to refuse a wrong limit, and the k below grows so the refusal is not luck
-            let mut k = 1i64;
-            let mut refused = false;
-            while k <= 12 {
-                if converges(RECIPROCAL, target, k).is_none() {
-                    refused = true;
+        let mut tried = 0usize;
+        let mut top = -6i64;
+        while top <= 6 {
+            let mut bottom = 1i64;
+            while bottom <= 6 {
+                let target = Target::new(top, bottom);
+                if top != 0 {
+                    // some epsilon refuses this value, and the sweep covers enough k that the refusal is not luck
+                    let mut k = 1i64;
+                    let mut refused = false;
+                    while k <= 24 {
+                        if converges(RECIPROCAL, target, k).is_none() {
+                            refused = true;
+                        }
+                        k += 1;
+                    }
+                    assert!(
+                        refused,
+                        "1/n was willing to converge to a value that is not zero"
+                    );
+                    tried += 1;
                 }
-                k += 1;
+                bottom += 1;
             }
-            assert!(
-                refused,
-                "1/n was willing to converge to a value that is not zero"
-            );
-            which += 1;
+            top += 1;
         }
+        assert!(
+            tried > 30,
+            "the sweep of wrong limits was too small to mean anything"
+        );
+        // a target equal to the LAST term cannot be refused by any epsilon, because the window ends on it --
+        // this is the boundary of what a finite window can say, and it is stated rather than hidden
+        let landed = Target::new(1, 10);
+        // the reason first: the last term is *on* the target, so no epsilon can put it outside the band
+        let mut k = 1i64;
+        while k <= 24 {
+            assert!(
+                within(RECIPROCAL.values[9], RECIPROCAL.scale, landed, k),
+                "the last term was not on its own value, which cannot happen"
+            );
+            k += 1;
+        }
+        // and the consequence: because the last term never fails, the window always has a witness
+        assert!(
+            converges(RECIPROCAL, landed, 24).is_some(),
+            "a target equal to the last term was refused, so a finite window distinguished more than it can"
+        );
         // and the two accounts of the same number agree
         assert!(
             Target::ONE.as_frac().numerator() == 1 && Target::ONE.as_frac().denominator() == 1,

@@ -425,7 +425,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 6,
         name: "re log",
-        have: Have::Part,
+        have: Have::Whole,
         needs: &[],
     },
     Tool {

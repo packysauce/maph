@@ -205,7 +205,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "a count is not an ordering" | `explicit::APrefixIsNotAnOrdering` | the compiler, a band of two that sits at the top |
 | "every prime is inert, split, or ramified" | `inert::TheClassificationIsAPartition` | the compiler, twelve discriminants |
 | "over a period the residues halve" | `inert::TheResiduesSplitEvenly` | the compiler, twelve discriminants |
-| "the lead has a preferred side" | `inert::TheLeadHasAPreferredSign` | the compiler, the running count to four hundred |
+| "the lead is not lost in the window" | `inert::TheLeadIsNotLostInTheWindow` | the compiler, the running count to four hundred |
 | "periodising samples the spectrum" | `poisson::ThePeriodisationSamplesTheSpectrum` | the compiler, five blocks |
 | "decimating folds the spectrum" | `poisson::DecimationAliasesTheSpectrum` | the compiler, five sequences |
 | "the winding number is the root count" | `contour::TheWindingNumberCountsTheZeros` | the compiler, four root sets |
@@ -215,8 +215,11 @@ on). Everything else in the repo is vocabulary for those three.
 | "1/n beats every 1/k" | `converge::TheReciprocalBeatsEveryEpsilon` | the compiler, eight epsilons |
 | "alternating has no rate" | `converge::AlternatingNeverSettles` | the compiler, six epsilons |
 | "cropping terms changes nothing" | `converge::ADroppedTermChangesNothing` | the compiler, eight epsilons |
+| "a sum of log-moduli is a log of a product" | `relog::TheRealPartOfALogIsTheLogOfAModulus` | the compiler, four prefixes |
+| "a unit carries no size" | `relog::AUnitCarriesNoSize` | the compiler, eight roots of unity |
+| "the modulus forgets the phase" | `relog::TheModulusForgetsThePhase` | the compiler, four values and their conjugates |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
-| "two limits agree" | `converge::TwoLimitsAgree` | the compiler, three wrong targets |
+| "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

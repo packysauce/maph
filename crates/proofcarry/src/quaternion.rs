@@ -861,11 +861,15 @@ impl TheTwoMinusesAreDifferent {
             from_line.checked_add(&from_plane).is_none(),
             "a value and a location added anyway"
         );
-        // two of the *same* minus cancel, which is what makes them signs at all
-        assert!(
-            from_plane.checked_add(&from_plane.neg()).is_some(),
-            "a minus and its own negation did not cancel"
-        );
+        // two of the *same* minus cancel, which is what makes them signs at all -- and the cancellation is
+        // a particular value, not merely the existence of one
+        match from_plane.checked_add(&from_plane.neg()) {
+            Some(summed) => assert!(
+                summed.is_zero(),
+                "a minus and its own negation added to something other than zero"
+            ),
+            None => panic!("a minus and its own negation did not cancel"),
+        }
         Self
     }
 

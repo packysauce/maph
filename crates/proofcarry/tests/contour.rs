@@ -71,6 +71,36 @@ fn a_polygon_too_coarse_to_follow_the_curve_loses_the_count() {
 }
 
 #[test]
+fn the_two_winding_implementations_agree_on_every_polygon() {
+    // `winding_upto` walks a fixed array and `winding_of` walks a slice: two pieces of code for one count, so
+    // they have to be made to disagree before they are trusted
+    for roots in ROOT_SETS {
+        for step in [1i64, 2, 4] {
+            let (image, live) = proofcarry::contour::image_of(roots, 8, step);
+            let as_slice = winding_of(&image.iter().take(live).copied().collect::<Vec<_>>());
+            let as_array = proofcarry::contour::winding_upto(&image, live);
+            assert_eq!(as_slice, as_array, "step {step} with roots {roots:?}");
+        }
+    }
+    // and on a hand-built polygon, where the origin is not enclosed
+    let away = [
+        Complex::new(3, 3),
+        Complex::new(1, 3),
+        Complex::new(1, 1),
+        Complex::new(3, 1),
+        Complex::new(3, 3),
+    ];
+    let mut padded = [Complex::new(0, 0); proofcarry::contour::CAPACITY];
+    for (index, point) in away.iter().enumerate() {
+        padded[index] = *point;
+    }
+    assert_eq!(
+        winding_of(&away),
+        proofcarry::contour::winding_upto(&padded, away.len())
+    );
+}
+
+#[test]
 fn a_walk_that_does_not_enclose_the_origin_does_not_wind() {
     let away = [
         Complex::new(3, 3),

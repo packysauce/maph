@@ -100,6 +100,20 @@ pub const fn has_a_constant_at<const STEPS: usize>(
     Some(Frac::new(indefinite[step] as i128, definite[step] as i128))
 }
 
+/// Whether two fractions are the same number, by cross-multiplication.
+///
+/// ```
+/// use proofcarry::seesaw::same;
+/// use proofcarry::lemniscate::Frac;
+///
+/// // a ratio reduces, so the two spellings are one number
+/// assert!(same(Frac::new(2, 1), Frac::new(6, 3)));
+/// assert!(!same(Frac::new(2, 1), Frac::new(4, 3)));
+/// ```
+pub const fn same(left: Frac, right: Frac) -> bool {
+    left.numerator() * right.denominator() == right.numerator() * left.denominator()
+}
+
 /// The seesaw is `has_a_single_constant` returning `Some`: **one** constant, before `m` is chosen.
 ///
 /// The claim checks the two things that make this the theorem and not the triviality. A proportional pair
@@ -164,25 +178,40 @@ impl TheOrderOfQuantifiersIsTheTheorem {
         // a pair that is proportional at the first two steps and not at the third
         let indefinite = [2, 4, 6];
         let definite = [1, 2, 4];
-        // `for every m, exists c`: true, and the witnesses are right there
+        // `for every m, exists c`: true, and the witnesses are right there -- so keep them instead of
+        // discarding them, because *which* constants they are is the whole reason the two forms differ
+        let mut constants = [Frac::zero(); 3];
         let mut step = 0usize;
         while step < indefinite.len() {
-            match has_a_constant_at(indefinite, definite, step) {
-                Some(_) => {}
-                None => panic!("a per-step constant did not exist, so the weak form failed too"),
-            }
+            let Some(constant) = has_a_constant_at(indefinite, definite, step) else {
+                panic!("a per-step constant did not exist, so the weak form failed too");
+            };
+            constants[step] = constant;
             step += 1;
         }
-        // `exists c, for every m`: false, and the failure is at the last step
+        // the first two steps agree on one constant, so every check short of the last one would call this
+        // proved -- and the last step is where the constant that worked stops working
+        assert!(
+            same(constants[0], constants[1]),
+            "the first two per-step constants disagreed, so the example is not the sharp one"
+        );
+        assert!(
+            !same(constants[1], constants[2]),
+            "the last step agreed too, so the strong form should have succeeded"
+        );
+        // `exists c, for every m`: false, and the failure is because the constants disagree
         match has_a_single_constant(indefinite, definite) {
             Some(_) => panic!("a pair that is not proportional was reported proportional"),
             None => {}
         }
-        // and the pair that *is* proportional passes the strong form, so this is not a check that always fails
-        assert!(
-            has_a_single_constant([2, 4, 6], [1, 2, 3]).is_some(),
-            "a proportional pair was refused"
-        );
+        // and the pair that *is* proportional passes the strong form, with the constant handed back
+        match has_a_single_constant([2, 4, 6], [1, 2, 3]) {
+            Some(constant) => assert!(
+                same(constant, Frac::new(2, 1)),
+                "a proportional pair was accepted with the wrong constant"
+            ),
+            None => panic!("a proportional pair was refused"),
+        }
         Self
     }
 }

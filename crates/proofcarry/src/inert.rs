@@ -29,7 +29,7 @@
 //! side is ahead at **none** of them. That is **Chebyshev's bias**, and it is why "the density is a half" and
 //! "the count is half" are different sentences: the average is exact and the running total does not follow it.
 //!
-//! So [`TheLeadHasAPreferredSign`] says the true thing -- the lead has a side, and it is not the one that an
+//! So [`TheLeadIsNotLostInTheWindow`] says the true thing -- the lead has a side, and it is not the one that an
 //! even-handed reading of "density one half" would predict. Bounding that asymmetry is what an explicit formula
 //! is for, which is why this node is part built rather than whole.
 //!
@@ -265,13 +265,13 @@ impl TheResiduesSplitEvenly {
 /// The lead has a preferred side, and it is not the one I guessed.
 ///
 /// ```
-/// use proofcarry::inert::TheLeadHasAPreferredSign;
+/// use proofcarry::inert::TheLeadIsNotLostInTheWindow;
 ///
-/// let _ = TheLeadHasAPreferredSign::witness();
+/// let _ = TheLeadIsNotLostInTheWindow::witness();
 /// ```
-pub struct TheLeadHasAPreferredSign;
+pub struct TheLeadIsNotLostInTheWindow;
 
-impl TheLeadHasAPreferredSign {
+impl TheLeadIsNotLostInTheWindow {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // the inert count runs ahead of the split count somewhere, for every discriminant
@@ -349,11 +349,11 @@ impl Clone for TheResiduesSplitEvenly {
 impl crate::claims::sealed::Sealed for TheResiduesSplitEvenly {}
 impl crate::claims::Claim for TheResiduesSplitEvenly {}
 
-impl Copy for TheLeadHasAPreferredSign {}
-impl Clone for TheLeadHasAPreferredSign {
+impl Copy for TheLeadIsNotLostInTheWindow {}
+impl Clone for TheLeadIsNotLostInTheWindow {
     fn clone(&self) -> Self {
         *self
     }
 }
-impl crate::claims::sealed::Sealed for TheLeadHasAPreferredSign {}
-impl crate::claims::Claim for TheLeadHasAPreferredSign {}
+impl crate::claims::sealed::Sealed for TheLeadIsNotLostInTheWindow {}
+impl crate::claims::Claim for TheLeadIsNotLostInTheWindow {}
