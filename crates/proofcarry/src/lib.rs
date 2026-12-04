@@ -29,6 +29,7 @@
 #![forbid(unsafe_code)]
 
 pub mod binary;
+pub mod character;
 pub mod claims;
 pub mod complex;
 pub mod interval;

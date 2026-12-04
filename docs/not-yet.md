@@ -266,3 +266,20 @@ the honest form of the claim:
 What is still missing: nothing connects the bracket to a *computed* zero, so the
 bracket itself is taken on trust rather than produced by a sign change. Producing
 it needs zeta's values, which is where the analysis stays.
+
+## 🔤 characters, and the one-line gap
+
+A Dirichlet character mod `q` takes values in the `q`-th roots of unity. The
+**principal** character — `1` on coprimes, `0` elsewhere — is expressible today,
+and two of its facts are *checked* rather than assumed:
+
+- multiplicativity, which becomes `gcd(a*b, q) = 1` exactly when both factors are
+- the total over a residue system, which is Euler's totient, counted by a `const fn`
+
+Every other character needs a sign: the character mod 4 takes the values
+`1, 0, -1, 0`. `-1` is `e^(i pi)`, and the *angle* is available while the **sign**
+is not, because the tower has no signed integers.
+
+So the gap to "say GRH properly" is one type wide: a sign, or equivalently a
+signed `Ratio`. Everything else — the roots of unity, the orthogonality, the
+totient — is already here.

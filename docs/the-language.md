@@ -22,6 +22,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the eighth roots of unity cancel" | `RootsSumToZero<8>` | the compiler, in a `const fn` body |
 | "-2k is a trivial zero" | `TrivialZero<k>` — a whole number of half-turns | the compiler |
 | "this prime's factor repeats every 2pi/log p" | `EulerTurn<p>` | the compiler, with the turn as a symbol |
+| "this character is multiplicative here" | `Multiplicative<q, a, b>` | the compiler, by `gcd` |
+| "the character's total is this" | `SumsToTotient<q, phi>` | the compiler, by counting |
 | "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
 | "every number below N" | `ForAll<N, F, P>` with one proof per index | the compiler, if the tuple can be filled |
 | "for every n, there is a prime between n and 2n" | `ForAll` + `Witnessed` + a `const fn` search | the compiler, per index |
