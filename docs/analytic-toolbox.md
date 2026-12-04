@@ -221,6 +221,38 @@ chi_{d1 d2}` for coprime moduli, which is quadratic reciprocity in the only form
 And the **Chowla--Selberg period** is node 35, carried by [`period`](../crates/proofcarry/src/period.rs) as
 a **symbol with rules** -- `pi`'s treatment, for `pi`'s reason.
 
+### 🏗️ three impossibilities, one law
+
+Three nodes were blocked for reasons that sounded like mathematics and were not:
+
+```text
+  the chowla-selberg period   transcendental, no value        cancels from both sides
+  the main term h             never evaluated, by design      cancels from both sides
+  the conductor q             "uniform in q"                  does not appear in the answer
+```
+
+The first was refused once and then carried as a symbol. The third reads like a quantifier order --
+*for every epsilon there is a C that works for every character of every modulus* -- and it is not: **a bound
+is uniform in `q` exactly when `q` is not in it.** And the second is the outline's closing move, stated in
+its own words: *the `h` cancels without ever being evaluated*.
+
+[`bound`](../crates/proofcarry/src/bound.rs) is that one algebra. A `Bound` is a coefficient times an
+`Unknown`, and the only interesting operation is **cancellation**: divide two bounds whose symbols agree and
+the symbol is gone, leaving exact arithmetic in `Frac`.
+
+```rust
+let h = Unknown::named("h");
+let ratio = Bound::times(Frac::new(5,1), h)
+    .ratio_cancelling(&Bound::times(Frac::new(3,1), h));   // Some(5/3), and no h
+```
+
+`ThreeImpossibilitiesOneLaw` runs the same call on `omega`, `h` and `q` and gets the same shape back, and
+`ratio_cancelling` **refuses** two different unknowns -- because then the ratio genuinely depends on their
+ratio, which is the question being asked.
+
+So nodes 13 and 33 are **part-built** and node 10 is the last one that is still genuinely refused a shape.
+The remaining real obstacles are the three theorems, which are analysis, not representation.
+
 ### 🎯 where the argument is stuck
 
 Pushing one unit at the conclusion (`carry toolbox 34`):

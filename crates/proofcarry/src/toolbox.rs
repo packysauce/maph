@@ -467,7 +467,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 13,
         name: "uniform conductor",
-        have: Have::None,
+        have: Have::Part,
         needs: &[12],
     },
     Tool {
@@ -593,7 +593,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 33,
         name: "the h cancels",
-        have: Have::None,
+        have: Have::Part,
         needs: &[31, 32],
     },
     Tool {

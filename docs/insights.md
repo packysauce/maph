@@ -1370,3 +1370,18 @@ them added a feature.
     and only the first was true. The `Have::Refused` state stays -- it is a good state -- but nothing is in
     it, which is the honest measure of how wrong the first answer was. And the narrower refusal survives as
     `kronecker::ThePeriodIsTranscendental`, uninhabited, saying only that no *value* is available.
+
+95. **Three "impossibilities" were one law, and the tell is that each one is an unknown that must vanish.** The
+    period has no value, the main term `h` is never evaluated, and the conductor `q` must not appear -- three
+    sentences that each read like a missing type. They are one algebra. A `Bound` is a coefficient times an
+    `Unknown`, and the only operation that matters is **cancellation**: divide two bounds carrying the same
+    symbol and the symbol goes, leaving exact arithmetic in `Frac`. "Uniform in `q`" is then not a quantifier
+    order at all, it is **`q` absent from the answer** -- which is a property of the answer's shape.
+
+    `ratio_cancelling` refuses two different unknowns, and that refusal is the honest half: a ratio of two
+    *different* unknowns genuinely depends on theirs, which is the question, not the answer.
+
+    Three nodes moved to part-built on one fifty-line module, and the pattern is worth remembering as a
+    question to ask of any node that looks impossible: **is the obstruction a value, or the absence of one?**
+    If it is the absence, the symbol algebra usually already has it. The remaining real obstacles in the table
+    are the three theorems, which are analysis and not representation.
