@@ -32,6 +32,11 @@ In bit lengths that is one sentence: **the error has half the range's bits**, to
 ([`error::HalfTheBitsWithin`](../crates/proofcarry/src/error.rs)), and the `log^2` factor is two
 times the bit length of a bit length -- about ten, for a machine word.
 
+That reading is packy's. It came out of asking whether the hypothesis could be stated for a fixed
+number of bits instead of for all `x`, and it is the better statement: the asymptotic version says
+what happens in a limit nobody reaches, and the bit version says what happens to a count you can
+hold in a register.
+
 ## ✂️ truncating the series itself
 
 ```text

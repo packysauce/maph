@@ -14,6 +14,12 @@
 //!
 //! # The bit-length reading
 //!
+//! This lens is **packy's**, and it is the reason this module exists at all. The question that
+//! produced it was whether the generalised hypothesis could be stated for a fixed number of bits
+//! rather than for all `x`, and the answer turned out to be that the classical error bound is
+//! already a bit-length statement -- one that reads like a sentence about machines instead of a
+//! sentence about asymptotics.
+//!
 //! A square root halves the logarithm, and a bit length is a logarithm, so:
 //!
 //! ```text

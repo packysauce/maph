@@ -350,7 +350,10 @@ them added a feature.
     "the tower grows" that starts from `Zero` demonstrates nothing, and it compiles — the
     failure mode is a test that passes for the wrong reason.
 
-20. **An error bound is a bit-length statement once you take logarithms.** "`psi(x) - x` is
+20. **An error bound is a bit-length statement once you take logarithms.** *This one is packy's:
+    the framing came from asking whether the hypothesis could be stated for a fixed number of bits,
+    and the assistant's first answer was the asymptotic statement restated in different words.*
+    "`psi(x) - x` is
     `O(sqrt(x) log^2 x)`" sounds like analysis and reads, in bits, as one sentence: *the
     error in the prime count has half the bit length of the range.* A square root halves a
     logarithm, and a bit length is a logarithm — measured over every `x` below two hundred
@@ -472,4 +475,14 @@ them added a feature.
     ladder whose whole interest is the gap between two rungs. Littlewood's equivalence needs the
     `log log T` in the denominator; the typical size is `sqrt(log log T)`, far below either. Three
     sizes, three different statuses, and a borrowed authority if they get shuffled.
+
+29. **Say whose idea it is, in the artifact.** The bit-length lens in `error.rs` is packy's, and
+    for several turns the documents read as though it were the assistant's -- not by any single
+    wrong sentence, but by the accumulation of a voice: every explanation told the reader what the
+    reading *means* without ever saying who found it. In a project where the point is that a person
+    did the thinking and a compiler did the checking, that is the one detail that must not be lost,
+    because the checker is reproducible and the thinking is not.
+
+    The rule: when a framing, a question, or a correction came from the user, the module doc says so
+    in the first paragraph and the ledger says so in the habit itself. Not politeness -- provenance.
 
