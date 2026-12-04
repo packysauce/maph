@@ -898,7 +898,7 @@ pub const fn has_decimal(text: &str) -> bool {
 /// happened to be in the room — not because the digits were wrong.
 ///
 /// So the rule here is not "be accurate". It is: a decimal makes a false identity
-/// *provable*, which is the one failure this crate exists to prevent.
+/// *provable* by accident, which is the mistake this guard is here to avoid.
 ///
 /// # It can refuse
 ///

@@ -155,9 +155,10 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         assert!(module.contains(lean.name), "{} is missing", lean.name);
     }
 
-    // and the conclusion asks the kernel what it rests on
-    assert!(module.contains("theorem infinitely_many_primes_in_each_class : True"));
-    assert!(module.contains("#print axioms infinitely_many_primes_in_each_class"));
+    // and the conclusion is a real conjunction, with the kernel asked what it rests on
+    assert!(module.contains("theorem arithmetic_behind_the_argument"));
+    assert!(module.contains("#print axioms arithmetic_behind_the_argument"));
+    assert!(!module.contains(": True"), "True verifies nothing");
 }
 
 #[test]
@@ -204,4 +205,33 @@ fn the_four_reductions_carry_their_arithmetic_into_lean() {
         assert!(module.contains(name), "{name} is missing");
         assert!(module.contains(statement), "{name} lost its statement");
     }
+}
+
+#[test]
+fn the_statement_is_in_the_file_and_marked_unproved() {
+    let module = proofcarry::export::lean_module().expect("the argument renders");
+
+    // the proposition itself, in Lean, so a reader can compare it with their own
+    assert!(
+        module.contains(
+            "def InfinitelyManyInClass (r : Nat) : Prop := ∀ N, ∃ p, N < p ∧ InClass r p"
+        )
+    );
+    assert!(module.contains("def dirichlet_mod_four : Prop :="));
+    assert!(module.contains("Not proved in this file"));
+
+    // and nothing claims to have proved it: the conclusion is the arithmetic, named as such
+    assert!(!module.contains("theorem infinitely_many_primes_in_each_class"));
+    assert!(module.contains("theorem arithmetic_behind_the_argument"));
+    assert!(module.contains("#check dirichlet_mod_four"));
+}
+
+#[test]
+fn nothing_here_claims_the_theorem() {
+    use proofcarry::statement::{InfinitelyMany, PROVED};
+
+    assert!(!PROVED, "the crate does not prove Dirichlet");
+    assert!(!InfinitelyMany::<1>.is_proved());
+    assert!(InfinitelyMany::<3>.restricted_to(200).is_proved());
+    assert_eq!(InfinitelyMany::<3>.restricted_to(200).bound(), 200);
 }

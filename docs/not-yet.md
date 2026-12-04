@@ -406,7 +406,7 @@ measured with, and only where the conclusion is an inequality.
 `Witnessed<P>` keeps the number in a **value** and the property in a **type**, so
 `Witnessed::<True>::found(999_999, True)` is well-formed and means nothing. It is the one
 place in the vocabulary where a claim can be satisfied vacuously, and it type-checks —
-exactly the failure mode the rest of the crate spends its time preventing.
+the sort of quiet overclaim the rest of the crate keeps an eye out for.
 
 `Exists<WITNESS, P>` is the version without the hole: the number lives in the type, so a
 property can depend on it. The fix is to use `Exists` everywhere and delete `Witnessed`, and

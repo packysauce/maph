@@ -1,6 +1,34 @@
 # proofcarry
 
-A proof checker you can read without translating it first.
+A Rust exercise in following along with number theory.
+
+We are not proving anything here that a mathematician does not already know. Dirichlet
+settled primes in arithmetic progressions in 1837; Euler had the case `q = 4` earlier;
+Madhava had `pi/4` around 1400. What this repository does is take those statements, write
+them down in a form a Rust compiler can refuse, and see how much of the reasoning a type
+system can carry before it runs out and has to say "someone else proved this".
+
+That boundary turned out to be the interesting thing. So the rules are about honesty
+rather than achievement:
+
+- a statement we did not prove is a **type marked unproved**, never an axiom dressed as
+  a theorem;
+- a claim the compiler cannot fail is a **verification**, and says so, rather than
+  borrowing the authority of a gate;
+- every step names its supplier — a module and a gate, or a theorem and its author.
+
+Rust is very good at this. It is not good at analysis, and it does not need to be: we are
+in the stands, cheering.
+
+## 🎯 the mechanism, in one paragraph
+
+A **claim** is a statement wanting a proof. A **receipt** is a Rust value that proves one:
+the claim becomes a type, the proof becomes a value of that type, and the claim holds
+exactly when that type is **fillable** — when some value can be built that has it.
+`False` is the claim with no makers, so no receipt for it can exist, and the compiler
+refuses the build.
+
+That is the whole mechanism. Everything else here exists to keep it honest.
 
 A **claim** is a statement wanting a proof. A **receipt** is a Rust value that
 proves one: the claim becomes a type, the proof becomes a value of that type, and
@@ -20,9 +48,11 @@ rules run through the code:
 - 🕳 **Blanks are types.** What cannot be checked is a type with a status and a
   note saying what has to exist — never a silent assumption.
 
-The aim is not to replace a proof assistant. It is a small pseudo-DSL for writing
-proofs a person can follow: a claim as a type, a checker as the compiler, and what
-a receipt stands on said out loud. [What you can say today](docs/the-language.md)
+The aim is not to replace a proof assistant, and not to compete with one. It is a small
+pseudo-DSL for writing proofs a person can follow: a claim as a type, a checker as the
+compiler, and what a receipt stands on said out loud. When the tower runs out — and for
+analysis it always does — the output is a named principle or a credited theorem, printed
+where a reader can disagree with it. [What you can say today](docs/the-language.md)
 is the honest grammar — including the sentences it cannot form yet.
 
 The trust boundary is a build boundary:
