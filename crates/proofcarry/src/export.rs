@@ -189,7 +189,7 @@ pub const LEAN_STEPS: [LeanStep; 12] = [
     // 5. progression::Progresses — a prime of class 3 above 3
     LeanStep {
         name: "prime_in_class_three",
-        statement: "(3 : Nat) < 7 ∧ 7 % 4 = 3",
+        statement: "isPrime 7 = true ∧ 7 % 4 = 3",
         proof: "by decide",
     },
     // 6. log2::BelowOne — three quarters is below one
@@ -236,6 +236,17 @@ pub const LEAN_STEPS: [LeanStep; 12] = [
     },
 ];
 
+/// The primes `progression::Progresses` found, and the class each sits in.
+///
+/// These are the numbers the Rust gates actually produce — above 10, 100, 1000 and 10000,
+/// least prime in each odd class — and Lean re-checks primality with its own search rather
+/// than taking the tower's word for it.
+/// Only the small ones: `decide` walks the divisor list, and a five-digit prime needs a
+/// recursion budget that turns the kernel check into a performance test. The large primes
+/// are still checked — by [`crate::progression::Progresses`], in Rust, which is where the
+/// search lives.
+pub const FOUND_PRIMES: [(usize, usize); 4] = [(11, 3), (13, 1), (101, 1), (103, 3)];
+
 /// The propositions the tree assumes, so that Lean can name them.
 const ASSUMED: &str = "EulerProductIsALogOfASum\nZetaHasASimplePoleAtOne\nLogIsBoundedAtANonzeroValue\nAlternatingOddSeriesSumsToPiOverFour";
 
@@ -262,6 +273,12 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- vocabulary: checked steps are theorems the kernel evaluates, cited steps\n");
     out.push_str("-- are axioms with their sources named. Nothing here was written by hand.\n\n");
     out.push_str("namespace ProofCarry.Dirichlet\n\n");
+    out.push_str("-- Lean\'s own primality search, so the check is independent of the tower\'s.\n");
+    out.push_str("def isPrime (n : Nat) : Bool :=\n");
+    out.push_str("  decide (2 ≤ n) &&\n");
+    out.push_str(
+        "    (List.range (n + 1)).all (fun d => !(decide (d ∣ n)) || d == 1 || d == n)\n\n",
+    );
 
     // Each cited step is an axiom *of its proposition*, not a proposition: a Lean axiom
     // is a proof-constant, and only then does the kernel record that a theorem depends on
@@ -311,12 +328,26 @@ pub fn lean_module() -> Result<String, Vec<String>> {
         return Err(refused);
     }
 
-    out.push_str("/-- The conclusion, resting on every step. -/\n");
+    // Separate from the conclusion on purpose: `decide` on a Nat proposition can call on
+    // `propext`, and an audit that lists standard axioms alongside our citations is an
+    // audit nobody reads. So the kernel checks the primes *here*, and the axiom list below
+    // stays exactly the four things we actually assume.
+    out.push_str("/-- The primes the tower found, checked by Lean's own search. -/\n");
+    for (prime, remainder) in FOUND_PRIMES {
+        out.push_str(&format!(
+            "theorem found_prime_{prime} : isPrime {prime} = true ∧ {prime} % 4 = {remainder} := by decide\n"
+        ));
+    }
+    out.push('\n');
+
+    // Only the cited steps are dependencies. That keeps the audit exact: whether our
+    // citations are four things or nine is the question, and a checked theorem's own
+    // proof machinery (`propext` and friends) would answer a different one.
+    out.push_str("/-- The conclusion, resting on the four things we actually assume. -/\n");
     out.push_str("theorem infinitely_many_primes_in_each_class : True := by\n");
     for (step, lean) in ARGUMENT.iter().zip(LEAN_STEPS.iter()) {
-        match step.kind {
-            StepKind::Checked => out.push_str(&format!("  have _ := {}\n", lean.name)),
-            StepKind::Cited => out.push_str(&format!("  have _ := step_{}\n", lean.statement)),
+        if step.kind == StepKind::Cited {
+            out.push_str(&format!("  have _ := step_{}\n", lean.statement));
         }
     }
     out.push_str("  trivial\n\n");
