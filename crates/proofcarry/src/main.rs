@@ -943,5 +943,35 @@ fn toolbox_graph() -> Result<(), String> {
     for (brings, number, name, _) in &waiting {
         println!("  {number:>2} {name:<24} {brings}");
     }
+
+    // the slime mold: push one unit of demand at Landau and see which tubes carry it
+    use proofcarry::toolbox::{DEMAND, dead_tubes, heaviest_startable, load_for};
+    let goal = 14;
+    let load = load_for(goal);
+    let mut carrying: Vec<(u64, usize, &str)> = TOOLS
+        .iter()
+        .enumerate()
+        .filter(|(_, tool)| load[tool.number - 1] > 0)
+        .map(|(_, tool)| (load[tool.number - 1], tool.number, tool.name))
+        .collect();
+    carrying.sort_by(|left, right| right.cmp(left));
+    println!();
+    println!("the flow toward landau (14), in thousandths of the ask:");
+    for (dropped, number, name) in &carrying {
+        let thousandths = dropped * 1000 / DEMAND;
+        let state = if is_built(&TOOLS[number - 1]) {
+            "built, absorbs"
+        } else if is_startable(&TOOLS[number - 1]) {
+            "startable"
+        } else {
+            "blocked"
+        };
+        println!("  {number:>2} {name:<24} {thousandths:>4}  {state}");
+    }
+    println!("  {} tube(s) carry nothing and would die", dead_tubes(goal));
+    match heaviest_startable(goal) {
+        Some(number) => println!("  heaviest startable: {number} {}", TOOLS[number - 1].name),
+        None => println!("  nothing startable carries demand toward the goal"),
+    }
     Ok(())
 }

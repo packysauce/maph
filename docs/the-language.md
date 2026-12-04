@@ -166,6 +166,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the rate chain is ordered in windows, not eventually" | `rate::TheRateChainIsOrderedInWindows` | the compiler, 64 bits but not 32 or 128 |
 | "the two error terms are joined only by a node" | `toolbox::TheTwoErrorTermsAreJoinedOnlyByANode` | the compiler, two rates, two prerequisites |
 | "the frontier is what has nothing missing" | `toolbox::TheFrontierIsWhatHasNothingMissing` | the compiler, and `carry toolbox` computes the closure |
+| "demand is conserved through the dependency graph" | `toolbox::TheFlowIsConserved` | the compiler, what arrives leaves |
+| "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |
 | "a fold inside a loop is a lost check" | `handoff::OnlyTheSameLoopCountMayComeBack` | the compiler, the guard reads loops not node counts |

@@ -178,6 +178,37 @@ Two more things fell out of writing the rate down, and both are worth keeping:
   bits where `T^(1/2)` is thirty-two -- which is exactly why the explicit formula is the only honest way to
   compare them, and why nothing cheaper will do.
 
+### 🫠 and the slime mold
+
+`Physarum` solves a network problem by pushing fluid through it and letting tubes that carry nothing die.
+The toolbox is the same shape, so the same computation applies: **push one unit of demand at a goal and
+read the flow.** A built tool absorbs what reaches it; an unbuilt one splits its demand among the tools it
+needs; a tube carrying zero is a dependency no goal uses. `carry toolbox` prints it.
+
+Asking for **Landau's dichotomy**, in thousandths of one unit:
+
+```text
+  14  landau                  1000  blocked    the goal
+  12  L(s, chi)               1000  blocked    carries the whole unit and cannot move it
+  13  uniform conductor        500  blocked
+  11  kronecker and gauss      500  built, absorbs
+   1  euler product            500  startable
+  17 tubes carry nothing and would die
+```
+
+Three things this says that the closure count cannot:
+
+- **congestion is the diagnosis.** `L(s, chi)` carries a **whole unit** of Landau's demand and is stuck,
+  because the Euler product is missing. That is not "eight tools are missing" -- it is *one blocked tube
+  carrying everything*.
+- **the busiest buildable tube is the Euler product**, at half a unit, and finishing it opens the tube
+  that carries the whole one. The mold agrees with the closure count and now says *why*.
+- **seventeen of twenty-four tubes are dead** toward this goal. The graph is mostly not about Landau, and
+  the flow proves it rather than leaving it to judgement.
+
+Two laws hold, both checked: demand is **conserved** (what arrives at an unbuilt tool leaves through its
+needs, so the load is a flow and not a score), and a built tool **absorbs** rather than passing on.
+
 ### 🌱 and the roots
 
 Four tools have **no prerequisites at all** -- Euler product, contour integral, limits, Poisson. A root is

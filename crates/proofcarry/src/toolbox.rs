@@ -873,3 +873,223 @@ impl Clone for TheFrontierIsWhatHasNothingMissing {
 }
 impl crate::claims::sealed::Sealed for TheFrontierIsWhatHasNothingMissing {}
 impl crate::claims::Claim for TheFrontierIsWhatHasNothingMissing {}
+
+// --- the slime mold: push demand backwards and see which tubes carry it ---------------------------
+
+/// The demand unit. One ask of a goal is this many units, so an even split among three needs stays exact
+/// to within less than one unit in a million, and a tube carrying anything at all reads as non-zero.
+pub const DEMAND: u64 = 1 << 20;
+
+/// How much of an ask for `goal` arrives at each tool, by number.
+///
+/// The physics is the slime mold's, not a heuristic. Demand starts at the goal, a **built** tool absorbs
+/// what reaches it because it can already satisfy the ask, an unbuilt tool splits its demand among the
+/// tools it needs, and the remainder of an uneven split goes to the first need so nothing is lost. What
+/// comes back is a load per tool: a tube carrying nothing is a dependency no goal uses.
+pub const fn load_for(goal: usize) -> [u64; 24] {
+    let mut load = [0u64; 24];
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if TOOLS[index].number == goal {
+            load[index] = DEMAND;
+        }
+        index += 1;
+    }
+    // the table points one way -- nothing needs a tool numbered after it -- so a single backwards pass
+    // carries every drop: by the time a tool is reached, all of its dependants have already sent.
+    let mut cursor = TOOLS.len();
+    while cursor > 0 {
+        cursor -= 1;
+        let arriving = load[cursor];
+        if arriving == 0 || is_built(&TOOLS[cursor]) {
+            continue;
+        }
+        let needs = TOOLS[cursor].needs;
+        if needs.is_empty() {
+            continue;
+        }
+        let share = arriving / needs.len() as u64;
+        let mut spare = arriving - share * (needs.len() as u64 - 1);
+        let mut need = 0usize;
+        while need < needs.len() {
+            let wanted = needs[need];
+            let mut scan = 0usize;
+            while scan < TOOLS.len() {
+                if TOOLS[scan].number == wanted {
+                    let drop = if need == 0 { spare } else { share };
+                    load[scan] += drop;
+                    spare = 0;
+                }
+                scan += 1;
+            }
+            need += 1;
+        }
+    }
+    load
+}
+
+/// The load on one tool when a goal is asked for.
+pub const fn load_of(goal: usize, tool: usize) -> u64 {
+    let load = load_for(goal);
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if TOOLS[index].number == tool {
+            return load[index];
+        }
+        index += 1;
+    }
+    0
+}
+
+/// How many tools carry nothing toward this goal: the tubes the mold would let die.
+pub const fn dead_tubes(goal: usize) -> usize {
+    let load = load_for(goal);
+    let mut count = 0usize;
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if load[index] == 0 && !is_built(&TOOLS[index]) {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+/// The heaviest **startable** tool on the way to a goal: the one the flow says to build first.
+///
+/// Congestion is what the mold resolves, and a blocked tool is congestion: `L(s, chi)` can carry a whole
+/// unit of demand for Landau and cannot move it, because the Euler product is missing. So the answer a
+/// flow gives is not "the busiest tool" but "the busiest tool that can be built".
+pub const fn heaviest_startable(goal: usize) -> Option<usize> {
+    let load = load_for(goal);
+    let mut best: Option<(u64, usize)> = None;
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        let tool = &TOOLS[index];
+        let carried = load[index];
+        if carried > 0 && is_startable(tool) {
+            match best {
+                None => best = Some((carried, tool.number)),
+                Some((most, _)) => {
+                    if carried > most {
+                        best = Some((carried, tool.number));
+                    }
+                }
+            }
+        }
+        index += 1;
+    }
+    match best {
+        Some((_, number)) => Some(number),
+        None => None,
+    }
+}
+
+/// Demand is conserved: what arrives at an unbuilt tool leaves through the tools it needs, and a built
+/// tool absorbs what arrives.
+///
+/// This is Kirchhoff's law for the dependency graph, and it is what makes the load a *flow* rather than a
+/// score. Without it the numbers would be a heuristic that happens to be shaped like one.
+///
+/// ```
+/// use proofcarry::toolbox::{DEMAND, TheFlowIsConserved, load_of};
+///
+/// let _ = TheFlowIsConserved::witness();
+/// // asking for Landau puts a whole unit on the L-function, and half of it on the Euler product
+/// assert_eq!(load_of(14, 12), DEMAND);
+/// assert_eq!(load_of(14, 1), DEMAND / 2);
+/// ```
+pub struct TheFlowIsConserved;
+
+impl TheFlowIsConserved {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the whole unit lands on the goal
+        assert!(
+            load_of(14, 14) == DEMAND,
+            "the goal did not receive the ask"
+        );
+        // an unbuilt tool passes on everything it holds
+        let to_l_squared = load_of(14, 12);
+        let onward = load_of(14, 1) + load_of(14, 11);
+        assert!(
+            onward == to_l_squared,
+            "the L-function's demand did not leave through its needs"
+        );
+        // a built tool absorbs: it carries a load and passes on nothing
+        assert!(is_built(Self::tool(11)), "Kronecker stopped being built");
+        assert!(
+            load_of(14, 11) > 0,
+            "a built tool received no demand at all"
+        );
+        // and the absorption is what stops the walk, so a built tool is never a bottleneck
+        match heaviest_startable(14) {
+            Some(11) => panic!("a built tool was named the bottleneck"),
+            _ => {}
+        }
+        // a tool off the goal's ancestry carries nothing, which is the pruning
+        assert!(load_of(14, 18) == 0, "an unrelated tool carried demand");
+        assert!(dead_tubes(14) > 0, "the mold found nothing to prune");
+        Self
+    }
+
+    /// The tool with this number.
+    pub const fn tool(number: usize) -> &'static Tool {
+        TheTwoErrorTermsAreJoinedOnlyByANode::tool(number)
+    }
+}
+
+/// The heaviest startable tool toward Landau is the **Euler product**, and the flow says why.
+///
+/// `L(s, chi)` carries a whole unit of Landau's demand and is blocked, because the Euler product is
+/// missing. So the busiest *buildable* tool is the Euler product at half a unit -- and finishing it opens
+/// the tube that carries the whole unit. That is the slime mold's answer, and it agrees with the
+/// closure count for once: the Euler product, and not close.
+///
+/// ```
+/// use proofcarry::toolbox::TheEulerProductCarriesTheCongestion;
+///
+/// let _ = TheEulerProductCarriesTheCongestion::witness();
+/// ```
+pub struct TheEulerProductCarriesTheCongestion;
+
+impl TheEulerProductCarriesTheCongestion {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the tube the congestion is stuck behind
+        assert!(is_blocked(TheTwoErrorTermsAreJoinedOnlyByANode::tool(12)));
+        assert!(
+            load_of(14, 12) == DEMAND,
+            "the L-function does not carry a whole unit of Landau's demand"
+        );
+        // and the heaviest thing that can be built is the Euler product
+        match heaviest_startable(14) {
+            Some(1) => {}
+            _ => panic!("the heaviest startable tool toward Landau was not the Euler product"),
+        }
+        // it carries half a unit while the tool it opens carries a whole one
+        assert!(
+            load_of(14, 1) * 2 == load_of(14, 12),
+            "the Euler product and the L-function stopped being half and whole"
+        );
+        Self
+    }
+}
+
+impl Copy for TheFlowIsConserved {}
+impl Clone for TheFlowIsConserved {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheFlowIsConserved {}
+impl crate::claims::Claim for TheFlowIsConserved {}
+
+impl Copy for TheEulerProductCarriesTheCongestion {}
+impl Clone for TheEulerProductCarriesTheCongestion {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheEulerProductCarriesTheCongestion {}
+impl crate::claims::Claim for TheEulerProductCarriesTheCongestion {}

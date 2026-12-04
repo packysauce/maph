@@ -218,3 +218,47 @@ fn the_join_is_a_node_with_two_prerequisites() {
     assert_eq!(proofcarry::toolbox::reachable_after(22), 0);
     assert_eq!(proofcarry::toolbox::reachable_after(23), 0);
 }
+
+// --- the slime mold: demand pushed backwards through the needs edges ------------------------------
+
+use proofcarry::toolbox::{
+    DEMAND, TheEulerProductCarriesTheCongestion, TheFlowIsConserved, dead_tubes,
+    heaviest_startable, load_of,
+};
+
+const CONSERVED: TheFlowIsConserved = TheFlowIsConserved::witness();
+const CONGESTION: TheEulerProductCarriesTheCongestion =
+    TheEulerProductCarriesTheCongestion::witness();
+
+#[test]
+fn the_flow_claims_evaluate_at_compile_time() {
+    let _ = (CONSERVED, CONGESTION);
+}
+
+#[test]
+fn demand_is_conserved_through_the_graph() {
+    // the whole ask lands on the goal, and leaves an unbuilt tool through its needs
+    assert_eq!(load_of(14, 14), DEMAND);
+    assert_eq!(load_of(14, 1) + load_of(14, 11), load_of(14, 12));
+    // a built tool absorbs: it receives and passes on nothing
+    assert!(load_of(14, 11) > 0);
+    assert_eq!(load_of(14, 5), 0);
+}
+
+#[test]
+fn the_flow_names_the_euler_product_as_the_heaviest_startable_tube() {
+    assert_eq!(heaviest_startable(14), Some(1));
+    // the congestion is that the tube carrying the whole unit cannot move
+    assert_eq!(load_of(14, 12), DEMAND);
+    assert_eq!(load_of(14, 1) * 2, load_of(14, 12));
+}
+
+#[test]
+fn most_tubes_carry_nothing_and_would_die() {
+    // the mold prunes everything off the goal's ancestry
+    assert!(dead_tubes(14) > 10);
+    // and a goal near a root prunes almost everything
+    assert!(dead_tubes(7) > dead_tubes(14));
+    // while the goal itself is never pruned
+    assert!(load_of(14, 14) > 0);
+}

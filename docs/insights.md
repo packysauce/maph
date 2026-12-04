@@ -1256,3 +1256,20 @@ them added a feature.
     safe only because it compares *the same encoding* on both sides. And the two error terms are an order
     of magnitude apart (7 bits against 32 at a height of 64), which is exactly why nothing cheap can
     compare them: the explicit formula is the only honest join.
+
+89. **The slime mold's computation applies: push demand and let dead tubes die.** `Physarum` solves
+    network problems by flowing fluid and pruning what carries nothing, and the toolbox graph is the same
+    shape, so the same step applies. Demand starts at a goal; a **built** tool absorbs what reaches it
+    because it can already satisfy the ask; an unbuilt tool splits its demand among its needs; a tube
+    carrying zero is a dependency no goal uses.
+
+    Asking for Landau: `L(s, chi)` carries **a whole unit and is stuck**, because the Euler product is
+    missing; the Euler product carries **half a unit** and is the busiest thing that can be built; and
+    **seventeen of twenty-four tubes are dead**. That is a better diagnosis than the closure count gave,
+    and it is a different kind of statement: not "eight tools are missing" but *one blocked tube carries
+    everything*. The closure count said what is missing; the flow says where it is stuck.
+
+    Two laws kept it from being a heuristic shaped like a physics: demand is **conserved** (a built tool
+    absorbs, an unbuilt one passes on exactly what it holds) and the even split returns its remainder to
+    the first need, so nothing is lost to truncation. Without conservation the numbers would only look
+    like a flow.
