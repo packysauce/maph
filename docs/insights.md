@@ -1106,3 +1106,22 @@ them added a feature.
 
     One caveat worth keeping: a capped tube quantizes because a length *can* close; `zeta` has no length
     to close, which is why the tube has to grow rather than resonate.
+
+80. **A graph owes one check per loop, and non-commutativity is its curvature.** Written as a graph
+    rather than a tree, a premise is one node with several outgoing edges, and the shape has an
+    invariant a tree does not: `loops = E - V + 1`, the first Betti number. A tree has none, so it
+    proves every fact once; every extra edge is a loop, and **a loop is an obligation** -- you have to
+    show that going round it returns you to the same node. So a graph does not make a proof cheaper, it
+    makes it shorter and more checked, and the exchange rate is `E - V + 1`.
+
+    Whether the loops actually close is the second number, and `planes` is the cheapest graph that does
+    not: `i * j * k = -1` one way round the triangle and `i * k * j = +1` the other. Same three nodes,
+    same three edges, two answers differing by a sign. **That sign is the curvature of the typestate
+    graph**, in the same sense as a cone's holonomy, and it is the smallest non-zero curvature there is.
+    Which means the order-dependence of `i * j` versus `j * i` is not an annoyance in the multiplication
+    table -- it is the statement that this graph is curved, and a commutative graph would have every loop
+    close and prove its paths once.
+
+    packy's framing, kept because it is the reason the module exists: values are positions, edges are
+    transformations, and a proof is a path. The tree renderer in `derive` is the span of this graph; the
+    loops are what the span cannot see.

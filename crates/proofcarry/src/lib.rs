@@ -61,6 +61,7 @@ pub mod gauss;
 pub mod gon;
 pub mod gradient;
 pub mod gram;
+pub mod graph;
 pub mod interval;
 pub mod leibniz;
 pub mod lemniscate;
