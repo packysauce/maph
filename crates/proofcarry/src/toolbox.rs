@@ -361,7 +361,9 @@ pub enum Have {
     Whole,
     /// One half or one instance exists; not enough to build on without care.
     Part,
-    /// Nothing.
+    /// Nothing, and **not buildable in this crate** -- with the reason written where the refusal lives.
+    Refused,
+    /// Nothing, but buildable.
     None,
 }
 
@@ -387,7 +389,7 @@ pub struct Tool {
 /// piece of it is proved, and the frontier below moves with it.
 /// How many tools are on the table. Every array in this module is this size, so growing the table is one
 /// number and not a search.
-pub const COUNT: usize = 34;
+pub const COUNT: usize = 35;
 
 pub const TOOLS: [Tool; COUNT] = [
     Tool {
@@ -562,7 +564,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 28,
         name: "gram determinant",
         have: Have::Part,
-        needs: &[27],
+        needs: &[27, 35],
     },
     Tool {
         number: 29,
@@ -599,6 +601,14 @@ pub const TOOLS: [Tool; COUNT] = [
         name: "the exponent is one half",
         have: Have::None,
         needs: &[14, 33],
+    },
+    // The one input the argument needs that is **refused** rather than missing: a transcendental number,
+    // which this crate has no type for. See `kronecker::ThePeriodIsTranscendental`.
+    Tool {
+        number: 35,
+        name: "chowla-selberg period",
+        have: Have::Part,
+        needs: &[],
     },
 ];
 
@@ -715,6 +725,15 @@ pub const fn is_partial(tool: &Tool) -> bool {
     matches!(tool.have, Have::Part)
 }
 
+/// Is this tool refused: not here, and not going to be, for a reason that will not change?
+///
+/// A refused tool is **blocked forever**, which is a different sentence from "blocked". The computed advice
+/// must not send a reader to build one, and anything waiting on one is permanently waiting -- which is the
+/// honest way for a graph to say "this argument cannot be closed in this crate".
+pub const fn is_refused(tool: &Tool) -> bool {
+    matches!(tool.have, Have::Refused)
+}
+
 /// Is this tool **not started** and are all its prerequisites built?
 ///
 /// This is the frontier: the tools a session could start right now, with no detour. A tool that is
@@ -748,7 +767,7 @@ pub const fn on_the_frontier(tool: &Tool) -> bool {
 /// half-built tool: `L(s, chi)` has a body of facts and still cannot be finished before the Euler
 /// product, so calling it startable would be advice that wastes a session.
 pub const fn is_startable(tool: &Tool) -> bool {
-    if is_built(tool) {
+    if is_built(tool) || is_refused(tool) {
         return false;
     }
     let mut index = 0usize;
@@ -1303,7 +1322,7 @@ impl crate::claims::Claim for TheAnswerDependsOnTheGoal {}
 ///
 /// Push an ask at the conclusion and the load thins by half at every two-way split: `the exponent is one
 /// half` asks two of `the h cancels` and `landau`, that asks two of `theorems A and B` and `theorem C`,
-/// and so on, so a tool four splits down carries a sixteenth. That is arithmetic, not judgement -- the
+/// and so on, so a tool five splits down carries a thirty-second. That is arithmetic, not judgement -- the
 /// model assumes **equal weights** and has no parameter to say otherwise.
 ///
 /// It is the right default and the biggest blind spot at once. Equal weighting is the only choice that
@@ -1315,8 +1334,8 @@ impl crate::claims::Claim for TheAnswerDependsOnTheGoal {}
 /// use proofcarry::toolbox::{DEMAND, TheFlowIsUniformlyWeighted, load_of};
 ///
 /// let _ = TheFlowIsUniformlyWeighted::witness();
-/// // four two-way splits down from the conclusion is exactly a sixteenth
-/// assert_eq!(load_of(34, 27) * 16, DEMAND);
+/// // five two-way splits down from the conclusion is exactly a thirty-second
+/// assert_eq!(load_of(34, 27) * 32, DEMAND);
 /// ```
 pub struct TheFlowIsUniformlyWeighted;
 
@@ -1332,15 +1351,15 @@ impl TheFlowIsUniformlyWeighted {
             load_of(34, 33) * 2 == DEMAND,
             "the first split was not even"
         );
-        // and four even splits down is a sixteenth, exactly, with no remainder lost
+        // and five even splits down is a thirty-second, exactly, with no remainder lost
         assert!(
-            load_of(34, 27) * 16 == DEMAND,
-            "four even splits did not give a sixteenth"
+            load_of(34, 27) * 32 == DEMAND,
+            "five even splits did not give a thirty-second"
         );
-        // the deeper tool does not carry the remainder, so the splits really are even
+        // a deeper tool carries strictly less, which is what thinning means
         assert!(
-            load_of(34, 27) == load_of(34, 28),
-            "two tools at the same depth carried different loads"
+            load_of(34, 28) > load_of(34, 27),
+            "the deeper tool did not carry less"
         );
         // and the ranking shown to a reader is therefore a fact about shape, not about weight
         assert!(
@@ -1359,3 +1378,16 @@ impl Clone for TheFlowIsUniformlyWeighted {
 }
 impl crate::claims::sealed::Sealed for TheFlowIsUniformlyWeighted {}
 impl crate::claims::Claim for TheFlowIsUniformlyWeighted {}
+
+/// Is `tool` buildable once `finish` is finished?
+pub const fn reaches(finish: usize, tool: usize) -> bool {
+    let after = closure(built_flags(finish));
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if TOOLS[index].number == tool {
+            return after[index];
+        }
+        index += 1;
+    }
+    false
+}

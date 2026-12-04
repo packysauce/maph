@@ -1352,3 +1352,21 @@ them added a feature.
     The size refactor paid for itself immediately: two loops in `reachable_after` still said `21`, so it had
     been **blind to nodes 22-24** since they were added. Naming the length as `COUNT` found it, and the same
     class of bug is what the `style` scan and the `nodes` check exist for.
+
+94. **A transcendental number needs a symbol with rules, not a value -- and I refused something that only
+    needed a symbol.** I wrote that the Chowla--Selberg period "cannot be an object here" because it is
+    transcendental, and added a `Have::Refused` state so the graph would stop recommending it. packy's
+    correction: *transcendentals aren't numbers, treat them as an opaque symbol with rules like pi*. He is
+    right, and `Pi` had been in the crate since the beginning saying so -- `pi` is transcendental, has no
+    ratio and no decimal, and is carried as a marker whose work is done by integer angle arithmetic.
+
+    The period needs exactly two rules, and both are exact: a **group law** on one discriminant, and
+    **cancellation** from both sides of an inequality because the symbol is positive. The second is the move
+    the argument makes -- the period arrives on the prime-sum side and has to go away -- so the symbol is not
+    a stand-in for a value, it is the thing the proof manipulates. What is cited and not checked is that the
+    constant `L'/L(1, chi_d) - gamma` *is* that period.
+
+    The over-refusal is the lesson: "no value exists" and "no object is possible" are different sentences,
+    and only the first was true. The `Have::Refused` state stays -- it is a good state -- but nothing is in
+    it, which is the honest measure of how wrong the first answer was. And the narrower refusal survives as
+    `kronecker::ThePeriodIsTranscendental`, uninhabited, saying only that no *value* is available.

@@ -861,7 +861,7 @@ fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
 /// The analytic toolbox as a graph: what is built, what is one edge away, and what an edge would unlock.
 fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
     use proofcarry::toolbox::{
-        Have, TOOLS, frontier_size, is_blocked, is_built, is_partial, is_startable,
+        Have, TOOLS, frontier_size, is_blocked, is_built, is_partial, is_refused, is_startable,
         on_the_frontier, reachable_after,
     };
 
@@ -875,10 +875,13 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
         match tool.have {
             Have::Whole => whole += 1,
             Have::Part => part += 1,
+            Have::Refused => {}
             Have::None => {}
         }
         let state = if is_built(tool) {
             "built"
+        } else if is_refused(tool) {
+            "REFUSED"
         } else if is_partial(tool) {
             "part"
         } else if on_the_frontier(tool) {
@@ -898,6 +901,7 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
         let have = match tool.have {
             Have::Whole => "whole",
             Have::Part => "part",
+            Have::Refused => "REFUSED",
             Have::None => "-",
         };
         println!(
@@ -907,10 +911,11 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
     }
 
     let blocked = TOOLS.iter().filter(|tool| is_blocked(tool)).count();
+    let refused = TOOLS.iter().filter(|tool| is_refused(tool)).count();
     println!();
     println!(
-        "{whole} whole, {part} part, {} not started; {} on the frontier, {blocked} blocked",
-        TOOLS.len() - whole - part,
+        "{whole} whole, {part} part, {} not started; {} on the frontier, {blocked} blocked, {refused} refused",
+        TOOLS.len() - whole - part - refused,
         frontier_size()
     );
     // the leverage of everything unfinished, split by whether a session could start it today

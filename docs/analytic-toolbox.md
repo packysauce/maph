@@ -214,6 +214,13 @@ whether its six moves were nodes produced ten more:
 a linear gain and a quadratic cost has been in `rate` since the beginning and nobody had connected it to
 this argument. The other nine are the paper's.
 
+Two objects the moves need arrived the same day. The **quadratic twist** is now an operation rather than a
+modulus case -- [`kronecker`](../crates/proofcarry/src/kronecker.rs) has `chi_d` for every `d` in a window,
+reproduces all four existing tables, and states complete multiplicativity and `chi_{d1} chi_{d2} =
+chi_{d1 d2}` for coprime moduli, which is quadratic reciprocity in the only form this crate can hold it.
+And the **Chowla--Selberg period** is node 35, carried by [`period`](../crates/proofcarry/src/period.rs) as
+a **symbol with rules** -- `pi`'s treatment, for `pi`'s reason.
+
 ### 🎯 where the argument is stuck
 
 Pushing one unit at the conclusion (`carry toolbox 34`):
@@ -240,9 +247,11 @@ And the caveat is `toolbox::TheFlowIsUniformlyWeighted`: the split is **equal** 
 prerequisite matters more, so a sixteenth means "one of sixteen equally weighted paths" and not "a sixteenth
 as important". The weights are ours to supply and nothing can check them.
 
-Two objects the moves need are still *not* nodes, and they are the next obvious additions: the
-**Chowla--Selberg period** (which `quadratic` has only for moduli up to eight) and the **quadratic twist**
-itself, as a character operation rather than a modulus case.
+And the earlier version of this page said the Chowla--Selberg period "cannot be an object here" because it
+is transcendental. That was wrong, and `pi` is the reason: **a transcendental number needs a symbol with
+rules, not a value.** The period has one rule that carries the whole argument -- a positive symbol cancels
+from both sides of an inequality -- and `period::APositiveSymbolCancels` is the law. The refusal survives
+only as the narrower, true statement that there is no *value* in the crate.
 
 ### 🫠 and the slime mold
 

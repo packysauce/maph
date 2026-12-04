@@ -94,6 +94,7 @@ pub mod log2;
 pub mod monomial;
 pub mod octonion;
 pub mod order;
+pub mod period;
 pub mod phase;
 pub mod planes;
 pub mod preview;
@@ -127,6 +128,8 @@ pub mod export;
 pub mod expr;
 #[cfg(feature = "std")]
 pub mod fuzz;
+#[cfg(feature = "std")]
+pub mod kronecker;
 #[cfg(feature = "std")]
 pub mod lean;
 #[cfg(feature = "std")]
