@@ -1161,3 +1161,17 @@ them added a feature.
     arbitrary, it is acyclicity, and `TheNumberingExistsExactlyWhenThereIsNoCycle` checks that with two
     independent algorithms (a reachability closure and a peeling sort) over all 729 three-reference
     tables on three definitions. One algorithm and a claim would have been the lazy version.
+
+83. **A rendering dependency is downstream of every claim, so it cannot make one false.** The crate's rule
+    is that a dependency is out if it makes the audit longer than one person can follow, and packy's
+    correction is the right boundary for it: that rule is about the **proof path**. `schemars` generates
+    node tables that no claim reads, so it can be afforded where a math dependency cannot -- and what it
+    buys is not convenience but the *same* guarantee `bare_name_of` buys: the schema is **derived from the
+    types**, so it cannot drift from them. A hand-written node table would be exactly the kind of table
+    habit 43 forbids.
+
+    Two things kept it honest anyway. It sits behind a `schema` feature, and **the `suite` gate now runs
+    `cargo test --workspace --all-features`**, because a feature nothing builds is a check that cannot
+    fail -- which is the crate's own aphorism turned on its own build. And the check is small on purpose:
+    the root is the graph, `$defs` are the nodes, the root links them by `$ref`, and the `x-` extensions
+    survive the derive. Small enough to read, and it fails if a variant is renamed.

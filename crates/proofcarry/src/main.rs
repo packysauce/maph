@@ -123,7 +123,11 @@ fn verify() -> Result<(), String> {
             "cargo",
             vec!["build", "-p", "proofcarry", "--no-default-features"],
         ),
-        ("suite", "cargo", vec!["test", "--workspace"]),
+        (
+            "suite",
+            "cargo",
+            vec!["test", "--workspace", "--all-features"],
+        ),
         (
             "pipeline",
             "cargo",

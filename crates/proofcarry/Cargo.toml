@@ -18,8 +18,13 @@ default = ["std"]
 # The meat: claims, numbers, and the ordering bridge need nothing at all.
 # Everything below `std` is a party mode — renderers, transcribers, files.
 std = ["dep:serde", "dep:serde_json"]
+# The visualization suite's one paid dependency.  Everything it generates is downstream of every
+# claim, so it cannot make one false -- see nodegraph's note on why the derive is here and the
+# core is not.
+schema = ["std", "dep:schemars"]
 
 [dependencies]
 proofcarry-macros = { path = "../proofcarry-macros" }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
+schemars = { version = "1", optional = true }
