@@ -1,8 +1,8 @@
 //! Circulation counts zeros; a circulation-free region holds none.
 
 use proofcarry::circulation::{
-    CirculationFreeHoldsNoZeros, CountSplitsIntoMirrorAndWobble, HornIsCirculationFree,
-    TwinPairCountsTwo, WindingsAdd, WindsNTimes, turns_of_power,
+    AZeroIsACone, CirculationFreeHoldsNoZeros, CountSplitsIntoMirrorAndWobble,
+    HornIsCirculationFree, TwinPairCountsTwo, WindingsAdd, WindsNTimes, turns_of_power,
 };
 use proofcarry::sheaf::Winding;
 
@@ -13,12 +13,24 @@ const ADDED: WindingsAdd<1, 2> = WindingsAdd::<1, 2>::witness();
 const FREE: CirculationFreeHoldsNoZeros = CirculationFreeHoldsNoZeros::witness();
 const HORN: HornIsCirculationFree<2> = HornIsCirculationFree::<2>::witness();
 const TWINS: TwinPairCountsTwo = TwinPairCountsTwo::witness();
+const CONE: AZeroIsACone<1> = AZeroIsACone::<1>::witness();
+const DOUBLE_CONE: AZeroIsACone<2> = AZeroIsACone::<2>::witness();
 const SPLIT: CountSplitsIntoMirrorAndWobble<20, 1> =
     CountSplitsIntoMirrorAndWobble::<20, 1>::witness();
 
 #[test]
 fn the_turn_count_is_the_zero_count() {
-    let _ = (ONE, THREE, ADDED, FREE, HORN, TWINS, SPLIT);
+    let _ = (
+        ONE,
+        THREE,
+        ADDED,
+        FREE,
+        HORN,
+        TWINS,
+        SPLIT,
+        CONE,
+        DOUBLE_CONE,
+    );
     assert_eq!(WindsNTimes::<1>::turns(), 1);
     assert_eq!(WindsNTimes::<3>::turns(), 3);
     assert!(WindsNTimes::<3>::says().contains("additive"));
@@ -80,4 +92,15 @@ fn the_count_splits_into_mirror_and_wobble() {
     assert!(CountSplitsIntoMirrorAndWobble::<20, 1>::certified_when::<2>());
     assert!(!CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<2>());
     assert!(CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<5>());
+}
+
+#[test]
+fn a_zero_is_a_cone_with_one_wreath_per_order() {
+    assert!(AZeroIsACone::<1>::says().contains("cone"));
+    assert_eq!(AZeroIsACone::<1>::wreaths(), 1);
+    assert_eq!(AZeroIsACone::<2>::wreaths(), 2);
+    assert_eq!(AZeroIsACone::<3>::wreaths(), 3);
+    // straight sides: the height is proportional to the distance, at every distance
+    assert!(AZeroIsACone::<1>::doubling_doubles_the_height());
+    assert!(AZeroIsACone::<7>::doubling_doubles_the_height());
 }

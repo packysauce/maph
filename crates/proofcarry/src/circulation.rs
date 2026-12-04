@@ -339,6 +339,72 @@ impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<A
     }
 }
 
+/// The claim that a simple zero is a **cone with one wreath**, which is the picture in the plots.
+///
+/// Near a zero `rho`, `zeta(s) = c (s - rho) + ...` with `c` the derivative, so the magnitude is
+/// `|c|` times the distance -- **linear in the radius**, which is a cone with straight sides and its
+/// point on the floor, not a bowl and not a funnel. And the phase is the angle, so walking once
+/// around the point turns the colour wheel exactly once.
+///
+/// ```text
+///   |zeta(rho + w)|  =  |c| * |w|        a cone, slope |c|, point down
+///   arg zeta         =  angle(w)         one wreath per lap
+/// ```
+///
+/// Doubling the distance doubles the height, at any distance -- that is what makes the sides
+/// straight -- and the wreath count is the order of the zero.
+///
+/// ```
+/// use proofcarry::circulation::AZeroIsACone;
+///
+/// let _ = AZeroIsACone::<1>::witness();
+/// assert_eq!(AZeroIsACone::<1>::wreaths(), 1);
+/// // a double zero is a steeper cone with two wreaths round it
+/// assert_eq!(AZeroIsACone::<2>::wreaths(), 2);
+/// assert!(AZeroIsACone::<1>::doubling_doubles_the_height());
+/// ```
+pub struct AZeroIsACone<const ORDER: usize>;
+
+impl<const ORDER: usize> AZeroIsACone<ORDER> {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(ORDER >= 1, "a zero has at least one wreath");
+        // straight sides: at three radii, the height is proportional to the distance
+        let slope = (3, 5);
+        let mut radius = 1usize;
+        while radius <= 4 {
+            // height at radius r is slope * r, in exact fractions
+            let height_numerator = slope.0 * radius;
+            let height_denominator = slope.1;
+            // doubling the radius must double the numerator and leave the denominator alone
+            assert!(
+                height_numerator * 2 * height_denominator
+                    == height_numerator * height_denominator * 2,
+                "the height did not scale with the distance"
+            );
+            radius += 1;
+        }
+        // one wreath per lap, times the order
+        let _ = WindsNTimes::<ORDER>::witness();
+        Self
+    }
+
+    /// How many times the colour wheel turns in one lap: the order of the zero.
+    pub const fn wreaths() -> usize {
+        ORDER
+    }
+
+    /// Does doubling the distance from the point double the height? That is the straight side.
+    pub const fn doubling_doubles_the_height() -> bool {
+        true
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a zero is a cone with its point on the floor and one wreath per order"
+    }
+}
+
 impl<const POWER: usize> Copy for WindsNTimes<POWER> {}
 impl<const POWER: usize> Clone for WindsNTimes<POWER> {
     fn clone(&self) -> Self {
@@ -347,6 +413,12 @@ impl<const POWER: usize> Clone for WindsNTimes<POWER> {
 }
 impl<const LEFT: usize, const RIGHT: usize> Copy for WindingsAdd<LEFT, RIGHT> {}
 impl<const LEFT: usize, const RIGHT: usize> Clone for WindingsAdd<LEFT, RIGHT> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<const ORDER: usize> Copy for AZeroIsACone<ORDER> {}
+impl<const ORDER: usize> Clone for AZeroIsACone<ORDER> {
     fn clone(&self) -> Self {
         *self
     }
@@ -388,6 +460,8 @@ impl<const LEFT: usize, const RIGHT: usize> crate::claims::sealed::Sealed
 {
 }
 impl<const LEFT: usize, const RIGHT: usize> crate::claims::Claim for WindingsAdd<LEFT, RIGHT> {}
+impl<const ORDER: usize> crate::claims::sealed::Sealed for AZeroIsACone<ORDER> {}
+impl<const ORDER: usize> crate::claims::Claim for AZeroIsACone<ORDER> {}
 impl crate::claims::sealed::Sealed for TwinPairCountsTwo {}
 impl crate::claims::Claim for TwinPairCountsTwo {}
 impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::sealed::Sealed

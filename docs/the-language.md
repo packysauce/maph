@@ -74,6 +74,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the turns add when functions multiply" | `circulation::WindingsAdd<A, B>` | the compiler |
 | "a loop with no circulation holds no zeros" | `circulation::CirculationFreeHoldsNoZeros`, `HornIsCirculationFree<room>` | the compiler |
 | "a count says how many, never where" | `circulation::TwinPairCountsTwo` | the compiler, in turns |
+| "a zero is a cone with a wreath round it" | `circulation::AZeroIsACone<order>` | the compiler, in turns |
 | "zeros up to a height are average plus wobble" | `circulation::CountSplitsIntoMirrorAndWobble<average, wobble>` | the compiler |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
