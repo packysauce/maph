@@ -326,21 +326,6 @@ impl<const LO: usize, const HI: usize> Clone for SignChange<LO, HI> {
 impl<const LO: usize, const HI: usize> crate::claims::sealed::Sealed for SignChange<LO, HI> {}
 impl<const LO: usize, const HI: usize> Claim for SignChange<LO, HI> {}
 
-/// What a certificate about a finite range has to say.
-///
-/// A zero-free region below a height is not one claim but three, and only the
-/// middle one is arithmetic:
-///
-/// | part | who says it |
-/// | --- | --- |
-/// | `Z` changes sign at each of these whole numbers | a citation |
-/// | each bracket clears the horn | `BracketClearsHorn`, checked |
-/// | there are no other zeros below the height | a citation — Turing's count |
-///
-/// The count is what makes the list a *certificate*: without it, a list of
-/// sign changes proves only that those zeros are clear, not that they are all.
-pub const CERTIFICATE_PARTS: [&str; 3] = ["the signs", "the horn arithmetic", "the count"];
-
 // --- fudging a real with a ratio, done honestly ----------------------------
 
 /// Carrying a real as a ratio.

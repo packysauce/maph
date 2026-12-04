@@ -45,6 +45,121 @@ impl fmt::Display for Unrenderable {
     }
 }
 
+// --- the tree, visited ----------------------------------------------------
+
+/// A destination for a proof tree: the `Serializer` of this crate.
+///
+/// The tree is Rust — a derived type whose fields are leaves — and a visitor decides what
+/// the walking means. One visitor emits Lean source; another could emit a ledger, or check
+/// that every leaf has a name. Nothing here knows Lean.
+pub trait LeanVisitor {
+    /// What one visit produces.
+    type Output;
+    /// A leaf that knows its own statement and its own proof term.
+    fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Self::Output;
+    /// A node, with its children already visited.
+    fn node(&mut self, name: &str, children: Vec<Self::Output>) -> Self::Output;
+}
+
+/// A proof tree that renders itself by walking into a [`LeanVisitor`].
+///
+/// The analogue of `Serialize`: a type knows its own shape, and the visitor decides how to
+/// spell it. Leaves carry their statement, so there is no table mapping steps to Lean text —
+/// which is how the representation stopped being something that could drift.
+pub trait Lean {
+    /// Walk this node, letting the visitor decide what it reads as.
+    fn render<V: LeanVisitor>(&self, visitor: &mut V) -> V::Output;
+}
+
+/// Define a leaf: a type whose whole content is a statement and the term that proves it.
+///
+/// The name the kernel sees is read from the type itself, so renaming the type renames the
+/// theorem. The statement and the proof are the only things written by hand, because they
+/// are the mathematics.
+///
+/// ```
+/// use proofcarry::lean::{Lean, LeanVisitor};
+///
+/// proofcarry::leaf!(pub TwoPlusTwo, "2 + 2 = 4", "rfl");
+///
+/// struct Names(Vec<String>);
+/// impl LeanVisitor for Names {
+///     type Output = String;
+///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
+///         format!("theorem {name} : {statement} := {proof}")
+///     }
+///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+///         children.join("\n")
+///     }
+/// }
+///
+/// let mut visitor = Names(Vec::new());
+/// assert_eq!(TwoPlusTwo.render(&mut visitor), "theorem TwoPlusTwo : 2 + 2 = 4 := rfl");
+/// ```
+#[macro_export]
+macro_rules! leaf {
+    ($(#[$meta:meta])* $vis:vis $name:ident, $statement:literal, $proof:literal) => {
+        $(#[$meta])*
+        $vis struct $name;
+
+        impl $crate::lean::Lean for $name {
+            fn render<V: $crate::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+                // the kernel name is the type's own name, so a rename renames the theorem
+                let full = ::core::any::type_name::<Self>();
+                let bare = full.rsplit("::").next().unwrap_or(full);
+                visitor.leaf(bare, $statement, $proof)
+            }
+        }
+    };
+}
+
+/// A visitor that counts leaves, so a caller can check a tree against a ledger without the
+/// count being a constant somewhere.
+#[derive(Default)]
+pub struct LeafCount {
+    /// How many leaves were visited.
+    pub count: usize,
+}
+
+impl LeanVisitor for LeafCount {
+    type Output = ();
+    fn leaf(&mut self, _name: &str, _statement: &str, _proof: &str) -> () {
+        self.count += 1;
+    }
+    fn node(&mut self, _name: &str, _children: Vec<()>) -> () {}
+}
+
+/// The visitor that writes Lean source: each leaf becomes a theorem, and a node becomes its
+/// children's text in order.
+///
+/// This is the only place in the crate that knows the words `theorem` and `:=`. Everything
+/// that decides *what* is proved lives in the leaves.
+#[derive(Default)]
+pub struct Emitter {
+    /// Where the theorems accumulate.
+    pub text: String,
+    /// The leaves, in the order the tree lists them: name and statement.
+    ///
+    /// Collected during the same walk that writes the text, so the conclusion built from
+    /// these cannot name a theorem the file does not contain.
+    pub leaves: Vec<(String, String)>,
+}
+
+impl LeanVisitor for Emitter {
+    type Output = ();
+    fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> () {
+        self.text
+            .push_str(&format!("theorem {name} : {statement} := {proof}\n"));
+        self.leaves.push((name.to_string(), statement.to_string()));
+    }
+    fn node(&mut self, _name: &str, children: Vec<()>) -> () {
+        // a node is its children, written in the order the struct lists them, with a blank
+        // line between so the file reads
+        let _ = children;
+        self.text.push('\n');
+    }
+}
+
 /// Text that Lean can read.
 ///
 /// The counterpart of [`crate::typed::ProofView`], in the other direction: a view

@@ -620,34 +620,6 @@ impl<C: Citation> Clone for Cited<C> {
 impl<C: Citation> crate::claims::sealed::Sealed for Cited<C> {}
 impl<C: Citation> crate::claims::Claim for Cited<C> {}
 
-/// The three statements the completed argument would cite, and nothing else.
-///
-/// The blank in `examples/dirichlet_mod_four` reduces to exactly this list once the
-/// arithmetic around it is in place. Each is a theorem with a source; none is an
-/// approximation; and together they are the whole analytic content of Dirichlet's method
-/// for `q = 4`.
-///
-/// ```
-/// use proofcarry::progression::CITATIONS;
-///
-/// assert_eq!(CITATIONS.len(), 3);
-/// assert!(CITATIONS[1].says.contains("zeta"));
-/// ```
-pub const CITATIONS: [Rule; 3] = [
-    Rule {
-        says: "the logarithm of the Euler product is the sum over primes and their powers",
-        status: "Euler (1737) for zeta; Dirichlet (1837) with a character in place of the constant",
-    },
-    Rule {
-        says: "log zeta(s) tends to infinity as s falls to one",
-        status: "zeta has a simple pole at one, with residue one",
-    },
-    Rule {
-        says: "log L(s, chi) stays bounded as s falls to one when L(1, chi) is not zero",
-        status: "continuity at a nonzero value; for q = 4 the value is pi/4",
-    },
-];
-
 /// Who supplies one step of the argument.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {

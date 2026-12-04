@@ -150,9 +150,25 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         "a citation survived the reduction"
     );
 
-    // every checked step has a theorem, named after the step it renders
-    for lean in proofcarry::export::LEAN_STEPS {
-        assert!(module.contains(lean.name), "{} is missing", lean.name);
+    // every leaf in the derived tree reached the file, under its own name
+    for name in [
+        "CharacterValues",
+        "CharactersOrthogonal",
+        "PairsShrink",
+        "PartialSumsClearOfZero",
+        "PrimeInClassThree",
+        "ValueBelowOne",
+        "BoundedTermCannotCarry",
+        "FiniteClassIsBounded",
+        "LogOfEulerProductRegroups",
+        "ZetaPoleBlocksEachHalf",
+        "NonzeroBracketExcludesZero",
+        "SqueezeStaysPositive",
+    ] {
+        assert!(
+            module.contains(&format!("theorem {name}")),
+            "{name} is missing"
+        );
     }
 
     // and the conclusion is a real conjunction, with the kernel asked what it rests on
@@ -173,7 +189,8 @@ fn the_module_asserts_nothing_it_has_not_proved() {
 
     // the primes Lean re-checks with its own search are in the module, separately
     assert!(module.contains("def isPrime (n : Nat) : Bool"));
-    for (prime, remainder) in proofcarry::export::FOUND_PRIMES {
+    for prime in proofcarry::export::FOUND {
+        let remainder = prime % 4;
         assert!(
             module.contains(&format!(
                 "found_prime_{prime} : isPrime {prime} = true ∧ {prime} % 4 = {remainder}"
@@ -188,19 +205,16 @@ fn the_four_reductions_carry_their_arithmetic_into_lean() {
     let module = proofcarry::export::lean_module().expect("the argument renders");
 
     for (name, statement) in [
+        ("LogOfEulerProductRegroups", "∀ a b : Nat, a * b = b * a"),
         (
-            "log_of_euler_product_regroups",
-            "∀ a b : Nat, a * b = b * a",
-        ),
-        (
-            "zeta_pole_blocks_each_half",
+            "ZetaPoleBlocksEachHalf",
             "∀ j : Nat, 2 ^ j * 2 = 2 ^ (j + 1)",
         ),
         (
-            "nonzero_bracket_excludes_zero",
+            "NonzeroBracketExcludesZero",
             "∀ lo hi : Nat, 0 < lo → lo ≤ hi → 0 < hi",
         ),
-        ("squeeze_stays_positive", "∀ n : Nat, 0 < n + 1"),
+        ("SqueezeStaysPositive", "∀ n : Nat, 0 < n + 1"),
     ] {
         assert!(module.contains(name), "{name} is missing");
         assert!(module.contains(statement), "{name} lost its statement");
@@ -234,44 +248,4 @@ fn nothing_here_claims_the_theorem() {
     assert!(!InfinitelyMany::<1>.is_proved());
     assert!(InfinitelyMany::<3>.restricted_to(200).is_proved());
     assert_eq!(InfinitelyMany::<3>.restricted_to(200).bound(), 200);
-}
-
-#[test]
-fn the_rendering_cannot_drift_from_the_argument_it_renders() {
-    use proofcarry::progression::{ARGUMENT, StepKind};
-
-    // The two lists are matched by position, so the contract has to be checked per index.
-    // What can be checked mechanically: lengths agree, and each rendering is shaped like
-    // the kind of step it stands for — a checked step has a theorem and a proof, a cited
-    // step carries no proof term at all.
-    assert_eq!(proofcarry::export::LEAN_STEPS.len(), ARGUMENT.len());
-    for (i, (step, lean)) in ARGUMENT
-        .iter()
-        .zip(proofcarry::export::LEAN_STEPS.iter())
-        .enumerate()
-    {
-        assert!(!lean.name.is_empty(), "step {} has no name", i + 1);
-        match step.kind {
-            StepKind::Checked => {
-                assert!(
-                    !lean.statement.is_empty(),
-                    "step {} has no statement",
-                    i + 1
-                );
-                assert!(!lean.proof.is_empty(), "step {} has no proof", i + 1);
-            }
-            StepKind::Cited => {
-                assert!(
-                    lean.proof.is_empty(),
-                    "step {} is cited but carries a proof",
-                    i + 1
-                );
-            }
-        }
-    }
-
-    // What cannot be checked mechanically, said out loud: nothing ties the Lean *statement*
-    // to what the Rust gate proves. A true statement about a different thing passes Lean and
-    // passes this test. The only defence is Lean rejecting false statements, which bounds
-    // the damage to "true but possibly about something else".
 }

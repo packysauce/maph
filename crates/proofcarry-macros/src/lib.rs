@@ -222,3 +222,75 @@ pub fn claim(_attributes: TokenStream, item: TokenStream) -> TokenStream {
 
     expanded.into()
 }
+
+/// Derive `Lean` for a struct whose fields are all `Lean`: the node renders its children and
+/// hands them to the visitor.
+///
+/// No statement is written here. The shape of the tree comes from the struct, and each field
+/// is a leaf that already knows its own statement and proof — so the only hand-written text
+/// in the whole file is the mathematics itself.
+///
+/// ```ignore
+/// use proofcarry::leaf;
+/// use proofcarry_macros::Lean;
+///
+/// #[derive(Lean)]
+/// struct TwoSteps {
+///     values: CharacterValues,
+///     orthogonal: CharactersOrthogonal,
+/// }
+/// ```
+#[proc_macro_derive(Lean)]
+pub fn lean(input: TokenStream) -> TokenStream {
+    let item = syn::parse_macro_input!(input as syn::DeriveInput);
+    let name = &item.ident;
+
+    let fields = match &item.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(named) => named
+                .named
+                .iter()
+                .map(|field| field.ident.clone().expect("named field"))
+                .collect::<Vec<_>>(),
+            syn::Fields::Unnamed(unnamed) => (0..unnamed.unnamed.len())
+                .map(|i| syn::Ident::new(&format!("{i}"), proc_macro2::Span::call_site()))
+                .collect(),
+            syn::Fields::Unit => Vec::new(),
+        },
+        _ => {
+            return syn::Error::new_spanned(
+                &item.ident,
+                "Lean can only be derived for a struct of leaves",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+
+    let accessors: Vec<proc_macro2::TokenStream> = match &item.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(_) => fields
+                .iter()
+                .map(|f| quote::quote! { self.#f.render(visitor) })
+                .collect(),
+            _ => fields
+                .iter()
+                .map(|f| quote::quote! { self.#f.render(visitor) })
+                .collect(),
+        },
+        _ => unreachable!(),
+    };
+
+    let expanded = quote::quote! {
+        impl ::proofcarry::lean::Lean for #name {
+            fn render<V: ::proofcarry::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+                let children = ::std::vec![#(#accessors),*];
+                let full = ::core::any::type_name::<Self>();
+                let bare = full.rsplit("::").next().unwrap_or(full);
+                visitor.node(bare, children)
+            }
+        }
+    };
+
+    expanded.into()
+}

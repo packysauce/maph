@@ -83,16 +83,6 @@ fn non_adjacent_whole_numbers_are_refused() {
 }
 
 #[test]
-fn the_certificate_is_three_parts() {
-    use proofcarry::interval::CERTIFICATE_PARTS;
-    assert_eq!(CERTIFICATE_PARTS.len(), 3);
-    assert!(
-        CERTIFICATE_PARTS[2].contains("count"),
-        "the count is what makes it a certificate"
-    );
-}
-
-#[test]
 fn a_bracket_of_whole_numbers_still_clears_the_horn() {
     use proofcarry::interval::{BracketClearsHorn, SignChange};
     // the bracket from the sign change, at x = 1/3, against a K = 500 horn:
