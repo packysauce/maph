@@ -202,6 +202,27 @@ numeric code, and it has no `const fn` anywhere.
   should say so out loud. Comparing two implementations on the same generated
   inputs has its own name too: **differential testing**.
 
+## 🔒 the one-way valve: type to value, never back
+
+`N::COUNT` reads a type's number. `Twice<{ 2 * N::COUNT + 1 }>` does not compile, and the
+compiler says so at the *definition*:
+
+```text
+error: generic parameters may not be used in const operations
+  | fn push_one<N: Shape>() -> Twice<{ 2 * N::COUNT + 1 }> {
+  |                                        ^ cannot perform const operation using `N`
+  = note: type parameters may not be used in const expressions
+error[E0747]: constant provided when a type was expected
+```
+
+Not "expected `Twice<N>`, found `Twice<2N+1>`" — the second type cannot be written at all.
+So a computation over the tower can run *down* to a value, but nothing climbs back up.
+
+That is the same wall as `Family`, met from the other side, and it is the reason every gate
+in this crate that needs a computed shape **states** the shape and checks the numbers
+instead of computing the type. `binary::Shape`'s docs carry the failed example and the
+working replacement side by side.
+
 ## 🧩 what `Family` can and cannot be
 
 A family answers *"what does this property claim about K?"* — but it cannot

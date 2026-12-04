@@ -1195,6 +1195,44 @@ where
 /// same const cannot be an array length or another const argument — that needs
 /// `generic_const_exprs`. Values may be generic; type positions may not.
 ///
+/// # The one-way valve
+///
+/// Type to value is open: `N::COUNT` reads a type's number, and `Twice<N>` computes
+/// `2 * N::COUNT` from it. Value to type is **closed**. This does not compile:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Shape, Twice};
+///
+/// // take a type's number, do arithmetic on it, and try to put it back in a type
+/// fn push_one<N: Shape>() -> Twice<{ 2 * N::COUNT + 1 }> {
+/// #   unimplemented!()
+/// }
+/// ```
+///
+/// The compiler says `cannot perform const operation using N` and names `E0747`, and it
+/// says it at the *definition*, not at some call site: `Twice<{ 2 * N::COUNT + 1 }>` is not
+/// a type that may be written while `N` is generic. So a computation over the tower can run
+/// down to a value — the value of a number, the bit length of a shape — but nothing can
+/// climb back up.
+///
+/// # What that costs, and how it is paid
+///
+/// It means a type-level function cannot return `Twice<2 * N + 1>` when handed `N`, which
+/// is why [`crate::claims::Family`] cannot compute its own cases. The workaround used
+/// everywhere in this crate is to stop *computing* the type and start **stating** it: the
+/// caller names the shape it wants, and a `const fn` checks the numbers agree.
+///
+/// ```
+/// use proofcarry::binary::Shape;
+/// use proofcarry_macros::number;
+///
+/// // the shape is stated, and the numbers behind it are checked
+/// assert_eq!(<number!(4)>::COUNT, 4);
+/// assert_eq!(<number!(9)>::COUNT, 9);
+/// // the arithmetic that could not be a type is a value anyone can check
+/// assert_eq!(2 * <number!(4)>::COUNT + 1, <number!(9)>::COUNT);
+/// ```
+///
 /// Counts are `usize`, so a number that does not fit in `usize` is an error.
 pub trait Shape {
     /// The number itself.

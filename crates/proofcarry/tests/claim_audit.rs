@@ -166,3 +166,24 @@ fn the_audit() {
         RootBound::<2, 4>::witness();
     }));
 }
+
+#[test]
+fn the_tower_is_a_one_way_valve_type_to_value_only() {
+    use proofcarry::binary::Shape;
+    use proofcarry_macros::number;
+
+    // type -> value: reading a type's number is free and total
+    assert_eq!(<number!(0)>::COUNT, 0);
+    assert_eq!(<number!(4)>::COUNT, 4);
+    assert_eq!(<number!(9)>::COUNT, 9);
+
+    // value -> type: refused at the definition, not at a call site. The `compile_fail`
+    // doctest on `binary::Shape` is the test; this one records why the crate is built the
+    // way it is: every gate that needs a computed shape states the shape and checks the
+    // numbers, because the type cannot be computed from them.
+    //
+    // So the arithmetic that could not become a type stays a value, and the two agree
+    // here — by the compiler's count, not ours.
+    assert_eq!(2 * <number!(4)>::COUNT + 1, <number!(9)>::COUNT);
+    let _ = core::marker::PhantomData::<number!(4)>;
+}
