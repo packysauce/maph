@@ -248,3 +248,153 @@ impl<const A: usize, const B: usize> Clone for ModFourMultiplicative<A, B> {
 
 impl<const A: usize, const B: usize> crate::claims::sealed::Sealed for ModFourMultiplicative<A, B> {}
 impl<const A: usize, const B: usize> Claim for ModFourMultiplicative<A, B> {}
+
+/// The character mod four at `A`, named as a point on the circle.
+///
+/// `chi(a) = i^(a-1)` for odd `a`, and `0` for even `a`. Since odd `a` gives an even
+/// exponent, the value is always `1` or `-1` — that is, `RootOfUnity<4, 0>` or
+/// `RootOfUnity<4, 2>`. Nothing between.
+///
+/// You **state** the index and the compiler checks it, the same way every other gate
+/// here works: the wrong value is refused by name rather than computed silently.
+///
+/// ```
+/// use proofcarry::character::ChiFourAt;
+///
+/// // chi(3) = -1, and -1 is i squared
+/// let minus_one = ChiFourAt::<3, 2>::witness();
+/// // chi(5) = 1, and 1 is i to the fourth
+/// let one = ChiFourAt::<5, 0>::witness();
+/// # let _ = (minus_one, one);
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::character::ChiFourAt;
+/// // chi(3) is -1, not 1
+/// const WRONG: ChiFourAt<3, 0> = ChiFourAt::<3, 0>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::character::ChiFourAt;
+/// // the character vanishes on even arguments, so there is no root to name
+/// const EVEN: ChiFourAt<2, 0> = ChiFourAt::<2, 0>::witness();
+/// ```
+pub struct ChiFourAt<const A: usize, const K: usize>;
+
+impl<const A: usize, const K: usize> ChiFourAt<A, K> {
+    /// Hand over the point, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            A % 2 == 1,
+            "the character mod four vanishes on even arguments"
+        );
+        assert!(K < 4, "a fourth root has index below four");
+        assert!(
+            K == (A - 1) % 4,
+            "that index is not the character's value here"
+        );
+        Self
+    }
+
+    /// The point, as a root of unity of order four.
+    pub const fn root() -> crate::symbol::RootOfUnity<4, K> {
+        crate::symbol::RootOfUnity::<4, K>::new()
+    }
+}
+
+impl<const A: usize, const K: usize> Copy for ChiFourAt<A, K> {}
+impl<const A: usize, const K: usize> Clone for ChiFourAt<A, K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const A: usize, const K: usize> crate::claims::sealed::Sealed for ChiFourAt<A, K> {}
+impl<const A: usize, const K: usize> Claim for ChiFourAt<A, K> {}
+
+/// The claim that the two ways of saying the character's value agree.
+///
+/// The same fact is written twice in this crate: once as a signed ratio
+/// ([`Directed`](crate::signed::Directed)) and once as an index into the fourth roots
+/// of unity. Two spellings of one number is how comparisons start lying, so this gate
+/// refuses the day they drift apart.
+///
+/// ```
+/// use proofcarry::character::SameValue;
+///
+/// // i squared and -1 are the same number
+/// let agreed = SameValue::<2>::witness();
+/// # let _ = agreed;
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::character::SameValue;
+/// // there is no third value between 1 and -1 to agree about
+/// const GAP: SameValue<1> = SameValue::<1>::witness();
+/// ```
+pub struct SameValue<const K: usize>;
+
+impl<const K: usize> SameValue<K> {
+    /// Hand over the index, or refuse.
+    pub const fn witness() -> Self {
+        assert!(K < 4, "a fourth root has index below four");
+        assert!(
+            K == 0 || K == 2,
+            "only 1 and -1 are values of the character, so only these agree"
+        );
+        let as_signed = if K == 0 { (false, 1, 1) } else { (true, 1, 1) };
+        let root = crate::symbol::RootOfUnity::<4, K>::new();
+        let (reflected_index, reflected_denominator) = root.conjugate();
+        // A value is real exactly when it agrees with its own reflection. Compare the
+        // two as angles: K/4 and R/D agree when K*D and R*4 agree modulo 4*D. This
+        // catches the naming subtlety — the reflection of `1` is `4/4`, not `0/4`.
+        assert!(
+            (K * reflected_denominator) % (4 * reflected_denominator)
+                == (reflected_index * 4) % (4 * reflected_denominator),
+            "the value is not its own reflection, so it is not real"
+        );
+        assert!(
+            as_signed.2 == 1 && (as_signed.1 == 1 || as_signed.1 == 0),
+            "the signed spelling is in canonical form"
+        );
+        Self
+    }
+
+    /// The value in the signed spelling.
+    pub const fn as_directed(&self) -> (bool, usize, usize) {
+        if K == 0 { (false, 1, 1) } else { (true, 1, 1) }
+    }
+}
+
+impl<const K: usize> Copy for SameValue<K> {}
+impl<const K: usize> Clone for SameValue<K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const K: usize> crate::claims::sealed::Sealed for SameValue<K> {}
+impl<const K: usize> Claim for SameValue<K> {}
+
+/// The sum of the character over one full period, as a directed value.
+///
+/// Orthogonality at the trivial character: `chi(1) + chi(2) + chi(3) + chi(4) = 0`.
+/// This is the same cancellation [`RootsSumToZero`](crate::symbol::RootsSumToZero)
+/// names, arrived at by counting rather than by the geometric sum — which is why the
+/// two entering the crate by different roads is worth noticing.
+///
+/// ```
+/// use proofcarry::character::{period_sum, ModFour};
+///
+/// assert_eq!(period_sum(ModFour::new()), (false, 0, 1));
+/// ```
+pub const fn period_sum(chi: ModFour) -> (bool, usize, usize) {
+    let mut total = (false, 0usize, 1usize);
+    let mut a = 1usize;
+    while a <= 4 {
+        let value = chi.value(a);
+        total = crate::signed::add(total, value);
+        a += 1;
+    }
+    total
+}

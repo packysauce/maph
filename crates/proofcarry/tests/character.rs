@@ -1,6 +1,9 @@
 //! The principal character, and the two facts about it we can check.
 
-use proofcarry::character::{ModFour, ModFourMultiplicative, Multiplicative, Principal, SumsToTotient, coprime};
+use proofcarry::character::{
+    ChiFourAt, ModFour, ModFourMultiplicative, Multiplicative, Principal, SameValue, SumsToTotient,
+    coprime, period_sum,
+};
 use proofcarry::claims::Claim;
 
 #[test]
@@ -145,4 +148,33 @@ fn the_leibniz_pairs_shrink_and_the_partial_sums_close_in() {
         "pi/4 should be inside the bracket"
     );
     assert!(proofcarry::leibniz::LeibnizAtOne::rule().status.contains("Madhava"));
+}
+
+#[test]
+fn the_character_is_a_point_on_the_circle_and_a_signed_number() {
+    // The map, over two periods: an odd residue always lands on 1 or -1, never
+    // between, and the signed spelling agrees with the index.
+    for a in (1..40usize).step_by(2) {
+        let index = (a - 1) % 4;
+        assert!(index == 0 || index == 2, "odd residue landed off the real axis");
+        let expected = if index == 0 { (false, 1, 1) } else { (true, 1, 1) };
+        assert_eq!(ModFour::new().value(a), expected, "at a = {a}");
+    }
+
+    // The gates, stated one at a time with the values a person would write down.
+    let _ = ChiFourAt::<3, 2>::witness(); // chi(3) = -1 = i^2
+    let _ = ChiFourAt::<5, 0>::witness(); // chi(5) =  1 = i^0
+    let _ = ChiFourAt::<7, 2>::witness(); // chi(7) = -1 = i^2
+    let _ = SameValue::<0>::witness(); // 1 in both spellings
+    let _ = SameValue::<2>::witness(); // -1 in both spellings
+
+    // One full period cancels, by counting rather than by the geometric sum.
+    assert_eq!(period_sum(ModFour::new()), (false, 0, 1));
+    for start in 1..20usize {
+        let mut total = (false, 0usize, 1usize);
+        for a in start..start + 4 {
+            total = proofcarry::signed::add(total, ModFour::new().value(a));
+        }
+        assert_eq!(total, (false, 0, 1), "period starting at {start} did not cancel");
+    }
 }

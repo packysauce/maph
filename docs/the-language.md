@@ -26,6 +26,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "the character's total is this" | `SumsToTotient<q, phi>` | the compiler, by counting |
 | "-1 is a number you can hold" | `Directed<true, 1, 1>` — the sign wraps the tower | the compiler, in a `const fn` body |
 | "chi of 3 is minus one" | `ModFour` — values `1, 0, -1, 0` | the compiler, by residue |
+| "chi of 3 is the point i squared" | `ChiFourAt<3, 2>` — you state the point, it checks | the compiler, by residue |
+| "a root and a sign are the same number" | `SameValue<0>`, `SameValue<2>` | the compiler, by reflection |
+| "one full period cancels" | `period_sum` — orthogonality, counted | the compiler, by `gcd`-reduced addition |
 | "these pairs shrink towards zero" | `ShrinkingPair<k>` — `1/(2k+1) - 1/(2k+3)` | the compiler, cross-multiplied |
 | "the sum comes to pi/4" | `LeibnizAtOne` — the part arithmetic proves, plus one citation | the compiler for the squeeze, Madhava for the value |
 | "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
