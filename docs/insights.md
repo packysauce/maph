@@ -1055,3 +1055,36 @@ them added a feature.
     What the pole buys is a compact index -- `t` becomes a bounded angle, so "uniform in `t`" becomes
     "uniform on a closed interval", which is the only thing compactness ever gives a bound. It does not
     close the swirl.
+
+75. **The error term is the part of the phase the circle cannot see.** `S(T) = arg zeta / pi`, so the
+    error is a phase counted in **half turns** -- the same unit `cone::half_turns` uses -- and an angle
+    lives on a circle, so `S` and `S + 2` are the *same phase* and *different errors*. Therefore no
+    bound `|S| <= B` is a property of the phase: two lifts of one phase differ by 2, so one is inside
+    any bound and the other is outside it. **The error bound is characteristically the data a compact
+    surface discards**, which is why every compactification in this crate has ended in "the rate
+    relocates" rather than "the rate shrinks". That is a sharper statement than any of the three
+    refusals before it, because it does not depend on how the surface is built.
+
+76. **Cylinder, not torus, and no attractor at all.** `log zeta = log|zeta| + i arg zeta`, so the image
+    is `S^1 x R`: the angle periodic, the height not, because every zero is a trip to `-infinity` and
+    the pole is a trip to `+infinity`. A torus is `S^1 x S^1`, which needs the height bounded, which
+    needs finitely many zeros -- the same books-do-not-balance refusal, now stated on the magnitude
+    instead of the count. And the Lorenz comparison fails for a simpler reason: an attractor is the
+    omega-limit set of a flow, while `t -> zeta(1/2 + it)` is a **graph over a strictly increasing `t`**,
+    so its omega-limit sits at `t = infinity`, outside the space. No attractor; a curve with a limit at
+    infinity, which is the error-is-the-hole sentence one vocabulary over.
+
+77. **The winding is free on a cylinder and only becomes a debt on a torus.** The `2 pi` in "angle times
+    line" is a **unit, not a threshold**: a full turn is `2` in half turns, `4` in quarters, `2 pi` in
+    radians, and all three are the same circle. What makes the cylinder is the **gluing of the ends**,
+    not the distance between them -- `TheAngleIsAUnitNotAThreshold` checks that the phase is unchanged by
+    rescaling the circle.
+
+    The correction underneath: the circle is in the **value**, not the **parameter**. `arg zeta` is
+    multivalued mod a turn, so the value's factor wraps, while `t` never returns. The object is therefore
+    a **helix** -- it winds, the phase repeats every two half turns, and the height strictly increases,
+    so no two laps can be the same point. Winding on a cylinder is *unconstrained*; there is nothing to
+    pay. Close the height as well and the winding is **forced to return**, at a lap count that is
+    computed rather than chosen (`period / gcd(period, pitch)` rounded up to a whole turn). `zeta` has no
+    period, so it never has to answer that question -- which is the same reason the cylinder never had
+    to answer for its laps.

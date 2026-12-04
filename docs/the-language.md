@@ -141,6 +141,12 @@ on). Everything else in the repo is vocabulary for those three.
 | "a slanted vertical line arrives at the pole along its own direction" | `sphere::TheSlantArrivesAlongItsOwnDirection` | the compiler, `x/y = a/b` exactly |
 | "the sum's length is the root of the height" | `wavelet::TheTruncationIsTheRootOfTheHeight<length, density>` | the compiler, and four times the height is twice the length |
 | "a swirl revisits directions, not points" | `wavelet::AGeodesicClosesAndASwirlDoesNot<laps, per_lap, factor>` | the compiler, the radius strictly increases |
+| "the error is the phase in half turns" | `phase::phase_of` | the compiler, `S` and `S + 2` are one phase |
+| "no bound on the error is a property of the phase" | `phase::NoBoundOnTheErrorIsAPropertyOfThePhase<bound>` | the compiler, every bound has a lift outside it |
+| "the surface is a cylinder and not a torus" | `phase::TheImageIsACylinderNotATorus<zeros, depth>` | the compiler, the height falls once per zero |
+| "the circle's size is a unit and not a threshold" | `phase::TheAngleIsAUnitNotAThreshold` | the compiler, halves, quarters and sixths name one point |
+| "a winding on a cylinder never closes" | `phase::AWindingOnACylinderNeverCloses<pitch, laps>` | the compiler, the phase returns and the height does not |
+| "a torus forces the closing and counts the laps" | `phase::ATorusForcesAClosureCount<period, pitch>` | the compiler, the first lap that closes both |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |
