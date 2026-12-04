@@ -87,74 +87,6 @@ def math_node(nt, op, a, b=None):
 def build(img):
     scene = bpy.context.scene
 
-    gme = bpy.data.meshes.new("Sheet")
-    g = 300.0
-    gme.from_pydata([(-g, -g, 0), (g, -g, 0), (g, g, 0), (-g, g, 0)], [], [(0, 1, 2, 3)])
-    sheet = bpy.data.objects.new("Sheet", gme)
-    scene.collection.objects.link(sheet)
-
-    mat = bpy.data.materials.new("SheetMat")
-    nt = mat.node_tree
-    for n in list(nt.nodes):
-        nt.nodes.remove(n)
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    mapping = nt.nodes.new("ShaderNodeMapping")
-    # object coordinates -> texture space, so a texel sits at its own (sigma, t)
-    mapping.inputs["Scale"].default_value = (1.0 / (SIGMA[1] - SIGMA[0]),
-                                             1.0 / ((T_RANGE[1] - T_RANGE[0]) * T_SCALE), 1.0)
-    mapping.inputs["Location"].default_value = (0.5, 0.5, 0.0)
-    tex = nt.nodes.new("ShaderNodeTexImage")
-    tex.image = img
-    tex.extension = "EXTEND"
-    tex.interpolation = "Linear"
-    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
-    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-
-    sat = nt.nodes.new("ShaderNodeHueSaturation")
-    sat.inputs["Saturation"].default_value = 1.55
-    sat.inputs["Value"].default_value = 0.95
-    nt.links.new(tex.outputs["Color"], sat.inputs["Color"])
-
-    cam_data = nt.nodes.new("ShaderNodeCameraData")
-    fog = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", cam_data.outputs["View Distance"], -0.075))
-    fade = math_node(nt, "SUBTRACT", 1.0, fog)
-    tint = nt.nodes.new("ShaderNodeMixRGB")
-    tint.blend_type = "MIX"
-    tint.inputs["Color2"].default_value = (0.035, 0.075, 0.16, 1)
-    nt.links.new(fade, tint.inputs["Fac"])
-    nt.links.new(sat.outputs["Color"], tint.inputs["Color1"])
-
-    # the deformation: height rides in alpha, the normal comes from its slope
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Distance"].default_value = 1.4
-    nt.links.new(tex.outputs["Alpha"], bump.inputs["Height"])
-    nt.links.new(math_node(nt, "MULTIPLY", fog, 6.0), bump.inputs["Strength"])
-
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.42
-    nt.links.new(tint.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
-    glow = nt.nodes.new("ShaderNodeEmission")
-    glow.inputs["Strength"].default_value = 0.12
-    nt.links.new(tint.outputs["Color"], glow.inputs["Color"])
-    add = nt.nodes.new("ShaderNodeAddShader")
-    nt.links.new(bsdf.outputs["BSDF"], add.inputs[0])
-    nt.links.new(glow.outputs[0], add.inputs[1])
-    nt.links.new(add.outputs["Shader"], out.inputs["Surface"])
-
-    # Cycles would honour this as real geometry; EEVEE does the bump.
-    try:
-        mat.displacement_method = "BOTH"
-    except Exception:
-        pass
-    nt.links.new(tex.outputs["Alpha"], out.inputs["Displacement"])
-    # A textured plane seen edge-on bands into stripes. The plateau is the
-    # volume and the haze; the plane exists only for close shots.
-    sheet.hide_render = True
-    sheet.data.materials.append(mat)
-
     # sky
     world = bpy.data.worlds.new("Sky")
     world.use_nodes = True
@@ -222,15 +154,6 @@ def build(img):
     disc.data.materials.append(sm)
 
     # lights
-    for name, loc, colour, energy in (("MagentaKey", (-9.0, -6.0, 4.0), (1.0, 0.12, 0.72), 900.0),
-                                      ("CyanRim", (9.0, 4.0, 5.0), (0.12, 0.85, 1.0), 700.0)):
-        ld = bpy.data.lights.new(name, "AREA")
-        ld.size, ld.energy, ld.color = 12.0, energy, colour
-        ob = bpy.data.objects.new(name, ld)
-        scene.collection.objects.link(ob)
-        ob.location = loc
-        from mathutils import Vector
-        ob.rotation_euler = (Vector((0.0, 6.0, 0.0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
 
     # bloom
     ng = bpy.data.node_groups.new("Bloom", "CompositorNodeTree")
@@ -433,17 +356,106 @@ def add_volume(scene, img, fgroup):
     print("@@VOLUME@@ box %.0fx%.0fx%.1f, shell falloff 1.8" % (x1 - x0, y1 - y0, z1 - z0))
 
 
+def annotate(scene):
+    """Pin the mirror: the plane sigma = 1/2, one real zero, and the pair that
+    would exist if a zero ever went off the line.
+
+    Real Blender objects, not shader tricks, so they can be moved by hand.
+    """
+    from mathutils import Vector
+
+    def height(sigma, t):
+        mag = float(abs(zeta_ref.zeta(np.array(sigma), np.array(t))))
+        return min(math.log1p(mag), HMAX) / HMAX * Z_SCALE
+
+    def emissive(name, colour, strength):
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Color"].default_value = (*colour, 1)
+        em.inputs["Strength"].default_value = strength
+        nt.links.new(em.outputs[0], out.inputs["Surface"])
+        return m
+
+    def pin(name, sigma, t, colour, strength, radius=0.32):
+        z = height(sigma, t)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=(sigma, t * T_SCALE, z))
+        ob = bpy.context.active_object
+        ob.name = name
+        ob.data.materials.append(emissive("Pin_" + name, colour, strength))
+        print("@@PIN@@ %-10s sigma=%.3f t=%.3f z=%.3f" % (name, sigma, t, z))
+        return ob
+
+    T0 = 14.134725
+    pin("Zero", 0.5, T0, (1.0, 0.25, 0.75), 3.2)
+    pin("TwinLeft", 0.34, T0, (0.25, 0.85, 1.0), 2.2, 0.22)
+    pin("TwinRight", 0.66, T0, (0.25, 0.85, 1.0), 2.2, 0.22)
+
+    me = bpy.data.meshes.new("Mirror")
+    me.from_pydata([(0.5, -6, 0), (0.5, 12, 0), (0.5, 12, 9.5), (0.5, -6, 9.5)], [], [(0, 1, 2, 3)])
+    plane = bpy.data.objects.new("MirrorPlane", me)
+    scene.collection.objects.link(plane)
+    m = bpy.data.materials.new("MirrorMat")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (0.35, 0.9, 1.0, 1)
+    em.inputs["Strength"].default_value = 0.12
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    blend = nt.nodes.new("ShaderNodeMixShader")
+    blend.inputs["Fac"].default_value = 0.18
+    nt.links.new(clear.outputs[0], blend.inputs[1])
+    nt.links.new(em.outputs[0], blend.inputs[2])
+    nt.links.new(blend.outputs[0], out.inputs["Surface"])
+    plane.data.materials.append(m)
+
+    a = bpy.data.objects["TwinLeft"].location
+    b = bpy.data.objects["TwinRight"].location
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=(b - a).length, location=(a + b) / 2)
+    bar = bpy.context.active_object
+    bar.name = "TwinBar"
+    bar.rotation_mode = "QUATERNION"
+    bar.rotation_quaternion = (b - a).to_track_quat("Z", "Y")
+    bar.data.materials.append(emissive("Pin_Bar", (0.4, 0.9, 1.0), 1.4))
+
+    pins_cam = bpy.data.cameras.new("PinsCamera")
+    pins_cam.lens = 45
+    cam = bpy.data.objects.new("PinsCamera", pins_cam)
+    cam.location = (0.0, -6.5, 1.6)
+    cam.rotation_euler = (Vector((0.5, 2.4, 1.2)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(cam)
+    print("@@PINS@@ mirror plane, zero, and a hypothetical pair")
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rgb, height = bake()
     img = write_exr(rgb, height)
     build(img)
     add_volume(bpy.context.scene, img, falloff_group(bpy.context.scene))
+    annotate(bpy.context.scene)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     print("@@SAVED@@", BLEND)
-    bpy.context.scene.render.filepath = os.path.join(HERE, "preview.png")
+    scene = bpy.context.scene
+    scene.render.filepath = os.path.join(HERE, "preview.png")
     bpy.ops.render.render(write_still=True)
-    print("@@RENDER@@", bpy.context.scene.render.filepath)
+    print("@@RENDER@@", scene.render.filepath)
+
+    # the same pins, from the camera that was framed on them
+    keep = scene.camera
+    scene.camera = bpy.data.objects["PinsCamera"]
+    scene.render.resolution_x, scene.render.resolution_y = 1000, 600
+    scene.render.filepath = os.path.join(HERE, "preview_pins.png")
+    bpy.ops.render.render(write_still=True)
+    print("@@RENDER@@", scene.render.filepath)
+    scene.camera = keep
 
 
 main()
