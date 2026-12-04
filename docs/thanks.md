@@ -31,7 +31,7 @@ ungraspably larger.
 | **Datta**, **Nag** | zeros of real-coefficient quaternionic functions are spheres, and only for real targets | `quaternion`, `octonion`, `literature` |
 | **Gentili**, **Stoppato**, **Struppa**, **Ghiloni**, **Perotti** | slice regularity, and the zero sets it produces | `literature` |
 | **Voight** | what a zeta of a quaternion algebra actually is | `literature` |
-| **Webb**, **Nye**, **Kaplansky**, **Westbury** | the shape of a normed division algebra | `octonion::NormedDivisionAlgebra` |
+| **Kaplansky**, **Westbury** | what a composition algebra can be, and that the list of dimensions stops | `octonion::NormedDivisionAlgebra` |
 
 ## 🔬 the 2026 proof, and everyone who checked it
 
