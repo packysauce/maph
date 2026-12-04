@@ -190,3 +190,83 @@ impl<
     > Claim for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
 {
 }
+
+/// The claim that `Z` changes sign between two whole numbers, so a zero lies
+/// between them.
+///
+/// `Z(t) = e^(i theta(t)) * zeta(1/2 + it)` is **real** on the line, so a sign
+/// change across `[k, k+1]` traps a zero in that interval. The endpoints are
+/// integers — the one thing about a zero we can write down exactly — and the
+/// signs themselves are the citation.
+///
+/// ```text
+/// Z(14) and Z(15) have opposite signs   <- cited
+/// the zero lies in (14, 15)             <- this claim
+/// that bracket clears the horn          <- BracketClearsHorn, checked
+/// ```
+///
+/// ```
+/// use proofcarry::interval::SignChange;
+///
+/// // the first zero, bracketed by whole numbers
+/// let first = SignChange::<14, 15>::cited();
+/// assert_eq!(first.bracket().low(), (14, 1));
+/// assert_eq!(first.bracket().high(), (15, 1));
+/// assert!(first.bracket().contains(14, 1));
+/// assert_eq!(first.below(), 14);
+/// assert_eq!(first.above(), 15);
+/// ```
+pub struct SignChange<const LO: usize, const HI: usize>;
+
+impl<const LO: usize, const HI: usize> SignChange<LO, HI> {
+    /// Claim the sign change between two adjacent whole numbers.
+    ///
+    /// The evidence is a computation of `Z` at both ends, which happens outside
+    /// this crate — the crate checks everything that follows from it, starting
+    /// with the fact that the two whole numbers really are adjacent.
+    pub const fn cited() -> Self {
+        assert!(HI == LO + 1, "a sign change brackets adjacent whole numbers");
+        Self
+    }
+
+    /// The bracket the sign change produces.
+    pub const fn bracket(&self) -> Bracket<LO, 1, HI, 1> {
+        Bracket::<LO, 1, HI, 1>::new()
+    }
+
+    /// The bottom of the bracket, as a whole number.
+    pub const fn below(&self) -> usize {
+        LO
+    }
+
+    /// The top of the bracket.
+    pub const fn above(&self) -> usize {
+        HI
+    }
+}
+
+impl<const LO: usize, const HI: usize> Copy for SignChange<LO, HI> {}
+impl<const LO: usize, const HI: usize> Clone for SignChange<LO, HI> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const LO: usize, const HI: usize> crate::claims::sealed::Sealed for SignChange<LO, HI> {}
+impl<const LO: usize, const HI: usize> Claim for SignChange<LO, HI> {}
+
+/// What a certificate about a finite range has to say.
+///
+/// A zero-free region below a height is not one claim but three, and only the
+/// middle one is arithmetic:
+///
+/// | part | who says it |
+/// | --- | --- |
+/// | `Z` changes sign at each of these whole numbers | a citation |
+/// | each bracket clears the horn | `BracketClearsHorn`, checked |
+/// | there are no other zeros below the height | a citation — Turing's count |
+///
+/// The count is what makes the list a *certificate*: without it, a list of
+/// sign changes proves only that those zeros are clear, not that they are all.
+pub const CERTIFICATE_PARTS: [&str; 3] =
+    ["the signs", "the horn arithmetic", "the count"];
