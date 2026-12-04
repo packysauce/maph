@@ -51,7 +51,7 @@
 //! let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 //! ```
 
-use crate::gauss::{CyclotomicField, Elem, Zeta8};
+use crate::gauss::{Elem, Zeta8};
 pub use crate::unitary::Complex;
 
 /// `|product of the values|^2`, the left side of the multiplicative identity.
