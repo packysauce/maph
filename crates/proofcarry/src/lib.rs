@@ -18,6 +18,19 @@
 //! - [`derive`] — a proof as a tree, printable as a tree or as a Lean term.
 //! - [`proof`] — a symbolic proof checked at compile time or runtime.
 //! - [`render`] — draw tree lines at compile time or at runtime.
+//!
+//! # Four ways to say "claim", and what each one is for
+//!
+//! | mechanism | input | what it produces |
+//! |---|---|---|
+//! | `impl Claim` by hand | a type | the claim itself — the compiler checks it |
+//! | `proofcarry_macros::fuzzable` | a predicate `fn` plus `#[fault]`s | `VARIANTS`, `Mirror`, `Mutation`: the shape a claim needs to be *fuzzed* |
+//! | `proofcarry_tactic::claim!` | a body returning `Answer` | a tactic-style claim: proved, refuted, or pending |
+//! | `leaf_recorded!` / `leaf!` | a recorded formula, or a statement literal | a [`lean::Lean`] leaf: the kernel's view of a step |
+//!
+//! They are four jobs, not four spellings — but two of them used to be called "claim",
+//! which cost a reader real time. The attribute is now `fuzzable`, because that is all it
+//! is: the fuzz shape, with no view on whether anything is true.
 //! - [`sheet`] — the written form a proof is read into, and named refusals for
 //!   anything it cannot carry.
 //! - [`transcribe`] — written form in, example crates out.

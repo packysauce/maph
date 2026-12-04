@@ -1,13 +1,13 @@
 //! The same mirror, written as an attribute instead of a bespoke form.
 //!
-//! `#[claim]` takes an ordinary function and leaves it an ordinary function;
+//! `#[fuzzable]` takes an ordinary function and leaves it an ordinary function;
 //! the siblings stay ordinary functions too, named once in `#[fault]`.
 
 use proofcarry::binary::is_prime;
-use proofcarry_macros::claim;
+use proofcarry_macros::fuzzable;
 use proofcarry_tactic::{Case, Mutation, Seed, fuzz};
 
-#[claim]
+#[fuzzable]
 #[fault("narrows the window to n+2", narrow_window)]
 fn has_prime_between(n: usize) -> bool {
     n >= 2 && {

@@ -111,7 +111,7 @@ impl syn::parse::Parse for FaultArgs {
 /// sibling stays an ordinary function so it can be read on its own.
 ///
 /// ```ignore
-/// #[claim]
+/// #[fuzzable]
 /// #[fault("starts at n", starts_at_n)]
 /// fn has_prime_between(n: usize) -> bool {
 ///     /* the statement */
@@ -122,12 +122,16 @@ impl syn::parse::Parse for FaultArgs {
 /// }
 /// ```
 ///
+/// Renamed from `claim` because this is not what a claim *is*: it is the shape a claim
+/// needs to be fuzzed — variants, a mirror, and the mutations that try to break it. The
+/// statement itself, and the kernel's view of it, are elsewhere (`leaf_recorded!`).
+///
 /// Generates, beside the function: a unit struct of the same name in
 /// `SCREAMING` form for the claim's value, a `Mirror` impl and a `Mutation` impl
 /// whose siblings are the named faults in declaration order. No enum, no match,
 /// no index bookkeeping.
 #[proc_macro_attribute]
-pub fn claim(_attributes: TokenStream, item: TokenStream) -> TokenStream {
+pub fn fuzzable(_attributes: TokenStream, item: TokenStream) -> TokenStream {
     let function = parse_macro_input!(item as syn::ItemFn);
     let mut faults: Vec<(String, syn::Path)> = Vec::new();
 

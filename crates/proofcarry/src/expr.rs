@@ -37,8 +37,16 @@ pub enum Term {
     Add(Box<Term>, Box<Term>),
     /// A product.
     Mul(Box<Term>, Box<Term>),
-    /// A power, with a literal exponent.
-    Pow(Box<Term>, u64),
+    /// A difference. Lean's `-` on naturals truncates at zero, which is the same as ours.
+    Sub(Box<Term>, Box<Term>),
+    /// A remainder, so `a % 4` is a term rather than a string.
+    Mod(Box<Term>, Box<Term>),
+    /// A power, with any term as the exponent.
+    Pow(Box<Term>, Box<Term>),
+    /// A predicate applied to a term: `isPrime 7`.
+    Pred(&'static str, Box<Term>),
+    /// The boolean true, so a decision procedure's answer is a term.
+    True,
 }
 
 impl Term {
@@ -54,7 +62,17 @@ impl Term {
 
     /// This term raised to a literal power.
     pub fn pow(self, n: u64) -> Self {
-        Term::Pow(Box::new(self), n)
+        Term::Pow(Box::new(self), Box::new(Term::Lit(n)))
+    }
+
+    /// This term raised to the power of another term.
+    pub fn pow_term(self, exponent: Term) -> Self {
+        Term::Pow(Box::new(self), Box::new(exponent))
+    }
+
+    /// A predicate applied to this term.
+    pub fn is(name: &'static str, argument: Term) -> Self {
+        Term::Pred(name, Box::new(argument))
     }
 
     /// The term, as Lean writes it.
@@ -68,7 +86,11 @@ impl Term {
             Term::Var(name) => (*name).to_string(),
             Term::Add(left, right) => format!("({} + {})", left.lean(), right.lean()),
             Term::Mul(left, right) => format!("({} * {})", left.lean(), right.lean()),
-            Term::Pow(base, exponent) => format!("({} ^ {})", base.lean(), exponent),
+            Term::Sub(left, right) => format!("({} - {})", left.lean(), right.lean()),
+            Term::Mod(left, right) => format!("({} % {})", left.lean(), right.lean()),
+            Term::Pow(base, exponent) => format!("({} ^ {})", base.lean(), exponent.lean()),
+            Term::Pred(name, argument) => format!("{name} {}", argument.lean()),
+            Term::True => "true".to_string(),
         }
     }
 
@@ -87,11 +109,19 @@ impl Term {
                     out.push(name);
                 }
             }
-            Term::Add(left, right) | Term::Mul(left, right) => {
+            Term::Add(left, right)
+            | Term::Mul(left, right)
+            | Term::Sub(left, right)
+            | Term::Mod(left, right) => {
                 left.collect_vars(out);
                 right.collect_vars(out);
             }
-            Term::Pow(base, _) => base.collect_vars(out),
+            Term::Pow(base, exponent) => {
+                base.collect_vars(out);
+                exponent.collect_vars(out);
+            }
+            Term::Pred(_, argument) => argument.collect_vars(out),
+            Term::True => {}
         }
     }
 }
@@ -139,6 +169,8 @@ pub enum Rel {
     Lt(Term, Term),
     /// `left <= right`
     Le(Term, Term),
+    /// `left > right`
+    Gt(Term, Term),
 }
 
 impl Rel {
@@ -148,6 +180,7 @@ impl Rel {
             Rel::Eq(left, right) => format!("{} = {}", left.lean(), right.lean()),
             Rel::Lt(left, right) => format!("{} < {}", left.lean(), right.lean()),
             Rel::Le(left, right) => format!("{} ≤ {}", left.lean(), right.lean()),
+            Rel::Gt(left, right) => format!("{} > {}", left.lean(), right.lean()),
         }
     }
 }
@@ -161,12 +194,19 @@ pub enum Formula {
     And(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
     Forall(&'static str, Box<Formula>),
+    /// If the first, then the second.
+    Implies(Box<Formula>, Box<Formula>),
 }
 
 impl Formula {
     /// A bare relation.
     pub fn rel(rel: Rel) -> Self {
         Formula::Rel(rel)
+    }
+
+    /// If this, then that.
+    pub fn implies(self, consequent: Formula) -> Self {
+        Formula::Implies(Box::new(self), Box::new(consequent))
     }
 
     /// Both at once.
@@ -185,6 +225,9 @@ impl Formula {
             Formula::Rel(rel) => rel.lean(),
             Formula::And(left, right) => format!("({} ∧ {})", left.lean(), right.lean()),
             Formula::Forall(var, body) => format!("∀ {var} : Nat, {}", body.lean()),
+            Formula::Implies(antecedent, consequent) => {
+                format!("({} → {})", antecedent.lean(), consequent.lean())
+            }
         }
     }
 
@@ -200,6 +243,11 @@ impl Formula {
             Formula::Forall(var, body) => {
                 let mut out = vec![*var];
                 out.extend(body.bound());
+                out
+            }
+            Formula::Implies(antecedent, consequent) => {
+                let mut out = antecedent.bound();
+                out.extend(consequent.bound());
                 out
             }
         }
