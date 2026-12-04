@@ -72,3 +72,37 @@ a hole has no term, and `sorry` would compile without meaning it.
 
 `check` is the pipeline. `write` is the verification step that keeps the fixture
 honest, and the only thing in the repo that wants a Lean toolchain installed.
+
+## What the reader carries, measured
+
+The written form is small on purpose. How small, measured by running the emitter over
+a ladder of ordinary theorems (all in the `Claim` namespace, one per build, olean
+deleted between runs):
+
+| theorem | verdict |
+|---|---|
+| `2 + 2 = 4 := rfl` | read, proof `refl` |
+| `n + 0 = n := Nat.add_zero n` | read, proof `lemma Nat.add_zero` |
+| `2 < 3`, `n ≤ n` | **refused**: no shape for an ordered relation |
+| `P ∧ Q ↔ Q ∧ P` | **refused**: no shape for a biconditional |
+| `∃ n, n = 2` | **refused**: no shape for an existential |
+| `P → Q → P := fun h _ => h` | read, the arrows become parameters |
+| `(P ∧ Q) ∧ R → P ∧ (Q ∧ R)` | read, proof `maker And.intro` |
+| `P ∨ Q → Q ∨ P` | read, proof `lemma Or.elim` |
+
+**5 of 9 read.** The four refusals are ordered relations, `↔`, and `∃` — the shapes
+that are not in the six the reader knows.
+
+Three things this measurement makes clear:
+
+- **It never mis-reads.** Every refusal is `no shape for the goal of <name>` and the
+  build stops. There is no case where a claim came out with the wrong statement.
+- **Proofs degrade rather than refuse.** Anything outside the seven structural forms
+  is recorded as the head constant: `Or.elim` keeps none of its case functions. That is
+  honest as a receipt and lossy as a proof — and a bare head like `Or.elim` would not
+  render back at the right arity.
+- **One unreadable claim kills the whole sheet.** `#emit_sheet` throws on the first
+  goal it cannot shape, so coverage is all-or-nothing per run, not per claim.
+
+The fixture in `sources/Starter.lean` is fully inside the readable set: 5 theorems, 4
+carried and 1 refused for its hole, and the 4 render back to Lean that lake accepts.
