@@ -314,3 +314,215 @@ impl Clone for OnlyTheRecursiveShapeHasNoPicture {
 }
 impl crate::claims::sealed::Sealed for OnlyTheRecursiveShapeHasNoPicture {}
 impl crate::claims::Claim for OnlyTheRecursiveShapeHasNoPicture {}
+
+/// What a number **means**, which is a different question from what type it is.
+///
+/// The node editor splits a `Float` into thirteen interface subtypes -- `FloatFactor`, `FloatAngle`,
+/// `FloatDistance`, `FloatWavelength`, `FloatColorTemperature`, `FloatPercentage`, `FloatTime` and the rest --
+/// and the subtype is what picks the widget. The same bits render as a 0-1 slider, a dial, a length with units,
+/// or a temperature in kelvin depending on nothing but meaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quantity {
+    /// A number with no particular meaning.
+    Plain,
+    /// An angle: the ends of its range are the same point.
+    Angle,
+    /// A fraction between zero and one, ends distinct.
+    Factor,
+    /// A length, unbounded in both directions.
+    Distance,
+    /// A wavelength, positive and small.
+    Wavelength,
+    /// A colour temperature, positive and large.
+    Temperature,
+    /// An opaque symbol with rules and no magnitude.
+    Symbol,
+}
+
+/// How a socket's value is edited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Widget {
+    /// A plain field you type a number into.
+    Number,
+    /// A bounded slider: the ends are different values.
+    Slider,
+    /// A dial: the ends **meet**, so a full turn is no change.
+    Dial,
+    /// A length field, with units.
+    Length,
+    /// A wavelength, in nanometres.
+    Nanometres,
+    /// A temperature, in kelvin.
+    Kelvin,
+    /// A dropdown, for a value that is chosen rather than measured.
+    Dropdown,
+}
+
+impl Widget {
+    /// Whether this widget can express a wrapping quantity.
+    ///
+    /// A dial's ends meet, so it can; a slider's do not, so it cannot.
+    ///
+    /// ```
+    /// use proofcarry::preview::Widget;
+    ///
+    /// assert!(Widget::Dial.wraps());
+    /// assert!(!Widget::Slider.wraps());
+    /// ```
+    pub const fn wraps(self) -> bool {
+        matches!(self, Widget::Dial)
+    }
+
+    /// Whether this widget can express a value that is not a magnitude at all.
+    ///
+    /// ```
+    /// use proofcarry::preview::Widget;
+    ///
+    /// assert!(Widget::Dropdown.chooses());
+    /// assert!(!Widget::Number.chooses());
+    /// ```
+    pub const fn chooses(self) -> bool {
+        matches!(self, Widget::Dropdown)
+    }
+
+    /// Every widget there is, in preference order.
+    pub const ALL: [Widget; 7] = [
+        Widget::Number,
+        Widget::Slider,
+        Widget::Dial,
+        Widget::Length,
+        Widget::Nanometres,
+        Widget::Kelvin,
+        Widget::Dropdown,
+    ];
+}
+
+/// The widget that a quantity admits: **the topology picks it, not the type**.
+///
+/// ```
+/// use proofcarry::preview::{Quantity, Widget, widget_for};
+///
+/// assert_eq!(widget_for(Quantity::Angle), Some(Widget::Dial));
+/// assert_eq!(widget_for(Quantity::Factor), Some(Widget::Slider));
+/// assert_eq!(widget_for(Quantity::Symbol), Some(Widget::Dropdown));
+/// ```
+pub const fn widget_for(quantity: Quantity) -> Option<Widget> {
+    match quantity {
+        Quantity::Plain => Some(Widget::Number),
+        Quantity::Angle => Some(Widget::Dial),
+        Quantity::Factor => Some(Widget::Slider),
+        Quantity::Distance => Some(Widget::Length),
+        Quantity::Wavelength => Some(Widget::Nanometres),
+        Quantity::Temperature => Some(Widget::Kelvin),
+        Quantity::Symbol => Some(Widget::Dropdown),
+    }
+}
+
+/// Every quantity there is.
+pub const QUANTITIES: [Quantity; 7] = [
+    Quantity::Plain,
+    Quantity::Angle,
+    Quantity::Factor,
+    Quantity::Distance,
+    Quantity::Wavelength,
+    Quantity::Temperature,
+    Quantity::Symbol,
+];
+
+/// An admissible widget keeps the quantity's topology, and a wrong one loses exactly that.
+///
+/// ```
+/// use proofcarry::preview::{Quantity, Widget, admits};
+///
+/// // an angle's ends meet, so a slider would shear the circle open
+/// assert!(!admits(Quantity::Angle, Widget::Slider));
+/// // and a factor's ends do not meet, so a dial would glue them together
+/// assert!(!admits(Quantity::Factor, Widget::Dial));
+/// ```
+pub const fn admits(quantity: Quantity, widget: Widget) -> bool {
+    match quantity {
+        // a circle: only something that wraps
+        Quantity::Angle => widget.wraps(),
+        // an interval: anything with two distinct ends, but never a wrap
+        Quantity::Factor => {
+            !widget.wraps()
+                && !widget.chooses()
+                && !matches!(widget, Widget::Nanometres | Widget::Kelvin)
+        }
+        // a line: no wrap, and it is a number you type
+        Quantity::Distance => matches!(widget, Widget::Length | Widget::Number),
+        Quantity::Wavelength => matches!(widget, Widget::Nanometres | Widget::Number),
+        Quantity::Temperature => matches!(widget, Widget::Kelvin | Widget::Number),
+        Quantity::Plain => matches!(widget, Widget::Number | Widget::Slider),
+        // no magnitude at all, so no numeric widget can hold it
+        Quantity::Symbol => widget.chooses(),
+    }
+}
+
+/// The topology chooses the widget: a circle gets a dial, an interval gets a slider, a symbol gets a menu.
+///
+/// ```
+/// use proofcarry::preview::TheTopologyChoosesTheWidget;
+///
+/// let _ = TheTopologyChoosesTheWidget::witness();
+/// ```
+pub struct TheTopologyChoosesTheWidget;
+
+impl TheTopologyChoosesTheWidget {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut which = 0usize;
+        let mut with_a_widget = 0usize;
+        while which < QUANTITIES.len() {
+            let quantity = QUANTITIES[which];
+            // every quantity has exactly one preferred widget, and it admits it
+            match widget_for(quantity) {
+                Some(widget) => {
+                    assert!(
+                        admits(quantity, widget),
+                        "the preferred widget was not admissible for its own quantity"
+                    );
+                    with_a_widget += 1;
+                }
+                None => panic!("a quantity had no widget at all"),
+            }
+            which += 1;
+        }
+        assert!(
+            with_a_widget == QUANTITIES.len(),
+            "some quantity was skipped"
+        );
+        // a circle and an interval are not interchangeable, in both directions
+        assert!(
+            !admits(Quantity::Angle, Widget::Slider),
+            "a slider claimed to express a wrap"
+        );
+        assert!(
+            !admits(Quantity::Factor, Widget::Dial),
+            "a dial claimed to express an interval whose ends differ"
+        );
+        // a line refuses the wrap as well
+        assert!(
+            !admits(Quantity::Distance, Widget::Dial)
+                && !admits(Quantity::Wavelength, Widget::Dial),
+            "a dial was offered for a quantity that does not wrap"
+        );
+        // and a symbol refuses every magnitude
+        assert!(
+            !admits(Quantity::Symbol, Widget::Number)
+                && !admits(Quantity::Symbol, Widget::Slider)
+                && !admits(Quantity::Symbol, Widget::Dial),
+            "an opaque symbol was offered a numeric widget, which would give it a magnitude it does not have"
+        );
+        Self
+    }
+}
+
+impl Copy for TheTopologyChoosesTheWidget {}
+impl Clone for TheTopologyChoosesTheWidget {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheTopologyChoosesTheWidget {}
+impl crate::claims::Claim for TheTopologyChoosesTheWidget {}
