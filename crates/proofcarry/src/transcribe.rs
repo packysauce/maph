@@ -230,7 +230,10 @@ fn example(claim: &Claim, carried: &[(Route, Rendered)]) -> Example {
 
     let message = format!("{name} — {}", claim.statement.replace('\n', " "));
     let _ = writeln!(main, "fn main() {{");
-    let _ = writeln!(main, "    println!(\"{{}}\", \"{}\");", rust_str(&message));
+    // The statement goes straight into the format string, so its braces have to be doubled: a statement
+    // like `∀ {P Q : Prop}, ...` would otherwise be read as a placeholder and fail to compile.
+    let escaped = message.replace('{', "{{").replace('}', "}}");
+    let _ = writeln!(main, "    println!(\"{}\");", rust_str(&escaped));
     if carried.iter().any(|(route, _)| *route == Route::Numbers) {
         let claim_type = camel(&claim.name);
         let _ = writeln!(

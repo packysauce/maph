@@ -42,5 +42,5 @@ pub mod bounded {
 }
 
 fn main() {
-    println!("{}", "transposes — ∀ (x y : Nat), x + y = y + x");
+    println!("transposes — ∀ (x y : Nat), x + y = y + x");
 }

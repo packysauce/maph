@@ -27,5 +27,5 @@ pub mod typing {
 }
 
 fn main() {
-    println!("{}", "and_symm — ∀ {P Q : Prop}, Q ∧ P → P ∧ Q");
+    println!("and_symm — ∀ {{P Q : Prop}}, Q ∧ P → P ∧ Q");
 }
