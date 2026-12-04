@@ -1,6 +1,7 @@
 //! The table is the contract: one row per shape, and every dialect agrees on arity.
 
-use proofcarry::spelling::{Dialect, SPELLINGS, render, spelling};
+use proofcarry::claims::Written;
+use proofcarry::spelling::{Dialect, SPELLINGS, render, render_rust_source, spelling};
 
 #[test]
 fn every_shape_in_the_written_form_has_a_row() {
@@ -53,6 +54,52 @@ fn dialects_agree_and_disagree_where_they_should() {
     assert_eq!(
         render(Dialect::Lean, "refutes", &[leaf("P")]).as_deref(),
         Some("(P → False)")
+    );
+}
+
+#[test]
+fn the_rust_column_comes_from_the_type_and_cannot_drift() {
+    // The names are not literals in the table: they are `Written::NAME` on the types.
+    // A rename breaks the reference and the build, instead of leaving a stale string.
+    assert_eq!(
+        <proofcarry::claims::And<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME,
+        "And"
+    );
+    assert_eq!(
+        <proofcarry::claims::Or<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME,
+        "Or"
+    );
+    assert_eq!(
+        <proofcarry::claims::SameNumber<1, 2> as Written>::NAME,
+        "SameNumber"
+    );
+    assert_eq!(<proofcarry::claims::True>::NAME, "True");
+    assert_eq!(<proofcarry::claims::False>::NAME, "False");
+
+    // and the rendered shapes agree with those names
+    assert_eq!(
+        render(Dialect::Rust, "and", &["P".into(), "Q".into()]).as_deref(),
+        Some(
+            format!(
+                "{}<P, Q>",
+                <proofcarry::claims::And<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(
+        render(Dialect::Rust, "same", &["x".into(), "y".into()]).as_deref(),
+        Some("SameNumber<x, y>")
+    );
+
+    // every row that has a Rust form can produce source
+    for name in ["var", "same", "and", "or"] {
+        let row = spelling(name).expect("row");
+        assert!(row.rust.is_some(), "`{name}` lost its Rust form");
+    }
+    assert!(
+        render_rust_source("and", &["P".into()]).is_none(),
+        "arity is still enforced"
     );
 }
 

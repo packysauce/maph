@@ -17,6 +17,19 @@
 //! The trait still earns its keep for anything that owns behaviour — [`crate::lean`]
 //! carries `ToLean` for that reason — but the shape names are data.
 
+/// How a shape is written as a Rust type.
+///
+/// The name of a type is read from the type itself through
+/// [`crate::claims::Written`], so a rename cannot leave this table lying.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RustForm {
+    /// The shape *is* a type parameter: written as the parameter's own name.
+    Parameter,
+    /// A type from the core, applied to its children. The name comes from
+    /// `Written::NAME`, never from this table.
+    Applied { name: &'static str, arity: usize },
+}
+
 /// Which language a shape is being rendered into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dialect {
@@ -41,8 +54,8 @@ pub struct Spelling {
     pub arity: usize,
     /// The canonical text, for fingerprints.
     pub canonical: &'static str,
-    /// The Rust spelling, when there is one.
-    pub rust: Option<&'static str>,
+    /// How the shape is written as a Rust type, when it can be.
+    pub rust: Option<RustForm>,
     /// The Lean spelling, when there is one.
     pub lean: Option<&'static str>,
     /// Why a dialect has no spelling, when it has none. Empty when every column is
@@ -51,11 +64,12 @@ pub struct Spelling {
 }
 
 impl Spelling {
-    /// The template for one dialect.
+    /// The template for one dialect. Rust has no template: it is built from
+    /// [`RustForm`] instead, because its type name is not a string in this table.
     pub const fn template(&self, dialect: Dialect) -> Option<&'static str> {
         match dialect {
             Dialect::Canonical => Some(self.canonical),
-            Dialect::Rust => self.rust,
+            Dialect::Rust => None,
             Dialect::Lean => self.lean,
         }
     }
@@ -71,7 +85,7 @@ pub const SPELLINGS: [Spelling; 6] = [
         name: "var",
         arity: 1,
         canonical: "var({0})",
-        rust: Some("{0}"),
+        rust: Some(RustForm::Parameter),
         lean: Some("{0}"),
         gap: "",
     },
@@ -88,7 +102,10 @@ pub const SPELLINGS: [Spelling; 6] = [
         name: "same",
         arity: 2,
         canonical: "same({0}, {1})",
-        rust: Some("SameNumber<{0}, {1}>"),
+        rust: Some(RustForm::Applied {
+            name: <crate::claims::SameNumber<0, 0> as crate::claims::Written>::NAME,
+            arity: 2,
+        }),
         lean: Some("({0} = {1})"),
         gap: "",
     },
@@ -96,7 +113,10 @@ pub const SPELLINGS: [Spelling; 6] = [
         name: "and",
         arity: 2,
         canonical: "and({0}, {1})",
-        rust: Some("And<{0}, {1}>"),
+        rust: Some(RustForm::Applied {
+            name: <crate::claims::And<crate::claims::True, crate::claims::True> as crate::claims::Written>::NAME,
+            arity: 2,
+        }),
         lean: Some("({0} ∧ {1})"),
         gap: "",
     },
@@ -104,7 +124,10 @@ pub const SPELLINGS: [Spelling; 6] = [
         name: "or",
         arity: 2,
         canonical: "or({0}, {1})",
-        rust: Some("Or<{0}, {1}>"),
+        rust: Some(RustForm::Applied {
+            name: <crate::claims::Or<crate::claims::True, crate::claims::True> as crate::claims::Written>::NAME,
+            arity: 2,
+        }),
         lean: Some("({0} ∨ {1})"),
         gap: "",
     },
@@ -145,5 +168,30 @@ pub fn render(dialect: Dialect, name: &str, children: &[String]) -> Option<Strin
     if children.len() != row.arity {
         return None;
     }
+    if dialect == Dialect::Rust {
+        return render_rust(row, children);
+    }
     fill(row.template(dialect)?, children)
+}
+
+/// The Rust spelling alone, for callers that want to check it.
+pub fn render_rust_source(name: &str, children: &[String]) -> Option<String> {
+    let row = spelling(name)?;
+    if children.len() != row.arity {
+        return None;
+    }
+    render_rust(row, children)
+}
+
+/// The Rust spelling: `And<P, Q>`, with `And` read from the type itself.
+fn render_rust(row: &Spelling, children: &[String]) -> Option<String> {
+    match row.rust? {
+        RustForm::Parameter => children.first().cloned(),
+        RustForm::Applied { name, arity } => {
+            if children.len() != arity {
+                return None;
+            }
+            Some(format!("{name}<{}>", children.join(", ")))
+        }
+    }
 }

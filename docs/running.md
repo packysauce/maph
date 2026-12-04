@@ -141,5 +141,12 @@ Each row also carries the reason it has no spelling in a dialect it cannot reach
 "a bare number is a value, not a claim" lives next to the row it describes instead of
 in a second `match`.
 
+**Only one of the three columns can be derived, and it is.** The Rust names are not
+literals in the table: they are `Written::NAME`, declared on the types themselves, so
+renaming `And` breaks the reference and the build stops. The canonical column is
+deliberately frozen text — a fingerprint that drifts is worse than one that is written
+by hand — and Lean cannot be derived from Rust at all, so both stay literal. Two of
+three hand-written spellings is the honest count, not zero.
+
 `tests/spelling.rs` pins the columns, the arity, and the round trip of the fixture
 sheet, so a change to a template has to be a deliberate one.

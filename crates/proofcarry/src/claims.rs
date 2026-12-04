@@ -7,6 +7,40 @@
 //! Nothing here reaches outside the standard library, and the whole crate forbids
 //! unsafe code.
 
+/// A claim type's own name, so that nothing else has to spell it.
+///
+/// The written form is rendered in Rust, which means naming a type in a string. A
+/// string can drift from the type it names; a `const` declared *on* the type cannot,
+/// because renaming the type breaks the reference and the build stops.
+///
+/// This is the one place a Rust spelling is derived rather than written down. The
+/// canonical column is deliberately frozen text — fingerprints must not drift — and
+/// the Lean column cannot be derived from Rust at all, so both of those stay literal.
+pub trait Written {
+    /// How the type is spelled in Rust source.
+    const NAME: &'static str;
+}
+
+impl Written for True {
+    const NAME: &'static str = "True";
+}
+
+impl Written for False {
+    const NAME: &'static str = "False";
+}
+
+impl<P, Q> Written for And<P, Q> {
+    const NAME: &'static str = "And";
+}
+
+impl<P, Q> Written for Or<P, Q> {
+    const NAME: &'static str = "Or";
+}
+
+impl<const A: usize, const B: usize> Written for SameNumber<A, B> {
+    const NAME: &'static str = "SameNumber";
+}
+
 /// The claim with no makers. Nothing can be built, so nothing can prove it.
 #[derive(Clone, Copy)]
 pub enum False {}
