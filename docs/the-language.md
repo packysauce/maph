@@ -80,6 +80,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a slope bound is stronger than a position bound" | `gradient::SpeedLimitsTheValue<span, speed>` | the compiler, in integers |
 | "a value bound only buys twice the value" | `gradient::ValueLimitsTheSpeed<value>` | the compiler |
 | "a mean square of the slope bounds the value" | `gradient::MeanSquareBoundsTheValue<steps>` | the compiler, by Cauchy-Schwarz |
+| "halving beats adding, eventually" | `rate::ShrinkingBeatsAdding<constant>` — found by search | the compiler, at the first winning step |
+| "this rate reaches the target in log steps" | `rate::MultiplicativeRate<p, q>` | the compiler, in exact fractions |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |

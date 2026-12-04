@@ -504,3 +504,12 @@ them added a feature.
     `sqrt(log log T)` appears: the mean square is what is estimated, and the worst height is what is
     not.
 
+31. **The crate had already been making rate bounds under other names.** `SpeedLimitsTheValue` is
+    additive, `Progresses` is additive, `WidthsAdd` is additive; `HalvingHolds` is multiplicative,
+    a bracket's shrinking width is multiplicative, `ShrinkingPair` is multiplicative. Scattered,
+    they read as unrelated tricks; gathered, they are two families and one comparison. A shrinking
+    rate beats every additive one within a *logarithmic* number of steps, which is the entire reason
+    a halving argument outranks a shrinking-by-a-constant argument and why the bit-length lens
+    outranks an additive error bound. The comparison is checkable -- search for the first winning
+    step and report it -- so the module does not assert the ordering, it finds it.
+
