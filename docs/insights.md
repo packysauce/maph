@@ -556,3 +556,15 @@ them added a feature.
     the half a reader can check without trusting the prose, because a program that must not build is
     a fact about the compiler.
 
+36. **Survivorship bias, run backwards.** Wald's aeroplane is an argument about a *sample*: the ones
+    that returned are not representative. A proof by refusal inverts it -- instead of reasoning from
+    the survivors, blow holes until only the shapes that cannot be shot down remain. Two things make
+    the inversion sound: there is no sampling (a `compile_fail` is a demand on the compiler for a
+    whole family, not a case that happened to fail), and every hole has a name (a refusal is
+    checkable, survivorship reasoning is not).
+
+    The limit is worth stating too: each hole is exactly one negation, so the sky must be describable
+    in families. Odd `N`, dimension outside `{1,2,4,8}`, a minus from the wrong place -- those are
+    holes. What cannot yet be described as a family is still air, however many examples have been
+    shot down.
+

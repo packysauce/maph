@@ -44,3 +44,27 @@ found by asking what would break:
 So the refusals are not hygiene. They are the part that makes the positive table mean something, and
 they are cheap to add: a wrong instance in a `compile_fail` doctest costs three lines and survives
 every refactor.
+
+# ✈️ the inverse of the aeroplane
+
+Wald's aeroplane story is about a **sample**: armour the places the returning planes were hit,
+because the planes hit elsewhere did not return, and the sample contains only the survivors. The
+mistake is taking the survivors as representative.
+
+This crate runs the picture backwards, deliberately. We are not sampling the planes that came back;
+we are **blowing holes in the sky** until the only shapes left are the ones that cannot be shot down.
+Every refusal is one hole: this value, this dimension, this sign, this subtraction, this recursion.
+A proof is the exhaustion of the holes.
+
+Two things the reverse picture gets right that the original gets wrong:
+
+- **no sampling.** A refusal is not a case that happened to fail; it is a demand on the compiler for
+  every instance of a family. `compile_fail` covers the whole family at once, which is why 75 of them
+  outnumber any table of examples.
+- **each hole has a name.** "This does not build, and here is the sentence saying why" is a fact about
+  the language, not about a run. Survivorship reasoning cannot be checked; a refusal can.
+
+And the honest limit: you cannot blow holes in an *unbounded* sky. Each hole is exactly one negation,
+so the sky has to be described in families -- odd `N`, dimension not in `{1,2,4,8}`, a minus from the
+wrong place. Anything not yet describable as a family is still air.
+
