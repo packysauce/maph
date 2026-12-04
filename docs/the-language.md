@@ -39,6 +39,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "L(s, chi) is a product over primes" | `LSeries::RULES` | Dirichlet, cited |
 | "the characters sum to q at the identity" | `Orthogonal<1, 2>` — you state the total | the compiler |
 | "addition leaves the circle, multiplication stays" | `ChiValue::sum_directed` vs `multiply` | the compiler |
+| "every angle is covered by exactly two" | `DoubleCover<N, K>`, `fibre` | the compiler, cross-multiplied |
+| "the kernel is +1 and -1" | `cover::kernel()` — a fourth spelling of minus one | the compiler |
+| "the trivial zeros sit two apart" | `trivial_zeros_are_the_cover(k)` — the factor two *is* the cover | the compiler |
 | "this region has no zeros in it" | `ZeroFree<margin, height>` — state it, it gates | the compiler, until the margin outgrows the height |
 | "make me the widest margin at this height" | `margin_at(height)` — a generator, not a guess | the compiler |
 | "3 + 4cos + cos2 is a square" | `IsASquare`, `PositiveAt<cosine>` | the compiler, in coefficients |

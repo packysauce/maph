@@ -32,6 +32,7 @@ pub mod binary;
 pub mod character;
 pub mod claims;
 pub mod complex;
+pub mod cover;
 pub mod interval;
 pub mod leibniz;
 pub mod order;
