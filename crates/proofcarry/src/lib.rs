@@ -49,6 +49,7 @@ pub mod coins;
 pub mod complex;
 pub mod cover;
 pub mod error;
+pub mod family;
 pub mod foundation;
 pub mod fourier;
 pub mod gon;

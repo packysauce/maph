@@ -682,3 +682,19 @@ them added a feature.
     rows. The count moved from 8/21 to 10/21 with no new code at all, which is the tell that the
     measuring was wrong rather than the crate.
 
+46. **One behaviour per family, keyed on the marker's constants -- and three walls that decide the
+    shape.** A generic outer type reading a marker trait's **associated constants** is the whole
+    pattern, and this crate already had it once without naming it: `progression::Cited<C>` defines
+    `witness`, `arithmetic`, `says` and `source` once for every citation there is.
+
+    The walls are what stop it being more general than it is, and each is a compiler error rather
+    than an opinion. A **trait method cannot be const**, so behaviour that must run in a `const fn`
+    has to be a constant, not a method. **Two blanket impls for one outer type overlap**, and
+    coherence refuses them even when no type could be both -- so the cases must be disjoint markers,
+    not two traits that happen to be. And **a const generic cannot depend on a generic parameter**:
+    the marker may change a value, never a type. Writing `type X<T> = Array<T::N>` compiles; using it
+    where a length is needed does not.
+
+    What is left is exactly the useful part: constants on the marker, one generic `const fn`, and a
+    family that can be *counted* for completeness rather than assumed.
+

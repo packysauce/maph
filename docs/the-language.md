@@ -94,6 +94,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "mirror the statement, not the term" | `provenance::TheStatementIsTheArtefact` | the compiler |
 | "this rate reaches the target in log steps" | `rate::MultiplicativeRate<p, q>` | the compiler, in exact fractions |
 | "a compression stops at its floor" | `rate::CompressionFloor<start, floor>` | the compiler |
+| "one behaviour, every case in the family" | `family::Shown<CASE>` reading `CASE`'s constants | the compiler, once per family |
+| "the family covers every kind" | `family::Complete` | the compiler, by counting the kinds |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
