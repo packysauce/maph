@@ -1,0 +1,280 @@
+//! A run can be **outside the statement**, and that is neither true nor false.
+//!
+//! # The three outcomes
+//!
+//! ```text
+//!   Held           the claim held, inside its hypotheses
+//!   Broken         the claim failed, inside its hypotheses
+//!   OutOfDomain    the hypotheses did not hold, so the claim was not about this run
+//! ```
+//!
+//! A `bool` conflates the last two, and so does anything that renders first and judges afterwards. The
+//! distinction is the same one [`crate::linear::Solutions`] makes against `Option`: "no solution" and
+//! "infinitely many" are different answers that a single `None` cannot tell apart, and "false" and "not about
+//! this" are different verdicts that a single `false` cannot.
+//!
+//! # Why the renderer gets a vote of zero
+//!
+//! A node graph generated from a typed statement encodes relationships that **hold**. What a renderer does with
+//! the numbers afterwards is the renderer's business: driving a denominator to zero produces garbage, a crash,
+//! or a beautiful frame, and none of those is evidence about the statement. So the verdict is a function of the
+//! hypotheses and the claim alone, and [`TheRendererCannotChangeTheVerdict`] checks exactly that by giving the
+//! computation the render's value and never reading it.
+//!
+//! ```
+//! use proofcarry::domain::{Verdict, verdict};
+//!
+//! // a false claim inside the hypotheses is a counterexample
+//! assert!(matches!(verdict(4, false), Verdict::Broken));
+//! // the same claim at a zero denominator is not about this run at all
+//! assert!(matches!(verdict(0, false), Verdict::OutOfDomain));
+//! ```
+
+/// What a run of a claim produced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// The claim held, and the hypotheses did.
+    Held,
+    /// The claim failed, and the hypotheses held -- so this is a counterexample.
+    Broken,
+    /// The hypotheses did not hold, so the claim was never about this run.
+    OutOfDomain,
+}
+
+impl Verdict {
+    /// A stable number for each verdict, because `==` is not const.
+    ///
+    /// ```
+    /// use proofcarry::domain::Verdict;
+    ///
+    /// assert_ne!(Verdict::Broken.rank(), Verdict::OutOfDomain.rank());
+    /// ```
+    pub const fn rank(self) -> u8 {
+        match self {
+            Verdict::Held => 0,
+            Verdict::Broken => 1,
+            Verdict::OutOfDomain => 2,
+        }
+    }
+
+    /// Whether this verdict is a counterexample to the claim.
+    ///
+    /// ```
+    /// use proofcarry::domain::Verdict;
+    ///
+    /// assert!(Verdict::Broken.is_a_counterexample());
+    /// // and leaving the domain is not one
+    /// assert!(!Verdict::OutOfDomain.is_a_counterexample());
+    /// ```
+    pub const fn is_a_counterexample(self) -> bool {
+        matches!(self, Verdict::Broken)
+    }
+
+    /// Every verdict there is.
+    pub const ALL: [Verdict; 3] = [Verdict::Held, Verdict::Broken, Verdict::OutOfDomain];
+}
+
+/// The verdict for a run: the hypotheses decide whether the claim was even at issue.
+///
+/// `inside` is the hypotheses -- for a quotient, `denominator != 0`.
+///
+/// ```
+/// use proofcarry::domain::{Verdict, verdict};
+///
+/// assert!(matches!(verdict(2, true), Verdict::Held));
+/// assert!(matches!(verdict(2, false), Verdict::Broken));
+/// assert!(matches!(verdict(0, true), Verdict::OutOfDomain));
+/// ```
+pub const fn verdict(denominator: i64, claim_holds: bool) -> Verdict {
+    let inside = denominator != 0;
+    if !inside {
+        return Verdict::OutOfDomain;
+    }
+    if claim_holds {
+        Verdict::Held
+    } else {
+        Verdict::Broken
+    }
+}
+
+/// The same verdict, with the renderer's output offered and **ignored**.
+///
+/// The argument is there so the claim below has something to vary: if the verdict ever depended on the render,
+/// two different renders at the same site would disagree.
+pub const fn verdict_with_render(denominator: i64, claim_holds: bool, rendered: i64) -> Verdict {
+    let _ = rendered;
+    verdict(denominator, claim_holds)
+}
+
+/// A quotient and its hypothesis, kept together so the hypothesis cannot be dropped.
+#[derive(Clone, Copy, Debug)]
+pub struct Quotient {
+    /// The top.
+    pub numerator: i64,
+    /// The bottom, which is what the hypothesis is about.
+    pub denominator: i64,
+}
+
+impl Quotient {
+    /// The value, or `None` when the hypothesis fails.
+    ///
+    /// ```
+    /// use proofcarry::domain::Quotient;
+    ///
+    /// assert_eq!(Quotient { numerator: 6, denominator: 3 }.value(), Some(2));
+    /// assert_eq!(Quotient { numerator: 6, denominator: 0 }.value(), None);
+    /// ```
+    pub const fn value(self) -> Option<i64> {
+        if self.denominator == 0 {
+            None
+        } else {
+            Some(self.numerator / self.denominator)
+        }
+    }
+
+    /// Whether the hypotheses hold.
+    ///
+    /// ```
+    /// use proofcarry::domain::Quotient;
+    ///
+    /// assert!(Quotient { numerator: 1, denominator: 2 }.inside());
+    /// assert!(!Quotient { numerator: 1, denominator: 0 }.inside());
+    /// ```
+    pub const fn inside(self) -> bool {
+        self.denominator != 0
+    }
+}
+
+/// Driving a denominator to zero leaves the statement; it does not contradict it.
+///
+/// ```
+/// use proofcarry::domain::ADivisionByZeroIsNotACounterexample;
+///
+/// let _ = ADivisionByZeroIsNotACounterexample::witness();
+/// ```
+pub struct ADivisionByZeroIsNotACounterexample;
+
+impl ADivisionByZeroIsNotACounterexample {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // at zero the hypotheses fail, whatever the claim says
+        assert!(
+            matches!(verdict(0, true), Verdict::OutOfDomain),
+            "a held claim at a zero denominator was judged inside the domain"
+        );
+        assert!(
+            matches!(verdict(0, false), Verdict::OutOfDomain),
+            "a failing claim at a zero denominator was called a counterexample"
+        );
+        assert!(
+            !matches!(verdict(0, false), Verdict::Broken),
+            "leaving the domain was reported as a counterexample"
+        );
+        // and the value is refused rather than approximated
+        let broken = Quotient {
+            numerator: 6,
+            denominator: 0,
+        };
+        assert!(!broken.inside(), "a zero denominator was inside the domain");
+        assert!(
+            broken.value().is_none(),
+            "a zero denominator produced a value"
+        );
+        // while a genuine failure inside the domain is a counterexample
+        assert!(
+            matches!(verdict(4, false), Verdict::Broken),
+            "a failure inside the domain was not a counterexample"
+        );
+        assert!(
+            matches!(verdict(4, true), Verdict::Held),
+            "a success inside the domain was not held"
+        );
+        // and the three outcomes are distinct, so nothing above was aliased
+        let mut left = 0usize;
+        while left < Verdict::ALL.len() {
+            let mut right = left + 1;
+            while right < Verdict::ALL.len() {
+                assert!(
+                    Verdict::ALL[left].rank() != Verdict::ALL[right].rank(),
+                    "two verdicts had the same rank"
+                );
+                right += 1;
+            }
+            left += 1;
+        }
+        Self
+    }
+}
+
+/// Whatever the renderer does with the number, the verdict is the same.
+///
+/// ```
+/// use proofcarry::domain::TheRendererCannotChangeTheVerdict;
+///
+/// let _ = TheRendererCannotChangeTheVerdict::witness();
+/// ```
+pub struct TheRendererCannotChangeTheVerdict;
+
+impl TheRendererCannotChangeTheVerdict {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let denominators = [0i64, 1, -1, 2, 7, i64::MAX, i64::MIN];
+        let renders = [0i64, 1, -1, i64::MAX, i64::MIN];
+        let mut index = 0usize;
+        let mut varied = 0usize;
+        while index < denominators.len() {
+            let denominator = denominators[index];
+            let mut claim = 0usize;
+            while claim < 2 {
+                let holds = claim == 1;
+                let reference = verdict_with_render(denominator, holds, renders[0]);
+                let mut render = 1usize;
+                while render < renders.len() {
+                    let other = verdict_with_render(denominator, holds, renders[render]);
+                    assert!(
+                        reference.rank() == other.rank(),
+                        "two renders at the same site gave different verdicts"
+                    );
+                    if renders[render] != renders[0] {
+                        varied += 1;
+                    }
+                    render += 1;
+                }
+                claim += 1;
+            }
+            index += 1;
+        }
+        assert!(
+            varied > 0,
+            "the renders never differed, so nothing was varied"
+        );
+        // and the verdict still tracks the hypothesis, so ignoring the render did not ignore everything
+        assert!(
+            matches!(verdict_with_render(0, true, 42), Verdict::OutOfDomain),
+            "ignoring the render also ignored the hypothesis"
+        );
+        assert!(
+            matches!(verdict_with_render(3, false, 42), Verdict::Broken),
+            "ignoring the render also ignored the claim"
+        );
+        Self
+    }
+}
+
+impl Copy for ADivisionByZeroIsNotACounterexample {}
+impl Clone for ADivisionByZeroIsNotACounterexample {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for ADivisionByZeroIsNotACounterexample {}
+impl crate::claims::Claim for ADivisionByZeroIsNotACounterexample {}
+
+impl Copy for TheRendererCannotChangeTheVerdict {}
+impl Clone for TheRendererCannotChangeTheVerdict {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheRendererCannotChangeTheVerdict {}
+impl crate::claims::Claim for TheRendererCannotChangeTheVerdict {}

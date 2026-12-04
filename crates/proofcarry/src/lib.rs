@@ -79,6 +79,7 @@ pub mod contour;
 pub mod converge;
 pub mod cover;
 pub mod divisors;
+pub mod domain;
 pub mod error;
 pub mod euler;
 pub mod explicit;

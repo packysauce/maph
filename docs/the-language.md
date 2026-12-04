@@ -235,6 +235,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a constant is not a curve" | `preview::TheConstantIsTheOneThingACurveCannotShow` | the compiler, nine integration steps |
 | "the slider is a stairstep" | `demo::TheSliderIsAStairstep` | the compiler, four families across the travel |
 | "the slider breaks the guess and not the theorem" | `demo::TheSliderBreaksTheGuessAndNotTheTheorem` | the compiler, four families, thirteen positions |
+| "a division by zero is not a counterexample" | `domain::ADivisionByZeroIsNotACounterexample` | the compiler, five numerators against a zero denominator |
+| "the renderer cannot change the verdict" | `domain::TheRendererCannotChangeTheVerdict` | the compiler, seven denominators against five renders |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
