@@ -16,35 +16,27 @@
 //! and serde is left to do what it is good at, which is carrying the finished graph to another
 //! program. The derive on [`Graph`] is that line.
 //!
-//! # A schema is already a node graph
+//! # The graph and the schema are the same shape, and only one is worth keeping
 //!
-//! The reason this module does not reach for a `Serializer` and does reach for a schema is that a
-//! JSON Schema **is** one:
+//! This module used to carry a second half: a JSON Schema was also a node graph, so every type was mined
+//! out of `#[schemars(extend("x-node" = "..."))]` behind a `schema` feature, and `carry nodes` printed that
+//! plus `carry` walked the definitions. It read well and it measured well. It was also **two registries for
+//! one question** -- `Refs` answers *"what is a real number made of"* by reading a Rust field type, and the
+//! schema answered the same thing by elaborating a type, from a crate that could not make a claim false.
 //!
 //! ```text
-//!   $defs                       the node table             nodes
-//!   $ref                        a link by **identity**     edges
-//!   properties                  the input sockets, named   ports in
-//!   propertyOrder               socket order               port order
-//!   type and format             the wire type              Blender's socket colour
-//!   additionalProperties=false  exactly these inputs       the arity check
-//!   x-node, x-colour, extend()  the node kind and its UI   the extension
+//!   $defs          the node table     the type graph     nodes
+//!   $ref           a link by identity the type graph     edges
+//!   properties     the input sockets  a struct's fields  ports in
 //! ```
 //!
-//! `$ref` is the whole reason. A schema names a definition **once** and points at it from everywhere,
-//! which is exactly the identity a `Serializer` cannot express -- so every type can carry its own node
-//! in its own schema, with `#[schemars(extend("x-node" = "..."))]` on the derive doing the bookkeeping.
-//! That crate is the producer of the tables this module consumes. It sits behind the `schema` feature
-//! rather than in the default build, and the reason is a distinction worth keeping: **a rendering
-//! dependency is downstream of every claim**, so it cannot make one false -- only the proof path can.
-//! What it buys is that the schema is **derived from the types**, so it cannot drift from them, which
-//! is the same argument [`crate::claims::bare_name_of`] makes for reading the compiler's spelling
-//! instead of typing a string. A hand-written node table would be exactly the kind of table this crate
-//! refuses to keep.
+//! The correspondence is real, and it is exactly why the second copy was not needed: the shape is
+//! interesting once. [`Refs`] reads the fields the compiler already has, so a table can no more drift from
+//! the types than `$ref` could. Deleting the schema took `schemars` and a whole feature flag with it, and
+//! `carry nodes` now prints one graph instead of two that agreed.
 //!
 //! Because a feature that nothing builds is a check that cannot fail, the `suite` gate runs
-//! `cargo test --workspace --all-features` -- so the derivation above is checked on every verify and
-//! cannot rot behind a flag nobody turns on.
+//! `cargo test --workspace --all-features` -- so what is left here is checked on every verify.
 //!
 //! # A recursive `$ref` is a loop, and that is the good part
 //!
@@ -85,25 +77,15 @@
 //! ```
 
 use proofcarry_macros::{Refs, math};
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::graph::loops;
 
 /// Where an input's value comes from.
 #[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
-#[cfg_attr(feature = "registry", node(refs()))]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(
-    feature = "schema",
-    schemars(extend("x-socket" = "shader_node_link", "x-graph" = "blender"))
-)]
 pub enum Source {
     /// The output socket of another node, which must be **earlier** in evaluation order.
-    #[cfg_attr(feature = "schema", schemars(extend("x-wire" = "link")))]
     Back {
         /// Which node.
         node: u32,
@@ -111,16 +93,11 @@ pub enum Source {
         port: u8,
     },
     /// A constant, carried with the picture because it has no node to come from.
-    #[cfg_attr(feature = "schema", schemars(extend("x-wire" = "constant")))]
     Fixed(i64),
 }
 
 /// One input socket: a name, and where its value comes from.
 #[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
-#[cfg_attr(feature = "registry", node(refs(Source)))]
-#[cfg_attr(feature = "schema", schemars(extend("x-node" = "input_socket")))]
 pub struct Input {
     /// The socket's name, as the target program expects it.
     pub name: String,
@@ -130,10 +107,6 @@ pub struct Input {
 
 /// One node: a kind, and its input sockets in order.
 #[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
-#[cfg_attr(feature = "registry", node(refs(Input)))]
-#[cfg_attr(feature = "schema", schemars(extend("x-node" = "shader_node")))]
 pub struct Node {
     /// The kind, which the target program interprets.
     pub kind: String,
@@ -143,10 +116,6 @@ pub struct Node {
 
 /// A graph that can only point backwards, which is what makes it acyclic by construction.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
-#[cfg_attr(feature = "registry", node(refs(Node)))]
-#[cfg_attr(feature = "schema", schemars(extend("x-node" = "shader_graph")))]
 pub struct Graph {
     nodes: Vec<Node>,
 }
@@ -520,64 +489,6 @@ impl<const NODES: usize, const EDGES: usize> crate::claims::sealed::Sealed
 impl<const NODES: usize, const EDGES: usize> crate::claims::Claim
     for ThePictureIsTheSpanningTree<NODES, EDGES>
 {
-}
-
-/// The schema is derived from the types, so it cannot drift from them: check that it says so.
-///
-/// This runs only with the `schema` feature, and it is the reason the feature exists -- the derive
-/// reads the same types the rest of the crate uses, so a renamed variant or an added field shows up in
-/// the schema without anyone maintaining a table. The check below is small on purpose: it asserts the
-/// *node table* and the *link kinds* are present, not the whole document.
-#[cfg(all(test, feature = "schema"))]
-mod the_schema_is_the_graph {
-    use super::{Graph, Source};
-    use schemars::schema_for;
-
-    #[test]
-    fn the_definitions_are_the_nodes_and_the_variants_are_the_links() {
-        let schema = schema_for!(Graph);
-        let document = serde_json::to_value(&schema).expect("the schema is valid JSON");
-
-        // the shape of it: the *root* is the graph, and the `$defs` are the nodes
-        assert_eq!(
-            document.get("title").and_then(|value| value.as_str()),
-            Some("Graph"),
-            "the root was not the graph"
-        );
-        let defs = document
-            .get("$defs")
-            .or_else(|| document.get("definitions"))
-            .expect("a schema has a definitions table");
-        for name in ["Node", "Input", "Source"] {
-            assert!(
-                defs.get(name).is_some(),
-                "the schema lost the definition for {name}"
-            );
-        }
-        // and the root reaches its nodes by `$ref`, which is the identity a `Serializer` cannot say
-        assert!(
-            document.to_string().contains("#/$defs/Node"),
-            "the graph did not link its nodes by reference"
-        );
-
-        // the link kinds: both variants of `Source` are present, renamed by serde
-        let source = serde_json::to_value(schema_for!(Source)).expect("the schema is valid JSON");
-        let text = source.to_string();
-        assert!(text.contains("back"), "the schema lost the `back` link");
-        assert!(text.contains("fixed"), "the schema lost the `fixed` link");
-
-        // and the node metadata survived the derive
-        assert_eq!(
-            source.get("x-socket").and_then(|value| value.as_str()),
-            Some("shader_node_link"),
-            "the x-socket extension did not reach the schema"
-        );
-        assert_eq!(
-            document.get("x-node").and_then(|value| value.as_str()),
-            Some("shader_graph"),
-            "the x-node extension did not reach the schema"
-        );
-    }
 }
 
 /// The index a per-element node actually reaches into a list with, after Blender's wrapping.

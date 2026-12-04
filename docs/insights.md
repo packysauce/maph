@@ -1923,3 +1923,22 @@ that happens to follow one.
      the status page: the machinery knew the numbers and the person did the arithmetic. `carry flow <goal>` prints
      every tube by name with its load, and finding the bug was then one command. A `const fn` panic can only take a
      `&'static str`, which is exactly why the diagnostic belongs in a verb rather than in the assertion.
+
+129. **I counted users in `src/` and then deleted a macro that had one in `examples/`.** `#[fuzzable]` had zero uses in
+     the library and exactly one use in `examples/bertrand_bounded/tests/attribute.rs`, so the sweep that retired it
+     broke the workspace suite. The count was not wrong about `src/`; it was wrong about where users live. **A usage
+     count is only as good as the directory you took it from**, and "zero in `src/`" is not "zero".
+
+130. **A `#[cfg(feature = "…")]` in macro output is evaluated in the *user's* crate.** `#[fuzzable]` emitted its
+     `Mirror` and `Mutation` impls behind `#[cfg(feature = "fuzz")]`, which works inside `proofcarry` exactly once and
+     is false everywhere else — the example crate has no `fuzz` feature, so it got the struct and none of the traits
+     that make it useful. The mirror of a mistake about macro hygiene: **a macro writes code into someone else's
+     crate, so every path and every cfg it writes is about that crate, not this one.** Same reason the claim impls had
+     to say `::proofcarry::claims::…` rather than `crate::claims::…`.
+
+131. **A function is not a proposition.** Migrating the example forced the right boundary into view. `#[math]` on a
+     `struct` emits the four impls a claim needs plus a `ClaimSpec`, because a claim is a type. `#[math]` on a `fn`
+     now emits the holder, `VARIANTS`, `Mirror`, `Mutation` and a `FuzzSpec` — and **deliberately no `Claim` impls and
+     no `ClaimSpec`**, because a callable twin is the shape a claim is *fuzzed through*, not the claim. Before this,
+     a `fn` claimed to be a claim and the count included it; now `carry claims` counts propositions and the fuzzer
+     counts mirrors, and the report says "mirrors under the fuzzer" instead of "claims with a mirror".

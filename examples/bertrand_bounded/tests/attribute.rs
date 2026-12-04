@@ -1,14 +1,14 @@
 //! The same mirror, written as an attribute instead of a bespoke form.
 //!
-//! `#[fuzzable]` takes an ordinary function and leaves it an ordinary function;
-//! the siblings stay ordinary functions too, named once in `#[fault]`.
+//! `#[math]` on a function leaves it an ordinary function; the siblings stay ordinary functions too, named once in
+//! `fault(...)`. This was `#[fuzzable]`, which existed for exactly this job and had exactly this one user -- so the
+//! capability moved into the attribute the rest of the crate already uses and the separate macro is gone.
 
 use proofcarry::binary::is_prime;
-use proofcarry_macros::fuzzable;
+use proofcarry_macros::math;
 use proofcarry_tactic::{Case, Mutation, Seed, fuzz};
 
-#[fuzzable]
-#[fault("narrows the window to n+2", narrow_window)]
+#[math(fault("narrows the window to n+2", narrow_window))]
 fn has_prime_between(n: usize) -> bool {
     n >= 2 && {
         let mut p = n + 1;
@@ -54,7 +54,7 @@ fn the_attribute_form_says_the_same_thing() {
     assert!(has_prime_between(10));
     assert!(!narrow_window(5), "the fault is a real function too");
 
-    let verdict = fuzz(&HAS_PRIME_BETWEEN::SOUND, &shaped());
+    let verdict = fuzz(&HasPrimeBetween::SOUND, &shaped());
     let run = proofcarry::fuzz::ClaimRun {
         claim: "has_prime_between (attribute)".into(),
         checked: verdict.checked,
@@ -73,10 +73,7 @@ fn the_attribute_form_says_the_same_thing() {
     assert!(verdict.held());
     assert_eq!(verdict.killed(), (1, 1), "the fault dies at n = 3");
     assert!(verdict.survivors.is_empty());
-    assert_eq!(HAS_PRIME_BETWEEN::VARIANTS[0].0, "sound");
-    assert_eq!(
-        HAS_PRIME_BETWEEN::VARIANTS[1].0,
-        "narrows the window to n+2"
-    );
-    assert_eq!(HAS_PRIME_BETWEEN::SOUND.siblings().len(), 1);
+    assert_eq!(HasPrimeBetween::VARIANTS[0].0, "sound");
+    assert_eq!(HasPrimeBetween::VARIANTS[1].0, "narrows the window to n+2");
+    assert_eq!(HasPrimeBetween::SOUND.siblings().len(), 1);
 }

@@ -25,7 +25,7 @@
 //! |---|---|---|
 //! | **`#[math]`** | a `struct` or `enum` claim | the four impls a claim needs, and a registry entry |
 //! | `impl Claim` by hand | a type | the claim itself — the compiler checks it |
-//! | `proofcarry_macros::fuzzable` | a predicate `fn` plus `#[fault]`s | `VARIANTS`, `Mirror`, `Mutation`: the shape a claim needs to be *fuzzed* |
+//! | **`#[math]` on a `fn`** | a predicate `fn` plus `fault(..)`s | `VARIANTS`, `Mirror`, `Mutation`: the callable twin a claim is *fuzzed* through |
 //! | `proofcarry_tactic::claim!` | a body returning `Answer` | a tactic-style claim: proved, refuted, or pending |
 //! | `leaf_recorded!` / `leaf!` | a recorded formula, or a statement literal | a [`lean::Lean`] leaf: the kernel's view of a step |
 //!

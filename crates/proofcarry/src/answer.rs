@@ -183,7 +183,10 @@ pub const fn shadow<L: Lift>(answer: &Answer<L, i64>) -> i64 {
 ///
 /// let _ = TheLiftDoublesAndThenStops::witness();
 /// ```
-#[math]
+#[math(lean(
+    prop = "(2 : Nat) = 2 * 1 ∧ (4 : Nat) = 2 * 2 ∧ (8 : Nat) = 2 * 4 ∧ (8 : Nat) = 8",
+    by = "decide"
+))]
 pub struct TheLiftDoublesAndThenStops;
 
 impl TheLiftDoublesAndThenStops {

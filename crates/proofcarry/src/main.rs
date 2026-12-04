@@ -126,139 +126,48 @@ fn node_suite() -> Result<(), String> {
 /// because a picture can only draw an acyclic one.
 #[cfg(feature = "registry")]
 fn nodes() -> Result<(), String> {
-    use proofcarry::graph::loops;
-    use proofcarry::nodegraph::{has_a_numbering, is_recursive};
-    use proofcarry::registry::{definition_names, direct_references, nodes};
-
-    let mut specs: Vec<&proofcarry::registry::NodeSpec> = nodes().collect();
-    if specs.is_empty() {
-        return Err(
-            "no node registered: the `registry` feature is on, but nothing submitted".into(),
-        );
-    }
-    // the linker's order is not a promise, so present it in a stable one
-    specs.sort_by_key(|spec| spec.name);
-
-    // --- the type graph: what a data type is made of, read off its fields -------------------------
     let mut types: Vec<&proofcarry::registry::TypeSpec> = proofcarry::registry::types().collect();
-    if !types.is_empty() {
-        types.sort_by_key(|spec| spec.name);
-        let registered: Vec<&str> = types.iter().map(|spec| spec.name).collect();
-        println!();
-        println!("{:<16} {:<44} kinds", "type", "fields mention");
-        println!();
-        let mut atoms = 0usize;
-        let mut built = 0usize;
-        for spec in &types {
-            let mut mentions = spec.refs.to_vec();
-            mentions.sort_unstable();
-            let internal = mentions
-                .iter()
-                .filter(|name| registered.contains(name))
-                .count();
-            let kind = if internal == 0 { "atom" } else { "built" };
-            if internal == 0 {
-                atoms += 1;
-            } else {
-                built += 1;
-            }
-            println!(
-                "{:<16} {:<44} {kind}",
-                spec.name,
-                if mentions.is_empty() {
-                    "-".to_string()
-                } else {
-                    mentions.join(", ")
-                }
-            );
-        }
-        println!();
-        println!(
-            "type graph: {} type(s) — {built} built from another registered type, {atoms} atom(s)",
-            types.len()
+    if types.is_empty() {
+        return Err(
+            "no type registered: the `registry` feature is on, but nothing submitted".into(),
         );
-        println!(
-            "  an atom's fields are all primitives: that is where the bottom of the crate is."
-        );
-        println!();
     }
+    types.sort_by_key(|spec| spec.name);
+    let registered: Vec<&str> = types.iter().map(|spec| spec.name).collect();
 
-    println!("{:<14} {:<28} derived", "node", "declared refs");
-    let mut edges = 0usize;
-    let mut problems: Vec<String> = Vec::new();
-    for spec in &specs {
-        let document = (spec.schema)();
-        let derived = direct_references(&document);
-        let closure = definition_names(&document).len();
-        let mut declared: Vec<String> = spec.refs.iter().map(|name| name.to_string()).collect();
-        declared.sort();
-        let mut found = derived.clone();
-        found.sort();
-        let agrees = declared == found;
-        edges += declared.len();
+    println!("{:<16} {:<44} kinds", "type", "fields mention");
+    println!();
+    let mut atoms = 0usize;
+    let mut built = 0usize;
+    for spec in &types {
+        let mut mentions = spec.refs.to_vec();
+        mentions.sort_unstable();
+        let internal = mentions
+            .iter()
+            .filter(|name| registered.contains(name))
+            .count();
+        let kind = if internal == 0 { "atom" } else { "built" };
+        if internal == 0 {
+            atoms += 1
+        } else {
+            built += 1
+        }
         println!(
-            "{:<14} {:<28} {}",
+            "{:<16} {:<44} {kind}",
             spec.name,
-            if declared.is_empty() {
+            if mentions.is_empty() {
                 "-".to_string()
             } else {
-                declared.join(", ")
-            },
-            if agrees {
-                format!("ok, {closure} in its closure")
-            } else {
-                format!("says [{}]", found.join(", "))
+                mentions.join(", ")
             }
         );
-        if !agrees {
-            problems.push(format!(
-                "{}: declared [{}] but the schema has [{}]",
-                spec.name,
-                declared.join(", "),
-                found.join(", ")
-            ));
-        }
     }
-
-    // the graph, from the declared refs: names are nodes, refs are edges
-    let mut index: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
-    for (position, spec) in specs.iter().enumerate() {
-        index.insert(spec.name, position);
-    }
-    let mut table: Vec<(usize, usize)> = Vec::new();
-    for spec in &specs {
-        let from = index[spec.name];
-        for target in spec.refs {
-            match index.get(target) {
-                Some(to) => table.push((from, *to)),
-                None => problems.push(format!(
-                    "{} refs {target}, which is not registered",
-                    spec.name
-                )),
-            }
-        }
-    }
-    let count = specs.len();
-    let loop_count = if edges + 1 >= count {
-        loops(count, edges)
-    } else {
-        0
-    };
     println!();
-    println!("{count} node(s), {edges} ref(s): {loop_count} loop(s)");
-    if is_recursive(&table, count) || !has_a_numbering(&table, count) {
-        problems.push(format!(
-            "the reference graph has a cycle, so no picture of it exists -- {loop_count} loop(s)"
-        ));
-    }
-    if problems.is_empty() {
-        println!("every declared ref is in its schema, and the graph is drawable");
-        return Ok(());
-    }
-    for problem in &problems {
-        println!("  {problem}");
-    }
-    Err(format!("{} problem(s) in the node suite", problems.len()))
+    println!(
+        "type graph: {} type(s) — {built} composed, {atoms} atom(s)",
+        types.len()
+    );
+    Ok(())
 }
 
 /// The fuzz phase: run every mirror, and compare with the committed report.
@@ -382,6 +291,8 @@ fn verify() -> Result<(), String> {
                 "proofcarry",
                 "--bin",
                 "carry",
+                "--features",
+                "registry",
                 "--",
                 "lean",
             ],
@@ -458,6 +369,21 @@ fn verify() -> Result<(), String> {
 /// accepts them. No Lean source is checked in — the generated file is a build artifact —
 /// and nothing in the repository reads Lean.
 ///
+/// The claims that carry a Lean statement, from the registry — or nothing when the feature is off.
+fn annotated_theorems() -> Vec<(String, String, String)> {
+    #[cfg(feature = "registry")]
+    {
+        proofcarry::registry::lean_claims()
+            .into_iter()
+            .map(|(name, prop, by)| (name.to_string(), prop.to_string(), by.to_string()))
+            .collect()
+    }
+    #[cfg(not(feature = "registry"))]
+    {
+        Vec::new()
+    }
+}
+
 /// A claim the renderer cannot write is refused by name instead of printed as `sorry`.
 fn lean() -> Result<(), String> {
     // The argument itself, into the kernel: theorems for the checked steps, axioms for
@@ -484,6 +410,17 @@ fn lean() -> Result<(), String> {
         text.push_str(line);
     }
     text.push('\n');
+
+    // And the claims that carry a statement of their own. This is the coverage mechanism: a claim reaches Lean by
+    // being annotated, not by being added to a list here, and the count below is a registry fact.
+    let annotated = annotated_theorems();
+    if !annotated.is_empty() {
+        text.push('\n');
+        text.push_str("-- claims that carry their own statement, from the registry\n");
+        for (name, prop, by) in &annotated {
+            text.push_str(&format!("theorem {name} : {prop} := by {by}\n"));
+        }
+    }
 
     let path = format!("{LEAN_DIR}/sources/Generated.lean");
     std::fs::write(&path, text).map_err(|e| format!("writing {path}: {e}"))?;
@@ -1551,7 +1488,7 @@ struct Table {
 /// The whole page, from live data.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 pub fn render_report(rows: &[Row]) -> String {
-    use proofcarry::physics::{DECLARED, MARKERS, REFUSED, collisions, holes};
+    use proofcarry::physics::{DECLARED, REFUSED, collisions, holes};
     use proofcarry::registry::{claim_count, fuzzable, types};
 
     let holes = holes();
@@ -1571,7 +1508,7 @@ pub fn render_report(rows: &[Row]) -> String {
         },
         Figure {
             value: fuzzable().to_string(),
-            label: "claims with a mirror",
+            label: "mirrors under the fuzzer",
         },
         Figure {
             value: DECLARED.len().to_string(),

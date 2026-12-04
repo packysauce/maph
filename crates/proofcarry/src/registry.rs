@@ -1,68 +1,34 @@
-//! Every node in the suite registers itself at link time, so there is no list to keep.
+//! Every claim, tool and type registers itself at link time, so there is no list to keep.
 //!
 //! # Why a link-time registry
 //!
-//! [`crate::nodegraph`] describes one picture. A *suite* of them needs a list, and a hand-maintained
-//! list is the one thing this crate keeps deleting: it drifts the moment a type is added and nobody
-//! remembers the file. [`inventory`] solves that properly -- each `#[derive(Node)]` contributes a
-//! static, the linker collects them, and nothing has to be edited when a node appears.
+//! A hand-maintained list is the one thing this crate keeps deleting: it drifts the moment something is added and
+//! nobody remembers the file. [`inventory`] solves that properly -- each `#[math]` or `#[derive(Refs)]` contributes a
+//! static, the linker collects them, and nothing has to be edited when a claim, a tool or a type appears.
 //!
 //! ```text
-//!   #[derive(Node)]            the derive emits an inventory::submit!
-//!   #[node(refs(Input, Node))] and names what it refers to
-//!   inventory::iter::<NodeSpec> the CLI walks everything that was linked
+//!   #[math]              a claim, or a tool: the four impls and a ClaimSpec, or a ToolSpec
+//!   #[math(fault(..))]   plus a FuzzSpec, because a claim written as a function has a callable mirror
+//!   #[derive(Refs)]      a data type: a TypeSpec whose refs are read off its own fields
 //! ```
 //!
-//! # What that does *not* buy, said plainly
+//! # Three populations, deliberately separate
 //!
-//! The registry is complete **for the program that was linked**. A node behind a switched-off feature
-//! is absent, and nothing reports the absence -- the same asymmetry as
-//! [`crate::toolbox::PresenceIsFreeAndAbsenceCostsATest`], one level up: presence is a `submit!` and
-//! absence is silence.
+//! A **claim** is a proposition with a witness; a **tool** is a technique on the map; a **type** is what something is
+//! made of. They overlap but they are not the same set, and conflating them is how `carry style` came to count things
+//! that were not claims. The counts are printed rather than assumed, because presence is a `submit!` and absence is
+//! silence.
 //!
-//! # So the refs are checked, not trusted
+//! # What the registry does not buy, said plainly
 //!
-//! `#[node(refs(...))]` is the one *declared* thing here, and it could lie. It does not get the chance:
-//! every spec carries a function that produces the **derived** schema, and the CLI compares the
-//! declared refs against the `$ref`s actually in it. A ref that is declared and absent, or present and
-//! undeclared, is reported. So the table is typed once and machine-checked afterwards, which is the only
-//! arrangement this crate accepts.
-//!
-//! The check has to strip the `$defs` table to do it, and that turned out to be the whole trick: the
-//! derive puts the **transitive closure** into `$defs`, so the first run of this verb reported `Graph`
-//! as referring to `Source` three steps down. The direct edges are the `$ref`s outside the definitions
-//! table -- [`direct_references`] reads those, and [`definition_names`] reads the closure, which is
-//! worth reporting separately because it is the closure a picture would have to unroll.
-//!
-//! ```
-//! use proofcarry::registry::SchemaJson;
-//! use proofcarry::nodegraph::Source;
-//! use schemars::JsonSchema;
-//!
-//! // the trait is the bridge: any type with a schema can publish one as plain JSON
-//! let document = <Source as SchemaJson>::schema_json();
-//! assert!(document.to_string().contains("back"));
-//! ```
+//! It is complete **for the program that was linked**. A claim behind a switched-off feature is absent, and nothing
+//! reports the absence.
 
 pub use inventory;
 
-use schemars::JsonSchema;
-
-/// One node, as the linker holds it.
-pub struct NodeSpec {
-    /// The Rust type's own name.
-    pub name: &'static str,
-    /// What the derive was *told* this node refers to. Checked against the schema, not trusted.
-    pub refs: &'static [&'static str],
-    /// The derived schema, as plain JSON.
-    pub schema: fn() -> serde_json::Value,
-}
-
-inventory::collect!(NodeSpec);
-
 /// One claim, as the linker holds it.
 ///
-/// The same idea as [`NodeSpec`], one layer down. A claim used to be found by grepping the source for its
+/// The same idea as the type registry, one layer down. A claim used to be found by grepping the source for its
 /// `impl Claim` line, which works only on code a human wrote -- and `#[math]` expands that impl, so the scan sees
 /// the attribute and never the impl. So the claim **says so** instead, and the CLI walks whatever was linked.
 ///
@@ -76,6 +42,11 @@ pub struct ClaimSpec {
     pub says: Option<&'static str>,
     /// Which module declares it, from `module_path!`.
     pub module: &'static str,
+    /// The claim's Lean statement and the tactic that closes it, when one was written at the claim.
+    ///
+    /// At the claim rather than in an export file, because a hand-kept list is what kept coverage at four: the
+    /// statement has to live beside the check it is about, or nobody updates it.
+    pub lean: Option<(&'static str, &'static str)>,
 }
 
 inventory::collect!(ClaimSpec);
@@ -119,9 +90,8 @@ pub fn tools() -> Vec<&'static ToolSpec> {
 /// actually live in this crate.
 ///
 /// The refs are **derived**, not declared: `#[derive(Refs)]` reads the field types, so the graph cannot claim an edge
-/// a field does not have. That is deliberately the opposite of `NodeSpec`, where the refs are declared and then
-/// checked against a schema -- both arrangements are fine, and the derived one is possible here because a Rust field
-/// type is already the answer.
+/// a field does not have. The retired `NodeSpec` did it the other way -- refs declared, then checked against a schema --
+/// and both arrangements work, but the derived one is possible here because a Rust field type is already the answer.
 #[cfg(feature = "registry")]
 pub struct TypeSpec {
     /// The Rust type's own name.
@@ -185,86 +155,20 @@ pub fn fuzzable() -> usize {
     inventory::iter::<FuzzSpec>().count()
 }
 
-/// A type that can hand over its own schema as JSON.
-///
-/// Blanket-implemented for every `JsonSchema`, which is why a node only has to derive the schema and
-/// never writes a conversion.
-pub trait SchemaJson {
-    /// The schema, as plain JSON.
-    fn schema_json() -> serde_json::Value;
-}
-
-impl<T: JsonSchema> SchemaJson for T {
-    fn schema_json() -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(T)).expect("a derived schema is valid JSON")
-    }
-}
-
-/// Every registered node, in whatever order the linker chose.
-pub fn nodes() -> impl Iterator<Item = &'static NodeSpec> {
-    inventory::iter::<NodeSpec>.into_iter()
-}
-
-/// The `$defs` names a schema **directly** refers to, deduplicated, in the order first seen.
-///
-/// The `$defs` block is stripped first, and this is not a detail. `schemars` puts the **transitive
-/// closure** into `$defs`, so scanning the whole document would report `Graph` as referring to
-/// `Source` when it only refers to `Node` and reaches `Source` three steps down. The direct edges
-/// live in `properties`, `items` and their `$ref`s -- everything outside the definitions table.
-pub fn direct_references(schema: &serde_json::Value) -> Vec<String> {
-    let mut outer = schema.clone();
-    if let Some(object) = outer.as_object_mut() {
-        object.remove("$defs");
-        object.remove("definitions");
-    }
-    names_after(&outer.to_string(), "#/$defs/")
-}
-
-/// The names in the definitions table: the **transitive closure**, which the direct edges generate.
-pub fn definition_names(schema: &serde_json::Value) -> Vec<String> {
-    let table = match schema.get("$defs").or_else(|| schema.get("definitions")) {
-        Some(table) => table,
-        None => return Vec::new(),
-    };
-    match table.as_object() {
-        Some(object) => object.keys().cloned().collect(),
-        None => Vec::new(),
-    }
-}
-
-/// Every occurrence of `marker` followed by a name, deduplicated, in first-seen order.
-fn names_after(text: &str, marker: &str) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    let bytes = text.as_bytes();
-    let mut index = 0usize;
-    while index + marker.len() < bytes.len() {
-        if text[index..].starts_with(marker) {
-            let start = index + marker.len();
-            let mut end = start;
-            while end < bytes.len() {
-                let byte = bytes[end];
-                if byte.is_ascii_alphanumeric() || byte == b'_' {
-                    end += 1;
-                } else {
-                    break;
-                }
-            }
-            let name = text[start..end].to_string();
-            if !name.is_empty() && !found.contains(&name) {
-                found.push(name);
-            }
-            index = end;
-        } else {
-            index += 1;
-        }
-    }
-    found
-}
-
 /// How many claims registered themselves. The same population `carry claims` walks.
 #[cfg(feature = "registry")]
 pub fn claim_count() -> usize {
     inventory::iter::<ClaimSpec>().count()
+}
+
+/// Every claim that carries a Lean statement, in a stable order.
+#[cfg(feature = "registry")]
+pub fn lean_claims() -> Vec<(&'static str, &'static str, &'static str)> {
+    let mut found: Vec<(&'static str, &'static str, &'static str)> = inventory::iter::<ClaimSpec>()
+        .filter_map(|spec| spec.lean.map(|(prop, by)| (spec.name, prop, by)))
+        .collect();
+    found.sort_unstable();
+    found
 }
 
 /// The registered claims, in a stable order so a generated report is byte-stable.
