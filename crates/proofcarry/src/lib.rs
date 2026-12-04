@@ -81,6 +81,7 @@ pub mod region;
 pub mod spectrum;
 pub mod sphere;
 pub mod tower;
+pub mod wavelet;
 pub mod zero;
 
 // The party modes: files, strings, and the binary. Nothing here is trusted to

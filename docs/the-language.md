@@ -138,6 +138,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "the distance to the pole is 2/(t^2+1)" | `sphere::TheDistanceToThePoleIsTheReciprocalSquare` | the compiler, and it inverts to the height |
 | "nothing on the sphere is unbounded" | `sphere::TheSphereIsBounded` | the compiler, every coordinate inside the unit interval |
 | "the error exponent is one rotor below the main term" | `error::TheErrorIsOneRotorBelowTheMainTerm` | the compiler, and `isqrt`'s bracket makes the half unique |
+| "a slanted vertical line arrives at the pole along its own direction" | `sphere::TheSlantArrivesAlongItsOwnDirection` | the compiler, `x/y = a/b` exactly |
+| "the sum's length is the root of the height" | `wavelet::TheTruncationIsTheRootOfTheHeight<length, density>` | the compiler, and four times the height is twice the length |
+| "a swirl revisits directions, not points" | `wavelet::AGeodesicClosesAndASwirlDoesNot<laps, per_lap, factor>` | the compiler, the radius strictly increases |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |

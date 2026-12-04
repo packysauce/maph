@@ -1032,3 +1032,26 @@ them added a feature.
     the same slack the cover forces everywhere else.
 
     Found by asking whether the dimensions bought anything. They did not buy the rate; they named it.
+
+73. **A swirl revisits *directions*; only a cover revisits *points*; and a geodesic does neither.** Asked
+    about winding the line around the sphere with a slant so that it "swirls the same points". Three
+    objects got separated: a **geodesic** is a great circle, so it closes after one lap and its revisit
+    count is one; a **loxodrome** spirals to the pole at constant bearing, crossing every meridian
+    infinitely often but at a strictly new radius each time, so the directions repeat and the points
+    never do; and a **degree-m cover** is the only one of the three that hits the same point repeatedly,
+    which is what `cone::ThePowerMapWrapsOneTurnPerSheet` counts. The slant itself is free and exact:
+    the lift satisfies `x/y = a/b`, so every vertical line arrives at the pole along its own direction,
+    and with `b` growing that direction flattens to the equator's -- all the lines are tangent at
+    infinity and nowhere else.
+
+74. **"Between a wavelet and a modulus" is not between: `|zeta|` is a wavelet coefficient.** The
+    approximate functional equation writes `zeta(1/2 + it)` as a sum of about `sqrt(t/(2 pi))` terms, so
+    the position is `t`, the scale is `sqrt(t)`, and the value is one coefficient per index -- which is a
+    wavelet index, and a modulus is what a wavelet coefficient looks like when you plot one number
+    against its position. And the scale is the **half** of the height, the same half as the error
+    exponent and the same `Rotor<1, 1>`: quadrupling the height doubles the length, which is
+    `TheTruncationIsTheRootOfTheHeight` with no square root taken.
+
+    What the pole buys is a compact index -- `t` becomes a bounded angle, so "uniform in `t`" becomes
+    "uniform on a closed interval", which is the only thing compactness ever gives a bound. It does not
+    close the swirl.

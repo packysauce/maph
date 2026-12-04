@@ -845,6 +845,78 @@ impl TheDoubleCoverHidesTheSign {
     }
 }
 
+/// A vertical line arrives at the pole **along its own direction**, and every vertical line arrives
+/// vertically.
+///
+/// The identity is one line and it is exact: for the lift of `(a, b)`, `x / y = a / b`. So the
+/// direction the point sits in, seen from the pole, is the direction of the line it came along — and
+/// with `a` fixed and `b` growing, that ratio goes to zero. Every line `Re s = 1/2 + a` therefore
+/// meets `infinity` **tangent to the great circle**, so the family is "misaligned at the equator and
+/// perfectly aligned at the pole". Nothing is a limit here except the last step; the ratio is an
+/// identity at every finite height.
+///
+/// ```
+/// use proofcarry::lemniscate::Frac;
+/// use proofcarry::sphere::TheSlantArrivesAlongItsOwnDirection;
+///
+/// let _ = TheSlantArrivesAlongItsOwnDirection::witness();
+/// // a line a half to the right, at height three, is seen from the pole at a slope of 1/6
+/// let slope = TheSlantArrivesAlongItsOwnDirection::slope(Frac::new(1, 2), Frac::new(3, 1));
+/// assert_eq!((slope.numerator(), slope.denominator()), (1, 6));
+/// ```
+pub struct TheSlantArrivesAlongItsOwnDirection;
+
+impl TheSlantArrivesAlongItsOwnDirection {
+    /// The direction seen from the pole: `x / y`, which is `a / b` for the lift of `(a, b)`.
+    pub const fn slope(a: Frac, b: Frac) -> Frac {
+        assert!(
+            !b.is_zero(),
+            "a point with b = 0 leaves the direction undefined"
+        );
+        let lifted = lift(a, b);
+        lifted.x.div(&lifted.y)
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut index = 0usize;
+        while index < SAMPLES.len() {
+            let (a, b) = sample(index);
+            if !b.is_zero() {
+                let seen_from_the_pole = Self::slope(a, b);
+                let along_the_line = a.div(&b);
+                assert!(
+                    same(&seen_from_the_pole, &along_the_line),
+                    "the direction from the pole was not the direction of the line"
+                );
+            }
+            index += 1;
+        }
+        // a slanted line is steeper than the critical line at every finite height, and flatter as
+        // the height grows: the slant shrinks without ever reaching zero
+        let slant = Frac::new(1, 100);
+        let mut height = Frac::new(1, 1);
+        let mut previous = Self::slope(slant, height);
+        let mut step = 2usize;
+        while step <= 8 {
+            height = Frac::new(step as i128, 1);
+            let slope = Self::slope(slant, height);
+            assert!(
+                !slope.is_zero(),
+                "a slanted line reached the pole's direction"
+            );
+            assert!(
+                slope.numerator() * previous.denominator()
+                    < previous.numerator() * slope.denominator(),
+                "the slant did not flatten as the height grew"
+            );
+            previous = slope;
+            step += 1;
+        }
+        Self
+    }
+}
+
 /// The great circle of the critical line is an **equator**, after one quarter turn.
 ///
 /// `(x, y, z) -> (-z, y, x)` is orthogonal with determinant `+1`, so it is a rotation and not a
@@ -1041,6 +1113,15 @@ impl Clone for TheDistanceToThePoleIsTheReciprocalSquare {
 }
 impl crate::claims::sealed::Sealed for TheDistanceToThePoleIsTheReciprocalSquare {}
 impl crate::claims::Claim for TheDistanceToThePoleIsTheReciprocalSquare {}
+
+impl Copy for TheSlantArrivesAlongItsOwnDirection {}
+impl Clone for TheSlantArrivesAlongItsOwnDirection {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheSlantArrivesAlongItsOwnDirection {}
+impl crate::claims::Claim for TheSlantArrivesAlongItsOwnDirection {}
 
 impl Copy for TheSphereIsBounded {}
 impl Clone for TheSphereIsBounded {
