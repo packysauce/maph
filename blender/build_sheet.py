@@ -24,6 +24,11 @@ import zeta_ref  # noqa: E402
 BLEND = os.path.join(HERE, "riemann.blend")
 TEX = os.path.join(HERE, "textures")
 
+# The window: which part of the strip the volume is allowed to be. World x *is*
+# sigma (the shader's mapping is 0.5 + x / span), so these are the box's x edges
+# in world units and sigma units at the same time.
+WINDOW = (0.0, 1.0)
+
 SIGMA = (-16.0, 16.0)
 T_RANGE = (-90.0, 90.0)
 PX_X, PX_Y = 512, 2048
@@ -192,9 +197,9 @@ def build(img):
     cd = bpy.data.cameras.new("Camera")
     cd.lens = 35
     cam = bpy.data.objects.new("Camera", cd)
-    cam.location = (2.5, -22.0, 3.4)
+    cam.location = (WINDOW[1] + 3.8, -11.0, 0.33 * Z_SCALE)
     from mathutils import Vector
-    cam.rotation_euler = (Vector((1.6, 60.0, 4.0)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    cam.rotation_euler = (Vector(((WINDOW[0] + WINDOW[1]) / 2, 10.0, 0.29 * Z_SCALE)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
 
@@ -284,9 +289,11 @@ def add_volume(scene, img, fgroup):
     is the same bake; only the way it is drawn changes.
     """
     me = bpy.data.meshes.new("Field")
-    x0, x1 = -40.0, 40.0
-    y0, y1 = -30.0, 300.0
-    z0, z1 = -1.0, 26.0
+    x0, x1 = WINDOW
+    # y reaches past the sun so its far wall never cuts the haze
+    y0, y1 = T_RANGE[0] * T_SCALE, 2.5 * T_RANGE[1] * T_SCALE
+    # z holds the tallest the surface can be, with margin
+    z0, z1 = -0.02 * Z_SCALE, 1.6 * Z_SCALE
     verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
              (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
@@ -382,15 +389,24 @@ def annotate(scene):
         return m
 
     def pin(name, sigma, t, colour, strength, radius=0.32):
-        z = height(sigma, t)
+        # Markers sit at one height on purpose. The surface height at sigma and
+        # at 1 - sigma is *not* equal -- only the zeros are mirrored, not |zeta| --
+        # so pinning them to the surface would draw a tilted bar and imply a
+        # symmetry that does not hold. The surface height is printed instead.
+        surface = height(sigma, t)
+        z = 0.15 * Z_SCALE
+        print("@@PIN@@ %-10s sigma=%.3f surface z=%.3f marker z=%.3f" % (name, sigma, surface, z))
         bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=(sigma, t * T_SCALE, z))
         ob = bpy.context.active_object
         ob.name = name
         ob.data.materials.append(emissive("Pin_" + name, colour, strength))
-        print("@@PIN@@ %-10s sigma=%.3f t=%.3f z=%.3f" % (name, sigma, t, z))
         return ob
 
-    T0 = 14.134725
+    # Where the first zero actually is, found rather than quoted: scan the line
+    # and take the smallest |zeta| in the window.
+    scan = np.linspace(10.0, 20.0, 4000)
+    T0 = float(scan[np.argmin(np.abs(zeta_ref.zeta(0.5, scan)))])
+    print("@@ZERO@@ first zero on the line at t = %.6f" % T0)
     pin("Zero", 0.5, T0, (1.0, 0.25, 0.75), 3.2)
     pin("TwinLeft", 0.34, T0, (0.25, 0.85, 1.0), 2.2, 0.22)
     pin("TwinRight", 0.66, T0, (0.25, 0.85, 1.0), 2.2, 0.22)
@@ -428,8 +444,10 @@ def annotate(scene):
     pins_cam = bpy.data.cameras.new("PinsCamera")
     pins_cam.lens = 45
     cam = bpy.data.objects.new("PinsCamera", pins_cam)
-    cam.location = (0.0, -6.5, 1.6)
-    cam.rotation_euler = (Vector((0.5, 2.4, 1.2)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    middle = (WINDOW[0] + WINDOW[1]) / 2
+    cam.location = (middle, T0 * T_SCALE - 8.2, 0.18 * Z_SCALE)
+    cam.rotation_euler = (Vector((middle, T0 * T_SCALE + 0.7, 0.13 * Z_SCALE))
+                          - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     print("@@PINS@@ mirror plane, zero, and a hypothetical pair")
 
