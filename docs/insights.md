@@ -1902,3 +1902,24 @@ that happens to follow one.
 
      It also removes a real cost. Writing the page by hand took as long as a small module and produced one use; the
      verb takes one command and produces a use per change.
+
+127. **A failing claim is evidence about the machinery before it is evidence about the claim.** When the tool table moved
+     from line order to sorted names, `load_for` — a single backwards pass justified by the comment *"nothing needs a
+     tool numbered after it"* — silently stopped propagating. `the h cancels` sorts before `theorems A and B`, so the
+     pass had already walked past the recipient and the drop landed where nothing carried it further. **Seven of
+     thirty-seven tubes carried, where twenty should.**
+
+     And I made it worse in the honest-sounding direction: the claim said "the L-function carries a whole unit", I
+     measured half, and I **rewrote the claim to say half** — "asserting a whole unit was asserting something the graph
+     never said." It was the graph that was wrong. The whole unit is real: Landau splits its ask in half, and the other
+     half reaches the L-function through the uniform conductor, so both halves land on the same tube.
+
+     The lesson is narrow and worth keeping: **when a claim that used to pass starts failing after a refactor, suspect
+     the refactor.** A claim is a check on the code; a check that disagrees after a change is usually right. "Fix the
+     test to match the behaviour" is how a suite stops being a check at all.
+
+128. **The machinery must be able to show its working.** Diagnosing that took four throwaway probe programs —
+     `examples/p.rs`, `q.rs`, `r.rs` — each printing numbers I then read by eye. That is the same vice as hand-writing
+     the status page: the machinery knew the numbers and the person did the arithmetic. `carry flow <goal>` prints
+     every tube by name with its load, and finding the bug was then one command. A `const fn` panic can only take a
+     `&'static str`, which is exactly why the diagnostic belongs in a verb rather than in the assertion.

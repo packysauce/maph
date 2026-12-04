@@ -80,6 +80,38 @@ pub struct ClaimSpec {
 
 inventory::collect!(ClaimSpec);
 
+/// One tool of the analytic toolbox, as the marker type that declares it.
+///
+/// The toolbox used to be a hand-written `const` array with a text file as its source, which meant *parsing text* to
+/// find out what the crate contained -- the exact thing `#[math]` exists to remove. Now a tool is a type, the registry
+/// is the table, and the `const` the claims read is generated from it.
+///
+/// The number is **derived from the sorted name**, so nothing hands out counters and adding a tool cannot renumber
+/// another one by accident. What it costs is that a rename moves a number, which is honest: the number was never a
+/// fact about the tool.
+#[cfg(feature = "registry")]
+pub struct ToolSpec {
+    /// The tool's name, which is how prerequisites refer to it.
+    pub name: &'static str,
+    /// How much of it is built: `whole`, `part`, `refused` or `none`.
+    pub have: &'static str,
+    /// What it needs, by name.
+    pub needs: &'static [&'static str],
+    /// This tool's name is a **placeholder**: the result it stands for has no name yet.
+    pub unnamed: bool,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(ToolSpec);
+
+/// Every declared tool, in the order the table numbers them: by name.
+#[cfg(feature = "registry")]
+pub fn tools() -> Vec<&'static ToolSpec> {
+    let mut found: Vec<&'static ToolSpec> = inventory::iter::<ToolSpec>().collect();
+    found.sort_by_key(|spec| spec.name);
+    found
+}
+
 /// One **data type**, as the type graph holds it: what it is made of, read off its own fields.
 ///
 /// This is the registry that answers *"what is a real number made of"* rather than *"what can I do"*. A type whose

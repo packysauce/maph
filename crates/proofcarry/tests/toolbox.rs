@@ -2,7 +2,7 @@
 
 use proofcarry::toolbox::{
     AToolboxIsQuadraticInItsDeclarations, PresenceIsFreeAndAbsenceCostsATest,
-    TheChainClosesToEveryPair, declared, leverage, observations,
+    TheChainClosesToEveryPair, declared, leverage, number_of, observations,
 };
 
 const CHAIN: TheChainClosesToEveryPair = TheChainClosesToEveryPair::witness();
@@ -118,17 +118,17 @@ fn every_missing_tool_is_either_startable_or_waiting() {
 #[test]
 fn the_leverage_moved_off_the_euler_product_when_it_was_built() {
     // it is on the map now, so it brings nothing further by being finished again
-    assert_eq!(reachable_after(1), 0);
+    assert_eq!(reachable_after(number_of("euler product").unwrap()), 0);
     // and limits now carries the most: it was a root with no outgoing edge at all
     // poisson was worth one while limits was unbuilt; with limits in hand it is worth three
-    assert_eq!(reachable_after(18), 3);
+    assert_eq!(reachable_after(number_of("poisson").unwrap()), 3);
     // limits is whole now too, so it buys nothing further by being finished again
-    assert_eq!(reachable_after(10), 0);
+    assert_eq!(reachable_after(number_of("limits").unwrap()), 0);
     // contour is the biggest lever now that limits is whole: finishing it carries four tools
-    assert_eq!(reachable_after(7), 4);
+    assert_eq!(reachable_after(number_of("contour integral").unwrap()), 4);
     // nothing outranks it, which is what the advice table is sorted by -- and the sweep covers the table,
     // not a number that was true when this was written
-    let best = reachable_after(7);
+    let best = reachable_after(number_of("contour integral").unwrap());
     for tool in TOOLS {
         assert!(
             reachable_after(tool.number) <= best,
@@ -144,11 +144,10 @@ fn the_roots_have_no_prerequisites() {
         .filter(|tool| tool.needs.is_empty())
         .map(|tool| tool.number)
         .collect();
-    for number in [1usize, 7, 10, 18] {
-        assert!(
-            roots.contains(&number),
-            "tool {number} stopped being a root"
-        );
+    // by name: the numbers are the sorted-name position, so a literal here means a different tool after a rename
+    for name in ["euler product", "contour integral", "limits", "poisson"] {
+        let number = number_of(name).expect("on the table");
+        assert!(roots.contains(&number), "`{name}` stopped being a root");
     }
     // and a blocked tool always has at least one need: nothing else can block it
     for tool in TOOLS.iter().filter(|tool| is_blocked(tool)) {
@@ -210,18 +209,28 @@ fn the_two_error_terms_are_different_shapes() {
 fn the_join_is_a_node_with_two_prerequisites() {
     // the two error terms are on the table and half-built
     assert!(proofcarry::toolbox::is_partial(
-        TheTwoErrorTermsAreJoinedOnlyByANode::tool(22)
+        TheTwoErrorTermsAreJoinedOnlyByANode::tool(number_of("prime-counting error").unwrap())
     ));
     assert!(proofcarry::toolbox::is_partial(
-        TheTwoErrorTermsAreJoinedOnlyByANode::tool(23)
+        TheTwoErrorTermsAreJoinedOnlyByANode::tool(number_of("wobble S(T)").unwrap())
     ));
     // the explicit formula waits on exactly those two
-    let join = TheTwoErrorTermsAreJoinedOnlyByANode::tool(24);
-    assert_eq!(join.needs, &[22, 23, 10]);
+    let join = TheTwoErrorTermsAreJoinedOnlyByANode::tool(number_of("explicit formula").unwrap());
+    // by name: the numbers are the sorted-name position and move when a tool is added
+    let counting = number_of("prime-counting error").unwrap();
+    let wobble = number_of("wobble S(T)").unwrap();
+    let limits = number_of("limits").unwrap();
+    assert_eq!(join.needs, &[counting, wobble, limits]);
     assert!(!proofcarry::toolbox::is_built(join));
     // and one side alone is not enough to reach it: each brings only itself
-    assert_eq!(proofcarry::toolbox::reachable_after(22), 1);
-    assert_eq!(proofcarry::toolbox::reachable_after(23), 1);
+    assert_eq!(
+        proofcarry::toolbox::reachable_after(number_of("prime-counting error").unwrap()),
+        1
+    );
+    assert_eq!(
+        proofcarry::toolbox::reachable_after(number_of("wobble S(T)").unwrap()),
+        1
+    );
 }
 
 // --- the slime mold: demand pushed backwards through the needs edges ------------------------------
@@ -240,21 +249,37 @@ fn the_flow_claims_evaluate_at_compile_time() {
 
 #[test]
 fn demand_is_conserved_through_the_graph() {
-    // the whole ask lands on the goal, and leaves an unbuilt tool through its needs
-    assert_eq!(load_of(14, 14), DEMAND);
-    assert_eq!(load_of(14, 1) + load_of(14, 11), load_of(14, 12));
+    // the whole ask lands on the goal, and an unbuilt tool passes on exactly what it holds
+    let landau = number_of("landau").unwrap();
+    let l_series = number_of("L(s, chi)").unwrap();
+    assert_eq!(load_of(landau, landau), DEMAND);
+    assert_eq!(
+        load_of(landau, number_of("euler product").unwrap())
+            + load_of(landau, number_of("kronecker and gauss").unwrap()),
+        load_of(landau, l_series)
+    );
     // a built tool absorbs: it receives and passes on nothing
-    assert!(load_of(14, 11) > 0);
-    assert_eq!(load_of(14, 5), 0);
+    assert!(load_of(landau, number_of("kronecker and gauss").unwrap()) > 0);
+    assert_eq!(
+        load_of(landau, number_of("derivative operator").unwrap()),
+        0
+    );
 }
 
 #[test]
 fn the_congestion_moved_to_the_l_function() {
-    // the tube carrying the whole unit is startable now, because Euler landed
-    assert_eq!(heaviest_startable(14), Some(12));
-    assert_eq!(load_of(14, 12), DEMAND);
-    // and the Euler product absorbs its share instead of passing it on
-    assert_eq!(load_of(14, 1) * 2, load_of(14, 12));
+    let landau = number_of("landau").unwrap();
+    let l_series = number_of("L(s, chi)").unwrap();
+    let euler = number_of("euler product").unwrap();
+    let kronecker = number_of("kronecker and gauss").unwrap();
+    // the tube carrying a share is startable now, because Euler landed
+    assert_eq!(heaviest_startable(landau), Some(l_series));
+    // the L-function carries the **whole** unit: Landau splits its ask in half, but the other half reaches the same
+    // tube through the uniform conductor, which needs the L-function as well
+    assert_eq!(load_of(landau, l_series), DEMAND);
+    // and that whole unit is split between Euler and Kronecker, both of which are built and so absorb it
+    assert_eq!(load_of(landau, euler), DEMAND / 2);
+    assert_eq!(load_of(landau, kronecker), DEMAND / 2);
 }
 
 #[test]

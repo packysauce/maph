@@ -514,6 +514,29 @@ struct MathArgs {
     /// Damaged siblings of a function-shaped claim, each of which should be caught.
     #[darling(default, multiple, rename = "fault")]
     faults: Vec<FaultArgs>,
+    /// Declares the type as a **tool** rather than a claim.
+    ///
+    /// The presence of `tool(..)` switches the emission: a tool is a marker type, not a proposition, so it gets a
+    /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
+    #[darling(default)]
+    tool: Option<ToolArgs>,
+}
+
+/// A `tool(name = "...", have = "...", needs = [..])` declaration.
+#[derive(darling::FromMeta)]
+struct ToolArgs {
+    name: String,
+    have: String,
+    /// `needs = ["a", "b"]`. Darling has no `FromMeta` for a `Vec`, so the list is read as a single string and
+    /// split here -- one place, and it refuses a name containing the separator rather than guessing.
+    #[darling(default)]
+    needs: Option<String>,
+    /// This tool has **no name yet**: the result it needs is not known, only that it is needed.
+    ///
+    /// "Theorems A and B" is not a title, it is a placeholder for a result nobody has named. Saying so is
+    /// information: the map is then reporting that the mathematics is missing, not that the work is unstarted.
+    #[darling(default)]
+    unnamed: bool,
 }
 
 /// The retired `fuzzable` attribute's own `#[fault]` parser, kept only until that macro is deleted.
@@ -629,6 +652,38 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // The name the tables print. `stringify!` rather than the type itself, because a claim generic over a
     // lifetime or a constant has no single instantiation to name -- and the record has to exist once, not once
     // per instantiation.
+    // A tool is a marker type: the registry entry is the whole of it, and no claim impls are emitted. Registering a
+    // tool as a claim would inflate the claim count with things that are not propositions.
+    if let Some(tool) = &args.tool {
+        let name = &tool.name;
+        let have = &tool.have;
+        let needs: Vec<String> = match &tool.needs {
+            Some(list) => list
+                .split(';')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .collect(),
+            None => Vec::new(),
+        };
+        let needs: Vec<&String> = needs.iter().collect();
+        let unnamed = tool.unnamed;
+        return quote! {
+            #parsed
+
+            #[cfg(feature = "registry")]
+            ::proofcarry::registry::inventory::submit! {
+                ::proofcarry::registry::ToolSpec {
+                    name: #name,
+                    have: #have,
+                    needs: &[ #( #needs ),* ],
+                    unnamed: #unnamed,
+                }
+            }
+        }
+        .into();
+    }
+
     let claimed = match &args.name {
         Some(name) => quote!(#name),
         None => quote!(::core::stringify!(#name)),

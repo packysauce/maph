@@ -17,19 +17,25 @@ fn map() -> String {
 fn every_tool_is_drawn_once() {
     let text = map();
     for tool in TOOLS {
+        // the digits right after the leading `n`, and nothing looser: a prefix match would let `n3` also match
+        // `n30`, which is the classic way a test like this passes for the wrong reason. Only *node* lines count,
+        // not the `n30 --> n18` edges, so the shape character after the number has to be present.
         let drawn = text
             .lines()
             .filter(|line| {
-                line.trim_start().starts_with(&format!("n{}[", tool.number))
-                    || line
-                        .trim_start()
-                        .starts_with(&format!("n{}([", tool.number))
-                    || line
-                        .trim_start()
-                        .starts_with(&format!("n{}{{", tool.number))
-                    || line
-                        .trim_start()
-                        .starts_with(&format!("n{}[[", tool.number))
+                let line = line.trim_start();
+                let Some(rest) = line.strip_prefix('n') else {
+                    return false;
+                };
+                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                if digits.parse::<usize>().ok() != Some(tool.number) {
+                    return false;
+                }
+                // a node declaration follows the number with a shape opener; an edge follows it with a space
+                matches!(
+                    rest[digits.len()..].chars().next(),
+                    Some('[' | '(' | '{' | '>')
+                )
             })
             .count();
         assert_eq!(drawn, 1, "tool {} is drawn {drawn} times", tool.number);

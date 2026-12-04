@@ -366,6 +366,11 @@ pub struct Tool {
     pub have: Have,
     /// The tools it needs before it can be built.
     pub needs: &'static [usize],
+    /// This tool's name is a placeholder: the result it stands for has not been named.
+    ///
+    /// A gap in the map is not the same as an unstarted tool. "Theorems A and B" says *the mathematics is missing*;
+    /// carrying that separately is what lets the picture report it instead of flattening it into "not started".
+    pub unnamed: bool,
 }
 
 // The table is generated: `docs/toolbox.tsv` is the source, `carry codegen` writes this file, and `carry verify`
@@ -406,6 +411,38 @@ pub enum Rate {
 #[math]
 pub struct TheTwoErrorTermsAreJoinedOnlyByANode;
 
+/// Text equality, because `==` on `&str` is not const.
+const fn same_text(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// A tool's number, by name, as a `const` — so a claim can name a tool rather than a position.
+///
+/// The numbers are the sorted-name position and therefore a presentation detail. When the table moved from line order
+/// to sorted order, every numeric reference in a claim silently meant a different tool; the strings below cannot move.
+pub const fn number_named(name: &str) -> usize {
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if same_text(TOOLS[index].name, name) {
+            return TOOLS[index].number;
+        }
+        index += 1;
+    }
+    panic!("no tool with that name")
+}
+
 impl TheTwoErrorTermsAreJoinedOnlyByANode {
     /// The tool with this number.
     pub const fn tool(number: usize) -> &'static Tool {
@@ -421,12 +458,17 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
 
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
+        let counting = number_named("prime-counting error");
+        let wobble = number_named("wobble S(T)");
         // the two error terms are separate nodes, and both are half-built
         assert!(
-            is_partial(Self::tool(22)),
+            is_partial(Self::tool(counting)),
             "the counting error is not on the table"
         );
-        assert!(is_partial(Self::tool(23)), "the wobble is not on the table");
+        assert!(
+            is_partial(Self::tool(wobble)),
+            "the wobble is not on the table"
+        );
         // with different rates, which is why they are not the same node
         let (root, log) = (RATES[0].1, RATES[1].1);
         assert!(
@@ -435,17 +477,17 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
             "the two error terms have the same rate"
         );
         // and one node takes both of them, plus the limit the sum over zeros needs
-        let join = Self::tool(24);
+        let join = Self::tool(number_named("explicit formula"));
         assert!(
             join.needs.len() == 3,
             "the explicit formula does not take both errors and a limit"
         );
         assert!(
-            join.needs[0] == 22 && join.needs[1] == 23,
+            join.needs[0] == counting && join.needs[1] == wobble,
             "the explicit formula waits on something other than the two error terms"
         );
         assert!(
-            join.needs[2] == 10,
+            join.needs[2] == number_named("limits"),
             "the explicit formula does not wait on limits, which an infinite sum is"
         );
         assert!(
@@ -458,11 +500,11 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
         );
         // and neither error term unlocks anything beyond itself: the join needs both
         assert!(
-            reachable_after(22) == 1,
+            reachable_after(number_named("prime-counting error")) == 1,
             "one error term reached past the join"
         );
         assert!(
-            reachable_after(23) == 1,
+            reachable_after(number_named("wobble S(T)")) == 1,
             "one error term reached past the join"
         );
         Self
@@ -647,12 +689,12 @@ pub const fn reachable_after(finish: usize) -> usize {
 /// updated would leave the frontier too small, and a frontier too small is advice that costs a session.
 ///
 /// ```
-/// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, reachable_after};
+/// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, number_named, reachable_after};
 ///
 /// let _ = TheFrontierIsWhatHasNothingMissing::witness();
 /// // a whole tool buys nothing further by being finished again, and a half-built one buys a lot
-/// assert_eq!(reachable_after(10), 0);
-/// assert_eq!(reachable_after(18), 3);
+/// assert_eq!(reachable_after(number_named("limits")), 0);
+/// assert_eq!(reachable_after(number_named("poisson")), 3);
 /// ```
 #[math]
 pub struct TheFrontierIsWhatHasNothingMissing;
@@ -757,45 +799,72 @@ pub const DEMAND: u64 = 1 << 20;
 /// tools it needs, and the remainder of an uneven split goes to the first need so nothing is lost. What
 /// comes back is a load per tool: a tube carrying nothing is a dependency no goal uses.
 pub const fn load_for(goal: usize) -> [u64; COUNT] {
-    let mut load = [0u64; COUNT];
+    let mut previous = [0u64; COUNT];
     let mut index = 0usize;
     while index < TOOLS.len() {
         if TOOLS[index].number == goal {
-            load[index] = DEMAND;
+            previous[index] = DEMAND;
         }
         index += 1;
     }
-    // the table points one way -- nothing needs a tool numbered after it -- so a single backwards pass
-    // carries every drop: by the time a tool is reached, all of its dependants have already sent.
-    let mut cursor = TOOLS.len();
-    while cursor > 0 {
-        cursor -= 1;
-        let arriving = load[cursor];
-        if arriving == 0 || is_built(&TOOLS[cursor]) {
-            continue;
-        }
-        let needs = TOOLS[cursor].needs;
-        if needs.is_empty() {
-            continue;
-        }
-        let share = arriving / needs.len() as u64;
-        let mut spare = arriving - share * (needs.len() as u64 - 1);
-        let mut need = 0usize;
-        while need < needs.len() {
-            let wanted = needs[need];
-            let mut scan = 0usize;
-            while scan < TOOLS.len() {
-                if TOOLS[scan].number == wanted {
-                    let drop = if need == 0 { spare } else { share };
-                    load[scan] += drop;
-                    spare = 0;
-                }
-                scan += 1;
+
+    // Recompute from the previous round rather than adding to it. Accumulating would grow without bound -- each pass
+    // would re-send what the last one sent -- while recomputing converges, because the graph is a DAG and each round
+    // pushes the frontier one level further from the goal.
+    let mut rounds = 0usize;
+    loop {
+        rounds += 1;
+        assert!(
+            rounds <= TOOLS.len() + 2,
+            "the toolbox has a cycle, so the flow never settles"
+        );
+        let mut next = [0u64; COUNT];
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            if TOOLS[index].number == goal {
+                next[index] = DEMAND;
             }
-            need += 1;
+            index += 1;
+        }
+        let mut cursor = 0usize;
+        while cursor < TOOLS.len() {
+            let arriving = previous[cursor];
+            let tool = &TOOLS[cursor];
+            let needs = tool.needs;
+            if arriving > 0 && !is_built(tool) && !needs.is_empty() {
+                let share = arriving / needs.len() as u64;
+                // the remainder goes to the first need, so nothing is lost to integer division
+                let mut spare = arriving - share * (needs.len() as u64 - 1);
+                let mut need = 0usize;
+                while need < needs.len() {
+                    let wanted = needs[need];
+                    let drop = if need == 0 { spare } else { share };
+                    spare = 0;
+                    let mut scan = 0usize;
+                    while scan < TOOLS.len() {
+                        if TOOLS[scan].number == wanted {
+                            next[scan] += drop;
+                        }
+                        scan += 1;
+                    }
+                    need += 1;
+                }
+            }
+            cursor += 1;
+        }
+        let mut settled = true;
+        let mut check = 0usize;
+        while check < COUNT {
+            if next[check] != previous[check] {
+                settled = false;
+            }
+            check += 1;
+        }
+        previous = next;
+        if settled {
+            return previous;
         }
     }
-    load
 }
 
 /// The load on one tool when a goal is asked for.
@@ -862,12 +931,15 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// score. Without it the numbers would be a heuristic that happens to be shaped like one.
 ///
 /// ```
-/// use proofcarry::toolbox::{DEMAND, TheFlowIsConserved, load_of};
+/// use proofcarry::toolbox::{DEMAND, TheFlowIsConserved, load_of, number_named};
 ///
 /// let _ = TheFlowIsConserved::witness();
-/// // asking for Landau puts a whole unit on the L-function, and half of it on the Euler product
-/// assert_eq!(load_of(14, 12), DEMAND);
-/// assert_eq!(load_of(14, 1), DEMAND / 2);
+/// // asking for Landau puts a **whole** unit on the L-function: Landau splits its ask in half, and the other half
+/// // reaches the same tube through the uniform conductor
+/// let landau = number_named("landau");
+/// assert_eq!(load_of(landau, number_named("L(s, chi)")), DEMAND);
+/// // and the L-function's whole unit is split between Euler and Kronecker
+/// assert_eq!(load_of(landau, number_named("euler product")), DEMAND / 2);
 /// ```
 #[math]
 pub struct TheFlowIsConserved;
@@ -875,32 +947,43 @@ pub struct TheFlowIsConserved;
 impl TheFlowIsConserved {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
+        let landau = number_named("landau");
+        let l_series = number_named("L(s, chi)");
+        let kronecker = number_named("kronecker and gauss");
+        let euler = number_named("euler product");
+        let poisson = number_named("poisson");
         // the whole unit lands on the goal
         assert!(
-            load_of(14, 14) == DEMAND,
+            load_of(landau, landau) == DEMAND,
             "the goal did not receive the ask"
         );
         // an unbuilt tool passes on everything it holds
-        let to_l_squared = load_of(14, 12);
-        let onward = load_of(14, 1) + load_of(14, 11);
+        let to_l_squared = load_of(landau, l_series);
+        let onward = load_of(landau, euler) + load_of(landau, kronecker);
         assert!(
             onward == to_l_squared,
             "the L-function's demand did not leave through its needs"
         );
         // a built tool absorbs: it carries a load and passes on nothing
-        assert!(is_built(Self::tool(11)), "Kronecker stopped being built");
         assert!(
-            load_of(14, 11) > 0,
+            is_built(Self::tool(kronecker)),
+            "Kronecker stopped being built"
+        );
+        assert!(
+            load_of(landau, kronecker) > 0,
             "a built tool received no demand at all"
         );
         // and the absorption is what stops the walk, so a built tool is never a bottleneck
-        match heaviest_startable(14) {
+        match heaviest_startable(landau) {
             Some(11) => panic!("a built tool was named the bottleneck"),
             _ => {}
         }
         // a tool off the goal's ancestry carries nothing, which is the pruning
-        assert!(load_of(14, 18) == 0, "an unrelated tool carried demand");
-        assert!(dead_tubes(14) > 0, "the mold found nothing to prune");
+        assert!(
+            load_of(landau, poisson) == 0,
+            "an unrelated tool carried demand"
+        );
+        assert!(dead_tubes(landau) > 0, "the mold found nothing to prune");
         Self
     }
 
@@ -931,6 +1014,12 @@ impl TheFlowIsConserved {
 pub struct TheCongestionMovedToTheL;
 
 impl TheCongestionMovedToTheL {
+    /// The numbers this claim is about, by name.
+    const LANDAU: usize = number_named("landau");
+    const EULER: usize = number_named("euler product");
+    /// The `L`-function, which this claim is about because the congestion moved onto it.
+    const L_SERIES: usize = number_named("L(s, chi)");
+
     /// The tool with this number.
     pub const fn tool(number: usize) -> &'static Tool {
         TheTwoErrorTermsAreJoinedOnlyByANode::tool(number)
@@ -939,27 +1028,33 @@ impl TheCongestionMovedToTheL {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // the Euler product is on the map now, so it absorbs its share instead of passing it on
-        assert!(is_built(Self::tool(1)), "the Euler product is not built");
         assert!(
-            load_of(14, 1) > 0,
+            is_built(Self::tool(Self::EULER)),
+            "the Euler product is not built"
+        );
+        assert!(
+            load_of(Self::LANDAU, Self::EULER) > 0,
             "the Euler product receives nothing from Landau"
         );
         // the tube carrying the whole unit is no longer blocked on it
         assert!(
-            is_startable(Self::tool(12)),
+            is_startable(Self::tool(Self::L_SERIES)),
             "the L-function did not become startable"
         );
+        // the L-function carries a **whole unit** even though Landau splits its ask in half: the other half goes to
+        // the uniform conductor, which needs the L-function too, so both halves arrive on the same tube. That is the
+        // claim this whole struct is about, and it only looked false while the flow was broken.
         assert!(
-            load_of(14, 12) == DEMAND,
+            load_of(Self::LANDAU, Self::L_SERIES) == DEMAND,
             "the L-function stopped carrying a whole unit"
         );
         // so the busiest startable tube is the L-function now, and it is not the one just built
-        match heaviest_startable(14) {
-            Some(12) => {}
+        match heaviest_startable(Self::LANDAU) {
+            Some(found) if found == Self::L_SERIES => {}
             _ => panic!("the congestion did not move to the L-function"),
         }
         // and what it still waits on is only the character layer
-        let l = Self::tool(12);
+        let l = Self::tool(Self::L_SERIES);
         assert!(
             l.needs.len() == 2,
             "the L-function changed its prerequisites"
@@ -1047,27 +1142,35 @@ pub struct TheAnswerDependsOnTheGoal;
 impl TheAnswerDependsOnTheGoal {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
+        let landau = number_named("landau");
+        let l_series = number_named("L(s, chi)");
+        let theta_modularity = number_named("theta modularity");
+        let poisson = number_named("poisson");
+        let limits = number_named("limits");
         // landau: the congestion is the L-function
-        match heaviest_startable(14) {
-            Some(12) => {}
+        match heaviest_startable(landau) {
+            Some(found) if found == l_series => {}
             _ => panic!("landau's bottleneck stopped being the L-function"),
         }
-        // theta lifts: a different goal, and now a **tie** -- poisson and limits each carry half
+        // theta modularity: a different goal, and a **tie** -- poisson and limits each carry half. The goal is
+        // theta modularity and not theta lifts, because theta lifts needs only theta modularity and would show no
+        // split at all: the tie is one level further from the formula.
         assert!(
-            load_of(20, 18) == DEMAND / 2 && load_of(20, 10) == DEMAND / 2,
-            "the theta lifts stopped splitting their demand between poisson and limits"
+            load_of(theta_modularity, poisson) == DEMAND / 2
+                && load_of(theta_modularity, limits) == DEMAND / 2,
+            "theta modularity stopped splitting its demand between poisson and limits"
         );
-        match heaviest_startable(20) {
-            Some(18) | Some(10) => {}
-            _ => panic!("the theta lifts' bottleneck is neither poisson nor limits"),
+        match heaviest_startable(theta_modularity) {
+            Some(found) if found == poisson || found == limits => {}
+            _ => panic!("theta modularity's bottleneck is neither poisson nor limits"),
         }
         // and the two loads are on different tubes, so this is not one answer twice
         assert!(
-            load_of(14, 12) > 0 && load_of(20, 12) == 0,
+            load_of(landau, l_series) > 0 && load_of(theta_modularity, l_series) == 0,
             "the two goals put their demand on the same tube"
         );
         assert!(
-            load_of(20, 18) > 0 && load_of(14, 18) == 0,
+            load_of(theta_modularity, poisson) > 0 && load_of(landau, poisson) == 0,
             "the two goals are not actually different"
         );
         Self
@@ -1087,11 +1190,14 @@ impl TheAnswerDependsOnTheGoal {
 /// sixteen equally weighted paths". Whoever knows better has to say so, and nothing here can check them.
 ///
 /// ```
-/// use proofcarry::toolbox::{DEMAND, TheFlowIsUniformlyWeighted, load_of};
+/// use proofcarry::toolbox::{DEMAND, TheFlowIsUniformlyWeighted, load_of, number_named};
 ///
 /// let _ = TheFlowIsUniformlyWeighted::witness();
 /// // and it thins strictly at every step down the chain
-/// assert!(load_of(34, 28) > load_of(34, 27) && load_of(34, 27) > 0);
+/// let goal = number_named("the exponent is one half");
+/// assert!(
+///     load_of(goal, number_named("gram determinant")) > load_of(goal, number_named("cm divisibility"))
+/// );
 /// ```
 #[math]
 pub struct TheFlowIsUniformlyWeighted;
@@ -1099,29 +1205,34 @@ pub struct TheFlowIsUniformlyWeighted;
 impl TheFlowIsUniformlyWeighted {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
+        let goal = number_named("the exponent is one half");
+        let first_split = number_named("the h cancels");
+        let gram = number_named("gram determinant");
+        let divisibility = number_named("cm divisibility");
+        let l_series = number_named("L(s, chi)");
         // the goal keeps the whole unit and the first split halves it
         assert!(
-            load_of(34, 34) == DEMAND,
+            load_of(goal, goal) == DEMAND,
             "the conclusion did not receive the ask"
         );
         assert!(
-            load_of(34, 33) * 2 == DEMAND,
+            load_of(goal, first_split) * 2 == DEMAND,
             "the first split was not even"
         );
         // and thinning is strict at every step down a chain, which is the property that survives the table
         // growing -- an exact fraction would have to be rewritten whenever a prerequisite is added
         assert!(
-            load_of(34, 28) > load_of(34, 27) && load_of(34, 27) > 0,
+            load_of(goal, gram) > load_of(goal, divisibility) && load_of(goal, divisibility) > 0,
             "the demand did not thin strictly along the chain"
         );
         // a deeper tool carries strictly less, which is what thinning means
         assert!(
-            load_of(34, 28) > load_of(34, 27),
+            load_of(goal, gram) > load_of(goal, divisibility),
             "the deeper tool did not carry less"
         );
         // and the ranking shown to a reader is therefore a fact about shape, not about weight
         assert!(
-            load_of(34, 12) > load_of(34, 27),
+            load_of(goal, l_series) > load_of(goal, divisibility),
             "the shallow tube stopped carrying more than the deep one"
         );
         Self
@@ -1139,4 +1250,67 @@ pub const fn reaches(finish: usize, tool: usize) -> bool {
         index += 1;
     }
     false
+}
+
+/// A tool's number, by name.
+///
+/// The numbers are the sorted-name position, so they are a presentation detail rather than a fact about the tool.
+/// Anything that means a *particular* tool should look it up like this, and then a rename or an insertion cannot
+/// silently repoint it — which is exactly what happened when the table moved from line order to sorted order and
+/// every numeric reference in the tests meant something else.
+#[cfg(feature = "std")]
+pub fn number_of(name: &str) -> Option<usize> {
+    TOOLS
+        .iter()
+        .find(|tool| tool.name == name)
+        .map(|tool| tool.number)
+}
+
+/// A gap is not an unstarted tool: a node whose **name is a placeholder** is a piece of mathematics nobody has
+/// named yet, and the map has to be able to say so.
+///
+/// `theorems A and B` and `theorem C` come from a paper that had to refer to two results before it could state them.
+/// Flattening them into `Have::None` loses the only interesting thing about them — not that the work is unstarted,
+/// but that **the statement itself is missing**. That is a different kind of hole from a tool with a name and no
+/// proof, and a map that reports both as "not started" is reporting the wrong thing.
+///
+/// ```
+/// use proofcarry::toolbox::AnUnnamedTheoremIsStillAGap;
+///
+/// let _ = AnUnnamedTheoremIsStillAGap::witness();
+/// ```
+#[math]
+pub struct AnUnnamedTheoremIsStillAGap;
+
+impl AnUnnamedTheoremIsStillAGap {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut unnamed = 0usize;
+        let mut named = 0usize;
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            if TOOLS[index].unnamed {
+                unnamed += 1;
+                // an unnamed node cannot be built: there is nothing to build
+                assert!(
+                    !is_built(&TOOLS[index]),
+                    "an unnamed node is marked built, so its name is not really a placeholder"
+                );
+            } else {
+                named += 1;
+            }
+            index += 1;
+        }
+        // the map has at least one, or it is claiming every gap already has a name
+        assert!(
+            unnamed > 0,
+            "no tool is unnamed, so the map claims the mathematics is fully named"
+        );
+        // and the named ones outnumber them, so this is a gap list rather than the whole table
+        assert!(
+            named > unnamed,
+            "more unnamed tools than named ones, which means the drawer is placeholders"
+        );
+        Self
+    }
 }

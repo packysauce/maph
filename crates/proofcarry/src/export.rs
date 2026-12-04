@@ -75,7 +75,7 @@ fn discriminants_are_fundamental_residues() -> Claim {
 /// a bare equality between two literal sums has no step to forget, so no mutation could fail
 /// it, and `carry all` reported it toothless.
 pub fn claims() -> Vec<Claim> {
-    let mut all = vec![
+    let all = vec![
         // A universal claim, which one receipt cannot hold: the bounded route checks it
         // below a limit rather than in general.
         Claim {
