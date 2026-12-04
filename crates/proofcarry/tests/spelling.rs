@@ -4,7 +4,6 @@
 //! tests pin the traversal (every shape reaches a writer rule, in the right order) and
 //! each dialect's output, so a change has to be deliberate.
 
-use proofcarry::claims::Written;
 use proofcarry::sheet::{Nat, Shape};
 use proofcarry::spelling::{Canonical, ShapeRenderer};
 
@@ -116,39 +115,22 @@ fn a_writer_sees_every_shape_once_and_in_order() {
 }
 
 #[test]
-fn the_rust_type_names_match_the_types_they_claim_to_be() {
-    use proofcarry::claims::{And, Or, SameNumber, True};
+fn the_rust_type_names_come_from_the_compiler() {
+    use proofcarry::claims::{And, Or, SameNumber, True, bare_name_of};
 
-    // `Written::NAME` is a string attached to a type, and a hand-typed string can still
-    // be wrong. `type_name` cannot: it is the compiler's own spelling of the type. So
-    // this is the test that stops the constant from lying.
-    fn agrees(name: &str, compiler_says: &str) -> bool {
-        compiler_says.contains(&format!("::{name}<"))
-            || compiler_says.ends_with(&format!("::{name}"))
-    }
+    // Nothing is typed by hand: the name is read out of `type_name`, so a rename
+    // changes the answer instead of leaving a stale string.
+    assert_eq!(bare_name_of::<And<True, True>>(), "And");
+    assert_eq!(bare_name_of::<Or<True, True>>(), "Or");
+    assert_eq!(bare_name_of::<SameNumber<1, 2>>(), "SameNumber");
+    assert_eq!(bare_name_of::<True>(), "True");
+    assert_eq!(bare_name_of::<proofcarry::claims::False>(), "False");
 
-    assert!(
-        agrees(
-            <And<True, True> as Written>::NAME,
-            core::any::type_name::<And<True, True>>()
-        ),
-        "And is called {} by the compiler",
-        core::any::type_name::<And<True, True>>()
+    // nested arguments must not leak into the name
+    assert_eq!(
+        bare_name_of::<And<Or<True, True>, And<True, True>>>(),
+        "And"
     );
-    assert!(
-        agrees(
-            <Or<True, True> as Written>::NAME,
-            core::any::type_name::<Or<True, True>>()
-        ),
-        "Or is called {} by the compiler",
-        core::any::type_name::<Or<True, True>>()
-    );
-    assert!(
-        agrees(
-            <SameNumber<1, 2> as Written>::NAME,
-            core::any::type_name::<SameNumber<1, 2>>()
-        ),
-        "SameNumber is called {} by the compiler",
-        core::any::type_name::<SameNumber<1, 2>>()
-    );
+    // and the reading is of the last path segment, not the whole path
+    assert!(!bare_name_of::<And<True, True>>().contains("::"));
 }

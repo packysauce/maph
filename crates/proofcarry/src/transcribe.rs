@@ -548,7 +548,7 @@ impl crate::spelling::ShapeRenderer for RustWriter {
         }
         Ok(format!(
             "{}<{}, {}>",
-            <crate::claims::SameNumber<0, 0> as crate::claims::Written>::NAME,
+            crate::claims::bare_name_of::<crate::claims::SameNumber<0, 0>>(),
             left,
             right
         ))
@@ -562,7 +562,9 @@ impl crate::spelling::ShapeRenderer for RustWriter {
         }
         Ok(format!(
             "{}<{}, {}>",
-            <crate::claims::And<crate::claims::True, crate::claims::True> as crate::claims::Written>::NAME,
+            crate::claims::bare_name_of::<
+                crate::claims::And<crate::claims::True, crate::claims::True>,
+            >(),
             left,
             right
         ))
@@ -576,7 +578,9 @@ impl crate::spelling::ShapeRenderer for RustWriter {
         }
         Ok(format!(
             "{}<{}, {}>",
-            <crate::claims::Or<crate::claims::True, crate::claims::True> as crate::claims::Written>::NAME,
+            crate::claims::bare_name_of::<
+                crate::claims::Or<crate::claims::True, crate::claims::True>,
+            >(),
             left,
             right
         ))

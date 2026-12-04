@@ -7,33 +7,31 @@
 //! Nothing here reaches outside the standard library, and the whole crate forbids
 //! unsafe code.
 
-/// A claim type's own name, so that nothing else has to spell it.
+/// The bare name of a type: `And`, from `proofcarry::claims::And<..>`.
 ///
-/// One consumer: the Rust writer in the transcriber, which has to name a type in a
-/// string. The point is to attach that string to the type rather than to the writer, so
-/// the two cannot be separated — a deleted or renamed type takes its name with it.
+/// The written form has to name a Rust type in a string, and a string typed by hand can
+/// drift from the type it names. This reads the name out of the compiler instead, so
+/// there is nothing to drift: the caller passes a *type*, and the name comes back.
 ///
-/// # What this does *not* guarantee
+/// # Why not a constant on the type
 ///
-/// The `const` is attached to the type, but its **value** is still typed by hand, so a
-/// rename that edits the type and forgets the constant would leave a stale name that
-/// compiles. `tests/spelling.rs` closes that gap by comparing each constant against
-/// `core::any::type_name`, so the value cannot lie either.
-pub trait Written {
-    /// How the type is spelled in Rust source.
-    const NAME: &'static str;
-}
-
-impl<P, Q> Written for And<P, Q> {
-    const NAME: &'static str = "And";
-}
-
-impl<P, Q> Written for Or<P, Q> {
-    const NAME: &'static str = "Or";
-}
-
-impl<const A: usize, const B: usize> Written for SameNumber<A, B> {
-    const NAME: &'static str = "SameNumber";
+/// A `const NAME` is attached to its type, but its value is still typed by hand — a
+/// rename that forgets the constant compiles and lies. This cannot: a rename changes
+/// the answer, because the answer is the compiler's own spelling.
+///
+/// # The one thing it costs
+///
+/// `type_name` documents that its *format* is not guaranteed stable across compiler
+/// versions, and this reads that format. Only the shape matters here — path segments
+/// separated by `::`, generic arguments after a `<` — and the tests pin the reading for
+/// every type the writer names.
+pub fn bare_name_of<T>() -> &'static str {
+    let spelling = core::any::type_name::<T>();
+    let without_arguments = spelling.split('<').next().unwrap_or(spelling);
+    without_arguments
+        .rsplit("::")
+        .next()
+        .unwrap_or(without_arguments)
 }
 
 /// The claim with no makers. Nothing can be built, so nothing can prove it.
