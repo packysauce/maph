@@ -8,7 +8,7 @@
 
 use proofcarry::binary::is_prime;
 use proofcarry::progression::{
-    next_prime_in_class, reciprocal_sum_in_class, sign_at, Progresses, StaysClearOfZero, STATEMENT,
+    Progresses, STATEMENT, StaysClearOfZero, next_prime_in_class, reciprocal_sum_in_class, sign_at,
 };
 
 #[test]
@@ -18,18 +18,27 @@ fn a_prime_of_each_odd_class_turns_up_above_every_bound() {
         let one = next_prime_in_class::<1>(n);
         let three = next_prime_in_class::<3>(n);
         assert!(one > n && three > n, "bound {n} was not passed");
-        assert!(is_prime(one) && is_prime(three), "a composite slipped through at {n}");
+        assert!(
+            is_prime(one) && is_prime(three),
+            "a composite slipped through at {n}"
+        );
         assert_eq!(one % 4, 1, "wrong class at {n}");
         assert_eq!(three % 4, 3, "wrong class at {n}");
         // and the found primes are the *least* ones in their class
         for candidate in (n + 1)..one {
             if candidate % 4 == 1 {
-                assert!(!is_prime(candidate), "skipped a smaller 1-mod-4 prime at {n}");
+                assert!(
+                    !is_prime(candidate),
+                    "skipped a smaller 1-mod-4 prime at {n}"
+                );
             }
         }
         for candidate in (n + 1)..three {
             if candidate % 4 == 3 {
-                assert!(!is_prime(candidate), "skipped a smaller 3-mod-4 prime at {n}");
+                assert!(
+                    !is_prime(candidate),
+                    "skipped a smaller 3-mod-4 prime at {n}"
+                );
             }
         }
     }
@@ -61,7 +70,10 @@ fn both_classes_reciprocals_climb_together() {
         );
         previous = (one, three);
     }
-    assert!(previous.0 > 1.0 && previous.1 > 1.0, "both sums should pass one by a million");
+    assert!(
+        previous.0 > 1.0 && previous.1 > 1.0,
+        "both sums should pass one by a million"
+    );
     // and by a hundred thousand the lagging class is still short of one, which is why
     // the theorem needs the citation rather than a sweep
     assert!(reciprocal_sum_in_class(1, 100_000) < 1.0);

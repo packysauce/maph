@@ -219,7 +219,10 @@ impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>
     /// Hand over the margin and the height, or refuse.
     pub const fn witness() -> Self {
         assert!(MARGIN_D != 0, "a margin needs a denominator");
-        assert!(MARGIN_N < MARGIN_D, "the margin must leave something above zero");
+        assert!(
+            MARGIN_N < MARGIN_D,
+            "the margin must leave something above zero"
+        );
         assert!(HEIGHT >= 2, "a height of one is below the first zero");
         assert!(
             MARGIN_N * bit_length(HEIGHT) * 5 <= MARGIN_D,

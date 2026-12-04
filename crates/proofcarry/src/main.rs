@@ -39,9 +39,10 @@ fn main() {
         "check" => check(),
         "ledger" => ledger_only(),
         "lean" => lean(),
+        "verify" => verify(),
         "all" => write().and_then(|()| check()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, all"
         )),
     };
 
@@ -112,6 +113,88 @@ fn write() -> Result<(), String> {
         println!("  {:<24} {}", claim.name, claim.statement);
     }
     Ok(())
+}
+
+/// Everything, in one go, with a table at the end.
+///
+/// Each step is a claim about the repository, and each one can fail on its own:
+///
+/// - the formatting is the project's, not one machine's;
+/// - the core builds with `core` only, so nothing behind `std` has leaked into the
+///   part that decides whether a claim holds;
+/// - the whole suite passes;
+/// - the pipeline runs end to end, including breaking every example on purpose;
+/// - and the tree still renders back to Lean that lake accepts.
+///
+/// A single failing step does not stop the others: knowing that formatting and the
+/// Lean round trip both broke is more useful than knowing about whichever came first.
+fn verify() -> Result<(), String> {
+    let steps: [(&str, &str, Vec<&str>); 5] = [
+        ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
+        (
+            "core only",
+            "cargo",
+            vec!["build", "-p", "proofcarry", "--no-default-features"],
+        ),
+        ("suite", "cargo", vec!["test", "--workspace"]),
+        (
+            "pipeline",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--",
+                "all",
+            ],
+        ),
+        (
+            "lean",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--",
+                "lean",
+            ],
+        ),
+    ];
+
+    let mut failures = Vec::new();
+    let mut results = Vec::new();
+    for (name, program, arguments) in steps {
+        let status = Command::new(program)
+            .args(&arguments)
+            .status()
+            .map_err(|e| format!("running {program}: {e}"))?;
+        let ok = status.success();
+        if !ok {
+            failures.push(name);
+        }
+        results.push((name, ok));
+    }
+
+    println!();
+    println!("{:<12} result", "step");
+    for (name, ok) in &results {
+        println!("{name:<12} {}", if *ok { "ok" } else { "FAILED" });
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} step(s) failed: {}",
+            failures.len(),
+            failures.join(", ")
+        ))
+    }
 }
 
 /// The written form, back out as Lean.

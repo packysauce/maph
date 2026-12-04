@@ -1,6 +1,7 @@
 # Running it
 
 ```sh
+cargo run -p proofcarry -- verify     # everything, with a table at the end
 cargo run -p proofcarry -- all        # Lean writes the sheet, then build and break
 cargo run -p proofcarry -- check      # transcribe, build the examples, break them
 cargo run -p proofcarry -- breakit    # just the broken variants
@@ -72,6 +73,27 @@ a hole has no term, and `sorry` would compile without meaning it.
 
 `check` is the pipeline. `write` is the verification step that keeps the fixture
 honest, and the only thing in the repo that wants a Lean toolchain installed.
+
+## The whole suite, in one command
+
+```sh
+cargo run -p proofcarry -- verify
+```
+
+Five steps, each one a claim about the repository, each able to fail alone:
+
+| step | what it says |
+|---|---|
+| `format` | the formatting is the project's, not one machine's |
+| `core only` | the core builds with `core` only, so nothing behind `std` leaked into the part that decides whether a claim holds |
+| `suite` | every test passes |
+| `pipeline` | Lean writes the sheet, the examples build, and every broken variant is killed |
+| `lean` | the tree renders back to Lean, and lake accepts it |
+
+A failing step does not stop the rest: knowing that formatting *and* the Lean round
+trip both broke beats knowing about whichever finished first. When it was first run it
+immediately found the working tree unformatted, which is the entire argument for having
+it.
 
 ## What the reader carries, measured
 

@@ -1,6 +1,6 @@
 //! The 2:1 map on the circle: exactly two preimages, kernel {+1, -1}.
 
-use proofcarry::cover::{double_turn, fibre, kernel, trivial_zeros_are_the_cover, DoubleCover};
+use proofcarry::cover::{DoubleCover, double_turn, fibre, kernel, trivial_zeros_are_the_cover};
 
 #[test]
 fn every_point_has_exactly_two_preimages() {
@@ -15,7 +15,10 @@ fn every_point_has_exactly_two_preimages() {
             assert!(hits(low), "low missed at {numerator}/{denominator}");
             assert!(hits(high), "high missed at {numerator}/{denominator}");
             // and they are different points of the circle
-            assert_ne!(low, high, "the fibre collapsed at {numerator}/{denominator}");
+            assert_ne!(
+                low, high,
+                "the fibre collapsed at {numerator}/{denominator}"
+            );
             // differing by exactly a half turn: high == low + 1/2, cross-multiplied
             assert_eq!(
                 2 * high.0 * low.1,
@@ -55,6 +58,10 @@ fn the_trivial_zeros_are_the_integers_through_the_cover() {
         assert_eq!(doubled, 2 * k);
         // and the same number the symbol module already claims
         let _ = proofcarry::symbol::TrivialZero::<{ 1 }>::witness();
-        assert_eq!(doubled % 2, 0, "a trivial zero landed off the even integers");
+        assert_eq!(
+            doubled % 2,
+            0,
+            "a trivial zero landed off the even integers"
+        );
     }
 }

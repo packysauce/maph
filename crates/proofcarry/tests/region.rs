@@ -1,6 +1,6 @@
 //! Where the zero-free region can be refused, and where it cannot.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use proofcarry::binary::bit_length;
 use proofcarry::region::{PositiveAt, ZeroFree};
@@ -123,7 +123,10 @@ fn regions_can_be_made_rather_than_guessed() {
     // the generator produces exactly the margin the constraint allows
     for height in [2usize, 3, 7, 100, 255, 1000, 1_000_000, 1_000_000_000] {
         let (numerator, denominator) = margin_at(height);
-        assert!(numerator < denominator, "the margin leaves nothing at {height}");
+        assert!(
+            numerator < denominator,
+            "the margin leaves nothing at {height}"
+        );
         assert_eq!(
             5 * numerator * bit_length(height),
             denominator,

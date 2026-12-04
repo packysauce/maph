@@ -83,10 +83,16 @@ pub struct Progresses<const N: usize, const REMAINDER: usize>;
 impl<const N: usize, const REMAINDER: usize> Progresses<N, REMAINDER> {
     /// Hand over the bound and the class, or refuse.
     pub const fn witness() -> Self {
-        assert!(REMAINDER == 1 || REMAINDER == 3, "only the odd classes have primes");
+        assert!(
+            REMAINDER == 1 || REMAINDER == 3,
+            "only the odd classes have primes"
+        );
         let prime = next_prime_in_class::<REMAINDER>(N);
         assert!(leaf_is_prime(prime), "the search returned a composite");
-        assert!(prime % 4 == REMAINDER, "the search returned the wrong class");
+        assert!(
+            prime % 4 == REMAINDER,
+            "the search returned the wrong class"
+        );
         assert!(prime > N, "the prime has to be above the bound");
         Self
     }
