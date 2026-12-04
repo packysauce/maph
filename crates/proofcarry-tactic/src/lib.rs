@@ -324,3 +324,53 @@ impl Seed {
         if bound == 0 { 0 } else { self.take() % bound }
     }
 }
+
+/// A case read off a byte tape, which is what a coverage-guided fuzzer produces.
+///
+/// [`Case`] is a hand-rolled version of exactly this idea: a short list of numbers that a mirror reads positionally.
+/// [`arbitrary::Unstructured`] is the same idea with the rest of the world's blessing -- `cargo fuzz`, libFuzzer and
+/// any other engine that speaks the `Arbitrary` trait can produce one. So the tape is read into a case here, once,
+/// rather than every mirror learning a byte format.
+///
+/// The width is deliberately small: a mirror's arguments are lengths, indices and small counts, and a full 64-bit
+/// value per argument would make a fuzzer spend its budget on numbers no statement can distinguish. Each argument
+/// is **one byte**, so a 16-byte input is a 16-argument case and small inputs stay meaningful.
+///
+/// ```
+/// use proofcarry_tactic::{Case, from_bytes};
+///
+/// // three bytes, three arguments, read in order
+/// let case = from_bytes(&[1, 2, 3]);
+/// assert_eq!(case.at(0), 1);
+/// assert_eq!(case.at(1), 2);
+/// // and a short tape is a short case, not a panic: `at` is total by design
+/// assert_eq!(case.at(9), 0);
+/// ```
+#[cfg(feature = "arbitrary")]
+pub fn from_bytes(tape: &[u8]) -> Case {
+    Case(tape.iter().map(|byte| usize::from(*byte)).collect())
+}
+
+/// The same reading, from the `arbitrary` crate's own view of a byte tape.
+///
+/// ```
+/// use proofcarry_tactic::{Case, from_unstructured};
+///
+/// let mut bytes = arbitrary::Unstructured::new(&[4, 5, 6]);
+/// assert_eq!(from_unstructured(&mut bytes).at(0), 4);
+/// ```
+#[cfg(feature = "arbitrary")]
+pub fn from_unstructured(bytes: &mut arbitrary::Unstructured<'_>) -> Case {
+    let mut values = Vec::new();
+    while let Ok(byte) = bytes.arbitrary::<u8>() {
+        values.push(usize::from(byte));
+    }
+    Case(values)
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for Case {
+    fn arbitrary(bytes: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        Ok(from_unstructured(bytes))
+    }
+}

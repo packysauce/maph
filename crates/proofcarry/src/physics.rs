@@ -315,7 +315,7 @@ where
     let mut previous: Option<u32> = None;
     let mut built = 0usize;
     while built < rungs {
-        let index = graph.push("FunctionNodeDifferentiate");
+        let index = graph.push_operation(crate::nodegraph::Operation::Differentiate);
         if let Some(from) = previous {
             let _: Result<(), NotABackwardLink> = graph.feed(
                 index,

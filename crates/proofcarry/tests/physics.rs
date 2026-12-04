@@ -99,7 +99,16 @@ fn every_rung_is_one_power_of_time_below_the_last() {
 fn the_ladder_emits_a_real_blender_graph() {
     let (graph, dim) = proofcarry::physics::ladder::<proofcarry::units::Metres>(3);
     assert_eq!(graph.nodes().len(), 3, "three differentiating nodes");
-    assert_eq!(graph.links(), 3, "an input each, two wired and one fixed");
+    // an input each, and the declared sockets come with the operation
+    assert_eq!(graph.links(), 3, "one input per differentiating node");
+    for node in graph.nodes() {
+        assert_eq!(
+            node.inputs.len(),
+            1,
+            "a differentiate node accepts one value"
+        );
+        assert_eq!(node.inputs[0].name, "Value");
+    }
     // every node is the same operator, so the graph is the ladder and nothing else
     for node in graph.nodes() {
         assert_eq!(node.kind, "FunctionNodeDifferentiate");

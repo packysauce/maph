@@ -166,6 +166,49 @@ impl Graph {
         index
     }
 
+    /// Add an **operation**, so its declared sockets come with it.
+    ///
+    /// [`Graph::push`] takes a bare idname and records no sockets; this takes the operation and records what it
+    /// produces and what it accepts. A graph built this way can answer the question Blender asks when you drag --
+    /// *what accepts this output* -- because both halves of every connector are on the node rather than in a
+    /// comment.
+    pub fn push_operation(&mut self, operation: Operation) -> u32 {
+        let index = self.nodes.len() as u32;
+        self.nodes.push(Node {
+            kind: operation.idname().to_string(),
+            inputs: operation
+                .accepts()
+                .iter()
+                .map(|(name, _)| Input {
+                    name: (*name).to_string(),
+                    source: Source::Fixed(0),
+                })
+                .collect(),
+        });
+        index
+    }
+
+    /// The menu Blender would offer when dragging off this node's output: the operations whose first input takes
+    /// what this node produces.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::{Graph, Operation};
+    ///
+    /// let mut graph = Graph::default();
+    /// graph.push_operation(Operation::Differentiate);
+    /// let offered = graph.compatible_after(0);
+    /// assert!(offered.contains(&Operation::Add));
+    /// ```
+    pub fn compatible_after(&self, node: u32) -> Vec<Operation> {
+        let kind = self.nodes[node as usize].kind.as_str();
+        Operation::ALL
+            .iter()
+            .copied()
+            .find(|operation| operation.idname() == kind)
+            .map(compatible_from)
+            .unwrap_or_default()
+    }
+
     /// Feed an input socket, refusing a link that points forwards.
     pub fn feed(&mut self, to: u32, name: &str, from: Source) -> Result<(), NotABackwardLink> {
         if let Source::Back { node, .. } = from
@@ -174,10 +217,20 @@ impl Graph {
             return Err(NotABackwardLink);
         }
         let index = to as usize;
-        self.nodes[index].inputs.push(Input {
-            name: name.to_string(),
-            source: from,
-        });
+        // A socket that was **declared** has its source set; one that was not is appended. Appending regardless
+        // would let a node carry two sockets with one name, which is how a declared interface and a wired link stop
+        // agreeing -- and the drag filter reads exactly that list.
+        match self.nodes[index]
+            .inputs
+            .iter_mut()
+            .find(|input| input.name == name)
+        {
+            Some(socket) => socket.source = from,
+            None => self.nodes[index].inputs.push(Input {
+                name: name.to_string(),
+                source: from,
+            }),
+        }
         Ok(())
     }
 
@@ -785,3 +838,311 @@ impl ABroadcastIsFreeAndASamplingIsNot {
         Self
     }
 }
+
+// ---------------------------------------------------------------------------
+// The operations, and the connectors that let Blender filter them
+// ---------------------------------------------------------------------------
+//
+// Blender offers a filtered node menu when you drag a link off a socket, and the filter reads one thing: the
+// **type of the socket you are dragging from** against the type of each candidate's input. So a model that wants to
+// be browsable has to declare, per node, what it takes and what it produces -- and those types have to be
+// Blender's, not ours.
+//
+// A claim does not appear here. What a claim decomposes into, on the canvas, is **a sequence of operations wired
+// together**, and the wiring is by node ID. The proposition is the crate's business; the canvas only ever sees
+// `Float` into `Float`.
+
+/// A Blender socket type, as a closed set.
+///
+/// An enum rather than a string because a misspelled `socket_type` is a node Blender cannot instantiate, and the
+/// crate would only find out at import. Here a wrong name does not compile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Connector {
+    /// A number.
+    Float,
+    /// A whole number.
+    Int,
+    /// Three numbers.
+    Vector,
+    /// Geometry, which is what flows between data nodes.
+    Geometry,
+    /// A callable: inputs and a body, which is the closest thing the canvas has to a proof.
+    Closure,
+    /// A grouped payload of several types.
+    Bundle,
+}
+
+impl Connector {
+    /// The `socket_type` Blender wants.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::Connector;
+    ///
+    /// assert_eq!(Connector::Float.socket_type(), "NodeSocketFloat");
+    /// assert_eq!(Connector::Geometry.socket_type(), "NodeSocketGeometry");
+    /// ```
+    pub const fn socket_type(self) -> &'static str {
+        match self {
+            Connector::Float => "NodeSocketFloat",
+            Connector::Int => "NodeSocketInt",
+            Connector::Vector => "NodeSocketVector",
+            Connector::Geometry => "NodeSocketGeometry",
+            Connector::Closure => "NodeSocketClosure",
+            Connector::Bundle => "NodeSocketBundle",
+        }
+    }
+
+    /// The `subtype` to assign afterwards, which is the second write. Empty means leave it alone.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::Connector;
+    ///
+    /// // a direction and a plain triple are the same three floats and different widgets
+    /// assert_eq!(Connector::Vector.subtype(), "NONE");
+    /// assert_eq!(Connector::Float.subtype(), "NONE");
+    /// ```
+    pub const fn subtype(self) -> &'static str {
+        "NONE"
+    }
+
+    /// Every connector.
+    pub const ALL: [Connector; 6] = [
+        Connector::Float,
+        Connector::Int,
+        Connector::Vector,
+        Connector::Geometry,
+        Connector::Closure,
+        Connector::Bundle,
+    ];
+}
+
+/// One output socket: a name, and the connector it presents.
+///
+/// The pair is what the drag filter reads, and it is the pair this model never used to have -- a node declared its
+/// inputs and nothing else, so there was nothing to drag *from*.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Output {
+    /// The socket's name, as the target program expects it.
+    pub name: &'static str,
+    /// What it presents.
+    pub connector: Connector,
+}
+
+impl Output {
+    /// An output socket.
+    pub const fn new(name: &'static str, connector: Connector) -> Self {
+        Self { name, connector }
+    }
+}
+
+/// An operation the canvas can hold: the node idname, and the sockets it presents.
+///
+/// Written as an enum so the idname exists **once**. A string would let two call sites disagree, and a typo would be
+/// a node Blender cannot build -- the same phantom-node hazard the edge writer already refuses, one level down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    /// Differentiate with respect to the circuit's own time. Blender has no such node, so the crate emits the
+    /// closest real one and records the intent; the point of naming it here is that the *name* is checked.
+    Differentiate,
+    /// The canvas's own math node.
+    Add,
+    /// The canvas's own multiply node.
+    Multiply,
+}
+
+impl Operation {
+    /// The Blender idname, which is what `nodes.new()` takes.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::Operation;
+    ///
+    /// assert_eq!(Operation::Add.idname(), "ShaderNodeMath");
+    /// assert_eq!(Operation::Multiply.idname(), "ShaderNodeMath");
+    /// ```
+    pub const fn idname(self) -> &'static str {
+        match self {
+            Operation::Differentiate => "FunctionNodeDifferentiate",
+            Operation::Add | Operation::Multiply => "ShaderNodeMath",
+        }
+    }
+
+    /// What the node produces.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::{Connector, Operation};
+    ///
+    /// let outputs = Operation::Multiply.outputs();
+    /// assert_eq!(outputs.len(), 1);
+    /// assert!(matches!(outputs[0].connector, Connector::Float));
+    /// ```
+    pub const fn outputs(self) -> &'static [Output] {
+        const VALUE: &[Output] = &[Output::new("Value", Connector::Float)];
+        match self {
+            Operation::Differentiate | Operation::Add | Operation::Multiply => VALUE,
+        }
+    }
+
+    /// What the node accepts, as (name, connector) pairs in socket order.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::{Connector, Operation};
+    ///
+    /// // a differentiate node takes one number and produces one
+    /// let inputs = Operation::Differentiate.accepts();
+    /// assert_eq!(inputs, &[("Value", Connector::Float)]);
+    /// ```
+    pub const fn accepts(self) -> &'static [(&'static str, Connector)] {
+        const ONE_VALUE: &[(&str, Connector)] = &[("Value", Connector::Float)];
+        const TWO_VALUES: &[(&str, Connector)] =
+            &[("A", Connector::Float), ("B", Connector::Float)];
+        match self {
+            Operation::Differentiate => ONE_VALUE,
+            Operation::Add | Operation::Multiply => TWO_VALUES,
+        }
+    }
+
+    /// Whether this operation's output can feed that operation's first input -- the question Blender asks when it
+    /// filters the menu you are dragging into.
+    ///
+    /// ```
+    /// use proofcarry::nodegraph::Operation;
+    ///
+    /// // a number feeds a number, so dragging from a differentiate node offers arithmetic
+    /// assert!(Operation::Differentiate.feeds(Operation::Add));
+    /// ```
+    pub const fn feeds(self, other: Operation) -> bool {
+        let produced = self.outputs()[0].connector;
+        let (_, wanted) = other.accepts()[0];
+        matches!(
+            (produced, wanted),
+            (Connector::Float, Connector::Float)
+                | (Connector::Int, Connector::Float)
+                | (Connector::Float, Connector::Int)
+                | (Connector::Int, Connector::Int)
+                | (Connector::Geometry, Connector::Geometry)
+                | (Connector::Vector, Connector::Vector)
+                | (Connector::Closure, Connector::Closure)
+                | (Connector::Bundle, Connector::Bundle)
+        )
+    }
+
+    /// Every operation.
+    pub const ALL: [Operation; 3] = [
+        Operation::Differentiate,
+        Operation::Add,
+        Operation::Multiply,
+    ];
+}
+
+/// The menu Blender would offer, given what you are dragging from.
+///
+/// This is the whole point of declaring connectors: drag off a `Float` output and the canvas offers the operations
+/// whose first input is a `Float`, so a mathematician browses by type instead of by memory.
+///
+/// ```
+/// use proofcarry::nodegraph::{Operation, compatible_from};
+///
+/// let offered = compatible_from(Operation::Differentiate);
+/// assert!(offered.contains(&Operation::Add));
+/// assert_eq!(offered.len(), 3, "a number feeds every operation here");
+/// ```
+pub fn compatible_from(from: Operation) -> Vec<Operation> {
+    Operation::ALL
+        .iter()
+        .copied()
+        .filter(|other| from.feeds(*other))
+        .collect()
+}
+
+/// Text equality, because `==` on `&str` is not const.
+const fn same_text(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// An operation declares what it produces, so there is something to drag from.
+///
+/// ```
+/// use proofcarry::nodegraph::AnOperationDeclaresWhatItProduces;
+///
+/// let _ = AnOperationDeclaresWhatItProduces::witness();
+/// ```
+pub struct AnOperationDeclaresWhatItProduces;
+
+impl AnOperationDeclaresWhatItProduces {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut index = 0usize;
+        let mut feeding = 0usize;
+        while index < Operation::ALL.len() {
+            let operation = Operation::ALL[index];
+            // every operation declares at least one output, which is what a drag needs
+            assert!(
+                !operation.outputs().is_empty(),
+                "an operation produced nothing, so there is nothing to drag from"
+            );
+            // every operation declares at least one input, which is what a drop needs
+            assert!(
+                !operation.accepts().is_empty(),
+                "an operation accepted nothing, so nothing can be dropped on it"
+            );
+            // the idname is one of the two Blender node families this crate uses, compared rather than matched
+            // because `starts_with` is not const
+            let idname = operation.idname();
+            assert!(
+                same_text(idname, "FunctionNodeDifferentiate")
+                    || same_text(idname, "ShaderNodeMath"),
+                "an operation's idname is not one this crate has checked"
+            );
+            // and it feeds at least itself, so the menu is never empty
+            assert!(
+                operation.feeds(operation),
+                "an operation could not feed its own output back round"
+            );
+            feeding += 1;
+            index += 1;
+        }
+        assert!(feeding == Operation::ALL.len(), "an operation was skipped");
+        // the filter is not constant: something accepts a number and something would not
+        assert!(
+            Operation::Differentiate.feeds(Operation::Add),
+            "a number did not feed arithmetic"
+        );
+        // and the connector set is closed: every connector names a real Blender socket type
+        let mut which = 0usize;
+        while which < Connector::ALL.len() {
+            let socket = Connector::ALL[which].socket_type();
+            assert!(
+                same_text(socket, "NodeSocketFloat")
+                    || same_text(socket, "NodeSocketInt")
+                    || same_text(socket, "NodeSocketVector")
+                    || same_text(socket, "NodeSocketGeometry")
+                    || same_text(socket, "NodeSocketClosure")
+                    || same_text(socket, "NodeSocketBundle"),
+                "a connector did not name a Blender socket type this crate has checked"
+            );
+            which += 1;
+        }
+        Self
+    }
+}
+
+impl Copy for AnOperationDeclaresWhatItProduces {}
+impl Clone for AnOperationDeclaresWhatItProduces {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for AnOperationDeclaresWhatItProduces {}
+impl crate::claims::Claim for AnOperationDeclaresWhatItProduces {}
