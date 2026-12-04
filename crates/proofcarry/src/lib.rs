@@ -51,6 +51,7 @@ pub mod proof;
 pub mod render;
 #[cfg(feature = "std")]
 pub mod sheet;
+pub mod symbol;
 #[cfg(feature = "std")]
 pub mod transcribe;
 #[cfg(feature = "std")]
