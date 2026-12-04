@@ -277,9 +277,50 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
 
 impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
-    /// The primes the check uses: `3, 7, 11, 19` are `3 mod 4`; `5, 13, 17` are `1 mod 4`.
-    const INERT: [usize; 4] = [3, 7, 11, 19];
-    const SPLIT: [usize; 3] = [5, 13, 17];
+    /// The primes to test, from the rule and not from a list: **inert** means `3 mod 4`.
+    const fn inert_primes() -> [usize; 4] {
+        let mut found = [0usize; 4];
+        let mut count = 0usize;
+        let mut candidate = 3usize;
+        while count < 4 && candidate < 24 {
+            if Self::is_prime(candidate) && candidate % 4 == 3 {
+                found[count] = candidate;
+                count += 1;
+            }
+            candidate += 1;
+        }
+        found
+    }
+
+    /// And the split ones are `1 mod 4`, found the same way.
+    const fn split_primes() -> [usize; 3] {
+        let mut found = [0usize; 3];
+        let mut count = 0usize;
+        let mut candidate = 5usize;
+        while count < 3 && candidate < 24 {
+            if Self::is_prime(candidate) && candidate % 4 == 1 {
+                found[count] = candidate;
+                count += 1;
+            }
+            candidate += 1;
+        }
+        found
+    }
+
+    /// Is this a prime? Trial division, which is all these lists need.
+    const fn is_prime(n: usize) -> bool {
+        if n < 2 {
+            return false;
+        }
+        let mut divisor = 2usize;
+        while divisor * divisor <= n {
+            if n % divisor == 0 {
+                return false;
+            }
+            divisor += 1;
+        }
+        true
+    }
 
     /// Do all the inert primes up to each order divide the derivative there?
     pub const fn inert_primes_divide(order: usize) -> bool {
@@ -287,9 +328,10 @@ impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
             return true;
         }
         let value = derivative_at_zero(order);
+        let inert = Self::inert_primes();
         let mut index = 0usize;
-        while index < Self::INERT.len() {
-            let prime = Self::INERT[index];
+        while index < inert.len() {
+            let prime = inert[index];
             if prime <= order {
                 let p = prime as i128;
                 // remainder without a `%` on a possibly negative value
@@ -313,9 +355,10 @@ impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
             return true;
         }
         let value = derivative_at_zero(order);
+        let split = Self::split_primes();
         let mut index = 0usize;
-        while index < Self::SPLIT.len() {
-            let prime = Self::SPLIT[index];
+        while index < split.len() {
+            let prime = split[index];
             if prime <= order {
                 let p = prime as i128;
                 let mut magnitude = if value < 0 { -value } else { value };

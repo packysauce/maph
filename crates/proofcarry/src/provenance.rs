@@ -49,15 +49,6 @@ impl Axiom {
         3
     }
 
-    /// What this axiom says.
-    pub const fn says(&self) -> &'static str {
-        match self {
-            Axiom::Propext => "propositions that imply each other are equal",
-            Axiom::QuotSound => "quotient equality is what it looks like",
-            Axiom::Choice => "a choice function exists",
-        }
-    }
-
     /// Is this one of the three? Anything else is not among them by construction, which is the
     /// point of the enum.
     pub const fn is_standard(&self) -> bool {
@@ -80,7 +71,7 @@ impl Axiom {
 /// use proofcarry::provenance::{Axiom, DependsOnlyOnTheStandardThree};
 ///
 /// let _ = DependsOnlyOnTheStandardThree::<3>::witness();
-/// assert_eq!(DependsOnlyOnTheStandardThree::<3>::names().len(), 3);
+/// assert_eq!(Axiom::count(), 3);
 /// // one axiom is also fine: a proof may use fewer
 /// let _ = DependsOnlyOnTheStandardThree::<1>::witness();
 /// ```
@@ -102,15 +93,6 @@ impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
             "a proof resting on a fourth axiom is a proof of something else"
         );
         Self
-    }
-
-    /// The names of the axioms this proof rests on, taken from the front of the standard list.
-    pub const fn names() -> [&'static str; 3] {
-        [
-            Axiom::ALL[0].says(),
-            Axiom::ALL[1].says(),
-            Axiom::ALL[2].says(),
-        ]
     }
 
     /// How many of them were actually used.

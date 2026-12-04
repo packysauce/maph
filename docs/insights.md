@@ -641,3 +641,19 @@ them added a feature.
     claims are, in Morrison's phrase on the Lean Zulip, "usually a sign that the claims are nonsense"
     when the code is not published.
 
+43. **No tables of prose in code, not even for a laugh.** A module called "golf" shipped a
+    `const CANDIDATES: [Candidate; 4]` whose entries were *sentences* with byte counts, and a claim
+    that walked them. It was a joke about compressing a proof statement, and it was the exact object
+    this repository has deleted twice: a table standing where a rule or a paragraph belongs. Prose in
+    a `.rs` file is prose in the wrong file -- it cannot be checked by the compiler, cannot be derived
+    from anything, and quietly becomes an authority nobody re-reads.
+
+    The test, applied to every const table in the crate: **can the compiler derive it from a rule?**
+    then derive it (the inert and split primes are `p % 4`, found by trial division, not typed in).
+    **is it a sentence?** then it belongs in a doc comment or in `docs/`. What survives is data with
+    no shorter description -- the Fano plane triples, the Pythagorean directions -- and those are
+    carrying a multiplication table, not an opinion.
+
+    The joke landed better in the conversation than in the repository, which is where jokes about
+    proofs belong.
+

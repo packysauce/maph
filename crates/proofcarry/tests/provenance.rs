@@ -14,7 +14,6 @@ fn the_standard_three_are_the_whole_list() {
     assert_eq!(Axiom::ALL.len(), 3);
     for axiom in Axiom::ALL {
         assert!(axiom.is_standard());
-        assert!(!axiom.says().is_empty());
     }
     // the ranks name a permutation of three, so an audit count cannot collide
     let mut ranks: Vec<usize> = Axiom::ALL.iter().map(|a| a.rank()).collect();
@@ -28,10 +27,9 @@ fn a_proof_may_use_fewer_but_not_more() {
     assert_eq!(DependsOnlyOnTheStandardThree::<0>::used(), 0);
     assert!(DependsOnlyOnTheStandardThree::<3>::is_classical());
     assert!(!DependsOnlyOnTheStandardThree::<0>::is_classical());
-    // and the names are the three, in order
-    let names = DependsOnlyOnTheStandardThree::<3>::names();
-    assert_eq!(names[0], "propositions that imply each other are equal");
-    assert_eq!(names[2], "a choice function exists");
+    // and the ranks are the three, in order
+    assert_eq!(Axiom::ALL[0].rank(), 0);
+    assert_eq!(Axiom::ALL[2].rank(), 2);
 }
 
 #[test]
