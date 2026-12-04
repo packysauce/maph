@@ -37,6 +37,26 @@
 
 use crate::monomial::{Monomial, derivative, evaluate};
 
+/// A term list evaluated at a signed point, so differences can go below zero.
+pub const fn signed(terms: &[Monomial], at: i64) -> i64 {
+    let mut total = 0i64;
+    let mut index = 0usize;
+    while index < terms.len() {
+        let term = terms[index];
+        if term.coefficient != 0 {
+            let mut power = 1i64;
+            let mut step = 0u32;
+            while step < term.exponent {
+                power *= at;
+                step += 1;
+            }
+            total += term.coefficient as i64 * power;
+        }
+        index += 1;
+    }
+    total
+}
+
 /// The zero term, for buffers.
 const ZERO_TERM: Monomial = Monomial {
     coefficient: 0,
@@ -439,3 +459,192 @@ impl crate::claims::sealed::Sealed for TheChainRule {}
 impl crate::claims::Claim for TheChainRule {}
 impl crate::claims::sealed::Sealed for IntegrationLosesTheConstant {}
 impl crate::claims::Claim for IntegrationLosesTheConstant {}
+
+/// **Integration by parts**, on polynomials: `f' g = (f g)' - f g'`.
+///
+/// This is the identity the user's observation names. Knowing one factor's *growth* (its derivative)
+/// tells you about the product's *integral*, and the price is the other factor's growth -- which is why
+/// the identity transfers a derivative from one factor to the other rather than removing one.
+///
+/// Stated so that it is exact despite the lost constant: the **difference** between the two sides is a
+/// constant polynomial, so its derivative is zero. `IntegrationByParts` checks that derivative, term by
+/// term, at every integer in a sweep.
+///
+/// ```
+/// use proofcarry::calculus::IntegrationByParts;
+///
+/// let _ = IntegrationByParts::witness();
+/// assert!(IntegrationByParts::the_split_agrees());
+/// ```
+pub struct IntegrationByParts;
+
+impl IntegrationByParts {
+    /// The left factor: `f = 3x^2 + 5x + 7`.
+    pub const fn f() -> [Monomial; 3] {
+        TheProductRule::f()
+    }
+
+    /// The right factor: `g = 2x + 1`.
+    pub const fn g() -> [Monomial; 2] {
+        TheProductRule::g()
+    }
+
+    /// `f' g` equals `(f g)' - f g'` at every integer tested -- which, integrated, is the identity,
+    /// and stated this way no polynomial ever has to be subtracted.
+    pub const fn the_split_agrees() -> bool {
+        // an antiderivative of f' * g, and its derivative is f' * g back again
+        let left_inside = product(&derivative(&Self::f()), &Self::g());
+        let left = match antiderivative(&left_inside) {
+            Some(terms) => terms,
+            None => return false,
+        };
+        // the right side, before integrating: (f g)' - f g' = f' g
+        let whole = product(&Self::f(), &Self::g());
+        let right_inside = product(&Self::f(), &derivative(&Self::g()));
+        let mut x = 0i64;
+        while x < 10 {
+            let left_slope = signed(&derivative(&left), x);
+            let right_slope = signed(&derivative(&whole), x) - signed(&right_inside, x);
+            if left_slope != right_slope {
+                return false;
+            }
+            x += 1;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::the_split_agrees(),
+            "the two sides of integration by parts did not differ by a constant"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "f'g and (fg)' - fg' differ by a constant, so their integrals agree up to that constant"
+    }
+}
+
+/// **Summation by parts**: the discrete form, and the one analytic number theory actually uses to get
+/// from a sum over `n` to a sum over primes.
+///
+/// ```text
+///   sum over k from a to b-1 of  (f(k+1) - f(k)) g(k)
+///     =  f(b)g(b) - f(a)g(a)  -  sum over k of  f(k+1) (g(k+1) - g(k))
+/// ```
+///
+/// The left side is a sum weighted by the **growth** of `f`; the right side trades it for the growth of
+/// `g` at the **next** value. Nothing is approximated: it is a telescoping identity, checkable in
+/// integers over any range, and [`SummationByParts`] sweeps several.
+///
+/// ```
+/// use proofcarry::calculus::SummationByParts;
+///
+/// let _ = SummationByParts::witness();
+/// assert!(SummationByParts::holds());
+/// ```
+pub struct SummationByParts;
+
+impl SummationByParts {
+    /// `f = x^2`.
+    pub const fn f() -> [Monomial; 1] {
+        [Monomial {
+            coefficient: 1,
+            exponent: 2,
+        }]
+    }
+
+    /// `g = x + 3`.
+    pub const fn g() -> [Monomial; 2] {
+        [
+            Monomial {
+                coefficient: 1,
+                exponent: 1,
+            },
+            Monomial {
+                coefficient: 3,
+                exponent: 0,
+            },
+        ]
+    }
+
+    /// The left-hand sum over `k` from `from` to `to`.
+    pub const fn left_sum(from: u64, to: u64) -> u64 {
+        let f = Self::f();
+        let g = Self::g();
+        let mut total = 0u64;
+        let mut k = from;
+        while k < to {
+            total += (evaluate(&f, k + 1) - evaluate(&f, k)) * evaluate(&g, k);
+            k += 1;
+        }
+        total
+    }
+
+    /// The right-hand side: the boundary terms minus the sum weighted by `g`'s growth.
+    pub const fn right_side(from: u64, to: u64) -> u64 {
+        let f = Self::f();
+        let g = Self::g();
+        let boundary =
+            evaluate(&f, to) * evaluate(&g, to) - evaluate(&f, from) * evaluate(&g, from);
+        let mut inner = 0u64;
+        let mut k = from;
+        while k < to {
+            inner += evaluate(&f, k + 1) * (evaluate(&g, k + 1) - evaluate(&g, k));
+            k += 1;
+        }
+        boundary - inner
+    }
+
+    /// Does the identity hold for every range in the sweep?
+    pub const fn holds() -> bool {
+        let mut from = 0u64;
+        while from <= 6 {
+            let mut to = from;
+            while to <= 10 {
+                if Self::left_sum(from, to) != Self::right_side(from, to) {
+                    return false;
+                }
+                to += 1;
+            }
+            from += 1;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(Self::holds(), "summation by parts failed on some range");
+        // and the identity is not vacuous: the sums are not zero
+        assert!(
+            Self::left_sum(1, 6) > 0,
+            "the test sums were zero, so the identity proves nothing"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a sum weighted by f's growth becomes a boundary term minus a sum weighted by g's growth"
+    }
+}
+
+impl Copy for IntegrationByParts {}
+impl Clone for IntegrationByParts {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl Copy for SummationByParts {}
+impl Clone for SummationByParts {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for IntegrationByParts {}
+impl crate::claims::Claim for IntegrationByParts {}
+impl crate::claims::sealed::Sealed for SummationByParts {}
+impl crate::claims::Claim for SummationByParts {}

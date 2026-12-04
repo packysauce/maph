@@ -109,6 +109,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the product rule holds" | `calculus::TheProductRule` | the compiler, at ten integers |
 | "the chain rule holds" | `calculus::TheChainRule` | the compiler, composed and multiplied out |
 | "integration loses the constant" | `calculus::IntegrationLosesTheConstant` | the compiler, on two antiderivatives |
+| "integration by parts splits a derivative between factors" | `calculus::IntegrationByParts` | the compiler, at ten integers |
+| "summation by parts telescopes the weight" | `calculus::SummationByParts` |the compiler, over every range to ten |
 | "two fields fit in one word, stride two" | `tower::TupleSurvivesTheTower` | the compiler, interleave and back |
 | "a Gaussian packing loses the componentwise product" | `tower::GaussianPackingMixesTheSlots` | the compiler, on `(2+i)(3+i)` |
 | "the split tower restores it and pays in halves" | `tower::SplitComplexRestores` | the compiler, on the idempotent pair |

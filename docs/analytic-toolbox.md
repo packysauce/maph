@@ -9,7 +9,7 @@ would be, and what it would unlock.
 | # | tool | status |
 |---|---|---|
 | 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **missing as an object.** Cited four times in prose (`region`, `progression`, `argument`, `foundation`) and never built. `region::ZeroFree` rests on a premise it cannot even state. |
-| 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **missing** |
+| 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **the identity is there**: [`calculus::SummationByParts`](../crates/proofcarry/src/calculus.rs) telescopes a sum weighted by one factor's growth into a boundary term minus a sum weighted by the other's, exactly, over every range swept. What is missing is only the analytic input -- that the weights are the von Mangoldt function and the partner is `x^s`. |
 | 3 | **analytic continuation / the functional equation** | **partly**: `symbol::Gamma` exists as a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. What is missing is the *function*: no `chi(s)`, no completed zeta, no continuation |
 | 4 | **meromorphic extension, poles, divisors** | **partly**: `zero::At` has the three outcomes; there is no function-with-a-divisor type |
 

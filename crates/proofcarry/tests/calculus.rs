@@ -1,8 +1,8 @@
 //! The rules of calculus on the term representation: exact, or refused.
 
 use proofcarry::calculus::{
-    IntegrationLosesTheConstant, PowerRulePeelsOne, TheChainRule, TheProductRule, antiderivative,
-    compose, product, sum,
+    IntegrationByParts, IntegrationLosesTheConstant, PowerRulePeelsOne, SummationByParts,
+    TheChainRule, TheProductRule, antiderivative, compose, product, signed, sum,
 };
 use proofcarry::monomial::{Monomial, derivative, evaluate};
 
@@ -10,10 +10,12 @@ const POWER: PowerRulePeelsOne = PowerRulePeelsOne::witness();
 const PRODUCT: TheProductRule = TheProductRule::witness();
 const CHAIN: TheChainRule = TheChainRule::witness();
 const LOSS: IntegrationLosesTheConstant = IntegrationLosesTheConstant::witness();
+const BY_PARTS: IntegrationByParts = IntegrationByParts::witness();
+const TELESCOPE: SummationByParts = SummationByParts::witness();
 
 #[test]
 fn the_power_rule_peels_one_exponent() {
-    let _ = (POWER, PRODUCT, CHAIN, LOSS);
+    let _ = (POWER, PRODUCT, CHAIN, LOSS, BY_PARTS, TELESCOPE);
     for exponent in 1u32..=8 {
         let terms = [Monomial {
             coefficient: 1,
@@ -101,4 +103,33 @@ fn sums_fold_equal_exponents() {
     );
     let nonzero = total.iter().filter(|t| t.coefficient != 0).count();
     assert_eq!(nonzero, 2);
+}
+
+#[test]
+fn integration_by_parts_needs_no_polynomial_subtraction() {
+    // f' g and (fg)' - f g' agree at every integer, which is the identity up to the constant
+    assert!(IntegrationByParts::the_split_agrees());
+    // spot-check at x = 2: f' = 17, g = 5, so f'g = 85
+    let f = IntegrationByParts::f();
+    let g = IntegrationByParts::g();
+    assert_eq!(signed(&derivative(&f), 2) * signed(&g, 2), 85);
+    // and (fg)' at 2 is 18*4 + 26*2 + 19 = 143, while f g' at 2 is 6*4 + 10*2 + 14 = 58
+    let whole = product(&f, &g);
+    assert_eq!(signed(&derivative(&whole), 2), 143);
+    assert_eq!(signed(&product(&f, &derivative(&g)), 2), 58);
+    assert_eq!(143 - 58, 85);
+}
+
+#[test]
+fn summation_by_parts_telescopes_over_every_range() {
+    assert!(SummationByParts::holds());
+    // and one range worked out by hand: from 1 to 6 with f = x^2, g = x + 3
+    assert_eq!(
+        SummationByParts::left_sum(1, 6),
+        SummationByParts::right_side(1, 6)
+    );
+    assert!(SummationByParts::left_sum(1, 6) > 0);
+    // an empty range is zero on both sides
+    assert_eq!(SummationByParts::left_sum(4, 4), 0);
+    assert_eq!(SummationByParts::right_side(4, 4), 0);
 }

@@ -925,3 +925,15 @@ them added a feature.
     because the constant is lost -- `antiderivative` returns `None` when a coefficient refuses to divide,
     and two different polynomials share a derivative. Same shape as zero-versus-null, one derivative up.
 
+65. **Growth plus an integral is integration by parts, and the discrete version is the one that matters
+    here.** Knowing one factor's derivative touches the product's integral, and the price is the other
+    factor's derivative -- which is why the identity *transfers* a derivative rather than removing one.
+    Stated so the lost constant cannot bite: `f' g` and `(f g)' - f g'` agree at every integer, so the
+    integrals differ by a constant, and no polynomial ever has to be subtracted (the first version
+    subtracted one and overflowed, because coefficients are unsigned).
+
+    The discrete form, `sum (f(k+1) - f(k)) g(k) = [f g] - sum f(k+1) (g(k+1) - g(k))`, is a telescoping
+    identity: exact in integers, true for every range, and it is the tool that turns a sum over `n` into a
+    sum over primes. So the second item on the missing list is no longer missing its *identity* -- only
+    the analytic input that says the weights are von Mangoldt.
+
