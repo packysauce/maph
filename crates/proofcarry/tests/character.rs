@@ -1,8 +1,8 @@
 //! The principal character, and the two facts about it we can check.
 
 use proofcarry::character::{
-    ChiFourAt, ModFour, ModFourMultiplicative, Multiplicative, Principal, SameValue, SumsToTotient,
-    coprime, period_sum,
+    ChiFourAt, ModFour, ModFourMultiplicative, Multiplicative, MultiplicativeOnCircle, Principal,
+    SameValue, SumsToTotient, coprime, period_sum, turn,
 };
 use proofcarry::claims::Claim;
 
@@ -177,4 +177,60 @@ fn the_character_is_a_point_on_the_circle_and_a_signed_number() {
         }
         assert_eq!(total, (false, 0, 1), "period starting at {start} did not cancel");
     }
+}
+
+#[test]
+fn the_angles_add_where_the_values_multiply() {
+    // the two languages must agree on every pair in a small window
+    for a in 0..24usize {
+        for b in 0..24usize {
+            let _ = MultiplicativeOnCircle::<{ 1 }, { 1 }>::witness();
+            // values multiply
+            let values = proofcarry::signed::multiply(ModFour::new().value(a), ModFour::new().value(b));
+            // angles add, modulo a whole turn
+            let (an, ad) = turn(a);
+            let (bn, bd) = turn(b);
+            let num = an * bd + bn * ad;
+            let den = ad * bd;
+            let (pn, pd) = turn(a * b);
+            if ad == 0 || bd == 0 {
+                // zero has no angle, and the product must be zero too
+                assert_eq!(pd, 0, "product should be off the circle at {a}, {b}");
+                assert_eq!(values, (false, 0, 1), "value should be zero at {a}, {b}");
+                continue;
+            }
+            let scaled = den * pd;
+            assert_eq!(
+                (num * pd) % scaled,
+                (pn * den) % scaled,
+                "angles disagreed at {a}, {b}"
+            );
+            // a nonzero angle is a half turn exactly when the value is -1
+            let half_turn = num * 2 == den;
+            assert_eq!(half_turn, values.0, "sign mismatch at {a}, {b}");
+        }
+    }
+}
+
+#[test]
+fn roots_of_unity_multiply_and_climb_to_one() {
+    use proofcarry::symbol::RootOfUnity;
+
+    // the fourth root, four times
+    let i = RootOfUnity::<4, 1>::new();
+    assert_eq!(i.power(2), (1, 2));
+    assert_eq!(i.power(3), (3, 4));
+    assert_eq!(i.power(4), (0, 1));
+
+    // multiplying matched orders is the same as escalating
+    assert_eq!(i.multiply::<4, 1>(), i.power(2));
+    assert_eq!(i.multiply::<4, 2>(), i.power(3));
+
+    // the eighth roots land on the fourth ones
+    assert_eq!(RootOfUnity::<8, 2>::new().multiply::<8, 2>(), (1, 2));
+
+    // real roots are the half-turn ones only
+    assert!(RootOfUnity::<4, 2>::new().is_real());
+    assert!(RootOfUnity::<4, 0>::new().is_real());
+    assert!(!RootOfUnity::<4, 1>::new().is_real());
 }

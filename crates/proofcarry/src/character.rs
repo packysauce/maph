@@ -398,3 +398,104 @@ pub const fn period_sum(chi: ModFour) -> (bool, usize, usize) {
     }
     total
 }
+
+/// The character mod four as a fraction of a turn, or no angle at all.
+///
+/// `chi(a)` is `i^(a-1)` for odd `a`, so its angle is `(a-1)/4` turns.
+///
+/// An even `a` gives `0` — and **zero has no angle**. That is not a technicality:
+/// it is why a character is a map to the circle only on the coprimes, and why the
+/// Euler product runs over primes dividing `q` as a special case. Writing `0` as
+/// `1` would be the quiet lie that makes the two languages disagree at `a = 2`.
+///
+/// So the second number is the denominator, and `0` there means "no point".
+///
+/// ```
+/// use proofcarry::character::turn;
+///
+/// assert_eq!(turn(1), (0, 1));   // +1, no turn at all
+/// assert_eq!(turn(3), (1, 2));   // -1, a half turn
+/// assert_eq!(turn(2), (0, 0));   //  0, off the circle
+/// ```
+pub const fn turn(a: usize) -> (usize, usize) {
+    if a % 2 == 0 {
+        // No angle. The denominator is the flag, so it cannot be mistaken for
+        // the point 1, which is (0, 1).
+        (0, 0)
+    } else {
+        let numerator = (a - 1) % 4;
+        let divisor = crate::ratio::gcd(numerator, 4);
+        if divisor == 0 {
+            (0, 1)
+        } else {
+            (numerator / divisor, 4 / divisor)
+        }
+    }
+}
+
+/// The claim that the character is multiplicative, said in **angles**.
+///
+/// The same fact as [`ModFourMultiplicative`], in the other language: adding the
+/// angles of two points multiplies them, so `chi(ab) = chi(a) chi(b)` becomes
+/// `turn(a) + turn(b) = turn(ab)` modulo a whole number of turns.
+///
+/// ```
+/// use proofcarry::character::MultiplicativeOnCircle;
+///
+/// // two half turns make a whole turn, which is 1
+/// let ok = MultiplicativeOnCircle::<3, 7>::witness();
+/// # let _ = ok;
+/// ```
+///
+/// # The reduction is the whole content
+///
+/// A whole turn has to *vanish*, and corners do too: `i^i` is a whole turn and `0`
+/// times anything is still `0`. Both are the same statement — the angle is taken
+/// modulo a turn — which is why this gate reduces before it compares.
+pub struct MultiplicativeOnCircle<const A: usize, const B: usize>;
+
+impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
+    /// Hand over the pair, or refuse.
+    pub const fn witness() -> Self {
+        let product = turn(A * B);
+        let left = turn(A);
+        let right = turn(B);
+
+        // Off the circle on either side means off the circle on both: zero times
+        // anything is zero. There is no angle to add, so there is nothing else to
+        // check — and pretending otherwise is what a `(0, 1)` for zero would do.
+        if left.1 == 0 || right.1 == 0 {
+            assert!(
+                product.1 == 0,
+                "one value is zero, so the product cannot be a point"
+            );
+            return Self;
+        }
+
+        let numerator = left.0 * right.1 + right.0 * left.1;
+        let denominator = left.1 * right.1;
+        let divisor = crate::ratio::gcd(numerator, denominator);
+        let (sum_num, sum_den) = if divisor == 0 {
+            (0, 1)
+        } else {
+            (numerator / divisor, denominator / divisor)
+        };
+        // Compare as angles: opposite corners of a turn are the same point.
+        let scaled = sum_den * product.1;
+        assert!(
+            (sum_num * product.1) % scaled == (product.0 * sum_den) % scaled,
+            "the angles disagree, so the character is not multiplicative here"
+        );
+        Self
+    }
+}
+
+impl<const A: usize, const B: usize> Copy for MultiplicativeOnCircle<A, B> {}
+impl<const A: usize, const B: usize> Clone for MultiplicativeOnCircle<A, B> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const A: usize, const B: usize> crate::claims::sealed::Sealed for MultiplicativeOnCircle<A, B> {}
+impl<const A: usize, const B: usize> Claim for MultiplicativeOnCircle<A, B> {}

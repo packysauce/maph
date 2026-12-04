@@ -107,6 +107,66 @@ impl<const N: usize, const K: usize> RootOfUnity<N, K> {
     pub const fn order(&self) -> usize {
         N
     }
+
+    /// The numerator: which one along the circle this is.
+    pub const fn index(&self) -> usize {
+        K
+    }
+
+    /// Is this root on the real axis?
+    ///
+    /// Its own reflection, and nothing in between: `0` or a half turn.
+    pub const fn is_real(&self) -> bool {
+        K == 0 || 2 * K == N
+    }
+
+    /// The product of two roots, as a reduced fraction of a turn: `K/N + J/M`.
+    ///
+    /// Angles add when the points multiply, so this is one addition and one
+    /// reduction. Without it a character is a table of values; with it,
+    /// `chi(ab) = chi(a) chi(b)` is a statement about *angles*.
+    ///
+    /// ```
+    /// use proofcarry::symbol::RootOfUnity;
+    ///
+    /// // a quarter turn and a half turn make three quarters
+    /// let sum = RootOfUnity::<4, 1>::new().multiply::<2, 1>();
+    /// assert_eq!(sum, (3, 4));
+    ///
+    /// // a quarter turn squared is a half turn
+    /// assert_eq!(RootOfUnity::<8, 2>::new().multiply::<8, 2>(), (1, 2));
+    /// ```
+    pub const fn multiply<const M: usize, const J: usize>(&self) -> (usize, usize) {
+        let numerator = K * M + J * N;
+        let denominator = N * M;
+        let divisor = crate::ratio::gcd(numerator, denominator);
+        if divisor == 0 {
+            (0, 1)
+        } else {
+            ((numerator / divisor), (denominator / divisor))
+        }
+    }
+
+    /// This root raised to a whole power, as a reduced fraction of a turn.
+    ///
+    /// ```
+    /// use proofcarry::symbol::RootOfUnity;
+    ///
+    /// // the fourth root of unity, four times, is one
+    /// assert_eq!(RootOfUnity::<4, 1>::new().power(4), (0, 1));
+    /// ```
+    pub const fn power(&self, exponent: usize) -> (usize, usize) {
+        // Whole turns vanish before anything is reduced, so a full power of a root
+        // is one and not "4/4".
+        let numerator = (K * exponent) % N;
+        let denominator = N;
+        let divisor = crate::ratio::gcd(numerator, denominator);
+        if divisor == 0 {
+            (0, 1)
+        } else {
+            (numerator / divisor, denominator / divisor)
+        }
+    }
 }
 
 impl<const N: usize, const K: usize> Copy for RootOfUnity<N, K> {}
@@ -292,3 +352,37 @@ impl<const P: usize> Clone for EulerTurn<P> {
 
 impl<const P: usize> crate::claims::sealed::Sealed for EulerTurn<P> {}
 impl<const P: usize> Claim for EulerTurn<P> {}
+
+/// The series a character generates, named: `L(s, chi) = sum of chi(n)/n^s`.
+///
+/// Its Euler product is the reason characters are the right tool:
+///
+/// ```text
+/// L(s, chi) = product over primes p of  (1 - chi(p) p^-s)^-1
+/// ```
+///
+/// Both the sum and the product are analysis — one runs over every `n`, the other
+/// over every prime, and nothing in the tower can sum an infinite series. So they
+/// enter as rules, with sources, exactly like [`Pi`]'s.
+///
+/// What *is* checkable is everything the character contributes: that `chi` is
+/// multiplicative, that a full period cancels, and that the angles add. Those live
+/// in [`crate::character`], and they are the parts the Euler product depends on.
+pub struct LSeries;
+
+impl LSeries {
+    /// The name, for printing.
+    pub const NAME: &'static str = "L(s, chi)";
+
+    /// What this symbol is allowed to do, and who says so.
+    pub const RULES: [Rule; 2] = [
+        Rule {
+            says: "the sum of chi(n)/n^s over every n is a product over every prime",
+            status: "Dirichlet (1837): the Euler product, applied factor by factor",
+        },
+        Rule {
+            says: "at s = 1 the character mod four gives pi/4",
+            status: "Madhava (c. 1400); Leibniz (1674) — the alternating odd series",
+        },
+    ];
+}
