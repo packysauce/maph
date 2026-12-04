@@ -241,6 +241,11 @@ on). Everything else in the repo is vocabulary for those three.
 | "three sentences need three carriers" | `domain::ThreeSentencesNeedThreeCarriers` | the compiler, three kinds of no-answer and their statuses |
 | "the lift doubles and then stops" | `answer::TheLiftDoublesAndThenStops` | the compiler, four rungs and Hurwitz |
 | "the sentinel is the shadow of a lift" | `answer::TheSentinelIsTheShadowOfALift` | the compiler, four rungs projected onto the line |
+| "the derivative ladder does not close" | `answer::TheDerivativeLadderDoesNotClose` | the compiler, orders one to eight in three variables |
+| "Hurwitz bounds division, not dimension" | `answer::HurwitzBoundsDivisionNotDimension` | the compiler, the sedenions and two doublings past the octonions |
+| "the generic rules agree with the hand-written ones" | `matrix::TheGenericRulesAgreeWithTheHandwrittenOnes` | the compiler, Leibniz against the cofactor expansions |
+| "the law is generic and checked at five sizes" | `matrix::TheLawIsGenericAndCheckedAtFiveSizes` | the compiler, sizes one through five |
+| "the operator is not const, the comparison is" | `matrix::TheOperatorIsNotConstAndTheComparisonIs` | the compiler, four sizes and a differing corner |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

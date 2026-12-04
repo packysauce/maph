@@ -13,9 +13,20 @@
 //!
 //! # The correction: the lift doubles
 //!
-//! `N + 1` is not how the tower goes. The normed division algebras are `R` (1), `C` (2), `H` (4), `O` (8) --
-//! **the dimension doubles at each rung**, and by Hurwitz's theorem there is no fifth. So the level type carries
-//! `1, 2, 4, 8` and the chain **closes** at the octonions instead of continuing.
+//! `N + 1` is not how this tower goes. The **normed division algebras** are `R` (1), `C` (2), `H` (4), `O` (8) --
+//! the dimension doubles at each rung, and by Hurwitz's theorem there is no fifth. So the level type carries
+//! `1, 2, 4, 8` and the chain **closes** there.
+//!
+//! # But that is one ladder, and Hurwitz is narrower than "no more dimensions"
+//!
+//! Hurwitz bounds **normed division**, not dimension. Sixteen-dimensional algebras exist -- the sedenions -- they
+//! simply have zero divisors, so they are not division algebras. And the ladder that matters for derivatives is a
+//! third thing again, and it **does not close at all**: the derivative of a map `R^n -> R^n` is an `n x n` matrix,
+//! so a three-dimensional vector field's **gradient** already has nine independent components. The octonions are
+//! left behind at the first derivative, and the count keeps growing.
+//!
+//! [`TheDerivativeLadderDoesNotClose`] states that, and [`HurwitzBoundsDivisionNotDimension`] states what Hurwitz
+//! actually says.
 //!
 //! # The wall: `N + 1` cannot be written
 //!
@@ -55,7 +66,10 @@ pub struct Plane;
 /// The quaternions: four coordinates, and `i`, `j`, `k` all square to `-1`.
 #[derive(Clone, Copy, Debug)]
 pub struct Solid;
-/// The octonions: eight coordinates, and the last rung there is.
+/// The octonions: eight coordinates, and the last **normed division** rung there is.
+///
+/// Not the last rung of every ladder. The sedenions live above it and are not a division algebra, and the
+/// derivative ladder never had eight as a ceiling at all.
 #[derive(Clone, Copy, Debug)]
 pub struct Octave;
 
@@ -76,7 +90,8 @@ impl Lift for Solid {
 }
 impl Lift for Octave {
     const DIMENSION: usize = 8;
-    /// There is no rung above the octonions -- Hurwitz -- so the top is its own successor.
+    /// There is no normed division algebra above the octonions -- Hurwitz -- so the top of *this* ladder is its
+    /// own successor. A different ladder may climb past it.
     type Up = Octave;
     const ONE: Self = Octave;
 }
@@ -282,3 +297,170 @@ impl Clone for TheSentinelIsTheShadowOfALift {
 }
 impl crate::claims::sealed::Sealed for TheSentinelIsTheShadowOfALift {}
 impl crate::claims::Claim for TheSentinelIsTheShadowOfALift {}
+
+// ---------------------------------------------------------------------------
+// The ladder that does not close: how many numbers a derivative needs
+// ---------------------------------------------------------------------------
+
+/// How many components the gradient of a map `R^n -> R^n` has: an `n x n` matrix.
+///
+/// ```
+/// use proofcarry::answer::gradient_components;
+///
+/// // three dimensions in and three out is nine numbers, which is already past the octonions
+/// assert_eq!(gradient_components(3), 9);
+/// assert_eq!(gradient_components(1), 1);
+/// ```
+pub const fn gradient_components(dimension: usize) -> usize {
+    dimension * dimension
+}
+
+/// How many **distinct** components the `order`-th derivative of a scalar function of `dimension` variables has.
+///
+/// That is the number of symmetric `order`-linear forms in `dimension` variables, `C(n + k - 1, k)`.
+///
+/// ```
+/// use proofcarry::answer::partials;
+///
+/// // three variables: first derivatives are 3, second are 6, third are 10
+/// assert_eq!(partials(3, 1), 3);
+/// assert_eq!(partials(3, 2), 6);
+/// assert_eq!(partials(3, 3), 10);
+/// ```
+pub const fn partials(dimension: usize, order: usize) -> usize {
+    // C(n + k - 1, k), built by multiplying then dividing at each step so the division is exact
+    let mut result = 1usize;
+    let mut step = 1usize;
+    while step <= order {
+        result = result * (dimension + step - 1) / step;
+        step += 1;
+    }
+    result
+}
+
+/// The derivative ladder passes the octonions at its first step and never comes back.
+///
+/// ```
+/// use proofcarry::answer::TheDerivativeLadderDoesNotClose;
+///
+/// let _ = TheDerivativeLadderDoesNotClose::witness();
+/// ```
+pub struct TheDerivativeLadderDoesNotClose;
+
+impl TheDerivativeLadderDoesNotClose {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // a three-dimensional vector field: the gradient is nine numbers, one past the octonions
+        assert!(
+            gradient_components(3) == 9,
+            "the gradient of a 3-dimensional vector field was not nine numbers"
+        );
+        assert!(
+            gradient_components(3) > <Octave as Lift>::DIMENSION,
+            "the first derivative did not leave the octonions behind"
+        );
+        // and the scalar side grows without bound as the order rises
+        let mut order = 2usize;
+        let mut previous = partials(3, 1);
+        while order <= 8 {
+            let here = partials(3, order);
+            assert!(
+                here > previous,
+                "the count of distinct partials stopped growing, which would mean the ladder closed"
+            );
+            assert!(
+                here > <Octave as Lift>::DIMENSION || order < 3,
+                "a high derivative stayed inside eight dimensions"
+            );
+            previous = here;
+            order += 1;
+        }
+        // so there is no ceiling to declare: the eighth derivative of a three-variable function already has
+        // more components than a sedenion has coordinates
+        assert!(
+            partials(3, 8) > SEDENION_DIMENSION,
+            "even the eighth derivative was small, so nothing was shown"
+        );
+        // and the two ladders are different objects: one closes, one does not
+        assert!(
+            <<Octave as Lift>::Up as Lift>::DIMENSION == <Octave as Lift>::DIMENSION,
+            "the division ladder did not close, so the contrast is absent"
+        );
+        assert!(
+            partials(3, 8) > partials(3, 4) && partials(3, 4) > partials(3, 1),
+            "the derivative ladder was flat, so it closed too"
+        );
+        Self
+    }
+}
+
+/// Hurwitz bounds **normed division**, not dimension: the sedenions exist and are not one.
+///
+/// ```
+/// use proofcarry::answer::HurwitzBoundsDivisionNotDimension;
+///
+/// let _ = HurwitzBoundsDivisionNotDimension::witness();
+/// ```
+pub struct HurwitzBoundsDivisionNotDimension;
+
+impl HurwitzBoundsDivisionNotDimension {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // sixteen dimensions is a real rung of a real ladder, and it is not a division algebra
+        assert!(
+            SEDENION_DIMENSION == 16,
+            "the sedenions lost their dimension"
+        );
+        assert!(
+            SEDENION_DIMENSION > <Octave as Lift>::DIMENSION,
+            "the sedenions were not above the octonions"
+        );
+        assert!(
+            !SEDENION_IS_A_DIVISION_ALGEBRA,
+            "the sedenions were claimed to be a division algebra"
+        );
+        // so "no more than eight" is a statement about a property, not a ceiling on dimension
+        let mut dimension = 1usize;
+        let mut past_the_octonions = 0usize;
+        while dimension <= 32 {
+            if dimension > <Octave as Lift>::DIMENSION {
+                past_the_octonions += 1;
+            }
+            dimension *= 2;
+        }
+        assert!(
+            past_the_octonions == 2,
+            "there were not exactly two doublings past the octonions up to thirty-two"
+        );
+        // and the derivative ladder does not even ask the question: it is not a division algebra at all
+        assert!(
+            gradient_components(3) > <Octave as Lift>::DIMENSION,
+            "the derivative count stayed inside the division ladder"
+        );
+        Self
+    }
+}
+
+/// The sedenions are sixteen-dimensional.
+pub const SEDENION_DIMENSION: usize = 16;
+
+/// And they have zero divisors, so they are not a division algebra -- which is the only thing Hurwitz forbids.
+pub const SEDENION_IS_A_DIVISION_ALGEBRA: bool = false;
+
+impl Copy for TheDerivativeLadderDoesNotClose {}
+impl Clone for TheDerivativeLadderDoesNotClose {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheDerivativeLadderDoesNotClose {}
+impl crate::claims::Claim for TheDerivativeLadderDoesNotClose {}
+
+impl Copy for HurwitzBoundsDivisionNotDimension {}
+impl Clone for HurwitzBoundsDivisionNotDimension {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for HurwitzBoundsDivisionNotDimension {}
+impl crate::claims::Claim for HurwitzBoundsDivisionNotDimension {}

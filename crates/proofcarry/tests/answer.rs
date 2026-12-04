@@ -78,3 +78,64 @@ fn the_top_rung_cannot_lift_any_further() {
     );
     // which is the honest boundary: Hurwitz says there is no ninth coordinate system to go to
 }
+
+use proofcarry::answer::{
+    HurwitzBoundsDivisionNotDimension, SEDENION_DIMENSION, SEDENION_IS_A_DIVISION_ALGEBRA,
+    TheDerivativeLadderDoesNotClose, gradient_components, partials,
+};
+
+const OPEN_LADDER: TheDerivativeLadderDoesNotClose = TheDerivativeLadderDoesNotClose::witness();
+const NARROW: HurwitzBoundsDivisionNotDimension = HurwitzBoundsDivisionNotDimension::witness();
+
+#[test]
+fn the_open_and_narrow_claims_evaluate() {
+    let _ = (OPEN_LADDER, NARROW, DOUBLING, SHADOW);
+}
+
+#[test]
+fn the_gradient_of_a_three_dimensional_field_is_nine_numbers() {
+    // one past the octonions at the first derivative
+    assert_eq!(gradient_components(1), 1);
+    assert_eq!(gradient_components(2), 4);
+    assert_eq!(gradient_components(3), 9);
+    assert!(gradient_components(3) > <Octave as Lift>::DIMENSION);
+    // and it keeps climbing with the dimension
+    assert!(gradient_components(4) > gradient_components(3));
+}
+
+#[test]
+fn the_distinct_partials_grow_strictly_and_never_return_to_eight() {
+    let mut previous = 0usize;
+    for order in 1..=10usize {
+        let here = partials(3, order);
+        assert!(here > previous, "order {order} did not grow");
+        previous = here;
+    }
+    assert_eq!(partials(3, 1), 3);
+    assert_eq!(partials(3, 2), 6);
+    assert_eq!(partials(3, 3), 10);
+    // by the third derivative the count is already past the largest normed division algebra
+    assert!(partials(3, 3) > <Octave as Lift>::DIMENSION);
+}
+
+#[test]
+fn the_two_ladders_have_opposite_shapes() {
+    // the division ladder closes: the successor of the top is the top
+    let closes = <<Octave as Lift>::Up as Lift>::DIMENSION == <Octave as Lift>::DIMENSION;
+    // the derivative ladder does not: the count keeps rising
+    let grows = partials(3, 8) > partials(3, 4) && partials(3, 4) > partials(3, 1);
+    assert!(closes, "the division ladder did not close");
+    assert!(grows, "the derivative ladder did not grow");
+}
+
+#[test]
+fn hurwitz_is_about_division_and_not_about_a_ceiling_on_dimension() {
+    assert_eq!(SEDENION_DIMENSION, 16);
+    assert!(SEDENION_DIMENSION > <Octave as Lift>::DIMENSION);
+    assert!(
+        !SEDENION_IS_A_DIVISION_ALGEBRA,
+        "the sedenions are not a division algebra, which is the only thing Hurwitz rules out"
+    );
+    // so sixteen dimensions is a real place to be, just not a place to divide in
+    assert!(SEDENION_DIMENSION == 2 * <Octave as Lift>::DIMENSION);
+}

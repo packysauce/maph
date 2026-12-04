@@ -166,7 +166,8 @@ pub const fn adjoint(a: GaussianMatrix) -> GaussianMatrix {
     ]
 }
 
-/// Is this matrix `det` times the identity? Entry by entry, because array equality is not const-stable.
+/// Is this matrix `det` times the identity? Entry by entry, because the `==` operator is not const -- the
+/// comparison itself needs only a bounded loop, which [`crate::matrix::agree`] is.
 const fn is_scalar(m: GaussianMatrix, det: Complex) -> bool {
     m[0][0].re == det.re
         && m[0][0].im == det.im

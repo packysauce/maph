@@ -299,7 +299,8 @@ impl ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {
     }
 }
 
-/// Is this matrix `det` times the identity? Array equality is not const-stable, so the four entries are
+/// Is this matrix `det` times the identity? The `==` operator is not const (`PartialEq` is not a const trait
+/// yet), so the four entries are
 /// compared by hand.
 const fn is_scalar(m: Matrix2, det: i64) -> bool {
     m[0][0] == det && m[0][1] == 0 && m[1][0] == 0 && m[1][1] == det

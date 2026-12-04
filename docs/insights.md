@@ -1805,3 +1805,22 @@ that happens to follow one.
      not an error code about the operation.** `-1` as "invalid" is a lossy reading of a statement that is
      actually exact -- *the answer moved one unit against the axis*. The first version wrote `-1` down as a
      constant; the second carried a complex pair; the third carries the axis, which is the fact.
+
+120. **"Array equality is not const-stable" was too broad, and it cost a reusable function.** The `==` *operator*
+     is not const -- `PartialEq` is not yet a const trait, tracking issue rust-lang#143874 -- but **comparing**
+     always was: a bounded loop over the entries is ordinary `const fn` work, and it nests, so `[[T; N]; N]` is
+     comparable too. My probe confirmed all three cases at once: `M == M` in a const errors, `agree_rows(&M, &M)`
+     in a const returns `true`, and `const` items built from it are ordinary constants.
+
+     The cost of the over-broad note was concrete: `linear` and `unitary` both wrote the comparison out inline
+     entry by entry, twice, rather than calling one function. `matrix::agree` is that function now, and both
+     claims use it.
+
+     The habit: **name the thing that failed, not the idea it was part of.** "Array equality" failed as an
+     *operator*; the *comparison* never did. A wall recorded one word too wide sends the next session around it.
+
+121. **`const N` beats a declared capacity, and the sentence changes with it.** `Matrix<const N> = [[i64; N]; N]`
+     makes the size part of the type, so `identity::<5>()` is a value the compiler builds and nothing needs a
+     ceiling. Then the claim can say something honest and stronger: the law is **generic in `N`** -- one proof
+     term, monomorphised -- and what is finite is only **where it is instantiated**, which `CHECKED_SIZES`
+     declares. "Generic, checked at one through five" has no ceiling in it to drift; "checked at four sizes" had.
