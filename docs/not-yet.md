@@ -201,3 +201,20 @@ numeric code, and it has no `const fn` anywhere.
   hypothesis rather than a theorem, which is exactly why a tactic resting on it
   should say so out loud. Comparing two implementations on the same generated
   inputs has its own name too: **differential testing**.
+
+## 🧩 what `Family` can and cannot be
+
+A family answers *"what does this property claim about K?"* — but it cannot
+**compute** that answer. `type At<const K: usize> = SameNumber<{ K % 2 }, 0>` is
+`error: generic parameters may not be used in const operations`, the same wall as
+everywhere else.
+
+So today a family is only useful when its claim does not depend on the value of
+`K`. `bertrand_bounded` gets away with `Witnessed<True>` for every index and puts
+the per-index work in a `const fn` that refuses at compile time (`E0080`); the
+family supplies the count, the search supplies the meaning.
+
+Two ways this could change, both unproven: a family parameterised by a *type*
+built from `K` rather than by the value (which needs `number!(K)` from a generic
+`K`), or a claim type whose maker reads `K` — which is what `Witnessed` already
+does, at the cost of the claim being uniform.

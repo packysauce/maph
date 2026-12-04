@@ -151,6 +151,26 @@ pub trait Sheet {
 /// `Eq<0>::At<0>` is `SameNumber<0, 0>`, which `refl` fills. `Eq<0>::At<1>` is
 /// `SameNumber<1, 0>`, which nothing fills — so a family is exactly the shape of
 /// statement a universal needs.
+///
+/// # What a family cannot do
+///
+/// It cannot *compute* its claim from the index. Writing the evenness claim
+/// directly is refused by the compiler:
+///
+/// ```compile_fail
+/// use proofcarry::claims::{Family, SameNumber};
+///
+/// pub struct Evenness;
+/// impl Family for Evenness {
+///     type At<const K: usize> = SameNumber<{ K % 2 }, 0>;
+/// }
+/// ```
+///
+/// The message is `generic parameters may not be used in const operations`. So a
+/// family whose property depends on the *value* of `K` has to put that check in
+/// the maker instead — a `const fn` that refuses at compile time. See
+/// `examples/bertrand_bounded`, where every entry is `Witnessed<True>` and the
+/// per-index work lives in the search.
 pub trait Family {
     /// What this property claims about `K`.
     type At<const K: usize>: Claim;
