@@ -458,6 +458,52 @@ def annotate(scene):
     print("@@PINS@@ mirror plane, zero, and a hypothetical pair")
 
 
+def layout(tree, dx=280.0, dy=170.0):
+    """Place a node tree left-to-right by dependency depth.
+
+    Generated graphs pile every node at the origin unless something places them,
+    and Blender has no layout operator (Node Wrangler offers Align and Center,
+    not layout). Depth is the longest path from a source, so columns read as
+    "how many steps in" and a reader can follow the flow.
+    """
+    nodes = list(tree.nodes)
+    if not nodes:
+        return
+    depth = {n.name: 0 for n in nodes}
+    for _ in range(len(nodes) + 2):
+        moved = False
+        for link in tree.links:
+            a, b = link.from_node.name, link.to_node.name
+            if depth[b] < depth[a] + 1:
+                depth[b] = depth[a] + 1
+                moved = True
+        if not moved:
+            break
+    columns = {}
+    for n in nodes:
+        columns.setdefault(depth[n.name], []).append(n)
+    for d, group in columns.items():
+        group.sort(key=lambda n: (n.bl_idname, n.name))
+        for i, n in enumerate(group):
+            n.location = (d * dx, -i * dy)
+
+
+def layout_everything():
+    """One pass over every tree the build produced."""
+    count = 0
+    for material in bpy.data.materials:
+        if material.use_nodes and material.node_tree:
+            layout(material.node_tree)
+            count += 1
+    for group in bpy.data.node_groups:
+        layout(group)
+        count += 1
+    if bpy.context.scene.world and bpy.context.scene.world.node_tree:
+        layout(bpy.context.scene.world.node_tree)
+        count += 1
+    print("@@LAYOUT@@ %d trees placed" % count)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rgb, height = bake()
@@ -465,6 +511,7 @@ def main():
     build(img)
     add_volume(bpy.context.scene, img, falloff_group(bpy.context.scene))
     annotate(bpy.context.scene)
+    layout_everything()
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     print("@@SAVED@@", BLEND)
     scene = bpy.context.scene
