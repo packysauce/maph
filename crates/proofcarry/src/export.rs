@@ -27,6 +27,28 @@ fn same(left: Nat, right: Nat) -> Shape {
     Shape::Same(left, right)
 }
 
+/// A theorem with a real induction, proved on both sides.
+///
+/// Frobenius for `{2, 3}`: every amount from two up is a sum of twos and threes. The argument
+/// is two base cases and a universal step in the Rust type system
+/// ([`crate::coins::EveryAmountAbove`] and [`crate::coins::AddATwo`]), and a parity split in
+/// Lean. Both are inductions, not sweeps, so the two statements are the same statement.
+pub struct TheoremLeap {
+    /// The name in Lean.
+    pub name: &'static str,
+    /// The statement, in Lean syntax.
+    pub statement: &'static str,
+    /// The proof, in Lean's own tactics.
+    pub proof: &'static str,
+}
+
+/// The one theorem in this repository that is proved on both sides by induction.
+pub const FROBENIUS: TheoremLeap = TheoremLeap {
+    name: "frobenius_two_three",
+    statement: "∀ n : Nat, 2 ≤ n → ∃ a b : Nat, n = 2 * a + 3 * b",
+    proof: "by\n  intro n hn\n  by_cases h : n % 2 = 0\n  · refine ⟨n / 2, 0, ?_⟩\n    omega\n  · have h3 : 3 ≤ n := by omega\n    refine ⟨(n - 3) / 2, 1, ?_⟩\n    omega",
+};
+
 /// Every claim this crate puts its name to as a *receipt* — one generated crate each.
 ///
 /// Two, because two is what survives the harness. Everything else that was tried here was
@@ -329,6 +351,20 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     let names: Vec<&str> = LEAN_STEPS.iter().map(|step| step.name).collect();
     out.push_str(&names.join(", "));
     out.push_str("⟩\n\n");
+
+    // The tower's own theorem, with an induction on both sides.
+    out.push_str("-- ----------------------------------------------------------------\n");
+    out.push_str("-- The one theorem proved here by induction, not by exhaustion:\n");
+    out.push_str("-- every amount from two is a sum of twos and threes. The type system\n");
+    out.push_str("-- has two base cases and a universal step (coins::AddATwo); Lean has a\n");
+    out.push_str("-- parity split. Same argument, two kernels.\n");
+    out.push_str("-- ----------------------------------------------------------------\n\n");
+    out.push_str(&format!("/-- {} -/\n", crate::coins::Frobenius::says()));
+    out.push_str(&format!(
+        "theorem {} : {} :=\n  {}\n\n",
+        FROBENIUS.name, FROBENIUS.statement, FROBENIUS.proof
+    ));
+    out.push_str(&format!("#print axioms {}\n\n", FROBENIUS.name));
 
     out.push_str("-- What the kernel says the arithmetic rests on:\n");
     out.push_str("#print axioms arithmetic_behind_the_argument\n\n");

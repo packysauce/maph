@@ -20,6 +20,22 @@ rather than achievement:
 Rust is very good at this. It is not good at analysis, and it does not need to be: we are
 in the stands, cheering.
 
+## 🎯 one theorem, two kernels
+
+The clearest thing here is small and complete:
+
+```text
+every amount from two up is a sum of twos and threes
+```
+
+Two base cases (`2`, `3`), a universal step (adding one two keeps an amount payable), and
+two kernels agreeing. The proof lives in the Rust type system — `coins::EveryAmountAbove`
+and `coins::AddATwo` — and Lean gets the same statement with a parity split. Both are
+inductions rather than sweeps, so it is the same statement being checked twice.
+
+Its Frobenius number is `1`, which the type system also knows: `coins::Payable<1>` does not
+build.
+
 ## 🎯 the mechanism, in one paragraph
 
 A **claim** is a statement wanting a proof. A **receipt** is a Rust value that proves one:

@@ -31,6 +31,7 @@
 pub mod binary;
 pub mod character;
 pub mod claims;
+pub mod coins;
 pub mod complex;
 pub mod cover;
 pub mod foundation;
