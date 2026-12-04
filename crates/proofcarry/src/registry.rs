@@ -80,6 +80,50 @@ pub struct ClaimSpec {
 
 inventory::collect!(ClaimSpec);
 
+/// One claim that can be **fuzzed**: a statement written as values, and its damaged siblings.
+///
+/// Separate from [`ClaimSpec`] because a claim type cannot be called. Fuzzing needs the callable twin, and only the
+/// function form of `#[math]` produces one -- so the two registries are genuinely different populations, and a claim
+/// absent from this one is not a claim that failed, it is a claim nobody wrote a mirror for.
+#[cfg(feature = "fuzz")]
+pub struct FuzzSpec {
+    /// The claim's name.
+    pub name: &'static str,
+    /// The damaged siblings' labels, in declaration order.
+    pub faults: &'static [&'static str],
+    /// Run one case. **Panics** when the statement fails on it, which is what a fuzz target wants.
+    pub run: fn(&[u8]),
+}
+
+#[cfg(feature = "fuzz")]
+inventory::collect!(FuzzSpec);
+
+/// Push one byte tape through every registered mirror, and refuse the first one that breaks.
+///
+/// This is the whole of the generated fuzz target's body: one call, and every claim written as a function is under
+/// the fuzzer. What it does **not** do is shrink: a finding stops the target with the raw tape, and turning that into
+/// a minimal witness is `proptest`'s job, run afterwards over the same mirror.
+#[cfg(feature = "fuzz")]
+pub fn run_all(tape: &[u8]) -> usize {
+    use crate::registry::inventory;
+    let mut checked = 0usize;
+    for spec in inventory::iter::<FuzzSpec>() {
+        (spec.run)(tape);
+        checked += 1;
+    }
+    checked
+}
+
+/// How many claims have a mirror, which is the ceiling on what the fuzzer can reach.
+///
+/// Printed rather than assumed for the same reason the claim count is: a mirror behind a switched-off feature is
+/// absent, and absence is silence.
+#[cfg(feature = "fuzz")]
+pub fn fuzzable() -> usize {
+    use crate::registry::inventory;
+    inventory::iter::<FuzzSpec>().count()
+}
+
 /// A type that can hand over its own schema as JSON.
 ///
 /// Blanket-implemented for every `JsonSchema`, which is why a node only has to derive the schema and

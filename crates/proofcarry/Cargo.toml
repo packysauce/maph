@@ -26,7 +26,7 @@ schema = ["std", "dep:schemars"]
 registry = ["schema", "dep:inventory"]
 # A claim written as a function, fuzzed through the tactic crate's Mirror and Mutation traits. Off by default
 # because those impls are only useful to something that runs the fuzzer.
-fuzz = ["dep:proofcarry-tactic"]
+fuzz = ["dep:proofcarry-tactic", "proofcarry-tactic/arbitrary"]
 
 [dependencies]
 proofcarry-macros = { path = "../proofcarry-macros" }

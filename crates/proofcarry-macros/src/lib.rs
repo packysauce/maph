@@ -447,6 +447,28 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             }
         }
 
+        // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
+        // statement, and panics on a violation -- a panic IS the finding, which is what a fuzz target wants.
+        #[cfg(all(feature = "fuzz", feature = "registry"))]
+        ::proofcarry::registry::inventory::submit! {
+            ::proofcarry::registry::FuzzSpec {
+                name: <#holder>::MATH_NAME,
+                faults: &[ #( #labels ),* ],
+                run: {
+            fn run(tape: &[u8]) {
+                let case = ::proofcarry_tactic::from_bytes(tape);
+                let (_, sound) = <#holder>::VARIANTS[0];
+                let mut next = 0usize;
+                if !sound(#(#pulls),*) {
+                    ::std::panic!("`{}` did not hold on case {:?}", <#holder>::MATH_NAME, case.0);
+                }
+                let _ = next;
+            }
+            run
+        },
+            }
+        }
+
         // Only useful to something that runs the fuzzer, so it is behind the feature that pays for it.
         #[cfg(feature = "fuzz")]
         impl ::proofcarry_tactic::Mirror for #holder {
