@@ -657,3 +657,14 @@ them added a feature.
     The joke landed better in the conversation than in the repository, which is where jokes about
     proofs belong.
 
+44. **Inventory the tools, not the verdicts.** Asked what an analytic proof needs, the useful answer is
+    a list of objects with a have/missing mark, not an opinion about difficulty. Twenty-one tools,
+    eight present in some form, thirteen absent -- and the absences are specific enough to act on: no
+    Euler product object (though four modules cite one), no derivative operator (only an inequality
+    about slopes), no `Re log`, no contour integral, no `chi_d` past `q = 4`, no `L(s, chi)` object, no
+    conductor uniformity, no `N(T)`, no density estimates, no Poisson summation, no modularity, no
+    lifts, no Euler systems.
+
+    The inventory also *orders* the work, which a verdict never does: the Euler product first, because
+    it is the premise four modules already lean on without having it.
+
