@@ -2007,3 +2007,15 @@ that happens to follow one.
      `registry` is in `default` now, and `--no-default-features` is still the dependency-free core the `core only`
      gate builds. An opt-in whose absence looks like a bug is a trap, and the trap was invisible from inside the
      crate for the same reason as 137.
+
+140. **`#[math]` does not launder a leftover.** Measured in a probe crate, because I had asserted the opposite twice:
+     a private tagged type that nothing constructs still gets `dead_code` -- the submission uses `stringify!` and a
+     const, never the type, so the lint is right that nothing uses it. What actually silences the lint is `pub` in a
+     library, which makes the compiler blind on purpose.
+
+     So the two failure modes need different guards and I had been running them together:
+
+     - **Leftover** -- a function or type nobody uses. The compiler catches it, and only `pub` takes that away.
+     - **Absence** -- a claim nobody wrote. Nothing to lint, so no lint can catch it; only a count can.
+
+     `pub` is therefore the one move that trades a real check for nothing. Spend it deliberately.
