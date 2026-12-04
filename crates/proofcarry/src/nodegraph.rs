@@ -533,3 +533,119 @@ mod the_schema_is_the_graph {
         );
     }
 }
+
+/// The index a per-element node actually reaches into a list with, after Blender's wrapping.
+///
+/// `Instance on Points` takes an **Instance Index** socket, and the manual is explicit that *"negative values
+/// or values that are too large are wrapped around to the other end of the instance list."* That is one
+/// sentence and it is two rules: the sign wraps, and the magnitude wraps, and neither is a clamp.
+///
+/// ```
+/// use proofcarry::nodegraph::sampled_index;
+///
+/// // in range is the identity
+/// assert_eq!(sampled_index(2, 5), 2);
+/// // too large wraps, and it wraps by the length, not to the last element
+/// assert_eq!(sampled_index(7, 5), 2);
+/// // and a negative index counts back from the end rather than pinning to zero
+/// assert_eq!(sampled_index(-1, 5), 4);
+/// ```
+pub const fn sampled_index(index: i64, count: usize) -> usize {
+    assert!(count > 0, "there is no list to index");
+    let length = count as i64;
+    let wrapped = index % length;
+    let lifted = if wrapped < 0 {
+        wrapped + length
+    } else {
+        wrapped
+    };
+    lifted as usize
+}
+
+/// The instance index wraps at both ends, and a clamp would get both wrong.
+///
+/// ```
+/// use proofcarry::nodegraph::TheInstanceIndexWrapsAtBothEnds;
+///
+/// let _ = TheInstanceIndexWrapsAtBothEnds::witness();
+/// ```
+pub struct TheInstanceIndexWrapsAtBothEnds;
+
+impl TheInstanceIndexWrapsAtBothEnds {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut count = 1usize;
+        let mut saw_wrap = false;
+        while count <= 6 {
+            // in range, untouched
+            let mut index = 0i64;
+            while index < count as i64 {
+                assert!(
+                    sampled_index(index, count) == index as usize,
+                    "an index already in range was moved"
+                );
+                index += 1;
+            }
+            // too large wraps, and the wrap is a period rather than a clamp to the end
+            let beyond = count as i64 + 1;
+            if count > 1 {
+                assert!(
+                    sampled_index(beyond, count) == 1,
+                    "an index one past the end did not wrap to the second element"
+                );
+            } else {
+                // a list of one has nowhere else to go, so everything lands on the only element
+                assert!(
+                    sampled_index(beyond, count) == 0,
+                    "a one-element list wrapped to something other than its element"
+                );
+            }
+            if count > 2 {
+                assert!(
+                    sampled_index(beyond, count) != count - 1,
+                    "the wrap behaved like a clamp to the last element"
+                );
+            }
+            // negative counts back from the end rather than pinning to the first element
+            let behind = -(count as i64);
+            assert!(
+                sampled_index(behind, count) == 0,
+                "a negative index did not wrap to the front"
+            );
+            if count > 2 {
+                assert!(
+                    sampled_index(-1, count) == count - 1,
+                    "minus one did not reach the last element"
+                );
+                assert!(
+                    sampled_index(-1, count) != 0,
+                    "a negative index behaved like a clamp to zero"
+                );
+            }
+            // and the wrap is a period: whole turns are the identity, wherever they start
+            if count > 2 {
+                assert!(
+                    sampled_index((count as i64) * 3 + 2, count) == 2,
+                    "three whole turns did not return to where they started"
+                );
+                assert!(
+                    sampled_index(-(count as i64) - 2, count) == count - 2,
+                    "three whole turns backwards did not return to the same place"
+                );
+            }
+            saw_wrap = true;
+            count += 1;
+        }
+        assert!(saw_wrap, "no list length was tried");
+        Self
+    }
+}
+
+impl Copy for TheInstanceIndexWrapsAtBothEnds {}
+impl Clone for TheInstanceIndexWrapsAtBothEnds {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheInstanceIndexWrapsAtBothEnds {}
+impl crate::claims::Claim for TheInstanceIndexWrapsAtBothEnds {}
