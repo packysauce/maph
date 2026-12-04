@@ -1061,3 +1061,91 @@ impl<const N: usize> Clone for TwoTorsion<N> {
 
 impl<const N: usize> crate::claims::sealed::Sealed for TwoTorsion<N> {}
 impl<const N: usize> crate::claims::Claim for TwoTorsion<N> {}
+
+/// A question about the digits of a constant: the shape that makes it unanswerable.
+///
+/// "Does the expansion of `pi` contain a run of `RUN` nines?" has a `yes` you can
+/// **confirm** — exhibit the digits — and a `no` you can never confirm, because confirming
+/// it means ruling out every later position in an infinite string. That is the shape of an
+/// unbounded search, and it is the shape of the halting problem.
+///
+/// # The constant is not the problem
+///
+/// `pi` is computable: give a position, get the digit, in finite time. So the shape is not
+/// undecidability *in the constant*; it is put there by the asking. Before the question
+/// there was a half turn, and after the question there is a search with no terminus.
+///
+/// Which is why the answer is not "compute more digits". It is: stop asking the digits and
+/// say what the half turn does. [`HalfTurn`] answers that in integers, and its proof
+/// finishes.
+///
+/// ```
+/// use proofcarry::symbol::DigitSearch;
+///
+/// // a run of nines is a legitimate question, and an asymmetric one
+/// let _ = DigitSearch::<7>::witness();
+/// assert!(DigitSearch::<7>::yes_is_confirmable());
+/// assert!(!DigitSearch::<7>::no_is_confirmable());
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::symbol::DigitSearch;
+/// // a run of no digits asks nothing, so there is nothing to search for
+/// const EMPTY: DigitSearch<0> = DigitSearch::<0>::witness();
+/// ```
+pub struct DigitSearch<const RUN: usize>;
+
+impl<const RUN: usize> DigitSearch<RUN> {
+    /// Hand over the run length, or refuse.
+    pub const fn witness() -> Self {
+        assert!(RUN >= 1, "a run of no digits asks nothing");
+        Self
+    }
+
+    /// Can a positive answer be confirmed? Always: exhibit the run.
+    pub const fn yes_is_confirmable() -> bool {
+        true
+    }
+
+    /// Can a negative answer be confirmed? Never: it is a statement about every position
+    /// in an infinite string, and no finite search reaches the end of one.
+    pub const fn no_is_confirmable() -> bool {
+        false
+    }
+
+    /// What shape the question has, in one line.
+    pub const fn shape() -> &'static str {
+        "an unbounded search: a yes has a witness, a no has no finite certificate"
+    }
+}
+
+impl<const RUN: usize> Copy for DigitSearch<RUN> {}
+impl<const RUN: usize> Clone for DigitSearch<RUN> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const RUN: usize> crate::claims::sealed::Sealed for DigitSearch<RUN> {}
+impl<const RUN: usize> crate::claims::Claim for DigitSearch<RUN> {}
+
+/// Putting a period into the rationals is a **category** error, not an approximation.
+///
+/// The same taxonomy this crate uses everywhere else — a value can be absent in three ways
+/// — and [`Pi`] fails in the third:
+///
+/// | kind | what it looks like | what to do |
+/// |---|---|---|
+/// | overflow | the answer exists, too big | refuse (as `binary::Minus` does) |
+/// | dimensional | the operands were never in one space | the expression is ill-typed |
+/// | **out of the group** | **the element exists in the ring but not the structure you are using** | **a sum type, or a symbol** |
+///
+/// `pi` is a real number, so it is *in* `R`; it is not a ratio, so it is not *in* `Q`. Writing
+/// it as `355/113` does not approximate `pi` — it substitutes an element of `Q` and then
+/// proves true things about that element while reading them as though they were about `pi`.
+///
+/// # And unlike an approximation, the substitution is decidable
+///
+/// That is what makes it dangerous rather than merely wrong. A bracket cannot decide an
+/// equality; a ratio can, instantly, and always in favour of the wrong object.
+pub const NUMERIC_USE_IS_A_CATEGORY_ERROR: bool = true;

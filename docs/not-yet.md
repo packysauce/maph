@@ -381,3 +381,18 @@ What it cannot give is an identity. `log 2` is irrational, `pi` is not `22/7`, a
 rational stand-in makes those statements false of the model rather than merely imprecise.
 So the rule is: a ratio may stand in for a real only while it carries the error it was
 measured with, and only where the conclusion is an inequality.
+
+## 7️⃣ why the digits are a bad question rather than a hard one
+
+"Does the expansion of `pi` contain a run of `n` nines?" has the shape of an unbounded
+search: a `yes` comes with a witness, a `no` comes with nothing, because ruling it out means
+examining every position in an infinite string. That is the halting problem's shape.
+
+It is not `pi`'s shape. `pi` is computable — give a position, get the digit, in finite time —
+so the incompleteness is introduced by the asking. Before the question there is a half turn
+and a finished proof in integers; after it there is a search with no terminus.
+
+The taxonomy this crate already uses says the same thing about the *use*: putting `pi` into
+`Q` is not an approximation, it is the third kind of absence — the element exists in the ring
+but not in the structure you are computing in. `NUMERIC_USE_IS_A_CATEGORY_ERROR` records that,
+and `DigitSearch` records the shape of the question that follows from getting it wrong.

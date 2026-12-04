@@ -216,3 +216,24 @@ fn pi_is_the_half_turn_operator_and_the_digits_are_a_projection() {
     );
     assert_eq!(quarter.power(4), (0, 1));
 }
+
+#[test]
+fn the_digit_question_has_a_yes_witness_and_no_no_witness() {
+    use proofcarry::symbol::{DigitSearch, HalfTurn, NUMERIC_USE_IS_A_CATEGORY_ERROR};
+
+    // asymmetric by construction: a yes is exhibited, a no is not
+    let _ = DigitSearch::<7>::witness();
+    assert!(DigitSearch::<7>::yes_is_confirmable());
+    assert!(!DigitSearch::<7>::no_is_confirmable());
+    assert!(DigitSearch::<1>::shape().contains("unbounded search"));
+
+    // the half-turn question, by contrast, finishes in integers
+    for n in (2..24usize).step_by(2) {
+        let _ = HalfTurn::<2>::witness();
+        assert_eq!((2 * (n / 2)) % n, 0);
+    }
+    let _ = HalfTurn::<4>::witness();
+
+    // and the taxonomy says which kind of absence the numeric route is
+    assert!(NUMERIC_USE_IS_A_CATEGORY_ERROR);
+}
