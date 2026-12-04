@@ -509,3 +509,68 @@ So the map is worth having and the boundary is worth stating: the *shape* of the
 one-sided, twisted, forced-divisible, Chebyshev-bounded, Gram-squeezed, square-rooted -- is almost
 entirely present here as types. The *content* is analysis, and it is not coming.
 
+## 📏 the distance to the proof's own holes
+
+Asked directly: does the distance close between what we have and what the 2026 proof still leaves
+open? **No, and it cannot -- the walls are in the same three places on both sides.** That is the
+finding, and it is worth being exact about.
+
+### 🕳️ the proof's open parts, counted
+
+From [Rubinstein's outline](https://www.math.uwaterloo.ca/~mrubinst/alpoge_claude_grh/) and the
+265-page zeta paper:
+
+| # | open item | what the source says |
+|---|---|---|
+| 1 | the **zero-density estimate for quadratic twists** (step 4) | "outlined" |
+| 2 | the **seesaw identity** (step 11) | outlined |
+| 3 | **Theorem A**, short forms (step 12) | "outlined ... not proved there: they rest on the formal proof" |
+| 4 | **Theorem B**, enough forms (step 13) | same |
+| 5 | **Theorem C**, integral forms are long (step 14) | same |
+| 6 | **thirteen numbered hypotheses** of the zeta paper, none "proved outright" | the reduction of the main inequality (M) |
+
+So five outline-only steps and thirteen named hypotheses: **eighteen named openings**, of which the
+Lean development is the only proof.
+
+### 🧰 our side, in the same three buckets
+
+**shaped and built** -- the skeleton, roughly six of the twelve moves:
+
+- one-sidedness: [`region::ZeroFree`](../crates/proofcarry/src/region.rs), [`PositiveAt`](../crates/proofcarry/src/region.rs)
+- Chebyshev: [`progression::FiniteClassIsBounded`](../crates/proofcarry/src/progression.rs)
+- a main term cancelling between two bounds: [`interval::Bracket`](../crates/proofcarry/src/interval.rs) already has exactly that shape
+- the Gram sandwich: [`gram::Hadamard`](../crates/proofcarry/src/gram.rs), [`IntegerVolume`](../crates/proofcarry/src/gram.rs)
+- the square-root trade: [`rate::QuadraticCostMeetsBudget`](../crates/proofcarry/src/rate.rs)
+- CM forcing divisibility, **in the model case only**: [`lemniscate::InertPrimesDivideTheDerivatives`](../crates/proofcarry/src/lemniscate.rs)
+
+**shaped and unbuilt** -- three items, all buildable here, none of them an open part of the proof:
+
+1. `character::Kronecker<d>` for odd `d` plus a class modulo `Q` -- the biggest real gap, purely
+   arithmetic, and everything downstream of the prime sum refers to it.
+2. a **twist-density counter**: "almost every `d` has no twist zero in the box" is a counting
+   statement of the `WobbleLadder` / `Progresses` shape. Building the *counter* is arithmetic; the
+   estimate it counts is item 1 on the proof's list.
+3. a **second-moment isometry**: Theorem B's shape is [`gradient::MeanSquareBoundsTheValue`](../crates/proofcarry/src/gradient.rs).
+   Again: the shape is honest, the content is a Poincare series.
+
+**not shaped at all** -- and these are exactly the proof's open parts:
+
+- **CM with controlled Galois conjugates at arbitrary rank.** Today's module has the lemniscate, one
+  lattice, and no conjugate bookkeeping. The proof needs every conjugate at once.
+- **theta lifts and the seesaw identity.** Automorphic integrals, chains of unitary groups.
+- **Euler systems.** The denominator bound in Theorem C.
+- **the Chowla-Selberg period as a value** (`L'/L(1, chi) - gamma`). Its *shape* could be carried the
+  way [`symbol::Pi`](../crates/proofcarry/src/symbol.rs) carries `pi` -- a symbol with rules and no
+  value -- but a symbol does not prove an identity.
+
+### 🎯 the answer in one line
+
+**The intersection of "buildable here" and "open in the proof" is empty.** Every remaining opening
+in the 2026 argument -- the density estimate, the seesaw, A, B, C, the thirteen hypotheses -- lies in
+the bucket where types stop being the right tool. What is left for us is the three middle items,
+which would make the map prettier and would move the proof not at all.
+
+Which is the useful thing to know: the distance is not a distance along which work closes it. It is
+a boundary, drawn in the same place by both sides, and the honest move is to label it rather than to
+keep measuring it.
+

@@ -606,3 +606,14 @@ them added a feature.
     derivative of every order at least itself, while primes `1 mod 4` need not. Nothing is tabulated;
     the coefficients come out of the differential equation and the divisibility is read off them.
 
+40. **Measure the gap against the other side's gaps, not against the whole problem.** Of the 2026
+    proof's eighteen named openings -- a twist-density estimate, a seesaw identity, three theorems
+    outlined but not proved in the exposition, and thirteen numbered hypotheses -- **none** is
+    type-shaped. The three items still buildable here are arithmetic bookkeeping that would improve
+    the map and move the proof by zero. The intersection of "we can build it" and "they left it open"
+    is empty.
+
+    That is worth computing once, precisely, because "how far are we from X" is almost always asked
+    as if the distance were along a route. Sometimes the answer is that the two things are separated
+    by a boundary, not by a distance, and the useful action is to label it and stop measuring.
+
