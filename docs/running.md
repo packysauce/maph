@@ -47,33 +47,34 @@ The number types' `ProofView` impls live in `typed.rs` rather than `binary.rs`
 for exactly this reason: drawing a number is a party mode, and it needs a
 `String`.
 
-## Where Lean lives
+## Where Lean lives, and what it is for
 
-`lean/` is a corner, not a stage. It holds real Lean declarations
-(`lean/sources/Starter.lean`), the reader that turns their elaborated terms into
-the written form (`lean/ProofCarry/Emit.lean`), and the sheet that comes out
-(`lean/proofsheet.json`).
+**There is no Lean source in this repository.** Nothing here reads Lean, and no Lean
+declaration is checked in. The direction is one way:
 
 ```sh
-cargo run -p proofcarry -- write   # needs lake; regenerates the sheet
-cargo run -p proofcarry -- check   # needs nothing but Rust; reads the sheet
-cargo run -p proofcarry -- lean    # needs lake; writes the tree back out as Lean
+cargo run -p proofcarry -- lean   # Rust -> Lean, then lake checks it
 ```
 
-## The return trip
+The claims live in Rust — [`crates/proofcarry/src/export.rs`](../crates/proofcarry/src/export.rs) —
+and `carry lean` prints them with the `ToLean` trait and asks a Lean kernel to accept the
+result. That is the whole story: Lean is a second opinion on what Rust emits, not a place
+where proofs are written.
 
-`write` reads Lean into Rust. `lean` writes it back, which the written form allows
-because it is already Lean-shaped: `refl`, a lemma by name, a maker applied to its
-parts, a field taken out of a value. `lean::ToLean` is the trait; `Nat`, `Shape`,
-`Param`, `Proof` and `Claim` implement it.
+`lean/` holds three pieces of infrastructure and no proofs: `lean-toolchain` pins the
+version, `lakefile.toml` names the one generated library, and `sources/Generated.lean` is
+the output, regenerated on every run and not committed.
 
-The output goes to `lean/sources/Generated.lean`, and lake is asked to take it. Lean
-accepting the file is the round trip closing — the same tree, checked in Rust, in a
-syntax a kernel reads. A claim that cannot be rendered is **refused by name**:
-a hole has no term, and `sorry` would compile without meaning it.
+A claim the renderer cannot write is refused by name. `four_plus_four` is a hole, so it is
+refused rather than printed as `sorry` — `sorry` compiles, and that is exactly the problem.
 
-`check` is the pipeline. `write` is the verification step that keeps the fixture
-honest, and the only thing in the repo that wants a Lean toolchain installed.
+## The old two-way story, for the record
+
+The transcriber still speaks the written form ([`crate::sheet`]), and it is still fed by
+Rust: `carry check` builds one crate per claim and breaks each one on purpose. What is gone
+is the *fixture* — a Lean-produced `proofsheet.json` that used to feed both the transcriber
+and the renderer. It meant the Rust pipeline needed a Lean toolchain to have any input, and
+that is the wrong way round.
 
 ## The whole suite, in one command
 

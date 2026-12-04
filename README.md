@@ -64,6 +64,7 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 | `examples/` | one proof per crate — several checkers side by side. Start with `two_plus_two`, or `bertrand_bounded` for the universal |
 | `crates/proofcarry-tactic/` | fuzzing a claim's callable twin, and the damaged siblings that should die |
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
+| `lean/` | toolchain pin and lakefile only; `carry lean` writes the Lean, nothing Lean is committed |
 | `lean/` | the verification corner: real Lean declarations, and the sheet they emit. Never needed to build or check |
 | `docs/` | [argument](docs/argument.md), [surfaces](docs/surfaces.md), [running it](docs/running.md), [insights](docs/insights.md), [not yet](docs/not-yet.md) |
 | `web/`, `blender/` | a side quest — see below |

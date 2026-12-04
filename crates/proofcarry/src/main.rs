@@ -14,12 +14,10 @@ use std::process::Command;
 use proofcarry::breakit;
 use proofcarry::fuzz;
 use proofcarry::lean::sheet_to_lean;
-use proofcarry::sheet::Sheet;
 use proofcarry::transcribe::{self, Route};
 
-/// Written by Lean, in the verification corner. The checker reads it as a
-/// fixture: nothing in the Rust pipeline needs Lean installed.
-const SHEET: &str = "lean/proofsheet.json";
+/// The claims live in Rust; Lean is only ever a second opinion on them.
+const EXPORT: &str = "proofcarry::export";
 const LEAN_DIR: &str = "lean";
 const CONFIG: &str = "sources/claims.txt";
 const ACCEPTED: &str = "sources/accepted.json";
@@ -94,16 +92,7 @@ fn fuzz_phase() -> Result<(), String> {
 
 /// Ask Lean for the written form.
 fn write() -> Result<(), String> {
-    let status = Command::new("lake")
-        .args(["build", "ProofCarry.Write"])
-        .current_dir(LEAN_DIR)
-        .status()
-        .map_err(|e| format!("running lake: {e}"))?;
-    if !status.success() {
-        return Err("lake failed; the written form was not updated".into());
-    }
-
-    let sheet = Sheet::load(SHEET).map_err(|e| e.to_string())?;
+    let sheet = proofcarry::export::sheet();
     println!(
         "sheet: {} claim(s) from {}",
         sheet.claims.len(),
@@ -197,13 +186,16 @@ fn verify() -> Result<(), String> {
     }
 }
 
-/// The written form, back out as Lean.
+/// Rust out to Lean, and nothing back.
 ///
-/// The one direction that leaves the crate: the tree is printed in the syntax it
-/// came from, and lake is asked whether it takes. Anything the sheet cannot render is
-/// refused by name instead of being printed as `sorry`.
+/// The only direction that crosses the boundary: the claims in
+/// [`proofcarry::export`] are printed by `ToLean`, and lake is asked whether aLean kernel
+/// accepts them. No Lean source is checked in — the generated file is a build artifact —
+/// and nothing in the repository reads Lean.
+///
+/// A claim the renderer cannot write is refused by name instead of printed as `sorry`.
 fn lean() -> Result<(), String> {
-    let sheet = Sheet::load(SHEET).map_err(|e| e.to_string())?;
+    let sheet = proofcarry::export::sheet();
     let (text, refused) = sheet_to_lean(&sheet);
 
     let path = format!("{LEAN_DIR}/sources/Generated.lean");
@@ -312,7 +304,7 @@ fn ledger_only() -> Result<(), String> {
 // --- pieces ---------------------------------------------------------------
 
 fn products() -> Result<transcribe::Products, String> {
-    let sheet = Sheet::load(SHEET).map_err(|e| e.to_string())?;
+    let sheet = proofcarry::export::sheet();
     let routes = routes()?;
     Ok(transcribe::transcribe(&sheet, &routes))
 }

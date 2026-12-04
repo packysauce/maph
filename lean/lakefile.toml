@@ -1,16 +1,10 @@
 name = "proofcarry"
 version = "0.1.0"
-defaultTargets = ["ProofCarry"]
+defaultTargets = ["Generated"]
 
-[[lean_lib]]
-name = "ProofCarry"
-roots = ["ProofCarry"]
-
-[[lean_lib]]
-name = "Starter"
-srcDir = "sources"
-roots = ["Starter"]
-
+# One library, and it is generated. There is no Lean source in this repository:
+# `cargo run -p proofcarry -- lean` writes sources/Generated.lean from the Rust side and
+# asks lake to check it. That is the whole Lean story.
 [[lean_lib]]
 name = "Generated"
 srcDir = "sources"

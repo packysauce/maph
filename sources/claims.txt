@@ -10,4 +10,6 @@ two_plus_two   : numbers
 one_two_three  : numbers
 and_symm       : typing
 transposes     : bounded 16
+classes_add    : numbers
+phi_four       : numbers
 four_plus_four : numbers

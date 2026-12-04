@@ -27,6 +27,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "classes_add"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
 name = "dirichlet_mod_four"
 version = "0.1.0"
 dependencies = [
@@ -68,6 +75,13 @@ dependencies = [
 
 [[package]]
 name = "one_two_three"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
+name = "phi_four"
 version = "0.1.0"
 dependencies = [
  "proofcarry",

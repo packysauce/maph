@@ -4,7 +4,7 @@
 //! no way to notice a silent drift in it, so a test has to.
 
 use proofcarry::lean::{ToLean, Unrenderable, sheet_to_lean};
-use proofcarry::sheet::{Claim, Nat, Param, Proof, Shape, Sheet};
+use proofcarry::sheet::{Claim, Nat, Param, Proof, Shape};
 
 fn symm() -> Claim {
     Claim {
@@ -105,15 +105,21 @@ fn a_top_level_lemma_is_applied_to_every_parameter() {
 }
 
 #[test]
-fn the_real_sheet_renders_four_claims_and_refuses_the_hole() {
-    let path = format!("{}/../../lean/proofsheet.json", env!("CARGO_MANIFEST_DIR"));
-    let sheet = Sheet::load(&path).expect("the fixture sheet");
+fn the_registry_renders_every_claim_and_refuses_the_hole() {
+    // No fixture: the claims live in Rust now, and this is that registry.
+    let sheet = proofcarry::export::sheet();
     let (text, refused) = sheet_to_lean(&sheet);
 
     assert_eq!(refused.len(), 1, "only the hole should be refused");
     assert_eq!(refused[0].what, "four_plus_four");
 
-    for name in ["two_plus_two", "one_two_three", "and_symm", "transposes"] {
+    for name in [
+        "two_plus_two",
+        "one_two_three",
+        "classes_add",
+        "phi_four",
+        "and_symm",
+    ] {
         assert!(
             text.contains(&format!("theorem {name}")),
             "{name} is missing"
