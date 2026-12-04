@@ -862,3 +862,18 @@ them added a feature.
     of. And it predicts where it stops being cheap: as soon as the coefficients need more than a bit, or
     the exponents are large and sparse rather than positional.
 
+60. **A tower of two fields into one word works by interleaving, and fails by packing into `i`.** Put the
+    coefficient's bit `k` at position `2k` and the exponent's at `2k+1`, and both membership tests keep
+    working with a **stride of two** -- nothing evaluated, nothing lost, and no savings either: two 32-bit
+    fields make a 64-bit word.
+
+    Pack them as `coeff + i * exp` instead and the storage is exact but the *arithmetic* is gone:
+    `(2+i)(3+i) = 5 + 5i`, while componentwise would give `(6, 1)`, so neither coordinate survives. That is
+    not a flaw in packing, it is what complex multiplication is.
+
+    The repair is to use an algebra that **splits**: `a + bj` with `j^2 = +1`, whose idempotents
+    `(1 +/- j)/2` send it to the independent pair `(a+b, a-b)` where multiplication is componentwise. And
+    the price is the halves: an idempotent needs `1/2`, so a split tower in integer arithmetic carries a
+    standing factor of two, and every product has a denominator to clear. Half the benefit of a bit is
+    spent on the half.
+

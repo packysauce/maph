@@ -74,6 +74,7 @@ pub mod rate;
 pub mod ratio;
 pub mod real;
 pub mod region;
+pub mod tower;
 pub mod zero;
 
 // The party modes: files, strings, and the binary. Nothing here is trusted to

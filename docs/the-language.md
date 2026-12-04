@@ -104,6 +104,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "digits are a polynomial in the base" | `radix::DigitsRoundTrip<up_to, base>` | the compiler, writing and reading back |
 | "a bit is a monomial at exponent = position" | `monomial::ABitIsAMonomial` | the compiler, mask to polynomial and back |
 | "the exponent is priced in bits, the coefficient in one multiply" | `monomial::TheArgumentsArePricedDifferently` | the compiler |
+| "two fields fit in one word, stride two" | `tower::TupleSurvivesTheTower` | the compiler, interleave and back |
+| "a Gaussian packing loses the componentwise product" | `tower::GaussianPackingMixesTheSlots` | the compiler, on `(2+i)(3+i)` |
+| "the split tower restores it and pays in halves" | `tower::SplitComplexRestores` | the compiler, on the idempotent pair |
 | "the family covers every kind" | `family::Complete` | the compiler, by counting the kinds |
 | "in every field, a nonzero element is invertible" | `algebra::InversesExist<F>` — one impl, every member | the compiler, by search over each modulus |
 | "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |
