@@ -101,3 +101,51 @@ fn a_bracket_of_whole_numbers_still_clears_the_horn() {
     assert_eq!(sign.bracket().low(), (14, 1));
     let _clears = BracketClearsHorn::<500, 1, 3, 14, 1, 15, 1>::witness();
 }
+
+#[test]
+fn a_real_carried_as_a_ratio_keeps_its_error() {
+    use proofcarry::interval::{Bracket, BracketSum, WidthsAdd};
+
+    // sums are exact at the ends
+    let left = Bracket::<1, 1, 3, 2>::new();
+    let right = Bracket::<1, 4, 1, 2>::new();
+    assert_eq!(left.plus(&right), (5, 4, 2, 1));
+    let _ = BracketSum::<1, 1, 3, 2, 1, 4, 1, 2, 5, 4, 2, 1>::witness();
+
+    // The law of the fudge: widths add, so nothing ever sharpens.
+    let (sn, sd, tn, td) = left.plus(&right);
+    // width of the sum, as fractions
+    let width_sum_numerator = tn * sd - sn * td;
+    let width_sum_denominator = td * sd;
+    let (wn, wd) = left.width();
+    let (vn, vd) = right.width();
+    let width_parts_numerator = wn * vd + vn * wd;
+    let width_parts_denominator = wd * vd;
+    assert_eq!(
+        width_sum_numerator * width_parts_denominator,
+        width_parts_numerator * width_sum_denominator,
+        "the widths did not add"
+    );
+
+    let _ = WidthsAdd::<1, 100, 1, 100>::witness();
+    assert_eq!(WidthsAdd::<1, 100, 1, 100>::total(), (1, 50));
+    assert_eq!(WidthsAdd::<1, 3, 2, 3>::total(), (1, 1));
+
+    // A bracket that already spans the answer cannot sharpen it, and a claim that
+    // falls outside it is refused outright.
+    let wide = Bracket::<1413, 100, 1414, 100>::new();
+    assert_eq!(wide.width(), (1, 100));
+    assert!(wide.contains(14135, 1000), "the midpoint is inside");
+    assert!(
+        wide.contains(1414, 100),
+        "the high end is inside: brackets are closed"
+    );
+    assert!(
+        !wide.contains(141401, 10000),
+        "a point above the bracket is refused"
+    );
+    assert!(
+        !wide.contains(141299, 10000),
+        "a point below the bracket is refused"
+    );
+}

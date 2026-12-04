@@ -45,6 +45,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "log2 of 2^K is K" | `ExactLog<K>`, `LogsAdd<K, J>`, `LogsInvert<K>` | the compiler, by exponent arithmetic |
 | "log2 n is between two whole numbers" | `LogBracket<n>` — `2^(b-1) <= n < 2^b` | the compiler, for every n |
 | "a value below one has a log at most zero" | `BelowOne<num, den>` | the compiler, plus monotonicity |
+| "this bracket is the sum of those two" | `BracketSum<…>` — you state it, it checks the ends | the compiler |
+| "widths add, so nothing sharpens" | `WidthsAdd<w, v>` | the compiler, in rationals |
 | "a bounded term cannot carry a divergent sum" | `FreeTermMust<total, bound>` | the compiler, by exact subtraction |
 | "this region has no zeros in it" | `ZeroFree<margin, height>` — state it, it gates | the compiler, until the margin outgrows the height |
 | "make me the widest margin at this height" | `margin_at(height)` — a generator, not a guess | the compiler |

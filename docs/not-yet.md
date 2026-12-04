@@ -359,3 +359,25 @@ That also explains the one refusal worth staring at. `ZeroFree<1, 2, h>` is refu
 every height, because a margin of a half is not what this argument reaches — a half
 forever is GRH. A constructor that accepted it would be quietly claiming the
 hypothesis.
+
+## 6️⃣ fudging a real with a ratio, and where it stops
+
+A single ratio is not a fudged real — it is a different object. A proof that uses `355/113`
+for `pi` is a proof about `355/113`, and it type-checks, which is what makes it dangerous.
+
+What is honest is a ratio **plus its error**, and `interval` now carries that arithmetic:
+
+- `plus` and `times_positive` (the latter only for brackets above zero, because sign
+  handling that is wrong is worse than sign handling that refuses);
+- `BracketSum` — state the sum, have the ends checked;
+- `WidthsAdd` — and the law that makes the whole thing safe: **widths add**.
+
+That law is the honest limit. Every step widens, so no amount of carrying a real as a
+ratio ever turns it into the real. What it *does* give is every bounded statement the
+crate needs — margins, error terms, "this log is below zero" — and those are what the
+arguments actually consume.
+
+What it cannot give is an identity. `log 2` is irrational, `pi` is not `22/7`, and a
+rational stand-in makes those statements false of the model rather than merely imprecise.
+So the rule is: a ratio may stand in for a real only while it carries the error it was
+measured with, and only where the conclusion is an inequality.
