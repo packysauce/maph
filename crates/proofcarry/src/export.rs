@@ -148,12 +148,24 @@ pub fn sheet() -> Sheet {
 // --- the theorem with an induction on both sides --------------------------
 
 /// A theorem proved by induction in both kernels.
+///
+/// # This is the weakest kind of leaf, and it says so
+///
+/// Both halves are **string literals**: the statement is Lean syntax typed here, and the proof is Lean tactics typed
+/// here. So the kernel checks the proof against the statement, and nothing checks that the statement is the theorem
+/// the Rust side proves. That gap is the whole reason [`leaf_recorded!`](crate::lean) exists — a recorded leaf builds
+/// its statement from a [`crate::expr::Formula`] tree, so the statement is generated rather than retyped and can only
+/// be wrong if the tree is.
+///
+/// A leap is justified only where no tree can express the statement yet — an induction over a parity split, which is
+/// not a finite check and so has no `decide` — and it should shrink as `Shape` learns to say more. The honest count
+/// of them is a number worth keeping low.
 pub struct TheoremLeap {
     /// The name Lean knows it by.
     pub name: &'static str,
-    /// The statement, in Lean syntax.
+    /// The statement, in Lean syntax. **Typed, not derived** — see the note above.
     pub statement: &'static str,
-    /// The proof, in Lean's own tactics.
+    /// The proof, in Lean's own tactics. **Typed, not derived.**
     pub proof: &'static str,
 }
 
