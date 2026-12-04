@@ -167,6 +167,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "the two error terms are joined only by a node" | `toolbox::TheTwoErrorTermsAreJoinedOnlyByANode` | the compiler, two rates, two prerequisites |
 | "the frontier is what has nothing missing" | `toolbox::TheFrontierIsWhatHasNothingMissing` | the compiler, and `carry toolbox` computes the closure |
 | "demand is conserved through the dependency graph" | `toolbox::TheFlowIsConserved` | the compiler, what arrives leaves |
+| "the product over primes collects each number once" | `euler::TheProductCollectsEachNumberOnce` | the compiler, 256 numbers, two coefficients |
+| "the local factor telescopes without a limit" | `euler::TheLocalFactorTelescopes` | the compiler, `(1-Ax)·partial(k) = 1-A^k x^k` |
+| "the congestion moved to the L-function" | `toolbox::TheCongestionMovedToTheL` | the compiler, the flow recomputed |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

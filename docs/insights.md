@@ -1273,3 +1273,22 @@ them added a feature.
     absorbs, an unbuilt one passes on exactly what it holds) and the even split returns its remainder to
     the first need, so nothing is lost to truncation. Without conservation the numbers would only look
     like a flow.
+
+90. **The Euler product is a counting fact, not an analytic one, and the counting half is checkable.** What
+    makes `sum a(n)/n^s = prod_p (sum_k a(p^k)/p^(ks))` true is that every whole number has exactly **one**
+    vector of prime exponents -- the product over primes assembles each `n` once and no `n` twice. So the
+    object built here is `euler::{from_exponents, exponents_of, series_value, local_value}`: the number and
+    its exponent vector determine one another, and `a(n)` computed by counting prime factors equals `a(n)`
+    computed as a product of local values, at all 256 numbers of a four-prime window. The convergence is
+    cited, because there is no zeta in this crate to converge.
+
+    Two things kept the check from being vacuous. It runs for **Liouville** as well as for `1`, so the
+    agreement is not `1 == 1` all the way down; and the local factor's telescoping is stated so that no
+    limit is taken -- `(1 - Ax)(1 + Ax + ... + A^(k-1)x^(k-1)) = 1 - A^k x^k` exactly, in `Frac` -- which
+    is the whole content of the geometric series that the analytic hypothesis would then need to finish.
+
+    And the graph moved on its own. Marking node 1 `Whole` made `L(s, chi)` startable, took it from
+    blocked to the busiest buildable tube in the flow, and dropped `reachable_after(1)` from 5 to 0 --
+    without a line of prose being edited. The claim that used to say "the Euler product carries the
+    congestion" is now `TheCongestionMovedToTheL`, because a computed graph makes a *movement* the thing
+    worth asserting.

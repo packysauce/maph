@@ -77,6 +77,7 @@ pub mod cone;
 pub mod cover;
 pub mod divisors;
 pub mod error;
+pub mod euler;
 pub mod family;
 pub mod foundation;
 pub mod fourier;

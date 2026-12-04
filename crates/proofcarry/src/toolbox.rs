@@ -389,7 +389,7 @@ pub const TOOLS: [Tool; 24] = [
     Tool {
         number: 1,
         name: "euler product",
-        have: Have::None,
+        have: Have::Whole,
         needs: &[],
     },
     Tool {
@@ -807,8 +807,8 @@ pub const fn reachable_after(finish: usize) -> usize {
 /// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, reachable_after};
 ///
 /// let _ = TheFrontierIsWhatHasNothingMissing::witness();
-/// // the euler product is on the frontier and brings the L-function chain with it
-/// assert!(reachable_after(1) >= 4);
+/// // the euler product is built now, so the biggest remaining edge is poisson
+/// assert!(reachable_after(18) >= 3);
 /// ```
 pub struct TheFrontierIsWhatHasNothingMissing;
 
@@ -1039,42 +1039,91 @@ impl TheFlowIsConserved {
     }
 }
 
-/// The heaviest startable tool toward Landau is the **Euler product**, and the flow says why.
+/// The congestion **moved**: the busiest startable tube toward Landau is now the `L`-function itself.
 ///
-/// `L(s, chi)` carries a whole unit of Landau's demand and is blocked, because the Euler product is
-/// missing. So the busiest *buildable* tool is the Euler product at half a unit -- and finishing it opens
-/// the tube that carries the whole unit. That is the slime mold's answer, and it agrees with the
-/// closure count for once: the Euler product, and not close.
+/// This claim used to say the Euler product carried half a unit and was the busiest thing that could be
+/// built. Then the Euler product was built, the flow recomputed, and the answer changed without anything
+/// else being edited -- which is the whole point of a computed graph and the reason this claim is written
+/// as a **movement** rather than a fact.
+///
+/// ```text
+///   before   euler product   half a unit   startable   the tube carrying a whole unit was blocked
+///   after    L(s, chi)       a whole unit  startable   the tube it opens is now the one to build
+/// ```
 ///
 /// ```
-/// use proofcarry::toolbox::TheEulerProductCarriesTheCongestion;
+/// use proofcarry::toolbox::TheCongestionMovedToTheL;
 ///
-/// let _ = TheEulerProductCarriesTheCongestion::witness();
+/// let _ = TheCongestionMovedToTheL::witness();
 /// ```
-pub struct TheEulerProductCarriesTheCongestion;
+pub struct TheCongestionMovedToTheL;
 
-impl TheEulerProductCarriesTheCongestion {
+impl TheCongestionMovedToTheL {
+    /// The tool with this number.
+    pub const fn tool(number: usize) -> &'static Tool {
+        TheTwoErrorTermsAreJoinedOnlyByANode::tool(number)
+    }
+
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // the tube the congestion is stuck behind
-        assert!(is_blocked(TheTwoErrorTermsAreJoinedOnlyByANode::tool(12)));
+        // the Euler product is on the map now, so it absorbs its share instead of passing it on
+        assert!(is_built(Self::tool(1)), "the Euler product is not built");
+        assert!(
+            load_of(14, 1) > 0,
+            "the Euler product receives nothing from Landau"
+        );
+        // the tube carrying the whole unit is no longer blocked on it
+        assert!(
+            is_startable(Self::tool(12)),
+            "the L-function did not become startable"
+        );
         assert!(
             load_of(14, 12) == DEMAND,
-            "the L-function does not carry a whole unit of Landau's demand"
+            "the L-function stopped carrying a whole unit"
         );
-        // and the heaviest thing that can be built is the Euler product
+        // so the busiest startable tube is the L-function now, and it is not the one just built
         match heaviest_startable(14) {
-            Some(1) => {}
-            _ => panic!("the heaviest startable tool toward Landau was not the Euler product"),
+            Some(12) => {}
+            _ => panic!("the congestion did not move to the L-function"),
         }
-        // it carries half a unit while the tool it opens carries a whole one
+        // and what it still waits on is only the character layer
+        let l = Self::tool(12);
         assert!(
-            load_of(14, 1) * 2 == load_of(14, 12),
-            "the Euler product and the L-function stopped being half and whole"
+            l.needs.len() == 2,
+            "the L-function changed its prerequisites"
         );
+        index_check(l);
         Self
     }
 }
+
+/// Both of the L-function's prerequisites are the character layer, and both are in.
+const fn index_check(l: &Tool) {
+    let mut index = 0usize;
+    while index < l.needs.len() {
+        let wanted = l.needs[index];
+        let mut scan = 0usize;
+        while scan < TOOLS.len() {
+            if TOOLS[scan].number == wanted {
+                assert!(
+                    is_built(&TOOLS[scan]),
+                    "the L-function still waits on something unbuilt"
+                );
+            }
+            scan += 1;
+        }
+        index += 1;
+    }
+}
+
+impl Copy for TheCongestionMovedToTheL {}
+impl Clone for TheCongestionMovedToTheL {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheCongestionMovedToTheL {}
+impl crate::claims::Claim for TheCongestionMovedToTheL {}
 
 impl Copy for TheFlowIsConserved {}
 impl Clone for TheFlowIsConserved {
@@ -1084,12 +1133,3 @@ impl Clone for TheFlowIsConserved {
 }
 impl crate::claims::sealed::Sealed for TheFlowIsConserved {}
 impl crate::claims::Claim for TheFlowIsConserved {}
-
-impl Copy for TheEulerProductCarriesTheCongestion {}
-impl Clone for TheEulerProductCarriesTheCongestion {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheEulerProductCarriesTheCongestion {}
-impl crate::claims::Claim for TheEulerProductCarriesTheCongestion {}

@@ -13,7 +13,7 @@ the `needs` edges by `carry toolbox`. Change a tool's state and the frontier mov
 
 | # | tool | status |
 |---|---|---|
-| 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **missing as an object.** Cited four times in prose (`region`, `progression`, `argument`, `foundation`) and never built. `region::ZeroFree` rests on a premise it cannot even state. |
+| 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **built**, in [`euler`](../crates/proofcarry/src/euler.rs). Not the analytic identity -- there is no zeta here to converge -- but the counting fact underneath it: every whole number has exactly one vector of prime exponents, so the product over primes assembles each `n` once and no `n` twice. Checked at all 256 numbers of a four-prime window, for `a = 1` **and** for Liouville, so the agreement is not a check of `1 == 1`. The local factor telescopes exactly, `(1 - Ax)(1 + Ax + ... + A^(k-1)x^(k-1)) = 1 - A^k x^k`, with no limit taken. |
 | 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **the identity is there**: [`calculus::SummationByParts`](../crates/proofcarry/src/calculus.rs) telescopes a sum weighted by one factor's growth into a boundary term minus a sum weighted by the other's, exactly, over every range swept. What is missing is only the analytic input -- that the weights are the von Mangoldt function and the partner is `x^s`. |
 | 3 | **analytic continuation / the functional equation** | **partly**: `symbol::Gamma` exists as a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. What is missing is the *function*: no `chi(s)`, no completed zeta, no continuation |
 | 4 | **meromorphic extension, poles, divisors** | **partly**: `zero::At` has the three outcomes; there is no function-with-a-divisor type |
@@ -111,7 +111,6 @@ before the Euler product, so calling it startable would be advice that wastes a 
 
 | # | tool | finishing it brings, in a chain |
 |---|---|---|
-| 1 | **Euler product** | **5** -- the `L`-function, uniformity, Landau, and Hecke |
 | 18 | **Poisson summation** | 3 -- theta modularity, theta lifts |
 | 6 | **`Re log`** (half-built) | 3 -- `N(T)`, then zero density |
 | 7 | **contour integral** | 2 -- the argument principle, and then Littlewood needs one more |
@@ -138,13 +137,12 @@ the tool the argument needs most.
 
 ### 🧭 so which edge
 
-**The Euler product**, and it is not close: one node brings five, and the five are the spine of the 2026
-argument -- `L(s, chi)` with a product, uniformity across the conductor, Landau one-sidedness, and the
-Hecke values a Euler system needs. Everything else startable now brings three or fewer.
+**Poisson summation**, now: three, and it is the root of the whole automorphic chain. `Re log` brings the
+same three and is already half-built, so the pair of them is the natural next move -- one root, one
+half-finished edge.
 
-The two honest alternatives are `Re log` (three, and it is already half-built) and Poisson (three, and it
-is the root of the whole automorphic chain). Neither is a detour; both are behind the Euler product on
-what they unlock.
+The Euler product used to be the answer here, with five behind it, and it has been built. The table
+recomputed: what it unblocked is `L(s, chi)`, which now carries a whole unit of Landau's demand.
 
 ### 🔍 encoding the rate found three nodes
 
@@ -188,21 +186,25 @@ needs; a tube carrying zero is a dependency no goal uses. `carry toolbox` prints
 Asking for **Landau's dichotomy**, in thousandths of one unit:
 
 ```text
-  14  landau                  1000  blocked    the goal
-  12  L(s, chi)               1000  blocked    carries the whole unit and cannot move it
+  14  landau                  1000  blocked     the goal
+  12  L(s, chi)               1000  startable  the tube that was blocked is now the one to build
   13  uniform conductor        500  blocked
   11  kronecker and gauss      500  built, absorbs
-   1  euler product            500  startable
+   1  euler product            500  built, absorbs
   17 tubes carry nothing and would die
 ```
+
+That table **moved by itself** when the Euler product landed: the L-function went from blocked to
+startable and took over as the busiest buildable tube, and nothing in the prose was edited to say so.
+`toolbox::TheCongestionMovedToTheL` is the claim that records the movement rather than the state.
 
 Three things this says that the closure count cannot:
 
 - **congestion is the diagnosis.** `L(s, chi)` carries a **whole unit** of Landau's demand and is stuck,
   because the Euler product is missing. That is not "eight tools are missing" -- it is *one blocked tube
   carrying everything*.
-- **the busiest buildable tube is the Euler product**, at half a unit, and finishing it opens the tube
-  that carries the whole one. The mold agrees with the closure count and now says *why*.
+- **the busiest buildable tube is the `L`-function**, at a whole unit -- it became startable the moment the
+  Euler product did, which is what the flow predicted it would.
 - **seventeen of twenty-four tubes are dead** toward this goal. The graph is mostly not about Landau, and
   the flow proves it rather than leaving it to judgement.
 

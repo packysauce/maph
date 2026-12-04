@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (3, 9),
+        (4, 9),
         "the state counts drifted from the document"
     );
 }
@@ -111,24 +111,16 @@ fn every_missing_tool_is_either_startable_or_waiting() {
         );
     }
     // and the frontier is the unstarted ones with nothing unmet
-    assert_eq!(frontier_size(), 4);
+    assert_eq!(frontier_size(), 3);
 }
 
 #[test]
-fn the_euler_product_is_the_edge_with_the_most_behind_it() {
-    // one node, five tools: the L-function, uniformity, Landau, Hecke, and itself
-    assert_eq!(reachable_after(1), 5);
-    // nothing else startable comes close
-    for tool in TOOLS.iter().filter(|tool| is_startable(tool)) {
-        if tool.number != 1 {
-            assert!(
-                reachable_after(tool.number) < reachable_after(1),
-                "{} rivals the euler product",
-                tool.name
-            );
-        }
-    }
-    // and a root brings only itself, which is the definition of a root
+fn the_leverage_moved_off_the_euler_product_when_it_was_built() {
+    // it is on the map now, so it brings nothing further by being finished again
+    assert_eq!(reachable_after(1), 0);
+    // and the biggest remaining edge is poisson, which is the root of the automorphic chain
+    assert_eq!(reachable_after(18), 3);
+    // a root still brings only itself
     assert_eq!(reachable_after(10), 1);
 }
 
@@ -222,13 +214,11 @@ fn the_join_is_a_node_with_two_prerequisites() {
 // --- the slime mold: demand pushed backwards through the needs edges ------------------------------
 
 use proofcarry::toolbox::{
-    DEMAND, TheEulerProductCarriesTheCongestion, TheFlowIsConserved, dead_tubes,
-    heaviest_startable, load_of,
+    DEMAND, TheCongestionMovedToTheL, TheFlowIsConserved, dead_tubes, heaviest_startable, load_of,
 };
 
 const CONSERVED: TheFlowIsConserved = TheFlowIsConserved::witness();
-const CONGESTION: TheEulerProductCarriesTheCongestion =
-    TheEulerProductCarriesTheCongestion::witness();
+const CONGESTION: TheCongestionMovedToTheL = TheCongestionMovedToTheL::witness();
 
 #[test]
 fn the_flow_claims_evaluate_at_compile_time() {
@@ -246,10 +236,11 @@ fn demand_is_conserved_through_the_graph() {
 }
 
 #[test]
-fn the_flow_names_the_euler_product_as_the_heaviest_startable_tube() {
-    assert_eq!(heaviest_startable(14), Some(1));
-    // the congestion is that the tube carrying the whole unit cannot move
+fn the_congestion_moved_to_the_l_function() {
+    // the tube carrying the whole unit is startable now, because Euler landed
+    assert_eq!(heaviest_startable(14), Some(12));
     assert_eq!(load_of(14, 12), DEMAND);
+    // and the Euler product absorbs its share instead of passing it on
     assert_eq!(load_of(14, 1) * 2, load_of(14, 12));
 }
 
