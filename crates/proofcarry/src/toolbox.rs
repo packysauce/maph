@@ -385,7 +385,11 @@ pub struct Tool {
 ///
 /// `have` is the honest column and it is the one that changes: a tool moves from `None` to `Part` when a
 /// piece of it is proved, and the frontier below moves with it.
-pub const TOOLS: [Tool; 24] = [
+/// How many tools are on the table. Every array in this module is this size, so growing the table is one
+/// number and not a search.
+pub const COUNT: usize = 34;
+
+pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 1,
         name: "euler product",
@@ -533,6 +537,69 @@ pub const TOOLS: [Tool; 24] = [
         have: Have::None,
         needs: &[22, 23],
     },
+    // The 2026 argument's own steps, which the twenty-one never listed. These are the moves the paper
+    // contributes -- the classical inventory has the *inputs* (Landau, zero density, theta lifts, Hecke)
+    // and none of the steps that turn them into an exponent.
+    Tool {
+        number: 25,
+        name: "inert-prime count",
+        have: Have::None,
+        needs: &[2, 11],
+    },
+    Tool {
+        number: 26,
+        name: "twisted zero density",
+        have: Have::None,
+        needs: &[16, 11],
+    },
+    Tool {
+        number: 27,
+        name: "cm divisibility",
+        have: Have::Part,
+        needs: &[11],
+    },
+    Tool {
+        number: 28,
+        name: "gram determinant",
+        have: Have::Part,
+        needs: &[27],
+    },
+    Tool {
+        number: 29,
+        name: "seesaw identity",
+        have: Have::None,
+        needs: &[19, 28],
+    },
+    Tool {
+        number: 30,
+        name: "lift budget",
+        have: Have::Whole,
+        needs: &[],
+    },
+    Tool {
+        number: 31,
+        name: "theorems A and B",
+        have: Have::None,
+        needs: &[29, 30],
+    },
+    Tool {
+        number: 32,
+        name: "theorem C",
+        have: Have::None,
+        needs: &[30, 21],
+    },
+    Tool {
+        number: 33,
+        name: "the h cancels",
+        have: Have::None,
+        needs: &[31, 32],
+    },
+    Tool {
+        number: 34,
+        name: "the exponent is one half",
+        have: Have::None,
+        needs: &[14, 33],
+    },
 ];
 
 /// The rate each error term grows at. This is the column that found nodes 22 to 24.
@@ -613,14 +680,14 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
             is_blocked(join),
             "the explicit formula is startable, which cannot be right"
         );
-        // and neither error term unlocks it alone
+        // and neither error term unlocks anything beyond itself: the join needs both
         assert!(
-            reachable_after(22) == 0,
-            "one error term was enough to reach the join"
+            reachable_after(22) == 1,
+            "one error term reached past the join"
         );
         assert!(
-            reachable_after(23) == 0,
-            "one error term was enough to reach the join"
+            reachable_after(23) == 1,
+            "one error term reached past the join"
         );
         Self
     }
@@ -725,10 +792,10 @@ pub const fn frontier_size() -> usize {
 }
 
 /// The tools that are finished, plus one candidate.
-const fn built_flags(finish: usize) -> [bool; 24] {
-    let mut flags = [false; 24];
+const fn built_flags(finish: usize) -> [bool; COUNT] {
+    let mut flags = [false; COUNT];
     let mut index = 0usize;
-    while index < 21 {
+    while index < COUNT {
         flags[index] = is_built(&TOOLS[index]) || TOOLS[index].number == finish;
         index += 1;
     }
@@ -736,7 +803,7 @@ const fn built_flags(finish: usize) -> [bool; 24] {
 }
 
 /// Are all of this tool's prerequisites in the set?
-const fn ready(index: usize, flags: &[bool; 24]) -> bool {
+const fn ready(index: usize, flags: &[bool; COUNT]) -> bool {
     let needs = TOOLS[index].needs;
     let mut index = 0usize;
     while index < needs.len() {
@@ -762,7 +829,7 @@ const fn ready(index: usize, flags: &[bool; 24]) -> bool {
 /// A tool with **no** prerequisites is deliberately never marked: those are the roots of the graph, and
 /// marking them would make the closure claim everything is built. Only a tool that *waits* on something
 /// can be unlocked by that something.
-const fn closure(mut flags: [bool; 24]) -> [bool; 24] {
+const fn closure(mut flags: [bool; COUNT]) -> [bool; COUNT] {
     let mut changed = true;
     while changed {
         changed = false;
@@ -886,8 +953,8 @@ pub const DEMAND: u64 = 1 << 20;
 /// what reaches it because it can already satisfy the ask, an unbuilt tool splits its demand among the
 /// tools it needs, and the remainder of an uneven split goes to the first need so nothing is lost. What
 /// comes back is a load per tool: a tube carrying nothing is a dependency no goal uses.
-pub const fn load_for(goal: usize) -> [u64; 24] {
-    let mut load = [0u64; 24];
+pub const fn load_for(goal: usize) -> [u64; COUNT] {
+    let mut load = [0u64; COUNT];
     let mut index = 0usize;
     while index < TOOLS.len() {
         if TOOLS[index].number == goal {
@@ -1231,3 +1298,64 @@ impl Clone for TheAnswerDependsOnTheGoal {
 }
 impl crate::claims::sealed::Sealed for TheAnswerDependsOnTheGoal {}
 impl crate::claims::Claim for TheAnswerDependsOnTheGoal {}
+
+/// The flow splits demand **equally**, because nothing here knows that one prerequisite matters more.
+///
+/// Push an ask at the conclusion and the load thins by half at every two-way split: `the exponent is one
+/// half` asks two of `the h cancels` and `landau`, that asks two of `theorems A and B` and `theorem C`,
+/// and so on, so a tool four splits down carries a sixteenth. That is arithmetic, not judgement -- the
+/// model assumes **equal weights** and has no parameter to say otherwise.
+///
+/// It is the right default and the biggest blind spot at once. Equal weighting is the only choice that
+/// needs no argument, and it makes the ranking a function of the graph's *shape* alone -- so `cm
+/// divisibility` at a sixteenth of the conclusion is not "a sixteenth as important", it is "one of
+/// sixteen equally weighted paths". Whoever knows better has to say so, and nothing here can check them.
+///
+/// ```
+/// use proofcarry::toolbox::{DEMAND, TheFlowIsUniformlyWeighted, load_of};
+///
+/// let _ = TheFlowIsUniformlyWeighted::witness();
+/// // four two-way splits down from the conclusion is exactly a sixteenth
+/// assert_eq!(load_of(34, 27) * 16, DEMAND);
+/// ```
+pub struct TheFlowIsUniformlyWeighted;
+
+impl TheFlowIsUniformlyWeighted {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the goal keeps the whole unit and the first split halves it
+        assert!(
+            load_of(34, 34) == DEMAND,
+            "the conclusion did not receive the ask"
+        );
+        assert!(
+            load_of(34, 33) * 2 == DEMAND,
+            "the first split was not even"
+        );
+        // and four even splits down is a sixteenth, exactly, with no remainder lost
+        assert!(
+            load_of(34, 27) * 16 == DEMAND,
+            "four even splits did not give a sixteenth"
+        );
+        // the deeper tool does not carry the remainder, so the splits really are even
+        assert!(
+            load_of(34, 27) == load_of(34, 28),
+            "two tools at the same depth carried different loads"
+        );
+        // and the ranking shown to a reader is therefore a fact about shape, not about weight
+        assert!(
+            load_of(34, 12) > load_of(34, 27),
+            "the shallow tube stopped carrying more than the deep one"
+        );
+        Self
+    }
+}
+
+impl Copy for TheFlowIsUniformlyWeighted {}
+impl Clone for TheFlowIsUniformlyWeighted {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheFlowIsUniformlyWeighted {}
+impl crate::claims::Claim for TheFlowIsUniformlyWeighted {}

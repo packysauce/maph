@@ -172,6 +172,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the congestion moved to the L-function" | `toolbox::TheCongestionMovedToTheL` | the compiler, the flow recomputed |
 | "with no goal the graph says nothing" | `toolbox::TheGraphHasNoGoalOfItsOwn` | the compiler, every tube dead |
 | "the answer depends on which goal was chosen" | `toolbox::TheAnswerDependsOnTheGoal` | the compiler, two goals two bottlenecks |
+| "the flow weights every prerequisite equally" | `toolbox::TheFlowIsUniformlyWeighted` | the compiler, four splits is a sixteenth |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

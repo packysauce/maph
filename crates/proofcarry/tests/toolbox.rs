@@ -77,8 +77,8 @@ fn the_toolbox_claim_evaluates_at_compile_time() {
 fn the_table_is_the_document() {
     assert_eq!(
         TOOLS.len(),
-        24,
-        "twenty-one from the first inventory, three from the rates"
+        proofcarry::toolbox::COUNT,
+        "the table and its named size disagree"
     );
     for (index, tool) in TOOLS.iter().enumerate() {
         assert_eq!(
@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (4, 9),
+        (5, 11),
         "the state counts drifted from the document"
     );
 }
@@ -111,7 +111,7 @@ fn every_missing_tool_is_either_startable_or_waiting() {
         );
     }
     // and the frontier is the unstarted ones with nothing unmet
-    assert_eq!(frontier_size(), 3);
+    assert_eq!(frontier_size(), 4);
 }
 
 #[test]
@@ -206,9 +206,9 @@ fn the_join_is_a_node_with_two_prerequisites() {
     let join = TheTwoErrorTermsAreJoinedOnlyByANode::tool(24);
     assert_eq!(join.needs, &[22, 23]);
     assert!(!proofcarry::toolbox::is_built(join));
-    // and one side alone is not enough to reach it
-    assert_eq!(proofcarry::toolbox::reachable_after(22), 0);
-    assert_eq!(proofcarry::toolbox::reachable_after(23), 0);
+    // and one side alone is not enough to reach it: each brings only itself
+    assert_eq!(proofcarry::toolbox::reachable_after(22), 1);
+    assert_eq!(proofcarry::toolbox::reachable_after(23), 1);
 }
 
 // --- the slime mold: demand pushed backwards through the needs edges ------------------------------

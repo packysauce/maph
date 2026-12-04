@@ -1,9 +1,9 @@
 # 🧰 the analytic toolbox: what we have, and what is missing
 
-An inventory, not a verdict. It started as twenty-one tools and is now **twenty-four**, and the three
-extra arrived by writing down the *rate* of each error term -- see
-[the discovery](#-encoding-the-rate-found-three-nodes) below. **Three are whole, nine are partial, twelve
-are not started.**
+An inventory, not a verdict. It started as twenty-one tools and is now **thirty-four**, in two rounds. The
+first three extra arrived by writing down the *rate* of each error term; the next ten arrived by asking
+whether the **2026 argument's own steps** were on the table, and they were not. **Five are whole, eleven are
+partial, eighteen are not started.**
 
 The statuses are not prose any more: they are the `have` column of
 [`toolbox::TOOLS`](../crates/proofcarry/src/toolbox.rs), and the advice at the bottom is **computed** from
@@ -191,6 +191,58 @@ Two more things fell out of writing the rate down, and both are worth keeping:
 - **the two error terms are an order of magnitude apart** at the heights that matter -- `log T` is seven
   bits where `T^(1/2)` is thirty-two -- which is exactly why the explicit formula is the only honest way to
   compare them, and why nothing cheaper will do.
+
+### 🧭 and the 2026 argument's own steps were not on the table
+
+The list above is the **classical** inventory. The 2026 paper's contribution is not in it, and asking
+whether its six moves were nodes produced ten more:
+
+| # | the move | have |
+|---|---|---|
+| 25 | **inert-prime count** -- the class mod `Q = 18480` and the `1 - chi_d` weight that keeps only inert primes | not started |
+| 26 | **twisted zero density** -- for almost every prime `d` in the class, no twist zero in the box | not started |
+| 27 | **CM divisibility** -- supersingular at inert `p`, so `p` divides a high derivative; then Chebyshev | part: `lemniscate` has the order-9 derivative divisible by 7, not the principle |
+| 28 | **Gram determinant** -- Hadamard above, the product formula below, "a nonzero integer is at least one" in higher dimension | part: [`gram`](../crates/proofcarry/src/gram.rs) has both halves |
+| 29 | **the seesaw identity** -- lifts on the indefinite side equal a constant times lifts on the definite side | not started |
+| 30 | **the lift budget** -- linear gain, quadratic cost, fixed budget | **whole**: [`rate::QuadraticCostMeetsBudget`](../crates/proofcarry/src/rate.rs) is the arithmetic |
+| 31 | **theorems A and B** -- enough forms, enough of them short | not started |
+| 32 | **theorem C** -- integral forms are long, via Hecke values and Euler systems | not started |
+| 33 | **the `h` cancels** -- A and B above the main term, C below it, and it is never evaluated | not started |
+| 34 | **the exponent is one half** -- the conclusion | not started |
+
+**One of the ten is already whole**, and it is the one the outline states as an equation: the trade between
+a linear gain and a quadratic cost has been in `rate` since the beginning and nobody had connected it to
+this argument. The other nine are the paper's.
+
+### 🎯 where the argument is stuck
+
+Pushing one unit at the conclusion (`carry toolbox 34`):
+
+```text
+  34  the exponent is one half      1000  blocked
+  12  L(s, chi)                      625  startable    the busiest buildable tube
+  33  the h cancels                  500  blocked
+  14  landau                         500  blocked
+  32  theorem C                      250  blocked
+  31  theorems A and B               250  blocked
+  29  seesaw identity                125  blocked
+  28  gram determinant                62  blocked
+  27  cm divisibility                 62  startable
+  18  poisson                         62  startable
+```
+
+So the conclusion is **wide and shallow** in this accounting: the demand thins to a sixteenth by the time it
+reaches the paper's middle moves, and the load sits in the classical inputs underneath them. **Most of the
+work of the 2026 proof, measured this way, is not the new steps -- it is the machinery they stand on.** That
+matches the compression numbers.
+
+And the caveat is `toolbox::TheFlowIsUniformlyWeighted`: the split is **equal** because nothing here knows a
+prerequisite matters more, so a sixteenth means "one of sixteen equally weighted paths" and not "a sixteenth
+as important". The weights are ours to supply and nothing can check them.
+
+Two objects the moves need are still *not* nodes, and they are the next obvious additions: the
+**Chowla--Selberg period** (which `quadratic` has only for moduli up to eight) and the **quadratic twist**
+itself, as a character operation rather than a modulus case.
 
 ### 🫠 and the slime mold
 

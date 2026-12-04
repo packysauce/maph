@@ -1330,3 +1330,25 @@ them added a feature.
     corner; the brute scan is expensive and sound. Counting rather than sampling, and making every assertion
     able to fail, is how you tell a trail from a worn groove. Energy spent is evidence something was there,
     not that it led anywhere.
+
+93. **No -- the eighteen-wheeler was carrying a different load. The 2026 argument's own steps were not
+    nodes.** packy asked whether every step we suspect was on the table. It was not, and the gap was
+    structural: the twenty-one were the **classical inventory**, and the paper's contribution is precisely
+    the moves that inventory does not contain. Adding them took the table to 34 and put **one** of the ten
+    already in place -- `rate::QuadraticCostMeetsBudget`, which is move six stated as an equation and had
+    been sitting in `rate` since the beginning with nobody connecting it.
+
+    The flow to the conclusion is the payoff, and it says something about the *shape* of the argument:
+    demand thins to a **sixteenth** by the paper's middle moves, so the load sits in the classical inputs
+    underneath. **Most of the work, measured this way, is not the new steps but the machinery they stand
+    on** -- which matches the compression numbers, where the new mathematics is a thin layer over
+    Mathlib-scale foundations.
+
+    Two limits got promoted to claims rather than caveats. The split is **equal** because nothing here
+    knows a prerequisite matters more, so a sixteenth means "one of sixteen equally weighted paths"
+    (`TheFlowIsUniformlyWeighted`). And the earlier "the goal is ours" now has a companion: **the weights
+    are ours too**, and neither can be checked.
+
+    The size refactor paid for itself immediately: two loops in `reachable_after` still said `21`, so it had
+    been **blind to nodes 22-24** since they were added. Naming the length as `COUNT` found it, and the same
+    class of bug is what the `style` scan and the `nodes` check exist for.
