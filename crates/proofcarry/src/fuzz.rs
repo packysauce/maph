@@ -30,9 +30,13 @@ pub struct ClaimRun {
 
 impl ClaimRun {
     /// Parse a `@@FUZZ@@{...}` line.
+    ///
+    /// The marker is found anywhere in the line, not only at its start: tests
+    /// run in parallel and their output interleaves, so a stricter rule reads
+    /// some runs as silence.
     pub fn from_line(line: &str) -> Option<Self> {
-        let json = line.trim().strip_prefix(MARKER)?;
-        serde_json::from_str(json).ok()
+        let start = line.find(MARKER)? + MARKER.len();
+        serde_json::from_str(&line[start..]).ok()
     }
 
     /// The line a test prints for this run.
@@ -168,6 +172,10 @@ mod tests {
         let parsed = ClaimRun::from_line(&original.to_line()).expect("parses");
         assert_eq!(parsed, original);
         assert!(ClaimRun::from_line("not a marker line").is_none());
+
+        // interleaved output: another test's text in front of the marker
+        let noisy = format!("test something ... ok @@FUZZ@@{}", &original.to_line()[MARKER.len()..]);
+        assert_eq!(ClaimRun::from_line(&noisy), Some(original));
     }
 
     #[test]
