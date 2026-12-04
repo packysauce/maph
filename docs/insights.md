@@ -948,3 +948,65 @@ them added a feature.
     table the transform *is* the Gauss sum, which makes `gauss::SquaredModulusIsTheModulus` the one theorem
     already standing behind the transform.
 
+67. **`i`, `j`, `k` are planes, not axes, and the typestate that follows is one `xor` plus one sign.**
+    `i` does not move `x`; it turns `y` into `z`. So the honest name for `i` is the **`yz` plane**, and
+    naming the types `Yz`, `Zx`, `Xy` makes the correction structural -- there is no way to write a type
+    that means "the x axis" and accidentally get `i`. Then the product rule is one sentence: two distinct
+    coordinate planes give the third, and a plane with itself gives `-1`, which is not a plane.
+
+    Number them `yz = 1`, `zx = 2`, `xy = 3` and the direction of a product is the `xor`, with `xor` zero
+    exactly when the answer is real. So the structure group of the smallest non-abelian group is the bit
+    trick this crate keeps meeting in `divisors` and `radix`: `(Z/2)^2`.
+
+    The sign is the *order* and cannot be moved onto the letters -- `NoRelabellingFlattensTheSign` checks
+    all sixteen candidate labellings, and enumerating a sixteen-element space is a proof, not a sample.
+    With `Minus<P>` in the type, nine `Mul` impls carry the sign, and **chaining works for free** because
+    `a * b * c` parses as `(a * b) * c`, so a produced sign is only ever the *left* operand -- which is
+    the one shape a single generic impl covers. A minus on the right is refused twice over (E0210's
+    uncovered parameter forbids the generic shape, and `Minus<P>` has no impl as a right operand), and the
+    fully general version -- `type Output = Plane<{ A ^ B }>` -- is E0747, the same computed-const wall as
+    ever. So the law stays a table of nine, and nothing in the table is typed: every row is read back off
+    the `Mul` impl and compared against `Quaternion::mul`.
+
+68. **Rolling the plane into a sphere holds the argument, not the function.** Inverse stereographic
+    projection is three rational numbers, and once the plane is centred on `1/2` the critical line lands
+    in a plane through the centre of the sphere -- so the line is a **great circle**, and one quarter turn
+    makes it the equator. The sphere's first coordinate has the sign of `Re s - 1/2`, so the two
+    hemispheres are exactly the two half-planes. The quaternions are not in the sphere at all; they are in
+    the *rotations* of it, and the functional equation is conjugation by `k`. `q` and `-q` giving the same
+    rotation is the whole of "4D then 3D then 2D": `4 - 1 = 3` free numbers, `3 - 1 = 2`, and the lost one
+    is the sign.
+
+    What the sphere cannot hold is the function. The zeros are infinite, and on a fixed arc points
+    separated by a fixed distance are finite, so any compactification of the line has to put an
+    accumulation point of zeros inside the domain -- which a meromorphic function cannot survive unless it
+    is identically zero. The picture is honest about what it is: a sphere for the argument, a plane for the
+    function, and a ruler at the bottom for where the zeros actually are.
+
+69. **The cone at a zero points *in*, and the sphere can only hold books that balance.** A zero is a
+    pit: `|zeta|` is zero at the tip and grows away from it. The spikes point *out*, and `zeta` has
+    exactly one, at `s = 1`. So "the cones point out of the sphere" is two corrections at once -- the
+    wrong sign, and the wrong object, because the cone is a height over the argument and the sphere's
+    surface has already spent all three coordinates on the argument.
+
+    The sharp version is a counting theorem, and it is stronger than the arc refusal:
+    **on a closed surface the pits and the spikes balance exactly**, because the divisor of a
+    meromorphic function has degree zero. For a rational function that is visible with no theory --
+    with `p` of degree `a` and `q` of degree `b`, both counts are `max(a, b)`, because the longer
+    polynomial puts its extra roots at infinity. `zeta`'s books are one pole against infinitely many
+    zeros, so no closed surface carries it, at any size. Three refusals, three different failures:
+    the arc runs out of length, the counts never match, and even if they matched the turns would run
+    out -- `sum (order - 1) = 2d - 2`.
+
+70. **"Retaining the normal" is the double cover, and the winding's parity is the whole invariant.**
+    Walking around a cone of order `m` turns the frame by `2 pi m` -- a whole number of turns, so the
+    *surface* closes for every `m`. Lift that frame through the 2:1 angle map and the same holonomy is
+    `m` **half turns**, which closes only when `m` is even. So an odd cone comes back with the normal
+    reversed, and the reversal is the crate's own `Flip::Plane` -- the minus that is not a value but
+    "you are on the other sheet". A simple zero is an odd cone, so every simple zero is a point that
+    flips the normal, which is the Ramond-type point of the orbifold literature.
+
+    Only the *parity of the count* survives, because flips cancel in pairs, and that is why the useful
+    question is "how many odd cones" and not "which ones". It is also the third thing the double cover
+    turned out to buy, after the two in `cover.rs` -- and the first one that is about a surface rather
+    than an angle.

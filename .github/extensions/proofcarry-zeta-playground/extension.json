@@ -5,11 +5,11 @@
     {
       "id": "proofcarry-zeta-playground",
       "displayName": "Riemann's Revenge",
-      "description": "A playground for the zeta function: domain coloring, a curtain, a landscape, and an endless horizon.",
+      "description": "A playground for the zeta function: domain coloring, a curtain, a landscape, an endless horizon, and the plane rolled up into a sphere.",
       "actions": [
         {
           "name": "refresh",
-          "description": "Re-reads the four views from the workspace and reports which are available."
+          "description": "Re-reads the five views from the workspace and reports which are available."
         },
         {
           "name": "select_view",
@@ -19,10 +19,18 @@
             "properties": {
               "view": {
                 "type": "string",
-                "enum": ["plane", "curtain", "landscape", "horizon"]
+                "enum": [
+                  "plane",
+                  "curtain",
+                  "landscape",
+                  "horizon",
+                  "sphere"
+                ]
               }
             },
-            "required": ["view"]
+            "required": [
+              "view"
+            ]
           }
         }
       ]

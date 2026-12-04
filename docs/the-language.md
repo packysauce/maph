@@ -123,6 +123,28 @@ on). Everything else in the repo is vocabulary for those three.
 | "the family covers every kind" | `family::Complete` | the compiler, by counting the kinds |
 | "in every field, a nonzero element is invertible" | `algebra::InversesExist<F>` — one impl, every member | the compiler, by search over each modulus |
 | "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |
+| "i is the yz plane, and x is the axis it leaves alone" | `planes::Yz::NAME`, `planes::Yz::NORMAL` | the compiler, and `Yz::UNIT` is `Quaternion::i()` |
+| "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders, against `Quaternion::mul` |
+| "the direction of a product is the xor of the directions" | `planes::TheProductIsTheThirdPlane` | the compiler, `BITS ^ BITS`, and `xor` with itself is the real axis |
+| "the sign of a product is the order of its factors" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule on all six |
+| "a typestate product keeps its sign for four factors" | `planes::TheProductChains` | the compiler, the chained `Mul` outputs |
+| "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |
+| "the plane, rolled up, is a sphere and the line is a great circle" | `sphere::TheLineIsAGreatCircle` | the compiler, in exact fractions |
+| "the critical line is the equator after one quarter turn" | `sphere::TheEquatorIsOneRotationAway` | the compiler, `x = 0` onto `z = 0` |
+| "the functional equation is conjugation by k" | `sphere::TheTurnIsConjugationByK` | the compiler, with `Quaternion::mul` |
+| "q and -q are one rotation" | `sphere::TheDoubleCoverHidesTheSign` | the compiler, on `3/5 + (4/5)k` |
+| "the arc holds only so many separated points" | `sphere::ASeparationCapsTheCount<span, separation>` | the compiler, the greedy walk |
+| "no arc holds the zeros" | `sphere::TheZerosOutgrowAnyArc` | the compiler, the arc grows by one separation per zero |
+| "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
+| "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
+| "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |
+| "a zero is a pit and a pole is a spike" | `cone::retains_the_normal` | the compiler, the parity of the order |
+| "a cone of order m is m whole turns" | `cone::turns`, `cone::excess` | the compiler, and the fibre count of `i -> m i` |
+| "the power map spends the whole budget" | `cone::ThePowerMapSpendsTheBudget<m>` | the compiler, `2(m-1) = 2m-2` |
+| "zeros and poles balance, at the larger degree" | `cone::ZeroesAndPolesBalance<a, b>` | the compiler, in the two degrees alone |
+| "zetas books never close" | `cone::TheBooksDoNotBalance<zeros>` | the compiler, one pole against many |
+| "the normal is retained only on even cones" | `cone::TheNormalIsRetainedOnlyOnEvenCones<order>` | the compiler, the 2:1 map on the holonomy |
+| "flips cancel in pairs" | `cone::TheFlipsCancelInPairs<count>` | the compiler, twelve counts |
 | "this character is multiplicative, periodic and zero off the coprimes" | `quadratic::Lawful<CHI>` — laws once, values per case | the compiler, for each character |
 | "these four characters are genuinely different" | `quadratic::Distinct` | the compiler, on periods |
 | "the Gauss sum has squared modulus q" | `gauss::SquaredModulusIsTheModulus<CHI>` | the compiler, in the cyclotomic integers |

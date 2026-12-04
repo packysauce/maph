@@ -15,6 +15,7 @@ const VIEWS = [
   { id: 'curtain', title: 'Curtain', file: 'zeta-curtain.html' },
   { id: 'landscape', title: 'Landscape', file: 'zeta-landscape.html' },
   { id: 'horizon', title: 'Horizon', file: 'zeta-horizon.html' },
+  { id: 'sphere', title: 'Sphere', file: 'zeta-sphere.html' },
 ];
 const viewIds = VIEWS.map(view => view.id);
 

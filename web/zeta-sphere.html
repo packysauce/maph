@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ζ — the sphere</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .panel {
+    position: fixed; left: 16px; bottom: 16px;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #cfd6e4; background: rgba(5, 6, 10, .74);
+    border: 1px solid rgba(207, 214, 228, .18);
+    border-radius: 8px; padding: 10px 12px; pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+  .panel b { color: #fff; font-weight: 600; }
+  .hint { color: #7f8aa3; }
+  .sticky-note {
+    position: fixed; top: 22px; right: 22px; width: 320px;
+    padding: 16px 18px 16px;
+    background: linear-gradient(160deg, #fff7a8, #ffe873);
+    color: #24200f;
+    font: 600 15px/1.4 "Comic Sans MS", "Chalkboard SE", "Marker Felt", "Bradley Hand", cursive;
+    transform: rotate(-2.5deg);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, .5), inset 0 0 22px rgba(255, 255, 255, .35);
+    border-radius: 2px 14px 4px 10px;
+    pointer-events: none; z-index: 10;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  .sticky-note::before {
+    content: ""; position: absolute; top: -11px; left: 50%;
+    transform: translateX(-50%) rotate(1.5deg);
+    width: 96px; height: 22px;
+    background: rgba(255, 255, 255, .6);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+  }
+  .sticky-note small {
+    display: block; margin-top: 9px; font-weight: 400;
+    font-size: 12px; color: #6b5a1c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel">
+  <b>the plane, rolled up</b> · Re s = 1/2 is a great circle<br>
+  <span class="hint">drag to turn · wheel to zoom · space stops the spin · r resets</span>
+</div>
+<div class="sticky-note">
+  the sphere holds the argument, not the function.
+  <small>
+    the zeros crowd toward ∞ and never leave the line, so the circle closes
+    in a place zeta cannot live — a meromorphic function cannot have zeros
+    piling up inside its own domain.
+    that is why the pictures stay planes and the proofs live in the crates.
+  </small>
+</div>
+<script>
+'use strict';
+
+const canvas = document.getElementById('view');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+// The first twenty ordinates of the nontrivial zeros, all on Re s = 1/2.
+const ZEROS = [
+  14.134725, 21.022040, 25.010858, 30.424876, 32.935062,
+  37.586178, 40.918719, 43.327073, 48.005151, 49.773832,
+  52.970321, 56.446248, 59.347044, 60.831779, 65.112544,
+  67.079811, 69.546402, 72.067158, 75.704691, 77.144840,
+];
+
+// Inverse stereographic projection, pasted from crates/proofcarry/src/sphere.rs.
+// a = 0 is the critical line; D = a^2 + b^2 + 1.
+function lift(a, b) {
+  const d = a * a + b * b + 1;
+  return [2 * a / d, 2 * b / d, (a * a + b * b - 1) / d];
+}
+
+let yaw = 0.55;
+let pitch = -0.42;
+let zoom = 1;
+let spin = true;
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+let idleSince = 0;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+
+// --- the turning -------------------------------------------------------------
+
+function turn(p) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const x1 = p[0] * cy - p[1] * sy;
+  const y1 = p[0] * sy + p[1] * cy;
+  const z1 = p[2];
+  return [x1, y1 * cp - z1 * sp, y1 * sp + z1 * cp];
+}
+
+let scale = 200, cx = 0, cy0 = 0;
+
+function place(p) {
+  const t = turn(p);
+  return [cx + t[0] * scale, cy0 - t[1] * scale, t[2]];
+}
+
+// --- drawing helpers ---------------------------------------------------------
+
+// A polyline drawn in segments so the far side of the sphere can go quiet.
+function stroke(points, near, far, width) {
+  for (let i = 1; i < points.length; i++) {
+    const a = place(points[i - 1]);
+    const b = place(points[i]);
+    const depth = (a[2] + b[2]) / 2;
+    ctx.globalAlpha = depth >= 0 ? near : far;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dot(p, radius, colour) {
+  const q = place(p);
+  ctx.globalAlpha = q[2] >= 0 ? 1 : 0.12;
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.arc(q[0], q[1], radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  return q;
+}
+
+function text(p, label, colour, dx, dy, align) {
+  const q = place(p);
+  const fade = q[2] >= 0 ? 1 : 0.22;
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = colour;
+  ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = align || 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, q[0] + (dx || 0), q[1] + (dy || 0));
+  ctx.globalAlpha = 1;
+}
+
+// --- the geometry ------------------------------------------------------------
+
+function greatCircle(steps) {
+  // lift(0, t) with t = tan(phi/2) traces the unit circle (y, z) = (sin phi, -cos phi).
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const phi = -Math.PI + (2 * Math.PI * i) / steps;
+    out.push([0, Math.sin(phi), -Math.cos(phi)]);
+  }
+  return out;
+}
+
+function verticalLine(a, steps) {
+  // A vertical line Re s = 1/2 + a, sampled in phi so the far ends reach the pole.
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const phi = -Math.PI + (2 * Math.PI * i) / steps;
+    const b = Math.tan(phi / 2);
+    out.push(lift(a, b));
+  }
+  return out;
+}
+
+function latitude(phi, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const theta = (2 * Math.PI * i) / steps;
+    out.push([Math.cos(theta) * Math.sin(phi), Math.sin(theta) * Math.sin(phi), Math.cos(phi)]);
+  }
+  return out;
+}
+
+function meridian(theta, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const phi = -Math.PI + (2 * Math.PI * i) / steps;
+    out.push([Math.cos(theta) * Math.sin(phi), Math.sin(theta) * Math.sin(phi), Math.cos(phi)]);
+  }
+  return out;
+}
+
+// --- the frame ---------------------------------------------------------------
+
+const CIRCLE = greatCircle(240);
+const STRIP_LEFT = verticalLine(-0.5, 400);
+const STRIP_RIGHT = verticalLine(0.5, 400);
+const GRATICULE = [];
+for (let k = 1; k < 6; k++) GRATICULE.push(latitude((Math.PI * k) / 6, 96));
+for (let k = 0; k < 6; k++) GRATICULE.push(meridian((Math.PI * k) / 6, 96));
+const EQUATOR = latitude(Math.PI / 2, 96);
+
+function frame(now) {
+  if (spin && !dragging && now - idleSince > 2200) yaw += 0.0032;
+}
+
+function draw(now) {
+  frame(now);
+
+  const w = innerWidth, h = innerHeight;
+  scale = Math.min(w, h) * 0.30 * zoom;
+  cx = w * 0.42;
+  cy0 = h * 0.52;
+
+  ctx.fillStyle = '#05060a';
+  ctx.fillRect(0, 0, w, h);
+
+  // the ball, so the far side reads as behind something
+  const glow = ctx.createRadialGradient(
+    cx - scale * 0.35, cy0 - scale * 0.4, scale * 0.1,
+    cx, cy0, scale * 1.02
+  );
+  glow.addColorStop(0, '#151b2b');
+  glow.addColorStop(1, '#080a12');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy0, scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  // graticule
+  ctx.strokeStyle = '#41506f';
+  for (const line of GRATICULE) stroke(line, 0.5, 0.10, 1);
+
+  // the ghost equator: what the critical circle becomes after one quarter turn
+  ctx.strokeStyle = '#2a4a6a';
+  ctx.setLineDash([3, 6]);
+  stroke(EQUATOR, 0.55, 0.12, 1);
+  ctx.setLineDash([]);
+
+  // the critical strip: Re s = 0 and Re s = 1, both ending at the pole
+  ctx.strokeStyle = '#8a7a3a';
+  stroke(STRIP_LEFT, 0.7, 0.14, 1.2);
+  stroke(STRIP_RIGHT, 0.7, 0.14, 1.2);
+
+  // the critical line itself
+  ctx.strokeStyle = '#ffe873';
+  ctx.shadowColor = 'rgba(255, 232, 115, .55)';
+  ctx.shadowBlur = 10;
+  stroke(CIRCLE, 1, 0.16, 2.1);
+  ctx.shadowBlur = 0;
+
+  // the zeros: all of them on it, and all of them inside the first few degrees below the pole
+  for (const t of ZEROS) {
+    const phi = 2 * Math.atan(t);
+    dot([0, Math.sin(phi), -Math.cos(phi)], 1.9, '#ffffff');
+  }
+
+  // the two special points of the argument
+  ctx.fillStyle = '#9fb0cc';
+  const north = place([0, 0, 1]);
+  ctx.globalAlpha = north[2] >= 0 ? 1 : 0.25;
+  ctx.beginPath();
+  ctx.arc(north[0], north[1], 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  text([0, 0, 1], 's = ∞', '#cfd6e4', 12, -26, 'left');
+  text([0, 0, -1], 's = ½', '#cfd6e4', 10, 12, 'left');
+  dot([0, 0, -1], 3, '#cfd6e4');
+
+  // one callout for the whole clump, since twenty labels would be one label
+  const spread = 180 - (2 * Math.atan(ZEROS[0]) * 180) / Math.PI;
+  ctx.strokeStyle = 'rgba(255,255,255,.30)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(north[0] + 4, north[1] + 4);
+  ctx.lineTo(north[0] + 30, north[1] + 30);
+  ctx.stroke();
+  text([0, 0, 1], 'the zeros, all ' + ZEROS.length + ' of them,', '#ffffff', 34, 34, 'left');
+  text([0, 0, 1], 'inside the first ' + spread.toFixed(1) + '° of arc', '#ffffff', 34, 48, 'left');
+
+  // the great circle's own label, put where it is least busy
+  text([0, Math.sin(2.2), -Math.cos(2.2)], 'Re s = ½', '#ffe873', 12, 0, 'left');
+  text([0, Math.sin(-0.9), -Math.cos(-0.9)], 'one quarter turn,', '#8a7a3a', 14, -4, 'left');
+  text([0, Math.sin(-0.9), -Math.cos(-0.9)], 'and it is the equator', '#8a7a3a', 14, 12, 'left');
+
+  // the ruler: the whole line, compressed into the last twelve degrees before the pole
+  const bandW = Math.min(w - 720, 640), bandH = 48;
+  const bandX = Math.max(32, (w - bandW) * 0.62), bandY = h - 132;
+  ctx.fillStyle = 'rgba(5, 6, 10, .8)';
+  ctx.strokeStyle = 'rgba(207, 214, 228, .18)';
+  ctx.beginPath();
+  ctx.roundRect(bandX, bandY, bandW, bandH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  const toBand = (t) => bandX + 46 + (bandW - 90) * Math.min(t, 80) / 80;
+  ctx.strokeStyle = 'rgba(207, 214, 228, .35)';
+  ctx.beginPath();
+  ctx.moveTo(toBand(0), bandY + 31);
+  ctx.lineTo(toBand(80), bandY + 31);
+  ctx.stroke();
+  ctx.fillStyle = '#ffe873';
+  for (const t of ZEROS) {
+    if (t > 80) continue;
+    ctx.beginPath();
+    ctx.arc(toBand(t), bandY + 31, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#7f8aa3';
+  ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('t = 0', bandX + 10, bandY + 35);
+  ctx.fillText('80', toBand(80) + 8, bandY + 35);
+  ctx.fillStyle = '#9fb0cc';
+  ctx.fillText('the zeros by height, where the sphere keeps them', bandX + 12, bandY + 14);
+  ctx.textBaseline = 'middle';
+
+  requestAnimationFrame(draw);
+}
+
+// --- input -------------------------------------------------------------------
+
+canvas.addEventListener('pointerdown', (event) => {
+  dragging = true;
+  canvas.classList.add('dragging');
+  lastX = event.clientX;
+  lastY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!dragging) return;
+  yaw += (event.clientX - lastX) * 0.008;
+  pitch += (event.clientY - lastY) * 0.006;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  lastX = event.clientX;
+  lastY = event.clientY;
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  dragging = false;
+  canvas.classList.remove('dragging');
+  idleSince = performance.now();
+  canvas.releasePointerCapture(event.pointerId);
+});
+
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  zoom = Math.max(0.55, Math.min(2.2, zoom * (event.deltaY > 0 ? 0.94 : 1.06)));
+}, { passive: false });
+
+addEventListener('keydown', (event) => {
+  if (event.key === ' ') {
+    spin = !spin;
+    event.preventDefault();
+  } else if (event.key === 'r' || event.key === 'R') {
+    yaw = 0.55;
+    pitch = -0.42;
+    zoom = 1;
+    spin = true;
+  }
+});
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

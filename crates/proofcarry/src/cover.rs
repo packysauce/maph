@@ -16,6 +16,12 @@
 //!   sit at even integers and not at every integer. [`trivial_zeros_are_the_cover`]
 //!   is that sentence as arithmetic.
 //!
+//! A third place it is load bearing, found later: the frame around a cone of order `m`
+//! turns by `2 pi m`, which is the identity on the surface for every `m`, but under this
+//! same 2:1 map it is `m` **half turns**, which closes only when `m` is even. So the
+//! double cover is exactly what decides whether a cone "retains the normal", and an odd
+//! order is a flip — [`crate::cone::TheNormalIsRetainedOnlyOnEvenCones`].
+//!
 //! **Does not buy** quaternions, `SO(3)`, or anything rotational. Nothing in zeta or in
 //! a Dirichlet L-function rotates in three dimensions. The usable content of the
 //! double cover is the 2:1 angle map and its kernel, and both are already here — so
