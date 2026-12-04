@@ -26,3 +26,19 @@ fn an_existence_is_a_claim() {
     needs_a_claim::<Exists<3, True>>();
     needs_a_claim::<Exists<9, SameNumber<9, 9>>>();
 }
+
+#[test]
+fn witnessed_does_not_tie_its_witness_to_its_property() {
+    use proofcarry::claims::{True, Witnessed};
+
+    // 🧨 This is the hole in `Witnessed`, written down so it cannot be discovered by
+    // whoever trusted it: the number is a value, the property is a type, and `True` does
+    // not know which number it is supposed to be about. The type checks anyway.
+    let vacuous = Witnessed::<True>::found(999_999, True);
+    assert_eq!(vacuous.witness(), 999_999, "any number at all");
+
+    // `Exists` is the version without the hole: the witness is in the type, so a
+    // property can depend on it and the compiler can disagree.
+    let sound = proofcarry::claims::Exists::<7, True>::witness(True);
+    assert_eq!(sound.witness_value(), 7, "the number comes from the type");
+}

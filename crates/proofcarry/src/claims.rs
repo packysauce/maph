@@ -286,6 +286,21 @@ impl<const N: usize, F: Family, P: Copy> Claim for ForAll<N, F, P> {}
 /// That a witness and a proof were both handed over. Whether the witness has the
 /// property is the maker’s business — a `const fn` that panics is a refusal, and
 /// `E0080` is the message a reader sees.
+///
+/// # The hole in this type
+///
+/// 🧨 The witness is a **value** and the property is a **type**, so nothing ties them
+/// together. `Witnessed::<True>::found(999_999, True)` is well-formed and means nothing:
+/// `True` does not know which number it is supposed to be about. The type checks, and
+/// that is precisely the failure mode this crate exists to catch everywhere else.
+///
+/// [`Exists<WITNESS, P>`] is the version without the hole — the number lives in the
+/// *type*, so a property can depend on it and the compiler can disagree. `Witnessed` is
+/// kept for the case where the witness is found by a search that has already panicked if
+/// it found nothing, which is a weaker guarantee and should be said out loud.
+///
+/// `tests/claims.rs` constructs the vacuous case rather than leaving the hole to be
+/// discovered by whoever trusted it.
 #[derive(Clone, Copy)]
 pub struct Witnessed<P: Claim> {
     witness: usize,

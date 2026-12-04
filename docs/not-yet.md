@@ -382,6 +382,19 @@ rational stand-in makes those statements false of the model rather than merely i
 So the rule is: a ratio may stand in for a real only while it carries the error it was
 measured with, and only where the conclusion is an inequality.
 
+## 8️⃣ `Witnessed` does not tie its witness to its property
+
+`Witnessed<P>` keeps the number in a **value** and the property in a **type**, so
+`Witnessed::<True>::found(999_999, True)` is well-formed and means nothing. It is the one
+place in the vocabulary where a claim can be satisfied vacuously, and it type-checks —
+exactly the failure mode the rest of the crate spends its time preventing.
+
+`Exists<WITNESS, P>` is the version without the hole: the number lives in the type, so a
+property can depend on it. The fix is to use `Exists` everywhere and delete `Witnessed`, and
+the reason it has not happened yet is that `Witnessed` is what Bertrand's example grew up
+with. `tests/exists.rs` constructs the vacuous case so the hole is documented rather than
+discovered.
+
 ## 7️⃣ why the digits are a bad question rather than a hard one
 
 "Does the expansion of `pi` contain a run of `n` nines?" has the shape of an unbounded
