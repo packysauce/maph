@@ -937,3 +937,14 @@ them added a feature.
     sum over primes. So the second item on the missing list is no longer missing its *identity* -- only
     the analytic input that says the weights are von Mangoldt.
 
+66. **A bit sequence's Fourier transform is a Gauss sum, and Parseval is a popcount.** The DFT of a 0/1
+    sequence is `sum over set bits of zeta_N^(m k)`, so one set bit contributes **one monomial per
+    frequency** -- the `(coefficient, exponent)` pair of `monomial`, with a bit for a coefficient and
+    `m k` for an exponent -- and the whole spectrum lives in `Z[zeta_N]`, which is the ring the Gauss sums
+    already built. So nothing here is a float.
+
+    Parseval then reads: `N * popcount = sum |X(k)|^2`. For `0b1011` over four points the spectrum is
+    `3, 1, -1, 1`, twelve in squared magnitude, and `4 * 3 = 12`. And when the sequence is a character's
+    table the transform *is* the Gauss sum, which makes `gauss::SquaredModulusIsTheModulus` the one theorem
+    already standing behind the transform.
+

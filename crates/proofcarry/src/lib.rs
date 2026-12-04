@@ -76,6 +76,7 @@ pub mod rate;
 pub mod ratio;
 pub mod real;
 pub mod region;
+pub mod spectrum;
 pub mod tower;
 pub mod zero;
 

@@ -111,6 +111,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "integration loses the constant" | `calculus::IntegrationLosesTheConstant` | the compiler, on two antiderivatives |
 | "integration by parts splits a derivative between factors" | `calculus::IntegrationByParts` | the compiler, at ten integers |
 | "summation by parts telescopes the weight" | `calculus::SummationByParts` |the compiler, over every range to ten |
+| "a bit sequence's spectrum is N times its popcount" | `spectrum::ParsevalForBits<field, mask, size>` | the compiler, exactly, in `Z[zeta_N]` |
+| "one set bit is one monomial per frequency" | `spectrum::TheFrequencyIsAMonomial` | the compiler, on the 8th roots |
 | "two fields fit in one word, stride two" | `tower::TupleSurvivesTheTower` | the compiler, interleave and back |
 | "a Gaussian packing loses the componentwise product" | `tower::GaussianPackingMixesTheSlots` | the compiler, on `(2+i)(3+i)` |
 | "the split tower restores it and pays in halves" | `tower::SplitComplexRestores` | the compiler, on the idempotent pair |
