@@ -111,7 +111,8 @@ def build(img):
     wn.links.new(vol.outputs[0], wout.inputs["Volume"])
     # The field box carries the haze (a floor inside it, shell on top). The world
     # volume must be *off*, or the box reads as a paler rectangle of double haze.
-    vol.inputs["Density"].default_value = 0.0
+    # the distance haze, so the box can end without a visible wall
+    vol.inputs["Density"].default_value = 0.0015
     scene.world = world
 
     # sun
@@ -291,7 +292,9 @@ def add_volume(scene, img, fgroup):
     me = bpy.data.meshes.new("Field")
     x0, x1 = WINDOW
     # y reaches past the sun so its far wall never cuts the haze
-    y0, y1 = T_RANGE[0] * T_SCALE, 2.5 * T_RANGE[1] * T_SCALE
+    # The window is exactly the baked window: past it the texture clamps and
+    # the far field becomes one flat colour.
+    y0, y1 = T_RANGE[0] * T_SCALE, T_RANGE[1] * T_SCALE
     # z holds the tallest the surface can be, with margin
     z0, z1 = -0.02 * Z_SCALE, 1.6 * Z_SCALE
     verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
@@ -336,8 +339,7 @@ def add_volume(scene, img, fgroup):
     halo = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -3.5))
     shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.02))
 
-    nt.links.new(math_node(nt, "ADD", math_node(nt, "MULTIPLY", shell, 0.9), 0.0015),
-                 vol.inputs["Density"])
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.9), vol.inputs["Density"])
     # A grazing ray crosses a lot of shell, and every crossing contributes its
     # hue: without this the far field goes to rainbow bands rather than to haze.
     vdist = nt.nodes.new("ShaderNodeCameraData")

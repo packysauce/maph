@@ -102,3 +102,15 @@ session instead of rebuilding the file each time.
   stays fixed and the box reveals more of it when you stretch it. Only the
   Falloff group still reads object space, because it is meant to follow its
   empty.
+
+- 🎨 **The colour is a function of (sigma, t) only.** The bake is two-dimensional,
+  so nothing about the hue depends on height; it *appears* at a height because
+  the shell gates emission to `|z - h(x, y)|` small. The hue itself is
+  `arg(zeta)/2pi + 0.5 + 0.02 t + 0.32`, wrapped — one full turn per 2pi of
+  argument, plus a drift that completes a turn every 50 units of t.
+- 📏 **A window bigger than the bake shows clamped colour.** With `EXTEND`, any
+  part of the box past the baked `T_RANGE` repeats the last row, which reads as
+  a flat band at the far end. The box's y is now exactly `T_RANGE * T_SCALE`, so
+  the window can never show more than the data knows, and the distance haze
+  lives in the world volume instead of in the box's floor — so the box can end
+  without a visible wall.
