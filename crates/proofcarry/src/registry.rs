@@ -80,6 +80,35 @@ pub struct ClaimSpec {
 
 inventory::collect!(ClaimSpec);
 
+/// One **data type**, as the type graph holds it: what it is made of, read off its own fields.
+///
+/// This is the registry that answers *"what is a real number made of"* rather than *"what can I do"*. A type whose
+/// refs are all primitives is an **atom**, and the atoms are the honest answer to where `Real`, `Frac` and `Period`
+/// actually live in this crate.
+///
+/// The refs are **derived**, not declared: `#[derive(Refs)]` reads the field types, so the graph cannot claim an edge
+/// a field does not have. That is deliberately the opposite of `NodeSpec`, where the refs are declared and then
+/// checked against a schema -- both arrangements are fine, and the derived one is possible here because a Rust field
+/// type is already the answer.
+#[cfg(feature = "registry")]
+pub struct TypeSpec {
+    /// The Rust type's own name.
+    pub name: &'static str,
+    /// The type names its fields mention, deduplicated and sorted.
+    pub refs: &'static [&'static str],
+    /// Which module declares it, from `module_path!`.
+    pub module: &'static str,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(TypeSpec);
+
+/// Every registered data type.
+#[cfg(feature = "registry")]
+pub fn types() -> impl Iterator<Item = &'static TypeSpec> {
+    inventory::iter::<TypeSpec>()
+}
+
 /// One claim that can be **fuzzed**: a statement written as values, and its damaged siblings.
 ///
 /// Separate from [`ClaimSpec`] because a claim type cannot be called. Fuzzing needs the callable twin, and only the

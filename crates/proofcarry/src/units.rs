@@ -39,9 +39,9 @@
 //! assert!(multiply(VELOCITY, SECOND) == METRE);
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// The dimension of a quantity: an exponent on each base dimension.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dim {
     /// Power of length.
     pub length: i8,
@@ -439,28 +439,28 @@ pub const SECONDS_ONE: Seconds = Seconds;
 #[derive(Clone, Copy, Debug)]
 pub struct Dimensionless;
 /// A length, in metres.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Metres;
 /// An angle, whose marker exists only so a *type* can tell it from a plain number: its exponents are all zero.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Radian;
 /// A time, in seconds.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Seconds;
 /// A frequency, in per seconds -- the inverse of [`Seconds`], declared because it cannot be computed.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct PerSecond;
 /// A mass, in kilograms.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Kilograms;
 /// A velocity.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Velocity;
 /// An acceleration.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Acceleration;
 /// An area.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Area;
 
 impl Unit for Dimensionless {

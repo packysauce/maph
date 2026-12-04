@@ -673,3 +673,141 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
     }
     .into()
 }
+
+/// Collect the type names a `syn::Type` mentions, so a struct's refs come from its **fields**.
+fn type_names(ty: &syn::Type, into: &mut Vec<String>, skip: &[String]) {
+    match ty {
+        syn::Type::Path(path) => {
+            if let Some(segment) = path.path.segments.last() {
+                let name = segment.ident.to_string();
+                if !skip.contains(&name) {
+                    into.push(name);
+                }
+                if let syn::PathArguments::AngleBracketed(args) = &segment.arguments {
+                    for argument in &args.args {
+                        if let syn::GenericArgument::Type(inner) = argument {
+                            type_names(inner, into, skip);
+                        }
+                    }
+                }
+            }
+        }
+        syn::Type::Array(array) => type_names(&array.elem, into, skip),
+        syn::Type::Slice(slice) => type_names(&slice.elem, into, skip),
+        syn::Type::Reference(reference) => type_names(&reference.elem, into, skip),
+        syn::Type::Paren(paren) => type_names(&paren.elem, into, skip),
+        syn::Type::Group(group) => type_names(&group.elem, into, skip),
+        syn::Type::Tuple(tuple) => {
+            for element in &tuple.elems {
+                type_names(element, into, skip);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Register a **data type** as a node of the type graph, with its refs read off its own fields.
+///
+/// The difference from `#[derive(Node)]` is what the refs are: that one asks `schemars` for a JSON Schema and reads
+/// the `$ref`s back out, which needs the whole schema feature. This reads the **Rust field types** directly, so it
+/// works on a plain struct in a `core`-only build and needs no dependency at all.
+///
+/// What it buys is the question the graph exists for: *what is this made of*. A struct whose fields are all
+/// primitives is an **atom**, and the atoms are the answer to "where do `Real` and `Period` actually live".
+///
+/// ```ignore
+/// #[derive(Refs)]
+/// pub struct Node { kind: String, inputs: Vec<Input> }
+/// ```
+#[proc_macro_derive(Refs)]
+pub fn derive_refs(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+    let name = &input.ident;
+
+    // Generic parameters are not types: `Answer<L: Lift, T>` refers to `Lift`, not to `L`.
+    let skip: Vec<String> = input
+        .generics
+        .params
+        .iter()
+        .filter_map(|param| match param {
+            syn::GenericParam::Type(ty) => Some(ty.ident.to_string()),
+            syn::GenericParam::Const(c) => Some(c.ident.to_string()),
+            syn::GenericParam::Lifetime(_) => None,
+        })
+        .collect();
+
+    let mut found: Vec<String> = Vec::new();
+    match &input.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(named) => {
+                for field in &named.named {
+                    type_names(&field.ty, &mut found, &skip);
+                }
+            }
+            syn::Fields::Unnamed(unnamed) => {
+                for field in &unnamed.unnamed {
+                    type_names(&field.ty, &mut found, &skip);
+                }
+            }
+            syn::Fields::Unit => {}
+        },
+        syn::Data::Enum(data) => {
+            for variant in &data.variants {
+                match &variant.fields {
+                    syn::Fields::Named(named) => {
+                        for field in &named.named {
+                            type_names(&field.ty, &mut found, &skip);
+                        }
+                    }
+                    syn::Fields::Unnamed(unnamed) => {
+                        for field in &unnamed.unnamed {
+                            type_names(&field.ty, &mut found, &skip);
+                        }
+                    }
+                    syn::Fields::Unit => {}
+                }
+            }
+        }
+        syn::Data::Union(_) => {
+            return syn::Error::new_spanned(name, "Refs cannot read a union")
+                .to_compile_error()
+                .into();
+        }
+    }
+
+    // Containers and standard vocabulary are not what a type is *made of*; the interesting graph is the crate's own
+    // types referring to each other. Dropping these keeps the atom test meaningful: an atom's fields are primitives,
+    // not `Vec` and `String` pretending to be structure.
+    const NOT_STRUCTURE: &[&str] = &[
+        "Vec",
+        "String",
+        "str",
+        "Option",
+        "Result",
+        "Box",
+        "PhantomData",
+        "Boxed",
+        "Up",
+        "Self",
+    ];
+    found.retain(|name| !NOT_STRUCTURE.contains(&name.as_str()));
+
+    found.sort();
+    found.dedup();
+    let refs = found.iter().map(|text| {
+        let ident = syn::Ident::new(text, name.span());
+        quote!(::core::stringify!(#ident))
+    });
+
+    quote! {
+        #[cfg(feature = "registry")]
+        ::proofcarry::registry::inventory::submit! {
+            ::proofcarry::registry::TypeSpec {
+                name: ::core::stringify!(#name),
+                refs: &[ #( #refs ),* ],
+                module: ::core::module_path!(),
+            }
+        }
+    }
+    .into()
+}

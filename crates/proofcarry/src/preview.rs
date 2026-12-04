@@ -39,7 +39,7 @@
 //! assert_eq!(preview_for(Shape::Pair), Some(Preview::Polar));
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// What a shape needs a preview to keep, as bits.
 pub const ORDER: u8 = 1;
 /// Its size.
@@ -50,7 +50,7 @@ pub const HUE: u8 = 4;
 pub const STRUCTURE: u8 = 8;
 
 /// The shape of what a node holds: enough to choose a preview, and nothing more.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     /// One number.
     Scalar,
@@ -63,7 +63,7 @@ pub enum Shape {
 }
 
 /// How a node offers to show itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preview {
     /// A number, printed.
     Number,
@@ -306,7 +306,7 @@ impl OnlyTheRecursiveShapeHasNoPicture {
 /// `FloatDistance`, `FloatWavelength`, `FloatColorTemperature`, `FloatPercentage`, `FloatTime` and the rest --
 /// and the subtype is what picks the widget. The same bits render as a 0-1 slider, a dial, a length with units,
 /// or a temperature in kelvin depending on nothing but meaning.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quantity {
     /// A number with no particular meaning.
     Plain,
@@ -325,7 +325,7 @@ pub enum Quantity {
 }
 
 /// How a socket's value is edited.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Widget {
     /// A plain field you type a number into.
     Number,
@@ -505,7 +505,7 @@ impl TheTopologyChoosesTheWidget {
 }
 
 /// One breakpoint of a curve widget: where the handle sits, and where the curve passes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Knot {
     /// Along the range.
     pub x: i64,
@@ -664,7 +664,7 @@ pub const CURVES_PER_WIDGET: usize = 4;
 /// ladder drawn into them keeps its count and loses its order, which is the same trade
 /// [`crate::relog::TheModulusForgetsThePhase`] makes -- a representation that keeps one structure and drops
 /// another.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
     /// The combined curve, which every one of the four widgets has.
     Combined,

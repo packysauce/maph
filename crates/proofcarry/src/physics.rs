@@ -42,7 +42,7 @@
 
 pub use crate::units::{Acceleration, Velocity};
 use crate::units::{Dim, Metres, PerSecond, Seconds, Unit, invert, multiply, same};
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 
 /// A jerk: the rate of change of acceleration.
 #[derive(Clone, Copy, Debug)]
@@ -628,7 +628,7 @@ impl TwoRoutesToOneEnergy {
 /// // and a position is a length, so it is a `TRANSLATION` rather than a unit of its own
 /// assert_eq!(socket_spec::<Metres>().subtype, "TRANSLATION");
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SocketSpec {
     /// The `socket_type` argument to `NodeTreeInterface.new_socket`.
     pub socket_type: &'static str,

@@ -44,7 +44,7 @@
 //! assert!(!cancels(6, 5));
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// A Chowla--Selberg period, as a symbol: one per discriminant, with a multiplication rule.
 ///
 /// ```
@@ -56,7 +56,7 @@ use proofcarry_macros::math;
 /// assert!(a.times(&b).is_none());
 /// assert!(a.times(&a).is_some());
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Period {
     discriminant: i64,
 }

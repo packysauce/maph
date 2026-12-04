@@ -54,9 +54,9 @@
 //!
 //! [`crate::spectrum`]: ../proofcarry/spectrum/index.html
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// A complex number with integer coordinates: `re + im * i`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Complex {
     /// The real part.
     pub re: i64,

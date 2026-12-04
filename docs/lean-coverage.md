@@ -24,7 +24,23 @@ A claim here is **not a theorem over ℕ**. It is a Rust type whose `witness()` 
 four dimensions, a table of primes below a bound, a family of sequences at thresholds one to twelve. The *scope* of
 the claim is exactly what the witness checks.
 
-That matters because it makes the Lean side cheap. Verified:
+> **A correction, because the first version of this section was wrong.** It argued that the Lean side is cheap
+> because every claim is a finite check, and offered `by decide` over the window as the route to coverage. That is a
+> **beano trick**: re-running the same 64 enumerations in a second kernel proves nothing a reader cares about, and it
+> is the crate's own "a rut looks like a footstep" failure — the brute scan wearing Bresenham's clothes.
+>
+> The rule is not "is the witness finite" but "**is the claim itself finite**". Two cases, and they are not the same:
+>
+> - `D_VALUES` is twelve discriminants and the claim is *about those twelve*. Enumerating them **is** the
+>   statement, and `decide` is authentic there.
+> - `∀ v : Nat, v ≠ 0 → v % v = 0` is a statement about every natural. The window is a **weaker shadow** of it. Emitting
+>   the shadow and proving the shadow is not coverage; it is a proof of something nobody asked about.
+>
+> So for a general claim, Lean's job is the statement **behind** the silhouette — which is exactly the part Rust
+> could not reach. The whole value of the second kernel is the infinite domain. Proving the finite part twice is
+> waste; proving the infinite part is the point.
+
+What follows is still worth having, but read it as *the shape of the proof term*, not as a coverage strategy:
 
 ```lean
 -- a finite conjunction of closed facts, which is what most witnesses assert
@@ -79,20 +95,21 @@ a multi-hour build. `lean/.lake/` is 7.3 GB and gitignored; only `lakefile.toml`
 
 Each stage ends with `lake` accepting strictly more than the stage before.
 
-1. **`Proof::Decide` in the sheet.** One new variant, one Lean arm emitting `by decide`, one round-trip case in
-   `sheet`. This is the smallest thing that lets a claim reach Lean without a human writing a proof, and it is
-   already verified above to compile.
+1. **`Proof::Decide` in the sheet** — for the claims whose statement genuinely *is* finite, of which `D_VALUES`
+   and the twelve-discriminant sweeps are the honest examples. Not a general route: see the correction above. The
+   variant is still worth having because a real table deserves a real enumeration.
 2. **Emit one claim end to end.** Take `answer::TheLiftDoublesAndThenStops` — seven closed equations — render it
    through stage 1, and require `lake build` to accept it. That establishes the pattern with a real claim instead of
    a hand-written example.
-3. **A finite-type spelling for windows.** A claim that sweeps `0..64` must be emitted as `∀ v : Fin 64`, not as
-   `∀ v : Nat, v < 64 →`. Stage 0 above shows the first closes and the second does not. So the renderer needs the
-   *bound* as well as the claim, which means the witness has to report the window it checks.
-4. **`native_decide` for the large windows.** The Markov sweep is 3 families × 12 thresholds; `decide` will compile it
-   but produce a large term. `native_decide` runs the compiled decider instead, and needs the same finite spelling.
-5. **The remainder, by hand.** Whatever cannot be spelled finitely — `∀ x y, x + y = y + x` is the obvious one — has
-   no decision procedure in either language. It needs `Nat.add_comm`, or induction, or `omega`. That is a human
-   writing a proof, and no amount of codegen changes it.
+3. **Emit the general statement, not the window.** For a claim of the form `∀ n, P n` the Lean statement is
+   `∀ n, P n` and the proof is a lemma or an induction. `reflexive_everywhere` above is the worked example: three
+   lines, `Nat.mod_self`, and it says something — where sixty-four `decide` cases said nothing.
+4. **`native_decide` where the table is large and real.** The Markov sweep is three families × twelve thresholds; if
+   that table is what the claim asserts, `native_decide` runs the compiled decider instead of producing a huge term.
+   Justified only under the same test: is the table the statement, or a shadow of it.
+5. **The rest, by hand, and that is the whole of the remaining work.** `∀ x y, x + y = y + x` needs `Nat.add_comm`
+   named; a Grothendieck-style argument needs the construction. A codegen step can hand over a tactic; it cannot
+   hand over the idea being impressed. This stage is not a failure of tooling — it is where the mathematics lives.
 
 ## ✅ what this means for "the whole tree to Lean"
 

@@ -135,6 +135,50 @@ fn nodes() -> Result<(), String> {
     // the linker's order is not a promise, so present it in a stable one
     specs.sort_by_key(|spec| spec.name);
 
+    // --- the type graph: what a data type is made of, read off its fields -------------------------
+    let mut types: Vec<&proofcarry::registry::TypeSpec> = proofcarry::registry::types().collect();
+    if !types.is_empty() {
+        types.sort_by_key(|spec| spec.name);
+        let registered: Vec<&str> = types.iter().map(|spec| spec.name).collect();
+        println!();
+        println!("{:<16} {:<44} kinds", "type", "fields mention");
+        println!();
+        let mut atoms = 0usize;
+        let mut built = 0usize;
+        for spec in &types {
+            let mut mentions = spec.refs.to_vec();
+            mentions.sort_unstable();
+            let internal = mentions
+                .iter()
+                .filter(|name| registered.contains(name))
+                .count();
+            let kind = if internal == 0 { "atom" } else { "built" };
+            if internal == 0 {
+                atoms += 1;
+            } else {
+                built += 1;
+            }
+            println!(
+                "{:<16} {:<44} {kind}",
+                spec.name,
+                if mentions.is_empty() {
+                    "-".to_string()
+                } else {
+                    mentions.join(", ")
+                }
+            );
+        }
+        println!();
+        println!(
+            "type graph: {} type(s) — {built} built from another registered type, {atoms} atom(s)",
+            types.len()
+        );
+        println!(
+            "  an atom's fields are all primitives: that is where the bottom of the crate is."
+        );
+        println!();
+    }
+
     println!("{:<14} {:<28} derived", "node", "declared refs");
     let mut edges = 0usize;
     let mut problems: Vec<String> = Vec::new();
@@ -1261,7 +1305,7 @@ fn codegen() -> Result<(), String> {
     let table = render_toolbox(&rows)?;
 
     let mut report = Vec::new();
-    let mut write = |path: &str, wanted: String, report: &mut Vec<String>| -> Result<(), String> {
+    let write = |path: &str, wanted: String, report: &mut Vec<String>| -> Result<(), String> {
         let had = std::fs::read_to_string(path).unwrap_or_default();
         let changed = had != wanted;
         if let Some(parent) = std::path::Path::new(path).parent() {

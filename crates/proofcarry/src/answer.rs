@@ -45,7 +45,7 @@
 //! assert_eq!(<Octave as Lift>::DIMENSION, 8);
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// A rung of the division-algebra tower: the dimension, and the rung above.
 ///
 /// `Up` is **declared**, not computed, because `N + 1` cannot be written in type position.
@@ -59,19 +59,19 @@ pub trait Lift: Copy {
 }
 
 /// The reals: one coordinate, where `-1` has no square root.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Line;
 /// The complex numbers: two coordinates, and `i` squares to `-1`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Plane;
 /// The quaternions: four coordinates, and `i`, `j`, `k` all square to `-1`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Solid;
 /// The octonions: eight coordinates, and the last **normed division** rung there is.
 ///
 /// Not the last rung of every ladder. The sedenions live above it and are not a division algebra, and the
 /// derivative ladder never had eight as a ceiling at all.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Octave;
 
 impl Lift for Line {
@@ -107,7 +107,7 @@ impl Lift for Octave {
 /// assert_eq!(here.dimension(), 1);
 /// assert_eq!(lifted.dimension(), 2);
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer<L: Lift, T> {
     /// The answer is at the rung that was asked for.
     Ok(T),

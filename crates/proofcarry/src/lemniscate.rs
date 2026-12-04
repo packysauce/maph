@@ -66,9 +66,9 @@
 //! assert_eq!(derivative_at_zero(9) % 7, 0);
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// A signed exact fraction, reduced, with the denominator positive.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Frac {
     numerator: i128,
     denominator: i128,

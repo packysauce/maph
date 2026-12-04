@@ -30,9 +30,9 @@
 //! assert!(matches!(verdict(0, false), Verdict::OutOfDomain));
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 /// What a run of a claim produced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     /// The claim held, and the hypotheses did.
     Held,
@@ -108,7 +108,7 @@ pub const fn verdict_with_render(denominator: i64, claim_holds: bool, rendered: 
 }
 
 /// A quotient and its hypothesis, kept together so the hypothesis cannot be dropped.
-#[derive(Clone, Copy, Debug)]
+#[derive(Refs, Clone, Copy, Debug)]
 pub struct Quotient {
     /// The top.
     pub numerator: i64,
@@ -290,7 +290,7 @@ impl TheRendererCannotChangeTheVerdict {
 /// assert_eq!(Axis::J.squared(), -1);
 /// assert_eq!(Axis::K.squared(), -1);
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
     /// The first axis beyond the line.
     I,
@@ -333,7 +333,7 @@ impl Axis {
 }
 
 /// One kind of no-answer, with what it carries and who says so.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoAnswer {
     /// The answer exists, in another dimension: the **axis** is carried, so the shadow is not mistaken for the
     /// thing itself.
@@ -354,7 +354,7 @@ pub enum NoAnswer {
 ///
 /// The [`crate::symbol::Rule`] idiom: a claim written in English is an assumption until something checks it, so
 /// the assumption says which side of the line it is on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     /// A theorem: the refusal is forced.
     Forced,

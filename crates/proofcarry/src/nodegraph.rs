@@ -84,7 +84,7 @@
 //! assert!(!proofcarry::nodegraph::points_backwards(&proofcarry::nodegraph::PLANE_TRIANGLE));
 //! ```
 
-use proofcarry_macros::math;
+use proofcarry_macros::{Refs, math};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -92,7 +92,7 @@ use serde::{Deserialize, Serialize};
 use crate::graph::loops;
 
 /// Where an input's value comes from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
 #[cfg_attr(feature = "registry", node(refs()))]
@@ -116,7 +116,7 @@ pub enum Source {
 }
 
 /// One input socket: a name, and where its value comes from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
 #[cfg_attr(feature = "registry", node(refs(Source)))]
@@ -129,7 +129,7 @@ pub struct Input {
 }
 
 /// One node: a kind, and its input sockets in order.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
 #[cfg_attr(feature = "registry", node(refs(Input)))]
@@ -709,7 +709,7 @@ impl TheInstanceIndexWrapsAtBothEnds {
 /// Colour and shape are independent, so `Float`-shaped-`Single` and `Float`-shaped-`Field` are different
 /// sockets carrying the same type. [`crate::preview::Shape`] is the mathematical axis -- one number, two,
 /// a plane, a self-reference -- and this is the structural one. They agree on exactly one name, `Grid`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Structure {
     /// Not decided: the node editor picks from how the socket is used.
     Auto,
@@ -856,7 +856,7 @@ impl ABroadcastIsFreeAndASamplingIsNot {
 ///
 /// An enum rather than a string because a misspelled `socket_type` is a node Blender cannot instantiate, and the
 /// crate would only find out at import. Here a wrong name does not compile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Connector {
     /// A number.
     Float,
@@ -920,7 +920,7 @@ impl Connector {
 ///
 /// The pair is what the drag filter reads, and it is the pair this model never used to have -- a node declared its
 /// inputs and nothing else, so there was nothing to drag *from*.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Output {
     /// The socket's name, as the target program expects it.
     pub name: &'static str,
@@ -939,7 +939,7 @@ impl Output {
 ///
 /// Written as an enum so the idname exists **once**. A string would let two call sites disagree, and a typo would be
 /// a node Blender cannot build -- the same phantom-node hazard the edge writer already refuses, one level down.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Differentiate with respect to the circuit's own time. Blender has no such node, so the crate emits the
     /// closest real one and records the intent; the point of naming it here is that the *name* is checked.
