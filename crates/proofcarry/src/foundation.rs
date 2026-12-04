@@ -119,7 +119,7 @@ impl<const COUNT: usize> crate::claims::Claim for NeedsExactly<COUNT> {}
 pub fn report() -> String {
     let mut out = String::new();
     for principle in PRINCIPLES {
-        out.push_str(&format!("{}\\n  {}\\n", principle.name(), principle.says()));
+        out.push_str(&format!("{}\n  {}\n", principle.name(), principle.says()));
     }
     out
 }

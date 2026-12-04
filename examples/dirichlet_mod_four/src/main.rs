@@ -82,6 +82,9 @@ fn main() {
         );
     }
 
+    println!("\nEvery step is a gate; the gates bottom out at two principles:");
+    print!("{}", proofcarry::foundation::report());
+
     println!("\nWhat this argument needed from the reals:");
     print!("{}", proofcarry::real::report());
 
