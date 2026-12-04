@@ -22,7 +22,8 @@
 //! statement is linear arithmetic. Nothing here is a proof by hand, because nothing here
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
-use crate::leaf;
+use crate::expr::{Formula, Rel, Term};
+use crate::{leaf, leaf_recorded};
 
 leaf!(
     /// The character's value at every residue is a sign — no turn, a half turn, or nothing.
@@ -38,10 +39,21 @@ leaf!(
     "rfl"
 );
 
-leaf!(
+leaf_recorded!(
     /// The alternating odd series shrinks in pairs, at every index.
+    ///
+    /// Written with the operators, so the statement the kernel sees is the tree this code
+    /// built rather than a string beside it.
     pub PairsShrink,
-    "∀ k : Nat, (2 * k + 1) * (2 * k + 3) < (2 * k + 5) * (2 * k + 3)",
+    Formula::forall(
+        "k",
+        Formula::rel(Rel::Lt(
+            (Term::lit(2) * Term::var("k") + Term::lit(1))
+                * (Term::lit(2) * Term::var("k") + Term::lit(3)),
+            (Term::lit(2) * Term::var("k") + Term::lit(5))
+                * (Term::lit(2) * Term::var("k") + Term::lit(3)),
+        ))
+    ),
     "fun k => Nat.mul_lt_mul_of_pos_right (by omega) (by omega)"
 );
 
@@ -73,10 +85,16 @@ leaf!(
     "fun bounded free total h hb => by omega"
 );
 
-leaf!(
+leaf_recorded!(
     /// A finite class cannot carry a divergence: `count <= 2 * count`.
     pub FiniteClassIsBounded,
-    "∀ count : Nat, count ≤ 2 * count",
+    Formula::forall(
+        "count",
+        Formula::rel(Rel::Le(
+            Term::var("count"),
+            Term::lit(2) * Term::var("count")
+        ))
+    ),
     "fun count => by omega"
 );
 
@@ -101,10 +119,13 @@ leaf!(
     "fun _ _ h hle => Nat.lt_of_lt_of_le h hle"
 );
 
-leaf!(
+leaf_recorded!(
     /// The partial sums stay positive, so the limit they share is not zero.
     pub SqueezeStaysPositive,
-    "∀ n : Nat, 0 < n + 1",
+    Formula::forall(
+        "n",
+        Formula::rel(Rel::Lt(Term::lit(0), Term::var("n") + Term::lit(1)))
+    ),
     "fun n => Nat.succ_le_succ (Nat.zero_le n)"
 );
 

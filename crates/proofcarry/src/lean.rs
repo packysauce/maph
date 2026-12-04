@@ -160,6 +160,59 @@ impl LeanVisitor for Emitter {
     }
 }
 
+/// Define a leaf whose statement is **recorded**, not typed.
+///
+/// The formula is built with the operators in [`crate::expr`], so the Lean text is rendered
+/// from the same tree the Rust code builds. A leaf can no longer say one thing and mean
+/// another: there is only the tree.
+///
+/// ```
+/// use proofcarry::expr::{Formula, Rel, Term};
+/// use proofcarry::lean::{Lean, LeanVisitor};
+///
+/// proofcarry::leaf_recorded!(
+///     pub Doubling,
+///     Formula::forall(
+///         "count",
+///         Formula::rel(Rel::Le(Term::var("count"), Term::lit(2) * Term::var("count")))
+///     ),
+///     "fun count => by omega"
+/// );
+///
+/// struct Text(String);
+/// impl LeanVisitor for Text {
+///     type Output = String;
+///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
+///         format!("theorem {name} : {statement} := {proof}")
+///     }
+///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+///         children.join("\n")
+///     }
+/// }
+///
+/// let mut text = Text(String::new());
+/// assert_eq!(
+///     Doubling.render(&mut text),
+///     "theorem Doubling : ∀ count : Nat, count ≤ (2 * count) := fun count => by omega"
+/// );
+/// ```
+#[macro_export]
+macro_rules! leaf_recorded {
+    ($(#[$meta:meta])* $vis:vis $name:ident, $formula:expr, $proof:literal) => {
+        $(#[$meta])*
+        $vis struct $name;
+
+        impl $crate::lean::Lean for $name {
+            fn render<V: $crate::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+                let statement: $crate::expr::Formula = $formula;
+                let full = ::core::any::type_name::<Self>();
+                let bare = full.rsplit("::").next().unwrap_or(full);
+                visitor.leaf(bare, &statement.lean(), $proof)
+            }
+        }
+    };
+}
+
 /// Text that Lean can read.
 ///
 /// The counterpart of [`crate::typed::ProofView`], in the other direction: a view

@@ -134,8 +134,13 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
     let module = proofcarry::export::lean_module().expect("the argument should render");
 
     // the universal statements our type system proves, printed rather than re-proved
-    assert!(module.contains("∀ k : Nat, (2 * k + 1) * (2 * k + 3) < (2 * k + 5) * (2 * k + 3)"));
-    assert!(module.contains("∀ count : Nat, count ≤ 2 * count"));
+    // recorded with the operators, so the shape is the tree's: fully parenthesised
+    assert!(
+        module.contains(
+            "∀ k : Nat, (((2 * k) + 1) * ((2 * k) + 3)) < (((2 * k) + 5) * ((2 * k) + 3))"
+        )
+    );
+    assert!(module.contains("∀ count : Nat, count ≤ (2 * count)"));
     assert!(module.contains("∀ n d : Nat, n < d → n * 1 < d * 1"));
     assert!(module.contains("∀ a : Nat, a % 4 < 4"));
 
@@ -214,7 +219,7 @@ fn the_four_reductions_carry_their_arithmetic_into_lean() {
             "NonzeroBracketExcludesZero",
             "∀ lo hi : Nat, 0 < lo → lo ≤ hi → 0 < hi",
         ),
-        ("SqueezeStaysPositive", "∀ n : Nat, 0 < n + 1"),
+        ("SqueezeStaysPositive", "∀ n : Nat, 0 < (n + 1)"),
     ] {
         assert!(module.contains(name), "{name} is missing");
         assert!(module.contains(statement), "{name} lost its statement");

@@ -359,3 +359,18 @@ them added a feature.
     bits it costs as much as the range itself, which is the kind of thing a test should pin
     rather than a sentence should gloss. `error::HalfTheBitsWithin` states the slack and
     refuses one that is too tight; `error::HalvingHolds` walks the sweep.
+
+21. **Lower in stages, and let only the last stage know the target's syntax.** The shape this
+    repository arrived at by accident is a compiler back end: *HIR* is the claims as Rust
+    types (generic, no syntax, checked by the compiler); *MIR* is the recorded algebra
+    (`expr::Term` / `expr::Formula`, built with the ordinary operators, every operation a
+    node); the back end is one visitor that knows the words `theorem` and `:=`. Each stage
+    drops what the one above had, which is the point — and the payoff is that a statement
+    cannot drift from its emission, because there is only one place it exists.
+
+    The tell that a stage is missing: a hand-typed string that a second table has to agree
+    with. That is what `LEAN_STEPS` was, and deleting it was cheaper than keeping it honest.
+
+    What the middle stage does *not* yet cover, and therefore what still gets written by hand:
+    `%`, `isPrime`, and `→`. Nine of the twelve leaves still spell their statement out,
+    because `Formula` has `+ * ^ < ≤ = ∧ ∀` and nothing else.

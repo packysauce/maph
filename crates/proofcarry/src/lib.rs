@@ -56,6 +56,8 @@ pub mod derive;
 #[cfg(feature = "std")]
 pub mod export;
 #[cfg(feature = "std")]
+pub mod expr;
+#[cfg(feature = "std")]
 pub mod fuzz;
 #[cfg(feature = "std")]
 pub mod lean;

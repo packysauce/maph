@@ -1,0 +1,90 @@
+//! Statements recorded with the operators, and rendered from the tree they built.
+//!
+//! The claim being tested is that a leaf can no longer *say* one thing and *mean* another:
+//! the Lean text is a picture of the tree, so whatever the code recorded is what the kernel
+//! is told.
+
+use proofcarry::expr::{Formula, Rel, Term};
+use proofcarry::lean::{Lean, LeanVisitor};
+
+/// A visitor that just hands back the statement each leaf reports.
+struct Statements(Vec<String>);
+
+impl LeanVisitor for Statements {
+    type Output = String;
+    fn leaf(&mut self, _name: &str, statement: &str, _proof: &str) -> String {
+        self.0.push(statement.to_string());
+        statement.to_string()
+    }
+    fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+        children.join("\n")
+    }
+}
+
+#[test]
+fn the_operators_record_the_tree_that_was_written() {
+    let a = Term::var("a");
+    let b = Term::var("b");
+
+    // the same two trees a person would write, and the renderer tells them apart
+    assert_eq!((&a * &b).lean(), "(a * b)");
+    assert_eq!((&b * &a).lean(), "(b * a)");
+    assert_ne!((&a * &b).lean(), (&b * &a).lean());
+
+    // nesting is preserved, not flattened
+    assert_eq!(
+        ((&a + &b) * Term::lit(3)).lean(),
+        "((a + b) * 3)",
+        "the tree keeps its shape"
+    );
+    // and a power is its own node
+    assert_eq!(Term::var("k").pow(2).lean(), "(k ^ 2)");
+
+    // variables are collected in the order they appear
+    assert_eq!(
+        ((Term::var("x") + Term::var("y")) * Term::var("z")).vars(),
+        vec!["x", "y", "z"]
+    );
+}
+
+#[test]
+fn a_formula_records_its_binders_and_relations() {
+    let formula = Formula::forall(
+        "k",
+        Formula::rel(Rel::Lt(
+            Term::lit(2) * Term::var("k") + Term::lit(1),
+            Term::lit(2) * Term::var("k") + Term::lit(5),
+        )),
+    );
+    assert_eq!(formula.lean(), "∀ k : Nat, ((2 * k) + 1) < ((2 * k) + 5)");
+    assert_eq!(formula.bound(), vec!["k"]);
+
+    let both = Formula::rel(Rel::Eq(Term::lit(1), Term::lit(1)))
+        .and(Formula::rel(Rel::Le(Term::lit(0), Term::lit(1))));
+    assert!(both.lean().contains("∧"));
+}
+
+#[test]
+fn the_three_recorded_leaves_say_exactly_what_their_trees_say() {
+    use proofcarry::argument::{DirichletArgument, PairsShrink, SqueezeStaysPositive};
+
+    // each leaf renders from its own formula, so the text is derived, not typed
+    let mut pairs = Statements(Vec::new());
+    PairsShrink.render(&mut pairs);
+    assert_eq!(
+        pairs.0[0],
+        "∀ k : Nat, (((2 * k) + 1) * ((2 * k) + 3)) < (((2 * k) + 5) * ((2 * k) + 3))"
+    );
+
+    let mut squeeze = Statements(Vec::new());
+    SqueezeStaysPositive.render(&mut squeeze);
+    assert_eq!(squeeze.0[0], "∀ n : Nat, 0 < (n + 1)");
+
+    // and the whole argument renders twelve statements, none of them empty
+    let mut all = Statements(Vec::new());
+    DirichletArgument::new().render(&mut all);
+    assert_eq!(all.0.len(), 12);
+    for statement in &all.0 {
+        assert!(!statement.is_empty(), "a leaf rendered nothing");
+    }
+}

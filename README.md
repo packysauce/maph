@@ -36,6 +36,20 @@ inductions rather than sweeps, so it is the same statement being checked twice.
 Its Frobenius number is `1`, which the type system also knows: `coins::Payable<1>` does not
 build.
 
+## 🎯 three stages, like a compiler back end
+
+The Lean is a *product of lowering*, not a thing written down:
+
+| stage | what it is | what it knows |
+|---|---|---|
+| **HIR** | the claims as Rust *types* — `Payable<N>`, `ValuesAreSigns<A>`, `Twice<N>`, and the derived `DirichletArgument` | generic, checked by the compiler, has no syntax |
+| **MIR** | the recorded algebra — `expr::Term` and `expr::Formula`, built with the ordinary operators; leaves and nodes walked by a visitor | explicit, value-level, every operation a node |
+| **back end** | `lean::Emitter` | the only place in the crate that knows the words `theorem` and `:=` |
+
+Each stage drops something the one above had. HIR has generics and types; MIR has trees and
+operators; the back end has syntax. That is the same trade rustc makes, and it buys the same
+thing here: the claim cannot drift from what is emitted, because nothing is written twice.
+
 ## 🎯 the mechanism, in one paragraph
 
 A **claim** is a statement wanting a proof. A **receipt** is a Rust value that proves one:
