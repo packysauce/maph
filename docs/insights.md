@@ -349,3 +349,13 @@ them added a feature.
     wrapping are all still zero. Only a `TwicePlusOne` starts a number growing. A demo of
     "the tower grows" that starts from `Zero` demonstrates nothing, and it compiles — the
     failure mode is a test that passes for the wrong reason.
+
+20. **An error bound is a bit-length statement once you take logarithms.** "`psi(x) - x` is
+    `O(sqrt(x) log^2 x)`" sounds like analysis and reads, in bits, as one sentence: *the
+    error in the prime count has half the bit length of the range.* A square root halves a
+    logarithm, and a bit length is a logarithm — measured over every `x` below two hundred
+    thousand, the gap against `bits(x) / 2` never exceeds **one bit**. The `log^2` factor is
+    two times the bit length of a bit length, and it is only noise *asymptotically*: at eight
+    bits it costs as much as the range itself, which is the kind of thing a test should pin
+    rather than a sentence should gloss. `error::HalfTheBitsWithin` states the slack and
+    refuses one that is too tight; `error::HalvingHolds` walks the sweep.

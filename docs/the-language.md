@@ -56,6 +56,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "this region has no zeros in it" | `ZeroFree<margin, height>` — state it, it gates | the compiler, until the margin outgrows the height |
 | "make me the widest margin at this height" | `margin_at(height)` — a generator, not a guess | the compiler |
 | "3 + 4cos + cos2 is a square" | `IsASquare`, `PositiveAt<cosine>` | the compiler, in coefficients |
+| "a square root halves the bit length" | `error::HalfTheBitsWithin<x, slack>` | the compiler, per size |
 | "nothing finite is big enough" | `ProgressesEverywhere<n>` — the bound is the only variable | the compiler |
 | "every amount from two is a sum of twos and threes" | `coins::Payable<n>`, `AddATwo<a, b>`, `EveryAmountAbove<n>` | the compiler, by induction |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |

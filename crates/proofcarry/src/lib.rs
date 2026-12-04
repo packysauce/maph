@@ -34,6 +34,7 @@ pub mod claims;
 pub mod coins;
 pub mod complex;
 pub mod cover;
+pub mod error;
 pub mod foundation;
 pub mod interval;
 pub mod leibniz;

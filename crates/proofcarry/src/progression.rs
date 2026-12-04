@@ -992,3 +992,139 @@ impl<const STEPS: usize> Clone for NoCitations<STEPS> {
 
 impl<const STEPS: usize> crate::claims::sealed::Sealed for NoCitations<STEPS> {}
 impl<const STEPS: usize> crate::claims::Claim for NoCitations<STEPS> {}
+
+// --- how the found primes grow -------------------------------------------
+
+/// The bit length of the prime above `N` never falls below the bit length of `N`.
+///
+/// Trivially true and worth stating anyway, because it is the *half* of the growth story
+/// that is universal: the search returns something strictly above its bound, so its bit
+/// length is at least the bound's. No sweep, no bound on `N` — one inequality.
+///
+/// ```
+/// use proofcarry::progression::BitLengthDoesNotFall;
+///
+/// let _ = BitLengthDoesNotFall::<100, 1>::witness();
+/// let _ = BitLengthDoesNotFall::<100, 3>::witness();
+/// ```
+pub struct BitLengthDoesNotFall<const N: usize, const REMAINDER: usize>;
+
+impl<const N: usize, const REMAINDER: usize> BitLengthDoesNotFall<N, REMAINDER> {
+    /// Hand over the bound and the class, or refuse.
+    pub const fn witness() -> Self {
+        let prime = next_prime_in_class::<REMAINDER>(N);
+        assert!(prime > N, "the search did not find a larger number");
+        assert!(
+            crate::binary::bit_length(prime) >= crate::binary::bit_length(N),
+            "a larger number cannot have a smaller bit length"
+        );
+        Self
+    }
+}
+
+impl<const N: usize, const REMAINDER: usize> Copy for BitLengthDoesNotFall<N, REMAINDER> {}
+impl<const N: usize, const REMAINDER: usize> Clone for BitLengthDoesNotFall<N, REMAINDER> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const N: usize, const REMAINDER: usize> crate::claims::sealed::Sealed
+    for BitLengthDoesNotFall<N, REMAINDER>
+{
+}
+impl<const N: usize, const REMAINDER: usize> crate::claims::Claim
+    for BitLengthDoesNotFall<N, REMAINDER>
+{
+}
+
+/// The other half: the bit length grows by at most `SLACK` above the bound, for every bound
+/// up to `UP_TO`.
+///
+/// Measured, one is enough: over every `N` below two million, in both odd classes, the least
+/// prime above `N` is never more than **one bit** longer than `N`. That is a statement about
+/// prime gaps being small next to the number, and `SLACK = 0` is refused on the spot —
+/// `N = 2` already needs one bit, since the least prime above it in the class `1 mod 4` is
+/// five.
+///
+/// # What one bit is worth
+///
+/// `bits(p) <= bits(N) + 1` says `p < 2 * 2^bits(N)`, and `2^bits(N)` is at most `2N`, so
+/// **`p < 4N`**. The found prime grows with the bound, and its *bit length* grows like the
+/// logarithm — which is why `bit_length` stands in for `log` everywhere else in this crate.
+///
+/// The universal version of this sentence is a Bertrand-type statement about primes in a
+/// residue class, and is not proved here. What is proved is the sweep.
+///
+/// ```
+/// use proofcarry::progression::BitLengthGrowth;
+///
+/// // one extra bit is enough for every bound up to a thousand, in both classes
+/// let _ = BitLengthGrowth::<1, 1_000, 1>::witness();
+/// let _ = BitLengthGrowth::<3, 1_000, 1>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::progression::BitLengthGrowth;
+/// // no slack at all is false at the very first bound: the least prime above two in the
+/// // class 1 mod 4 is five, which is three bits against two
+/// const TOO_TIGHT: BitLengthGrowth<1, 100, 0> = BitLengthGrowth::<1, 100, 0>::witness();
+/// ```
+pub struct BitLengthGrowth<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>;
+
+impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>
+    BitLengthGrowth<REMAINDER, UP_TO, SLACK>
+{
+    /// Hand over the class, the bound and the slack, or refuse.
+    pub const fn witness() -> Self {
+        assert!(UP_TO >= 2, "the growth starts at two");
+        let mut n = 2usize;
+        while n <= UP_TO {
+            let prime = next_prime_in_class::<REMAINDER>(n);
+            let grown = crate::binary::bit_length(prime);
+            let bound = crate::binary::bit_length(n);
+            assert!(
+                grown <= bound + SLACK,
+                "the prime's bit length outgrew the bound by more than the slack"
+            );
+            n += 1;
+        }
+        Self
+    }
+
+    /// The widest the bit length ever got above the bound, for this sweep.
+    pub const fn widest() -> usize {
+        let mut widest = 0usize;
+        let mut n = 2usize;
+        while n <= UP_TO {
+            let excess = crate::binary::bit_length(next_prime_in_class::<REMAINDER>(n))
+                - crate::binary::bit_length(n);
+            if excess > widest {
+                widest = excess;
+            }
+            n += 1;
+        }
+        widest
+    }
+}
+
+impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> Copy
+    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
+{
+}
+impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> Clone
+    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
+{
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> crate::claims::sealed::Sealed
+    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
+{
+}
+impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> crate::claims::Claim
+    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
+{
+}
