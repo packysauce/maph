@@ -1192,3 +1192,39 @@ them added a feature.
 
     Same asymmetry as ever, now at link time: **presence is a `submit!` and absence is silence**, so a
     node behind a switched-off feature is invisible and unreported.
+
+85. **A preview is a choice from the type, and admissibility is a preservation test.** At Blender time a
+    node wants to show itself, and both halves of that are answerable without taste. The *choice* must
+    come from the shape and not the data -- otherwise two nodes with the same schema could preview
+    differently and the picture would be claiming something the schema does not -- and Rust gives that
+    for free, since `preview_for` is a `const fn` of the shape and cannot see a value.
+
+    *Admissible* is the real rule: a shape **needs** certain information kept, a preview **preserves**
+    certain information, and the test is `preserves & needs == needs`. So a complex node may be a polar
+    plot or a colour wheel (both keep magnitude and hue), and may **not** be a bare swatch (hue only).
+    A texture ties with the wheel, which is exactly why choosing between them is taste and not
+    correctness. That is the whole of packy's question answered by one bitmask.
+
+    And the punchline is the recursive shape: its only need is *structure*, only the graph preview keeps
+    structure, and a picture cannot hold a cycle -- so **the nodes that most need showing are the ones a
+    picture cannot show**, and the tool for them is `graph`'s loop count rather than a renderer. The
+    display rule and the acyclicity rule turn out to be the same rule.
+
+86. **The round trip has two currencies, and I had the wrong rule.** I wrote "the handoff goes out and not
+    in, because a float cannot enter a claim", and packy's correction is exact: Blender is for rendering
+    and tree-fiddling only, the inaccuracy of the *values* does not matter, and we want to come **back**
+    to Rust through the nodes. The mistake was treating the handoff as carrying values both ways.
+
+    It carries two things. A **value** is an integer exported as a float -- lossy by a known, bounded
+    amount (the mantissa), and **disposable**, because nothing reads it back. The **structure** is the
+    graph: nodes, kinds, links -- and it comes home, exactly. What returns is a *program*, and Rust
+    re-evaluates it in `usize`/`i128`, so no float ever reaches a claim even though the picture was made
+    of them.
+
+    And the real hazard is not rounding at all: **a renderer is a compiler too.** Blender folds constants
+    and drops unused outputs, so a tree can come back with fewer nodes. Usually a gift; in one case a
+    disaster, because **folding a node inside a loop closes the loop and deletes an obligation**. So the
+    importer's guard must not be "the node count matched" -- a fold outside every loop is harmless and
+    should pass -- but **"the loop count did not fall"**, which is `graph`'s `E - V + 1` again. Third time
+    the same count has decided something: it is the shape of a proof, the shape of a screen, and now the
+    shape of what may come back.
