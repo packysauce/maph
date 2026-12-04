@@ -751,3 +751,14 @@ them added a feature.
     repository keeps arriving at -- the checker states what it can prove, names where the rest was
     proved instead, and leaves a pointer rather than a gap dressed up as coverage.
 
+51. **Zero dependencies is a thesis, and it has a price tag you can point at.** No Mathlib here means
+    `lake-manifest.json` lists no packages and `#print axioms` means something exact -- three axioms
+    and nothing else. The price is precise too: `tau * conj(tau) = q` cannot even be *stated*, because
+    Std has no cyclotomic integers, so the dumper emits the character laws and a comment saying where
+    the identity is really proved.
+
+    The trade is worth naming because both sides are true: Mathlib would let Lean prove the Gauss
+    identity and talk about zeta, and it would simultaneously make Lean the authority instead of the
+    second opinion, which is the one claim this repository is built on. A project that says "the proof
+    is a Rust type" cannot outsource the proof to a library and still be saying it.
+
