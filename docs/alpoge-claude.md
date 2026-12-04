@@ -108,7 +108,10 @@ the [explorer](https://riemannhypothesissolved.com/shorter-riemann-hypothesis-pr
 
 So the compact edition is **0.65%** of the original by physical lines -- roughly 150 times fewer.
 
-**There is no 8,000-line edition that I can find**, and the explorer is blunt about the claims that
+**76,000 is the number people mean.** Drop a digit and it is 7,600, which is where "about 8k" comes
+from -- and one digit is the whole difference between "the proof was compressed 150 times" and "the
+proof was compressed 1,500 times". There is no 8,000-line edition that I can find, and the explorer is
+blunt about the claims that
 have appeared since: on the Lean Zulip, Kim Morrison wrote that claims "not backed up by public code
 are usually a sign that the claims are nonsense"; a repository called `grh-ultra-compact-lean` was
 found to "just remove comments and empty lines", and its poster agreed. A DeepSeek-driven project
