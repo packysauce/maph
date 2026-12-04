@@ -17,6 +17,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "there is a number, and it is seven" | `Exists<7, P>` | the compiler, if `P` can be built |
 | "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
 | "every number below N" | `ForAll<N, F, P>` with one proof per index | the compiler, if the tuple can be filled |
+| "for every n, there is a prime between n and 2n" | `ForAll` + `Witnessed` + a `const fn` search | the compiler, per index |
 | "a ≤ b and b ≤ c, so a ≤ c" | `assert_at_most_transitive` | the compiler, per triple |
 | "nobody knows yet" | a blank with a note | a person |
 
@@ -41,6 +42,10 @@ on). Everything else in the repo is vocabulary for those three.
   reported toothless
 - 🎚 **Every rule of speech is a type.** If you cannot say it in the grammar, the
   claim is refused *by name*
+- 🔒 **A gate belongs in a `const fn` body, not in a type.** `At<K + 1>` in a type
+  is `E0747`; the same arithmetic inside a `const fn` is fine, and a false case
+  becomes `E0080` with your own message. That is what makes a search able to
+  refuse at compile time — `examples/bertrand_bounded` is one
 
 ## 🚧 where the grammar stops
 

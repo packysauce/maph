@@ -194,7 +194,10 @@ pub struct ForAll<const N: usize, F: Family, P: Copy> {
 impl<const N: usize, F: Family, P: Copy> ForAll<N, F, P> {
     /// The proofs, one per number below the bound.
     pub const fn proofs(proofs: P) -> Self {
-        Self { proofs, _family: core::marker::PhantomData }
+        Self {
+            proofs,
+            _family: core::marker::PhantomData,
+        }
     }
 
     /// What was handed over.
@@ -216,6 +219,51 @@ impl<const N: usize, F: Family, P: Copy> Clone for ForAll<N, F, P> {
     }
 }
 impl<const N: usize, F: Family, P: Copy> Claim for ForAll<N, F, P> {}
+
+/// The claim that a number exists, with the number carried as data.
+///
+/// [`Exists`] puts the witness in the *type*, which is sharpest but needs a
+/// constant nobody can compute generically. This is the other half: the witness
+/// is a value, so a `const fn` may find it, and the proof is whatever was handed
+/// over beside it.
+///
+/// ```ignore
+/// // a search that refuses at compile time when it finds nothing
+/// pub const fn witness() -> Witnessed<True> {
+///     Witnessed::found(prime_between::<K>(), True)
+/// }
+/// ```
+///
+/// # What the compiler checks
+///
+/// That a witness and a proof were both handed over. Whether the witness has the
+/// property is the maker’s business — a `const fn` that panics is a refusal, and
+/// `E0080` is the message a reader sees.
+#[derive(Clone, Copy)]
+pub struct Witnessed<P: Claim> {
+    witness: usize,
+    proof: P,
+}
+
+impl<P: Claim> Witnessed<P> {
+    /// Hand over a number and the proof that stands beside it.
+    pub const fn found(witness: usize, proof: P) -> Self {
+        Self { witness, proof }
+    }
+
+    /// The number this claim is about.
+    pub const fn witness(&self) -> usize {
+        self.witness
+    }
+
+    /// What was handed over beside it.
+    pub const fn proof(&self) -> P {
+        self.proof
+    }
+}
+
+impl<P: Claim> sealed::Sealed for Witnessed<P> {}
+impl<P: Claim> Claim for Witnessed<P> {}
 
 /// The claim that a number exists, and here it is.
 ///

@@ -1,6 +1,6 @@
 //! A bounded universal: every number below N, one proof each.
 
-use proofcarry::claims::{Claim, Family, ForAll, False, SameNumber};
+use proofcarry::claims::{Claim, False, Family, ForAll, SameNumber};
 
 /// "This number equals `V`." `At<K>` is fillable only when `K == V`.
 struct Equals<const V: usize>;
@@ -32,11 +32,7 @@ fn the_bound_is_the_indices_the_tuple_covers() {
         type At<const K: usize> = SameNumber<K, K>; // reflexive, so every index holds
     }
     let all: ForAll<3, Equals2, (SameNumber<0, 0>, SameNumber<1, 1>, SameNumber<2, 2>)> =
-        ForAll::proofs((
-            SameNumber::refl(),
-            SameNumber::refl(),
-            SameNumber::refl(),
-        ));
+        ForAll::proofs((SameNumber::refl(), SameNumber::refl(), SameNumber::refl()));
     assert_eq!(all.bound(), 3);
 }
 

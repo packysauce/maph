@@ -63,7 +63,12 @@ fn swept(count: usize) -> Vec<Case> {
 fn swept_large(count: usize) -> Vec<Case> {
     let mut seed = Seed::new(0x1a2b);
     (0..count)
-        .map(|_| Case::new([LARGE + 1 + seed.below(400) as usize, 1 + seed.below(37) as usize]))
+        .map(|_| {
+            Case::new([
+                LARGE + 1 + seed.below(400) as usize,
+                1 + seed.below(37) as usize,
+            ])
+        })
         .collect()
 }
 
@@ -72,7 +77,10 @@ fn a_narrow_sweep_leaves_one_sibling_alive() {
     let mut cases = shaped();
     cases.extend(swept(200));
     let verdict = fuzz(&QuotientAndRemainder::SOUND, &cases);
-    println!("\n{} cases, survivors {:?}", verdict.checked, verdict.survivors);
+    println!(
+        "\n{} cases, survivors {:?}",
+        verdict.checked, verdict.survivors
+    );
 
     assert!(verdict.held());
     assert_eq!(verdict.killed(), (1, 2));
@@ -95,7 +103,11 @@ fn widening_the_cases_kills_the_survivor() {
         .find(|w| w.sibling == "only when large")
         .expect("the sibling should have died once the cases reached it");
     let small = shrink(&QuotientAndRemainder::SOUND, large.sibling, &large.case);
-    assert_eq!(small.at(0), LARGE + 1, "the smallest witness is the boundary");
+    assert_eq!(
+        small.at(0),
+        LARGE + 1,
+        "the smallest witness is the boundary"
+    );
 }
 
 #[test]

@@ -61,7 +61,7 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 | where | what it is |
 | --- | --- |
 | `crates/proofcarry/` | the checker: claims, whole numbers as types, the written form, the transcriber |
-| `examples/` | one proof per crate — several checkers side by side for the same claim |
+| `examples/` | one proof per crate — several checkers side by side. Start with `two_plus_two`, or `bertrand_bounded` for the universal |
 | `crates/proofcarry-tactic/` | fuzzing a claim's callable twin, and the damaged siblings that should die |
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
 | `lean/` | the verification corner: real Lean declarations, and the sheet they emit. Never needed to build or check |
