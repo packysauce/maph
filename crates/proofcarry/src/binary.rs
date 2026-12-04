@@ -1195,6 +1195,53 @@ where
 /// same const cannot be an array length or another const argument — that needs
 /// `generic_const_exprs`. Values may be generic; type positions may not.
 ///
+/// # What *does* compose: wrappers, one at a time
+///
+/// A type parameter in a type position is free. `Twice<T>` for a generic `T` is perfectly
+/// legal, so the tower can be grown a level at a time, and each level is written out:
+///
+/// ```
+/// use proofcarry::binary::{Shape, Twice, TwicePlusOne, Zero};
+///
+/// const fn twice<T>(t: T) -> Twice<T> {
+///     Twice(t)
+/// }
+/// const fn push_one<T>(t: T) -> TwicePlusOne<T> {
+///     TwicePlusOne(t)
+/// }
+///
+/// // start at one and double three times, each level a written wrapper
+/// let grown = twice(twice(twice(push_one(Zero))));
+/// assert_eq!(<Twice<Twice<Twice<TwicePlusOne<Zero>>>> as Shape>::COUNT, 8);
+/// # let _ = grown;
+/// ```
+///
+/// The base has to be one, not zero: this tower appends *low* bits, so `Twice<Zero>` is
+/// still zero and only a `TwicePlusOne` starts the number growing.
+///
+/// # And what does not: a *recursion* whose type grows
+///
+/// The tower can be grown by hand, never by a loop. A recursive function whose return type
+/// changes with the depth has no single return type, so there is nothing to name:
+///
+/// ```compile_fail
+/// use proofcarry::binary::{Shape, Twice};
+///
+/// // the type would have to describe how deep we went
+/// fn runaway<T: Shape>(t: T) -> impl Sized {
+///     runaway(Twice(t))
+/// }
+/// ```
+///
+/// `E0720: cannot resolve opaque type`. Which sharpens what tail call elimination is: it
+/// works because the recursive call returns the **same** type, so the frame can be reused.
+/// A recursion whose type grows has no frame to reuse and no signature to satisfy, and the
+/// type checker stops it long before any question about the stack.
+///
+/// The escape is to drive the growth with a **value** instead of a type —
+/// [`Twice`] kept in a [`Shape::COUNT`], a `const` parameter, a `usize`. Values can loop.
+/// Types cannot.
+///
 /// # The one-way valve
 ///
 /// Type to value is open: `N::COUNT` reads a type's number, and `Twice<N>` computes

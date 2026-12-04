@@ -218,6 +218,21 @@ error[E0747]: constant provided when a type was expected
 Not "expected `Twice<N>`, found `Twice<2N+1>`" — the second type cannot be written at all.
 So a computation over the tower can run *down* to a value, but nothing climbs back up.
 
+Three shapes, and only the first is legal:
+
+| shape | verdict |
+|---|---|
+| `Twice<T>` for a generic `T`, applied by hand | ✓ the tower grows a level at a time |
+| `Twice<{ 2 * N::COUNT + 1 }>` | ✗ `E0747`, the type cannot be written |
+| a recursion whose return type grows each call | ✗ `E0720: cannot resolve opaque type` |
+
+The third is the one worth sitting with, because it is where the tail-call intuition breaks.
+Tail call elimination works when the recursive call returns the **same** type — that is what
+lets the frame be reused. A recursion whose type grows has no frame to reuse and no signature
+to satisfy; the type checker stops it before any question about the stack arises. Types
+cannot loop. Values can, which is why every unbounded thing in this crate is a `usize` in a
+const fn body rather than a growing type.
+
 That is the same wall as `Family`, met from the other side, and it is the reason every gate
 in this crate that needs a computed shape **states** the shape and checks the numbers
 instead of computing the type. `binary::Shape`'s docs carry the failed example and the
