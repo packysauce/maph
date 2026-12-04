@@ -35,6 +35,7 @@ pub mod complex;
 pub mod cover;
 pub mod interval;
 pub mod leibniz;
+pub mod log2;
 pub mod order;
 pub mod progression;
 pub mod ratio;

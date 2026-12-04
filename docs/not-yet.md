@@ -316,6 +316,11 @@ That blank has now been taken apart, and the pieces are not the same size:
   at a finite nonzero argument, and `log(1/x) = -log x` — so the *statement* is typed. The
   value is not, and cannot be: it is a real number.
 - **needs the Euler product as a limit**, which is the citation, not arithmetic.
+- **gets a base-two fragment instead of a value.** `log2` is exact on the powers of two
+  and bracketed everywhere else: `2^(b-1) <= n < 2^b` pins `log2 n` for every integer.
+  That is enough to state the bound the argument needs — `BelowOne` says a value under one
+  has a logarithm at most zero, which is why the non-principal character's log cannot be
+  the divergent one. It is not enough to name `log2(pi/4)`, and it never will be.
 - **cannot use counting.** `progression::CountingCeiling` is that impossibility stated as
   a claim: every exact lower bound a counter can produce is capped at one, and a million
   numbers buy about a fortieth of the way there (39,175 primes of the class below 10^6
