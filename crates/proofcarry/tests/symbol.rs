@@ -1,7 +1,7 @@
 //! Roots of unity, and the one rule that makes characters work.
 
 use proofcarry::claims::Claim;
-use proofcarry::symbol::{Pi, RootOfUnity, RootsSumToZero, TrivialZero};
+use proofcarry::symbol::{EulerTurn, Log, Pi, RootOfUnity, RootsSumToZero, TrivialZero};
 
 #[test]
 fn two_names_for_one_point_of_the_circle() {
@@ -70,4 +70,27 @@ fn every_rule_says_where_it_comes_from() {
         assert!(!rule.says.is_empty(), "a rule with no statement");
         assert!(!rule.status.is_empty(), "a rule with no provenance: {}", rule.says);
     }
+}
+
+#[test]
+fn log_is_rules_with_provenance_too() {
+    assert_eq!(Log::NAME, "log");
+    for rule in Log::RULES {
+        assert!(!rule.says.is_empty());
+        assert!(!rule.status.is_empty(), "no provenance: {}", rule.says);
+    }
+}
+
+#[test]
+fn every_prime_has_its_lattice() {
+    let two = EulerTurn::<2>::witness();
+    assert_eq!(two.prime(), 2);
+    assert_eq!(two.turns().0, 1, "one turn per log p");
+    let _big = EulerTurn::<7919>::witness();
+    fn is_a_claim<C: Claim>() {}
+    is_a_claim::<EulerTurn<2>>();
+
+    // 1^-s is 1 for every s: no factor, no turning point
+    let refused = std::panic::catch_unwind(|| EulerTurn::<1>::witness());
+    assert!(refused.is_err());
 }

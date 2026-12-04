@@ -203,3 +203,92 @@ impl<const K: usize> Clone for TrivialZero<K> {
 
 impl<const K: usize> crate::claims::sealed::Sealed for TrivialZero<K> {}
 impl<const K: usize> Claim for TrivialZero<K> {}
+
+/// The logarithm, as a symbol.
+///
+/// The last transcendental we were avoiding, and the one the Euler product needs:
+/// each factor is `p^-s = e^(-s log p)`, so the factor returns to one exactly when
+/// `s` has moved by one turn **divided by `log p`** — `2 pi i / log p`.
+///
+/// Like [`Pi`], it has no value, and the rules are chosen by use.
+///
+/// # Where the rules come from
+///
+/// Theorems of the logarithm, assumed here: the homomorphism, the value at one,
+/// and injectivity past one. Everything the crate does with `log` is arithmetic
+/// that follows from those three sentences.
+pub struct Log;
+
+impl Log {
+    /// The name, for printing.
+    pub const NAME: &'static str = "log";
+
+    /// What the symbol is allowed to do, and who says so.
+    pub const RULES: [Rule; 3] = [
+        Rule {
+            says: "log(ab) = log a + log b",
+            status: "the defining property of a logarithm",
+        },
+        Rule {
+            says: "log 1 = 0",
+            status: "the previous rule with b = 1, since a * 1 = a",
+        },
+        Rule {
+            says: "log p is not zero once p is past one",
+            status: "log is injective, and only 1 has logarithm zero",
+        },
+    ];
+}
+
+/// The claim that a prime's Euler factor returns to one after a single turn.
+///
+/// `p^-s = 1` exactly when `s` steps by `2 pi i / log p`, so the solutions of one
+/// factor form a **vertical lattice** in the plane, spaced by that turn. This is
+/// the shape of every local factor in the Euler product, and the reason the
+/// Dirichlet series oscillates at pitch `log p`.
+///
+/// ```
+/// use proofcarry::symbol::EulerTurn;
+///
+/// // the factor for p = 2 has a lattice; the one for p = 1 does not
+/// let two = EulerTurn::<2>::witness();
+/// assert_eq!(two.prime(), 2);
+/// # let _ = two;
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::symbol::EulerTurn;
+/// // there is no factor for 1: 1^-s is 1 for every s, so it never returns
+/// const NONE: EulerTurn<1> = EulerTurn::<1>::witness();
+/// ```
+pub struct EulerTurn<const P: usize>;
+
+impl<const P: usize> EulerTurn<P> {
+    /// Hand over the prime, or refuse.
+    pub const fn witness() -> Self {
+        assert!(P >= 2, "p = 1 has no factor: 1^-s never returns to one");
+        Self
+    }
+
+    /// Which factor this is.
+    pub const fn prime(&self) -> usize {
+        P
+    }
+
+    /// The turn this factor repeats every, as a fraction of a full turn:
+    /// one turn divided by `log p`. The `log p` is the symbol; the one is the
+    /// whole number.
+    pub const fn turns(&self) -> (usize, &'static str) {
+        (1, "per log p")
+    }
+}
+
+impl<const P: usize> Copy for EulerTurn<P> {}
+impl<const P: usize> Clone for EulerTurn<P> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const P: usize> crate::claims::sealed::Sealed for EulerTurn<P> {}
+impl<const P: usize> Claim for EulerTurn<P> {}
