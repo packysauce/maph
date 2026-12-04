@@ -39,6 +39,7 @@ pub mod log2;
 pub mod order;
 pub mod progression;
 pub mod ratio;
+pub mod real;
 pub mod region;
 
 // The party modes: files, strings, and the binary. Nothing here is trusted to

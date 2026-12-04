@@ -70,8 +70,10 @@ impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Bracket
     /// ```
     pub const fn plus<const JN: usize, const JD: usize, const KN: usize, const KD: usize>(
         &self,
-        other: &Bracket<JN, JD, KN, KD>,
+        _other: &Bracket<JN, JD, KN, KD>,
     ) -> (usize, usize, usize, usize) {
+        // A bracket is a *type*: its ends are the const parameters, so nothing is read
+        // out of the value. The argument is carried so the call site reads like addition.
         let (low_n, low_d) = reduce(LN * JD + JN * LD, LD * JD);
         let (high_n, high_d) = reduce(HN * KD + KN * HD, HD * KD);
         (low_n, low_d, high_n, high_d)
@@ -97,8 +99,9 @@ impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Bracket
         const KD: usize,
     >(
         &self,
-        other: &Bracket<JN, JD, KN, KD>,
+        _other: &Bracket<JN, JD, KN, KD>,
     ) -> (usize, usize, usize, usize) {
+        // The second bracket contributes its type, not its value.
         let (low_n, low_d) = reduce(LN * JN, LD * JD);
         let (high_n, high_d) = reduce(HN * KN, HD * KD);
         (low_n, low_d, high_n, high_d)

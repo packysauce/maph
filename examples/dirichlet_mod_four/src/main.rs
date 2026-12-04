@@ -80,6 +80,9 @@ fn main() {
         );
     }
 
+    println!("\nWhat this argument needed from the reals:");
+    print!("{}", proofcarry::real::report());
+
     println!("\nBlanks a proof would still have to fill:");
     for (i, blank) in BLANKS.iter().enumerate() {
         println!("  {}. {blank}", i + 1);
