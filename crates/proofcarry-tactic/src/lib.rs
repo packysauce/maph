@@ -353,17 +353,47 @@ pub fn from_bytes(tape: &[u8]) -> Case {
 
 /// The same reading, from the `arbitrary` crate's own view of a byte tape.
 ///
+/// **The read is bounded by the tape, not by the read succeeding.** `arbitrary::<u8>()` is total: an exhausted
+/// `Unstructured` answers `Ok(0)` forever, so a `while let Ok(..)` loop never ends -- a real infinite loop that
+/// pushes a value per iteration. The count comes from `len()` before the tape is touched, and the loop runs that
+/// many times.
+///
 /// ```
 /// use proofcarry_tactic::{Case, from_unstructured};
 ///
 /// let mut bytes = arbitrary::Unstructured::new(&[4, 5, 6]);
-/// assert_eq!(from_unstructured(&mut bytes).at(0), 4);
+/// let case = from_unstructured(&mut bytes);
+/// assert_eq!(case.at(0), 4);
+/// // and the tape is exhausted, so the case is three values and not an unbounded run
+/// assert_eq!(case.0.len(), 3);
+/// ```
+///
+/// Running it twice on the same tape is the case that used to hang:
+///
+/// ```
+/// use proofcarry_tactic::from_unstructured;
+///
+/// let empty: &[u8] = &[];
+/// let mut tape = arbitrary::Unstructured::new(empty);
+/// // an exhausted tape is an empty case, immediately -- not a loop
+/// assert!(from_unstructured(&mut tape).0.is_empty());
+/// assert!(tape.is_empty());
 /// ```
 #[cfg(feature = "arbitrary")]
 pub fn from_unstructured(bytes: &mut arbitrary::Unstructured<'_>) -> Case {
-    let mut values = Vec::new();
-    while let Ok(byte) = bytes.arbitrary::<u8>() {
-        values.push(usize::from(byte));
+    // Bounded by the tape's own length, never by the read succeeding. `arbitrary::<u8>()` is **total**: on an
+    // exhausted tape it returns `Ok(0)` rather than `Err`, so `while let Ok(byte)` never terminates and pushes a
+    // value per iteration until memory runs out. That is a genuine infinite loop, and it is why the count is
+    // taken from `len()` before the loop instead of being discovered by it.
+    let count = bytes.len();
+    let mut values = Vec::with_capacity(count);
+    let mut taken = 0usize;
+    while taken < count {
+        match bytes.arbitrary::<u8>() {
+            Ok(byte) => values.push(usize::from(byte)),
+            Err(_) => break,
+        }
+        taken += 1;
     }
     Case(values)
 }
