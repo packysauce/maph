@@ -443,3 +443,15 @@ them added a feature.
     three tiers apart -- refereed, honest but different, and preprints that should not be trusted --
     because the third tier is loud and the first tier is quiet.
 
+26. **Circulation counts; positivity excludes.** Two integrals get confused because both are
+    described as "what the function does along the boundary". The argument principle is a
+    circulation: the phase comes back having advanced by a whole number of turns, and that number
+    is the zeros inside. Littlewood's lemma is a flux: the boundary integral of `log |f|` gives the
+    same count, in real parts. Neither one excludes anything -- they report.
+
+    What keeps zeros out of a region is a **positivity** fact, and for the classical zero-free
+    region it is the cosine identity `3 + 4 cos t + cos 2t = 2 (1 + cos t)^2 >= 0` applied to real
+    parts of logs. So when a picture suggests "the curl along the cone is what stops zeros", the
+    picture is showing the counting half and hiding the excluding half. Both are needed; only one
+    of them is ever in the statement of the theorem.
+

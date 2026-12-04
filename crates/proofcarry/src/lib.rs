@@ -43,6 +43,7 @@
 
 pub mod binary;
 pub mod character;
+pub mod circulation;
 pub mod claims;
 pub mod coins;
 pub mod complex;

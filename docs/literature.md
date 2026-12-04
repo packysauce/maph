@@ -65,3 +65,49 @@ laziness:
 
 So: the **spheres are a theorem**, the **hyperplane is a corollary of a reflection**, and the
 **zeta stays a complex function**. What we have is the geometry, cited and checked.
+
+## 🌀 the curl along the cones
+
+A fair question: does anyone say that the circulation of the phase along a cone-shaped region is
+what constrains the zeros? The answer is a no and two yeses.
+
+**No -- nobody calls it curl.** I could not find a paper that frames a zero-free region as a
+restriction on circulation. What exists is the same idea under three much older names:
+
+| name | what it computes | shape |
+|---|---|---|
+| **argument principle** | `(1/2 pi i) ∮ f'/f = zeros - poles`, an integer | circulation of the phase |
+| **Littlewood's lemma** | zeros in a rectangle from `(1/2 pi) ∮ log |f|` around the boundary | flux of the log |
+| **Jensen's formula** | zeros in a disk from the boundary average of `log |f|` | flux, round version |
+
+Iwaniec, *Analytic Number Theory Revealed* (AMS, 2019), has a chapter called **The Littlewood
+lemma** next to one called **The zero-free region and the PNT**, which is the right place to see
+the two halves side by side.
+
+**Yes -- the cones are real, and they are horns.** The classical zero-free region is
+`Re s > 1 - c / log(q(2 + |t|))`, which near `s = 1` is exactly a horn opening to the right:
+distance from the one-line times height stays above a constant. That is what
+[`complex::OutsideHorn`](../crates/proofcarry/src/complex.rs) encodes, and it is the cone the
+question is about.
+
+**Yes -- but the exclusion is positivity, not circulation.** The step that actually keeps zeros
+out of the horn is the cosine inequality
+
+```text
+  3 + 4 cos(theta) + cos(2 theta)  =  2 (1 + cos(theta))^2  >=  0
+```
+
+applied to `Re log L(s, chi)` at `s = sigma`, `sigma + i t`, `sigma + 2 i t` (the "3-4-1"
+inequality, de la Vallée Poussin). It is a statement about **real parts** -- a flux, not a
+circulation. Circulation tells you how many zeros are inside a loop; positivity is what tells you
+the loop's inside is empty.
+
+So the honest summary is one line: **circulation counts, positivity excludes.** The cone is
+carved by the second and audited by the first. [`circulation`](../crates/proofcarry/src/circulation.rs)
+holds the arithmetic half: turns are integers, they add when functions multiply, a zero of order
+`n` turns the phase `n` times, and a loop with no circulation holds no zeros.
+
+The vortex you can see in the domain colouring -- the wreath around each zero -- is precisely the
+first of those facts, and it is why a zero is never a "flat spot" in the picture but always a
+pinwheel.
+
