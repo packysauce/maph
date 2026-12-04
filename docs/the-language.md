@@ -15,6 +15,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the remainder is below the divisor" | `DivMod`, `divide` | the tower, swept against the kernel |
 | "this one is Alpoge's" | a `lemma` in the written form | a person, plus whatever the citation can prove about itself |
 | "there is a number, and it is seven" | `Exists<7, P>` | the compiler, if `P` can be built |
+| "this point has real part one half" | `IsHalf<N, D>` — a ratio, as a type | the compiler, by cross-multiplication |
 | "the smallest divisor of sixteen exists" | `trait Find { const FIRST }` | a `const fn` search, run by the compiler |
 | "every number below N" | `ForAll<N, F, P>` with one proof per index | the compiler, if the tuple can be filled |
 | "for every n, there is a prime between n and 2n" | `ForAll` + `Witnessed` + a `const fn` search | the compiler, per index |
