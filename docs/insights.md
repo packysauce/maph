@@ -1838,3 +1838,29 @@ that happens to follow one.
 
      The general form, and it is the third instance: **a table of techniques under-reports its foundations,
      because a foundation does not look like a move.** `limits` had no outgoing edge; `linear algebra` had no row.
+
+123. **`decide` over a window is a beano trick.** The first Lean-coverage route I wrote up said: every claim is a
+     finite check, so render the same finite check and let `decide` close it. It compiles. It is also worthless --
+     re-running sixty-four enumerations in a second kernel proves nothing a reader cares about, and it is this
+     crate's own "a rut looks like a footstep" failure wearing a kernel's clothes.
+
+     The test is not *"is the witness finite"* but **"is the claim itself finite"**. `D_VALUES` is twelve
+     discriminants and the claim is about those twelve; enumerating them **is** the statement, and `decide` is
+     authentic. `∀ v : Nat, v ≠ 0 → v % v = 0` is about every natural, and the window is a weaker **shadow** of it.
+     Proving the shadow is not coverage.
+
+     So the value of a second kernel is exactly the part the first one could not reach: the infinite domain. Three
+     lines of `Nat.mod_self` say something; sixty-four cases say nothing. Which is the same lesson as the
+     Bresenham-versus-brute-scan note, arriving from a new direction: **a proof that reproduces the search has
+     reproduced the mistake, not the result.**
+
+124. **Refs read off the fields, and the graph finally exists.** The type graph sat at four demo types against 93
+     modules, and the reason was mechanical: `derive(Node)` builds a JSON Schema and reads `$ref`s back out, so
+     registering a type meant paying for the schema feature. `#[derive(Refs)]` reads the **Rust field types** instead
+     -- through `Vec<T>`, arrays, slices, references, tuples and generic arguments, skipping params and containers --
+     and submits a `TypeSpec`. No dependency, works in a core build, and an edge cannot be claimed that a field does
+     not have.
+
+     36 types, 4 composed, 32 atoms. And the atom count is the answer to the question that started it: *where do
+     `Real` and `Period` live?* At the bottom, as types whose fields are primitives -- not as rows in a toolbox
+     table, and not as constants with values.
