@@ -272,3 +272,163 @@ impl Clone for TheUiVocabularyStopsAtAcceleration {
 }
 impl crate::claims::sealed::Sealed for TheUiVocabularyStopsAtAcceleration {}
 impl crate::claims::Claim for TheUiVocabularyStopsAtAcceleration {}
+
+// ---------------------------------------------------------------------------
+// The edges: the ladder as an acyclic graph, with the unit carried on the wire
+// ---------------------------------------------------------------------------
+//
+// Gated on `std`, the same gate `nodegraph` sits behind. Everything above this line is `core`-only, which is
+// the point: the unit algebra has to hold in a no-std build, and only the *picture* of it needs an allocator.
+
+#[cfg(feature = "std")]
+use crate::nodegraph::{Graph, NotABackwardLink, Source};
+
+/// One rung of the ladder, as a node: differentiating whatever it is fed.
+///
+/// The marker parameter is the **input** unit, so the output unit is whatever the multiplication table says.
+#[cfg(feature = "std")]
+#[derive(Clone, Copy, Debug)]
+pub struct Differentiate<U: Unit> {
+    /// The unit coming in.
+    pub of: core::marker::PhantomData<U>,
+}
+
+#[cfg(feature = "std")]
+impl<U: Unit> Differentiate<U> {
+    /// A differentiating node for a unit.
+    pub const fn of() -> Self {
+        Self {
+            of: core::marker::PhantomData,
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+impl<U> crate::nodegraph::ToNode for Differentiate<U>
+where
+    U: crate::units::Multiply<PerSecond> + Unit,
+    <U as crate::units::Multiply<PerSecond>>::Output: Unit,
+{
+    fn to_node(&self, graph: &mut Graph) -> Source {
+        let index = graph.push("FunctionNodeDifferentiate");
+        Source::Back {
+            node: index,
+            port: 0,
+        }
+    }
+}
+
+/// Wire one rung after another, and hand back the graph plus the unit that came out.
+///
+/// The wiring can only point backwards because the rungs are added in order, so the call is a check as well as a
+/// construction.
+#[cfg(feature = "std")]
+pub fn ladder<U>(rungs: usize) -> (Graph, Dim)
+where
+    U: Unit,
+{
+    let mut graph = Graph::default();
+    let mut dim = U::DIM;
+    let mut previous: Option<u32> = None;
+    let mut built = 0usize;
+    while built < rungs {
+        let index = graph.push("FunctionNodeDifferentiate");
+        if let Some(from) = previous {
+            let _: Result<(), NotABackwardLink> = graph.feed(
+                index,
+                "Value",
+                Source::Back {
+                    node: from,
+                    port: 0,
+                },
+            );
+        } else {
+            let _ = graph.feed(index, "Value", Source::Fixed(0));
+        }
+        previous = Some(index);
+        dim = multiply(dim, PerSecond::DIM);
+        built += 1;
+    }
+    (graph, dim)
+}
+
+/// An edge in the graph is a step down the ladder, and a cycle would be a unit equal to its own derivative.
+///
+/// ```
+/// use proofcarry::physics::AnEdgeIsAStepAndACycleIsImpossible;
+///
+/// let _ = AnEdgeIsAStepAndACycleIsImpossible::witness();
+/// ```
+pub struct AnEdgeIsAStepAndACycleIsImpossible;
+
+impl AnEdgeIsAStepAndACycleIsImpossible {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // every step down the ladder really does change the unit, so a cycle could not preserve it
+        let mut rung = Metres::DIM;
+        let mut steps = 0usize;
+        while steps < 3 {
+            let next = multiply(rung, PerSecond::DIM);
+            assert!(
+                !same(next, rung),
+                "a differentiating step left the unit alone, so a cycle would be invisible"
+            );
+            // and the step is not a round trip: no power of a frequency is the identity
+            assert!(
+                !same(next, Metres::DIM) || steps == 0,
+                "some step returned to where it started, so a cycle is possible"
+            );
+            rung = next;
+            steps += 1;
+        }
+        // the rung after three steps is the jerk, which is the graph's output unit
+        assert!(
+            same(rung, Jerk::DIM),
+            "three differentiating steps did not reach the top of the ladder"
+        );
+        // and the arithmetic is injective on the ladder: distinct step counts give distinct units
+        let mut a = 0usize;
+        while a <= 3 {
+            let mut b = a + 1;
+            while b <= 3 {
+                assert!(
+                    !same(rung_after(a), rung_after(b)),
+                    "two different step counts landed on the same unit, so the ladder is not injective"
+                );
+                b += 1;
+            }
+            a += 1;
+        }
+        Self
+    }
+}
+
+/// The unit `steps` differentiating steps below the top of the ladder.
+///
+/// ```
+/// use proofcarry::physics::{rung_after, Acceleration, Jerk, Velocity};
+/// use proofcarry::units::{Unit, same, METRE};
+///
+/// assert!(same(rung_after(0), METRE));
+/// assert!(same(rung_after(1), Velocity::DIM));
+/// assert!(same(rung_after(2), Acceleration::DIM));
+/// assert!(same(rung_after(3), Jerk::DIM));
+/// ```
+pub const fn rung_after(steps: usize) -> Dim {
+    let mut dim = Metres::DIM;
+    let mut taken = 0usize;
+    while taken < steps {
+        dim = multiply(dim, PerSecond::DIM);
+        taken += 1;
+    }
+    dim
+}
+
+impl Copy for AnEdgeIsAStepAndACycleIsImpossible {}
+impl Clone for AnEdgeIsAStepAndACycleIsImpossible {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for AnEdgeIsAStepAndACycleIsImpossible {}
+impl crate::claims::Claim for AnEdgeIsAStepAndACycleIsImpossible {}

@@ -94,3 +94,74 @@ fn every_rung_is_one_power_of_time_below_the_last() {
     }
     let _ = SECONDS_ONE;
 }
+
+#[test]
+fn the_ladder_emits_a_real_blender_graph() {
+    let (graph, dim) = proofcarry::physics::ladder::<proofcarry::units::Metres>(3);
+    assert_eq!(graph.nodes().len(), 3, "three differentiating nodes");
+    assert_eq!(graph.links(), 3, "an input each, two wired and one fixed");
+    // every node is the same operator, so the graph is the ladder and nothing else
+    for node in graph.nodes() {
+        assert_eq!(node.kind, "FunctionNodeDifferentiate");
+    }
+    // and the unit that came out is the third rung
+    assert!(same(dim, Jerk::DIM), "three steps did not reach jerk");
+}
+
+#[test]
+fn a_wire_that_points_forwards_is_refused_by_the_graph_itself() {
+    use proofcarry::nodegraph::{Graph, Source};
+
+    let mut graph = Graph::default();
+    let first = graph.push("FunctionNodeDifferentiate");
+    let second = graph.push("FunctionNodeDifferentiate");
+    // backwards is fine
+    assert!(
+        graph
+            .feed(
+                second,
+                "Value",
+                Source::Back {
+                    node: first,
+                    port: 0
+                }
+            )
+            .is_ok()
+    );
+    // forwards, and to itself, are not
+    assert!(
+        graph
+            .feed(
+                first,
+                "Value",
+                Source::Back {
+                    node: second,
+                    port: 0
+                }
+            )
+            .is_err()
+    );
+    assert!(
+        graph
+            .feed(
+                first,
+                "Value",
+                Source::Back {
+                    node: first,
+                    port: 0
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn a_cycle_would_need_a_unit_that_is_its_own_derivative_and_none_is() {
+    // the graph rule and the unit rule are the same rule seen twice
+    let mut rung = proofcarry::units::METRE;
+    for _ in 0..4 {
+        let next = multiply(rung, PerSecond::DIM);
+        assert!(!same(next, rung), "a step preserved the unit");
+        rung = next;
+    }
+}
