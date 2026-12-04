@@ -186,3 +186,20 @@ Two honest notes rather than a victory lap:
   while density stays modest (1.2) — otherwise the surface occludes its own
   light and the frame goes black. The halo drops to 0.004 so the edges stay
   crisp, and `volume_step_rate` goes to 0.25 or the thin shell bands.
+
+## 📉 the error bound, as a slope
+
+`web/error-bound.html` is the fifth page and the only one that is not a picture of
+zeta. It sieves the primes, sums `psi(x) = sum over prime powers of log p`, and
+plots `|psi(x) - x|` on log-log axes against three ceilings:
+
+| ceiling | margin | why |
+| --- | --- | --- |
+| `x` | 0 | the trivial bound — no margin at all |
+| `x^0.9` | 1/10 | a horn: a region, not a line |
+| `sqrt(x) (log x)^2` | 1/2 | the shape the hypothesis predicts |
+
+The lesson is one sentence: **a margin is a slope.** On log-log axes an exponent is
+a straight line, so a tighter zero-free region draws a flatter ceiling, and the
+error lives underneath it. That is exactly what `RootBound` checks in the core —
+margin in, exponent out — with no values computed anywhere.
