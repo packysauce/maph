@@ -1469,3 +1469,22 @@ them added a feature.
     The check that makes it real is the double negation, because that is where sign rules are usually wrong:
     `-6/-8` is `+3/4` in `Frac` because the denominator's sign folds in, and `(true,3,1) * (true,1,4)` is
     `(false,3,4)` here because two negatives multiply to a positive. Same answer, different machinery.
+
+100. **Matrices give monster nodes without any cleverness, because every statement about a square system is an
+     integer identity once denominators are cleared.** Three claims cover the whole of what a square system
+     does: `det(AB) = det(A)det(B)`, `A adj(A) = det(A) I`, and `Ax = b` has one solution exactly when
+     `det A /= 0` -- which is Cramer's rule, written down and **substituted back**.
+
+     That last check is the one that earns the module. A sign error in the adjugate, a transposed index or a
+     swapped cofactor all survive every argument; they die the moment the answer goes back into the equations
+     and is compared with `b`. So the module's real test is not "does Cramer's rule look right" but "does the
+     number it produced obey the system", which is the only question a linear system ever asks.
+
+     Two mechanical notes worth keeping. Array equality is **not const-stable**, so a matrix claim compares
+     entries one at a time -- the same wall as tuple equality and `Option` comparison. And the honest refusal in
+     `solve2` is `None` rather than a least-squares answer or a pseudo-inverse: a singular system may have none
+     or infinitely many, and a function that does not know which should say so.
+
+     [`crate::gram`] already had the argument's one matrix. What was missing underneath it was exactly this:
+     that a determinant is multiplicative, and that an obstruction to a system is a determinant and not a
+     coincidence.
