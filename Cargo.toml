@@ -10,6 +10,7 @@ members = [
     "examples/transposes",
     "examples/and_or_distrib",
     "examples/bertrand_bounded",
+    "examples/dirichlet_mod_four",
     "examples/generalized_riemann_hypothesis",
     "examples/number_patterns",
     "examples/odd_square_mod_eight",

@@ -27,6 +27,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dirichlet_mod_four"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
 name = "generalized_riemann_hypothesis"
 version = "0.1.0"
 dependencies = [
