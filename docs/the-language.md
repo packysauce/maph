@@ -185,6 +185,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the directed numbers are ordered" | `signed::DirectedNumbersAreOrdered` | the compiler, against the integers |
 | "a bracket must be closed to intersect" | `limit::TheEndsHaveToBeInIt` | the compiler, the open family gives nothing |
 | "the Frac order is the signed order" | `limit::TheFracOrderIsTheSignedOrder` | the compiler, four denominators both sides of zero |
+| "the beano canon and the signed canon are one rule" | `signed::TheTwoCanonsAreOneRule` | the compiler, `2-2`, `-0/7`, `-6/-8` |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

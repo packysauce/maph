@@ -1453,3 +1453,19 @@ them added a feature.
     is an adapter, and `TheFracOrderIsTheSignedOrder` converts one dialect to the other across four
     denominators on both sides of zero and insists they agree -- **a cross-check, not a delegation**, because
     delegation hides the duplicate and agreement proves it harmless.
+
+99. **Signedness was already there, by proximity to beano, and I built a second one before noticing.** packy's
+    question. [`crate::binary::Minus`] is signedness by proximity: a subtraction that refuses to underflow and
+    canonicalises `2 - 2` to `Zero` rather than `Twice<Zero>`. That is **the same decision** `signed::Directed`
+    makes explicit -- a negative magnitude is unrepresentable, and there is one zero and it is unsigned -- so
+    the two layers are one rule at two levels, and `TheTwoCanonsAreOneRule` puts the same numbers through both.
+
+    What this session actually added was not a sign. It was a **comparison** (`signed::compare`, which was
+    genuinely absent) and a **place for the sign to be a type**. The sign itself had been in the crate since
+    the beano layer, which is the third time in this session that the answer to "we need a new object" was
+    "we already have it, at a different level": the period needed a symbol, uniformity needed an absence, and
+    the sign needed the subtraction that refuses.
+
+    The check that makes it real is the double negation, because that is where sign rules are usually wrong:
+    `-6/-8` is `+3/4` in `Frac` because the denominator's sign folds in, and `(true,3,1) * (true,1,4)` is
+    `(false,3,4)` here because two negatives multiply to a positive. Same answer, different machinery.

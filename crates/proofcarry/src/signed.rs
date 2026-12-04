@@ -36,6 +36,22 @@
 //! So the rule is the one the crate applies everywhere: **a type parameter for what is known, a value for
 //! what is computed.** Nothing is decided by preference, and neither carrier replaces the other.
 //!
+//! # And the sign was here before this module was
+//!
+//! The beano layer already had signedness by proximity: [`crate::binary::Minus`] is a subtraction that
+//! refuses to underflow and canonicalises `2 - 2` to `Zero` rather than `Twice<Zero>`. That is the *same*
+//! decision this module makes explicit --
+//!
+//! ```text
+//!   a negative magnitude is unrepresentable     binary: 0 - 1 does not typecheck
+//!                                               signed: Directed<true, 0, 1> does not typecheck
+//!   there is one zero, and it is unsigned       binary: 2 - 2 is Zero
+//!                                               signed: +0/1, and -6/-8 folds to +3/4
+//! ```
+//!
+//! -- so [`TheTwoCanonsAreOneRule`] puts the same numbers through both and insists they agree. What this
+//! module added was not a sign; it was a **comparison**, and a place for the sign to be a type.
+//!
 //! # One order, two dialects
 //!
 //! [`compare`] is **the** signed order, and it lives here because comparing signed numbers is this module's
@@ -310,3 +326,74 @@ impl Clone for DirectedNumbersAreOrdered {
 }
 impl crate::claims::sealed::Sealed for DirectedNumbersAreOrdered {}
 impl crate::claims::Claim for DirectedNumbersAreOrdered {}
+
+/// The beano layer and this one make the **same** canonicalisation decision, and neither is new.
+///
+/// [`crate::binary::Minus`] is signedness by proximity: a subtraction that refuses to underflow, and that
+/// canonicalises `2 - 2` to `Zero` rather than `Twice<Zero>`. This module is the same rule with the sign
+/// made explicit:
+///
+/// ```text
+///   binary::Minus   0 - 1 does not typecheck      2 - 2 is Zero, never Twice<Zero>
+///   signed            -0 does not typecheck        +0/1 is the only zero
+///   Frac              -0/7 is 0/1                 -6/-8 is +3/4, because two minuses cancel
+/// ```
+///
+/// Two refusals of the same thing -- **a negative magnitude** -- and one canonical form of the same thing,
+/// **a single unsigned zero**. The beano layer gets it from the shape of the type, and this one from the
+/// flag plus `gcd`, and they had better agree: the claim below puts the same numbers through both.
+///
+/// The interesting case is a **double negation**, because that is where a sign rule is usually wrong:
+/// `-6/-8` is `+3/4` in `Frac` because the denominator's sign is folded in, and `(true,3,1) * (true,1,4)`
+/// is `(false,3,4)` here because two negatives multiply to a positive. Same answer, different machinery.
+///
+/// ```
+/// use proofcarry::signed::TheTwoCanonsAreOneRule;
+///
+/// let _ = TheTwoCanonsAreOneRule::witness();
+/// ```
+pub struct TheTwoCanonsAreOneRule;
+
+impl TheTwoCanonsAreOneRule {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the beano layer's canonical zero: two minus two is Zero, and zero is unsigned by construction
+        type TwoMinusTwo =
+            <crate::binary::number!(2) as crate::binary::Minus<crate::binary::number!(2)>>::Output;
+        let beano = crate::binary::count::<TwoMinusTwo>();
+        assert!(beano == 0, "the beano layer's 2 - 2 was not zero");
+        // and the result is the canonical Zero rather than a doubled zero, which `count` cannot see --
+        // the shape is checked by naming the type
+        let _: TwoMinusTwo = crate::binary::Zero;
+        // this layer's canonical zero, from a denominator that wanted to sign it
+        let (negative, magnitude, denominator) =
+            crate::limit::as_directed(crate::lemniscate::Frac::new(0, -7));
+        assert!(!negative, "a zero took a sign");
+        assert!(
+            magnitude == 0 && denominator == 1,
+            "the zero was not canonical"
+        );
+        // the double negation, both ways
+        let folded = crate::lemniscate::Frac::new(-6, -8);
+        assert!(
+            folded.numerator() == 3 && folded.denominator() == 4,
+            "the double negation did not fold"
+        );
+        let (negative, magnitude, denominator) = multiply((true, 3, 1), (true, 1, 4));
+        assert!(!negative, "two negatives did not give a positive");
+        assert!(
+            magnitude == 3 && denominator == 4,
+            "the magnitudes did not multiply"
+        );
+        Self
+    }
+}
+
+impl Copy for TheTwoCanonsAreOneRule {}
+impl Clone for TheTwoCanonsAreOneRule {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheTwoCanonsAreOneRule {}
+impl crate::claims::Claim for TheTwoCanonsAreOneRule {}

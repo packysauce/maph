@@ -59,3 +59,27 @@ fn the_three_symbols_are_the_same_call() {
         assert_eq!((ratio.numerator(), ratio.denominator()), (2, 1), "{name}");
     }
 }
+
+#[test]
+fn the_beano_layer_and_the_signed_layer_canonicalise_the_same_way() {
+    use proofcarry::binary::{Minus, Zero, count, number};
+    use proofcarry::lemniscate::Frac;
+    use proofcarry::limit::as_directed;
+    use proofcarry::signed::multiply;
+
+    // the beano layer: 2 - 2 is the canonical Zero, not a doubled zero
+    type TwoMinusTwo = <number!(2) as Minus<number!(2)>>::Output;
+    let zero: TwoMinusTwo = Zero;
+    let _ = zero;
+    assert_eq!(count::<TwoMinusTwo>(), 0);
+
+    // this layer: a zero that wanted a sign has none, and neither reading can see one
+    let (negative, magnitude, denominator) = as_directed(Frac::new(0, -7));
+    assert!(!negative && magnitude == 0 && denominator == 1);
+
+    // and the double negation folds in both, by different machinery
+    let folded = Frac::new(-6, -8);
+    assert_eq!((folded.numerator(), folded.denominator()), (3, 4));
+    let (negative, magnitude, denominator) = multiply((true, 3, 1), (true, 1, 4));
+    assert!(!negative && magnitude == 3 && denominator == 4);
+}
