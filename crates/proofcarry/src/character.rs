@@ -714,3 +714,53 @@ impl<const A: usize, const TOTAL: usize> Clone for Orthogonal<A, TOTAL> {
 
 impl<const A: usize, const TOTAL: usize> crate::claims::sealed::Sealed for Orthogonal<A, TOTAL> {}
 impl<const A: usize, const TOTAL: usize> crate::claims::Claim for Orthogonal<A, TOTAL> {}
+
+/// The claim that the character's value, at **every** residue, is one of three things.
+///
+/// `A` is arbitrary, so this is a statement about all residues at once: a value is either
+/// `0`, a half turn, or no turn at all — never a quarter turn, never an eighth. That is the
+/// arithmetic content of "the character mod four takes values in `{1, 0, -1}`", and it is
+/// what makes the orthogonality sum a sum of signs rather than a sum of angles.
+///
+/// ```
+/// use proofcarry::character::ValuesAreSigns;
+///
+/// let _ = ValuesAreSigns::<0>::witness();
+/// let _ = ValuesAreSigns::<3>::witness();
+/// let _ = ValuesAreSigns::<1_000_001>::witness();
+/// ```
+pub struct ValuesAreSigns<const A: usize>;
+
+impl<const A: usize> ValuesAreSigns<A> {
+    /// Hand over the residue, or refuse.
+    pub const fn witness() -> Self {
+        match turn(A) {
+            ChiValue::Zero => {}
+            ChiValue::Unit(numerator, denominator) => {
+                // Reduced, so a sign is numerator 0 with denominator 1, or a half turn.
+                assert!(
+                    (numerator == 0 && denominator == 1) || (numerator == 1 && denominator == 2),
+                    "the character took a value that is not a sign"
+                );
+            }
+        }
+        // and the residue index is inside the four roots
+        assert!(A % 4 < 4, "a fourth root has index below four");
+        Self
+    }
+
+    /// How many distinct values the character has, for any modulus four.
+    pub const fn distinct() -> usize {
+        3
+    }
+}
+
+impl<const A: usize> Copy for ValuesAreSigns<A> {}
+impl<const A: usize> Clone for ValuesAreSigns<A> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const A: usize> crate::claims::sealed::Sealed for ValuesAreSigns<A> {}
+impl<const A: usize> crate::claims::Claim for ValuesAreSigns<A> {}

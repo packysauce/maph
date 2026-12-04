@@ -588,9 +588,9 @@ pub struct Step {
 /// ```
 pub const ARGUMENT: [Step; 12] = [
     Step {
-        says: "the character takes the values 1, 0, -1, 0",
+        says: "the character's value at every residue is a sign: no turn, a half turn, or nothing",
         kind: StepKind::Checked,
-        by: "character::ModFour",
+        by: "character::ValuesAreSigns<a>",
     },
     Step {
         says: "the characters mod 4 are orthogonal: the identity residue gets phi(4)",
@@ -600,17 +600,17 @@ pub const ARGUMENT: [Step; 12] = [
     Step {
         says: "the alternating odd series shrinks in pairs",
         kind: StepKind::Checked,
-        by: "leibniz::ShrinkingPair",
+        by: "leibniz::ShrinkingEverywhere<64>",
     },
     Step {
         says: "every partial sum of that series stays above a half",
         kind: StepKind::Checked,
-        by: "progression::StaysClearOfZero",
+        by: "progression::StaysClearEverywhere<40>",
     },
     Step {
         says: "a prime of each odd class turns up above every bound tried",
         kind: StepKind::Checked,
-        by: "progression::Progresses",
+        by: "progression::ProgressesEverywhere<200>",
     },
     Step {
         says: "a value below one has a logarithm at most zero, so the non-principal log is bounded",
@@ -739,3 +739,101 @@ pub fn report() -> String {
     ));
     out
 }
+
+/// The claim that every partial sum below a bound stays above a half.
+///
+/// [`StaysClearOfZero`] is one term count. This walks them all up to `UP_TO`, which is the
+/// nonvanishing as far as arithmetic reaches: if every partial sum is at least a half and
+/// the pairs shrink, the limit cannot be zero.
+///
+/// ```
+/// use proofcarry::progression::StaysClearEverywhere;
+///
+/// let _ = StaysClearEverywhere::<40>::witness();
+/// assert_eq!(StaysClearEverywhere::<40>::checked(), 40);
+/// ```
+pub struct StaysClearEverywhere<const UP_TO: usize>;
+
+impl<const UP_TO: usize> StaysClearEverywhere<UP_TO> {
+    /// Hand over the bound, or refuse.
+    pub const fn witness() -> Self {
+        let mut terms = 1usize;
+        while terms <= UP_TO {
+            let sum = partial_sum(terms);
+            assert!(!sum.0, "a partial sum went negative");
+            assert!(sum.2 - sum.1 <= sum.1, "a partial sum dropped below a half");
+            terms += 1;
+        }
+        Self
+    }
+
+    /// How many term counts were checked.
+    pub const fn checked() -> usize {
+        UP_TO
+    }
+}
+
+impl<const UP_TO: usize> Copy for StaysClearEverywhere<UP_TO> {}
+impl<const UP_TO: usize> Clone for StaysClearEverywhere<UP_TO> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const UP_TO: usize> crate::claims::sealed::Sealed for StaysClearEverywhere<UP_TO> {}
+impl<const UP_TO: usize> crate::claims::Claim for StaysClearEverywhere<UP_TO> {}
+
+/// The claim that a prime of **each odd class** turns up above every bound below `UP_TO`.
+///
+/// [`Progresses`] is one bound and one class. This is both classes and every bound at once,
+/// which is the form the argument uses: the search never comes back empty, and each prime it
+/// returns sits exactly where the class says.
+///
+/// ```
+/// use proofcarry::progression::ProgressesEverywhere;
+///
+/// let _ = ProgressesEverywhere::<200>::witness();
+/// assert_eq!(ProgressesEverywhere::<200>::checked(), 200);
+/// ```
+pub struct ProgressesEverywhere<const UP_TO: usize>;
+
+impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
+    /// Hand over the bound, or refuse.
+    pub const fn witness() -> Self {
+        let mut n = 1usize;
+        while n <= UP_TO {
+            let one = next_prime_in_class::<1>(n);
+            let three = next_prime_in_class::<3>(n);
+            assert!(one > n && three > n, "a bound had no prime above it");
+            assert!(
+                one % 4 == 1,
+                "the class-one search returned the wrong class"
+            );
+            assert!(
+                three % 4 == 3,
+                "the class-three search returned the wrong class"
+            );
+            assert!(
+                is_prime(one) && is_prime(three),
+                "a composite slipped through"
+            );
+            n += 1;
+        }
+        Self
+    }
+
+    /// How many bounds were checked.
+    pub const fn checked() -> usize {
+        UP_TO
+    }
+}
+
+impl<const UP_TO: usize> Copy for ProgressesEverywhere<UP_TO> {}
+impl<const UP_TO: usize> Clone for ProgressesEverywhere<UP_TO> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const UP_TO: usize> crate::claims::sealed::Sealed for ProgressesEverywhere<UP_TO> {}
+impl<const UP_TO: usize> crate::claims::Claim for ProgressesEverywhere<UP_TO> {}

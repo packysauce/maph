@@ -147,3 +147,50 @@ impl LeibnizAtOne {
         LIMIT
     }
 }
+
+/// The claim that the pairs shrink at **every** index below a bound.
+///
+/// [`ShrinkingPair`] is one index. This is the universal statement the convergence argument
+/// actually uses, checked by walking every index up to `UP_TO` and cross-multiplying each
+/// pair against its predecessor. Exhaustive, and therefore a bounded universal rather than
+/// a claim about all `k` — which is the honest strength a finite tower can offer.
+///
+/// ```
+/// use proofcarry::leibniz::ShrinkingEverywhere;
+///
+/// let _ = ShrinkingEverywhere::<64>::witness();
+/// assert_eq!(ShrinkingEverywhere::<64>::checked(), 64);
+/// ```
+pub struct ShrinkingEverywhere<const UP_TO: usize>;
+
+impl<const UP_TO: usize> ShrinkingEverywhere<UP_TO> {
+    /// Hand over the bound, or refuse.
+    pub const fn witness() -> Self {
+        let mut k = 1usize;
+        while k <= UP_TO {
+            let (small_numerator, small_denominator) = pair(k);
+            let (large_numerator, large_denominator) = pair(k - 1);
+            assert!(
+                small_numerator * large_denominator < large_numerator * small_denominator,
+                "a pair failed to shrink below the bound"
+            );
+            k += 1;
+        }
+        Self
+    }
+
+    /// How many pairs were checked.
+    pub const fn checked() -> usize {
+        UP_TO
+    }
+}
+
+impl<const UP_TO: usize> Copy for ShrinkingEverywhere<UP_TO> {}
+impl<const UP_TO: usize> Clone for ShrinkingEverywhere<UP_TO> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const UP_TO: usize> crate::claims::sealed::Sealed for ShrinkingEverywhere<UP_TO> {}
+impl<const UP_TO: usize> crate::claims::Claim for ShrinkingEverywhere<UP_TO> {}

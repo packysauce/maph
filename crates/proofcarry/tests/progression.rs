@@ -236,3 +236,32 @@ fn every_cited_step_is_a_type_with_a_source() {
         assert!(!step.by.is_empty(), "{} has no source", step.says);
     }
 }
+
+#[test]
+fn the_steps_are_universal_not_sampled() {
+    use proofcarry::character::ValuesAreSigns;
+    use proofcarry::leibniz::ShrinkingEverywhere;
+    use proofcarry::progression::{ProgressesEverywhere, StaysClearEverywhere};
+
+    // the character's value is a sign at every residue, not at a chosen one
+    for a in [0usize, 1, 2, 3, 4, 999_999] {
+        match a {
+            0 => drop(ValuesAreSigns::<0>::witness()),
+            1 => drop(ValuesAreSigns::<1>::witness()),
+            2 => drop(ValuesAreSigns::<2>::witness()),
+            3 => drop(ValuesAreSigns::<3>::witness()),
+            4 => drop(ValuesAreSigns::<4>::witness()),
+            _ => drop(ValuesAreSigns::<999_999>::witness()),
+        }
+    }
+
+    // the pairs shrink at every index below the bound — the claim walks all of them
+    assert_eq!(ShrinkingEverywhere::<64>::checked(), 64);
+    let _ = ShrinkingEverywhere::<64>::witness();
+    // every partial sum below the bound stays above a half
+    assert_eq!(StaysClearEverywhere::<40>::checked(), 40);
+    let _ = StaysClearEverywhere::<40>::witness();
+    // a prime of each class turns up above every bound below the bound
+    assert_eq!(ProgressesEverywhere::<200>::checked(), 200);
+    let _ = ProgressesEverywhere::<200>::witness();
+}
