@@ -97,6 +97,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "one behaviour, every case in the family" | `family::Shown<CASE>` reading `CASE`'s constants | the compiler, once per family |
 | "these two brackets meet, in this overlap" | `interval::Overlap<...>` | the compiler, and disjointness refused |
 | "divide this bracket by a positive one" | `interval::Bracket::divide_by_positive` | the compiler, and a divisor touching zero refused |
+| "x^b costs bits plus popcount multiplications" | `divisors::multiplications<b>` | the compiler, through `pow_by_squaring` |
+| "d(N^3) does not pin down d(N) to two values" | `divisors::AtMostTwoIsFalse` | the compiler, on three computed factorisations |
+| "d(N^b) is a polynomial of degree = number of primes" | `divisors::DegreeIsThePrimeCount` | the compiler, by differences |
 | "the family covers every kind" | `family::Complete` | the compiler, by counting the kinds |
 | "in every field, a nonzero element is invertible" | `algebra::InversesExist<F>` — one impl, every member | the compiler, by search over each modulus |
 | "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |

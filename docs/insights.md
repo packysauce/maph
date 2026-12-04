@@ -821,3 +821,17 @@ them added a feature.
     is worth noting how often the *shape of the missing thing* is decided by a compiler rule rather than
     by the mathematics.
 
+57. **A competition memory fuses two tricks, and one of them is false as remembered.** "Big exponents by
+    bits" is exponentiation by squaring: read the exponent's bits, square for every bit after the top
+    one, multiply for every set bit, at a cost of `bits + popcount - 2` multiplications -- logarithmic,
+    with the bit length as the price tag. The divisor formula is a *different* trick with no bits in it:
+    `d(N^b) = prod (a_i b + 1)`, a polynomial in `b` whose degree is the number of primes.
+
+    And the memorable claim -- that `d(N^3)` determines `d(N)` up to two values -- is **false**. Three
+    factorisations share `d(N^3) = 256` and give `d(N)` equal to 16, 24 and 36: exponents (1,1,1,1),
+    (1,1,5) and (5,5). Brute force found it in a minute, and no amount of remembering would have.
+
+    The lesson is not "don't trust memory" -- it is that the refutation is *cheap* and the artefact is
+    better for containing it: `AtMostTwoIsFalse` computes all nine numbers from the three tuples, so the
+    counterexample cannot rot.
+
