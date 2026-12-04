@@ -93,3 +93,12 @@ session instead of rebuilding the file each time.
 - 📐 **A textured plane seen edge-on bands.** Over a 200-unit plateau the domain
   colouring becomes stripes, so the sheet is hidden for the long shot and the
   volume carries the ground.
+
+- 🔭 **Object coordinates stretch; world coordinates open a window.** A shader
+  reading `Texture Coordinate → Object` sees the box's local space, so scaling
+  the object scales the field with it — the "universe" gets bigger, which is
+  never what you want from a window. `Geometry → Position` is the world-space
+  point (`Texture Coordinate` has no `World` output in shaders), so the field
+  stays fixed and the box reveals more of it when you stretch it. Only the
+  Falloff group still reads object space, because it is meant to follow its
+  empty.

@@ -308,7 +308,9 @@ def add_volume(scene, img, fgroup):
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
 
-    tc = nt.nodes.new("ShaderNodeTexCoord")
+    # World position, not object coordinates. In a shader the world-space point
+    # comes from Geometry -> Position; Texture Coordinate has no World output.
+    tc = nt.nodes.new("ShaderNodeNewGeometry")
     mapping = nt.nodes.new("ShaderNodeMapping")
     mapping.inputs["Scale"].default_value = (1.0 / (SIGMA[1] - SIGMA[0]),
                                              1.0 / ((T_RANGE[1] - T_RANGE[0]) * T_SCALE), 1.0)
@@ -317,11 +319,13 @@ def add_volume(scene, img, fgroup):
     tex.image = img
     tex.extension = "EXTEND"
     tex.interpolation = "Linear"
-    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    # World, not Object: the field is fixed in space, so resizing the box
+    # reveals more of it instead of stretching the same amount of it.
+    nt.links.new(tc.outputs["Position"], mapping.inputs["Vector"])
     nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
 
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    nt.links.new(tc.outputs["Position"], sep.inputs[0])
 
     # |z - h(x,y)|, the distance to the surface, is what makes this a shell
     # Vertical exaggeration, the two shells, and the line of interest.
@@ -442,11 +446,13 @@ def annotate(scene):
     bar.data.materials.append(emissive("Pin_Bar", (0.4, 0.9, 1.0), 1.4))
 
     pins_cam = bpy.data.cameras.new("PinsCamera")
-    pins_cam.lens = 45
+    pins_cam.lens = 50
     cam = bpy.data.objects.new("PinsCamera", pins_cam)
     middle = (WINDOW[0] + WINDOW[1]) / 2
-    cam.location = (middle, T0 * T_SCALE - 8.2, 0.18 * Z_SCALE)
-    cam.rotation_euler = (Vector((middle, T0 * T_SCALE + 0.7, 0.13 * Z_SCALE))
+    # stand off the strip's thin side, not down its middle, so the mirrored pair
+    # is spread across the frame instead of hidden behind the zero
+    cam.location = (middle + 2.6, T0 * T_SCALE - 6.2, 0.29 * Z_SCALE)
+    cam.rotation_euler = (Vector((middle, T0 * T_SCALE, 0.15 * Z_SCALE))
                           - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     print("@@PINS@@ mirror plane, zero, and a hypothetical pair")
