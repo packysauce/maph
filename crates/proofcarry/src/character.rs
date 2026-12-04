@@ -399,36 +399,151 @@ pub const fn period_sum(chi: ModFour) -> (bool, usize, usize) {
     total
 }
 
-/// The character mod four as a fraction of a turn — or `None`, meaning no angle.
+/// A character's value, split the way the algebra actually splits it.
 ///
-/// `chi(a)` is `i^(a-1)` for odd `a`, so its angle is `(a-1)/4` turns.
+/// The ambient object is the complex numbers, and they part into two pieces that
+/// behave completely differently:
 ///
-/// An even `a` gives `0`, and **zero has no angle**. That is not a technicality: it
-/// is why a character is a map to the circle only on the coprimes, and why the Euler
-/// product treats primes dividing `q` separately.
+/// ```text
+/// C  =  {0}  +  C*        the zero,  and the group you can multiply
+/// ```
 ///
-/// `Option` is the whole fix. A sentinel tuple like `(0, 0)` is a *value*, so it can
-/// be added to another angle and quietly produce arithmetic that means nothing. The
-/// one rule that keeps this honest: **`-1` is always a value, and "off the circle" is
-/// always `None`** — never the same spelling for both.
+/// Zero is **invertible-free and absorbing**: it swallows everything it multiplies.
+/// A point on the circle is the opposite — it has an inverse, it stays on the circle,
+/// it never absorbs. So a character's value is not "a number or nothing"; it is one
+/// of exactly two kinds of thing.
+///
+/// # Why a sum and not `Option`
+///
+/// `Option` says "a point, or no answer". That loses the fact that χ's zero is the
+/// *number* zero — and [`period_sum`] needs it as a number, because summing a
+/// character over a full period means adding those zeros in. A value that cannot be
+/// added where the others are added is not a missing answer; it is a different kind
+/// of answer.
+///
+/// # Why not a sentinel tuple
+///
+/// `(0, 1)` is the point one. `(0, 0)` is not a fraction at all. Neither can say
+/// "zero" without lying about something, so the number zero gets its own case and
+/// the point one keeps its own spelling.
 ///
 /// ```
-/// use proofcarry::character::turn;
+/// use proofcarry::character::{ChiValue, turn};
 ///
-/// assert_eq!(turn(1), Some((0, 1)));   // +1, no turn at all
-/// assert_eq!(turn(3), Some((1, 2)));   // -1, a half turn
-/// assert_eq!(turn(2), None);           //  0, off the circle
+/// assert_eq!(turn(3), ChiValue::Unit(1, 2));  // -1, a half turn
+/// assert_eq!(turn(2), ChiValue::Zero);        // the number zero
+/// assert_eq!(turn(2).as_point(), None);       // and not a point
+/// assert_eq!(turn(2).as_directed(), (false, 0, 1)); // but still a value
 /// ```
-pub const fn turn(a: usize) -> Option<(usize, usize)> {
+#[derive(Debug, PartialEq, Eq)]
+pub enum ChiValue {
+    /// The number zero. A value, but not a point on the circle.
+    Zero,
+    /// A point on the circle, as a reduced fraction of a turn.
+    Unit(usize, usize),
+}
+
+impl ChiValue {
+    /// Is it the number zero?
+    pub const fn is_zero(&self) -> bool {
+        matches!(self, ChiValue::Zero)
+    }
+
+    /// The point, when there is one.
+    pub const fn as_point(&self) -> Option<(usize, usize)> {
+        match self {
+            ChiValue::Zero => None,
+            ChiValue::Unit(numerator, denominator) => Some((*numerator, *denominator)),
+        }
+    }
+
+    /// The value in the signed spelling, where zero is a number.
+    pub const fn as_directed(&self) -> (bool, usize, usize) {
+        match self {
+            ChiValue::Zero => (false, 0, 1),
+            ChiValue::Unit(numerator, denominator) => {
+                let (numerator, denominator) = (*numerator, *denominator);
+                if numerator == 0 {
+                    (false, 1, 1)
+                } else if 2 * numerator == denominator {
+                    (true, 1, 1)
+                } else {
+                    // The character mod four never gets here; a general character
+                    // would, and then the sign spelling is not enough to say it.
+                    (false, numerator, denominator)
+                }
+            }
+        }
+    }
+
+    /// Multiply two values: zero absorbs, points add their angles.
+    ///
+    /// This is the whole group law, in one `match`. There is no branch for "a point
+    /// times nothing", because that case does not exist in the type.
+    pub const fn multiply(&self, other: &Self) -> Self {
+        match (self, other) {
+            (ChiValue::Zero, _) | (_, ChiValue::Zero) => ChiValue::Zero,
+            (ChiValue::Unit(an, ad), ChiValue::Unit(bn, bd)) => {
+                let (an, ad, bn, bd) = (*an, *ad, *bn, *bd);
+                let numerator = an * bd + bn * ad;
+                let denominator = ad * bd;
+                let divisor = crate::ratio::gcd(numerator, denominator);
+                if divisor == 0 {
+                    ChiValue::Unit(0, 1)
+                } else {
+                    ChiValue::Unit(numerator / divisor, denominator / divisor)
+                }
+            }
+        }
+    }
+
+    /// Do these two values name the same number?
+    ///
+    /// Two points agree when their angles do; opposite corners of a turn are the same
+    /// point, so the comparison cross-multiplies rather than comparing tuples.
+    pub const fn same_as(&self, other: &Self) -> bool {
+        match (self, other) {
+            (ChiValue::Zero, ChiValue::Zero) => true,
+            (ChiValue::Unit(an, ad), ChiValue::Unit(bn, bd)) => {
+                let (an, ad, bn, bd) = (*an, *ad, *bn, *bd);
+                let scaled = ad * bd;
+                (an * bd) % scaled == (bn * ad) % scaled
+            }
+            _ => false,
+        }
+    }
+}
+
+impl Copy for ChiValue {}
+impl Clone for ChiValue {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+/// The character mod four at `a`: a point on the circle, or the number zero.
+///
+/// `chi(a)` is `i^(a-1)` for odd `a`, so its angle is `(a-1)/4` turns. An even `a`
+/// gives the **number** zero, which is not a point — see [`ChiValue`] for why that is
+/// a case of its own rather than a `None`.
+///
+/// ```
+/// use proofcarry::character::{turn, ChiValue};
+///
+/// assert_eq!(turn(1), ChiValue::Unit(0, 1));  // +1, no turn at all
+/// assert_eq!(turn(3), ChiValue::Unit(1, 2));  // -1, a half turn
+/// assert_eq!(turn(2), ChiValue::Zero);        //  0
+/// ```
+pub const fn turn(a: usize) -> ChiValue {
     if a % 2 == 0 {
-        None
+        ChiValue::Zero
     } else {
         let numerator = (a - 1) % 4;
         let divisor = crate::ratio::gcd(numerator, 4);
         if divisor == 0 {
-            Some((0, 1))
+            ChiValue::Unit(0, 1)
         } else {
-            Some((numerator / divisor, 4 / divisor))
+            ChiValue::Unit(numerator / divisor, 4 / divisor)
         }
     }
 }
@@ -457,41 +572,11 @@ pub struct MultiplicativeOnCircle<const A: usize, const B: usize>;
 impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
     /// Hand over the pair, or refuse.
     pub const fn witness() -> Self {
-        let (left, right, product) = (turn(A), turn(B), turn(A * B));
-
-        // Off the circle on either side means off the circle on both: zero times
-        // anything is zero. `None` cannot be added to an angle, so this branch is not
-        // a special case in the arithmetic — it is the only branch that can exist.
-        match (left, right) {
-            (Some(_), Some(_)) => {}
-            _ => {
-                assert!(
-                    product.is_none(),
-                    "one value is zero, so the product cannot be a point"
-                );
-                return Self;
-            }
-        }
-        let (Some((left_num, left_den)), Some((right_num, right_den))) = (left, right) else {
-            unreachable!()
-        };
-        let Some((product_num, product_den)) = product else {
-            panic!("a product of two points cannot be off the circle")
-        };
-
-        let numerator = left_num * right_den + right_num * left_den;
-        let denominator = left_den * right_den;
-        let divisor = crate::ratio::gcd(numerator, denominator);
-        let (sum_num, sum_den) = if divisor == 0 {
-            (0, 1)
-        } else {
-            (numerator / divisor, denominator / divisor)
-        };
-        // Compare as angles: opposite corners of a turn are the same point.
-        let scaled = sum_den * product_den;
+        let product = turn(A).multiply(&turn(B));
+        let expected = turn(A * B);
         assert!(
-            (sum_num * product_den) % scaled == (product_num * sum_den) % scaled,
-            "the angles disagree, so the character is not multiplicative here"
+            product.same_as(&expected),
+            "the values disagree, so the character is not multiplicative here"
         );
         Self
     }

@@ -181,34 +181,30 @@ fn the_character_is_a_point_on_the_circle_and_a_signed_number() {
 
 #[test]
 fn the_angles_add_where_the_values_multiply() {
-    // The two languages must agree on every pair in a small window.
+    // The two languages must agree on every pair in a small window: the ring
+    // spelling, the group law, and the fact that zero absorbs.
     for a in 0..24usize {
         for b in 0..24usize {
             let values = proofcarry::signed::multiply(ModFour::new().value(a), ModFour::new().value(b));
+            let product = turn(a).multiply(&turn(b));
 
-            match (turn(a), turn(b), turn(a * b)) {
-                // zero is not a point, so there is no angle to agree about — and the
-                // product must be off the circle as well
-                (Some(_), Some(_), Some((pn, pd))) => {
-                    let (an, ad) = turn(a).unwrap_or((0, 1));
-                    let (bn, bd) = turn(b).unwrap_or((0, 1));
-                    let num = an * bd + bn * ad;
-                    let den = ad * bd;
-                    let scaled = den * pd;
-                    assert_eq!(
-                        (num * pd) % scaled,
-                        (pn * den) % scaled,
-                        "angles disagreed at {a}, {b}"
-                    );
-                    // a nonzero angle is a half turn exactly when the value is -1
-                    let half_turn = num * 2 == den;
-                    assert_eq!(half_turn, values.0, "sign mismatch at {a}, {b}");
-                    assert_ne!(values.1, 0, "a point should not have value zero at {a}, {b}");
-                }
-                (_, _, None) => {
-                    assert_eq!(values, (false, 0, 1), "value should be zero at {a}, {b}");
-                }
-                _ => panic!("two points multiplied onto no point at {a}, {b}"),
+            assert!(
+                product.same_as(&turn(a * b)),
+                "group law disagreed at {a}, {b}"
+            );
+            assert_eq!(
+                product.as_directed(),
+                values,
+                "signed spelling disagreed at {a}, {b}"
+            );
+
+            // zero absorbs, in both languages
+            if turn(a).is_zero() || turn(b).is_zero() {
+                assert!(product.is_zero(), "zero failed to absorb at {a}, {b}");
+                assert_eq!(values, (false, 0, 1), "value should be zero at {a}, {b}");
+            } else {
+                assert!(!product.is_zero(), "a point multiplied into zero at {a}, {b}");
+                assert!(product.as_point().is_some(), "a point left the circle at {a}, {b}");
             }
         }
     }
