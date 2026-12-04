@@ -155,6 +155,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "an impl is an edge and an observation is a path" | `toolbox::TheChainClosesToEveryPair` | the compiler's own edge answers, closed by search |
 | "a toolbox is quadratic in its declarations" | `toolbox::AToolboxIsQuadraticInItsDeclarations<nodes>` | the compiler, `n-1` declared against `n(n-1)/2` observed |
 | "presence is free and absence costs a test" | `toolbox::PresenceIsFreeAndAbsenceCostsATest` | the compiler says yes; only a `compile_fail` says no |
+| "a JSON Schema is already a node graph" | `nodegraph::Source::Back` | the compiler, `$ref` as the link, `$defs` as the node table |
+| "the picture keeps a spanning tree and drops the loops" | `nodegraph::ThePictureIsTheSpanningTree<nodes, edges>` | the compiler, drawn + omitted = edges |
+| "a numbering exists exactly when there is no cycle" | `nodegraph::TheNumberingExistsExactlyWhenThereIsNoCycle` | the compiler, closure against peel on 729 tables |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |

@@ -1,0 +1,445 @@
+//! Rendering as a node graph: each object knows its own sockets, and the picture is the span.
+//!
+//! # Two protocols, not one
+//!
+//! A data *shape* and a node *port* are different things, and the difference is exactly **identity**:
+//!
+//! ```text
+//!   serde      a shape protocol    my fields, in order        the sheet, the Lean
+//!   ToNode     a port protocol     my sockets, and their links  the picture
+//! ```
+//!
+//! A serde `Serializer` has words for structure -- struct, map, sequence, integer -- and no word for
+//! *"that output socket"*. A link needs that word, because one output feeds many inputs **by
+//! reference**, and serde's data model has no references on purpose. So the dispatch is
+//! [`ToNode`], one impl per type, exactly as each object should be responsible for its own conversion;
+//! and serde is left to do what it is good at, which is carrying the finished graph to another
+//! program. The derive on [`Graph`] is that line.
+//!
+//! # A schema is already a node graph
+//!
+//! The reason this module does not reach for a `Serializer` and does reach for a schema is that a
+//! JSON Schema **is** one:
+//!
+//! ```text
+//!   $defs                       the node table             nodes
+//!   $ref                        a link by **identity**     edges
+//!   properties                  the input sockets, named   ports in
+//!   propertyOrder               socket order               port order
+//!   type and format             the wire type              Blender's socket colour
+//!   additionalProperties=false  exactly these inputs       the arity check
+//!   x-node, x-colour, extend()  the node kind and its UI   the extension
+//! ```
+//!
+//! `$ref` is the whole reason. A schema names a definition **once** and points at it from everywhere,
+//! which is exactly the identity a `Serializer` cannot express -- so every type can carry its own node
+//! in its own schema, with `#[schemars(extend("x-node" = "..."))]` on the derive doing the bookkeeping.
+//! That crate is the intended producer of the tables this module consumes, and it is kept out of the
+//! default build because a derive macro is an audit cost this crate does not pay for a picture.
+//!
+//! # A recursive `$ref` is a loop, and that is the good part
+//!
+//! JSON Schema allows a definition to reach itself, so **the schema keeps** the `E - V + 1` obligations
+//! the picture drops. And then the renderer's backward-link rule stops looking arbitrary: it is exactly
+//! **acyclicity**. A numbering in evaluation order exists if and only if there is no cycle, so a
+//! recursive schema is the case where *no* numbering makes the picture writable at all.
+//!
+//! [`TheNumberingExistsExactlyWhenThereIsNoCycle`] checks that equivalence with two independent
+//! algorithms over the same table -- a reachability closure and a peeling sort -- rather than with one
+//! algorithm and a claim.
+//!
+//! # The picture is the spanning tree, and it has to be
+//!
+//! Nodes are numbered in evaluation order, and a link may only point **back** to a smaller number.
+//! That makes a cycle *unwritable* rather than *refused* -- there is no value of `Source` that spells
+//! one. So the renderer can hold `V` nodes and at most `V - 1` links: a **spanning forest**.
+//!
+//! And that is the honest limit of the picture. [`crate::graph`] says a proof with `E` edges over `V`
+//! nodes owes `E - V + 1` loop checks, and **the renderer drops every one of them**:
+//!
+//! ```text
+//!   drawn links   V - 1
+//!   omitted       E - (V - 1)  =  loops
+//! ```
+//!
+//! So a node graph is a faithful picture of *what feeds what*, and a silent picture of *what must
+//! agree*. The tools that draw loops -- [`crate::ledger`] and [`crate::derive`] -- are the ones to
+//! reach for when the loops are the point.
+//!
+//! ```
+//! use proofcarry::nodegraph::{Graph, ToNode, PLANE_CHAIN};
+//!
+//! // the chain is a spanning tree, so it draws
+//! assert!(proofcarry::nodegraph::points_backwards(&PLANE_CHAIN));
+//! // a triangle is not, so it cannot be spelled at all
+//! assert!(!proofcarry::nodegraph::points_backwards(&proofcarry::nodegraph::PLANE_TRIANGLE));
+//! ```
+
+use serde::{Deserialize, Serialize};
+
+use crate::graph::loops;
+
+/// Where an input's value comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// The output socket of another node, which must be **earlier** in evaluation order.
+    Back {
+        /// Which node.
+        node: u32,
+        /// Which of its outputs.
+        port: u8,
+    },
+    /// A constant, carried with the picture because it has no node to come from.
+    Fixed(i64),
+}
+
+/// One input socket: a name, and where its value comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Input {
+    /// The socket's name, as the target program expects it.
+    pub name: String,
+    /// Its source.
+    pub source: Source,
+}
+
+/// One node: a kind, and its input sockets in order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Node {
+    /// The kind, which the target program interprets.
+    pub kind: String,
+    /// Its inputs.
+    pub inputs: Vec<Input>,
+}
+
+/// A graph that can only point backwards, which is what makes it acyclic by construction.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Graph {
+    nodes: Vec<Node>,
+}
+
+/// A link that would point forwards, so it cannot be written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotABackwardLink;
+
+impl Graph {
+    /// Add a node and get its index back. Indices are evaluation order.
+    pub fn push(&mut self, kind: &str) -> u32 {
+        let index = self.nodes.len() as u32;
+        self.nodes.push(Node {
+            kind: kind.to_string(),
+            inputs: Vec::new(),
+        });
+        index
+    }
+
+    /// Feed an input socket, refusing a link that points forwards.
+    pub fn feed(&mut self, to: u32, name: &str, from: Source) -> Result<(), NotABackwardLink> {
+        if let Source::Back { node, .. } = from {
+            if node >= to {
+                return Err(NotABackwardLink);
+            }
+        }
+        let index = to as usize;
+        self.nodes[index].inputs.push(Input {
+            name: name.to_string(),
+            source: from,
+        });
+        Ok(())
+    }
+
+    /// The nodes, in evaluation order.
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
+    }
+
+    /// How many links the picture actually contains.
+    pub fn links(&self) -> usize {
+        self.nodes.iter().map(|node| node.inputs.len()).sum()
+    }
+}
+
+/// Each object's own conversion into a node: the dispatch, in place of a central match.
+///
+/// ```
+/// use proofcarry::nodegraph::{Graph, Source, ToNode};
+///
+/// struct Constant(i64);
+///
+/// impl ToNode for Constant {
+///     fn to_node(&self, _graph: &mut Graph) -> Source {
+///         Source::Fixed(self.0)
+///     }
+/// }
+///
+/// let mut graph = Graph::default();
+/// assert_eq!(Constant(3).to_node(&mut graph), Source::Fixed(3));
+/// assert!(graph.nodes().is_empty());   // a constant needs no node, which is the point
+/// ```
+pub trait ToNode {
+    /// Put whatever nodes this needs into the graph, and say where its value comes from.
+    fn to_node(&self, graph: &mut Graph) -> Source;
+}
+
+/// Do all these links point backwards?
+///
+/// The rule is one comparison per link: a link is writable when its target's index is strictly larger
+/// than its source's.
+///
+/// ```
+/// use proofcarry::nodegraph::points_backwards;
+///
+/// assert!(points_backwards(&[(0, 1), (1, 2)]));
+/// assert!(!points_backwards(&[(0, 1), (1, 0)]));
+/// ```
+pub const fn points_backwards(links: &[(u32, u32)]) -> bool {
+    let mut index = 0usize;
+    while index < links.len() {
+        let (from, to) = links[index];
+        if to <= from {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// The chain the toolbox built: four nodes, three links, no loops.
+pub const PLANE_CHAIN: [(u32, u32); 3] = [(0, 1), (1, 2), (2, 3)];
+
+/// The same three relations as a triangle: the third link would have to point backwards.
+pub const PLANE_TRIANGLE: [(u32, u32); 3] = [(0, 1), (1, 2), (2, 0)];
+
+/// A node graph can hold `V - 1` links, so it drops every loop the proof owes.
+///
+/// [`crate::graph`] counts the obligations as `E - V + 1`; this counts what the picture keeps and what
+/// it leaves behind, and the two numbers add up to `E`. Nothing is lost by accident.
+///
+/// ```
+/// use proofcarry::nodegraph::ThePictureIsTheSpanningTree;
+///
+/// let _ = ThePictureIsTheSpanningTree::<6, 9>::witness();
+/// // six nodes, nine edges: five links drawn, four obligations dropped
+/// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::drawn(), 5);
+/// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::omitted(), 4);
+/// ```
+pub struct ThePictureIsTheSpanningTree<const NODES: usize, const EDGES: usize>;
+
+impl<const NODES: usize, const EDGES: usize> ThePictureIsTheSpanningTree<NODES, EDGES> {
+    /// The links a picture of this shape can hold.
+    pub const fn drawn() -> usize {
+        assert!(NODES >= 1, "a picture has at least one node");
+        NODES - 1
+    }
+
+    /// The obligations the picture cannot hold.
+    pub const fn omitted() -> usize {
+        loops(NODES, EDGES)
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(NODES >= 1, "a picture has at least one node");
+        assert!(
+            EDGES + 1 >= NODES,
+            "a connected proof needs at least one fewer edge than nodes"
+        );
+        // the picture keeps a spanning tree and drops exactly the rest
+        assert!(
+            Self::drawn() + Self::omitted() == EDGES,
+            "the drawn and the omitted links did not add up to the proof"
+        );
+        // a proof that is already a tree loses nothing, which is the case worth naming
+        if EDGES + 1 == NODES {
+            assert!(Self::omitted() == 0, "a tree lost a loop it did not have");
+        }
+        // and a picture is acyclic: the chain draws and the triangle does not
+        assert!(
+            points_backwards(&PLANE_CHAIN),
+            "the chain could not be drawn"
+        );
+        assert!(
+            !points_backwards(&PLANE_TRIANGLE),
+            "the triangle was drawable, so the picture would have a cycle"
+        );
+        Self
+    }
+}
+
+/// Do the `$ref`s reach back to where they started?
+///
+/// The transitive closure of the reference table, then a look at the diagonal.
+///
+/// ```
+/// use proofcarry::nodegraph::is_recursive;
+///
+/// assert!(!is_recursive(&[(0, 1), (1, 2), (2, 3)], 4));
+/// assert!(is_recursive(&[(0, 1), (1, 2), (2, 0)], 3));
+/// ```
+pub const fn is_recursive(refs: &[(usize, usize)], count: usize) -> bool {
+    assert!(count >= 1, "a schema has at least one definition");
+    let mut reach = [[false; 16]; 16];
+    let mut index = 0usize;
+    while index < refs.len() {
+        let (from, to) = refs[index];
+        assert!(
+            from < count && to < count,
+            "a $ref pointed outside the table"
+        );
+        reach[from][to] = true;
+        index += 1;
+    }
+    let mut through = 0usize;
+    while through < count {
+        let mut from = 0usize;
+        while from < count {
+            let mut to = 0usize;
+            while to < count {
+                if reach[from][through] && reach[through][to] {
+                    reach[from][to] = true;
+                }
+                to += 1;
+            }
+            from += 1;
+        }
+        through += 1;
+    }
+    let mut node = 0usize;
+    while node < count {
+        if reach[node][node] {
+            return true;
+        }
+        node += 1;
+    }
+    false
+}
+
+/// Can the definitions be numbered so that every `$ref` points backwards?
+///
+/// Peeling sort: repeatedly take a definition with no incoming reference, number it, and remove it. If
+/// everything peels, the numbering exists; if something is left, the leftovers are a cycle or feed one.
+///
+/// ```
+/// use proofcarry::nodegraph::has_a_numbering;
+///
+/// assert!(has_a_numbering(&[(0, 1), (1, 2)], 3));
+/// assert!(!has_a_numbering(&[(0, 1), (1, 0)], 2));
+/// ```
+pub const fn has_a_numbering(refs: &[(usize, usize)], count: usize) -> bool {
+    assert!(count >= 1, "a schema has at least one definition");
+    let mut peeled = [false; 16];
+    let mut peeled_count = 0usize;
+    while peeled_count < count {
+        // find a node with no incoming edge from a node that has not been peeled
+        let mut candidate = count;
+        let mut node = 0usize;
+        while node < count {
+            if !peeled[node] {
+                let mut incoming = false;
+                let mut index = 0usize;
+                while index < refs.len() {
+                    let (from, to) = refs[index];
+                    if to == node && !peeled[from] {
+                        incoming = true;
+                    }
+                    index += 1;
+                }
+                if !incoming {
+                    candidate = node;
+                    break;
+                }
+            }
+            node += 1;
+        }
+        if candidate == count {
+            return false;
+        }
+        peeled[candidate] = true;
+        peeled_count += 1;
+    }
+    true
+}
+
+/// A numbering exists exactly when there is no cycle: the renderer's rule is acyclicity.
+///
+/// Two independent algorithms over the same reference table -- a closure that looks for a definition
+/// reaching itself, and a peel that looks for one that can be numbered first -- must give the same
+/// answer on every shape. If they ever disagreed, one of them would be wrong and the picture would be
+/// drawing something the schema does not say.
+///
+/// ```
+/// use proofcarry::nodegraph::TheNumberingExistsExactlyWhenThereIsNoCycle;
+///
+/// let _ = TheNumberingExistsExactlyWhenThereIsNoCycle::witness();
+/// ```
+pub struct TheNumberingExistsExactlyWhenThereIsNoCycle;
+
+impl TheNumberingExistsExactlyWhenThereIsNoCycle {
+    /// The chain: three `$ref`s, no cycle, so a picture.
+    pub const CHAIN: [(usize, usize); 3] = [(0, 1), (1, 2), (2, 3)];
+    /// The triangle: the third `$ref` closes it, so no picture.
+    pub const TRIANGLE: [(usize, usize); 3] = [(0, 1), (1, 2), (2, 0)];
+    /// A definition that refers to itself: the smallest possible cycle.
+    pub const SELF: [(usize, usize); 1] = [(0, 0)];
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the three shapes
+        assert!(!is_recursive(&Self::CHAIN, 4) && has_a_numbering(&Self::CHAIN, 4));
+        assert!(is_recursive(&Self::TRIANGLE, 3) && !has_a_numbering(&Self::TRIANGLE, 3));
+        assert!(is_recursive(&Self::SELF, 1) && !has_a_numbering(&Self::SELF, 1));
+        // and the equivalence, on every reference table of three refs over three definitions
+        let mut code = 0usize;
+        let mut shapes = 0usize;
+        while code < 729 {
+            let mut digits = [0usize; 6];
+            let mut rest = code;
+            let mut digit = 0usize;
+            while digit < 6 {
+                digits[digit] = rest % 3;
+                rest /= 3;
+                digit += 1;
+            }
+            let table = [
+                (digits[0], digits[1]),
+                (digits[2], digits[3]),
+                (digits[4], digits[5]),
+            ];
+            assert!(
+                is_recursive(&table, 3) == !has_a_numbering(&table, 3),
+                "the closure and the peel disagreed about a shape"
+            );
+            shapes += 1;
+            code += 1;
+        }
+        assert!(
+            shapes == 729,
+            "the sweep did not cover the shapes it meant to"
+        );
+        Self
+    }
+}
+
+impl Copy for TheNumberingExistsExactlyWhenThereIsNoCycle {}
+impl Clone for TheNumberingExistsExactlyWhenThereIsNoCycle {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheNumberingExistsExactlyWhenThereIsNoCycle {}
+impl crate::claims::Claim for TheNumberingExistsExactlyWhenThereIsNoCycle {}
+
+impl<const NODES: usize, const EDGES: usize> Copy for ThePictureIsTheSpanningTree<NODES, EDGES> {}
+impl<const NODES: usize, const EDGES: usize> Clone for ThePictureIsTheSpanningTree<NODES, EDGES> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<const NODES: usize, const EDGES: usize> crate::claims::sealed::Sealed
+    for ThePictureIsTheSpanningTree<NODES, EDGES>
+{
+}
+impl<const NODES: usize, const EDGES: usize> crate::claims::Claim
+    for ThePictureIsTheSpanningTree<NODES, EDGES>
+{
+}

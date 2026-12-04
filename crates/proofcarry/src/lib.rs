@@ -106,6 +106,8 @@ pub mod lean;
 #[cfg(feature = "std")]
 pub mod ledger;
 #[cfg(feature = "std")]
+pub mod nodegraph;
+#[cfg(feature = "std")]
 pub mod proof;
 #[cfg(feature = "std")]
 pub mod render;

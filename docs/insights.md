@@ -1143,3 +1143,21 @@ them added a feature.
     nothing makes the compiler enumerate the edges it did *not* make, so a toolbox proves everything it
     claims and cannot prove its own completeness. And **Rust refuses multigraphs**: the same trait on the
     same pair twice is E0119, so the pile cannot hold a duplicate observation, which is a gift.
+
+82. **A JSON Schema already is a node graph, and `$ref` is the identity a `Serializer` cannot express.**
+    packy's "use serde for the rendering side, each object its own node" -- and the correction is
+    `schemars`, not `Serializer`. A `Serializer` has words for structure and no word for *that output
+    socket*, so a link (one output feeding many inputs, **by reference**) is unwritable in serde's data
+    model on purpose. A JSON Schema has `$defs` for the node table, `$ref` for a link by identity,
+    `properties` for the named input sockets, `type`/`format` for the wire type, and
+    `additionalProperties: false` for the arity -- so the whole mapping falls out, and
+    `#[schemars(extend("x-node" = ...))]` is the "each object knows its own node" dispatch. The crate
+    keeps the derive out of the default build because a proc macro is an audit cost it will not pay for
+    a picture; the *tables* it would generate are what `nodegraph` consumes.
+
+    And the consequence is the opposite of "the picture loses the loops": a **recursive `$ref` is a
+    loop**, so the schema keeps every obligation. What loses them is the *numbering* -- a picture may only
+    link backwards, and a numbering exists **iff** there is no cycle. So the renderer's rule is not
+    arbitrary, it is acyclicity, and `TheNumberingExistsExactlyWhenThereIsNoCycle` checks that with two
+    independent algorithms (a reachability closure and a peeling sort) over all 729 three-reference
+    tables on three definitions. One algorithm and a claim would have been the lazy version.
