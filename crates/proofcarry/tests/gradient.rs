@@ -1,14 +1,17 @@
 //! A slope bound is a stronger kind of statement than a position bound.
 
-use proofcarry::gradient::{MeanSquareBoundsTheValue, SpeedLimitsTheValue, ValueLimitsTheSpeed};
+use proofcarry::gradient::{
+    EqualityOnlyWhenAligned, MeanSquareBoundsTheValue, SpeedLimitsTheValue, ValueLimitsTheSpeed,
+};
 
 const FAST: SpeedLimitsTheValue<40, 3> = SpeedLimitsTheValue::<40, 3>::witness();
 const HELD: ValueLimitsTheSpeed<1> = ValueLimitsTheSpeed::<1>::witness();
 const SHARP: MeanSquareBoundsTheValue<4> = MeanSquareBoundsTheValue::<4>::witness();
+const TIGHT: EqualityOnlyWhenAligned<4> = EqualityOnlyWhenAligned::<4>::witness();
 
 #[test]
 fn a_speed_bound_integrates_into_a_value_bound() {
-    let _ = (FAST, HELD, SHARP);
+    let _ = (FAST, HELD, SHARP, TIGHT);
     assert_eq!(SpeedLimitsTheValue::<40, 3>::bound(), 120);
     assert_eq!(SpeedLimitsTheValue::<1, 1>::bound(), 1);
     assert_eq!(SpeedLimitsTheValue::<0, 5>::bound(), 0);
@@ -52,5 +55,28 @@ fn the_mean_square_form_is_the_sharp_one() {
             _ => continue,
         };
         assert!(left >= 0);
+    }
+}
+
+#[test]
+fn the_square_root_is_cancellation_not_analysis() {
+    assert!(EqualityOnlyWhenAligned::<4>::says().contains("same way"));
+    // all steps the same: the mean square bound is exactly attained
+    assert!(EqualityOnlyWhenAligned::<1>::aligned_tight());
+    assert!(EqualityOnlyWhenAligned::<16>::aligned_tight());
+    assert!(EqualityOnlyWhenAligned::<128>::aligned_tight());
+    // one step turned around: strictly better than the worst case
+    for steps in [2usize, 3, 4, 16, 128] {
+        let worst = match steps {
+            2 => EqualityOnlyWhenAligned::<2>::mixed_is_tight(),
+            3 => EqualityOnlyWhenAligned::<3>::mixed_is_tight(),
+            4 => EqualityOnlyWhenAligned::<4>::mixed_is_tight(),
+            16 => EqualityOnlyWhenAligned::<16>::mixed_is_tight(),
+            _ => EqualityOnlyWhenAligned::<128>::mixed_is_tight(),
+        };
+        assert!(
+            !worst,
+            "a mixed walk of {steps} steps matched the aligned one"
+        );
     }
 }

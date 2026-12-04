@@ -122,3 +122,31 @@ hypothesis sits.
 [`gradient::MeanSquareBoundsTheValue`](../crates/proofcarry/src/gradient.rs) hold the three
 inequalities, exactly, in integers.
 
+## 🧾 what the gradient route actually bought
+
+Three things, and one thing it did not.
+
+**Bought: the error term is an integral, not an independent object.** `N'(T) = theta'(T)/pi + S'(T)`
+says the count is the integral of a *local* density. So "bound the error term" and "bound
+`Re(zeta'/zeta)` on the line" are the same problem, not two. Local control at every height implies
+global control; nothing has to be known about the wobble as a whole.
+
+**Bought: the shape of the answer.** The average density `theta'(t)/pi` is explicit, so the error
+term is the **discrepancy** between a local count and its smooth mean. Discrepancies of a sum cancel
+in proportion to the square root of the number of terms, not to their total -- and Cauchy-Schwarz is
+exactly tight only when every step points the same way
+([`gradient::EqualityOnlyWhenAligned`](../crates/proofcarry/src/gradient.rs)). That is why the
+typical size is `sqrt(log log T)` and the worst case is `log T` / `log log T`: the square root is
+cancellation, not an analytic accident. Selberg's mean square confirmed the prediction; the
+gradient picture explains it.
+
+**Bought: consequences a total cannot have.** A lower bound on `|zeta'|` along the line gives
+**separation** -- two zeros at distance `delta` force the slope between them to be at least
+`something / delta` -- and hence simplicity of zeros. A bound on `S(T)` gives no such thing: it says
+how many, never how close.
+
+**Not bought: a number.** The arithmetic in [`gradient`](../crates/proofcarry/src/gradient.rs) is
+about generic walks. It holds the *shape* of the implication and its constant, and it contains no
+estimate of `Re(zeta'/zeta)` at any height. Anyone reading `SpeedLimitsTheValue<40, 3>` as a bound on
+the wobble has read it backwards: the bound is the hypothesis, the value is the conclusion.
+

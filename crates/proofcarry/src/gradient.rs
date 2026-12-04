@@ -238,6 +238,86 @@ impl<const STEPS: usize> MeanSquareBoundsTheValue<STEPS> {
     }
 }
 
+/// The claim that Cauchy-Schwarz is **equality only when every step is the same** -- which is the
+/// whole content of "the average behaviour is a square root and the worst case is linear".
+///
+/// ```text
+///   steps all equal          displacement = n * step        so  displacement^2 = n * (mean square)
+///   steps not all equal      displacement^2  <   n * (mean square)
+/// ```
+///
+/// Read against the wobble: a bound of `n` for the worst case is real, and it is attained only by a
+/// walk that never turns -- every zero crowding the same way. Anything that mixes directions is
+/// strictly better than the worst case, which is why the typical size is `sqrt(log log T)` and the
+/// worst case is the thing nobody has proved. The square root is not an analytic accident; it is
+/// the shape of a sum with cancellation.
+///
+/// ```
+/// use proofcarry::gradient::EqualityOnlyWhenAligned;
+///
+/// // four steps of two each: displacement 8, mean square bound 4 * 16 = 64, and 8^2 = 64 exactly
+/// let _ = EqualityOnlyWhenAligned::<4>::witness();
+/// assert!(EqualityOnlyWhenAligned::<4>::aligned_tight());
+/// // one step turned around, and the bound becomes strict
+/// assert!(!EqualityOnlyWhenAligned::<4>::mixed_is_tight());
+/// ```
+pub struct EqualityOnlyWhenAligned<const STEPS: usize>;
+
+impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
+    /// The aligned walk: every step is two.
+    const STEP: isize = 2;
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(STEPS >= 1, "a walk needs a step");
+        assert!(Self::aligned_tight(), "equal steps were not tight");
+        if STEPS >= 2 {
+            assert!(
+                !Self::mixed_is_tight(),
+                "a mixed walk was as tight as an aligned one"
+            );
+        }
+        Self
+    }
+
+    /// Is the bound exactly attained when every step is the same?
+    pub const fn aligned_tight() -> bool {
+        let displacement = Self::STEP * STEPS as isize;
+        let squares = Self::STEP * Self::STEP * STEPS as isize;
+        displacement * displacement == STEPS as isize * squares
+    }
+
+    /// And is it strict as soon as one step goes the other way?
+    pub const fn mixed_is_tight() -> bool {
+        let mut displacement = 0isize;
+        let mut squares = 0isize;
+        let mut index = 0usize;
+        while index < STEPS {
+            // the last step turns around
+            let step = if index + 1 == STEPS {
+                -Self::STEP
+            } else {
+                Self::STEP
+            };
+            displacement += step;
+            squares += step * step;
+            index += 1;
+        }
+        displacement * displacement == STEPS as isize * squares
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "the mean square bound is tight only when every step goes the same way"
+    }
+}
+
+impl<const STEPS: usize> Copy for EqualityOnlyWhenAligned<STEPS> {}
+impl<const STEPS: usize> Clone for EqualityOnlyWhenAligned<STEPS> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl<const SPAN: usize, const SPEED: usize> Copy for SpeedLimitsTheValue<SPAN, SPEED> {}
 impl<const SPAN: usize, const SPEED: usize> Clone for SpeedLimitsTheValue<SPAN, SPEED> {
     fn clone(&self) -> Self {
@@ -257,6 +337,8 @@ impl<const STEPS: usize> Clone for MeanSquareBoundsTheValue<STEPS> {
     }
 }
 
+impl<const STEPS: usize> crate::claims::sealed::Sealed for EqualityOnlyWhenAligned<STEPS> {}
+impl<const STEPS: usize> crate::claims::Claim for EqualityOnlyWhenAligned<STEPS> {}
 impl<const SPAN: usize, const SPEED: usize> crate::claims::sealed::Sealed
     for SpeedLimitsTheValue<SPAN, SPEED>
 {
