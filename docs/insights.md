@@ -1430,3 +1430,26 @@ them added a feature.
 
     The mathematics was never what was left: a nested family has a common point and the limit is unique, both
     checked. What remains is one number type and one comparison, which is a refactor.
+
+98. **Two signed rationals is not a duplication to resolve -- it is the rule applied correctly.** I called it
+    "two signed rationals, and `limit` picked one", as though the fix were to merge them. It is not. The crate's
+    split is **a type parameter for what is known, a value for what is computed**:
+
+    ```text
+      Directed<NEGATIVE, N, D>   the sign is a TYPE    a statement: "this is negative"
+      lemniscate::Frac           the sign is a VALUE   a number: add two, the sign falls out
+    ```
+
+    `Directed<true, 1, 2>` is not a number that happens to be negative, it *is* the assertion, and applying a
+    type parameter is free. `Frac` is for arithmetic, where no sign is known in advance -- and a **computed**
+    sign cannot be a type parameter, which is E0747 and the reason a nest of eight brackets cannot be built
+    out of `Directed` at all. So `limit` is right.
+
+    The replacement for `Directed`'s promise is not a merge but a *layer*: `interval::Bracket` is
+    **`usize`-only**, so a limit's bracket cannot be the crate's bracket, and the missing object is a signed
+    bracket -- `Bracket` plus a direction. That is the real gap, and it is one object wide.
+
+    And the comparison is now settled the way a duplicate should be: `signed::compare` is *the* order, `limit::le`
+    is an adapter, and `TheFracOrderIsTheSignedOrder` converts one dialect to the other across four
+    denominators on both sides of zero and insists they agree -- **a cross-check, not a delegation**, because
+    delegation hides the duplicate and agreement proves it harmless.
