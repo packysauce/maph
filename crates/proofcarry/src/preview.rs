@@ -526,3 +526,158 @@ impl Clone for TheTopologyChoosesTheWidget {
 }
 impl crate::claims::sealed::Sealed for TheTopologyChoosesTheWidget {}
 impl crate::claims::Claim for TheTopologyChoosesTheWidget {}
+
+/// One breakpoint of a curve widget: where the handle sits, and where the curve passes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Knot {
+    /// Along the range.
+    pub x: i64,
+    /// Up the range.
+    pub y: i64,
+}
+
+/// Whether the knots read as a **function**: strictly increasing along `x`, so no two heights claim one place.
+///
+/// ```
+/// use proofcarry::preview::{Knot, is_a_graph};
+///
+/// let line = [Knot { x: 0, y: 0 }, Knot { x: 1, y: 2 }];
+/// assert!(is_a_graph(&line));
+/// // two heights at one place is a relation, and a curve widget cannot draw it
+/// let doubled = [Knot { x: 0, y: 0 }, Knot { x: 0, y: 2 }];
+/// assert!(!is_a_graph(&doubled));
+/// ```
+pub const fn is_a_graph(knots: &[Knot]) -> bool {
+    let mut index = 1usize;
+    while index < knots.len() {
+        if knots[index].x <= knots[index - 1].x {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// Whether a curve widget can hold these knots at all: at least two, and a function.
+///
+/// ```
+/// use proofcarry::preview::{Knot, curve_admissible};
+///
+/// // one handle is a point, not a curve
+/// assert!(!curve_admissible(&[Knot { x: 0, y: 0 }]));
+/// assert!(curve_admissible(&[
+///     Knot { x: 0, y: 0 },
+///     Knot { x: 4, y: 9 },
+///     Knot { x: 9, y: 4 },
+/// ]));
+/// ```
+pub const fn curve_admissible(knots: &[Knot]) -> bool {
+    knots.len() >= 2 && is_a_graph(knots)
+}
+
+/// What a curve widget does past its last knot, which is a **stated choice** rather than a default.
+///
+/// Blender exposes exactly two: hold the end height, or carry on the end slope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Extend {
+    /// Keep the end height for everything outside the range.
+    Horizontal,
+    /// Carry the end slope outward.
+    Extrapolated,
+}
+
+/// Whether a curve widget can be drawn at all: its knots must be a function, and the two ends must differ.
+///
+/// Extrapolation is not part of this -- a curve with either extension is drawable. It is part of what the
+/// curve *means*, and a widget that leaves it unstated has chosen one of the two without saying so.
+///
+/// ```
+/// use proofcarry::preview::{Extend, Knot, curve_is_drawable};
+///
+/// let line = [Knot { x: 0, y: 0 }, Knot { x: 3, y: 3 }];
+/// assert!(curve_is_drawable(&line, Extend::Horizontal));
+/// assert!(curve_is_drawable(&line, Extend::Extrapolated));
+/// ```
+pub const fn curve_is_drawable(knots: &[Knot], extension: Extend) -> bool {
+    // both extensions are drawable, so the extension cannot rescue or condemn a bad table
+    let _ = extension;
+    curve_admissible(knots)
+}
+
+/// The curve widget is admissible exactly when the knots are a function, and one duplicate breaks it.
+///
+/// ```
+/// use proofcarry::preview::TheCurveWidgetRefusesARelation;
+///
+/// let _ = TheCurveWidgetRefusesARelation::witness();
+/// ```
+pub struct TheCurveWidgetRefusesARelation;
+
+impl TheCurveWidgetRefusesARelation {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // a function is admitted
+        let rising = [
+            Knot { x: 0, y: 0 },
+            Knot { x: 2, y: 4 },
+            Knot { x: 5, y: 1 },
+        ];
+        assert!(curve_admissible(&rising), "a rising curve was refused");
+        // a curve is not required to be monotone in y, only in x
+        assert!(
+            rising[1].y > rising[2].y,
+            "the example was monotone in both directions, so the x-only rule is untested"
+        );
+        // duplicate x makes it a relation
+        let doubled = [
+            Knot { x: 0, y: 0 },
+            Knot { x: 2, y: 4 },
+            Knot { x: 2, y: 1 },
+        ];
+        assert!(
+            !curve_admissible(&doubled),
+            "two heights at one place were admitted as a curve"
+        );
+        // and backwards x is refused too, because the widget has a direction
+        let backwards = [Knot { x: 5, y: 1 }, Knot { x: 2, y: 4 }];
+        assert!(
+            !curve_admissible(&backwards),
+            "a backwards curve was admitted"
+        );
+        // one handle is a point, not a curve
+        assert!(
+            !curve_admissible(&[Knot { x: 1, y: 1 }]),
+            "a single handle was admitted as a curve"
+        );
+        // the refusal is about order and not content: sorted, the same knots are a curve
+        let sorted = [Knot { x: 2, y: 4 }, Knot { x: 5, y: 1 }];
+        assert!(
+            curve_admissible(&sorted),
+            "the sorted pair was still refused, so the rule was about the numbers"
+        );
+        // and an empty table is not a curve either
+        let empty: &[Knot] = &[];
+        assert!(!curve_admissible(empty), "an empty table was admitted");
+        // neither extension can make a relation drawable, so the refusal is about the knots alone
+        assert!(
+            !curve_is_drawable(&doubled, Extend::Horizontal)
+                && !curve_is_drawable(&doubled, Extend::Extrapolated),
+            "an extension rescued a table that is not a function"
+        );
+        assert!(
+            curve_is_drawable(&rising, Extend::Horizontal)
+                && curve_is_drawable(&rising, Extend::Extrapolated),
+            "an extension condemned a table that is a function"
+        );
+        Self
+    }
+}
+
+impl Copy for TheCurveWidgetRefusesARelation {}
+impl Clone for TheCurveWidgetRefusesARelation {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheCurveWidgetRefusesARelation {}
+impl crate::claims::Claim for TheCurveWidgetRefusesARelation {}

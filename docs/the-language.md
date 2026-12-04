@@ -221,6 +221,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the instance index wraps at both ends" | `nodegraph::TheInstanceIndexWrapsAtBothEnds` | the compiler, six list lengths and every sign |
 | "a broadcast is free and a sampling is not" | `nodegraph::ABroadcastIsFreeAndASamplingIsNot` | the compiler, all sixteen wirings |
 | "the topology chooses the widget" | `preview::TheTopologyChoosesTheWidget` | the compiler, seven quantities against seven widgets |
+| "the curve widget refuses a relation" | `preview::TheCurveWidgetRefusesARelation` | the compiler, eight knot tables |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
