@@ -208,6 +208,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "the lead has a preferred side" | `inert::TheLeadHasAPreferredSign` | the compiler, the running count to four hundred |
 | "periodising samples the spectrum" | `poisson::ThePeriodisationSamplesTheSpectrum` | the compiler, five blocks |
 | "decimating folds the spectrum" | `poisson::DecimationAliasesTheSpectrum` | the compiler, five sequences |
+| "the winding number is the root count" | `contour::TheWindingNumberCountsTheZeros` | the compiler, four root sets |
+| "refining the polygon changes nothing" | `contour::RefinementChangesNothing` | the compiler, four root sets |
+| "reversing the curve flips the sign" | `contour::ReversalFlipsTheSign` | the compiler, four root sets |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

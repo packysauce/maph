@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (5, 20),
+        (5, 21),
         "the state counts drifted from the document"
     );
 }
@@ -110,8 +110,9 @@ fn every_missing_tool_is_either_startable_or_waiting() {
             tool.name
         );
     }
-    // and the frontier is the unstarted ones with nothing unmet
-    assert_eq!(frontier_size(), 1);
+    // and the frontier is the unstarted ones with nothing unmet -- which is now empty: node 7 was the last
+    // root, so every unstarted tool waits on another one
+    assert_eq!(frontier_size(), 0);
 }
 
 #[test]

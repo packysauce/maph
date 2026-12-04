@@ -75,6 +75,7 @@ pub mod claims;
 pub mod coins;
 pub mod complex;
 pub mod cone;
+pub mod contour;
 pub mod cover;
 pub mod divisors;
 pub mod error;

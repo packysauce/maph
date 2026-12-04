@@ -348,6 +348,36 @@ So the table grew by one node and two edges: **36 second moment**, needed by 26 
 edge of the same family as the `limits` ones -- **16 zero density** needs **24 the explicit formula**, because a
 density estimate is the explicit formula summed over zeros.
 
+### 🌀 the contour integral, and the polygon is not the curve
+
+`7 contour integral` was the last root on the frontier. The integral
+
+```text
+   (1 / 2 pi i) * closed integral of  f'/f   =   (zeros inside) - (poles inside)
+```
+
+has a left side that is secretly a **whole number**: the number of times the image curve goes round the origin.
+For a polynomial there are no poles, so the statement is *winding number = root count* -- two integers, computed
+by two unrelated means.
+
+[`contour`](../crates/proofcarry/src/contour.rs) computes the root count from the roots and the winding number by
+counting signed crossings of a ray, and compares them on a square no root sits on. Refining the polygon gives the
+same integer, and walking the curve backwards flips the sign -- both checked, because a sign error is invisible
+in every symmetric example.
+
+And the test found the edge of the window: at **four corners a side** a chord is a straight line between two
+points of the image curve, and it can cut across the very thing being counted. The polygon then winds **zero**
+times around a region holding two roots. So a polygon approximates a curve and the argument principle is about
+the curve -- the same lesson as `explicit`'s band, in another coordinate system.
+
+### 🕳️ the frontier is empty
+
+Node 7 was the last tool with nothing unmet. Every tool nobody has started now waits on another tool nobody has
+started. That is not a bug in the table; it is the shape of the remaining half of the argument, and
+`TheFrontierIsWhatHasNothingMissing` now asserts it directly instead of asserting a nonempty frontier. The work
+left cannot be scheduled from inside the table -- it has to be forced from outside, which is what the document's
+own claims are for.
+
 ### 🔁 poisson, now a node rather than a sentence
 
 `18 poisson` was one of the two starting nodes with nothing unmet, and it is the engine under

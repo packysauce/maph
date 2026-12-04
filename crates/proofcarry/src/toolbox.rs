@@ -431,7 +431,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 7,
         name: "contour integral",
-        have: Have::None,
+        have: Have::Part,
         needs: &[],
     },
     Tool {
@@ -939,10 +939,44 @@ impl TheFrontierIsWhatHasNothingMissing {
             }
             index += 1;
         }
-        // the frontier is populated: an empty one would mean the table had gone stale
+        // the frontier is empty, and that is now the fact worth stating: every unbuilt tool waits on another
+        // unbuilt tool, so the remaining work cannot be started from inside the table alone. The assertion is
+        // that this is true of *every* one of them and that there is something left to be true of.
+        let mut unbuilt = 0usize;
+        let mut with_a_start = 0usize;
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            let tool = &TOOLS[index];
+            // only the ones nobody has started: a `Part` tool is already in hand and its prerequisites can
+            // legitimately all be met
+            if matches!(tool.have, Have::None) {
+                unbuilt += 1;
+                let mut met = 0usize;
+                let mut need = 0usize;
+                while need < tool.needs.len() {
+                    let prerequisite = &TOOLS[tool.needs[need] - 1];
+                    if is_built(prerequisite) {
+                        met += 1;
+                    }
+                    need += 1;
+                }
+                if met == tool.needs.len() {
+                    with_a_start += 1;
+                }
+            }
+            index += 1;
+        }
         assert!(
-            frontier_size() >= 1,
-            "the frontier is empty, which cannot be right"
+            with_a_start == 0,
+            "an unbuilt tool had every prerequisite met, so the frontier is not empty after all"
+        );
+        assert!(
+            unbuilt > 0,
+            "nothing was left to be unbuilt, so the sweep above checked nothing"
+        );
+        assert!(
+            frontier_size() == 0,
+            "the frontier and the sweep disagreed about what has a start"
         );
         // and a built tool is never on it
         let mut index = 0usize;

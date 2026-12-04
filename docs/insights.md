@@ -1655,3 +1655,30 @@ them added a feature.
      the factor of two, so the constant is load-bearing rather than a coincidence of zeros. This crate's rule
      is that an assertion must be able to fail; the cheapest way to prove that for an identity is to run it one
      notch wrong and watch it go red.
+
+109. **The polygon is not the curve.** The argument principle as an integer identity -- winding number = root
+     count -- is exact and checkable, and it held at steps one and two on a square from the origin to eight. It
+     failed at step four, and the failure was mine to learn from, not a bug: at four corners a side the polygon
+     is a **chord** between two points of the image, the chord cuts across the curve, and the winding number
+     drops to zero while two roots are still inside.
+
+     So `RefinementChangesNothing` is true only **once the polygon is fine enough**, and the test pins the edge
+     of that window rather than hiding it. This is `explicit`'s band in another coordinate system: an
+     approximation is exact on a window, the window has an edge, and the edge is where the theorem lives.
+
+     Two smaller ones. `dft` is only the DFT when `LEN == F::ORDER` -- `Zeta4` reduces `jk mod 4`, so a
+     length-eight transform through it is silently a different operator. And a square **walked through the
+     origin** has no winding number around it, so a doctest polygon must be built off the ray, not on it.
+
+110. **The frontier emptied, and the claim about it had to change.** Node 7 was the last unstarted tool with
+     nothing unmet. `TheFrontierIsWhatHasNothingMissing` asserted `frontier_size() >= 1` "because an empty one
+     would mean the table had gone stale" -- which was a guess, and the guess expired.
+
+     The replacement is the sharper sentence the graph is actually making: **every unstarted tool waits on
+     another unstarted tool**, so the remaining half of the argument cannot be scheduled from inside the table.
+     It has to be forced from outside, by a claim about the mathematics rather than a claim about the graph.
+
+     And the first attempt at the replacement was wrong in an instructive way: I swept every tool that is not
+     `Whole` and found one with all prerequisites met, contradicting `frontier_size() == 0`. The distinction is
+     that a `Part` tool is **already in hand** -- its prerequisites may all be met and it is still not a start,
+     because it has been started. Unstarted is `Have::None`, not "not whole".
