@@ -216,6 +216,11 @@ impl<
 /// assert_eq!(first.below(), 14);
 /// assert_eq!(first.above(), 15);
 /// ```
+/// # What it refuses, and what it does not
+///
+/// It refuses non-adjacent integers, which is a fact about the *input*. The sign
+/// change itself is cited: nothing here checks that `Z` really vanishes between them,
+/// because checking that is analysis and this crate does arithmetic.
 pub struct SignChange<const LO: usize, const HI: usize>;
 
 impl<const LO: usize, const HI: usize> SignChange<LO, HI> {

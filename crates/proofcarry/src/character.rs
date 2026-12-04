@@ -84,6 +84,11 @@ impl<const Q: usize> Clone for Principal<Q> {
 /// let ok = Multiplicative::<9, 2, 5>::witness();
 /// # let _ = ok;
 /// ```
+/// # It cannot refuse
+///
+/// Multiplicativity holds for every pair, so there is no input that breaks this. It is
+/// a verification of the arithmetic, not a gate: what it catches is `gcd` being
+/// implemented wrongly, not a false claim.
 pub struct Multiplicative<const Q: usize, const A: usize, const B: usize>;
 
 impl<const Q: usize, const A: usize, const B: usize> Multiplicative<Q, A, B> {
@@ -586,6 +591,11 @@ pub const fn turn(a: usize) -> ChiValue {
 /// A whole turn has to *vanish*, and corners do too: `i^i` is a whole turn and `0`
 /// times anything is still `0`. Both are the same statement — the angle is taken
 /// modulo a turn — which is why this gate reduces before it compares.
+/// # It cannot refuse
+///
+/// The character is multiplicative everywhere, so this is a verification: it pins the
+/// two languages to each other and would catch the group law being written wrongly.
+/// There is no pair that makes it fail for a mathematical reason.
 pub struct MultiplicativeOnCircle<const A: usize, const B: usize>;
 
 impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {

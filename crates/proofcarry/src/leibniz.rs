@@ -89,6 +89,10 @@ pub const fn partial_sum(terms: usize) -> (bool, usize, usize) {
 /// // there is no pair zero to shrink from
 /// const FIRST: ShrinkingPair<0> = ShrinkingPair::<0>::witness();
 /// ```
+/// # It refuses only the degenerate index
+///
+/// The pairs shrink for every `K >= 1`, so nothing mathematical makes this refuse.
+/// `K = 0` has no previous pair to shrink from — a guard rail, not a check.
 pub struct ShrinkingPair<const K: usize>;
 
 impl<const K: usize> ShrinkingPair<K> {

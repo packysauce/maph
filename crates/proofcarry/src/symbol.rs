@@ -485,6 +485,11 @@ impl Exponential {
 /// // there is no turn divided into zero parts
 /// const NONE: ExpTurn<0, 0> = ExpTurn::<0, 0>::witness();
 /// ```
+/// # It refuses only a malformed turn
+///
+/// Every rational turn closes, so no `N` and `K` can make this refuse for a
+/// mathematical reason. `ExpTurn<0, 0>` is rejected because there is no turn to
+/// divide, which is a guard rail rather than a check.
 pub struct ExpTurn<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> ExpTurn<N, K> {
@@ -546,6 +551,11 @@ impl<const N: usize, const K: usize> crate::claims::Claim for ExpTurn<N, K> {}
 /// // a turn divided into no parts reaches nothing at all
 /// const NOTHING: UnitModulus<0, 0> = UnitModulus::<0, 0>::witness();
 /// ```
+/// # It refuses only a malformed turn
+///
+/// Every point on the circle has size one, so nothing mathematical makes this refuse.
+/// `UnitModulus<0, 0>` is rejected because there is no turn to divide — a guard rail,
+/// not a check.
 pub struct UnitModulus<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> UnitModulus<N, K> {
