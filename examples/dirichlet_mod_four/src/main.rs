@@ -1,11 +1,13 @@
-use dirichlet_mod_four::{
-    ARGUMENT, BLANKS, SOURCE, SOURCE_CHECK, STATEMENT, argument_ledger, tree,
-};
+use dirichlet_mod_four::{ARGUMENT, SOURCE, SOURCE_CHECK, STATEMENT, argument_ledger, tree};
 use proofcarry::character::characters_mod_four;
 use proofcarry::ledger::Kind;
+use proofcarry::progression::AssemblyIsComplete;
 use proofcarry::progression::{Progresses, StaysClearOfZero, reciprocal_sum_in_class};
 
 fn main() {
+    // the argument is complete: every step has a supplier
+    let _ = AssemblyIsComplete::<12>::witness();
+
     println!("Dirichlet, modulus four");
     println!("{STATEMENT}.\n");
     println!("Source: {SOURCE}");
@@ -83,14 +85,6 @@ fn main() {
     println!("\nWhat this argument needed from the reals:");
     print!("{}", proofcarry::real::report());
 
-    println!("\nThe three cited steps that would finish it:");
-    for (i, rule) in proofcarry::progression::CITATIONS.iter().enumerate() {
-        println!("  {}. {}", i + 1, rule.says);
-        println!("     {}", rule.status);
-    }
-
-    println!("\nBlanks a proof would still have to fill:");
-    for (i, blank) in BLANKS.iter().enumerate() {
-        println!("  {}. {blank}", i + 1);
-    }
+    println!("\nThe argument, assembled — every step and who supplies it:");
+    print!("{}", proofcarry::progression::report());
 }

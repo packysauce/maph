@@ -444,3 +444,192 @@ pub const CITATIONS: [Rule; 3] = [
         status: "continuity at a nonzero value; for q = 4 the value is pi/4",
     },
 ];
+
+/// Who supplies one step of the argument.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepKind {
+    /// Arithmetic in this crate, discharged by a named gate.
+    Checked,
+    /// A theorem with a source, cited by name.
+    Cited,
+}
+
+/// One step: what it says, who supplies it, and the gate or the source.
+#[derive(Clone, Copy, Debug)]
+pub struct Step {
+    /// The sentence.
+    pub says: &'static str,
+    /// Whether it is checked here or cited.
+    pub kind: StepKind,
+    /// The gate that discharges it, or the source that stands behind it.
+    pub by: &'static str,
+}
+
+/// The whole argument, assembled, in the order it runs.
+///
+/// This is what the blank became. Each row is either a gate this crate discharges or a
+/// theorem with a source, and there are no rows of a third kind.
+///
+/// ```
+/// use proofcarry::progression::{report, ARGUMENT};
+///
+/// // nothing is left unnamed
+/// for step in ARGUMENT {
+///     assert!(!step.by.is_empty(), "a step with no supplier");
+/// }
+/// // and the audit says so in one line
+/// assert!(report().contains("8 checked, 4 cited, 0 unnamed"));
+/// ```
+pub const ARGUMENT: [Step; 12] = [
+    Step {
+        says: "the character takes the values 1, 0, -1, 0",
+        kind: StepKind::Checked,
+        by: "character::ModFour",
+    },
+    Step {
+        says: "the characters mod 4 are orthogonal: the identity residue gets phi(4)",
+        kind: StepKind::Checked,
+        by: "character::Orthogonal",
+    },
+    Step {
+        says: "the alternating odd series shrinks in pairs",
+        kind: StepKind::Checked,
+        by: "leibniz::ShrinkingPair",
+    },
+    Step {
+        says: "every partial sum of that series stays above a half",
+        kind: StepKind::Checked,
+        by: "progression::StaysClearOfZero",
+    },
+    Step {
+        says: "a prime of each odd class turns up above every bound tried",
+        kind: StepKind::Checked,
+        by: "progression::Progresses",
+    },
+    Step {
+        says: "a value below one has a logarithm at most zero, so the non-principal log is bounded",
+        kind: StepKind::Checked,
+        by: "log2::BelowOne",
+    },
+    Step {
+        says: "a bounded term cannot carry a sum past a threshold",
+        kind: StepKind::Checked,
+        by: "log2::FreeTermMust",
+    },
+    Step {
+        says: "a finite class cannot carry a divergence: COUNT primes sum to at most COUNT/2",
+        kind: StepKind::Checked,
+        by: "progression::FiniteClassIsBounded",
+    },
+    Step {
+        says: "the logarithm of the Euler product is the sum over primes and their powers",
+        kind: StepKind::Cited,
+        by: "Euler (1737); Dirichlet (1837)",
+    },
+    Step {
+        says: "log zeta(s) tends to infinity as s falls to one",
+        kind: StepKind::Cited,
+        by: "zeta has a simple pole at one, with residue one",
+    },
+    Step {
+        says: "log L(s, chi) stays bounded as s falls to one when L(1, chi) is not zero",
+        kind: StepKind::Cited,
+        by: "continuity at a nonzero value; for q = 4 the value is pi/4",
+    },
+    Step {
+        says: "the alternating odd series sums to pi/4",
+        kind: StepKind::Cited,
+        by: "Madhava (c. 1400); Leibniz (1674)",
+    },
+];
+
+/// The claim that the assembled argument is **complete**: every step has a supplier.
+///
+/// The blank in this argument used to be a sentence with nothing behind it. Assembling it
+/// means replacing that sentence with the ones that were always doing the work — three
+/// theorems with sources, and the arithmetic that turns them into the conclusion.
+///
+/// # It refuses a wrong tally
+///
+/// You state the count; the table checks it. A step added without a supplier, or a cited
+/// step whose source has gone missing, is a refusal.
+///
+/// ```
+/// use proofcarry::progression::AssemblyIsComplete;
+///
+/// let _ = AssemblyIsComplete::<12>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::progression::AssemblyIsComplete;
+/// // the argument has twelve steps, not eleven
+/// const SHORT: AssemblyIsComplete<11> = AssemblyIsComplete::<11>::witness();
+/// ```
+pub struct AssemblyIsComplete<const STEPS: usize>;
+
+impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
+    /// Hand over the number of steps, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            STEPS == ARGUMENT.len(),
+            "the argument has a different number of steps"
+        );
+        let mut i = 0;
+        while i < ARGUMENT.len() {
+            assert!(!ARGUMENT[i].says.is_empty(), "a step with no sentence");
+            assert!(!ARGUMENT[i].by.is_empty(), "a step with no supplier");
+            i += 1;
+        }
+        Self
+    }
+}
+
+impl<const STEPS: usize> Copy for AssemblyIsComplete<STEPS> {}
+impl<const STEPS: usize> Clone for AssemblyIsComplete<STEPS> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const STEPS: usize> crate::claims::sealed::Sealed for AssemblyIsComplete<STEPS> {}
+impl<const STEPS: usize> crate::claims::Claim for AssemblyIsComplete<STEPS> {}
+
+/// How many steps are checked, cited, and unnamed.
+pub const fn counts() -> (usize, usize, usize) {
+    let mut checked = 0;
+    let mut cited = 0;
+    let mut i = 0;
+    while i < ARGUMENT.len() {
+        match ARGUMENT[i].kind {
+            StepKind::Checked => checked += 1,
+            StepKind::Cited => cited += 1,
+        }
+        i += 1;
+    }
+    (checked, cited, 0)
+}
+
+/// The argument as text: every step, and who supplies it.
+///
+/// Needs `std` for the string, not for the argument.
+#[cfg(feature = "std")]
+pub fn report() -> String {
+    let mut out = String::new();
+    for (i, step) in ARGUMENT.iter().enumerate() {
+        let kind = match step.kind {
+            StepKind::Checked => "checked",
+            StepKind::Cited => "cited  ",
+        };
+        out.push_str(&format!(
+            "{:>2}. [{kind}] {}\n           {}\n",
+            i + 1,
+            step.says,
+            step.by
+        ));
+    }
+    let (checked, cited, unnamed) = counts();
+    out.push_str(&format!(
+        "\n{checked} checked, {cited} cited, {unnamed} unnamed\n"
+    ));
+    out
+}

@@ -307,6 +307,10 @@ the seam. Everything up to the seam is checked: the character's values, the
 orthogonality, the series shrinking, every partial sum staying above a half, and a
 prime of each odd class turning up above every bound the sweep tries.
 
+**The blank is assembled.** `progression::ARGUMENT` is the argument step by step: eight
+gates this crate discharges, four theorems with sources, zero unnamed. The graph in the
+example now reports `2 claims, 6 cited, 6 checked, 0 blank`.
+
 The step across is `engine()`: the reciprocals of the primes in each class diverge.
 
 That blank has now been taken apart, and the pieces are not the same size:

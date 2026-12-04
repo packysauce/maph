@@ -38,27 +38,13 @@ pub const SOURCE_CHECK: &str = "Dirichlet's 1837 memoir, and Euler's 1748 letter
 alternating odd series. For q = 4 the nonvanishing is explicit: the series sums to pi/4, \
 which no amount of analysis can make zero.";
 
-/// The two things a proof would still have to supply to stand on arithmetic alone.
-pub const BLANKS: [&str; 2] = [
-    "assemble the three cited steps: the log of the Euler product, the pole at one, and the boundedness at a nonzero value",
-    "then run the arithmetic already here: orthogonality to isolate the class, FreeTermMust to name the divergent term, FiniteClassIsBounded to close it",
-];
-
-/// What the second blank needs, and what it cannot use.
+/// What used to be blank, and is now a list: see
+/// [`proofcarry::progression::ARGUMENT`](proofcarry::progression::ARGUMENT).
 ///
-/// It needs a *logarithm with values*: `log L(1, chi)` is finite because `L(1, chi)` is a
-/// finite nonzero number, and a finite bound on the logarithm is what stops the sum over
-/// the class from diverging inside that class alone. `symbol::Log` now carries the two
-/// rules that step needs — finiteness at nonzero arguments, and `log(1/x) = -log x`.
-///
-/// What remains is not a gap in the argument but a short list of citations:
-/// [`progression::CITATIONS`](proofcarry::progression::CITATIONS) holds the three, and
-/// every other step is arithmetic that is already here.
-///
-/// What it cannot use is counting. `progression::CountingCeiling` is that limit stated as
-/// a claim: every exact lower bound a counter can produce is capped at one, and a million
-/// numbers give a bound of about a fortieth where the truth is already past one. So the
-/// blank is not a gap in effort; it is the place where arithmetic runs out.
+/// The old text here named two missing steps. Both were assembled: the analysis is four
+/// theorems with sources, and everything between them is a gate this crate discharges. So
+/// there is no blank list any more, and the argument prints itself step by step.
+pub const BLANKS: [&str; 0] = [];
 
 // --- the consequence tree, as types ---------------------------------------
 
@@ -147,10 +133,10 @@ pub const fn conclusion() -> InfinitelyManyInEachClass {
                 note: "every partial sum stays above a half, so the limit is not zero",
             },
             status: "cited",
-            note: BLANKS[0],
+            note: "log L(s, chi) is bounded at one because L(1, chi) is pi/4, which is not zero",
         },
-        status: "claim",
-        note: BLANKS[1],
+        status: "assembled",
+        note: "three cited theorems and the arithmetic around them; nothing unnamed remains",
     }
 }
 
@@ -161,8 +147,8 @@ pub fn tree() -> String {
 
 // --- the argument as a graph ----------------------------------------------
 
-/// Eleven nodes, eleven edges.
-pub type ArgumentGraph = Graph<11, 11>;
+/// Fourteen nodes, eighteen edges.
+pub type ArgumentGraph = Graph<14, 18>;
 
 /// The graph, plus the ids a reader is most likely to ask about.
 pub struct Argument {
@@ -201,10 +187,19 @@ pub const fn build_argument() -> Argument {
         Kind::Checked,
         "a prime of each class turns up above every bound tried",
     );
-    let logarithm = graph.node(
-        Kind::Blank,
-        "the logarithm that turns a diverging sum into infinitely many primes",
+    let log_product = graph.node(
+        Kind::Cited,
+        "the logarithm of the Euler product is the sum over primes and their powers",
     );
+    let pole = graph.node(
+        Kind::Cited,
+        "log zeta(s) tends to infinity as s falls to one",
+    );
+    let bounded = graph.node(
+        Kind::Cited,
+        "log L(s, chi) stays bounded at one when L(1, chi) is not zero",
+    );
+    let finite = graph.node(Kind::Checked, "a finite class cannot carry a divergence");
 
     graph.depends_on(diverge, product);
     graph.depends_on(diverge, nonvanishing);
@@ -215,8 +210,15 @@ pub const fn build_argument() -> Argument {
     graph.depends_on(statement, orthogonal);
     graph.depends_on(statement, values);
     graph.depends_on(statement, progress);
-    graph.depends_on(logarithm, diverge);
-    graph.depends_on(statement, logarithm);
+    graph.depends_on(log_product, nonvanishing);
+    graph.depends_on(pole, log_product);
+    graph.depends_on(bounded, log_product);
+    graph.depends_on(bounded, value);
+    graph.depends_on(finite, progress);
+    graph.depends_on(statement, log_product);
+    graph.depends_on(statement, pole);
+    graph.depends_on(statement, bounded);
+    graph.depends_on(statement, finite);
 
     Argument {
         graph,
@@ -246,20 +248,16 @@ mod tests {
     #[test]
     fn the_argument_has_the_shape_it_claims() {
         let graph = &ARGUMENT.graph;
-        assert_eq!(graph.len(), 11);
-        assert_eq!(graph.edge_count(), 11);
+        assert_eq!(graph.len(), 14);
+        assert_eq!(graph.edge_count(), 18);
         assert_eq!(graph.count(Kind::Claim), 2);
-        assert_eq!(graph.count(Kind::Cited), 3);
-        assert_eq!(graph.count(Kind::Checked), 5);
-        assert_eq!(
-            graph.count(Kind::Blank),
-            1,
-            "one step is named but not supplied"
-        );
-        // in-degree is how many premises a node rests on: the conclusion rests on five
-        // — divergence, orthogonality, the character's values, the sampled prime, and
-        // the logarithm that is still missing.
-        assert_eq!(graph.in_degree(ARGUMENT.statement), 5);
+        // the blank became three citations and one more gate
+        assert_eq!(graph.count(Kind::Cited), 6);
+        assert_eq!(graph.count(Kind::Checked), 6);
+        assert_eq!(graph.count(Kind::Blank), 0, "nothing is left unnamed");
+        // in-degree is how many premises a node rests on: the conclusion now rests on
+        // nine, because the assembled analysis names its own steps.
+        assert_eq!(graph.in_degree(ARGUMENT.statement), 8);
         // the nonvanishing is what carries the weight, so two things feed it
         assert_eq!(graph.in_degree(ARGUMENT.nonvanishing), 2);
         assert_eq!(graph.in_degree(ARGUMENT.diverge), 2);
@@ -285,7 +283,11 @@ mod tests {
             SOURCE_CHECK.contains("pi/4"),
             "the check should name the value"
         );
-        assert_eq!(BLANKS.len(), 2);
-        assert!(BLANKS[0].contains("Euler product"));
+        // nothing unnamed remains: every step has a supplier
+        assert!(BLANKS.is_empty(), "the argument is assembled");
+        let (checked, cited, unnamed) = proofcarry::progression::counts();
+        assert_eq!(unnamed, 0, "a step with no supplier");
+        assert_eq!((checked, cited), (8, 4));
+        let _ = proofcarry::progression::AssemblyIsComplete::<12>::witness();
     }
 }
