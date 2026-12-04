@@ -116,15 +116,39 @@ fn a_writer_sees_every_shape_once_and_in_order() {
 }
 
 #[test]
-fn the_rust_type_names_come_from_the_types() {
-    // the names are `Written::NAME` on the claims themselves, so a rename breaks the
-    // build instead of leaving a stale string
-    assert_eq!(
-        <proofcarry::claims::And<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME,
-        "And"
+fn the_rust_type_names_match_the_types_they_claim_to_be() {
+    use proofcarry::claims::{And, Or, SameNumber, True};
+
+    // `Written::NAME` is a string attached to a type, and a hand-typed string can still
+    // be wrong. `type_name` cannot: it is the compiler's own spelling of the type. So
+    // this is the test that stops the constant from lying.
+    fn agrees(name: &str, compiler_says: &str) -> bool {
+        compiler_says.contains(&format!("::{name}<"))
+            || compiler_says.ends_with(&format!("::{name}"))
+    }
+
+    assert!(
+        agrees(
+            <And<True, True> as Written>::NAME,
+            core::any::type_name::<And<True, True>>()
+        ),
+        "And is called {} by the compiler",
+        core::any::type_name::<And<True, True>>()
     );
-    assert_eq!(
-        <proofcarry::claims::SameNumber<1, 2> as Written>::NAME,
-        "SameNumber"
+    assert!(
+        agrees(
+            <Or<True, True> as Written>::NAME,
+            core::any::type_name::<Or<True, True>>()
+        ),
+        "Or is called {} by the compiler",
+        core::any::type_name::<Or<True, True>>()
+    );
+    assert!(
+        agrees(
+            <SameNumber<1, 2> as Written>::NAME,
+            core::any::type_name::<SameNumber<1, 2>>()
+        ),
+        "SameNumber is called {} by the compiler",
+        core::any::type_name::<SameNumber<1, 2>>()
     );
 }

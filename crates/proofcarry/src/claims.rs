@@ -9,24 +9,19 @@
 
 /// A claim type's own name, so that nothing else has to spell it.
 ///
-/// The written form is rendered in Rust, which means naming a type in a string. A
-/// string can drift from the type it names; a `const` declared *on* the type cannot,
-/// because renaming the type breaks the reference and the build stops.
+/// One consumer: the Rust writer in the transcriber, which has to name a type in a
+/// string. The point is to attach that string to the type rather than to the writer, so
+/// the two cannot be separated — a deleted or renamed type takes its name with it.
 ///
-/// This is the one place a Rust spelling is derived rather than written down. The
-/// canonical column is deliberately frozen text — fingerprints must not drift — and
-/// the Lean column cannot be derived from Rust at all, so both of those stay literal.
+/// # What this does *not* guarantee
+///
+/// The `const` is attached to the type, but its **value** is still typed by hand, so a
+/// rename that edits the type and forgets the constant would leave a stale name that
+/// compiles. `tests/spelling.rs` closes that gap by comparing each constant against
+/// `core::any::type_name`, so the value cannot lie either.
 pub trait Written {
     /// How the type is spelled in Rust source.
     const NAME: &'static str;
-}
-
-impl Written for True {
-    const NAME: &'static str = "True";
-}
-
-impl Written for False {
-    const NAME: &'static str = "False";
 }
 
 impl<P, Q> Written for And<P, Q> {

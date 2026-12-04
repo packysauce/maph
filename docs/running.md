@@ -148,8 +148,12 @@ Two number rules, not one, because they are different questions: `x = y` has num
 where numbers belong, while `Shape::Nat(4)` is a value standing where a proposition
 should be. A fingerprint can spell both; a type and a theorem cannot.
 
-The Rust type names are `claims::Written::NAME`, declared on the types, so renaming
-`And` breaks the reference and the build stops. The canonical column stays literal on
+The Rust type names are `claims::Written::NAME`, declared on the types. It has one
+consumer — the Rust writer — and one honest caveat: the constant is attached to the
+type, but its *value* is typed by hand, so a rename that forgets the constant would
+still compile. `tests/spelling.rs` closes that by comparing each constant against
+`core::any::type_name`, which is the compiler's own spelling; a deliberately wrong
+name fails the test with the real one printed beside it. The canonical column stays literal on
 purpose — a fingerprint that drifts silently is worse than one written by hand — and
 Lean cannot be derived from Rust without a Lean printer.
 
