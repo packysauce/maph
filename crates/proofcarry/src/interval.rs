@@ -541,3 +541,189 @@ impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> crate::
 
 /// What a ratio can and cannot stand in for, in one line.
 pub const FUDGE: &str = "a ratio is a real only while it carries the error it was measured with";
+
+impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Bracket<LN, LD, HN, HD> {
+    /// The **intersection** with another bracket, or `None` when they do not meet.
+    ///
+    /// The geometric operation the crate already had in pieces: [`SignChange`] *is* an interval
+    /// produced by a sign change, and [`BracketClearsHorn`] is the case where this intersection with
+    /// the horn is empty. What was missing is the meeting itself.
+    ///
+    /// Returns the overlap as `(low numerator, low denominator, high numerator, high denominator)`.
+    pub const fn intersect<const A: usize, const B: usize, const C: usize, const D: usize>(
+        &self,
+    ) -> Option<(usize, usize, usize, usize)> {
+        assert!(
+            LD != 0 && HD != 0 && B != 0 && D != 0,
+            "a bracket needs denominators"
+        );
+        // the lower end is the larger of the two lows
+        let low_is_self = LN * B >= A * LD;
+        let (low_numerator, low_denominator) = if low_is_self { (LN, LD) } else { (A, B) };
+        // the upper end is the smaller of the two highs
+        let high_is_self = HN * D <= C * HD;
+        let (high_numerator, high_denominator) = if high_is_self { (HN, HD) } else { (C, D) };
+        // empty when the new bottom is above the new top
+        if low_numerator * high_denominator > high_numerator * low_denominator {
+            return None;
+        }
+        Some((
+            low_numerator,
+            low_denominator,
+            high_numerator,
+            high_denominator,
+        ))
+    }
+
+    /// **Division** by a bracket whose bottom is strictly positive, or `None` when it is not.
+    ///
+    /// The refusal is the point, and it is the same one [`crate::interval::Bracket::times_positive`]
+    /// makes: a bracket that touches zero has no reciprocal, and a wrong sign case is worse than a
+    /// refusal. The result's ends are `low / high_of_divisor` and `high / low_of_divisor`, which is
+    /// `[a, b] * [1/g, 1/e]` written out.
+    ///
+    /// The values come back as a tuple rather than a `Bracket<...>` because the new ends are
+    /// **products** of the parameters, and a computed const generic is refused by the compiler -- the
+    /// valve, in its smallest form.
+    pub const fn divide_by_positive<
+        const EN: usize,
+        const ED: usize,
+        const GN: usize,
+        const GD: usize,
+    >(
+        &self,
+    ) -> Option<(usize, usize, usize, usize)> {
+        assert!(
+            LD != 0 && HD != 0 && ED != 0 && GD != 0,
+            "a bracket needs denominators"
+        );
+        // the divisor must stay away from zero, or it has no reciprocal to bracket
+        if EN == 0 {
+            return None;
+        }
+        // low / high and high / low
+        Some((LN * GD, LD * GN, HN * ED, HD * EN))
+    }
+}
+
+/// The claim that two brackets **meet**, and the overlap they meet in.
+///
+/// ```
+/// use proofcarry::interval::{Bracket, Overlap};
+///
+/// // [1/3, 2/3] meets [1/2, 3/4] in [1/2, 2/3]
+/// let _ = Overlap::<1, 3, 2, 3, 1, 2, 3, 4>::witness();
+/// assert_eq!(Overlap::<1, 3, 2, 3, 1, 2, 3, 4>::bounds(), (1, 2, 2, 3));
+/// ```
+///
+/// And two brackets that miss each other are a refusal:
+///
+/// ```compile_fail
+/// use proofcarry::interval::Overlap;
+///
+/// // [1/4, 1/3] and [1/2, 3/4] do not meet
+/// const MISS: Overlap<1, 4, 1, 3, 1, 2, 3, 4> = Overlap::<1, 4, 1, 3, 1, 2, 3, 4>::witness();
+/// ```
+pub struct Overlap<
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+    const A: usize,
+    const B: usize,
+    const C: usize,
+    const D: usize,
+>;
+
+impl<
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+    const A: usize,
+    const B: usize,
+    const C: usize,
+    const D: usize,
+> Overlap<LN, LD, HN, HD, A, B, C, D>
+{
+    /// Hand over the meeting, or refuse.
+    pub const fn witness() -> Self {
+        let first = Bracket::<LN, LD, HN, HD>::new();
+        match first.intersect::<A, B, C, D>() {
+            Some(_) => Self,
+            None => panic!("the two brackets do not meet"),
+        }
+    }
+
+    /// The overlap, as a bracket's four numbers.
+    pub const fn bounds() -> (usize, usize, usize, usize) {
+        let first = Bracket::<LN, LD, HN, HD>::new();
+        match first.intersect::<A, B, C, D>() {
+            Some(bounds) => bounds,
+            None => (0, 1, 0, 1),
+        }
+    }
+
+    /// Is the overlap a single point?
+    pub const fn is_a_point() -> bool {
+        let (low_numerator, low_denominator, high_numerator, high_denominator) = Self::bounds();
+        low_numerator * high_denominator == high_numerator * low_denominator
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "two brackets meet, in an overlap that is itself a bracket"
+    }
+}
+
+impl<
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+    const A: usize,
+    const B: usize,
+    const C: usize,
+    const D: usize,
+> Copy for Overlap<LN, LD, HN, HD, A, B, C, D>
+{
+}
+impl<
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+    const A: usize,
+    const B: usize,
+    const C: usize,
+    const D: usize,
+> Clone for Overlap<LN, LD, HN, HD, A, B, C, D>
+{
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+    const A: usize,
+    const B: usize,
+    const C: usize,
+    const D: usize,
+> crate::claims::sealed::Sealed for Overlap<LN, LD, HN, HD, A, B, C, D>
+{
+}
+impl<
+    const LN: usize,
+    const LD: usize,
+    const HN: usize,
+    const HD: usize,
+    const A: usize,
+    const B: usize,
+    const C: usize,
+    const D: usize,
+> crate::claims::Claim for Overlap<LN, LD, HN, HD, A, B, C, D>
+{
+}

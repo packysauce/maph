@@ -810,3 +810,14 @@ them added a feature.
     functions we are missing to be one -- `Bracket::div` and `Bracket::intersect`. Everything else the
     interval machinery needs is already there, including the width law that makes composition sound.
 
+56. **The operators you are told are missing are usually already there in another module's clothes.**
+    "The interval module needs division and intersection" was half wrong: `SignChange` is an interval,
+    `BracketClearsHorn` is the empty-intersection case, and Stern-Brocot's mediant is the refinement
+    step. What was actually absent was the *join* (max of lows, min of highs, refusing disjointness) and
+    the *scaling* (divide by a bracket whose bottom is positive, refusing the one that touches zero).
+
+    Both came out as const fns returning tuples rather than `Bracket<...>` types, because the ends are
+    products of the parameters and a computed const generic is refused. That is the valve again, and it
+    is worth noting how often the *shape of the missing thing* is decided by a compiler rule rather than
+    by the mathematics.
+

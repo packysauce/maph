@@ -19,9 +19,19 @@ the result.
 | **Appel, Kellison**, *VCFloat2: floating-point error analysis in Coq*, CPP 2024 `10.1145/3636501.3636953` | automatic error bounds with transparent certificates | `WidthsAdd`: the width law that makes composition sound |
 | **Ramananandro et al.**, CPP 2016 `10.1145/2854065.2854066` | rounding error terms through real code | the same composition, at scale |
 
-**What we are missing from these**: a bracket that **divides**, and a bracket **intersection**. We have
-`plus`, `times_positive`, `width`, `contains`, `at_least`; a Gappa-shaped library needs `div` and
-`intersect` before it can close a loop. That is two functions, and both are refusal-friendly.
+**What was missing from these -- and turned out to be already half-present in geometric clothes.**
+`SignChange` *is* an interval, produced by a sign change; `BracketClearsHorn` is the case where the
+intersection with the horn is **empty**; and `stern::Mediant` is the refinement step, a rational inserted
+between two bounds. So the two operators were the join and the scaling, not new inventions:
+
+- `Bracket::intersect` -- `[max of lows, min of highs]`, `None` when the two do not meet, and
+  `Overlap<...>` as the type that refuses disjointness.
+- `Bracket::divide_by_positive` -- `[low/high, high/low]`, `None` when the divisor's bottom is zero,
+  which is the same refusal `times_positive` makes and for the same reason: a bracket that touches zero
+  has no reciprocal, and a wrong sign case is worse than a refusal.
+
+Both return their ends as tuples rather than `Bracket<...>` types, because the new ends are **products**
+of the parameters and a computed const generic is refused -- the valve, in its smallest form.
 
 ## 🔢 the bit as the unit of cost
 
@@ -60,8 +70,8 @@ Both are the same move at industrial scale: **a proof is a finite computation pl
 
 Three things, all small, all in this crate's idiom:
 
-1. **`Bracket::div` and `Bracket::intersect`** -- the two operations that would make the interval
-   machinery able to close a loop, and the only gap between `interval` and a Gappa-shaped tool.
+1. ~~**`Bracket::div` and `Bracket::intersect`**~~ -- done, and they were geometric operators wearing
+   interval clothing all along: `SignChange`, `BracketClearsHorn` and Stern-Brocot's mediant.
 2. **`Costs<bits>`** -- the bit cost of a claim, so "checked in six bits" is a type.
 3. **an explicit error term from a `const fn` recurrence** -- the Dong-Melczer-MeZZarobba move
    applied to something in `coins` or `lemniscate`, where the recurrence is already there.
