@@ -80,12 +80,15 @@ pub mod ledger;
 pub mod proof;
 #[cfg(feature = "std")]
 pub mod render;
+pub mod rotor;
+pub mod sheaf;
 #[cfg(feature = "std")]
 pub mod sheet;
 pub mod signed;
 #[cfg(feature = "std")]
 pub mod spelling;
 pub mod statement;
+pub mod stern;
 pub mod symbol;
 #[cfg(feature = "std")]
 pub mod transcribe;
