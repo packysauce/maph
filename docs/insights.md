@@ -594,3 +594,15 @@ them added a feature.
     conjugates, and theta lifts with the seesaw identity -- are the ones that are not type-shaped at
     all, and saying so is the difference between a map and a boast.
 
+39. **Two pins and a string is an ellipse; two pins and a product is a lemniscate.** The shape has a
+    one-line description that is not an equation: foci at `+/-1/sqrt 2`, and the product of the
+    distances is a half. The ellipse keeps a *sum* constant; this curve keeps a *product* constant,
+    and of all the ovals that can be drawn that way it is the one passing through the midpoint
+    between the foci -- which is why the two lobes meet at the origin instead of staying apart.
+
+    It is also the smallest honest instance of complex multiplication forcing divisibility: `sl` is
+    the elliptic function of a curve with CM by the Gaussian integers, its Taylor coefficients are
+    solved for out of `(sl')^2 = 1 - sl^4` in exact fractions, and every prime `3 mod 4` divides the
+    derivative of every order at least itself, while primes `1 mod 4` need not. Nothing is tabulated;
+    the coefficients come out of the differential equation and the divisibility is read off them.
+
