@@ -414,6 +414,30 @@ cannot see that: `24` is a valid bound. Naming the length `COUNT` had already ca
 more were hiding behind it, and fixing them changed the advice table -- nodes 26, 28, 31, 33, 35 and 36 all
 became reachable from a lever, which they were not before.
 
+### 🔍 what the graph cannot see, measured
+
+A blunt count, because "does the new work show up" deserves a number rather than a claim:
+
+```text
+   93 modules              the crate
+   51 with claims          156 claim impls in total
+   36 toolbox nodes        (37 now -- see below)
+```
+
+**Claims inherit visibility; the graphs do not.** Every claim is found by the textual scan in `carry style` and
+registered, so the claim count is derived and cannot drift. The toolbox is a **hand-written table of techniques**,
+and the type graph is still the four-node `#[derive(Node)]` demonstration -- so a new module appears in neither
+unless someone writes a row.
+
+That is mostly right, because most modules are *representations* (`sphere`, `quaternion`, `octonion`, `planes`,
+`tower`) and the table lists *moves*. But the count found one genuine omission: **`linear algebra` was not a tool
+at all.** `linear` has verified determinants, adjugates and Cramer; `matrix` has the same laws at any size the
+caller names; `unitary` has the complex case. Five, three and five claims, and the table had none of it -- so
+**`gram determinant` was waiting on a tool it never named.** Node 37 fixes that, whole, and `28` now needs it.
+
+Which is the same lesson as the missing edge out of `limits`: **a table of techniques will always under-report the
+foundations, because a foundation does not look like a move.**
+
 ### 🕳️ the frontier is empty
 
 Node 7 was the last tool with nothing unmet. Every tool nobody has started now waits on another tool nobody has

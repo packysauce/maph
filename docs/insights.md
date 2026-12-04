@@ -1824,3 +1824,17 @@ that happens to follow one.
      ceiling. Then the claim can say something honest and stronger: the law is **generic in `N`** -- one proof
      term, monomorphised -- and what is finite is only **where it is instantiated**, which `CHECKED_SIZES`
      declares. "Generic, checked at one through five" has no ceiling in it to drift; "checked at four sizes" had.
+
+122. **Claims inherit visibility; graphs do not.** Measured rather than asserted: 93 modules, 51 with claims,
+     156 claim impls, 36 toolbox nodes. The claim registry is **derived** -- `carry style` scans the source for
+     `witness()` and every claim is counted by construction, so it cannot drift. The toolbox is a hand-written
+     table of *techniques* and the type graph is a four-node demonstration, so a new module shows up in neither
+     unless a row is written.
+
+     That asymmetry is mostly correct: `sphere`, `quaternion`, `octonion`, `planes` and `tower` are
+     **representations**, and the table lists **moves**. But counting found one real hole: `linear algebra` was
+     not a tool at all, despite `linear` (5 claims), `matrix` (3) and `unitary` (5) -- so `gram determinant` was
+     waiting on a foundation it never named. Node 37 with an edge from 28.
+
+     The general form, and it is the third instance: **a table of techniques under-reports its foundations,
+     because a foundation does not look like a move.** `limits` had no outgoing edge; `linear algebra` had no row.

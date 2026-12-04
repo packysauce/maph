@@ -389,7 +389,7 @@ pub struct Tool {
 /// piece of it is proved, and the frontier below moves with it.
 /// How many tools are on the table. Every array in this module is this size, so growing the table is one
 /// number and not a search.
-pub const COUNT: usize = 36;
+pub const COUNT: usize = 37;
 
 pub const TOOLS: [Tool; COUNT] = [
     Tool {
@@ -564,7 +564,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 28,
         name: "gram determinant",
         have: Have::Part,
-        needs: &[27, 35],
+        needs: &[27, 35, 37],
     },
     Tool {
         number: 29,
@@ -618,6 +618,16 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 36,
         name: "second moment",
         have: Have::Part,
+        needs: &[],
+    },
+    // The crate has had a verified linear-algebra layer for a long time -- `linear` for determinants, adjugates
+    // and Cramer, `matrix` for the same laws at any size the caller names, `unitary` for the complex case -- and
+    // the table never listed it as a tool. A Gram determinant is a determinant, so `gram determinant` was
+    // waiting on it without saying so. A missing edge found by asking which modules the graph cannot see.
+    Tool {
+        number: 37,
+        name: "linear algebra",
+        have: Have::Whole,
         needs: &[],
     },
 ];
