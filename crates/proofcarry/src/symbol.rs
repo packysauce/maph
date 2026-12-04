@@ -9,21 +9,55 @@
 
 use crate::claims::Claim;
 
+/// One thing the symbol is allowed to do, and where that permission comes from.
+///
+/// Every rule carries its **status**, because a rule written in English is an
+/// assumption, not a proof. Nothing in this crate checks that sine vanishes at
+/// whole numbers — what the crate checks is everything that follows from it.
+#[derive(Clone, Copy)]
+pub struct Rule {
+    /// The rule, in plain words.
+    pub says: &'static str,
+    /// Who vouches for it.
+    pub status: &'static str,
+}
+
 /// The circle's constant, as a symbol.
 ///
 /// It has no value here, and never will: every use below is a statement about a
 /// *whole* number of half-turns, which is arithmetic on integers.
+///
+/// # Where the rules come from
+///
+/// They are **theorems of mathematics** — Euler's formula, the geometric sum, and
+/// the zeros of sine — and **axioms of this crate**: English sentences in a
+/// `const`, with no proof attached. The trust boundary is exactly the same shape
+/// as [`SOURCE_CHECK`] for the cited proof: something is assumed, its
+/// consequences are checked, and the assumption says so out loud.
+///
+/// The list is also **incomplete on purpose**. It holds the three rules this
+/// project has needed so far, chosen by use rather than by any claim to
+/// axiomatise the constant. A fourth would be added the day something needs it.
 pub struct Pi;
 
 impl Pi {
     /// The name, for printing.
     pub const NAME: &'static str = "pi";
 
-    /// What the symbol is allowed to do. Nothing else.
-    pub const RULES: [&'static str; 3] = [
-        "e^(2 pi i k/n) has exactly n distinct values",
-        "the sum of all n of them is zero, for n > 1",
-        "sin(pi k) is zero exactly when k is a whole number",
+    /// What the symbol is allowed to do, and who says so.
+    pub const RULES: [Rule; 3] = [
+        Rule {
+            says: "e^(2 pi i k/n) has exactly n distinct values",
+            status: "Euler's formula, applied to the n-th roots of x^n - 1",
+        },
+        Rule {
+            says: "the sum of all n of them is zero, for n > 1",
+            status: "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1",
+        },
+        Rule {
+            says: "sin(pi k) is zero exactly when k is a whole number",
+            status: "the zeros of sine, which are pi times the integers",
+        },
     ];
 }
 

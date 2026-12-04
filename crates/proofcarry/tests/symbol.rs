@@ -59,5 +59,15 @@ fn the_trivial_zeros_are_half_turns() {
 fn pi_is_rules_not_a_number() {
     assert_eq!(Pi::NAME, "pi");
     assert_eq!(Pi::RULES.len(), 3);
-    assert!(Pi::RULES[2].contains("whole number"), "the sine rule is about integers");
+    assert!(Pi::RULES[2].says.contains("whole number"), "the sine rule is about integers");
+}
+
+#[test]
+fn every_rule_says_where_it_comes_from() {
+    // a rule with no provenance is an unmarked assumption, which is the one
+    // thing this project is not allowed to have
+    for rule in Pi::RULES {
+        assert!(!rule.says.is_empty(), "a rule with no statement");
+        assert!(!rule.status.is_empty(), "a rule with no provenance: {}", rule.says);
+    }
 }
