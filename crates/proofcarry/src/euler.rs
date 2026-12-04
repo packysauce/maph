@@ -64,6 +64,13 @@ pub enum Coefficient {
     One,
     /// `a(n) = (-1)^Omega(n)`, where `Omega` counts prime factors with multiplicity.
     Liouville,
+    /// `a(n) = chi_d(n)`, the Kronecker character of discriminant `d`.
+    ///
+    /// **This is the whole difference between the Euler product and a Dirichlet L-function.** The local factor
+    /// telescopes because the coefficient is completely multiplicative, and the Kronecker symbol is completely
+    /// multiplicative for every `d` -- already proved in [`crate::kronecker`]. So the product that gives zeta, and
+    /// the product that gives `L(s, chi)`, are one construction with a different `apply`.
+    Chi(i64),
 }
 
 impl Coefficient {
@@ -81,6 +88,10 @@ impl Coefficient {
             Coefficient::One => {
                 assert!(n >= 1, "a coefficient starts at one");
                 1
+            }
+            Coefficient::Chi(d) => {
+                assert!(n >= 1, "a coefficient starts at one");
+                crate::kronecker::kronecker(d, n as i64)
             }
             Coefficient::Liouville => {
                 assert!(n >= 1, "a coefficient starts at one");
@@ -332,4 +343,63 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
         index += 1;
     }
     value
+}
+
+/// The Euler product is one construction with different coefficients: the character case telescopes exactly as the
+/// zeta case does, and the two algorithms still agree.
+///
+/// The telescopes claim already covers `1` and Liouville; this is the third coefficient and the one the
+/// L-function stands on. Nothing new is proved about the telescope — what is checked is that `Chi` *is* completely
+/// multiplicative over the window, which is what makes the same proof apply.
+///
+/// ```
+/// use proofcarry::euler::TheCharacterTelescopesLikeTheZeta;
+///
+/// let _ = TheCharacterTelescopesLikeTheZeta::witness();
+/// ```
+#[math]
+pub struct TheCharacterTelescopesLikeTheZeta;
+
+impl TheCharacterTelescopesLikeTheZeta {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the discriminants the crate carries tables for
+        let discriminants = [crate::kronecker::D_VALUES[0], -4, 8, 5];
+        let mut which = 0usize;
+        while which < discriminants.len() {
+            let coefficient = Coefficient::Chi(discriminants[which]);
+            // the two algorithms agree on every number in the window: the sum's coefficient at n, and the product of
+            // local values read off n's exponent vector
+            let mut powers = [0usize; 4];
+            loop {
+                let n = from_exponents(powers);
+                assert!(
+                    series_value(coefficient, n) == local_value(coefficient, powers),
+                    "the sum and the product disagreed, so the character is not multiplicative here"
+                );
+                // advance the exponent vector, least significant prime first
+                let mut index = 0usize;
+                let mut carry = true;
+                while index < 4 && carry {
+                    powers[index] += 1;
+                    if powers[index] > 2 {
+                        powers[index] = 0;
+                        index += 1;
+                    } else {
+                        carry = false;
+                    }
+                }
+                if carry {
+                    break;
+                }
+            }
+            // and the character is not the constant one, or the check above is vacuous
+            assert!(
+                coefficient.apply(3) != 1 || coefficient.apply(5) != 1 || coefficient.apply(7) != 1,
+                "the character was plus one at 3, 5 and 7, so this checked zeta again"
+            );
+            which += 1;
+        }
+        Self
+    }
 }
