@@ -211,6 +211,12 @@ on). Everything else in the repo is vocabulary for those three.
 | "the winding number is the root count" | `contour::TheWindingNumberCountsTheZeros` | the compiler, four root sets |
 | "refining the polygon changes nothing" | `contour::RefinementChangesNothing` | the compiler, four root sets |
 | "reversing the curve flips the sign" | `contour::ReversalFlipsTheSign` | the compiler, four root sets |
+| "a constant sequence converges" | `converge::TheConstantSequenceConverges` | the compiler, three constants |
+| "1/n beats every 1/k" | `converge::TheReciprocalBeatsEveryEpsilon` | the compiler, eight epsilons |
+| "alternating has no rate" | `converge::AlternatingNeverSettles` | the compiler, six epsilons |
+| "cropping terms changes nothing" | `converge::ADroppedTermChangesNothing` | the compiler, eight epsilons |
+| "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
+| "two limits agree" | `converge::TwoLimitsAgree` | the compiler, three wrong targets |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

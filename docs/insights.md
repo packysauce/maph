@@ -1682,3 +1682,25 @@ them added a feature.
      `Whole` and found one with all prerequisites met, contradicting `frontier_size() == 0`. The distinction is
      that a `Part` tool is **already in hand** -- its prerequisites may all be met and it is still not a start,
      because it has been started. Unstarted is `Have::None`, not "not whole".
+
+111. **A finite window makes "converges" nearly vacuous, so the claim has to be about the RATE.** With twelve
+     terms, `N = 12` satisfies every epsilon, so `converges` returned `Some` for sequences that go nowhere. Three
+     claims failed before I saw it, and the fix is not a smaller window -- it is to make the claim
+     `N <= k + 1` for `1/n`, `N <= 1` for a constant, and `N > k` for the alternating sequence. That last one is
+     the sharp form: the alternating sequence's witness grows with the **window**, not with `k`, and that
+     distinction is the whole difference between converging and ending.
+
+     The related bug: `settle` walked backwards and let a qualifying early term **resurrect** a bound that a
+     later failure had already killed. The bound is one past the **last** failure. Both bugs were mine, both were
+     caught by a claim I could have written vacuously, and neither would have been caught by a test that only
+     asked "did it return Some".
+
+112. **Three loops still said twenty-four while the table held thirty-six.** `reachable_after` and the two
+     functions under it bounded their scans by a literal `24`. The compiler cannot see this: `24` is a valid
+     bound into a 36-element array, so nothing went red -- the advice table simply stopped counting half the
+     nodes. Naming the length `COUNT` caught the first instance of this months of work ago; **three more were
+     hiding behind it**, and fixing them changed the rankings, because nodes 26, 28, 31, 33, 35 and 36 had been
+     invisible to the closure the whole time.
+
+     A literal that matches an old array length is the quietest possible bug: correct, compiling, and stale. The
+     general rule is to sweep for every literal in the range of an index into a table that has ever grown.

@@ -449,7 +449,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 10,
         name: "limits",
-        have: Have::Part,
+        have: Have::Whole,
         needs: &[],
     },
     Tool {
@@ -843,7 +843,7 @@ const fn ready(index: usize, flags: &[bool; COUNT]) -> bool {
         let wanted = needs[index];
         let mut satisfied = false;
         let mut scan = 0usize;
-        while scan < 24 {
+        while scan < COUNT {
             if TOOLS[scan].number == wanted {
                 satisfied = flags[scan];
             }
@@ -867,7 +867,7 @@ const fn closure(mut flags: [bool; COUNT]) -> [bool; COUNT] {
     while changed {
         changed = false;
         let mut index = 0usize;
-        while index < 24 {
+        while index < COUNT {
             if !flags[index] && !TOOLS[index].needs.is_empty() && ready(index, &flags) {
                 flags[index] = true;
                 changed = true;
@@ -888,7 +888,7 @@ pub const fn reachable_after(finish: usize) -> usize {
     let after = closure(built_flags(finish));
     let mut count = 0usize;
     let mut index = 0usize;
-    while index < 24 {
+    while index < COUNT {
         if !before[index] && after[index] {
             count += 1;
         }
@@ -907,8 +907,9 @@ pub const fn reachable_after(finish: usize) -> usize {
 /// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, reachable_after};
 ///
 /// let _ = TheFrontierIsWhatHasNothingMissing::witness();
-/// // poisson alone no longer unlocks theta modularity: that also needs limits
-/// assert_eq!(reachable_after(18), 1);
+/// // a whole tool buys nothing further by being finished again, and a half-built one buys a lot
+/// assert_eq!(reachable_after(10), 0);
+/// assert_eq!(reachable_after(18), 3);
 /// ```
 pub struct TheFrontierIsWhatHasNothingMissing;
 

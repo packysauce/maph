@@ -91,7 +91,7 @@ fn the_table_is_the_document() {
     let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
     assert_eq!(
         (whole, part),
-        (5, 21),
+        (6, 20),
         "the state counts drifted from the document"
     );
 }
@@ -120,10 +120,20 @@ fn the_leverage_moved_off_the_euler_product_when_it_was_built() {
     // it is on the map now, so it brings nothing further by being finished again
     assert_eq!(reachable_after(1), 0);
     // and limits now carries the most: it was a root with no outgoing edge at all
-    // poisson alone unlocks only itself, because theta modularity also needs limits
-    assert_eq!(reachable_after(18), 1);
-    // and limits, which was a root with no outgoing edge at all, now brings the functional equation
-    assert_eq!(reachable_after(10), 2);
+    // poisson was worth one while limits was unbuilt; with limits in hand it is worth three
+    assert_eq!(reachable_after(18), 3);
+    // limits is whole now too, so it buys nothing further by being finished again
+    assert_eq!(reachable_after(10), 0);
+    // and the biggest levers left are poisson and the seesaw, at three apiece
+    assert_eq!(reachable_after(18), 3);
+    assert_eq!(reachable_after(31), 3);
+    // nothing outranks them, which is what the advice table is sorted by
+    for node in 1..=36usize {
+        assert!(
+            reachable_after(node) <= 3,
+            "a tool unlocked more than the best lever, so the advice table needs rereading"
+        );
+    }
 }
 
 #[test]

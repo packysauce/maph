@@ -370,6 +370,32 @@ points of the image curve, and it can cut across the very thing being counted. T
 times around a region holding two roots. So a polygon approximates a curve and the argument principle is about
 the curve -- the same lesson as `explicit`'s band, in another coordinate system.
 
+### 🚰 limits, whole at last, and the three loops that still said twenty-four
+
+`10 limits` had the largest downstream reach of anything half-built -- eleven tools -- and no prerequisites. The
+brackets account was already there; what was missing was the account an analytic continuation actually uses:
+
+```text
+   a_n -> L    when    for every k there is N    with   |a_n - L| < 1/k    for all n >= N
+```
+
+[`converge`](../crates/proofcarry/src/converge.rs) makes `epsilon` a `1/k` and cross-multiplies every comparison
+into integers, so a convergence claim is a claim about whole numbers and the witness `N` is a whole number that
+can be handed over. Six claims: a constant converges on its first term, `1/n` beats every `1/k` with `N = k + 1`,
+the alternating sequence has **no rate** (its witness grows with the window, not with `k`), cropping finitely many
+terms changes nothing, the squeeze holds between two walls that close on the same value, and a sequence with two
+limits has one.
+
+Two things the build caught. `settle` first walked backwards and let a qualifying term **resurrect** a bound that
+a later failure had killed -- the bound is one past the *last* failure, not the first term that happens to
+qualify. And with a finite window, "converges" is nearly vacuous, since `N = LEN` always works, so every claim
+here constrains the **rate** (`N <= k + 1`) rather than mere existence.
+
+Separately, `reachable_after` and two loops under it still said `24` while the table held **36**. The compiler
+cannot see that: `24` is a valid bound. Naming the length `COUNT` had already caught one instance of this; three
+more were hiding behind it, and fixing them changed the advice table -- nodes 26, 28, 31, 33, 35 and 36 all
+became reachable from a lever, which they were not before.
+
 ### 🕳️ the frontier is empty
 
 Node 7 was the last tool with nothing unmet. Every tool nobody has started now waits on another tool nobody has

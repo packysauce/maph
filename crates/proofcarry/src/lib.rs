@@ -76,6 +76,7 @@ pub mod coins;
 pub mod complex;
 pub mod cone;
 pub mod contour;
+pub mod converge;
 pub mod cover;
 pub mod divisors;
 pub mod error;
