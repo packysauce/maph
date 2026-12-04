@@ -1313,3 +1313,20 @@ them added a feature.
 
     Which leaves the standing loop: **we guess the node and the edge, the graph ranks the guess, the
     compiler vetoes it.** The one input the crate cannot supply is what the work is for.
+
+92. **Following footsteps is cheap *because* they cost energy to make, and that is the premise of everything
+    here.** packy's framing, and it is better than the trust argument that preceded it. A proof is a
+    witness, and checking a witness is cheaper than finding one: Dirichlet found the way through, and every
+    step he left justifies itself **locally** -- checked against its own statement and premises, never by
+    re-deriving the trail -- so it replays in an order the finder never had. That is why a seventeen
+    million line proof is readable by a person at all, and why this crate's audit is linear in claims
+    rather than exponential in search.
+
+    The toolbox graph is that made explicit: the `needs` edges *are* somebody's footsteps, `carry toolbox`
+    replays them, and the frontier -- four roots with nothing in front of them -- is exactly where the trail
+    stops. Everything the graph decides is derived from energy somebody else spent.
+
+    And the caution that keeps it honest: **a rut looks like a footstep.** Bresenham is cheap and skips the
+    corner; the brute scan is expensive and sound. Counting rather than sampling, and making every assertion
+    able to fail, is how you tell a trail from a worn groove. Energy spent is evidence something was there,
+    not that it led anywhere.

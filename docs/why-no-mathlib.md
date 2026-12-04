@@ -3,6 +3,27 @@
 Not an oversight. The dependency list in `lean/lake-manifest.json` has **zero packages**, and that is
 a design decision with a price tag — written down here so the price is visible rather than implied.
 
+## 👣 the asymmetry being exploited
+
+packy's sentence, and it is the whole premise: **it took energy to make the footsteps, and following them
+costs less.** That is not a metaphor, it is the only reason any of this is possible.
+
+A proof is a **witness**, and checking a witness is cheaper than finding one. Dirichlet did not know the
+way through; he found it. Once found, every step justifies itself locally — a claim is checked against its
+own statement and its own premises, never by re-deriving the trail — so the trail can be replayed in an
+order the finder never had. That is why seventeen million lines can be *read by a person at all*, and why
+this crate's audit is linear in the claims rather than exponential in the search.
+
+The toolbox graph is that idea made explicit. Its `needs` edges **are** somebody's footsteps; `carry
+toolbox` replays them, and the frontier — the four tools with nothing in front of them — is exactly where
+the trail stops. Everything the graph "decides" is derived from energy somebody else spent.
+
+And the one caution, because the exploit is only safe if you can tell a footstep from a rut: **a worn
+groove looks the same as a trail.** Bresenham's line is cheap and skips the corner; the brute scan is
+expensive and sound. Half of this repository's discipline — count rather than sample, make every assertion
+able to fail — exists to tell those two apart. Energy spent is evidence that *something* was there, not
+that it led anywhere.
+
 ## 📦 what is actually trusted
 
 ```text
