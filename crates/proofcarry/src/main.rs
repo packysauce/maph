@@ -42,12 +42,13 @@ fn main() {
             Some("graph") => toolbox_mermaid(),
             other => toolbox_graph(other),
         },
+        "claims" => claims(),
         "all" => write()
             .and_then(|()| check())
-            .and_then(|()| style())
+            .and_then(|()| claims())
             .and_then(|()| node_suite()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, nodes, toolbox, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, ledger, lean, verify, nodes, toolbox, all"
         )),
     };
 
@@ -59,99 +60,44 @@ fn main() {
 
 // --- verbs ----------------------------------------------------------------
 
-/// The house style, where it is mechanically checkable: a type that offers a witness must be a claim.
+/// The claim registry, walked through the linker instead of grepped from the source.
 ///
-/// A claim here is a unit struct with a `const fn witness()` that panics when it cannot prove itself,
-/// registered as an `impl Claim` so the rest of the machinery can see it. A witness with no
-/// registration still compiles and still runs in its doctest, so nothing catches it -- which is exactly
-/// the gap a reader discovers six months later. This does.
+/// A claim used to be found by scanning the source for its `impl Claim` line. That works only on code a human
+/// wrote, and `#[math]` now *expands* that impl -- so the scan sees the attribute and never the impl, and the two
+/// halves of the check disagree the moment the first file is converted. Registration is a fact now, not a grep.
 ///
-/// The scan is textual on purpose: it reads the same source a reader reads, so it cannot disagree with
-/// what is on the page. It only sees impls written `impl NAME {`, so a claim generic over a constant is
-/// out of its reach -- a limit named rather than hidden.
-fn style() -> Result<(), String> {
-    let directory = "crates/proofcarry/src";
-    let entries = std::fs::read_dir(directory).map_err(|e| format!("reading {directory}: {e}"))?;
-    let mut examined = 0usize;
-    let mut problems: Vec<String> = Vec::new();
-    for entry in entries {
-        let path = entry
-            .map_err(|e| format!("walking {directory}: {e}"))?
-            .path();
-        if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
-            continue;
-        }
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("reading {path:?}: {e}"))?;
-        for name in claim_shaped(&text) {
-            examined += 1;
-            if !text.contains(&format!("impl crate::claims::Claim for {name}")) {
-                problems.push(format!(
-                    "{:?}: `{name}` has a witness but no `impl Claim`",
-                    path.file_name().unwrap_or_default()
-                ));
-            }
-        }
+/// What that costs is worth saying plainly: **a claim with no attribute is silent**, where the scan would have
+/// named it. Presence is a `submit!`; absence is a count that came out smaller than it should have -- which is why
+/// the number is printed rather than assumed.
+#[cfg(feature = "registry")]
+fn claims() -> Result<(), String> {
+    use proofcarry::registry::{ClaimSpec, inventory};
+    let registered: Vec<(&str, Option<&str>, &str)> = inventory::iter::<ClaimSpec>()
+        .map(|spec| (spec.name, spec.says, spec.module))
+        .collect();
+    if registered.is_empty() {
+        return Err("the claim registry is empty".to_string());
     }
-    if problems.is_empty() {
-        println!("style: {examined} claim(s) with a witness, every one registered");
-        return Ok(());
-    }
-    for problem in &problems {
-        println!("  {problem}");
-    }
-    Err(format!("{} unregistered claim(s)", problems.len()))
+    let speaking = registered
+        .iter()
+        .filter(|(_, says, _)| says.is_some())
+        .count();
+    let mut modules: Vec<&str> = registered.iter().map(|(_, _, module)| *module).collect();
+    modules.sort_unstable();
+    modules.dedup();
+    println!(
+        "claims: {} registered across {} module(s), {speaking} with a sentence",
+        registered.len(),
+        modules.len()
+    );
+    Ok(())
 }
 
-/// The non-generic types whose own `impl` block offers a `witness`.
-///
-/// The block's extent is found by counting braces rather than by looking for the next `impl`: a loose
-/// boundary is what made the first version of this scan report `Frac` and `Graph`, whose impl blocks are
-/// long enough to swallow a neighbour that does have a witness.
-fn claim_shaped(text: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut rest = text;
-    while let Some(at) = rest.find("pub struct ") {
-        let after = &rest[at + "pub struct ".len()..];
-        let name: String = after
-            .chars()
-            .take_while(|character| character.is_alphanumeric() || *character == '_')
-            .collect();
-        if !name.is_empty() {
-            let needle = format!("impl {name} ");
-            if let Some(start) = text.find(&needle) {
-                let block = &text[start..];
-                if let Some(end) = matching_brace(block)
-                    && block[..end].contains("pub const fn witness")
-                {
-                    found.push(name);
-                }
-            }
-        }
-        rest = after;
-    }
-    found
-}
-
-/// The index just past the brace that closes the first `{` in this text.
-fn matching_brace(text: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    let mut opened = false;
-    for (at, character) in text.char_indices() {
-        match character {
-            '{' => {
-                depth += 1;
-                opened = true;
-            }
-            '}' => {
-                depth = depth.saturating_sub(1);
-                if opened && depth == 0 {
-                    return Some(at + 1);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
+/// Without the registry there is nothing to walk, and saying so is the point: a feature that is off cannot fail.
+#[cfg(not(feature = "registry"))]
+fn claims() -> Result<(), String> {
+    println!("claims: registry feature is off, so there is nothing to walk");
+    Ok(())
 }
 
 /// The node suite, when the registry is built. Without it there is nothing to walk, and saying so

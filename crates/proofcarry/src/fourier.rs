@@ -39,6 +39,7 @@
 //! let _ = FourierSquaresToReflection::<8>::witness();
 //! ```
 
+use proofcarry_macros::math;
 /// The reflection a transform applied twice induces: `j` becomes `N - j`, modulo `N`.
 ///
 /// ```
@@ -89,6 +90,7 @@ pub const fn twice(j: usize, n: usize) -> usize {
 /// // a transform needs at least two points; one point transforms to itself and says nothing
 /// const NOTHING: FourierSquaresToReflection<1> = FourierSquaresToReflection::<1>::witness();
 /// ```
+#[math]
 pub struct FourierSquaresToReflection<const N: usize>;
 
 impl<const N: usize> FourierSquaresToReflection<N> {
@@ -127,16 +129,6 @@ impl<const N: usize> FourierSquaresToReflection<N> {
     }
 }
 
-impl<const N: usize> Copy for FourierSquaresToReflection<N> {}
-impl<const N: usize> Clone for FourierSquaresToReflection<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for FourierSquaresToReflection<N> {}
-impl<const N: usize> crate::claims::Claim for FourierSquaresToReflection<N> {}
-
 /// The claim that the fixed points of the reflection are **exactly** the middle.
 ///
 /// For even `N` there are two: nothing, and the halfway point. Everything else is paired with a
@@ -151,6 +143,7 @@ impl<const N: usize> crate::claims::Claim for FourierSquaresToReflection<N> {}
 /// // and an odd count has no halfway point to fix
 /// assert_eq!(MiddleIsFixed::<10>::middle(), 5);
 /// ```
+#[math]
 pub struct MiddleIsFixed<const N: usize>;
 
 impl<const N: usize> MiddleIsFixed<N> {
@@ -180,13 +173,3 @@ impl<const N: usize> MiddleIsFixed<N> {
         N / 2
     }
 }
-
-impl<const N: usize> Copy for MiddleIsFixed<N> {}
-impl<const N: usize> Clone for MiddleIsFixed<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for MiddleIsFixed<N> {}
-impl<const N: usize> crate::claims::Claim for MiddleIsFixed<N> {}

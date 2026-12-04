@@ -58,6 +58,7 @@
 //! assert_eq!(observations(4), 6);
 //! ```
 
+use proofcarry_macros::math;
 /// The number of edges a chain of `NODES` nodes has to declare: one fewer than the nodes.
 ///
 /// ```
@@ -179,6 +180,7 @@ const fn close<const N: usize>(mut reach: [[bool; N]; N]) -> [[bool; N]; N] {
 /// let _ = TheChainClosesToEveryPair::witness();
 /// assert_eq!(TheChainClosesToEveryPair::reachable_pairs(), observations(4));
 /// ```
+#[math]
 pub struct TheChainClosesToEveryPair;
 
 impl TheChainClosesToEveryPair {
@@ -293,6 +295,7 @@ impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
 /// // the same fact twice is E0119, so the pile cannot hold a duplicate observation
 /// impl ConvertsInto<Signed> for Whole {}
 /// ```
+#[math]
 pub struct PresenceIsFreeAndAbsenceCostsATest;
 
 impl PresenceIsFreeAndAbsenceCostsATest {
@@ -322,15 +325,6 @@ impl PresenceIsFreeAndAbsenceCostsATest {
     }
 }
 
-impl Copy for TheChainClosesToEveryPair {}
-impl Clone for TheChainClosesToEveryPair {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheChainClosesToEveryPair {}
-impl crate::claims::Claim for TheChainClosesToEveryPair {}
-
 impl<const NODES: usize> Copy for AToolboxIsQuadraticInItsDeclarations<NODES> {}
 impl<const NODES: usize> Clone for AToolboxIsQuadraticInItsDeclarations<NODES> {
     fn clone(&self) -> Self {
@@ -342,15 +336,6 @@ impl<const NODES: usize> crate::claims::sealed::Sealed
 {
 }
 impl<const NODES: usize> crate::claims::Claim for AToolboxIsQuadraticInItsDeclarations<NODES> {}
-
-impl Copy for PresenceIsFreeAndAbsenceCostsATest {}
-impl Clone for PresenceIsFreeAndAbsenceCostsATest {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for PresenceIsFreeAndAbsenceCostsATest {}
-impl crate::claims::Claim for PresenceIsFreeAndAbsenceCostsATest {}
 
 // --- the dependency graph, which is what "what edges do we need" means ----------------------------
 
@@ -662,6 +647,7 @@ pub enum Rate {
 ///
 /// let _ = TheTwoErrorTermsAreJoinedOnlyByANode::witness();
 /// ```
+#[math]
 pub struct TheTwoErrorTermsAreJoinedOnlyByANode;
 
 impl TheTwoErrorTermsAreJoinedOnlyByANode {
@@ -726,15 +712,6 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
         Self
     }
 }
-
-impl Copy for TheTwoErrorTermsAreJoinedOnlyByANode {}
-impl Clone for TheTwoErrorTermsAreJoinedOnlyByANode {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTwoErrorTermsAreJoinedOnlyByANode {}
-impl crate::claims::Claim for TheTwoErrorTermsAreJoinedOnlyByANode {}
 
 /// Is this tool far enough along to be one a new tool can stand on?
 ///
@@ -921,6 +898,7 @@ pub const fn reachable_after(finish: usize) -> usize {
 /// assert_eq!(reachable_after(10), 0);
 /// assert_eq!(reachable_after(18), 3);
 /// ```
+#[math]
 pub struct TheFrontierIsWhatHasNothingMissing;
 
 impl TheFrontierIsWhatHasNothingMissing {
@@ -1009,15 +987,6 @@ impl TheFrontierIsWhatHasNothingMissing {
         Self
     }
 }
-
-impl Copy for TheFrontierIsWhatHasNothingMissing {}
-impl Clone for TheFrontierIsWhatHasNothingMissing {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheFrontierIsWhatHasNothingMissing {}
-impl crate::claims::Claim for TheFrontierIsWhatHasNothingMissing {}
 
 // --- the slime mold: push demand backwards and see which tubes carry it ---------------------------
 
@@ -1144,6 +1113,7 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// assert_eq!(load_of(14, 12), DEMAND);
 /// assert_eq!(load_of(14, 1), DEMAND / 2);
 /// ```
+#[math]
 pub struct TheFlowIsConserved;
 
 impl TheFlowIsConserved {
@@ -1201,6 +1171,7 @@ impl TheFlowIsConserved {
 ///
 /// let _ = TheCongestionMovedToTheL::witness();
 /// ```
+#[math]
 pub struct TheCongestionMovedToTheL;
 
 impl TheCongestionMovedToTheL {
@@ -1261,24 +1232,6 @@ const fn index_check(l: &Tool) {
     }
 }
 
-impl Copy for TheCongestionMovedToTheL {}
-impl Clone for TheCongestionMovedToTheL {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheCongestionMovedToTheL {}
-impl crate::claims::Claim for TheCongestionMovedToTheL {}
-
-impl Copy for TheFlowIsConserved {}
-impl Clone for TheFlowIsConserved {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheFlowIsConserved {}
-impl crate::claims::Claim for TheFlowIsConserved {}
-
 // --- what the graph cannot do for us --------------------------------------------------------------
 
 /// With no goal, the graph says nothing at all.
@@ -1295,6 +1248,7 @@ impl crate::claims::Claim for TheFlowIsConserved {}
 /// // zero is not a tool, so nothing carries anything
 /// assert_eq!(load_of(0, 12), 0);
 /// ```
+#[math]
 pub struct TheGraphHasNoGoalOfItsOwn;
 
 impl TheGraphHasNoGoalOfItsOwn {
@@ -1331,6 +1285,7 @@ impl TheGraphHasNoGoalOfItsOwn {
 ///
 /// let _ = TheAnswerDependsOnTheGoal::witness();
 /// ```
+#[math]
 pub struct TheAnswerDependsOnTheGoal;
 
 impl TheAnswerDependsOnTheGoal {
@@ -1363,24 +1318,6 @@ impl TheAnswerDependsOnTheGoal {
     }
 }
 
-impl Copy for TheGraphHasNoGoalOfItsOwn {}
-impl Clone for TheGraphHasNoGoalOfItsOwn {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheGraphHasNoGoalOfItsOwn {}
-impl crate::claims::Claim for TheGraphHasNoGoalOfItsOwn {}
-
-impl Copy for TheAnswerDependsOnTheGoal {}
-impl Clone for TheAnswerDependsOnTheGoal {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheAnswerDependsOnTheGoal {}
-impl crate::claims::Claim for TheAnswerDependsOnTheGoal {}
-
 /// The flow splits demand **equally**, because nothing here knows that one prerequisite matters more.
 ///
 /// Push an ask at the conclusion and the load thins by half at every two-way split: `the exponent is one
@@ -1400,6 +1337,7 @@ impl crate::claims::Claim for TheAnswerDependsOnTheGoal {}
 /// // and it thins strictly at every step down the chain
 /// assert!(load_of(34, 28) > load_of(34, 27) && load_of(34, 27) > 0);
 /// ```
+#[math]
 pub struct TheFlowIsUniformlyWeighted;
 
 impl TheFlowIsUniformlyWeighted {
@@ -1433,15 +1371,6 @@ impl TheFlowIsUniformlyWeighted {
         Self
     }
 }
-
-impl Copy for TheFlowIsUniformlyWeighted {}
-impl Clone for TheFlowIsUniformlyWeighted {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheFlowIsUniformlyWeighted {}
-impl crate::claims::Claim for TheFlowIsUniformlyWeighted {}
 
 /// Is `tool` buildable once `finish` is finished?
 pub const fn reaches(finish: usize, tool: usize) -> bool {

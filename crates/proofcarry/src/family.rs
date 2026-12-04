@@ -84,6 +84,7 @@
 //! generic `const fn`.**
 
 use core::marker::PhantomData;
+use proofcarry_macros::math;
 
 /// Which kind of arithmetic a case needs. Four, and no more, because four shapes are all the
 /// integer cores in this crate take.
@@ -177,6 +178,7 @@ impl Case for Squeeze {
 }
 
 /// One case's arithmetic, shown. The behaviour is written **once**, here, and every case gets it.
+#[math]
 pub struct Shown<C: Case>(PhantomData<C>);
 
 impl<C: Case> Shown<C> {
@@ -206,16 +208,6 @@ impl<C: Case> Shown<C> {
     }
 }
 
-impl<C: Case> Copy for Shown<C> {}
-impl<C: Case> Clone for Shown<C> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<C: Case> crate::claims::sealed::Sealed for Shown<C> {}
-impl<C: Case> crate::claims::Claim for Shown<C> {}
-
 /// The claim that a family is **complete**: every one of the four kinds has a case, so nothing is
 /// missing from the family as a whole.
 ///
@@ -226,6 +218,7 @@ impl<C: Case> crate::claims::Claim for Shown<C> {}
 /// assert!(Complete::is_complete());
 /// assert_eq!(Complete::cases(), 4);
 /// ```
+#[math]
 pub struct Complete;
 
 impl Complete {
@@ -270,12 +263,3 @@ impl Complete {
         Self
     }
 }
-
-impl Copy for Complete {}
-impl Clone for Complete {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for Complete {}
-impl crate::claims::Claim for Complete {}

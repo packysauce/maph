@@ -53,6 +53,7 @@
 
 use crate::gauss::{Elem, Zeta8};
 pub use crate::unitary::Complex;
+use proofcarry_macros::math;
 
 /// `|product of the values|^2`, the left side of the multiplicative identity.
 ///
@@ -130,6 +131,7 @@ pub const FACTORS: [Complex; 4] = [
 ///
 /// let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 /// ```
+#[math]
 pub struct TheRealPartOfALogIsTheLogOfAModulus;
 
 impl TheRealPartOfALogIsTheLogOfAModulus {
@@ -173,6 +175,7 @@ impl TheRealPartOfALogIsTheLogOfAModulus {
 ///
 /// let _ = AUnitCarriesNoSize::witness();
 /// ```
+#[math]
 pub struct AUnitCarriesNoSize;
 
 impl AUnitCarriesNoSize {
@@ -231,6 +234,7 @@ impl AUnitCarriesNoSize {
 ///
 /// let _ = TheModulusForgetsThePhase::witness();
 /// ```
+#[math]
 pub struct TheModulusForgetsThePhase;
 
 impl TheModulusForgetsThePhase {
@@ -267,30 +271,3 @@ impl TheModulusForgetsThePhase {
         Self
     }
 }
-
-impl Copy for TheRealPartOfALogIsTheLogOfAModulus {}
-impl Clone for TheRealPartOfALogIsTheLogOfAModulus {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheRealPartOfALogIsTheLogOfAModulus {}
-impl crate::claims::Claim for TheRealPartOfALogIsTheLogOfAModulus {}
-
-impl Copy for AUnitCarriesNoSize {}
-impl Clone for AUnitCarriesNoSize {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AUnitCarriesNoSize {}
-impl crate::claims::Claim for AUnitCarriesNoSize {}
-
-impl Copy for TheModulusForgetsThePhase {}
-impl Clone for TheModulusForgetsThePhase {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheModulusForgetsThePhase {}
-impl crate::claims::Claim for TheModulusForgetsThePhase {}

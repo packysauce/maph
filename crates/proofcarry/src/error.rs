@@ -57,6 +57,7 @@
 //! from `T -> infinity` to `z -> pole`.
 
 use crate::binary::bit_length;
+use proofcarry_macros::math;
 
 /// The integer square root: the largest `r` with `r * r <= n`.
 ///
@@ -94,6 +95,7 @@ pub const fn isqrt(n: usize) -> usize {
 ///
 /// let _ = TheErrorIsOneRotorBelowTheMainTerm::witness();
 /// ```
+#[math]
 pub struct TheErrorIsOneRotorBelowTheMainTerm;
 
 impl TheErrorIsOneRotorBelowTheMainTerm {
@@ -197,6 +199,7 @@ impl<const X: usize, const SLACK: usize> crate::claims::Claim for HalfTheBitsWit
 /// let _ = HalvingHolds::<10_000>::witness();
 /// assert_eq!(HalvingHolds::<10_000>::checked(), 9_999);
 /// ```
+#[math]
 pub struct HalvingHolds<const UP_TO: usize>;
 
 impl<const UP_TO: usize> HalvingHolds<UP_TO> {
@@ -218,16 +221,6 @@ impl<const UP_TO: usize> HalvingHolds<UP_TO> {
         UP_TO - 1
     }
 }
-
-impl<const UP_TO: usize> Copy for HalvingHolds<UP_TO> {}
-impl<const UP_TO: usize> Clone for HalvingHolds<UP_TO> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const UP_TO: usize> crate::claims::sealed::Sealed for HalvingHolds<UP_TO> {}
-impl<const UP_TO: usize> crate::claims::Claim for HalvingHolds<UP_TO> {}
 
 /// The hypothesis, in one sentence about bits.
 pub const READING: &str = "under the Riemann hypothesis the error in the prime count has half the bit length of the range";
@@ -309,6 +302,7 @@ pub const fn wobble_typical(levels: usize) -> usize {
 /// assert_eq!(wobble_typical(1), 0);
 /// assert_eq!(wobble_if_hypothesis(1), 1);
 /// ```
+#[math]
 pub struct WobbleLadder<const MAX_LEVELS: usize>;
 
 impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {
@@ -339,21 +333,3 @@ impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {
         "typical <= hypothesis <= known, and the hypothesis one is strictly smaller"
     }
 }
-
-impl Copy for TheErrorIsOneRotorBelowTheMainTerm {}
-impl Clone for TheErrorIsOneRotorBelowTheMainTerm {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheErrorIsOneRotorBelowTheMainTerm {}
-impl crate::claims::Claim for TheErrorIsOneRotorBelowTheMainTerm {}
-
-impl<const MAX_LEVELS: usize> Copy for WobbleLadder<MAX_LEVELS> {}
-impl<const MAX_LEVELS: usize> Clone for WobbleLadder<MAX_LEVELS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const MAX_LEVELS: usize> crate::claims::sealed::Sealed for WobbleLadder<MAX_LEVELS> {}
-impl<const MAX_LEVELS: usize> crate::claims::Claim for WobbleLadder<MAX_LEVELS> {}

@@ -42,6 +42,7 @@
 //! assert!(count_at_least(family, 10) * 100 <= second_moment(family));
 //! ```
 
+use proofcarry_macros::math;
 /// The sum of squares of a family.
 ///
 /// ```
@@ -116,6 +117,7 @@ pub const fn total<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
 ///
 /// let _ = ASecondMomentBoundsACount::witness();
 /// ```
+#[math]
 pub struct ASecondMomentBoundsACount;
 
 impl ASecondMomentBoundsACount {
@@ -182,6 +184,7 @@ pub const FAMILIES: [[i64; 4]; 5] = [
 ///
 /// let _ = ParsevalIsTheSecondMomentComputedTwoWays::witness();
 /// ```
+#[math]
 pub struct ParsevalIsTheSecondMomentComputedTwoWays;
 
 impl ParsevalIsTheSecondMomentComputedTwoWays {
@@ -215,21 +218,3 @@ impl ParsevalIsTheSecondMomentComputedTwoWays {
 
 /// The sequences Parseval is checked on, including one with negative entries.
 pub const SEQUENCES: [[i64; 4]; 4] = [[1, 0, 0, 0], [1, 2, 3, 4], [3, -1, 4, -1], [-2, 0, 2, 0]];
-
-impl Copy for ASecondMomentBoundsACount {}
-impl Clone for ASecondMomentBoundsACount {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ASecondMomentBoundsACount {}
-impl crate::claims::Claim for ASecondMomentBoundsACount {}
-
-impl Copy for ParsevalIsTheSecondMomentComputedTwoWays {}
-impl Clone for ParsevalIsTheSecondMomentComputedTwoWays {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ParsevalIsTheSecondMomentComputedTwoWays {}
-impl crate::claims::Claim for ParsevalIsTheSecondMomentComputedTwoWays {}

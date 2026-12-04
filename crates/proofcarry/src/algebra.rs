@@ -32,6 +32,7 @@
 //! ```
 
 use core::marker::PhantomData;
+use proofcarry_macros::math;
 
 /// The laws a field's residue arithmetic has to satisfy, each demonstrated by the implementor.
 ///
@@ -173,6 +174,7 @@ impl Field for Ring6 {
 /// // two has no inverse modulo six, so the law fails and the witness refuses
 /// const BAD: InversesExist<Ring6> = InversesExist::<Ring6>::witness();
 /// ```
+#[math]
 pub struct InversesExist<F: Field>(PhantomData<F>);
 
 impl<F: Field> InversesExist<F> {
@@ -199,15 +201,6 @@ impl<F: Field> InversesExist<F> {
     }
 }
 
-impl<F: Field> Copy for InversesExist<F> {}
-impl<F: Field> Clone for InversesExist<F> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<F: Field> crate::claims::sealed::Sealed for InversesExist<F> {}
-impl<F: Field> crate::claims::Claim for InversesExist<F> {}
-
 /// The claim that the family has **more than one honest member**, which is what makes a generic fact
 /// about it worth anything.
 ///
@@ -218,6 +211,7 @@ impl<F: Field> crate::claims::Claim for InversesExist<F> {}
 /// assert_ne!(Field5::MODULUS, Field7::MODULUS);
 /// assert_eq!(TwoHonestMembers::members(), 2);
 /// ```
+#[math]
 pub struct TwoHonestMembers;
 
 impl TwoHonestMembers {
@@ -255,12 +249,3 @@ impl TwoHonestMembers {
         "two different lawful members, and one member refused"
     }
 }
-
-impl Copy for TwoHonestMembers {}
-impl Clone for TwoHonestMembers {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TwoHonestMembers {}
-impl crate::claims::Claim for TwoHonestMembers {}

@@ -33,6 +33,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// A two by two integer matrix, rows first.
 pub type Matrix2 = [[i64; 2]; 2];
@@ -160,6 +161,7 @@ pub const fn multiply3(a: Matrix3, b: Matrix3) -> Matrix3 {
 ///
 /// let _ = TheDeterminantIsMultiplicative::witness();
 /// ```
+#[math]
 pub struct TheDeterminantIsMultiplicative;
 
 impl TheDeterminantIsMultiplicative {
@@ -208,6 +210,7 @@ impl TheDeterminantIsMultiplicative {
 ///
 /// let _ = TheAdjugateIsTheInverseTimesTheDeterminant::witness();
 /// ```
+#[math]
 pub struct TheAdjugateIsTheInverseTimesTheDeterminant;
 
 impl TheAdjugateIsTheInverseTimesTheDeterminant {
@@ -245,6 +248,7 @@ impl TheAdjugateIsTheInverseTimesTheDeterminant {
 ///
 /// let _ = ASystemHasOneSolutionExactlyWhenTheObstructionVanishes::witness();
 /// ```
+#[math]
 pub struct ASystemHasOneSolutionExactlyWhenTheObstructionVanishes;
 
 impl ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {
@@ -327,33 +331,6 @@ pub const THREE_BY_THREE: [Matrix3; 5] = [
 
 /// The right-hand sides the system claim sweeps.
 pub const RIGHT_HAND_SIDES: [[i64; 2]; 3] = [[5, 10], [0, 0], [1, 1]];
-
-impl Copy for TheDeterminantIsMultiplicative {}
-impl Clone for TheDeterminantIsMultiplicative {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDeterminantIsMultiplicative {}
-impl crate::claims::Claim for TheDeterminantIsMultiplicative {}
-
-impl Copy for TheAdjugateIsTheInverseTimesTheDeterminant {}
-impl Clone for TheAdjugateIsTheInverseTimesTheDeterminant {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheAdjugateIsTheInverseTimesTheDeterminant {}
-impl crate::claims::Claim for TheAdjugateIsTheInverseTimesTheDeterminant {}
-
-impl Copy for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {}
-impl Clone for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {}
-impl crate::claims::Claim for ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {}
 
 // --- the three answers, and the generator ---------------------------------------------------------
 
@@ -447,6 +424,7 @@ pub const fn solutions_of(a: Matrix2, b: [i64; 2]) -> Solutions {
 ///
 /// let _ = TheKernelGeneratesTheSolutions::witness();
 /// ```
+#[math]
 pub struct TheKernelGeneratesTheSolutions;
 
 impl TheKernelGeneratesTheSolutions {
@@ -517,6 +495,7 @@ impl TheKernelGeneratesTheSolutions {
 ///
 /// let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
 /// ```
+#[math]
 pub struct TheThreeAnswersAreToldApartByTwoRanks;
 
 impl TheThreeAnswersAreToldApartByTwoRanks {
@@ -571,21 +550,3 @@ pub const SINGULAR_CASES: [(Matrix2, [i64; 2]); 3] = [
     ([[1, 2], [3, 6]], [2, 6]),
     ([[0, 2], [0, 4]], [2, 4]),
 ];
-
-impl Copy for TheKernelGeneratesTheSolutions {}
-impl Clone for TheKernelGeneratesTheSolutions {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheKernelGeneratesTheSolutions {}
-impl crate::claims::Claim for TheKernelGeneratesTheSolutions {}
-
-impl Copy for TheThreeAnswersAreToldApartByTwoRanks {}
-impl Clone for TheThreeAnswersAreToldApartByTwoRanks {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheThreeAnswersAreToldApartByTwoRanks {}
-impl crate::claims::Claim for TheThreeAnswersAreToldApartByTwoRanks {}

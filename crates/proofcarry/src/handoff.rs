@@ -57,6 +57,7 @@
 //! ```
 
 use crate::graph::loops;
+use proofcarry_macros::math;
 
 /// What a handoff is carrying.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,6 +198,7 @@ pub const fn may_replace(
 ///
 /// let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
 /// ```
+#[math]
 pub struct TheHandoffCarriesStructureAndSpendsValues;
 
 impl TheHandoffCarriesStructureAndSpendsValues {
@@ -235,6 +237,7 @@ impl TheHandoffCarriesStructureAndSpendsValues {
 ///
 /// let _ = AReEvaluationIsExact::witness();
 /// ```
+#[math]
 pub struct AReEvaluationIsExact;
 
 impl AReEvaluationIsExact {
@@ -276,6 +279,7 @@ impl AReEvaluationIsExact {
 ///
 /// let _ = OnlyTheSameLoopCountMayComeBack::witness();
 /// ```
+#[math]
 pub struct OnlyTheSameLoopCountMayComeBack;
 
 impl OnlyTheSameLoopCountMayComeBack {
@@ -318,30 +322,3 @@ impl<const MANTISSA: usize> crate::claims::sealed::Sealed
 {
 }
 impl<const MANTISSA: usize> crate::claims::Claim for AHandoffIsExactBelowTheMantissa<MANTISSA> {}
-
-impl Copy for TheHandoffCarriesStructureAndSpendsValues {}
-impl Clone for TheHandoffCarriesStructureAndSpendsValues {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheHandoffCarriesStructureAndSpendsValues {}
-impl crate::claims::Claim for TheHandoffCarriesStructureAndSpendsValues {}
-
-impl Copy for AReEvaluationIsExact {}
-impl Clone for AReEvaluationIsExact {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AReEvaluationIsExact {}
-impl crate::claims::Claim for AReEvaluationIsExact {}
-
-impl Copy for OnlyTheSameLoopCountMayComeBack {}
-impl Clone for OnlyTheSameLoopCountMayComeBack {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for OnlyTheSameLoopCountMayComeBack {}
-impl crate::claims::Claim for OnlyTheSameLoopCountMayComeBack {}

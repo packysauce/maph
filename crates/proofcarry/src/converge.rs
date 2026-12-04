@@ -40,6 +40,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// A sequence of rationals sharing a denominator: `values[n] / scale`.
 #[derive(Clone, Copy)]
@@ -174,6 +175,7 @@ pub const ALTERNATING: Scale<12> = Scale {
 ///
 /// let _ = TheConstantSequenceConverges::witness();
 /// ```
+#[math]
 pub struct TheConstantSequenceConverges;
 
 impl TheConstantSequenceConverges {
@@ -213,6 +215,7 @@ impl TheConstantSequenceConverges {
 ///
 /// let _ = TheReciprocalBeatsEveryEpsilon::witness();
 /// ```
+#[math]
 pub struct TheReciprocalBeatsEveryEpsilon;
 
 impl TheReciprocalBeatsEveryEpsilon {
@@ -265,6 +268,7 @@ impl TheReciprocalBeatsEveryEpsilon {
 ///
 /// let _ = AlternatingNeverSettles::witness();
 /// ```
+#[math]
 pub struct AlternatingNeverSettles;
 
 impl AlternatingNeverSettles {
@@ -303,6 +307,7 @@ impl AlternatingNeverSettles {
 ///
 /// let _ = ADroppedTermChangesNothing::witness();
 /// ```
+#[math]
 pub struct ADroppedTermChangesNothing;
 
 impl ADroppedTermChangesNothing {
@@ -351,6 +356,7 @@ impl ADroppedTermChangesNothing {
 ///
 /// let _ = TheSqueezeHolds::witness();
 /// ```
+#[math]
 pub struct TheSqueezeHolds;
 
 impl TheSqueezeHolds {
@@ -428,6 +434,7 @@ impl TheSqueezeHolds {
 ///
 /// let _ = TwoLimitsAgree::witness();
 /// ```
+#[math]
 pub struct TwoLimitsAgree;
 
 impl TwoLimitsAgree {
@@ -492,57 +499,3 @@ impl TwoLimitsAgree {
         Self
     }
 }
-
-impl Copy for TheConstantSequenceConverges {}
-impl Clone for TheConstantSequenceConverges {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheConstantSequenceConverges {}
-impl crate::claims::Claim for TheConstantSequenceConverges {}
-
-impl Copy for TheReciprocalBeatsEveryEpsilon {}
-impl Clone for TheReciprocalBeatsEveryEpsilon {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheReciprocalBeatsEveryEpsilon {}
-impl crate::claims::Claim for TheReciprocalBeatsEveryEpsilon {}
-
-impl Copy for AlternatingNeverSettles {}
-impl Clone for AlternatingNeverSettles {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AlternatingNeverSettles {}
-impl crate::claims::Claim for AlternatingNeverSettles {}
-
-impl Copy for ADroppedTermChangesNothing {}
-impl Clone for ADroppedTermChangesNothing {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ADroppedTermChangesNothing {}
-impl crate::claims::Claim for ADroppedTermChangesNothing {}
-
-impl Copy for TheSqueezeHolds {}
-impl Clone for TheSqueezeHolds {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSqueezeHolds {}
-impl crate::claims::Claim for TheSqueezeHolds {}
-
-impl Copy for TwoLimitsAgree {}
-impl Clone for TwoLimitsAgree {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TwoLimitsAgree {}
-impl crate::claims::Claim for TwoLimitsAgree {}

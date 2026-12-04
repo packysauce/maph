@@ -30,6 +30,7 @@
 use crate::binary::{first_prime_above, is_prime};
 use crate::character::ModFour;
 use crate::leibniz::partial_sum;
+use proofcarry_macros::math;
 
 /// Who proved it, and when.
 pub const SOURCE: &str = "Dirichlet (1837), for the general modulus; Euler's case q = 4 is older";
@@ -148,6 +149,7 @@ impl<const N: usize, const REMAINDER: usize> crate::claims::Claim for Progresses
 /// let _ = StaysClearOfZero::<1>::witness();
 /// let _ = StaysClearOfZero::<11>::witness();
 /// ```
+#[math]
 pub struct StaysClearOfZero<const TERMS: usize>;
 
 impl<const TERMS: usize> StaysClearOfZero<TERMS> {
@@ -169,16 +171,6 @@ impl<const TERMS: usize> StaysClearOfZero<TERMS> {
         partial_sum(TERMS)
     }
 }
-
-impl<const TERMS: usize> Copy for StaysClearOfZero<TERMS> {}
-impl<const TERMS: usize> Clone for StaysClearOfZero<TERMS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const TERMS: usize> crate::claims::sealed::Sealed for StaysClearOfZero<TERMS> {}
-impl<const TERMS: usize> crate::claims::Claim for StaysClearOfZero<TERMS> {}
 
 /// The cited step: the reciprocals of the primes in a class diverge.
 ///
@@ -589,6 +581,7 @@ impl Citation for SeriesValue {
 /// }
 /// const UNSOURCED: Cited<Asserted> = Cited::<Asserted>::witness();
 /// ```
+#[math]
 pub struct Cited<C: Citation>(core::marker::PhantomData<C>);
 
 impl<C: Citation> Cited<C> {
@@ -616,16 +609,6 @@ impl<C: Citation> Cited<C> {
         C::SOURCE
     }
 }
-
-impl<C: Citation> Copy for Cited<C> {}
-impl<C: Citation> Clone for Cited<C> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<C: Citation> crate::claims::sealed::Sealed for Cited<C> {}
-impl<C: Citation> crate::claims::Claim for Cited<C> {}
 
 /// Who supplies one step of the argument.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -747,6 +730,7 @@ pub const ARGUMENT: [Step; 12] = [
 /// // the argument has twelve steps, not eleven
 /// const SHORT: AssemblyIsComplete<11> = AssemblyIsComplete::<11>::witness();
 /// ```
+#[math]
 pub struct AssemblyIsComplete<const STEPS: usize>;
 
 impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
@@ -765,16 +749,6 @@ impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
         Self
     }
 }
-
-impl<const STEPS: usize> Copy for AssemblyIsComplete<STEPS> {}
-impl<const STEPS: usize> Clone for AssemblyIsComplete<STEPS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const STEPS: usize> crate::claims::sealed::Sealed for AssemblyIsComplete<STEPS> {}
-impl<const STEPS: usize> crate::claims::Claim for AssemblyIsComplete<STEPS> {}
 
 /// How many steps are checked, cited, and unnamed.
 pub const fn counts() -> (usize, usize, usize) {
@@ -828,6 +802,7 @@ pub fn report() -> String {
 /// let _ = StaysClearEverywhere::<40>::witness();
 /// assert_eq!(StaysClearEverywhere::<40>::checked(), 40);
 /// ```
+#[math]
 pub struct StaysClearEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> StaysClearEverywhere<UP_TO> {
@@ -849,16 +824,6 @@ impl<const UP_TO: usize> StaysClearEverywhere<UP_TO> {
     }
 }
 
-impl<const UP_TO: usize> Copy for StaysClearEverywhere<UP_TO> {}
-impl<const UP_TO: usize> Clone for StaysClearEverywhere<UP_TO> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const UP_TO: usize> crate::claims::sealed::Sealed for StaysClearEverywhere<UP_TO> {}
-impl<const UP_TO: usize> crate::claims::Claim for StaysClearEverywhere<UP_TO> {}
-
 /// The claim that a prime of **each odd class** turns up above every bound below `UP_TO`.
 ///
 /// [`Progresses`] is one bound and one class. This is both classes and every bound at once,
@@ -871,6 +836,7 @@ impl<const UP_TO: usize> crate::claims::Claim for StaysClearEverywhere<UP_TO> {}
 /// let _ = ProgressesEverywhere::<200>::witness();
 /// assert_eq!(ProgressesEverywhere::<200>::checked(), 200);
 /// ```
+#[math]
 pub struct ProgressesEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
@@ -904,16 +870,6 @@ impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
     }
 }
 
-impl<const UP_TO: usize> Copy for ProgressesEverywhere<UP_TO> {}
-impl<const UP_TO: usize> Clone for ProgressesEverywhere<UP_TO> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const UP_TO: usize> crate::claims::sealed::Sealed for ProgressesEverywhere<UP_TO> {}
-impl<const UP_TO: usize> crate::claims::Claim for ProgressesEverywhere<UP_TO> {}
-
 /// The claim that the argument names **no theorem** as a step.
 ///
 /// Every row is now either arithmetic this crate discharges or a reduction to one of the two
@@ -933,6 +889,7 @@ impl<const UP_TO: usize> crate::claims::Claim for ProgressesEverywhere<UP_TO> {}
 /// // twelve steps, and the gate is stated in terms of the real count
 /// const WRONG: NoCitations<11> = NoCitations::<11>::witness();
 /// ```
+#[math]
 pub struct NoCitations<const STEPS: usize>;
 
 impl<const STEPS: usize> NoCitations<STEPS> {
@@ -961,16 +918,6 @@ impl<const STEPS: usize> NoCitations<STEPS> {
         crate::foundation::PRINCIPLES.len()
     }
 }
-
-impl<const STEPS: usize> Copy for NoCitations<STEPS> {}
-impl<const STEPS: usize> Clone for NoCitations<STEPS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const STEPS: usize> crate::claims::sealed::Sealed for NoCitations<STEPS> {}
-impl<const STEPS: usize> crate::claims::Claim for NoCitations<STEPS> {}
 
 // --- how the found primes grow -------------------------------------------
 

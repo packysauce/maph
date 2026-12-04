@@ -90,6 +90,7 @@
 //! and a bad claim fails the build, not a test run.
 
 use crate::ratio::gcd;
+use proofcarry_macros::math;
 
 /// An exact **unsigned** fraction: a magnitude, with no opinion about which side it is on.
 ///
@@ -768,6 +769,7 @@ impl Quaternion {
 /// assert_eq!(as_a_value.flip(), Flip::Line);
 /// assert_eq!(as_a_value, Component::minus_one_on_the_line());
 /// ```
+#[math]
 pub struct APlaneTurnIsANegationOnTheLine;
 
 impl APlaneTurnIsANegationOnTheLine {
@@ -834,6 +836,7 @@ impl APlaneTurnIsANegationOnTheLine {
 /// assert_eq!(from_line.magnitude(), from_plane.magnitude());
 /// assert_ne!(from_line, from_plane);
 /// ```
+#[math]
 pub struct TheTwoMinusesAreDifferent;
 
 impl TheTwoMinusesAreDifferent {
@@ -894,6 +897,7 @@ impl TheTwoMinusesAreDifferent {
 /// let on_the_plane = Quaternion::new(half, Component::zero(), Component::one(), Component::zero());
 /// assert!(ReflectionFixesTheHyperplane::is_fixed(&on_the_plane));
 /// ```
+#[math]
 pub struct ReflectionFixesTheHyperplane;
 
 impl ReflectionFixesTheHyperplane {
@@ -1018,6 +1022,7 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
 ///
 /// The general statement is theirs; what is checked here is the smallest case that shows both
 /// behaviours, because the interesting roots of a general target are not rational.
+#[math]
 pub struct OnlyRealTargetsForgetTheDirection;
 
 impl OnlyRealTargetsForgetTheDirection {
@@ -1181,6 +1186,7 @@ impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
 /// let rotor = ConjugationKeepsTheTwo::cyclic_rotor();
 /// assert_eq!(ConjugationKeepsTheTwo::rotate(&Quaternion::i(), &rotor), Quaternion::j());
 /// ```
+#[math]
 pub struct ConjugationKeepsTheTwo;
 
 impl ConjugationKeepsTheTwo {
@@ -1378,36 +1384,6 @@ impl Quaternion {
     }
 }
 
-impl Copy for APlaneTurnIsANegationOnTheLine {}
-impl Clone for APlaneTurnIsANegationOnTheLine {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheTwoMinusesAreDifferent {}
-impl Clone for TheTwoMinusesAreDifferent {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for ReflectionFixesTheHyperplane {}
-impl Clone for ReflectionFixesTheHyperplane {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for OnlyRealTargetsForgetTheDirection {}
-impl Clone for OnlyRealTargetsForgetTheDirection {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for ConjugationKeepsTheTwo {}
-impl Clone for ConjugationKeepsTheTwo {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 impl<const DEGREE: usize> Copy for RealCoefficientsIgnoreTheDirection<DEGREE> {}
 impl<const DEGREE: usize> Clone for RealCoefficientsIgnoreTheDirection<DEGREE> {
     fn clone(&self) -> Self {
@@ -1421,16 +1397,6 @@ impl<const DIRECTIONS_TO_CHECK: usize> Clone for ZerosArriveInSpheres<DIRECTIONS
     }
 }
 
-impl crate::claims::sealed::Sealed for APlaneTurnIsANegationOnTheLine {}
-impl crate::claims::Claim for APlaneTurnIsANegationOnTheLine {}
-impl crate::claims::sealed::Sealed for TheTwoMinusesAreDifferent {}
-impl crate::claims::Claim for TheTwoMinusesAreDifferent {}
-impl crate::claims::sealed::Sealed for ReflectionFixesTheHyperplane {}
-impl crate::claims::Claim for ReflectionFixesTheHyperplane {}
-impl crate::claims::sealed::Sealed for OnlyRealTargetsForgetTheDirection {}
-impl crate::claims::Claim for OnlyRealTargetsForgetTheDirection {}
-impl crate::claims::sealed::Sealed for ConjugationKeepsTheTwo {}
-impl crate::claims::Claim for ConjugationKeepsTheTwo {}
 impl<const DEGREE: usize> crate::claims::sealed::Sealed
     for RealCoefficientsIgnoreTheDirection<DEGREE>
 {

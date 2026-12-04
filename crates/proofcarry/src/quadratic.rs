@@ -35,6 +35,7 @@
 //! const BAD: Lawful<Broken> = Lawful::<Broken>::witness();
 //! ```
 
+use proofcarry_macros::math;
 /// A quadratic Dirichlet character, as a table of values over one period.
 pub trait QuadraticCharacter {
     /// The period: the modulus of the character.
@@ -220,6 +221,7 @@ impl QuadraticCharacter for Broken {
 /// assert_eq!(Lawful::<Chi4>::period(), 4);
 /// assert!(Lawful::<Chi8>::is_even());
 /// ```
+#[math]
 pub struct Lawful<C: QuadraticCharacter>(core::marker::PhantomData<C>);
 
 impl<C: QuadraticCharacter> Lawful<C> {
@@ -306,15 +308,6 @@ impl<C: QuadraticCharacter> Lawful<C> {
     }
 }
 
-impl<C: QuadraticCharacter> Copy for Lawful<C> {}
-impl<C: QuadraticCharacter> Clone for Lawful<C> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<C: QuadraticCharacter> crate::claims::sealed::Sealed for Lawful<C> {}
-impl<C: QuadraticCharacter> crate::claims::Claim for Lawful<C> {}
-
 /// The claim that the family has more than one member: four characters, four different periods.
 ///
 /// ```
@@ -324,6 +317,7 @@ impl<C: QuadraticCharacter> crate::claims::Claim for Lawful<C> {}
 /// assert_eq!(Distinct::members(), 4);
 /// assert_eq!(Distinct::periods(), [3, 4, 5, 8]);
 /// ```
+#[math]
 pub struct Distinct;
 
 impl Distinct {
@@ -375,12 +369,3 @@ impl Distinct {
         "four characters, four periods, one set of laws"
     }
 }
-
-impl Copy for Distinct {}
-impl Clone for Distinct {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for Distinct {}
-impl crate::claims::Claim for Distinct {}

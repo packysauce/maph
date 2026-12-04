@@ -32,6 +32,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// A positive quantity this crate will not evaluate, carried by its name.
 ///
@@ -173,6 +174,7 @@ impl Bound {
 ///
 /// let _ = TheUnknownCancels::witness();
 /// ```
+#[math]
 pub struct TheUnknownCancels;
 
 impl TheUnknownCancels {
@@ -224,6 +226,7 @@ impl TheUnknownCancels {
 ///
 /// let _ = UniformityIsAbsence::witness();
 /// ```
+#[math]
 pub struct UniformityIsAbsence;
 
 impl UniformityIsAbsence {
@@ -264,6 +267,7 @@ impl UniformityIsAbsence {
 ///
 /// let _ = ThreeImpossibilitiesOneLaw::witness();
 /// ```
+#[math]
 pub struct ThreeImpossibilitiesOneLaw;
 
 impl ThreeImpossibilitiesOneLaw {
@@ -290,30 +294,3 @@ impl ThreeImpossibilitiesOneLaw {
         Self
     }
 }
-
-impl Copy for TheUnknownCancels {}
-impl Clone for TheUnknownCancels {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheUnknownCancels {}
-impl crate::claims::Claim for TheUnknownCancels {}
-
-impl Copy for UniformityIsAbsence {}
-impl Clone for UniformityIsAbsence {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for UniformityIsAbsence {}
-impl crate::claims::Claim for UniformityIsAbsence {}
-
-impl Copy for ThreeImpossibilitiesOneLaw {}
-impl Clone for ThreeImpossibilitiesOneLaw {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ThreeImpossibilitiesOneLaw {}
-impl crate::claims::Claim for ThreeImpossibilitiesOneLaw {}

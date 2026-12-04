@@ -41,6 +41,7 @@
 //! ```
 
 use crate::sheaf::Winding;
+use proofcarry_macros::math;
 
 /// The total turn of `z -> z^POWER`, walked in `SAMPLES` equal steps around the circle.
 ///
@@ -84,6 +85,7 @@ pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> (usiz
 /// // zero order means no winding, which is a different claim
 /// const NOTHING: WindsNTimes<0> = WindsNTimes::<0>::witness();
 /// ```
+#[math]
 pub struct WindsNTimes<const POWER: usize>;
 
 impl<const POWER: usize> WindsNTimes<POWER> {
@@ -207,6 +209,7 @@ impl CirculationFreeHoldsNoZeros {
 /// let _ = HornIsCirculationFree::<2>::witness();
 /// assert_eq!(HornIsCirculationFree::<2>::turns(), 0);
 /// ```
+#[math]
 pub struct HornIsCirculationFree<const ROOM: usize>;
 
 impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
@@ -242,6 +245,7 @@ impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
 /// // and two zeros on the line count the same two
 /// assert_eq!(TwinPairCountsTwo::around_both(), TwinPairCountsTwo::two_on_the_line());
 /// ```
+#[math]
 pub struct TwinPairCountsTwo;
 
 impl TwinPairCountsTwo {
@@ -377,6 +381,7 @@ impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<A
 /// assert_eq!(AZeroIsACone::<2>::wreaths(), 2);
 /// assert!(AZeroIsACone::<1>::doubling_doubles_the_height());
 /// ```
+#[math]
 pub struct AZeroIsACone<const ORDER: usize>;
 
 impl<const ORDER: usize> AZeroIsACone<ORDER> {
@@ -419,26 +424,8 @@ impl<const ORDER: usize> AZeroIsACone<ORDER> {
     }
 }
 
-impl<const POWER: usize> Copy for WindsNTimes<POWER> {}
-impl<const POWER: usize> Clone for WindsNTimes<POWER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 impl<const LEFT: usize, const RIGHT: usize> Copy for WindingsAdd<LEFT, RIGHT> {}
 impl<const LEFT: usize, const RIGHT: usize> Clone for WindingsAdd<LEFT, RIGHT> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const ORDER: usize> Copy for AZeroIsACone<ORDER> {}
-impl<const ORDER: usize> Clone for AZeroIsACone<ORDER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TwinPairCountsTwo {}
-impl Clone for TwinPairCountsTwo {
     fn clone(&self) -> Self {
         *self
     }
@@ -460,24 +447,12 @@ impl Clone for CirculationFreeHoldsNoZeros {
         *self
     }
 }
-impl<const ROOM: usize> Copy for HornIsCirculationFree<ROOM> {}
-impl<const ROOM: usize> Clone for HornIsCirculationFree<ROOM> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 
-impl<const POWER: usize> crate::claims::sealed::Sealed for WindsNTimes<POWER> {}
-impl<const POWER: usize> crate::claims::Claim for WindsNTimes<POWER> {}
 impl<const LEFT: usize, const RIGHT: usize> crate::claims::sealed::Sealed
     for WindingsAdd<LEFT, RIGHT>
 {
 }
 impl<const LEFT: usize, const RIGHT: usize> crate::claims::Claim for WindingsAdd<LEFT, RIGHT> {}
-impl<const ORDER: usize> crate::claims::sealed::Sealed for AZeroIsACone<ORDER> {}
-impl<const ORDER: usize> crate::claims::Claim for AZeroIsACone<ORDER> {}
-impl crate::claims::sealed::Sealed for TwinPairCountsTwo {}
-impl crate::claims::Claim for TwinPairCountsTwo {}
 impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::sealed::Sealed
     for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
 {
@@ -488,5 +463,3 @@ impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::Claim
 }
 impl crate::claims::sealed::Sealed for CirculationFreeHoldsNoZeros {}
 impl crate::claims::Claim for CirculationFreeHoldsNoZeros {}
-impl<const ROOM: usize> crate::claims::sealed::Sealed for HornIsCirculationFree<ROOM> {}
-impl<const ROOM: usize> crate::claims::Claim for HornIsCirculationFree<ROOM> {}

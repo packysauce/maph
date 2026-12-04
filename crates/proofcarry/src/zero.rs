@@ -57,6 +57,7 @@
 //! let nothing: False = False::Nothing;
 //! ```
 
+use proofcarry_macros::math;
 /// What a function does at one point.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum At {
@@ -120,6 +121,7 @@ impl At {
 /// let _ = AtPoint::witness();
 /// assert_eq!(AtPoint::what_the_reciprocal_does_to_a_zero(), At::NoValue);
 /// ```
+#[math]
 pub struct AtPoint;
 
 impl AtPoint {
@@ -177,6 +179,7 @@ impl AtPoint {
 /// assert!(NoZerosAllowsPoles::a_zero_free_region_may_contain(At::NoValue));
 /// assert!(!NoZerosAllowsPoles::a_zero_free_region_may_contain(At::Zero));
 /// ```
+#[math]
 pub struct NoZerosAllowsPoles;
 
 impl NoZerosAllowsPoles {
@@ -236,6 +239,7 @@ impl NoZerosAllowsPoles {
 /// assert!(LimitIsNotASample::<64>::every_sample_is_nonzero());
 /// assert!(LimitIsNotASample::<64>::eventually_below_one_over::<8>());
 /// ```
+#[math]
 pub struct LimitIsNotASample<const SAMPLES: usize>;
 
 impl<const SAMPLES: usize> LimitIsNotASample<SAMPLES> {
@@ -295,29 +299,3 @@ impl<const SAMPLES: usize> LimitIsNotASample<SAMPLES> {
         "a limit can be zero while every sample is not, so an approach cannot see the line"
     }
 }
-
-impl<const SAMPLES: usize> Copy for LimitIsNotASample<SAMPLES> {}
-impl<const SAMPLES: usize> Clone for LimitIsNotASample<SAMPLES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for AtPoint {}
-impl Clone for AtPoint {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for NoZerosAllowsPoles {}
-impl Clone for NoZerosAllowsPoles {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SAMPLES: usize> crate::claims::sealed::Sealed for LimitIsNotASample<SAMPLES> {}
-impl<const SAMPLES: usize> crate::claims::Claim for LimitIsNotASample<SAMPLES> {}
-impl crate::claims::sealed::Sealed for AtPoint {}
-impl crate::claims::Claim for AtPoint {}
-impl crate::claims::sealed::Sealed for NoZerosAllowsPoles {}
-impl crate::claims::Claim for NoZerosAllowsPoles {}

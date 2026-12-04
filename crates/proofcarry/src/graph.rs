@@ -57,6 +57,7 @@
 //! ```
 
 use crate::planes::Signed;
+use proofcarry_macros::math;
 
 /// The number of independent loops in one connected component: `E - V + 1`, and never negative.
 ///
@@ -130,6 +131,7 @@ impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesAChec
 ///
 /// let _ = ThePlaneTriangleIsCurvedByOneSign::witness();
 /// ```
+#[math]
 pub struct ThePlaneTriangleIsCurvedByOneSign;
 
 impl ThePlaneTriangleIsCurvedByOneSign {
@@ -197,12 +199,3 @@ impl<const NODES: usize, const EDGES: usize> crate::claims::Claim
     for ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES>
 {
 }
-
-impl Copy for ThePlaneTriangleIsCurvedByOneSign {}
-impl Clone for ThePlaneTriangleIsCurvedByOneSign {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ThePlaneTriangleIsCurvedByOneSign {}
-impl crate::claims::Claim for ThePlaneTriangleIsCurvedByOneSign {}

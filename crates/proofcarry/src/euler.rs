@@ -45,6 +45,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// The primes the window is built on: enough of them to say something, few enough to enumerate.
 pub const PRIMES: [usize; 4] = [2, 3, 5, 7];
@@ -222,6 +223,7 @@ pub const fn local_partial(coefficient: Coefficient, p: usize, x: Frac, terms: u
 ///
 /// let _ = TheProductCollectsEachNumberOnce::witness();
 /// ```
+#[math]
 pub struct TheProductCollectsEachNumberOnce;
 
 impl TheProductCollectsEachNumberOnce {
@@ -290,6 +292,7 @@ impl TheProductCollectsEachNumberOnce {
 ///
 /// let _ = TheLocalFactorTelescopes::witness();
 /// ```
+#[math]
 pub struct TheLocalFactorTelescopes;
 
 impl TheLocalFactorTelescopes {
@@ -330,21 +333,3 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
     }
     value
 }
-
-impl Copy for TheProductCollectsEachNumberOnce {}
-impl Clone for TheProductCollectsEachNumberOnce {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheProductCollectsEachNumberOnce {}
-impl crate::claims::Claim for TheProductCollectsEachNumberOnce {}
-
-impl Copy for TheLocalFactorTelescopes {}
-impl Clone for TheLocalFactorTelescopes {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLocalFactorTelescopes {}
-impl crate::claims::Claim for TheLocalFactorTelescopes {}

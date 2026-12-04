@@ -15,6 +15,7 @@
 use crate::character::ModFour;
 use crate::ratio::gcd;
 use crate::symbol::Rule;
+use proofcarry_macros::math;
 
 /// The `k`-th positive pair of the series, `1/(2k+1) - 1/(2k+3)`.
 ///
@@ -100,6 +101,7 @@ pub const fn partial_sum(terms: usize) -> (bool, usize, usize) {
 ///
 /// The pairs shrink for every `K >= 1`, so nothing mathematical makes this refuse.
 /// `K = 0` has no previous pair to shrink from — a guard rail, not a check.
+#[math]
 pub struct ShrinkingPair<const K: usize>;
 
 impl<const K: usize> ShrinkingPair<K> {
@@ -116,16 +118,6 @@ impl<const K: usize> ShrinkingPair<K> {
         Self
     }
 }
-
-impl<const K: usize> Copy for ShrinkingPair<K> {}
-impl<const K: usize> Clone for ShrinkingPair<K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize> crate::claims::sealed::Sealed for ShrinkingPair<K> {}
-impl<const K: usize> crate::claims::Claim for ShrinkingPair<K> {}
 
 /// What the shrinking buys, and what it does not.
 ///
@@ -161,6 +153,7 @@ impl LeibnizAtOne {
 /// let _ = ShrinkingEverywhere::<64>::witness();
 /// assert_eq!(ShrinkingEverywhere::<64>::checked(), 64);
 /// ```
+#[math]
 pub struct ShrinkingEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> ShrinkingEverywhere<UP_TO> {
@@ -184,13 +177,3 @@ impl<const UP_TO: usize> ShrinkingEverywhere<UP_TO> {
         UP_TO
     }
 }
-
-impl<const UP_TO: usize> Copy for ShrinkingEverywhere<UP_TO> {}
-impl<const UP_TO: usize> Clone for ShrinkingEverywhere<UP_TO> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const UP_TO: usize> crate::claims::sealed::Sealed for ShrinkingEverywhere<UP_TO> {}
-impl<const UP_TO: usize> crate::claims::Claim for ShrinkingEverywhere<UP_TO> {}

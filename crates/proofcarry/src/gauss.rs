@@ -50,6 +50,7 @@
 //! ```
 
 use crate::quadratic::{Chi3, Chi4, Chi5, Chi8};
+use proofcarry_macros::math;
 
 /// A cyclotomic field: the order `q`, the degree `phi(q)`, and the cyclotomic polynomial.
 pub trait CyclotomicField {
@@ -452,6 +453,7 @@ impl<D: GaussData> Clone for Gauss<D> {
 /// let _ = SquaredModulusIsTheModulus::<Gmod5>::witness();
 /// let _ = SquaredModulusIsTheModulus::<Gmod8>::witness();
 /// ```
+#[math]
 pub struct SquaredModulusIsTheModulus<D: GaussData>(core::marker::PhantomData<D>);
 
 impl<D: GaussData> SquaredModulusIsTheModulus<D> {
@@ -479,6 +481,7 @@ impl<D: GaussData> SquaredModulusIsTheModulus<D> {
 /// let _ = SquareIsTheParityTimesTheModulus::<Gmod3>::witness();
 /// let _ = SquareIsTheParityTimesTheModulus::<Gmod8>::witness();
 /// ```
+#[math]
 pub struct SquareIsTheParityTimesTheModulus<D: GaussData>(core::marker::PhantomData<D>);
 
 impl<D: GaussData> SquareIsTheParityTimesTheModulus<D> {
@@ -493,21 +496,3 @@ impl<D: GaussData> SquareIsTheParityTimesTheModulus<D> {
         Self(core::marker::PhantomData)
     }
 }
-
-impl<D: GaussData> Copy for SquaredModulusIsTheModulus<D> {}
-impl<D: GaussData> Clone for SquaredModulusIsTheModulus<D> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<D: GaussData> Copy for SquareIsTheParityTimesTheModulus<D> {}
-impl<D: GaussData> Clone for SquareIsTheParityTimesTheModulus<D> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<D: GaussData> crate::claims::sealed::Sealed for SquaredModulusIsTheModulus<D> {}
-impl<D: GaussData> crate::claims::Claim for SquaredModulusIsTheModulus<D> {}
-impl<D: GaussData> crate::claims::sealed::Sealed for SquareIsTheParityTimesTheModulus<D> {}
-impl<D: GaussData> crate::claims::Claim for SquareIsTheParityTimesTheModulus<D> {}

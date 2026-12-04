@@ -29,6 +29,7 @@
 //! disagree with it. That is the whole gain from unfolding, and it is worth stating plainly
 //! rather than claiming the stack has no bottom.
 
+use proofcarry_macros::math;
 /// The two things the argument cannot get below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Principle {
@@ -82,6 +83,7 @@ pub const PRINCIPLES: [Principle; 2] = [Principle::Completeness, Principle::LogI
 /// // there are two principles, not one: completeness does not define the logarithm
 /// const ONE: NeedsExactly<1> = NeedsExactly::<1>::witness();
 /// ```
+#[math]
 pub struct NeedsExactly<const COUNT: usize>;
 
 impl<const COUNT: usize> NeedsExactly<COUNT> {
@@ -103,16 +105,6 @@ impl<const COUNT: usize> NeedsExactly<COUNT> {
         Self
     }
 }
-
-impl<const COUNT: usize> Copy for NeedsExactly<COUNT> {}
-impl<const COUNT: usize> Clone for NeedsExactly<COUNT> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const COUNT: usize> crate::claims::sealed::Sealed for NeedsExactly<COUNT> {}
-impl<const COUNT: usize> crate::claims::Claim for NeedsExactly<COUNT> {}
 
 /// The two principles, as text.
 #[cfg(feature = "std")]

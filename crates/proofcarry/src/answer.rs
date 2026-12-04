@@ -45,6 +45,7 @@
 //! assert_eq!(<Octave as Lift>::DIMENSION, 8);
 //! ```
 
+use proofcarry_macros::math;
 /// A rung of the division-algebra tower: the dimension, and the rung above.
 ///
 /// `Up` is **declared**, not computed, because `N + 1` cannot be written in type position.
@@ -182,6 +183,7 @@ pub const fn shadow<L: Lift>(answer: &Answer<L, i64>) -> i64 {
 ///
 /// let _ = TheLiftDoublesAndThenStops::witness();
 /// ```
+#[math]
 pub struct TheLiftDoublesAndThenStops;
 
 impl TheLiftDoublesAndThenStops {
@@ -233,15 +235,6 @@ impl TheLiftDoublesAndThenStops {
     }
 }
 
-impl Copy for TheLiftDoublesAndThenStops {}
-impl Clone for TheLiftDoublesAndThenStops {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLiftDoublesAndThenStops {}
-impl crate::claims::Claim for TheLiftDoublesAndThenStops {}
-
 /// Every lifted answer projects to the sentinel, and the sentinel is reachable from the line itself.
 ///
 /// ```
@@ -249,6 +242,7 @@ impl crate::claims::Claim for TheLiftDoublesAndThenStops {}
 ///
 /// let _ = TheSentinelIsTheShadowOfALift::witness();
 /// ```
+#[math]
 pub struct TheSentinelIsTheShadowOfALift;
 
 impl TheSentinelIsTheShadowOfALift {
@@ -288,15 +282,6 @@ impl TheSentinelIsTheShadowOfALift {
         Self
     }
 }
-
-impl Copy for TheSentinelIsTheShadowOfALift {}
-impl Clone for TheSentinelIsTheShadowOfALift {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSentinelIsTheShadowOfALift {}
-impl crate::claims::Claim for TheSentinelIsTheShadowOfALift {}
 
 // ---------------------------------------------------------------------------
 // The ladder that does not close: how many numbers a derivative needs
@@ -345,6 +330,7 @@ pub const fn partials(dimension: usize, order: usize) -> usize {
 ///
 /// let _ = TheDerivativeLadderDoesNotClose::witness();
 /// ```
+#[math]
 pub struct TheDerivativeLadderDoesNotClose;
 
 impl TheDerivativeLadderDoesNotClose {
@@ -401,6 +387,7 @@ impl TheDerivativeLadderDoesNotClose {
 ///
 /// let _ = HurwitzBoundsDivisionNotDimension::witness();
 /// ```
+#[math]
 pub struct HurwitzBoundsDivisionNotDimension;
 
 impl HurwitzBoundsDivisionNotDimension {
@@ -446,21 +433,3 @@ pub const SEDENION_DIMENSION: usize = 16;
 
 /// And they have zero divisors, so they are not a division algebra -- which is the only thing Hurwitz forbids.
 pub const SEDENION_IS_A_DIVISION_ALGEBRA: bool = false;
-
-impl Copy for TheDerivativeLadderDoesNotClose {}
-impl Clone for TheDerivativeLadderDoesNotClose {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDerivativeLadderDoesNotClose {}
-impl crate::claims::Claim for TheDerivativeLadderDoesNotClose {}
-
-impl Copy for HurwitzBoundsDivisionNotDimension {}
-impl Clone for HurwitzBoundsDivisionNotDimension {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for HurwitzBoundsDivisionNotDimension {}
-impl crate::claims::Claim for HurwitzBoundsDivisionNotDimension {}

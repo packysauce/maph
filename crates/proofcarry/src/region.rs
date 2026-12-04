@@ -31,6 +31,7 @@
 
 use crate::binary::bit_length;
 use crate::symbol::Rule;
+use proofcarry_macros::math;
 
 /// The trigonometric polynomial `3 + 4c + cos(2 theta)` as coefficients in `c = cos theta`.
 ///
@@ -76,6 +77,7 @@ pub const fn as_a_square() -> [i64; 3] {
 ///
 /// let _ = IsASquare::witness();
 /// ```
+#[math]
 pub struct IsASquare;
 
 impl IsASquare {
@@ -97,16 +99,6 @@ impl IsASquare {
     }
 }
 
-impl Copy for IsASquare {}
-impl Clone for IsASquare {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl crate::claims::sealed::Sealed for IsASquare {}
-impl crate::claims::Claim for IsASquare {}
-
 /// The claim that, at a given cosine, the polynomial is **strictly** positive.
 ///
 /// The polynomial vanishes exactly at a half turn, where `cos theta = -1`. Everywhere
@@ -127,6 +119,7 @@ impl crate::claims::Claim for IsASquare {}
 /// // at a half turn the polynomial is exactly zero, so it is not positive there
 /// const AT_HALF: PositiveAt<-1> = PositiveAt::<-1>::witness();
 /// ```
+#[math]
 pub struct PositiveAt<const COSINE: i64>;
 
 impl<const COSINE: i64> PositiveAt<COSINE> {
@@ -142,16 +135,6 @@ impl<const COSINE: i64> PositiveAt<COSINE> {
         Self
     }
 }
-
-impl<const COSINE: i64> Copy for PositiveAt<COSINE> {}
-impl<const COSINE: i64> Clone for PositiveAt<COSINE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const COSINE: i64> crate::claims::sealed::Sealed for PositiveAt<COSINE> {}
-impl<const COSINE: i64> crate::claims::Claim for PositiveAt<COSINE> {}
 
 /// A region with no zeros in it, above a given height.
 ///

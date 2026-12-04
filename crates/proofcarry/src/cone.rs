@@ -101,6 +101,7 @@
 //! assert_eq!(budget(3), 4);
 //! ```
 
+use proofcarry_macros::math;
 /// How many whole turns of surface a cone point of this order gathers at one point.
 ///
 /// ```
@@ -231,6 +232,7 @@ impl<const SHEETS: usize, const CELLS: usize> ThePowerMapWrapsOneTurnPerSheet<SH
 ///
 /// let _ = ThePowerMapSpendsTheBudget::<4>::witness();
 /// ```
+#[math]
 pub struct ThePowerMapSpendsTheBudget<const ORDER: usize>;
 
 impl<const ORDER: usize> ThePowerMapSpendsTheBudget<ORDER> {
@@ -322,6 +324,7 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize>
 ///
 /// let _ = TheBooksDoNotBalance::<1_000>::witness();
 /// ```
+#[math]
 pub struct TheBooksDoNotBalance<const ZEROS: usize>;
 
 impl<const ZEROS: usize> TheBooksDoNotBalance<ZEROS> {
@@ -419,6 +422,7 @@ impl<const ORDER: usize> TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
 ///
 /// let _ = TheFlipsCancelInPairs::<7>::witness();
 /// ```
+#[math]
 pub struct TheFlipsCancelInPairs<const COUNT: usize>;
 
 /// The product of `count` copies of the plane's minus.
@@ -477,12 +481,6 @@ impl<const SHEETS: usize, const CELLS: usize> Clone
         *self
     }
 }
-impl<const ORDER: usize> Copy for ThePowerMapSpendsTheBudget<ORDER> {}
-impl<const ORDER: usize> Clone for ThePowerMapSpendsTheBudget<ORDER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 impl<const NUMERATOR: usize, const DENOMINATOR: usize> Copy
     for ZeroesAndPolesBalance<NUMERATOR, DENOMINATOR>
 {
@@ -500,18 +498,6 @@ impl<const ORDER: usize> Clone for TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
         *self
     }
 }
-impl<const COUNT: usize> Copy for TheFlipsCancelInPairs<COUNT> {}
-impl<const COUNT: usize> Clone for TheFlipsCancelInPairs<COUNT> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const ZEROS: usize> Copy for TheBooksDoNotBalance<ZEROS> {}
-impl<const ZEROS: usize> Clone for TheBooksDoNotBalance<ZEROS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 
 impl<const SHEETS: usize, const CELLS: usize> crate::claims::sealed::Sealed
     for ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS>
@@ -521,8 +507,6 @@ impl<const SHEETS: usize, const CELLS: usize> crate::claims::Claim
     for ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS>
 {
 }
-impl<const ORDER: usize> crate::claims::sealed::Sealed for ThePowerMapSpendsTheBudget<ORDER> {}
-impl<const ORDER: usize> crate::claims::Claim for ThePowerMapSpendsTheBudget<ORDER> {}
 impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::sealed::Sealed
     for ZeroesAndPolesBalance<NUMERATOR, DENOMINATOR>
 {
@@ -536,7 +520,3 @@ impl<const ORDER: usize> crate::claims::sealed::Sealed
 {
 }
 impl<const ORDER: usize> crate::claims::Claim for TheNormalIsRetainedOnlyOnEvenCones<ORDER> {}
-impl<const COUNT: usize> crate::claims::sealed::Sealed for TheFlipsCancelInPairs<COUNT> {}
-impl<const COUNT: usize> crate::claims::Claim for TheFlipsCancelInPairs<COUNT> {}
-impl<const ZEROS: usize> crate::claims::sealed::Sealed for TheBooksDoNotBalance<ZEROS> {}
-impl<const ZEROS: usize> crate::claims::Claim for TheBooksDoNotBalance<ZEROS> {}

@@ -38,6 +38,7 @@
 //! assert!(numerator < denominator);
 //! ```
 
+use proofcarry_macros::math;
 /// An **additive** rate: every step adds `PER_STEP`, so `n` steps add `PER_STEP * n`.
 ///
 /// ```
@@ -46,6 +47,7 @@
 /// assert_eq!(AdditiveRate::<3>::after(4), 12);
 /// assert_eq!(AdditiveRate::<0>::after(99), 0);
 /// ```
+#[math]
 pub struct AdditiveRate<const PER_STEP: usize>;
 
 impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
@@ -136,6 +138,7 @@ impl<const NUM: usize, const DEN: usize> MultiplicativeRate<NUM, DEN> {
 /// assert_eq!(ShrinkingBeatsAdding::<1>::first_winning_step(), 8);
 /// assert!(ShrinkingBeatsAdding::<1>::wins_there());
 /// ```
+#[math]
 pub struct ShrinkingBeatsAdding<const ADDITIVE: usize>;
 
 impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
@@ -217,6 +220,7 @@ impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
 /// assert!(!QuadraticCostMeetsBudget::<100>::fits(11));
 /// assert!(QuadraticCostMeetsBudget::<100>::fits(10));
 /// ```
+#[math]
 pub struct QuadraticCostMeetsBudget<const BUDGET: usize>;
 
 impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
@@ -349,26 +353,8 @@ impl<const START: usize, const FLOOR: usize> Clone for CompressionFloor<START, F
         *self
     }
 }
-impl<const BUDGET: usize> Copy for QuadraticCostMeetsBudget<BUDGET> {}
-impl<const BUDGET: usize> Clone for QuadraticCostMeetsBudget<BUDGET> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const PER_STEP: usize> Copy for AdditiveRate<PER_STEP> {}
-impl<const PER_STEP: usize> Clone for AdditiveRate<PER_STEP> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 impl<const NUM: usize, const DEN: usize> Copy for MultiplicativeRate<NUM, DEN> {}
 impl<const NUM: usize, const DEN: usize> Clone for MultiplicativeRate<NUM, DEN> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const ADDITIVE: usize> Copy for ShrinkingBeatsAdding<ADDITIVE> {}
-impl<const ADDITIVE: usize> Clone for ShrinkingBeatsAdding<ADDITIVE> {
     fn clone(&self) -> Self {
         *self
     }
@@ -382,17 +368,11 @@ impl<const START: usize, const FLOOR: usize> crate::claims::Claim
     for CompressionFloor<START, FLOOR>
 {
 }
-impl<const BUDGET: usize> crate::claims::sealed::Sealed for QuadraticCostMeetsBudget<BUDGET> {}
-impl<const BUDGET: usize> crate::claims::Claim for QuadraticCostMeetsBudget<BUDGET> {}
-impl<const PER_STEP: usize> crate::claims::sealed::Sealed for AdditiveRate<PER_STEP> {}
-impl<const PER_STEP: usize> crate::claims::Claim for AdditiveRate<PER_STEP> {}
 impl<const NUM: usize, const DEN: usize> crate::claims::sealed::Sealed
     for MultiplicativeRate<NUM, DEN>
 {
 }
 impl<const NUM: usize, const DEN: usize> crate::claims::Claim for MultiplicativeRate<NUM, DEN> {}
-impl<const ADDITIVE: usize> crate::claims::sealed::Sealed for ShrinkingBeatsAdding<ADDITIVE> {}
-impl<const ADDITIVE: usize> crate::claims::Claim for ShrinkingBeatsAdding<ADDITIVE> {}
 
 // --- the shapes a rate can have, as a chain ------------------------------------------------------
 
@@ -543,6 +523,7 @@ pub const fn ordered_heights_below(limit: usize) -> usize {
 ///
 /// let _ = TheRateChainIsOrderedInWindows::witness();
 /// ```
+#[math]
 pub struct TheRateChainIsOrderedInWindows;
 
 impl TheRateChainIsOrderedInWindows {
@@ -576,12 +557,3 @@ impl TheRateChainIsOrderedInWindows {
         Self
     }
 }
-
-impl Copy for TheRateChainIsOrderedInWindows {}
-impl Clone for TheRateChainIsOrderedInWindows {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheRateChainIsOrderedInWindows {}
-impl crate::claims::Claim for TheRateChainIsOrderedInWindows {}

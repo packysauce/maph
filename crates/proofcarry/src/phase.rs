@@ -78,6 +78,7 @@
 //! assert_eq!(phase_of(9), 1);
 //! ```
 
+use proofcarry_macros::math;
 /// The phase a given number of half-turns of error sits at: `S` reduced into `0..2`.
 ///
 /// ```
@@ -146,6 +147,7 @@ impl<const BOUND: usize> NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {
 ///
 /// let _ = TheAngleIsAUnitNotAThreshold::witness();
 /// ```
+#[math]
 pub struct TheAngleIsAUnitNotAThreshold;
 
 impl TheAngleIsAUnitNotAThreshold {
@@ -369,15 +371,6 @@ impl<const BOUND: usize> crate::claims::sealed::Sealed
 {
 }
 impl<const BOUND: usize> crate::claims::Claim for NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {}
-
-impl Copy for TheAngleIsAUnitNotAThreshold {}
-impl Clone for TheAngleIsAUnitNotAThreshold {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheAngleIsAUnitNotAThreshold {}
-impl crate::claims::Claim for TheAngleIsAUnitNotAThreshold {}
 
 impl<const PITCH: usize, const LAPS: usize> Copy for AWindingOnACylinderNeverCloses<PITCH, LAPS> {}
 impl<const PITCH: usize, const LAPS: usize> Clone for AWindingOnACylinderNeverCloses<PITCH, LAPS> {

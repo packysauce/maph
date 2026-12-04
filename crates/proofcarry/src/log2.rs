@@ -35,6 +35,7 @@
 //! the Dirichlet argument needs — see [`BelowOne`].
 
 use crate::binary::bit_length;
+use proofcarry_macros::math;
 
 /// `2^K`, exactly, for the exponents this crate can hold.
 ///
@@ -84,6 +85,7 @@ pub const fn log2_of_power(k: usize) -> usize {
 /// // 1024 is ten doublings and eleven bits
 /// let _ = ExactLog::<10>::witness();
 /// ```
+#[math]
 pub struct ExactLog<const K: usize>;
 
 impl<const K: usize> ExactLog<K> {
@@ -108,16 +110,6 @@ const fn assert_eq_log(left: usize, right: usize) {
     assert!(left == right, "the logarithm is not the exponent");
 }
 
-impl<const K: usize> Copy for ExactLog<K> {}
-impl<const K: usize> Clone for ExactLog<K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize> crate::claims::sealed::Sealed for ExactLog<K> {}
-impl<const K: usize> crate::claims::Claim for ExactLog<K> {}
-
 /// The claim that a bit length brackets a logarithm: `2^(b-1) <= N < 2^b`.
 ///
 /// This is the beano. It is exact for every integer, it is checkable in integers, and it
@@ -136,6 +128,7 @@ impl<const K: usize> crate::claims::Claim for ExactLog<K> {}
 /// // zero has no logarithm, and no bracket either
 /// const NONE: LogBracket<0> = LogBracket::<0>::witness();
 /// ```
+#[math]
 pub struct LogBracket<const N: usize>;
 
 impl<const N: usize> LogBracket<N> {
@@ -165,16 +158,6 @@ impl<const N: usize> LogBracket<N> {
     }
 }
 
-impl<const N: usize> Copy for LogBracket<N> {}
-impl<const N: usize> Clone for LogBracket<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for LogBracket<N> {}
-impl<const N: usize> crate::claims::Claim for LogBracket<N> {}
-
 /// The claim that base-two logarithms add when their arguments multiply.
 ///
 /// `log2(2^K · 2^J) = log2(2^(K+J)) = K + J`. On the dyadics this is not a rule about
@@ -186,6 +169,7 @@ impl<const N: usize> crate::claims::Claim for LogBracket<N> {}
 /// // 8 times 32 is 256, and 3 + 5 = 8
 /// let _ = LogsAdd::<3, 5>::witness();
 /// ```
+#[math]
 pub struct LogsAdd<const K: usize, const J: usize>;
 
 impl<const K: usize, const J: usize> LogsAdd<K, J> {
@@ -197,16 +181,6 @@ impl<const K: usize, const J: usize> LogsAdd<K, J> {
         Self
     }
 }
-
-impl<const K: usize, const J: usize> Copy for LogsAdd<K, J> {}
-impl<const K: usize, const J: usize> Clone for LogsAdd<K, J> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize, const J: usize> crate::claims::sealed::Sealed for LogsAdd<K, J> {}
-impl<const K: usize, const J: usize> crate::claims::Claim for LogsAdd<K, J> {}
 
 /// The claim that `log2(1/2^K) = -K`, as a signed exponent.
 ///
@@ -221,6 +195,7 @@ impl<const K: usize, const J: usize> crate::claims::Claim for LogsAdd<K, J> {}
 /// assert_eq!(LogsInvert::<6>::value(), (true, 6, 1));
 /// # let _ = inverted;
 /// ```
+#[math]
 pub struct LogsInvert<const K: usize>;
 
 impl<const K: usize> LogsInvert<K> {
@@ -247,16 +222,6 @@ impl<const K: usize> LogsInvert<K> {
         }
     }
 }
-
-impl<const K: usize> Copy for LogsInvert<K> {}
-impl<const K: usize> Clone for LogsInvert<K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize> crate::claims::sealed::Sealed for LogsInvert<K> {}
-impl<const K: usize> crate::claims::Claim for LogsInvert<K> {}
 
 /// The claim that a logarithm of something below one is at most zero.
 ///

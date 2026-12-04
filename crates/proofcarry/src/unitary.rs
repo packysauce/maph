@@ -54,6 +54,7 @@
 //!
 //! [`crate::spectrum`]: ../proofcarry/spectrum/index.html
 
+use proofcarry_macros::math;
 /// A complex number with integer coordinates: `re + im * i`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Complex {
@@ -188,6 +189,7 @@ const fn is_scalar(m: GaussianMatrix, det: Complex) -> bool {
 ///
 /// let _ = TheAdjugateIdentityIsARingIdentity::witness();
 /// ```
+#[math]
 pub struct TheAdjugateIdentityIsARingIdentity;
 
 impl TheAdjugateIdentityIsARingIdentity {
@@ -222,6 +224,7 @@ impl TheAdjugateIdentityIsARingIdentity {
 ///
 /// let _ = AUnitaryGaussianMatrixHasAUnitDeterminant::witness();
 /// ```
+#[math]
 pub struct AUnitaryGaussianMatrixHasAUnitDeterminant;
 
 impl AUnitaryGaussianMatrixHasAUnitDeterminant {
@@ -283,24 +286,6 @@ pub const MATRICES: [GaussianMatrix; 5] = [
     ],
 ];
 
-impl Copy for TheAdjugateIdentityIsARingIdentity {}
-impl Clone for TheAdjugateIdentityIsARingIdentity {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheAdjugateIdentityIsARingIdentity {}
-impl crate::claims::Claim for TheAdjugateIdentityIsARingIdentity {}
-
-impl Copy for AUnitaryGaussianMatrixHasAUnitDeterminant {}
-impl Clone for AUnitaryGaussianMatrixHasAUnitDeterminant {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AUnitaryGaussianMatrixHasAUnitDeterminant {}
-impl crate::claims::Claim for AUnitaryGaussianMatrixHasAUnitDeterminant {}
-
 // --- the unitary matrix the crate already had -----------------------------------------------------
 
 /// `sum over k of zeta^(k m)`: the orthogonality sum, computed in [`crate::gauss`]'s cyclotomic integers.
@@ -335,6 +320,7 @@ pub const fn orthogonality<F: crate::gauss::CyclotomicField>(m: usize) -> Option
 ///
 /// let _ = TheDFTMatrixIsUnitary::witness();
 /// ```
+#[math]
 pub struct TheDFTMatrixIsUnitary;
 
 impl TheDFTMatrixIsUnitary {
@@ -375,15 +361,6 @@ impl TheDFTMatrixIsUnitary {
         }
     }
 }
-
-impl Copy for TheDFTMatrixIsUnitary {}
-impl Clone for TheDFTMatrixIsUnitary {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDFTMatrixIsUnitary {}
-impl crate::claims::Claim for TheDFTMatrixIsUnitary {}
 
 // --- the inverse, and the trace ---------------------------------------------------------------
 
@@ -460,6 +437,7 @@ pub const fn inverse_dft_scaled<F: crate::gauss::CyclotomicField + Copy, const L
 ///
 /// let _ = TheRoundTripIsTheOrthogonalitySum::witness();
 /// ```
+#[math]
 pub struct TheRoundTripIsTheOrthogonalitySum;
 
 impl TheRoundTripIsTheOrthogonalitySum {
@@ -512,6 +490,7 @@ impl TheRoundTripIsTheOrthogonalitySum {
 ///
 /// let _ = TheTraceOfTheDFTIsAGaussSum::witness();
 /// ```
+#[math]
 pub struct TheTraceOfTheDFTIsAGaussSum;
 
 /// The trace of the DFT matrix: `sum over j of zeta^(j^2)`.
@@ -547,21 +526,3 @@ impl TheTraceOfTheDFTIsAGaussSum {
         Self
     }
 }
-
-impl Copy for TheRoundTripIsTheOrthogonalitySum {}
-impl Clone for TheRoundTripIsTheOrthogonalitySum {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheRoundTripIsTheOrthogonalitySum {}
-impl crate::claims::Claim for TheRoundTripIsTheOrthogonalitySum {}
-
-impl Copy for TheTraceOfTheDFTIsAGaussSum {}
-impl Clone for TheTraceOfTheDFTIsAGaussSum {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTraceOfTheDFTIsAGaussSum {}
-impl crate::claims::Claim for TheTraceOfTheDFTIsAGaussSum {}

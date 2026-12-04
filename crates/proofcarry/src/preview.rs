@@ -39,6 +39,7 @@
 //! assert_eq!(preview_for(Shape::Pair), Some(Preview::Polar));
 //! ```
 
+use proofcarry_macros::math;
 /// What a shape needs a preview to keep, as bits.
 pub const ORDER: u8 = 1;
 /// Its size.
@@ -206,6 +207,7 @@ pub const fn admissible_count(shape: Shape) -> usize {
 ///
 /// let _ = APreviewKeepsWhatTheShapeNeeds::witness();
 /// ```
+#[math]
 pub struct APreviewKeepsWhatTheShapeNeeds;
 
 impl APreviewKeepsWhatTheShapeNeeds {
@@ -258,6 +260,7 @@ impl APreviewKeepsWhatTheShapeNeeds {
 ///
 /// let _ = OnlyTheRecursiveShapeHasNoPicture::witness();
 /// ```
+#[math]
 pub struct OnlyTheRecursiveShapeHasNoPicture;
 
 impl OnlyTheRecursiveShapeHasNoPicture {
@@ -296,24 +299,6 @@ impl OnlyTheRecursiveShapeHasNoPicture {
         Self
     }
 }
-
-impl Copy for APreviewKeepsWhatTheShapeNeeds {}
-impl Clone for APreviewKeepsWhatTheShapeNeeds {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for APreviewKeepsWhatTheShapeNeeds {}
-impl crate::claims::Claim for APreviewKeepsWhatTheShapeNeeds {}
-
-impl Copy for OnlyTheRecursiveShapeHasNoPicture {}
-impl Clone for OnlyTheRecursiveShapeHasNoPicture {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for OnlyTheRecursiveShapeHasNoPicture {}
-impl crate::claims::Claim for OnlyTheRecursiveShapeHasNoPicture {}
 
 /// What a number **means**, which is a different question from what type it is.
 ///
@@ -466,6 +451,7 @@ pub const fn admits(quantity: Quantity, widget: Widget) -> bool {
 ///
 /// let _ = TheTopologyChoosesTheWidget::witness();
 /// ```
+#[math]
 pub struct TheTopologyChoosesTheWidget;
 
 impl TheTopologyChoosesTheWidget {
@@ -517,15 +503,6 @@ impl TheTopologyChoosesTheWidget {
         Self
     }
 }
-
-impl Copy for TheTopologyChoosesTheWidget {}
-impl Clone for TheTopologyChoosesTheWidget {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTopologyChoosesTheWidget {}
-impl crate::claims::Claim for TheTopologyChoosesTheWidget {}
 
 /// One breakpoint of a curve widget: where the handle sits, and where the curve passes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -611,6 +588,7 @@ pub const fn curve_is_drawable(knots: &[Knot], extension: Extend) -> bool {
 ///
 /// let _ = TheCurveWidgetRefusesARelation::witness();
 /// ```
+#[math]
 pub struct TheCurveWidgetRefusesARelation;
 
 impl TheCurveWidgetRefusesARelation {
@@ -672,15 +650,6 @@ impl TheCurveWidgetRefusesARelation {
         Self
     }
 }
-
-impl Copy for TheCurveWidgetRefusesARelation {}
-impl Clone for TheCurveWidgetRefusesARelation {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheCurveWidgetRefusesARelation {}
-impl crate::claims::Claim for TheCurveWidgetRefusesARelation {}
 
 /// The most curves one widget holds at once.
 ///
@@ -785,6 +754,7 @@ pub const fn constants_shown(_steps: usize) -> usize {
 ///
 /// let _ = TheFourCurvesAreChannelsNotRungs::witness();
 /// ```
+#[math]
 pub struct TheFourCurvesAreChannelsNotRungs;
 
 impl TheFourCurvesAreChannelsNotRungs {
@@ -855,6 +825,7 @@ const fn same_colour(left: Channel, right: Channel) -> bool {
 ///
 /// let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
 /// ```
+#[math]
 pub struct TheConstantIsTheOneThingACurveCannotShow;
 
 impl TheConstantIsTheOneThingACurveCannotShow {
@@ -890,21 +861,3 @@ impl TheConstantIsTheOneThingACurveCannotShow {
         Self
     }
 }
-
-impl Copy for TheFourCurvesAreChannelsNotRungs {}
-impl Clone for TheFourCurvesAreChannelsNotRungs {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheFourCurvesAreChannelsNotRungs {}
-impl crate::claims::Claim for TheFourCurvesAreChannelsNotRungs {}
-
-impl Copy for TheConstantIsTheOneThingACurveCannotShow {}
-impl Clone for TheConstantIsTheOneThingACurveCannotShow {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheConstantIsTheOneThingACurveCannotShow {}
-impl crate::claims::Claim for TheConstantIsTheOneThingACurveCannotShow {}

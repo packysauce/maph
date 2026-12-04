@@ -44,6 +44,7 @@
 //! ```
 
 pub use crate::unitary::Complex;
+use proofcarry_macros::math;
 
 /// How many vertices the largest polygon here can hold.
 pub const CAPACITY: usize = 48;
@@ -252,6 +253,7 @@ pub const ROOT_SETS: [&[Complex]; 4] = [
 ///
 /// let _ = TheWindingNumberCountsTheZeros::witness();
 /// ```
+#[math]
 pub struct TheWindingNumberCountsTheZeros;
 
 impl TheWindingNumberCountsTheZeros {
@@ -286,6 +288,7 @@ impl TheWindingNumberCountsTheZeros {
 ///
 /// let _ = RefinementChangesNothing::witness();
 /// ```
+#[math]
 pub struct RefinementChangesNothing;
 
 impl RefinementChangesNothing {
@@ -319,6 +322,7 @@ impl RefinementChangesNothing {
 ///
 /// let _ = ReversalFlipsTheSign::witness();
 /// ```
+#[math]
 pub struct ReversalFlipsTheSign;
 
 impl ReversalFlipsTheSign {
@@ -343,30 +347,3 @@ impl ReversalFlipsTheSign {
         Self
     }
 }
-
-impl Copy for TheWindingNumberCountsTheZeros {}
-impl Clone for TheWindingNumberCountsTheZeros {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheWindingNumberCountsTheZeros {}
-impl crate::claims::Claim for TheWindingNumberCountsTheZeros {}
-
-impl Copy for RefinementChangesNothing {}
-impl Clone for RefinementChangesNothing {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for RefinementChangesNothing {}
-impl crate::claims::Claim for RefinementChangesNothing {}
-
-impl Copy for ReversalFlipsTheSign {}
-impl Clone for ReversalFlipsTheSign {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ReversalFlipsTheSign {}
-impl crate::claims::Claim for ReversalFlipsTheSign {}

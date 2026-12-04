@@ -40,6 +40,7 @@
 //! ```
 
 use crate::moment::{count_at_least, second_moment};
+use proofcarry_macros::math;
 
 /// The bound as a theorem states it: `count * t^2 <= moment`.
 ///
@@ -106,6 +107,7 @@ pub const FAMILIES: [[i64; 6]; 4] = [
 ///
 /// let _ = TheSliderIsAStairstep::witness();
 /// ```
+#[math]
 pub struct TheSliderIsAStairstep;
 
 impl TheSliderIsAStairstep {
@@ -161,6 +163,7 @@ impl TheSliderIsAStairstep {
 ///
 /// let _ = TheSliderBreaksTheGuessAndNotTheTheorem::witness();
 /// ```
+#[math]
 pub struct TheSliderBreaksTheGuessAndNotTheTheorem;
 
 impl TheSliderBreaksTheGuessAndNotTheTheorem {
@@ -223,21 +226,3 @@ impl TheSliderBreaksTheGuessAndNotTheTheorem {
         Self
     }
 }
-
-impl Copy for TheSliderIsAStairstep {}
-impl Clone for TheSliderIsAStairstep {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSliderIsAStairstep {}
-impl crate::claims::Claim for TheSliderIsAStairstep {}
-
-impl Copy for TheSliderBreaksTheGuessAndNotTheTheorem {}
-impl Clone for TheSliderBreaksTheGuessAndNotTheTheorem {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSliderBreaksTheGuessAndNotTheTheorem {}
-impl crate::claims::Claim for TheSliderBreaksTheGuessAndNotTheTheorem {}

@@ -27,6 +27,7 @@
 //! ```
 
 use crate::ratio::gcd;
+use proofcarry_macros::math;
 
 /// A rotor: a turn by `K / (2N)` of a full turn.
 ///
@@ -85,6 +86,7 @@ impl<const K: usize, const N: usize> Rotor<K, N> {
 /// // and a whole turn, squared, is two whole turns — the spinor's minus one
 /// let _ = HalfAngle::<1, 1>::witness();
 /// ```
+#[math]
 pub struct HalfAngle<const K: usize, const N: usize>;
 
 impl<const K: usize, const N: usize> HalfAngle<K, N> {
@@ -106,16 +108,6 @@ impl<const K: usize, const N: usize> HalfAngle<K, N> {
     }
 }
 
-impl<const K: usize, const N: usize> Copy for HalfAngle<K, N> {}
-impl<const K: usize, const N: usize> Clone for HalfAngle<K, N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize, const N: usize> crate::claims::sealed::Sealed for HalfAngle<K, N> {}
-impl<const K: usize, const N: usize> crate::claims::Claim for HalfAngle<K, N> {}
-
 /// The claim that a rotor names a **distinct** point on the circle, i.e. its half is not a
 /// whole number of turns.
 ///
@@ -135,6 +127,7 @@ impl<const K: usize, const N: usize> crate::claims::Claim for HalfAngle<K, N> {}
 /// // a rotor of 2/4 of a turn is a full turn: it is the identity, not a rotation
 /// const NOTHING: SingleValued<2, 1> = SingleValued::<2, 1>::witness();
 /// ```
+#[math]
 pub struct SingleValued<const K: usize, const N: usize>;
 
 impl<const K: usize, const N: usize> SingleValued<K, N> {
@@ -149,16 +142,6 @@ impl<const K: usize, const N: usize> SingleValued<K, N> {
         Self
     }
 }
-
-impl<const K: usize, const N: usize> Copy for SingleValued<K, N> {}
-impl<const K: usize, const N: usize> Clone for SingleValued<K, N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize, const N: usize> crate::claims::sealed::Sealed for SingleValued<K, N> {}
-impl<const K: usize, const N: usize> crate::claims::Claim for SingleValued<K, N> {}
 
 /// The claim that **two** half-turns compose to the identity — the belt trick, as arithmetic.
 ///
@@ -179,6 +162,7 @@ impl<const K: usize, const N: usize> crate::claims::Claim for SingleValued<K, N>
 /// // and two full turns are back to nothing
 /// assert!(Rotor::<2, 1>::is_identity());
 /// ```
+#[math]
 pub struct BeltTrick;
 
 impl BeltTrick {
@@ -198,12 +182,3 @@ impl BeltTrick {
         2
     }
 }
-
-impl Copy for BeltTrick {}
-impl Clone for BeltTrick {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for BeltTrick {}
-impl crate::claims::Claim for BeltTrick {}

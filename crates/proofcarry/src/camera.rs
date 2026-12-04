@@ -48,6 +48,7 @@
 //! assert_eq!(sight.distance_in_sixteenths(), 80);
 //! ```
 
+use proofcarry_macros::math;
 /// A grid of walls, one row per line, one bit per cell.
 pub struct Grid<const W: usize, const H: usize> {
     rows: [u64; H],
@@ -257,6 +258,7 @@ pub const CORRIDOR: [u64; 8] = [
 /// assert_eq!(NearestWallIsCertified::nearest(), (4, 5));
 /// assert_eq!(NearestWallIsCertified::numerator(), 25);
 /// ```
+#[math]
 pub struct NearestWallIsCertified;
 
 impl NearestWallIsCertified {
@@ -310,15 +312,6 @@ impl NearestWallIsCertified {
         "the ray reaches this wall first, and every other wall on it is further"
     }
 }
-
-impl Copy for NearestWallIsCertified {}
-impl Clone for NearestWallIsCertified {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for NearestWallIsCertified {}
-impl crate::claims::Claim for NearestWallIsCertified {}
 
 /// The brute-force sight: scan **every** cell of the grid and keep those on the ray's line.
 ///
@@ -529,6 +522,7 @@ pub const DIAGONAL_GAP: [u64; 4] = [0b0000, 0b0100, 0b0010, 0b0000];
 /// // supercover stops at the corner, where the walls are
 /// assert_eq!(BresenhamSlipsThroughCorners::supercover_stops_at(), (2, 1));
 /// ```
+#[math]
 pub struct BresenhamSlipsThroughCorners;
 
 impl BresenhamSlipsThroughCorners {
@@ -595,12 +589,3 @@ pub const fn wall_at(rows: [u64; 4], width: usize, height: usize, x: usize, y: u
     }
     (rows[y] >> x) & 1 == 1
 }
-
-impl Copy for BresenhamSlipsThroughCorners {}
-impl Clone for BresenhamSlipsThroughCorners {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for BresenhamSlipsThroughCorners {}
-impl crate::claims::Claim for BresenhamSlipsThroughCorners {}

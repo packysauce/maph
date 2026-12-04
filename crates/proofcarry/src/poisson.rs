@@ -39,6 +39,7 @@
 
 use crate::gauss::{CyclotomicField, Elem, Zeta4, Zeta8};
 use crate::unitary::dft;
+use proofcarry_macros::math;
 
 /// A block of four, ready to be repeated.
 pub const BLOCKS: [[i64; 4]; 5] = [
@@ -133,6 +134,7 @@ const fn equal8(left: &Elem<Zeta8>, right: &Elem<Zeta8>) -> bool {
 ///
 /// let _ = ThePeriodisationSamplesTheSpectrum::witness();
 /// ```
+#[math]
 pub struct ThePeriodisationSamplesTheSpectrum;
 
 impl ThePeriodisationSamplesTheSpectrum {
@@ -186,6 +188,7 @@ impl ThePeriodisationSamplesTheSpectrum {
 ///
 /// let _ = DecimationAliasesTheSpectrum::witness();
 /// ```
+#[math]
 pub struct DecimationAliasesTheSpectrum;
 
 impl DecimationAliasesTheSpectrum {
@@ -215,21 +218,3 @@ impl DecimationAliasesTheSpectrum {
         Self
     }
 }
-
-impl Copy for ThePeriodisationSamplesTheSpectrum {}
-impl Clone for ThePeriodisationSamplesTheSpectrum {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ThePeriodisationSamplesTheSpectrum {}
-impl crate::claims::Claim for ThePeriodisationSamplesTheSpectrum {}
-
-impl Copy for DecimationAliasesTheSpectrum {}
-impl Clone for DecimationAliasesTheSpectrum {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for DecimationAliasesTheSpectrum {}
-impl crate::claims::Claim for DecimationAliasesTheSpectrum {}

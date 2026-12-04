@@ -141,6 +141,7 @@
 
 use crate::lemniscate::Frac;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
+use proofcarry_macros::math;
 
 /// The same fraction, compared field by field, because a derived `==` is not a `const fn`.
 const fn same(left: &Frac, right: &Frac) -> bool {
@@ -337,6 +338,7 @@ const fn sample(index: usize) -> (Frac, Frac) {
 ///
 /// let _ = TheLiftLandsOnTheSphere::witness();
 /// ```
+#[math]
 pub struct TheLiftLandsOnTheSphere;
 
 impl TheLiftLandsOnTheSphere {
@@ -377,6 +379,7 @@ impl TheLiftLandsOnTheSphere {
 /// assert_eq!(distance.denominator(), 13);
 /// let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
 /// ```
+#[math]
 pub struct TheDistanceToThePoleIsTheReciprocalSquare;
 
 /// `1 - z` for the lift of the point at height `t` on the critical line.
@@ -446,6 +449,7 @@ impl TheDistanceToThePoleIsTheReciprocalSquare {
 ///
 /// let _ = TheSphereIsBounded::witness();
 /// ```
+#[math]
 pub struct TheSphereIsBounded;
 
 impl TheSphereIsBounded {
@@ -493,6 +497,7 @@ impl TheSphereIsBounded {
 ///
 /// let _ = ThePoleIsTheOnlyPointAtInfinity::witness();
 /// ```
+#[math]
 pub struct ThePoleIsTheOnlyPointAtInfinity;
 
 impl ThePoleIsTheOnlyPointAtInfinity {
@@ -543,6 +548,7 @@ impl ThePoleIsTheOnlyPointAtInfinity {
 ///
 /// let _ = TheLineIsAGreatCircle::witness();
 /// ```
+#[math]
 pub struct TheLineIsAGreatCircle;
 
 impl TheLineIsAGreatCircle {
@@ -587,6 +593,7 @@ impl TheLineIsAGreatCircle {
 ///
 /// let _ = TheHemisphereIsTheHalfPlane::witness();
 /// ```
+#[math]
 pub struct TheHemisphereIsTheHalfPlane;
 
 impl TheHemisphereIsTheHalfPlane {
@@ -626,6 +633,7 @@ impl TheHemisphereIsTheHalfPlane {
 ///
 /// let _ = TheTurnIsAHalfTurn::witness();
 /// ```
+#[math]
 pub struct TheTurnIsAHalfTurn;
 
 impl TheTurnIsAHalfTurn {
@@ -689,6 +697,7 @@ impl TheTurnIsAHalfTurn {
 ///
 /// let _ = TheTurnIsConjugationByK::witness();
 /// ```
+#[math]
 pub struct TheTurnIsConjugationByK;
 
 impl TheTurnIsConjugationByK {
@@ -742,6 +751,7 @@ impl TheTurnIsConjugationByK {
 ///
 /// let _ = TheDoubleCoverHidesTheSign::witness();
 /// ```
+#[math]
 pub struct TheDoubleCoverHidesTheSign;
 
 impl TheDoubleCoverHidesTheSign {
@@ -864,6 +874,7 @@ impl TheDoubleCoverHidesTheSign {
 /// let slope = TheSlantArrivesAlongItsOwnDirection::slope(Frac::new(1, 2), Frac::new(3, 1));
 /// assert_eq!((slope.numerator(), slope.denominator()), (1, 6));
 /// ```
+#[math]
 pub struct TheSlantArrivesAlongItsOwnDirection;
 
 impl TheSlantArrivesAlongItsOwnDirection {
@@ -928,6 +939,7 @@ impl TheSlantArrivesAlongItsOwnDirection {
 ///
 /// let _ = TheEquatorIsOneRotationAway::witness();
 /// ```
+#[math]
 pub struct TheEquatorIsOneRotationAway;
 
 impl TheEquatorIsOneRotationAway {
@@ -1104,102 +1116,3 @@ impl<const SPAN: usize, const SEPARATION: usize> crate::claims::Claim
     for ASeparationCapsTheCount<SPAN, SEPARATION>
 {
 }
-
-impl Copy for TheDistanceToThePoleIsTheReciprocalSquare {}
-impl Clone for TheDistanceToThePoleIsTheReciprocalSquare {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDistanceToThePoleIsTheReciprocalSquare {}
-impl crate::claims::Claim for TheDistanceToThePoleIsTheReciprocalSquare {}
-
-impl Copy for TheSlantArrivesAlongItsOwnDirection {}
-impl Clone for TheSlantArrivesAlongItsOwnDirection {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSlantArrivesAlongItsOwnDirection {}
-impl crate::claims::Claim for TheSlantArrivesAlongItsOwnDirection {}
-
-impl Copy for TheSphereIsBounded {}
-impl Clone for TheSphereIsBounded {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSphereIsBounded {}
-impl crate::claims::Claim for TheSphereIsBounded {}
-
-impl Copy for TheEquatorIsOneRotationAway {}
-impl Clone for TheEquatorIsOneRotationAway {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheEquatorIsOneRotationAway {}
-impl crate::claims::Claim for TheEquatorIsOneRotationAway {}
-
-impl Copy for TheDoubleCoverHidesTheSign {}
-impl Clone for TheDoubleCoverHidesTheSign {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDoubleCoverHidesTheSign {}
-impl crate::claims::Claim for TheDoubleCoverHidesTheSign {}
-
-impl Copy for TheTurnIsConjugationByK {}
-impl Clone for TheTurnIsConjugationByK {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTurnIsConjugationByK {}
-impl crate::claims::Claim for TheTurnIsConjugationByK {}
-
-impl Copy for TheTurnIsAHalfTurn {}
-impl Clone for TheTurnIsAHalfTurn {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTurnIsAHalfTurn {}
-impl crate::claims::Claim for TheTurnIsAHalfTurn {}
-
-impl Copy for TheHemisphereIsTheHalfPlane {}
-impl Clone for TheHemisphereIsTheHalfPlane {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheHemisphereIsTheHalfPlane {}
-impl crate::claims::Claim for TheHemisphereIsTheHalfPlane {}
-
-impl Copy for TheLineIsAGreatCircle {}
-impl Clone for TheLineIsAGreatCircle {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLineIsAGreatCircle {}
-impl crate::claims::Claim for TheLineIsAGreatCircle {}
-
-impl Copy for ThePoleIsTheOnlyPointAtInfinity {}
-impl Clone for ThePoleIsTheOnlyPointAtInfinity {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ThePoleIsTheOnlyPointAtInfinity {}
-impl crate::claims::Claim for ThePoleIsTheOnlyPointAtInfinity {}
-
-impl Copy for TheLiftLandsOnTheSphere {}
-impl Clone for TheLiftLandsOnTheSphere {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLiftLandsOnTheSphere {}
-impl crate::claims::Claim for TheLiftLandsOnTheSphere {}

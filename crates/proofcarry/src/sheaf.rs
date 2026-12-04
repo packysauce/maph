@@ -32,6 +32,7 @@
 //! assert_eq!(Winding::<1>::shift(), (1, 1));
 //! ```
 
+use proofcarry_macros::math;
 /// How many times a loop goes around the hole, and what that does to a section.
 ///
 /// The shift is measured in **turns**, not radians: going around once adds one full turn to
@@ -83,6 +84,7 @@ impl<const TURNS: usize> Winding<TURNS> {
 /// // a branch that winds once cannot be glued into a single value
 /// const LOG: Branch<1> = Branch::<1>::witness();
 /// ```
+#[math]
 pub struct Branch<const TURNS: usize>;
 
 impl<const TURNS: usize> Branch<TURNS> {
@@ -101,16 +103,6 @@ impl<const TURNS: usize> Branch<TURNS> {
     }
 }
 
-impl<const TURNS: usize> Copy for Branch<TURNS> {}
-impl<const TURNS: usize> Clone for Branch<TURNS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const TURNS: usize> crate::claims::sealed::Sealed for Branch<TURNS> {}
-impl<const TURNS: usize> crate::claims::Claim for Branch<TURNS> {}
-
 /// The claim that gluing is **unique** when it happens: two global sections that agree on every
 /// patch are the same section.
 ///
@@ -123,6 +115,7 @@ impl<const TURNS: usize> crate::claims::Claim for Branch<TURNS> {}
 /// let _ = Glue::<0>::witness();
 /// assert_eq!(Glue::<0>::sections(), 1);
 /// ```
+#[math]
 pub struct Glue<const TURNS: usize>;
 
 impl<const TURNS: usize> Glue<TURNS> {
@@ -140,16 +133,6 @@ impl<const TURNS: usize> Glue<TURNS> {
         if TURNS == 0 { 1 } else { 0 }
     }
 }
-
-impl<const TURNS: usize> Copy for Glue<TURNS> {}
-impl<const TURNS: usize> Clone for Glue<TURNS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const TURNS: usize> crate::claims::sealed::Sealed for Glue<TURNS> {}
-impl<const TURNS: usize> crate::claims::Claim for Glue<TURNS> {}
 
 /// Two patches that agree on their overlap, and the claim that they therefore agree everywhere.
 ///

@@ -41,6 +41,7 @@
 //! ```
 
 use crate::linear::{determinant2, determinant3, multiply2, multiply3};
+use proofcarry_macros::math;
 
 /// A square matrix whose size is part of its type.
 pub type Matrix<const N: usize> = [[i64; N]; N];
@@ -254,6 +255,7 @@ pub const SAMPLES: [&[&[i64]]; 5] = [
 ///
 /// let _ = TheGenericRulesAgreeWithTheHandwrittenOnes::witness();
 /// ```
+#[math]
 pub struct TheGenericRulesAgreeWithTheHandwrittenOnes;
 
 impl TheGenericRulesAgreeWithTheHandwrittenOnes {
@@ -289,6 +291,7 @@ impl TheGenericRulesAgreeWithTheHandwrittenOnes {
 ///
 /// let _ = TheLawIsGenericAndCheckedAtFiveSizes::witness();
 /// ```
+#[math]
 pub struct TheLawIsGenericAndCheckedAtFiveSizes;
 
 impl TheLawIsGenericAndCheckedAtFiveSizes {
@@ -350,24 +353,6 @@ impl TheLawIsGenericAndCheckedAtFiveSizes {
     }
 }
 
-impl Copy for TheGenericRulesAgreeWithTheHandwrittenOnes {}
-impl Clone for TheGenericRulesAgreeWithTheHandwrittenOnes {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheGenericRulesAgreeWithTheHandwrittenOnes {}
-impl crate::claims::Claim for TheGenericRulesAgreeWithTheHandwrittenOnes {}
-
-impl Copy for TheLawIsGenericAndCheckedAtFiveSizes {}
-impl Clone for TheLawIsGenericAndCheckedAtFiveSizes {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLawIsGenericAndCheckedAtFiveSizes {}
-impl crate::claims::Claim for TheLawIsGenericAndCheckedAtFiveSizes {}
-
 /// The `==` operator is not const; the comparison always was.
 ///
 /// ```
@@ -375,6 +360,7 @@ impl crate::claims::Claim for TheLawIsGenericAndCheckedAtFiveSizes {}
 ///
 /// let _ = TheOperatorIsNotConstAndTheComparisonIs::witness();
 /// ```
+#[math]
 pub struct TheOperatorIsNotConstAndTheComparisonIs;
 
 impl TheOperatorIsNotConstAndTheComparisonIs {
@@ -425,12 +411,3 @@ impl TheOperatorIsNotConstAndTheComparisonIs {
         Self
     }
 }
-
-impl Copy for TheOperatorIsNotConstAndTheComparisonIs {}
-impl Clone for TheOperatorIsNotConstAndTheComparisonIs {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheOperatorIsNotConstAndTheComparisonIs {}
-impl crate::claims::Claim for TheOperatorIsNotConstAndTheComparisonIs {}

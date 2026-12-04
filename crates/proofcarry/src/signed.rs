@@ -61,6 +61,7 @@
 //! duplicate instead of proving it harmless.
 
 use crate::ratio::gcd;
+use proofcarry_macros::math;
 
 /// A fraction with a direction: `-N/D` when the flag is set, `+N/D` otherwise.
 ///
@@ -263,6 +264,7 @@ pub const fn compare(a: (bool, usize, usize), b: (bool, usize, usize)) -> core::
 ///
 /// let _ = DirectedNumbersAreOrdered::witness();
 /// ```
+#[math]
 pub struct DirectedNumbersAreOrdered;
 
 impl DirectedNumbersAreOrdered {
@@ -318,15 +320,6 @@ impl DirectedNumbersAreOrdered {
     }
 }
 
-impl Copy for DirectedNumbersAreOrdered {}
-impl Clone for DirectedNumbersAreOrdered {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for DirectedNumbersAreOrdered {}
-impl crate::claims::Claim for DirectedNumbersAreOrdered {}
-
 /// The beano layer and this one make the **same** canonicalisation decision, and neither is new.
 ///
 /// [`crate::binary::Minus`] is signedness by proximity: a subtraction that refuses to underflow, and that
@@ -352,6 +345,7 @@ impl crate::claims::Claim for DirectedNumbersAreOrdered {}
 ///
 /// let _ = TheTwoCanonsAreOneRule::witness();
 /// ```
+#[math]
 pub struct TheTwoCanonsAreOneRule;
 
 impl TheTwoCanonsAreOneRule {
@@ -388,12 +382,3 @@ impl TheTwoCanonsAreOneRule {
         Self
     }
 }
-
-impl Copy for TheTwoCanonsAreOneRule {}
-impl Clone for TheTwoCanonsAreOneRule {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTwoCanonsAreOneRule {}
-impl crate::claims::Claim for TheTwoCanonsAreOneRule {}

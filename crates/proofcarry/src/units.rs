@@ -39,6 +39,7 @@
 //! assert!(multiply(VELOCITY, SECOND) == METRE);
 //! ```
 
+use proofcarry_macros::math;
 /// The dimension of a quantity: an exponent on each base dimension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dim {
@@ -183,6 +184,7 @@ pub const TABLE: [Dim; 7] = [
 ///
 /// let _ = TheDimensionsAreAFreeAbelianGroup::witness();
 /// ```
+#[math]
 pub struct TheDimensionsAreAFreeAbelianGroup;
 
 impl TheDimensionsAreAFreeAbelianGroup {
@@ -250,6 +252,7 @@ impl TheDimensionsAreAFreeAbelianGroup {
 ///
 /// let _ = LabellingIsFreeAndStrippingIsAClaim::witness();
 /// ```
+#[math]
 pub struct LabellingIsFreeAndStrippingIsAClaim;
 
 impl LabellingIsFreeAndStrippingIsAClaim {
@@ -302,6 +305,7 @@ impl LabellingIsFreeAndStrippingIsAClaim {
 ///
 /// let _ = AccelerationTimesTimeIsVelocity::witness();
 /// ```
+#[math]
 pub struct AccelerationTimesTimeIsVelocity;
 
 impl AccelerationTimesTimeIsVelocity {
@@ -345,6 +349,7 @@ impl AccelerationTimesTimeIsVelocity {
 ///
 /// let _ = TheRadianIsDimensionless::witness();
 /// ```
+#[math]
 pub struct TheRadianIsDimensionless;
 
 impl TheRadianIsDimensionless {
@@ -369,42 +374,6 @@ impl TheRadianIsDimensionless {
         Self
     }
 }
-
-impl Copy for TheDimensionsAreAFreeAbelianGroup {}
-impl Clone for TheDimensionsAreAFreeAbelianGroup {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDimensionsAreAFreeAbelianGroup {}
-impl crate::claims::Claim for TheDimensionsAreAFreeAbelianGroup {}
-
-impl Copy for LabellingIsFreeAndStrippingIsAClaim {}
-impl Clone for LabellingIsFreeAndStrippingIsAClaim {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for LabellingIsFreeAndStrippingIsAClaim {}
-impl crate::claims::Claim for LabellingIsFreeAndStrippingIsAClaim {}
-
-impl Copy for AccelerationTimesTimeIsVelocity {}
-impl Clone for AccelerationTimesTimeIsVelocity {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AccelerationTimesTimeIsVelocity {}
-impl crate::claims::Claim for AccelerationTimesTimeIsVelocity {}
-
-impl Copy for TheRadianIsDimensionless {}
-impl Clone for TheRadianIsDimensionless {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheRadianIsDimensionless {}
-impl crate::claims::Claim for TheRadianIsDimensionless {}
 
 // ---------------------------------------------------------------------------
 // The marker layer: the unit is a type, and the projection to `Dim` is derived
@@ -662,6 +631,7 @@ where
 ///
 /// let _ = TheTableAgreesWithTheExponents::witness();
 /// ```
+#[math]
 pub struct TheTableAgreesWithTheExponents;
 
 impl TheTableAgreesWithTheExponents {
@@ -765,12 +735,3 @@ impl TheTableAgreesWithTheExponents {
         Self
     }
 }
-
-impl Copy for TheTableAgreesWithTheExponents {}
-impl Clone for TheTableAgreesWithTheExponents {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTableAgreesWithTheExponents {}
-impl crate::claims::Claim for TheTableAgreesWithTheExponents {}

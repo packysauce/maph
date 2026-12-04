@@ -29,6 +29,7 @@
 //! every step, so their mediant `(a+c)/(b+d)` cannot have a common factor either.
 //! [`Unimodular`] checks that at every level, and [`Reduced`] states it about the answer.
 
+use proofcarry_macros::math;
 /// The end of a path: no more steps.
 pub struct End;
 
@@ -170,6 +171,7 @@ impl<P: Walk, const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::C
 /// let _ = Unimodular::<L<R<L<R<L<End>>>>>>::witness();
 /// assert_eq!(Unimodular::<R<R<End>>>::determinant(), 1);
 /// ```
+#[math]
 pub struct Unimodular<P>(core::marker::PhantomData<P>);
 
 impl<P: Walk> Unimodular<P> {
@@ -195,16 +197,6 @@ impl<P: Walk> Unimodular<P> {
     }
 }
 
-impl<P> Copy for Unimodular<P> {}
-impl<P> Clone for Unimodular<P> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<P> crate::claims::sealed::Sealed for Unimodular<P> {}
-impl<P: Walk> crate::claims::Claim for Unimodular<P> {}
-
 /// The claim that a path names a fraction in lowest terms.
 ///
 /// A consequence of [`Unimodular`], stated about the answer rather than the bracket, and
@@ -216,6 +208,7 @@ impl<P: Walk> crate::claims::Claim for Unimodular<P> {}
 /// let _ = Reduced::<L<R<L<R<End>>>>>::witness();
 /// assert_eq!(Reduced::<L<R<L<R<End>>>>>::gcd_of_answer(), 1);
 /// ```
+#[math]
 pub struct Reduced<P>(core::marker::PhantomData<P>);
 
 impl<P: Walk> Reduced<P> {
@@ -235,13 +228,3 @@ impl<P: Walk> Reduced<P> {
 fn assert_eq_gcd(gcd: usize) {
     assert!(gcd == 1, "the fraction was not in lowest terms");
 }
-
-impl<P> Copy for Reduced<P> {}
-impl<P> Clone for Reduced<P> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<P> crate::claims::sealed::Sealed for Reduced<P> {}
-impl<P: Walk> crate::claims::Claim for Reduced<P> {}

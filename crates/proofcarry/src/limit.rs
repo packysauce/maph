@@ -39,6 +39,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// Is `a <= b`, exactly?
 ///
@@ -172,6 +173,7 @@ impl<const STEPS: usize> Nest<STEPS> {
 ///
 /// let _ = ANestedFamilyIntersects::witness();
 /// ```
+#[math]
 pub struct ANestedFamilyIntersects;
 
 impl ANestedFamilyIntersects {
@@ -219,6 +221,7 @@ impl ANestedFamilyIntersects {
 ///
 /// let _ = TheLimitIsUnique::witness();
 /// ```
+#[math]
 pub struct TheLimitIsUnique;
 
 impl TheLimitIsUnique {
@@ -261,24 +264,6 @@ impl TheLimitIsUnique {
     }
 }
 
-impl Copy for ANestedFamilyIntersects {}
-impl Clone for ANestedFamilyIntersects {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ANestedFamilyIntersects {}
-impl crate::claims::Claim for ANestedFamilyIntersects {}
-
-impl Copy for TheLimitIsUnique {}
-impl Clone for TheLimitIsUnique {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLimitIsUnique {}
-impl crate::claims::Claim for TheLimitIsUnique {}
-
 /// A nest of **open** brackets can have an empty intersection, and [`Nest::intersects`] would say otherwise.
 ///
 /// [`Nest`] compares ends with `<=` and returns the widest common bracket, which is the arithmetic of
@@ -300,6 +285,7 @@ impl crate::claims::Claim for TheLimitIsUnique {}
 ///
 /// let _ = TheEndsHaveToBeInIt::witness();
 /// ```
+#[math]
 pub struct TheEndsHaveToBeInIt;
 
 impl TheEndsHaveToBeInIt {
@@ -362,15 +348,6 @@ impl TheEndsHaveToBeInIt {
     }
 }
 
-impl Copy for TheEndsHaveToBeInIt {}
-impl Clone for TheEndsHaveToBeInIt {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheEndsHaveToBeInIt {}
-impl crate::claims::Claim for TheEndsHaveToBeInIt {}
-
 /// The `Frac` order and the `signed` order are the **same order**, so the crate has one comparison in two
 /// dialects rather than two comparisons.
 ///
@@ -386,6 +363,7 @@ impl crate::claims::Claim for TheEndsHaveToBeInIt {}
 ///
 /// let _ = TheFracOrderIsTheSignedOrder::witness();
 /// ```
+#[math]
 pub struct TheFracOrderIsTheSignedOrder;
 
 /// A `Frac` as the `signed` module's flag and magnitude.
@@ -447,12 +425,3 @@ impl TheFracOrderIsTheSignedOrder {
         Self
     }
 }
-
-impl Copy for TheFracOrderIsTheSignedOrder {}
-impl Clone for TheFracOrderIsTheSignedOrder {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheFracOrderIsTheSignedOrder {}
-impl crate::claims::Claim for TheFracOrderIsTheSignedOrder {}

@@ -66,6 +66,7 @@
 //! assert_eq!(derivative_at_zero(9) % 7, 0);
 //! ```
 
+use proofcarry_macros::math;
 /// A signed exact fraction, reduced, with the denominator positive.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Frac {
@@ -493,6 +494,7 @@ pub const fn distance_product_squared(x: Frac, y: Frac) -> Frac {
 /// let (x, y) = point_at(Frac::new(1, 2));
 /// assert_eq!(TheProductOfDistancesIsAHalf::<4>::product_at(x, y), (1, 4));
 /// ```
+#[math]
 pub struct TheProductOfDistancesIsAHalf<const POINTS: usize>;
 
 impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
@@ -532,15 +534,6 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
         "the distances to the two foci multiply to a half, at every point of the lemniscate"
     }
 }
-
-impl<const POINTS: usize> Copy for TheProductOfDistancesIsAHalf<POINTS> {}
-impl<const POINTS: usize> Clone for TheProductOfDistancesIsAHalf<POINTS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const POINTS: usize> crate::claims::sealed::Sealed for TheProductOfDistancesIsAHalf<POINTS> {}
-impl<const POINTS: usize> crate::claims::Claim for TheProductOfDistancesIsAHalf<POINTS> {}
 
 impl<const MAX_ORDER: usize> Copy for InertPrimesDivideTheDerivatives<MAX_ORDER> {}
 impl<const MAX_ORDER: usize> Clone for InertPrimesDivideTheDerivatives<MAX_ORDER> {

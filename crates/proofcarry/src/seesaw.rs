@@ -40,6 +40,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// Is there **one** constant `c` with `I(m) = c D(m)` for every `m`, and what is it?
 ///
@@ -125,6 +126,7 @@ pub const fn same(left: Frac, right: Frac) -> bool {
 ///
 /// let _ = TheSeesawIsAConstantRatio::witness();
 /// ```
+#[math]
 pub struct TheSeesawIsAConstantRatio;
 
 impl TheSeesawIsAConstantRatio {
@@ -170,6 +172,7 @@ impl TheSeesawIsAConstantRatio {
 ///
 /// let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
 /// ```
+#[math]
 pub struct TheOrderOfQuantifiersIsTheTheorem;
 
 impl TheOrderOfQuantifiersIsTheTheorem {
@@ -228,6 +231,7 @@ impl TheOrderOfQuantifiersIsTheTheorem {
 ///
 /// let _ = TheConstantCancels::witness();
 /// ```
+#[math]
 pub struct TheConstantCancels;
 
 impl TheConstantCancels {
@@ -267,30 +271,3 @@ impl TheConstantCancels {
         }
     }
 }
-
-impl Copy for TheSeesawIsAConstantRatio {}
-impl Clone for TheSeesawIsAConstantRatio {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSeesawIsAConstantRatio {}
-impl crate::claims::Claim for TheSeesawIsAConstantRatio {}
-
-impl Copy for TheOrderOfQuantifiersIsTheTheorem {}
-impl Clone for TheOrderOfQuantifiersIsTheTheorem {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheOrderOfQuantifiersIsTheTheorem {}
-impl crate::claims::Claim for TheOrderOfQuantifiersIsTheTheorem {}
-
-impl Copy for TheConstantCancels {}
-impl Clone for TheConstantCancels {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheConstantCancels {}
-impl crate::claims::Claim for TheConstantCancels {}

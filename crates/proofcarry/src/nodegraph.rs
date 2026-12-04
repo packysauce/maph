@@ -84,6 +84,7 @@
 //! assert!(!proofcarry::nodegraph::points_backwards(&proofcarry::nodegraph::PLANE_TRIANGLE));
 //! ```
 
+use proofcarry_macros::math;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -404,6 +405,7 @@ pub const fn has_a_numbering(refs: &[(usize, usize)], count: usize) -> bool {
 ///
 /// let _ = TheNumberingExistsExactlyWhenThereIsNoCycle::witness();
 /// ```
+#[math]
 pub struct TheNumberingExistsExactlyWhenThereIsNoCycle;
 
 impl TheNumberingExistsExactlyWhenThereIsNoCycle {
@@ -451,15 +453,6 @@ impl TheNumberingExistsExactlyWhenThereIsNoCycle {
         Self
     }
 }
-
-impl Copy for TheNumberingExistsExactlyWhenThereIsNoCycle {}
-impl Clone for TheNumberingExistsExactlyWhenThereIsNoCycle {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheNumberingExistsExactlyWhenThereIsNoCycle {}
-impl crate::claims::Claim for TheNumberingExistsExactlyWhenThereIsNoCycle {}
 
 impl<const NODES: usize, const EDGES: usize> Copy for ThePictureIsTheSpanningTree<NODES, EDGES> {}
 impl<const NODES: usize, const EDGES: usize> Clone for ThePictureIsTheSpanningTree<NODES, EDGES> {
@@ -569,6 +562,7 @@ pub const fn sampled_index(index: i64, count: usize) -> usize {
 ///
 /// let _ = TheInstanceIndexWrapsAtBothEnds::witness();
 /// ```
+#[math]
 pub struct TheInstanceIndexWrapsAtBothEnds;
 
 impl TheInstanceIndexWrapsAtBothEnds {
@@ -641,15 +635,6 @@ impl TheInstanceIndexWrapsAtBothEnds {
     }
 }
 
-impl Copy for TheInstanceIndexWrapsAtBothEnds {}
-impl Clone for TheInstanceIndexWrapsAtBothEnds {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheInstanceIndexWrapsAtBothEnds {}
-impl crate::claims::Claim for TheInstanceIndexWrapsAtBothEnds {}
-
 /// The **structure** of a socket: how many values it carries, and whether they vary per element.
 ///
 /// The node editor draws this as the socket's *shape*, separately from its colour, which is its type. The live
@@ -721,6 +706,7 @@ pub const fn broadcasts_into(from: Structure, to: Structure) -> bool {
 ///
 /// let _ = ABroadcastIsFreeAndASamplingIsNot::witness();
 /// ```
+#[math]
 pub struct ABroadcastIsFreeAndASamplingIsNot;
 
 impl ABroadcastIsFreeAndASamplingIsNot {
@@ -799,12 +785,3 @@ impl ABroadcastIsFreeAndASamplingIsNot {
         Self
     }
 }
-
-impl Copy for ABroadcastIsFreeAndASamplingIsNot {}
-impl Clone for ABroadcastIsFreeAndASamplingIsNot {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ABroadcastIsFreeAndASamplingIsNot {}
-impl crate::claims::Claim for ABroadcastIsFreeAndASamplingIsNot {}

@@ -18,6 +18,7 @@
 
 use crate::claims::Claim;
 use crate::ratio::gcd;
+use proofcarry_macros::math;
 
 /// Is `a` coprime to `q`? The principal character's whole story.
 pub const fn coprime(a: usize, q: usize) -> bool {
@@ -681,6 +682,7 @@ pub fn characters_mod_four(a: usize) -> [ChiValue; 2] {
 /// // the characters cancel at 3, so the total is not two
 /// const WRONG: Orthogonal<3, 2> = Orthogonal::<3, 2>::witness();
 /// ```
+#[math]
 pub struct Orthogonal<const A: usize, const TOTAL: usize>;
 
 impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
@@ -705,16 +707,6 @@ impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
     }
 }
 
-impl<const A: usize, const TOTAL: usize> Copy for Orthogonal<A, TOTAL> {}
-impl<const A: usize, const TOTAL: usize> Clone for Orthogonal<A, TOTAL> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const A: usize, const TOTAL: usize> crate::claims::sealed::Sealed for Orthogonal<A, TOTAL> {}
-impl<const A: usize, const TOTAL: usize> crate::claims::Claim for Orthogonal<A, TOTAL> {}
-
 /// The claim that the character's value, at **every** residue, is one of three things.
 ///
 /// `A` is arbitrary, so this is a statement about all residues at once: a value is either
@@ -729,6 +721,7 @@ impl<const A: usize, const TOTAL: usize> crate::claims::Claim for Orthogonal<A, 
 /// let _ = ValuesAreSigns::<3>::witness();
 /// let _ = ValuesAreSigns::<1_000_001>::witness();
 /// ```
+#[math]
 pub struct ValuesAreSigns<const A: usize>;
 
 impl<const A: usize> ValuesAreSigns<A> {
@@ -754,13 +747,3 @@ impl<const A: usize> ValuesAreSigns<A> {
         3
     }
 }
-
-impl<const A: usize> Copy for ValuesAreSigns<A> {}
-impl<const A: usize> Clone for ValuesAreSigns<A> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const A: usize> crate::claims::sealed::Sealed for ValuesAreSigns<A> {}
-impl<const A: usize> crate::claims::Claim for ValuesAreSigns<A> {}

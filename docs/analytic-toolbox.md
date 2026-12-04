@@ -424,8 +424,8 @@ A blunt count, because "does the new work show up" deserves a number rather than
    36 toolbox nodes        (37 now -- see below)
 ```
 
-**Claims inherit visibility; the graphs do not.** Every claim is found by the textual scan in `carry style` and
-registered, so the claim count is derived and cannot drift. The toolbox is a **hand-written table of techniques**,
+**Claims inherit visibility; the graphs do not.** Every claim carries `#[math]` and submits itself to the
+link-time registry, so `carry claims` walks what the linker collected and the count cannot drift. The toolbox is a **hand-written table of techniques**,
 and the type graph is still the four-node `#[derive(Node)]` demonstration -- so a new module appears in neither
 unless someone writes a row.
 

@@ -47,6 +47,7 @@
 
 use crate::gauss::{CyclotomicField, Elem, Zeta8};
 pub use crate::unitary::{dft, inverse_dft_scaled};
+use proofcarry_macros::math;
 
 /// `base` raised to `exponent`, for a const context.
 ///
@@ -413,6 +414,7 @@ pub const NARROW: [[i64; 8]; 4] = [
 ///
 /// let _ = TheSumOverTheDualIndexIsTheMainTerm::witness();
 /// ```
+#[math]
 pub struct TheSumOverTheDualIndexIsTheMainTerm;
 
 impl TheSumOverTheDualIndexIsTheMainTerm {
@@ -452,6 +454,7 @@ impl TheSumOverTheDualIndexIsTheMainTerm {
 ///
 /// let _ = TruncationAtTheBandLosesNothing::witness();
 /// ```
+#[math]
 pub struct TruncationAtTheBandLosesNothing;
 
 impl TruncationAtTheBandLosesNothing {
@@ -492,6 +495,7 @@ impl TruncationAtTheBandLosesNothing {
 ///
 /// let _ = OneBelowTheBandLoses::witness();
 /// ```
+#[math]
 pub struct OneBelowTheBandLoses;
 
 impl OneBelowTheBandLoses {
@@ -528,6 +532,7 @@ impl OneBelowTheBandLoses {
 ///
 /// let _ = APrefixIsNotAnOrdering::witness();
 /// ```
+#[math]
 pub struct APrefixIsNotAnOrdering;
 
 impl APrefixIsNotAnOrdering {
@@ -558,39 +563,3 @@ impl APrefixIsNotAnOrdering {
         Self
     }
 }
-
-impl Copy for TheSumOverTheDualIndexIsTheMainTerm {}
-impl Clone for TheSumOverTheDualIndexIsTheMainTerm {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSumOverTheDualIndexIsTheMainTerm {}
-impl crate::claims::Claim for TheSumOverTheDualIndexIsTheMainTerm {}
-
-impl Copy for TruncationAtTheBandLosesNothing {}
-impl Clone for TruncationAtTheBandLosesNothing {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TruncationAtTheBandLosesNothing {}
-impl crate::claims::Claim for TruncationAtTheBandLosesNothing {}
-
-impl Copy for OneBelowTheBandLoses {}
-impl Clone for OneBelowTheBandLoses {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for OneBelowTheBandLoses {}
-impl crate::claims::Claim for OneBelowTheBandLoses {}
-
-impl Copy for APrefixIsNotAnOrdering {}
-impl Clone for APrefixIsNotAnOrdering {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for APrefixIsNotAnOrdering {}
-impl crate::claims::Claim for APrefixIsNotAnOrdering {}

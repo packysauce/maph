@@ -42,6 +42,7 @@
 
 pub use crate::units::{Acceleration, Velocity};
 use crate::units::{Dim, Metres, PerSecond, Seconds, Unit, invert, multiply, same};
+use proofcarry_macros::math;
 
 /// A jerk: the rate of change of acceleration.
 #[derive(Clone, Copy, Debug)]
@@ -121,6 +122,7 @@ impl Kinematic for Jerk {
 ///
 /// let _ = TheLadderIsTheMultiplicationTable::witness();
 /// ```
+#[math]
 pub struct TheLadderIsTheMultiplicationTable;
 
 impl TheLadderIsTheMultiplicationTable {
@@ -169,6 +171,7 @@ impl TheLadderIsTheMultiplicationTable {
 ///
 /// let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
 /// ```
+#[math]
 pub struct TheUnitRoundTripsAndTheValueDoesNot;
 
 impl TheUnitRoundTripsAndTheValueDoesNot {
@@ -211,6 +214,7 @@ impl TheUnitRoundTripsAndTheValueDoesNot {
 ///
 /// let _ = TheUiVocabularyStopsAtAcceleration::witness();
 /// ```
+#[math]
 pub struct TheUiVocabularyStopsAtAcceleration;
 
 impl TheUiVocabularyStopsAtAcceleration {
@@ -251,33 +255,6 @@ impl TheUiVocabularyStopsAtAcceleration {
         Self
     }
 }
-
-impl Copy for TheLadderIsTheMultiplicationTable {}
-impl Clone for TheLadderIsTheMultiplicationTable {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLadderIsTheMultiplicationTable {}
-impl crate::claims::Claim for TheLadderIsTheMultiplicationTable {}
-
-impl Copy for TheUnitRoundTripsAndTheValueDoesNot {}
-impl Clone for TheUnitRoundTripsAndTheValueDoesNot {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheUnitRoundTripsAndTheValueDoesNot {}
-impl crate::claims::Claim for TheUnitRoundTripsAndTheValueDoesNot {}
-
-impl Copy for TheUiVocabularyStopsAtAcceleration {}
-impl Clone for TheUiVocabularyStopsAtAcceleration {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheUiVocabularyStopsAtAcceleration {}
-impl crate::claims::Claim for TheUiVocabularyStopsAtAcceleration {}
 
 // ---------------------------------------------------------------------------
 // The edges: the ladder as an acyclic graph, with the unit carried on the wire
@@ -365,6 +342,7 @@ where
 ///
 /// let _ = AnEdgeIsAStepAndACycleIsImpossible::witness();
 /// ```
+#[math]
 pub struct AnEdgeIsAStepAndACycleIsImpossible;
 
 impl AnEdgeIsAStepAndACycleIsImpossible {
@@ -429,15 +407,6 @@ pub const fn rung_after(steps: usize) -> Dim {
     }
     dim
 }
-
-impl Copy for AnEdgeIsAStepAndACycleIsImpossible {}
-impl Clone for AnEdgeIsAStepAndACycleIsImpossible {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AnEdgeIsAStepAndACycleIsImpossible {}
-impl crate::claims::Claim for AnEdgeIsAStepAndACycleIsImpossible {}
 
 // ---------------------------------------------------------------------------
 // The mechanical chain: the first products to use the kilogram
@@ -556,6 +525,7 @@ impl crate::units::Multiply<Joules> for crate::units::Dimensionless {
 ///
 /// let _ = TheKilogramIsFinallyUsed::witness();
 /// ```
+#[math]
 pub struct TheKilogramIsFinallyUsed;
 
 impl TheKilogramIsFinallyUsed {
@@ -601,6 +571,7 @@ impl TheKilogramIsFinallyUsed {
 ///
 /// let _ = TwoRoutesToOneEnergy::witness();
 /// ```
+#[math]
 pub struct TwoRoutesToOneEnergy;
 
 impl TwoRoutesToOneEnergy {
@@ -637,24 +608,6 @@ impl TwoRoutesToOneEnergy {
         Self
     }
 }
-
-impl Copy for TheKilogramIsFinallyUsed {}
-impl Clone for TheKilogramIsFinallyUsed {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheKilogramIsFinallyUsed {}
-impl crate::claims::Claim for TheKilogramIsFinallyUsed {}
-
-impl Copy for TwoRoutesToOneEnergy {}
-impl Clone for TwoRoutesToOneEnergy {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TwoRoutesToOneEnergy {}
-impl crate::claims::Claim for TwoRoutesToOneEnergy {}
 
 // ---------------------------------------------------------------------------
 // The socket spec: a dimension is *two writes*, so it must come from one source
@@ -723,6 +676,7 @@ pub const VECTOR_SUBTYPES: [&str; 10] = [
 ///
 /// let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
 /// ```
+#[math]
 pub struct TheSubtypeEnumAlsoStopsAtAcceleration;
 
 impl TheSubtypeEnumAlsoStopsAtAcceleration {
@@ -786,12 +740,3 @@ const fn same_str(left: &str, right: &str) -> bool {
     }
     true
 }
-
-impl Copy for TheSubtypeEnumAlsoStopsAtAcceleration {}
-impl Clone for TheSubtypeEnumAlsoStopsAtAcceleration {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheSubtypeEnumAlsoStopsAtAcceleration {}
-impl crate::claims::Claim for TheSubtypeEnumAlsoStopsAtAcceleration {}

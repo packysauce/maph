@@ -44,6 +44,7 @@
 //! assert!(!cancels(6, 5));
 //! ```
 
+use proofcarry_macros::math;
 /// A Chowla--Selberg period, as a symbol: one per discriminant, with a multiplication rule.
 ///
 /// ```
@@ -136,6 +137,7 @@ pub const fn cancels(a: i64, b: i64) -> bool {
 ///
 /// let _ = ThePeriodNeedsRulesNotAValue::witness();
 /// ```
+#[math]
 pub struct ThePeriodNeedsRulesNotAValue;
 
 impl ThePeriodNeedsRulesNotAValue {
@@ -182,12 +184,3 @@ impl ThePeriodNeedsRulesNotAValue {
         Self
     }
 }
-
-impl Copy for ThePeriodNeedsRulesNotAValue {}
-impl Clone for ThePeriodNeedsRulesNotAValue {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ThePeriodNeedsRulesNotAValue {}
-impl crate::claims::Claim for ThePeriodNeedsRulesNotAValue {}

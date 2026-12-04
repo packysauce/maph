@@ -30,6 +30,7 @@
 //! assert!(matches!(verdict(0, false), Verdict::OutOfDomain));
 //! ```
 
+use proofcarry_macros::math;
 /// What a run of a claim produced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -152,6 +153,7 @@ impl Quotient {
 ///
 /// let _ = ADivisionByZeroIsNotACounterexample::witness();
 /// ```
+#[math]
 pub struct ADivisionByZeroIsNotACounterexample;
 
 impl ADivisionByZeroIsNotACounterexample {
@@ -213,6 +215,7 @@ impl ADivisionByZeroIsNotACounterexample {
 ///
 /// let _ = TheRendererCannotChangeTheVerdict::witness();
 /// ```
+#[math]
 pub struct TheRendererCannotChangeTheVerdict;
 
 impl TheRendererCannotChangeTheVerdict {
@@ -260,24 +263,6 @@ impl TheRendererCannotChangeTheVerdict {
         Self
     }
 }
-
-impl Copy for ADivisionByZeroIsNotACounterexample {}
-impl Clone for ADivisionByZeroIsNotACounterexample {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ADivisionByZeroIsNotACounterexample {}
-impl crate::claims::Claim for ADivisionByZeroIsNotACounterexample {}
-
-impl Copy for TheRendererCannotChangeTheVerdict {}
-impl Clone for TheRendererCannotChangeTheVerdict {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheRendererCannotChangeTheVerdict {}
-impl crate::claims::Claim for TheRendererCannotChangeTheVerdict {}
 
 // ---------------------------------------------------------------------------
 // Not a number: a symbol, carrying what it has and naming who says so
@@ -462,6 +447,7 @@ pub const KINDS: [NoAnswer; 3] = [
 ///
 /// let _ = ARefusalIsNotAnAbsence::witness();
 /// ```
+#[math]
 pub struct ARefusalIsNotAnAbsence;
 
 impl ARefusalIsNotAnAbsence {
@@ -506,6 +492,7 @@ impl ARefusalIsNotAnAbsence {
 ///
 /// let _ = ThreeSentencesNeedThreeCarriers::witness();
 /// ```
+#[math]
 pub struct ThreeSentencesNeedThreeCarriers;
 
 impl ThreeSentencesNeedThreeCarriers {
@@ -588,21 +575,3 @@ impl ThreeSentencesNeedThreeCarriers {
         Self
     }
 }
-
-impl Copy for ARefusalIsNotAnAbsence {}
-impl Clone for ARefusalIsNotAnAbsence {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ARefusalIsNotAnAbsence {}
-impl crate::claims::Claim for ARefusalIsNotAnAbsence {}
-
-impl Copy for ThreeSentencesNeedThreeCarriers {}
-impl Clone for ThreeSentencesNeedThreeCarriers {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ThreeSentencesNeedThreeCarriers {}
-impl crate::claims::Claim for ThreeSentencesNeedThreeCarriers {}

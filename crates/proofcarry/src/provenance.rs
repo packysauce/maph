@@ -29,6 +29,7 @@
 //! thing that tells you which. That is why this module exists as a type rather than a sentence: the
 //! count is a refusal.
 
+use proofcarry_macros::math;
 /// One of the three axioms a classical Lean proof may rest on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Axiom {
@@ -83,6 +84,7 @@ impl Axiom {
 ///
 /// const FOUR: DependsOnlyOnTheStandardThree<4> = DependsOnlyOnTheStandardThree::<4>::witness();
 /// ```
+#[math]
 pub struct DependsOnlyOnTheStandardThree<const USED: usize>;
 
 impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
@@ -123,6 +125,7 @@ impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
 /// let _ = TheStatementIsTheArtefact::witness();
 /// assert_eq!(TheStatementIsTheArtefact::what_a_reader_needs().len(), 2);
 /// ```
+#[math]
 pub struct TheStatementIsTheArtefact;
 
 impl TheStatementIsTheArtefact {
@@ -150,21 +153,3 @@ impl TheStatementIsTheArtefact {
         "mirror the statement, audit the axioms, and do not try to read the term"
     }
 }
-
-impl<const USED: usize> Copy for DependsOnlyOnTheStandardThree<USED> {}
-impl<const USED: usize> Clone for DependsOnlyOnTheStandardThree<USED> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheStatementIsTheArtefact {}
-impl Clone for TheStatementIsTheArtefact {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const USED: usize> crate::claims::sealed::Sealed for DependsOnlyOnTheStandardThree<USED> {}
-impl<const USED: usize> crate::claims::Claim for DependsOnlyOnTheStandardThree<USED> {}
-impl crate::claims::sealed::Sealed for TheStatementIsTheArtefact {}
-impl crate::claims::Claim for TheStatementIsTheArtefact {}

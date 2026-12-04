@@ -45,6 +45,7 @@
 //! ```
 
 use crate::divisors::multiplications;
+use proofcarry_macros::math;
 
 /// One term: a coefficient and an exponent.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -127,6 +128,7 @@ pub const fn cost(terms: &[Monomial]) -> u32 {
 /// assert!(ABitIsAMonomial::round_trips());
 /// assert_eq!(ABitIsAMonomial::cost_of_reading_a_bit(), 0);
 /// ```
+#[math]
 pub struct ABitIsAMonomial;
 
 impl ABitIsAMonomial {
@@ -196,6 +198,7 @@ impl ABitIsAMonomial {
 /// let large = [Monomial { coefficient: 1, exponent: 4096 }];
 /// assert!(cost(&small) < cost(&large));
 /// ```
+#[math]
 pub struct TheArgumentsArePricedDifferently;
 
 impl TheArgumentsArePricedDifferently {
@@ -230,24 +233,6 @@ impl TheArgumentsArePricedDifferently {
         "the exponent is priced in bits and the coefficient in one multiply"
     }
 }
-
-impl Copy for ABitIsAMonomial {}
-impl Clone for ABitIsAMonomial {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheArgumentsArePricedDifferently {}
-impl Clone for TheArgumentsArePricedDifferently {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl crate::claims::sealed::Sealed for ABitIsAMonomial {}
-impl crate::claims::Claim for ABitIsAMonomial {}
-impl crate::claims::sealed::Sealed for TheArgumentsArePricedDifferently {}
-impl crate::claims::Claim for TheArgumentsArePricedDifferently {}
 
 /// The **derivative** of a polynomial given as terms: `c * x^e` becomes `c * e * x^(e-1)`.
 ///
@@ -303,6 +288,7 @@ pub const fn derivative(terms: &[Monomial]) -> [Monomial; 64] {
 /// // at x = 2 with h = 3, the leftover for 3x^2 + 5x is a multiple of 9
 /// assert!(TheDerivativeIsTheLinearTerm::leftover_is_a_multiple_of_h_squared());
 /// ```
+#[math]
 pub struct TheDerivativeIsTheLinearTerm;
 
 impl TheDerivativeIsTheLinearTerm {
@@ -365,12 +351,3 @@ impl TheDerivativeIsTheLinearTerm {
         "the derivative is the linear term, and the leftover is a multiple of h squared"
     }
 }
-
-impl Copy for TheDerivativeIsTheLinearTerm {}
-impl Clone for TheDerivativeIsTheLinearTerm {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheDerivativeIsTheLinearTerm {}
-impl crate::claims::Claim for TheDerivativeIsTheLinearTerm {}

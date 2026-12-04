@@ -26,6 +26,7 @@
 //! assert_odd::<number!(6)>();
 //! ```
 
+use proofcarry_macros::math;
 pub use proofcarry_macros::number;
 
 /// Zero. The end of every number.
@@ -602,15 +603,9 @@ pub struct Oddness;
 /// // three is not even, so there is no maker to call
 /// let wrong = HasProperty::<Three, Evenness>::even();
 /// ```
+#[math]
 pub struct HasProperty<K, P> {
     _marker: core::marker::PhantomData<(K, P)>,
-}
-
-impl<K, P> Copy for HasProperty<K, P> {}
-impl<K, P> Clone for HasProperty<K, P> {
-    fn clone(&self) -> Self {
-        *self
-    }
 }
 
 impl<K: Even> HasProperty<K, Evenness> {
@@ -630,9 +625,6 @@ impl<K: Odd> HasProperty<K, Oddness> {
         }
     }
 }
-
-impl<K, P> crate::claims::sealed::Sealed for HasProperty<K, P> {}
-impl<K, P> crate::claims::Claim for HasProperty<K, P> {}
 
 /// The smallest divisor of `n` at or above two, or `n` itself when it is prime.
 ///

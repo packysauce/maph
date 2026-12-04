@@ -33,6 +33,7 @@
 //! let _ = Hadamard::<4>::witness();
 //! ```
 
+use proofcarry_macros::math;
 /// The determinant of a two-by-two integer matrix, squared.
 ///
 /// Taking the square keeps everything integral: a Gram determinant is naturally a square, and a
@@ -76,6 +77,7 @@ pub const fn hadamard_bound(matrix: [[i64; 2]; 2]) -> i64 {
 /// // slanted rows: strictly inside the bound
 /// assert!(!Hadamard::<4>::tight_when_slanted());
 /// ```
+#[math]
 pub struct Hadamard<const SCALE: i64>;
 
 impl<const SCALE: i64> Hadamard<SCALE> {
@@ -127,6 +129,7 @@ impl<const SCALE: i64> Hadamard<SCALE> {
 /// // dependent ones: volume zero, which is not a lattice at all
 /// assert!(!IntegerVolume::<4>::well_formed([[2, 4], [1, 2]]));
 /// ```
+#[math]
 pub struct IntegerVolume<const SCALE: i64>;
 
 impl<const SCALE: i64> IntegerVolume<SCALE> {
@@ -161,21 +164,3 @@ impl<const SCALE: i64> IntegerVolume<SCALE> {
         "a nonzero integer volume is at least one"
     }
 }
-
-impl<const SCALE: i64> Copy for Hadamard<SCALE> {}
-impl<const SCALE: i64> Clone for Hadamard<SCALE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const SCALE: i64> Copy for IntegerVolume<SCALE> {}
-impl<const SCALE: i64> Clone for IntegerVolume<SCALE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SCALE: i64> crate::claims::sealed::Sealed for Hadamard<SCALE> {}
-impl<const SCALE: i64> crate::claims::Claim for Hadamard<SCALE> {}
-impl<const SCALE: i64> crate::claims::sealed::Sealed for IntegerVolume<SCALE> {}
-impl<const SCALE: i64> crate::claims::Claim for IntegerVolume<SCALE> {}

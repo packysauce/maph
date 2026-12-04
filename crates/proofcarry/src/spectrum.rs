@@ -41,6 +41,7 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem};
+use proofcarry_macros::math;
 
 /// The discrete Fourier transform of a bitmask, over `size` points, in `Z[zeta_size]`.
 ///
@@ -148,6 +149,7 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
 /// assert_eq!(single[0].as_rational(), Some(1));
 /// assert_eq!(single[1].coefficient(1), 1); // i
 /// ```
+#[math]
 pub struct TheFrequencyIsAMonomial;
 
 impl TheFrequencyIsAMonomial {
@@ -198,12 +200,6 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> Clone
         *self
     }
 }
-impl Copy for TheFrequencyIsAMonomial {}
-impl Clone for TheFrequencyIsAMonomial {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 
 impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> crate::claims::sealed::Sealed
     for ParsevalForBits<F, MASK, SIZE>
@@ -213,5 +209,3 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> crate::claim
     for ParsevalForBits<F, MASK, SIZE>
 {
 }
-impl crate::claims::sealed::Sealed for TheFrequencyIsAMonomial {}
-impl crate::claims::Claim for TheFrequencyIsAMonomial {}

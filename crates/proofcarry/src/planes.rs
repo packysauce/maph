@@ -122,6 +122,7 @@
 
 use core::marker::PhantomData;
 use core::ops::Mul;
+use proofcarry_macros::math;
 
 use crate::quaternion::{Flip, Quaternion};
 
@@ -324,6 +325,7 @@ mod products {
 ///
 /// let _ = TheProductIsTheThirdPlane::witness();
 /// ```
+#[math]
 pub struct TheProductIsTheThirdPlane;
 
 /// The six ordered pairs of distinct planes, as one assertion each.
@@ -385,6 +387,7 @@ impl TheProductIsTheThirdPlane {
 ///
 /// let _ = TheSignIsTheOrder::witness();
 /// ```
+#[math]
 pub struct TheSignIsTheOrder;
 
 impl TheSignIsTheOrder {
@@ -447,6 +450,7 @@ impl TheSignIsTheOrder {
 ///
 /// let _ = TheProductChains::witness();
 /// ```
+#[math]
 pub struct TheProductChains;
 
 impl TheProductChains {
@@ -507,6 +511,7 @@ impl TheProductChains {
 ///
 /// let _ = NoRelabellingFlattensTheSign::witness();
 /// ```
+#[math]
 pub struct NoRelabellingFlattensTheSign;
 
 impl NoRelabellingFlattensTheSign {
@@ -558,37 +563,3 @@ impl NoRelabellingFlattensTheSign {
         Self
     }
 }
-
-impl Copy for TheProductIsTheThirdPlane {}
-impl Clone for TheProductIsTheThirdPlane {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheSignIsTheOrder {}
-impl Clone for TheSignIsTheOrder {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheProductChains {}
-impl Clone for TheProductChains {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for NoRelabellingFlattensTheSign {}
-impl Clone for NoRelabellingFlattensTheSign {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl crate::claims::sealed::Sealed for TheProductIsTheThirdPlane {}
-impl crate::claims::Claim for TheProductIsTheThirdPlane {}
-impl crate::claims::sealed::Sealed for TheSignIsTheOrder {}
-impl crate::claims::Claim for TheSignIsTheOrder {}
-impl crate::claims::sealed::Sealed for TheProductChains {}
-impl crate::claims::Claim for TheProductChains {}
-impl crate::claims::sealed::Sealed for NoRelabellingFlattensTheSign {}
-impl crate::claims::Claim for NoRelabellingFlattensTheSign {}

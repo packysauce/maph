@@ -1,3 +1,4 @@
+use darling::FromMeta;
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
@@ -347,4 +348,120 @@ pub fn derive_node(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
         }
     };
     quoted.into()
+}
+
+/// The arguments of `#[math]`.
+///
+/// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
+/// derive-only, and `#[math]` has to sit on items that are not derives.
+///
+/// Unknown keys are an error on purpose: an argument that arrives before the stage that reads it should fail
+/// loudly rather than be silently ignored.
+#[derive(Debug, darling::FromMeta)]
+struct MathArgs {
+    /// The sentence the claim says, for the generated tables.
+    #[darling(default)]
+    says: Option<String>,
+    /// The claim's name, when it differs from the type's.
+    #[darling(default)]
+    name: Option<String>,
+}
+
+/// One attribute, on every top-level item kind: the claim plumbing, and the records the tables read.
+///
+/// ```ignore
+/// #[math(says = "the lift doubles then stops")]
+/// pub struct TheLiftDoublesThenStops;
+/// ```
+///
+/// A claim is a **type**, and the type system needs four impls before it counts as one: `Copy`, `Clone`, the
+/// private `Sealed` marker, and `Claim` itself. Those four are the same for all 155 claims in this crate, so they
+/// are the macro's job rather than a reader's.
+///
+/// The item kinds are dispatched rather than assumed, because the crate writes claims four ways: as a `struct`,
+/// as an `enum` with carriers, as an `impl` block holding the `witness`, and as a plain `fn`.
+#[proc_macro_attribute]
+pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
+        .map_err(darling::Error::from)
+        .and_then(|list| <MathArgs as FromMeta>::from_list(&list))
+    {
+        Ok(args) => args,
+        Err(error) => return error.write_errors().into(),
+    };
+
+    let parsed = match syn::parse::<syn::Item>(item.clone()) {
+        Ok(parsed) => parsed,
+        // not an item at all: hand the original through so the error points at the real problem
+        Err(_) => return item,
+    };
+
+    let (name, generics) = match &parsed {
+        syn::Item::Struct(item) => (item.ident.clone(), item.generics.clone()),
+        syn::Item::Enum(item) => (item.ident.clone(), item.generics.clone()),
+        syn::Item::Impl(_) | syn::Item::Fn(_) | syn::Item::Mod(_) | syn::Item::Type(_) => {
+            // staged: the witness half, the function form, the module records and the alias each land later
+            return syn::Error::new_spanned(
+                parsed,
+                "`#[math]` on this item kind is not wired yet: use it on a struct or an enum",
+            )
+            .to_compile_error()
+            .into();
+        }
+        other => {
+            return syn::Error::new_spanned(
+                other,
+                "`#[math]` belongs on a claim: a struct, an enum, an impl, a fn, a module or an alias",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+
+    // The name the tables print. `stringify!` rather than the type itself, because a claim generic over a
+    // lifetime or a constant has no single instantiation to name -- and the record has to exist once, not once
+    // per instantiation.
+    let claimed = match &args.name {
+        Some(name) => quote!(#name),
+        None => quote!(::core::stringify!(#name)),
+    };
+    let says = match &args.says {
+        Some(says) => quote!(::core::option::Option::Some(#says)),
+        None => quote!(::core::option::Option::None),
+    };
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+
+    quote! {
+        #parsed
+
+        // The four impls that make a type a claim. They are identical for every claim in the crate, which is
+        // why a reader should not be writing them.
+        impl #impl_generics ::core::marker::Copy for #name #ty_generics #where_clause {}
+        impl #impl_generics ::core::clone::Clone for #name #ty_generics #where_clause {
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+        impl #impl_generics crate::claims::sealed::Sealed for #name #ty_generics #where_clause {}
+        impl #impl_generics crate::claims::Claim for #name #ty_generics #where_clause {}
+
+        impl #impl_generics #name #ty_generics #where_clause {
+            /// The claim's name, as the tables print it.
+            pub const MATH_NAME: &'static str = #claimed;
+            /// The sentence the claim says, when one was written.
+            pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+
+        // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
+        // can see. Gated on the feature that pays for `inventory`, so the core build stays dependency-free.
+        #[cfg(feature = "registry")]
+        ::proofcarry::registry::inventory::submit! {
+            ::proofcarry::registry::ClaimSpec {
+                name: #claimed,
+                says: #says,
+                module: ::core::module_path!(),
+            }
+        }
+    }
+    .into()
 }

@@ -36,6 +36,7 @@
 //! equivalence is worth pinning in a gate.
 
 use crate::ratio::gcd;
+use proofcarry_macros::math;
 
 /// One angle, doubled: the covering map `U(1) -> SO(2)`.
 ///
@@ -114,6 +115,7 @@ const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 /// let _ = DoubleCover::<2, 1>::witness();  // the half turn, covered by quarters
 /// let _ = DoubleCover::<4, 1>::witness();  // a quarter, covered by eighths
 /// ```
+#[math]
 pub struct DoubleCover<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> DoubleCover<N, K> {
@@ -139,16 +141,6 @@ impl<const N: usize, const K: usize> DoubleCover<N, K> {
         Self
     }
 }
-
-impl<const N: usize, const K: usize> Copy for DoubleCover<N, K> {}
-impl<const N: usize, const K: usize> Clone for DoubleCover<N, K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize, const K: usize> crate::claims::sealed::Sealed for DoubleCover<N, K> {}
-impl<const N: usize, const K: usize> crate::claims::Claim for DoubleCover<N, K> {}
 
 /// The trivial zeros are the integers, seen through the cover.
 ///

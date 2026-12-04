@@ -1826,8 +1826,8 @@ that happens to follow one.
      declares. "Generic, checked at one through five" has no ceiling in it to drift; "checked at four sizes" had.
 
 122. **Claims inherit visibility; graphs do not.** Measured rather than asserted: 93 modules, 51 with claims,
-     156 claim impls, 36 toolbox nodes. The claim registry is **derived** -- `carry style` scans the source for
-     `witness()` and every claim is counted by construction, so it cannot drift. The toolbox is a hand-written
+     156 claim impls, 36 toolbox nodes. The claim registry is **derived** -- it began as `carry style` scanning the
+     source for `witness()`, and is now `#[math]` submitting each claim to the link-time registry. The toolbox is a hand-written
      table of *techniques* and the type graph is a four-node demonstration, so a new module shows up in neither
      unless a row is written.
 

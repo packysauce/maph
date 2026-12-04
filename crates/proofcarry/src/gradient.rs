@@ -61,6 +61,7 @@
 //! above are cited; what is checked is that the inequalities relating a slope to a value hold, and
 //! that they hold in the direction claimed and not the other one.
 
+use proofcarry_macros::math;
 /// A speed bound over a span bounds the **value**: `value <= span * speed`.
 ///
 /// The discrete version, which is all this crate can check: if every one of `SPAN` steps moves by
@@ -128,6 +129,7 @@ impl<const SPAN: usize, const SPEED: usize> SpeedLimitsTheValue<SPAN, SPEED> {
 /// // and that is the best possible: the jump across the interval is attained
 /// assert!(ValueLimitsTheSpeed::<1>::the_jump_is_attained());
 /// ```
+#[math]
 pub struct ValueLimitsTheSpeed<const VALUE: usize>;
 
 impl<const VALUE: usize> ValueLimitsTheSpeed<VALUE> {
@@ -174,6 +176,7 @@ impl<const VALUE: usize> ValueLimitsTheSpeed<VALUE> {
 /// assert_eq!(MeanSquareBoundsTheValue::<4>::displacement_squared(), 4);
 /// assert_eq!(MeanSquareBoundsTheValue::<4>::mean_square_bound(), 120);
 /// ```
+#[math]
 pub struct MeanSquareBoundsTheValue<const STEPS: usize>;
 
 impl<const STEPS: usize> MeanSquareBoundsTheValue<STEPS> {
@@ -261,6 +264,7 @@ impl<const STEPS: usize> MeanSquareBoundsTheValue<STEPS> {
 /// // one step turned around, and the bound becomes strict
 /// assert!(!EqualityOnlyWhenAligned::<4>::mixed_is_tight());
 /// ```
+#[math]
 pub struct EqualityOnlyWhenAligned<const STEPS: usize>;
 
 impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
@@ -333,6 +337,7 @@ impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
 /// assert_eq!(SampledMaxIsNotABound::fine_max(), 9);
 /// assert!(SampledMaxIsNotABound::the_gap_hides_it());
 /// ```
+#[math]
 pub struct SampledMaxIsNotABound;
 
 impl SampledMaxIsNotABound {
@@ -404,41 +409,13 @@ impl SampledMaxIsNotABound {
     }
 }
 
-impl Copy for SampledMaxIsNotABound {}
-impl Clone for SampledMaxIsNotABound {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const STEPS: usize> Copy for EqualityOnlyWhenAligned<STEPS> {}
-impl<const STEPS: usize> Clone for EqualityOnlyWhenAligned<STEPS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 impl<const SPAN: usize, const SPEED: usize> Copy for SpeedLimitsTheValue<SPAN, SPEED> {}
 impl<const SPAN: usize, const SPEED: usize> Clone for SpeedLimitsTheValue<SPAN, SPEED> {
     fn clone(&self) -> Self {
         *self
     }
 }
-impl<const VALUE: usize> Copy for ValueLimitsTheSpeed<VALUE> {}
-impl<const VALUE: usize> Clone for ValueLimitsTheSpeed<VALUE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const STEPS: usize> Copy for MeanSquareBoundsTheValue<STEPS> {}
-impl<const STEPS: usize> Clone for MeanSquareBoundsTheValue<STEPS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 
-impl crate::claims::sealed::Sealed for SampledMaxIsNotABound {}
-impl crate::claims::Claim for SampledMaxIsNotABound {}
-impl<const STEPS: usize> crate::claims::sealed::Sealed for EqualityOnlyWhenAligned<STEPS> {}
-impl<const STEPS: usize> crate::claims::Claim for EqualityOnlyWhenAligned<STEPS> {}
 impl<const SPAN: usize, const SPEED: usize> crate::claims::sealed::Sealed
     for SpeedLimitsTheValue<SPAN, SPEED>
 {
@@ -447,7 +424,3 @@ impl<const SPAN: usize, const SPEED: usize> crate::claims::Claim
     for SpeedLimitsTheValue<SPAN, SPEED>
 {
 }
-impl<const VALUE: usize> crate::claims::sealed::Sealed for ValueLimitsTheSpeed<VALUE> {}
-impl<const VALUE: usize> crate::claims::Claim for ValueLimitsTheSpeed<VALUE> {}
-impl<const STEPS: usize> crate::claims::sealed::Sealed for MeanSquareBoundsTheValue<STEPS> {}
-impl<const STEPS: usize> crate::claims::Claim for MeanSquareBoundsTheValue<STEPS> {}

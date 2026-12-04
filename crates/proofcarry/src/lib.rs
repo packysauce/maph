@@ -23,14 +23,22 @@
 //!
 //! | mechanism | input | what it produces |
 //! |---|---|---|
+//! | **`#[math]`** | a `struct` or `enum` claim | the four impls a claim needs, and a registry entry |
 //! | `impl Claim` by hand | a type | the claim itself — the compiler checks it |
 //! | `proofcarry_macros::fuzzable` | a predicate `fn` plus `#[fault]`s | `VARIANTS`, `Mirror`, `Mutation`: the shape a claim needs to be *fuzzed* |
 //! | `proofcarry_tactic::claim!` | a body returning `Answer` | a tactic-style claim: proved, refuted, or pending |
 //! | `leaf_recorded!` / `leaf!` | a recorded formula, or a statement literal | a [`lean::Lean`] leaf: the kernel's view of a step |
 //!
-//! They are four jobs, not four spellings — but two of them used to be called "claim",
+//! They are separate jobs, not separate spellings — but two of them used to be called "claim",
 //! which cost a reader real time. The attribute is now `fuzzable`, because that is all it
 //! is: the fuzz shape, with no view on whether anything is true.
+//!
+//! `#[math]` came last and absorbed the first row. A claim is a type, and the type system needs
+//! `Copy`, `Clone`, the private `Sealed` marker and `Claim` before it counts as one — four impls that were
+//! identical for all 155 hand-written claims. Writing them by hand is not a judgement call, so it is not a
+//! thing a reader should be asked to do. The attribute also submits the claim to the link-time registry,
+//! which is what let `carry style` -- a textual scan for `impl Claim` -- be deleted: expanded code is
+//! invisible to a grep, so the registration had to become a fact the compiler can see.
 //! - [`sheet`] — the written form a proof is read into, and named refusals for
 //!   anything it cannot carry.
 //! - [`transcribe`] — written form in, example crates out.

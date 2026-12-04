@@ -55,6 +55,7 @@
 //! assert_eq!(gaussian_product((2, 1), (3, 1)), (5, 5));
 //! ```
 
+use proofcarry_macros::math;
 /// The coefficient's bits at even positions, the exponent's at odd ones.
 ///
 /// ```
@@ -123,6 +124,7 @@ pub const fn gaussian_product(first: (i64, i64), second: (i64, i64)) -> (i64, i6
 /// assert!(TupleSurvivesTheTower::round_trips());
 /// assert_eq!(TupleSurvivesTheTower::membership_cost(), 0);
 /// ```
+#[math]
 pub struct TupleSurvivesTheTower;
 
 impl TupleSurvivesTheTower {
@@ -192,6 +194,7 @@ impl TupleSurvivesTheTower {
 /// // (2 + i)(3 + i) = 5 + 5i, where componentwise would have been (6, 1)
 /// assert_eq!(GaussianPackingMixesTheSlots::the_product(), (5, 5));
 /// ```
+#[math]
 pub struct GaussianPackingMixesTheSlots;
 
 impl GaussianPackingMixesTheSlots {
@@ -239,6 +242,7 @@ impl GaussianPackingMixesTheSlots {
 /// // (1 + 2j)(3 + 4j) = 3 + 4j + 6j + 8 = 11 + 10j, and the idempotent pair is (21, 1)
 /// assert_eq!(the_split_tower((1, 2), (3, 4)), (11, 10));
 /// ```
+#[math]
 pub struct SplitComplexRestores;
 
 impl SplitComplexRestores {
@@ -275,29 +279,3 @@ pub const fn the_split_tower(first: (i64, i64), second: (i64, i64)) -> (i64, i64
         first.0 * second.1 + first.1 * second.0,
     )
 }
-
-impl Copy for TupleSurvivesTheTower {}
-impl Clone for TupleSurvivesTheTower {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for GaussianPackingMixesTheSlots {}
-impl Clone for GaussianPackingMixesTheSlots {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for SplitComplexRestores {}
-impl Clone for SplitComplexRestores {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl crate::claims::sealed::Sealed for TupleSurvivesTheTower {}
-impl crate::claims::Claim for TupleSurvivesTheTower {}
-impl crate::claims::sealed::Sealed for GaussianPackingMixesTheSlots {}
-impl crate::claims::Claim for GaussianPackingMixesTheSlots {}
-impl crate::claims::sealed::Sealed for SplitComplexRestores {}
-impl crate::claims::Claim for SplitComplexRestores {}

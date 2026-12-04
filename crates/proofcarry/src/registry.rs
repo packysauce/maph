@@ -60,6 +60,26 @@ pub struct NodeSpec {
 
 inventory::collect!(NodeSpec);
 
+/// One claim, as the linker holds it.
+///
+/// The same idea as [`NodeSpec`], one layer down. A claim used to be found by grepping the source for its
+/// `impl Claim` line, which works only on code a human wrote -- and `#[math]` expands that impl, so the scan sees
+/// the attribute and never the impl. So the claim **says so** instead, and the CLI walks whatever was linked.
+///
+/// What that costs, plainly: presence is a `submit!` and **absence is silence**. A claim with no attribute is
+/// simply not counted, where the scan would have named it -- which is why the verb prints the count rather than
+/// asserting a total.
+pub struct ClaimSpec {
+    /// The claim's name, as `#[math]` was told it.
+    pub name: &'static str,
+    /// The sentence the claim says, when one was written.
+    pub says: Option<&'static str>,
+    /// Which module declares it, from `module_path!`.
+    pub module: &'static str,
+}
+
+inventory::collect!(ClaimSpec);
+
 /// A type that can hand over its own schema as JSON.
 ///
 /// Blanket-implemented for every `JsonSchema`, which is why a node only has to derive the schema and

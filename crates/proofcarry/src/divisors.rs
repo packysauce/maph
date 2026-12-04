@@ -41,6 +41,7 @@
 //! assert_eq!(divisor_count(&[5, 5], 3), 256);
 //! ```
 
+use proofcarry_macros::math;
 /// `x` to the `exponent`, by squaring: the exponent is read as bits.
 ///
 /// ```
@@ -130,6 +131,7 @@ pub const fn divisor_count(exponents: &[u32], power: u32) -> u64 {
 /// // and the leading coefficient is 2 * 3 = 6
 /// assert_eq!(DegreeIsThePrimeCount::leading_of(&[2, 3]), 6);
 /// ```
+#[math]
 pub struct DegreeIsThePrimeCount;
 
 impl DegreeIsThePrimeCount {
@@ -226,6 +228,7 @@ impl DegreeIsThePrimeCount {
 /// assert_eq!(AtMostTwoIsFalse::shared_power_count(), 256);
 /// assert_eq!(AtMostTwoIsFalse::distinct_counts(), 3);
 /// ```
+#[math]
 pub struct AtMostTwoIsFalse;
 
 impl AtMostTwoIsFalse {
@@ -293,21 +296,3 @@ impl AtMostTwoIsFalse {
         "d(N^3) does not determine d(N) up to two values: three is enough to break it"
     }
 }
-
-impl Copy for DegreeIsThePrimeCount {}
-impl Clone for DegreeIsThePrimeCount {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for AtMostTwoIsFalse {}
-impl Clone for AtMostTwoIsFalse {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl crate::claims::sealed::Sealed for DegreeIsThePrimeCount {}
-impl crate::claims::Claim for DegreeIsThePrimeCount {}
-impl crate::claims::sealed::Sealed for AtMostTwoIsFalse {}
-impl crate::claims::Claim for AtMostTwoIsFalse {}

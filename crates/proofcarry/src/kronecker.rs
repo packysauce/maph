@@ -44,6 +44,7 @@
 //! ```
 
 use crate::quadratic::{Chi3, Chi4, Chi5, Chi8, is_square};
+use proofcarry_macros::math;
 
 /// The `d` values the symbol is defined for: the discriminants below a hundred in absolute value.
 ///
@@ -141,6 +142,7 @@ pub const fn legendre(d: i64, p: i64) -> i64 {
 ///
 /// let _ = TheFourAreInstances::witness();
 /// ```
+#[math]
 pub struct TheFourAreInstances;
 
 impl TheFourAreInstances {
@@ -177,6 +179,7 @@ impl TheFourAreInstances {
 ///
 /// let _ = TheTwistIsCompletelyMultiplicative::witness();
 /// ```
+#[math]
 pub struct TheTwistIsCompletelyMultiplicative;
 
 impl TheTwistIsCompletelyMultiplicative {
@@ -214,6 +217,7 @@ impl TheTwistIsCompletelyMultiplicative {
 ///
 /// let _ = CoprimeModuliMultiply::witness();
 /// ```
+#[math]
 pub struct CoprimeModuliMultiply;
 
 impl CoprimeModuliMultiply {
@@ -259,6 +263,7 @@ impl CoprimeModuliMultiply {
 ///
 /// let _ = ATwistOfTwoCharactersIsACharacter::witness();
 /// ```
+#[math]
 pub struct ATwistOfTwoCharactersIsACharacter;
 
 /// The pointwise product of two symbols, which is the twist.
@@ -294,42 +299,6 @@ impl ATwistOfTwoCharactersIsACharacter {
         Self
     }
 }
-
-impl Copy for TheFourAreInstances {}
-impl Clone for TheFourAreInstances {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheFourAreInstances {}
-impl crate::claims::Claim for TheFourAreInstances {}
-
-impl Copy for TheTwistIsCompletelyMultiplicative {}
-impl Clone for TheTwistIsCompletelyMultiplicative {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheTwistIsCompletelyMultiplicative {}
-impl crate::claims::Claim for TheTwistIsCompletelyMultiplicative {}
-
-impl Copy for CoprimeModuliMultiply {}
-impl Clone for CoprimeModuliMultiply {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for CoprimeModuliMultiply {}
-impl crate::claims::Claim for CoprimeModuliMultiply {}
-
-impl Copy for ATwistOfTwoCharactersIsACharacter {}
-impl Clone for ATwistOfTwoCharactersIsACharacter {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for ATwistOfTwoCharactersIsACharacter {}
-impl crate::claims::Claim for ATwistOfTwoCharactersIsACharacter {}
 
 /// There is no **value** of the Chowla--Selberg period in this crate, and this type is that statement.
 ///

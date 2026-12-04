@@ -47,6 +47,7 @@
 //! Everything here is a `const fn`, so every claim is decided by the compiler.
 
 use crate::quaternion::{Component, Flip, Magnitude};
+use proofcarry_macros::math;
 
 /// The seven lines of the Fano plane, as `(e_a * e_b = e_c)`.
 ///
@@ -311,6 +312,7 @@ impl Octonion {
 /// // sixteen dimensions: zero divisors, so there is no norm to hand over
 /// const SEDENIONS: NormedDivisionAlgebra<16> = NormedDivisionAlgebra::<16>::witness();
 /// ```
+#[math]
 pub struct NormedDivisionAlgebra<const DIM: usize>;
 
 impl<const DIM: usize> NormedDivisionAlgebra<DIM> {
@@ -347,6 +349,7 @@ impl<const DIM: usize> NormedDivisionAlgebra<DIM> {
 ///
 /// let _ = TheBracketingMatters::witness();
 /// ```
+#[math]
 pub struct TheBracketingMatters;
 
 impl TheBracketingMatters {
@@ -385,6 +388,7 @@ impl TheBracketingMatters {
 /// let _ = SevenPlaneMinuses::witness();
 /// assert_eq!(SevenPlaneMinuses::count(), 7);
 /// ```
+#[math]
 pub struct SevenPlaneMinuses;
 
 impl SevenPlaneMinuses {
@@ -572,24 +576,6 @@ impl NormedDivisionAlgebra<8> {
     }
 }
 
-impl Copy for NormedDivisionAlgebra<8> {}
-impl Clone for NormedDivisionAlgebra<8> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheBracketingMatters {}
-impl Clone for TheBracketingMatters {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for SevenPlaneMinuses {}
-impl Clone for SevenPlaneMinuses {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
 impl<const DIRECTIONS_TO_CHECK: usize> Copy for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK> {}
 impl<const DIRECTIONS_TO_CHECK: usize> Clone for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK> {
     fn clone(&self) -> Self {
@@ -603,12 +589,6 @@ impl<const DIRECTIONS_TO_CHECK: usize> Clone for RootsOfOneArriveAsSpheres<DIREC
     }
 }
 
-impl crate::claims::sealed::Sealed for NormedDivisionAlgebra<8> {}
-impl crate::claims::Claim for NormedDivisionAlgebra<8> {}
-impl crate::claims::sealed::Sealed for TheBracketingMatters {}
-impl crate::claims::Claim for TheBracketingMatters {}
-impl crate::claims::sealed::Sealed for SevenPlaneMinuses {}
-impl crate::claims::Claim for SevenPlaneMinuses {}
 impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::sealed::Sealed
     for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK>
 {

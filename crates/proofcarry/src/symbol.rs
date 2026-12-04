@@ -8,6 +8,7 @@
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
 use crate::claims::Claim;
+use proofcarry_macros::math;
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
 ///
@@ -540,6 +541,7 @@ impl Exponential {
 /// Every rational turn closes, so no `N` and `K` can make this refuse for a
 /// mathematical reason. `ExpTurn<0, 0>` is rejected because there is no turn to
 /// divide, which is a guard rail rather than a check.
+#[math]
 pub struct ExpTurn<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> ExpTurn<N, K> {
@@ -560,16 +562,6 @@ impl<const N: usize, const K: usize> ExpTurn<N, K> {
         RootOfUnity::<N, K>::new()
     }
 }
-
-impl<const N: usize, const K: usize> Copy for ExpTurn<N, K> {}
-impl<const N: usize, const K: usize> Clone for ExpTurn<N, K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize, const K: usize> crate::claims::sealed::Sealed for ExpTurn<N, K> {}
-impl<const N: usize, const K: usize> crate::claims::Claim for ExpTurn<N, K> {}
 
 /// The unit modulus claim: a point on the circle has size one.
 ///
@@ -606,6 +598,7 @@ impl<const N: usize, const K: usize> crate::claims::Claim for ExpTurn<N, K> {}
 /// Every point on the circle has size one, so nothing mathematical makes this refuse.
 /// `UnitModulus<0, 0>` is rejected because there is no turn to divide — a guard rail,
 /// not a check.
+#[math]
 pub struct UnitModulus<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> UnitModulus<N, K> {
@@ -626,16 +619,6 @@ impl<const N: usize, const K: usize> UnitModulus<N, K> {
         Exponential::RULES[3]
     }
 }
-
-impl<const N: usize, const K: usize> Copy for UnitModulus<N, K> {}
-impl<const N: usize, const K: usize> Clone for UnitModulus<N, K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize, const K: usize> crate::claims::sealed::Sealed for UnitModulus<N, K> {}
-impl<const N: usize, const K: usize> crate::claims::Claim for UnitModulus<N, K> {}
 
 /// Euler's identity itself: a half turn is minus one.
 ///
@@ -790,6 +773,7 @@ impl Gamma {
 /// Both sides are the same number by construction, so there is no `N` that fails. This
 /// is a **verification**: it guards against the recurrence being written down wrongly,
 /// not against a false claim. Its value is the two-loop disagreement it would catch.
+#[math]
 pub struct GammaAtWhole<const N: usize>;
 
 impl<const N: usize> GammaAtWhole<N> {
@@ -822,16 +806,6 @@ impl<const N: usize> GammaAtWhole<N> {
         Self::from_recurrence()
     }
 }
-
-impl<const N: usize> Copy for GammaAtWhole<N> {}
-impl<const N: usize> Clone for GammaAtWhole<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for GammaAtWhole<N> {}
-impl<const N: usize> crate::claims::Claim for GammaAtWhole<N> {}
 
 /// Where `Gamma` and `pi` meet: the half-integer value.
 ///
@@ -917,6 +891,7 @@ pub const fn has_decimal(text: &str) -> bool {
 ///
 /// The constant is the arity, so a rule added to `Pi` without checking it here is caught
 /// by [`RulesAreSymbolic`] staying at three while `RULES` grows.
+#[math]
 pub struct RulesAreSymbolic<const COUNT: usize>;
 
 impl<const COUNT: usize> RulesAreSymbolic<COUNT> {
@@ -935,16 +910,6 @@ impl<const COUNT: usize> RulesAreSymbolic<COUNT> {
         Self
     }
 }
-
-impl<const COUNT: usize> Copy for RulesAreSymbolic<COUNT> {}
-impl<const COUNT: usize> Clone for RulesAreSymbolic<COUNT> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const COUNT: usize> crate::claims::sealed::Sealed for RulesAreSymbolic<COUNT> {}
-impl<const COUNT: usize> crate::claims::Claim for RulesAreSymbolic<COUNT> {}
 
 /// The claim that half a turn is an **involution** of the circle.
 ///
@@ -972,6 +937,7 @@ impl<const COUNT: usize> crate::claims::Claim for RulesAreSymbolic<COUNT> {}
 /// // seven steps have no halfway point
 /// const NO_MIDDLE: HalfTurn<7> = HalfTurn::<7>::witness();
 /// ```
+#[math]
 pub struct HalfTurn<const N: usize>;
 
 impl<const N: usize> HalfTurn<N> {
@@ -1004,16 +970,6 @@ impl<const N: usize> HalfTurn<N> {
     }
 }
 
-impl<const N: usize> Copy for HalfTurn<N> {}
-impl<const N: usize> Clone for HalfTurn<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for HalfTurn<N> {}
-impl<const N: usize> crate::claims::Claim for HalfTurn<N> {}
-
 /// The claim that the half turn is the **only** order-two symmetry besides standing still.
 ///
 /// `HalfTurn` says half a turn has order two. This says nothing else does: scanning every
@@ -1027,6 +983,7 @@ impl<const N: usize> crate::claims::Claim for HalfTurn<N> {}
 /// let _ = TwoTorsion::<10>::witness();
 /// assert_eq!(TwoTorsion::<10>::order_two(), [0, 5]);
 /// ```
+#[math]
 pub struct TwoTorsion<const N: usize>;
 
 impl<const N: usize> TwoTorsion<N> {
@@ -1055,16 +1012,6 @@ impl<const N: usize> TwoTorsion<N> {
         [0, N / 2]
     }
 }
-
-impl<const N: usize> Copy for TwoTorsion<N> {}
-impl<const N: usize> Clone for TwoTorsion<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for TwoTorsion<N> {}
-impl<const N: usize> crate::claims::Claim for TwoTorsion<N> {}
 
 /// A question about the digits of a constant: the shape that makes it unanswerable.
 ///
@@ -1097,6 +1044,7 @@ impl<const N: usize> crate::claims::Claim for TwoTorsion<N> {}
 /// // a run of no digits asks nothing, so there is nothing to search for
 /// const EMPTY: DigitSearch<0> = DigitSearch::<0>::witness();
 /// ```
+#[math]
 pub struct DigitSearch<const RUN: usize>;
 
 impl<const RUN: usize> DigitSearch<RUN> {
@@ -1122,16 +1070,6 @@ impl<const RUN: usize> DigitSearch<RUN> {
         "an unbounded search: a yes has a witness, a no has no finite certificate"
     }
 }
-
-impl<const RUN: usize> Copy for DigitSearch<RUN> {}
-impl<const RUN: usize> Clone for DigitSearch<RUN> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const RUN: usize> crate::claims::sealed::Sealed for DigitSearch<RUN> {}
-impl<const RUN: usize> crate::claims::Claim for DigitSearch<RUN> {}
 
 /// Putting a period into the rationals is a **category** error, not an approximation.
 ///

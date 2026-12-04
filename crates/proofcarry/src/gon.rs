@@ -18,6 +18,7 @@
 //! point of the convention. [`crate::rotor`] is where the half-angle lives; here the angle is
 //! already exact.
 
+use proofcarry_macros::math;
 /// A regular polygon with `SIDES` sides, as a type.
 ///
 /// ```
@@ -77,6 +78,7 @@ impl<const SIDES: usize> Regular<SIDES> {
 /// // two sides do not enclose anything, so there is nothing to close
 /// const NOTHING: ClosesUp<2> = ClosesUp::<2>::witness();
 /// ```
+#[math]
 pub struct ClosesUp<const SIDES: usize>;
 
 impl<const SIDES: usize> ClosesUp<SIDES> {
@@ -106,16 +108,6 @@ impl<const SIDES: usize> ClosesUp<SIDES> {
     }
 }
 
-impl<const SIDES: usize> Copy for ClosesUp<SIDES> {}
-impl<const SIDES: usize> Clone for ClosesUp<SIDES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SIDES: usize> crate::claims::sealed::Sealed for ClosesUp<SIDES> {}
-impl<const SIDES: usize> crate::claims::Claim for ClosesUp<SIDES> {}
-
 /// The claim that a polygon's **turning number** is one, so it winds around its inside exactly
 /// once.
 ///
@@ -131,6 +123,7 @@ impl<const SIDES: usize> crate::claims::Claim for ClosesUp<SIDES> {}
 /// assert_eq!(TurningNumber::<5>::value(), 1);
 /// assert_eq!(Regular::<5>::exterior(), (1, 5));
 /// ```
+#[math]
 pub struct TurningNumber<const SIDES: usize>;
 
 impl<const SIDES: usize> TurningNumber<SIDES> {
@@ -151,16 +144,6 @@ impl<const SIDES: usize> TurningNumber<SIDES> {
     }
 }
 
-impl<const SIDES: usize> Copy for TurningNumber<SIDES> {}
-impl<const SIDES: usize> Clone for TurningNumber<SIDES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SIDES: usize> crate::claims::sealed::Sealed for TurningNumber<SIDES> {}
-impl<const SIDES: usize> crate::claims::Claim for TurningNumber<SIDES> {}
-
 /// The Euler characteristic of a polygon's boundary: a cycle, so zero.
 ///
 /// `V - E = 0` for a closed loop walked once — every vertex has one edge in and one out. The
@@ -175,6 +158,7 @@ impl<const SIDES: usize> crate::claims::Claim for TurningNumber<SIDES> {}
 /// assert_eq!(Euler::<6>::inside(), 1);
 /// assert_eq!(Euler::<6>::polygon_sum(), 4, "6 - 2");
 /// ```
+#[math]
 pub struct Euler<const SIDES: usize>;
 
 impl<const SIDES: usize> Euler<SIDES> {
@@ -199,13 +183,3 @@ impl<const SIDES: usize> Euler<SIDES> {
         SIDES - 2
     }
 }
-
-impl<const SIDES: usize> Copy for Euler<SIDES> {}
-impl<const SIDES: usize> Clone for Euler<SIDES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SIDES: usize> crate::claims::sealed::Sealed for Euler<SIDES> {}
-impl<const SIDES: usize> crate::claims::Claim for Euler<SIDES> {}

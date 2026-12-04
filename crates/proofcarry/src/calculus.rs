@@ -36,6 +36,7 @@
 //! ```
 
 use crate::monomial::{Monomial, derivative, evaluate};
+use proofcarry_macros::math;
 
 /// A term list evaluated at a signed point, so differences can go below zero.
 pub const fn signed(terms: &[Monomial], at: i64) -> i64 {
@@ -194,6 +195,7 @@ pub const fn antiderivative(terms: &[Monomial]) -> Option<[Monomial; 64]> {
 /// let _ = PowerRulePeelsOne::witness();
 /// assert!(PowerRulePeelsOne::holds());
 /// ```
+#[math]
 pub struct PowerRulePeelsOne;
 
 impl PowerRulePeelsOne {
@@ -250,6 +252,7 @@ impl PowerRulePeelsOne {
 /// let _ = TheProductRule::witness();
 /// assert!(TheProductRule::holds());
 /// ```
+#[math]
 pub struct TheProductRule;
 
 impl TheProductRule {
@@ -321,6 +324,7 @@ impl TheProductRule {
 /// let _ = TheChainRule::witness();
 /// assert!(TheChainRule::holds());
 /// ```
+#[math]
 pub struct TheChainRule;
 
 impl TheChainRule {
@@ -361,6 +365,7 @@ impl TheChainRule {
 /// // two different antiderivatives, one derivative
 /// assert!(IntegrationLosesTheConstant::the_loss_is_real());
 /// ```
+#[math]
 pub struct IntegrationLosesTheConstant;
 
 impl IntegrationLosesTheConstant {
@@ -426,40 +431,6 @@ impl IntegrationLosesTheConstant {
     }
 }
 
-impl Copy for PowerRulePeelsOne {}
-impl Clone for PowerRulePeelsOne {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheProductRule {}
-impl Clone for TheProductRule {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for TheChainRule {}
-impl Clone for TheChainRule {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for IntegrationLosesTheConstant {}
-impl Clone for IntegrationLosesTheConstant {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl crate::claims::sealed::Sealed for PowerRulePeelsOne {}
-impl crate::claims::Claim for PowerRulePeelsOne {}
-impl crate::claims::sealed::Sealed for TheProductRule {}
-impl crate::claims::Claim for TheProductRule {}
-impl crate::claims::sealed::Sealed for TheChainRule {}
-impl crate::claims::Claim for TheChainRule {}
-impl crate::claims::sealed::Sealed for IntegrationLosesTheConstant {}
-impl crate::claims::Claim for IntegrationLosesTheConstant {}
-
 /// **Integration by parts**, on polynomials: `f' g = (f g)' - f g'`.
 ///
 /// This is the identity the user's observation names. Knowing one factor's *growth* (its derivative)
@@ -476,6 +447,7 @@ impl crate::claims::Claim for IntegrationLosesTheConstant {}
 /// let _ = IntegrationByParts::witness();
 /// assert!(IntegrationByParts::the_split_agrees());
 /// ```
+#[math]
 pub struct IntegrationByParts;
 
 impl IntegrationByParts {
@@ -546,6 +518,7 @@ impl IntegrationByParts {
 /// let _ = SummationByParts::witness();
 /// assert!(SummationByParts::holds());
 /// ```
+#[math]
 pub struct SummationByParts;
 
 impl SummationByParts {
@@ -631,20 +604,3 @@ impl SummationByParts {
         "a sum weighted by f's growth becomes a boundary term minus a sum weighted by g's growth"
     }
 }
-
-impl Copy for IntegrationByParts {}
-impl Clone for IntegrationByParts {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for SummationByParts {}
-impl Clone for SummationByParts {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for IntegrationByParts {}
-impl crate::claims::Claim for IntegrationByParts {}
-impl crate::claims::sealed::Sealed for SummationByParts {}
-impl crate::claims::Claim for SummationByParts {}

@@ -43,6 +43,7 @@
 //! ```
 
 use crate::kronecker::{D_VALUES, kronecker};
+use proofcarry_macros::math;
 
 /// Whether `n` is prime, by trial division.
 ///
@@ -208,6 +209,7 @@ pub const fn negative_residues(d: i64) -> usize {
 ///
 /// let _ = TheClassificationIsAPartition::witness();
 /// ```
+#[math]
 pub struct TheClassificationIsAPartition;
 
 impl TheClassificationIsAPartition {
@@ -237,6 +239,7 @@ impl TheClassificationIsAPartition {
 ///
 /// let _ = TheResiduesSplitEvenly::witness();
 /// ```
+#[math]
 pub struct TheResiduesSplitEvenly;
 
 impl TheResiduesSplitEvenly {
@@ -269,6 +272,7 @@ impl TheResiduesSplitEvenly {
 ///
 /// let _ = TheLeadIsNotLostInTheWindow::witness();
 /// ```
+#[math]
 pub struct TheLeadIsNotLostInTheWindow;
 
 impl TheLeadIsNotLostInTheWindow {
@@ -330,30 +334,3 @@ impl TheLeadIsNotLostInTheWindow {
         Self
     }
 }
-
-impl Copy for TheClassificationIsAPartition {}
-impl Clone for TheClassificationIsAPartition {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheClassificationIsAPartition {}
-impl crate::claims::Claim for TheClassificationIsAPartition {}
-
-impl Copy for TheResiduesSplitEvenly {}
-impl Clone for TheResiduesSplitEvenly {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheResiduesSplitEvenly {}
-impl crate::claims::Claim for TheResiduesSplitEvenly {}
-
-impl Copy for TheLeadIsNotLostInTheWindow {}
-impl Clone for TheLeadIsNotLostInTheWindow {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheLeadIsNotLostInTheWindow {}
-impl crate::claims::Claim for TheLeadIsNotLostInTheWindow {}

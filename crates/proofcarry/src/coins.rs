@@ -16,6 +16,7 @@
 //! a constant, and two coin counts. Staying inside that boundary is more useful than a
 //! bigger statement nobody can check.
 
+use proofcarry_macros::math;
 /// The change for `n`: how many twos, how many threes. Nothing if it cannot be paid.
 ///
 /// Built by induction on the amount rather than by search: every amount of two or more pays
@@ -68,6 +69,7 @@ pub const fn worth(twos: usize, threes: usize) -> usize {
 /// // one cannot be paid with twos and threes
 /// const GAP: Payable<1> = Payable::<1>::witness();
 /// ```
+#[math]
 pub struct Payable<const N: usize>;
 
 impl<const N: usize> Payable<N> {
@@ -95,16 +97,6 @@ impl<const N: usize> Payable<N> {
         }
     }
 }
-
-impl<const N: usize> Copy for Payable<N> {}
-impl<const N: usize> Clone for Payable<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for Payable<N> {}
-impl<const N: usize> crate::claims::Claim for Payable<N> {}
 
 /// The induction step, and it is **universal**: any payable amount stays payable when a two
 /// is added, whatever the coins were.
@@ -168,6 +160,7 @@ impl<const TWOS: usize, const THREES: usize> crate::claims::Claim for AddATwo<TW
 /// let _ = EveryAmountAbove::<1000>::witness();
 /// assert_eq!(EveryAmountAbove::<1000>::checked(), 999);
 /// ```
+#[math]
 pub struct EveryAmountAbove<const UP_TO: usize>;
 
 impl<const UP_TO: usize> EveryAmountAbove<UP_TO> {
@@ -193,16 +186,6 @@ impl<const UP_TO: usize> EveryAmountAbove<UP_TO> {
     }
 }
 
-impl<const UP_TO: usize> Copy for EveryAmountAbove<UP_TO> {}
-impl<const UP_TO: usize> Clone for EveryAmountAbove<UP_TO> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const UP_TO: usize> crate::claims::sealed::Sealed for EveryAmountAbove<UP_TO> {}
-impl<const UP_TO: usize> crate::claims::Claim for EveryAmountAbove<UP_TO> {}
-
 /// The largest amount that **cannot** be paid with twos and threes.
 ///
 /// One. Stated as a constant with a claim beside it, because a gap is a fact about the
@@ -215,6 +198,7 @@ impl<const UP_TO: usize> crate::claims::Claim for EveryAmountAbove<UP_TO> {}
 /// let _ = FrobeniusNumber::witness();
 /// assert!(!FrobeniusNumber::payable(GAP));
 /// ```
+#[math]
 pub struct FrobeniusNumber;
 
 impl FrobeniusNumber {
@@ -243,6 +227,7 @@ pub const GAP: usize = 1;
 
 /// The theorem, as a type. This one *is* proved here — see [`EveryAmountAbove`] for the
 /// induction and [`AddATwo`] for the step that carries it.
+#[math]
 pub struct Frobenius;
 
 impl Frobenius {
@@ -257,21 +242,3 @@ impl Frobenius {
         true
     }
 }
-
-impl Copy for FrobeniusNumber {}
-impl Clone for FrobeniusNumber {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for FrobeniusNumber {}
-impl crate::claims::Claim for FrobeniusNumber {}
-
-impl Copy for Frobenius {}
-impl Clone for Frobenius {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for Frobenius {}
-impl crate::claims::Claim for Frobenius {}
