@@ -53,6 +53,7 @@ pub mod foundation;
 pub mod fourier;
 pub mod gon;
 pub mod gradient;
+pub mod gram;
 pub mod interval;
 pub mod leibniz;
 pub mod log2;

@@ -582,3 +582,15 @@ them added a feature.
     *not* the November proof, and Anthropic says itself that the technique does not point at the
     hypothesis.
 
+38. **A toolbox built for fun turned out to be shaped like a proof.** Of the six moves in the 2026
+    argument, five already existed here as types -- one-sidedness, a character twist, Chebyshev's
+    principle, a norm that charges size, and after today the Gram sandwich and the square-root trade.
+    Nothing was built with the proof in mind; each piece was built because a question in this
+    conversation made it the next honest thing to check.
+
+    The lesson is not "we predicted it". It is that the *shape* of an argument is much cheaper to
+    acquire than its content, and shapes are what a type system is for: a refusal is reusable, an
+    estimate is not. The two genuinely missing pieces -- CM theta derivatives with controlled Galois
+    conjugates, and theta lifts with the seesaw identity -- are the ones that are not type-shaped at
+    all, and saying so is the difference between a map and a boast.
+

@@ -464,3 +464,48 @@ The taxonomy this crate already uses says the same thing about the *use*: puttin
 `Q` is not an approximation, it is the third kind of absence — the element exists in the ring
 but not in the structure you are computing in. `NUMERIC_USE_IS_A_CATEGORY_ERROR` records that,
 and `DigitSearch` records the shape of the question that follows from getting it wrong.
+
+## 🧰 the 2026 proof's toolkit, against ours
+
+Six moves make up the argument in [alpoge-claude](alpoge-claude.md). Five of the six are already
+type-shaped here, which is the serendipity worth writing down -- and two of the six are not, which is
+the honest boundary.
+
+| the move | what it needs | do we have it |
+|---|---|---|
+| **one-sidedness** (Landau) | a positivity statement strong enough that a zero off the line breaks it | mostly: [`region::PositiveAt`](../crates/proofcarry/src/region.rs), [`ZeroFree`](../crates/proofcarry/src/region.rs), [`progression::StaysClearOfZero`](../crates/proofcarry/src/progression.rs) |
+| **a quadratic field and its class** | the Kronecker symbol `chi_d` for prime `d` in a class modulo `Q = 18480` | **partly**: [`character::ModFour`](../crates/proofcarry/src/character.rs) is `d = 4` only; the general `chi_d` and the class modulo `Q` are missing |
+| **forced divisibility** (CM, supersingular) | theta derivatives of a CM lattice, and `p | coefficient` at inert `p` | **no**: the divisibility *shape* is in [`character`](../crates/proofcarry/src/character.rs) and [`binary`](../crates/proofcarry/src/binary.rs), the objects are absent |
+| **Chebyshev's principle** | divisible by many primes + not too large => a one-sided bound | **yes**, in shape: [`progression::FiniteClassIsBounded`](../crates/proofcarry/src/progression.rs), [`CountingCeiling`](../crates/proofcarry/src/progression.rs) |
+| **size against divisibility** | a norm whose `j`-th monomial costs `j!`, and a period supplying `L'/L(1,chi) - gamma` | **partly**: [`binary::factorial`](../crates/proofcarry/src/binary.rs) is the charge, [`Magnitude`](../crates/proofcarry/src/quaternion.rs) and [`error`](../crates/proofcarry/src/error.rs) are the sizes, the Chowla-Selberg period is absent |
+| **the Gram determinant** | Hadamard above, "a nonzero integer is at least one" below | **yes**, now: [`gram::Hadamard`](../crates/proofcarry/src/gram.rs), [`gram::IntegerVolume`](../crates/proofcarry/src/gram.rs) |
+| **the square-root trade** | `m` lifts, linear gain, quadratic cost, fixed budget | **yes**: [`rate::QuadraticCostMeetsBudget`](../crates/proofcarry/src/rate.rs) |
+
+### what would have to be built, in order of how much it would buy
+
+1. **`character::Kronecker<d>` and a class modulo `Q`.** The largest single gap that is still
+   type-shaped: it turns `ModFour` into the real thing, and it is what the prime sum in the proof is
+   a sum over. Everything downstream (the twist, the density, the box) refers to it.
+2. **A twist-density counter.** The proof needs "almost every `d` has no twist zero in this box",
+   which is a counting statement of the same shape as [`error::WobbleLadder`](../crates/proofcarry/src/error.rs)
+   and [`progression::Progresses`](../crates/proofcarry/src/progression.rs): a bound that holds for
+   all but a vanishing proportion. Expressible; the analytic input is cited.
+3. **A factorial-weighted norm.** `sum |a_j|^2 j!` over derivative coordinates, so "short" means
+   something. Cheap, exact, and it would make step 5 above concrete instead of a sentence.
+
+### and what is not type-shaped, which is the honest part
+
+- **CM theta derivatives as algebraic numbers with controlled Galois conjugates.** This is the
+  content of the proof and it lives in the arithmetic of CM elliptic curves and their theta
+  functions. A type cannot hold "the derivative of order `p` of the lemniscate sine is divisible by
+  `p`" without first holding the lemniscate sine.
+- **Theta lifts and the seesaw identity.** Lifts along a chain of unitary groups, equated to finite
+  matrices along definite lattices. This is automorphic representation theory; there is nothing here
+  to imitate with types, and pretending otherwise would be exactly the fudge this repository exists
+  to refuse.
+- **Euler systems.** The denominator bound in Theorem C.
+
+So the map is worth having and the boundary is worth stating: the *shape* of the 2026 argument --
+one-sided, twisted, forced-divisible, Chebyshev-bounded, Gram-squeezed, square-rooted -- is almost
+entirely present here as types. The *content* is analysis, and it is not coming.
+
