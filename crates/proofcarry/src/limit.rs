@@ -370,3 +370,89 @@ impl Clone for TheEndsHaveToBeInIt {
 }
 impl crate::claims::sealed::Sealed for TheEndsHaveToBeInIt {}
 impl crate::claims::Claim for TheEndsHaveToBeInIt {}
+
+/// The `Frac` order and the `signed` order are the **same order**, so the crate has one comparison in two
+/// dialects rather than two comparisons.
+///
+/// [`crate::limit::le`] compares two `lemniscate::Frac`s; [`crate::signed::compare`] compares a flag and a
+/// magnitude. They are different carriers for one relation, and this claim converts one to the other on a
+/// sweep and insists the answers agree.
+///
+/// That is deliberately a **cross-check and not a delegation**. Delegation would have hidden the duplicate;
+/// agreement proves the duplicate is harmless, and would fail the build the moment either drifted.
+///
+/// ```
+/// use proofcarry::limit::TheFracOrderIsTheSignedOrder;
+///
+/// let _ = TheFracOrderIsTheSignedOrder::witness();
+/// ```
+pub struct TheFracOrderIsTheSignedOrder;
+
+/// A `Frac` as the `signed` module's flag and magnitude.
+///
+/// ```
+/// use proofcarry::lemniscate::Frac;
+/// use proofcarry::limit::as_directed;
+///
+/// let (negative, magnitude, denominator) = as_directed(Frac::new(-1, 2));
+/// assert!(negative && magnitude == 1 && denominator == 2);
+/// let (negative, magnitude, _) = as_directed(Frac::new(3, 4));
+/// assert!(!negative && magnitude == 3);
+/// ```
+pub const fn as_directed(value: Frac) -> (bool, usize, usize) {
+    let numerator = value.numerator();
+    let magnitude = if numerator < 0 { -numerator } else { numerator };
+    (
+        numerator < 0,
+        magnitude as usize,
+        value.denominator() as usize,
+    )
+}
+
+impl TheFracOrderIsTheSignedOrder {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        use core::cmp::Ordering;
+        // a sweep of small fractions on both sides of zero
+        let mut a = -4i128;
+        while a <= 4 {
+            let mut b = -4i128;
+            while b <= 4 {
+                // every denominator from one to four, so the cross-multiplication is exercised
+                let mut da = 1i128;
+                while da <= 4 {
+                    let mut db = 1i128;
+                    while db <= 4 {
+                        let left = Frac::new(a, da);
+                        let right = Frac::new(b, db);
+                        let by_frac = le(left, right);
+                        let by_signed =
+                            match crate::signed::compare(as_directed(left), as_directed(right)) {
+                                Ordering::Greater => false,
+                                Ordering::Equal | Ordering::Less => true,
+                            };
+                        assert!(by_frac == by_signed, "the two orders disagreed on a pair");
+                        db += 1;
+                    }
+                    da += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        // and the conversion is faithful in the direction that matters: zero is not negative
+        let (negative, magnitude, denominator) = as_directed(Frac::zero());
+        assert!(!negative, "zero was given a sign");
+        assert!(magnitude == 0 && denominator == 1, "zero was not canonical");
+        Self
+    }
+}
+
+impl Copy for TheFracOrderIsTheSignedOrder {}
+impl Clone for TheFracOrderIsTheSignedOrder {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheFracOrderIsTheSignedOrder {}
+impl crate::claims::Claim for TheFracOrderIsTheSignedOrder {}

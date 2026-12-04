@@ -13,6 +13,36 @@
 //! The canonical form is one flag, one magnitude, one denominator, with exactly
 //! one zero: `+0/1`. A negative zero is refused, because two names for one number
 //! is how comparisons start lying.
+//!
+//! # Which signed number, and why there are two
+//!
+//! The crate has two carriers for one idea, and they answer different questions:
+//!
+//! ```text
+//!   Directed<NEGATIVE, N, D>   the sign is a TYPE     a statement: "this is negative"
+//!   lemniscate::Frac           the sign is a VALUE    a number: add two, the sign falls out
+//! ```
+//!
+//! **`Directed` is for claims about a sign.** `Directed<true, 1, 2>` is not a number that happens to be
+//! negative; it *is* the assertion, and the crate's valve makes that cheap -- applying a type parameter is
+//! free. It is the right carrier where a sign is *known* at the call site and where a negative zero must be
+//! unrepresentable, which is why the compile-fail on `Directed<true, 0, 1>` is part of its contract.
+//!
+//! **`Frac` is for arithmetic.** A bracket's ends, a nest's lows and highs, a bound's coefficient -- none of
+//! those has a sign known in advance, and a *computed* sign cannot be a type parameter: that is E0747, the
+//! same wall [`crate::planes`] hits, and it is the reason a nest of eight brackets cannot be built out of
+//! `Directed`.
+//!
+//! So the rule is the one the crate applies everywhere: **a type parameter for what is known, a value for
+//! what is computed.** Nothing is decided by preference, and neither carrier replaces the other.
+//!
+//! # One order, two dialects
+//!
+//! [`compare`] is **the** signed order, and it lives here because comparing signed numbers is this module's
+//! business. [`crate::limit::le`] is an adapter that compares two `Frac`s, and
+//! [`crate::limit::TheFracOrderIsTheSignedOrder`] converts one dialect to the other across a sweep of
+//! denominators and insists they agree -- a cross-check, not a delegation, because delegation would hide the
+//! duplicate instead of proving it harmless.
 
 use crate::ratio::gcd;
 

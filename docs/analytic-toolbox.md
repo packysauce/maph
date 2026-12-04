@@ -305,11 +305,13 @@ and `Bracket` is **unsigned**, so a limit's bracket cannot be the crate's bracke
 `Bracket` plus a direction, i.e. exactly "rate and directionality", and it needs one signed rational to be
 *the* signed rational first.
 
-**2. `signed` had no comparison at all.** It could add, multiply, invert and canonicalise, and could not
-answer *which of two comes first* -- which is why `limit` grew `le` of its own. That is now fixed:
-[`signed::compare`](../crates/proofcarry/src/signed.rs) is the one signed order, and
-`DirectedNumbersAreOrdered` checks it against the integers on a sweep. `limit::le` should be deleted in
-favour of it once the two rationals are one.
+**2. The comparison, settled.** `signed` could add, multiply, invert and canonicalise, and could not answer
+*which of two comes first* -- which is why `limit` grew `le` of its own. Now there is **one order**:
+[`signed::compare`](../crates/proofcarry/src/signed.rs), checked against the integers on a sweep by
+`DirectedNumbersAreOrdered`. `limit::le` is the `Frac` **adapter** for it, and
+`TheFracOrderIsTheSignedOrder` converts one to the other across four denominators and insists the answers
+agree -- a cross-check rather than a delegation, because delegation would hide the duplicate instead of
+proving it harmless.
 
 **3. The ends have to be in it, and nothing said so.** `Nest::intersects` takes the widest common bracket,
 which is the arithmetic of **closed** intervals. For the family `(0, 1/k]` the closed reading gives `[0, 1/8]`
