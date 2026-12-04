@@ -86,6 +86,23 @@ pub const FOUND: [usize; 13] = {
     out
 };
 
+/// The same claim as a bare check: no family, no witnesses, just a loop.
+///
+/// It agrees with [`THEOREM`], and that agreement is the honest summary of what
+/// the types are for. Checking can always be a `const fn`. What a `const fn`
+/// cannot do is *give the answers back* — this returns `true`, and the receipt
+/// above hands you thirteen primes you can use.
+pub const fn holds_below(bound: usize) -> bool {
+    let mut k = FIRST;
+    while k < bound {
+        if !is_prime(prime_between(k)) {
+            return false;
+        }
+        k += 1;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +122,18 @@ mod tests {
             assert!(is_prime(found), "{found} is prime");
             // and an independent search from the tower agrees
             assert_eq!(found, first_prime_above(k), "n = {k}");
+        }
+    }
+
+    #[test]
+    fn the_bare_check_and_the_receipt_agree() {
+        // Same claim, two ways to say it. The loop proves there is a check; the
+        // ForAll proves there is a receipt, and only one of them can be cited.
+        assert!(holds_below(BOUND));
+        assert!(!holds_below(FIRST + 1) || BOUND > FIRST + 1);
+        for (offset, w) in THEOREM.held().iter().enumerate() {
+            let k = FIRST + offset;
+            assert!(w.witness() > k && w.witness() < 2 * k);
         }
     }
 
