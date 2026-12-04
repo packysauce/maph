@@ -44,6 +44,32 @@ impl Pi {
     /// The name, for printing.
     pub const NAME: &'static str = "pi";
 
+    /// Is `pi` a real number? **Yes**, in the sense mathematics means: one specific
+    /// point on the line, the ratio of a circle's circumference to its diameter.
+    ///
+    /// This constant exists because the answer in this crate is different, and the two
+    /// senses are easy to confuse:
+    ///
+    /// | sense | answer | why |
+    /// |---|---|---|
+    /// | a point on the number line | yes | it is one number, not a family |
+    /// | a `Ratio` | no | irrationality (Lambert, 1761), so **no** ratio is `pi` |
+    /// | a decimal | no | transcendence (Lindemann, 1882) |
+    /// | a bracket, any width | yes | density of the rationals, which every real has |
+    /// | a symbol with rules | yes | [`RULES`](Self::RULES), each with a source |
+    ///
+    /// The `Ratio` row is the one that matters. "No ratio is `pi`" is a theorem, so a
+    /// rational stand-in would not be *imprecise* about `pi` — it would be about
+    /// something else. That is why the crate carries `pi` as angle arithmetic and as
+    /// brackets, and never as a fraction.
+    pub const IS_A_REAL_NUMBER: bool = true;
+
+    /// Is `pi` a ratio of whole numbers? No, and that is a theorem, not a shortcut.
+    ///
+    /// See [`IS_A_REAL_NUMBER`](Self::IS_A_REAL_NUMBER) for what this does and does not
+    /// rule out.
+    pub const HAS_A_RATIO: bool = false;
+
     /// What the symbol is allowed to do, and who says so.
     pub const RULES: [Rule; 3] = [
         Rule {
@@ -675,6 +701,32 @@ impl Gamma {
     /// The name, for printing.
     pub const NAME: &'static str = "Gamma";
 
+    /// Is `pi` a real number? **Yes**, in the sense mathematics means: one specific
+    /// point on the line, the ratio of a circle's circumference to its diameter.
+    ///
+    /// This constant exists because the answer in this crate is different, and the two
+    /// senses are easy to confuse:
+    ///
+    /// | sense | answer | why |
+    /// |---|---|---|
+    /// | a point on the number line | yes | it is one number, not a family |
+    /// | a `Ratio` | no | irrationality (Lambert, 1761), so **no** ratio is `pi` |
+    /// | a decimal | no | transcendence (Lindemann, 1882) |
+    /// | a bracket, any width | yes | density of the rationals, which every real has |
+    /// | a symbol with rules | yes | [`RULES`](Self::RULES), each with a source |
+    ///
+    /// The `Ratio` row is the one that matters. "No ratio is `pi`" is a theorem, so a
+    /// rational stand-in would not be *imprecise* about `pi` — it would be about
+    /// something else. That is why the crate carries `pi` as angle arithmetic and as
+    /// brackets, and never as a fraction.
+    pub const IS_A_REAL_NUMBER: bool = true;
+
+    /// Is `pi` a ratio of whole numbers? No, and that is a theorem, not a shortcut.
+    ///
+    /// See [`IS_A_REAL_NUMBER`](Self::IS_A_REAL_NUMBER) for what this does and does not
+    /// rule out.
+    pub const HAS_A_RATIO: bool = false;
+
     /// What the symbol is allowed to do, and who says so.
     pub const RULES: [Rule; 3] = [
         Rule {
@@ -773,3 +825,84 @@ impl GammaAtHalf {
         Gamma::RULES[2]
     }
 }
+
+/// Does a rule smuggle in a decimal approximation?
+///
+/// `pi` may be an angle and may be bracketed, but a rule that says `3.14159` has replaced
+/// the symbol with a number — and a number is exactly what the symbol exists to avoid.
+/// This scans for a digit after a point, which is what a decimal looks like and what a
+/// symbolic rule never needs.
+///
+/// ```
+/// use proofcarry::symbol::{has_decimal, Pi};
+///
+/// // no rule approximates the constant
+/// for rule in Pi::RULES {
+///     assert!(!has_decimal(rule.says));
+///     assert!(!has_decimal(rule.status));
+/// }
+/// // but a decimal is easy to spot when it is there
+/// assert!(has_decimal("the value is 3.14159"));
+/// assert!(!has_decimal("a full turn is one full turn"));
+/// ```
+pub const fn has_decimal(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        let point = bytes[i] == b'.';
+        let digit = bytes[i + 1] >= b'0' && bytes[i + 1] <= b'9';
+        if point && digit {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// The claim that every rule of a symbol is **symbolic**: no decimal approximations.
+///
+/// This is the guard on the ontology. `pi` is a real number and is not a ratio, so the
+/// only legitimate uses are exact angles and brackets — and a rule that writes a decimal
+/// has quietly turned the symbol into an approximation of itself.
+///
+/// # It can refuse
+///
+/// Adding a rule with `3.14159` in it makes this fail. That is the point: the failure is
+/// the sentence "you replaced the constant with a number".
+///
+/// ```
+/// use proofcarry::symbol::{Pi, RulesAreSymbolic};
+///
+/// let _ = RulesAreSymbolic::<3>::witness();
+/// ```
+///
+/// The constant is the arity, so a rule added to `Pi` without checking it here is caught
+/// by [`RulesAreSymbolic`] staying at three while `RULES` grows.
+pub struct RulesAreSymbolic<const COUNT: usize>;
+
+impl<const COUNT: usize> RulesAreSymbolic<COUNT> {
+    /// Hand over the rule count, or refuse.
+    pub const fn witness() -> Self {
+        assert!(COUNT == Pi::RULES.len(), "the rule count has changed");
+        let mut i = 0;
+        while i < Pi::RULES.len() {
+            assert!(!has_decimal(Pi::RULES[i].says), "a rule carries a decimal");
+            assert!(
+                !has_decimal(Pi::RULES[i].status),
+                "a source carries a decimal"
+            );
+            i += 1;
+        }
+        Self
+    }
+}
+
+impl<const COUNT: usize> Copy for RulesAreSymbolic<COUNT> {}
+impl<const COUNT: usize> Clone for RulesAreSymbolic<COUNT> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const COUNT: usize> crate::claims::sealed::Sealed for RulesAreSymbolic<COUNT> {}
+impl<const COUNT: usize> crate::claims::Claim for RulesAreSymbolic<COUNT> {}

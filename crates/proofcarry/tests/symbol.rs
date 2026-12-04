@@ -139,3 +139,34 @@ fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
     // the factorial rule must not be dressed up as an assumption
     assert!(Gamma::RULES[1].status.contains("checked"));
 }
+
+#[test]
+fn pi_is_a_real_number_that_is_not_a_ratio() {
+    use proofcarry::symbol::{Pi, RulesAreSymbolic, has_decimal};
+
+    // the two answers, side by side, because they are easy to confuse
+    assert!(Pi::IS_A_REAL_NUMBER, "pi is a point on the line");
+    assert!(!Pi::HAS_A_RATIO, "and it is not a ratio of whole numbers");
+
+    // the guard: no rule smuggles in a decimal approximation
+    for rule in Pi::RULES {
+        assert!(!has_decimal(rule.says), "a rule approximates the constant");
+        assert!(
+            !has_decimal(rule.status),
+            "a source approximates the constant"
+        );
+    }
+    let _ = RulesAreSymbolic::<3>::witness();
+
+    // and the detector actually detects
+    assert!(has_decimal("3.14"));
+    assert!(has_decimal("roughly 0.5"));
+    assert!(!has_decimal("a whole number of half turns"));
+    assert!(!has_decimal("e^(2 pi i k/n)"));
+
+    // Every rule is exactly that: a rule with a source, not a value.
+    for rule in Pi::RULES {
+        assert!(!rule.says.is_empty());
+        assert!(!rule.status.is_empty());
+    }
+}
