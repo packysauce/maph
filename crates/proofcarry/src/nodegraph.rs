@@ -93,6 +93,8 @@ use crate::graph::loops;
 /// Where an input's value comes from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
+#[cfg_attr(feature = "registry", node(refs()))]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(
     feature = "schema",
@@ -115,6 +117,8 @@ pub enum Source {
 /// One input socket: a name, and where its value comes from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
+#[cfg_attr(feature = "registry", node(refs(Source)))]
 #[cfg_attr(feature = "schema", schemars(extend("x-node" = "input_socket")))]
 pub struct Input {
     /// The socket's name, as the target program expects it.
@@ -126,6 +130,8 @@ pub struct Input {
 /// One node: a kind, and its input sockets in order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
+#[cfg_attr(feature = "registry", node(refs(Input)))]
 #[cfg_attr(feature = "schema", schemars(extend("x-node" = "shader_node")))]
 pub struct Node {
     /// The kind, which the target program interprets.
@@ -137,6 +143,8 @@ pub struct Node {
 /// A graph that can only point backwards, which is what makes it acyclic by construction.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "registry", derive(proofcarry_macros::Node))]
+#[cfg_attr(feature = "registry", node(refs(Node)))]
 #[cfg_attr(feature = "schema", schemars(extend("x-node" = "shader_graph")))]
 pub struct Graph {
     nodes: Vec<Node>,

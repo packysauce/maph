@@ -36,9 +36,11 @@ fn main() {
         "ledger" => ledger_only(),
         "lean" => lean(),
         "verify" => verify(),
-        "all" => write().and_then(|()| check()),
+        #[cfg(feature = "registry")]
+        "nodes" => nodes(),
+        "all" => write().and_then(|()| check()).and_then(|()| node_suite()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, ledger, lean, verify, nodes, all"
         )),
     };
 
@@ -49,6 +51,117 @@ fn main() {
 }
 
 // --- verbs ----------------------------------------------------------------
+
+/// The node suite, when the registry is built. Without it there is nothing to walk, and saying so
+/// silently is the point: a feature that is off cannot fail.
+#[cfg(feature = "registry")]
+fn node_suite() -> Result<(), String> {
+    nodes()
+}
+
+#[cfg(not(feature = "registry"))]
+fn node_suite() -> Result<(), String> {
+    Ok(())
+}
+
+/// The node suite: everything that registered itself, checked against its own schema.
+///
+/// Each `#[derive(Node)]` submitted a spec naming its refs; each spec also carries the **derived**
+/// schema. So the declared refs are compared with the `$ref`s actually present, and a ref that is
+/// declared and absent, or present and undeclared, is a failure. The graph is then walked for cycles,
+/// because a picture can only draw an acyclic one.
+#[cfg(feature = "registry")]
+fn nodes() -> Result<(), String> {
+    use proofcarry::graph::loops;
+    use proofcarry::nodegraph::{has_a_numbering, is_recursive};
+    use proofcarry::registry::{definition_names, direct_references, nodes};
+
+    let mut specs: Vec<&proofcarry::registry::NodeSpec> = nodes().collect();
+    if specs.is_empty() {
+        return Err(
+            "no node registered: the `registry` feature is on, but nothing submitted".into(),
+        );
+    }
+    // the linker's order is not a promise, so present it in a stable one
+    specs.sort_by_key(|spec| spec.name);
+
+    println!("{:<14} {:<28} {}", "node", "declared refs", "derived");
+    let mut edges = 0usize;
+    let mut problems: Vec<String> = Vec::new();
+    for spec in &specs {
+        let document = (spec.schema)();
+        let derived = direct_references(&document);
+        let closure = definition_names(&document).len();
+        let mut declared: Vec<String> = spec.refs.iter().map(|name| name.to_string()).collect();
+        declared.sort();
+        let mut found = derived.clone();
+        found.sort();
+        let agrees = declared == found;
+        edges += declared.len();
+        println!(
+            "{:<14} {:<28} {}",
+            spec.name,
+            if declared.is_empty() {
+                "-".to_string()
+            } else {
+                declared.join(", ")
+            },
+            if agrees {
+                format!("ok, {closure} in its closure")
+            } else {
+                format!("says [{}]", found.join(", "))
+            }
+        );
+        if !agrees {
+            problems.push(format!(
+                "{}: declared [{}] but the schema has [{}]",
+                spec.name,
+                declared.join(", "),
+                found.join(", ")
+            ));
+        }
+    }
+
+    // the graph, from the declared refs: names are nodes, refs are edges
+    let mut index: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for (position, spec) in specs.iter().enumerate() {
+        index.insert(spec.name, position);
+    }
+    let mut table: Vec<(usize, usize)> = Vec::new();
+    for spec in &specs {
+        let from = index[spec.name];
+        for target in spec.refs {
+            match index.get(target) {
+                Some(to) => table.push((from, *to)),
+                None => problems.push(format!(
+                    "{} refs {target}, which is not registered",
+                    spec.name
+                )),
+            }
+        }
+    }
+    let count = specs.len();
+    let loop_count = if edges + 1 >= count {
+        loops(count, edges)
+    } else {
+        0
+    };
+    println!();
+    println!("{count} node(s), {edges} ref(s): {loop_count} loop(s)");
+    if is_recursive(&table, count) || !has_a_numbering(&table, count) {
+        problems.push(format!(
+            "the reference graph has a cycle, so no picture of it exists -- {loop_count} loop(s)"
+        ));
+    }
+    if problems.is_empty() {
+        println!("every declared ref is in its schema, and the graph is drawable");
+        return Ok(());
+    }
+    for problem in &problems {
+        println!("  {problem}");
+    }
+    Err(format!("{} problem(s) in the node suite", problems.len()))
+}
 
 /// The fuzz phase: run every mirror, and compare with the committed report.
 fn fuzz_phase() -> Result<(), String> {
@@ -138,6 +251,8 @@ fn verify() -> Result<(), String> {
                 "proofcarry",
                 "--bin",
                 "carry",
+                "--features",
+                "registry",
                 "--",
                 "all",
             ],

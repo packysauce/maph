@@ -1175,3 +1175,20 @@ them added a feature.
     fail -- which is the crate's own aphorism turned on its own build. And the check is small on purpose:
     the root is the graph, `$defs` are the nodes, the root links them by `$ref`, and the `x-` extensions
     survive the derive. Small enough to read, and it fails if a variant is renamed.
+
+84. **Link-time registration, and the one table it lets you write is checked.** A suite of nodes needs a
+    list, and a hand-maintained list is the thing this crate keeps deleting. `inventory` is the right
+    answer: `#[derive(Node)]` emits an `inventory::submit!`, the linker collects them, and adding a node
+    edits nothing central. `carry nodes` walks the lot and prints the graph.
+
+    The derive takes one declared thing -- `#[node(refs(..))]` -- and it would be a lie waiting to happen,
+    so the CLI checks it against the **derived** schema instead of trusting it.
+
+    And the check found the real structure on its first run: `schemars` puts the **transitive closure**
+    into `$defs`, so reading the whole document made `Graph` look like it referred to `Source` three
+    steps down. The direct edges are the `$ref`s *outside* the definitions table. So a schema carries two
+    different graphs at once -- **direct edges in `properties`, the closure in `$defs`** -- and a picture
+    has to unroll the second. Reporting both separately is the honest form of the table.
+
+    Same asymmetry as ever, now at link time: **presence is a `submit!` and absence is silence**, so a
+    node behind a switched-off feature is invisible and unreported.

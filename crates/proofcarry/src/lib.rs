@@ -109,6 +109,8 @@ pub mod ledger;
 pub mod nodegraph;
 #[cfg(feature = "std")]
 pub mod proof;
+#[cfg(feature = "registry")]
+pub mod registry;
 #[cfg(feature = "std")]
 pub mod render;
 pub mod rotor;

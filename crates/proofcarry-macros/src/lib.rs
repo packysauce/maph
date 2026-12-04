@@ -298,3 +298,53 @@ pub fn lean(input: TokenStream) -> TokenStream {
 
     expanded.into()
 }
+
+/// Register a type as a node of the visualization suite, at link time.
+///
+/// Emits an `inventory::submit!` naming the type, the refs written in the attribute, and a function
+/// that produces the derived schema. Nothing central has to be edited when a node appears.
+///
+/// ```ignore
+/// #[derive(Node, JsonSchema)]
+/// #[node(refs(Input))]
+/// pub struct Node { .. }
+/// ```
+///
+/// The refs are **declared**, and the CLI checks them against the schema rather than trusting them.
+#[proc_macro_derive(Node, attributes(node))]
+pub fn derive_node(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+    let name = &input.ident;
+    let mut refs: Vec<syn::Ident> = Vec::new();
+    for attr in &input.attrs {
+        if !attr.path().is_ident("node") {
+            continue;
+        }
+        let parsed = attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("refs") {
+                let content;
+                syn::parenthesized!(content in meta.input);
+                let list = content.parse_terminated(syn::Path::parse_mod_style, syn::Token![,])?;
+                for path in list {
+                    if let Some(ident) = path.get_ident() {
+                        refs.push(ident.clone());
+                    }
+                }
+            }
+            Ok(())
+        });
+        if let Err(error) = parsed {
+            return error.to_compile_error().into();
+        }
+    }
+    let quoted = quote::quote! {
+        ::proofcarry::registry::inventory::submit! {
+            ::proofcarry::registry::NodeSpec {
+                name: stringify!(#name),
+                refs: &[ #( stringify!(#refs) ),* ],
+                schema: <#name as ::proofcarry::registry::SchemaJson>::schema_json,
+            }
+        }
+    };
+    quoted.into()
+}

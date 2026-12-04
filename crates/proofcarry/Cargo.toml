@@ -22,9 +22,12 @@ std = ["dep:serde", "dep:serde_json"]
 # claim, so it cannot make one false -- see nodegraph's note on why the derive is here and the
 # core is not.
 schema = ["std", "dep:schemars"]
+# Link-time registration of the node suite, so no central list exists to drift.
+registry = ["schema", "dep:inventory"]
 
 [dependencies]
 proofcarry-macros = { path = "../proofcarry-macros" }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 schemars = { version = "1", optional = true }
+inventory = { version = "0.3", optional = true }

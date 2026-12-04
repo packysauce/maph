@@ -158,6 +158,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a JSON Schema is already a node graph" | `nodegraph::Source::Back` | the compiler, `$ref` as the link, `$defs` as the node table |
 | "the picture keeps a spanning tree and drops the loops" | `nodegraph::ThePictureIsTheSpanningTree<nodes, edges>` | the compiler, drawn + omitted = edges |
 | "a numbering exists exactly when there is no cycle" | `nodegraph::TheNumberingExistsExactlyWhenThereIsNoCycle` | the compiler, closure against peel on 729 tables |
+| "every node registers itself at link time" | `#[derive(Node)]` with `#[node(refs(..))]` | the linker, and the CLI walks what it collected |
+| "the declared refs are checked, not trusted" | `carry nodes` | the derived schema, with `$defs` stripped |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |
