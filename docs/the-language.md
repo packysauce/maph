@@ -201,6 +201,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the seesaw's constant cancels" | `seesaw::TheConstantCancels` | the compiler, six lifts, no symbol left |
 | "a second moment bounds a count" | `moment::ASecondMomentBoundsACount` | the compiler, every threshold |
 | "parseval is the second moment computed twice" | `moment::ParsevalIsTheSecondMomentComputedTwoWays` | the compiler, four sequences |
+| "the finite explicit formula has no error" | `explicit::TheSumOverTheDualIndexIsTheMainTerm` | the compiler, four fields, twelve degrees |
+| "a count is not an ordering" | `explicit::APrefixIsNotAnOrdering` | the compiler, a band of two that sits at the top |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

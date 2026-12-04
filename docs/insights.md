@@ -1604,3 +1604,23 @@ them added a feature.
 
      The general lesson, which now has three instances: **when two blocked nodes need the same thing and neither
      lists it, the table is missing a node.** The rates found 22-24 that way; the second moment found 36.
+
+106. **A count is not an ordering, and that is the whole difficulty in the explicit formula.** Node 24 was
+     `None`; the two things it needed were not the same kind of thing.
+
+     The first is arithmetic: over `F_q[t]` the explicit formula is `sum over d dividing n of d * I(d) = q^n`,
+     with **no error term at all**, because the dual index set is finite. `explicit` checks it for four fields
+     and twelve degrees, and computes `I(d)` two ways -- necklace and polynomial division over `F_2` -- because
+     a count that everything rests on needs something to disagree with.
+
+     The second is the one I nearly wrote down wrongly. I first built truncation as "a test function with band
+     `m` needs the first `m` zeros", and the const-eval refused it: a real sequence of length 8 has a
+     **conjugate-symmetric** spectrum, so a prefix closed under `k -> 8-k` is either one frequency or all eight.
+     The example that survives is sharper than the version I intended -- an alternating sequence has a band of
+     **two**, live at `{0, 4}`, and keeping "the first two" loses everything while the true prefix is **five**
+     long. So the band is a count and the zeros need an ordering, and they are different theorems. The statement
+     everybody quotes needs both and only names one.
+
+     Two more small ones from the same hour: `mu(1) = 1` by convention while `1` is everybody's square, so a
+     "Mobius vanishes on squares" sweep has to start at two; and a `dft` of length 8 needs `Zeta8`, since
+     `Zeta4` reduces `jk mod 4` and silently gives a **different transform** than the one you asked for.

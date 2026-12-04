@@ -536,7 +536,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 24,
         name: "explicit formula",
-        have: Have::None,
+        have: Have::Part,
         needs: &[22, 23, 10],
     },
     // The 2026 argument's own steps, which the twenty-one never listed. These are the moves the paper

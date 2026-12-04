@@ -348,6 +348,33 @@ So the table grew by one node and two edges: **36 second moment**, needed by 26 
 edge of the same family as the `limits` ones -- **16 zero density** needs **24 the explicit formula**, because a
 density estimate is the explicit formula summed over zeros.
 
+### ➰ the explicit formula, and why a count is not an ordering
+
+Node 24 was `None` and blocked on three partial tools. It is now `Part`, and the two things it gained are the
+two halves the classical statement is usually told as one:
+
+**1. Over a finite field the error term is exactly zero.** For `F_q[t]`
+
+```text
+   sum over d dividing n of  d * I(d)   =   q^n
+```
+
+where `I(d)` is the number of monic irreducibles of degree `d`. The left side is the prime side -- a degree-`d`
+irreducible contributes its `d`, which is the `log q`-weighted von Mangoldt mass of its powers -- and the right
+side is `psi(x) = x` **exactly**. There is no error because the dual index set is finite and sits where it
+should. [`explicit`](../crates/proofcarry/src/explicit.rs) checks it for four fields and twelve degrees, and
+computes `I(d)` **twice** -- once by the necklace count, once by dividing polynomials over `F_2` -- so the
+count that everything rests on has something to disagree with.
+
+**2. A count is not an ordering.** In the real formula the zeros need a *rate* as well as a count, and the
+module says why with an example that fits in eight numbers. An alternating sequence over `Z/8` has a band of
+**two**, live at frequencies `{0, 4}`. Keep those two and the sequence comes back exactly. Keep "the first two",
+the same count, and everything is gone -- the true prefix that works is **five** long. So `how many zeros` and
+`which zeros` are two theorems, and the familiar statement quietly needs both.
+
+That second point is the one node 16 inherits: a density estimate may know how many zeros are in a region
+without knowing which, and no bound on the count substitutes for the ordering.
+
 ### 🧮 the seesaw, and why "analysis" was the wrong word
 
 I wrote that the seesaw and the theorems are "genuinely analytic, and no `const fn` will move them". packy's
