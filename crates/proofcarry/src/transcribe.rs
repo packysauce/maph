@@ -595,6 +595,17 @@ impl crate::spelling::ShapeRenderer for RustWriter {
         ))
     }
 
+    fn residues(
+        &mut self,
+        _values: &[i64],
+        _modulus: i64,
+        _allowed: &[i64],
+    ) -> Result<String, Refusal> {
+        Err(Refusal::RouteUnsupported(
+            "a finite residue check has no receipt shape; it renders to Lean only".into(),
+        ))
+    }
+
     fn distinct(&mut self, _values: &[i64]) -> Result<String, Refusal> {
         // A Rust receipt for "these twelve are distinct" would have to *be* the enumeration. A generated crate is
         // bytes; the enumeration is Lean's business, which is what `Proof::Decide` is for.

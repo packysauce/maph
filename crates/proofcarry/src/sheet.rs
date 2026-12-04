@@ -52,6 +52,18 @@ pub enum Shape {
     /// finite — the twelve are the subject, not a window over an infinite domain — so `decide` is proving the claim
     /// rather than a shadow of it.
     Nodup(Vec<i64>),
+    /// The same list, and every entry is congruent to one of a few residues.
+    ///
+    /// A second shape for a second real property: every fundamental discriminant is `0` or `1 mod 4`, which is a
+    /// statement about the twelve and not a window over anything. The values travel as data for the same reason.
+    Residues {
+        /// The integers the claim is about.
+        values: Vec<i64>,
+        /// What the residues are taken modulo.
+        modulus: i64,
+        /// The residues allowed.
+        allowed: Vec<i64>,
+    },
 }
 
 /// The proof, as far as the transcriber needs to know it.

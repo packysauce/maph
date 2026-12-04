@@ -48,6 +48,27 @@ fn discriminants_are_distinct() -> Claim {
     }
 }
 
+/// Every fundamental discriminant is `0` or `1 mod 4` — checked over the crate's twelve, and about them.
+///
+/// A second shape for a second property, which is the point: `#[derive]`ing new mathematics into Lean is a *shape*
+/// per kind of finite claim, not a tactic per claim. The modulus and the allowed residues travel as data too, so the
+/// statement cannot say something the Rust side is not checking.
+fn discriminants_are_fundamental_residues() -> Claim {
+    Claim {
+        name: "discriminants_are_fundamental_residues".to_string(),
+        statement: "every discriminant is 0 or 1 mod 4".to_string(),
+        type_params: Vec::new(),
+        params: Vec::new(),
+        goal: Shape::Residues {
+            values: crate::kronecker::D_VALUES.to_vec(),
+            modulus: 4,
+            allowed: vec![0, 1],
+        },
+        proof: Proof::Decide,
+        assumptions: Vec::new(),
+    }
+}
+
 /// Every claim this crate puts its name to as a *receipt* — one generated crate each.
 ///
 /// Two, because two is what survives the harness. Everything else tried here was decoration:
@@ -79,6 +100,7 @@ pub fn claims() -> Vec<Claim> {
             assumptions: Vec::new(),
         },
         discriminants_are_distinct(),
+        discriminants_are_fundamental_residues(),
         // A structural claim, so the transcriber has a `typing` route to exercise.
         Claim {
             name: "and_symm".to_string(),

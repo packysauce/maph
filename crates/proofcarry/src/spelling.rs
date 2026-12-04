@@ -79,6 +79,14 @@ pub trait ShapeRenderer {
     /// in the trait: a fingerprint can spell a list, and a theorem can only spell one whose entries it knows how to
     /// render.
     fn distinct(&mut self, values: &[i64]) -> Result<Self::Output, Self::Error>;
+
+    /// Every one of these integers is congruent to one of the allowed residues.
+    fn residues(
+        &mut self,
+        values: &[i64],
+        modulus: i64,
+        allowed: &[i64],
+    ) -> Result<Self::Output, Self::Error>;
 }
 
 impl Shape {
@@ -112,6 +120,11 @@ impl Shape {
                 writer.refutes(inner)
             }
             Shape::Nodup(values) => writer.distinct(values),
+            Shape::Residues {
+                values,
+                modulus,
+                allowed,
+            } => writer.residues(values, *modulus, allowed),
         }
     }
 }
@@ -168,6 +181,22 @@ impl ShapeRenderer for Canonical {
     fn refutes(&mut self, inner: String) -> Result<String, Self::Error> {
         Ok(format!("not({inner})"))
     }
+    fn residues(
+        &mut self,
+        values: &[i64],
+        modulus: i64,
+        allowed: &[i64],
+    ) -> Result<String, core::convert::Infallible> {
+        let entries: Vec<String> = values.iter().map(i64::to_string).collect();
+        let residues: Vec<String> = allowed.iter().map(i64::to_string).collect();
+        Ok(format!(
+            "residues({}; {}; {})",
+            entries.join(","),
+            modulus,
+            residues.join("|")
+        ))
+    }
+
     fn distinct(&mut self, values: &[i64]) -> Result<String, core::convert::Infallible> {
         let entries: Vec<String> = values.iter().map(i64::to_string).collect();
         Ok(format!("nodup({})", entries.join(",")))

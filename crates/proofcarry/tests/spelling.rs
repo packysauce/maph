@@ -65,6 +65,20 @@ fn a_writer_sees_every_shape_once_and_in_order() {
         type Output = String;
         type Error = core::convert::Infallible;
 
+        fn residues(
+            &mut self,
+            values: &[i64],
+            modulus: i64,
+            allowed: &[i64],
+        ) -> Result<String, Self::Error> {
+            self.calls.push(format!(
+                "residues({}, {modulus}, {})",
+                values.len(),
+                allowed.len()
+            ));
+            Ok(format!("({} values mod {modulus})", values.len()))
+        }
+
         fn distinct(&mut self, values: &[i64]) -> Result<String, Self::Error> {
             self.calls.push(format!("distinct({})", values.len()));
             Ok(format!("({} values)", values.len()))

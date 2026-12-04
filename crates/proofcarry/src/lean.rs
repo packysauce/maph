@@ -225,6 +225,30 @@ impl ShapeRenderer for LeanWriter {
         Ok(format!("({left} = {right})"))
     }
 
+    fn residues(
+        &mut self,
+        values: &[i64],
+        modulus: i64,
+        allowed: &[i64],
+    ) -> Result<String, Unrenderable> {
+        if values.is_empty() || allowed.is_empty() || modulus == 0 {
+            return Err(Unrenderable::new(
+                "a degenerate residue claim",
+                "an empty list, an empty set of residues, or a zero modulus would be true for no reason",
+            ));
+        }
+        let entries: Vec<String> = values.iter().map(i64::to_string).collect();
+        let tests: Vec<String> = allowed
+            .iter()
+            .map(|residue| format!("d % {modulus} == {residue}"))
+            .collect();
+        Ok(format!(
+            "([{}] : List Int).all (fun d => {}) = true",
+            entries.join(", "),
+            tests.join(" || ")
+        ))
+    }
+
     fn distinct(&mut self, values: &[i64]) -> Result<String, Unrenderable> {
         if values.is_empty() {
             return Err(Unrenderable::new(
