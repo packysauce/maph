@@ -739,3 +739,15 @@ them added a feature.
     right question is not whether the object is a real number but whether the *identity* is arithmetic,
     and a cyclotomic integer ring is where this one lives.
 
+50. **Emit what Lean can check, and say what it cannot state.** The Gauss dumper writes the four
+    character tables out of `quadratic::QuadraticCharacter::VALUES` -- never retyped -- and emits
+    multiplicativity and the coprimality law as `by decide` theorems over two periods each, so Lean's
+    kernel re-checks the same data the Rust witness checked. Broader checks were available: two
+    periods in each argument is enough to catch a table that is wrong anywhere.
+
+    What it does **not** emit is the identity that matters, and the generated file says so in the
+    source: `tau * conj(tau) = q` lives in `Z[zeta_q]`, and Lean core has no cyclotomic integers, so
+    the line would be a comment pretending to be a theorem. The honest split is the one this
+    repository keeps arriving at -- the checker states what it can prove, names where the rest was
+    proved instead, and leaves a pointer rather than a gap dressed up as coverage.
+

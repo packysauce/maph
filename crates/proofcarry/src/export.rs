@@ -303,6 +303,83 @@ pub fn lean_module() -> Result<String, Vec<String>> {
 
     out.push_str("-- What the kernel says this rests on:\n");
     out.push_str(&format!("#print axioms {}\n\n", FROBENIUS.name));
-    out.push_str("end ProofCarry.Coins\n");
+    out.push_str("end ProofCarry.Coins\n\n");
+
+    out.push_str(&gauss_lean());
     Ok(out)
+}
+
+/// The quadratic characters in Lean, generated from the tables the Rust side computed.
+///
+/// Nothing below is typed by hand: each table is written out from
+/// [`crate::quadratic::QuadraticCharacter::VALUES`], and each theorem walks two periods of it, so
+/// Lean re-checks multiplicativity and the coprimality law against the same data the Rust witness
+/// checked.
+///
+/// The Gauss sum itself is **not** here, and the comment says why rather than pretending: the
+/// identity `tau * conj(tau) = q` lives in `Z[zeta_q]`, and Lean core has no cyclotomic integers.
+/// That one is checked on the Rust side, in exact integer arithmetic, and this file points at it.
+pub fn gauss_lean() -> String {
+    use crate::quadratic::{Chi3, Chi4, Chi5, Chi8, QuadraticCharacter};
+
+    let mut out = String::new();
+    out.push_str("namespace ProofCarry.Gauss\n\n");
+    out.push_str("-- ----------------------------------------------------------------\n");
+    out.push_str("-- The quadratic characters, and the laws the family states once.\n");
+    out.push_str("-- The tables are the Rust side's own: written out from\n");
+    out.push_str("-- `quadratic::QuadraticCharacter::VALUES`, never typed here.\n");
+    out.push_str("-- ----------------------------------------------------------------\n\n");
+
+    // (name, period, table) for the four members of the family.
+    let members: [(&str, usize, [i8; 8]); 4] = [
+        ("chi3", Chi3::PERIOD, <Chi3 as QuadraticCharacter>::VALUES),
+        ("chi4", Chi4::PERIOD, <Chi4 as QuadraticCharacter>::VALUES),
+        ("chi5", Chi5::PERIOD, <Chi5 as QuadraticCharacter>::VALUES),
+        ("chi8", Chi8::PERIOD, <Chi8 as QuadraticCharacter>::VALUES),
+    ];
+
+    for (name, period, table) in members {
+        let values: Vec<String> = table[..period]
+            .iter()
+            .map(|value| format!("{value}"))
+            .collect();
+        out.push_str(&format!(
+            "/-- The values of the character modulo {period} over one period. -/\n"
+        ));
+        out.push_str(&format!(
+            "def {}Table : List Int := [{}]\n\n",
+            name,
+            values.join(", ")
+        ));
+        out.push_str(&format!(
+            "def {name} (n : Nat) : Int := ({}Table.getD (n % {period}) 0)\n\n",
+            name
+        ));
+        // multiplicativity, over two periods in each argument
+        let span = 2 * period;
+        out.push_str("/-- Multiplicative, checked over two periods in each argument. -/\n");
+        out.push_str(&format!("theorem {name}_multiplicative :\n"));
+        out.push_str(&format!("    (List.range {span}).all (fun a =>\n"));
+        out.push_str(&format!(
+            "      (List.range {span}).all (fun b => {name} (a * b) == {name} a * {name} b)) = true := by\n"
+        ));
+        out.push_str("  decide\n\n");
+        // zero exactly on the residues sharing a factor
+        out.push_str("/-- Zero exactly on the residues that share a factor with the modulus. -/\n");
+        out.push_str(&format!("theorem {name}_zero_iff_shared :\n"));
+        out.push_str(&format!(
+            "    (List.range {span}).all (fun a => ({name} a == 0) == (Nat.gcd a {period} != 1)) = true := by\n"
+        ));
+        out.push_str("  decide\n\n");
+    }
+
+    out.push_str("-- The Gauss sum's squared modulus is the modulus. **Not proved in this\n");
+    out.push_str(
+        "-- file**, and not statable in it: the sum lives in `Z[zeta_q]`, and Lean core\n",
+    );
+    out.push_str("-- has no cyclotomic integers. It is proved on the Rust side, exactly, in\n");
+    out.push_str("-- `gauss::SquaredModulusIsTheModulus` -- for all four characters.\n\n");
+    out.push_str("-- The characters above are the input to that sum, and they are checked here.\n");
+    out.push_str("end ProofCarry.Gauss\n");
+    out
 }

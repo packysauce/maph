@@ -102,6 +102,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "these four characters are genuinely different" | `quadratic::Distinct` | the compiler, on periods |
 | "the Gauss sum has squared modulus q" | `gauss::SquaredModulusIsTheModulus<CHI>` | the compiler, in the cyclotomic integers |
 | "the Gauss sum squared is parity times q" | `gauss::SquareIsTheParityTimesTheModulus<CHI>` | the compiler |
+| "Lean re-checks the character laws against our tables" | `export::gauss_lean()` — generated, `by decide` | Lean's kernel, on the emitted data |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
