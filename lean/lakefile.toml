@@ -5,6 +5,13 @@ defaultTargets = ["Generated"]
 # One library, and it is generated. There is no Lean source in this repository:
 # `cargo run -p proofcarry -- lean` writes sources/Generated.lean from the Rust side and
 # asks lake to check it. That is the whole Lean story.
+# Mathlib, as a library rather than a limit. The toolchain is pinned in lean-toolchain, and Mathlib follows the
+# same pin, so this is a dependency and not a decision anyone has to revisit.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
 [[lean_lib]]
 name = "Generated"
 srcDir = "sources"
