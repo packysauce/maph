@@ -100,6 +100,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |
 | "this character is multiplicative, periodic and zero off the coprimes" | `quadratic::Lawful<CHI>` — laws once, values per case | the compiler, for each character |
 | "these four characters are genuinely different" | `quadratic::Distinct` | the compiler, on periods |
+| "the Gauss sum has squared modulus q" | `gauss::SquaredModulusIsTheModulus<CHI>` | the compiler, in the cyclotomic integers |
+| "the Gauss sum squared is parity times q" | `gauss::SquareIsTheParityTimesTheModulus<CHI>` | the compiler |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |

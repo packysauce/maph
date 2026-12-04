@@ -728,3 +728,14 @@ them added a feature.
     table is refused in a `const` context, and four characters with four different periods keep the
     family from being a singleton.
 
+49. **That which cannot be a float can still be exact.** `zeta_5` is not a real number, so a Gauss sum
+    "checked" numerically is checked in floating point, which for a proof is checking nothing. But the
+    sum lies in `Z[zeta_q]` -- polynomials in one root of unity of degree below `phi(q)`, integer
+    coefficients, reduced modulo the cyclotomic polynomial -- and conjugation is a permutation of
+    monomials. So `tau * conjugate(tau) == q` is an integer identity, and it is *proved* here for four
+    characters: mod 3, 4, 5 and 8, with `tau(chi_4) = 2i` coming out as `(0, 2)` in the basis.
+
+    The reflex "irrational, therefore numeric" is the same one that turns `pi` into a decimal. The
+    right question is not whether the object is a real number but whether the *identity* is arithmetic,
+    and a cyclotomic integer ring is where this one lives.
+

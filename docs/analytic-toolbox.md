@@ -61,7 +61,7 @@ though the function is not.
 
 | # | tool | status |
 |---|---|---|
-| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **started**: [`quadratic`](../crates/proofcarry/src/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule. Gauss sums still missing, and the family stops at period eight |
+| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **mostly there**: [`quadratic`](../crates/proofcarry/src/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule; and [`gauss`](../crates/proofcarry/src/gauss.rs) proves `|tau|^2 = q` and `tau^2 = chi(-1) q` exactly for all four, in the cyclotomic integers. Still missing: the twisted sum, multiplicativity across coprime moduli, vanishing for imprimitive characters, and any period above eight |
 | 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | **facts present, function absent** -- the four citations above say what is true of it; nothing holds the function |
 | 13 | **uniformity in the conductor** | **missing** -- the word appears nowhere in the crate |
 | 14 | **Landau's dichotomy** | **missing** |
@@ -115,7 +115,7 @@ though the function is not.
 |---|---|---|
 | series | 1 / 4 | 3 |
 | complex | 3 / 6 | 3 |
-| characters and `L` | 2.5 / 4 | 1.5 |
+| characters and `L` | 3 / 4 | 1 |
 | counting | 2 / 3 | 1 |
 | automorphic | 1 / 4 | 3 |
-| **total** | **10.5 / 21** | **10.5** |
+| **total** | **11 / 21** | **10** |

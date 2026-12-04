@@ -53,6 +53,7 @@ pub mod error;
 pub mod family;
 pub mod foundation;
 pub mod fourier;
+pub mod gauss;
 pub mod gon;
 pub mod gradient;
 pub mod gram;
