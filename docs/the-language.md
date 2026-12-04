@@ -29,7 +29,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "chi of 3 is the point i squared" | `ChiFourAt<3, 2>` — you state the point, it checks | the compiler, by residue |
 | "a root and a sign are the same number" | `SameValue<0>`, `SameValue<2>` | the compiler, by reflection |
 | "angles add where the values multiply" | `MultiplicativeOnCircle<a, b>` | the compiler, modulo a turn |
-| "zero is not a point on the circle" | `turn(2) == (0, 0)` — no angle, not the point 1 | the compiler |
+| "zero is not a point on the circle" | `turn(2) == None` — no angle, not the point 1 | the compiler |
 | "p^-s is one over p^s" | `signed::reciprocal` — direction kept | the compiler, by `gcd` |
 | "exp of K/N turns is the K-th N-th root" | `Exponential::at_turn`, `ExpTurn<N, K>` | the compiler, by `power` |
 | "a point on the circle has size one" | `UnitModulus<N, K>` — checked closure, cited modulus | the compiler, plus Euler's rule |

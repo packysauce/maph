@@ -181,35 +181,42 @@ fn the_character_is_a_point_on_the_circle_and_a_signed_number() {
 
 #[test]
 fn the_angles_add_where_the_values_multiply() {
-    // the two languages must agree on every pair in a small window
+    // The two languages must agree on every pair in a small window.
     for a in 0..24usize {
         for b in 0..24usize {
-            let _ = MultiplicativeOnCircle::<{ 1 }, { 1 }>::witness();
-            // values multiply
             let values = proofcarry::signed::multiply(ModFour::new().value(a), ModFour::new().value(b));
-            // angles add, modulo a whole turn
-            let (an, ad) = turn(a);
-            let (bn, bd) = turn(b);
-            let num = an * bd + bn * ad;
-            let den = ad * bd;
-            let (pn, pd) = turn(a * b);
-            if ad == 0 || bd == 0 {
-                // zero has no angle, and the product must be zero too
-                assert_eq!(pd, 0, "product should be off the circle at {a}, {b}");
-                assert_eq!(values, (false, 0, 1), "value should be zero at {a}, {b}");
-                continue;
+
+            match (turn(a), turn(b), turn(a * b)) {
+                // zero is not a point, so there is no angle to agree about — and the
+                // product must be off the circle as well
+                (Some(_), Some(_), Some((pn, pd))) => {
+                    let (an, ad) = turn(a).unwrap_or((0, 1));
+                    let (bn, bd) = turn(b).unwrap_or((0, 1));
+                    let num = an * bd + bn * ad;
+                    let den = ad * bd;
+                    let scaled = den * pd;
+                    assert_eq!(
+                        (num * pd) % scaled,
+                        (pn * den) % scaled,
+                        "angles disagreed at {a}, {b}"
+                    );
+                    // a nonzero angle is a half turn exactly when the value is -1
+                    let half_turn = num * 2 == den;
+                    assert_eq!(half_turn, values.0, "sign mismatch at {a}, {b}");
+                    assert_ne!(values.1, 0, "a point should not have value zero at {a}, {b}");
+                }
+                (_, _, None) => {
+                    assert_eq!(values, (false, 0, 1), "value should be zero at {a}, {b}");
+                }
+                _ => panic!("two points multiplied onto no point at {a}, {b}"),
             }
-            let scaled = den * pd;
-            assert_eq!(
-                (num * pd) % scaled,
-                (pn * den) % scaled,
-                "angles disagreed at {a}, {b}"
-            );
-            // a nonzero angle is a half turn exactly when the value is -1
-            let half_turn = num * 2 == den;
-            assert_eq!(half_turn, values.0, "sign mismatch at {a}, {b}");
         }
     }
+
+    // and the gate itself, stated with the values a person would write down
+    let _ = MultiplicativeOnCircle::<3, 3>::witness(); // (-1)(-1) = 1
+    let _ = MultiplicativeOnCircle::<3, 5>::witness(); // (-1)(1) = -1
+    let _ = MultiplicativeOnCircle::<2, 7>::witness(); // 0 * (-1) = 0
 }
 
 #[test]

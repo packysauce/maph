@@ -23,7 +23,9 @@ where
     let d = count::<D>();
     let q = count::<<N as DivMod<D>>::Quotient>();
     let r = count::<<N as DivMod<D>>::Remainder>();
-    let (want_q, want_r) = divide(n, d);
+    let Some((want_q, want_r)) = divide(n, d) else {
+        panic!("swept a zero divisor");
+    };
     assert!(q == want_q, "wrong quotient");
     assert!(r == want_r, "wrong remainder");
     assert!(r < d, "remainder not below the divisor");

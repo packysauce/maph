@@ -399,36 +399,36 @@ pub const fn period_sum(chi: ModFour) -> (bool, usize, usize) {
     total
 }
 
-/// The character mod four as a fraction of a turn, or no angle at all.
+/// The character mod four as a fraction of a turn — or `None`, meaning no angle.
 ///
 /// `chi(a)` is `i^(a-1)` for odd `a`, so its angle is `(a-1)/4` turns.
 ///
-/// An even `a` gives `0` — and **zero has no angle**. That is not a technicality:
-/// it is why a character is a map to the circle only on the coprimes, and why the
-/// Euler product runs over primes dividing `q` as a special case. Writing `0` as
-/// `1` would be the quiet lie that makes the two languages disagree at `a = 2`.
+/// An even `a` gives `0`, and **zero has no angle**. That is not a technicality: it
+/// is why a character is a map to the circle only on the coprimes, and why the Euler
+/// product treats primes dividing `q` separately.
 ///
-/// So the second number is the denominator, and `0` there means "no point".
+/// `Option` is the whole fix. A sentinel tuple like `(0, 0)` is a *value*, so it can
+/// be added to another angle and quietly produce arithmetic that means nothing. The
+/// one rule that keeps this honest: **`-1` is always a value, and "off the circle" is
+/// always `None`** — never the same spelling for both.
 ///
 /// ```
 /// use proofcarry::character::turn;
 ///
-/// assert_eq!(turn(1), (0, 1));   // +1, no turn at all
-/// assert_eq!(turn(3), (1, 2));   // -1, a half turn
-/// assert_eq!(turn(2), (0, 0));   //  0, off the circle
+/// assert_eq!(turn(1), Some((0, 1)));   // +1, no turn at all
+/// assert_eq!(turn(3), Some((1, 2)));   // -1, a half turn
+/// assert_eq!(turn(2), None);           //  0, off the circle
 /// ```
-pub const fn turn(a: usize) -> (usize, usize) {
+pub const fn turn(a: usize) -> Option<(usize, usize)> {
     if a % 2 == 0 {
-        // No angle. The denominator is the flag, so it cannot be mistaken for
-        // the point 1, which is (0, 1).
-        (0, 0)
+        None
     } else {
         let numerator = (a - 1) % 4;
         let divisor = crate::ratio::gcd(numerator, 4);
         if divisor == 0 {
-            (0, 1)
+            Some((0, 1))
         } else {
-            (numerator / divisor, 4 / divisor)
+            Some((numerator / divisor, 4 / divisor))
         }
     }
 }
@@ -457,23 +457,30 @@ pub struct MultiplicativeOnCircle<const A: usize, const B: usize>;
 impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
     /// Hand over the pair, or refuse.
     pub const fn witness() -> Self {
-        let product = turn(A * B);
-        let left = turn(A);
-        let right = turn(B);
+        let (left, right, product) = (turn(A), turn(B), turn(A * B));
 
         // Off the circle on either side means off the circle on both: zero times
-        // anything is zero. There is no angle to add, so there is nothing else to
-        // check — and pretending otherwise is what a `(0, 1)` for zero would do.
-        if left.1 == 0 || right.1 == 0 {
-            assert!(
-                product.1 == 0,
-                "one value is zero, so the product cannot be a point"
-            );
-            return Self;
+        // anything is zero. `None` cannot be added to an angle, so this branch is not
+        // a special case in the arithmetic — it is the only branch that can exist.
+        match (left, right) {
+            (Some(_), Some(_)) => {}
+            _ => {
+                assert!(
+                    product.is_none(),
+                    "one value is zero, so the product cannot be a point"
+                );
+                return Self;
+            }
         }
+        let (Some((left_num, left_den)), Some((right_num, right_den))) = (left, right) else {
+            unreachable!()
+        };
+        let Some((product_num, product_den)) = product else {
+            panic!("a product of two points cannot be off the circle")
+        };
 
-        let numerator = left.0 * right.1 + right.0 * left.1;
-        let denominator = left.1 * right.1;
+        let numerator = left_num * right_den + right_num * left_den;
+        let denominator = left_den * right_den;
         let divisor = crate::ratio::gcd(numerator, denominator);
         let (sum_num, sum_den) = if divisor == 0 {
             (0, 1)
@@ -481,9 +488,9 @@ impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
             (numerator / divisor, denominator / divisor)
         };
         // Compare as angles: opposite corners of a turn are the same point.
-        let scaled = sum_den * product.1;
+        let scaled = sum_den * product_den;
         assert!(
-            (sum_num * product.1) % scaled == (product.0 * sum_den) % scaled,
+            (sum_num * product_den) % scaled == (product_num * sum_den) % scaled,
             "the angles disagree, so the character is not multiplicative here"
         );
         Self

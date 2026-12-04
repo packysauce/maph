@@ -553,13 +553,16 @@ where
 /// where "what division means" is written down, and the sweep that compares the
 /// type level to it is the same function a runtime mirror calls.
 ///
-/// A zero divisor is not a claim anyone makes here, so it answers `(0, 0)`
-/// rather than refusing: totality is kinder than a panic in a `const fn`.
-pub const fn divide(n: usize, d: usize) -> (usize, usize) {
+/// A zero divisor is not a claim anyone makes here, so it answers `None` rather than
+/// refusing: totality is kinder than a panic in a `const fn`. The `None` matters —
+/// a sentinel pair like `(0, 0)` is a *value*, and `(0, 0)` says `0 = 0 * d + 0`,
+/// which is true for every `d` and means nothing. "No quotient" has to be a
+/// different shape from "the quotient is zero".
+pub const fn divide(n: usize, d: usize) -> Option<(usize, usize)> {
     if d == 0 {
-        return (0, 0);
+        return None;
     }
-    (n / d, n % d)
+    Some((n / d, n % d))
 }
 
 /// A property a *shape* can satisfy, named so that a claim can be gated on it.

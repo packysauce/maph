@@ -272,3 +272,7 @@ them added a feature.
 9. Ask for the mechanism behind a colour before accepting the colour.
 10. Put the mathematics into the art direction, not the caption.
 11. When a type merges two questions, un-merge them — the nesting is the design.
+12. **A sentinel is not a value.** `-1` is always the number minus one; "off the
+    circle" is always `None`. The moment they share a spelling — `(0, 0)` for "no
+    quotient", `(0, 1)` for "zero, sort of" — two languages disagree and the
+    disagreement is silent. `Option` costs one word and removes the whole class.

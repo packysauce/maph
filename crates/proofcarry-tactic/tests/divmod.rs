@@ -19,8 +19,10 @@ claim! {
             true
         } else {
             // The same kernel the compile-time sweep checks the tower against.
-            let (q, r) = divide(n, d);
-            q * d + r == n && r < d
+            match divide(n, d) {
+                Some((q, r)) => q * d + r == n && r < d,
+                None => false,
+            }
         }
     }
 
