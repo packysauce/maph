@@ -283,3 +283,69 @@ them added a feature.
     the ambient **ring** but not in the **group** you are multiplying in — `C = {0} ∪
     C*`. That third one is a sum type, not an `Option`: `Option` throws away the fact
     that zero is a specific number, and a sum over a full period needs to add it in.
+
+14. **"For all" means three different things, and a project should say which.**
+
+    | the quantification | what it buys | what it costs |
+    |---|---|---|
+    | `∀ n : usize` — total over machine integers | totality, checked by the compiler | 2⁶⁴ values, not ℕ |
+    | `∀ N, ∃ p > N` — a bound in, a witness out | constructive, runnable | the witness must be built |
+    | `¬∃ largest` — no maximum | classical, smallest to state | produces nothing to run |
+
+    A runnable proof uses the second row — a function from bound to witness, which is what
+    `Progresses` and `change` are. The first row is what Rust can *check*, and it is finite.
+    The third row is what a person says out loud when they mean "infinite", and it hands a
+    checker nothing. So two sides of a cross-kernel check can agree on the English sentence
+    and disagree on the mathematics underneath it, which is exactly the gap that
+    `statement::InfinitelyMany::is_proved` returns `false` to mark.
+
+15. **You do not prove that a set is infinite. You prove that nothing finite is big
+    enough.** Every obligation in such a proof is finite: a list, a bound, a sum of
+    finitely many terms. The shape is `∀ N, ∃ p > N` — for whatever bound you are handed,
+    a witness above it — and the witness is *constructed*, not found by searching. The
+    infinite never appears on the left of anything; it is the conclusion that every
+    candidate falls short. `¬∃ largest` says the same thing in classical logic and is worth
+    nothing to a checker, because a contradiction produces no witness and there is nothing
+    to run.
+
+16. **Totality is not infinity, and the difference is the domain's type.**
+    `fn change(n: usize) -> Option<(usize, usize)>` that never returns `None` is a proof of
+    `∀ n` — over `usize`, which is 2⁶⁴ values. That is a very long finite list. Lean's
+    `∀ n : Nat` is the real one, because `Nat` is an **inductive type**: the smallest thing
+    containing `0` and closed under `+ 1`. Nothing enumerates ℕ; it is generated, and
+    `induction` is that generator's elimination rule — one proof, every element. So the
+    same English sentence can cover 2⁶⁴ inputs on one side and ℕ on the other, and the gap
+    between them is not a detail. It is the reason `statement::InfinitelyMany::is_proved`
+    says `false`.
+
+17. **Tail call elimination is the wrong analogy, and being wrong sharpens it.** TCO works
+    because the recursive call returns the **same type** — that is what lets the frame be
+    reused. A recursion whose type grows has no frame to reuse and no signature to satisfy,
+    so the type checker stops it before any question about the stack arises:
+
+    ```text
+    Twice<T> for a generic T            ✓ the tower grows a level at a time
+    Twice<{ 2 * N::COUNT + 1 }>         ✗ E0747, the type cannot even be written
+    fn f<T>(t: T) -> impl Sized          ✗ E0720, cannot resolve opaque type
+        { f(Twice(t)) }
+    ```
+
+    **Types cannot loop. Values can.** Every unbounded thing in this crate therefore lives
+    in a `const fn` body as a `usize`, never as a growing type — which is the beano stated
+    as a rule rather than a habit.
+
+18. **The valve is one-way, and it is narrower than "type ↔ value".** Applying a *type
+    parameter* is free: `Twice<T>` for generic `T` is a legal type, so the tower grows by
+    writing wrappers, one at a time, finitely. What is closed is putting a **computed
+    const** into a type position. So a computation can run *down* the tower to a value and
+    never climb back up. That is why every gate here that needs a computed shape — 
+    `ChiFourAt<3, 2>`, `ZeroFree<1, 200, 1_000_000>` — states the shape and checks the
+    numbers instead: the caller names the destination, a `const fn` verifies the
+    arithmetic agrees. "State it, it checks" is not a stylistic preference; it is the only
+    direction the valve opens.
+
+19. **This tower appends low bits, so a zero base grows nothing.** `Zero::COUNT` is `0`,
+    `Twice<N>` is `2 * N::COUNT`, so `Twice<Zero>`, `Twice<Twice<Zero>>` and every deeper
+    wrapping are all still zero. Only a `TwicePlusOne` starts a number growing. A demo of
+    "the tower grows" that starts from `Zero` demonstrates nothing, and it compiles — the
+    failure mode is a test that passes for the wrong reason.
