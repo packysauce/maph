@@ -77,6 +77,41 @@ pub fn claims() -> Vec<Claim> {
             proof: Proof::Hole,
             assumptions: Vec::new(),
         },
+        // Step 5 of the Dirichlet argument, as far as the written form reaches: the primes
+        // the tower finds really do sit where the class says. 13 = 12 + 1 is a prime one
+        // above a multiple of four; 7 = 4 + 3 is one three above.
+        arithmetic(
+            "one_mod_four_prime",
+            "13 = 12 + 1",
+            lit(13),
+            plus(lit(12), lit(1)),
+        ),
+        arithmetic(
+            "three_mod_four_prime",
+            "7 = 4 + 3",
+            lit(7),
+            plus(lit(4), lit(3)),
+        ),
+        arithmetic(
+            "next_one_mod_four",
+            "17 = 16 + 1",
+            lit(17),
+            plus(lit(16), lit(1)),
+        ),
+        arithmetic(
+            "next_three_mod_four",
+            "19 = 16 + 3",
+            lit(19),
+            plus(lit(16), lit(3)),
+        ),
+        // Step 8, as far as arithmetic reaches: ten primes each at most a half sum to at
+        // most five, so ten is five and five.
+        arithmetic(
+            "finite_class_bound",
+            "10 = 5 + 5",
+            lit(10),
+            plus(lit(5), lit(5)),
+        ),
         // A universal claim, which one receipt cannot hold: the bounded route checks it
         // below a limit rather than in general.
         Claim {

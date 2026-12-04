@@ -41,6 +41,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "finite_class_bound"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
 name = "generalized_riemann_hypothesis"
 version = "0.1.0"
 dependencies = [
@@ -60,6 +67,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "next_one_mod_four"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
+name = "next_three_mod_four"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
 name = "number_patterns"
 version = "0.1.0"
 dependencies = [
@@ -68,6 +89,13 @@ dependencies = [
 
 [[package]]
 name = "odd_square_mod_eight"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
+]
+
+[[package]]
+name = "one_mod_four_prime"
 version = "0.1.0"
 dependencies = [
  "proofcarry",
@@ -192,6 +220,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "three_mod_four_prime"
+version = "0.1.0"
+dependencies = [
+ "proofcarry",
 ]
 
 [[package]]
