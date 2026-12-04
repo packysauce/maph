@@ -170,6 +170,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the product over primes collects each number once" | `euler::TheProductCollectsEachNumberOnce` | the compiler, 256 numbers, two coefficients |
 | "the local factor telescopes without a limit" | `euler::TheLocalFactorTelescopes` | the compiler, `(1-Ax)·partial(k) = 1-A^k x^k` |
 | "the congestion moved to the L-function" | `toolbox::TheCongestionMovedToTheL` | the compiler, the flow recomputed |
+| "with no goal the graph says nothing" | `toolbox::TheGraphHasNoGoalOfItsOwn` | the compiler, every tube dead |
+| "the answer depends on which goal was chosen" | `toolbox::TheAnswerDependsOnTheGoal` | the compiler, two goals two bottlenecks |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

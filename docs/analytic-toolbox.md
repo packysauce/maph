@@ -135,6 +135,22 @@ the tool the argument needs most.
 | 9 | Littlewood | 1 | 6, 7, 8 |
 | 8 | argument principle | 1 | 7 |
 
+### 🎯 the goal is an argument, not a constant
+
+`carry toolbox` takes the goal as a number because the graph has none of its own: ask for nothing and the
+demand is zero, nothing is heaviest, and every unbuilt tube is dead. With no argument it prints a menu of
+what each goal would recommend, which makes the one input the crate cannot supply explicit:
+
+```text
+  14  landau                  12 L(s, chi)   finish a half-built one
+  20  theta lifts             18 poisson     build a root
+  15  N(T)                     6 re log      finish a half-built one
+```
+
+Same graph, same edges, three different next moves. **Which goal matters is a judgement about what the
+work is for**, and it is not checkable here -- `toolbox::TheAnswerDependsOnTheGoal` and
+`toolbox::TheGraphHasNoGoalOfItsOwn` are that limit written as claims rather than as a disclaimer.
+
 ### 🧭 so which edge
 
 **Poisson summation**, now: three, and it is the root of the whole automorphic chain. `Re log` brings the

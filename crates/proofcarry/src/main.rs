@@ -38,7 +38,7 @@ fn main() {
         "verify" => verify(),
         #[cfg(feature = "registry")]
         "nodes" => nodes(),
-        "toolbox" => toolbox_graph(),
+        "toolbox" => toolbox_graph(args.get(1).map(String::as_str)),
         "all" => write()
             .and_then(|()| check())
             .and_then(|()| style())
@@ -859,7 +859,7 @@ fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
 }
 
 /// The analytic toolbox as a graph: what is built, what is one edge away, and what an edge would unlock.
-fn toolbox_graph() -> Result<(), String> {
+fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
     use proofcarry::toolbox::{
         Have, TOOLS, frontier_size, is_blocked, is_built, is_partial, is_startable,
         on_the_frontier, reachable_after,
@@ -944,9 +944,61 @@ fn toolbox_graph() -> Result<(), String> {
         println!("  {number:>2} {name:<24} {brings}");
     }
 
-    // the slime mold: push one unit of demand at Landau and see which tubes carry it
+    // the slime mold: push one unit of demand at a goal and see which tubes carry it. The goal is an
+    // argument and not a constant, because the graph has no goal of its own -- see
+    // toolbox::TheGraphHasNoGoalOfItsOwn.
     use proofcarry::toolbox::{DEMAND, dead_tubes, heaviest_startable, load_for};
-    let goal = 14;
+    // With no goal there is no answer, and the honest default is to say so and show the menu: the graph
+    // has no goal of its own, so choosing one is the reader's first job, not ours.
+    let goal = match goal {
+        None => {
+            use proofcarry::toolbox::load_of;
+            println!("no goal given, so no flow: the graph has no goal of its own.\n");
+            println!(
+                "{:<3} {:<24} {:<22} {}",
+                "#", "if the goal is", "busiest buildable", "so the next move is"
+            );
+            let mut menu: Vec<(u64, usize, &str)> = TOOLS
+                .iter()
+                .filter(|tool| !is_built(tool))
+                .map(|tool| {
+                    let heaviest = heaviest_startable(tool.number);
+                    let number = match heaviest {
+                        Some(number) => number,
+                        None => 0,
+                    };
+                    (load_of(tool.number, number), tool.number, tool.name)
+                })
+                .collect();
+            menu.sort_by(|left, right| right.cmp(left));
+            for (dropped, number, name) in &menu {
+                let (heaviest, heaviest_name, advice) = match heaviest_startable(*number) {
+                    Some(found) => {
+                        let tool = &TOOLS[found - 1];
+                        let advice = if is_partial(tool) {
+                            "finish a half-built one"
+                        } else if tool.needs.is_empty() {
+                            "build a root"
+                        } else {
+                            "one edge below the goal"
+                        };
+                        (found, tool.name, advice)
+                    }
+                    None => (0, "nothing", "no path from what is buildable"),
+                };
+                let _ = dropped;
+                println!("{number:<3} {name:<24} {heaviest:>2} {heaviest_name:<19} {advice}");
+            }
+            println!("\npass a number to see that goal's flow: carry toolbox 14");
+            return Ok(());
+        }
+        Some(text) => text
+            .parse::<usize>()
+            .map_err(|_| format!("`{text}` is not a tool number"))?,
+    };
+    if goal < 1 || goal > TOOLS.len() {
+        return Err(format!("tool {goal} is not on the table"));
+    }
     let load = load_for(goal);
     let mut carrying: Vec<(u64, usize, &str)> = TOOLS
         .iter()
@@ -956,7 +1008,10 @@ fn toolbox_graph() -> Result<(), String> {
         .collect();
     carrying.sort_by(|left, right| right.cmp(left));
     println!();
-    println!("the flow toward landau (14), in thousandths of the ask:");
+    println!(
+        "the flow toward {} ({goal}), in thousandths of the ask:",
+        TOOLS[goal - 1].name
+    );
     for (dropped, number, name) in &carrying {
         let thousandths = dropped * 1000 / DEMAND;
         let state = if is_built(&TOOLS[number - 1]) {

@@ -1133,3 +1133,101 @@ impl Clone for TheFlowIsConserved {
 }
 impl crate::claims::sealed::Sealed for TheFlowIsConserved {}
 impl crate::claims::Claim for TheFlowIsConserved {}
+
+// --- what the graph cannot do for us --------------------------------------------------------------
+
+/// With no goal, the graph says nothing at all.
+///
+/// This is the honest limit and it is worth a claim. Every number `carry toolbox` prints -- the frontier,
+/// the flow, the bottleneck -- is computed *from a goal chosen by the caller* or *from an edge list written
+/// by hand*. Ask for no goal and the demand is zero everywhere: every tube is dead, nothing is heaviest,
+/// and the graph has no opinion. The question is ours.
+///
+/// ```
+/// use proofcarry::toolbox::{TheGraphHasNoGoalOfItsOwn, dead_tubes, heaviest_startable, load_of};
+///
+/// let _ = TheGraphHasNoGoalOfItsOwn::witness();
+/// // zero is not a tool, so nothing carries anything
+/// assert_eq!(load_of(0, 12), 0);
+/// ```
+pub struct TheGraphHasNoGoalOfItsOwn;
+
+impl TheGraphHasNoGoalOfItsOwn {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // no goal, no demand: not one tool carries a unit, built or not
+        let mut index = 0usize;
+        while index < TOOLS.len() {
+            assert!(
+                load_of(0, TOOLS[index].number) == 0,
+                "the graph carried demand for a goal nobody asked about"
+            );
+            index += 1;
+        }
+        // so nothing is heaviest, and the mold would prune everything unbuilt
+        match heaviest_startable(0) {
+            Some(_) => panic!("the graph named a bottleneck with no goal"),
+            None => {}
+        }
+        assert!(dead_tubes(0) > 0, "a goal-less graph pruned nothing");
+        Self
+    }
+}
+
+/// The answer is a function of **which** goal was asked for, and of nothing else.
+///
+/// Landau and the theta lifts are both on the table. Toward Landau the busiest buildable tube is the
+/// `L`-function; toward the lifts it is Poisson summation. Same graph, same edges, two different answers,
+/// and **neither can be checked against anything** -- which goal matters is a judgement about what the work
+/// is for, and it is the one input the crate cannot supply.
+///
+/// ```
+/// use proofcarry::toolbox::TheAnswerDependsOnTheGoal;
+///
+/// let _ = TheAnswerDependsOnTheGoal::witness();
+/// ```
+pub struct TheAnswerDependsOnTheGoal;
+
+impl TheAnswerDependsOnTheGoal {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // landau: the congestion is the L-function
+        match heaviest_startable(14) {
+            Some(12) => {}
+            _ => panic!("landau's bottleneck stopped being the L-function"),
+        }
+        // theta lifts: the same question about a different goal is a different answer
+        match heaviest_startable(20) {
+            Some(18) => {}
+            _ => panic!("the theta lifts' bottleneck stopped being poisson summation"),
+        }
+        // and the two loads are on different tubes, so this is not one answer twice
+        assert!(
+            load_of(14, 12) > 0 && load_of(20, 12) == 0,
+            "the two goals put their demand on the same tube"
+        );
+        assert!(
+            load_of(20, 18) > 0 && load_of(14, 18) == 0,
+            "the two goals are not actually different"
+        );
+        Self
+    }
+}
+
+impl Copy for TheGraphHasNoGoalOfItsOwn {}
+impl Clone for TheGraphHasNoGoalOfItsOwn {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheGraphHasNoGoalOfItsOwn {}
+impl crate::claims::Claim for TheGraphHasNoGoalOfItsOwn {}
+
+impl Copy for TheAnswerDependsOnTheGoal {}
+impl Clone for TheAnswerDependsOnTheGoal {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheAnswerDependsOnTheGoal {}
+impl crate::claims::Claim for TheAnswerDependsOnTheGoal {}

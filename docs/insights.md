@@ -1292,3 +1292,24 @@ them added a feature.
     without a line of prose being edited. The claim that used to say "the Euler product carries the
     congestion" is now `TheCongestionMovedToTheL`, because a computed graph makes a *movement* the thing
     worth asserting.
+
+91. **The graph tells us what it wants only about structure we asserted, and the compiler only ever says no.**
+    packy asked whether, between the graph and the compiler, the machinery now tells us what to do. It does
+    not, and the boundary is worth writing down because it is three different kinds of knowledge wearing
+    one word.
+
+    **The graph** answers questions about an edge set **we wrote**: the frontier is topology, the flow is a
+    conserved quantity, the leverage is a closure. All of it is exact given `needs` and `have`, and none of
+    it can discover that `L(s, chi)` needs the Euler product -- somebody asserts that. **The compiler** only
+    refuses: it will not tell you what to prove, it tells you the thing you wrote is not it. Together they
+    are a consistency checker and a refuter, not an oracle.
+
+    Two things made that concrete enough to be a claim. **With no goal the graph is silent**: `load_for(0)`
+    is zero everywhere, nothing is heaviest, and every unbuilt tube is dead -- so `carry toolbox` now takes
+    the goal as an argument and prints a menu when it is not given, because choosing the goal is the
+    reader's first job and not one the tool can do. And **the answer is a function of the goal**: toward
+    Landau the busiest buildable tube is `L(s, chi)`; toward the theta lifts it is Poisson at a whole unit.
+    Same graph, two answers, and nothing in the crate can say which goal matters.
+
+    Which leaves the standing loop: **we guess the node and the edge, the graph ranks the guess, the
+    compiler vetoes it.** The one input the crate cannot supply is what the work is for.
