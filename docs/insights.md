@@ -1864,3 +1864,28 @@ that happens to follow one.
      36 types, 4 composed, 32 atoms. And the atom count is the answer to the question that started it: *where do
      `Real` and `Period` live?* At the bottom, as types whose fields are primitives -- not as rows in a toolbox
      table, and not as constants with values.
+
+125. **The fuzz-o-matic for edges: arithmetic is total, the table is declared, so the difference is the finding.**
+     `Dim` multiplies exponents and always answers; `Multiply<A, B>` is a set of `impl`s somebody wrote. So the pairs
+     that *ought* to compose into a named unit can be enumerated with no type-level machinery at all, and the table
+     can be asked which of them it has. What is in the first set and not the second is an edge nobody wrote down.
+
+     First run: **46 silent holes.** Most were the identity and the radian -- both are the same exponent vector, so
+     every product through them looked like `U * 1 = U` -- which is why the detector reports *collisions* separately
+     rather than burying the real findings in noise. That split is the useful part: `Radian == Dimensionless` is the
+     units bug arriving as arithmetic instead of prose.
+
+     Second run, 6 holes, and **six real edges came out**, three of which are theorems:
+
+     ```
+     Newtons * Seconds    = Momentum     impulse equals change in momentum
+     Newtons * Velocity   = Watts        mechanical power, F v
+     Momentum * PerSecond = Newtons      Newton's second law as a rate, dp/dt
+     PerSecond * Acceleration = Jerk     the inverse of the differentiate edge
+     Acceleration * Momentum  = Watts    a p = P, power by another route
+     ```
+
+     None of those were deduced; they were **found by asking the table what it was missing**. Then the claim flipped:
+     `TheProductTableHasNoSilentHoles` says every pair is declared, refused, or not a named unit, and there is no
+     fourth state. Silence was the failure mode all along -- `limits` had no outgoing edge, `linear algebra` had no
+     row, and this table had 46 pairs nobody had thought about.

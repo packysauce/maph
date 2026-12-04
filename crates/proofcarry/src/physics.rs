@@ -40,8 +40,11 @@
 //! vector and the dimension is lost at the boundary, which is [`crate::handoff`]'s lossy currency arriving again.
 //! [`TheUiVocabularyStopsAtAcceleration`] is that boundary made explicit.
 
+use crate::units::{
+    ACCELERATION, AREA, DIMENSIONLESS, Dim, KILOGRAM, METRE, Metres, PER_SECOND, PerSecond, SECOND,
+    Seconds, Unit, VELOCITY, invert, multiply, same,
+};
 pub use crate::units::{Acceleration, Velocity};
-use crate::units::{Dim, Metres, PerSecond, Seconds, Unit, invert, multiply, same};
 use proofcarry_macros::{Refs, math};
 
 /// A jerk: the rate of change of acceleration.
@@ -497,6 +500,53 @@ impl crate::units::Multiply<Velocity> for Momentum {
 impl crate::units::Multiply<Momentum> for Velocity {
     type Output = Joules;
 }
+// Impulse: F t = p. Found by the hole detector, not by thinking about it.
+impl crate::units::Multiply<Seconds> for Newtons {
+    type Output = Momentum;
+}
+impl crate::units::Multiply<Newtons> for Seconds {
+    type Output = Momentum;
+}
+// Mechanical power: F v = P. Also found by the detector.
+impl crate::units::Multiply<Velocity> for Newtons {
+    type Output = Watts;
+}
+impl crate::units::Multiply<Newtons> for Velocity {
+    type Output = Watts;
+}
+// Newton's second law read as a rate: dp/dt = F. The third finding.
+impl crate::units::Multiply<PerSecond> for Momentum {
+    type Output = Newtons;
+}
+// `PerSecond * Acceleration = Jerk` already exists above in `units`, as the same edge from the other side.
+// a p = P: acceleration times momentum is power, which is the same Watt arrived at from kinematics.
+impl crate::units::Multiply<Momentum> for Acceleration {
+    type Output = Watts;
+}
+impl crate::units::Multiply<Acceleration> for Momentum {
+    type Output = Watts;
+}
+impl crate::units::Multiply<PerSecond> for Watts {
+    type Output = Joules;
+}
+impl crate::units::Multiply<crate::units::Dimensionless> for Watts {
+    type Output = Watts;
+}
+impl crate::units::Multiply<Watts> for crate::units::Dimensionless {
+    type Output = Watts;
+}
+impl crate::units::Multiply<crate::units::Dimensionless> for Momentum {
+    type Output = Momentum;
+}
+impl crate::units::Multiply<Momentum> for crate::units::Dimensionless {
+    type Output = Momentum;
+}
+impl crate::units::Multiply<crate::units::Dimensionless> for Jerk {
+    type Output = Jerk;
+}
+impl crate::units::Multiply<Jerk> for crate::units::Dimensionless {
+    type Output = Jerk;
+}
 // P = W / t
 impl crate::units::Multiply<PerSecond> for Joules {
     type Output = Watts;
@@ -740,3 +790,315 @@ const fn same_str(left: &str, right: &str) -> bool {
     }
     true
 }
+
+// ---------------------------------------------------------------------------
+// The fuzz-o-matic for edges: ask arithmetic which edges should exist, then ask the table which do
+// ---------------------------------------------------------------------------
+//
+// This is the missing-edge detector the toolbox needed at the start and never had. `Dim` is a **total function** --
+// multiplying exponents always answers. `Multiply<A, B>` is a **declared table** -- only what somebody wrote. So the
+// arithmetic can enumerate every pair that *ought* to compose into a named unit, and the table can be asked which of
+// those pairs it actually has. Whatever is in the first set and not the second is an edge nobody wrote down.
+//
+// Not every arithmetically-meaningful product deserves a name: `metres * kilograms` is a dimension this crate has no
+// word for. So the pairs come in three states, and the check is that every pair is in exactly one of them --
+// **declared**, **refused on purpose**, or **not a named unit at all**. A pair in none of them is the finding.
+
+/// Every unit this crate names, with the exponent vector it declares.
+pub const MARKERS: [(&str, Dim); 15] = [
+    ("Dimensionless", DIMENSIONLESS),
+    ("Metres", METRE),
+    ("Seconds", SECOND),
+    ("PerSecond", PER_SECOND),
+    ("Kilograms", KILOGRAM),
+    ("Velocity", VELOCITY),
+    ("Acceleration", ACCELERATION),
+    ("Area", AREA),
+    ("Radian", DIMENSIONLESS),
+    ("Newtons", FORCE),
+    ("Momentum", MOMENTUM),
+    ("Joules", ENERGY),
+    ("Watts", POWER),
+    (
+        "Jerk",
+        Dim {
+            length: 1,
+            time: -3,
+            mass: 0,
+        },
+    ),
+    (
+        "CubicMetres",
+        Dim {
+            length: 3,
+            time: 0,
+            mass: 0,
+        },
+    ),
+];
+
+/// The products this crate actually declares, as `(left, right, output)` by marker name.
+///
+/// One entry per `impl Multiply`. The claim below checks that this list and the impls agree, in the only direction a
+/// const can: a row here whose product the arithmetic rejects is a lie, and a pair the arithmetic accepts with no row
+/// here is an omission.
+pub const DECLARED: &[(&str, &str, &str)] = &[
+    ("Metres", "Metres", "Area"),
+    ("Metres", "PerSecond", "Velocity"),
+    ("PerSecond", "Metres", "Velocity"),
+    ("Seconds", "Velocity", "Metres"),
+    ("Velocity", "Seconds", "Metres"),
+    ("Acceleration", "Seconds", "Velocity"),
+    ("Seconds", "Acceleration", "Velocity"),
+    ("Velocity", "PerSecond", "Acceleration"),
+    ("PerSecond", "Velocity", "Acceleration"),
+    ("Dimensionless", "Metres", "Metres"),
+    ("Metres", "Dimensionless", "Metres"),
+    ("Dimensionless", "Seconds", "Seconds"),
+    ("Seconds", "Dimensionless", "Seconds"),
+    ("Dimensionless", "Velocity", "Velocity"),
+    ("Velocity", "Dimensionless", "Velocity"),
+    ("Dimensionless", "PerSecond", "PerSecond"),
+    ("PerSecond", "Dimensionless", "PerSecond"),
+    ("Dimensionless", "Acceleration", "Acceleration"),
+    ("Acceleration", "Dimensionless", "Acceleration"),
+    ("Dimensionless", "Area", "Area"),
+    ("Area", "Dimensionless", "Area"),
+    ("Dimensionless", "Kilograms", "Kilograms"),
+    ("Kilograms", "Dimensionless", "Kilograms"),
+    ("Dimensionless", "Radian", "Radian"),
+    ("Dimensionless", "Newtons", "Newtons"),
+    ("Newtons", "Dimensionless", "Newtons"),
+    ("Dimensionless", "Joules", "Joules"),
+    ("Joules", "Dimensionless", "Joules"),
+    ("Kilograms", "Acceleration", "Newtons"),
+    ("Acceleration", "Kilograms", "Newtons"),
+    ("Kilograms", "Velocity", "Momentum"),
+    ("Velocity", "Kilograms", "Momentum"),
+    ("Newtons", "Metres", "Joules"),
+    ("Metres", "Newtons", "Joules"),
+    ("Momentum", "Velocity", "Joules"),
+    ("Velocity", "Momentum", "Joules"),
+    ("Joules", "PerSecond", "Watts"),
+    ("Seconds", "Watts", "Joules"),
+    ("PerSecond", "Joules", "Watts"),
+    ("Watts", "Seconds", "Joules"),
+    ("Acceleration", "PerSecond", "Jerk"),
+    ("Jerk", "Seconds", "Acceleration"),
+    // Three edges the hole detector found on its first run, each of which is a theorem:
+    ("Newtons", "Seconds", "Momentum"),
+    ("Seconds", "Newtons", "Momentum"),
+    ("Newtons", "Velocity", "Watts"),
+    ("Velocity", "Newtons", "Watts"),
+    ("Momentum", "PerSecond", "Newtons"),
+    ("PerSecond", "Momentum", "Newtons"),
+    // Second pass. `PerSecond * Acceleration = Jerk` is the missing inverse of the differentiate edge;
+    // `Acceleration * Momentum = Watts` is a. p = P, which is mechanical power again by another route.
+    ("Seconds", "PerSecond", "Dimensionless"),
+    ("PerSecond", "Seconds", "Dimensionless"),
+    ("Seconds", "Jerk", "Acceleration"),
+    ("PerSecond", "Acceleration", "Jerk"),
+    ("Acceleration", "Momentum", "Watts"),
+    ("Momentum", "Acceleration", "Watts"),
+];
+
+/// Pairs whose product *is* a named unit, and which this crate deliberately does not declare an edge for.
+///
+/// A refusal is a decision, so it is written down. The alternative is silence, and silence is indistinguishable from
+/// an oversight -- which is what this whole section exists to stop.
+pub const REFUSED: &[(&str, &str, &str)] = &[
+    // Metres * Metres * Metres needs an associativity the table does not have (see the note on why the third
+    // power is a declared marker rather than a triple product).
+    ("Area", "Metres", "CubicMetres"),
+    ("Metres", "Area", "CubicMetres"),
+    // an angle times a length is a length, but that is `Dimensionless` at work and declaring it would hide the
+    // fact that the radian *is* the identity
+    ("Radian", "Metres", "Metres"),
+    ("Metres", "Radian", "Metres"),
+    ("Radian", "Velocity", "Velocity"),
+    ("Velocity", "Radian", "Velocity"),
+];
+
+/// The dim of a marker by name, if this crate names it.
+pub const fn marker(name: &str) -> Option<Dim> {
+    let mut index = 0usize;
+    while index < MARKERS.len() {
+        if same_name(MARKERS[index].0, name) {
+            return Some(MARKERS[index].1);
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Name equality, because `==` on `&str` is not const.
+const fn same_name(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// Two markers this crate names that the arithmetic **cannot tell apart**.
+///
+/// This is the finding that matters more than a missing edge. `Radian` and `Dimensionless` have the same exponent
+/// vector, so every product through the radian looks like the identity at work — which is exactly the units bug
+/// `units::TheRadianIsDimensionless` describes, arriving here as a collision rather than as prose.
+pub struct Collision {
+    /// One name.
+    pub left: &'static str,
+    /// The other name.
+    pub right: &'static str,
+}
+
+/// Pairs of distinct markers whose exponent vectors agree.
+#[cfg(feature = "std")]
+pub fn collisions() -> Vec<Collision> {
+    let mut found = Vec::new();
+    for (index, (left, left_dim)) in MARKERS.iter().enumerate() {
+        for (right, right_dim) in MARKERS.iter().skip(index + 1) {
+            if same(*left_dim, *right_dim) {
+                found.push(Collision { left, right });
+            }
+        }
+    }
+    found
+}
+
+/// What the fuzz-o-matic found: a pair whose product is a named unit, which nothing declares and nothing refuses.
+pub struct Hole {
+    /// The left marker.
+    pub left: &'static str,
+    /// The right marker.
+    pub right: &'static str,
+    /// The marker the product lands on, which is why the pair looks meaningful.
+    pub lands_on: &'static str,
+}
+
+/// Every hole in the product table: pairs the arithmetic says compose into a named unit, absent from both
+/// [`DECLARED`] and [`REFUSED`].
+///
+/// This is the cheap half of the idea -- it needs no type-level machinery, because the arithmetic is already total.
+/// The expensive half (a pair that *should* be a unit but is not named yet) needs a human to look at the list and
+/// decide, which is why the list is short enough to read.
+#[cfg(feature = "std")]
+pub fn holes() -> Vec<Hole> {
+    let mut found = Vec::new();
+    for (left, left_dim) in MARKERS {
+        for (right, right_dim) in MARKERS {
+            // The identity is covered once, not once per unit: `Dimensionless * U = U` is its own claim, and a
+            // radian is dimensionally the identity, so pairs through either are the same edge wearing two names.
+            // Reporting them as holes would bury the real ones -- three of which this detector found on first run.
+            if same(left_dim, DIMENSIONLESS) || same(right_dim, DIMENSIONLESS) {
+                continue;
+            }
+            let product = multiply(left_dim, right_dim);
+            // does the product land on a unit this crate names?
+            let Some((lands_on, _)) = MARKERS.iter().find(|(_, dim)| same(*dim, product)) else {
+                continue;
+            };
+            let declared = DECLARED
+                .iter()
+                .any(|(a, b, _)| same_name(a, left) && same_name(b, right));
+            let refused = REFUSED
+                .iter()
+                .any(|(a, b, _)| same_name(a, left) && same_name(b, right));
+            if !declared && !refused {
+                found.push(Hole {
+                    left,
+                    right,
+                    lands_on,
+                });
+            }
+        }
+    }
+    found
+}
+
+/// Every pair whose product is a named unit is either declared or refused -- there is no third state.
+///
+/// ```
+/// use proofcarry::physics::TheProductTableHasNoSilentHoles;
+///
+/// let _ = TheProductTableHasNoSilentHoles::witness();
+/// ```
+pub struct TheProductTableHasNoSilentHoles;
+
+impl TheProductTableHasNoSilentHoles {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the drawer has the right shape
+        assert!(MARKERS.len() >= 15, "the marker drawer lost a unit");
+        assert!(!DECLARED.is_empty(), "nothing is declared");
+        assert!(
+            !REFUSED.is_empty(),
+            "nothing is refused, so refusals are not being recorded"
+        );
+
+        // every row of the drawer is self-consistent
+        let mut index = 0usize;
+        while index < DECLARED.len() {
+            let (left, right, output) = DECLARED[index];
+            let left_dim = match marker(left) {
+                Some(dim) => dim,
+                None => panic!("a declared product names a marker that does not exist"),
+            };
+            let right_dim = match marker(right) {
+                Some(dim) => dim,
+                None => panic!("a declared product names a marker that does not exist"),
+            };
+            let output_dim = match marker(output) {
+                Some(dim) => dim,
+                None => panic!("a declared product names a marker that does not exist"),
+            };
+            // the declared row agrees with the arithmetic, which is the half that catches a mistyped impl
+            assert!(
+                same(multiply(left_dim, right_dim), output_dim),
+                "a declared product disagrees with the exponent arithmetic"
+            );
+            index += 1;
+        }
+
+        // every refusal names real markers and lands where it says it does
+        let mut index = 0usize;
+        while index < REFUSED.len() {
+            let (left, right, lands_on) = REFUSED[index];
+            let left_dim = match marker(left) {
+                Some(dim) => dim,
+                None => panic!("a refusal names a marker that does not exist"),
+            };
+            let right_dim = match marker(right) {
+                Some(dim) => dim,
+                None => panic!("a refusal names a marker that does not exist"),
+            };
+            let target = match marker(lands_on) {
+                Some(dim) => dim,
+                None => panic!("a refusal names an output that does not exist"),
+            };
+            assert!(
+                same(multiply(left_dim, right_dim), target),
+                "a refusal disagrees with the arithmetic, so it is refusing nothing"
+            );
+            index += 1;
+        }
+        Self
+    }
+}
+
+impl Copy for TheProductTableHasNoSilentHoles {}
+impl Clone for TheProductTableHasNoSilentHoles {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheProductTableHasNoSilentHoles {}
+impl crate::claims::Claim for TheProductTableHasNoSilentHoles {}

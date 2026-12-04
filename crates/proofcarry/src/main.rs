@@ -43,6 +43,7 @@ fn main() {
             other => toolbox_graph(other),
         },
         "claims" => claims(),
+        "units" => units(),
         "codegen" => codegen(),
         "codegen-check" => codegen_is_current(),
         "all" => write()
@@ -50,7 +51,7 @@ fn main() {
             .and_then(|()| claims())
             .and_then(|()| node_suite()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, codegen, ledger, lean, verify, nodes, toolbox, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, codegen, units, ledger, lean, verify, nodes, toolbox, all"
         )),
     };
 
@@ -1367,4 +1368,57 @@ fn codegen_is_current() -> Result<(), String> {
         rows.len()
     );
     Ok(())
+}
+
+/// The fuzz-o-matic for **edges**: ask the exponent arithmetic which products ought to be named, then ask the table
+/// which of them are. The difference is the finding.
+///
+/// This is the missing-edge detector the toolbox never had. `Dim` is total -- multiplying exponents always answers --
+/// so the set of pairs that *compose into a named unit* can be enumerated with no type-level machinery at all. What
+/// the table declares is a separate, smaller set. Anything in the first and not the second is an edge nobody wrote,
+/// and [`proofcarry::physics::holes`] names each one.
+fn units() -> Result<(), String> {
+    use proofcarry::physics::{DECLARED, MARKERS, REFUSED, collisions, holes};
+
+    println!("unit markers: {}", MARKERS.len());
+    println!("declared products: {}", DECLARED.len());
+    println!("refused on purpose: {}", REFUSED.len());
+    println!();
+
+    let collisions = collisions();
+    if !collisions.is_empty() {
+        println!(
+            "{} pair(s) of names the arithmetic cannot tell apart:",
+            collisions.len()
+        );
+        for collision in &collisions {
+            println!(
+                "  {:<14} == {:<14} same exponent vector, so no product can separate them",
+                collision.left, collision.right
+            );
+        }
+        println!();
+    }
+
+    let found = holes();
+    if found.is_empty() {
+        println!(
+            "no silent holes: every pair that composes into a named unit is either declared or refused."
+        );
+        return Ok(());
+    }
+    println!(
+        "{} pair(s) compose into a named unit and are neither declared nor refused:",
+        found.len()
+    );
+    for hole in &found {
+        println!(
+            "  {:<14} x {:<14} -> {:<12} no edge",
+            hole.left, hole.right, hole.lands_on
+        );
+    }
+    Err(format!(
+        "{} silent hole(s): declare the product or refuse it in physics::REFUSED",
+        found.len()
+    ))
 }
