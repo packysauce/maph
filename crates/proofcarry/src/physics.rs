@@ -432,3 +432,220 @@ impl Clone for AnEdgeIsAStepAndACycleIsImpossible {
 }
 impl crate::claims::sealed::Sealed for AnEdgeIsAStepAndACycleIsImpossible {}
 impl crate::claims::Claim for AnEdgeIsAStepAndACycleIsImpossible {}
+
+// ---------------------------------------------------------------------------
+// The mechanical chain: the first products to use the kilogram
+// ---------------------------------------------------------------------------
+
+use crate::units::{Kilograms, Metres as Length, multiply as mul};
+
+/// A force, in newtons.
+#[derive(Clone, Copy, Debug)]
+pub struct Newtons;
+/// A momentum.
+#[derive(Clone, Copy, Debug)]
+pub struct Momentum;
+/// An energy, in joules.
+#[derive(Clone, Copy, Debug)]
+pub struct Joules;
+/// A power, in watts.
+#[derive(Clone, Copy, Debug)]
+pub struct Watts;
+
+/// A force: mass times acceleration.
+pub const FORCE: Dim = Dim {
+    length: 1,
+    time: -2,
+    mass: 1,
+};
+/// A momentum: mass times velocity.
+pub const MOMENTUM: Dim = Dim {
+    length: 1,
+    time: -1,
+    mass: 1,
+};
+/// An energy: mass times velocity squared, which is also force times distance.
+pub const ENERGY: Dim = Dim {
+    length: 2,
+    time: -2,
+    mass: 1,
+};
+/// A power: energy per time.
+pub const POWER: Dim = Dim {
+    length: 2,
+    time: -3,
+    mass: 1,
+};
+
+impl Unit for Newtons {
+    const DIM: Dim = FORCE;
+    const ONE: Self = Newtons;
+}
+impl Unit for Momentum {
+    const DIM: Dim = MOMENTUM;
+    const ONE: Self = Momentum;
+}
+impl Unit for Joules {
+    const DIM: Dim = ENERGY;
+    const ONE: Self = Joules;
+}
+impl Unit for Watts {
+    const DIM: Dim = POWER;
+    const ONE: Self = Watts;
+}
+
+// F = m a, and the same edge read the other way round
+impl crate::units::Multiply<Acceleration> for Kilograms {
+    type Output = Newtons;
+}
+impl crate::units::Multiply<Kilograms> for Acceleration {
+    type Output = Newtons;
+}
+// p = m v
+impl crate::units::Multiply<Velocity> for Kilograms {
+    type Output = Momentum;
+}
+impl crate::units::Multiply<Kilograms> for Velocity {
+    type Output = Momentum;
+}
+// W = F s
+impl crate::units::Multiply<Length> for Newtons {
+    type Output = Joules;
+}
+impl crate::units::Multiply<Newtons> for Length {
+    type Output = Joules;
+}
+// and W = p v, which is the other route to the same unit
+impl crate::units::Multiply<Velocity> for Momentum {
+    type Output = Joules;
+}
+impl crate::units::Multiply<Momentum> for Velocity {
+    type Output = Joules;
+}
+// P = W / t
+impl crate::units::Multiply<PerSecond> for Joules {
+    type Output = Watts;
+}
+impl crate::units::Multiply<Seconds> for Watts {
+    type Output = Joules;
+}
+// the identity, so these units take part in the rest of the table
+impl crate::units::Multiply<crate::units::Dimensionless> for Newtons {
+    type Output = Newtons;
+}
+impl crate::units::Multiply<Newtons> for crate::units::Dimensionless {
+    type Output = Newtons;
+}
+impl crate::units::Multiply<crate::units::Dimensionless> for Joules {
+    type Output = Joules;
+}
+impl crate::units::Multiply<Joules> for crate::units::Dimensionless {
+    type Output = Joules;
+}
+
+/// The kilogram was a generator with no products at all, and force is the first edge that uses it.
+///
+/// ```
+/// use proofcarry::physics::TheKilogramIsFinallyUsed;
+///
+/// let _ = TheKilogramIsFinallyUsed::witness();
+/// ```
+pub struct TheKilogramIsFinallyUsed;
+
+impl TheKilogramIsFinallyUsed {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // no unit on the kinematic ladder carries mass, so nothing above could have used it
+        let kinematics = [Length::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
+        let mut index = 0usize;
+        while index < kinematics.len() {
+            assert!(
+                kinematics[index].mass == 0,
+                "a kinematic unit carried mass, so the kilogram was reachable before this"
+            );
+            index += 1;
+        }
+        // and the first product that uses it is F = m a
+        assert!(
+            same(mul(Kilograms::DIM, Acceleration::DIM), FORCE),
+            "mass times acceleration was not a force"
+        );
+        // the mass is genuinely in the answer, so the product is not just the acceleration renamed
+        assert!(FORCE.mass == 1, "the force had no mass in it");
+        assert!(
+            !same(FORCE, Acceleration::DIM),
+            "force and acceleration were the same unit"
+        );
+        // and the exponent is the one the arithmetic says: M L T^-2
+        assert!(
+            FORCE.length == 1 && FORCE.time == -2 && FORCE.mass == 1,
+            "the force exponent vector was not M L T^-2"
+        );
+        Self
+    }
+}
+
+/// Two different physics formulas land on the same unit, and that is why they can be the same quantity.
+///
+/// `W = F s` and `W = p v` are different routes through the multiplication table, one through a length and one
+/// through a velocity. They arrive at the same exponent vector, and no mechanics is used to show it.
+///
+/// ```
+/// use proofcarry::physics::TwoRoutesToOneEnergy;
+///
+/// let _ = TwoRoutesToOneEnergy::witness();
+/// ```
+pub struct TwoRoutesToOneEnergy;
+
+impl TwoRoutesToOneEnergy {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the first route: force times distance
+        let first = mul(FORCE, Length::DIM);
+        // the second route: momentum times velocity
+        let second = mul(MOMENTUM, Velocity::DIM);
+        assert!(
+            same(first, second),
+            "force times distance and momentum times velocity were different units"
+        );
+        assert!(same(first, ENERGY), "neither route reached the energy unit");
+        // and the two routes are genuinely different: neither is the other rearranged through the identity
+        assert!(
+            !same(Length::DIM, Velocity::DIM),
+            "the two routes multiplied by the same thing"
+        );
+        assert!(
+            !same(FORCE, MOMENTUM),
+            "the two routes started from the same unit"
+        );
+        // power is the energy over a time, and that closes the chain
+        assert!(
+            same(mul(ENERGY, PerSecond::DIM), POWER),
+            "energy per time was not a power"
+        );
+        // and energy back from power is the same unit, so the chain is not one-way
+        assert!(
+            same(mul(POWER, Seconds::DIM), ENERGY),
+            "power times a time was not an energy"
+        );
+        Self
+    }
+}
+
+impl Copy for TheKilogramIsFinallyUsed {}
+impl Clone for TheKilogramIsFinallyUsed {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheKilogramIsFinallyUsed {}
+impl crate::claims::Claim for TheKilogramIsFinallyUsed {}
+
+impl Copy for TwoRoutesToOneEnergy {}
+impl Clone for TwoRoutesToOneEnergy {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TwoRoutesToOneEnergy {}
+impl crate::claims::Claim for TwoRoutesToOneEnergy {}

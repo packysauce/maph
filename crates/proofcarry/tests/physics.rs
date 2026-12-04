@@ -165,3 +165,41 @@ fn a_cycle_would_need_a_unit_that_is_its_own_derivative_and_none_is() {
         rung = next;
     }
 }
+
+#[test]
+fn force_is_the_first_edge_to_use_the_kilogram() {
+    use proofcarry::physics::{Joules, Momentum, Newtons, Watts};
+    use proofcarry::units::Kilograms;
+
+    let force: Newtons = times(Kilograms, Acceleration);
+    let momentum: Momentum = times(Kilograms, Velocity);
+    let work: Joules = times(force, Metres);
+    let power: Watts = times(work, PerSecond);
+    let back: Joules = times(power, Seconds);
+    let _ = (momentum, back);
+}
+
+#[test]
+fn both_routes_to_an_energy_land_on_the_same_unit() {
+    use proofcarry::physics::{Joules, Momentum, Newtons};
+    use proofcarry::units::Kilograms;
+
+    // W = F s
+    let force: Newtons = times(Kilograms, Acceleration);
+    let by_force: Joules = times(force, Metres);
+    // W = p v
+    let momentum: Momentum = times(Kilograms, Velocity);
+    let by_velocity: Joules = times(momentum, Velocity);
+    let _ = (by_force, by_velocity);
+}
+
+#[test]
+fn the_chain_is_closed_in_both_directions() {
+    use proofcarry::physics::{ENERGY, Joules, POWER, Watts};
+    use proofcarry::units::{Unit, multiply};
+
+    assert!(same(multiply(ENERGY, PerSecond::DIM), POWER));
+    assert!(same(multiply(POWER, Seconds::DIM), ENERGY));
+    assert!(same(Joules::DIM, ENERGY));
+    assert!(same(Watts::DIM, POWER));
+}
