@@ -54,6 +54,7 @@
 //! ```
 
 use crate::error::isqrt;
+use proofcarry_macros::math;
 
 /// The length of the approximate functional equation's sum: `N` with `N^2 * DENSITY <= height`.
 ///
@@ -82,6 +83,8 @@ pub const fn truncation(height: usize, density: usize) -> usize {
 ///
 /// let _ = TheTruncationIsTheRootOfTheHeight::<9, 2>::witness();
 /// ```
+
+#[math]
 pub struct TheTruncationIsTheRootOfTheHeight<const LENGTH: usize, const DENSITY: usize>;
 
 impl<const LENGTH: usize, const DENSITY: usize> TheTruncationIsTheRootOfTheHeight<LENGTH, DENSITY> {
@@ -142,6 +145,7 @@ impl<const LENGTH: usize, const DENSITY: usize> TheTruncationIsTheRootOfTheHeigh
 ///
 /// let _ = AGeodesicClosesAndASwirlDoesNot::<6, 12, 2>::witness();
 /// ```
+#[math]
 pub struct AGeodesicClosesAndASwirlDoesNot<
     const LAPS: usize,
     const PER_LAP: usize,
@@ -193,44 +197,4 @@ impl<const LAPS: usize, const PER_LAP: usize, const FACTOR: usize>
         assert!(AGeodesicClosesAndASwirlDoesNot::<1, PER_LAP, FACTOR>::radius(1) == FACTOR);
         Self
     }
-}
-
-impl<const LAPS: usize, const PER_LAP: usize, const FACTOR: usize> Copy
-    for AGeodesicClosesAndASwirlDoesNot<LAPS, PER_LAP, FACTOR>
-{
-}
-impl<const LAPS: usize, const PER_LAP: usize, const FACTOR: usize> Clone
-    for AGeodesicClosesAndASwirlDoesNot<LAPS, PER_LAP, FACTOR>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const LAPS: usize, const PER_LAP: usize, const FACTOR: usize> crate::claims::sealed::Sealed
-    for AGeodesicClosesAndASwirlDoesNot<LAPS, PER_LAP, FACTOR>
-{
-}
-impl<const LAPS: usize, const PER_LAP: usize, const FACTOR: usize> crate::claims::Claim
-    for AGeodesicClosesAndASwirlDoesNot<LAPS, PER_LAP, FACTOR>
-{
-}
-
-impl<const LENGTH: usize, const DENSITY: usize> Copy
-    for TheTruncationIsTheRootOfTheHeight<LENGTH, DENSITY>
-{
-}
-impl<const LENGTH: usize, const DENSITY: usize> Clone
-    for TheTruncationIsTheRootOfTheHeight<LENGTH, DENSITY>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const LENGTH: usize, const DENSITY: usize> crate::claims::sealed::Sealed
-    for TheTruncationIsTheRootOfTheHeight<LENGTH, DENSITY>
-{
-}
-impl<const LENGTH: usize, const DENSITY: usize> crate::claims::Claim
-    for TheTruncationIsTheRootOfTheHeight<LENGTH, DENSITY>
-{
 }

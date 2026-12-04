@@ -112,6 +112,7 @@ impl<const N: usize> Payable<N> {
 /// let _ = AddATwo::<3, 4>::witness();
 /// assert_eq!(AddATwo::<3, 4>::grown(), (4, 4));  // one more two
 /// ```
+#[math]
 pub struct AddATwo<const TWOS: usize, const THREES: usize>;
 
 impl<const TWOS: usize, const THREES: usize> AddATwo<TWOS, THREES> {
@@ -134,19 +135,6 @@ impl<const TWOS: usize, const THREES: usize> AddATwo<TWOS, THREES> {
         2
     }
 }
-
-impl<const TWOS: usize, const THREES: usize> Copy for AddATwo<TWOS, THREES> {}
-impl<const TWOS: usize, const THREES: usize> Clone for AddATwo<TWOS, THREES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const TWOS: usize, const THREES: usize> crate::claims::sealed::Sealed
-    for AddATwo<TWOS, THREES>
-{
-}
-impl<const TWOS: usize, const THREES: usize> crate::claims::Claim for AddATwo<TWOS, THREES> {}
 
 /// The claim that every amount from two up to `UP_TO` is payable.
 ///

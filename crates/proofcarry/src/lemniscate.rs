@@ -275,6 +275,7 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 /// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
 /// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
 /// ```
+#[math]
 pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
 
 impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
@@ -534,15 +535,3 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
         "the distances to the two foci multiply to a half, at every point of the lemniscate"
     }
 }
-
-impl<const MAX_ORDER: usize> Copy for InertPrimesDivideTheDerivatives<MAX_ORDER> {}
-impl<const MAX_ORDER: usize> Clone for InertPrimesDivideTheDerivatives<MAX_ORDER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const MAX_ORDER: usize> crate::claims::sealed::Sealed
-    for InertPrimesDivideTheDerivatives<MAX_ORDER>
-{
-}
-impl<const MAX_ORDER: usize> crate::claims::Claim for InertPrimesDivideTheDerivatives<MAX_ORDER> {}

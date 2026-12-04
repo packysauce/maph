@@ -24,7 +24,10 @@ std = ["dep:serde", "dep:serde_json"]
 registry = ["std", "dep:inventory"]
 # A claim written as a function, fuzzed through the tactic crate's Mirror and Mutation traits. Off by default
 # because those impls are only useful to something that runs the fuzzer.
-fuzz = ["dep:proofcarry-tactic", "proofcarry-tactic/arbitrary"]
+#
+# It implies `registry` because the fuzz target's body is `registry::run_all` -- the population is a link-time
+# registry, so turning on the fuzzer without it would build a fuzz target with nothing to fuzz.
+fuzz = ["registry", "dep:proofcarry-tactic", "proofcarry-tactic/arbitrary"]
 
 [dependencies]
 proofcarry-macros = { path = "../proofcarry-macros" }

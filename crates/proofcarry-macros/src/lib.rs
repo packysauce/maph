@@ -164,10 +164,10 @@ pub fn lean(input: TokenStream) -> TokenStream {
 
 /// A claim written as a **function**: the statement as values, plus the damaged siblings that should be caught.
 ///
-/// Emits the function unchanged, a holder type named from it, the variant table, the four claim impls, the
-/// registry entry, and -- behind the `fuzz` feature, because they are only useful to something that runs the
-/// fuzzer -- the tactic crate's `Mirror` and `Mutation`. This is `fuzzable`'s whole capability, which is why
-/// that attribute is gone: two attributes with one job is how a reader learns the wrong one.
+/// Emits the function unchanged, a holder type named from it, the variant table, the tactic crate's `Mirror` and
+/// `Mutation`, and a fuzz-registry entry. **Not** the claim impls: a function is the shape a claim is *fuzzed
+/// through*, not the claim itself. This is `fuzzable`'s whole capability, which is why that attribute is gone: two
+/// attributes with one job is how a reader learns the wrong one.
 fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let name = &function.sig.ident;
     let holder = syn::Ident::new(
@@ -221,9 +221,10 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         Some(name) => quote!(#name),
         None => quote!(::core::stringify!(#holder)),
     };
-    let says = match &args.says {
-        Some(says) => quote!(::core::option::Option::Some(#says)),
-        None => quote!(::core::option::Option::None),
+    let says = match (&args.says, sentence_of(&function.attrs)) {
+        (Some(says), _) => quote!(::core::option::Option::Some(#says)),
+        (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
+        (None, None) => quote!(::core::option::Option::None),
     };
 
     quote! {
@@ -262,7 +263,11 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         // this crate, because `claims::sealed` is `pub(crate)` on purpose.
         // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
         // statement, and panics on a violation -- a panic IS the finding, which is what a fuzz target wants.
-        #[cfg(all(feature = "fuzz", feature = "registry"))]
+        //
+        // No `#[cfg]`: this attribute is expanded in the *caller's* crate, which has neither of this crate's
+        // features, so a cfg here read as false everywhere except inside `proofcarry` itself. `fuzz` implies
+        // `registry` (see the manifest), so a caller who can reach this line can reach the registry.
+
         ::proofcarry::registry::inventory::submit! {
             ::proofcarry::registry::FuzzSpec {
                 name: <#holder>::MATH_NAME,
@@ -414,6 +419,60 @@ impl darling::FromMeta for FaultArgs {
 ///
 /// The item kinds are dispatched rather than assumed, because the crate writes claims four ways: as a `struct`,
 /// as an `enum` with carriers, as an `impl` block holding the `witness`, and as a plain `fn`.
+/// The claim's sentence: the first line of its doc comment.
+///
+/// Every claim in the crate already says what it is in the first line of its doc comment, and the registry was
+/// reporting **0 with a sentence** -- because `says` was optional and nobody typed the sentence a second time. The
+/// sentence is authored once; the attribute's job is to carry it across, not to ask for it again.
+///
+/// A heading (`# Why`) and a code fence are skipped, so a claim whose doc opens with a section still gets its
+/// summary line rather than `#`.
+fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
+    let mut paragraph: Vec<String> = Vec::new();
+    for attr in attrs {
+        if !attr.path().is_ident("doc") {
+            continue;
+        }
+        let syn::Meta::NameValue(pair) = &attr.meta else {
+            continue;
+        };
+        let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(text),
+            ..
+        }) = &pair.value
+        else {
+            continue;
+        };
+        let line = text.value();
+        let line = line.trim();
+        // A heading or a fence means this doc opened with structure rather than a sentence; skip to the prose.
+        if line.starts_with('#') || line.starts_with("```") {
+            continue;
+        }
+        if line.is_empty() {
+            // The first paragraph is over. Anything after it is the long version, which stays in the doc comment.
+            if !paragraph.is_empty() {
+                break;
+            }
+            continue;
+        }
+        paragraph.push(line.to_string());
+    }
+    if paragraph.is_empty() {
+        return None;
+    }
+
+    let joined = paragraph.join(" ");
+    // One sentence, not the whole paragraph: the first `. ` ends it, and the rest is the author's argument.
+    let sentence = match joined.find(". ") {
+        Some(end) => &joined[..=end],
+        None => &joined[..],
+    };
+    // Markup is for a doc comment; a table cell wants the words.
+    let plain = sentence.replace("**", "").replace('`', "");
+    Some(plain.trim().to_string())
+}
+
 #[proc_macro_attribute]
 pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
     let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
@@ -430,9 +489,17 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         Err(_) => return item,
     };
 
-    let (name, generics) = match &parsed {
-        syn::Item::Struct(item) => (item.ident.clone(), item.generics.clone()),
-        syn::Item::Enum(item) => (item.ident.clone(), item.generics.clone()),
+    let (name, generics, attrs) = match &parsed {
+        syn::Item::Struct(item) => (
+            item.ident.clone(),
+            item.generics.clone(),
+            item.attrs.clone(),
+        ),
+        syn::Item::Enum(item) => (
+            item.ident.clone(),
+            item.generics.clone(),
+            item.attrs.clone(),
+        ),
         syn::Item::Fn(function) => return function_claim(&args, function.clone()),
         syn::Item::Impl(_) | syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
@@ -492,9 +559,10 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         Some(name) => quote!(#name),
         None => quote!(::core::stringify!(#name)),
     };
-    let says = match &args.says {
-        Some(says) => quote!(::core::option::Option::Some(#says)),
-        None => quote!(::core::option::Option::None),
+    let says = match (&args.says, sentence_of(&attrs)) {
+        (Some(says), _) => quote!(::core::option::Option::Some(#says)),
+        (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
+        (None, None) => quote!(::core::option::Option::None),
     };
     let lean = match &args.lean {
         Some(lean) => {
@@ -517,8 +585,8 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
                 *self
             }
         }
-        impl #impl_generics crate::claims::sealed::Sealed for #name #ty_generics #where_clause {}
-        impl #impl_generics crate::claims::Claim for #name #ty_generics #where_clause {}
+        impl #impl_generics ::proofcarry::claims::sealed::Sealed for #name #ty_generics #where_clause {}
+        impl #impl_generics ::proofcarry::claims::Claim for #name #ty_generics #where_clause {}
 
         impl #impl_generics #name #ty_generics #where_clause {
             /// The claim's name, as the tables print it.

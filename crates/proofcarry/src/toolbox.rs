@@ -239,6 +239,7 @@ impl TheChainClosesToEveryPair {
 ///
 /// let _ = AToolboxIsQuadraticInItsDeclarations::<8>::witness();
 /// ```
+#[math]
 pub struct AToolboxIsQuadraticInItsDeclarations<const NODES: usize>;
 
 impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
@@ -324,18 +325,6 @@ impl PresenceIsFreeAndAbsenceCostsATest {
         Self
     }
 }
-
-impl<const NODES: usize> Copy for AToolboxIsQuadraticInItsDeclarations<NODES> {}
-impl<const NODES: usize> Clone for AToolboxIsQuadraticInItsDeclarations<NODES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const NODES: usize> crate::claims::sealed::Sealed
-    for AToolboxIsQuadraticInItsDeclarations<NODES>
-{
-}
-impl<const NODES: usize> crate::claims::Claim for AToolboxIsQuadraticInItsDeclarations<NODES> {}
 
 // --- the dependency graph, which is what "what edges do we need" means ----------------------------
 

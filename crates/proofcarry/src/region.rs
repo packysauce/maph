@@ -184,6 +184,7 @@ impl<const COSINE: i64> PositiveAt<COSINE> {
 /// // and GRH's half is not reachable by this argument at any height
 /// const ON_THE_LINE: ZeroFree<1, 2, 1_000_000> = ZeroFree::<1, 2, 1_000_000>::witness();
 /// ```
+#[math]
 pub struct ZeroFree<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>;
 
 impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>
@@ -226,27 +227,6 @@ impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>
     pub const fn reading() -> &'static str {
         "there are no zeros with real part above one minus the margin, at heights of at least the bound"
     }
-}
-
-impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize> Copy
-    for ZeroFree<MARGIN_N, MARGIN_D, HEIGHT>
-{
-}
-impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize> Clone
-    for ZeroFree<MARGIN_N, MARGIN_D, HEIGHT>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>
-    crate::claims::sealed::Sealed for ZeroFree<MARGIN_N, MARGIN_D, HEIGHT>
-{
-}
-impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize> crate::claims::Claim
-    for ZeroFree<MARGIN_N, MARGIN_D, HEIGHT>
-{
 }
 
 /// The widest margin this argument reaches at a given height: `1 / (5 bit_length(t))`.

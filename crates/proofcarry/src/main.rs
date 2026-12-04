@@ -23,6 +23,63 @@ const EXAMPLES: &str = "examples";
 const CORE: &str = "crates/proofcarry";
 const WORK: &str = "target";
 
+/// Every verb, in the order the error message and the status page print them.
+///
+/// This table exists because the list was hand-typed in **three** places -- here, the `unknown command` hint, and
+/// `docs/running.md` -- and all three had drifted. The hint was missing `codegen-check`; the doc was missing eight
+/// verbs and still offered four that nobody remembers. A list of what the program can do is a fact about the
+/// program, so it lives next to the dispatch and the page renders it.
+const VERBS: &[(&str, &str)] = &[
+    ("write", "the sheet, written back out as Lean"),
+    (
+        "transcribe",
+        "the proof crates, generated from `sources/claims.txt`",
+    ),
+    (
+        "breakit",
+        "the damaged variants: does each one actually break",
+    ),
+    (
+        "fuzz",
+        "the same, as a fuzz target over the registered mirrors",
+    ),
+    ("check", "transcribe, build, and break"),
+    ("claims", "the claim registry, walked through the linker"),
+    (
+        "codegen",
+        "the toolbox table, the picture, and the fuzz crate",
+    ),
+    (
+        "codegen-check",
+        "the generated files are what the source says",
+    ),
+    (
+        "units",
+        "the unit algebra: declared, refused, and the silent holes between",
+    ),
+    ("flow", "how far a goal's prerequisites carry, tube by tube"),
+    ("prove", "one claim or one idea, handed to Lean"),
+    (
+        "report",
+        "write `docs/report.html`; `--check` compares instead",
+    ),
+    ("nodes", "the type graph, read off the fields"),
+    ("toolbox", "the toolbox table and its graph"),
+    ("ledger", "what the receipts stand on"),
+    ("lean", "the tree, as a Lean module"),
+    ("verify", "all eight gates"),
+    ("all", "write, check, claims, nodes"),
+];
+
+/// The verb list as one line, for the error message.
+fn verb_hint() -> String {
+    VERBS
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = args.first().map(String::as_str).unwrap_or("all");
@@ -42,7 +99,7 @@ fn main() {
             Some("graph") => codegen(),
             other => toolbox_graph(other),
         },
-        "claims" => claims(),
+        "claims" => claims(args.get(1).map(String::as_str)),
         "units" => units(),
         "flow" => flow(args.get(1)),
         "prove" => prove(&args[1..]),
@@ -51,11 +108,9 @@ fn main() {
         "codegen-check" => codegen_is_current(),
         "all" => write()
             .and_then(|()| check())
-            .and_then(|()| claims())
+            .and_then(|()| claims(None))
             .and_then(|()| node_suite()),
-        other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, codegen, units, flow, prove, report, ledger, lean, verify, nodes, toolbox, all"
-        )),
+        other => Err(format!("unknown command `{other}`\n  try: {}", verb_hint())),
     };
 
     if let Err(why) = outcome {
@@ -76,14 +131,41 @@ fn main() {
 /// named it. Presence is a `submit!`; absence is a count that came out smaller than it should have -- which is why
 /// the number is printed rather than assumed.
 #[cfg(feature = "registry")]
-fn claims() -> Result<(), String> {
+fn claims(matching: Option<&str>) -> Result<(), String> {
     use proofcarry::registry::{ClaimSpec, inventory};
-    let registered: Vec<(&str, Option<&str>, &str)> = inventory::iter::<ClaimSpec>()
+    let mut registered: Vec<(&str, Option<&str>, &str)> = inventory::iter::<ClaimSpec>()
         .map(|spec| (spec.name, spec.says, spec.module))
         .collect();
     if registered.is_empty() {
         return Err("the claim registry is empty".to_string());
     }
+    registered.sort_unstable();
+
+    // Naming a phrase lists the claims instead of counting them. The sentences are the ones the attribute lifted
+    // off each doc comment, so this is the crate describing itself in its own words rather than in mine.
+    if let Some(matching) = matching {
+        let needle = matching.to_lowercase();
+        let hits: Vec<_> = registered
+            .iter()
+            .filter(|(name, says, module)| {
+                name.to_lowercase().contains(&needle)
+                    || module.to_lowercase().contains(&needle)
+                    || says.is_some_and(|sentence| sentence.to_lowercase().contains(&needle))
+            })
+            .collect();
+        for (name, says, module) in &hits {
+            println!("{name}");
+            println!("    {}", says.unwrap_or("(no sentence)"));
+            println!("    {module}");
+        }
+        println!(
+            "\n{} of {} claim(s) mention `{matching}`",
+            hits.len(),
+            registered.len()
+        );
+        return Ok(());
+    }
+
     let speaking = registered
         .iter()
         .filter(|(_, says, _)| says.is_some())
@@ -96,6 +178,21 @@ fn claims() -> Result<(), String> {
         registered.len(),
         modules.len()
     );
+
+    // The count is a check now, not a curiosity: the attribute takes the sentence from the claim's own doc comment,
+    // so a registered claim with none means somebody bypassed it.
+    let mute: Vec<&str> = registered
+        .iter()
+        .filter(|(_, says, _)| says.is_none())
+        .map(|(name, _, _)| *name)
+        .collect();
+    if !mute.is_empty() {
+        return Err(format!(
+            "{} claim(s) say nothing: {}",
+            mute.len(),
+            mute.join(", ")
+        ));
+    }
     Ok(())
 }
 
@@ -1612,6 +1709,15 @@ pub fn render_report(rows: &[Row]) -> String {
         title: "The type graph",
         head: vec!["type", "fields mention", "kind"],
         body: type_body,
+    });
+
+    tables.push(Table {
+        title: "What `carry` can do",
+        head: vec!["verb", "what it does"],
+        body: VERBS
+            .iter()
+            .map(|(name, what)| vec![(*name).to_string(), (*what).to_string()])
+            .collect(),
     });
 
     let mut lean_body: Vec<Vec<String>> = proofcarry::export::sheet()

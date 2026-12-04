@@ -962,6 +962,7 @@ impl ReflectionFixesTheHyperplane {
 ///
 /// let _ = RealCoefficientsIgnoreTheDirection::<5>::witness();
 /// ```
+#[math]
 pub struct RealCoefficientsIgnoreTheDirection<const DEGREE: usize>;
 
 impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
@@ -1105,6 +1106,7 @@ impl OnlyRealTargetsForgetTheDirection {
 ///
 /// const TOO_MANY: ZerosArriveInSpheres<5> = ZerosArriveInSpheres::<5>::witness();
 /// ```
+#[math]
 pub struct ZerosArriveInSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK> {
@@ -1382,31 +1384,4 @@ impl Quaternion {
             self.imaginary[2].neg(),
         )
     }
-}
-
-impl<const DEGREE: usize> Copy for RealCoefficientsIgnoreTheDirection<DEGREE> {}
-impl<const DEGREE: usize> Clone for RealCoefficientsIgnoreTheDirection<DEGREE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const DIRECTIONS_TO_CHECK: usize> Copy for ZerosArriveInSpheres<DIRECTIONS_TO_CHECK> {}
-impl<const DIRECTIONS_TO_CHECK: usize> Clone for ZerosArriveInSpheres<DIRECTIONS_TO_CHECK> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const DEGREE: usize> crate::claims::sealed::Sealed
-    for RealCoefficientsIgnoreTheDirection<DEGREE>
-{
-}
-impl<const DEGREE: usize> crate::claims::Claim for RealCoefficientsIgnoreTheDirection<DEGREE> {}
-impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::sealed::Sealed
-    for ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
-{
-}
-impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::Claim
-    for ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
-{
 }

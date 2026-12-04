@@ -21,7 +21,8 @@
 
 use core::cmp::Ordering;
 
-use crate::claims::{Claim, True, sealed};
+use crate::claims::True;
+use proofcarry_macros::math;
 
 /// Greatest common divisor of two values, by Euclid's remainder loop.
 pub const fn gcd(mut a: usize, mut b: usize) -> usize {
@@ -135,6 +136,8 @@ pub type Half = Ratio<1, 2>;
 /// // 1/2 is not 1/3, so there is no witness to build
 /// const WRONG: SameRatio<1, 2, 1, 3> = SameRatio::<1, 2, 1, 3>::witness();
 /// ```
+
+#[math]
 pub struct SameRatio<const AN: usize, const AD: usize, const BN: usize, const BD: usize>;
 
 impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> SameRatio<AN, AD, BN, BD> {
@@ -145,27 +148,6 @@ impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> SameRat
             "these two fractions are not the same quantity"
         );
         Self
-    }
-}
-
-impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> sealed::Sealed
-    for SameRatio<AN, AD, BN, BD>
-{
-}
-impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> Claim
-    for SameRatio<AN, AD, BN, BD>
-{
-}
-
-impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> Copy
-    for SameRatio<AN, AD, BN, BD>
-{
-}
-impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> Clone
-    for SameRatio<AN, AD, BN, BD>
-{
-    fn clone(&self) -> Self {
-        *self
     }
 }
 
@@ -211,6 +193,7 @@ pub const fn trivially() -> True {
 /// // margin 1/4 leaves exponent 3/4, which is not a square root
 /// const NOT_A_ROOT: RootBound<1, 4> = RootBound::<1, 4>::witness();
 /// ```
+#[math]
 pub struct RootBound<const MN: usize, const MD: usize>;
 
 impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
@@ -231,13 +214,3 @@ impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
         (MD - MN, MD)
     }
 }
-
-impl<const MN: usize, const MD: usize> Copy for RootBound<MN, MD> {}
-impl<const MN: usize, const MD: usize> Clone for RootBound<MN, MD> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const MN: usize, const MD: usize> sealed::Sealed for RootBound<MN, MD> {}
-impl<const MN: usize, const MD: usize> Claim for RootBound<MN, MD> {}

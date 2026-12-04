@@ -278,6 +278,7 @@ pub const PLANE_TRIANGLE: [(u32, u32); 3] = [(0, 1), (1, 2), (2, 0)];
 /// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::drawn(), 5);
 /// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::omitted(), 4);
 /// ```
+#[math]
 pub struct ThePictureIsTheSpanningTree<const NODES: usize, const EDGES: usize>;
 
 impl<const NODES: usize, const EDGES: usize> ThePictureIsTheSpanningTree<NODES, EDGES> {
@@ -474,21 +475,6 @@ impl TheNumberingExistsExactlyWhenThereIsNoCycle {
         );
         Self
     }
-}
-
-impl<const NODES: usize, const EDGES: usize> Copy for ThePictureIsTheSpanningTree<NODES, EDGES> {}
-impl<const NODES: usize, const EDGES: usize> Clone for ThePictureIsTheSpanningTree<NODES, EDGES> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const NODES: usize, const EDGES: usize> crate::claims::sealed::Sealed
-    for ThePictureIsTheSpanningTree<NODES, EDGES>
-{
-}
-impl<const NODES: usize, const EDGES: usize> crate::claims::Claim
-    for ThePictureIsTheSpanningTree<NODES, EDGES>
-{
 }
 
 /// The index a per-element node actually reaches into a list with, after Blender's wrapping.
@@ -989,6 +975,7 @@ const fn same_text(left: &str, right: &str) -> bool {
 ///
 /// let _ = AnOperationDeclaresWhatItProduces::witness();
 /// ```
+#[math]
 pub struct AnOperationDeclaresWhatItProduces;
 
 impl AnOperationDeclaresWhatItProduces {
@@ -1048,12 +1035,3 @@ impl AnOperationDeclaresWhatItProduces {
         Self
     }
 }
-
-impl Copy for AnOperationDeclaresWhatItProduces {}
-impl Clone for AnOperationDeclaresWhatItProduces {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for AnOperationDeclaresWhatItProduces {}
-impl crate::claims::Claim for AnOperationDeclaresWhatItProduces {}

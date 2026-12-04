@@ -133,6 +133,7 @@ impl<const POWER: usize> WindsNTimes<POWER> {
 /// let _ = WindingsAdd::<1, 2>::witness();
 /// assert_eq!(WindingsAdd::<1, 2>::total(), 3);
 /// ```
+#[math]
 pub struct WindingsAdd<const LEFT: usize, const RIGHT: usize>;
 
 impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
@@ -167,6 +168,7 @@ impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
 /// let _ = CirculationFreeHoldsNoZeros::witness();
 /// assert_eq!(CirculationFreeHoldsNoZeros::zeros_inside(), 0);
 /// ```
+#[math]
 pub struct CirculationFreeHoldsNoZeros;
 
 impl CirculationFreeHoldsNoZeros {
@@ -327,6 +329,7 @@ impl TwinPairCountsTwo {
 /// assert!(CountSplitsIntoMirrorAndWobble::<20, 1>::certified_when::<2>());
 /// assert!(!CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<2>());
 /// ```
+#[math]
 pub struct CountSplitsIntoMirrorAndWobble<const AVERAGE: usize, const WOBBLE: usize>;
 
 impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE> {
@@ -423,43 +426,3 @@ impl<const ORDER: usize> AZeroIsACone<ORDER> {
         "a zero is a cone with its point on the floor and one wreath per order"
     }
 }
-
-impl<const LEFT: usize, const RIGHT: usize> Copy for WindingsAdd<LEFT, RIGHT> {}
-impl<const LEFT: usize, const RIGHT: usize> Clone for WindingsAdd<LEFT, RIGHT> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const AVERAGE: usize, const WOBBLE: usize> Copy
-    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
-{
-}
-impl<const AVERAGE: usize, const WOBBLE: usize> Clone
-    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for CirculationFreeHoldsNoZeros {}
-impl Clone for CirculationFreeHoldsNoZeros {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const LEFT: usize, const RIGHT: usize> crate::claims::sealed::Sealed
-    for WindingsAdd<LEFT, RIGHT>
-{
-}
-impl<const LEFT: usize, const RIGHT: usize> crate::claims::Claim for WindingsAdd<LEFT, RIGHT> {}
-impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::sealed::Sealed
-    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
-{
-}
-impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::Claim
-    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
-{
-}
-impl crate::claims::sealed::Sealed for CirculationFreeHoldsNoZeros {}
-impl crate::claims::Claim for CirculationFreeHoldsNoZeros {}

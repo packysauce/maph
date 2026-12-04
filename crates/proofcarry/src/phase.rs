@@ -105,6 +105,7 @@ pub const fn phase_of(half_turns_of_error: usize) -> usize {
 ///
 /// let _ = NoBoundOnTheErrorIsAPropertyOfThePhase::<5>::witness();
 /// ```
+#[math]
 pub struct NoBoundOnTheErrorIsAPropertyOfThePhase<const BOUND: usize>;
 
 impl<const BOUND: usize> NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {
@@ -195,6 +196,7 @@ impl TheAngleIsAUnitNotAThreshold {
 ///
 /// let _ = AWindingOnACylinderNeverCloses::<5, 12>::witness();
 /// ```
+#[math]
 pub struct AWindingOnACylinderNeverCloses<const PITCH: usize, const LAPS: usize>;
 
 impl<const PITCH: usize, const LAPS: usize> AWindingOnACylinderNeverCloses<PITCH, LAPS> {
@@ -248,6 +250,7 @@ impl<const PITCH: usize, const LAPS: usize> AWindingOnACylinderNeverCloses<PITCH
 /// // and a climb that already fits the period closes sooner
 /// assert_eq!(ATorusForcesAClosureCount::<12, 4>::closure_laps(), 6);
 /// ```
+#[math]
 pub struct ATorusForcesAClosureCount<const PERIOD: usize, const PITCH: usize>;
 
 impl<const PERIOD: usize, const PITCH: usize> ATorusForcesAClosureCount<PERIOD, PITCH> {
@@ -312,6 +315,7 @@ impl<const PERIOD: usize, const PITCH: usize> ATorusForcesAClosureCount<PERIOD, 
 /// // ten levels down from a double zero is twenty levels below the surface
 /// assert_eq!(height_below_a_zero(2, 10), 20);
 /// ```
+#[math]
 pub struct TheImageIsACylinderNotATorus<const ZEROES: usize, const DEPTH: usize>;
 
 /// How far `log |zeta|` has fallen, in levels, at depth `k` from a zero of order `ORDER`.
@@ -358,63 +362,4 @@ impl<const ZEROES: usize, const DEPTH: usize> TheImageIsACylinderNotATorus<ZEROE
         assert!(ZEROES >= 1);
         Self
     }
-}
-
-impl<const BOUND: usize> Copy for NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {}
-impl<const BOUND: usize> Clone for NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const BOUND: usize> crate::claims::sealed::Sealed
-    for NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND>
-{
-}
-impl<const BOUND: usize> crate::claims::Claim for NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {}
-
-impl<const PITCH: usize, const LAPS: usize> Copy for AWindingOnACylinderNeverCloses<PITCH, LAPS> {}
-impl<const PITCH: usize, const LAPS: usize> Clone for AWindingOnACylinderNeverCloses<PITCH, LAPS> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const PITCH: usize, const LAPS: usize> crate::claims::sealed::Sealed
-    for AWindingOnACylinderNeverCloses<PITCH, LAPS>
-{
-}
-impl<const PITCH: usize, const LAPS: usize> crate::claims::Claim
-    for AWindingOnACylinderNeverCloses<PITCH, LAPS>
-{
-}
-
-impl<const PERIOD: usize, const PITCH: usize> Copy for ATorusForcesAClosureCount<PERIOD, PITCH> {}
-impl<const PERIOD: usize, const PITCH: usize> Clone for ATorusForcesAClosureCount<PERIOD, PITCH> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const PERIOD: usize, const PITCH: usize> crate::claims::sealed::Sealed
-    for ATorusForcesAClosureCount<PERIOD, PITCH>
-{
-}
-impl<const PERIOD: usize, const PITCH: usize> crate::claims::Claim
-    for ATorusForcesAClosureCount<PERIOD, PITCH>
-{
-}
-
-impl<const ZEROES: usize, const DEPTH: usize> Copy for TheImageIsACylinderNotATorus<ZEROES, DEPTH> {}
-impl<const ZEROES: usize, const DEPTH: usize> Clone
-    for TheImageIsACylinderNotATorus<ZEROES, DEPTH>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const ZEROES: usize, const DEPTH: usize> crate::claims::sealed::Sealed
-    for TheImageIsACylinderNotATorus<ZEROES, DEPTH>
-{
-}
-impl<const ZEROES: usize, const DEPTH: usize> crate::claims::Claim
-    for TheImageIsACylinderNotATorus<ZEROES, DEPTH>
-{
 }

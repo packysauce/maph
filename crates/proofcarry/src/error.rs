@@ -149,6 +149,7 @@ impl TheErrorIsOneRotorBelowTheMainTerm {
 /// // sixteen needs one bit of rounding and is refused no slack at all
 /// const TOO_TIGHT: HalfTheBitsWithin<16, 0> = HalfTheBitsWithin::<16, 0>::witness();
 /// ```
+#[math]
 pub struct HalfTheBitsWithin<const X: usize, const SLACK: usize>;
 
 impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
@@ -173,19 +174,6 @@ impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
         bit_length(X)
     }
 }
-
-impl<const X: usize, const SLACK: usize> Copy for HalfTheBitsWithin<X, SLACK> {}
-impl<const X: usize, const SLACK: usize> Clone for HalfTheBitsWithin<X, SLACK> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const X: usize, const SLACK: usize> crate::claims::sealed::Sealed
-    for HalfTheBitsWithin<X, SLACK>
-{
-}
-impl<const X: usize, const SLACK: usize> crate::claims::Claim for HalfTheBitsWithin<X, SLACK> {}
 
 /// The sweep: one bit of rounding covers the square root at **every** size below `UP_TO`.
 ///

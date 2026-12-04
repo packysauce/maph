@@ -18,8 +18,8 @@
 //! boundary in one line: representation reaches the strip, analysis reaches the
 //! zeros.
 
-use crate::claims::Claim;
 use crate::ratio::{Ratio, SameRatio};
+use proofcarry_macros::math;
 
 /// A point of the plane: a real part and an imaginary part, both exact.
 ///
@@ -166,6 +166,8 @@ impl<
 /// // 9/10 leaves only 1/10, which is not half
 /// const TOO_CLOSE: AtLeastFromOne<1, 2, 9, 10> = AtLeastFromOne::<1, 2, 9, 10>::witness();
 /// ```
+
+#[math]
 pub struct AtLeastFromOne<const DN: usize, const DD: usize, const RN: usize, const RD: usize>;
 
 impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize>
@@ -181,27 +183,6 @@ impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize>
         );
         Self
     }
-}
-
-impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize> Copy
-    for AtLeastFromOne<MN, MD, XN, XD>
-{
-}
-impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize> Clone
-    for AtLeastFromOne<MN, MD, XN, XD>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize>
-    crate::claims::sealed::Sealed for AtLeastFromOne<MN, MD, XN, XD>
-{
-}
-impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize> Claim
-    for AtLeastFromOne<MN, MD, XN, XD>
-{
 }
 
 /// The claim that a point lies outside a horn that narrows as it rises.
@@ -230,6 +211,7 @@ impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize> Claim
 /// // 9/10 + 3/4 i: (1/10)(3/4) = 3/40, which is nothing like 1/2
 /// const INSIDE: OutsideHorn<2, 9, 10, 3, 4> = OutsideHorn::<2, 9, 10, 3, 4>::witness();
 /// ```
+#[math]
 pub struct OutsideHorn<
     const K: usize,
     const XN: usize,
@@ -251,25 +233,4 @@ impl<const K: usize, const XN: usize, const XD: usize, const YN: usize, const YD
         );
         Self
     }
-}
-
-impl<const K: usize, const XN: usize, const XD: usize, const YN: usize, const YD: usize> Copy
-    for OutsideHorn<K, XN, XD, YN, YD>
-{
-}
-impl<const K: usize, const XN: usize, const XD: usize, const YN: usize, const YD: usize> Clone
-    for OutsideHorn<K, XN, XD, YN, YD>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize, const XN: usize, const XD: usize, const YN: usize, const YD: usize>
-    crate::claims::sealed::Sealed for OutsideHorn<K, XN, XD, YN, YD>
-{
-}
-impl<const K: usize, const XN: usize, const XD: usize, const YN: usize, const YD: usize> Claim
-    for OutsideHorn<K, XN, XD, YN, YD>
-{
 }

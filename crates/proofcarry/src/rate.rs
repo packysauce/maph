@@ -86,6 +86,7 @@ impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
 /// // and the fraction after the same three steps is one eighth
 /// assert_eq!(MultiplicativeRate::<1, 2>::after(3), (1, 8));
 /// ```
+#[math]
 pub struct MultiplicativeRate<const NUM: usize, const DEN: usize>;
 
 impl<const NUM: usize, const DEN: usize> MultiplicativeRate<NUM, DEN> {
@@ -293,6 +294,7 @@ impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
 /// // and the same stepping again does not go below it
 /// assert_eq!(CompressionFloor::<40_000, 20>::after(400), 20);
 /// ```
+#[math]
 pub struct CompressionFloor<const START: usize, const FLOOR: usize>;
 
 impl<const START: usize, const FLOOR: usize> CompressionFloor<START, FLOOR> {
@@ -346,33 +348,6 @@ impl<const START: usize, const FLOOR: usize> CompressionFloor<START, FLOOR> {
 pub const fn assert_eq_free(left: usize, right: usize) {
     assert!(left == right, "the two values differ");
 }
-
-impl<const START: usize, const FLOOR: usize> Copy for CompressionFloor<START, FLOOR> {}
-impl<const START: usize, const FLOOR: usize> Clone for CompressionFloor<START, FLOOR> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const NUM: usize, const DEN: usize> Copy for MultiplicativeRate<NUM, DEN> {}
-impl<const NUM: usize, const DEN: usize> Clone for MultiplicativeRate<NUM, DEN> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const START: usize, const FLOOR: usize> crate::claims::sealed::Sealed
-    for CompressionFloor<START, FLOOR>
-{
-}
-impl<const START: usize, const FLOOR: usize> crate::claims::Claim
-    for CompressionFloor<START, FLOOR>
-{
-}
-impl<const NUM: usize, const DEN: usize> crate::claims::sealed::Sealed
-    for MultiplicativeRate<NUM, DEN>
-{
-}
-impl<const NUM: usize, const DEN: usize> crate::claims::Claim for MultiplicativeRate<NUM, DEN> {}
 
 // --- the shapes a rate can have, as a chain ------------------------------------------------------
 

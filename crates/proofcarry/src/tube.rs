@@ -62,6 +62,7 @@
 use crate::binary::bit_length;
 use crate::error::isqrt;
 use crate::lemniscate::Frac;
+use proofcarry_macros::math;
 
 /// The term a term comes back as: `HEIGHT / (DENSITY * n)`.
 ///
@@ -89,6 +90,8 @@ pub const fn reflection(height: usize, density: usize, n: usize) -> Frac {
 ///
 /// let _ = TheTruncationKeepsOneOfEachReflection::<144, 4>::witness();
 /// ```
+
+#[math]
 pub struct TheTruncationKeepsOneOfEachReflection<const HEIGHT: usize, const DENSITY: usize>;
 
 impl<const HEIGHT: usize, const DENSITY: usize>
@@ -150,6 +153,7 @@ impl<const HEIGHT: usize, const DENSITY: usize>
 ///
 /// let _ = TheTubeLengthIsTheErrorBound::<3, 6>::witness();
 /// ```
+#[math]
 pub struct TheTubeLengthIsTheErrorBound<const LENGTH: usize, const DENSITY: usize>;
 
 impl<const LENGTH: usize, const DENSITY: usize> TheTubeLengthIsTheErrorBound<LENGTH, DENSITY> {
@@ -216,44 +220,4 @@ impl<const LENGTH: usize, const DENSITY: usize> TheTubeLengthIsTheErrorBound<LEN
         }
         Self
     }
-}
-
-impl<const HEIGHT: usize, const DENSITY: usize> Copy
-    for TheTruncationKeepsOneOfEachReflection<HEIGHT, DENSITY>
-{
-}
-impl<const HEIGHT: usize, const DENSITY: usize> Clone
-    for TheTruncationKeepsOneOfEachReflection<HEIGHT, DENSITY>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const HEIGHT: usize, const DENSITY: usize> crate::claims::sealed::Sealed
-    for TheTruncationKeepsOneOfEachReflection<HEIGHT, DENSITY>
-{
-}
-impl<const HEIGHT: usize, const DENSITY: usize> crate::claims::Claim
-    for TheTruncationKeepsOneOfEachReflection<HEIGHT, DENSITY>
-{
-}
-
-impl<const LENGTH: usize, const DENSITY: usize> Copy
-    for TheTubeLengthIsTheErrorBound<LENGTH, DENSITY>
-{
-}
-impl<const LENGTH: usize, const DENSITY: usize> Clone
-    for TheTubeLengthIsTheErrorBound<LENGTH, DENSITY>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const LENGTH: usize, const DENSITY: usize> crate::claims::sealed::Sealed
-    for TheTubeLengthIsTheErrorBound<LENGTH, DENSITY>
-{
-}
-impl<const LENGTH: usize, const DENSITY: usize> crate::claims::Claim
-    for TheTubeLengthIsTheErrorBound<LENGTH, DENSITY>
-{
 }

@@ -45,6 +45,7 @@
 //! assert_eq!(value_of(&[0, 0, 0, 1], 10), 1000);
 //! assert_eq!(value_of(&[0, 0, 0, 1], 7), 343);
 //! ```
+use proofcarry_macros::math;
 
 /// How many digits `n` has in base `base`, by repeated division.
 ///
@@ -124,6 +125,8 @@ pub const fn value_of(digit_string: &[u64], base: u64) -> u64 {
 /// let _ = DigitsRoundTrip::<512, 20>::witness();
 /// assert!(DigitsRoundTrip::<512, 20>::holds_everywhere());
 /// ```
+
+#[math]
 pub struct DigitsRoundTrip<const UP_TO: u64, const MAX_BASE: u64>;
 
 impl<const UP_TO: u64, const MAX_BASE: u64> DigitsRoundTrip<UP_TO, MAX_BASE> {
@@ -180,6 +183,7 @@ impl<const UP_TO: u64, const MAX_BASE: u64> DigitsRoundTrip<UP_TO, MAX_BASE> {
 /// let _ = BracketHoldsInEveryBase::<256, 16>::witness();
 /// assert_eq!(BracketHoldsInEveryBase::<256, 16>::edge_of(4, 10), 10_000);
 /// ```
+#[math]
 pub struct BracketHoldsInEveryBase<const UP_TO: u64, const MAX_BASE: u64>;
 
 impl<const UP_TO: u64, const MAX_BASE: u64> BracketHoldsInEveryBase<UP_TO, MAX_BASE> {
@@ -214,34 +218,4 @@ impl<const UP_TO: u64, const MAX_BASE: u64> BracketHoldsInEveryBase<UP_TO, MAX_B
     pub const fn says() -> &'static str {
         "the digit count brackets the logarithm in every base, and the edges are powers"
     }
-}
-
-impl<const UP_TO: u64, const MAX_BASE: u64> Copy for DigitsRoundTrip<UP_TO, MAX_BASE> {}
-impl<const UP_TO: u64, const MAX_BASE: u64> Clone for DigitsRoundTrip<UP_TO, MAX_BASE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const UP_TO: u64, const MAX_BASE: u64> Copy for BracketHoldsInEveryBase<UP_TO, MAX_BASE> {}
-impl<const UP_TO: u64, const MAX_BASE: u64> Clone for BracketHoldsInEveryBase<UP_TO, MAX_BASE> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const UP_TO: u64, const MAX_BASE: u64> crate::claims::sealed::Sealed
-    for DigitsRoundTrip<UP_TO, MAX_BASE>
-{
-}
-impl<const UP_TO: u64, const MAX_BASE: u64> crate::claims::Claim
-    for DigitsRoundTrip<UP_TO, MAX_BASE>
-{
-}
-impl<const UP_TO: u64, const MAX_BASE: u64> crate::claims::sealed::Sealed
-    for BracketHoldsInEveryBase<UP_TO, MAX_BASE>
-{
-}
-impl<const UP_TO: u64, const MAX_BASE: u64> crate::claims::Claim
-    for BracketHoldsInEveryBase<UP_TO, MAX_BASE>
-{
 }

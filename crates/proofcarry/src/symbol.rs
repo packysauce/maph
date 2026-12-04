@@ -7,7 +7,6 @@
 //!
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
-use crate::claims::Claim;
 use proofcarry_macros::math;
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
@@ -237,6 +236,7 @@ impl<const N: usize, const K: usize> Clone for RootOfUnity<N, K> {
 /// // there is only one first root, and it is 1, which is not zero
 /// const ONE: RootsSumToZero<1> = RootsSumToZero::<1>::witness();
 /// ```
+#[math]
 pub struct RootsSumToZero<const N: usize>;
 
 impl<const N: usize> RootsSumToZero<N> {
@@ -246,16 +246,6 @@ impl<const N: usize> RootsSumToZero<N> {
         Self
     }
 }
-
-impl<const N: usize> Copy for RootsSumToZero<N> {}
-impl<const N: usize> Clone for RootsSumToZero<N> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize> crate::claims::sealed::Sealed for RootsSumToZero<N> {}
-impl<const N: usize> Claim for RootsSumToZero<N> {}
 
 /// The claim that `sin(pi * s / 2)` vanishes at `s = -2K`, the trivial zeros.
 ///
@@ -282,6 +272,7 @@ impl<const N: usize> Claim for RootsSumToZero<N> {}
 /// // K = 0 would claim zeta(0) is a trivial zero, and it is not: zeta(0) = -1/2
 /// const NONE: TrivialZero<0> = TrivialZero::<0>::witness();
 /// ```
+#[math]
 pub struct TrivialZero<const K: usize>;
 
 impl<const K: usize> TrivialZero<K> {
@@ -296,16 +287,6 @@ impl<const K: usize> TrivialZero<K> {
         2 * K
     }
 }
-
-impl<const K: usize> Copy for TrivialZero<K> {}
-impl<const K: usize> Clone for TrivialZero<K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize> crate::claims::sealed::Sealed for TrivialZero<K> {}
-impl<const K: usize> Claim for TrivialZero<K> {}
 
 /// The logarithm, as a symbol.
 ///
@@ -372,6 +353,7 @@ impl Log {
 /// // there is no factor for 1: 1^-s is 1 for every s, so it never returns
 /// const NONE: EulerTurn<1> = EulerTurn::<1>::witness();
 /// ```
+#[math]
 pub struct EulerTurn<const P: usize>;
 
 impl<const P: usize> EulerTurn<P> {
@@ -393,16 +375,6 @@ impl<const P: usize> EulerTurn<P> {
         (1, "per log p")
     }
 }
-
-impl<const P: usize> Copy for EulerTurn<P> {}
-impl<const P: usize> Clone for EulerTurn<P> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const P: usize> crate::claims::sealed::Sealed for EulerTurn<P> {}
-impl<const P: usize> Claim for EulerTurn<P> {}
 
 /// The series a character generates, named: `L(s, chi) = sum of chi(n)/n^s`.
 ///

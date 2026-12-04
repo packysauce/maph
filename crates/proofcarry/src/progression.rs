@@ -79,6 +79,7 @@ pub const fn next_prime_in_class<const REMAINDER: usize>(n: usize) -> usize {
 /// assert!(Progresses::<1000, 3>::prime() > 1000);
 /// assert_eq!(Progresses::<1000, 3>::prime() % 4, 3);
 /// ```
+#[math]
 pub struct Progresses<const N: usize, const REMAINDER: usize>;
 
 impl<const N: usize, const REMAINDER: usize> Progresses<N, REMAINDER> {
@@ -117,19 +118,6 @@ impl<const N: usize, const REMAINDER: usize> Progresses<N, REMAINDER> {
 const fn leaf_is_prime(value: usize) -> bool {
     is_prime(value)
 }
-
-impl<const N: usize, const REMAINDER: usize> Copy for Progresses<N, REMAINDER> {}
-impl<const N: usize, const REMAINDER: usize> Clone for Progresses<N, REMAINDER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize, const REMAINDER: usize> crate::claims::sealed::Sealed
-    for Progresses<N, REMAINDER>
-{
-}
-impl<const N: usize, const REMAINDER: usize> crate::claims::Claim for Progresses<N, REMAINDER> {}
 
 /// The claim that the character's series never comes near zero.
 ///
@@ -290,6 +278,7 @@ pub const fn counting_lower_bound(count: usize, up_to: usize) -> (usize, usize) 
 /// const IMPOSSIBLE: CountingCeiling<10_001, 10_000> =
 ///     CountingCeiling::<10_001, 10_000>::witness();
 /// ```
+#[math]
 pub struct CountingCeiling<const COUNT: usize, const UP_TO: usize>;
 
 impl<const COUNT: usize, const UP_TO: usize> CountingCeiling<COUNT, UP_TO> {
@@ -315,22 +304,6 @@ impl<const COUNT: usize, const UP_TO: usize> CountingCeiling<COUNT, UP_TO> {
     pub const fn shortfall() -> (usize, usize) {
         (UP_TO - COUNT, UP_TO)
     }
-}
-
-impl<const COUNT: usize, const UP_TO: usize> Copy for CountingCeiling<COUNT, UP_TO> {}
-impl<const COUNT: usize, const UP_TO: usize> Clone for CountingCeiling<COUNT, UP_TO> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const COUNT: usize, const UP_TO: usize> crate::claims::sealed::Sealed
-    for CountingCeiling<COUNT, UP_TO>
-{
-}
-impl<const COUNT: usize, const UP_TO: usize> crate::claims::Claim
-    for CountingCeiling<COUNT, UP_TO>
-{
 }
 
 /// The claim that a **finite** set of primes cannot carry a divergent sum.
@@ -363,6 +336,7 @@ impl<const COUNT: usize, const UP_TO: usize> crate::claims::Claim
 /// const TOO_TIGHT: FiniteClassIsBounded<10, 1, 1> =
 ///     FiniteClassIsBounded::<10, 1, 1>::witness();
 /// ```
+#[math]
 pub struct FiniteClassIsBounded<const COUNT: usize, const NUM: usize, const DEN: usize>;
 
 impl<const COUNT: usize, const NUM: usize, const DEN: usize> FiniteClassIsBounded<COUNT, NUM, DEN> {
@@ -386,27 +360,6 @@ impl<const COUNT: usize, const NUM: usize, const DEN: usize> FiniteClassIsBounde
     pub const fn says() -> &'static str {
         "a class with finitely many primes has a reciprocal sum below every diverging value"
     }
-}
-
-impl<const COUNT: usize, const NUM: usize, const DEN: usize> Copy
-    for FiniteClassIsBounded<COUNT, NUM, DEN>
-{
-}
-impl<const COUNT: usize, const NUM: usize, const DEN: usize> Clone
-    for FiniteClassIsBounded<COUNT, NUM, DEN>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const COUNT: usize, const NUM: usize, const DEN: usize> crate::claims::sealed::Sealed
-    for FiniteClassIsBounded<COUNT, NUM, DEN>
-{
-}
-impl<const COUNT: usize, const NUM: usize, const DEN: usize> crate::claims::Claim
-    for FiniteClassIsBounded<COUNT, NUM, DEN>
-{
 }
 
 // --- the cited steps, as types --------------------------------------------
@@ -933,6 +886,7 @@ impl<const STEPS: usize> NoCitations<STEPS> {
 /// let _ = BitLengthDoesNotFall::<100, 1>::witness();
 /// let _ = BitLengthDoesNotFall::<100, 3>::witness();
 /// ```
+#[math]
 pub struct BitLengthDoesNotFall<const N: usize, const REMAINDER: usize>;
 
 impl<const N: usize, const REMAINDER: usize> BitLengthDoesNotFall<N, REMAINDER> {
@@ -946,22 +900,6 @@ impl<const N: usize, const REMAINDER: usize> BitLengthDoesNotFall<N, REMAINDER> 
         );
         Self
     }
-}
-
-impl<const N: usize, const REMAINDER: usize> Copy for BitLengthDoesNotFall<N, REMAINDER> {}
-impl<const N: usize, const REMAINDER: usize> Clone for BitLengthDoesNotFall<N, REMAINDER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const N: usize, const REMAINDER: usize> crate::claims::sealed::Sealed
-    for BitLengthDoesNotFall<N, REMAINDER>
-{
-}
-impl<const N: usize, const REMAINDER: usize> crate::claims::Claim
-    for BitLengthDoesNotFall<N, REMAINDER>
-{
 }
 
 /// The other half: the bit length grows by at most `SLACK` above the bound, for every bound
@@ -996,6 +934,7 @@ impl<const N: usize, const REMAINDER: usize> crate::claims::Claim
 /// // class 1 mod 4 is five, which is three bits against two
 /// const TOO_TIGHT: BitLengthGrowth<1, 100, 0> = BitLengthGrowth::<1, 100, 0>::witness();
 /// ```
+#[math]
 pub struct BitLengthGrowth<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>;
 
 impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>
@@ -1032,25 +971,4 @@ impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>
         }
         widest
     }
-}
-
-impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> Copy
-    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
-{
-}
-impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> Clone
-    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> crate::claims::sealed::Sealed
-    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
-{
-}
-impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize> crate::claims::Claim
-    for BitLengthGrowth<REMAINDER, UP_TO, SLACK>
-{
 }

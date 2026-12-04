@@ -133,6 +133,7 @@ pub const fn spacing(exponent: usize, mantissa: usize) -> usize {
 ///
 /// let _ = AHandoffIsExactBelowTheMantissa::<24>::witness();
 /// ```
+#[math]
 pub struct AHandoffIsExactBelowTheMantissa<const MANTISSA: usize>;
 
 impl<const MANTISSA: usize> AHandoffIsExactBelowTheMantissa<MANTISSA> {
@@ -310,15 +311,3 @@ impl OnlyTheSameLoopCountMayComeBack {
         Self
     }
 }
-
-impl<const MANTISSA: usize> Copy for AHandoffIsExactBelowTheMantissa<MANTISSA> {}
-impl<const MANTISSA: usize> Clone for AHandoffIsExactBelowTheMantissa<MANTISSA> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const MANTISSA: usize> crate::claims::sealed::Sealed
-    for AHandoffIsExactBelowTheMantissa<MANTISSA>
-{
-}
-impl<const MANTISSA: usize> crate::claims::Claim for AHandoffIsExactBelowTheMantissa<MANTISSA> {}

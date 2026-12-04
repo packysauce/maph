@@ -23,6 +23,7 @@
 //! to bound it. `pi/4` enters as a name; `BelowOne` supplies the one inequality anyone
 //! needs; the zero-free margin is generated from a height. So the real numbers are needed
 //! as a place for limits to live, not as a set of values to read off.
+use proofcarry_macros::math;
 
 /// One thing an argument might want from the reals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,6 +138,8 @@ pub const fn reason(demand: Demand) -> &'static str {
 /// // completeness is cited, not computed — index 1 is `Citation`
 /// const WRONG: AnsweredBy<2, 0> = AnsweredBy::<2, 0>::witness();
 /// ```
+
+#[math]
 pub struct AnsweredBy<const DEMAND: usize, const SUPPLIER: usize>;
 
 impl<const DEMAND: usize, const SUPPLIER: usize> AnsweredBy<DEMAND, SUPPLIER> {
@@ -160,22 +163,6 @@ impl<const DEMAND: usize, const SUPPLIER: usize> AnsweredBy<DEMAND, SUPPLIER> {
         );
         Self
     }
-}
-
-impl<const DEMAND: usize, const SUPPLIER: usize> Copy for AnsweredBy<DEMAND, SUPPLIER> {}
-impl<const DEMAND: usize, const SUPPLIER: usize> Clone for AnsweredBy<DEMAND, SUPPLIER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const DEMAND: usize, const SUPPLIER: usize> crate::claims::sealed::Sealed
-    for AnsweredBy<DEMAND, SUPPLIER>
-{
-}
-impl<const DEMAND: usize, const SUPPLIER: usize> crate::claims::Claim
-    for AnsweredBy<DEMAND, SUPPLIER>
-{
 }
 
 /// The table, as text. Needs `std` for the string, not for the mathematics.

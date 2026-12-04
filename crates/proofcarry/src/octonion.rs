@@ -429,6 +429,7 @@ impl SevenPlaneMinuses {
 /// let _ = ZerosArriveInSixSpheres::<3>::witness();
 /// assert_eq!(ZerosArriveInSixSpheres::<3>::sphere_dimension(), 6);
 /// ```
+#[math]
 pub struct ZerosArriveInSixSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 /// Rational unit directions in the seven imaginary dimensions: Pythagorean, so the length is one.
@@ -524,6 +525,7 @@ impl Octonion {
 /// let _ = RootsOfOneArriveAsSpheres::<3>::witness();
 /// assert_eq!(RootsOfOneArriveAsSpheres::<3>::points_at_the_real_line(), 2);
 /// ```
+#[math]
 pub struct RootsOfOneArriveAsSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 impl<const DIRECTIONS_TO_CHECK: usize> RootsOfOneArriveAsSpheres<DIRECTIONS_TO_CHECK> {
@@ -574,34 +576,4 @@ impl NormedDivisionAlgebra<8> {
     pub const fn planes() -> usize {
         7
     }
-}
-
-impl<const DIRECTIONS_TO_CHECK: usize> Copy for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK> {}
-impl<const DIRECTIONS_TO_CHECK: usize> Clone for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const DIRECTIONS_TO_CHECK: usize> Copy for RootsOfOneArriveAsSpheres<DIRECTIONS_TO_CHECK> {}
-impl<const DIRECTIONS_TO_CHECK: usize> Clone for RootsOfOneArriveAsSpheres<DIRECTIONS_TO_CHECK> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::sealed::Sealed
-    for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK>
-{
-}
-impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::Claim
-    for ZerosArriveInSixSpheres<DIRECTIONS_TO_CHECK>
-{
-}
-impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::sealed::Sealed
-    for RootsOfOneArriveAsSpheres<DIRECTIONS_TO_CHECK>
-{
-}
-impl<const DIRECTIONS_TO_CHECK: usize> crate::claims::Claim
-    for RootsOfOneArriveAsSpheres<DIRECTIONS_TO_CHECK>
-{
 }

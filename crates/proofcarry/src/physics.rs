@@ -804,7 +804,25 @@ const fn same_str(left: &str, right: &str) -> bool {
 // word for. So the pairs come in three states, and the check is that every pair is in exactly one of them --
 // **declared**, **refused on purpose**, or **not a named unit at all**. A pair in none of them is the finding.
 
+/// A change of speed over time: `L·T⁻²`. The floor of the ladder is `Metres`; each rung adds one `T⁻¹`.
+pub const JERK: Dim = Dim {
+    length: 1,
+    time: -3,
+    mass: 0,
+};
+
+/// A volume: `L³`. Here because `Metres * Area` composes into it, so the table must name it.
+pub const CUBIC_METRES: Dim = Dim {
+    length: 3,
+    time: 0,
+    mass: 0,
+};
+
 /// Every unit this crate names, with the exponent vector it declares.
+///
+/// Two of these rows used to write the `Dim` out inline while the other thirteen pointed at a const, which is the
+/// same hand-assembly this crate keeps deleting: a number in a table next to its own name. `JERK` and
+/// `CUBIC_METRES` are consts now too, so every row is `(name, const)` and nothing is transcribed twice.
 pub const MARKERS: [(&str, Dim); 15] = [
     ("Dimensionless", DIMENSIONLESS),
     ("Metres", METRE),
@@ -819,22 +837,8 @@ pub const MARKERS: [(&str, Dim); 15] = [
     ("Momentum", MOMENTUM),
     ("Joules", ENERGY),
     ("Watts", POWER),
-    (
-        "Jerk",
-        Dim {
-            length: 1,
-            time: -3,
-            mass: 0,
-        },
-    ),
-    (
-        "CubicMetres",
-        Dim {
-            length: 3,
-            time: 0,
-            mass: 0,
-        },
-    ),
+    ("Jerk", JERK),
+    ("CubicMetres", CUBIC_METRES),
 ];
 
 /// The products this crate actually declares, as `(left, right, output)` by marker name.
@@ -1031,13 +1035,15 @@ pub fn holes() -> Vec<Hole> {
 ///
 /// let _ = TheProductTableHasNoSilentHoles::witness();
 /// ```
+#[math]
 pub struct TheProductTableHasNoSilentHoles;
 
 impl TheProductTableHasNoSilentHoles {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // the drawer has the right shape
-        assert!(MARKERS.len() >= 15, "the marker drawer lost a unit");
+        // `MARKERS.len() >= 15` used to stand here. It could not fail: the array's type is `[(&str, Dim); 15]`, so
+        // the compiler had already made that assertion, which is the `(12 = 12)` beano wearing a const's clothes.
+        // What can fail is the rows themselves, and that is what the two loops below check.
         assert!(!DECLARED.is_empty(), "nothing is declared");
         assert!(
             !REFUSED.is_empty(),
@@ -1093,12 +1099,3 @@ impl TheProductTableHasNoSilentHoles {
         Self
     }
 }
-
-impl Copy for TheProductTableHasNoSilentHoles {}
-impl Clone for TheProductTableHasNoSilentHoles {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl crate::claims::sealed::Sealed for TheProductTableHasNoSilentHoles {}
-impl crate::claims::Claim for TheProductTableHasNoSilentHoles {}

@@ -16,7 +16,6 @@
 //! here is checked, not assumed — multiplicativity becomes a fact about
 //! coprimality, and the character's total becomes a count.
 
-use crate::claims::Claim;
 use crate::ratio::gcd;
 use proofcarry_macros::math;
 
@@ -90,6 +89,7 @@ impl<const Q: usize> Clone for Principal<Q> {
 /// Multiplicativity holds for every pair, so there is no input that breaks this. It is
 /// a verification of the arithmetic, not a gate: what it catches is `gcd` being
 /// implemented wrongly, not a false claim.
+#[math]
 pub struct Multiplicative<const Q: usize, const A: usize, const B: usize>;
 
 impl<const Q: usize, const A: usize, const B: usize> Multiplicative<Q, A, B> {
@@ -102,19 +102,6 @@ impl<const Q: usize, const A: usize, const B: usize> Multiplicative<Q, A, B> {
         Self
     }
 }
-
-impl<const Q: usize, const A: usize, const B: usize> Copy for Multiplicative<Q, A, B> {}
-impl<const Q: usize, const A: usize, const B: usize> Clone for Multiplicative<Q, A, B> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const Q: usize, const A: usize, const B: usize> crate::claims::sealed::Sealed
-    for Multiplicative<Q, A, B>
-{
-}
-impl<const Q: usize, const A: usize, const B: usize> Claim for Multiplicative<Q, A, B> {}
 
 /// The claim that the principal character's values sum to `PHI` over `0..Q`.
 ///
@@ -135,6 +122,7 @@ impl<const Q: usize, const A: usize, const B: usize> Claim for Multiplicative<Q,
 /// // the total for mod 6 is 2, not 3
 /// const WRONG: SumsToTotient<6, 3> = SumsToTotient::<6, 3>::witness();
 /// ```
+#[math]
 pub struct SumsToTotient<const Q: usize, const PHI: usize>;
 
 impl<const Q: usize, const PHI: usize> SumsToTotient<Q, PHI> {
@@ -153,16 +141,6 @@ impl<const Q: usize, const PHI: usize> SumsToTotient<Q, PHI> {
         Self
     }
 }
-
-impl<const Q: usize, const PHI: usize> Copy for SumsToTotient<Q, PHI> {}
-impl<const Q: usize, const PHI: usize> Clone for SumsToTotient<Q, PHI> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const Q: usize, const PHI: usize> crate::claims::sealed::Sealed for SumsToTotient<Q, PHI> {}
-impl<const Q: usize, const PHI: usize> Claim for SumsToTotient<Q, PHI> {}
 
 /// The character mod four: `1` on `1`, `-1` on `3`, `0` on the evens.
 ///
@@ -229,6 +207,7 @@ impl Clone for ModFour {
 ///
 /// Where a claim has no failing case, its value is the arithmetic it runs, not the
 /// refusal it saves.
+#[math]
 pub struct ModFourMultiplicative<const A: usize, const B: usize>;
 
 impl<const A: usize, const B: usize> ModFourMultiplicative<A, B> {
@@ -244,16 +223,6 @@ impl<const A: usize, const B: usize> ModFourMultiplicative<A, B> {
         Self
     }
 }
-
-impl<const A: usize, const B: usize> Copy for ModFourMultiplicative<A, B> {}
-impl<const A: usize, const B: usize> Clone for ModFourMultiplicative<A, B> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const A: usize, const B: usize> crate::claims::sealed::Sealed for ModFourMultiplicative<A, B> {}
-impl<const A: usize, const B: usize> Claim for ModFourMultiplicative<A, B> {}
 
 /// The character mod four at `A`, named as a point on the circle.
 ///
@@ -285,6 +254,7 @@ impl<const A: usize, const B: usize> Claim for ModFourMultiplicative<A, B> {}
 /// // the character vanishes on even arguments, so there is no root to name
 /// const EVEN: ChiFourAt<2, 0> = ChiFourAt::<2, 0>::witness();
 /// ```
+#[math]
 pub struct ChiFourAt<const A: usize, const K: usize>;
 
 impl<const A: usize, const K: usize> ChiFourAt<A, K> {
@@ -308,16 +278,6 @@ impl<const A: usize, const K: usize> ChiFourAt<A, K> {
     }
 }
 
-impl<const A: usize, const K: usize> Copy for ChiFourAt<A, K> {}
-impl<const A: usize, const K: usize> Clone for ChiFourAt<A, K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const A: usize, const K: usize> crate::claims::sealed::Sealed for ChiFourAt<A, K> {}
-impl<const A: usize, const K: usize> Claim for ChiFourAt<A, K> {}
-
 /// The claim that the two ways of saying the character's value agree.
 ///
 /// The same fact is written twice in this crate: once as a signed ratio
@@ -338,6 +298,7 @@ impl<const A: usize, const K: usize> Claim for ChiFourAt<A, K> {}
 /// // there is no third value between 1 and -1 to agree about
 /// const GAP: SameValue<1> = SameValue::<1>::witness();
 /// ```
+#[math]
 pub struct SameValue<const K: usize>;
 
 impl<const K: usize> SameValue<K> {
@@ -371,16 +332,6 @@ impl<const K: usize> SameValue<K> {
         if K == 0 { (false, 1, 1) } else { (true, 1, 1) }
     }
 }
-
-impl<const K: usize> Copy for SameValue<K> {}
-impl<const K: usize> Clone for SameValue<K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const K: usize> crate::claims::sealed::Sealed for SameValue<K> {}
-impl<const K: usize> Claim for SameValue<K> {}
 
 /// The sum of the character over one full period, as a directed value.
 ///
@@ -597,6 +548,7 @@ pub const fn turn(a: usize) -> ChiValue {
 /// The character is multiplicative everywhere, so this is a verification: it pins the
 /// two languages to each other and would catch the group law being written wrongly.
 /// There is no pair that makes it fail for a mathematical reason.
+#[math]
 pub struct MultiplicativeOnCircle<const A: usize, const B: usize>;
 
 impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
@@ -611,19 +563,6 @@ impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
         Self
     }
 }
-
-impl<const A: usize, const B: usize> Copy for MultiplicativeOnCircle<A, B> {}
-impl<const A: usize, const B: usize> Clone for MultiplicativeOnCircle<A, B> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const A: usize, const B: usize> crate::claims::sealed::Sealed
-    for MultiplicativeOnCircle<A, B>
-{
-}
-impl<const A: usize, const B: usize> Claim for MultiplicativeOnCircle<A, B> {}
 
 /// Every character mod four, at one argument — the family, written down.
 ///

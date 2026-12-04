@@ -100,8 +100,8 @@
 //! // a degree-3 map of the sphere spends exactly four
 //! assert_eq!(budget(3), 4);
 //! ```
-
 use proofcarry_macros::math;
+
 /// How many whole turns of surface a cone point of this order gathers at one point.
 ///
 /// ```
@@ -162,6 +162,7 @@ pub const fn budget(degree: usize) -> usize {
 /// let _ = ThePowerMapWrapsOneTurnPerSheet::<2, 3>::witness();
 /// let _ = ThePowerMapWrapsOneTurnPerSheet::<4, 2>::witness();
 /// ```
+#[math]
 pub struct ThePowerMapWrapsOneTurnPerSheet<const SHEETS: usize, const CELLS: usize>;
 
 impl<const SHEETS: usize, const CELLS: usize> ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS> {
@@ -267,6 +268,7 @@ impl<const ORDER: usize> ThePowerMapSpendsTheBudget<ORDER> {
 /// // (z^2 - 1) / z : two zeros, and a pole at 0 and another at infinity
 /// let _ = ZeroesAndPolesBalance::<2, 1>::witness();
 /// ```
+#[math]
 pub struct ZeroesAndPolesBalance<const NUMERATOR: usize, const DENOMINATOR: usize>;
 
 impl<const NUMERATOR: usize, const DENOMINATOR: usize>
@@ -384,6 +386,7 @@ pub const fn half_turns(order: usize) -> usize {
 ///
 /// let _ = TheNormalIsRetainedOnlyOnEvenCones::<3>::witness();
 /// ```
+#[math]
 pub struct TheNormalIsRetainedOnlyOnEvenCones<const ORDER: usize>;
 
 impl<const ORDER: usize> TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
@@ -469,54 +472,3 @@ impl<const COUNT: usize> TheFlipsCancelInPairs<COUNT> {
         Self
     }
 }
-
-impl<const SHEETS: usize, const CELLS: usize> Copy
-    for ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS>
-{
-}
-impl<const SHEETS: usize, const CELLS: usize> Clone
-    for ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> Copy
-    for ZeroesAndPolesBalance<NUMERATOR, DENOMINATOR>
-{
-}
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> Clone
-    for ZeroesAndPolesBalance<NUMERATOR, DENOMINATOR>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const ORDER: usize> Copy for TheNormalIsRetainedOnlyOnEvenCones<ORDER> {}
-impl<const ORDER: usize> Clone for TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SHEETS: usize, const CELLS: usize> crate::claims::sealed::Sealed
-    for ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS>
-{
-}
-impl<const SHEETS: usize, const CELLS: usize> crate::claims::Claim
-    for ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS>
-{
-}
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::sealed::Sealed
-    for ZeroesAndPolesBalance<NUMERATOR, DENOMINATOR>
-{
-}
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::Claim
-    for ZeroesAndPolesBalance<NUMERATOR, DENOMINATOR>
-{
-}
-impl<const ORDER: usize> crate::claims::sealed::Sealed
-    for TheNormalIsRetainedOnlyOnEvenCones<ORDER>
-{
-}
-impl<const ORDER: usize> crate::claims::Claim for TheNormalIsRetainedOnlyOnEvenCones<ORDER> {}

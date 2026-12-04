@@ -14,8 +14,7 @@
 //! That is the shape of a verified zero computation: the transcendental part is
 //! quoted, the inequalities are checked, and the conclusion is only as strong as
 //! the citation says it is.
-
-use crate::claims::Claim;
+use proofcarry_macros::math;
 
 /// A closed interval of fractions, `low <= high`.
 ///
@@ -166,6 +165,8 @@ impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Clone
 /// const INSIDE: BracketClearsHorn<70, 999, 1000, 1413, 100, 1414, 100> =
 ///     BracketClearsHorn::<70, 999, 1000, 1413, 100, 1414, 100>::witness();
 /// ```
+
+#[math]
 pub struct BracketClearsHorn<
     const K: usize,
     const XN: usize,
@@ -205,55 +206,6 @@ impl<
     }
 }
 
-impl<
-    const K: usize,
-    const XN: usize,
-    const XD: usize,
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-> Copy for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
-{
-}
-impl<
-    const K: usize,
-    const XN: usize,
-    const XD: usize,
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-> Clone for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<
-    const K: usize,
-    const XN: usize,
-    const XD: usize,
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-> crate::claims::sealed::Sealed for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
-{
-}
-impl<
-    const K: usize,
-    const XN: usize,
-    const XD: usize,
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-> Claim for BracketClearsHorn<K, XN, XD, LN, LD, HN, HD>
-{
-}
-
 /// The claim that `Z` changes sign between two whole numbers, so a zero lies
 /// between them.
 ///
@@ -284,6 +236,7 @@ impl<
 /// It refuses non-adjacent integers, which is a fact about the *input*. The sign
 /// change itself is cited: nothing here checks that `Z` really vanishes between them,
 /// because checking that is analysis and this crate does arithmetic.
+#[math]
 pub struct SignChange<const LO: usize, const HI: usize>;
 
 impl<const LO: usize, const HI: usize> SignChange<LO, HI> {
@@ -315,16 +268,6 @@ impl<const LO: usize, const HI: usize> SignChange<LO, HI> {
         HI
     }
 }
-
-impl<const LO: usize, const HI: usize> Copy for SignChange<LO, HI> {}
-impl<const LO: usize, const HI: usize> Clone for SignChange<LO, HI> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const LO: usize, const HI: usize> crate::claims::sealed::Sealed for SignChange<LO, HI> {}
-impl<const LO: usize, const HI: usize> Claim for SignChange<LO, HI> {}
 
 // --- fudging a real with a ratio, done honestly ----------------------------
 
@@ -366,6 +309,7 @@ const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 /// const TOO_TIGHT: BracketSum<1, 1, 3, 2, 1, 4, 1, 2, 3, 2, 7, 4> =
 ///     BracketSum::<1, 1, 3, 2, 1, 4, 1, 2, 3, 2, 7, 4>::witness();
 /// ```
+#[math]
 pub struct BracketSum<
     const AN: usize,
     const AD: usize,
@@ -414,75 +358,6 @@ impl<
     }
 }
 
-impl<
-    const AN: usize,
-    const AD: usize,
-    const BN: usize,
-    const BD: usize,
-    const CN: usize,
-    const CD: usize,
-    const DN: usize,
-    const DD: usize,
-    const SN: usize,
-    const SD: usize,
-    const TN: usize,
-    const TD: usize,
-> Copy for BracketSum<AN, AD, BN, BD, CN, CD, DN, DD, SN, SD, TN, TD>
-{
-}
-impl<
-    const AN: usize,
-    const AD: usize,
-    const BN: usize,
-    const BD: usize,
-    const CN: usize,
-    const CD: usize,
-    const DN: usize,
-    const DD: usize,
-    const SN: usize,
-    const SD: usize,
-    const TN: usize,
-    const TD: usize,
-> Clone for BracketSum<AN, AD, BN, BD, CN, CD, DN, DD, SN, SD, TN, TD>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<
-    const AN: usize,
-    const AD: usize,
-    const BN: usize,
-    const BD: usize,
-    const CN: usize,
-    const CD: usize,
-    const DN: usize,
-    const DD: usize,
-    const SN: usize,
-    const SD: usize,
-    const TN: usize,
-    const TD: usize,
-> crate::claims::sealed::Sealed for BracketSum<AN, AD, BN, BD, CN, CD, DN, DD, SN, SD, TN, TD>
-{
-}
-impl<
-    const AN: usize,
-    const AD: usize,
-    const BN: usize,
-    const BD: usize,
-    const CN: usize,
-    const CD: usize,
-    const DN: usize,
-    const DD: usize,
-    const SN: usize,
-    const SD: usize,
-    const TN: usize,
-    const TD: usize,
-> crate::claims::Claim for BracketSum<AN, AD, BN, BD, CN, CD, DN, DD, SN, SD, TN, TD>
-{
-}
-
 /// The claim that widths **add** when brackets do.
 ///
 /// `width(a + b) = width(a) + width(b)`, exactly, in rationals. This is the law of the
@@ -496,6 +371,7 @@ impl<
 /// // two hundredths and one hundredth make three
 /// let _ = WidthsAdd::<1, 100, 1, 100>::witness();
 /// ```
+#[math]
 pub struct WidthsAdd<const WN: usize, const WD: usize, const VN: usize, const VD: usize>;
 
 impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> WidthsAdd<WN, WD, VN, VD> {
@@ -515,27 +391,6 @@ impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> WidthsA
     pub const fn total() -> (usize, usize) {
         reduce(WN * VD + VN * WD, WD * VD)
     }
-}
-
-impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> Copy
-    for WidthsAdd<WN, WD, VN, VD>
-{
-}
-impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> Clone
-    for WidthsAdd<WN, WD, VN, VD>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize>
-    crate::claims::sealed::Sealed for WidthsAdd<WN, WD, VN, VD>
-{
-}
-impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> crate::claims::Claim
-    for WidthsAdd<WN, WD, VN, VD>
-{
 }
 
 /// What a ratio can and cannot stand in for, in one line.
@@ -623,6 +478,7 @@ impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Bracket
 /// // [1/4, 1/3] and [1/2, 3/4] do not meet
 /// const MISS: Overlap<1, 4, 1, 3, 1, 2, 3, 4> = Overlap::<1, 4, 1, 3, 1, 2, 3, 4>::witness();
 /// ```
+#[math]
 pub struct Overlap<
     const LN: usize,
     const LD: usize,
@@ -673,56 +529,4 @@ impl<
     pub const fn says() -> &'static str {
         "two brackets meet, in an overlap that is itself a bracket"
     }
-}
-
-impl<
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-    const A: usize,
-    const B: usize,
-    const C: usize,
-    const D: usize,
-> Copy for Overlap<LN, LD, HN, HD, A, B, C, D>
-{
-}
-impl<
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-    const A: usize,
-    const B: usize,
-    const C: usize,
-    const D: usize,
-> Clone for Overlap<LN, LD, HN, HD, A, B, C, D>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-    const A: usize,
-    const B: usize,
-    const C: usize,
-    const D: usize,
-> crate::claims::sealed::Sealed for Overlap<LN, LD, HN, HD, A, B, C, D>
-{
-}
-impl<
-    const LN: usize,
-    const LD: usize,
-    const HN: usize,
-    const HD: usize,
-    const A: usize,
-    const B: usize,
-    const C: usize,
-    const D: usize,
-> crate::claims::Claim for Overlap<LN, LD, HN, HD, A, B, C, D>
-{
 }

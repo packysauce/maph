@@ -112,6 +112,7 @@ pub fn path<P: Walk>() -> (usize, usize) {
 /// // one left is a half, not a third
 /// let _ = Mediant::<L<End>, 1, 3>::witness();
 /// ```
+#[math]
 pub struct Mediant<P, const NUMERATOR: usize, const DENOMINATOR: usize>(
     core::marker::PhantomData<P>,
 );
@@ -133,27 +134,6 @@ impl<P: Walk, const NUMERATOR: usize, const DENOMINATOR: usize> Mediant<P, NUMER
         let (a, b, c, d) = P::walk(0, 1, 1, 0);
         (a + c, b + d)
     }
-}
-
-impl<P, const NUMERATOR: usize, const DENOMINATOR: usize> Copy
-    for Mediant<P, NUMERATOR, DENOMINATOR>
-{
-}
-impl<P, const NUMERATOR: usize, const DENOMINATOR: usize> Clone
-    for Mediant<P, NUMERATOR, DENOMINATOR>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<P, const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::sealed::Sealed
-    for Mediant<P, NUMERATOR, DENOMINATOR>
-{
-}
-impl<P: Walk, const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::Claim
-    for Mediant<P, NUMERATOR, DENOMINATOR>
-{
 }
 
 /// The claim that a path's bracket stays **unimodular**: `bc - ad = 1` at every level.

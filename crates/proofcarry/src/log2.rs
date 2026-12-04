@@ -247,6 +247,7 @@ impl<const K: usize> LogsInvert<K> {
 /// // five quarters is above one, so its logarithm is positive
 /// const ABOVE: BelowOne<5, 4> = BelowOne::<5, 4>::witness();
 /// ```
+#[math]
 pub struct BelowOne<const NUMERATOR: usize, const DENOMINATOR: usize>;
 
 impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOMINATOR> {
@@ -278,22 +279,6 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOM
     }
 }
 
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> Copy for BelowOne<NUMERATOR, DENOMINATOR> {}
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> Clone for BelowOne<NUMERATOR, DENOMINATOR> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::sealed::Sealed
-    for BelowOne<NUMERATOR, DENOMINATOR>
-{
-}
-impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::Claim
-    for BelowOne<NUMERATOR, DENOMINATOR>
-{
-}
-
 /// The claim that a term **bounded above** cannot be the one that supplies a total.
 ///
 /// This is the sentence the Dirichlet argument actually needs, and it is arithmetic:
@@ -322,6 +307,7 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> crate::claims::Claim
 /// // a total of a half does not exceed a bound of three quarters, so nothing follows
 /// const NOTHING_FOLLOWS: FreeTermMust<1, 2, 3, 4> = FreeTermMust::<1, 2, 3, 4>::witness();
 /// ```
+#[math]
 pub struct FreeTermMust<
     const TOTAL_N: usize,
     const TOTAL_D: usize,
@@ -371,27 +357,6 @@ impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOU
             status: "arithmetic: if a + b > t and a <= u then b > t - u",
         }
     }
-}
-
-impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize> Copy
-    for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
-{
-}
-impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize> Clone
-    for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize>
-    crate::claims::sealed::Sealed for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
-{
-}
-impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize>
-    crate::claims::Claim for FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
-{
 }
 
 /// What the decomposition does and does not reach, in one place.

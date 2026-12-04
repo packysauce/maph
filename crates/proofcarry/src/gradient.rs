@@ -75,6 +75,7 @@ use proofcarry_macros::math;
 /// let _ = SpeedLimitsTheValue::<40, 3>::witness();
 /// assert_eq!(SpeedLimitsTheValue::<40, 3>::bound(), 120);
 /// ```
+#[math]
 pub struct SpeedLimitsTheValue<const SPAN: usize, const SPEED: usize>;
 
 impl<const SPAN: usize, const SPEED: usize> SpeedLimitsTheValue<SPAN, SPEED> {
@@ -407,20 +408,4 @@ impl SampledMaxIsNotABound {
     pub const fn says() -> &'static str {
         "a sampled maximum is not a bound, and a bound must cover the gaps"
     }
-}
-
-impl<const SPAN: usize, const SPEED: usize> Copy for SpeedLimitsTheValue<SPAN, SPEED> {}
-impl<const SPAN: usize, const SPEED: usize> Clone for SpeedLimitsTheValue<SPAN, SPEED> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<const SPAN: usize, const SPEED: usize> crate::claims::sealed::Sealed
-    for SpeedLimitsTheValue<SPAN, SPEED>
-{
-}
-impl<const SPAN: usize, const SPEED: usize> crate::claims::Claim
-    for SpeedLimitsTheValue<SPAN, SPEED>
-{
 }

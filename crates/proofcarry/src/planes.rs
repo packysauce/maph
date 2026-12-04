@@ -122,9 +122,9 @@
 
 use core::marker::PhantomData;
 use core::ops::Mul;
-use proofcarry_macros::math;
 
 use crate::quaternion::{Flip, Quaternion};
+use proofcarry_macros::math;
 
 /// One of the three coordinate planes: named by the plane, not by its normal.
 ///

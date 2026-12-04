@@ -89,6 +89,7 @@ pub const fn loops(nodes: usize, edges: usize) -> usize {
 ///
 /// let _ = ATreeProvesOnceAndEachLoopOwesACheck::<6, 9>::witness();
 /// ```
+#[math]
 pub struct ATreeProvesOnceAndEachLoopOwesACheck<const NODES: usize, const EDGES: usize>;
 
 impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES> {
@@ -178,24 +179,4 @@ impl ThePlaneTriangleIsCurvedByOneSign {
         );
         Self
     }
-}
-
-impl<const NODES: usize, const EDGES: usize> Copy
-    for ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES>
-{
-}
-impl<const NODES: usize, const EDGES: usize> Clone
-    for ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const NODES: usize, const EDGES: usize> crate::claims::sealed::Sealed
-    for ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES>
-{
-}
-impl<const NODES: usize, const EDGES: usize> crate::claims::Claim
-    for ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES>
-{
 }

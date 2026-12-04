@@ -1,12 +1,12 @@
 # Running it
 
+The verbs are listed once, in the `VERBS` table in `crates/proofcarry/src/main.rs`, and rendered onto
+[`report.html`](report.html) by `carry report`. That is deliberate: this page used to keep its own copy and the
+copy had drifted -- eight verbs missing, four it still offered. The three you will type most:
+
 ```sh
-cargo run -p proofcarry -- verify     # everything, with a table at the end
-cargo run -p proofcarry -- all        # Lean writes the sheet, then build and break
-cargo run -p proofcarry -- check      # transcribe, build the examples, break them
-cargo run -p proofcarry -- breakit    # just the broken variants
-cargo run -p proofcarry -- ledger     # what receipts stand on vs. what you accept
-cargo run -p proofcarry -- lean       # the tree, written back out as Lean (needs lake)
+cargo run -p proofcarry -- verify     # all eight gates, with a table at the end
+cargo run -p proofcarry -- report     # write docs/report.html from the registries
 cargo test                            # the harness's own tests
 
 cargo run -p two_plus_two             # look at a proof

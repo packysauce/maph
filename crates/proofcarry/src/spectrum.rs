@@ -90,6 +90,7 @@ pub const fn popcount(mask: u64, size: usize) -> u64 {
 /// let _ = ParsevalForBits::<Zeta5, 0b10101, 5>::witness();
 /// let _ = ParsevalForBits::<Zeta8, 0b1100_1100, 8>::witness();
 /// ```
+#[math]
 pub struct ParsevalForBits<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize>(
     core::marker::PhantomData<F>,
 );
@@ -187,25 +188,4 @@ impl TheFrequencyIsAMonomial {
     pub const fn says() -> &'static str {
         "a single set bit contributes one monomial per frequency, and nothing else"
     }
-}
-
-impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> Copy
-    for ParsevalForBits<F, MASK, SIZE>
-{
-}
-impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> Clone
-    for ParsevalForBits<F, MASK, SIZE>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> crate::claims::sealed::Sealed
-    for ParsevalForBits<F, MASK, SIZE>
-{
-}
-impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> crate::claims::Claim
-    for ParsevalForBits<F, MASK, SIZE>
-{
 }

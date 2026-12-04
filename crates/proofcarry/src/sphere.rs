@@ -991,6 +991,7 @@ impl TheEquatorIsOneRotationAway {
 /// // a thousand apart by one is a thousand and one points
 /// assert_eq!(ASeparationCapsTheCount::<1000, 1>::most_points(), 1001);
 /// ```
+#[math]
 pub struct ASeparationCapsTheCount<const SPAN: usize, const SEPARATION: usize>;
 
 impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, SEPARATION> {
@@ -1043,6 +1044,7 @@ impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, S
 ///
 /// let _ = TheZerosOutgrowAnyArc::<1, 1000>::witness();
 /// ```
+#[math]
 pub struct TheZerosOutgrowAnyArc<const SEPARATION: usize, const SPAN: usize>;
 
 impl<const SEPARATION: usize, const SPAN: usize> TheZerosOutgrowAnyArc<SEPARATION, SPAN> {
@@ -1080,39 +1082,4 @@ impl<const SEPARATION: usize, const SPAN: usize> TheZerosOutgrowAnyArc<SEPARATIO
         );
         Self
     }
-}
-
-impl<const SEPARATION: usize, const SPAN: usize> Copy for TheZerosOutgrowAnyArc<SEPARATION, SPAN> {}
-impl<const SEPARATION: usize, const SPAN: usize> Clone for TheZerosOutgrowAnyArc<SEPARATION, SPAN> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const SEPARATION: usize, const SPAN: usize> crate::claims::sealed::Sealed
-    for TheZerosOutgrowAnyArc<SEPARATION, SPAN>
-{
-}
-impl<const SEPARATION: usize, const SPAN: usize> crate::claims::Claim
-    for TheZerosOutgrowAnyArc<SEPARATION, SPAN>
-{
-}
-
-impl<const SPAN: usize, const SEPARATION: usize> Copy
-    for ASeparationCapsTheCount<SPAN, SEPARATION>
-{
-}
-impl<const SPAN: usize, const SEPARATION: usize> Clone
-    for ASeparationCapsTheCount<SPAN, SEPARATION>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl<const SPAN: usize, const SEPARATION: usize> crate::claims::sealed::Sealed
-    for ASeparationCapsTheCount<SPAN, SEPARATION>
-{
-}
-impl<const SPAN: usize, const SEPARATION: usize> crate::claims::Claim
-    for ASeparationCapsTheCount<SPAN, SEPARATION>
-{
 }

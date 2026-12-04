@@ -1942,3 +1942,33 @@ that happens to follow one.
      no `ClaimSpec`**, because a callable twin is the shape a claim is *fuzzed through*, not the claim. Before this,
      a `fn` claimed to be a claim and the count included it; now `carry claims` counts propositions and the fuzzer
      counts mirrors, and the report says "mirrors under the fuzzer" instead of "claims with a mirror".
+
+132. **The sweep counted a spelling, not the thing.** `#[math]` sat on 218 claims and `carry claims` printed 218, which
+     looked like the whole crate. It was not: **63 more claims were hand-written**, and every one of them was
+     generic, because the migration matched `impl Claim for Name {}` **on one line** while a generic claim says
+     `impl<const N: usize, ...> crate::claims::Claim for` and then the name on the next line. 218 of 281.
+
+     Same shape as insight 129, different axis: there the count was scoped to a directory, here it was scoped to a
+     syntax. **A count is only as complete as the pattern that produced it**, and a human reading a complete-looking
+     number does not ask what it was counted with. The way out is the same both times -- ask the linker, not the
+     text -- and the tell is a number that is round where the code is not.
+
+133. **A field everybody leaves empty is a derivation nobody wrote.** `ClaimSpec.says` was `Option<&str>`, filled by
+     `says = "..."`, and `carry claims` reported **0 with a sentence** for as long as the field existed. The
+     sentences were already written: the first paragraph of every claim's doc comment. The attribute now takes the
+     first sentence of the doc comment (skipping headings and fences, dropping `**` and backticks) and `says = "..."`
+     is only an override. 281 of 281 say what they are.
+
+     The rule generalizes past this crate: an optional field with zero users is not a low-priority field, it is a
+     **missing derivation**. Somebody wrote that information somewhere -- and the somewhere was directly above it.
+
+134. **A list of what the program can do was hand-typed in three places, and two of them were wrong.** `main.rs`'s
+     dispatch, the `unknown command` hint, and `docs/running.md` each kept their own verb list. The hint was missing
+     `codegen-check`; the doc was missing eight verbs and still offered four that had been renamed. There is one
+     `VERBS` table now: the hint renders from it, the status page renders it, and the doc points at the page. **A
+     list of verbs is a fact about the program, so it belongs next to the dispatch.**
+
+135. **`assert!(MARKERS.len() >= 15)` could not fail.** The array is `[(&str, Dim); 15]`: the compiler had already made
+     that assertion, so the line was the `(12 = 12)` theorem wearing a const's clothes -- in a witness whose entire
+     purpose is to be able to refuse. Removed. The two loops under it check something the type cannot: that every
+     declared row names a marker that exists and multiplies to the output it claims.
