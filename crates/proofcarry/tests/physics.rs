@@ -1,0 +1,96 @@
+//! The physics ladder: rate of change as a typing rule, and the rung the UI cannot draw.
+
+use proofcarry::physics::{
+    Acceleration, Jerk, Kinematic, TheLadderIsTheMultiplicationTable,
+    TheUiVocabularyStopsAtAcceleration, TheUnitRoundTripsAndTheValueDoesNot, Velocity,
+};
+use proofcarry::units::{Metres, Multiply, PerSecond, SECONDS_ONE, Seconds, Unit, multiply, same};
+
+const LADDER: TheLadderIsTheMultiplicationTable = TheLadderIsTheMultiplicationTable::witness();
+const ROUND_TRIP: TheUnitRoundTripsAndTheValueDoesNot =
+    TheUnitRoundTripsAndTheValueDoesNot::witness();
+const VOCABULARY: TheUiVocabularyStopsAtAcceleration =
+    TheUiVocabularyStopsAtAcceleration::witness();
+
+fn times<A, B>(a: A, b: B) -> <A as Multiply<B>>::Output
+where
+    A: Multiply<B>,
+    B: Unit,
+{
+    let _ = (a, b);
+    <<A as Multiply<B>>::Output as Unit>::ONE
+}
+
+#[test]
+fn every_claim_evaluates_at_compile_time() {
+    let _ = (LADDER, ROUND_TRIP, VOCABULARY);
+}
+
+#[test]
+fn rate_of_change_is_one_multiplication_per_rung() {
+    // position -> velocity -> acceleration -> jerk, all by multiplying by a frequency
+    let step_one: Velocity = times(Metres, PerSecond);
+    let step_two: Acceleration = times(step_one, PerSecond);
+    let step_three: Jerk = times(step_two, PerSecond);
+    let _ = (step_one, step_two, step_three);
+}
+
+#[test]
+fn integrating_walks_back_down_the_ladder() {
+    let back_one: Velocity = times(Acceleration, Seconds);
+    let back_two: Metres = times(back_one, Seconds);
+    let back_three: Acceleration = times(Jerk, Seconds);
+    let _ = (back_one, back_two, back_three);
+}
+
+#[test]
+fn the_three_drawable_rungs_have_distinct_socket_names() {
+    let names = [Metres::SOCKET, Velocity::SOCKET, Acceleration::SOCKET];
+    for (index, name) in names.iter().enumerate() {
+        assert!(name.is_some(), "rung {index} lost its socket");
+        for other in names.iter().skip(index + 1) {
+            assert_ne!(name, other, "two rungs shared a socket name");
+        }
+    }
+    assert_eq!(
+        Acceleration::SOCKET,
+        Some("SocketVectorAcceleration"),
+        "the top drawn rung is not the acceleration socket"
+    );
+}
+
+#[test]
+fn the_fourth_rung_exists_as_a_unit_and_has_no_socket() {
+    assert!(Jerk::SOCKET.is_none());
+    assert_eq!(Jerk::DIM.time, -3);
+    assert_eq!(Jerk::DIM.length, 1);
+    // and it is genuinely a different unit from acceleration, or having no socket means nothing
+    assert!(!same(Jerk::DIM, Acceleration::DIM));
+}
+
+#[test]
+fn every_rung_is_one_power_of_time_below_the_last() {
+    let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
+    for pair in rungs.windows(2) {
+        assert_eq!(pair[0].length, pair[1].length, "the length changed");
+        assert_eq!(
+            pair[0].time - 1,
+            pair[1].time,
+            "the time power did not drop by one"
+        );
+        assert_eq!(pair[0].mass, pair[1].mass, "the mass changed");
+    }
+    // and the same walk made with the group operation lands on the same rungs
+    let walked = [
+        Metres::DIM,
+        multiply(Metres::DIM, PerSecond::DIM),
+        multiply(multiply(Metres::DIM, PerSecond::DIM), PerSecond::DIM),
+    ];
+    for (index, expected) in rungs.iter().take(3).enumerate() {
+        assert!(
+            same(walked[index], *expected),
+            "rung {index} disagreed with the walk"
+        );
+    }
+    let _ = SECONDS_ONE;
+}

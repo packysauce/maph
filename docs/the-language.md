@@ -222,6 +222,12 @@ on). Everything else in the repo is vocabulary for those three.
 | "a broadcast is free and a sampling is not" | `nodegraph::ABroadcastIsFreeAndASamplingIsNot` | the compiler, all sixteen wirings |
 | "the topology chooses the widget" | `preview::TheTopologyChoosesTheWidget` | the compiler, seven quantities against seven widgets |
 | "the curve widget refuses a relation" | `preview::TheCurveWidgetRefusesARelation` | the compiler, eight knot tables |
+| "the dimensions are a free abelian group" | `units::TheDimensionsAreAFreeAbelianGroup` | the compiler, seven units and their products |
+| "the table agrees with the exponents" | `units::TheTableAgreesWithTheExponents` | the compiler, every declared product |
+| "the radian is dimensionless" | `units::TheRadianIsDimensionless` | the compiler |
+| "each rung is a frequency step" | `physics::TheLadderIsTheMultiplicationTable` | the compiler, four rungs |
+| "the unit round-trips and the value does not" | `physics::TheUnitRoundTripsAndTheValueDoesNot` | the compiler, three rungs |
+| "the UI vocabulary stops at acceleration" | `physics::TheUiVocabularyStopsAtAcceleration` | the compiler, four rungs against three socket names |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

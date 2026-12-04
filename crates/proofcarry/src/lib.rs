@@ -103,6 +103,7 @@ pub mod octonion;
 pub mod order;
 pub mod period;
 pub mod phase;
+pub mod physics;
 pub mod planes;
 pub mod poisson;
 pub mod preview;
@@ -169,5 +170,6 @@ pub mod tube;
 #[cfg(feature = "std")]
 pub mod typed;
 pub mod unitary;
+pub mod units;
 
 extern crate self as proofcarry;
