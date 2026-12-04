@@ -183,6 +183,94 @@ impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
     }
 }
 
+/// Where a **quadratic cost** runs out of a **linear budget**: the square root, and nothing else.
+///
+/// This is the shape of the one step in the 2026 formal proof of the Riemann hypothesis that a
+/// person can check without automorphic forms. Each theta lift in the chain buys the inert-prime
+/// divisibility once more -- a gain **linear** in the number `m` of lifts -- while the accumulated
+/// cost of running `m` of them is **quadratic** in `m`. The error budget is fixed by the range `x`.
+/// So the largest usable chain is the largest `m` with `m * m <= x`, which is `isqrt(x)`, and what
+/// is left for each step of the chain is the budget divided by that `m` -- that is, a square root.
+/// The exponent `1/2` in the result is this trade, not an analytic accident.
+///
+/// ```text
+///   cost of m lifts      m^2
+///   budget               x
+///   largest m            floor(sqrt(x))
+///   allowance per lift   x / floor(sqrt(x))   ~  sqrt(x)
+/// ```
+///
+/// ```
+/// use proofcarry::rate::QuadraticCostMeetsBudget;
+///
+/// // a budget of a hundred allows ten steps, and about ten units per step
+/// let _ = QuadraticCostMeetsBudget::<100>::witness();
+/// assert_eq!(QuadraticCostMeetsBudget::<100>::steps(), 10);
+/// assert_eq!(QuadraticCostMeetsBudget::<100>::allowance_per_step(), 10);
+/// ```
+///
+/// One more step would break the budget, which is the whole point:
+///
+/// ```
+/// use proofcarry::rate::QuadraticCostMeetsBudget;
+///
+/// assert!(!QuadraticCostMeetsBudget::<100>::fits(11));
+/// assert!(QuadraticCostMeetsBudget::<100>::fits(10));
+/// ```
+pub struct QuadraticCostMeetsBudget<const BUDGET: usize>;
+
+impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
+    /// Does a chain of `steps` lifts fit inside the budget?
+    pub const fn fits(steps: usize) -> bool {
+        steps * steps <= BUDGET
+    }
+
+    /// The longest chain the budget allows: the integer square root.
+    pub const fn steps() -> usize {
+        crate::error::isqrt(BUDGET)
+    }
+
+    /// What each step of the chain has left to spend, once the chain is as long as it can be.
+    pub const fn allowance_per_step() -> usize {
+        let steps = Self::steps();
+        if steps == 0 {
+            return 0;
+        }
+        BUDGET / steps
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let steps = Self::steps();
+        assert!(steps >= 1, "a budget below one allows no step");
+        // the chain fits
+        assert!(Self::fits(steps), "the longest chain did not fit");
+        // and one more does not
+        assert!(
+            !Self::fits(steps + 1),
+            "the chain was not as long as the budget allows"
+        );
+        // the allowance is within a factor of two of the square root of the budget
+        let allowance = Self::allowance_per_step();
+        assert!(
+            allowance <= steps + 1 && allowance + 1 >= steps,
+            "the per-step allowance was not the square root"
+        );
+        Self
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a quadratic cost against a linear budget leaves a square root per step"
+    }
+}
+
+impl<const BUDGET: usize> Copy for QuadraticCostMeetsBudget<BUDGET> {}
+impl<const BUDGET: usize> Clone for QuadraticCostMeetsBudget<BUDGET> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl<const PER_STEP: usize> Copy for AdditiveRate<PER_STEP> {}
 impl<const PER_STEP: usize> Clone for AdditiveRate<PER_STEP> {
     fn clone(&self) -> Self {
@@ -202,6 +290,8 @@ impl<const ADDITIVE: usize> Clone for ShrinkingBeatsAdding<ADDITIVE> {
     }
 }
 
+impl<const BUDGET: usize> crate::claims::sealed::Sealed for QuadraticCostMeetsBudget<BUDGET> {}
+impl<const BUDGET: usize> crate::claims::Claim for QuadraticCostMeetsBudget<BUDGET> {}
 impl<const PER_STEP: usize> crate::claims::sealed::Sealed for AdditiveRate<PER_STEP> {}
 impl<const PER_STEP: usize> crate::claims::Claim for AdditiveRate<PER_STEP> {}
 impl<const NUM: usize, const DEN: usize> crate::claims::sealed::Sealed

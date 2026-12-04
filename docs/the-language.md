@@ -85,6 +85,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "a mean square of the slope bounds the value" | `gradient::MeanSquareBoundsTheValue<steps>` | the compiler, by Cauchy-Schwarz |
 | "a sampled maximum is not a bound" | `gradient::SampledMaxIsNotABound` | the compiler, on a spike between samples |
 | "halving beats adding, eventually" | `rate::ShrinkingBeatsAdding<constant>` — found by search | the compiler, at the first winning step |
+| "a quadratic cost against a linear budget leaves a square root" | `rate::QuadraticCostMeetsBudget<budget>` | the compiler, at the longest chain |
 | "this rate reaches the target in log steps" | `rate::MultiplicativeRate<p, q>` | the compiler, in exact fractions |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |

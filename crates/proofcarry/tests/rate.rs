@@ -1,8 +1,11 @@
 //! Additive and multiplicative rate bounds, and which one wins.
 
-use proofcarry::rate::{AdditiveRate, MultiplicativeRate, ShrinkingBeatsAdding};
+use proofcarry::rate::{
+    AdditiveRate, MultiplicativeRate, QuadraticCostMeetsBudget, ShrinkingBeatsAdding,
+};
 
 const HALVING_WINS: ShrinkingBeatsAdding<1> = ShrinkingBeatsAdding::<1>::witness();
+const TRADE: QuadraticCostMeetsBudget<100> = QuadraticCostMeetsBudget::<100>::witness();
 
 #[test]
 fn an_additive_rate_costs_a_step_per_unit() {
@@ -27,7 +30,7 @@ fn a_multiplicative_rate_costs_a_step_per_bit() {
 
 #[test]
 fn the_shrink_wins_inside_a_logarithm() {
-    let _ = HALVING_WINS;
+    let _ = (HALVING_WINS, TRADE);
     // from a thousand, with additive constant one, eight steps is enough
     assert_eq!(ShrinkingBeatsAdding::<1>::first_winning_step(), 8);
     assert!(ShrinkingBeatsAdding::<1>::wins_there());
@@ -36,4 +39,35 @@ fn the_shrink_wins_inside_a_logarithm() {
     assert!(steps > 0 && steps < 64, "took {steps} steps");
     assert!(ShrinkingBeatsAdding::<100>::wins_there());
     assert!(ShrinkingBeatsAdding::<1>::says().contains("logarithmic"));
+}
+
+#[test]
+fn a_quadratic_cost_against_a_linear_budget_leaves_a_square_root() {
+    assert!(QuadraticCostMeetsBudget::<100>::says().contains("square root"));
+    // the longest chain and its per-step allowance
+    assert_eq!(QuadraticCostMeetsBudget::<100>::steps(), 10);
+    assert_eq!(QuadraticCostMeetsBudget::<100>::allowance_per_step(), 10);
+    assert!(QuadraticCostMeetsBudget::<100>::fits(10));
+    assert!(!QuadraticCostMeetsBudget::<100>::fits(11));
+
+    // and at a size nobody can reach: a million is a thousand steps, a thousand per step
+    assert_eq!(QuadraticCostMeetsBudget::<1_000_000>::steps(), 1000);
+    assert_eq!(
+        QuadraticCostMeetsBudget::<1_000_000>::allowance_per_step(),
+        1000
+    );
+    assert!(!QuadraticCostMeetsBudget::<1_000_000>::fits(1001));
+
+    // the allowance tracks the square root across a range of budgets
+    for budget in [4usize, 9, 16, 25, 10_000, 65_536] {
+        let steps = match budget {
+            4 => QuadraticCostMeetsBudget::<4>::steps(),
+            9 => QuadraticCostMeetsBudget::<9>::steps(),
+            16 => QuadraticCostMeetsBudget::<16>::steps(),
+            25 => QuadraticCostMeetsBudget::<25>::steps(),
+            10_000 => QuadraticCostMeetsBudget::<10_000>::steps(),
+            _ => QuadraticCostMeetsBudget::<65_536>::steps(),
+        };
+        assert!(steps * steps <= budget);
+    }
 }

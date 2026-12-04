@@ -568,3 +568,17 @@ them added a feature.
     holes. What cannot yet be described as a family is still air, however many examples have been
     shot down.
 
+37. **The exponent `1/2` in the 2026 proof is a trade, not a coincidence.** Reading Rubinstein's
+    outline of the Alpöge-Claude development: each of `m` theta lifts buys the inert-prime
+    divisibility once more, so the gain is **linear in `m`**, while the accumulated cost of the chain
+    is **quadratic in `m`**, against a budget fixed by the range. The longest usable chain is
+    therefore `sqrt(x)` and the per-step allowance is a square root. That is the same shape as every
+    other `1/2` in this repository -- the square root in `error`, the `sqrt(log log T)` of the wobble,
+    the `sqrt(x)` of the prime error -- and it comes from the same cause each time: a linear gain
+    meeting a quadratic cost.
+
+    Also worth recording, because summaries of the result keep merging them: the August 2026 result
+    (41.6% to 67.2% of zeros known to lie on the line, via a rank inequality on the Weil form) is
+    *not* the November proof, and Anthropic says itself that the technique does not point at the
+    hypothesis.
+
