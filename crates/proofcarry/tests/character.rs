@@ -1,8 +1,8 @@
 //! The principal character, and the two facts about it we can check.
 
 use proofcarry::character::{
-    ChiFourAt, ModFour, ModFourMultiplicative, Multiplicative, MultiplicativeOnCircle, Principal,
-    SameValue, SumsToTotient, coprime, period_sum, turn,
+    ChiFourAt, ChiValue, ModFour, ModFourMultiplicative, Multiplicative, MultiplicativeOnCircle,
+    Orthogonal, Principal, SameValue, SumsToTotient, characters_mod_four, coprime, period_sum, turn,
 };
 use proofcarry::claims::Claim;
 
@@ -297,4 +297,30 @@ fn eulers_identity_is_one_number_in_three_spellings() {
     assert!(rules[3].says.contains("size exactly one"), "modulus rule went missing");
     assert!(rules[3].status.contains("cos^2"), "modulus rule needs its source");
     assert_eq!(UnitModulus::<4, 1>::rule().says, rules[3].says);
+}
+
+#[test]
+fn the_character_table_is_orthogonal() {
+    // two characters, four residues, and the total is a number of characters or nothing
+    for a in 1..40usize {
+        let expected = if a % 4 == 1 { 2 } else { 0 };
+        let row = characters_mod_four(a);
+        let total = row[0].sum_directed(&row[1]);
+        assert_eq!(total, (false, expected, 1), "orthogonality failed at {a}");
+        // and the family really has two distinct characters, not two copies of one
+        if a % 4 == 3 {
+            assert_ne!(row[0], row[1], "the two characters collapsed at {a}");
+        }
+    }
+
+    let _ = Orthogonal::<1, 2>::witness();
+    let _ = Orthogonal::<5, 2>::witness();
+    let _ = Orthogonal::<3, 0>::witness();
+    let _ = Orthogonal::<2, 0>::witness();
+    assert!(Orthogonal::<1, 2>::law().contains("identity residue"));
+
+    // addition leaves the circle where multiplication stays on it
+    assert_eq!(turn(1).sum_directed(&turn(1)), (false, 2, 1));
+    assert!(!turn(1).multiply(&turn(1)).is_zero());
+    assert_eq!(turn(1).multiply(&turn(1)), ChiValue::Unit(0, 1));
 }

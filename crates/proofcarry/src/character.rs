@@ -497,6 +497,25 @@ impl ChiValue {
         }
     }
 
+    /// Add two values in the **ring** spelling.
+    ///
+    /// Addition does not stay on the circle: one plus one is two, which is not a point.
+    /// So the answer is a directed fraction and not a [`ChiValue`] — the sum of two
+    /// characters is a number, not another character. Multiplication stays on the
+    /// circle; addition leaves it, and that asymmetry is the shape of the algebra.
+    ///
+    /// ```
+    /// use proofcarry::character::{turn, ChiValue};
+    ///
+    /// // 1 + 1 = 2, off the circle
+    /// assert_eq!(turn(1).sum_directed(&turn(1)), (false, 2, 1));
+    /// // (-1) + 0 = -1, back on it
+    /// assert_eq!(turn(3).sum_directed(&turn(2)), (true, 1, 1));
+    /// ```
+    pub const fn sum_directed(&self, other: &Self) -> (bool, usize, usize) {
+        crate::signed::add(self.as_directed(), other.as_directed())
+    }
+
     /// Do these two values name the same number?
     ///
     /// Two points agree when their angles do; opposite corners of a turn are the same
@@ -591,3 +610,94 @@ impl<const A: usize, const B: usize> Clone for MultiplicativeOnCircle<A, B> {
 
 impl<const A: usize, const B: usize> crate::claims::sealed::Sealed for MultiplicativeOnCircle<A, B> {}
 impl<const A: usize, const B: usize> Claim for MultiplicativeOnCircle<A, B> {}
+
+/// Every character mod four, at one argument — the family, written down.
+///
+/// There are `phi(4) = 2` of them: the principal character and the one that sends
+/// `3` to minus one. A statement quantifying over "every Dirichlet character mod q"
+/// quantifies over exactly this list, which is short enough to name.
+///
+/// ```
+/// use proofcarry::character::{characters_mod_four, ChiValue};
+///
+/// assert_eq!(characters_mod_four(1), [ChiValue::Unit(0, 1), ChiValue::Unit(0, 1)]);
+/// assert_eq!(characters_mod_four(2), [ChiValue::Zero, ChiValue::Zero]);
+/// assert_eq!(characters_mod_four(3), [ChiValue::Unit(0, 1), ChiValue::Unit(1, 2)]);
+/// ```
+pub fn characters_mod_four(a: usize) -> [ChiValue; 2] {
+    let principal = if coprime(a, 4) {
+        ChiValue::Unit(0, 1)
+    } else {
+        ChiValue::Zero
+    };
+    [principal, turn(a)]
+}
+
+/// The claim that the characters mod four add up to `TOTAL` at `A`.
+///
+/// ```text
+/// sum over every character chi of q of  chi(a)  =  q  if a = 1 mod q, else 0
+/// ```
+///
+/// Row orthogonality of the character table, and the engine behind every "sum over
+/// chi" in the theory — including the one that isolates a residue class in a Dirichlet
+/// series. Here it is pure integer addition, and it is why [`ChiValue`] keeps its
+/// zeros: a character that vanished contributes a zero to the total rather than
+/// dropping out of it.
+///
+/// # Why you state the total
+///
+/// The relation holds at **every** residue, so a gate that computed the total by
+/// itself could never refuse anything. You hand it the number and it checks. That is
+/// the difference between a gate and a verification, and between a check that can
+/// teach you something and one that cannot.
+///
+/// ```
+/// use proofcarry::character::Orthogonal;
+///
+/// // at 1 the two characters add to phi(4) = 2
+/// let _ = Orthogonal::<1, 2>::witness();
+/// // at 3 they cancel
+/// let _ = Orthogonal::<3, 0>::witness();
+/// // at 2 everything vanishes: the principal character is zero off the coprimes
+/// let _ = Orthogonal::<2, 0>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use proofcarry::character::Orthogonal;
+/// // the characters cancel at 3, so the total is not two
+/// const WRONG: Orthogonal<3, 2> = Orthogonal::<3, 2>::witness();
+/// ```
+pub struct Orthogonal<const A: usize, const TOTAL: usize>;
+
+impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
+    /// Hand over the residue and the total, or refuse.
+    pub const fn witness() -> Self {
+        let principal = if crate::ratio::gcd(A, 4) == 1 {
+            ChiValue::Unit(0, 1)
+        } else {
+            ChiValue::Zero
+        };
+        let total = principal.sum_directed(&turn(A));
+        assert!(
+            !total.0 && total.1 == TOTAL && total.2 == 1,
+            "the characters do not add up to that at this residue"
+        );
+        Self
+    }
+
+    /// The law the total obeys, for the record.
+    pub const fn law() -> &'static str {
+        "the characters mod q sum to q at the identity residue, and to zero elsewhere"
+    }
+}
+
+impl<const A: usize, const TOTAL: usize> Copy for Orthogonal<A, TOTAL> {}
+impl<const A: usize, const TOTAL: usize> Clone for Orthogonal<A, TOTAL> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const A: usize, const TOTAL: usize> crate::claims::sealed::Sealed for Orthogonal<A, TOTAL> {}
+impl<const A: usize, const TOTAL: usize> crate::claims::Claim for Orthogonal<A, TOTAL> {}
