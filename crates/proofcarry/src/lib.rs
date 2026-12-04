@@ -94,6 +94,7 @@ pub mod lemniscate;
 pub mod limit;
 pub mod linear;
 pub mod log2;
+pub mod moment;
 pub mod monomial;
 pub mod octonion;
 pub mod order;

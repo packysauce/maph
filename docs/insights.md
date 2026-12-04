@@ -1582,3 +1582,25 @@ them added a feature.
      The lesson worth keeping: **"this is analytic" is a statement about the mathematics a proof needs, not
      about whether a type can hold the statement.** The honest version is "I have not built the type that makes
      this statable", which is a to-do and not a verdict.
+
+105. **The tool two blocked nodes needed and neither listed: the second moment.** Asked what nodes we need, the
+     frontier was thin but the *gaps* were not. The outline says theorem B is "a second-moment argument", and a
+     zero-density estimate for twists is the same technology over a family -- and the table had no node for it,
+     because **a second moment does not look like a tool, it looks like a definition.**
+
+     It is a tool, and the reason is one inequality: **the number of members at least `t` is at most the second
+     moment over `t^2`.** That is Markov, and it converts an *average* into a *count* -- which is exactly what
+     "enough forms" and "almost every twist" are. Nothing statistical is involved: over a finite family it is
+     arithmetic, and `ASecondMomentBoundsACount` checks it by counting.
+
+     And the crate already used the second moment in three places under three names -- `gradient`'s mean square,
+     `spectrum`'s Parseval, `unitary`'s unitarity -- which is precisely why nobody noticed the tool was missing.
+     `ParsevalIsTheSecondMomentComputedTwoWays` now says `sum of |X(k)|^2 = N sum of |x(j)|^2` once, because a
+     reader who meets three of them separately will implement a fourth.
+
+     The graph grew by one node and two edges (26 and 31 both need it), plus one missing edge of the `limits`
+     family: **16 zero density needs 24 the explicit formula**, since a density estimate IS the explicit formula
+     summed over zeros.
+
+     The general lesson, which now has three instances: **when two blocked nodes need the same thing and neither
+     lists it, the table is missing a node.** The rates found 22-24 that way; the second moment found 36.

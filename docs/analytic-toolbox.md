@@ -323,6 +323,31 @@ say which.
 What is *not* left: the mathematics. A nested family has a common point, the limit is unique, and both are
 checked. What remains is one number type and one comparison, which is a refactor and not a theorem.
 
+### 🔢 the tool two blocked nodes needed and neither listed
+
+The map said the frontier was thin, and the *gaps* were more informative than the frontier. Two blocked nodes
+needed something the table did not contain, and the source document names it:
+
+> theorem B is *"a **second-moment** argument shows a controlled number of translates fill almost all of the
+> target space"*
+
+A zero-density estimate for quadratic twists is the same technology over a family of characters. Neither node
+listed it, because **a second moment does not look like a tool -- it looks like a definition.** It is a tool,
+and the reason is one inequality:
+
+```text
+   the number of members at least t   <=   the second moment / t^2
+```
+
+That is Markov, and it converts an **average** into a **count** -- which is what "enough forms" and "almost
+every twist" actually are. [`moment`](../crates/proofcarry/src/moment.rs) has it in exact arithmetic, plus the
+claim that ties the three places this crate already used a second moment under other names (`gradient`'s mean
+square, `spectrum`'s Parseval, `unitary`'s unitarity) into one: `sum of |X(k)|^2 = N sum of |x(j)|^2`.
+
+So the table grew by one node and two edges: **36 second moment**, needed by 26 and 31. And one more missing
+edge of the same family as the `limits` ones -- **16 zero density** needs **24 the explicit formula**, because a
+density estimate is the explicit formula summed over zeros.
+
 ### 🧮 the seesaw, and why "analysis" was the wrong word
 
 I wrote that the seesaw and the theorems are "genuinely analytic, and no `const fn` will move them". packy's
