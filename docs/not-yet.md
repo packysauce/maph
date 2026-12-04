@@ -574,3 +574,41 @@ Which is the useful thing to know: the distance is not a distance along which wo
 a boundary, drawn in the same place by both sides, and the honest move is to label it rather than to
 keep measuring it.
 
+## 🅲 Curry-Howard, read backwards
+
+The claim is right: the argument *is* in there, because a formal proof is a term and a term is the
+argument. What Curry-Howard does not say is that the term is **readable**. Three things follow, and
+they are the difference between a claim and an extraction.
+
+### ✅ what is genuinely extractable, and is already being extracted
+
+| artefact | why it is usable | who checks it |
+|---|---|---|
+| the **type** | a proposition this repository can restate and refuse; finite, and the whole of what was proved | `lake comparator --paranoid` compares the five statements against a challenge file, so a proof of a *different* statement cannot pass |
+| the **axioms** | the audit says what the proof rests on, and a fourth axiom means a proof of something else | `#print axioms`; Rubinstein reports only `propext`, `Quot.sound`, `Classical.choice` |
+| the **dependency graph** | which lemma feeds which, which is the shape [`derive`](../crates/proofcarry/src/derive.rs) already models | the kernel replay, and `nanoda` on the 1,484,729 declarations the theorems use |
+
+[`provenance`](../crates/proofcarry/src/provenance.rs) carries the second one as a type:
+`DependsOnlyOnTheStandardThree<USED>` refuses a fourth axiom, so "the audit is clean" is a claim
+rather than a sentence in a README.
+
+### 🚫 what is not extractable, and why the "find the representation" plan stops here
+
+- **the term itself.** A tactic-produced proof is a normal form of a *search*: 17 million lines in
+  the original, ~76,000 in the compact edition. Its shape records the order in which goals were
+  discharged, not the reason they were true. Nobody -- human or model -- reads it as an argument;
+  they read the *statement* and the *expository paper*.
+- **the idea.** "The exponent `1/2` is a trade between linear gain and quadratic cost" is a sentence
+  about the construction, and it is nowhere in the type. It survives only because somebody wrote it
+  down in prose, which is why the study guides exist and are still drafts.
+- **the classical commitment.** `Classical.choice` is inside the representation whether or not you
+  want it there: the proof is classical, so extracting a *constructive* argument from it is not a
+  matter of looking harder.
+
+### 🎯 so what would we actually do with it
+
+Exactly what the map already says, in the wish-list order: mirror the five **statements** as types we
+can refuse (`character::Kronecker<d>` and a class modulo `Q` are the first two), and audit rather than
+read. The representation is in there. What is in there is a *proof*, and the part of a proof that a
+type system can carry across is its statement -- which is the thing we have been building all along.
+

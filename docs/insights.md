@@ -617,3 +617,16 @@ them added a feature.
     as if the distance were along a route. Sometimes the answer is that the two things are separated
     by a boundary, not by a distance, and the useful action is to label it and stop measuring.
 
+41. **Curry-Howard guarantees the argument is in the term, not that the term is an argument.** A
+    formal proof of GRH is a term, and the term is the proof -- so "the representation is in there"
+    is literally true. But a tactic-produced term records the order goals were discharged, not why
+    they were true; the 2026 development is 17 million lines, or 76,000 compacted, and nobody reads
+    either. What is extractable is finite and specific: the **type** (what was proved, checkable
+    against a challenge file), the **axioms** (what it was proved from, so a fourth axiom means a
+    different theorem), and the **dependency graph**.
+
+    And the sentence that carries the idea -- "the exponent `1/2` is a trade between linear gain and
+    quadratic cost" -- is in none of those. That is why the expository papers exist and are still
+    drafts, and why "mirror the statement, audit the axioms, do not read the term" is the honest
+    division of labour between a type system and a proof assistant.
+

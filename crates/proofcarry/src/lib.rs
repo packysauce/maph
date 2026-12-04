@@ -61,6 +61,7 @@ pub mod log2;
 pub mod octonion;
 pub mod order;
 pub mod progression;
+pub mod provenance;
 pub mod quaternion;
 pub mod rate;
 pub mod ratio;

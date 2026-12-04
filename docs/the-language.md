@@ -90,6 +90,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a nonzero integer volume is at least one" | `gram::IntegerVolume<scale>` | the compiler |
 | "the distances to the two foci multiply to a half" | `lemniscate::TheProductOfDistancesIsAHalf<points>` | the compiler, in exact fractions |
 | "primes 3 mod 4 divide the derivatives" | `lemniscate::InertPrimesDivideTheDerivatives<order>` | the compiler, from the differential equation |
+| "this proof rests on no more than three axioms" | `provenance::DependsOnlyOnTheStandardThree<used>` | the compiler, a fourth axiom refused |
+| "mirror the statement, not the term" | `provenance::TheStatementIsTheArtefact` | the compiler |
 | "this rate reaches the target in log steps" | `rate::MultiplicativeRate<p, q>` | the compiler, in exact fractions |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
