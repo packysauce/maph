@@ -219,6 +219,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "a unit carries no size" | `relog::AUnitCarriesNoSize` | the compiler, eight roots of unity |
 | "the modulus forgets the phase" | `relog::TheModulusForgetsThePhase` | the compiler, four values and their conjugates |
 | "the instance index wraps at both ends" | `nodegraph::TheInstanceIndexWrapsAtBothEnds` | the compiler, six list lengths and every sign |
+| "a broadcast is free and a sampling is not" | `nodegraph::ABroadcastIsFreeAndASamplingIsNot` | the compiler, all sixteen wirings |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |

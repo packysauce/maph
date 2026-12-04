@@ -649,3 +649,138 @@ impl Clone for TheInstanceIndexWrapsAtBothEnds {
 }
 impl crate::claims::sealed::Sealed for TheInstanceIndexWrapsAtBothEnds {}
 impl crate::claims::Claim for TheInstanceIndexWrapsAtBothEnds {}
+
+/// The **structure** of a socket: how many values it carries, and whether they vary per element.
+///
+/// The node editor draws this as the socket's *shape*, separately from its colour, which is its type:
+///
+/// ```text
+///   Single   a tall rectangle    one value
+///   Field    a diamond           one value per element
+///   Grid     four squares        values sampled over a surface or volume
+///   List     three lines         an ordered run of one type
+/// ```
+///
+/// Colour and shape are independent, so `Float`-shaped-`Single` and `Float`-shaped-`Field` are different
+/// sockets carrying the same type. [`crate::preview::Shape`] is the mathematical axis -- one number, two,
+/// a plane, a self-reference -- and this is the structural one. They agree on exactly one name, `Grid`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Structure {
+    /// One value.
+    Single,
+    /// One value per element.
+    Field,
+    /// Values sampled over a surface or a volume.
+    Grid,
+    /// An ordered run of one type.
+    List,
+}
+
+/// Whether a socket of one structure may be wired into a socket of another **without a node**.
+///
+/// The rule is deliberately not symmetric, because the node editor's is not: a single value wired into a field
+/// socket is **broadcast** to every element for free, while a field wired into a single-value socket is refused
+/// and needs a sampling node.
+///
+/// ```
+/// use proofcarry::nodegraph::{Structure, broadcasts_into};
+///
+/// assert!(broadcasts_into(Structure::Single, Structure::Field));
+/// // and not the other way, which is the whole asymmetry
+/// assert!(!broadcasts_into(Structure::Field, Structure::Single));
+/// ```
+pub const fn broadcasts_into(from: Structure, to: Structure) -> bool {
+    match (from, to) {
+        (Structure::Single, Structure::Field) => true,
+        (Structure::Single, Structure::Single) => true,
+        (Structure::Field, Structure::Field) => true,
+        (Structure::Grid, Structure::Grid) => true,
+        (Structure::List, Structure::List) => true,
+        _ => false,
+    }
+}
+
+/// Lifting a value into a function is free; getting it back out is not.
+///
+/// ```
+/// use proofcarry::nodegraph::ABroadcastIsFreeAndASamplingIsNot;
+///
+/// let _ = ABroadcastIsFreeAndASamplingIsNot::witness();
+/// ```
+pub struct ABroadcastIsFreeAndASamplingIsNot;
+
+impl ABroadcastIsFreeAndASamplingIsNot {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let all = [
+            Structure::Single,
+            Structure::Field,
+            Structure::Grid,
+            Structure::List,
+        ];
+        let mut free = 0usize;
+        let mut refused = 0usize;
+        let mut index = 0usize;
+        while index < all.len() {
+            let here = all[index];
+            // every structure accepts itself
+            assert!(
+                broadcasts_into(here, here),
+                "a structure refused its own shape"
+            );
+            free += 1;
+            let mut other = 0usize;
+            while other < all.len() {
+                let there = all[other];
+                if broadcasts_into(here, there) {
+                    free += 1;
+                } else {
+                    refused += 1;
+                }
+                other += 1;
+            }
+            index += 1;
+        }
+        // the relation is not total, so the refusals are real
+        assert!(
+            refused > 0,
+            "every wiring was allowed, so nothing is checked"
+        );
+        // a single value broadcasts into a single value and a field, and into nothing else
+        assert!(
+            broadcasts_into(Structure::Single, Structure::Single),
+            "a single value refused its own shape"
+        );
+        assert!(
+            !broadcasts_into(Structure::Single, Structure::Grid)
+                && !broadcasts_into(Structure::Single, Structure::List),
+            "a single value was broadcast into a structure it does not fill"
+        );
+        // and it is not symmetric: the one free lift has no free descent
+        assert!(
+            broadcasts_into(Structure::Single, Structure::Field),
+            "the broadcast was refused"
+        );
+        assert!(
+            !broadcasts_into(Structure::Field, Structure::Single),
+            "a field was accepted where one value was wanted, so the asymmetry is gone"
+        );
+        // a grid and a list are not interchangeable in either direction
+        assert!(
+            !broadcasts_into(Structure::Grid, Structure::List)
+                && !broadcasts_into(Structure::List, Structure::Grid),
+            "a grid and a list were wired without a node"
+        );
+        assert!(free > 0, "nothing was allowed");
+        Self
+    }
+}
+
+impl Copy for ABroadcastIsFreeAndASamplingIsNot {}
+impl Clone for ABroadcastIsFreeAndASamplingIsNot {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for ABroadcastIsFreeAndASamplingIsNot {}
+impl crate::claims::Claim for ABroadcastIsFreeAndASamplingIsNot {}
