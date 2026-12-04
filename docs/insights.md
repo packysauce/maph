@@ -1088,3 +1088,21 @@ them added a feature.
     computed rather than chosen (`period / gcd(period, pitch)` rounded up to a whole turn). `zeta` has no
     period, so it never has to answer that question -- which is the same reason the cylinder never had
     to answer for its laps.
+
+78. **The tube analogy holds, and `truncation` was the turning point all along.** A speaker in a tube
+    sends a wave that round-trips; in the Dirichlet series the same trip is `n -> t/(2 pi n)`, and the
+    product is **constant**, so the pairing is an involution. An involution with a constant product has
+    one shape of fixed point: `n = sqrt(t/(2 pi))`, which is exactly `wavelet::truncation`. So the
+    length of the approximate functional equation is not a cutoff, it is **where the wave turns
+    around** -- and the tube's own bookkeeping rule holds: every term below the turning point reflects
+    to one above it, so keeping `n <= N` keeps exactly one of each pair.
+
+79. **And the tube's size is the error term.** A tube of length `L` has `2 L T` modes below `T`, linear
+    with `L` as the coefficient; the zeros are `(T/2 pi) log T`. Equating them cancels `T` and leaves
+    `L = log T / (4 pi)`. So the size of the tube *does* set the reflections, and that is exactly why no
+    fixed tube works: the length has to grow with the height, and it grows like the error bound. The
+    error term has now been four things -- a potential at the pole, a rotor's half, a discarded phase,
+    and the length of a resonator -- and they agree because they are all the same logarithm.
+
+    One caveat worth keeping: a capped tube quantizes because a length *can* close; `zeta` has no length
+    to close, which is why the tube has to grow rather than resonate.

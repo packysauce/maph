@@ -147,6 +147,9 @@ on). Everything else in the repo is vocabulary for those three.
 | "the circle's size is a unit and not a threshold" | `phase::TheAngleIsAUnitNotAThreshold` | the compiler, halves, quarters and sixths name one point |
 | "a winding on a cylinder never closes" | `phase::AWindingOnACylinderNeverCloses<pitch, laps>` | the compiler, the phase returns and the height does not |
 | "a torus forces the closing and counts the laps" | `phase::ATorusForcesAClosureCount<period, pitch>` | the compiler, the first lap that closes both |
+| "the round trip is a reflection with a constant product" | `tube::reflection` | the compiler, `n * (t/2 pi n)` is constant |
+| "the truncation is the turning point" | `tube::TheTruncationKeepsOneOfEachReflection<height, density>` | the compiler, every term below reflects above |
+| "the tube that would hold the spectrum is log T long" | `tube::TheTubeLengthIsTheErrorBound<length, density>` | the compiler, no fixed length survives the level count |
 | "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
 | "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
 | "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |

@@ -119,6 +119,7 @@ pub mod stern;
 pub mod symbol;
 #[cfg(feature = "std")]
 pub mod transcribe;
+pub mod tube;
 #[cfg(feature = "std")]
 pub mod typed;
 
