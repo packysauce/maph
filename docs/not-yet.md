@@ -249,5 +249,20 @@ and this crate cites it rather than deriving it. The classical weaker version,
 `|zeta(x)^3 zeta(x+iy)^4 zeta(x+2iy)| >= 1` forces a zero-free region. That needs
 zeta's *values*, which this crate does not have.
 
-So: instances are ours, approximations are blocked on intervals, and the universal
-is a citation. The gap worth naming is the middle one.
+So: instances are ours, the middle one is now **half-closed**, and the universal is
+a citation.
+
+`interval::Bracket<LN, LD, HN, HD>` traps a number we cannot name between two
+fractions, and `BracketClearsHorn<K, XN, XD, …>` checks that the whole bracket
+clears the horn — at its lower end, because the wedge widens with height. That is
+the honest form of the claim:
+
+| part | who says it |
+| --- | --- |
+| the zero lies in `[14.13, 14.14]` | a citation |
+| that bracket clears the horn | **us**, by cross-multiplication |
+| therefore the zero is outside it | the composition |
+
+What is still missing: nothing connects the bracket to a *computed* zero, so the
+bracket itself is taken on trust rather than produced by a sign change. Producing
+it needs zeta's values, which is where the analysis stays.

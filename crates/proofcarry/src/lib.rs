@@ -31,6 +31,7 @@
 pub mod binary;
 pub mod claims;
 pub mod complex;
+pub mod interval;
 pub mod order;
 pub mod ratio;
 
