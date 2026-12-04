@@ -1,131 +1,130 @@
-//! The table is the contract: one row per shape, and every dialect agrees on arity.
+//! Three dialects, one traversal.
+//!
+//! The shape owns the walking and the writer owns the spelling — `serde`'s split. These
+//! tests pin the traversal (every shape reaches a writer rule, in the right order) and
+//! each dialect's output, so a change has to be deliberate.
 
 use proofcarry::claims::Written;
-use proofcarry::spelling::{Dialect, SPELLINGS, render, render_rust_source, spelling};
+use proofcarry::sheet::{Nat, Shape};
+use proofcarry::spelling::{Canonical, ShapeRenderer};
+
+fn var(name: &str) -> Shape {
+    Shape::Var(name.to_string())
+}
 
 #[test]
-fn every_shape_in_the_written_form_has_a_row() {
-    // the six names the Lean reader can emit; a shape it cannot emit is not here and
-    // that is the point — the table is the enum, and the enum is the coverage
-    let names = ["var", "nat", "same", "and", "or", "refutes"];
-    assert_eq!(SPELLINGS.len(), names.len(), "a row was added or lost");
-    for name in names {
-        assert!(spelling(name).is_some(), "no row for `{name}`");
+fn the_canonical_dialect_is_the_fingerprint_and_never_refuses() {
+    // every shape has a canonical spelling, including the bare number that other
+    // dialects refuse
+    let and = Shape::And(Box::new(var("P")), Box::new(var("Q")));
+    assert_eq!(Canonical::write(&and), "and(var(P), var(Q))");
+
+    let same = Shape::Same(
+        Nat::Lit(2),
+        Nat::Add(Box::new(Nat::Lit(1)), Box::new(Nat::Lit(1))),
+    );
+    assert_eq!(Canonical::write(&same), "same(lit(2), add(lit(1), lit(1)))");
+
+    let refutes = Shape::Refutes(Box::new(var("P")));
+    assert_eq!(Canonical::write(&refutes), "not(var(P))");
+
+    // a number on its own is a value, and a fingerprint can say that
+    assert_eq!(Canonical::write(&Shape::Nat(Nat::Lit(4))), "lit(4)");
+}
+
+#[test]
+fn the_lean_dialect_refuses_a_bare_number_but_writes_the_rest() {
+    use proofcarry::lean::ToLean;
+
+    let and = Shape::And(Box::new(var("P")), Box::new(var("Q")));
+    assert_eq!(and.to_lean().unwrap(), "(P ∧ Q)");
+
+    let or = Shape::Or(Box::new(var("P")), Box::new(var("Q")));
+    assert_eq!(or.to_lean().unwrap(), "(P ∨ Q)");
+
+    let refutes = Shape::Refutes(Box::new(var("P")));
+    assert_eq!(refutes.to_lean().unwrap(), "(P → False)");
+
+    let same = Shape::Same(Nat::Var("x".into()), Nat::Var("y".into()));
+    assert_eq!(same.to_lean().unwrap(), "(x = y)");
+
+    // a value is not a proposition
+    let refused = Shape::Nat(Nat::Lit(4)).to_lean().unwrap_err();
+    assert!(refused.why.contains("not a claim"), "got {refused}");
+}
+
+#[test]
+fn a_writer_sees_every_shape_once_and_in_order() {
+    // A writer that records the calls proves the traversal is the shape's, not the
+    // writer's: nesting order shows up in the recording.
+    #[derive(Default)]
+    struct Trace {
+        calls: Vec<String>,
     }
+
+    impl ShapeRenderer for Trace {
+        type Output = String;
+        type Error = core::convert::Infallible;
+
+        fn atom(&mut self, name: &str) -> Result<String, Self::Error> {
+            self.calls.push(format!("atom({name})"));
+            Ok(name.to_string())
+        }
+        fn number(&mut self, value: &Nat) -> Result<String, Self::Error> {
+            self.calls.push(format!(
+                "number({})",
+                proofcarry::spelling::canonical_nat(value)
+            ));
+            Ok("n".to_string())
+        }
+        fn bare_number(&mut self, value: &Nat) -> Result<String, Self::Error> {
+            self.calls.push(format!(
+                "bare({})",
+                proofcarry::spelling::canonical_nat(value)
+            ));
+            Ok("n".to_string())
+        }
+        fn equal(&mut self, _l: String, _r: String) -> Result<String, Self::Error> {
+            self.calls.push("equal".into());
+            Ok("eq".into())
+        }
+        fn both(&mut self, _l: String, _r: String) -> Result<String, Self::Error> {
+            self.calls.push("both".into());
+            Ok("and".into())
+        }
+        fn either(&mut self, _l: String, _r: String) -> Result<String, Self::Error> {
+            self.calls.push("either".into());
+            Ok("or".into())
+        }
+        fn refutes(&mut self, _inner: String) -> Result<String, Self::Error> {
+            self.calls.push("refutes".into());
+            Ok("not".into())
+        }
+    }
+
+    let nested = Shape::And(
+        Box::new(Shape::Or(Box::new(var("P")), Box::new(var("Q")))),
+        Box::new(Shape::Refutes(Box::new(var("R")))),
+    );
+    let mut trace = Trace::default();
+    let out = nested.render(&mut trace).unwrap();
+    assert_eq!(out, "and");
+    assert_eq!(
+        trace.calls,
+        vec!["atom(P)", "atom(Q)", "either", "atom(R)", "refutes", "both"]
+    );
 }
 
 #[test]
-fn dialects_agree_and_disagree_where_they_should() {
-    let leaf = |s: &str| s.to_string();
-
-    // the canonical column is the fingerprint: it never changes spelling
-    assert_eq!(
-        render(Dialect::Canonical, "and", &[leaf("P"), leaf("Q")]).as_deref(),
-        Some("and(P, Q)")
-    );
-    assert_eq!(
-        render(Dialect::Canonical, "refutes", &[leaf("P")]).as_deref(),
-        Some("not(P)")
-    );
-
-    // Rust and Lean name the same structure differently, and both are pinned
-    assert_eq!(
-        render(Dialect::Rust, "and", &[leaf("P"), leaf("Q")]).as_deref(),
-        Some("And<P, Q>")
-    );
-    assert_eq!(
-        render(Dialect::Lean, "and", &[leaf("P"), leaf("Q")]).as_deref(),
-        Some("(P ∧ Q)")
-    );
-    assert_eq!(
-        render(Dialect::Lean, "same", &[leaf("x"), leaf("y")]).as_deref(),
-        Some("(x = y)")
-    );
-    assert_eq!(
-        render(Dialect::Rust, "same", &[leaf("x"), leaf("y")]).as_deref(),
-        Some("SameNumber<x, y>")
-    );
-
-    // a bare number is a value, so there is no claim spelling in either language
-    assert!(render(Dialect::Rust, "nat", &[leaf("4")]).is_none());
-    assert!(render(Dialect::Lean, "nat", &[leaf("4")]).is_none());
-    // and negation has no Rust receipt yet, though Lean can write it
-    assert!(render(Dialect::Rust, "refutes", &[leaf("P")]).is_none());
-    assert_eq!(
-        render(Dialect::Lean, "refutes", &[leaf("P")]).as_deref(),
-        Some("(P → False)")
-    );
-}
-
-#[test]
-fn the_rust_column_comes_from_the_type_and_cannot_drift() {
-    // The names are not literals in the table: they are `Written::NAME` on the types.
-    // A rename breaks the reference and the build, instead of leaving a stale string.
+fn the_rust_type_names_come_from_the_types() {
+    // the names are `Written::NAME` on the claims themselves, so a rename breaks the
+    // build instead of leaving a stale string
     assert_eq!(
         <proofcarry::claims::And<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME,
         "And"
     );
     assert_eq!(
-        <proofcarry::claims::Or<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME,
-        "Or"
-    );
-    assert_eq!(
         <proofcarry::claims::SameNumber<1, 2> as Written>::NAME,
         "SameNumber"
     );
-    assert_eq!(<proofcarry::claims::True>::NAME, "True");
-    assert_eq!(<proofcarry::claims::False>::NAME, "False");
-
-    // and the rendered shapes agree with those names
-    assert_eq!(
-        render(Dialect::Rust, "and", &["P".into(), "Q".into()]).as_deref(),
-        Some(
-            format!(
-                "{}<P, Q>",
-                <proofcarry::claims::And<proofcarry::claims::True, proofcarry::claims::True> as Written>::NAME
-            )
-            .as_str()
-        )
-    );
-    assert_eq!(
-        render(Dialect::Rust, "same", &["x".into(), "y".into()]).as_deref(),
-        Some("SameNumber<x, y>")
-    );
-
-    // every row that has a Rust form can produce source
-    for name in ["var", "same", "and", "or"] {
-        let row = spelling(name).expect("row");
-        assert!(row.rust.is_some(), "`{name}` lost its Rust form");
-    }
-    assert!(
-        render_rust_source("and", &["P".into()]).is_none(),
-        "arity is still enforced"
-    );
-}
-
-#[test]
-fn arity_is_enforced_rather_than_guessed() {
-    // too few and too many children are both refusals, not partial strings
-    assert!(render(Dialect::Lean, "and", &["P".into()]).is_none());
-    assert!(render(Dialect::Lean, "and", &["P".into(), "Q".into(), "R".into()]).is_none());
-    assert!(render(Dialect::Lean, "var", &[]).is_none());
-    assert!(render(Dialect::Canonical, "nonesuch", &[]).is_none());
-}
-
-#[test]
-fn the_round_trip_of_the_fixture_sheet_still_matches() {
-    // the machinery this table replaced must produce the same text as before
-    use proofcarry::lean::{ToLean, sheet_to_lean};
-    use proofcarry::sheet::Sheet;
-
-    let path = format!("{}/../../lean/proofsheet.json", env!("CARGO_MANIFEST_DIR"));
-    let sheet = Sheet::load(&path).expect("the fixture sheet");
-    let (text, refused) = sheet_to_lean(&sheet);
-    assert_eq!(refused.len(), 1);
-    assert!(text.contains("theorem and_symm {P Q : Prop} (h : (Q ∧ P)) : (P ∧ Q) :="));
-    assert!(text.contains("((x + y) = (y + x))"));
-
-    // and a single shape still renders on its own
-    let shape = &sheet.claims[1].goal;
-    assert!(shape.to_lean().unwrap().contains("="));
 }

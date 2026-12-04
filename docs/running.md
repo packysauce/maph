@@ -129,24 +129,30 @@ Three things this measurement makes clear:
 The fixture in `sources/Starter.lean` is fully inside the readable set: 5 theorems, 4
 carried and 1 refused for its hole, and the 4 render back to Lean that lake accepts.
 
-## Adding a shape is a row
+## Adding a shape is one walk
 
-The written form's six shapes used to be spelled out three times: as Rust types, as
-Lean source, and as the canonical string that fingerprints a claim. `spelling::SPELLINGS`
-is now the one table — a dialect is a column, a shape is a row — so adding `↔` or `∃`
-means one row plus whatever the shape means, not three matches kept in agreement by
-hand.
+The written form's six shapes used to be spelled out three times — as Rust types, as
+Lean source, and as the canonical string that fingerprints a claim. A table replaced
+those three `match`es, and the table was still the wrong tool: it put a shape's meaning
+away from the shape, and its Rust column had to be coaxed into deriving type names.
 
-Each row also carries the reason it has no spelling in a dialect it cannot reach, so
-"a bare number is a value, not a claim" lives next to the row it describes instead of
-in a second `match`.
+Now it is `serde`'s split, which is what it should have been.
 
-**Only one of the three columns can be derived, and it is.** The Rust names are not
-literals in the table: they are `Written::NAME`, declared on the types themselves, so
-renaming `And` breaks the reference and the build stops. The canonical column is
-deliberately frozen text — a fingerprint that drifts is worse than one that is written
-by hand — and Lean cannot be derived from Rust at all, so both stay literal. Two of
-three hand-written spellings is the honest count, not zero.
+- `Shape::render` owns the **traversal**. One walk, in one place, so a shape cannot be
+  known to one dialect and unknown to another by accident.
+- `spelling::ShapeRenderer` owns the **spelling**. A dialect is a struct implementing
+  one trait: `Canonical` for the fingerprint, `LeanWriter` for source, `RustWriter` for
+  the example crates.
 
-`tests/spelling.rs` pins the columns, the arity, and the round trip of the fixture
-sheet, so a change to a template has to be a deliberate one.
+Two number rules, not one, because they are different questions: `x = y` has numbers
+where numbers belong, while `Shape::Nat(4)` is a value standing where a proposition
+should be. A fingerprint can spell both; a type and a theorem cannot.
+
+The Rust type names are `claims::Written::NAME`, declared on the types, so renaming
+`And` breaks the reference and the build stops. The canonical column stays literal on
+purpose — a fingerprint that drifts silently is worse than one written by hand — and
+Lean cannot be derived from Rust without a Lean printer.
+
+`tests/spelling.rs` pins the traversal with a tracing writer: it records the calls, so
+nesting order and rule choice are both testable, and a shape added to the traversal
+without a dialect rule fails to compile.

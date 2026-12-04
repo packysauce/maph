@@ -1,197 +1,174 @@
-//! One table, three dialects.
+//! The graph renders itself; a writer is the dialect.
 //!
-//! The written form is rendered in three places: as Rust types for the example crates,
-//! as Lean source on the way back out, and as a canonical string for the fingerprint
-//! that decides whether a claim changed. Each of those used to be its own `match` over
-//! the six shapes, so adding a shape meant finding three places and keeping them in
-//! agreement by hand.
+//! This is the split `serde` uses and the split this crate needed. `Serialize` says
+//! *what* a value is made of and leaves *how to write it* to a `Serializer`. The same
+//! division works here:
 //!
-//! This is the single table. A dialect is a column; a shape is a row; adding a shape is
-//! one row plus whatever the shape means.
+//! - [`Shape`] and [`Nat`] know their own structure, and
+//!   [`Shape::render`] walks it;
+//! - a [`ShapeRenderer`] decides what the walking *means* — a canonical string for a
+//!   fingerprint, a Rust type, or Lean source.
 //!
-//! # Why a table and not a trait
+//! A dialect is therefore a struct implementing one trait, not a column in a table. And
+//! a shape is added by handling it in [`Shape::render`] once, rather than in three
+//! `match`es that have to agree with each other.
 //!
-//! A trait would put each spelling next to its consumer, which is the right default and
-//! was the wrong one here: the whole difficulty is that the three spellings must be
-//! *consistent*, and a table makes that a thing you can read at once and test directly.
-//! The trait still earns its keep for anything that owns behaviour — [`crate::lean`]
-//! carries `ToLean` for that reason — but the shape names are data.
+//! # Why the earlier table was the wrong tool
+//!
+//! It centralised the spellings so they could be compared — which is real value — but it
+//! meant a shape's meaning lived away from the shape, and the Rust column still had to
+//! be coaxed into deriving its type names. With a writer, the shape owns the traversal
+//! and the writer owns the spelling, so there is nothing left to keep in sync.
+//!
+//! # What a writer may refuse
+//!
+//! Not every shape has a reading in every dialect: a bare number is a value, not a
+//! claim, so it has no Rust type and no Lean proposition. Writers say so through their
+//! error type rather than inventing a spelling, which is why the trait has an `Error`.
 
-/// How a shape is written as a Rust type.
-///
-/// The name of a type is read from the type itself through
-/// [`crate::claims::Written`], so a rename cannot leave this table lying.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RustForm {
-    /// The shape *is* a type parameter: written as the parameter's own name.
-    Parameter,
-    /// A type from the core, applied to its children. The name comes from
-    /// `Written::NAME`, never from this table.
-    Applied { name: &'static str, arity: usize },
+use crate::sheet::{Nat, Shape};
+
+/// A destination for a shape: the `Serializer` of this crate.
+pub trait ShapeRenderer {
+    /// What one rendered shape is.
+    type Output;
+    /// How this dialect refuses.
+    type Error;
+
+    /// A type parameter, by name.
+    fn atom(&mut self, name: &str) -> Result<Self::Output, Self::Error>;
+
+    /// A number in a position where a number belongs: beside an equals sign.
+    fn number(&mut self, value: &Nat) -> Result<Self::Output, Self::Error>;
+
+    /// A number standing where a *claim* should be.
+    ///
+    /// Not the same question, and the reason this trait has two number rules: `x = y`
+    /// has numbers where they belong, while `Shape::Nat(4)` is a value pretending to be
+    /// a proposition. A fingerprint can spell both; a type and a theorem cannot.
+    fn bare_number(&mut self, value: &Nat) -> Result<Self::Output, Self::Error>;
+
+    /// Two rendered sides, equal.
+    fn equal(
+        &mut self,
+        left: Self::Output,
+        right: Self::Output,
+    ) -> Result<Self::Output, Self::Error>;
+
+    /// Both sides at once.
+    fn both(
+        &mut self,
+        left: Self::Output,
+        right: Self::Output,
+    ) -> Result<Self::Output, Self::Error>;
+
+    /// Either side.
+    fn either(
+        &mut self,
+        left: Self::Output,
+        right: Self::Output,
+    ) -> Result<Self::Output, Self::Error>;
+
+    /// The first side is impossible.
+    fn refutes(&mut self, inner: Self::Output) -> Result<Self::Output, Self::Error>;
 }
 
-/// Which language a shape is being rendered into.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dialect {
-    /// The canonical string, used for fingerprints. Stable across refactors.
-    Canonical,
-    /// A Rust type, for the generated example crates.
-    Rust,
-    /// Lean source.
-    Lean,
-}
-
-/// One row: a shape, and how it reads in each dialect.
-///
-/// Templates use `{0}`, `{1}` for their children. A `None` column means the shape has
-/// no reading in that dialect, which is a refusal rather than an empty string: a
-/// negation is not writable as a Rust receipt *yet*, and saying so is better than
-/// inventing a type.
-pub struct Spelling {
-    /// The name in the written form.
-    pub name: &'static str,
-    /// How many children the shape takes.
-    pub arity: usize,
-    /// The canonical text, for fingerprints.
-    pub canonical: &'static str,
-    /// How the shape is written as a Rust type, when it can be.
-    pub rust: Option<RustForm>,
-    /// The Lean spelling, when there is one.
-    pub lean: Option<&'static str>,
-    /// Why a dialect has no spelling, when it has none. Empty when every column is
-    /// filled, so a reader can see the gap and its reason in the same row.
-    pub gap: &'static str,
-}
-
-impl Spelling {
-    /// The template for one dialect. Rust has no template: it is built from
-    /// [`RustForm`] instead, because its type name is not a string in this table.
-    pub const fn template(&self, dialect: Dialect) -> Option<&'static str> {
-        match dialect {
-            Dialect::Canonical => Some(self.canonical),
-            Dialect::Rust => None,
-            Dialect::Lean => self.lean,
+impl Shape {
+    /// Walk this shape, letting the writer decide what it reads as.
+    ///
+    /// The traversal is in one place, so a shape cannot be known to one dialect and
+    /// unknown to another by accident.
+    pub fn render<R: ShapeRenderer>(&self, writer: &mut R) -> Result<R::Output, R::Error> {
+        match self {
+            Shape::Var(name) => writer.atom(name),
+            Shape::Nat(value) => writer.bare_number(value),
+            Shape::Same(left, right) => {
+                // The two sides of an equality are numbers, not claims: they go to
+                // the writer's number rule rather than back through the traversal.
+                let left = writer.number(left)?;
+                let right = writer.number(right)?;
+                writer.equal(left, right)
+            }
+            Shape::And(left, right) => {
+                let left = left.render(writer)?;
+                let right = right.render(writer)?;
+                writer.both(left, right)
+            }
+            Shape::Or(left, right) => {
+                let left = left.render(writer)?;
+                let right = right.render(writer)?;
+                writer.either(left, right)
+            }
+            Shape::Refutes(inner) => {
+                let inner = inner.render(writer)?;
+                writer.refutes(inner)
+            }
         }
     }
 }
 
-/// Every shape the written form knows, in one place.
+/// The fingerprint dialect: stable text, and nothing can go wrong.
 ///
-/// A shape that is not here cannot be rendered, and the readers are written so that
-/// they refuse rather than guess — see `lean/ProofCarry/Emit.lean` and the table in
-/// `docs/running.md` for what that costs in coverage.
-pub const SPELLINGS: [Spelling; 6] = [
-    Spelling {
-        name: "var",
-        arity: 1,
-        canonical: "var({0})",
-        rust: Some(RustForm::Parameter),
-        lean: Some("{0}"),
-        gap: "",
-    },
-    Spelling {
-        name: "nat",
-        arity: 1,
-        canonical: "{0}",
-        // A bare number is a value, not a claim: no Rust type, and no Lean proposition.
-        rust: None,
-        lean: None,
-        gap: "a bare number is a value, not a claim",
-    },
-    Spelling {
-        name: "same",
-        arity: 2,
-        canonical: "same({0}, {1})",
-        rust: Some(RustForm::Applied {
-            name: <crate::claims::SameNumber<0, 0> as crate::claims::Written>::NAME,
-            arity: 2,
-        }),
-        lean: Some("({0} = {1})"),
-        gap: "",
-    },
-    Spelling {
-        name: "and",
-        arity: 2,
-        canonical: "and({0}, {1})",
-        rust: Some(RustForm::Applied {
-            name: <crate::claims::And<crate::claims::True, crate::claims::True> as crate::claims::Written>::NAME,
-            arity: 2,
-        }),
-        lean: Some("({0} ∧ {1})"),
-        gap: "",
-    },
-    Spelling {
-        name: "or",
-        arity: 2,
-        canonical: "or({0}, {1})",
-        rust: Some(RustForm::Applied {
-            name: <crate::claims::Or<crate::claims::True, crate::claims::True> as crate::claims::Written>::NAME,
-            arity: 2,
-        }),
-        lean: Some("({0} ∨ {1})"),
-        gap: "",
-    },
-    Spelling {
-        name: "refutes",
-        arity: 1,
-        canonical: "not({0})",
-        // No receipt shape for a negation yet, though Lean can write one.
-        rust: None,
-        lean: Some("({0} → False)"),
-        gap: "negation has no receipt shape yet; a proof of not-P needs a type, not a trait",
-    },
-];
+/// This one never refuses, because every shape has a canonical spelling — that is the
+/// point of a fingerprint. Deliberately *not* derived from anything else: a fingerprint
+/// that drifts silently is worse than one written by hand, and changing it should be a
+/// decision.
+pub struct Canonical;
 
-/// The row for a shape, by name.
-pub fn spelling(name: &str) -> Option<&'static Spelling> {
-    SPELLINGS.iter().find(|s| s.name == name)
+impl Canonical {
+    /// The canonical text of a shape.
+    pub fn write(shape: &Shape) -> String {
+        let mut writer = Canonical;
+        shape
+            .render(&mut writer)
+            .unwrap_or_else(|never| match never {})
+    }
 }
 
-/// Fill a template's `{0}`, `{1}` slots.
-pub fn fill(template: &str, children: &[String]) -> Option<String> {
-    let mut out = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        out.push_str(&rest[..open]);
-        let close = rest[open..].find('}')? + open;
-        let index: usize = rest[open + 1..close].parse().ok()?;
-        out.push_str(children.get(index)?);
-        rest = &rest[close + 1..];
+impl ShapeRenderer for Canonical {
+    type Output = String;
+    /// Unreachable: every shape has a canonical spelling.
+    type Error = core::convert::Infallible;
+
+    fn atom(&mut self, name: &str) -> Result<String, Self::Error> {
+        Ok(format!("var({name})"))
     }
-    out.push_str(rest);
-    Some(out)
+
+    fn number(&mut self, value: &Nat) -> Result<String, Self::Error> {
+        Ok(canonical_nat(value))
+    }
+
+    fn bare_number(&mut self, value: &Nat) -> Result<String, Self::Error> {
+        // A fingerprint can spell a value where a claim should be; it only has to
+        // describe, not judge.
+        Ok(canonical_nat(value))
+    }
+
+    fn equal(&mut self, left: String, right: String) -> Result<String, Self::Error> {
+        Ok(format!("same({left}, {right})"))
+    }
+
+    fn both(&mut self, left: String, right: String) -> Result<String, Self::Error> {
+        Ok(format!("and({left}, {right})"))
+    }
+
+    fn either(&mut self, left: String, right: String) -> Result<String, Self::Error> {
+        Ok(format!("or({left}, {right})"))
+    }
+
+    fn refutes(&mut self, inner: String) -> Result<String, Self::Error> {
+        Ok(format!("not({inner})"))
+    }
 }
 
-/// Render a shape in a dialect, given its children already rendered.
-pub fn render(dialect: Dialect, name: &str, children: &[String]) -> Option<String> {
-    let row = spelling(name)?;
-    if children.len() != row.arity {
-        return None;
-    }
-    if dialect == Dialect::Rust {
-        return render_rust(row, children);
-    }
-    fill(row.template(dialect)?, children)
-}
-
-/// The Rust spelling alone, for callers that want to check it.
-pub fn render_rust_source(name: &str, children: &[String]) -> Option<String> {
-    let row = spelling(name)?;
-    if children.len() != row.arity {
-        return None;
-    }
-    render_rust(row, children)
-}
-
-/// The Rust spelling: `And<P, Q>`, with `And` read from the type itself.
-fn render_rust(row: &Spelling, children: &[String]) -> Option<String> {
-    match row.rust? {
-        RustForm::Parameter => children.first().cloned(),
-        RustForm::Applied { name, arity } => {
-            if children.len() != arity {
-                return None;
-            }
-            Some(format!("{name}<{}>", children.join(", ")))
+/// A number, canonically.
+pub fn canonical_nat(value: &Nat) -> String {
+    match value {
+        Nat::Lit(k) => format!("lit({k})"),
+        Nat::Var(name) => format!("var({name})"),
+        Nat::Succ(inner) => format!("succ({})", canonical_nat(inner)),
+        Nat::Add(left, right) => {
+            format!("add({}, {})", canonical_nat(left), canonical_nat(right))
         }
     }
 }

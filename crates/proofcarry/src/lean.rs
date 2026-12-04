@@ -19,7 +19,7 @@
 use std::fmt;
 
 use crate::sheet::{Claim, Nat, Param, Proof, Shape, Sheet};
-use crate::spelling;
+use crate::spelling::ShapeRenderer;
 
 /// Something the written form has no Lean syntax for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,28 +66,49 @@ impl ToLean for Nat {
     }
 }
 
+/// The Lean writer: a shape walks itself, and this decides what it reads as.
+pub struct LeanWriter;
+
 impl ToLean for Shape {
     fn to_lean(&self) -> Result<String, Unrenderable> {
-        // Every spelling comes from `spelling::SPELLINGS`; this only renders children.
-        let (name, children) = match self {
-            Shape::Var(v) => ("var", vec![v.clone()]),
-            Shape::Nat(n) => ("nat", vec![n.to_lean()?]),
-            Shape::And(a, b) => ("and", vec![a.to_lean()?, b.to_lean()?]),
-            Shape::Or(a, b) => ("or", vec![a.to_lean()?, b.to_lean()?]),
-            Shape::Refutes(a) => ("refutes", vec![a.to_lean()?]),
-            Shape::Same(l, r) => ("same", vec![l.to_lean()?, r.to_lean()?]),
-        };
-        spelling::render(spelling::Dialect::Lean, name, &children).ok_or_else(|| {
-            let gap = spelling::spelling(name).map(|row| row.gap).unwrap_or("");
-            Unrenderable::new(
-                format!("a `{name}` shape"),
-                if gap.is_empty() {
-                    "this shape has no Lean reading, or the wrong number of children"
-                } else {
-                    gap
-                },
-            )
-        })
+        self.render(&mut LeanWriter)
+    }
+}
+
+impl ShapeRenderer for LeanWriter {
+    type Output = String;
+    type Error = Unrenderable;
+
+    fn atom(&mut self, name: &str) -> Result<String, Unrenderable> {
+        Ok(name.to_string())
+    }
+
+    fn number(&mut self, value: &Nat) -> Result<String, Unrenderable> {
+        value.to_lean()
+    }
+
+    fn bare_number(&mut self, _value: &Nat) -> Result<String, Unrenderable> {
+        // A number on its own is a value, and a value is not a proposition.
+        Err(Unrenderable::new(
+            "a bare number",
+            "a bare number is a value, not a claim",
+        ))
+    }
+
+    fn equal(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
+        Ok(format!("({left} = {right})"))
+    }
+
+    fn both(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
+        Ok(format!("({left} ∧ {right})"))
+    }
+
+    fn either(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
+        Ok(format!("({left} ∨ {right})"))
+    }
+
+    fn refutes(&mut self, inner: String) -> Result<String, Unrenderable> {
+        Ok(format!("({inner} → False)"))
     }
 }
 
