@@ -39,16 +39,18 @@ fn main() {
         #[cfg(feature = "registry")]
         "nodes" => nodes(),
         "toolbox" => match args.get(1).map(String::as_str) {
-            Some("graph") => toolbox_mermaid(),
+            Some("graph") => codegen(),
             other => toolbox_graph(other),
         },
         "claims" => claims(),
+        "codegen" => codegen(),
+        "codegen-check" => codegen_is_current(),
         "all" => write()
             .and_then(|()| check())
             .and_then(|()| claims())
             .and_then(|()| node_suite()),
         other => Err(format!(
-            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, ledger, lean, verify, nodes, toolbox, all"
+            "unknown command `{other}`\n  try: write, transcribe, breakit, fuzz, check, claims, codegen, ledger, lean, verify, nodes, toolbox, all"
         )),
     };
 
@@ -271,13 +273,14 @@ fn write() -> Result<(), String> {
 /// - the core builds with `core` only, so nothing behind `std` has leaked into the
 ///   part that decides whether a claim holds;
 /// - the whole suite passes;
+/// - the generated table and picture still match `docs/toolbox.tsv`;
 /// - the pipeline runs end to end, including breaking every example on purpose;
 /// - and the tree still renders back to Lean that lake accepts.
 ///
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 6] = [
+    let steps: [(&str, &str, Vec<&str>); 7] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -333,6 +336,20 @@ fn verify() -> Result<(), String> {
                 "carry",
                 "--",
                 "lean",
+            ],
+        ),
+        (
+            "codegen",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--",
+                "codegen-check",
             ],
         ),
     ];
@@ -1020,36 +1037,174 @@ fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
 /// An edge `A --> B` means **A needs B**, so the arrows point at foundations and the reader walks against
 /// them. Node classes are the states the rest of the crate already computes: built, ready, half-built but
 /// blocked, frontier, blocked, refused.
-fn toolbox_mermaid() -> Result<(), String> {
-    use proofcarry::toolbox::{
-        TOOLS, is_blocked, is_built, is_partial, is_refused, on_the_frontier,
-    };
 
+// --- codegen ---------------------------------------------------------------
+//
+// The toolbox is a table, and a table typed twice drifts. `docs/toolbox.tsv` is the **source**: one row per tool,
+// naming its prerequisites by name rather than by number. Everything else is derived from it -- the numbers, the
+// `const` array the whole crate reads, and the mermaid picture -- so a row added on one side cannot be missing from
+// the other. `carry verify` regenerates and fails on any difference, which is what makes "derived" mean something.
+
+/// Where the source table lives, relative to the repository root.
+pub const TOOLBOX_SOURCE: &str = "docs/toolbox.tsv";
+/// Where the generated const table lands.
+pub const TOOLBOX_GENERATED: &str = "crates/proofcarry/src/toolbox_generated.rs";
+
+/// One row of the source table.
+pub struct Row {
+    /// The tool's name, which is also how prerequisites refer to it.
+    pub name: String,
+    /// How much of it is built.
+    pub have: String,
+    /// What it needs, by name.
+    pub needs: Vec<String>,
+}
+
+/// Read `docs/toolbox.tsv`.
+pub fn read_toolbox() -> Result<Vec<Row>, String> {
+    let text = std::fs::read_to_string(TOOLBOX_SOURCE)
+        .map_err(|error| format!("reading {TOOLBOX_SOURCE}: {error}"))?;
+    let mut rows = Vec::new();
+    for (number, line) in text.lines().enumerate() {
+        if line.starts_with('#') || line.trim().is_empty() || line.starts_with("name\t") {
+            continue;
+        }
+        let mut columns = line.split('\t');
+        let name = columns.next().unwrap_or_default().trim().to_string();
+        let have = columns.next().unwrap_or_default().trim().to_string();
+        // `;` rather than `,`: a tool name may contain a comma (`L(s, chi)`) and a name list must not.
+        let needs = columns
+            .next()
+            .unwrap_or_default()
+            .split(';')
+            .map(str::trim)
+            .filter(|need| !need.is_empty())
+            .map(str::to_string)
+            .collect();
+        if name.is_empty() || have.is_empty() {
+            return Err(format!("{TOOLBOX_SOURCE}:{} is not a row", number + 1));
+        }
+        rows.push(Row { name, have, needs });
+    }
+    if rows.is_empty() {
+        return Err(format!("{TOOLBOX_SOURCE} has no rows"));
+    }
+    Ok(rows)
+}
+
+/// Render the `const` table the crate reads.
+///
+/// Numbers are assigned by **line order**, so adding a row never renumbers another one -- which is the failure mode
+/// a hand-written numbered table has every time it grows.
+pub fn render_toolbox(rows: &[Row]) -> Result<String, String> {
+    let mut numbers: std::collections::BTreeMap<&str, usize> = Default::default();
+    for (index, row) in rows.iter().enumerate() {
+        if numbers.insert(row.name.as_str(), index + 1).is_some() {
+            return Err(format!("`{}` appears twice in {TOOLBOX_SOURCE}", row.name));
+        }
+    }
     let mut out = String::new();
-    out.push_str("```mermaid\ngraph RL\n");
-    for tool in TOOLS.iter() {
-        let class = if is_built(tool) {
+    out.push_str("// @generated by `carry codegen` from docs/toolbox.tsv -- do not edit.\n");
+    out.push_str("//\n");
+    out.push_str("// The numbers are line order in the source, not a property of the tool. Add a row there and this\n");
+    out.push_str(
+        "// file is rewritten; edit this file and `carry verify` fails, which is the point.\n\n",
+    );
+    out.push_str(&format!(
+        "/// How many tools the source lists.\npub const COUNT: usize = {};\n\n",
+        rows.len()
+    ));
+    out.push_str(&format!(
+        "/// The table, in source order.\npub const TOOLS: [Tool; COUNT] = [\n"
+    ));
+    for row in rows {
+        let mut needs = Vec::new();
+        for need in &row.needs {
+            match numbers.get(need.as_str()) {
+                Some(number) => needs.push(number.to_string()),
+                None => {
+                    return Err(format!(
+                        "`{}` needs `{need}`, which {TOOLBOX_SOURCE} does not list",
+                        row.name
+                    ));
+                }
+            }
+        }
+        let have = match row.have.as_str() {
+            "whole" => "Have::Whole",
+            "part" => "Have::Part",
+            "refused" => "Have::Refused",
+            "none" => "Have::None",
+            other => {
+                return Err(format!(
+                    "`{}` has `{other}`, which is not whole, part, refused or none",
+                    row.name
+                ));
+            }
+        };
+        out.push_str(&format!(
+            "    Tool {{\n        number: {},\n        name: \"{}\",\n        have: {have},\n        needs: &[{}],\n    }},\n",
+            numbers[row.name.as_str()],
+            row.name,
+            needs.join(", ")
+        ));
+    }
+    out.push_str("];\n");
+    Ok(out)
+}
+
+/// The picture, drawn from the **source rows**.
+///
+/// Not from the compiled table: `codegen` writes that table, so at the moment it runs the compiled copy is one
+/// generation behind and a picture computed from it would be stale on every run. The source is the only thing that
+/// is current while the file is being written.
+pub fn render_mermaid(rows: &[Row]) -> String {
+    let mut numbers: std::collections::BTreeMap<&str, usize> = Default::default();
+    for (index, row) in rows.iter().enumerate() {
+        numbers.insert(row.name.as_str(), index + 1);
+    }
+    let status = |row: &Row| -> &'static str {
+        // the same four states the toolbox computes, decided from the source alone
+        let built = row.have == "whole";
+        let partial = row.have == "part";
+        let refused = row.have == "refused";
+        let unmet = row
+            .needs
+            .iter()
+            .any(|need| rows[numbers[need.as_str()] - 1].have != "whole");
+        if built {
             "built"
-        } else if is_refused(tool) {
+        } else if refused {
             "refused"
-        } else if is_partial(tool) && is_blocked(tool) {
+        } else if partial && unmet {
             "halfBlocked"
-        } else if is_partial(tool) {
+        } else if partial {
             "ready"
-        } else if on_the_frontier(tool) {
+        } else if !unmet {
             "frontier"
         } else {
             "blocked"
-        };
+        }
+    };
+    let mut out = String::new();
+    out.push_str("```mermaid\ngraph RL\n");
+    for (index, row) in rows.iter().enumerate() {
         out.push_str(&format!(
-            "  n{number}[\"{number} {name}\"]:::{class}\n",
-            number = tool.number,
-            name = tool.name
+            "  n{}[\"{} {}\"]:::{}",
+            index + 1,
+            index + 1,
+            row.name,
+            status(row)
         ));
+        out.push('\n');
     }
-    for tool in TOOLS.iter() {
-        for need in tool.needs {
-            out.push_str(&format!("  n{} --> n{need}\n", tool.number));
+    for row in rows {
+        for need in &row.needs {
+            out.push_str(&format!(
+                "  n{} --> n{}\n",
+                numbers[row.name.as_str()],
+                numbers[need.as_str()]
+            ));
         }
     }
     out.push_str("  classDef built fill:#0b3d20,stroke:#39d353,color:#d8ffe4\n");
@@ -1059,32 +1214,55 @@ fn toolbox_mermaid() -> Result<(), String> {
     out.push_str("  classDef blocked fill:#1a1a1a,stroke:#555,color:#aaa\n");
     out.push_str("  classDef refused fill:#3d0b0b,stroke:#d33939,color:#ffd8d8\n");
     out.push_str("```\n");
+    out
+}
 
-    let path = "docs/toolbox-graph.mmd";
-    std::fs::write(path, &out).map_err(|e| format!("writing {path}: {e}"))?;
-    print!("{out}");
-    // a shape check: an edge whose endpoints are not both on the table would render as a phantom node
-    let mut missing = 0usize;
-    for tool in TOOLS.iter() {
-        for need in tool.needs {
-            if !TOOLS.iter().any(|other| other.number == *need) {
-                eprintln!(
-                    "carry: node {} needs {need}, which is not on the table",
-                    tool.number
-                );
-                missing += 1;
-            }
+/// Regenerate the derived files, and report what changed.
+fn codegen() -> Result<(), String> {
+    let rows = read_toolbox()?;
+    let table = render_toolbox(&rows)?;
+    let previous = std::fs::read_to_string(TOOLBOX_GENERATED).unwrap_or_default();
+    let changed = previous != table;
+    std::fs::write(TOOLBOX_GENERATED, &table)
+        .map_err(|error| format!("writing {TOOLBOX_GENERATED}: {error}"))?;
+    let picture = render_mermaid(&rows);
+    let mmd = "docs/toolbox-graph.mmd";
+    let was = std::fs::read_to_string(mmd).unwrap_or_default();
+    let picture_changed = was != picture;
+    std::fs::write(mmd, &picture).map_err(|error| format!("writing {mmd}: {error}"))?;
+    println!(
+        "codegen: {} row(s) -> {TOOLBOX_GENERATED}{} and {mmd}{}",
+        rows.len(),
+        if changed {
+            " (rewritten)"
+        } else {
+            " (unchanged)"
+        },
+        if picture_changed {
+            " (rewritten)"
+        } else {
+            " (unchanged)"
         }
+    );
+    Ok(())
+}
+
+/// The gate: regenerating must change nothing.
+fn codegen_is_current() -> Result<(), String> {
+    let rows = read_toolbox()?;
+    let table = render_toolbox(&rows)?;
+    let on_disk = std::fs::read_to_string(TOOLBOX_GENERATED).unwrap_or_default();
+    if on_disk != table {
+        return Err(format!("{TOOLBOX_GENERATED} is stale: run `carry codegen`"));
     }
-    if missing > 0 {
-        return Err(format!(
-            "{missing} edge(s) point at nodes that do not exist"
-        ));
+    let picture = render_mermaid(&rows);
+    let mmd = std::fs::read_to_string("docs/toolbox-graph.mmd").unwrap_or_default();
+    if picture != mmd {
+        return Err("docs/toolbox-graph.mmd is stale: run `carry codegen`".to_string());
     }
-    let edges: usize = TOOLS.iter().map(|tool| tool.needs.len()).sum();
-    eprintln!(
-        "carry: {} node(s), {edges} edge(s), written to {path}",
-        TOOLS.len()
+    println!(
+        "codegen: {} row(s), table and picture both match the source",
+        rows.len()
     );
     Ok(())
 }
