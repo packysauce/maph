@@ -194,6 +194,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the DFT matrix is unitary" | `unitary::TheDFTMatrixIsUnitary` | the compiler, four cyclotomic fields |
 | "the kernel generates every solution" | `linear::TheKernelGeneratesTheSolutions` | substituted for every t |
 | "three answers are told apart by two ranks" | `linear::TheThreeAnswersAreToldApartByTwoRanks` | the compiler, all four outcomes swept |
+| "the dft and its inverse return n times the input" | `unitary::TheRoundTripIsTheOrthogonalitySum` | the compiler, negative entries included |
+| "the trace of the dft is a quadratic gauss sum" | `unitary::TheTraceOfTheDFTIsAGaussSum` | the compiler, `3, 5, 8, 16` |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

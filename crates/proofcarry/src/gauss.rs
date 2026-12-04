@@ -241,6 +241,68 @@ impl<F: CyclotomicField> Elem<F> {
         }
     }
 
+    /// The squared modulus, `z` times its conjugate -- a **whole number**, because a root of unity has
+    /// length one and its conjugates are its inverses.
+    ///
+    /// `None` when the product is not rational, which for a cyclotomic integer should not happen; returning
+    /// an `Option` rather than an `i64` keeps the function honest about what it has checked.
+    ///
+    /// ```
+    /// use proofcarry::gauss::{Elem, Zeta8};
+    ///
+    /// // an eighth root of unity has length one, and two of them have length four
+    /// assert_eq!(Elem::<Zeta8>::root(1).squared_modulus(), Some(1));
+    /// let two = Elem::<Zeta8>::root(1).add(&Elem::<Zeta8>::root(1));
+    /// assert_eq!(two.squared_modulus(), Some(4));
+    /// ```
+    pub const fn squared_modulus(&self) -> Option<i64> {
+        self.multiply(&self.conjugate()).as_rational()
+    }
+
+    /// The negative.
+    ///
+    /// ```
+    /// use proofcarry::gauss::{Elem, Zeta3};
+    ///
+    /// let sum = Elem::<Zeta3>::root(1).add(&Elem::<Zeta3>::root(1).neg());
+    /// assert_eq!(sum.as_rational(), Some(0));
+    /// ```
+    pub const fn neg(&self) -> Self {
+        let mut coefficients = [0i64; 4];
+        let mut index = 0usize;
+        while index < 4 {
+            coefficients[index] = -self.coefficients[index];
+            index += 1;
+        }
+        Self {
+            coefficients,
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// Multiply by an **integer**, which needs the sign handled: a loop that adds `times` copies does nothing
+    /// at all when `times` is negative, and that is a bug worth not writing twice.
+    ///
+    /// ```
+    /// use proofcarry::gauss::{Elem, Zeta4};
+    ///
+    /// // three times an eighth of a turn, and minus three times it, add to nothing
+    /// let three = Elem::<Zeta4>::root(1).scale(3);
+    /// let back = Elem::<Zeta4>::root(1).scale(-3);
+    /// assert_eq!(three.add(&back).as_rational(), Some(0));
+    /// assert_eq!(Elem::<Zeta4>::root(1).scale(0).as_rational(), Some(0));
+    /// ```
+    pub const fn scale(&self, times: i64) -> Self {
+        let magnitude = if times < 0 { -times } else { times };
+        let mut total = Self::zero();
+        let mut step = 0i64;
+        while step < magnitude {
+            total = total.add(self);
+            step += 1;
+        }
+        if times < 0 { total.neg() } else { total }
+    }
+
     /// The conjugate: `zeta` goes to `zeta^(-1)`.
     pub const fn conjugate(&self) -> Self {
         let mut total = Self::zero();

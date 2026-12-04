@@ -81,3 +81,75 @@ fn the_complex_arithmetic_is_the_gaussian_one() {
         a.norm_squared() * b.norm_squared()
     );
 }
+
+// --- the inverse, and the trace -----------------------------------------------------------------
+
+use proofcarry::gauss::{Zeta3, Zeta4, Zeta5, Zeta8};
+use proofcarry::unitary::{
+    TheRoundTripIsTheOrthogonalitySum, TheTraceOfTheDFTIsAGaussSum, dft, dft_trace,
+    inverse_dft_scaled,
+};
+
+const ROUND_TRIP: TheRoundTripIsTheOrthogonalitySum = TheRoundTripIsTheOrthogonalitySum::witness();
+const TRACE: TheTraceOfTheDFTIsAGaussSum = TheTraceOfTheDFTIsAGaussSum::witness();
+
+#[test]
+fn the_dft_claims_evaluate_at_compile_time() {
+    let _ = (ROUND_TRIP, TRACE);
+}
+
+#[test]
+fn the_transform_and_its_inverse_return_n_times_the_input() {
+    // including negative entries, which is where a hand-rolled scaling loop silently drops terms
+    for sequence in [[1, 0, 0, 0], [3, -1, 4, -1], [-2, -3, -4, -5]] {
+        let back = inverse_dft_scaled::<Zeta4, 4>(dft::<Zeta4, 4>(sequence));
+        for j in 0..4usize {
+            assert_eq!(
+                back[j].as_rational(),
+                Some(4 * sequence[j]),
+                "entry {j} of {sequence:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_trace_is_the_quadratic_gauss_sum_and_splits_by_parity() {
+    // odd order: the squared modulus is the order
+    assert_eq!(dft_trace::<Zeta3>().squared_modulus(), Some(3));
+    assert_eq!(dft_trace::<Zeta5>().squared_modulus(), Some(5));
+    // divisible by four: twice the order, which is where the extra sqrt(2) comes from
+    assert_eq!(dft_trace::<Zeta4>().squared_modulus(), Some(8));
+    assert_eq!(dft_trace::<Zeta8>().squared_modulus(), Some(16));
+}
+
+#[test]
+fn a_flat_spectrum_comes_from_a_single_spike() {
+    // the delta sequence transforms to all ones, in every field
+    for entry in dft::<Zeta4, 4>([1, 0, 0, 0]) {
+        assert_eq!(entry.as_rational(), Some(1));
+    }
+    for entry in dft::<Zeta3, 3>([1, 0, 0]) {
+        assert_eq!(entry.as_rational(), Some(1));
+    }
+    // and a constant sequence transforms to a single spike at zero
+    let constant = dft::<Zeta4, 4>([2, 2, 2, 2]);
+    assert_eq!(constant[0].as_rational(), Some(8));
+    for k in 1..4usize {
+        assert_eq!(constant[k].as_rational(), Some(0), "bin {k}");
+    }
+}
+
+#[test]
+fn scaling_by_a_negative_integer_is_not_the_same_as_not_scaling() {
+    use proofcarry::gauss::Elem;
+    // the bug that the round trip caught: a loop adding `times` copies does nothing when times < 0
+    let root = Elem::<Zeta4>::root(1);
+    assert_eq!(
+        root.scale(3).as_rational(),
+        root.scale(1).add(&root.scale(2)).as_rational()
+    );
+    assert_eq!(root.scale(-1).add(&root.scale(1)).as_rational(), Some(0));
+    assert_ne!(root.scale(-1).as_rational(), Some(0));
+    assert_eq!(root.scale(0).as_rational(), Some(0));
+}

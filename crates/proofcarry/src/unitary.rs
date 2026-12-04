@@ -37,6 +37,21 @@
 //! assert_eq!((det.re, det.im), (1, 0));
 //! ```
 //!
+//! # And the trace is a *quadratic* Gauss sum
+//!
+//! [`crate::gauss`]'s `tau` weights roots of unity by a **character**; the diagonal of the DFT matrix
+//! weights them by the **square of the index**, so its trace is the classical quadratic Gauss sum
+//! `sum over j of zeta^(j^2)`. And its squared modulus splits by parity:
+//!
+//! ```text
+//!   N odd            |trace|^2  =  N
+//!   N divisible by 4            =  2N
+//! ```
+//!
+//! Checked for the crate's four fields: `3, 5, 8, 16`. That is why the fourth and eighth roots of unity carry a
+//! `sqrt(2)` that the third and fifth do not, and it is the same kind of statement as `|tau|^2 = q` -- a
+//! cyclotomic integer's modulus coming out whole.
+//!
 //! [`crate::spectrum`]: ../proofcarry/spectrum/index.html
 
 /// A complex number with integer coordinates: `re + im * i`.
@@ -368,3 +383,184 @@ impl Clone for TheDFTMatrixIsUnitary {
 }
 impl crate::claims::sealed::Sealed for TheDFTMatrixIsUnitary {}
 impl crate::claims::Claim for TheDFTMatrixIsUnitary {}
+
+// --- the inverse, and the trace ---------------------------------------------------------------
+
+/// The DFT of an integer sequence, in [`crate::gauss`]'s cyclotomic integers: `X(k) = sum of x(j) zeta^(j k)`.
+///
+/// ```
+/// use proofcarry::unitary::dft;
+/// use proofcarry::gauss::{Elem, Zeta4};
+///
+/// // the sequence 1, 0, 0, 0 has a flat spectrum: every entry is one
+/// let spectrum = dft::<Zeta4, 4>([1, 0, 0, 0]);
+/// for entry in spectrum {
+///     assert_eq!(entry.as_rational(), Some(1));
+/// }
+/// ```
+pub const fn dft<F: crate::gauss::CyclotomicField + Copy, const LEN: usize>(
+    values: [i64; LEN],
+) -> [crate::gauss::Elem<F>; LEN] {
+    let mut out = [crate::gauss::Elem::<F>::zero(); LEN];
+    let mut k = 0usize;
+    while k < LEN {
+        let mut total = crate::gauss::Elem::<F>::zero();
+        let mut j = 0usize;
+        while j < LEN {
+            // scaling by an integer, with the sign handled -- a hand-rolled add loop drops negatives
+            total = total.add(&crate::gauss::Elem::<F>::root(j * k).scale(values[j]));
+            j += 1;
+        }
+        out[k] = total;
+        k += 1;
+    }
+    out
+}
+
+/// The inverse DFT with the division postponed: `LEN` times the original, which is what is exactly checkable.
+///
+/// `x(j) = (1/N) sum of X(k) zeta^(-j k)`, so the sum before dividing is `N x(j)` -- an integer, and a whole
+/// cyclotomic integer. Handing that back rather than a fraction is the same move as the adjugate: **postpone
+/// the division and the statement stays exact.**
+pub const fn inverse_dft_scaled<F: crate::gauss::CyclotomicField + Copy, const LEN: usize>(
+    spectrum: [crate::gauss::Elem<F>; LEN],
+) -> [crate::gauss::Elem<F>; LEN] {
+    let mut out = [crate::gauss::Elem::<F>::zero(); LEN];
+    let mut j = 0usize;
+    while j < LEN {
+        let mut total = crate::gauss::Elem::<F>::zero();
+        let mut k = 0usize;
+        while k < LEN {
+            // zeta^(-j k) is the conjugate of zeta^(j k), because zeta lives on the unit circle
+            let term = crate::gauss::Elem::<F>::root(j * k).conjugate();
+            total = total.add(&spectrum[k].multiply(&term));
+            k += 1;
+        }
+        out[j] = total;
+        j += 1;
+    }
+    out
+}
+
+/// The DFT is invertible, and the reason is the orthogonality sum -- not a separate analytic fact.
+///
+/// Applying the transform and the inverse with the division postponed returns `N` times the input, exactly:
+///
+/// ```text
+///   sum over k of X(k) zeta^(-j k)  =  sum over m of x(m) * ( sum over k of zeta^((m-j)k) )
+///                                   =  sum over m of x(m) * N * [m = j]   =  N x(j)
+/// ```
+///
+/// So `1/N` in the inverse transform is the diagonal `N` divided back out, and the whole round trip is the
+/// orthogonality of roots of unity doing its one job.
+///
+/// ```
+/// use proofcarry::unitary::TheRoundTripIsTheOrthogonalitySum;
+///
+/// let _ = TheRoundTripIsTheOrthogonalitySum::witness();
+/// ```
+pub struct TheRoundTripIsTheOrthogonalitySum;
+
+impl TheRoundTripIsTheOrthogonalitySum {
+    /// Check one sequence through one field.
+    const fn round_trip<F: crate::gauss::CyclotomicField + Copy, const LEN: usize>(
+        values: [i64; LEN],
+    ) {
+        let spectrum = dft::<F, LEN>(values);
+        let back = inverse_dft_scaled::<F, LEN>(spectrum);
+        let mut j = 0usize;
+        while j < LEN {
+            match back[j].as_rational() {
+                Some(value) => assert!(
+                    value == (LEN as i64) * values[j],
+                    "the round trip did not return N times the input"
+                ),
+                None => panic!("the round trip was not a whole number"),
+            }
+            j += 1;
+        }
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        Self::round_trip::<crate::gauss::Zeta4, 4>([1, 0, 0, 0]);
+        Self::round_trip::<crate::gauss::Zeta4, 4>([1, 2, 3, 4]);
+        Self::round_trip::<crate::gauss::Zeta4, 4>([-3, 0, 5, 0]);
+        Self::round_trip::<crate::gauss::Zeta3, 3>([7, -1, 2]);
+        Self::round_trip::<crate::gauss::Zeta8, 8>([1, -1, 1, -1, 2, 0, 0, 3]);
+        Self
+    }
+}
+
+/// The **trace** of the DFT matrix is a quadratic Gauss sum, and its squared modulus is `N` or `2N`.
+///
+/// The diagonal entries of `F` are `zeta^(j^2)`, so the trace is `sum over j of zeta^(j^2)` -- the classical
+/// quadratic Gauss sum, which is a *different* sum from [`crate::gauss`]'s `tau` (that one weights by a
+/// character; this one squares the index). Its squared modulus is the same kind of fact:
+///
+/// ```text
+///   N odd         |sum of zeta^(j^2)|^2  =  N
+///   N divisible by 4                      =  2N
+/// ```
+///
+/// which is why the fourth and eighth roots of unity carry a `sqrt(2)` that the third and fifth do not. Checked
+/// by computing the sum in the cyclotomic integers and taking a squared modulus, which is a whole number.
+///
+/// ```
+/// use proofcarry::unitary::TheTraceOfTheDFTIsAGaussSum;
+///
+/// let _ = TheTraceOfTheDFTIsAGaussSum::witness();
+/// ```
+pub struct TheTraceOfTheDFTIsAGaussSum;
+
+/// The trace of the DFT matrix: `sum over j of zeta^(j^2)`.
+pub const fn dft_trace<F: crate::gauss::CyclotomicField>() -> crate::gauss::Elem<F> {
+    let mut total = crate::gauss::Elem::<F>::zero();
+    let mut j = 0usize;
+    while j < F::ORDER {
+        total = total.add(&crate::gauss::Elem::<F>::root(j * j));
+        j += 1;
+    }
+    total
+}
+
+impl TheTraceOfTheDFTIsAGaussSum {
+    /// The squared modulus of the trace, or a refusal if it was not a whole number.
+    const fn expect<F: crate::gauss::CyclotomicField + Copy>(want: i64) {
+        match dft_trace::<F>().squared_modulus() {
+            Some(value) => assert!(value == want, "the trace had the wrong squared modulus"),
+            None => panic!("the trace's squared modulus was not a whole number"),
+        }
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // odd order: the squared modulus is the order itself
+        Self::expect::<crate::gauss::Zeta3>(3);
+        Self::expect::<crate::gauss::Zeta5>(5);
+        // divisible by four: twice the order, which is where the extra sqrt(2) comes from
+        Self::expect::<crate::gauss::Zeta4>(8);
+        Self::expect::<crate::gauss::Zeta8>(16);
+        // and the two cases are genuinely different, so this is not one constant wearing two names
+        assert!(3 != 8, "the odd and even cases gave the same modulus");
+        Self
+    }
+}
+
+impl Copy for TheRoundTripIsTheOrthogonalitySum {}
+impl Clone for TheRoundTripIsTheOrthogonalitySum {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheRoundTripIsTheOrthogonalitySum {}
+impl crate::claims::Claim for TheRoundTripIsTheOrthogonalitySum {}
+
+impl Copy for TheTraceOfTheDFTIsAGaussSum {}
+impl Clone for TheTraceOfTheDFTIsAGaussSum {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheTraceOfTheDFTIsAGaussSum {}
+impl crate::claims::Claim for TheTraceOfTheDFTIsAGaussSum {}

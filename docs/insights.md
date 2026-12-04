@@ -1533,3 +1533,24 @@ them added a feature.
      And the consistency test was wrong on the first attempt. I used a minor that is not a minor. The correct
      condition is that **both 2x2 minors of the augmented matrix vanish**, which is `rank [A|b] <= 1` written
      out -- `x + y = 3` with `2x + 2y = 6` is consistent, and my test called it inconsistent until it was fixed.
+
+103. **The DFT thread finished, and it ended on a genuine theorem plus a bug the round trip caught.** Unitarity
+     gave `F F* = N I`; the *inverse* then follows for the same reason, and the round trip
+     `inverse(dft(x)) = N x` is checked with the division postponed -- the same move as the adjugate. The
+     round trip immediately found a bug: my scaling loop added `times` copies of a term, which **silently does
+     nothing when `times` is negative**, so every negative entry of an input sequence vanished. The fix is a
+     `scale(i64)` on the cyclotomic element with the sign handled, and a note that this is worth not writing
+     twice.
+
+     And the thread's real payoff: **the trace of the DFT matrix is a quadratic Gauss sum.** `crate::gauss`'s
+     `tau` weights roots of unity by a *character*; the diagonal of `F` weights them by the *square of the
+     index*. So the trace is `sum of zeta^(j^2)`, and its squared modulus comes out
+
+     ```text
+       N odd                 |trace|^2 = N        (3 and 5 here)
+       N divisible by four   |trace|^2 = 2N       (8 and 16 here)
+     ```
+
+     which is why the fourth and eighth roots of unity carry a `sqrt(2)` that the third and fifth do not. Same
+     shape as `|tau|^2 = q`: a cyclotomic integer's modulus coming out whole, and the whole number being the
+     phenomenon rather than an approximation to it.
