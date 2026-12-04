@@ -42,6 +42,13 @@ pub const fn pair(k: usize) -> (usize, usize) {
 /// Term `n` is `chi(n)/n`, so the count is over `n` and not over the nonzero terms:
 /// the even ones contribute nothing and leave the sum where it was.
 ///
+/// # How far the exact arithmetic reaches
+///
+/// These are exact fractions in `usize`, so the denominator outgrows the type long
+/// before the series makes its point. It survives **48 terms** and overflows on the
+/// 49th. Everything the convergence argument needs is visible well inside that: the
+/// pairs shrink, the bounds interleave, and every partial sum stays above a half.
+///
 /// ```
 /// use proofcarry::leibniz::partial_sum;
 ///

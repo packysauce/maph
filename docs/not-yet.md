@@ -299,3 +299,25 @@ What is still missing before GRH can be *stated* as a type:
 
 So the gap is no longer "one type wide". It is one *identification* wide: the
 arithmetic around the limit is checkable, and only the limit itself is named.
+
+## 4️⃣ the step Dirichlet takes that we do not
+
+`progression` carries the case `q = 4` of Dirichlet's theorem, and it is honest about
+the seam. Everything up to the seam is checked: the character's values, the
+orthogonality, the series shrinking, every partial sum staying above a half, and a
+prime of each odd class turning up above every bound the sweep tries.
+
+The step across is `engine()`: the reciprocals of the primes in each class diverge.
+That needs `L(1, chi) != 0`, and for `q = 4` we have the number — `pi/4` — but we do
+not have the logarithm that turns a nonzero value into a diverging sum. Nothing in
+`symbol::Log`'s rules gets from one to the other; that wants the Euler product taken
+as a limit, which is analysis.
+
+Two limits found while building it, both now written down where they bite:
+
+- `leibniz::partial_sum` is exact in `usize`, so it survives exactly **48 terms** and
+  overflows on the 49th. The convergence argument needs nothing beyond that, but a
+  sweep has to know.
+- The two classes' reciprocal sums are slow: each is about half of `log log x`, and the
+  lagging class only passes one at `x = 10^6`. That is exactly why the theorem needs a
+  theorem — a sweep that stopped at `10^5` would suggest class one is short.

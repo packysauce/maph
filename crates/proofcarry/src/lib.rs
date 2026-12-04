@@ -35,6 +35,7 @@ pub mod complex;
 pub mod interval;
 pub mod leibniz;
 pub mod order;
+pub mod progression;
 pub mod ratio;
 
 // The party modes: files, strings, and the binary. Nothing here is trusted to
