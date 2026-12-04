@@ -7,7 +7,7 @@
 //!   psi(x) - x          =  - sum over zeros of x^rho / rho         the explicit formula
 //! ```
 //!
-//! The first says zeta is the transform of the Planck distribution — the same `1/(e^x - 1)`
+//! The first says zeta is the transform of the Planck distribution  -  the same `1/(e^x - 1)`
 //! that blackbody radiation uses. The second says the **zeros are the frequencies** of the
 //! fluctuations in the prime count: put `x = e^t` and the sum over zeros is a Fourier series
 //! in `t` whose spectrum is `gamma`.
@@ -15,7 +15,7 @@
 //! # The part this module can check
 //!
 //! Fourier transforms are self-dual: applied twice, a transform gives a **reflection**. That is
-//! why the functional equation `s -> 1 - s` is a reflection and not a coincidence — the equation
+//! why the functional equation `s -> 1 - s` is a reflection and not a coincidence  -  the equation
 //! *is* the transform's self-duality, in the same way `F^2 = reflection` is here.
 //!
 //! And a reflection about a point has a fixed line through it. The reflection `s -> 1 - s` fixes
@@ -48,7 +48,7 @@
 /// assert_eq!(reflect(1, 8), 7);
 /// assert_eq!(reflect(4, 8), 4);
 /// ```
-pub fn reflect(j: usize, n: usize) -> usize {
+pub const fn reflect(j: usize, n: usize) -> usize {
     assert!(n != 0, "a transform needs points to transform");
     (n - (j % n)) % n
 }
@@ -64,7 +64,7 @@ pub fn reflect(j: usize, n: usize) -> usize {
 /// assert_eq!(twice(0, 5), 0);
 /// assert_eq!(twice(2, 5), 3);
 /// ```
-pub fn twice(j: usize, n: usize) -> usize {
+pub const fn twice(j: usize, n: usize) -> usize {
     assert!(n != 0, "a transform needs points to transform");
     // the exponent j*(k+l) collapses to l = -j by orthogonality
     (n - (j % n)) % n

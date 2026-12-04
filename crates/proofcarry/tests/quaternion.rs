@@ -6,6 +6,22 @@ use proofcarry::quaternion::{
     ZerosArriveInSpheres,
 };
 
+// Every claim in the module is a `const fn`, so these are evaluated by the **compiler**, not by
+// the test runner. If one of them stopped holding, the crate would stop building.
+const MINUSES: TheTwoMinusesAreDifferent = TheTwoMinusesAreDifferent::witness();
+const LICENCE: APlaneTurnIsANegationOnTheLine = APlaneTurnIsANegationOnTheLine::witness();
+const HYPERPLANE: ReflectionFixesTheHyperplane = ReflectionFixesTheHyperplane::witness();
+const SPHERES: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();
+const DIRECTIONS_CLAIM: RealCoefficientsIgnoreTheDirection<5> =
+    RealCoefficientsIgnoreTheDirection::<5>::witness();
+const CONJUGATION: ConjugationKeepsTheTwo = ConjugationKeepsTheTwo::witness();
+
+// and so is the arithmetic itself
+const SQUARED: Quaternion = Quaternion::i().mul(&Quaternion::i());
+const BACK_ON_THE_LINE: Quaternion = SQUARED.mul(&SQUARED);
+const ROTOR: Quaternion = ConjugationKeepsTheTwo::cyclic_rotor();
+const TURNED_I: Quaternion = ConjugationKeepsTheTwo::rotate(&Quaternion::i(), &ROTOR);
+
 fn half(value: u64) -> Component {
     Component::new(Magnitude::new(value, 2), Flip::Plain)
 }
@@ -200,4 +216,22 @@ fn conjugation_cycles_the_axes_and_keeps_the_two_numbers() {
         turned.imaginary_norm_squared(),
         point.imaginary_norm_squared()
     );
+}
+
+#[test]
+fn the_compiler_checked_every_claim() {
+    // nothing to assert about the witnesses: naming them in a `const` was the check
+    let _ = (
+        MINUSES,
+        LICENCE,
+        HYPERPLANE,
+        SPHERES,
+        DIRECTIONS_CLAIM,
+        CONJUGATION,
+    );
+
+    // the arithmetic that matters, also at compile time
+    assert!(SQUARED.re().flip().same_as(&Flip::Plane));
+    assert!(BACK_ON_THE_LINE.re().flip().same_as(&Flip::Plain));
+    assert!(TURNED_I.same_as(&Quaternion::j()));
 }

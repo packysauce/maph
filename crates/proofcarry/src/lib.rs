@@ -54,6 +54,7 @@ pub mod gon;
 pub mod interval;
 pub mod leibniz;
 pub mod log2;
+pub mod octonion;
 pub mod order;
 pub mod progression;
 pub mod quaternion;

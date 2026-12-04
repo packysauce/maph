@@ -1,31 +1,42 @@
-//! What the critical line becomes when `i` is not chosen for you — and why `i*i` is not `-1`.
+//! Quaternions: four numbers, one awkward product, and where the critical line really lives.
+//!
+//! # What a quaternion is, in words
+//!
+//! A complex number is two real numbers with a rule: `i * i = -1`. A **quaternion** is four real
+//! numbers, `a + b i + c j + d k`, with three imaginary units instead of one. They almost behave:
+//! `i * j = k`, `j * k = i`, `k * i = j`, and reversing any pair flips the sign. That is the whole
+//! awkwardness -- the product depends on the order.
+//!
+//! Because the product does not commute, choosing *which* imaginary unit is "the" `i` is a real
+//! choice. There are as many copies of the complex plane inside the quaternions as there are
+//! directions to point an imaginary axis.
 //!
 //! # Two minuses, not one
 //!
 //! There is a `-1` that is a **point on the real line**, and there is a `-1` that means **your
-//! answer is on another plane**. They act the same way on their own axis and they are not the
-//! same object, so this module will not let one stand in for the other:
+//! answer is on another plane**. They act the same way on their own axis and they are not the same
+//! object, so this module will not let one stand in for the other:
 //!
 //! ```text
 //!   Flip::Line    minus, from the real line        a value
-//!   Flip::Plane   minus, from a plane turning over  a location
-//!   Flip::Both    minus, from both at once          the reflection the functional equation uses
+//!   Flip::Plane   minus, from a plane turning over a location
+//!   Flip::Both    minus, from both at once         positive again, kept so the table closes
 //! ```
 //!
 //! Written as the signed representation an unsigned machine would have to use, `Flip::Plane` is
 //! the **overflow marker**: the magnitude wrapped, the direction is not a place on the line any
-//! more. Writing `i*i = -1` without saying which minus that is would be the same category error
+//! more. Writing `i * i = -1` without saying which minus that is would be the same category error
 //! as using `pi` as a number.
 //!
-//! The two flips are independent — squaring a plane's unit flips `Plane`, negating a point flips
-//! `Line`, and doing both flips `Both`. That is the Klein four-group, and it is the entire sign
-//! structure of ℍ: `{1, i, j, k}` multiply like ℤ/2 × ℤ/2.
+//! The two flips are independent -- squaring a plane's unit flips `Plane`, negating a point flips
+//! `Line`, and doing both flips back to positive. That is the Klein four-group, and it is the
+//! entire sign structure of the quaternions: `1, i, j, k` multiply like `Z/2 x Z/2`.
 //!
 //! # The one licensed bridge
 //!
-//! `i*i` **acts** as negation on the real line. So there is a witness — [`APlaneTurnIsANegationOnTheLine`] —
-//! and only through it may a `Plane` minus be spent as a `Line` minus. Without the witness, adding
-//! them is a refusal.
+//! `i * i` **acts** as negation on the real line. So there is a witness,
+//! [`APlaneTurnIsANegationOnTheLine`], and only through it may a `Plane` minus be spent as a
+//! `Line` minus. Without the witness, adding them is a refusal.
 //!
 //! ```
 //! use proofcarry::quaternion::{Flip, Quaternion};
@@ -40,14 +51,15 @@
 //! assert_eq!(again.re().flip(), Flip::Plain);
 //! ```
 //!
-//! # What the line becomes
+//! # What the critical line becomes
 //!
-//! ℂ sits inside ℍ in infinitely many ways: pick any unit imaginary `u` and `a + b u` is a copy
-//! of the plane. Zeta does not pick one — its Dirichlet series is built from **real** coefficients,
-//! and a real coefficient cannot tell `i` from `j` from `k`.
+//! The complex plane sits inside the quaternions in infinitely many ways: pick any unit imaginary
+//! direction `u` and `a + b u` is a copy of the plane. Zeta does not pick one -- its Dirichlet
+//! series is built from **real** coefficients, and a real coefficient cannot tell `i` from `j`
+//! from `k`.
 //!
 //! So "map the critical line into the quaternions" is not a map at all. The line was always bigger
-//! than a line, and ℂ was a **slice**:
+//! than a line, and the complex plane was a **slice** of something four-dimensional:
 //!
 //! ```text
 //!   in C:   s -> 1 - conj(s)      fixes  Re s = 1/2        a line
@@ -58,18 +70,24 @@
 //! **hyperplane**. Every zero `1/2 + i*gamma` arrives as the whole **sphere** `Re q = 1/2,
 //! |Im q| = gamma`.
 //!
-//! And the spheres are forced, not guessed: with `q = a + b u` and `u` unit imaginary, `u^2` is
-//! `-1` **around a plane**, so `u^k` cycles `1, u, -1, -u` and every power splits as
+//! And the spheres are forced, not guessed: with `q = a + b u` and `u` a unit imaginary direction,
+//! `u * u` is `-1` **around a plane**, so `u^n` cycles `1, u, -1, -u` and every power splits as
 //!
 //! ```text
 //!   q^n  =  A(a, b)  +  B(a, b) * u        A and B real
 //! ```
 //!
 //! A function with real coefficients is a sum of such pairs. It depends on the two numbers `a`
-//! and `b`, and on `u` only through the direction it multiplies — so its zero set is a union of
+//! and `b`, and on `u` only through the direction it multiplies -- so its zero set is a union of
 //! spheres about the real axis. That is the whole honest answer: the quaternionic zeta is the
 //! solid of revolution of the complex one, and the hypothesis says every zero sits on one
 //! hyperplane rather than as a shell around the axis.
+//!
+//! # Everything in here is a `const fn`
+//!
+//! The arithmetic is `const`, so a claim such as [`ZerosArriveInSpheres`] can be *evaluated by the
+//! compiler*: write `const CHECK: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();`
+//! and a bad claim fails the build, not a test run.
 
 use crate::ratio::gcd;
 
@@ -92,9 +110,10 @@ pub struct Magnitude {
 
 impl Magnitude {
     /// The fraction, reduced.
-    pub fn new(numerator: u64, denominator: u64) -> Self {
+    pub const fn new(numerator: u64, denominator: u64) -> Self {
         assert!(denominator != 0, "a magnitude needs a denominator");
-        let divisor = gcd(numerator as usize, denominator as usize).max(1) as u64;
+        let found = gcd(numerator as usize, denominator as usize);
+        let divisor = if found == 0 { 1 } else { found } as u64;
         Self {
             numerator: numerator / divisor,
             denominator: denominator / divisor,
@@ -133,7 +152,7 @@ impl Magnitude {
     }
 
     /// Plus, with no sign to decide.
-    pub fn add(&self, other: &Self) -> Self {
+    pub const fn add(&self, other: &Self) -> Self {
         Self::new(
             self.numerator * other.denominator + other.numerator * self.denominator,
             self.denominator * other.denominator,
@@ -149,7 +168,7 @@ impl Magnitude {
     /// assert_eq!(Magnitude::new(3, 4).checked_sub(&Magnitude::new(1, 4)), Some(Magnitude::new(1, 2)));
     /// assert_eq!(Magnitude::new(1, 4).checked_sub(&Magnitude::new(3, 4)), None);
     /// ```
-    pub fn checked_sub(&self, other: &Self) -> Option<Self> {
+    pub const fn checked_sub(&self, other: &Self) -> Option<Self> {
         let left = self.numerator * other.denominator;
         let right = other.numerator * self.denominator;
         if left < right {
@@ -163,17 +182,41 @@ impl Magnitude {
     }
 
     /// Times.
-    pub fn mul(&self, other: &Self) -> Self {
+    pub const fn mul(&self, other: &Self) -> Self {
         Self::new(
             self.numerator * other.numerator,
             self.denominator * other.denominator,
         )
     }
 
-    /// Compared as numbers, largest first.
-    pub fn compare(&self, other: &Self) -> core::cmp::Ordering {
-        (self.numerator * other.denominator).cmp(&(other.numerator * self.denominator))
+    /// The same number? Compared field by field, because a derived `==` is not a `const fn`.
+    pub const fn same_as(&self, other: &Self) -> bool {
+        self.numerator == other.numerator && self.denominator == other.denominator
     }
+
+    /// Compared as numbers, largest first.
+    pub const fn compare(&self, other: &Self) -> core::cmp::Ordering {
+        let left = self.numerator * other.denominator;
+        let right = other.numerator * self.denominator;
+        if left < right {
+            core::cmp::Ordering::Less
+        } else if left > right {
+            core::cmp::Ordering::Greater
+        } else {
+            core::cmp::Ordering::Equal
+        }
+    }
+}
+
+/// Add four components of a product, in order, without asking which kind of minus each one is.
+const fn add_terms(terms: [Component; 4]) -> Component {
+    let mut total = terms[0];
+    let mut index = 1usize;
+    while index < 4 {
+        total = total.merge_without_asking(&terms[index]);
+        index += 1;
+    }
+    total
 }
 
 /// Which sign a component carries, and **why**.
@@ -209,6 +252,17 @@ impl Flip {
         matches!(self, Flip::Line | Flip::Both)
     }
 
+    /// The same flip? Field-free comparison, because a derived `==` is not a `const fn`.
+    pub const fn same_as(&self, other: &Flip) -> bool {
+        matches!(
+            (self, other),
+            (Flip::Plain, Flip::Plain)
+                | (Flip::Line, Flip::Line)
+                | (Flip::Plane, Flip::Plane)
+                | (Flip::Both, Flip::Both)
+        )
+    }
+
     /// Composing signs: the Klein four-group. Two of any nonzero element is `Plain`, and the two
     /// different minuses multiply to the third.
     ///
@@ -242,9 +296,9 @@ pub struct Component {
 }
 
 impl Component {
-    /// The component, with anything positive forced to `Plain` — a positive number has no side to
+    /// The component, with anything positive forced to `Plain`  -  a positive number has no side to
     /// remember, so `Flip::Both` never survives being stored.
-    pub fn new(magnitude: Magnitude, flip: Flip) -> Self {
+    pub const fn new(magnitude: Magnitude, flip: Flip) -> Self {
         if magnitude.is_zero() || !flip.is_negative() {
             Self {
                 magnitude,
@@ -256,23 +310,23 @@ impl Component {
     }
 
     /// Zero.
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self::new(Magnitude::zero(), Flip::Plain)
     }
 
     /// Positive one.
-    pub fn one() -> Self {
+    pub const fn one() -> Self {
         Self::new(Magnitude::one(), Flip::Plain)
     }
 
     /// The real number `-1`: a minus **from the line**.
-    pub fn minus_one_on_the_line() -> Self {
+    pub const fn minus_one_on_the_line() -> Self {
         Self::new(Magnitude::one(), Flip::Line)
     }
 
     /// The square of a plane's unit: a minus **from a plane**. Not the same object as
     /// [`Component::minus_one_on_the_line`].
-    pub fn minus_one_around_a_plane() -> Self {
+    pub const fn minus_one_around_a_plane() -> Self {
         Self::new(Magnitude::one(), Flip::Plane)
     }
 
@@ -294,9 +348,9 @@ impl Component {
     /// Are these the *same number*, forgetting where the sign came from? Two minuses of different
     /// kinds are the same value and different representations, so this says true and `==` says
     /// false.
-    pub fn same_value(&self, other: &Self) -> bool {
-        self.is_zero() && other.is_zero()
-            || (self.magnitude == other.magnitude
+    pub const fn same_value(&self, other: &Self) -> bool {
+        (self.is_zero() && other.is_zero())
+            || (self.magnitude.same_as(&other.magnitude)
                 && self.flip.is_negative() == other.flip.is_negative())
     }
 
@@ -315,7 +369,7 @@ impl Component {
     /// let cancelled = from_plane.checked_add(&Component::one());
     /// assert_eq!(cancelled.map(|c| c.magnitude()), Some(Magnitude::zero()));
     /// ```
-    pub fn checked_add(&self, other: &Self) -> Option<Component> {
+    pub const fn checked_add(&self, other: &Self) -> Option<Component> {
         if self.is_zero() {
             return Some(*other);
         }
@@ -328,7 +382,7 @@ impl Component {
                 Flip::Plain,
             )),
             (true, true) => {
-                if self.flip != other.flip {
+                if !self.flip.same_as(&other.flip) {
                     return None;
                 }
                 Some(Component::new(
@@ -344,28 +398,32 @@ impl Component {
                 };
                 match negative.magnitude.compare(&positive.magnitude) {
                     core::cmp::Ordering::Equal => Some(Component::zero()),
-                    core::cmp::Ordering::Greater => Some(Component::new(
-                        negative.magnitude.checked_sub(&positive.magnitude)?,
-                        negative.flip,
-                    )),
-                    core::cmp::Ordering::Less => Some(Component::new(
-                        positive.magnitude.checked_sub(&negative.magnitude)?,
-                        positive.flip,
-                    )),
+                    core::cmp::Ordering::Greater => {
+                        match negative.magnitude.checked_sub(&positive.magnitude) {
+                            Some(difference) => Some(Component::new(difference, negative.flip)),
+                            None => None,
+                        }
+                    }
+                    core::cmp::Ordering::Less => {
+                        match positive.magnitude.checked_sub(&negative.magnitude) {
+                            Some(difference) => Some(Component::new(difference, positive.flip)),
+                            None => None,
+                        }
+                    }
                 }
             }
         }
     }
 
     /// Negate: the flip picks up a `Line`, because negating is the line's own minus.
-    pub fn neg(&self) -> Self {
+    pub const fn neg(&self) -> Self {
         Component::new(self.magnitude, self.flip.times(&Flip::Line))
     }
 
     /// The product's own addition: both kinds of minus are simply negative here, so the two are
-    /// merged without asking which plane anyone is standing on. Not public on purpose — the whole
+    /// merged without asking which plane anyone is standing on. Not public on purpose  -  the whole
     /// point of [`Component::checked_add`] is that the confusion is refused.
-    fn merge_without_asking(&self, other: &Self) -> Component {
+    pub(crate) const fn merge_without_asking(&self, other: &Self) -> Component {
         if self.is_zero() {
             return *other;
         }
@@ -383,20 +441,18 @@ impl Component {
                 };
                 match negative.magnitude.compare(&positive.magnitude) {
                     core::cmp::Ordering::Equal => Component::zero(),
-                    core::cmp::Ordering::Greater => Component::new(
-                        negative
-                            .magnitude
-                            .checked_sub(&positive.magnitude)
-                            .unwrap_or_else(Magnitude::zero),
-                        negative.flip,
-                    ),
-                    core::cmp::Ordering::Less => Component::new(
-                        positive
-                            .magnitude
-                            .checked_sub(&negative.magnitude)
-                            .unwrap_or_else(Magnitude::zero),
-                        positive.flip,
-                    ),
+                    core::cmp::Ordering::Greater => {
+                        match negative.magnitude.checked_sub(&positive.magnitude) {
+                            Some(difference) => Component::new(difference, negative.flip),
+                            None => Component::zero(),
+                        }
+                    }
+                    core::cmp::Ordering::Less => {
+                        match positive.magnitude.checked_sub(&negative.magnitude) {
+                            Some(difference) => Component::new(difference, positive.flip),
+                            None => Component::zero(),
+                        }
+                    }
                 }
             }
         }
@@ -404,12 +460,17 @@ impl Component {
 
     /// Negate with a **plane's** minus: the flip picks up a `Plane`, because the multiplication
     /// table's own signs come from `i*i = -1` around a plane.
-    pub fn plane_neg(&self) -> Self {
+    pub const fn plane_neg(&self) -> Self {
         Component::new(self.magnitude, self.flip.times(&Flip::Plane))
     }
 
+    /// Exactly this component, flip included? A `const` stand-in for a derived `==`.
+    pub const fn same_as(&self, other: &Self) -> bool {
+        self.magnitude.same_as(&other.magnitude) && self.flip.same_as(&other.flip)
+    }
+
     /// Times: magnitudes multiply, flips compose.
-    pub fn mul(&self, other: &Self) -> Self {
+    pub const fn mul(&self, other: &Self) -> Self {
         Component::new(
             self.magnitude.mul(&other.magnitude),
             self.flip.times(&other.flip),
@@ -417,7 +478,7 @@ impl Component {
     }
 
     /// Total order for tests and reporting, by magnitude then flip.
-    pub fn sort_key(&self) -> (u64, u64, u8) {
+    pub const fn sort_key(&self) -> (u64, u64, u8) {
         let rank = match self.flip {
             Flip::Plain => 0,
             Flip::Line => 1,
@@ -463,7 +524,7 @@ impl Quaternion {
     }
 
     /// Zero.
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self::new(
             Component::zero(),
             Component::zero(),
@@ -473,7 +534,7 @@ impl Quaternion {
     }
 
     /// One.
-    pub fn one() -> Self {
+    pub const fn one() -> Self {
         Self::new(
             Component::one(),
             Component::zero(),
@@ -483,7 +544,7 @@ impl Quaternion {
     }
 
     /// The basis element `i`.
-    pub fn i() -> Self {
+    pub const fn i() -> Self {
         Self::new(
             Component::zero(),
             Component::one(),
@@ -493,7 +554,7 @@ impl Quaternion {
     }
 
     /// The basis element `j`.
-    pub fn j() -> Self {
+    pub const fn j() -> Self {
         Self::new(
             Component::zero(),
             Component::zero(),
@@ -503,7 +564,7 @@ impl Quaternion {
     }
 
     /// The basis element `k`.
-    pub fn k() -> Self {
+    pub const fn k() -> Self {
         Self::new(
             Component::zero(),
             Component::zero(),
@@ -538,17 +599,20 @@ impl Quaternion {
     }
 
     /// Is there no imaginary part at all?
-    pub fn is_real(&self) -> bool {
-        self.imaginary.iter().all(|part| part.is_zero())
+    pub const fn is_real(&self) -> bool {
+        self.imaginary[0].is_zero() && self.imaginary[1].is_zero() && self.imaginary[2].is_zero()
     }
 
     /// Is this the origin?
-    pub fn is_zero(&self) -> bool {
-        self.re.is_zero() && self.imaginary.iter().all(|part| part.is_zero())
+    pub const fn is_zero(&self) -> bool {
+        self.re.is_zero()
+            && self.imaginary[0].is_zero()
+            && self.imaginary[1].is_zero()
+            && self.imaginary[2].is_zero()
     }
 
     /// `a + v` becomes `a - v`: negate the three imaginary parts, leave the real one.
-    pub fn conj(&self) -> Self {
+    pub const fn conj(&self) -> Self {
         Self::new(
             self.re,
             self.imaginary[0].neg(),
@@ -557,39 +621,61 @@ impl Quaternion {
         )
     }
 
-    /// The squared distance from the origin: `a² + b² + c² + d²`, with no square roots, because
+    /// The squared distance from the origin: `a^2 + b^2 + c^2 + d^2`, with no square roots, because
     /// [`crate::complex`] has none either.
-    pub fn norm_squared(&self) -> Component {
-        self.imaginary
-            .iter()
-            .fold(self.re.mul(&self.re), |total, part| {
-                total
-                    .checked_add(&part.mul(part))
-                    .expect("a squared length could not be added up")
-            })
+    pub const fn norm_squared(&self) -> Component {
+        let mut total = self.re.mul(&self.re);
+        let mut index = 0usize;
+        while index < 3 {
+            let part = self.imaginary[index];
+            match total.checked_add(&part.mul(&part)) {
+                Some(sum) => total = sum,
+                None => panic!("a squared length could not be added up"),
+            }
+            index += 1;
+        }
+        total
     }
 
-    /// `b² + c² + d²`: a magnitude, since it can only be positive — no square roots, no signs.
-    pub fn imaginary_norm_squared(&self) -> Magnitude {
-        let squared = |part: &Magnitude| part.mul(part);
-        self.imaginary
-            .iter()
-            .fold(Magnitude::zero(), |total, part| {
-                total.add(&squared(&part.magnitude()))
-            })
+    /// `b^2 + c^2 + d^2`: a magnitude, since it can only be positive  -  no square roots, no signs.
+    pub const fn imaginary_norm_squared(&self) -> Magnitude {
+        let mut total = Magnitude::zero();
+        let mut index = 0usize;
+        while index < 3 {
+            let part = self.imaginary[index].magnitude();
+            total = total.add(&part.mul(&part));
+            index += 1;
+        }
+        total
+    }
+
+    /// The same point, component by component? A `const` stand-in for a derived `==`.
+    pub const fn same_as(&self, other: &Self) -> bool {
+        self.re.same_as(&other.re)
+            && self.imaginary[0].same_as(&other.imaginary[0])
+            && self.imaginary[1].same_as(&other.imaginary[1])
+            && self.imaginary[2].same_as(&other.imaginary[2])
     }
 
     /// Sum, refused when a component's minuses are of different kinds.
-    pub fn checked_add(&self, other: &Self) -> Option<Self> {
-        Some(Self::new(
-            self.re.checked_add(&other.re)?,
-            self.imaginary[0].checked_add(&other.imaginary[0])?,
-            self.imaginary[1].checked_add(&other.imaginary[1])?,
-            self.imaginary[2].checked_add(&other.imaginary[2])?,
-        ))
+    pub const fn checked_add(&self, other: &Self) -> Option<Self> {
+        let re = match self.re.checked_add(&other.re) {
+            Some(sum) => sum,
+            None => return None,
+        };
+        let mut imaginary = [Component::zero(); 3];
+        let mut index = 0usize;
+        while index < 3 {
+            match self.imaginary[index].checked_add(&other.imaginary[index]) {
+                Some(sum) => imaginary[index] = sum,
+                None => return None,
+            }
+            index += 1;
+        }
+        Some(Self::new(re, imaginary[0], imaginary[1], imaginary[2]))
     }
 
-    /// The quaternion product, where the order matters: `i j = k` but `j i = -k` — and that minus
+    /// The quaternion product, where the order matters: `i j = k` but `j i = -k`  -  and that minus
     /// is a **plane** minus, because it comes from the table's own `i*i = -1`, not from the line.
     ///
     /// ```
@@ -603,7 +689,7 @@ impl Quaternion {
     /// // the product is not commutative, and the difference is exactly the sign
     /// assert_ne!(Quaternion::i().mul(&Quaternion::j()), mirrored);
     /// ```
-    pub fn mul(&self, other: &Self) -> Self {
+    pub const fn mul(&self, other: &Self) -> Self {
         let (a1, b1, c1, d1) = (
             self.re,
             self.imaginary[0],
@@ -616,49 +702,38 @@ impl Quaternion {
             other.imaginary[1],
             other.imaginary[2],
         );
-        let product = |x: Component, y: Component| x.mul(&y);
-        // The table's own minus signs come from `i*i = -1` around a plane, so the subtraction
-        // here is a *plane* negation. Where a value's own minus meets one of those, the product
-        // spends the licence itself: that is arithmetic doing its job, not a caller assuming the
-        // bridge.
-        // Inside a product the two kinds of minus are both just "negative": a value's minus and
-        // the table's are being multiplied, not compared. Callers still go through `checked_add`,
-        // which refuses to confuse them.
-        let sum = |terms: &[Component]| {
-            terms.iter().fold(Component::zero(), |total, term| {
-                total.merge_without_asking(term)
-            })
-        };
-        Self::new(
-            sum(&[
-                product(a1, a2),
-                product(b1, b2).plane_neg(),
-                product(c1, c2).plane_neg(),
-                product(d1, d2).plane_neg(),
-            ]),
-            sum(&[
-                product(a1, b2),
-                product(b1, a2),
-                product(c1, d2),
-                product(d1, c2).plane_neg(),
-            ]),
-            sum(&[
-                product(a1, c2),
-                product(b1, d2).plane_neg(),
-                product(c1, a2),
-                product(d1, b2),
-            ]),
-            sum(&[
-                product(a1, d2),
-                product(b1, c2),
-                product(c1, b2).plane_neg(),
-                product(d1, a2),
-            ]),
-        )
+        // The table's own minus signs come from `i * i = -1` around a plane, so the subtraction
+        // here is a *plane* negation. Inside a product the two kinds of minus are both just
+        // "negative"; callers still go through `checked_add`, which refuses to confuse them.
+        let re = add_terms([
+            a1.mul(&a2),
+            b1.mul(&b2).plane_neg(),
+            c1.mul(&c2).plane_neg(),
+            d1.mul(&d2).plane_neg(),
+        ]);
+        let i_part = add_terms([
+            a1.mul(&b2),
+            b1.mul(&a2),
+            c1.mul(&d2),
+            d1.mul(&c2).plane_neg(),
+        ]);
+        let j_part = add_terms([
+            a1.mul(&c2),
+            b1.mul(&d2).plane_neg(),
+            c1.mul(&a2),
+            d1.mul(&b2),
+        ]);
+        let k_part = add_terms([
+            a1.mul(&d2),
+            b1.mul(&c2),
+            c1.mul(&b2).plane_neg(),
+            d1.mul(&a2),
+        ]);
+        Self::new(re, i_part, j_part, k_part)
     }
 
     /// Raised to a whole power, by repeated multiplication.
-    pub fn pow(&self, exponent: usize) -> Self {
+    pub const fn pow(&self, exponent: usize) -> Self {
         let mut result = Self::one();
         let mut step = 0usize;
         while step < exponent {
@@ -672,7 +747,7 @@ impl Quaternion {
 /// The licence to spend a plane's minus as the line's.
 ///
 /// `i*i` is a half turn around a plane. Apply that half turn to a **real** number and it negates
-/// it. So a `Flip::Plane` minus may be rewritten as a `Flip::Line` minus — but only by someone
+/// it. So a `Flip::Plane` minus may be rewritten as a `Flip::Line` minus  -  but only by someone
 /// holding this witness, which is the difference between using the fact and assuming it.
 ///
 /// ```
@@ -689,15 +764,14 @@ pub struct APlaneTurnIsANegationOnTheLine;
 impl APlaneTurnIsANegationOnTheLine {
     /// Hand over the licence, or refuse.
     ///
-    /// What it checks: a plane's minus times a real number is that number negated — the half turn
+    /// What it checks: a plane's minus times a real number is that number negated  -  the half turn
     /// does on the line exactly what the line's own minus does.
-    pub fn witness() -> Self {
+    pub const fn witness() -> Self {
         // the plane's unit, and its square
         let unit = Quaternion::i();
         let squared = unit.mul(&unit);
-        assert_eq!(
-            squared.re().flip(),
-            Flip::Plane,
+        assert!(
+            squared.re().flip().same_as(&Flip::Plane),
             "the square of a plane's unit is not a plane flip"
         );
         // applied to real inputs, a plane flip and a line flip give the same point
@@ -706,14 +780,12 @@ impl APlaneTurnIsANegationOnTheLine {
             let real = Component::new(Magnitude::new(tick, 7), Flip::Plain);
             let around = squared.re().mul(&real);
             let along = Component::minus_one_on_the_line().mul(&real);
-            assert_eq!(
-                around.magnitude(),
-                along.magnitude(),
+            assert!(
+                around.magnitude().same_as(&along.magnitude()),
                 "a half turn did not act as negation on a real number"
             );
-            assert_eq!(
-                around.flip(),
-                Flip::Plane,
+            assert!(
+                around.flip().same_as(&Flip::Plane),
                 "a plane minus lost its origin when applied to a real"
             );
             tick += 1;
@@ -730,7 +802,7 @@ impl APlaneTurnIsANegationOnTheLine {
     /// let spent = licence.as_a_real_minus(&Component::minus_one_around_a_plane());
     /// assert!(spent.flip().is_from_the_line());
     /// ```
-    pub fn as_a_real_minus(&self, component: &Component) -> Component {
+    pub const fn as_a_real_minus(&self, component: &Component) -> Component {
         assert!(
             component.flip().is_from_a_plane(),
             "that minus did not come from a plane"
@@ -758,14 +830,17 @@ pub struct TheTwoMinusesAreDifferent;
 
 impl TheTwoMinusesAreDifferent {
     /// Hand over the claim, or refuse.
-    pub fn witness() -> Self {
+    pub const fn witness() -> Self {
         let from_line = Component::minus_one_on_the_line();
         let from_plane = Component::minus_one_around_a_plane();
-        assert_ne!(
-            from_line, from_plane,
+        assert!(
+            !from_line.same_as(&from_plane),
             "a value and a location became the same number"
         );
-        assert_eq!(from_line.magnitude(), from_plane.magnitude());
+        assert!(
+            from_line.magnitude().same_as(&from_plane.magnitude()),
+            "the two minuses did not even have the same size"
+        );
         // composed, they undo: two minuses are a positive, whichever kinds they were
         assert!(
             !from_line.mul(&from_plane).flip().is_negative(),
@@ -792,10 +867,10 @@ impl TheTwoMinusesAreDifferent {
     }
 }
 
-/// The reflection `q -> 1 - conj(q)`: the functional equation's symmetry, read in ℍ.
+/// The reflection `q -> 1 - conj(q)`: the functional equation's symmetry, read in the quaternions.
 ///
-/// In ℂ this fixes the **line** `Re s = 1/2`, because a complex conjugate only moves one
-/// coordinate. In ℍ it fixes every point with real part `1/2` and *any* imaginary vector — a
+/// In the complex plane this fixes the **line** `Re s = 1/2`, because a complex conjugate only moves one
+/// coordinate. In the quaternions it fixes every point with real part `1/2` and *any* imaginary vector  -  a
 /// **three-dimensional hyperplane**. Same formula, three more dimensions of fixed points.
 ///
 /// ```
@@ -811,7 +886,7 @@ pub struct ReflectionFixesTheHyperplane;
 
 impl ReflectionFixesTheHyperplane {
     /// The reflection: `1 - conj(q)`.
-    pub fn reflect(point: &Quaternion) -> Quaternion {
+    pub const fn reflect(point: &Quaternion) -> Quaternion {
         let negated_conjugate = point.conj().negate_all();
         Quaternion::one()
             .checked_add(&negated_conjugate)
@@ -819,12 +894,12 @@ impl ReflectionFixesTheHyperplane {
     }
 
     /// Is this point left exactly where it is?
-    pub fn is_fixed(point: &Quaternion) -> bool {
-        Self::reflect(point) == *point
+    pub const fn is_fixed(point: &Quaternion) -> bool {
+        Self::reflect(point).same_as(point)
     }
 
     /// Hand over the claim, or refuse.
-    pub fn witness() -> Self {
+    pub const fn witness() -> Self {
         let mut index = 0usize;
         while index < DIRECTIONS.len() {
             let direction = unit_imaginary(index);
@@ -843,9 +918,10 @@ impl ReflectionFixesTheHyperplane {
                 "a point off the hyperplane was left alone"
             );
             let image = Self::reflect(&off);
-            assert_eq!(
-                image.imaginary(),
-                off.imaginary(),
+            assert!(
+                image.imaginary()[0].same_as(&off.imaginary()[0])
+                    && image.imaginary()[1].same_as(&off.imaginary()[1])
+                    && image.imaginary()[2].same_as(&off.imaginary()[2]),
                 "the reflection moved an imaginary part"
             );
             index += 1;
@@ -862,7 +938,7 @@ impl ReflectionFixesTheHyperplane {
 /// The claim that a real-coefficient function cannot tell the imaginary unit apart.
 ///
 /// With `q = a + b u` and `u` unit imaginary, `q^n = A(a, b) + B(a, b) u`. So the real part and
-/// the *length* of the imaginary part of every power depend only on `a` and `b` — never on which
+/// the *length* of the imaginary part of every power depend only on `a` and `b`  -  never on which
 /// direction `u` points.
 ///
 /// ```
@@ -874,7 +950,7 @@ pub struct RealCoefficientsIgnoreTheDirection<const DEGREE: usize>;
 
 impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
     /// Hand over the claim, or refuse.
-    pub fn witness() -> Self {
+    pub const fn witness() -> Self {
         let mut index = 0usize;
         while index < DIRECTIONS.len() {
             let direction = unit_imaginary(index);
@@ -883,14 +959,12 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
             while power <= DEGREE {
                 let raised = along.pow(power);
                 let reference = reference_power(power);
-                assert_eq!(
-                    raised.re(),
-                    reference.0,
+                assert!(
+                    raised.re().same_as(&reference.0),
                     "the real part of a power depends on the direction"
                 );
-                assert_eq!(
-                    raised.imaginary_norm_squared(),
-                    reference.1,
+                assert!(
+                    raised.imaginary_norm_squared().same_as(&reference.1),
                     "the length of the imaginary part depends on the direction"
                 );
                 power += 1;
@@ -908,7 +982,7 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
 
 /// The claim that a zero on one slice is a zero on the whole sphere.
 ///
-/// `(q - 1)^2 + 1` has the complex roots `1 ± i`. Under this claim the roots are the sphere
+/// `(q - 1)^2 + 1` has the complex roots `1 plus or minus i`. Under this claim the roots are the sphere
 /// `Re q = 1, |Im q| = 1`, and nothing else. Getting the zero out needs the licence: the square
 /// arrives as a `Plane` minus and the `+1` is a `Line` plus, so they only cancel once
 /// [`APlaneTurnIsANegationOnTheLine`] is spent.
@@ -916,20 +990,30 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
 /// ```
 /// use proofcarry::quaternion::ZerosArriveInSpheres;
 ///
-/// let _ = ZerosArriveInSpheres::<4>::witness();
+/// // four rational directions, checked by the compiler
+/// const CHECKED: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();
+/// # let _ = CHECKED;
+/// ```
+///
+/// Asking for a direction the table does not have is a build failure, not a test failure:
+///
+/// ```compile_fail
+/// use proofcarry::quaternion::ZerosArriveInSpheres;
+///
+/// const TOO_MANY: ZerosArriveInSpheres<5> = ZerosArriveInSpheres::<5>::witness();
 /// ```
 pub struct ZerosArriveInSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK> {
     /// `(q - 1)^2 + 1`, with the licence spent where the plane's minus has to meet the line's.
-    pub fn polynomial(point: &Quaternion) -> Quaternion {
+    pub const fn polynomial(point: &Quaternion) -> Quaternion {
         let licence = APlaneTurnIsANegationOnTheLine::witness();
         let shifted = point
             .checked_add(&Quaternion::one().negate_all())
             .expect("a component could not be shifted");
         let squared = shifted.mul(&shifted);
         // the square's real part may be a plane minus; on the line it is a value
-        let real = if squared.re().flip() == Flip::Plane {
+        let real = if squared.re().flip().same_as(&Flip::Plane) {
             licence.as_a_real_minus(&squared.re())
         } else {
             squared.re()
@@ -941,7 +1025,7 @@ impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
     }
 
     /// Hand over the claim, or refuse.
-    pub fn witness() -> Self {
+    pub const fn witness() -> Self {
         assert!(
             DIRECTIONS_TO_CHECK <= DIRECTIONS.len(),
             "not that many rational directions on the sphere"
@@ -986,9 +1070,9 @@ impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
 
 /// The claim that conjugation by a unit quaternion keeps the two numbers the zeros depend on.
 ///
-/// Conjugation `q -> r q conj(r)` is how ℍ rotates its own imaginary space — the rotor action,
+/// Conjugation `q -> r q conj(r)` is how the quaternions rotates its own imaginary space  -  the rotor action,
 /// with the half-angle already baked in. It leaves the real part alone and turns the imaginary
-/// vector without stretching it, which is why every copy of ℂ inside ℍ is a rotated copy of every
+/// vector without stretching it, which is why every copy of the complex plane inside the quaternions is a rotated copy of every
 /// other one, and why zeta cannot prefer one.
 ///
 /// ```
@@ -1003,28 +1087,27 @@ pub struct ConjugationKeepsTheTwo;
 
 impl ConjugationKeepsTheTwo {
     /// The rotated point: `r q conj(r)`.
-    pub fn rotate(point: &Quaternion, rotor: &Quaternion) -> Quaternion {
+    pub const fn rotate(point: &Quaternion, rotor: &Quaternion) -> Quaternion {
         rotor.mul(point).mul(&rotor.conj())
     }
 
-    /// `(1 + i + j + k)/2` — a unit quaternion that cycles the three axes.
-    pub fn cyclic_rotor() -> Quaternion {
+    /// `(1 + i + j + k)/2`  -  a unit quaternion that cycles the three axes.
+    pub const fn cyclic_rotor() -> Quaternion {
         Quaternion::new(half(), half(), half(), half())
     }
 
     /// Hand over the claim, or refuse.
-    pub fn witness() -> Self {
+    pub const fn witness() -> Self {
         let rotor = Self::cyclic_rotor();
-        assert_eq!(
-            rotor.norm_squared().magnitude(),
-            Magnitude::one(),
+        assert!(
+            rotor.norm_squared().magnitude().same_as(&Magnitude::one()),
             "the rotor is not a unit"
         );
 
         // the three axes cycle: i -> j -> k -> i, which is a rotation, not a coincidence
-        assert_eq!(Self::rotate(&Quaternion::i(), &rotor), Quaternion::j());
-        assert_eq!(Self::rotate(&Quaternion::j(), &rotor), Quaternion::k());
-        assert_eq!(Self::rotate(&Quaternion::k(), &rotor), Quaternion::i());
+        assert!(Self::rotate(&Quaternion::i(), &rotor).same_as(&Quaternion::j()));
+        assert!(Self::rotate(&Quaternion::j(), &rotor).same_as(&Quaternion::k()));
+        assert!(Self::rotate(&Quaternion::k(), &rotor).same_as(&Quaternion::i()));
 
         // and on every rational point: the real part and the distance from the axis both survive
         let mut index = 0usize;
@@ -1037,10 +1120,14 @@ impl ConjugationKeepsTheTwo {
                 direction.2,
             );
             let turned = Self::rotate(&point, &rotor);
-            assert_eq!(turned.re(), point.re(), "conjugation moved the real part");
-            assert_eq!(
-                turned.imaginary_norm_squared(),
-                point.imaginary_norm_squared(),
+            assert!(
+                turned.re().same_as(&point.re()),
+                "conjugation moved the real part"
+            );
+            assert!(
+                turned
+                    .imaginary_norm_squared()
+                    .same_as(&point.imaginary_norm_squared()),
                 "conjugation stretched the imaginary part"
             );
             index += 1;
@@ -1150,15 +1237,15 @@ const DIRECTIONS: [(Component, Component, Component); 4] = [
 ];
 
 /// Half, as a component.
-fn half() -> Component {
+const fn half() -> Component {
     Component::new(Magnitude::new(1, 2), Flip::Plain)
 }
 
-fn unit_imaginary(index: usize) -> (Component, Component, Component) {
+const fn unit_imaginary(index: usize) -> (Component, Component, Component) {
     DIRECTIONS[index % DIRECTIONS.len()]
 }
 
-fn scaled(value: Component, factor: u64) -> Component {
+const fn scaled(value: Component, factor: u64) -> Component {
     Component::new(
         Magnitude::new(
             value.magnitude().numerator() * factor,
@@ -1170,7 +1257,7 @@ fn scaled(value: Component, factor: u64) -> Component {
 
 /// The real part and imaginary length of `(1/2 + u)^power`, computed once so the claim has
 /// something to compare against that is not just the same code twice.
-fn reference_power(power: usize) -> (Component, Magnitude) {
+const fn reference_power(power: usize) -> (Component, Magnitude) {
     let along = Quaternion::new(
         half(),
         Component::one(),
@@ -1183,7 +1270,7 @@ fn reference_power(power: usize) -> (Component, Magnitude) {
 
 impl Quaternion {
     /// Negate every component, keeping each component's own provenance.
-    pub fn negate_all(&self) -> Self {
+    pub const fn negate_all(&self) -> Self {
         Self::new(
             self.re.neg(),
             self.imaginary[0].neg(),
