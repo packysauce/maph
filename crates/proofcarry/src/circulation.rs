@@ -296,9 +296,23 @@ impl TwinPairCountsTwo {
 ///   zeros up to T  =  the average  +  the wobble
 /// ```
 ///
-/// and everything interesting lives in the second term: a bound on the wobble is what turns a
-/// computed list of zeros into a **proof** that the list is complete, and the size of the wobble
-/// is exactly what the hypothesis controls.
+/// and everything interesting lives in the second term. The sizes are a ladder, and the rungs are
+/// not interchangeable:
+///
+/// ```text
+///   known for every T          S(T) = O(log T)                    Backlund, 1918
+///   equivalent to the         S(T) = O(log T / log log T)         Littlewood, 1924
+///   hypothesis
+///   typical size              sqrt(log log T)                     Selberg's mean square, 1946
+/// ```
+///
+/// Note what is *not* equivalent: `S(T) = O(log T)` is the elementary unconditional bound, so it
+/// cannot characterise the hypothesis. The equivalence needs the extra `log log T` in the
+/// denominator, and that is one of the sharpest statements in the subject: an integer count whose
+/// error is `log T` is free, and one whose error is `log T / log log T` is not.
+///
+/// So a bound on the wobble is what turns a computed list of zeros into a **proof** that the list
+/// is complete, and the size of the wobble is exactly what the hypothesis controls.
 ///
 /// ```
 /// use proofcarry::circulation::CountSplitsIntoMirrorAndWobble;

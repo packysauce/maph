@@ -76,6 +76,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "a count says how many, never where" | `circulation::TwinPairCountsTwo` | the compiler, in turns |
 | "a zero is a cone with a wreath round it" | `circulation::AZeroIsACone<order>` | the compiler, in turns |
 | "zeros up to a height are average plus wobble" | `circulation::CountSplitsIntoMirrorAndWobble<average, wobble>` | the compiler |
+| "the wobble is smaller if the hypothesis holds" | `error::WobbleLadder<levels>` | the compiler, in levels |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |

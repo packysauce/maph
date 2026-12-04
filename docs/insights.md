@@ -466,3 +466,10 @@ them added a feature.
     keeps both, labelled, because the difference between the two is not the picture -- it is
     whether the picture predicts a number that could have come out otherwise.
 
+28. **`O(log T)` is not the hypothesis, and `O(log T / log log T)` is.** The wobble `S(T)` is
+    `O(log T)` unconditionally -- Backlund, 1918, and it is the elementary bound -- so quoting it as
+    the equivalent of the hypothesis is not a slip of phrasing, it is quoting the wrong rung of a
+    ladder whose whole interest is the gap between two rungs. Littlewood's equivalence needs the
+    `log log T` in the denominator; the typical size is `sqrt(log log T)`, far below either. Three
+    sizes, three different statuses, and a borrowed authority if they get shuffled.
+

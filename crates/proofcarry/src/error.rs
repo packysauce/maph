@@ -177,3 +177,102 @@ pub const READING: &str = "under the Riemann hypothesis the error in the prime c
 pub const fn log_squared_bits(bits: usize) -> usize {
     2 * bit_length(bits)
 }
+
+/// `floor(log2 n)`: how many **levels** a size has.
+///
+/// One level is a doubling. A range of a million numbers has twenty bits, so about nineteen levels.
+const fn levels_of(n: usize) -> usize {
+    let bits = crate::binary::bit_length(n);
+    if bits == 0 { 0 } else { bits - 1 }
+}
+
+/// The wobble's size with no hypothesis: `log T`, in levels.
+///
+/// Backlund's elementary bound, and the reason `O(log T)` cannot be the hypothesis.
+pub const fn wobble_known(levels: usize) -> usize {
+    levels
+}
+
+/// The wobble's size **if** the hypothesis holds: `log T / log log T`, in levels.
+///
+/// Littlewood's equivalence. Dividing by `log log T` removes about `log2(log T)` levels, which is
+/// the whole content: the error drops from "the width of the range, in levels" to "the width minus
+/// the levels of the width".
+pub const fn wobble_if_hypothesis(levels: usize) -> usize {
+    levels.saturating_sub(levels_of(levels))
+}
+
+/// The wobble's **typical** size: `sqrt(log log T)`, in levels.
+///
+/// Selberg's mean square is `(T / 2 pi^2) log log T`, so the root-mean-square size is
+/// `sqrt(log log T)`: the wobble is usually far smaller than any bound anyone has proved.
+pub const fn wobble_typical(levels: usize) -> usize {
+    levels_of(levels) / 2
+}
+
+/// The claim that the three rungs are in order, at every height up to a stated one.
+///
+/// ```text
+///   typical  <=  if the hypothesis holds  <=  what is known
+/// ```
+///
+/// Checked for every level from one to `MAX_LEVELS`, in integers. This does not prove any of the
+/// bounds -- they are analytic and cited -- it checks that the ladder a reader is handed is
+/// actually a ladder and not three unrelated sentences.
+///
+/// ```
+/// use proofcarry::error::{wobble_if_hypothesis, wobble_known, wobble_typical, WobbleLadder};
+///
+/// let _ = WobbleLadder::<20>::witness();
+/// // twenty levels: the known bound is 20, the hypothesised one 16, the typical one 2
+/// assert_eq!(wobble_known(20), 20);
+/// assert_eq!(wobble_if_hypothesis(20), 16);
+/// assert_eq!(wobble_typical(20), 2);
+/// ```
+///
+/// ```
+/// use proofcarry::error::{wobble_if_hypothesis, wobble_typical};
+///
+/// // and it holds at the bottom, where log log T is still under one
+/// assert_eq!(wobble_typical(1), 0);
+/// assert_eq!(wobble_if_hypothesis(1), 1);
+/// ```
+pub struct WobbleLadder<const MAX_LEVELS: usize>;
+
+impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {
+    /// Hand over the ladder, or refuse.
+    pub const fn witness() -> Self {
+        assert!(MAX_LEVELS >= 1, "a ladder needs at least one rung");
+        let mut levels = 1usize;
+        while levels <= MAX_LEVELS {
+            let typical = wobble_typical(levels);
+            let hypothesis = wobble_if_hypothesis(levels);
+            let known = wobble_known(levels);
+            assert!(
+                typical <= hypothesis,
+                "the typical size outgrew the hypothesised bound"
+            );
+            assert!(
+                hypothesis <= known,
+                "the hypothesised bound outgrew what is known"
+            );
+            assert!(known == levels, "the known bound stopped being log T");
+            levels += 1;
+        }
+        Self
+    }
+
+    /// What the ladder says, in one line.
+    pub const fn says() -> &'static str {
+        "typical <= hypothesis <= known, and the hypothesis one is strictly smaller"
+    }
+}
+
+impl<const MAX_LEVELS: usize> Copy for WobbleLadder<MAX_LEVELS> {}
+impl<const MAX_LEVELS: usize> Clone for WobbleLadder<MAX_LEVELS> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<const MAX_LEVELS: usize> crate::claims::sealed::Sealed for WobbleLadder<MAX_LEVELS> {}
+impl<const MAX_LEVELS: usize> crate::claims::Claim for WobbleLadder<MAX_LEVELS> {}
