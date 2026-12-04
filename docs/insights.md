@@ -1982,3 +1982,28 @@ that happens to follow one.
 
      The general shape: **a relation emitted without its address is only half a relation.** Whoever asks "who holds
      this" usually needs to be told where, and the place that could have said so is the place that saw both ends.
+
+137. **The seal was the interface, and it only worked from the inside.** `#[math]` emits
+     `impl ::proofcarry::claims::sealed::Sealed for X`, and `sealed` was `pub(crate)`. A proc macro's output is
+     resolved **as if written at the caller's site**, so privacy applies to it: the first downstream crate to write
+     `#[math]` got `module 'sealed' is private` and nothing else. The whole advertised interface failed on line one,
+     and no test in this repository could see it, because every test lives inside the crate where the private path
+     resolves fine.
+
+     The lesson is about where a test can look, not about the seal: **a public macro needs a probe crate**, since
+     `cargo test` inside the defining crate can never exercise the caller's view of the expansion.
+
+138. **A `#[cfg(feature = ...)]` in macro output is a question about the caller's manifest.** Moving the gate into
+     `macro_rules!` helpers (`__claim_spec`, `__type_spec`, …) fixes it because a `macro_rules!` body is resolved at
+     **definition** time, so the `cfg` is asked about `proofcarry`'s own features. Two definitions per helper -- one
+     that submits, one that accepts the same arguments and expands to nothing -- and the caller's `#[math]` never
+     mentions a feature at all.
+
+     The same fix removed `unexpected cfg condition value: registry` from every downstream build, which was a warning
+     on the student's first keystroke. **A warning is the tool apologising for existing.**
+
+139. **Registration is a default, not an opt-in.** `#[math]` was the interface and `registry` was a feature, so the
+     simplest possible use -- throw the attribute on a type, ask the tool what it has -- silently produced nothing.
+     `registry` is in `default` now, and `--no-default-features` is still the dependency-free core the `core only`
+     gate builds. An opt-in whose absence looks like a bug is a trap, and the trap was invisible from inside the
+     crate for the same reason as 137.

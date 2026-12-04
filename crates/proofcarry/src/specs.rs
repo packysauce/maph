@@ -1,0 +1,104 @@
+//! The four submission helpers `#[math]` and `#[derive(Refs)]` call.
+//!
+//! A proc macro writes code into **the caller's** crate, so a `#[cfg(feature = "registry")]` in its output tests the
+//! *caller's* features -- which is `unexpected cfg condition value: registry` in every crate that uses this library,
+//! and a silent no-op if the caller happens to define a feature by that name. The `cfg` has to be evaluated where the
+//! feature actually lives, and the expansion has to be unconditional.
+//!
+//! A `macro_rules!` body is resolved at **definition** time, so these are the one construct that can carry the gate.
+//! Each has two definitions: one that submits when the feature is on, and one that accepts the same arguments and
+//! expands to nothing when it is off. The caller's `#[math]` never mentions a feature, and never warns.
+//!
+//! This module is compiled unconditionally -- only the `on` halves are gated -- because a macro that does not exist
+//! in the core build is a compile error in the caller rather than a no-op.
+
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __claim_spec {
+    ($name:expr, $says:expr, $module:expr, $lean:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::ClaimSpec {
+                name: $name,
+                says: $says,
+                module: $module,
+                lean: $lean,
+            }
+        }
+    };
+}
+
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __tool_spec {
+    ($name:expr, $have:expr, $needs:expr, $unnamed:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::ToolSpec {
+                name: $name,
+                have: $have,
+                needs: $needs,
+                unnamed: $unnamed,
+            }
+        }
+    };
+}
+
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __type_spec {
+    ($name:expr, $refs:expr, $fields:expr, $module:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::TypeSpec {
+                name: $name,
+                refs: $refs,
+                fields: $fields,
+                module: $module,
+            }
+        }
+    };
+}
+
+#[cfg(feature = "fuzz")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fuzz_spec {
+    ($name:expr, $faults:expr, $run:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::FuzzSpec {
+                name: $name,
+                faults: $faults,
+                run: $run,
+            }
+        }
+    };
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __claim_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __tool_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __type_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(not(feature = "fuzz"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fuzz_spec {
+    ($($tokens:tt)*) => {};
+}

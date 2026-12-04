@@ -14,7 +14,10 @@ path = "src/main.rs"
 required-features = ["std"]
 
 [features]
-default = ["std"]
+# `registry` is on by default because `#[math]` is the whole interface: a reader throwing it on a type expects the
+# type to turn up in `carry claims` and in the graph, and an opt-in that fails silently is how a tool looks broken.
+# `--no-default-features` is the core-only build, and the `core only` gate runs it on every verify.
+default = ["std", "registry"]
 # The meat: claims, numbers, and the ordering bridge need nothing at all.
 # Everything below `std` is a party mode — renderers, transcribers, files.
 std = ["dep:serde", "dep:serde_json"]

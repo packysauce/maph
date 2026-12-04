@@ -81,7 +81,7 @@ fn no_type_refers_to_itself_yet() {
 #[test]
 fn the_field_edges_are_the_same_relation_as_the_refs() {
     for spec in types() {
-        let mut from_fields: Vec<&str> = spec.fields.iter().map(|(_, ty)| *ty).collect();
+        let mut from_fields: Vec<&str> = spec.fields.iter().map(|field| field.ty).collect();
         from_fields.sort_unstable();
         from_fields.dedup();
         assert_eq!(
@@ -90,9 +90,17 @@ fn the_field_edges_are_the_same_relation_as_the_refs() {
             "{} says one thing in `refs` and another in `fields`",
             spec.name
         );
-        for (path, ty) in spec.fields {
-            assert!(!path.is_empty(), "{} has an edge with no path", spec.name);
-            assert!(!ty.is_empty(), "{} has an edge with no type", spec.name);
+        for field in spec.fields {
+            assert!(
+                !field.name.is_empty(),
+                "{} has an edge with no field",
+                spec.name
+            );
+            assert!(
+                !field.ty.is_empty(),
+                "{} has an edge with no type",
+                spec.name
+            );
         }
     }
 }
@@ -108,7 +116,7 @@ fn the_reverse_walk_inverts_the_field_edges() {
     let registered: Vec<&str> = types().map(|spec| spec.name).collect();
     for name in &registered {
         let mut expected: Vec<&str> = types()
-            .filter(|spec| spec.fields.iter().any(|(_, ty)| ty == name))
+            .filter(|spec| spec.fields.iter().any(|field| field.ty == *name))
             .map(|spec| spec.name)
             .collect();
         expected.sort_unstable();
@@ -142,14 +150,44 @@ fn the_reverse_walk_inverts_the_field_edges() {
 fn every_edge_carries_the_path_it_is_spelled_with() {
     let mut paths = 0usize;
     for spec in types() {
-        for (path, ty) in spec.fields {
-            assert!(!path.is_empty(), "{} has an edge with no path", spec.name);
-            assert!(!ty.is_empty(), "{} has an edge with no type", spec.name);
+        for field in spec.fields {
+            assert!(
+                !field.name.is_empty(),
+                "{} has an edge with no field",
+                spec.name
+            );
+            assert!(
+                !field.ty.is_empty(),
+                "{} has an edge with no type",
+                spec.name
+            );
             paths += 1;
         }
     }
     assert!(
         paths > 0,
         "no edge carries a path, so `held by` has nothing to say"
+    );
+}
+
+/// Every field has a sentence, because the doc comment is the only place a field's meaning is written.
+///
+/// `carry nodes` refuses without this, but `nodes` is not one of the gates — this test is, through `suite`. The
+/// annotation is mandatory here for the same reason `says` is mandatory on a claim: a slot nobody explained is a
+/// shape that cannot be read.
+#[test]
+fn every_field_says_what_it_is() {
+    let mut mute: Vec<String> = Vec::new();
+    for spec in types() {
+        for field in spec.fields {
+            if field.says.is_empty() {
+                mute.push(format!("{}.{}", spec.name, field.name));
+            }
+        }
+    }
+    assert!(
+        mute.is_empty(),
+        "field(s) with no doc sentence: {}",
+        mute.join(", ")
     );
 }

@@ -264,15 +264,12 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
         // statement, and panics on a violation -- a panic IS the finding, which is what a fuzz target wants.
         //
-        // No `#[cfg]`: this attribute is expanded in the *caller's* crate, which has neither of this crate's
-        // features, so a cfg here read as false everywhere except inside `proofcarry` itself. `fuzz` implies
-        // `registry` (see the manifest), so a caller who can reach this line can reach the registry.
-
-        ::proofcarry::registry::inventory::submit! {
-            ::proofcarry::registry::FuzzSpec {
-                name: <#holder>::MATH_NAME,
-                faults: &[ #( #labels ),* ],
-                run: {
+        // No `#[cfg]` here: this attribute is expanded in the *caller's* crate, so a cfg would test the caller's
+        // features. `__fuzz_spec` carries the gate instead, and expands to nothing when `fuzz` is off.
+        ::proofcarry::__fuzz_spec!(
+            <#holder>::MATH_NAME,
+            &[ #( #labels ),* ],
+            {
             fn run(tape: &[u8]) {
                 let case = ::proofcarry_tactic::from_bytes(tape);
                 let (_, sound) = <#holder>::VARIANTS[0];
@@ -282,10 +279,9 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
                 }
                 let _ = next;
             }
-            run
-        },
+                run
             }
-        }
+        );
 
         // Not behind `#[cfg(feature = "fuzz")]`: that cfg is evaluated in the **user's** crate, which does not have
         // this crate's feature, so it read as false everywhere except inside `proofcarry` itself. A `fn` form only
@@ -419,6 +415,145 @@ impl darling::FromMeta for FaultArgs {
 ///
 /// The item kinds are dispatched rather than assumed, because the crate writes claims four ways: as a `struct`,
 /// as an `enum` with carriers, as an `impl` block holding the `witness`, and as a plain `fn`.
+/// What a doc comment carries: the sentence, the citation, and the names it points at.
+///
+/// The doc comment is the one place a field's *meaning* is written, so the registry reads it instead of asking for
+/// the same thing twice. Three things come out, and they are deliberately different kinds of fact:
+///
+/// - `says` -- the first sentence, in the author's words. Prose, for a human.
+/// - `source` -- whatever follows a `# Source` heading. The citation, which has no other home in a Rust file.
+/// - `links` -- the `[`Target`]` intra-doc links, which are the prose's own edges. `rustdoc` can resolve them, so a
+///   link that names nothing is a lint failure rather than a dead anchor.
+struct Doc {
+    says: String,
+    source: String,
+    links: Vec<String>,
+}
+
+/// Read one doc comment into [`Doc`].
+fn doc_of(attrs: &[syn::Attribute]) -> Doc {
+    let mut lines: Vec<String> = Vec::new();
+    for attr in attrs {
+        if !attr.path().is_ident("doc") {
+            continue;
+        }
+        let syn::Meta::NameValue(pair) = &attr.meta else {
+            continue;
+        };
+        let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(text),
+            ..
+        }) = &pair.value
+        else {
+            continue;
+        };
+        lines.push(text.value().trim().to_string());
+    }
+
+    // The paragraph the sentence comes from: skip headings and fences, stop at the first blank line after prose.
+    let mut paragraph: Vec<&str> = Vec::new();
+    for line in &lines {
+        if line.starts_with('#') || line.starts_with("```") {
+            continue;
+        }
+        if line.is_empty() {
+            if !paragraph.is_empty() {
+                break;
+            }
+            continue;
+        }
+        paragraph.push(line);
+    }
+    let joined = paragraph.join(" ");
+
+    // The links: `[`Target`]` in the prose, the only cross-reference syntax rustdoc resolves and therefore the only
+    // one whose target can be checked. Recording the span as well, because the brackets are the *edge* and not the
+    // prose -- `[`Ratio`]` should read as "Ratio" once the edge has somewhere else to live.
+    let mut links: Vec<String> = Vec::new();
+    let mut bracket_spans: Vec<(usize, usize)> = Vec::new();
+    let bytes = joined.as_bytes();
+    let mut cursor = 0usize;
+    while cursor < bytes.len() {
+        if bytes[cursor] != b'[' {
+            cursor += 1;
+            continue;
+        }
+        let Some(offset) = joined[cursor..].find(']') else {
+            break;
+        };
+        let close = cursor + offset;
+        let inside = joined[cursor + 1..close].trim();
+        if let Some(target) = inside
+            .strip_prefix('`')
+            .and_then(|text| text.strip_suffix('`'))
+        {
+            // `crate::a::Name` and `Name` both name a type; the registry speaks in bare names.
+            let bare = target.rsplit("::").next().unwrap_or(target).trim();
+            if !bare.is_empty() && !links.iter().any(|existing| existing == bare) {
+                links.push(bare.to_string());
+            }
+            bracket_spans.push((cursor, close));
+        }
+        cursor = close + 1;
+    }
+
+    // One sentence, not the whole paragraph: the first `. ` ends it and the rest is the author's argument.
+    let sentence = match joined.find(". ") {
+        Some(end) => &joined[..=end],
+        None => &joined[..],
+    };
+    let unwrapped: String = {
+        let mut out = String::with_capacity(sentence.len());
+        let mut index = 0usize;
+        while index < sentence.len() {
+            match bracket_spans.iter().find(|(open, _)| *open == index) {
+                // only links we parsed are unwrapped, so a `[0, 1]` in prose survives. The *text* stays; the
+                // brackets go, because the target now lives in `links`.
+                Some((_, close)) => {
+                    out.push_str(&sentence[index + 1..*close].replace('`', ""));
+                    index = close + 1;
+                }
+                None => {
+                    let ch = sentence[index..].chars().next().unwrap();
+                    out.push(ch);
+                    index += ch.len_utf8();
+                }
+            }
+        }
+        out
+    };
+    let says = unwrapped
+        .replace("**", "")
+        .replace('`', "")
+        .trim()
+        .to_string();
+
+    // The citation: the body of a `# Source` section, which is where a Rust file has to put one.
+    let mut source = String::new();
+    let mut inside = false;
+    for line in &lines {
+        if line.starts_with('#') {
+            inside = line
+                .trim_start_matches('#')
+                .trim()
+                .eq_ignore_ascii_case("source");
+            continue;
+        }
+        if inside && !line.is_empty() {
+            if !source.is_empty() {
+                source.push(' ');
+            }
+            source.push_str(line);
+        }
+    }
+
+    Doc {
+        says,
+        source,
+        links,
+    }
+}
+
 /// The claim's sentence: the first line of its doc comment.
 ///
 /// Every claim in the crate already says what it is in the first line of its doc comment, and the registry was
@@ -542,15 +677,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         return quote! {
             #parsed
 
-            #[cfg(feature = "registry")]
-            ::proofcarry::registry::inventory::submit! {
-                ::proofcarry::registry::ToolSpec {
-                    name: #name,
-                    have: #have,
-                    needs: &[ #( #needs ),* ],
-                    unnamed: #unnamed,
-                }
-            }
+            ::proofcarry::__tool_spec!(#name, #have, &[ #( #needs ),* ], #unnamed);
         }
         .into();
     }
@@ -596,18 +723,17 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
-        // can see. Gated on the feature that pays for `inventory`, so the core build stays dependency-free.
-        #[cfg(feature = "registry")]
-        ::proofcarry::registry::inventory::submit! {
-            ::proofcarry::registry::ClaimSpec {
-                name: #claimed,
-                says: #says,
-                module: ::core::module_path!(),
-                lean: #lean,
-            }
-        }
+        // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
+        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean);
     }
     .into()
+}
+
+/// One emitted edge: the field's own name, one type it mentions, and what the field's doc says about it.
+struct Edge {
+    name: String,
+    ty: String,
+    doc: Doc,
 }
 
 /// One edge: the path a field is spelled with, and one type that path mentions.
@@ -615,10 +741,8 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 /// The pair matters because the question is not only *"is this made of a complex number"* but *"what is that field
 /// called"* -- `complex.im`, not just `Complex`. The derive is the only place the name and the type are in view at
 /// the same time, so if the pair is not recorded here it is not recorded anywhere.
-type Edge = (String, String);
-
-/// Collect the edges a `syn::Type` mentions, under the path that reached it.
-fn edges_in(ty: &syn::Type, path: &str, into: &mut Vec<Edge>, skip: &[String]) {
+/// Collect the type names a `syn::Type` mentions, under the path that reached it.
+fn edges_in(ty: &syn::Type, path: &str, into: &mut Vec<(String, String)>, skip: &[String]) {
     match ty {
         syn::Type::Path(type_path) => {
             if let Some(segment) = type_path.path.segments.last() {
@@ -651,7 +775,13 @@ fn edges_in(ty: &syn::Type, path: &str, into: &mut Vec<Edge>, skip: &[String]) {
 }
 
 /// The fields of one variant or struct, as `(path, type)`.
-fn field_edges(fields: &syn::Fields, prefix: &str, into: &mut Vec<Edge>, skip: &[String]) {
+fn field_edges(
+    fields: &syn::Fields,
+    prefix: &str,
+    variant_doc: &[syn::Attribute],
+    into: &mut Vec<Edge>,
+    skip: &[String],
+) {
     for (index, field) in fields.iter().enumerate() {
         let name = match &field.ident {
             Some(ident) => ident.to_string(),
@@ -662,7 +792,28 @@ fn field_edges(fields: &syn::Fields, prefix: &str, into: &mut Vec<Edge>, skip: &
         } else {
             format!("{prefix}.{name}")
         };
-        edges_in(&field.ty, &path, into, skip);
+        // The doc belongs to the *slot*, so every type the slot mentions carries it. A field spelled `Vec<Input>`
+        // has one sentence and one edge; a tuple has one sentence and two edges, which is the truth about it.
+        //
+        // An unnamed field has no doc of its own -- Rust puts the sentence on the **variant**, because there is
+        // nothing else to hang it on -- so the variant's own doc is inherited here rather than left blank.
+        let mut doc = doc_of(&field.attrs);
+        if field.ident.is_none() && doc.says.is_empty() && !prefix.is_empty() {
+            doc = doc_of(variant_doc);
+        }
+        let mut named: Vec<(String, String)> = Vec::new();
+        edges_in(&field.ty, &path, &mut named, skip);
+        for (path, ty) in named {
+            into.push(Edge {
+                name: path,
+                ty,
+                doc: Doc {
+                    says: doc.says.clone(),
+                    source: doc.source.clone(),
+                    links: doc.links.clone(),
+                },
+            });
+        }
     }
 }
 
@@ -698,12 +849,13 @@ pub fn derive_refs(input: TokenStream) -> TokenStream {
 
     let mut edges: Vec<Edge> = Vec::new();
     match &input.data {
-        syn::Data::Struct(data) => field_edges(&data.fields, "", &mut edges, &skip),
+        syn::Data::Struct(data) => field_edges(&data.fields, "", &[], &mut edges, &skip),
         syn::Data::Enum(data) => {
             for variant in &data.variants {
                 field_edges(
                     &variant.fields,
                     &variant.ident.to_string(),
+                    &variant.attrs,
                     &mut edges,
                     &skip,
                 );
@@ -731,32 +883,89 @@ pub fn derive_refs(input: TokenStream) -> TokenStream {
         "Up",
         "Self",
     ];
-    edges.retain(|(_, ty)| !NOT_STRUCTURE.contains(&ty.as_str()));
-    edges.sort();
-    edges.dedup();
+    edges.retain(|edge| !NOT_STRUCTURE.contains(&edge.ty.as_str()));
+    edges.sort_by(|left, right| (&left.name, &left.ty).cmp(&(&right.name, &right.ty)));
+    edges.dedup_by(|left, right| left.name == right.name && left.ty == right.ty);
 
-    let mut found: Vec<String> = edges.iter().map(|(_, ty)| ty.clone()).collect();
+    let mut found: Vec<String> = edges.iter().map(|edge| edge.ty.clone()).collect();
     found.sort();
     found.dedup();
     let refs = found.iter().map(|text| {
         let ident = syn::Ident::new(text, name.span());
         quote!(::core::stringify!(#ident))
     });
-    let paths = edges.iter().map(|(path, ty)| {
-        let ident = syn::Ident::new(ty, name.span());
-        quote!((#path, ::core::stringify!(#ident)))
+    let paths = edges.iter().map(|edge| {
+        let ident = syn::Ident::new(&edge.ty, name.span());
+        let path = &edge.name;
+        let says = &edge.doc.says;
+        let source = &edge.doc.source;
+        let links: Vec<&String> = edge.doc.links.iter().collect();
+        quote! {
+            ::proofcarry::registry::Field {
+                name: #path,
+                ty: ::core::stringify!(#ident),
+                says: #says,
+                source: #source,
+                links: &[ #( #links ),* ],
+            }
+        }
     });
 
     quote! {
-        #[cfg(feature = "registry")]
-        ::proofcarry::registry::inventory::submit! {
-            ::proofcarry::registry::TypeSpec {
-                name: ::core::stringify!(#name),
-                refs: &[ #( #refs ),* ],
-                fields: &[ #( #paths ),* ],
-                module: ::core::module_path!(),
-            }
-        }
+        ::proofcarry::__type_spec!(
+            ::core::stringify!(#name),
+            &[ #( #refs ),* ],
+            &[ #( #paths ),* ],
+            ::core::module_path!()
+        );
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_doc_comment_gives_a_sentence_a_citation_and_its_links() {
+        let item: syn::ItemStruct = syn::parse_quote! {
+            /// The imaginary part, in units of the [`Ratio`] it cancels.
+            ///
+            /// This second paragraph is the argument, not the sentence.
+            ///
+            /// # Source
+            ///
+            /// Gauss (1832), *Disquisitiones Arithmeticae*.
+            pub struct Im {
+                pub x: i64,
+            }
+        };
+        let doc = doc_of(&item.attrs);
+        assert_eq!(
+            doc.says, "The imaginary part, in units of the Ratio it cancels.",
+            "the sentence is the first paragraph, with its markup stripped"
+        );
+        assert_eq!(
+            doc.source, "Gauss (1832), *Disquisitiones Arithmeticae*.",
+            "the citation is the body of the `# Source` section"
+        );
+        assert_eq!(
+            doc.links,
+            vec!["Ratio".to_string()],
+            "the intra-doc link is the prose's own edge"
+        );
+    }
+
+    #[test]
+    fn a_doc_with_nothing_to_say_says_nothing() {
+        let item: syn::ItemStruct = syn::parse_quote! {
+            pub struct Bare {
+                pub x: i64,
+            }
+        };
+        let doc = doc_of(&item.attrs);
+        assert!(doc.says.is_empty(), "an undocumented slot has no sentence");
+        assert!(doc.source.is_empty());
+        assert!(doc.links.is_empty());
+    }
 }

@@ -70,7 +70,9 @@ use proofcarry_macros::{Refs, math};
 /// A signed exact fraction, reduced, with the denominator positive.
 #[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Frac {
+    /// The top, which carries the sign.
     numerator: i128,
+    /// The bottom, which is positive: the sign lives in the numerator, not here.
     denominator: i128,
 }
 

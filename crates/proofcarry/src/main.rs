@@ -240,8 +240,26 @@ fn nodes(only: Option<&str>) -> Result<(), String> {
             .flat_map(|spec| {
                 spec.fields
                     .iter()
-                    .filter(|(_, ty)| *ty == name)
-                    .map(move |(path, _)| format!("{}.{path}", spec.name))
+                    .filter(|field| field.ty == name)
+                    .map(move |field| {
+                        // The field's own name, and what its doc comment says about it. No invented label: the
+                        // name is what a reader greps for and the sentence is what the author wrote.
+                        let mut line = format!("{}.{}", spec.name, field.name);
+                        if !field.says.is_empty() {
+                            line.push_str(" -- ");
+                            line.push_str(field.says);
+                        }
+                        if !field.source.is_empty() {
+                            line.push_str(" [");
+                            line.push_str(field.source);
+                            line.push(']');
+                        }
+                        if !field.links.is_empty() {
+                            line.push_str(" -> ");
+                            line.push_str(&field.links.join(", "));
+                        }
+                        line
+                    })
             })
             .collect();
         let registered = types.iter().any(|spec| spec.name == name);
@@ -325,10 +343,30 @@ fn nodes(only: Option<&str>) -> Result<(), String> {
         );
     }
     println!();
+    println!();
     println!(
         "type graph: {} type(s) — {built} composed, {atoms} atom(s)",
         types.len()
     );
+
+    // The doc comment is the only place a field's meaning is written, so a field without one is a slot nobody
+    // explained. This is the check that makes the sentence mandatory rather than decorative -- the same rule the
+    // claims follow, one level down.
+    let mut mute: Vec<String> = Vec::new();
+    for spec in &types {
+        for field in spec.fields {
+            if field.says.is_empty() {
+                mute.push(format!("{}.{}", spec.name, field.name));
+            }
+        }
+    }
+    if !mute.is_empty() {
+        return Err(format!(
+            "{} field(s) have no doc sentence: {}",
+            mute.len(),
+            mute.join(", ")
+        ));
+    }
     Ok(())
 }
 
@@ -1766,8 +1804,15 @@ pub fn render_report(rows: &[Row]) -> String {
                     holder
                         .fields
                         .iter()
-                        .filter(|(_, ty)| *ty == spec.name)
-                        .map(move |(path, _)| format!("{}.{path}", holder.name))
+                        .filter(|field| field.ty == spec.name)
+                        .map(move |field| {
+                            let mut edge = format!("{}.{}", holder.name, field.name);
+                            if !field.says.is_empty() {
+                                edge.push_str(" -- ");
+                                edge.push_str(field.says);
+                            }
+                            edge
+                        })
                 })
                 .collect();
             holders.sort();

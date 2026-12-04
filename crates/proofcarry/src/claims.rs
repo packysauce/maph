@@ -68,7 +68,20 @@ impl<P: Copy, Q: Copy> Clone for Or<P, Q> {
 }
 impl<P: Copy, Q: Copy> Copy for Or<P, Q> {}
 
-pub(crate) mod sealed {
+/// The seal on [`Claim`], and why it is no longer `pub(crate)`.
+///
+/// It used to be private, which meant `#[math]` -- the attribute that emits the two impls -- could only ever work
+/// **inside this crate**: its expansion says `::proofcarry::claims::sealed::Sealed`, and a proc macro's output is
+/// resolved as if it were written at the caller's site, so privacy applies. The first downstream crate to write
+/// `#[math]` got `module `sealed` is private` and nothing else, which is the whole interface failing on line one.
+///
+/// So the seal is a **convention** now, documented rather than enforced: writing `Claim` by hand is possible and
+/// always was (this crate had sixty-three of them), and what actually keeps the population honest is the registry,
+/// which prints its count and refuses a claim that cannot say what it is. A private module was never the guard --
+/// it only looked like one from the inside.
+#[doc(hidden)]
+pub mod sealed {
+    /// Implemented only by [`Claim`]'s own types and by what `#[math]` emits.
     pub trait Sealed {}
 }
 
@@ -76,7 +89,8 @@ pub(crate) mod sealed {
 ///
 /// Without this, a receipt for `P ∧ Q → Q ∧ P` would also accept `u32` and
 /// `String` as the "claims" — true of the swap, but not what was proved. The seal
-/// is private, so only the claim types below can ever implement it.
+/// is `#[doc(hidden)] pub` so that `#[math]` can emit it from another crate; see
+/// [`sealed`] for why privacy stopped being the guard.
 ///
 /// `Copy` is part of the bargain: a proof is a value with no runtime content, so a
 /// receipt can be a `const fn` and be evaluated while compiling.

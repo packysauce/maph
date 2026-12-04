@@ -98,14 +98,36 @@ pub struct TypeSpec {
     pub name: &'static str,
     /// The type names its fields mention, deduplicated and sorted.
     pub refs: &'static [&'static str],
-    /// The same edges, spelled the way the source spells them: `("im", "Complex")`.
+    /// The same edges, spelled the way the source spells them and carrying what the field's doc says.
     ///
     /// `refs` answers *what is this made of*; this answers *where* -- so the reverse question has an address to give
-    /// back rather than a name. Only the derive ever has both the field and its type in view, which is why the pair
-    /// is recorded there and nowhere else.
-    pub fields: &'static [(&'static str, &'static str)],
+    /// back rather than a name. Only the derive ever has the field, its type and its doc comment in view at once,
+    /// which is why all three are recorded there and nowhere else.
+    pub fields: &'static [Field],
     /// Which module declares it, from `module_path!`.
     pub module: &'static str,
+}
+
+/// One edge of the type graph: a field, the type it holds, and what its doc comment says.
+///
+/// The doc comment is the only place a field's meaning is written, and a Rust file has nowhere else to put a
+/// citation, so both are read out of it rather than asked for a second time:
+///
+/// - `says` -- the first sentence, in the author's words. A tool prints this instead of inventing a label.
+/// - `source` -- the body of a `# Source` section. The citation.
+/// - `links` -- the `[`Target`]` intra-doc links, which are the prose's own edges. `rustdoc` resolves them, so one
+///   that names nothing is a lint failure rather than a dead anchor in a generated page.
+pub struct Field {
+    /// The Rust name the field is spelled with: `im`, `source`, `Fixed.0`.
+    pub name: &'static str,
+    /// The type it holds.
+    pub ty: &'static str,
+    /// The first sentence of its doc comment, or `""` when it has none.
+    pub says: &'static str,
+    /// The citation, from a `# Source` section.
+    pub source: &'static str,
+    /// The names its doc comment points at.
+    pub links: &'static [&'static str],
 }
 
 #[cfg(feature = "registry")]

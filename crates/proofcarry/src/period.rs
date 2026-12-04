@@ -58,6 +58,7 @@ use proofcarry_macros::{Refs, math};
 /// ```
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Period {
+    /// The field's discriminant, which is what the period is computed from.
     discriminant: i64,
 }
 
