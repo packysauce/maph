@@ -865,6 +865,17 @@ pub const fn has_decimal(text: &str) -> bool {
 /// only legitimate uses are exact angles and brackets — and a rule that writes a decimal
 /// has quietly turned the symbol into an approximation of itself.
 ///
+/// # Why a decimal is worse than an error
+///
+/// An approximation is not merely close; it is **decidable**. Turn `pi` into `3.2` and you
+/// can compute an equality that could never have been proved, and the computer will agree
+/// with you. Indiana's House Bill 246 passed the state House unanimously in 1897 by doing
+/// exactly that. The Senate killed it, reportedly because a professor of mathematics
+/// happened to be in the room — not because the digits were wrong.
+///
+/// So the rule here is not "be accurate". It is: a decimal makes a false identity
+/// *provable*, which is the one failure this crate exists to prevent.
+///
 /// # It can refuse
 ///
 /// Adding a rule with `3.14159` in it makes this fail. That is the point: the failure is
