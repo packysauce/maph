@@ -59,3 +59,50 @@ fn a_nest_that_is_not_nested_is_refused() {
     let highs = [Frac::new(2, 1), Frac::new(3, 2)];
     assert!(Nest::<2>::new(lows, highs).is_nested());
 }
+
+use proofcarry::limit::TheEndsHaveToBeInIt;
+
+const ENDS: TheEndsHaveToBeInIt = TheEndsHaveToBeInIt::witness();
+
+#[test]
+fn the_open_case_evaluates_at_compile_time() {
+    let _ = ENDS;
+}
+
+#[test]
+fn the_arithmetic_answers_the_closed_question_only() {
+    let open = TheEndsHaveToBeInIt::open_family();
+    // the closed arithmetic finds a common bracket, and says zero is in it
+    assert!(open.intersects());
+    assert!(open.contains(Frac::zero()));
+    // but zero is the low END of every bracket, so an open family does not contain it
+    assert!(!open.contains_open(Frac::zero()));
+    // and a family that straddles zero includes it under both readings
+    let mut lows = [Frac::zero(); 8];
+    let mut highs = [Frac::zero(); 8];
+    for index in 0..8usize {
+        lows[index] = Frac::new(-1, (index + 1) as i128);
+        highs[index] = Frac::new(1, (index + 1) as i128);
+    }
+    let closed = Nest::<8>::new(lows, highs);
+    assert!(closed.contains(Frac::zero()));
+    assert!(closed.contains_open(Frac::zero()));
+}
+
+#[test]
+fn the_signed_order_agrees_with_the_integers() {
+    use core::cmp::Ordering;
+    use proofcarry::signed::compare;
+    for a in -4i64..=4 {
+        for b in -4i64..=4 {
+            let left = (a < 0, a.unsigned_abs() as usize, 1);
+            let right = (b < 0, b.unsigned_abs() as usize, 1);
+            let order = compare(left, right);
+            assert_eq!(
+                order == Ordering::Less,
+                a < b,
+                "the signed order disagreed at {a} against {b}"
+            );
+        }
+    }
+}

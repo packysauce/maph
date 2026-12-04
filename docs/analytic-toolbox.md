@@ -293,7 +293,35 @@ And the display was hiding this: a half-built tool showed as `part` whether or n
 met. It now says `part, blocked` or `part, ready`, which is how a missing edge becomes visible instead of
 looking like progress.
 
-The remaining real obstacles are the three theorems, which are analysis, not representation.
+### 🔧 what is actually left for `limits`
+
+Node 10 is `part, ready`, which is my judgement and should be stated as a list. Three things, and the first
+two are the crate's own structural gaps rather than missing mathematics.
+
+**1. There are two signed rationals, and `limit` picked one.** [`signed::Directed`](../crates/proofcarry/src/signed.rs)
+is a flag plus a magnitude; [`lemniscate::Frac`](../crates/proofcarry/src/lemniscate.rs) is a signed `i128`
+numerator. `limit` uses `Frac`, so a nest's ends are `Frac`s while `interval::Bracket`'s ends are `usize` --
+and `Bracket` is **unsigned**, so a limit's bracket cannot be the crate's bracket. The right shape is
+`Bracket` plus a direction, i.e. exactly "rate and directionality", and it needs one signed rational to be
+*the* signed rational first.
+
+**2. `signed` had no comparison at all.** It could add, multiply, invert and canonicalise, and could not
+answer *which of two comes first* -- which is why `limit` grew `le` of its own. That is now fixed:
+[`signed::compare`](../crates/proofcarry/src/signed.rs) is the one signed order, and
+`DirectedNumbersAreOrdered` checks it against the integers on a sweep. `limit::le` should be deleted in
+favour of it once the two rationals are one.
+
+**3. The ends have to be in it, and nothing said so.** `Nest::intersects` takes the widest common bracket,
+which is the arithmetic of **closed** intervals. For the family `(0, 1/k]` the closed reading gives `[0, 1/8]`
+and the open reading gives nothing, and the arithmetic cannot tell them apart -- so `contains` and
+`intersects` answer the closed question and only that one. `Nest::contains_open` asks the strict question, and
+`TheEndsHaveToBeInIt` shows the two disagreeing on the same numbers. A module that picks a convention must
+say which.
+
+What is *not* left: the mathematics. A nested family has a common point, the limit is unique, and both are
+checked. What remains is one number type and one comparison, which is a refactor and not a theorem.
+
+The remaining real obstacles elsewhere are the three theorems, which are analysis and not representation.
 
 ### 🎯 where the argument is stuck
 

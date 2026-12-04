@@ -153,3 +153,130 @@ pub const fn reciprocal(a: (bool, usize, usize)) -> (bool, usize, usize) {
     assert!(a.1 != 0, "zero has no reciprocal");
     canonical(a.0, a.2, a.1)
 }
+
+/// Compare two directed numbers, exactly.
+///
+/// The missing operation. `signed` had addition, multiplication, reciprocals and a canonical form, and no
+/// way to ask **which of two comes first** -- which is why [`crate::limit`] grew a comparison of its own on
+/// `lemniscate::Frac`. One signed comparison belongs here, next to the sign, and everything else should use
+/// it.
+///
+/// The cases are the sign first and the magnitudes second: a negative is below a non-negative, two
+/// non-negatives compare by cross-multiplication, and two negatives compare the other way round.
+///
+/// ```
+/// use core::cmp::Ordering;
+/// use proofcarry::signed::compare;
+///
+/// assert_eq!(compare((false, 1, 3), (false, 1, 2)), Ordering::Less);
+/// assert_eq!(compare((true, 1, 3), (false, 1, 2)), Ordering::Less);
+/// // two negatives: the larger magnitude is the smaller number
+/// assert_eq!(compare((true, 1, 2), (true, 1, 3)), Ordering::Less);
+/// assert_eq!(compare((true, 1, 2), (false, 1, 2)), Ordering::Less);
+/// ```
+pub const fn compare(a: (bool, usize, usize), b: (bool, usize, usize)) -> core::cmp::Ordering {
+    let a_nil = a.1 == 0;
+    let b_nil = b.1 == 0;
+    if a_nil && b_nil {
+        return core::cmp::Ordering::Equal;
+    }
+    // a negative is below everything that is not, and zero is not negative
+    match (a.0 && !a_nil, b.0 && !b_nil) {
+        (true, false) => return core::cmp::Ordering::Less,
+        (false, true) => return core::cmp::Ordering::Greater,
+        _ => {}
+    }
+    // the magnitudes, cross-multiplied; two negatives have the order reversed
+    let left = a.1 * b.2;
+    let right = b.1 * a.2;
+    if left == right {
+        return core::cmp::Ordering::Equal;
+    }
+    let upward = left < right;
+    if a.0 && !a_nil {
+        if upward {
+            core::cmp::Ordering::Greater
+        } else {
+            core::cmp::Ordering::Less
+        }
+    } else if upward {
+        core::cmp::Ordering::Less
+    } else {
+        core::cmp::Ordering::Greater
+    }
+}
+
+/// The directed numbers are **ordered**, which is what lets them carry a bracket's ends.
+///
+/// `signed` could add, multiply, invert and canonicalise, and could not answer "which is smaller". The
+/// claim sweeps the cases that make a sign comparison wrong in practice: negative against positive of the
+/// same magnitude, two negatives, and zero under both flags.
+///
+/// ```
+/// use proofcarry::signed::DirectedNumbersAreOrdered;
+///
+/// let _ = DirectedNumbersAreOrdered::witness();
+/// ```
+pub struct DirectedNumbersAreOrdered;
+
+impl DirectedNumbersAreOrdered {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        use core::cmp::Ordering;
+        // a negative is below the same magnitude positive
+        assert!(matches!(
+            compare((true, 1, 2), (false, 1, 2)),
+            Ordering::Less
+        ));
+        // and two negatives compare the other way round from their magnitudes: minus a half is BELOW
+        // minus a third, even though a half is above a third
+        assert!(matches!(
+            compare((true, 1, 2), (true, 1, 3)),
+            Ordering::Less
+        ));
+        // zero is the same number under either flag, and below every positive
+        assert!(matches!(
+            compare((false, 0, 1), (true, 0, 1)),
+            Ordering::Equal
+        ));
+        assert!(matches!(
+            compare((true, 0, 1), (false, 1, 9)),
+            Ordering::Less
+        ));
+        // the order is total on a sweep: exactly one of less, equal, greater, and transitive on a chain
+        let mut a = -3i64;
+        while a <= 3 {
+            let mut b = -3i64;
+            while b <= 3 {
+                let left = (a < 0, a.unsigned_abs() as usize, 1);
+                let right = (b < 0, b.unsigned_abs() as usize, 1);
+                let order = compare(left, right);
+                let expected = if a < b {
+                    Ordering::Less
+                } else if a == b {
+                    Ordering::Equal
+                } else {
+                    Ordering::Greater
+                };
+                assert!(
+                    matches!((order, expected), (Ordering::Less, Ordering::Less))
+                        || matches!((order, expected), (Ordering::Equal, Ordering::Equal))
+                        || matches!((order, expected), (Ordering::Greater, Ordering::Greater)),
+                    "the order disagreed with the integers"
+                );
+                b += 1;
+            }
+            a += 1;
+        }
+        Self
+    }
+}
+
+impl Copy for DirectedNumbersAreOrdered {}
+impl Clone for DirectedNumbersAreOrdered {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for DirectedNumbersAreOrdered {}
+impl crate::claims::Claim for DirectedNumbersAreOrdered {}

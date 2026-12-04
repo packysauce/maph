@@ -182,6 +182,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the period, the h and the conductor are one law" | `bound::ThreeImpossibilitiesOneLaw` | the compiler, one call three symbols |
 | "a nested family of brackets intersects" | `limit::ANestedFamilyIntersects` | the compiler, width exactly 1/k |
 | "the limit is unique without a real number" | `limit::TheLimitIsUnique` | the compiler, the tail beats every 1/k |
+| "the directed numbers are ordered" | `signed::DirectedNumbersAreOrdered` | the compiler, against the integers |
+| "a bracket must be closed to intersect" | `limit::TheEndsHaveToBeInIt` | the compiler, the open family gives nothing |
 | "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |

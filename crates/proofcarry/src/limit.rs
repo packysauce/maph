@@ -125,6 +125,23 @@ impl<const STEPS: usize> Nest<STEPS> {
         le(low, high)
     }
 
+    /// Is this point **strictly** inside every bracket, so an open family would include it?
+    ///
+    /// [`contains`](Self::contains) uses `<=` on both ends, so it answers the question for closed
+    /// brackets and only that one. This asks the open question, which is the one where a shrinking family
+    /// can have an empty intersection.
+    pub const fn contains_open(&self, point: Frac) -> bool {
+        let mut index = 0usize;
+        while index < STEPS {
+            // strictly inside: the low end is below it and the high end is above it
+            if le(point, self.lows[index]) || le(self.highs[index], point) {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+
     /// Does every bracket in the family contain this point?
     pub const fn contains(&self, point: Frac) -> bool {
         let mut index = 0usize;
@@ -261,3 +278,95 @@ impl Clone for TheLimitIsUnique {
 }
 impl crate::claims::sealed::Sealed for TheLimitIsUnique {}
 impl crate::claims::Claim for TheLimitIsUnique {}
+
+/// A nest of **open** brackets can have an empty intersection, and [`Nest::intersects`] would say otherwise.
+///
+/// [`Nest`] compares ends with `<=` and returns the widest common bracket, which is the arithmetic of
+/// **closed** intervals. That is fine for everything in this module and it is an assumption that has to be
+/// said out loud, because the open case is a counterexample any reader deserves to see:
+///
+/// ```text
+///   the family   (0, 1/k]   for k = 1..8
+///   closed       [0, 1/8]   non-empty, and 0 is in it
+///   open          empty     no positive rational is at most 1/k for every k
+/// ```
+///
+/// So the bracket arithmetic cannot tell the two apart -- it hands back `[0, 1/8]` either way. What it can
+/// do is say which case a family is in: the closed one has a member that survives [`Nest::contains`], and the
+/// open one does not. That is the check below, and it is why `Nest` is documented as closed.
+///
+/// ```
+/// use proofcarry::limit::TheEndsHaveToBeInIt;
+///
+/// let _ = TheEndsHaveToBeInIt::witness();
+/// ```
+pub struct TheEndsHaveToBeInIt;
+
+impl TheEndsHaveToBeInIt {
+    /// The open family `(0, 1/k]`, whose ends are the same numbers as the closed one.
+    pub const fn open_family() -> Nest<8> {
+        let mut lows = [Frac::zero(); 8];
+        let mut highs = [Frac::zero(); 8];
+        let mut index = 0usize;
+        while index < 8 {
+            lows[index] = Frac::zero();
+            highs[index] = Frac::new(1, (index + 1) as i128);
+            index += 1;
+        }
+        Nest::new(lows, highs)
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let open = Self::open_family();
+        // the arithmetic of closed intervals says this family has a common point
+        assert!(open.is_nested(), "the family was not nested");
+        assert!(
+            open.intersects(),
+            "the bracket arithmetic found no intersection at all"
+        );
+        let (low, high) = open.intersection();
+        assert!(low.numerator() == 0, "the low end was not zero");
+        assert!(
+            high.numerator() == 1 && high.denominator() == 8,
+            "the high end was not one eighth"
+        );
+        // and the only candidate is the low end, which an OPEN family does not include -- so the closed
+        // arithmetic reports a point that the open reading does not have
+        assert!(open.contains(Frac::zero()), "the closed reading lost zero");
+        assert!(
+            !open.contains_open(Frac::zero()),
+            "zero was strictly inside a family that starts at it"
+        );
+        // while the closed twin of the very same family does contain it
+        let mut lows = [Frac::zero(); 8];
+        let mut highs = [Frac::zero(); 8];
+        let mut index = 0usize;
+        while index < 8 {
+            lows[index] = Frac::new(-1, (index + 1) as i128);
+            highs[index] = Frac::new(1, (index + 1) as i128);
+            index += 1;
+        }
+        let closed = Nest::new(lows, highs);
+        assert!(
+            closed.contains(Frac::zero()),
+            "the closed twin lost the point the open one excludes"
+        );
+        // and a family that really does straddle zero includes it under BOTH readings, so `contains_open`
+        // is not simply always false
+        assert!(
+            closed.contains_open(Frac::zero()),
+            "a family straddling zero excluded it strictly"
+        );
+        Self
+    }
+}
+
+impl Copy for TheEndsHaveToBeInIt {}
+impl Clone for TheEndsHaveToBeInIt {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl crate::claims::sealed::Sealed for TheEndsHaveToBeInIt {}
+impl crate::claims::Claim for TheEndsHaveToBeInIt {}

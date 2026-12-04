@@ -1406,3 +1406,27 @@ them added a feature.
     whether or not its own prerequisites were met, so a blocked prerequisite looked like progress. It now
     says `part, blocked` or `part, ready`. **A column that cannot show a distinction is how the distinction
     gets lost.**
+
+97. **"What is left" is a question that should produce a list, and the list was two structural gaps and one
+    convention.** Node 10 is `part`, which is my judgement; stating it turned up:
+
+    **Two signed rationals.** `signed::Directed` is a flag plus a magnitude, `lemniscate::Frac` is a signed
+    `i128`, and `limit` picked `Frac` -- so a nest's ends are `Frac`s while `interval::Bracket`'s ends are
+    `usize`. `Bracket` is unsigned, so a limit's bracket cannot be the crate's bracket, and the right shape
+    is `Bracket` plus a direction: exactly packy's "rate and directionality". That needs one signed rational
+    to *be* the signed rational first.
+
+    **`signed` had no comparison.** Addition, multiplication, reciprocals, a canonical form, and no way to
+    ask which of two numbers comes first -- which is why `limit` grew its own `le`. Now `signed::compare`
+    exists and `DirectedNumbersAreOrdered` checks it against the integers on a sweep, including the case that
+    catches sign comparisons in practice: minus a half is *below* minus a third even though a half is above a
+    third.
+
+    **A convention nobody stated.** `Nest::intersects` takes the widest common bracket, which is closed-
+    interval arithmetic; for `(0, 1/k]` the closed reading has `[0, 1/8]` and the open reading has nothing,
+    and the arithmetic cannot tell. So `contains_open` asks the strict question and `TheEndsHaveToBeInIt`
+    shows the two disagreeing on identical numbers. **A module that picks a convention has to say which one**,
+    and mine did not.
+
+    The mathematics was never what was left: a nested family has a common point and the limit is unique, both
+    checked. What remains is one number type and one comparison, which is a refactor.
