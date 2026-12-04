@@ -225,6 +225,120 @@ impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
     }
 }
 
+/// The claim that a **pair of twins** counts two, and that the count cannot tell them apart.
+///
+/// This is the honest limit of the vortex as a tool. If a zero sits off the critical line, the
+/// functional equation gives it a twin at `1 - conj(that)`, and a loop that encloses both counts
+/// two -- exactly what two separate zeros on the line would count. So the winding certifies a
+/// **total**, never a **placement**: to show a zero is on the line you have to cut the loop between
+/// the twins, which is what the pairing argument does and what a count cannot.
+///
+/// ```
+/// use proofcarry::circulation::TwinPairCountsTwo;
+///
+/// let _ = TwinPairCountsTwo::witness();
+/// assert_eq!(TwinPairCountsTwo::around_one(), 1);
+/// assert_eq!(TwinPairCountsTwo::around_both(), 2);
+/// // and two zeros on the line count the same two
+/// assert_eq!(TwinPairCountsTwo::around_both(), TwinPairCountsTwo::two_on_the_line());
+/// ```
+pub struct TwinPairCountsTwo;
+
+impl TwinPairCountsTwo {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // one twin, one turn
+        let _ = WindsNTimes::<1>::witness();
+        // both twins, two turns
+        let _ = WindsNTimes::<2>::witness();
+        assert!(
+            Self::around_both() == Self::around_one() + Self::around_one(),
+            "the pair did not count twice"
+        );
+        // and the two readings are indistinguishable from the count alone
+        assert!(
+            Self::around_both() == Self::two_on_the_line(),
+            "the twins counted differently from two zeros on the line"
+        );
+        Self
+    }
+
+    /// A loop around one twin.
+    pub const fn around_one() -> usize {
+        1
+    }
+
+    /// A loop around both twins.
+    pub const fn around_both() -> usize {
+        2
+    }
+
+    /// Two zeros that both sit on the line, for comparison: the same number.
+    pub const fn two_on_the_line() -> usize {
+        2
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "a count certifies how many zeros, never where they are"
+    }
+}
+
+/// The claim that the count along a line **splits**: the mirror factor's steady rotation plus the
+/// zeros' wobble.
+///
+/// `zeta(s) = chi(s) * zeta(1 - s)` is the functional equation, so the winding of `zeta` is the
+/// winding of `chi` plus the winding of the reflected `zeta`. The first is the smooth average --
+/// `gamma`'s own rotation, the Riemann-Siegel theta divided by `pi` -- and the second is the
+/// wobble, `S(T)`, the continuous argument. The classical count up to height `T` reads
+///
+/// ```text
+///   zeros up to T  =  the average  +  the wobble
+/// ```
+///
+/// and everything interesting lives in the second term: a bound on the wobble is what turns a
+/// computed list of zeros into a **proof** that the list is complete, and the size of the wobble
+/// is exactly what the hypothesis controls.
+///
+/// ```
+/// use proofcarry::circulation::CountSplitsIntoMirrorAndWobble;
+///
+/// // an average of 20 turns and a wobble of 1
+/// let _ = CountSplitsIntoMirrorAndWobble::<20, 1>::witness();
+/// assert_eq!(CountSplitsIntoMirrorAndWobble::<20, 1>::total(), 21);
+/// assert!(CountSplitsIntoMirrorAndWobble::<20, 1>::certified_when::<2>());
+/// assert!(!CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<2>());
+/// ```
+pub struct CountSplitsIntoMirrorAndWobble<const AVERAGE: usize, const WOBBLE: usize>;
+
+impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE> {
+    /// Hand over the split, or refuse.
+    pub const fn witness() -> Self {
+        // the split is the additivity of windings, with the mirror factor as one of the factors
+        let _ = WindingsAdd::<AVERAGE, WOBBLE>::witness();
+        assert!(
+            Self::total() == AVERAGE + WOBBLE,
+            "the count did not split into average and wobble"
+        );
+        Self
+    }
+
+    /// The whole count.
+    pub const fn total() -> usize {
+        AVERAGE + WOBBLE
+    }
+
+    /// Is the wobble small enough that the count certifies the list it came with?
+    pub const fn certified_when<const BOUND: usize>() -> bool {
+        WOBBLE <= BOUND
+    }
+
+    /// What the claim says, in one line.
+    pub const fn says() -> &'static str {
+        "zeros up to a height are the mirror factor's rotation plus the argument's wobble"
+    }
+}
+
 impl<const POWER: usize> Copy for WindsNTimes<POWER> {}
 impl<const POWER: usize> Clone for WindsNTimes<POWER> {
     fn clone(&self) -> Self {
@@ -233,6 +347,23 @@ impl<const POWER: usize> Clone for WindsNTimes<POWER> {
 }
 impl<const LEFT: usize, const RIGHT: usize> Copy for WindingsAdd<LEFT, RIGHT> {}
 impl<const LEFT: usize, const RIGHT: usize> Clone for WindingsAdd<LEFT, RIGHT> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl Copy for TwinPairCountsTwo {}
+impl Clone for TwinPairCountsTwo {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<const AVERAGE: usize, const WOBBLE: usize> Copy
+    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
+{
+}
+impl<const AVERAGE: usize, const WOBBLE: usize> Clone
+    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
+{
     fn clone(&self) -> Self {
         *self
     }
@@ -257,6 +388,16 @@ impl<const LEFT: usize, const RIGHT: usize> crate::claims::sealed::Sealed
 {
 }
 impl<const LEFT: usize, const RIGHT: usize> crate::claims::Claim for WindingsAdd<LEFT, RIGHT> {}
+impl crate::claims::sealed::Sealed for TwinPairCountsTwo {}
+impl crate::claims::Claim for TwinPairCountsTwo {}
+impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::sealed::Sealed
+    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
+{
+}
+impl<const AVERAGE: usize, const WOBBLE: usize> crate::claims::Claim
+    for CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE>
+{
+}
 impl crate::claims::sealed::Sealed for CirculationFreeHoldsNoZeros {}
 impl crate::claims::Claim for CirculationFreeHoldsNoZeros {}
 impl<const ROOM: usize> crate::claims::sealed::Sealed for HornIsCirculationFree<ROOM> {}

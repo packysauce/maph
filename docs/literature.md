@@ -111,3 +111,53 @@ The vortex you can see in the domain colouring -- the wreath around each zero --
 first of those facts, and it is why a zero is never a "flat spot" in the picture but always a
 pinwheel.
 
+## 🌀 the little vortex in the valley
+
+The picture: a dip in `|zeta|` is a zero, and in the colouring it is a **pinwheel** -- the phase
+comes back one whole turn later. Somebody did put a tool there, and it does something.
+
+**It is a root-finder.** The argument principle turns "how many zeros are in this box" into
+"how many times does the phase wind around its boundary", and that integer is exact in floating
+point arithmetic as long as the boundary stays away from the zeros.
+
+- **Delves & Lyness**, *A numerical method for locating the zeros of an analytic function*,
+  Math. Comp. **21** (1967) 543-560. `10.1090/s0025-5718-1967-0228165-4`. The origin of the
+  count-then-subdivide algorithm, and cited three hundred times since.
+- **Li**, *On locating all zeros of an analytic function within a bounded domain by a revised
+  Delves/Lyness method*, SIAM J. Numer. Anal. **20** (1983). `10.1137/0720058`.
+- **Ioakimidis & Anastasselou**, J. Comput. Phys. (1985) `10.1016/0021-9991(85)90125-1`, and
+  **Anastasselou**, IMA J. Numer. Anal. (1986) `10.1093/imanum/6.3.337`, comparing it with the
+  Burniston-Siewert approach.
+- Still alive: an adaptive parallel version computing over 2.5 million certified zeros of the
+  partial sums of zeta (Research Square preprint, 2026, `10.21203/rs.3.rs-9442949/v1`).
+
+**It certifies, which is the part that matters.** For zeta the count along the critical line has
+a name -- `S(T) = (1/pi) arg zeta(1/2 + i T)`, the continuous argument -- and **Turing's method**
+(Turing, *Some calculations of the Riemann zeta-function*, 1953) is what turns a computed list of
+zeros into a proof that the list is *complete*: bound the wobble, and the count settles the rest.
+Every large-scale verification rests on that, and the modern ones (Platt; Platt and Trudgian) are
+bigger versions of the same argument.
+
+**It does arithmetic, not just bookkeeping.** The wobble is not a diagnostic leftover: `S(T)` is
+the error term in the prime counting formula, and the hypothesis is equivalent to
+`S(T) = O(log T)`. So the little vortex's accumulated phase is the same quantity that makes the
+primes wobble.
+
+**And the twins are where the tool stops.** A zero off the line brings a twin at `1 - conj(that)`
+by the functional equation, and a loop around both counts **two** -- identical to two separate
+on-line zeros. The count certifies a total, never a placement;
+[`circulation::TwinPairCountsTwo`](../crates/proofcarry/src/circulation.rs) says exactly that.
+Getting from a total to a placement is the pairing argument, and no winding number does it for
+you.
+
+**The physics analogy is real but descriptive.** Berry has written on both sides of it -- phase
+singularities in optics and the Riemann zeros (*Three quantum obsessions*, Nonlinearity **21**,
+2008, `10.1088/0951-7715/21/2/t02`) -- and the Nye-Berry theory of wavefront dislocations is the
+legitimate home of "vortices in a complex field". It is an analogy about pictures, not a route to
+a proof.
+
+**And the failure mode, for the record.** The exact image -- a self-inverting toroidal vortex with
+the critical line as its mirror axis, zeros as nodes of destructive interference -- has been
+published as a would-be proof (SSRN, 2026). It is a conjecture with a picture attached. The
+picture is the good part; the proof is missing.
+

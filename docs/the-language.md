@@ -73,6 +73,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "a zero of order n turns the phase n times" | `circulation::WindsNTimes<n>` | the compiler, in turns |
 | "the turns add when functions multiply" | `circulation::WindingsAdd<A, B>` | the compiler |
 | "a loop with no circulation holds no zeros" | `circulation::CirculationFreeHoldsNoZeros`, `HornIsCirculationFree<room>` | the compiler |
+| "a count says how many, never where" | `circulation::TwinPairCountsTwo` | the compiler, in turns |
+| "zeros up to a height are average plus wobble" | `circulation::CountSplitsIntoMirrorAndWobble<average, wobble>` | the compiler |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
 | "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |

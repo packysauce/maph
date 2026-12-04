@@ -455,3 +455,14 @@ them added a feature.
     picture is showing the counting half and hiding the excluding half. Both are needed; only one
     of them is ever in the statement of the theorem.
 
+27. **A picture can be a working tool and a genre at the same time.** "Zeros are vortices" is a
+    picture, and it became an algorithm: Delves and Lyness, 1967, count the winding around a box
+    and subdivide, which is still how zeros of zeta and its partial sums get located and certified.
+    Turing's method is the same idea along the line, with `S(T)` -- the continuous argument -- the
+    quantity that turns a computed list into a proof of completeness. So the image earns its keep.
+
+    The same image, unaccompanied by an argument, is also a standing genre of preprint: toroidal
+    vortices, mirror axes, destructive interference, no proof. [docs/literature.md](literature.md)
+    keeps both, labelled, because the difference between the two is not the picture -- it is
+    whether the picture predicts a number that could have come out otherwise.
+

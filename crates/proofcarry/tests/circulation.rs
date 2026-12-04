@@ -1,7 +1,8 @@
 //! Circulation counts zeros; a circulation-free region holds none.
 
 use proofcarry::circulation::{
-    CirculationFreeHoldsNoZeros, HornIsCirculationFree, WindingsAdd, WindsNTimes, turns_of_power,
+    CirculationFreeHoldsNoZeros, CountSplitsIntoMirrorAndWobble, HornIsCirculationFree,
+    TwinPairCountsTwo, WindingsAdd, WindsNTimes, turns_of_power,
 };
 use proofcarry::sheaf::Winding;
 
@@ -11,10 +12,13 @@ const THREE: WindsNTimes<3> = WindsNTimes::<3>::witness();
 const ADDED: WindingsAdd<1, 2> = WindingsAdd::<1, 2>::witness();
 const FREE: CirculationFreeHoldsNoZeros = CirculationFreeHoldsNoZeros::witness();
 const HORN: HornIsCirculationFree<2> = HornIsCirculationFree::<2>::witness();
+const TWINS: TwinPairCountsTwo = TwinPairCountsTwo::witness();
+const SPLIT: CountSplitsIntoMirrorAndWobble<20, 1> =
+    CountSplitsIntoMirrorAndWobble::<20, 1>::witness();
 
 #[test]
 fn the_turn_count_is_the_zero_count() {
-    let _ = (ONE, THREE, ADDED, FREE, HORN);
+    let _ = (ONE, THREE, ADDED, FREE, HORN, TWINS, SPLIT);
     assert_eq!(WindsNTimes::<1>::turns(), 1);
     assert_eq!(WindsNTimes::<3>::turns(), 3);
     assert!(WindsNTimes::<3>::says().contains("additive"));
@@ -54,4 +58,26 @@ fn a_loop_with_no_circulation_holds_no_zeros() {
 fn the_horn_is_a_circulation_free_region() {
     assert_eq!(HornIsCirculationFree::<2>::turns(), 0);
     assert_eq!(HornIsCirculationFree::<5>::turns(), 0);
+}
+
+#[test]
+fn a_count_says_how_many_never_where() {
+    assert!(TwinPairCountsTwo::says().contains("never where"));
+    assert_eq!(TwinPairCountsTwo::around_one(), 1);
+    assert_eq!(TwinPairCountsTwo::around_both(), 2);
+    // a loop around both twins reads exactly like a loop around two zeros on the line
+    assert_eq!(
+        TwinPairCountsTwo::around_both(),
+        TwinPairCountsTwo::two_on_the_line()
+    );
+}
+
+#[test]
+fn the_count_splits_into_mirror_and_wobble() {
+    assert_eq!(CountSplitsIntoMirrorAndWobble::<20, 1>::total(), 21);
+    assert_eq!(CountSplitsIntoMirrorAndWobble::<100, 7>::total(), 107);
+    // a small wobble certifies the list; a large one does not
+    assert!(CountSplitsIntoMirrorAndWobble::<20, 1>::certified_when::<2>());
+    assert!(!CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<2>());
+    assert!(CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<5>());
 }
