@@ -11,10 +11,22 @@ a design decision with a price tag — written down here so the price is visible
   #print axioms                 propext, Quot.sound, Classical.choice
 ```
 
-So the base is Lean core plus Std, and the audit in `#print axioms` means something precise: the
-theorems rest on those three and no others. With Mathlib in the tree the same line would read *"and
-whatever Mathlib assumes"* — a million lines of trusted code whose own audit nobody in this repository
-would read.
+**Say the true thing first: Mathlib is more trustworthy per line than this repository is.** It has been
+read by far better mathematicians than either author here, it is built and checked in CI on every
+change, and thousands of projects depend on it. Nothing below is a claim about competence, and any
+version of this page that reads as "we don't trust Mathlib" is wrong.
+
+The claim is about **scope**, in two parts.
+
+**1. The audit is only as long as the base.** `#print axioms` on a theorem with an empty dependency
+list names three axioms and stops. The same command on a theorem resting on a million lines of library
+names three axioms *and* every definition upstream of them -- not because the library is suspect, but
+because "I have checked this" quietly stops being checkable by one person.
+
+**2. The interesting sentence would change.** Here the point is not trust at all. This repository says
+*the proof is a Rust type and Lean is a second opinion*. Import Mathlib and the proof becomes Lean's,
+written from Mathlib's lemmas, with the Rust side demoted to a sketch. That is a perfectly good project
+-- it is just a different one, and it would no longer be the sentence on the tin.
 
 ## 💰 what the choice costs
 

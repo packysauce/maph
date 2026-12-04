@@ -762,3 +762,18 @@ them added a feature.
     second opinion, which is the one claim this repository is built on. A project that says "the proof
     is a Rust type" cannot outsource the proof to a library and still be saying it.
 
+52. **The trust argument cuts both ways, and it always does.** Writing "a million lines nobody would
+    audit" about Mathlib invited the obvious reply: then why trust the ten thousand lines *here*, written
+    in a week by two parties who have both been wrong repeatedly today? The reply is correct, and the
+    argument was badly put. Mathlib is more trustworthy per line than this repository is; it has been
+    read by better mathematicians and built in CI for years.
+
+    What the argument was actually about, once stated properly: the *audit* is only as long as the base,
+    and the *claim* changes with the tool. A theorem whose `#print axioms` names three axioms and stops
+    can be checked by one person; a theorem resting on a library cannot, however good the library.
+    And once Mathlib supplies the lemmas, the proof is Lean's and the Rust side is a sketch -- a fine
+    project, but a different sentence on the tin.
+
+    Corollary worth keeping next to it: what makes small code trustworthy is not competence, it is being
+    small enough to read and being written down when it fails. Authority is not the only currency.
+
