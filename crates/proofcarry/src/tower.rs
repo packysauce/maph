@@ -13,6 +13,12 @@
 //! which is the beano's cheap membership test with a **stride of two** instead of one. Nothing is lost,
 //! nothing is evaluated, and the two fields never touch.
 //!
+//! The standard name for this is a **Morton code**, or Z-order encoding -- it is what spatial hashing and
+//! cache-friendly quadtrees use to turn two coordinates into one integer whose numeric order follows the
+//! plane. The versions in the wild spread the bits in `O(log)` with multiply-and-mask constants; this one
+//! walks the 32 bits in a loop, because a `const fn` here is read far more often than it is run and the
+//! loop is the version a person can check.
+//!
 //! # The trick that does not: pack into a Gaussian integer
 //!
 //! `coeff + i * exp` is a bijection onto pairs, so it stores both fields exactly. But multiplication in
