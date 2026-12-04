@@ -16,7 +16,7 @@
 //! | [`crate::interval::WidthsAdd`] | how fast a bracket's width grows | additive |
 //! | [`crate::error::HalvingHolds`] | a bit length, from a halving | multiplicative |
 //! | [`crate::interval::Bracket`]'s widths | how fast a bracket's width shrinks | multiplicative |
-//! | [`crate::progression::ShrinkingPair`] | a difference, from a shrinking step | multiplicative |
+//! | [`crate::leibniz::ShrinkingPair`] | a difference, from a shrinking step | multiplicative |
 //!
 //! # Why the distinction earns a module
 //!

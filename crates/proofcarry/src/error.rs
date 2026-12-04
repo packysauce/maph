@@ -8,7 +8,7 @@
 //!
 //! and if every zero has real part one half, every term of that sum contributes
 //! `x^(1/2) = sqrt(x)`, so the error is `O(sqrt(x) log^2 x)`. That is the classical
-//! statement, cited rather than proved here — [`crate::region::RootBound`] holds the half
+//! statement, cited rather than proved here — [`crate::ratio::RootBound`] holds the half
 //! that produces the square root, and this module holds what the square root does to a
 //! **bit length**.
 //!

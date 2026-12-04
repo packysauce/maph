@@ -92,14 +92,14 @@ impl<const POWER: usize> WindsNTimes<POWER> {
         assert!(POWER != 0, "a walking loop has at least one turn in it");
         // twelve steps is plenty to be sure the arithmetic is not accidentally right
         let samples = 12 * POWER;
-        let (numerator, denominator) = turns_of_power::<POWER, { 12 }>();
+        let (numerator, denominator) = turns_of_power::<POWER, 12>();
         let _ = samples;
         assert!(
             numerator == POWER * denominator,
             "the walk did not come back to where it started"
         );
         // and the same walk, sampled differently, is the same number of turns
-        let (coarser_numerator, coarser_denominator) = turns_of_power::<POWER, { 4 }>();
+        let (coarser_numerator, coarser_denominator) = turns_of_power::<POWER, 4>();
         assert!(
             numerator * coarser_denominator == coarser_numerator * denominator,
             "the turn count depended on how finely the loop was walked"
