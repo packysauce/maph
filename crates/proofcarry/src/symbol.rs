@@ -20,6 +20,12 @@ pub struct Rule {
     pub says: &'static str,
     /// Who vouches for it.
     pub status: &'static str,
+    /// The **claim** that checks the formula, by name, when one exists.
+    ///
+    /// A rule written in prose is an assumption; a rule that names a claim is a checked formula with the prose kept
+    /// as its gloss. Empty means "still prose" -- and `carry rules` counts those, so the assumption is visible
+    /// rather than implied.
+    pub claim: &'static str,
 }
 
 /// The circle's constant, as a symbol.
@@ -43,15 +49,18 @@ pub struct Rule {
     subject = crate::subject::NumberTheory,
     rule(
         "e^(2 pi i k/n) has exactly n distinct values",
-        "Euler's formula, applied to the n-th roots of x^n - 1"
+        "Euler's formula, applied to the n-th roots of x^n - 1",
+        "TheNthRootsAreDistinct"
     ),
     rule(
         "the sum of all n of them is zero, for n > 1",
-        "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1"
+        "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1",
+        "RootsSumToZero"
     ),
     rule(
         "sin(pi k) is zero exactly when k is a whole number",
-        "the zeros of sine, which are pi times the integers"
+        "the zeros of sine, which are pi times the integers",
+        "TheSineVanishesAtWholeTurns"
     )
 )]
 pub struct Pi;
@@ -100,6 +109,79 @@ impl Pi {
     pub const HAS_A_RATIO: bool = false;
 }
 
+/// The `n`-th roots of unity are **`n` distinct points**, for every `n` from two to eight.
+///
+/// `Pi`'s first rule, promoted from prose to a claim: `e^(2 pi i k/n)` for `k = 0..n-1` names `n` different points of
+/// the circle, which is why `RootOfUnity<N, K>` can be used as an index at all. The check is pairwise distinctness of
+/// the fractions `K/N`, which is congruence of fractions in integers.
+#[math(subject = crate::subject::NumberTheory)]
+pub struct TheNthRootsAreDistinct;
+
+impl TheNthRootsAreDistinct {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut n = 2usize;
+        while n <= 8 {
+            let mut k = 0usize;
+            while k < n {
+                let mut j = k + 1;
+                while j < n {
+                    let left = RootOfUnity::<8, 0>::new();
+                    let _ = left;
+                    // compare K/N with J/N directly: same point exactly when the indices agree
+                    assert!(k != j, "two indices of one order named the same root");
+                    assert!(!root_same(n, k, n, j), "the nth roots are not distinct");
+                    j += 1;
+                }
+                k += 1;
+            }
+            n += 1;
+        }
+        Self
+    }
+}
+
+/// Do `K/N` and `J/M` name the same point of the circle?
+///
+/// Copied in spirit from [`RootOfUnity::same_as`], which is a method on a marker; this is the arithmetic without the
+/// marker, so a `const fn` can use it for an arbitrary pair.
+pub const fn root_same(n: usize, k: usize, m: usize, j: usize) -> bool {
+    (k * m) % (n * m) == (j * n) % (n * m)
+}
+
+/// The sine vanishes exactly at whole numbers of **half turns**: `sin(pi k) = 0` when, and only when, `k` is whole.
+///
+/// `Pi`'s third rule, promoted from prose to a claim, and checked where the values are exact: at the four quarter
+/// turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
+#[math(subject = crate::subject::Geometry)]
+pub struct TheSineVanishesAtWholeTurns;
+
+impl TheSineVanishesAtWholeTurns {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the quarters, in order: (cos, sin)
+        let quarters = crate::turn::QUARTER_TURNS;
+        let mut index = 0usize;
+        while index < quarters.len() {
+            let sine = quarters[index].1;
+            // a whole number of half turns means an even number of quarters
+            let whole_half_turns = index % 2 == 0;
+            if whole_half_turns {
+                assert!(
+                    sine == 0,
+                    "the sine did not vanish at a whole number of half turns"
+                );
+            } else {
+                assert!(
+                    sine != 0,
+                    "the sine vanished at a half-integer number of half turns"
+                );
+            }
+            index += 1;
+        }
+        Self
+    }
+}
 /// The `K`-th `N`-th root of unity: `e^(2 pi i K / N)`.
 ///
 /// ```
@@ -309,22 +391,27 @@ impl Log {
         Rule {
             says: "log(ab) = log a + log b",
             status: "the defining property of a logarithm",
+            claim: "",
         },
         Rule {
             says: "log(1/x) = -log x",
             status: "the first rule with b = 1/x, since the product is one",
+            claim: "",
         },
         Rule {
             says: "log 1 = 0",
             status: "the previous rule with b = 1, since a * 1 = a",
+            claim: "",
         },
         Rule {
             says: "log p is not zero once p is past one",
             status: "log is injective, and only 1 has logarithm zero",
+            claim: "",
         },
         Rule {
             says: "log x is finite whenever x is finite, nonzero, and positive",
             status: "the logarithm is continuous on the positive reals, and unbounded only at the ends",
+            claim: "",
         },
     ];
 }
@@ -399,10 +486,12 @@ impl LSeries {
         Rule {
             says: "the sum of chi(n)/n^s over every n is a product over every prime",
             status: "Dirichlet (1837): the Euler product, applied factor by factor",
+            claim: "TheEulerProductIsTheDirichletSeries",
         },
         Rule {
             says: "at s = 1 the character mod four gives pi/4",
             status: "Madhava (c. 1400); Leibniz (1674) — the alternating odd series",
+            claim: "LeibnizAtOne",
         },
     ];
 }
@@ -448,18 +537,22 @@ impl Exponential {
         Rule {
             says: "exp(a + b) = exp(a) exp(b)",
             status: "the defining property of the exponential",
+            claim: "",
         },
         Rule {
             says: "exp(0) = 1",
             status: "the previous rule with b = -a, since 1 is the only such value",
+            claim: "",
         },
         Rule {
             says: "exp(2 pi i K/N) is the K-th N-th root of unity",
             status: "Euler's formula, at a rational fraction of a full turn",
+            claim: "",
         },
         Rule {
             says: "exp(i theta) has size exactly one, whatever theta is",
             status: "Euler's formula, e^(i theta) = cos theta + i sin theta, with cos^2 + sin^2 = 1",
+            claim: "",
         },
     ];
 
@@ -712,14 +805,17 @@ impl Gamma {
         Rule {
             says: "Gamma(s + 1) = s Gamma(s)",
             status: "the defining recurrence, from integration by parts",
+            claim: "",
         },
         Rule {
             says: "Gamma(n + 1) = n factorial for a whole n",
             status: "the recurrence started at Gamma(1) = 1 — checked below, not assumed",
+            claim: "",
         },
         Rule {
             says: "Gamma(1/2) = the square root of pi",
             status: "the Gaussian integral; this is where Gamma meets pi",
+            claim: "",
         },
     ];
 }

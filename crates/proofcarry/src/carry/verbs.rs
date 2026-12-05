@@ -6,6 +6,55 @@ use crate::carry::pieces::{
 };
 use crate::carry::reporting::{print_coverage, print_refusals};
 
+/// Every symbol rule, and whether a **claim** checks its formula.
+///
+/// A rule written in prose is an assumption with a citation; a rule that names a claim is a formula the compiler
+/// checks. This verb counts the difference, because "the assumption says so out loud" only works if somebody can see
+/// how many are still assumptions.
+#[cfg(feature = "registry")]
+pub fn rules() -> Result<(), String> {
+    use proofcarry::registry::{ClaimSpec, inventory};
+
+    let names: Vec<&str> = inventory::iter::<ClaimSpec>()
+        .map(|claim| claim.name)
+        .collect();
+    // the symbols whose rules this crate declares, each with its own table
+    let tables: [(&str, &[proofcarry::symbol::Rule]); 4] = [
+        ("pi", &proofcarry::symbol::Pi::RULES),
+        ("log", &proofcarry::symbol::Log::RULES),
+        ("L(s, chi)", &proofcarry::symbol::LSeries::RULES),
+        ("exponential", &proofcarry::symbol::Exponential::RULES),
+    ];
+
+    let mut prose = 0usize;
+    let mut checked = 0usize;
+    for (symbol, table) in tables {
+        println!("{symbol}: {} rule(s)", table.len());
+        for rule in table {
+            if rule.claim.is_empty() {
+                prose += 1;
+                println!("  prose      {}", rule.says);
+            } else if names.contains(&rule.claim) {
+                checked += 1;
+                println!("  checked    {}  [{}]", rule.says, rule.claim);
+            } else {
+                return Err(format!(
+                    "`{}` names claim `{}`, which is not registered",
+                    rule.says, rule.claim
+                ));
+            }
+        }
+    }
+    println!("\n{checked} checked by a claim, {prose} still prose");
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn rules() -> Result<(), String> {
+    println!("rules: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
 /// The claim graph: what each claim says it rests on, and which names do not resolve.
 ///
 /// A claim declares its dependencies with `needs = "A;B"`, the same way a tool declares its prerequisites. That makes

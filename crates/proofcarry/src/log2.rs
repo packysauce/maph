@@ -275,6 +275,7 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOM
         crate::symbol::Rule {
             says: "log2 is increasing, so a value below one has a logarithm below zero",
             status: "monotonicity of the logarithm, from crate::symbol::Log's defining rule",
+            claim: "",
         }
     }
 }
@@ -355,6 +356,7 @@ impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOU
         crate::symbol::Rule {
             says: "a sum above a bound forces its unbounded term above the bound minus the other",
             status: "arithmetic: if a + b > t and a <= u then b > t - u",
+            claim: "",
         }
     }
 }

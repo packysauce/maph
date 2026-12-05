@@ -220,6 +220,7 @@ impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>
         Rule {
             says: "a positive trigonometric sum forces the Euler product to be large, so zeta cannot vanish",
             status: "Hadamard and de la Vallee Poussin (1896); the square is in this module, the product is cited",
+            claim: "",
         }
     }
 

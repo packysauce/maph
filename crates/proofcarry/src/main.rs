@@ -44,6 +44,7 @@ fn run(command: Verb) -> Result<(), String> {
         Verb::Check => check(),
         Verb::Claims { phrase } => claims(phrase.as_deref()),
         Verb::Deps { name } => deps(name.as_deref()),
+        Verb::Rules => rules(),
         Verb::Cites { phrase } => cites(phrase.as_deref()),
         Verb::Codegen => codegen(),
         Verb::CodegenCheck => codegen_is_current(),

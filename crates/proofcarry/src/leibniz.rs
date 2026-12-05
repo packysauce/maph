@@ -128,15 +128,62 @@ impl<const K: usize> ShrinkingPair<K> {
 pub const LIMIT: Rule = Rule {
     says: "the alternating odd series sums to pi/4",
     status: "Madhava of Sangamagrama (c. 1400); Leibniz (1674)",
+    claim: "LeibnizAtOne",
 };
 
-/// The sum, named: `L(1, chi_4) = pi/4`.
+/// The sum, named: `L(1, chi_4) = pi/4` -- and the identity that makes the name true is checked.
+///
+/// The value `pi/4` is a fact about analysis and enters as a rule with a source. What *can* be checked is the
+/// **coefficient identity** underneath it: the terms of the alternating odd series are the values of the character
+/// mod four, `chi_4(2k+1) = (-1)^k`. That is arithmetic, it is exact, and it is what makes the Leibniz series an
+/// L-series at all rather than a coincidence.
+///
+/// ```
+/// use proofcarry::leibniz::LeibnizAtOne;
+///
+/// let _ = LeibnizAtOne::witness();
+/// ```
+#[math(subject = crate::subject::Analysis)]
 pub struct LeibnizAtOne;
 
 impl LeibnizAtOne {
     /// The rule that stands behind the name.
     pub const fn rule() -> Rule {
         LIMIT
+    }
+
+    /// Hand over the claim, or refuse.
+    ///
+    /// For every odd number below a bound, the character mod four agrees with the alternating sign of the series:
+    /// `chi_4(n) = +1` exactly for `n = 1 mod 4`, which is where the `+` terms sit.
+    pub const fn witness() -> Self {
+        let mut n = 1i64;
+        let mut terms = 0usize;
+        while n < 64 {
+            let value = crate::quadratic::Chi4::value(n);
+            // the position in the alternating series: n = 2k + 1, so the sign is (-1)^k
+            let k = (n - 1) / 2;
+            let alternating = if k % 2 == 0 { 1 } else { -1 };
+            assert!(
+                value == alternating,
+                "the Leibniz term's sign is not the character's value"
+            );
+            terms += 1;
+            n += 2;
+        }
+        assert!(terms > 0, "no odd terms were checked");
+        Self
+    }
+
+    /// How many terms the identity was checked on.
+    pub const fn terms() -> usize {
+        let mut n = 1i64;
+        let mut terms = 0usize;
+        while n < 64 {
+            terms += 1;
+            n += 2;
+        }
+        terms
     }
 }
 

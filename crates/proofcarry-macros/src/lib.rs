@@ -1046,6 +1046,12 @@ pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
     let claim = syn::Ident::new(&format!("{name}IsStillSymbolic"), name.span());
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
+    let claim_names: Vec<String> = args
+        .rules
+        .iter()
+        .map(|rule| rule.claim.clone().unwrap_or_default())
+        .collect();
+    let claim_names: Vec<&String> = claim_names.iter().collect();
     // The arguments are collected and joined, rather than concatenated with leading commas: an empty fragment
     // produces `math(, subject = ...)`, which the compiler reads as a syntax error somewhere else entirely.
     let mut arguments: Vec<proc_macro2::TokenStream> = Vec::new();
@@ -1073,7 +1079,7 @@ pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
             /// The rules this symbol is used by, each with the source that says it holds.
             pub const RULES: [::proofcarry::symbol::Rule; #count] = [
                 #(
-                    ::proofcarry::symbol::Rule { says: #says, status: #status },
+                    ::proofcarry::symbol::Rule { says: #says, status: #status, claim: #claim_names },
                 )*
             ];
         }
@@ -1111,26 +1117,34 @@ pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
-/// One `rule("…", "…")` inside a `#[symbol]`.
+/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[symbol]`.
+///
+/// The third argument names the **claim** that checks the formula. Two arguments means the rule is still prose, and
+/// that is a fact worth being able to count.
 struct RuleArgs {
     says: String,
     status: String,
+    claim: Option<String>,
 }
 
 impl darling::FromMeta for RuleArgs {
     fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
-        let [says, status] = items else {
+        if items.len() < 2 || items.len() > 3 {
             return Err(darling::Error::custom(
-                "a rule takes exactly two arguments: what it says, and who vouches for it",
+                "a rule takes two or three arguments: what it says, who vouches for it, and the claim that checks it",
             ));
-        };
+        }
         let text = |meta: &darling::ast::NestedMeta| match meta {
             darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => Ok(text.value()),
             other => Err(darling::Error::custom("a rule argument is a string").with_span(other)),
         };
         Ok(Self {
-            says: text(says)?,
-            status: text(status)?,
+            says: text(&items[0])?,
+            status: text(&items[1])?,
+            claim: match items.get(2) {
+                Some(meta) => Some(text(meta)?),
+                None => None,
+            },
         })
     }
 }

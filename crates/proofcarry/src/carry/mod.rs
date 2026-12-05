@@ -75,6 +75,8 @@ pub enum Verb {
         /// only the claims whose name, module or sentence mentions this
         phrase: Option<String>,
     },
+    /// which symbol rules are checked formulae and which are still prose
+    Rules,
     /// the claim graph: what rests on what, and which names nothing
     Deps {
         /// one claim, its dependencies, and who depends on it

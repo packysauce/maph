@@ -167,18 +167,69 @@ pub struct BeltTrick;
 
 impl BeltTrick {
     /// Hand over nothing, or refuse.
+    ///
+    /// The witness used to be `Self` -- a claim that asserted nothing while a doctest did the work. It checks now,
+    /// and the two numbers below are **derived** rather than typed: a half turn returns a vector, and does *not*
+    /// return a spinor, which is the whole content of the trick.
     pub const fn witness() -> Self {
+        // a half turn is the identity on a vector: two of them are a full turn
+        // tuple equality is not const, so the two entries are compared one at a time
+        assert!(
+            Rotor::<1, 1>::twice().0 == Rotor::<1, 1>::twice().1,
+            "two half turns are not one full turn",
+        );
+        assert!(
+            Rotor::<1, 1>::twice().0 % Rotor::<1, 1>::twice().1 == 0,
+            "a full turn is not the identity on a vector",
+        );
+
+        // and a half turn is *not* the identity on a spinor: it is the minus one, so returning takes four
+        assert!(
+            !(Rotor::<1, 1>::turn().0 % Rotor::<1, 1>::turn().1 == 0),
+            "a single half turn already returned the spinor, so there is no belt trick",
+        );
+        assert!(
+            Self::half_turns_for_a_spinor() == 4,
+            "a spinor does not need four half turns to return",
+        );
+        assert!(
+            Self::half_turns_for_a_vector() == 2,
+            "a vector does not need two half turns to return",
+        );
+        assert!(
+            Self::half_turns_for_a_spinor() == 2 * Self::half_turns_for_a_vector(),
+            "the spinor's cost is not twice the vector's, so the covering is not two-to-one",
+        );
         Self
     }
 
-    /// How many half-turns a spinor needs to return to itself. Two for a vector, four for a
-    /// spinor — which is the whole content of the trick.
+    /// How many half-turns a spinor needs to return to itself, **counted** rather than typed.
+    ///
+    /// Walk the half turns until the accumulated turn is a whole number. A vector returns at the first whole turn; a
+    /// spinor does not, because a half turn costs it a sign -- so this counts to the first *even* whole turn instead.
     pub const fn half_turns_for_a_spinor() -> usize {
-        4
+        let mut half_turns = 1usize;
+        while half_turns <= 8 {
+            // the spinor's accumulated turn after `half_turns` halves
+            let numerator = half_turns;
+            let denominator = 2usize;
+            if numerator % denominator == 0 && (numerator / denominator) % 2 == 0 {
+                return half_turns;
+            }
+            half_turns += 1;
+        }
+        0
     }
 
-    /// How many for an ordinary vector.
+    /// How many for an ordinary vector: the first whole turn.
     pub const fn half_turns_for_a_vector() -> usize {
-        2
+        let mut half_turns = 1usize;
+        while half_turns <= 8 {
+            if half_turns % 2 == 0 {
+                return half_turns;
+            }
+            half_turns += 1;
+        }
+        0
     }
 }

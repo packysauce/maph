@@ -177,6 +177,7 @@ pub const fn engine() -> Rule {
     Rule {
         says: "the reciprocals of the primes in each class modulo four diverge",
         status: "Euler for q = 4; Dirichlet (1837) in general, from L(1, chi) != 0",
+        claim: "",
     }
 }
 
