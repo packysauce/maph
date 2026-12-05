@@ -160,3 +160,37 @@ fn a_bound_is_an_edge() {
     assert!(find("zero_count").bounds.contains(&"WobbleAt"));
     assert!(find("zero_count").edges(&all).contains(&"wobble"));
 }
+
+/// A definition may be **mutual**; a load may not. That is why the toolbox is not derived from this graph.
+///
+/// `zero_count` is defined as the inverse of the wobble and `wobble` as the inverse of the count, so each names the
+/// other in a `where` bound. That is a cycle in the definition graph and it is correct: a value-level loop would hit
+/// `E0080`, a bound loop is exactly a mutual definition, and `Defined` is what lets one be written without the other
+/// being evaluated.
+///
+/// `toolbox::load_for` asserts a cycle away, because the load is a physical quantity pushed back from a goal and a
+/// cycle would never settle. So the two edges mean different things -- "defined by" versus "must be proved before" --
+/// and a tool marker is not a duplicate of a function node. It is the acyclic graph.
+#[test]
+fn a_definition_may_be_mutual_but_a_load_may_not() {
+    let all: Vec<_> = proofcarry::registry::functions().collect();
+    let edges = |name: &str| match all.iter().find(|spec| spec.name == name) {
+        Some(spec) => spec
+            .edges(&all)
+            .iter()
+            .map(|edge| edge.to_string())
+            .collect::<Vec<_>>(),
+        None => panic!("no node called `{name}`"),
+    };
+
+    // the cycle: each is defined by the other, and nothing is evaluated to say so
+    assert!(edges("zero_count").contains(&"wobble".to_string()));
+    assert!(edges("wobble").contains(&"zero_count".to_string()));
+
+    // the toolbox has no cycle at all -- every load settles, which is what makes the flow a number
+    let mut goal = 1usize;
+    while goal <= proofcarry::toolbox::COUNT {
+        let _ = proofcarry::toolbox::load_for(goal);
+        goal += 1;
+    }
+}

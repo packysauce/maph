@@ -2364,3 +2364,21 @@ that happens to follow one.
      The two claims that prompted this (`…HasOrderEight`, `…CloseAt`) did not need a better name, they needed to
      stop existing: the order is now a const generic parameter and the table is computed from it, so there is no
      pair of numbers that could disagree. A claim about a definition that cannot be wrong is prose.
+
+182. **Two graphs, not one.** The hunt for non-`#[function]` shapes found 38 tool markers and 11 function nodes, and
+     the obvious migration -- make each tool a function -- fails three separate ways:
+
+     | derivation | what it gets wrong |
+     |---|---|
+     | `have` from the body's shape | `l_series` calls the exponential, so it reads `whole`; it is in fact written for one modulus. The limit is in the **signature's family**, which no property of the body can see. |
+     | `needs` from `calls` | `N(T)` rests on more than it calls. |
+     | `needs` from `where` bounds | `zero_count` is defined by `wobble` and `wobble` by `zero_count` -- the derived toolbox would cycle, and `load_for` asserts a cycle away because a pushed-back load never settles. |
+
+     That third one is the clean statement of the difference. A **mutual definition is legal** (it is what
+     `Defined` exists for: `E0080` for a value loop, silence for a bound loop) and a **cyclic load is not**. So
+     "defined by" and "must be proved before" are different edges with different allowed shapes, and a tool marker
+     is not a duplicated function node -- it is the acyclic graph.
+
+     Both halves are now a test (`a_definition_may_be_mutual_but_a_load_may_not`): the cycle is asserted present in
+     the function graph, and every goal's load is asserted to settle. Deleting either assertion would let the next
+     person try the merge again.

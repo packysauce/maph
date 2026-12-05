@@ -3,6 +3,23 @@
 //! Each tool is a type with `#[math(tool(...))]`, which submits a `ToolSpec` to the link-time registry. Numbers
 //! are **assigned by sorted name**, so a row is added by writing one type and no counter is maintained anywhere.
 //! That is the point: there is no table to keep, no text file to parse, and no number to hand out.
+//!
+//! # Why these are not `#[function]` nodes
+//!
+//! A tool and a function look alike -- both are nodes -- and they are two different graphs. A `#[function]`'s edges
+//! say *defined by*; a tool's `needs` say *must be proved before*. Merging them was attempted three ways and each
+//! failed for its own reason:
+//!
+//! - `have` from the body's shape: `l_series` calls into the exponential and so would read `whole`, though it is
+//!   written for one modulus and not for every conductor. The limitation is in the **signature's family**, not in
+//!   the body, so no property of the body can report it.
+//! - `needs` from the calls: `N(T)` rests on more than it calls.
+//! - `needs` from the `where` bounds: `zero_count` is defined by `wobble` and `wobble` by `zero_count`, so the
+//!   derived toolbox would have a cycle -- and [`crate::toolbox::load_for`] asserts a cycle away, because a load is
+//!   pushed back from a goal and would never settle.
+//!
+//! A mutual definition is legal and a cyclic load is not, which is exactly why the two edges cannot be one edge.
+//! `tests/functions.rs` pins both halves: the definition cycle exists, and every goal's load settles.
 
 use proofcarry_macros::math;
 
