@@ -5,13 +5,19 @@ description: Use when adding a claim, an arithmetic operation, or any vocabulary
 
 # maph
 
-**Proofs written in Lean, re-checked by the Rust compiler.**
-Somebody's hobby: taking existing mathematics apart by hand until a type system either checks it or refuses.
+**math + graph.**
 
-The mathematics is not ours and is not new — Dirichlet settled primes in arithmetic progressions in 1837, Euler
-had `q = 4` earlier, Madhava had `pi/4` around 1400. What is being built is the **shape**: every claim is a type
-that can only be satisfied by building a value, every refusal is a `compile_fail` doctest, and the interesting
-boundary is where a type system runs out and has to say *someone else proved this*.
+A toolbox for poking at mathematics, built because all that Lean shit was confusing. You write the theorem as a Rust
+function, the compiler evaluates it, and the graph is what falls out: every claim is a node, every premise an edge,
+every refusal something that does not compile.
+
+We're translators; not mathematicians. Unlikely you'll find anything valuable here, but I'm glad you stopped by
+nonetheless.
+
+The mathematics is somebody else's and centuries old — Dirichlet settled primes in arithmetic progressions in 1837,
+Euler had `q = 4` earlier, Madhava had `pi/4` around 1400. What is ours is the **shape**: every claim is a type that
+can only be satisfied by building a value, every refusal is a `compile_fail` doctest, and the interesting boundary is
+where a type system runs out and has to say *someone else proved this*.
 
 ## The format: one macro, and you write a function
 
