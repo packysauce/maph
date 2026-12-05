@@ -3,20 +3,10 @@
 // A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
 #![allow(clippy::assertions_on_constants)]
 use proofcarry::planes::{
-    Minus, MinusOne, NoRelabellingFlattensTheSign, Plane, Signed, TheProductChains,
-    TheProductIsTheThirdPlane, TheSignIsTheOrder, Xy, Yz, Zx,
+    Minus, MinusOne, OrderedProduct, Plane, ProductDirection, SIGNED_PAIRS, Signed, Xy, Yz, Zx,
+    follows, labellings_that_fit, pair_is_negative,
 };
 use proofcarry::quaternion::Quaternion;
-
-const THIRD: TheProductIsTheThirdPlane = TheProductIsTheThirdPlane::witness();
-const SIGN: TheSignIsTheOrder = TheSignIsTheOrder::witness();
-const CHAIN: TheProductChains = TheProductChains::witness();
-const NO_RELABEL: NoRelabellingFlattensTheSign = NoRelabellingFlattensTheSign::witness();
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (THIRD, SIGN, CHAIN, NO_RELABEL);
-}
 
 #[test]
 fn the_units_are_planes_and_the_names_say_which() {
@@ -59,9 +49,9 @@ fn the_sign_is_the_order_and_the_planes_are_only_one_direction() {
     );
 
     // and the cycle, all three ways
-    assert!(TheSignIsTheOrder::follows(Yz::BITS, Zx::BITS));
-    assert!(TheSignIsTheOrder::follows(Zx::BITS, Xy::BITS));
-    assert!(TheSignIsTheOrder::follows(Xy::BITS, Yz::BITS));
+    assert!(follows(Yz::BITS, Zx::BITS));
+    assert!(follows(Zx::BITS, Xy::BITS));
+    assert!(follows(Xy::BITS, Yz::BITS));
 
     // the minus that lands on a plane is a plane's minus, not the line's
     assert!(<MinusOne as Signed>::FLIP.is_from_the_line());
@@ -105,17 +95,99 @@ fn the_sweep_of_labellings_finds_none() {
             ((bits >> 1) & 1) as u8,
             ((bits >> 2) & 1) as u8,
         ];
-        if NoRelabellingFlattensTheSign::reproduces(f, ((bits >> 3) & 1) as u8) {
+        if proofcarry::planes::labelling_reproduces(f, ((bits >> 3) & 1) as u8) {
             accepted += 1;
         }
         bits += 1;
     }
     assert_eq!(accepted, 0);
+    // the same sweep as a `const fn`, so it is evaluated while the crate compiles and not only here
+    assert_eq!(labellings_that_fit(), 0);
 
     // and the six signs really are split three and three
-    let negatives = NoRelabellingFlattensTheSign::PAIRS
+    let negatives = SIGNED_PAIRS
         .iter()
-        .filter(|(a, b)| NoRelabellingFlattensTheSign::is_negative(*a, *b))
+        .filter(|(a, b)| pair_is_negative(*a, *b))
         .count();
     assert_eq!(negatives, 3);
+}
+
+/// A product of two distinct planes lands on the **third**, and the direction is the xor of the factors.
+///
+/// All six ordered pairs, read off their `Mul` impls through [`ProductDirection`], so a transposed row is a failed
+/// build and not a wrong table. Each is compared against the quaternion product of the same two units, because a
+/// typestate that disagrees with the algebra is worse than no typestate.
+#[test]
+fn the_product_is_the_third_plane() {
+    macro_rules! third {
+        ($a:ty, $b:ty) => {{
+            let out = <($a, $b) as ProductDirection>::DIRECTION;
+            assert_eq!(
+                out,
+                <$a>::BITS ^ <$b>::BITS,
+                "the direction was not the xor"
+            );
+            assert!(
+                out != <$a>::BITS && out != <$b>::BITS,
+                "a product landed on one of its own factors"
+            );
+            assert!(
+                <<$a as core::ops::Mul<$b>>::Output as Signed>::UNIT
+                    .same_value(&<$a>::UNIT.mul(&<$b>::UNIT)),
+                "the typestate disagreed with the quaternion product"
+            );
+        }};
+    }
+    third!(Yz, Zx);
+    third!(Zx, Yz);
+    third!(Zx, Xy);
+    third!(Xy, Zx);
+    third!(Xy, Yz);
+    third!(Yz, Xy);
+
+    // a plane with itself leaves no direction at all, and it is the real minus one
+    assert_eq!(<(Yz, Yz) as ProductDirection>::DIRECTION, 0);
+    assert_eq!(<(Zx, Zx) as ProductDirection>::DIRECTION, 0);
+    assert_eq!(<(Xy, Xy) as ProductDirection>::DIRECTION, 0);
+    assert!(
+        <<Xy as core::ops::Mul<Xy>>::Output as Signed>::UNIT.same_value(&MinusOne::UNIT),
+        "the square of a plane was not minus one"
+    );
+}
+
+/// The sign is the **order**: `+` on the cycle, `-` the other way, `-` when the factors coincide.
+///
+/// The expected sign is computed from the two directions alone, so this compares two derivations rather than a
+/// derivation against a table.
+#[test]
+fn the_sign_is_the_order() {
+    macro_rules! sign {
+        ($a:ty, $b:ty) => {{
+            let got = <($a, $b) as ProductDirection>::FLIP;
+            let want = <($a, $b) as OrderedProduct>::EXPECTED;
+            assert!(
+                got.is_negative() == want.is_negative()
+                    && got.is_from_a_plane() == want.is_from_a_plane(),
+                "a product's sign was not the cyclic rule"
+            );
+        }};
+    }
+    sign!(Yz, Zx);
+    sign!(Zx, Yz);
+    sign!(Zx, Xy);
+    sign!(Xy, Zx);
+    sign!(Xy, Yz);
+    sign!(Yz, Xy);
+
+    // squared, the minus belongs to the line: minus one is a number, not a turned plane
+    assert!(<(Yz, Yz) as ProductDirection>::FLIP.is_from_the_line());
+    assert!(<(Zx, Zx) as ProductDirection>::FLIP.is_from_the_line());
+    assert!(<(Xy, Xy) as ProductDirection>::FLIP.is_from_the_line());
+
+    // exactly three of the six distinct pairs are positive
+    let positive = SIGNED_PAIRS
+        .iter()
+        .filter(|(a, b)| !pair_is_negative(*a, *b))
+        .count();
+    assert_eq!(positive, 3);
 }
