@@ -5,11 +5,11 @@
 
 #![allow(dead_code, unused_imports)]
 
-use proofcarry::claims::*;
+use maph::claims::*;
 
 /// Route: the typechecker, as a value of a type.
 pub mod typing {
-    use proofcarry::claims::*;
+    use maph::claims::*;
 
     /// Identifies this claim by what it says, not by what it is called.
     pub const FINGERPRINT: u128 = 0xa2b4eb655dc04b382608321e599c20ee;

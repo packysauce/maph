@@ -4,9 +4,9 @@
 //! `fault(...)`. This was `#[fuzzable]`, which existed for exactly this job and had exactly this one user -- so the
 //! capability moved into the attribute the rest of the crate already uses and the separate macro is gone.
 
-use proofcarry::binary::is_prime;
-use proofcarry_macros::math;
-use proofcarry_tactic::{Case, Mutation, Seed, fuzz};
+use maph::binary::is_prime;
+use maph_macros::math;
+use maph_tactic::{Case, Mutation, Seed, fuzz};
 
 #[math(fault("narrows the window to n+2", narrow_window))]
 fn has_prime_between(n: usize) -> bool {
@@ -55,7 +55,7 @@ fn the_attribute_form_says_the_same_thing() {
     assert!(!narrow_window(5), "the fault is a real function too");
 
     let verdict = fuzz(&HasPrimeBetween::SOUND, &shaped());
-    let run = proofcarry::fuzz::ClaimRun {
+    let run = maph::fuzz::ClaimRun {
         claim: "has_prime_between (attribute)".into(),
         checked: verdict.checked,
         killed: verdict
@@ -67,7 +67,7 @@ fn the_attribute_form_says_the_same_thing() {
     };
     println!(
         "{}{}",
-        proofcarry::fuzz::MARKER,
+        maph::fuzz::MARKER,
         serde_json::to_string(&run).unwrap()
     );
     assert!(verdict.held());

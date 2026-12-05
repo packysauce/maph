@@ -9,15 +9,15 @@ The counts are **not written here any more.** They were a sentence that went sta
 in the generated [`docs/report.html`](report.html), which fails the build when it drifts.
 
 The statuses are not prose any more: they are the `have` column of
-[`toolbox::TOOLS`](../crates/proofcarry/src/toolbox.rs), and the advice at the bottom is **computed** from
+[`toolbox::TOOLS`](../crates/maph/src/toolbox.rs), and the advice at the bottom is **computed** from
 the `needs` edges by `carry toolbox`. Change a tool's state and the frontier moves by itself.
 
 ## 🅰️ the series itself
 
 | # | tool | status |
 |---|---|---|
-| 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **built**, in [`euler`](../crates/proofcarry/src/euler.rs). Not the analytic identity -- there is no zeta here to converge -- but the counting fact underneath it: every whole number has exactly one vector of prime exponents, so the product over primes assembles each `n` once and no `n` twice. Checked at all 256 numbers of a four-prime window, for `a = 1` **and** for Liouville, so the agreement is not a check of `1 == 1`. The local factor telescopes exactly, `(1 - Ax)(1 + Ax + ... + A^(k-1)x^(k-1)) = 1 - A^k x^k`, with no limit taken. |
-| 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **the identity is there**: [`calculus::SummationByParts`](../crates/proofcarry/src/calculus.rs) telescopes a sum weighted by one factor's growth into a boundary term minus a sum weighted by the other's, exactly, over every range swept. What is missing is only the analytic input -- that the weights are the von Mangoldt function and the partner is `x^s`. |
+| 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **built**, in [`euler`](../crates/maph/src/euler.rs). Not the analytic identity -- there is no zeta here to converge -- but the counting fact underneath it: every whole number has exactly one vector of prime exponents, so the product over primes assembles each `n` once and no `n` twice. Checked at all 256 numbers of a four-prime window, for `a = 1` **and** for Liouville, so the agreement is not a check of `1 == 1`. The local factor telescopes exactly, `(1 - Ax)(1 + Ax + ... + A^(k-1)x^(k-1)) = 1 - A^k x^k`, with no limit taken. |
+| 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **the identity is there**: [`calculus::SummationByParts`](../crates/maph/src/calculus.rs) telescopes a sum weighted by one factor's growth into a boundary term minus a sum weighted by the other's, exactly, over every range swept. What is missing is only the analytic input -- that the weights are the von Mangoldt function and the partner is `x^s`. |
 | 3 | **analytic continuation / the functional equation** | **partly**: `symbol::Gamma` exists as a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. What is missing is the *function*: no `chi(s)`, no completed zeta, no continuation |
 | 4 | **meromorphic extension, poles, divisors** | **partly**: `zero::At` has the three outcomes; there is no function-with-a-divisor type |
 
@@ -69,7 +69,7 @@ though the function is not.
 
 | # | tool | status |
 |---|---|---|
-| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **mostly there**: [`quadratic`](../crates/proofcarry/src/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule; and [`gauss`](../crates/proofcarry/src/gauss.rs) proves `|tau|^2 = q` and `tau^2 = chi(-1) q` exactly for all four, in the cyclotomic integers. Still missing: the twisted sum, multiplicativity across coprime moduli, vanishing for imprimitive characters, and any period above eight |
+| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **mostly there**: [`quadratic`](../crates/maph/src/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule; and [`gauss`](../crates/maph/src/gauss.rs) proves `|tau|^2 = q` and `tau^2 = chi(-1) q` exactly for all four, in the cyclotomic integers. Still missing: the twisted sum, multiplicativity across coprime moduli, vanishing for imprimitive characters, and any period above eight |
 | 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | **facts present, function absent** -- the four citations above say what is true of it; nothing holds the function |
 | 13 | **uniformity in the conductor** | **missing** -- the word appears nowhere in the crate |
 | 14 | **Landau's dichotomy** | **missing** |
@@ -180,7 +180,7 @@ node and the omission shows up:
   23  wobble S(T)             log T     part   --/
 ```
 
-Two error terms, two different shapes ([`rate::Shape`](../crates/proofcarry/src/rate.rs) orders them), so
+Two error terms, two different shapes ([`rate::Shape`](../crates/maph/src/rate.rs) orders them), so
 they are two nodes. The thing that joins them is the explicit formula,
 
 ```text
@@ -211,9 +211,9 @@ whether its six moves were nodes produced ten more:
 | 25 | **inert-prime count** -- the class mod `Q = 18480` and the `1 - chi_d` weight that keeps only inert primes | not started |
 | 26 | **twisted zero density** -- for almost every prime `d` in the class, no twist zero in the box | not started |
 | 27 | **CM divisibility** -- supersingular at inert `p`, so `p` divides a high derivative; then Chebyshev | part: `lemniscate` has the order-9 derivative divisible by 7, not the principle |
-| 28 | **Gram determinant** -- Hadamard above, the product formula below, "a nonzero integer is at least one" in higher dimension | part: [`gram`](../crates/proofcarry/src/gram.rs) has both halves |
+| 28 | **Gram determinant** -- Hadamard above, the product formula below, "a nonzero integer is at least one" in higher dimension | part: [`gram`](../crates/maph/src/gram.rs) has both halves |
 | 29 | **the seesaw identity** -- lifts on the indefinite side equal a constant times lifts on the definite side | not started |
-| 30 | **the lift budget** -- linear gain, quadratic cost, fixed budget | **whole**: [`rate::QuadraticCostMeetsBudget`](../crates/proofcarry/src/rate.rs) is the arithmetic |
+| 30 | **the lift budget** -- linear gain, quadratic cost, fixed budget | **whole**: [`rate::QuadraticCostMeetsBudget`](../crates/maph/src/rate.rs) is the arithmetic |
 | 31 | **theorems A and B** -- enough forms, enough of them short | not started |
 | 32 | **theorem C** -- integral forms are long, via Hecke values and Euler systems | not started |
 | 33 | **the `h` cancels** -- A and B above the main term, C below it, and it is never evaluated | not started |
@@ -224,10 +224,10 @@ a linear gain and a quadratic cost has been in `rate` since the beginning and no
 this argument. The other nine are the paper's.
 
 Two objects the moves need arrived the same day. The **quadratic twist** is now an operation rather than a
-modulus case -- [`kronecker`](../crates/proofcarry/src/kronecker.rs) has `chi_d` for every `d` in a window,
+modulus case -- [`kronecker`](../crates/maph/src/kronecker.rs) has `chi_d` for every `d` in a window,
 reproduces all four existing tables, and states complete multiplicativity and `chi_{d1} chi_{d2} =
 chi_{d1 d2}` for coprime moduli, which is quadratic reciprocity in the only form this crate can hold it.
-And the **Chowla--Selberg period** is node 35, carried by [`period`](../crates/proofcarry/src/period.rs) as
+And the **Chowla--Selberg period** is node 35, carried by [`period`](../crates/maph/src/period.rs) as
 a **symbol with rules** -- `pi`'s treatment, for `pi`'s reason.
 
 ### 🏗️ three impossibilities, one law
@@ -245,7 +245,7 @@ The first was refused once and then carried as a symbol. The third reads like a 
 is uniform in `q` exactly when `q` is not in it.** And the second is the outline's closing move, stated in
 its own words: *the `h` cancels without ever being evaluated*.
 
-[`bound`](../crates/proofcarry/src/bound.rs) is that one algebra. A `Bound` is a coefficient times an
+[`bound`](../crates/maph/src/bound.rs) is that one algebra. A `Bound` is a coefficient times an
 `Unknown`, and the only interesting operation is **cancellation**: divide two bounds whose symbols agree and
 the symbol is gone, leaving exact arithmetic in `Frac`.
 
@@ -264,7 +264,7 @@ refusal -- *"the reals are complete"* and nothing else since `foundation` -- and
 
 ### 📐 limits, and the missing edges it revealed
 
-[`limit`](../crates/proofcarry/src/limit.rs) carries a limit as a **nested family of brackets that
+[`limit`](../crates/maph/src/limit.rs) carries a limit as a **nested family of brackets that
 shrinks**: no real number appears, `epsilon` is `1/k` for a whole `k`, and the limit is what survives the
 intersection. `Nest::<8>::around_one()` is `[1 - 1/(2k), 1 + 1/(2k)]`, which is nested, is non-empty, has
 width exactly `1/k`, and contains one -- which is the whole of "this converges to one" without naming a real.
@@ -299,8 +299,8 @@ looking like progress.
 Node 10 is `part, ready`, which is my judgement and should be stated as a list. Three things, and the first
 two are the crate's own structural gaps rather than missing mathematics.
 
-**1. There are two signed rationals, and `limit` picked one.** [`signed::Directed`](../crates/proofcarry/src/signed.rs)
-is a flag plus a magnitude; [`lemniscate::Frac`](../crates/proofcarry/src/lemniscate.rs) is a signed `i128`
+**1. There are two signed rationals, and `limit` picked one.** [`signed::Directed`](../crates/maph/src/signed.rs)
+is a flag plus a magnitude; [`lemniscate::Frac`](../crates/maph/src/lemniscate.rs) is a signed `i128`
 numerator. `limit` uses `Frac`, so a nest's ends are `Frac`s while `interval::Bracket`'s ends are `usize` --
 and `Bracket` is **unsigned**, so a limit's bracket cannot be the crate's bracket. The right shape is
 `Bracket` plus a direction, i.e. exactly "rate and directionality", and it needs one signed rational to be
@@ -308,7 +308,7 @@ and `Bracket` is **unsigned**, so a limit's bracket cannot be the crate's bracke
 
 **2. The comparison, settled.** `signed` could add, multiply, invert and canonicalise, and could not answer
 *which of two comes first* -- which is why `limit` grew `le` of its own. Now there is **one order**:
-[`signed::compare`](../crates/proofcarry/src/signed.rs), checked against the integers on a sweep by
+[`signed::compare`](../crates/maph/src/signed.rs), checked against the integers on a sweep by
 `DirectedNumbersAreOrdered`. `limit::le` is the `Frac` **adapter** for it, and
 `TheFracOrderIsTheSignedOrder` converts one to the other across four denominators and insists the answers
 agree -- a cross-check rather than a delegation, because delegation would hide the duplicate instead of
@@ -341,7 +341,7 @@ and the reason is one inequality:
 ```
 
 That is Markov, and it converts an **average** into a **count** -- which is what "enough forms" and "almost
-every twist" actually are. [`moment`](../crates/proofcarry/src/moment.rs) has it in exact arithmetic, plus the
+every twist" actually are. [`moment`](../crates/maph/src/moment.rs) has it in exact arithmetic, plus the
 claim that ties the three places this crate already used a second moment under other names (`gradient`'s mean
 square, `spectrum`'s Parseval, `unitary`'s unitarity) into one: `sum of |X(k)|^2 = N sum of |x(j)|^2`.
 
@@ -361,7 +361,7 @@ has a left side that is secretly a **whole number**: the number of times the ima
 For a polynomial there are no poles, so the statement is *winding number = root count* -- two integers, computed
 by two unrelated means.
 
-[`contour`](../crates/proofcarry/src/contour.rs) computes the root count from the roots and the winding number by
+[`contour`](../crates/maph/src/contour.rs) computes the root count from the roots and the winding number by
 counting signed crossings of a ray, and compares them on a square no root sits on. Refining the polygon gives the
 same integer, and walking the curve backwards flips the sign -- both checked, because a sign error is invisible
 in every symmetric example.
@@ -380,7 +380,7 @@ the curve -- the same lesson as `explicit`'s band, in another coordinate system.
 ```
 
 Everything a proof does with it is one of two consequences. Additively it says a **sum of log-moduli is the
-log-modulus of a product**, which [`relog`](../crates/proofcarry/src/relog.rs) checks as `|ab|² = |a|²|b|²` --
+log-modulus of a product**, which [`relog`](../crates/maph/src/relog.rs) checks as `|ab|² = |a|²|b|²` --
 no logarithm is ever taken, because `log` is injective and squaring keeps everything an integer. Geometrically
 it says the level sets are **circles**, so `Re log` knows a number's size and nothing else about it.
 
@@ -398,7 +398,7 @@ brackets account was already there; what was missing was the account an analytic
    a_n -> L    when    for every k there is N    with   |a_n - L| < 1/k    for all n >= N
 ```
 
-[`converge`](../crates/proofcarry/src/converge.rs) makes `epsilon` a `1/k` and cross-multiplies every comparison
+[`converge`](../crates/maph/src/converge.rs) makes `epsilon` a `1/k` and cross-multiplies every comparison
 into integers, so a convergence claim is a claim about whole numbers and the witness `N` is a whole number that
 can be handed over. Six claims: a constant converges on its first term, `1/n` beats every `1/k` with `N = k + 1`,
 the alternating sequence has **no rate** (its witness grows with the window, not with `k`), cropping finitely many
@@ -468,7 +468,7 @@ because the dual lattice is just the other seven frequencies:
   everything between is **exactly zero**;
 - **decimating** by two folds the spectrum -- it becomes itself plus its translate by four.
 
-[`poisson`](../crates/proofcarry/src/poisson.rs) checks both in exact arithmetic, with the factor of two carried
+[`poisson`](../crates/maph/src/poisson.rs) checks both in exact arithmetic, with the factor of two carried
 rather than dropped. The tests also check the **negative**: remove the two and the identity fails, so the
 constant is load-bearing and the claim is not a coincidence of zeros.
 
@@ -489,7 +489,7 @@ two halves the classical statement is usually told as one:
 where `I(d)` is the number of monic irreducibles of degree `d`. The left side is the prime side -- a degree-`d`
 irreducible contributes its `d`, which is the `log q`-weighted von Mangoldt mass of its powers -- and the right
 side is `psi(x) = x` **exactly**. There is no error because the dual index set is finite and sits where it
-should. [`explicit`](../crates/proofcarry/src/explicit.rs) checks it for four fields and twelve degrees, and
+should. [`explicit`](../crates/maph/src/explicit.rs) checks it for four fields and twelve degrees, and
 computes `I(d)` **twice** -- once by the necklace count, once by dividing polynomials over `F_2` -- so the
 count that everything rests on has something to disagree with.
 
@@ -516,13 +516,13 @@ The seesaw says the lifts on one side are **a fixed constant times** the lifts o
   for every m, exists c:  I(m) = c D(m)      <-- true of ANY two sequences at all
 ```
 
-**The whole content is the order of the quantifiers**, and [`seesaw`](../crates/proofcarry/src/seesaw.rs) is
+**The whole content is the order of the quantifiers**, and [`seesaw`](../crates/maph/src/seesaw.rs) is
 that as a check. `has_a_single_constant` produces the `c` or refuses; `has_a_constant_at` always succeeds --
 which is why the swapped form is vacuous. The sharpest demonstration is a pair that is proportional at every
 step **but one**: the weak form holds, the strong form fails, and any argument short of checking all the steps
 would have called it proved.
 
-And the constant is the Chowla--Selberg period, so "fixed" is **[`bound`](../crates/proofcarry/src/bound.rs)'s
+And the constant is the Chowla--Selberg period, so "fixed" is **[`bound`](../crates/maph/src/bound.rs)'s
 absence**: the unknown does not appear in the answer. `TheConstantCancels` runs the ratio at six lifts and gets
 the same plain number every time, with no `omega` anywhere in it.
 
@@ -599,7 +599,7 @@ above. The honest accounting: **one item moved, one item half-moved, and sixteen
 
 | # | item | before | after the detour |
 |---|---|---|---|
-| 5 | **the derivative as an operator** | missing | **the three rules are checked**: [`calculus`](../crates/proofcarry/src/calculus.rs) has the power rule (one exponent peeled, not a bit shift), the product rule and the chain rule, each verified by evaluation rather than argued. [`monomial::TheDerivativeIsTheLinearTerm`](../crates/proofcarry/src/monomial.rs) adds Taylor as an exact divisibility. Polynomials only, not analytic functions -- and integration is a *relation*, since the constant is lost. |
+| 5 | **the derivative as an operator** | missing | **the three rules are checked**: [`calculus`](../crates/maph/src/calculus.rs) has the power rule (one exponent peeled, not a bit shift), the product rule and the chain rule, each verified by evaluation rather than argued. [`monomial::TheDerivativeIsTheLinearTerm`](../crates/maph/src/monomial.rs) adds Taylor as an exact divisibility. Polynomials only, not analytic functions -- and integration is a *relation*, since the constant is lost. |
 | 7 | **a contour integral on a rectangle** | missing | **the enumerator exists**: `camera::look_supercover` walks a lattice path exactly, corners included. A contour integral is a sum along such a path; the path is now a solved problem and the *integrand* is not. |
 | 16 | **zero-density estimates** | missing | unchanged as machinery, but the detour produced a second instance of the counting-versus-sampling rule: the brute scan is sound because it counts every cell, Bresenham is not because it samples one per step -- the same lesson as `gradient::SampledMaxIsNotABound`, in a spatial costume. |
 

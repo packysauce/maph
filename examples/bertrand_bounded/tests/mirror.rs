@@ -4,9 +4,9 @@
 //! bound. This is the other half: a callable restatement, plus damaged copies
 //! of it, run over generated cases. One macro writes all of it.
 
-use proofcarry::binary::is_prime;
-use proofcarry::fuzz::{ClaimRun, MARKER};
-use proofcarry_tactic::{Case, Mirror, Seed, Verdict, claim, fuzz, shrink};
+use maph::binary::is_prime;
+use maph::fuzz::{ClaimRun, MARKER};
+use maph_tactic::{Case, Mirror, Seed, Verdict, claim, fuzz, shrink};
 
 claim! {
     /// "There is a prime strictly between n and 2n."

@@ -29,7 +29,7 @@ The error in counting primes, from the explicit formula.
 | **equivalent to the hypothesis** | `O(sqrt(x) log^2 x)` | von Koch, 1901; explicitly `|psi(x) - x| < (1/8 pi) sqrt(x) log^2 x` for `x >= 73.2`, Schoenfeld, 1976 |
 
 In bit lengths that is one sentence: **the error has half the range's bits**, to within one
-([`error::HalfTheBitsWithin`](../crates/proofcarry/src/error.rs)), and the `log^2` factor is two
+([`error::HalfTheBitsWithin`](../crates/maph/src/error.rs)), and the `log^2` factor is two
 times the bit length of a bit length -- about ten, for a machine word.
 
 That reading is packy's. It came out of asking whether the hypothesis could be stated for a fixed
@@ -49,7 +49,7 @@ optional refinement: at the place the hypothesis lives, the series has no opinio
 
 ## 🪜 the ladder, as a type
 
-[`error::WobbleLadder`](../crates/proofcarry/src/error.rs) checks the ordering of the three wobble
+[`error::WobbleLadder`](../crates/maph/src/error.rs) checks the ordering of the three wobble
 rungs, in levels (one level is a doubling), from one level up to any height you name:
 
 ```text
@@ -117,9 +117,9 @@ size `sqrt(log log T)` arises: the mean square of `zeta'/zeta` on the line is wh
 estimated, and the gap between that and a pointwise bound at the worst height is where the
 hypothesis sits.
 
-[`gradient::SpeedLimitsTheValue`](../crates/proofcarry/src/gradient.rs),
-[`gradient::ValueLimitsTheSpeed`](../crates/proofcarry/src/gradient.rs) and
-[`gradient::MeanSquareBoundsTheValue`](../crates/proofcarry/src/gradient.rs) hold the three
+[`gradient::SpeedLimitsTheValue`](../crates/maph/src/gradient.rs),
+[`gradient::ValueLimitsTheSpeed`](../crates/maph/src/gradient.rs) and
+[`gradient::MeanSquareBoundsTheValue`](../crates/maph/src/gradient.rs) hold the three
 inequalities, exactly, in integers.
 
 ## 🧾 what the gradient route actually bought
@@ -135,7 +135,7 @@ global control; nothing has to be known about the wobble as a whole.
 term is the **discrepancy** between a local count and its smooth mean. Discrepancies of a sum cancel
 in proportion to the square root of the number of terms, not to their total -- and Cauchy-Schwarz is
 exactly tight only when every step points the same way
-([`gradient::EqualityOnlyWhenAligned`](../crates/proofcarry/src/gradient.rs)). That is why the
+([`gradient::EqualityOnlyWhenAligned`](../crates/maph/src/gradient.rs)). That is why the
 typical size is `sqrt(log log T)` and the worst case is `log T` / `log log T`: the square root is
 cancellation, not an analytic accident. Selberg's mean square confirmed the prediction; the
 gradient picture explains it.
@@ -145,7 +145,7 @@ gradient picture explains it.
 `something / delta` -- and hence simplicity of zeros. A bound on `S(T)` gives no such thing: it says
 how many, never how close.
 
-**Not bought: a number.** The arithmetic in [`gradient`](../crates/proofcarry/src/gradient.rs) is
+**Not bought: a number.** The arithmetic in [`gradient`](../crates/maph/src/gradient.rs) is
 about generic walks. It holds the *shape* of the implication and its constant, and it contains no
 estimate of `Re(zeta'/zeta)` at any height. Anyone reading `SpeedLimitsTheValue<40, 3>` as a bound on
 the wobble has read it backwards: the bound is the hypothesis, the value is the conclusion.

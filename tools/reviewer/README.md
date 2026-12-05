@@ -1,4 +1,4 @@
-# proofcarry-reviewer
+# maph-reviewer
 
 An agent that audits this crate's claims. The Copilot SDK is used for one thing: letting a model **ask the crate
 questions** instead of reading its source.

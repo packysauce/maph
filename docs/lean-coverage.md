@@ -143,6 +143,6 @@ Each stage ends with `lake` accepting strictly more than the stage before.
 ## 📝 one correction to the audit
 
 The audit said the crate's mirrors were "not established" as a fraction. They are now measurable: `carry claims`
-reports claims, and `proofcarry::registry::fuzzable()` reports claims with a mirror. The fuzz registry exists as of
+reports claims, and `maph::registry::fuzzable()` reports claims with a mirror. The fuzz registry exists as of
 `baf238b`, so the two numbers can be compared rather than guessed. As of that commit it is **1 of 217**, because the
 function form of `#[math]` is new and nothing has been migrated onto it yet — the gap there is authoring, not tooling.

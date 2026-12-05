@@ -16,14 +16,14 @@
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{
+use maph::binary::{
     AtMost, Below, BitLength, DivMod, Gcd, Minus, Next, NonZero, Odd, Plus, Power, SameAs, Shape,
     Times, Twice, TwicePlusOne, Zero, gcd, number,
 };
-use proofcarry::typed::{ProofView, Tree};
+use maph::typed::{ProofView, Tree};
 
 /// Value-language receipts: parity, and a pair that shares only one.
-const _: () = assert!(proofcarry::binary::is_odd::<number!(255)>());
+const _: () = assert!(maph::binary::is_odd::<number!(255)>());
 const _: () = assert!(gcd::<number!(8), number!(9)>() == 1);
 
 /// Every odd whole number has an odd square.
@@ -45,7 +45,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::odd_square_is_odd;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// odd_square_is_odd::<number!(6)>();
 /// ```
@@ -150,7 +150,7 @@ where
 ///
 /// ```
 /// use number_patterns::assert_on_curve;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_curve::<number!(3), number!(10)>();
 /// ```
@@ -159,7 +159,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_on_curve;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_curve::<number!(3), number!(9)>();
 /// ```
@@ -202,7 +202,7 @@ where
 ///
 /// ```
 /// use number_patterns::assert_on_high_degree;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_high_degree::<number!(2), number!(6442450944)>();
 /// ```
@@ -211,7 +211,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_on_high_degree;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_high_degree::<number!(2), number!(6442450945)>();
 /// ```
@@ -261,7 +261,7 @@ where
 ///
 /// ```
 /// use number_patterns::assert_on_dense_poly;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_dense_poly::<number!(2), number!(8589934591)>();
 /// ```
@@ -270,7 +270,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_on_dense_poly;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_dense_poly::<number!(2), number!(8589934590)>();
 /// ```
@@ -279,7 +279,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_on_dense_poly;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_dense_poly::<number!(1), number!(1)>();
 /// ```
@@ -315,7 +315,7 @@ where
 ///
 /// ```
 /// use number_patterns::assert_on_circle;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_circle::<number!(3), number!(4), number!(5)>();
 /// ```
@@ -324,7 +324,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_on_circle;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_on_circle::<number!(3), number!(4), number!(6)>();
 /// ```
@@ -355,7 +355,7 @@ where
 ///
 /// ```
 /// use number_patterns::assert_inside_cone;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_inside_cone::<number!(3), number!(2), number!(1)>();
 /// ```
@@ -364,7 +364,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_inside_cone;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_inside_cone::<number!(3), number!(4), number!(1)>();
 /// ```
@@ -391,7 +391,7 @@ where
 ///
 /// ```
 /// use number_patterns::assert_outside_cone;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_outside_cone::<number!(3), number!(4), number!(1)>();
 /// ```
@@ -400,7 +400,7 @@ where
 ///
 /// ```compile_fail
 /// use number_patterns::assert_outside_cone;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_outside_cone::<number!(3), number!(3), number!(1)>();
 /// ```
@@ -456,7 +456,7 @@ impl SharesOnlyOne for SharedDivisor<1> {}
 ///
 /// ```compile_fail
 /// use number_patterns::assert_shares_only_one;
-/// use proofcarry::binary::{gcd, number};
+/// use maph::binary::{gcd, number};
 ///
 /// assert_shares_only_one::<{ gcd::<number!(8), number!(10)>() }>();
 /// ```
@@ -469,7 +469,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proofcarry::binary::Next;
+    use maph::binary::Next;
 
     #[test]
     fn odd_squares_are_odd_for_every_number_we_name() {

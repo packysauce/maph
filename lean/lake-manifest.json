@@ -91,6 +91,6 @@
    "inputRev": "v4.36.0",
    "inherited": true,
    "configFile": "lakefile.toml"}],
- "name": "proofcarry",
+ "name": "maph",
  "lakeDir": ".lake",
  "fixedToolchain": false}

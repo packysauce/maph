@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{DivisibleByEight, Minus, Odd, Shape, Times, number};
+use maph::binary::{DivisibleByEight, Minus, Odd, Shape, Times, number};
 
 /// Eight divides `N² − 1`, for every odd `N`.
 ///
@@ -27,7 +27,7 @@ where
 ///
 /// ```compile_fail
 /// use odd_square_mod_eight::odd_square_leaves_one;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// odd_square_leaves_one::<number!(4)>();
 /// ```

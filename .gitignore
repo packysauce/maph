@@ -48,7 +48,7 @@ npm-debug.log*
 # --- Scratch -------------------------------------------------------------------
 # Anything a run leaves behind that is not itself a result.
 *.log
-blender/extension/proofcarry/wheels/*.whl
+blender/extension/maph/wheels/*.whl
 
 # A query answer, not a document: regenerated per goal, so it must never be committed.
 docs/flow.html

@@ -48,7 +48,7 @@
 //! claim type:
 //!
 //! ```compile_fail
-//! use proofcarry::claims::Claim;
+//! use maph::claims::Claim;
 //!
 //! struct RiemannHypothesis;
 //! impl Claim for RiemannHypothesis {}
@@ -56,16 +56,16 @@
 
 #![forbid(unsafe_code)]
 
-use proofcarry::binary::{AtMost, BitLength, Shape, Times};
-use proofcarry::ledger::{Graph, Kind, NodeId};
-use proofcarry::typed::{ProofView, Tree};
+use maph::binary::{AtMost, BitLength, Shape, Times};
+use maph::ledger::{Graph, Kind, NodeId};
+use maph::typed::{ProofView, Tree};
 
 /// Where the margin meets the bound.
 ///
 /// The error term's *shape* is decided by how far the zeros sit from the pole:
 /// a margin `m` leaves each term decaying like `x^(1 - m)`. A margin of one half
 /// is the square-root case, which is the shape this argument already compares
-/// against by squaring — see `proofcarry::ratio::RootBound`, where the margin is
+/// against by squaring — see `maph::ratio::RootBound`, where the margin is
 /// checked to be one half and nothing is ever evaluated.
 pub const MARGIN_TO_BOUND: &str = "margin 1/2 -> exponent 1/2 -> compare squares, no roots needed";
 
@@ -189,7 +189,7 @@ pub struct ExplicitFormula<Premise> {
 ///
 /// ```
 /// use generalized_riemann_hypothesis::assert_error_in_growth_cone;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// // x = 255: 8 bits; error = 1044480: 21 bits; and 21 <= 3 * 8.
 /// assert_error_in_growth_cone::<number!(255), number!(3)>();
@@ -199,7 +199,7 @@ pub struct ExplicitFormula<Premise> {
 ///
 /// ```compile_fail
 /// use generalized_riemann_hypothesis::assert_error_in_growth_cone;
-/// use proofcarry::binary::number;
+/// use maph::binary::number;
 ///
 /// assert_error_in_growth_cone::<number!(255), number!(2)>();
 /// ```
@@ -474,7 +474,7 @@ pub fn argument_mermaid() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proofcarry::binary::number;
+    use maph::binary::number;
 
     #[test]
     fn the_argument_is_a_dag_with_three_leaf_kinds() {

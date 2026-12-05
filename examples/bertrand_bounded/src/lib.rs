@@ -9,8 +9,8 @@
 //! silent pass — the first draft of this file asserted the claim from n = 0 and
 //! the compiler refused it, because the theorem's hypothesis is n > 1.
 
-use proofcarry::binary::is_prime;
-use proofcarry::claims::{Family, ForAll, True, Witnessed};
+use maph::binary::is_prime;
+use maph::claims::{Family, ForAll, True, Witnessed};
 
 /// Where the claim starts. Bertrand's postulate speaks about `n > 1`; below
 /// that there is no prime to find, and saying otherwise is a false statement
@@ -121,7 +121,7 @@ mod tests {
             );
             assert!(is_prime(found), "{found} is prime");
             // and an independent search from the tower agrees
-            assert_eq!(found, proofcarry::binary::first_prime_above(k), "n = {k}");
+            assert_eq!(found, maph::binary::first_prime_above(k), "n = {k}");
         }
     }
 

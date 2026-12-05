@@ -54,7 +54,7 @@ written from Mathlib's lemmas, with the Rust side demoted to a sketch. That is a
 Two things, both real.
 
 1. **The Gauss identity cannot be stated in Lean here.** `tau * conj(tau) = q` lives in `Z[zeta_q]`,
-   and Std has no cyclotomic integers. That is why [`export::gauss_lean`](../crates/proofcarry/src/export.rs)
+   and Std has no cyclotomic integers. That is why [`export::gauss_lean`](../crates/maph/src/export.rs)
    emits the character tables and their laws — checkable in `Nat` and `Int` — and then says in the
    generated file, in a comment, where the identity *is* proved instead. With Mathlib's `ZMod` and
    `Cyclotomic`, that line could be a theorem.

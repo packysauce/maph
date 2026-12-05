@@ -122,7 +122,7 @@ HOST_ARFLAGS = None
 ARFLAGS_aarch64_apple_darwin = None
 ARFLAGS_aarch64-apple-darwin = None
 cargo:rustc-link-lib=static=fuzzer
-cargo:rustc-link-search=native=/Users/packy/src/proofcarry/fuzz/target/debug/build/libfuzzer-sys/7e874a01154b1dd2/out
+cargo:rustc-link-search=native=/Users/packy/src/maph/fuzz/target/debug/build/libfuzzer-sys/7e874a01154b1dd2/out
 cargo:rerun-if-env-changed=CXXSTDLIB_aarch64-apple-darwin
 CXXSTDLIB_aarch64-apple-darwin = None
 cargo:rerun-if-env-changed=CXXSTDLIB_aarch64_apple_darwin

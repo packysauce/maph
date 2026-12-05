@@ -1,5 +1,5 @@
+use maph::binary::number;
 use odd_square_mod_eight::{odd_square_leaves_one, square_minus_one};
-use proofcarry::binary::number;
 
 fn main() {
     println!("Every odd square leaves one modulo eight:\n");

@@ -1,0 +1,575 @@
+//! Gauss sums, proved: `tau(chi) * conjugate(tau(chi)) = q` for a primitive character modulo `q`.
+//!
+//! # What the sum is
+//!
+//! ```text
+//!   tau(chi)  =  sum over a mod q of  chi(a) * zeta_q^a          zeta_q = e^(2 pi i / q)
+//! ```
+//!
+//! and the one fact everything downstream needs is that its **squared modulus is the modulus**:
+//!
+//! ```text
+//!   tau * conjugate(tau)  =  q
+//! ```
+//!
+//! That is what makes the root number `tau / sqrt(q)` have modulus one, which is what makes the
+//! functional equation of `L(s, chi)` a *reflection* rather than something with a growth factor in it.
+//! For a real character there is a sharper form, `tau^2 = chi(-1) * q`, which the same computation
+//! gives for free.
+//!
+//! # Why this module can check it
+//!
+//! `zeta_q` is not a real number for `q > 4`, so a float would be the only way to "check" it -- except
+//! that the sum lies in the **cyclotomic integers** `Z[zeta_q]`, which is arithmetic with no floats in
+//! it at all. An element is a polynomial in `zeta_q` of degree below `phi(q)`, with integer
+//! coefficients, multiplied modulo the cyclotomic polynomial. Conjugation sends `zeta_q` to
+//! `zeta_q^(q-1)`, which on the basis is a permutation of monomials.
+//!
+//! So the identity is proved exactly, in integers, once per character:
+//!
+//! ```
+//! use maph::gauss::{Gauss, Gmod, SquaredModulusIsTheModulus};
+//!
+//! let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
+//! let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
+//! // the character mod four has tau = 2i, so its squared modulus is four
+//! assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), 4);
+//! assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), 5);
+//! ```
+//!
+//! And for a real character, the sharper square:
+//!
+//! ```
+//! use maph::gauss::{Gauss, Gmod, SquareIsTheParityTimesTheModulus};
+//!
+//! let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
+//! // mod three: tau^2 = -3, because the character is odd
+//! assert_eq!(Gauss::<Gmod<3>>::show().squared(), -3);
+//! // mod five: tau^2 = +5, because it is even
+//! assert_eq!(Gauss::<Gmod<5>>::show().squared(), 5);
+//! ```
+
+use crate::quadratic::Chi;
+use maph_macros::math;
+
+/// A cyclotomic field --- `zeta_q`, with everything else a **function of `q`**.
+///
+/// The order is a parameter, not a number an author types next to a table an author also types. `Zeta<8>` says eight
+/// once; the degree and the polynomial are computed from it, so they cannot disagree with it. A field with a
+/// mistyped table is not a field this crate can describe.
+pub trait CyclotomicField {
+    /// The order: `zeta_q`.
+    const ORDER: usize;
+    /// The degree of the cyclotomic polynomial, `phi(q)`.
+    const DEGREE: usize;
+    /// The coefficients of `Phi_q`, lowest power first, `DEGREE + 1` of them.
+    const PHI: [i64; MAX_DEGREE + 1];
+}
+
+/// The highest order this crate's arrays hold.
+pub const MAX_ORDER: usize = 8;
+
+/// The widest `Phi_q` for `q <= MAX_ORDER`, **computed**: a field's storage is `phi(q)` coefficients, and the widest
+/// is what every element reserves.
+pub const MAX_DEGREE: usize = widest_totient();
+
+/// Room for a product of two elements, and for a high monomial before it is reduced.
+pub const WIDE: usize = 2 * MAX_DEGREE + 1;
+
+/// The largest totient among the orders the arrays hold.
+const fn widest_totient() -> usize {
+    let mut widest = 0usize;
+    let mut q = 1usize;
+    while q <= MAX_ORDER {
+        let degree = totient(q);
+        if degree > widest {
+            widest = degree;
+        }
+        q += 1;
+    }
+    widest
+}
+
+/// `zeta_q` itself. The only thing the caller supplies is the order.
+///
+/// ```
+/// use maph::gauss::{Elem, Root};
+///
+/// // the primitive eighth root of unity: zeta^4 = -1, so zeta^8 = 1 and the cosine is sqrt(2)/2
+/// let zeta = Elem::<Root<8>>::root(1);
+/// let fourth = zeta.multiply(&zeta).multiply(&zeta).multiply(&zeta);
+/// assert_eq!(fourth.as_rational(), Some(-1));
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Root<const Q: usize>;
+
+impl<const Q: usize> CyclotomicField for Root<Q> {
+    const ORDER: usize = Q;
+    const DEGREE: usize = totient(Q);
+    const PHI: [i64; MAX_DEGREE + 1] = cyclotomic(Q);
+}
+
+/// Euler's totient --- how many integers up to `q` share no factor with it. This is `phi(q)`, the degree of `Phi_q`.
+pub const fn totient(q: usize) -> usize {
+    let mut count = 0usize;
+    let mut k = 1usize;
+    while k <= q {
+        if shares_no_factor(k, q) {
+            count += 1;
+        }
+        k += 1;
+    }
+    count
+}
+
+/// Whether the two integers have no common factor above one.
+const fn shares_no_factor(a: usize, b: usize) -> bool {
+    let mut left = a;
+    let mut right = b;
+    while right != 0 {
+        let carry = left % right;
+        left = right;
+        right = carry;
+    }
+    left == 1
+}
+
+/// `Phi_q`, lowest power first: `x^q - 1` divided by the polynomial of every proper divisor of `q`, `Phi_1` included.
+///
+/// Computed rather than typed. A table an author writes is a second copy of a fact, and two copies drift; the two
+/// places a cyclotomic polynomial used to be stated (`ORDER` and `PHI`) are now one.
+pub const fn cyclotomic(q: usize) -> [i64; MAX_DEGREE + 1] {
+    assert!(
+        q <= MAX_ORDER,
+        "the coefficient arrays do not hold a cyclotomic polynomial this tall"
+    );
+    let mut numerator = [0i64; WIDE];
+    numerator[0] = -1;
+    numerator[q] = 1;
+    let mut divisor = 1usize;
+    while divisor < q {
+        if q % divisor == 0 {
+            numerator = divide(numerator, &cyclotomic(divisor), totient(divisor));
+        }
+        divisor += 1;
+    }
+    let mut coefficients = [0i64; MAX_DEGREE + 1];
+    let mut index = 0usize;
+    while index < MAX_DEGREE + 1 {
+        coefficients[index] = numerator[index];
+        index += 1;
+    }
+    coefficients
+}
+
+/// Divide by a monic `factor` of the given degree, assuming the division is exact.
+const fn divide(
+    numerator: [i64; WIDE],
+    factor: &[i64; MAX_DEGREE + 1],
+    degree: usize,
+) -> [i64; WIDE] {
+    let mut working = numerator;
+    let mut quotient = [0i64; WIDE];
+    let mut top = WIDE - 1;
+    while top > 0 && working[top] == 0 {
+        top -= 1;
+    }
+    while top >= degree {
+        let lead = working[top];
+        let shift = top - degree;
+        quotient[shift] = lead;
+        if lead != 0 {
+            let mut power = 0usize;
+            while power <= degree {
+                working[shift + power] -= lead * factor[power];
+                power += 1;
+            }
+        }
+        working[top] = 0;
+        if top == 0 {
+            break;
+        }
+        top -= 1;
+    }
+    quotient
+}
+
+/// `zeta` is one for the first time at its own order, evaluated for every field the crate offers.
+///
+/// The table is computed, so no author can mistype it; what can still be wrong is the **computation**, and this is
+/// where it is run. It is an evaluation rather than a claim because there is no longer a statement for a claim to
+/// name --- the statement is the definition.
+const _: () = {
+    check_order::<Root<3>>();
+    check_order::<Root<4>>();
+    check_order::<Root<5>>();
+    check_order::<Root<6>>();
+    check_order::<Root<7>>();
+    check_order::<Root<8>>();
+};
+
+/// Panic unless `zeta` has order exactly `F::ORDER`.
+const fn check_order<F: CyclotomicField>() {
+    let zeta = Elem::<F>::root(1);
+    let mut power = Elem::<F>::one();
+    let mut k = 1usize;
+    while k <= F::ORDER {
+        power = power.multiply(&zeta);
+        let is_one = matches!(power.as_rational(), Some(1));
+        if k < F::ORDER {
+            assert!(
+                !is_one,
+                "zeta was one at a smaller power than its stated order"
+            );
+        } else {
+            assert!(is_one, "zeta to the stated order was not one");
+        }
+        k += 1;
+    }
+}
+
+/// An element of `Z[zeta_q]`: integer coefficients below `phi(q)`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Elem<F: CyclotomicField> {
+    coefficients: [i64; MAX_DEGREE],
+    field: core::marker::PhantomData<F>,
+}
+
+impl<F: CyclotomicField> Elem<F> {
+    /// Zero.
+    pub const fn zero() -> Self {
+        Self {
+            coefficients: [0; MAX_DEGREE],
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// One.
+    pub const fn one() -> Self {
+        let mut coefficients = [0i64; MAX_DEGREE];
+        coefficients[0] = 1;
+        Self {
+            coefficients,
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// The monomial `zeta^k`, reduced.
+    pub const fn root(k: usize) -> Self {
+        let exponent = k % F::ORDER;
+        let mut coefficients = [0i64; MAX_DEGREE];
+        if exponent < F::DEGREE {
+            coefficients[exponent] = 1;
+            Self {
+                coefficients,
+                field: core::marker::PhantomData,
+            }
+        } else {
+            // reduce x^exponent by the cyclotomic polynomial, one degree at a time
+            // start from the monomial and work down
+            let mut working = [0i64; WIDE];
+            working[exponent] = 1;
+            let mut degree = exponent;
+            while degree >= F::DEGREE {
+                let lead = working[degree];
+                if lead != 0 {
+                    // subtract lead * x^(degree - DEGREE) * Phi
+                    let shift = degree - F::DEGREE;
+                    let mut power = 0usize;
+                    while power <= F::DEGREE {
+                        working[shift + power] -= lead * F::PHI[power];
+                        power += 1;
+                    }
+                }
+                working[degree] = 0;
+                degree -= 1;
+            }
+            let mut index = 0usize;
+            while index < F::DEGREE {
+                coefficients[index] = working[index];
+                index += 1;
+            }
+            Self {
+                coefficients,
+                field: core::marker::PhantomData,
+            }
+        }
+    }
+
+    /// The coefficient of `zeta^k`.
+    pub const fn coefficient(&self, k: usize) -> i64 {
+        self.coefficients[k]
+    }
+
+    /// Is this a whole number, and which one?
+    pub const fn as_rational(&self) -> Option<i64> {
+        let mut index = 1usize;
+        while index < F::DEGREE {
+            if self.coefficients[index] != 0 {
+                return None;
+            }
+            index += 1;
+        }
+        Some(self.coefficients[0])
+    }
+
+    /// Plus.
+    pub const fn add(&self, other: &Self) -> Self {
+        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut index = 0usize;
+        while index < MAX_DEGREE {
+            coefficients[index] = self.coefficients[index] + other.coefficients[index];
+            index += 1;
+        }
+        Self {
+            coefficients,
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// Times, with the product reduced by the cyclotomic polynomial.
+    pub const fn multiply(&self, other: &Self) -> Self {
+        let mut raw = [0i64; WIDE];
+        let mut left = 0usize;
+        while left < F::DEGREE {
+            let mut right = 0usize;
+            while right < F::DEGREE {
+                raw[left + right] += self.coefficients[left] * other.coefficients[right];
+                right += 1;
+            }
+            left += 1;
+        }
+        let mut degree = 2 * F::DEGREE - 1;
+        while degree >= F::DEGREE {
+            let lead = raw[degree];
+            if lead != 0 {
+                let shift = degree - F::DEGREE;
+                let mut power = 0usize;
+                while power <= F::DEGREE {
+                    raw[shift + power] -= lead * F::PHI[power];
+                    power += 1;
+                }
+            }
+            raw[degree] = 0;
+            if degree == 0 {
+                break;
+            }
+            degree -= 1;
+        }
+        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut index = 0usize;
+        while index < F::DEGREE {
+            coefficients[index] = raw[index];
+            index += 1;
+        }
+        Self {
+            coefficients,
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// The squared modulus, `z` times its conjugate -- a **whole number**, because a root of unity has
+    /// length one and its conjugates are its inverses.
+    ///
+    /// `None` when the product is not rational, which for a cyclotomic integer should not happen; returning
+    /// an `Option` rather than an `i64` keeps the function honest about what it has checked.
+    ///
+    /// ```
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// // an eighth root of unity has length one, and two of them have length four
+    /// assert_eq!(Elem::<Root<8>>::root(1).squared_modulus(), Some(1));
+    /// let two = Elem::<Root<8>>::root(1).add(&Elem::<Root<8>>::root(1));
+    /// assert_eq!(two.squared_modulus(), Some(4));
+    /// ```
+    pub const fn squared_modulus(&self) -> Option<i64> {
+        self.multiply(&self.conjugate()).as_rational()
+    }
+
+    /// The negative.
+    ///
+    /// ```
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// let sum = Elem::<Root<3>>::root(1).add(&Elem::<Root<3>>::root(1).neg());
+    /// assert_eq!(sum.as_rational(), Some(0));
+    /// ```
+    pub const fn neg(&self) -> Self {
+        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut index = 0usize;
+        while index < MAX_DEGREE {
+            coefficients[index] = -self.coefficients[index];
+            index += 1;
+        }
+        Self {
+            coefficients,
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// Multiply by an **integer**, which needs the sign handled: a loop that adds `times` copies does nothing
+    /// at all when `times` is negative, and that is a bug worth not writing twice.
+    ///
+    /// ```
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// // three times an eighth of a turn, and minus three times it, add to nothing
+    /// let three = Elem::<Root<4>>::root(1).scale(3);
+    /// let back = Elem::<Root<4>>::root(1).scale(-3);
+    /// assert_eq!(three.add(&back).as_rational(), Some(0));
+    /// assert_eq!(Elem::<Root<4>>::root(1).scale(0).as_rational(), Some(0));
+    /// ```
+    pub const fn scale(&self, times: i64) -> Self {
+        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut index = 0usize;
+        while index < MAX_DEGREE {
+            coefficients[index] = self.coefficients[index] * times;
+            index += 1;
+        }
+        Self {
+            coefficients,
+            field: core::marker::PhantomData,
+        }
+    }
+
+    /// The conjugate: `zeta` goes to `zeta^(-1)`.
+    pub const fn conjugate(&self) -> Self {
+        let mut total = Self::zero();
+        let mut index = 0usize;
+        while index < F::DEGREE {
+            let coefficient = self.coefficients[index];
+            if coefficient != 0 {
+                let inverse = (F::ORDER - (index % F::ORDER)) % F::ORDER;
+                let monomial = Self::root(inverse);
+                total = total.add(&monomial.scale(coefficient));
+            }
+            index += 1;
+        }
+        total
+    }
+}
+
+/// A character paired with the field its Gauss sum lives in.
+pub trait GaussData {
+    /// The modulus.
+    const PERIOD: usize;
+    /// The character's values over one period.
+    const VALUES: [i8; 8];
+    /// `chi(-1)`.
+    const PARITY: i64;
+    /// The field `zeta_q` lives in.
+    type Field: CyclotomicField;
+}
+
+/// A character's Gauss sum, as a type: the modulus is the parameter, so the table and the field cannot disagree
+/// with it.
+pub struct Gmod<const Q: usize>;
+
+impl<const Q: usize> GaussData for Gmod<Q> {
+    const PERIOD: usize = Q;
+    const VALUES: [i8; 8] =
+        <Chi<Q> as crate::quadratic::Character<crate::quadratic::Quadratic>>::VALUES;
+    const PARITY: i64 = Chi::<Q>::parity();
+    type Field = Root<Q>;
+}
+
+/// The Gauss sum itself, computed in the cyclotomic integers.
+pub struct Gauss<D: GaussData>(core::marker::PhantomData<D>);
+
+impl<D: GaussData> Gauss<D> {
+    /// The sum, ready to be asked for its value.
+    pub const fn show() -> Self {
+        Self(core::marker::PhantomData)
+    }
+
+    /// `tau(chi)`, summed term by term.
+    pub const fn tau() -> Elem<D::Field> {
+        let mut total = Elem::<D::Field>::zero();
+        let mut a = 0usize;
+        while a < D::PERIOD {
+            let value = D::VALUES[a] as i64;
+            if value != 0 {
+                let root = Elem::<D::Field>::root(a);
+                total = total.add(&root.scale(value));
+            }
+            a += 1;
+        }
+        total
+    }
+
+    /// `tau * conjugate(tau)`, which must be the whole number `q`.
+    pub const fn squared_modulus(&self) -> i64 {
+        let tau = Self::tau();
+        let product = tau.multiply(&tau.conjugate());
+        match product.as_rational() {
+            Some(value) => value,
+            None => -1_000_000,
+        }
+    }
+
+    /// `tau^2`, which is a whole number only for a real character.
+    pub const fn squared(&self) -> i64 {
+        let tau = Self::tau();
+        let product = tau.multiply(&tau);
+        match product.as_rational() {
+            Some(value) => value,
+            None => -1_000_000,
+        }
+    }
+}
+
+impl<D: GaussData> Copy for Gauss<D> {}
+impl<D: GaussData> Clone for Gauss<D> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+/// The claim that **the squared modulus of the Gauss sum is the modulus**, for a primitive character.
+///
+/// ```
+/// use maph::gauss::{Gmod, SquaredModulusIsTheModulus};
+///
+/// let _ = SquaredModulusIsTheModulus::<Gmod<3>>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<8>>::witness();
+/// ```
+#[math(subject = crate::subject::NumberTheory, needs = "RootsSumToZero")]
+pub struct SquaredModulusIsTheModulus<D: GaussData>(core::marker::PhantomData<D>);
+
+impl<D: GaussData> SquaredModulusIsTheModulus<D> {
+    /// Hand over the identity, or refuse.
+    pub const fn witness() -> Self {
+        let gauss = Gauss::<D>(core::marker::PhantomData);
+        assert!(
+            gauss.squared_modulus() == D::PERIOD as i64,
+            "the Gauss sum's squared modulus was not the modulus"
+        );
+        Self(core::marker::PhantomData)
+    }
+}
+
+/// The sharper form for a **real** character: `tau^2 = chi(-1) * q`.
+///
+/// ```
+/// use maph::gauss::{Gmod, SquareIsTheParityTimesTheModulus};
+///
+/// let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
+/// let _ = SquareIsTheParityTimesTheModulus::<Gmod<8>>::witness();
+/// ```
+#[math(subject = crate::subject::NumberTheory)]
+pub struct SquareIsTheParityTimesTheModulus<D: GaussData>(core::marker::PhantomData<D>);
+
+impl<D: GaussData> SquareIsTheParityTimesTheModulus<D> {
+    /// Hand over the identity, or refuse.
+    pub const fn witness() -> Self {
+        let gauss = Gauss::<D>(core::marker::PhantomData);
+        let expected = D::PARITY * D::PERIOD as i64;
+        assert!(
+            gauss.squared() == expected,
+            "tau squared was not the parity times the modulus"
+        );
+        Self(core::marker::PhantomData)
+    }
+}

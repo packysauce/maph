@@ -1,6 +1,6 @@
 """ProofCarry in Blender.
 
-The work happens in Rust: `proofcarry` is an abi3 wheel built by maturin, and this module only gives Blender a way in.
+The work happens in Rust: `maph` is an abi3 wheel built by maturin, and this module only gives Blender a way in.
 Nothing here decides anything -- if a node kind is wrong, the exception comes back from Rust naming the node.
 """
 
@@ -12,7 +12,7 @@ bl_info = {
 
 import bpy
 
-import proofcarry as _rust
+import maph as _rust
 
 
 def build(graph_json, name="ProofCarry"):
@@ -31,7 +31,7 @@ def demo(name="ProofCarryDemo"):
 
 
 class PROOFCARRY_OT_demo(bpy.types.Operator):
-    bl_idname = "proofcarry.demo"
+    bl_idname = "maph.demo"
     bl_label = "ProofCarry: build the demo graph"
     bl_description = "Two nodes and a link, built by the Rust module"
 

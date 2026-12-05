@@ -29,7 +29,7 @@ repository is a small animal living in it.
 
 The honest other half: where the mathematics is *genuinely* analytic, this approach does not reach. The three
 theorems of the 2026 argument and the seesaw identity are in
-[`toolbox`](../crates/proofcarry/src/toolbox.rs) as nodes that stay blocked. So the gratitude is specific: we
+[`toolbox`](../crates/maph/src/toolbox.rs) as nodes that stay blocked. So the gratitude is specific: we
 could ride this far **because of which relationships were built to be exact**, and the parts we cannot ride are
 the parts nobody made exact.
 

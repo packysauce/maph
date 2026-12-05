@@ -5,9 +5,9 @@ edition = "2024"
 
 [dependencies]
 # the `fuzz` feature carries the tactic bridge the `#[math]` function form emits
-proofcarry = { path = "../../crates/proofcarry", features = ["fuzz"] }
+maph = { path = "../../crates/maph", features = ["fuzz"] }
 
 [dev-dependencies]
 serde_json = "1"
-proofcarry-macros = { path = "../../crates/proofcarry-macros" }
-proofcarry-tactic = { path = "../../crates/proofcarry-tactic" }
+maph-macros = { path = "../../crates/maph-macros" }
+maph-tactic = { path = "../../crates/maph-tactic" }

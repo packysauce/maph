@@ -1,4 +1,4 @@
-# proofcarry
+# maph
 
 Somebody's hobby: translating existing mathematics into Rust, for fun.
 
@@ -127,7 +127,7 @@ is the honest grammar — including the sentences it cannot form yet.
 The trust boundary is a build boundary:
 
 ```sh
-cargo check -p proofcarry --no-default-features   # the meat: claims, numbers, ordering
+cargo check -p maph --no-default-features   # the meat: claims, numbers, ordering
 ```
 
 No `std`, no allocator, one build-time macro for spelling numbers. Renderers,
@@ -159,9 +159,9 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 
 | where | what it is |
 | --- | --- |
-| `crates/proofcarry/` | the checker: claims, whole numbers as types, fractions, the written form, the transcriber |
+| `crates/maph/` | the checker: claims, whole numbers as types, fractions, the written form, the transcriber |
 | `examples/` | one proof per crate — several checkers side by side. Start with `two_plus_two`, or `bertrand_bounded` for the universal |
-| `crates/proofcarry-tactic/` | fuzzing a claim's callable twin, and the damaged siblings that should die |
+| `crates/maph-tactic/` | fuzzing a claim's callable twin, and the damaged siblings that should die |
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
 | `lean/` | toolchain pin and lakefile only; `carry lean` writes the Lean, nothing Lean is committed |
 | `lean/` | the verification corner: real Lean declarations, and the sheet they emit. Never needed to build or check |
@@ -171,10 +171,10 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 ## ▶️ run it
 
 ```sh
-cargo run -p proofcarry -- check    # transcribe, build the examples, break them
-cargo run -p proofcarry -- breakit  # just the broken variants
-cargo run -p proofcarry -- fuzz     # every mirror, compared with fuzz/report.json
-cargo run -p proofcarry -- ledger   # what each receipt stands on
+cargo run -p maph -- check    # transcribe, build the examples, break them
+cargo run -p maph -- breakit  # just the broken variants
+cargo run -p maph -- fuzz     # every mirror, compared with fuzz/report.json
+cargo run -p maph -- ledger   # what each receipt stands on
 cargo test                          # the harness's own tests
 
 cargo run -p two_plus_two           # look at a proof

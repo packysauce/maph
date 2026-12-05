@@ -1,12 +1,12 @@
 # Running it
 
-The verbs are listed once, in the `VERBS` table in `crates/proofcarry/src/main.rs`, and rendered onto
+The verbs are listed once, in the `VERBS` table in `crates/maph/src/main.rs`, and rendered onto
 [`report.html`](report.html) by `carry report`. That is deliberate: this page used to keep its own copy and the
 copy had drifted -- eight verbs missing, four it still offered. The three you will type most:
 
 ```sh
-cargo run -p proofcarry -- verify     # all eight gates, with a table at the end
-cargo run -p proofcarry -- report     # write docs/report.html from the registries
+cargo run -p maph -- verify     # all eight gates, with a table at the end
+cargo run -p maph -- report     # write docs/report.html from the registries
 cargo test                            # the harness's own tests
 
 cargo run -p two_plus_two             # look at a proof
@@ -17,11 +17,11 @@ cargo run -p generalized_riemann_hypothesis   # a cited root, wired steps, named
 cargo run -p dirichlet_mod_four               # an argument that is mostly checked
 ```
 
-The probes that produced `proofcarry::binary` are folded into
-`crates/proofcarry/tests/` as dense sweeps: subtraction, gcd, and divmod each
+The probes that produced `maph::binary` are folded into
+`crates/maph/tests/` as dense sweeps: subtraction, gcd, and divmod each
 check value and shape for hundreds of pairs while compiling.
 
-A proof is a crate in `examples/`. Each depends on `proofcarry` and nothing else,
+A proof is a crate in `examples/`. Each depends on `maph` and nothing else,
 and each route gets its own module inside it — so one proof, several checkers, side
 by side. `carry` generates those crates and the workspace members list; add a claim
 to `sources/claims.txt` and one appears.
@@ -35,7 +35,7 @@ Anything the transcriber cannot carry is refused **by name** and written to
 ## The trust boundary is a build boundary
 
 ```sh
-cargo check -p proofcarry --no-default-features
+cargo check -p maph --no-default-features
 ```
 
 That compiles `claims`, `binary` and `order` — the meat — with `core` only: no
@@ -53,10 +53,10 @@ for exactly this reason: drawing a number is a party mode, and it needs a
 declaration is checked in. The direction is one way:
 
 ```sh
-cargo run -p proofcarry -- lean   # Rust -> Lean, then lake checks it
+cargo run -p maph -- lean   # Rust -> Lean, then lake checks it
 ```
 
-The claims live in Rust — [`crates/proofcarry/src/export.rs`](../crates/proofcarry/src/export.rs) —
+The claims live in Rust — [`crates/maph/src/export.rs`](../crates/maph/src/export.rs) —
 and `carry lean` prints them with the `ToLean` trait and asks a Lean kernel to accept the
 result. That is the whole story: Lean is a second opinion on what Rust emits, not a place
 where proofs are written.
@@ -97,7 +97,7 @@ that is the wrong way round.
 ## The whole suite, in one command
 
 ```sh
-cargo run -p proofcarry -- verify
+cargo run -p maph -- verify
 ```
 
 Five steps, each one a claim about the repository, each able to fail alone:

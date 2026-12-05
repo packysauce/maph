@@ -1,8 +1,8 @@
 use dirichlet_mod_four::{ARGUMENT, SOURCE, SOURCE_CHECK, STATEMENT, argument_ledger, tree};
-use proofcarry::character::characters_mod_four;
-use proofcarry::ledger::Kind;
-use proofcarry::progression::AssemblyIsComplete;
-use proofcarry::progression::{Progresses, StaysClearOfZero, reciprocal_sum_in_class};
+use maph::character::characters_mod_four;
+use maph::ledger::Kind;
+use maph::progression::AssemblyIsComplete;
+use maph::progression::{Progresses, StaysClearOfZero, reciprocal_sum_in_class};
 
 fn main() {
     // the argument is complete: every step has a supplier
@@ -83,11 +83,11 @@ fn main() {
     }
 
     println!("\nEvery step is a gate; the gates bottom out at two principles:");
-    print!("{}", proofcarry::foundation::report());
+    print!("{}", maph::foundation::report());
 
     println!("\nWhat this argument needed from the reals:");
-    print!("{}", proofcarry::real::report());
+    print!("{}", maph::real::report());
 
     println!("\nThe argument, assembled — every step and who supplies it:");
-    print!("{}", proofcarry::progression::report());
+    print!("{}", maph::progression::report());
 }

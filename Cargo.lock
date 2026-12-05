@@ -15,14 +15,14 @@ dependencies = [
 name = "and_or_distrib"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
 name = "and_symm"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
@@ -100,9 +100,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "bertrand_bounded"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
- "proofcarry-macros",
- "proofcarry-tactic",
+ "maph",
+ "maph-macros",
+ "maph-tactic",
  "serde_json",
 ]
 
@@ -294,7 +294,7 @@ dependencies = [
 name = "dirichlet_mod_four"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
@@ -329,7 +329,7 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 name = "generalized_riemann_hypothesis"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
@@ -418,6 +418,40 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "maph"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "inventory",
+ "maph-macros",
+ "maph-tactic",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "maph-macros"
+version = "0.1.0"
+dependencies = [
+ "darling",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "maph-tactic"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "maph",
+ "proptest",
+]
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -454,14 +488,14 @@ dependencies = [
 name = "number_patterns"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
 name = "odd_square_mod_eight"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
@@ -498,40 +532,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "proofcarry"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "inventory",
- "proofcarry-macros",
- "proofcarry-tactic",
- "serde",
- "serde_json",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "proofcarry-macros"
-version = "0.1.0"
-dependencies = [
- "darling",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "proofcarry-tactic"
-version = "0.1.0"
-dependencies = [
- "arbitrary",
- "proofcarry",
- "proptest",
 ]
 
 [[package]]
@@ -851,7 +851,7 @@ dependencies = [
 name = "transposes"
 version = "0.1.0"
 dependencies = [
- "proofcarry",
+ "maph",
 ]
 
 [[package]]

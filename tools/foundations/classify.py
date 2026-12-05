@@ -14,7 +14,7 @@ import re
 import sys
 import pathlib
 
-SRC = pathlib.Path("/Users/packy/src/proofcarry/crates/proofcarry/src")
+SRC = pathlib.Path("/Users/packy/src/maph/crates/maph/src")
 
 BLESSED_CALLS = {
     "panic", "assert", "assert_eq", "assert_ne", "unreachable", "todo",

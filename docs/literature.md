@@ -87,7 +87,7 @@ the two halves side by side.
 **Yes -- the cones are real, and they are horns.** The classical zero-free region is
 `Re s > 1 - c / log(q(2 + |t|))`, which near `s = 1` is exactly a horn opening to the right:
 distance from the one-line times height stays above a constant. That is what
-[`complex::OutsideHorn`](../crates/proofcarry/src/complex.rs) encodes, and it is the cone the
+[`complex::OutsideHorn`](../crates/maph/src/complex.rs) encodes, and it is the cone the
 question is about.
 
 **Yes -- but the exclusion is positivity, not circulation.** The step that actually keeps zeros
@@ -103,7 +103,7 @@ circulation. Circulation tells you how many zeros are inside a loop; positivity 
 the loop's inside is empty.
 
 So the honest summary is one line: **circulation counts, positivity excludes.** The cone is
-carved by the second and audited by the first. [`circulation`](../crates/proofcarry/src/circulation.rs)
+carved by the second and audited by the first. [`circulation`](../crates/maph/src/circulation.rs)
 holds the arithmetic half: turns are integers, they add when functions multiply, a zero of order
 `n` turns the phase `n` times, and a loop with no circulation holds no zeros.
 
@@ -146,7 +146,7 @@ primes wobble.
 **And the twins are where the tool stops.** A zero off the line brings a twin at `1 - conj(that)`
 by the functional equation, and a loop around both counts **two** -- identical to two separate
 on-line zeros. The count certifies a total, never a placement;
-[`circulation::TwinPairCountsTwo`](../crates/proofcarry/src/circulation.rs) says exactly that.
+[`circulation::TwinPairCountsTwo`](../crates/maph/src/circulation.rs) says exactly that.
 Getting from a total to a placement is the pairing argument, and no winding number does it for
 you.
 
@@ -173,7 +173,7 @@ does do is three concrete jobs, and each has a literature.
 Turing's method takes an explicit inequality `|S(t)| <= a + b log t` plus a computed list and returns
 a **proof that the list is complete**. A measured maximum cannot do this: a computation only knows the
 heights it looked at, and a bound has to cover the gaps
-([`gradient::SampledMaxIsNotABound`](../crates/proofcarry/src/gradient.rs)). So every zero
+([`gradient::SampledMaxIsNotABound`](../crates/maph/src/gradient.rs)). So every zero
 verification rests on an inequality, and improving the constant improves every verification.
 
 | source | what it gives | status |

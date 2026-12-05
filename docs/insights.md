@@ -1930,11 +1930,11 @@ that happens to follow one.
      count is only as good as the directory you took it from**, and "zero in `src/`" is not "zero".
 
 130. **A `#[cfg(feature = "…")]` in macro output is evaluated in the *user's* crate.** `#[fuzzable]` emitted its
-     `Mirror` and `Mutation` impls behind `#[cfg(feature = "fuzz")]`, which works inside `proofcarry` exactly once and
+     `Mirror` and `Mutation` impls behind `#[cfg(feature = "fuzz")]`, which works inside `maph` exactly once and
      is false everywhere else — the example crate has no `fuzz` feature, so it got the struct and none of the traits
      that make it useful. The mirror of a mistake about macro hygiene: **a macro writes code into someone else's
      crate, so every path and every cfg it writes is about that crate, not this one.** Same reason the claim impls had
-     to say `::proofcarry::claims::…` rather than `crate::claims::…`.
+     to say `::maph::claims::…` rather than `crate::claims::…`.
 
 131. **A function is not a proposition.** Migrating the example forced the right boundary into view. `#[math]` on a
      `struct` emits the four impls a claim needs plus a `ClaimSpec`, because a claim is a type. `#[math]` on a `fn`
@@ -1984,7 +1984,7 @@ that happens to follow one.
      this" usually needs to be told where, and the place that could have said so is the place that saw both ends.
 
 137. **The seal was the interface, and it only worked from the inside.** `#[math]` emits
-     `impl ::proofcarry::claims::sealed::Sealed for X`, and `sealed` was `pub(crate)`. A proc macro's output is
+     `impl ::maph::claims::sealed::Sealed for X`, and `sealed` was `pub(crate)`. A proc macro's output is
      resolved **as if written at the caller's site**, so privacy applies to it: the first downstream crate to write
      `#[math]` got `module 'sealed' is private` and nothing else. The whole advertised interface failed on line one,
      and no test in this repository could see it, because every test lives inside the crate where the private path
@@ -1995,7 +1995,7 @@ that happens to follow one.
 
 138. **A `#[cfg(feature = ...)]` in macro output is a question about the caller's manifest.** Moving the gate into
      `macro_rules!` helpers (`__claim_spec`, `__type_spec`, …) fixes it because a `macro_rules!` body is resolved at
-     **definition** time, so the `cfg` is asked about `proofcarry`'s own features. Two definitions per helper -- one
+     **definition** time, so the `cfg` is asked about `maph`'s own features. Two definitions per helper -- one
      that submits, one that accepts the same arguments and expands to nothing -- and the caller's `#[math]` never
      mentions a feature at all.
 
@@ -2136,16 +2136,16 @@ that happens to follow one.
      stays where it earns its keep (the one boundary where a process chooses an exit code); the verbs keep returning
      sentences.
 
-157. **A cdylib copied by hand is not a wheel.** `target/debug/libproofcarry_py.dylib` records an install name pointing
-     back into `target/`, so copying it to `proofcarry.so` made the interpreter load a *second* copy of the Rust
+157. **A cdylib copied by hand is not a wheel.** `target/debug/libmaph_py.dylib` records an install name pointing
+     back into `target/`, so copying it to `maph.so` made the interpreter load a *second* copy of the Rust
      statics -- and macOS killed Blender with `Killed: 9` and **no output at all**, which read like a crash in our code.
      `otool -L` says it in one line. maturin's wheel links `@rpath/...` and the system libraries, and imports cleanly.
      **The distribution artifact is the thing to test, not the build artifact.**
 
-158. **The Rust lib name and the Python module name are different names.** The crate is `proofcarry_py` (or `use
-     proofcarry::...` resolves to itself), and the `#[pymodule]` keeps `proofcarry` (or a Blender user types
-     `import proofcarry_py`). maturin needs `module-name` in `pyproject.toml` to agree with the `#[pymodule]`, and says
-     so -- "Couldn't find the symbol `PyInit_proofcarry_py`" is that mismatch, not a build failure.
+158. **The Rust lib name and the Python module name are different names.** The crate is `maph_py` (or `use
+     maph::...` resolves to itself), and the `#[pymodule]` keeps `maph` (or a Blender user types
+     `import maph_py`). maturin needs `module-name` in `pyproject.toml` to agree with the `#[pymodule]`, and says
+     so -- "Couldn't find the symbol `PyInit_maph_py`" is that mismatch, not a build failure.
 
 159. **The extension manifest is validated by a command, so validate it.** `blender --command extension validate <dir>`
      caught two rules a TOML parser does not: `tagline` must be ≤ 64 characters **and must not end with punctuation**.
@@ -2200,10 +2200,10 @@ that happens to follow one.
      every size. The complex number never had to appear.
 
 166. **A generated file cannot be edited by hand, and will not tell you when it isn't.** I added
-     `crates/proofcarry-py` to `exclude` in the root `Cargo.toml`, which carries `# @generated by carry`. The next
+     `crates/maph-py` to `exclude` in the root `Cargo.toml`, which carries `# @generated by carry`. The next
      `carry all` rewrote the file from `write_workspace` and dropped the exclusion -- **with no diff to notice**,
      because the file then matched what was committed. The fix is in the generator: it now emits
-     `exclude = ["fuzz", "crates/proofcarry-py"]` with the reason.
+     `exclude = ["fuzz", "crates/maph-py"]` with the reason.
 
      The general rule this repository keeps re-learning: **the source of a generated artifact is the generator.** An
      edit to the artifact is a note to yourself that nobody reads, and the tell is a build that behaves differently
@@ -2328,7 +2328,7 @@ that happens to follow one.
 
      ```text
      error: constant evaluation is taking a long time
-       --> crates/proofcarry/src/sylvester.rs:34:5
+       --> crates/maph/src/sylvester.rs:34:5
      ```
 
      Not a recursion limit. Not a step count. The evaluator gives up on **wall time** and reports no number, so a

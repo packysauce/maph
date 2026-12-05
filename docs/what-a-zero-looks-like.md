@@ -32,7 +32,7 @@ landscape only because the plot uses `log(1 + |zeta|)` to keep the pole at `s = 
   ridge. Two cones and a saddle between them, instead of one. The hypothesis says the second cone
   never appears.
 
-[`circulation::AZeroIsACone<ORDER>`](../crates/proofcarry/src/circulation.rs) holds the arithmetic:
+[`circulation::AZeroIsACone<ORDER>`](../crates/maph/src/circulation.rs) holds the arithmetic:
 doubling the distance doubles the height, and the wreaths equal the order.
 
 ## 🚫 what it is not
@@ -60,18 +60,18 @@ The distinction earns its keep because the **reciprocal swaps the two interestin
 ```
 
 So "there are no zeros in this region" says nothing whatever about poles --
-[`region::ZeroFree`](../crates/proofcarry/src/region.rs) excludes one outcome of three, and the
+[`region::ZeroFree`](../crates/maph/src/region.rs) excludes one outcome of three, and the
 classical zero-free region **contains** `s = 1`. Nobody thinks that is a counterexample. A reader
 who conflates zero with no-value thinks the region has a hole in it; it has a pole in it, which is a
 different thing.
 
 And Rust made the same distinction, which is probably why it is easy to see: `0` is a value, `None`
 is the absence of one. The type-level version of absence in this crate is
-[`claims::False`](../crates/proofcarry/src/claims.rs) -- an **uninhabited** type, with no value to
+[`claims::False`](../crates/maph/src/claims.rs) -- an **uninhabited** type, with no value to
 write down, which is exactly what a false claim is. Whereas zero is inhabited and ordinary:
 `SameNumber<0, 0>` has a witness like any other equality.
 
-[`zero::At`](../crates/proofcarry/src/zero.rs) holds it: three outcomes, a reciprocal that swaps two
+[`zero::At`](../crates/maph/src/zero.rs) holds it: three outcomes, a reciprocal that swaps two
 of them, and `NoZerosAllowsPoles` for the region statement.
 
 ## 🪟 sliding a plane at the line
@@ -100,7 +100,7 @@ while every sample is not:
 
 Being nonzero at every sample says nothing about the boundary value, and being zero at the boundary
 says nothing about the samples. Approaching from either side therefore cannot detect a zero that sits
-*on* the line -- [`zero::LimitIsNotASample`](../crates/proofcarry/src/zero.rs) is that observation as
+*on* the line -- [`zero::LimitIsNotASample`](../crates/maph/src/zero.rs) is that observation as
 a claim, checked by comparing numerators and denominators.
 
 Two honest riders:

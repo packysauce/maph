@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ProofCarry Trees</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="ProofCarry Trees home">
+        <span class="brand-mark" aria-hidden="true">✳</span> maph <span class="brand-divider">/</span> proof explorer
+      </a>
+      <button id="refresh" class="refresh" type="button"><span aria-hidden="true">↻</span> Refresh from Rust</button>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow"><span class="eyebrow-dot"></span> A PROOF, PICTURED</p>
+      <h1 id="page-title">A little logic,<br><em>made visible.</em></h1>
+      <p class="lead">If <strong>P</strong> is true, and either <strong>Q</strong> or <strong>R</strong> is true, we can pair P with whichever one we have.</p>
+      <div class="key"><span class="key-icon">✦</span> P, Q, and R are placeholders for any statements.</div>
+    </section>
+
+    <section class="proof" aria-labelledby="proof-title">
+      <div class="proof-top">
+        <div>
+          <p class="eyebrow">THE PROOF MAP</p>
+          <h2 id="proof-title">How do we know?</h2>
+          <p class="proof-subtitle">Start at the bottom. Follow the arrows up to the conclusion.</p>
+        </div>
+        <div class="status-wrap">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status" role="status" aria-live="polite">Loading the proof…</span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="switcher" role="group" aria-label="Choose a tree to display">
+          <button type="button" class="switch" data-view="type" aria-pressed="true">Type tree</button>
+          <button type="button" class="switch" data-view="value" aria-pressed="false">Value tree</button>
+        </div>
+        <p id="view-description">A walk through the proof's nested Rust types.</p>
+      </div>
+      <div class="diagram-scroll" tabindex="0" role="region" aria-label="Proof map; scroll to see the whole diagram">
+        <div id="diagram"></div>
+      </div>
+      <div class="diagram-footer">
+        <span><span class="legend-dot premise"></span> starting point</span>
+        <span><span class="legend-dot step"></span> reasoning step</span>
+        <span><span class="legend-dot result"></span> conclusion</span>
+        <span class="scroll-hint">Scroll sideways to explore <span aria-hidden="true">↔</span></span>
+      </div>
+      <details>
+        <summary>Show the original tree text</summary>
+        <div class="text-panels">
+          <section aria-labelledby="tree-text-title">
+            <h3 id="tree-text-title">Tree text</h3>
+            <pre id="raw-tree"></pre>
+          </section>
+          <section aria-labelledby="debug-title">
+            <h3 id="debug-title">Full Rust type name</h3>
+            <p class="debug-note">The type name or Debug output for the selected view, formatted at runtime.</p>
+            <pre id="debug-tree"></pre>
+          </section>
+        </div>
+      </details>
+    </section>
+
+    <aside class="note">
+      <span class="note-icon" aria-hidden="true">i</span>
+      <p><strong>A note on the two trees.</strong> The type tree walks nested Rust types without constructing a proof. The value tree walks the fields of a proof value; it shows the whole proof, not a trace of a single run. Rust checks how the steps connect. Names are for display and Lean output, not proof evidence.</p>
+    </aside>
+  </main>
+</body>
+</html>

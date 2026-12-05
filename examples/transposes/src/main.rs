@@ -5,11 +5,11 @@
 
 #![allow(dead_code, unused_imports)]
 
-use proofcarry::claims::*;
+use maph::claims::*;
 
 /// Route: every value below a bound, swept while compiling.
 pub mod bounded {
-    use proofcarry::claims::*;
+    use maph::claims::*;
 
     /// Identifies this claim by what it says, not by what it is called.
     pub const FINGERPRINT: u128 = 0xfaff7f4c20960a59bee70f9073678c12;

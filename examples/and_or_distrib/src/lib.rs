@@ -5,8 +5,8 @@
 
 use std::marker::PhantomData;
 
-use proofcarry::claims::{And, Claim, Or};
-use proofcarry::typed::{
+use maph::claims::{And, Claim, Or};
+use maph::typed::{
     Cases, ChooseLeft, ChooseRight, Evaluate, Given, Lean, Local, Outer, Pair, ProofView,
     TakeFirst, TakeSecond, Tree,
 };
@@ -69,9 +69,7 @@ pub fn value_tree<P, Q, R>(proof: &Proof<P, Q, R>) -> String {
 
 /// A Lean term from the same proof value, independently checked in tests.
 pub fn lean() -> String {
-    let term =
-        proof::<proofcarry::claims::True, proofcarry::claims::True, proofcarry::claims::True>()
-            .lean();
+    let term = proof::<maph::claims::True, maph::claims::True, maph::claims::True>().lean();
     format!(
         "theorem and_or_distrib {{P Q R : Prop}} (h : P ∧ (Q ∨ R)) : (P ∧ Q) ∨ (P ∧ R) :=\n  {term}\n"
     )

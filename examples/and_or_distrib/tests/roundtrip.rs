@@ -36,7 +36,7 @@ fn tampered_lean_is_refused() {
 
 #[test]
 fn two_views_walk_the_same_steps_but_only_values_have_names() {
-    use proofcarry::claims::True;
+    use maph::claims::True;
     let proof = and_or_distrib::proof::<True, True, True>();
     let types = and_or_distrib::type_tree::<True, True, True>();
     let values = and_or_distrib::value_tree(&proof);
@@ -55,8 +55,8 @@ fn two_views_walk_the_same_steps_but_only_values_have_names() {
 #[test]
 fn both_walks_accept_a_different_renderer() {
     use and_or_distrib::Proof;
-    use proofcarry::claims::True;
-    use proofcarry::typed::{ProofView, Renderer};
+    use maph::claims::True;
+    use maph::typed::{ProofView, Renderer};
 
     struct Count;
     impl Renderer for Count {
@@ -77,7 +77,7 @@ fn both_walks_accept_a_different_renderer() {
 #[test]
 fn typed_proof_handles_both_cases() {
     use and_or_distrib::and_or_distrib;
-    use proofcarry::claims::{And, Or, True};
+    use maph::claims::{And, Or, True};
 
     type Q = True;
     type R = And<True, True>;

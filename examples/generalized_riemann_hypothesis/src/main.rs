@@ -1,8 +1,8 @@
 use generalized_riemann_hypothesis::{
     ARGUMENT, BLANKS, PROOF_BLANKS, argument_ledger, bound, explicit_error, tree,
 };
-use proofcarry::binary::number;
-use proofcarry::ledger::Kind;
+use maph::binary::number;
+use maph::ledger::Kind;
 
 fn main() {
     println!("Generalized Riemann hypothesis");

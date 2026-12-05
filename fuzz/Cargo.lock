@@ -160,27 +160,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "proofcarry"
+name = "maph"
 version = "0.1.0"
 dependencies = [
  "inventory",
- "proofcarry-macros",
- "proofcarry-tactic",
+ "maph-macros",
+ "maph-tactic",
  "schemars",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "proofcarry-fuzz"
+name = "maph-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "proofcarry",
+ "maph",
 ]
 
 [[package]]
-name = "proofcarry-macros"
+name = "maph-macros"
 version = "0.1.0"
 dependencies = [
  "darling",
@@ -190,7 +190,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "proofcarry-tactic"
+name = "maph-tactic"
 version = "0.1.0"
 dependencies = [
  "arbitrary",

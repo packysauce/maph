@@ -1,5 +1,5 @@
 {
-  "name": "proofcarry-reviewer",
+  "name": "maph-reviewer",
   "private": true,
   "type": "module",
   "description": "An agent that audits ProofCarry's claims, with the registry as its tools.",

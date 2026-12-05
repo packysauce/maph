@@ -1,8 +1,8 @@
+use maph::binary::{Next, Shape, bits, gcd, is_odd, number, quotient_of, remainder_of};
 use number_patterns::{
     assert_shares_only_one, difference, neighbors_differ_by_one, neighbors_multiply_even,
     neighbors_share_only_one, odd_square_is_odd, shared_divisor, square_of, tower,
 };
-use proofcarry::binary::{Next, Shape, bits, gcd, is_odd, number, quotient_of, remainder_of};
 
 type Three = number!(3);
 type Eight = number!(8);

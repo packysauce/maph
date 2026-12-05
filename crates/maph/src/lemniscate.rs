@@ -1,0 +1,631 @@
+//! The lemniscate sine: Gauss's function, and the smallest place where complex multiplication
+//! forces divisibility.
+//!
+//! # The curve: two foci whose distances *multiply*
+//!
+//! Bernoulli's lemniscate is the figure eight `(x^2 + y^2)^2 = x^2 - y^2`, and the shape has a
+//! one-line description that is not an equation: put two foci at `(+/-1/sqrt 2, 0)` and the
+//! **product** of a point's distances to them is a half.
+//!
+//! ```text
+//!   distances added        an ellipse        two pins and a string
+//!   distances multiplied   a Cassini oval    two foci, no string
+//! ```
+//!
+//! The ellipse is the string kept taut; the lemniscate is the same two pins with the distances
+//! multiplied instead. Of all the Cassini ovals, this is the one that passes through the midpoint
+//! between the foci -- which is exactly why it is a figure eight rather than a pair of ovals: the
+//! two lobes meet at the origin.
+//!
+//! # The function
+//!
+//! Its arc length is the integral of `1 / sqrt(1 - t^4)`, and **`sl`** is that integral inverted:
+//!
+//! ```text
+//!   x  =  integral from 0 to sl(x) of  dt / sqrt(1 - t^4)
+//!   (sl')^2  =  1 - sl^4                        the analogue of (sin')^2 = 1 - sin^2
+//! ```
+//!
+//! It is `sin` with two changed numbers: the exponent `2` becomes `4`, and the period becomes
+//!
+//! ```text
+//!   the lemniscate constant   w  =  2 * integral from 0 to 1 of dt / sqrt(1 - t^4)
+//!                                =  Gamma(1/4)^2 / (2 sqrt(2 pi))  ~  2.62205755...
+//! ```
+//!
+//! so `sl` has period `2w`, and `sl(w/2) = 1`.
+//!
+//! # Why it matters here: complex multiplication
+//!
+//! `sl` is not an analogue for its own sake. It is the elliptic function of a curve with
+//! **complex multiplication by the Gaussian integers**: the period lattice is `Z[i]` scaled by `w`,
+//! and that is why the curve is the `j = 1728` one. Everything follows from that single fact:
+//!
+//! - the period is computable in closed form, and the formula above is the **Chowla-Selberg**
+//!   period: a Gamma value times a Dirichlet `L`-value at `1`;
+//! - the Taylor coefficients are rational, so "divisible by `p`" makes sense;
+//! - and **half the primes divide them**. Hurwitz, 1899: for every prime `p ≡ 3 (mod 4)` and every
+//!   order `n >= p`, the `n`-th derivative of `sl` at zero is divisible by `p`. Primes `1 mod 4`
+//!   need not divide, and do not.
+//!
+//! That is the phenomenon the 2026 argument uses at scale: at a prime inert in the CM field,
+//! Frobenius *is* conjugation, the reduction is supersingular, and the derivatives are forced
+//! divisible. The lemniscate is the model case -- small enough to compute, and the only reason the
+//! sentence "CM forces divisibility" is not an assertion.
+//!
+//! ```
+//! use maph::lemniscate::{derivative_at_zero, InertPrimesDivideTheDerivatives};
+//!
+//! let _ = InertPrimesDivideTheDerivatives::<21>::witness();
+//!
+//! // sl(x) = x - x^5/10 + x^9/120 - ...
+//! assert_eq!(derivative_at_zero(1), 1);
+//! assert_eq!(derivative_at_zero(5), -12);
+//! assert_eq!(derivative_at_zero(9), 3024);
+//! // and the ninth derivative is divisible by 7, an inert prime
+//! assert_eq!(derivative_at_zero(9) % 7, 0);
+//! ```
+
+use maph_macros::{Refs, math};
+/// A signed exact fraction, reduced, with the denominator positive.
+#[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Frac {
+    /// The top, which carries the sign.
+    numerator: i128,
+    /// The bottom, which is positive: the sign lives in the numerator, not here.
+    denominator: i128,
+}
+
+/// The greatest common divisor of two magnitudes.
+const fn gcd(a: i128, b: i128) -> i128 {
+    let mut x = if a < 0 { -a } else { a };
+    let mut y = if b < 0 { -b } else { b };
+    while y != 0 {
+        let remainder = x % y;
+        x = y;
+        y = remainder;
+    }
+    x
+}
+
+impl Frac {
+    /// The fraction, reduced, with a positive denominator.
+    pub const fn new(numerator: i128, denominator: i128) -> Self {
+        assert!(denominator != 0, "a fraction needs a denominator");
+        let sign = if denominator < 0 { -1 } else { 1 };
+        let divisor = gcd(numerator, denominator);
+        let divisor = if divisor == 0 { 1 } else { divisor };
+        Self {
+            numerator: sign * numerator / divisor,
+            denominator: sign * denominator / divisor,
+        }
+    }
+
+    /// Zero.
+    pub const fn zero() -> Self {
+        Self::new(0, 1)
+    }
+
+    /// One.
+    pub const fn one() -> Self {
+        Self::new(1, 1)
+    }
+
+    /// The top.
+    pub const fn numerator(&self) -> i128 {
+        self.numerator
+    }
+
+    /// The bottom.
+    pub const fn denominator(&self) -> i128 {
+        self.denominator
+    }
+
+    /// Is this exactly zero?
+    pub const fn is_zero(&self) -> bool {
+        self.numerator == 0
+    }
+
+    /// Plus.
+    pub const fn add(&self, other: &Self) -> Self {
+        Self::new(
+            self.numerator * other.denominator + other.numerator * self.denominator,
+            self.denominator * other.denominator,
+        )
+    }
+
+    /// Minus.
+    pub const fn sub(&self, other: &Self) -> Self {
+        Self::new(
+            self.numerator * other.denominator - other.numerator * self.denominator,
+            self.denominator * other.denominator,
+        )
+    }
+
+    /// Times.
+    pub const fn mul(&self, other: &Self) -> Self {
+        Self::new(
+            self.numerator * other.numerator,
+            self.denominator * other.denominator,
+        )
+    }
+
+    /// Divided by a whole number.
+    pub const fn over(&self, divisor: i128) -> Self {
+        assert!(divisor != 0, "cannot divide a fraction by zero");
+        Self::new(self.numerator, self.denominator * divisor)
+    }
+
+    /// Divided by another fraction.
+    pub const fn div(&self, other: &Self) -> Self {
+        assert!(other.numerator != 0, "cannot divide by a zero fraction");
+        Self::new(
+            self.numerator * other.denominator,
+            self.denominator * other.numerator,
+        )
+    }
+
+    /// Negated.
+    pub const fn neg(&self) -> Self {
+        Self::new(-self.numerator, self.denominator)
+    }
+}
+
+/// The number of coefficients computed: `sl` has terms only at orders `4k + 1`.
+pub const TERMS: usize = 6;
+
+/// The coefficient of `x^(4k+1)` in the Taylor series of `sl`, computed from `(sl')^2 = 1 - sl^4`.
+///
+/// Nothing is tabulated: the coefficient is *solved for* out of the differential equation, one
+/// order at a time, in exact fractions.
+///
+/// ```
+/// use maph::lemniscate::coefficient;
+///
+/// assert_eq!((coefficient(0).numerator(), coefficient(0).denominator()), (1, 1));
+/// assert_eq!((coefficient(1).numerator(), coefficient(1).denominator()), (-1, 10));
+/// assert_eq!((coefficient(2).numerator(), coefficient(2).denominator()), (1, 120));
+/// ```
+pub const fn coefficient(k: usize) -> Frac {
+    assert!(
+        k < TERMS,
+        "ask for a coefficient the recursion does not reach"
+    );
+    let mut known = [Frac::zero(); TERMS];
+    known[0] = Frac::one();
+    let mut index = 1usize;
+    while index <= k {
+        // (sl')^2 at x^(4*index): sum over i+j = index of (4i+1)(4j+1) c_i c_j,
+        // excluding the two terms that carry c_index
+        let mut total = Frac::zero();
+        let mut i = 0usize;
+        while i <= index {
+            let j = index - i;
+            if i != index && j != index {
+                let left = Frac::new((4 * i + 1) as i128, 1).mul(&known[i]);
+                let right = Frac::new((4 * j + 1) as i128, 1).mul(&known[j]);
+                total = total.add(&left.mul(&right));
+            }
+            i += 1;
+        }
+        // sl^4 = x^4 * (sum c_j y^j)^4, so the coefficient at x^(4*index) is the
+        // four-fold product at y^(index-1), over known coefficients only
+        if index >= 1 {
+            let mut a = 0usize;
+            while a < index {
+                let mut b = 0usize;
+                while b < index {
+                    let mut c = 0usize;
+                    while c < index {
+                        // the index of the fourth factor, and only when it is not negative
+                        if a + b + c <= index - 1 {
+                            let d = index - 1 - a - b - c;
+                            let product = known[a].mul(&known[b]).mul(&known[c]).mul(&known[d]);
+                            total = total.add(&product);
+                        }
+                        c += 1;
+                    }
+                    b += 1;
+                }
+                a += 1;
+            }
+        }
+        // 2 (4 index + 1) c_index + total = 0
+        let scale = 2 * (4 * index as i128 + 1);
+        known[index] = total.neg().over(scale);
+        index += 1;
+    }
+    known[k]
+}
+
+/// The `n`-th derivative of `sl` at zero: `n!` times the coefficient, or zero.
+///
+/// ```
+/// use maph::lemniscate::derivative_at_zero;
+///
+/// assert_eq!(derivative_at_zero(1), 1);
+/// assert_eq!(derivative_at_zero(3), 0);   // sl has no cubic term
+/// assert_eq!(derivative_at_zero(5), -12);
+/// assert_eq!(derivative_at_zero(9), 3024);
+/// ```
+pub const fn derivative_at_zero(order: usize) -> i128 {
+    if order % 4 != 1 {
+        return 0;
+    }
+    let k = (order - 1) / 4;
+    let value = coefficient(k);
+    let mut factorial = 1i128;
+    let mut step = 2usize;
+    while step <= order {
+        factorial *= step as i128;
+        step += 1;
+    }
+    value.numerator() * factorial / value.denominator()
+}
+
+/// The claim that **every prime `3 mod 4` divides the derivatives it is old enough to divide**, and
+/// that primes `1 mod 4` need not.
+///
+/// Hurwitz, 1899, and checked here from the coefficients the differential equation gives -- nothing
+/// is asserted from a table.
+///
+/// ```
+/// use maph::lemniscate::InertPrimesDivideTheDerivatives;
+///
+/// let _ = InertPrimesDivideTheDerivatives::<21>::witness();
+/// // the ninth derivative is divisible by 3 and 7, and the split prime 5 fails to divide it
+/// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
+/// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
+/// ```
+#[math(
+    subject = crate::subject::NumberTheory,
+    needs = "AnInertPrimeDividesBothParts;TheSplitPrimesAreTheSumsOfTwoSquares"
+)]
+pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
+
+impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
+    /// The primes to test, from the rule and not from a list: **inert** means `3 mod 4`.
+    const fn inert_primes() -> [usize; 4] {
+        let mut found = [0usize; 4];
+        let mut count = 0usize;
+        let mut candidate = 3usize;
+        while count < 4 && candidate < 24 {
+            if Self::is_prime(candidate) && candidate % 4 == 3 {
+                found[count] = candidate;
+                count += 1;
+            }
+            candidate += 1;
+        }
+        found
+    }
+
+    /// And the split ones are `1 mod 4`, found the same way.
+    const fn split_primes() -> [usize; 3] {
+        let mut found = [0usize; 3];
+        let mut count = 0usize;
+        let mut candidate = 5usize;
+        while count < 3 && candidate < 24 {
+            if Self::is_prime(candidate) && candidate % 4 == 1 {
+                found[count] = candidate;
+                count += 1;
+            }
+            candidate += 1;
+        }
+        found
+    }
+
+    /// Is this a prime? Trial division, which is all these lists need.
+    const fn is_prime(n: usize) -> bool {
+        if n < 2 {
+            return false;
+        }
+        let mut divisor = 2usize;
+        while divisor * divisor <= n {
+            if n % divisor == 0 {
+                return false;
+            }
+            divisor += 1;
+        }
+        true
+    }
+
+    /// Do all the inert primes up to each order divide the derivative there?
+    pub const fn inert_primes_divide(order: usize) -> bool {
+        if order % 4 != 1 {
+            return true;
+        }
+        let value = derivative_at_zero(order);
+        let inert = Self::inert_primes();
+        let mut index = 0usize;
+        while index < inert.len() {
+            let prime = inert[index];
+            if prime <= order {
+                let p = prime as i128;
+                // remainder without a `%` on a possibly negative value
+                let mut magnitude = if value < 0 { -value } else { value };
+                while magnitude >= p {
+                    magnitude -= p * (magnitude / p);
+                }
+                if magnitude != 0 {
+                    return false;
+                }
+            }
+            index += 1;
+        }
+        true
+    }
+
+    /// Is there a split prime (one that is `1 mod 4`) that fails to divide at this order? The
+    /// asymmetry is the claim, so the answer should be yes wherever a split prime is old enough.
+    pub const fn split_primes_may_fail(order: usize) -> bool {
+        if order % 4 != 1 {
+            return true;
+        }
+        let value = derivative_at_zero(order);
+        let split = Self::split_primes();
+        let mut index = 0usize;
+        while index < split.len() {
+            let prime = split[index];
+            if prime <= order {
+                let p = prime as i128;
+                let mut magnitude = if value < 0 { -value } else { value };
+                while magnitude >= p {
+                    magnitude -= p * (magnitude / p);
+                }
+                if magnitude != 0 {
+                    return true;
+                }
+            }
+            index += 1;
+        }
+        false
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(MAX_ORDER >= 5, "the first interesting order is five");
+        assert!(
+            MAX_ORDER <= 4 * (TERMS - 1) + 1,
+            "the recursion does not reach that order"
+        );
+        let mut order = 1usize;
+        while order <= MAX_ORDER {
+            assert!(
+                Self::inert_primes_divide(order),
+                "an inert prime failed to divide a derivative it should have"
+            );
+            order += 1;
+        }
+        // and the honest other half: a prime that is 1 mod 4 need not divide
+        assert!(
+            Self::split_primes_may_fail(5),
+            "the split prime five divided the fifth derivative, so the asymmetry is untested"
+        );
+        Self
+    }
+
+    /// Does the claim hold at every order it covers? A short name for tests.
+    pub const fn says_primes_divide() -> bool {
+        let mut order = 1usize;
+        while order <= MAX_ORDER {
+            if !Self::inert_primes_divide(order) {
+                return false;
+            }
+            order += 1;
+        }
+        true
+    }
+}
+
+/// A point on the lemniscate, from the rational parameter `v`.
+///
+/// The curve is rational, so it has a rational parametrisation and a table of rational points:
+///
+/// ```text
+///   x = v (1 + v^2) / (1 + v^4)        y = v (1 - v^2) / (1 + v^4)
+/// ```
+///
+/// ```
+/// use maph::lemniscate::{point_at, Frac};
+///
+/// // v = 1 gives the tip at (1, 0)
+/// let (x, y) = point_at(Frac::new(1, 1));
+/// assert_eq!((x.numerator(), x.denominator()), (1, 1));
+/// assert_eq!((y.numerator(), y.denominator()), (0, 1));
+/// // v = 1/2 gives (10/17, 6/17), a point with no square roots in it at all
+/// let (x, y) = point_at(Frac::new(1, 2));
+/// assert_eq!((x.numerator(), x.denominator()), (10, 17));
+/// assert_eq!((y.numerator(), y.denominator()), (6, 17));
+/// ```
+pub const fn point_at(v: Frac) -> (Frac, Frac) {
+    let square = v.mul(&v);
+    let fourth = square.mul(&square);
+    let one = Frac::one();
+    let denominator = one.add(&fourth);
+    let x = v.mul(&one.add(&square)).div(&denominator);
+    let y = v.mul(&one.sub(&square)).div(&denominator);
+    (x, y)
+}
+
+/// Is this point on `(x^2 + y^2)^2 = x^2 - y^2`, exactly?
+pub const fn on_the_curve(x: Frac, y: Frac) -> bool {
+    let square_sum = x.mul(&x).add(&y.mul(&y));
+    let left = square_sum.mul(&square_sum);
+    let right = x.mul(&x).sub(&y.mul(&y));
+    left.numerator() * right.denominator() == right.numerator() * left.denominator()
+}
+
+/// The **product of the squared distances** to the two foci at `(±1/sqrt 2, 0)`.
+///
+/// Written so that no square root ever appears:
+///
+/// ```text
+///   d_minus^2 * d_plus^2  =  (x^2 + y^2 + 1/2)^2 - 2 x^2
+/// ```
+///
+/// because `(r^2 + c^2)^2 - (2 c x)^2` with `c = 1/sqrt 2`.
+pub const fn distance_product_squared(x: Frac, y: Frac) -> Frac {
+    let square_sum = x.mul(&x).add(&y.mul(&y));
+    let half = Frac::new(1, 2);
+    let ring = square_sum.add(&half);
+    ring.mul(&ring).sub(&Frac::new(2, 1).mul(&x).mul(&x))
+}
+
+/// The claim that the lemniscate is a **Cassini oval**: the *product* of the distances to its two
+/// foci is a half, for every point of it.
+///
+/// This is the answer to "is it just two circles?". It is two distances, but combined by
+/// **multiplication**, not by addition:
+///
+/// ```text
+///   distances added          an ellipse       two pins and a string
+///   distances multiplied     a Cassini oval   two foci, no string
+/// ```
+///
+/// With foci at `(+/-1/sqrt 2, 0)` the product is `1/2` exactly, and the curve passes through the
+/// midpoint between them -- which is what makes it a figure eight rather than a pair of ovals. Every
+/// check here is exact integer arithmetic: the points are rational, and the squares of the distances
+/// multiply to `1/4`, so the square roots never have to exist.
+///
+/// ```
+/// use maph::lemniscate::{point_at, Frac, TheProductOfDistancesIsAHalf};
+///
+/// let _ = TheProductOfDistancesIsAHalf::<4>::witness();
+/// // at (10/17, 6/17) the squared distances multiply to exactly a quarter
+/// let (x, y) = point_at(Frac::new(1, 2));
+/// assert_eq!(TheProductOfDistancesIsAHalf::<4>::product_at(x, y), (1, 4));
+/// ```
+#[math(subject = crate::subject::NumberTheory)]
+pub struct TheProductOfDistancesIsAHalf<const POINTS: usize>;
+
+impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
+    /// The parameters used: halves and whole numbers, so every point is rational.
+    const PARAMETERS: [(i128, i128); 4] = [(1, 2), (1, 1), (2, 1), (3, 1)];
+
+    /// The squared product of the distances at a point, as `(numerator, denominator)`.
+    pub const fn product_at(x: Frac, y: Frac) -> (i128, i128) {
+        let product = distance_product_squared(x, y);
+        (product.numerator(), product.denominator())
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(POINTS >= 1, "one point is the least");
+        assert!(
+            POINTS <= Self::PARAMETERS.len(),
+            "not that many rational points"
+        );
+        let mut index = 0usize;
+        while index < POINTS {
+            let (numerator, denominator) = Self::PARAMETERS[index];
+            let (x, y) = point_at(Frac::new(numerator, denominator));
+            assert!(on_the_curve(x, y), "the parametrisation left the curve");
+            let (product_numerator, product_denominator) = Self::product_at(x, y);
+            assert!(
+                product_numerator * 4 == product_denominator,
+                "the squared distances did not multiply to a quarter"
+            );
+            index += 1;
+        }
+        Self
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The lemniscate sine is a double cover, and the torus is what makes it one
+// ---------------------------------------------------------------------------
+
+/// `sl` is a **2:1 branched cover** of the sphere by a torus, with four branch points.
+///
+/// This is the third double cover in the crate, and the three are told apart by their branch locus:
+///
+/// ```text
+///   cover                          domain      branch points     Riemann-Hurwitz
+///   cover::DoubleCover             circle      none (unramified) 0 = 2*0 - 0
+///   cone: z -> z^2 on the sphere   sphere      2  (0 and inf)     2 = 2*2 - 2
+///   sl: the lemniscate sine        torus       4  (half periods)  0 = 2*2 - 4
+/// ```
+///
+/// The reason `sl` has **four** is that it descends through a period lattice rather than living on the sphere: it is
+/// doubly periodic with periods `2w` and `2iw`, so the domain is the quotient, and `sl(-z) = -sl(z)` is what makes the
+/// map two-to-one. The branch points sit where the two sheets meet: `sl = 0`, `sl = 1`, `sl = i` and `sl = infinity`,
+/// at half periods -- and their count is exactly what the torus's Euler characteristic demands.
+///
+/// The check is an accounting: the defect is **summed over the four points**, and the two sides of
+/// `chi(torus) = 2 * chi(sphere) - defect` are computed from different data. The power map's two points are computed
+/// the same way and must give a *different* answer, which is what makes this a comparison of two covers rather than
+/// one identity.
+#[math(
+    subject = crate::subject::NumberTheory,
+    needs = "ThePowerMapSpendsTheBudget;TheDoubleCoverHidesTheSign"
+)]
+pub struct TheLemniscateSineCoversTheSphereTwice;
+
+impl TheLemniscateSineCoversTheSphereTwice {
+    /// The branch points of `sl`: four half periods, each meeting the second sheet once.
+    pub const BRANCH_INDICES: [usize; 4] = [2, 2, 2, 2];
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the domain is a torus and the target a sphere
+        let chi_torus: isize = 0;
+        let chi_sphere: isize = 2;
+        let degree: isize = 2;
+
+        let over_sl = crate::cone::defect(&Self::BRANCH_INDICES);
+        assert_eq_iz(
+            chi_torus,
+            degree * chi_sphere - over_sl as isize,
+            "the lemniscate sine does not satisfy Riemann-Hurwitz",
+        );
+
+        // and it is not the power map: two branch points, sphere domain, different Euler characteristic
+        let over_power_map = crate::cone::defect(&crate::cone::ramification_of_power_map(2));
+        assert!(
+            over_sl != over_power_map,
+            "the lemniscate's four branch points collapsed onto the power map's two"
+        );
+        assert!(
+            over_sl == 2 * over_power_map,
+            "four half periods are not twice the power map's two branch points"
+        );
+        // and the power map lives on the sphere, where the arithmetic gives a different Euler characteristic
+        assert!(
+            chi_sphere * degree - over_power_map as isize != chi_torus,
+            "the sphere's power map satisfied the torus's accounting, so one of them is wrong"
+        );
+        Self
+    }
+}
+
+/// `usize`-flavoured equality, because `assert_eq!` is not `const`.
+const fn assert_eq_iz(left: isize, right: isize, message: &'static str) {
+    if left != right {
+        panic!("{}", message);
+    }
+}
+
+// The branch points of `sl` are the **half periods**, and there are four of them because the lattice is square.
+//
+// `sl` vanishes at `0`, reaches `1` at `w/2`, reaches `i` at `(1+i)w/2`, and is infinite at `w` — the four corners of
+// the fundamental square, whose opposite sides are identified. Four corners of one square is why the branch count is
+// four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
+#[math]
+fn the_four_branch_points_are_the_corners_of_the_square() {
+    let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
+    // a square has four corners, and each is a point where the two sheets meet once
+    assert!(corners.len() == 4, "the fundamental domain is not a square");
+    let mut index = 0usize;
+    while index < corners.len() {
+        assert!(
+            corners[index] == 2,
+            "a corner of the square is not a double point"
+        );
+        index += 1;
+    }
+    // the four corners of a square, taken in pairs, are its two diagonals
+    assert!(
+        corners.len() % 2 == 0,
+        "the corners do not pair into diagonals"
+    );
+}

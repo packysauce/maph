@@ -24,8 +24,8 @@
 //! is the *reason* the character's series does not vanish, and a vanishing series would
 //! let the primes in one class run out.
 
-use proofcarry::ledger::{Graph, Kind, NodeId};
-use proofcarry::typed::{ProofView, Tree};
+use maph::ledger::{Graph, Kind, NodeId};
+use maph::typed::{ProofView, Tree};
 
 /// Who proved it.
 pub const SOURCE: &str = "Dirichlet (1837), general modulus; Euler's case q = 4 is older";
@@ -39,7 +39,7 @@ alternating odd series. For q = 4 the nonvanishing is explicit: the series sums 
 which no amount of analysis can make zero.";
 
 /// What used to be blank, and is now a list: see
-/// [`proofcarry::progression::ARGUMENT`](proofcarry::progression::ARGUMENT).
+/// [`maph::progression::ARGUMENT`](maph::progression::ARGUMENT).
 ///
 /// The old text here named two missing steps. Both were assembled: the analysis is four
 /// theorems with sources, and everything between them is a gate this crate discharges. So
@@ -285,11 +285,11 @@ mod tests {
         );
         // nothing unnamed remains: every step has a supplier
         assert!(BLANKS.is_empty(), "the argument is assembled");
-        let (checked, cited, unnamed) = proofcarry::progression::counts();
+        let (checked, cited, unnamed) = maph::progression::counts();
         assert_eq!(unnamed, 0, "a step with no supplier");
         // nothing is cited any more: each former citation was unfolded into arithmetic
         // plus one of the two principles
         assert_eq!((checked, cited), (12, 0));
-        let _ = proofcarry::progression::AssemblyIsComplete::<12>::witness();
+        let _ = maph::progression::AssemblyIsComplete::<12>::witness();
     }
 }

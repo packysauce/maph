@@ -1,0 +1,1726 @@
+use darling::FromMeta;
+use proc_macro::TokenStream;
+use quote::{ToTokens, quote};
+use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
+
+/// Turn a decimal literal into the binary tower type that spells it.
+///
+/// `number!(6)` becomes the nested type for 110 in binary, with the least
+/// significant bit outermost.
+#[proc_macro]
+pub fn number(input: TokenStream) -> TokenStream {
+    let literal = parse_macro_input!(input as LitInt);
+    let value = match literal.base10_parse::<u64>() {
+        Ok(value) => value,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let mut tokens = quote!(::maph::binary::Zero);
+    if value > 0 {
+        let highest = u64::BITS - 1 - value.leading_zeros();
+        for bit in (0..=highest).rev() {
+            tokens = if value >> bit & 1 == 1 {
+                quote!(::maph::binary::TwicePlusOne<#tokens>)
+            } else {
+                quote!(::maph::binary::Twice<#tokens>)
+            };
+        }
+    }
+    tokens.into()
+}
+
+/// Generate type and value walks over fields marked `#[step]`.
+#[proc_macro_derive(ProofView, attributes(step, detail, type_detail))]
+pub fn proof_view(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let Data::Struct(ref data) = input.data else {
+        return syn::Error::new_spanned(input.ident, "ProofView requires a struct")
+            .to_compile_error()
+            .into();
+    };
+    let Fields::Named(ref fields) = data.fields else {
+        return syn::Error::new_spanned(input.ident, "ProofView requires named fields")
+            .to_compile_error()
+            .into();
+    };
+    let mut generics = input.generics.clone();
+    let mut types = Vec::new();
+    let mut values = Vec::new();
+    let mut details = Vec::new();
+    let mut type_details = Vec::new();
+    for field in &fields.named {
+        let name = field.ident.as_ref().expect("named field");
+        let ty = &field.ty;
+        if field.attrs.iter().any(|a| a.path().is_ident("step")) {
+            generics
+                .make_where_clause()
+                .predicates
+                .push(parse_quote!(#ty: ::maph::typed::ProofView));
+            types.push(quote!(<#ty as ::maph::typed::ProofView>::type_view(renderer)));
+            values.push(quote!(::maph::typed::ProofView::value_view(&self.#name, renderer)));
+        } else if field.attrs.iter().any(|a| a.path().is_ident("detail")) {
+            generics
+                .make_where_clause()
+                .predicates
+                .push(parse_quote!(#ty: ::std::fmt::Debug));
+            details.push(quote!(format!("{} = {:?}", stringify!(#name), &self.#name)));
+        }
+        if field.attrs.iter().any(|a| a.path().is_ident("type_detail")) {
+            type_details.push(quote!(
+                format!("{}: {}", stringify!(#name), ::std::any::type_name::<#ty>())
+            ));
+        }
+    }
+    let name = &input.ident;
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+    quote! {
+        impl #impl_generics ::maph::typed::ProofView for #name #ty_generics #where_clause {
+            fn type_view<__ProofRenderer: ::maph::typed::Renderer>(renderer: &mut __ProofRenderer) -> __ProofRenderer::Output {
+                let details: Vec<String> = vec![#(#type_details),*];
+                let detail = if details.is_empty() { "type".to_owned() } else { details.join(", ") };
+                let children = vec![#(#types),*];
+                renderer.node(stringify!(#name), detail, children)
+            }
+            fn value_view<__ProofRenderer: ::maph::typed::Renderer>(&self, renderer: &mut __ProofRenderer) -> __ProofRenderer::Output {
+                let details: Vec<String> = vec![#(#details),*];
+                let detail = if details.is_empty() { "value".to_owned() } else { details.join(", ") };
+                let children = vec![#(#values),*];
+                renderer.node(stringify!(#name), detail, children)
+            }
+        }
+    }.into()
+}
+
+/// Derive `Lean` for a struct whose fields are all `Lean`: the node renders its children and
+/// hands them to the visitor.
+///
+/// No statement is written here. The shape of the tree comes from the struct, and each field
+/// is a leaf that already knows its own statement and proof — so the only hand-written text
+/// in the whole file is the mathematics itself.
+///
+/// ```ignore
+/// use maph::leaf;
+/// use maph_macros::Lean;
+///
+/// #[derive(Lean)]
+/// struct TwoSteps {
+///     values: CharacterValues,
+///     orthogonal: CharactersOrthogonal,
+/// }
+/// ```
+#[proc_macro_derive(Lean)]
+pub fn lean(input: TokenStream) -> TokenStream {
+    let item = syn::parse_macro_input!(input as syn::DeriveInput);
+    let name = &item.ident;
+
+    let fields = match &item.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(named) => named
+                .named
+                .iter()
+                .map(|field| field.ident.clone().expect("named field"))
+                .collect::<Vec<_>>(),
+            syn::Fields::Unnamed(unnamed) => (0..unnamed.unnamed.len())
+                .map(|i| syn::Ident::new(&format!("{i}"), proc_macro2::Span::call_site()))
+                .collect(),
+            syn::Fields::Unit => Vec::new(),
+        },
+        _ => {
+            return syn::Error::new_spanned(
+                &item.ident,
+                "Lean can only be derived for a struct of leaves",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+
+    let accessors: Vec<proc_macro2::TokenStream> = match &item.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(_) => fields
+                .iter()
+                .map(|f| quote::quote! { self.#f.render(visitor) })
+                .collect(),
+            _ => fields
+                .iter()
+                .map(|f| quote::quote! { self.#f.render(visitor) })
+                .collect(),
+        },
+        _ => unreachable!(),
+    };
+
+    let expanded = quote::quote! {
+        impl ::maph::lean::Lean for #name {
+            fn render<V: ::maph::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+                let children = ::std::vec![#(#accessors),*];
+                let full = ::core::any::type_name::<Self>();
+                let bare = full.rsplit("::").next().unwrap_or(full);
+                visitor.node(bare, children)
+            }
+        }
+    };
+
+    expanded.into()
+}
+
+/// `#[math]` on an `impl Multiply<Rhs> for Left { type Output = Out; }`: **the edge is the impl**.
+///
+/// `DECLARED` used to be a hand-typed table of `(left, right, output)` strings, and it drifted the only way a table
+/// can: twenty-nine of its rows named products no impl provided, while `holes()` read that same table and concluded
+/// there were no missing edges. The table was both the claim and the evidence.
+///
+/// A proc macro cannot enumerate impls, but it can see each one as it is written, so the one place that knows the
+/// answer is the impl itself. This emits the spec and leaves the impl alone: the registry is then a compile-time
+/// census of what the crate *actually multiplies*, and `holes()` compares the arithmetic against that.
+fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
+    let Some((path, _)) = &item.trait_ else {
+        return syn::Error::new_spanned(
+            &item,
+            "`#[math]` on an impl is for `Multiply<Rhs>`: an inherent impl has no edge to record",
+        )
+        .to_compile_error()
+        .into();
+    };
+    let Some(segment) = path.segments.last() else {
+        return syn::Error::new_spanned(path, "the trait path has no segment")
+            .to_compile_error()
+            .into();
+    };
+    // `impl Unit for X` is a **marker**: it says this crate names the unit and what its dimension is. Filing it here
+    // is what lets `MARKERS` stop being a table -- every unit that exists is one that wrote this impl.
+    if segment.ident == "Unit" {
+        let name = bare_name(&item.self_ty);
+        let self_ty = &item.self_ty;
+        return quote! {
+            #item
+
+            ::maph::__marker_spec!(#name, <#self_ty as ::maph::units::Unit>::DIM);
+        }
+        .into();
+    }
+
+    if segment.ident != "Multiply" {
+        return syn::Error::new_spanned(
+            path,
+            "`#[math]` on an impl is for `Multiply<Rhs>`; this impl is some other trait",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return syn::Error::new_spanned(path, "`Multiply` needs its right-hand side")
+            .to_compile_error()
+            .into();
+    };
+    let Some(syn::GenericArgument::Type(right)) = arguments.args.first() else {
+        return syn::Error::new_spanned(path, "`Multiply` needs a type on the right")
+            .to_compile_error()
+            .into();
+    };
+
+    // `type Output = ...;` is where the product is named; without it the impl is not an edge this can record.
+    let mut output = None;
+    for entry in &item.items {
+        if let syn::ImplItem::Type(associated) = entry
+            && associated.ident == "Output"
+        {
+            output = Some(associated.ty.clone());
+        }
+    }
+    let Some(output) = output else {
+        return syn::Error::new_spanned(&item, "the `Multiply` impl has no `type Output`")
+            .to_compile_error()
+            .into();
+    };
+
+    // `args` is deliberately unused: the edge has nothing to configure, and taking it keeps one entry point.
+    let _ = args;
+
+    let left = bare_name(&item.self_ty);
+    let right = bare_name(right);
+    let output = bare_name(&output);
+    let refused = args.refused;
+
+    quote! {
+        #item
+
+        ::maph::__product_spec!(#left, #right, #output, #refused);
+    }
+    .into()
+}
+
+/// The **bare** name of a type, for a table that compares names.
+///
+/// `stringify!` records the spelling, so `impl Multiply<Watts> for crate::units::Dimensionless` would file a unit
+/// called `crate :: units :: Dimensionless`, and every name comparison in `holes()` would miss it. A path names the
+/// same type as its last segment, so that is what gets recorded.
+///
+/// An *alias* is not the same thing: `Metres as Length` really does spell a different name, which is why the crate
+/// stopped aliasing a unit -- the registry caught that one already.
+fn bare_name(ty: &syn::Type) -> proc_macro2::TokenStream {
+    if let syn::Type::Path(path) = ty
+        && let Some(segment) = path.path.segments.last()
+    {
+        let ident = &segment.ident;
+        return quote!(::core::stringify!(#ident));
+    }
+    quote!(::core::stringify!(#ty))
+}
+
+/// A claim written as a **function**: the statement as values, plus the damaged siblings that should be caught.
+///
+/// Emits the function unchanged, a holder type named from it, the variant table, the tactic crate's `Mirror` and
+/// `Mutation`, and a fuzz-registry entry. **Not** the claim impls: a function is the shape a claim is *fuzzed
+/// through*, not the claim itself. This is `fuzzable`'s whole capability, which is why that attribute is gone: two
+/// attributes with one job is how a reader learns the wrong one.
+fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+    let name = &function.sig.ident;
+    let holder = syn::Ident::new(
+        &name
+            .to_string()
+            .split('_')
+            .map(|word| {
+                let mut letters = word.chars();
+                match letters.next() {
+                    Some(first) => first.to_uppercase().chain(letters).collect::<String>(),
+                    None => String::new(),
+                }
+            })
+            .collect::<String>(),
+        name.span(),
+    );
+
+    let types: Vec<syn::Type> = function
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => Some((*typed.ty).clone()),
+            _ => None,
+        })
+        .collect();
+    let patterns: Vec<syn::Pat> = function
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => Some((*typed.pat).clone()),
+            _ => None,
+        })
+        .collect();
+    let pulls: Vec<proc_macro2::TokenStream> = patterns
+        .iter()
+        .map(|pat| quote!({ let #pat = case.at(next); next += 1; #pat }))
+        .collect();
+
+    let labels: Vec<&String> = args.faults.iter().map(|fault| &fault.label).collect();
+    let mut paths: Vec<syn::Path> = Vec::new();
+    for fault in &args.faults {
+        match syn::parse_str::<syn::Path>(&fault.path) {
+            Ok(path) => paths.push(path),
+            Err(error) => return error.to_compile_error().into(),
+        }
+    }
+    let paths: Vec<&syn::Path> = paths.iter().collect();
+    let claimed = match &args.name {
+        Some(name) => quote!(#name),
+        None => quote!(::core::stringify!(#holder)),
+    };
+    let says = match (&args.says, sentence_of(&function.attrs)) {
+        (Some(says), _) => quote!(::core::option::Option::Some(#says)),
+        (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
+        (None, None) => quote!(::core::option::Option::None),
+    };
+
+    quote! {
+        #function
+
+        /// The claim as a value: `SOUND` is the statement, the rest are its damaged siblings.
+        pub struct #holder {
+            variant: usize,
+        }
+
+        impl #holder {
+            /// The statement, exactly as written.
+            pub const SOUND: Self = Self { variant: 0 };
+
+            /// Every variant, named. Index zero is the statement itself.
+            pub const VARIANTS: &'static [(&'static str, fn(#(#types),*) -> bool)] = &[
+                ("sound", #name),
+                #( (#labels, #paths), )*
+            ];
+
+            /// Which variant this value is.
+            pub const fn variant(&self) -> usize {
+                self.variant
+            }
+
+            /// The claim's name, as the tables print it.
+            pub const MATH_NAME: &'static str = #claimed;
+
+            /// The sentence the claim says, when one was written.
+            pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+
+        // **No `Claim` impls, and no `ClaimSpec`.** A claim is a proposition, and a function is its callable twin --
+        // the crate's own doctrine is that "a claim here is a type, and a type cannot be called". Emitting the claim
+        // impls from a `fn` would have made a mirror a claim, and it would also have made `#[math]` unusable outside
+        // this crate, because `claims::sealed` is `pub(crate)` on purpose.
+        // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
+        // statement, and panics on a violation -- a panic IS the finding, which is what a fuzz target wants.
+        //
+        // No `#[cfg]` here: this attribute is expanded in the *caller's* crate, so a cfg would test the caller's
+        // features. `__fuzz_spec` carries the gate instead, and expands to nothing when `fuzz` is off.
+        ::maph::__fuzz_spec!(
+            <#holder>::MATH_NAME,
+            &[ #( #labels ),* ],
+            {
+            fn run(tape: &[u8]) {
+                let case = ::maph_tactic::from_bytes(tape);
+                let (_, sound) = <#holder>::VARIANTS[0];
+                let mut next = 0usize;
+                if !sound(#(#pulls),*) {
+                    ::std::panic!("`{}` did not hold on case {:?}", <#holder>::MATH_NAME, case.0);
+                }
+                let _ = next;
+            }
+                run
+            }
+        );
+
+        // Not behind `#[cfg(feature = "fuzz")]`: that cfg is evaluated in the **user's** crate, which does not have
+        // this crate's feature, so it read as false everywhere except inside `maph` itself. A `fn` form only
+        // exists to be called, so the tactic impls come with it unconditionally.
+        impl ::maph_tactic::Mirror for #holder {
+            fn answer(&self, case: &::maph_tactic::Case) -> ::maph_tactic::Answer {
+                let (_, variant) = Self::VARIANTS[self.variant];
+                let mut next = 0usize;
+                ::maph_tactic::answer_of(variant(#(#pulls),*))
+            }
+        }
+
+        impl ::maph_tactic::Mutation for #holder {
+            fn siblings(&self) -> ::std::vec::Vec<::maph_tactic::Sibling<Self>> {
+                (1..Self::VARIANTS.len())
+                    .map(|index| {
+                        ::maph_tactic::Sibling::new(
+                            Self::VARIANTS[index].0,
+                            Self { variant: index },
+                        )
+                    })
+                    .collect()
+            }
+        }
+    }
+    .into()
+}
+
+/// A statement written as a **test**: no arguments, no return, the body is the proof.
+///
+/// This is the shape a proof starts in. You write the test you wish you could write, with the types the mathematics
+/// wants, and the compiler answers with the nodes that are missing -- the same loop [`crate::zeta`] documents, where
+/// the signature and the rules are written first and the body is `todo!()` until there is something honest to put
+/// there. `carry function <name>` then prints what the node rests on, read from the body's calls and the `where`
+/// clause's bounds, so the graph is visible from the CLI as well as from the error list.
+///
+/// The macro writes **both halves** from that one body:
+///
+/// - `const _: () = { body };` runs it while the crate compiles, so a false statement fails the **build**;
+/// - `#[test] fn name() { body }` is the same body under the sentence's name, so `cargo test name` finds it.
+///
+/// One body, two renderings -- the same shape as `carry flow`'s text/JSON/HTML, applied to the language itself.
+fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+    let name = &function.sig.ident;
+    let body = &function.block;
+    // Everything except `#[math]` itself: an attribute macro still sees its own attribute on the item, and emitting it
+    // again would expand this macro on its own output.
+    let attributes: Vec<&syn::Attribute> = function
+        .attrs
+        .iter()
+        .filter(|attribute| !attribute.path().is_ident("math"))
+        .collect();
+    let claimed = match &args.name {
+        Some(name) => quote!(#name),
+        None => quote!(::core::stringify!(#name)),
+    };
+    let says = match (&args.says, sentence_of(&function.attrs)) {
+        (Some(says), _) => quote!(::core::option::Option::Some(#says)),
+        (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
+        (None, None) => quote!(::core::option::Option::None),
+    };
+
+    quote! {
+        // The author's own function, as a `const fn`: the body IS the statement, and `const` is what lets it be
+        // evaluated during the build. Its doc comment stays on it, so the prose a reader sees is the prose written.
+        #(#attributes)*
+        pub const fn #name() #body
+
+        // The compile-time half: `E0080` with the author's own message, not a red test at the end of the run.
+        const _: () = #name();
+
+        // One module holds both registers: the test and the table name. A module lives in the type namespace and
+        // the function in the value namespace, so the two can share the sentence's own identifier.
+        mod #name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            /// The runtime half: the same body, under the sentence's name.
+            #[cfg(test)]
+            #[test]
+            fn sentence() {
+                super::#name()
+            }
+
+            /// The statement's name, as the tables print it.
+            #[cfg(feature = "registry")]
+            pub const MATH_NAME: &'static str = #claimed;
+
+            /// The sentence it says, when one was written.
+            #[cfg(feature = "registry")]
+            pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+
+        // The registry entry, so a rule can name this statement and `carry deps` can walk it. A sentence declares no
+        // dependencies of its own: its premises are the types its body mentions, which the compiler already enforces.
+        #[cfg(feature = "registry")]
+        ::maph::registry::inventory::submit! {
+            ::maph::registry::SentenceSpec {
+                name: ::core::stringify!(#name),
+                module: ::core::module_path!(),
+                needs: &[],
+            }
+        }
+    }
+    .into()
+}
+
+/// Is this the statement shape: `fn name()`, no arguments, no return?
+fn takes_nothing_and_returns_nothing(function: &syn::ItemFn) -> bool {
+    function.sig.inputs.is_empty()
+        && matches!(function.sig.output, syn::ReturnType::Default)
+        && function.sig.generics.params.is_empty()
+}
+
+/// The arguments of `#[math]`.
+///
+/// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
+/// derive-only, and `#[math]` has to sit on items that are not derives.
+///
+/// Unknown keys are an error on purpose: an argument that arrives before the stage that reads it should fail
+/// loudly rather than be silently ignored.
+#[derive(darling::FromMeta)]
+struct MathArgs {
+    /// The sentence the claim says, for the generated tables.
+    #[darling(default)]
+    says: Option<String>,
+    /// The claim's name, when it differs from the type's.
+    #[darling(default)]
+    name: Option<String>,
+    /// Damaged siblings of a function-shaped claim, each of which should be caught.
+    #[darling(default, multiple, rename = "fault")]
+    faults: Vec<FaultArgs>,
+    /// Declares the type as a **tool** rather than a claim.
+    ///
+    /// The presence of `tool(..)` switches the emission: a tool is a marker type, not a proposition, so it gets a
+    /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
+    #[darling(default)]
+    tool: Option<ToolArgs>,
+    /// The claim's **Lean statement**, and the proof term that discharges it.
+    #[darling(default)]
+    lean: Option<LeanArgs>,
+    /// The source this claim rests on, when it has one.
+    #[darling(default)]
+    cite: Option<CiteArgs>,
+    /// Evaluate the claim **while the crate compiles**, so a false claim fails the build rather than a test.
+    ///
+    /// Only possible for a claim with no generic parameters: `X::witness()` needs a concrete `X`. A generic claim is
+    /// evaluated wherever it is instantiated, which is what the `const` items in its doctests do.
+    #[darling(default)]
+    const_check: bool,
+    /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
+    ///
+    /// A registered type with no witness looks exactly like a checked claim in the registry, and that is a lie of
+    /// presentation. Marking it a model makes `carry claims` able to count the difference.
+    #[darling(default)]
+    model: bool,
+    /// Other **claims** this one rests on, by name, separated by semicolons.
+    ///
+    /// The same shape a tool uses for its prerequisites: a claim that names what it stands on lets the graph be drawn
+    /// and lets a dangling name be a finding rather than a dead link in prose.
+    #[darling(default)]
+    needs: Option<String>,
+    /// What the claim is about, as a **marker type** (`subject = Physics`).
+    ///
+    /// A type rather than a string, so a wrong subject is a compile error and `Metadata<Domain = Physics>` is a bound
+    /// somebody can actually write. The default is the module's subject, supplied by the report; the mark is for the
+    /// claims that disagree with their neighbours.
+    #[darling(default)]
+    subject: Option<syn::Path>,
+    /// An implemented product that the crate deliberately does **not** name.
+    ///
+    /// A refusal is a judgement, but it belongs on the impl it is about rather than in a table elsewhere: the product
+    /// exists, the crate declines to give it a second name, and one attribute says both.
+    #[darling(default)]
+    refused: bool,
+}
+
+/// A `cite(authors = "...", year = "...", title = "...", venue = "...")` declaration.
+#[derive(darling::FromMeta)]
+struct CiteArgs {
+    authors: String,
+    year: String,
+    title: String,
+    #[darling(default)]
+    venue: Option<String>,
+}
+
+/// A `lean(prop = "...", by = "...")` declaration: a proposition in Lean syntax and the tactic that closes it.
+#[derive(darling::FromMeta)]
+struct LeanArgs {
+    prop: String,
+    by: String,
+}
+
+/// A `tool(name = "...", have = "...", needs = [..])` declaration.
+#[derive(darling::FromMeta)]
+struct ToolArgs {
+    name: String,
+    have: String,
+    /// `needs = ["a", "b"]`. Darling has no `FromMeta` for a `Vec`, so the list is read as a single string and
+    /// split here -- one place, and it refuses a name containing the separator rather than guessing.
+    #[darling(default)]
+    needs: Option<String>,
+    /// This tool has **no name yet**: the result it needs is not known, only that it is needed.
+    ///
+    /// "Theorems A and B" is not a title, it is a placeholder for a result nobody has named. Saying so is
+    /// information: the map is then reporting that the mathematics is missing, not that the work is unstarted.
+    #[darling(default)]
+    unnamed: bool,
+}
+/// One `fault("label", path)` entry: a sibling that should fail where the statement holds.
+///
+/// Parsed by hand rather than derived, because the form is **positional** -- a label then a path -- and `darling`'s
+/// derive reads named fields. Both halves are held as text: the label as written, and the path as its token
+/// spelling, which is parsed once where the token stream is built. Making `syn::Path` a `darling` type for one
+/// position would be a dependency the rest of this file does not need.
+struct FaultArgs {
+    label: String,
+    path: String,
+}
+
+impl darling::FromMeta for FaultArgs {
+    fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
+        let [label, path] = items else {
+            return Err(darling::Error::custom(
+                "a fault takes exactly two arguments: a label and a path",
+            ));
+        };
+        let label = match label {
+            darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => text.value(),
+            other => {
+                return Err(darling::Error::custom(
+                    "the first argument of a fault is its label, as a string",
+                )
+                .with_span(other));
+            }
+        };
+        let path = match path {
+            darling::ast::NestedMeta::Meta(syn::Meta::Path(path)) => quote!(#path).to_string(),
+            other => {
+                return Err(darling::Error::custom(
+                    "the second argument of a fault is the sibling's path",
+                )
+                .with_span(other));
+            }
+        };
+        Ok(Self { label, path })
+    }
+}
+
+/// One attribute, on every top-level item kind: the claim plumbing, and the records the tables read.
+///
+/// ```ignore
+/// #[math(says = "the lift doubles then stops")]
+/// pub struct TheLiftDoublesThenStops;
+/// ```
+///
+/// A claim is a **type**, and the type system needs four impls before it counts as one: `Copy`, `Clone`, the
+/// private `Sealed` marker, and `Claim` itself. Those four are the same for all 155 claims in this crate, so they
+/// are the macro's job rather than a reader's.
+///
+/// The item kinds are dispatched rather than assumed, because the crate writes claims four ways: as a `struct`,
+/// as an `enum` with carriers, as an `impl` block holding the `witness`, and as a plain `fn`.
+/// What a doc comment carries: the sentence, the citation, and the names it points at.
+///
+/// The doc comment is the one place a field's *meaning* is written, so the registry reads it instead of asking for
+/// the same thing twice. Three things come out, and they are deliberately different kinds of fact:
+///
+/// - `says` -- the first sentence, in the author's words. Prose, for a human.
+/// - `source` -- whatever follows a `# Source` heading. The citation, which has no other home in a Rust file.
+/// - `links` -- the `[`Target`]` intra-doc links, which are the prose's own edges. `rustdoc` can resolve them, so a
+///   link that names nothing is a lint failure rather than a dead anchor.
+struct Doc {
+    says: String,
+    source: String,
+    links: Vec<String>,
+}
+
+/// Read one doc comment into [`Doc`].
+fn doc_of(attrs: &[syn::Attribute]) -> Doc {
+    let mut lines: Vec<String> = Vec::new();
+    for attr in attrs {
+        if !attr.path().is_ident("doc") {
+            continue;
+        }
+        let syn::Meta::NameValue(pair) = &attr.meta else {
+            continue;
+        };
+        let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(text),
+            ..
+        }) = &pair.value
+        else {
+            continue;
+        };
+        lines.push(text.value().trim().to_string());
+    }
+
+    // The paragraph the sentence comes from: skip headings and fences, stop at the first blank line after prose.
+    let mut paragraph: Vec<&str> = Vec::new();
+    for line in &lines {
+        if line.starts_with('#') || line.starts_with("```") {
+            continue;
+        }
+        if line.is_empty() {
+            if !paragraph.is_empty() {
+                break;
+            }
+            continue;
+        }
+        paragraph.push(line);
+    }
+    let joined = paragraph.join(" ");
+
+    // The links: `[`Target`]` in the prose, the only cross-reference syntax rustdoc resolves and therefore the only
+    // one whose target can be checked. Recording the span as well, because the brackets are the *edge* and not the
+    // prose -- `[`Ratio`]` should read as "Ratio" once the edge has somewhere else to live.
+    let mut links: Vec<String> = Vec::new();
+    let mut bracket_spans: Vec<(usize, usize)> = Vec::new();
+    let bytes = joined.as_bytes();
+    let mut cursor = 0usize;
+    while cursor < bytes.len() {
+        if bytes[cursor] != b'[' {
+            cursor += 1;
+            continue;
+        }
+        let Some(offset) = joined[cursor..].find(']') else {
+            break;
+        };
+        let close = cursor + offset;
+        let inside = joined[cursor + 1..close].trim();
+        if let Some(target) = inside
+            .strip_prefix('`')
+            .and_then(|text| text.strip_suffix('`'))
+        {
+            // `crate::a::Name` and `Name` both name a type; the registry speaks in bare names.
+            let bare = target.rsplit("::").next().unwrap_or(target).trim();
+            if !bare.is_empty() && !links.iter().any(|existing| existing == bare) {
+                links.push(bare.to_string());
+            }
+            bracket_spans.push((cursor, close));
+        }
+        cursor = close + 1;
+    }
+
+    // One sentence, not the whole paragraph: the first `. ` ends it and the rest is the author's argument.
+    let sentence = match joined.find(". ") {
+        Some(end) => &joined[..=end],
+        None => &joined[..],
+    };
+    let unwrapped: String = {
+        let mut out = String::with_capacity(sentence.len());
+        let mut index = 0usize;
+        while index < sentence.len() {
+            match bracket_spans.iter().find(|(open, _)| *open == index) {
+                // only links we parsed are unwrapped, so a `[0, 1]` in prose survives. The *text* stays; the
+                // brackets go, because the target now lives in `links`.
+                Some((_, close)) => {
+                    out.push_str(&sentence[index + 1..*close].replace('`', ""));
+                    index = close + 1;
+                }
+                None => {
+                    let ch = sentence[index..].chars().next().unwrap();
+                    out.push(ch);
+                    index += ch.len_utf8();
+                }
+            }
+        }
+        out
+    };
+    let says = unwrapped
+        .replace("**", "")
+        .replace('`', "")
+        .trim()
+        .to_string();
+
+    // The citation: the body of a `# Source` section, which is where a Rust file has to put one.
+    let mut source = String::new();
+    let mut inside = false;
+    for line in &lines {
+        if line.starts_with('#') {
+            inside = line
+                .trim_start_matches('#')
+                .trim()
+                .eq_ignore_ascii_case("source");
+            continue;
+        }
+        if inside && !line.is_empty() {
+            if !source.is_empty() {
+                source.push(' ');
+            }
+            source.push_str(line);
+        }
+    }
+
+    Doc {
+        says,
+        source,
+        links,
+    }
+}
+
+/// The claim's sentence: the first line of its doc comment.
+///
+/// Every claim in the crate already says what it is in the first line of its doc comment, and the registry was
+/// reporting **0 with a sentence** -- because `says` was optional and nobody typed the sentence a second time. The
+/// sentence is authored once; the attribute's job is to carry it across, not to ask for it again.
+///
+/// A heading (`# Why`) and a code fence are skipped, so a claim whose doc opens with a section still gets its
+/// summary line rather than `#`.
+fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
+    let mut paragraph: Vec<String> = Vec::new();
+    for attr in attrs {
+        if !attr.path().is_ident("doc") {
+            continue;
+        }
+        let syn::Meta::NameValue(pair) = &attr.meta else {
+            continue;
+        };
+        let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(text),
+            ..
+        }) = &pair.value
+        else {
+            continue;
+        };
+        let line = text.value();
+        let line = line.trim();
+        // A heading or a fence means this doc opened with structure rather than a sentence; skip to the prose.
+        if line.starts_with('#') || line.starts_with("```") {
+            continue;
+        }
+        if line.is_empty() {
+            // The first paragraph is over. Anything after it is the long version, which stays in the doc comment.
+            if !paragraph.is_empty() {
+                break;
+            }
+            continue;
+        }
+        paragraph.push(line.to_string());
+    }
+    if paragraph.is_empty() {
+        return None;
+    }
+
+    let joined = paragraph.join(" ");
+    // One sentence, not the whole paragraph: the first `. ` ends it, and the rest is the author's argument.
+    let sentence = match joined.find(". ") {
+        Some(end) => &joined[..=end],
+        None => &joined[..],
+    };
+    // Markup is for a doc comment; a table cell wants the words.
+    let plain = sentence.replace("**", "").replace('`', "");
+    Some(plain.trim().to_string())
+}
+
+#[proc_macro_attribute]
+pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
+        .map_err(darling::Error::from)
+        .and_then(|list| <MathArgs as FromMeta>::from_list(&list))
+    {
+        Ok(args) => args,
+        Err(error) => return error.write_errors().into(),
+    };
+
+    let parsed = match syn::parse::<syn::Item>(item.clone()) {
+        Ok(parsed) => parsed,
+        // not an item at all: hand the original through so the error points at the real problem
+        Err(_) => return item,
+    };
+
+    let (name, generics, attrs) = match &parsed {
+        syn::Item::Struct(item) => (
+            item.ident.clone(),
+            item.generics.clone(),
+            item.attrs.clone(),
+        ),
+        syn::Item::Enum(item) => (
+            item.ident.clone(),
+            item.generics.clone(),
+            item.attrs.clone(),
+        ),
+        syn::Item::Fn(function) if takes_nothing_and_returns_nothing(function) => {
+            return statement_test(&args, function.clone());
+        }
+        syn::Item::Fn(function) => return function_claim(&args, function.clone()),
+        syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
+        syn::Item::Mod(_) | syn::Item::Type(_) => {
+            // staged: the witness half, the function form, the module records and the alias each land later
+            return syn::Error::new_spanned(
+                parsed,
+                "`#[math]` on this item kind is not wired yet: use it on a struct or an enum",
+            )
+            .to_compile_error()
+            .into();
+        }
+        other => {
+            return syn::Error::new_spanned(
+                other,
+                "`#[math]` belongs on a claim: a struct, an enum, an impl, a fn, a module or an alias",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+
+    // The name the tables print. `stringify!` rather than the type itself, because a claim generic over a
+    // lifetime or a constant has no single instantiation to name -- and the record has to exist once, not once
+    // per instantiation.
+    // A tool is a marker type: the registry entry is the whole of it, and no claim impls are emitted. Registering a
+    // tool as a claim would inflate the claim count with things that are not propositions.
+    if let Some(tool) = &args.tool {
+        let name = &tool.name;
+        let have = &tool.have;
+        let needs: Vec<String> = match &tool.needs {
+            Some(list) => list
+                .split(';')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .collect(),
+            None => Vec::new(),
+        };
+        let needs: Vec<&String> = needs.iter().collect();
+        let unnamed = tool.unnamed;
+        let citation = match &args.cite {
+            Some(cite) => {
+                let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+                let venue = cite.venue.clone().unwrap_or_default();
+                quote!(::core::option::Option::Some(
+                    &::maph::citation::Citation::new(#authors, #year, #title, #venue)
+                ))
+            }
+            None => quote!(::core::option::Option::None),
+        };
+        return quote! {
+            #parsed
+
+            ::maph::__tool_spec!(#name, #have, &[ #( #needs ),* ], #unnamed, #citation);
+        }
+        .into();
+    }
+
+    let claimed = match &args.name {
+        Some(name) => quote!(#name),
+        None => quote!(::core::stringify!(#name)),
+    };
+    let says = match (&args.says, sentence_of(&attrs)) {
+        (Some(says), _) => quote!(::core::option::Option::Some(#says)),
+        (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
+        (None, None) => quote!(::core::option::Option::None),
+    };
+    let lean = match &args.lean {
+        Some(lean) => {
+            let prop = &lean.prop;
+            let by = &lean.by;
+            quote!(::core::option::Option::Some((#prop, #by)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    let citation = match &args.cite {
+        Some(cite) => {
+            let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+            let venue = cite.venue.clone().unwrap_or_default();
+            quote!(::core::option::Option::Some(
+                &::maph::citation::Citation::new(#authors, #year, #title, #venue)
+            ))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    let subject = match &args.subject {
+        Some(marker) => quote!(::core::option::Option::Some(
+            <#marker as ::maph::subject::Subject>::NAME
+        )),
+        None => quote!(::core::option::Option::None),
+    };
+    let is_claim = !args.model;
+    // A const item is evaluated at compile time, so a claim that is false with no generics to instantiate fails the
+    // build instead of a test run. This is the difference between "it compiled" and "it was checked".
+    let evaluated = if args.const_check {
+        quote! {
+            // The claim, evaluated while this crate compiles: if `witness` panics, the build fails here.
+            const _: () = {
+                let _ = <#name>::witness();
+            };
+        }
+    } else {
+        quote!()
+    };
+    // A claim that needs no parameters can be **called** from the registry, so the test harness is generated rather
+    // than enumerated: the proofs are the tests. A generic claim cannot be, because a call needs a concrete parameter
+    // and only its author knows which one.
+    let evaluate = if is_claim && generics.params.is_empty() {
+        quote!(::core::option::Option::Some(
+            (|| {
+                let _ = <#name>::witness();
+            }) as fn()
+        ))
+    } else {
+        quote!(::core::option::Option::None)
+    };
+    let needs: Vec<String> = match &args.needs {
+        Some(list) => list
+            .split(';')
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .collect(),
+        None => Vec::new(),
+    };
+    let needs: Vec<&String> = needs.iter().collect();
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+
+    quote! {
+        #parsed
+
+        #evaluated
+
+        // The four impls that make a type a claim. They are identical for every claim in the crate, which is
+        // why a reader should not be writing them.
+        impl #impl_generics ::core::marker::Copy for #name #ty_generics #where_clause {}
+        impl #impl_generics ::core::clone::Clone for #name #ty_generics #where_clause {
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+        impl #impl_generics ::maph::claims::sealed::Sealed for #name #ty_generics #where_clause {}
+        impl #impl_generics ::maph::claims::Claim for #name #ty_generics #where_clause {}
+
+        impl #impl_generics #name #ty_generics #where_clause {
+            /// The claim's name, as the tables print it.
+            pub const MATH_NAME: &'static str = #claimed;
+            /// The sentence the claim says, when one was written.
+            pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+
+        // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
+        // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
+        ::maph::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ], #is_claim, #evaluate);
+    }
+    .into()
+}
+
+/// One emitted edge: the field's own name, one type it mentions, and what the field's doc says about it.
+struct Edge {
+    name: String,
+    ty: String,
+    doc: Doc,
+}
+
+/// One edge: the path a field is spelled with, and one type that path mentions.
+///
+/// The pair matters because the question is not only *"is this made of a complex number"* but *"what is that field
+/// called"* -- `complex.im`, not just `Complex`. The derive is the only place the name and the type are in view at
+/// the same time, so if the pair is not recorded here it is not recorded anywhere.
+/// Collect the type names a `syn::Type` mentions, under the path that reached it.
+fn edges_in(ty: &syn::Type, path: &str, into: &mut Vec<(String, String)>, skip: &[String]) {
+    match ty {
+        syn::Type::Path(type_path) => {
+            if let Some(segment) = type_path.path.segments.last() {
+                let name = segment.ident.to_string();
+                if !skip.contains(&name) {
+                    into.push((path.to_string(), name));
+                }
+                if let syn::PathArguments::AngleBracketed(args) = &segment.arguments {
+                    for argument in &args.args {
+                        if let syn::GenericArgument::Type(inner) = argument {
+                            edges_in(inner, path, into, skip);
+                        }
+                    }
+                }
+            }
+        }
+        syn::Type::Array(array) => edges_in(&array.elem, path, into, skip),
+        syn::Type::Slice(slice) => edges_in(&slice.elem, path, into, skip),
+        syn::Type::Reference(reference) => edges_in(&reference.elem, path, into, skip),
+        syn::Type::Paren(paren) => edges_in(&paren.elem, path, into, skip),
+        syn::Type::Group(group) => edges_in(&group.elem, path, into, skip),
+        syn::Type::Tuple(tuple) => {
+            for (index, element) in tuple.elems.iter().enumerate() {
+                let dotted = format!("{path}.{index}");
+                edges_in(element, &dotted, into, skip);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The fields of one variant or struct, as `(path, type)`.
+fn field_edges(
+    fields: &syn::Fields,
+    prefix: &str,
+    variant_doc: &[syn::Attribute],
+    into: &mut Vec<Edge>,
+    skip: &[String],
+) {
+    for (index, field) in fields.iter().enumerate() {
+        let name = match &field.ident {
+            Some(ident) => ident.to_string(),
+            None => index.to_string(),
+        };
+        let path = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}.{name}")
+        };
+        // The doc belongs to the *slot*, so every type the slot mentions carries it. A field spelled `Vec<Input>`
+        // has one sentence and one edge; a tuple has one sentence and two edges, which is the truth about it.
+        //
+        // An unnamed field has no doc of its own -- Rust puts the sentence on the **variant**, because there is
+        // nothing else to hang it on -- so the variant's own doc is inherited here rather than left blank.
+        let mut doc = doc_of(&field.attrs);
+        if field.ident.is_none() && doc.says.is_empty() && !prefix.is_empty() {
+            doc = doc_of(variant_doc);
+        }
+        let mut named: Vec<(String, String)> = Vec::new();
+        edges_in(&field.ty, &path, &mut named, skip);
+        for (path, ty) in named {
+            into.push(Edge {
+                name: path,
+                ty,
+                doc: Doc {
+                    says: doc.says.clone(),
+                    source: doc.source.clone(),
+                    links: doc.links.clone(),
+                },
+            });
+        }
+    }
+}
+
+/// A `#[function(...)]` declaration: a function recorded as its **shape**.
+///
+/// The signature is the whole contract. `syn` already holds the name, the argument count, each argument's type, the
+/// return type, and whether the item is `const` and generic -- so the macro reads them out and nothing is typed twice:
+///
+/// ```ignore
+/// #[function(tex = r"\zeta(s)", typst = "zeta(s)")]
+/// pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
+///     s: Complex<RN, RD, IN, ID>,
+/// ) -> zeta::At<RN, RD, IN, ID> {
+///     todo!()
+/// }
+/// ```
+///
+/// # Why the body may be `todo!()`
+///
+/// Because the claim under test is not "this function computes" -- it is "this function *is*". `zeta` has no finite
+/// expression; writing one would be writing a lie with a `return`. The node records what the function takes, what it
+/// gives back, and the rules that define it, and `todo!()` is the honest body for a function whose definition is its
+/// rules.
+///
+/// # What refuses
+///
+/// Three shapes are refused at compile time, each because the alternative is a node that claims more than it holds:
+///
+/// - a non-`const` fn -- a function node that cannot run at compile time is a table of values;
+/// - an fn that takes an argument but has no generic parameter -- the shape would be one point, not a shape;
+/// - a return type that mentions none of the parameters -- "shape in, shape out", or the arguments were decoration.
+///
+/// A function with **no** parameters is the constant case, and it is the last thing `#[symbol]` was for: `pi` takes
+/// nothing, so `pi()` is a zero-ary function and `Pi` is its node. That is why the symbol model was deleted rather than
+/// kept beside this one.
+///
+/// Each refusal is a `compile_fail` doctest on the crate's own `zeta` module, so the boundary is a claim rather than
+/// an accident.
+#[proc_macro_attribute]
+pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
+        .map_err(darling::Error::from)
+        .and_then(|list| <FunctionArgs as FromMeta>::from_list(&list))
+    {
+        Ok(args) => args,
+        Err(error) => return error.write_errors().into(),
+    };
+    let parsed = match syn::parse::<syn::ItemFn>(item.clone()) {
+        Ok(parsed) => parsed,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let name = parsed.sig.ident.clone();
+    let spelled = name.to_string();
+
+    if parsed.sig.constness.is_none() {
+        return syn::Error::new_spanned(
+            &parsed.sig,
+            "`#[function]` needs a `const fn`: a function that cannot run at compile time is a table of values",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let parameters: Vec<String> = parsed
+        .sig
+        .generics
+        .params
+        .iter()
+        .filter_map(|param| match param {
+            syn::GenericParam::Type(ty) => Some(ty.ident.to_string()),
+            syn::GenericParam::Const(konst) => Some(konst.ident.to_string()),
+            syn::GenericParam::Lifetime(_) => None,
+        })
+        .collect();
+    // Zero parameters is the **constant** case: a value that has to be asked for. Anything that takes an argument must
+    // be generic in it, or the "shape" is one point and the node is a value wearing a signature.
+    if parameters.is_empty() && !parsed.sig.inputs.is_empty() {
+        return syn::Error::new_spanned(
+            &parsed.sig,
+            "a function with an argument needs a generic parameter: the shape would be one point, not a shape",
+        )
+        .to_compile_error()
+        .into();
+    }
+    if !parameters.is_empty()
+        && !mentions(
+            parsed.sig.output.to_token_stream(),
+            &parameters.iter().map(String::as_str).collect::<Vec<_>>(),
+        )
+    {
+        return syn::Error::new_spanned(
+            &parsed.sig.output,
+            "the return type mentions no parameter, so the arguments are decoration: shape in, shape out",
+        )
+        .to_compile_error()
+        .into();
+    }
+    // The node's own parameters are const generics. A type parameter would need a phantom field, because the node
+    // holds no data -- and a node that had to be constructed would not be a shape.
+    if let Some(ty) = parsed
+        .sig
+        .generics
+        .params
+        .iter()
+        .find_map(|param| match param {
+            syn::GenericParam::Type(ty) => Some(ty),
+            _ => None,
+        })
+    {
+        return syn::Error::new_spanned(
+            ty,
+            "`#[function]` takes const generic parameters only: a type parameter would need a phantom field, and a \
+             node holds no data",
+        )
+        .to_compile_error()
+        .into();
+    }
+    // And the function returns its own application, so the node and the value cannot drift apart.
+    let node_at_name = format!("{}At", pascal_case(&spelled));
+    let returned = match &parsed.sig.output {
+        syn::ReturnType::Type(_, ty) => head_ident(ty.to_token_stream()),
+        syn::ReturnType::Default => None,
+    };
+    if returned.as_deref() != Some(node_at_name.as_str()) {
+        return syn::Error::new_spanned(
+            &parsed.sig.output,
+            format!(
+                "the return type must be `{node_at_name}`: a function returns its own node, or the node is a \
+                 parallel description of something else"
+            ),
+        )
+        .to_compile_error()
+        .into();
+    }
+
+    let signature = tidy(&parsed.sig.to_token_stream().to_string());
+    let argument_names: Vec<String> = parsed
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|input| match input {
+            syn::FnArg::Typed(pat) => Some(match &*pat.pat {
+                syn::Pat::Ident(ident) => ident.ident.to_string(),
+                _ => "_".to_string(),
+            }),
+            syn::FnArg::Receiver(_) => None,
+        })
+        .collect();
+    let returns = match &parsed.sig.output {
+        syn::ReturnType::Type(_, ty) => tidy(&ty.to_token_stream().to_string()),
+        syn::ReturnType::Default => "()".to_string(),
+    };
+    // The two things a parse tree cannot hold. Both fall back to the plain application, so a function that never
+    // wrote markup still prints as itself rather than as an empty cell.
+    let joined = argument_names.join(", ");
+    let tex = args
+        .tex
+        .clone()
+        .unwrap_or_else(|| format!(r"\operatorname{{{spelled}}}({joined})"));
+    let typst = args
+        .typst
+        .clone()
+        .unwrap_or_else(|| format!("op(\"{spelled}\")({joined})"));
+    let definition = args.definition.clone().unwrap_or_default();
+    let definition_typst = args.definition_typst.clone().unwrap_or_default();
+    let subject = match &args.subject {
+        Some(marker) => quote!(::core::option::Option::Some(
+            <#marker as ::maph::subject::Subject>::NAME
+        )),
+        None => quote!(::core::option::Option::None),
+    };
+    // The edges are read, not declared. A function rests on another when its **body calls it**, and on a claim when
+    // one of its **rules names it** -- both are in the parse tree the macro already has, so `needs = "..."` was a
+    // second transcription of the same facts.
+    // Two kinds of edge, kept apart because they answer different questions: a **call** executes, a **bound** does
+    // not. Both point at functions; only the calls matter when asking whether a node returns.
+    let calls = calls_in(&parsed.block);
+    let bounds = bounds_in(&parsed.sig);
+    let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
+    let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
+    let claim_names: Vec<String> = args
+        .rules
+        .iter()
+        .map(|rule| rule.claim.clone().unwrap_or_default())
+        .collect();
+    let claim_names: Vec<&String> = claim_names.iter().collect();
+
+    // The typeified version: the fn lives in the value namespace, the node in the type namespace, so both are called
+    // `zeta`/`Zeta` and neither shadows the other. The table lives on the type because a function has no `impl`.
+    let node = syn::Ident::new(&pascal_case(&spelled), name.span());
+    let node_at = syn::Ident::new(&node_at_name, name.span());
+    let generics = &parsed.sig.generics;
+    let visibility = &parsed.vis;
+    let arity = argument_names.len();
+    let arity_rules = args.rules.len();
+    let documentation = format!(
+        "The function `{spelled}` as a **type**: what it takes, what it gives back, and the rules that define it.\
+         \n\nGenerated by `#[function]` from the signature at the `fn`, so the two cannot disagree."
+    );
+
+    quote! {
+        #parsed
+
+        #[doc = #documentation]
+        #visibility struct #node;
+
+        #[doc = concat!("The application of `", #spelled, "`: the node at these parameters, which is what the function returns.")]
+        #visibility struct #node_at #generics;
+
+        impl #node {
+            /// The name, as the `fn` is spelled.
+            pub const NAME: &'static str = #spelled;
+            /// The signature, verbatim from the source.
+            pub const SIGNATURE: &'static str = #signature;
+            /// How many arguments it takes.
+            pub const ARITY: usize = #arity;
+            /// The argument names, in order.
+            pub const ARGS: &'static [&'static str] = &[ #( #argument_names ),* ];
+            /// The return type, as written.
+            pub const RETURNS: &'static str = #returns;
+            /// The function as LaTeX, or the derived application when the author wrote none.
+            pub const TEX: &'static str = #tex;
+            /// The function as Typst, on the same terms.
+            pub const TYPST: &'static str = #typst;
+            /// The equation that defines it, as LaTeX, or empty when none was written.
+            pub const DEFINITION: &'static str = #definition;
+            /// The same equation as Typst.
+            pub const DEFINITION_TYPST: &'static str = #definition_typst;
+            /// The rules that define it, each naming the claim that checks it when one does.
+            pub const RULES: [::maph::symbol::Rule; #arity_rules] = [
+                #(
+                    ::maph::symbol::Rule { says: #says, status: #status, claim: #claim_names },
+                )*
+            ];
+        }
+
+        ::maph::__function_spec!(
+            #node::NAME,
+            ::core::module_path!(),
+            #node::SIGNATURE,
+            #node::ARGS,
+            #node::RETURNS,
+            #node::TEX,
+            #node::TYPST,
+            #node::DEFINITION,
+            #node::DEFINITION_TYPST,
+            #subject,
+            &[ #( #calls ),* ],
+            &[ #( #bounds ),* ],
+            &#node::RULES
+        );
+    }
+    .into()
+}
+
+/// Token printing puts a space between every token; a signature does not read that way.
+///
+/// `const fn zeta < const RN : usize >` is the same program as `const fn zeta<const RN: usize>`, and only one of them
+/// belongs in a table. The tidy pass is punctuation-only -- it removes the spaces the printer inserted where no
+/// language puts one -- and it never touches the inside of a string literal, because a literal is a single token and
+/// never reaches these branches.
+fn tidy(printed: &str) -> String {
+    // collapse every run of whitespace (token printing emits newlines as well as spaces) to one space
+    let mut collapsed = String::with_capacity(printed.len());
+    let mut space = false;
+    for character in printed.chars() {
+        if character.is_whitespace() {
+            space = true;
+        } else {
+            if space && !collapsed.is_empty() {
+                collapsed.push(' ');
+            }
+            space = false;
+            collapsed.push(character);
+        }
+    }
+    // and then the places where no language puts a space
+    let mut out = collapsed;
+    for (from, to) in [
+        (" <", "<"),
+        ("< ", "<"),
+        (" >", ">"),
+        (" : ", ": "),
+        ("( ", "("),
+        (" )", ")"),
+        (", )", ")"),
+        (",)", ")"),
+        ("> (", ">("),
+        (" )", ")"),
+        (" ,", ","),
+        (" ;", ";"),
+    ] {
+        out = out.replace(from, to);
+    }
+    out
+}
+
+/// Every identifier the body calls, in the order it calls them.
+///
+/// A call is an identifier followed by a parenthesised group -- `exponential(turn)`, `zero_count(t)`,
+/// `Rate::new(x)` picks up `new`. The list is deliberately **unfiltered**: the macro cannot know which of these are
+/// declared functions, so it records what the body says and the registry keeps the ones that resolve. An edge that
+/// points at nothing is then a finding, not a typo that compiles.
+fn calls_in(block: &syn::Block) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    collect_calls(block.to_token_stream(), &mut found);
+    found
+}
+
+/// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.
+fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
+    use proc_macro2::{Delimiter, TokenTree};
+    let mut previous: Option<String> = None;
+    for token in tokens {
+        match token {
+            TokenTree::Ident(ident) => previous = Some(ident.to_string()),
+            TokenTree::Group(group) => {
+                if group.delimiter() == Delimiter::Parenthesis
+                    && let Some(called) = previous.take()
+                    && !found.contains(&called)
+                {
+                    found.push(called);
+                }
+                collect_calls(group.stream(), found);
+            }
+            _ => previous = None,
+        }
+    }
+}
+
+/// Every node type named in the signature's `where` clause.
+///
+/// A transcendental is defined by a **bound** rather than a call, so `where ExponentialAt<N, D>: Defined` is the edge
+/// that a call used to be. The names are recorded as written; the registry matches them to declared functions.
+fn bounds_in(sig: &syn::Signature) -> Vec<String> {
+    use proc_macro2::TokenTree;
+    let mut found: Vec<String> = Vec::new();
+    if let Some(clause) = &sig.generics.where_clause {
+        for token in clause.to_token_stream() {
+            if let TokenTree::Ident(ident) = token {
+                let spelled = ident.to_string();
+                if spelled.ends_with("At") && !found.contains(&spelled) {
+                    found.push(spelled);
+                }
+            }
+        }
+    }
+    found
+}
+
+/// `zeta` -> `Zeta`, `l_series` -> `LSeries`.///
+/// The typeified name has to be derivable from the `fn`'s, because the macro's whole promise is that nothing is written
+/// twice. Underscores become word breaks and each word is capitalised; anything already capitalised is left alone, so
+/// `Zeta` stays `Zeta`.
+fn pascal_case(spelled: &str) -> String {
+    let mut out = String::with_capacity(spelled.len());
+    for word in spelled.split('_').filter(|word| !word.is_empty()) {
+        let mut characters = word.chars();
+        if let Some(first) = characters.next() {
+            out.extend(first.to_uppercase());
+            out.push_str(characters.as_str());
+        }
+    }
+    out
+}
+
+/// The first identifier in a token stream: the head of a type path.
+///
+/// `SineAt<N, D>` heads at `SineAt`; `Result<SineAt<N, D>, E>` heads at `Result`, which is the answer the return-type
+/// check wants, because a wrapped node is not the node.
+fn head_ident(tokens: proc_macro2::TokenStream) -> Option<String> {
+    tokens.into_iter().find_map(|token| match token {
+        proc_macro2::TokenTree::Ident(ident) => Some(ident.to_string()),
+        _ => None,
+    })
+}
+
+/// Does this token stream hold one of these identifiers, anywhere inside?
+///
+/// The shape check is "the return type mentions a parameter", and a `TokenStream` is enough to answer it: a type is
+/// identifiers and punctuation, and `Group`s nest it. No visitor, no type checking -- the question is whether the
+/// author wrote the parameter down, not whether it type-checks.
+fn mentions(tokens: proc_macro2::TokenStream, names: &[&str]) -> bool {
+    tokens.into_iter().any(|token| match token {
+        proc_macro2::TokenTree::Ident(ident) => names.contains(&ident.to_string().as_str()),
+        proc_macro2::TokenTree::Group(group) => mentions(group.stream(), names),
+        _ => false,
+    })
+}
+
+/// A `#[function(...)]` declaration, parsed.
+///
+/// Only the two renderings and the edges are here. Everything else -- name, arguments, return type, arity -- comes
+/// out of the `syn` tree, which is the point: a second transcription of the signature is a second thing to forget.
+#[derive(darling::FromMeta)]
+struct FunctionArgs {
+    /// The function as LaTeX. Defaults to `\operatorname{name}(args)`.
+    #[darling(default)]
+    tex: Option<String>,
+    /// The function as Typst. Defaults to `op("name")(args)`.
+    #[darling(default)]
+    typst: Option<String>,
+    /// The equation that defines it, as LaTeX. Empty means the node prints as its application.
+    #[darling(default)]
+    definition: Option<String>,
+    /// The same equation as Typst.
+    #[darling(default)]
+    definition_typst: Option<String>,
+    /// What the function is about, as a marker type.
+    #[darling(default)]
+    subject: Option<syn::Path>,
+    /// The rules that define it.
+    #[darling(default, multiple, rename = "rule")]
+    rules: Vec<RuleArgs>,
+}
+
+/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[function]`.
+///
+/// The third argument names the **claim** that checks the formula. Two arguments means the rule is still prose, and
+/// that is a fact worth being able to count.
+struct RuleArgs {
+    says: String,
+    status: String,
+    claim: Option<String>,
+}
+
+impl darling::FromMeta for RuleArgs {
+    fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
+        if items.len() < 2 || items.len() > 3 {
+            return Err(darling::Error::custom(
+                "a rule takes two or three arguments: what it says, who vouches for it, and the claim that checks it",
+            ));
+        }
+        let text = |meta: &darling::ast::NestedMeta| match meta {
+            darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => Ok(text.value()),
+            other => Err(darling::Error::custom("a rule argument is a string").with_span(other)),
+        };
+        Ok(Self {
+            says: text(&items[0])?,
+            status: text(&items[1])?,
+            claim: match items.get(2) {
+                Some(meta) => Some(text(meta)?),
+                None => None,
+            },
+        })
+    }
+}
+
+#[proc_macro_derive(Refs)]
+pub fn derive_refs(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+    let name = &input.ident;
+
+    // Generic parameters are not types: `Answer<L: Lift, T>` refers to `Lift`, not to `L`.
+    let skip: Vec<String> = input
+        .generics
+        .params
+        .iter()
+        .filter_map(|param| match param {
+            syn::GenericParam::Type(ty) => Some(ty.ident.to_string()),
+            syn::GenericParam::Const(c) => Some(c.ident.to_string()),
+            syn::GenericParam::Lifetime(_) => None,
+        })
+        .collect();
+
+    let mut edges: Vec<Edge> = Vec::new();
+    match &input.data {
+        syn::Data::Struct(data) => field_edges(&data.fields, "", &[], &mut edges, &skip),
+        syn::Data::Enum(data) => {
+            for variant in &data.variants {
+                field_edges(
+                    &variant.fields,
+                    &variant.ident.to_string(),
+                    &variant.attrs,
+                    &mut edges,
+                    &skip,
+                );
+            }
+        }
+        syn::Data::Union(_) => {
+            return syn::Error::new_spanned(name, "Refs cannot read a union")
+                .to_compile_error()
+                .into();
+        }
+    }
+
+    // Containers and standard vocabulary are not what a type is *made of*; the interesting graph is the crate's own
+    // types referring to each other. Dropping these keeps the atom test meaningful: an atom's fields are primitives,
+    // not `Vec` and `String` pretending to be structure.
+    const NOT_STRUCTURE: &[&str] = &[
+        "Vec",
+        "String",
+        "str",
+        "Option",
+        "Result",
+        "Box",
+        "PhantomData",
+        "Boxed",
+        "Up",
+        "Self",
+    ];
+    edges.retain(|edge| !NOT_STRUCTURE.contains(&edge.ty.as_str()));
+    edges.sort_by(|left, right| (&left.name, &left.ty).cmp(&(&right.name, &right.ty)));
+    edges.dedup_by(|left, right| left.name == right.name && left.ty == right.ty);
+
+    let mut found: Vec<String> = edges.iter().map(|edge| edge.ty.clone()).collect();
+    found.sort();
+    found.dedup();
+    let refs = found.iter().map(|text| {
+        let ident = syn::Ident::new(text, name.span());
+        quote!(::core::stringify!(#ident))
+    });
+    let paths = edges.iter().map(|edge| {
+        let ident = syn::Ident::new(&edge.ty, name.span());
+        let path = &edge.name;
+        let says = &edge.doc.says;
+        let source = &edge.doc.source;
+        let links: Vec<&String> = edge.doc.links.iter().collect();
+        quote! {
+            ::maph::registry::Field {
+                name: #path,
+                ty: ::core::stringify!(#ident),
+                says: #says,
+                source: #source,
+                links: &[ #( #links ),* ],
+            }
+        }
+    });
+
+    let says = doc_of(&input.attrs).says;
+
+    quote! {
+        ::maph::__type_spec!(
+            ::core::stringify!(#name),
+            #says,
+            &[ #( #refs ),* ],
+            &[ #( #paths ),* ],
+            ::core::module_path!()
+        );
+    }
+    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_doc_comment_gives_a_sentence_a_citation_and_its_links() {
+        let item: syn::ItemStruct = syn::parse_quote! {
+            /// The imaginary part, in units of the [`Ratio`] it cancels.
+            ///
+            /// This second paragraph is the argument, not the sentence.
+            ///
+            /// # Source
+            ///
+            /// Gauss (1832), *Disquisitiones Arithmeticae*.
+            pub struct Im {
+                pub x: i64,
+            }
+        };
+        let doc = doc_of(&item.attrs);
+        assert_eq!(
+            doc.says, "The imaginary part, in units of the Ratio it cancels.",
+            "the sentence is the first paragraph, with its markup stripped"
+        );
+        assert_eq!(
+            doc.source, "Gauss (1832), *Disquisitiones Arithmeticae*.",
+            "the citation is the body of the `# Source` section"
+        );
+        assert_eq!(
+            doc.links,
+            vec!["Ratio".to_string()],
+            "the intra-doc link is the prose's own edge"
+        );
+    }
+
+    #[test]
+    fn a_doc_with_nothing_to_say_says_nothing() {
+        let item: syn::ItemStruct = syn::parse_quote! {
+            pub struct Bare {
+                pub x: i64,
+            }
+        };
+        let doc = doc_of(&item.attrs);
+        assert!(doc.says.is_empty(), "an undocumented slot has no sentence");
+        assert!(doc.source.is_empty());
+        assert!(doc.links.is_empty());
+    }
+
+    fn block(source: &str) -> syn::Block {
+        *syn::parse_str::<syn::ItemFn>(source)
+            .expect("a function")
+            .block
+    }
+
+    #[test]
+    fn a_bound_is_not_a_call() {
+        let sig = |source: &str| {
+            syn::parse_str::<syn::ItemFn>(source)
+                .expect("a function")
+                .sig
+        };
+        let bounded = sig("fn f<const N: usize>() -> X where YAt<N>: Defined { }");
+        assert_eq!(bounds_in(&bounded), vec!["YAt".to_string()]);
+        assert!(calls_in(&block("fn f() -> u8 { 1 }")).is_empty());
+        // a call in the body is collected, and the callee's name is what is recorded
+        assert!(calls_in(&block("fn f() -> u8 { g() }")).contains(&"g".to_string()));
+    }
+}

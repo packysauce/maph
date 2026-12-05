@@ -5,5 +5,5 @@
 #![no_main]
 
 libfuzzer_sys::fuzz_target!(|data: &[u8]| {
-    proofcarry::registry::run_all(data);
+    maph::registry::run_all(data);
 });
