@@ -209,8 +209,15 @@ pub struct TheClockAndShiftMatricesAreInSU3;
 impl TheClockAndShiftMatricesAreInSU3 {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // C's determinant: the exponents along the diagonal sum to a multiple of the order.
-        let diagonal = 0usize + 1 + 2;
+        // C's determinant: the exponents along the diagonal are 0, 1, ..., n-1, and their sum is a multiple of n.
+        // Written as a loop rather than `0 + 1 + 2`, because the leading zero is an exponent (the identity entry)
+        // and not an addition -- clippy is right that it has no effect on the sum, which is exactly the point.
+        let mut diagonal = 0usize;
+        let mut k = 0usize;
+        while k < SU3::N {
+            diagonal += k;
+            k += 1;
+        }
         assert!(
             diagonal % SU3::N == 0,
             "the clock matrix does not have determinant one"
