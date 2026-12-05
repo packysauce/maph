@@ -144,7 +144,7 @@ fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
 
 #[test]
 fn pi_is_a_real_number_that_is_not_a_ratio() {
-    use proofcarry::symbol::{Pi, RulesAreSymbolic, has_decimal};
+    use proofcarry::symbol::{Pi, PiIsStillSymbolic, has_decimal};
 
     // the two answers, side by side, because they are easy to confuse
     assert!(Pi::IS_A_REAL_NUMBER, "pi is a point on the line");
@@ -158,7 +158,7 @@ fn pi_is_a_real_number_that_is_not_a_ratio() {
             "a source approximates the constant"
         );
     }
-    let _ = RulesAreSymbolic::<3>::witness();
+    let _ = PiIsStillSymbolic::<3>::witness();
 
     // and the detector actually detects
     assert!(has_decimal("3.14"));

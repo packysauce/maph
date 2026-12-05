@@ -49,7 +49,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "this is what we need from the reals" | `real::DEMANDS`, `AnsweredBy<row, supplier>` | the compiler, per row |
 | "pi is half a period" | `Pi::IS_HALF_A_PERIOD`, `HalfTurn<n>`, `TwoTorsion<n>` | the compiler, on every even circle |
 | "pi is a real and is not a ratio" | `Pi::IS_A_REAL_NUMBER`, `Pi::HAS_A_RATIO` | recorded, with the theorems named |
-| "no rule approximates the constant" | `RulesAreSymbolic<3>` — scans for a decimal | the compiler |
+| "no rule approximates the constant" | `PiIsStillSymbolic<3>` — scans for a decimal | the compiler |
 | "this bracket is the sum of those two" | `BracketSum<…>` — you state it, it checks the ends | the compiler |
 | "widths add, so nothing sharpens" | `WidthsAdd<w, v>` | the compiler, in rationals |
 | "a bounded term cannot carry a divergent sum" | `FreeTermMust<total, bound>` | the compiler, by exact subtraction |

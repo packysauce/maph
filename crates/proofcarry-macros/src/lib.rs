@@ -1006,9 +1006,9 @@ fn field_edges(
 /// A **symbol**: a name, the rules it is used by, and the claim that the rules stayed rules.
 ///
 /// `Pi` is the shape this generalises. It is a marker struct, a `RULES` table of `(says, status)` pairs, and a
-/// `RulesAreSymbolic<COUNT>` claim whose const generic must equal the table length -- so growing the table breaks a
-/// claim instead of quietly changing a meaning. Every symbol in the crate repeats those three pieces by hand, and the
-/// count is typed twice.
+/// `<Symbol>IsStillSymbolic<COUNT>` claim whose const generic must equal the table length -- so growing the table
+/// breaks a claim instead of quietly changing a meaning. `Pi` used to spell those three pieces by hand with the count
+/// typed twice; it is the first symbol this macro replaced, not just the first one it was written for.
 ///
 /// ```ignore
 /// #[symbol(name = "su(3)", subject = crate::subject::Algebra,
@@ -1080,8 +1080,8 @@ pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         /// The arity claim: the count in the type must equal the table, and no rule may carry a decimal.
         ///
-        /// This is [`Pi`](proofcarry::symbol::Pi)'s `RulesAreSymbolic` generalised per symbol, so adding a rule means
-        /// changing a type parameter, and changing a number into a decimal breaks the claim by name.
+        /// This is what `Pi` used to spell by hand, generalised per symbol: adding a rule means changing a type
+        /// parameter, and a rule that carries a decimal breaks the claim by name.
         #attribute
         pub struct #claim<const COUNT: usize>;
 

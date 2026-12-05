@@ -7,7 +7,7 @@
 //!
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
-use proofcarry_macros::math;
+use proofcarry_macros::{math, symbol};
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
 ///
@@ -38,12 +38,25 @@ pub struct Rule {
 /// The list is also **incomplete on purpose**. It holds the three rules this
 /// project has needed so far, chosen by use rather than by any claim to
 /// axiomatise the constant. A fourth would be added the day something needs it.
+#[symbol(
+    name = "pi",
+    subject = crate::subject::NumberTheory,
+    rule(
+        "e^(2 pi i k/n) has exactly n distinct values",
+        "Euler's formula, applied to the n-th roots of x^n - 1"
+    ),
+    rule(
+        "the sum of all n of them is zero, for n > 1",
+        "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1"
+    ),
+    rule(
+        "sin(pi k) is zero exactly when k is a whole number",
+        "the zeros of sine, which are pi times the integers"
+    )
+)]
 pub struct Pi;
 
 impl Pi {
-    /// The name, for printing.
-    pub const NAME: &'static str = "pi";
-
     /// Is `pi` a real number? **Yes**, in the sense mathematics means: one specific
     /// point on the line, the ratio of a circle's circumference to its diameter.
     ///
@@ -85,22 +98,6 @@ impl Pi {
     /// See [`IS_A_REAL_NUMBER`](Self::IS_A_REAL_NUMBER) for what this does and does not
     /// rule out.
     pub const HAS_A_RATIO: bool = false;
-
-    /// What the symbol is allowed to do, and who says so.
-    pub const RULES: [Rule; 3] = [
-        Rule {
-            says: "e^(2 pi i k/n) has exactly n distinct values",
-            status: "Euler's formula, applied to the n-th roots of x^n - 1",
-        },
-        Rule {
-            says: "the sum of all n of them is zero, for n > 1",
-            status: "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1",
-        },
-        Rule {
-            says: "sin(pi k) is zero exactly when k is a whole number",
-            status: "the zeros of sine, which are pi times the integers",
-        },
-    ];
 }
 
 /// The `K`-th `N`-th root of unity: `e^(2 pi i K / N)`.
@@ -852,37 +849,6 @@ pub const fn has_decimal(text: &str) -> bool {
 ///
 /// # It can refuse
 ///
-/// Adding a rule with `3.14159` in it makes this fail. That is the point: the failure is
-/// the sentence "you replaced the constant with a number".
-///
-/// ```
-/// use proofcarry::symbol::{Pi, RulesAreSymbolic};
-///
-/// let _ = RulesAreSymbolic::<3>::witness();
-/// ```
-///
-/// The constant is the arity, so a rule added to `Pi` without checking it here is caught
-/// by [`RulesAreSymbolic`] staying at three while `RULES` grows.
-#[math(subject = crate::subject::NumberTheory)]
-pub struct RulesAreSymbolic<const COUNT: usize>;
-
-impl<const COUNT: usize> RulesAreSymbolic<COUNT> {
-    /// Hand over the rule count, or refuse.
-    pub const fn witness() -> Self {
-        assert!(COUNT == Pi::RULES.len(), "the rule count has changed");
-        let mut i = 0;
-        while i < Pi::RULES.len() {
-            assert!(!has_decimal(Pi::RULES[i].says), "a rule carries a decimal");
-            assert!(
-                !has_decimal(Pi::RULES[i].status),
-                "a source carries a decimal"
-            );
-            i += 1;
-        }
-        Self
-    }
-}
-
 /// The claim that half a turn is an **involution** of the circle.
 ///
 /// Halving the period gives a symmetry of order two: doing it twice is doing nothing, and
