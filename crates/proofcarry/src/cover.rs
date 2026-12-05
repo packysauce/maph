@@ -115,7 +115,7 @@ const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 /// let _ = DoubleCover::<2, 1>::witness();  // the half turn, covered by quarters
 /// let _ = DoubleCover::<4, 1>::witness();  // a quarter, covered by eighths
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct DoubleCover<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> DoubleCover<N, K> {

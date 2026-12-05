@@ -86,7 +86,7 @@ impl<const K: usize, const N: usize> Rotor<K, N> {
 /// // and a whole turn, squared, is two whole turns — the spinor's minus one
 /// let _ = HalfAngle::<1, 1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct HalfAngle<const K: usize, const N: usize>;
 
 impl<const K: usize, const N: usize> HalfAngle<K, N> {
@@ -127,7 +127,7 @@ impl<const K: usize, const N: usize> HalfAngle<K, N> {
 /// // a rotor of 2/4 of a turn is a full turn: it is the identity, not a rotation
 /// const NOTHING: SingleValued<2, 1> = SingleValued::<2, 1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct SingleValued<const K: usize, const N: usize>;
 
 impl<const K: usize, const N: usize> SingleValued<K, N> {
@@ -162,7 +162,7 @@ impl<const K: usize, const N: usize> SingleValued<K, N> {
 /// // and two full turns are back to nothing
 /// assert!(Rotor::<2, 1>::is_identity());
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct BeltTrick;
 
 impl BeltTrick {

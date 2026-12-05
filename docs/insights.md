@@ -2077,3 +2077,12 @@ that happens to follow one.
      to weaken it or to keep a table alive for its sake. The invariant still runs, in `units_frontier`, against the
      impls. **A claim may only assert what its own context can see**; a `const fn` over a link-time census was a
      category error that only worked while the data was hand-typed.
+
+149. **The last table described where the code was, not what it said.** `MODULE_SUBJECTS` mapped seventy-four modules to
+     eight subjects, and every claim had to be looked up in it to learn what it was about. Two hundred and seventy-nine
+     claims now carry `#[math(subject = crate::subject::Analysis)]`, and the lookup is gone: the fact lives on the
+     thing it is a fact about, and a new claim cannot land in a bucket nobody chose because it must name one.
+
+     What stayed typed, and why: `VERBS`, because a list of the program's own dispatch arms has nothing to be discovered
+     from. Everything else that used to be a table is now a census -- claims, tools, types, mirrors, products, markers,
+     refusals, subjects. **The test for a table is whether the code already says the same thing somewhere else.**

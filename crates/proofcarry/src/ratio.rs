@@ -137,7 +137,7 @@ pub type Half = Ratio<1, 2>;
 /// const WRONG: SameRatio<1, 2, 1, 3> = SameRatio::<1, 2, 1, 3>::witness();
 /// ```
 
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct SameRatio<const AN: usize, const AD: usize, const BN: usize, const BD: usize>;
 
 impl<const AN: usize, const AD: usize, const BN: usize, const BD: usize> SameRatio<AN, AD, BN, BD> {
@@ -193,7 +193,7 @@ pub const fn trivially() -> True {
 /// // margin 1/4 leaves exponent 3/4, which is not a square root
 /// const NOT_A_ROOT: RootBound<1, 4> = RootBound::<1, 4>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct RootBound<const MN: usize, const MD: usize>;
 
 impl<const MN: usize, const MD: usize> RootBound<MN, MD> {

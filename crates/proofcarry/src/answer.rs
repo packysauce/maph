@@ -186,7 +186,7 @@ pub const fn shadow<L: Lift>(answer: &Answer<L, i64>) -> i64 {
 #[math(lean(
     prop = "(2 : Nat) = 2 * 1 ∧ (4 : Nat) = 2 * 2 ∧ (8 : Nat) = 2 * 4 ∧ (8 : Nat) = 8",
     by = "decide"
-))]
+), subject = crate::subject::Proofs)]
 pub struct TheLiftDoublesAndThenStops;
 
 impl TheLiftDoublesAndThenStops {
@@ -245,7 +245,7 @@ impl TheLiftDoublesAndThenStops {
 ///
 /// let _ = TheSentinelIsTheShadowOfALift::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Proofs)]
 pub struct TheSentinelIsTheShadowOfALift;
 
 impl TheSentinelIsTheShadowOfALift {
@@ -392,7 +392,7 @@ impl TheDerivativeLadderDoesNotClose {
 ///
 /// let _ = HurwitzBoundsDivisionNotDimension::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Proofs)]
 pub struct HurwitzBoundsDivisionNotDimension;
 
 impl HurwitzBoundsDivisionNotDimension {

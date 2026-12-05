@@ -258,7 +258,7 @@ pub const CORRIDOR: [u64; 8] = [
 /// assert_eq!(NearestWallIsCertified::nearest(), (4, 5));
 /// assert_eq!(NearestWallIsCertified::numerator(), 25);
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct NearestWallIsCertified;
 
 impl NearestWallIsCertified {
@@ -522,7 +522,7 @@ pub const DIAGONAL_GAP: [u64; 4] = [0b0000, 0b0100, 0b0010, 0b0000];
 /// // supercover stops at the corner, where the walls are
 /// assert_eq!(BresenhamSlipsThroughCorners::supercover_stops_at(), (2, 1));
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct BresenhamSlipsThroughCorners;
 
 impl BresenhamSlipsThroughCorners {

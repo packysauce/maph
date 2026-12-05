@@ -84,7 +84,7 @@ impl<const TURNS: usize> Winding<TURNS> {
 /// // a branch that winds once cannot be glued into a single value
 /// const LOG: Branch<1> = Branch::<1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct Branch<const TURNS: usize>;
 
 impl<const TURNS: usize> Branch<TURNS> {
@@ -115,7 +115,7 @@ impl<const TURNS: usize> Branch<TURNS> {
 /// let _ = Glue::<0>::witness();
 /// assert_eq!(Glue::<0>::sections(), 1);
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct Glue<const TURNS: usize>;
 
 impl<const TURNS: usize> Glue<TURNS> {

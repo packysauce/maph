@@ -178,7 +178,7 @@ impl Case for Squeeze {
 }
 
 /// One case's arithmetic, shown. The behaviour is written **once**, here, and every case gets it.
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct Shown<C: Case>(PhantomData<C>);
 
 impl<C: Case> Shown<C> {
@@ -218,7 +218,7 @@ impl<C: Case> Shown<C> {
 /// assert!(Complete::is_complete());
 /// assert_eq!(Complete::cases(), 4);
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct Complete;
 
 impl Complete {

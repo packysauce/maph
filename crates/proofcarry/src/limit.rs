@@ -173,7 +173,7 @@ impl<const STEPS: usize> Nest<STEPS> {
 ///
 /// let _ = ANestedFamilyIntersects::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ANestedFamilyIntersects;
 
 impl ANestedFamilyIntersects {
@@ -221,7 +221,7 @@ impl ANestedFamilyIntersects {
 ///
 /// let _ = TheLimitIsUnique::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheLimitIsUnique;
 
 impl TheLimitIsUnique {
@@ -285,7 +285,7 @@ impl TheLimitIsUnique {
 ///
 /// let _ = TheEndsHaveToBeInIt::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheEndsHaveToBeInIt;
 
 impl TheEndsHaveToBeInIt {
@@ -363,7 +363,7 @@ impl TheEndsHaveToBeInIt {
 ///
 /// let _ = TheFracOrderIsTheSignedOrder::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheFracOrderIsTheSignedOrder;
 
 /// A `Frac` as the `signed` module's flag and magnitude.

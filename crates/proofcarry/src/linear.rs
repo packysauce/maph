@@ -161,7 +161,7 @@ pub const fn multiply3(a: Matrix3, b: Matrix3) -> Matrix3 {
 ///
 /// let _ = TheDeterminantIsMultiplicative::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheDeterminantIsMultiplicative;
 
 impl TheDeterminantIsMultiplicative {
@@ -210,7 +210,7 @@ impl TheDeterminantIsMultiplicative {
 ///
 /// let _ = TheAdjugateIsTheInverseTimesTheDeterminant::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheAdjugateIsTheInverseTimesTheDeterminant;
 
 impl TheAdjugateIsTheInverseTimesTheDeterminant {
@@ -248,7 +248,7 @@ impl TheAdjugateIsTheInverseTimesTheDeterminant {
 ///
 /// let _ = ASystemHasOneSolutionExactlyWhenTheObstructionVanishes::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct ASystemHasOneSolutionExactlyWhenTheObstructionVanishes;
 
 impl ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {
@@ -424,7 +424,7 @@ pub const fn solutions_of(a: Matrix2, b: [i64; 2]) -> Solutions {
 ///
 /// let _ = TheKernelGeneratesTheSolutions::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheKernelGeneratesTheSolutions;
 
 impl TheKernelGeneratesTheSolutions {
@@ -495,7 +495,7 @@ impl TheKernelGeneratesTheSolutions {
 ///
 /// let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheThreeAnswersAreToldApartByTwoRanks;
 
 impl TheThreeAnswersAreToldApartByTwoRanks {

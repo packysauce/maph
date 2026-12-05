@@ -278,7 +278,7 @@ pub const PLANE_TRIANGLE: [(u32, u32); 3] = [(0, 1), (1, 2), (2, 0)];
 /// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::drawn(), 5);
 /// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::omitted(), 4);
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct ThePictureIsTheSpanningTree<const NODES: usize, const EDGES: usize>;
 
 impl<const NODES: usize, const EDGES: usize> ThePictureIsTheSpanningTree<NODES, EDGES> {
@@ -428,7 +428,7 @@ pub const fn has_a_numbering(refs: &[(usize, usize)], count: usize) -> bool {
 ///
 /// let _ = TheNumberingExistsExactlyWhenThereIsNoCycle::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheNumberingExistsExactlyWhenThereIsNoCycle;
 
 impl TheNumberingExistsExactlyWhenThereIsNoCycle {
@@ -512,7 +512,7 @@ pub const fn sampled_index(index: i64, count: usize) -> usize {
 ///
 /// let _ = TheInstanceIndexWrapsAtBothEnds::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheInstanceIndexWrapsAtBothEnds;
 
 impl TheInstanceIndexWrapsAtBothEnds {
@@ -656,7 +656,7 @@ pub const fn broadcasts_into(from: Structure, to: Structure) -> bool {
 ///
 /// let _ = ABroadcastIsFreeAndASamplingIsNot::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct ABroadcastIsFreeAndASamplingIsNot;
 
 impl ABroadcastIsFreeAndASamplingIsNot {
@@ -975,7 +975,7 @@ const fn same_text(left: &str, right: &str) -> bool {
 ///
 /// let _ = AnOperationDeclaresWhatItProduces::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct AnOperationDeclaresWhatItProduces;
 
 impl AnOperationDeclaresWhatItProduces {

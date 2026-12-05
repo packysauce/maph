@@ -180,7 +180,7 @@ const fn close<const N: usize>(mut reach: [[bool; N]; N]) -> [[bool; N]; N] {
 /// let _ = TheChainClosesToEveryPair::witness();
 /// assert_eq!(TheChainClosesToEveryPair::reachable_pairs(), observations(4));
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheChainClosesToEveryPair;
 
 impl TheChainClosesToEveryPair {
@@ -239,7 +239,7 @@ impl TheChainClosesToEveryPair {
 ///
 /// let _ = AToolboxIsQuadraticInItsDeclarations::<8>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct AToolboxIsQuadraticInItsDeclarations<const NODES: usize>;
 
 impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
@@ -296,7 +296,7 @@ impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
 /// // the same fact twice is E0119, so the pile cannot hold a duplicate observation
 /// impl ConvertsInto<Signed> for Whole {}
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct PresenceIsFreeAndAbsenceCostsATest;
 
 impl PresenceIsFreeAndAbsenceCostsATest {
@@ -397,7 +397,7 @@ pub enum Rate {
 ///
 /// let _ = TheTwoErrorTermsAreJoinedOnlyByANode::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheTwoErrorTermsAreJoinedOnlyByANode;
 
 /// Text equality, because `==` on `&str` is not const.
@@ -685,7 +685,7 @@ pub const fn reachable_after(finish: usize) -> usize {
 /// assert_eq!(reachable_after(number_named("limits")), 0);
 /// assert_eq!(reachable_after(number_named("poisson")), 3);
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheFrontierIsWhatHasNothingMissing;
 
 impl TheFrontierIsWhatHasNothingMissing {
@@ -933,7 +933,7 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// // and the L-function's whole unit is split between Euler and Kronecker
 /// assert_eq!(load_of(landau, number_named("euler product")), DEMAND / 2);
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheFlowIsConserved;
 
 impl TheFlowIsConserved {
@@ -1002,7 +1002,7 @@ impl TheFlowIsConserved {
 ///
 /// let _ = TheCongestionMovedToTheL::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheCongestionMovedToTheL;
 
 impl TheCongestionMovedToTheL {
@@ -1091,7 +1091,7 @@ const fn index_check(l: &Tool) {
 /// // zero is not a tool, so nothing carries anything
 /// assert_eq!(load_of(0, 12), 0);
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheGraphHasNoGoalOfItsOwn;
 
 impl TheGraphHasNoGoalOfItsOwn {
@@ -1128,7 +1128,7 @@ impl TheGraphHasNoGoalOfItsOwn {
 ///
 /// let _ = TheAnswerDependsOnTheGoal::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheAnswerDependsOnTheGoal;
 
 impl TheAnswerDependsOnTheGoal {
@@ -1191,7 +1191,7 @@ impl TheAnswerDependsOnTheGoal {
 ///     load_of(goal, number_named("gram determinant")) > load_of(goal, number_named("cm divisibility"))
 /// );
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct TheFlowIsUniformlyWeighted;
 
 impl TheFlowIsUniformlyWeighted {
@@ -1271,7 +1271,7 @@ pub fn number_of(name: &str) -> Option<usize> {
 ///
 /// let _ = AnUnnamedTheoremIsStillAGap::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct AnUnnamedTheoremIsStillAGap;
 
 impl AnUnnamedTheoremIsStillAGap {

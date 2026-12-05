@@ -90,7 +90,7 @@ pub const fn popcount(mask: u64, size: usize) -> u64 {
 /// let _ = ParsevalForBits::<Zeta5, 0b10101, 5>::witness();
 /// let _ = ParsevalForBits::<Zeta8, 0b1100_1100, 8>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct ParsevalForBits<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize>(
     core::marker::PhantomData<F>,
 );
@@ -150,7 +150,7 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
 /// assert_eq!(single[0].as_rational(), Some(1));
 /// assert_eq!(single[1].coefficient(1), 1); // i
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheFrequencyIsAMonomial;
 
 impl TheFrequencyIsAMonomial {

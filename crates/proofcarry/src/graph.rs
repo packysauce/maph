@@ -89,7 +89,7 @@ pub const fn loops(nodes: usize, edges: usize) -> usize {
 ///
 /// let _ = ATreeProvesOnceAndEachLoopOwesACheck::<6, 9>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct ATreeProvesOnceAndEachLoopOwesACheck<const NODES: usize, const EDGES: usize>;
 
 impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES> {
@@ -132,7 +132,7 @@ impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesAChec
 ///
 /// let _ = ThePlaneTriangleIsCurvedByOneSign::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Picture)]
 pub struct ThePlaneTriangleIsCurvedByOneSign;
 
 impl ThePlaneTriangleIsCurvedByOneSign {

@@ -189,7 +189,7 @@ const fn is_scalar(m: GaussianMatrix, det: Complex) -> bool {
 ///
 /// let _ = TheAdjugateIdentityIsARingIdentity::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheAdjugateIdentityIsARingIdentity;
 
 impl TheAdjugateIdentityIsARingIdentity {
@@ -224,7 +224,7 @@ impl TheAdjugateIdentityIsARingIdentity {
 ///
 /// let _ = AUnitaryGaussianMatrixHasAUnitDeterminant::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct AUnitaryGaussianMatrixHasAUnitDeterminant;
 
 impl AUnitaryGaussianMatrixHasAUnitDeterminant {
@@ -320,7 +320,7 @@ pub const fn orthogonality<F: crate::gauss::CyclotomicField>(m: usize) -> Option
 ///
 /// let _ = TheDFTMatrixIsUnitary::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheDFTMatrixIsUnitary;
 
 impl TheDFTMatrixIsUnitary {
@@ -437,7 +437,7 @@ pub const fn inverse_dft_scaled<F: crate::gauss::CyclotomicField + Copy, const L
 ///
 /// let _ = TheRoundTripIsTheOrthogonalitySum::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheRoundTripIsTheOrthogonalitySum;
 
 impl TheRoundTripIsTheOrthogonalitySum {
@@ -490,7 +490,7 @@ impl TheRoundTripIsTheOrthogonalitySum {
 ///
 /// let _ = TheTraceOfTheDFTIsAGaussSum::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheTraceOfTheDFTIsAGaussSum;
 
 /// The trace of the DFT matrix: `sum over j of zeta^(j^2)`.

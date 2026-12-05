@@ -1948,10 +1948,7 @@ pub fn render_report(rows: &[Row]) -> String {
 
         let mut buckets: BTreeMap<&str, (usize, BTreeSet<&str>)> = BTreeMap::new();
         for claim in &claims {
-            let subject = claim
-                .subject
-                .or_else(|| proofcarry::subject::subject_of_module(claim.module))
-                .unwrap_or("unassigned");
+            let subject = claim.subject.unwrap_or("unassigned");
             let entry = buckets.entry(subject).or_default();
             entry.0 += 1;
             entry.1.insert(claim.module);

@@ -75,7 +75,7 @@ use proofcarry_macros::math;
 /// let _ = SpeedLimitsTheValue::<40, 3>::witness();
 /// assert_eq!(SpeedLimitsTheValue::<40, 3>::bound(), 120);
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct SpeedLimitsTheValue<const SPAN: usize, const SPEED: usize>;
 
 impl<const SPAN: usize, const SPEED: usize> SpeedLimitsTheValue<SPAN, SPEED> {
@@ -130,7 +130,7 @@ impl<const SPAN: usize, const SPEED: usize> SpeedLimitsTheValue<SPAN, SPEED> {
 /// // and that is the best possible: the jump across the interval is attained
 /// assert!(ValueLimitsTheSpeed::<1>::the_jump_is_attained());
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ValueLimitsTheSpeed<const VALUE: usize>;
 
 impl<const VALUE: usize> ValueLimitsTheSpeed<VALUE> {
@@ -177,7 +177,7 @@ impl<const VALUE: usize> ValueLimitsTheSpeed<VALUE> {
 /// assert_eq!(MeanSquareBoundsTheValue::<4>::displacement_squared(), 4);
 /// assert_eq!(MeanSquareBoundsTheValue::<4>::mean_square_bound(), 120);
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct MeanSquareBoundsTheValue<const STEPS: usize>;
 
 impl<const STEPS: usize> MeanSquareBoundsTheValue<STEPS> {
@@ -265,7 +265,7 @@ impl<const STEPS: usize> MeanSquareBoundsTheValue<STEPS> {
 /// // one step turned around, and the bound becomes strict
 /// assert!(!EqualityOnlyWhenAligned::<4>::mixed_is_tight());
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct EqualityOnlyWhenAligned<const STEPS: usize>;
 
 impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
@@ -338,7 +338,7 @@ impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
 /// assert_eq!(SampledMaxIsNotABound::fine_max(), 9);
 /// assert!(SampledMaxIsNotABound::the_gap_hides_it());
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct SampledMaxIsNotABound;
 
 impl SampledMaxIsNotABound {

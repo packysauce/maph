@@ -277,7 +277,7 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 /// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
 /// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
 
 impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
@@ -497,7 +497,7 @@ pub const fn distance_product_squared(x: Frac, y: Frac) -> Frac {
 /// let (x, y) = point_at(Frac::new(1, 2));
 /// assert_eq!(TheProductOfDistancesIsAHalf::<4>::product_at(x, y), (1, 4));
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TheProductOfDistancesIsAHalf<const POINTS: usize>;
 
 impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {

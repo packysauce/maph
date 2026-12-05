@@ -139,7 +139,7 @@ pub const fn reason(demand: Demand) -> &'static str {
 /// const WRONG: AnsweredBy<2, 0> = AnsweredBy::<2, 0>::witness();
 /// ```
 
-#[math]
+#[math(subject = crate::subject::Proofs)]
 pub struct AnsweredBy<const DEMAND: usize, const SUPPLIER: usize>;
 
 impl<const DEMAND: usize, const SUPPLIER: usize> AnsweredBy<DEMAND, SUPPLIER> {

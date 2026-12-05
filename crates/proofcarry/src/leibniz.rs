@@ -101,7 +101,7 @@ pub const fn partial_sum(terms: usize) -> (bool, usize, usize) {
 ///
 /// The pairs shrink for every `K >= 1`, so nothing mathematical makes this refuse.
 /// `K = 0` has no previous pair to shrink from — a guard rail, not a check.
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ShrinkingPair<const K: usize>;
 
 impl<const K: usize> ShrinkingPair<K> {
@@ -153,7 +153,7 @@ impl LeibnizAtOne {
 /// let _ = ShrinkingEverywhere::<64>::witness();
 /// assert_eq!(ShrinkingEverywhere::<64>::checked(), 64);
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ShrinkingEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> ShrinkingEverywhere<UP_TO> {

@@ -95,7 +95,7 @@ pub const fn isqrt(n: usize) -> usize {
 ///
 /// let _ = TheErrorIsOneRotorBelowTheMainTerm::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct TheErrorIsOneRotorBelowTheMainTerm;
 
 impl TheErrorIsOneRotorBelowTheMainTerm {
@@ -149,7 +149,7 @@ impl TheErrorIsOneRotorBelowTheMainTerm {
 /// // sixteen needs one bit of rounding and is refused no slack at all
 /// const TOO_TIGHT: HalfTheBitsWithin<16, 0> = HalfTheBitsWithin::<16, 0>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct HalfTheBitsWithin<const X: usize, const SLACK: usize>;
 
 impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
@@ -187,7 +187,7 @@ impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
 /// let _ = HalvingHolds::<10_000>::witness();
 /// assert_eq!(HalvingHolds::<10_000>::checked(), 9_999);
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct HalvingHolds<const UP_TO: usize>;
 
 impl<const UP_TO: usize> HalvingHolds<UP_TO> {
@@ -290,7 +290,7 @@ pub const fn wobble_typical(levels: usize) -> usize {
 /// assert_eq!(wobble_typical(1), 0);
 /// assert_eq!(wobble_if_hypothesis(1), 1);
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct WobbleLadder<const MAX_LEVELS: usize>;
 
 impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {

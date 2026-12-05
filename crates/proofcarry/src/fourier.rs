@@ -90,7 +90,7 @@ pub const fn twice(j: usize, n: usize) -> usize {
 /// // a transform needs at least two points; one point transforms to itself and says nothing
 /// const NOTHING: FourierSquaresToReflection<1> = FourierSquaresToReflection::<1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct FourierSquaresToReflection<const N: usize>;
 
 impl<const N: usize> FourierSquaresToReflection<N> {
@@ -143,7 +143,7 @@ impl<const N: usize> FourierSquaresToReflection<N> {
 /// // and an odd count has no halfway point to fix
 /// assert_eq!(MiddleIsFixed::<10>::middle(), 5);
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct MiddleIsFixed<const N: usize>;
 
 impl<const N: usize> MiddleIsFixed<N> {

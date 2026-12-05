@@ -78,7 +78,7 @@ impl<const SIDES: usize> Regular<SIDES> {
 /// // two sides do not enclose anything, so there is nothing to close
 /// const NOTHING: ClosesUp<2> = ClosesUp::<2>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct ClosesUp<const SIDES: usize>;
 
 impl<const SIDES: usize> ClosesUp<SIDES> {
@@ -123,7 +123,7 @@ impl<const SIDES: usize> ClosesUp<SIDES> {
 /// assert_eq!(TurningNumber::<5>::value(), 1);
 /// assert_eq!(Regular::<5>::exterior(), (1, 5));
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TurningNumber<const SIDES: usize>;
 
 impl<const SIDES: usize> TurningNumber<SIDES> {
@@ -158,7 +158,7 @@ impl<const SIDES: usize> TurningNumber<SIDES> {
 /// assert_eq!(Euler::<6>::inside(), 1);
 /// assert_eq!(Euler::<6>::polygon_sum(), 4, "6 - 2");
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct Euler<const SIDES: usize>;
 
 impl<const SIDES: usize> Euler<SIDES> {

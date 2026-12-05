@@ -255,7 +255,7 @@ pub const SAMPLES: [&[&[i64]]; 5] = [
 ///
 /// let _ = TheGenericRulesAgreeWithTheHandwrittenOnes::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheGenericRulesAgreeWithTheHandwrittenOnes;
 
 impl TheGenericRulesAgreeWithTheHandwrittenOnes {
@@ -291,7 +291,7 @@ impl TheGenericRulesAgreeWithTheHandwrittenOnes {
 ///
 /// let _ = TheLawIsGenericAndCheckedAtFiveSizes::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheLawIsGenericAndCheckedAtFiveSizes;
 
 impl TheLawIsGenericAndCheckedAtFiveSizes {
@@ -360,7 +360,7 @@ impl TheLawIsGenericAndCheckedAtFiveSizes {
 ///
 /// let _ = TheOperatorIsNotConstAndTheComparisonIs::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheOperatorIsNotConstAndTheComparisonIs;
 
 impl TheOperatorIsNotConstAndTheComparisonIs {

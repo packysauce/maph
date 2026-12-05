@@ -174,7 +174,7 @@ impl Bound {
 ///
 /// let _ = TheUnknownCancels::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheUnknownCancels;
 
 impl TheUnknownCancels {
@@ -226,7 +226,7 @@ impl TheUnknownCancels {
 ///
 /// let _ = UniformityIsAbsence::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct UniformityIsAbsence;
 
 impl UniformityIsAbsence {
@@ -267,7 +267,7 @@ impl UniformityIsAbsence {
 ///
 /// let _ = ThreeImpossibilitiesOneLaw::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ThreeImpossibilitiesOneLaw;
 
 impl ThreeImpossibilitiesOneLaw {

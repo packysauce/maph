@@ -85,7 +85,7 @@ pub const fn log2_of_power(k: usize) -> usize {
 /// // 1024 is ten doublings and eleven bits
 /// let _ = ExactLog::<10>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ExactLog<const K: usize>;
 
 impl<const K: usize> ExactLog<K> {
@@ -128,7 +128,7 @@ const fn assert_eq_log(left: usize, right: usize) {
 /// // zero has no logarithm, and no bracket either
 /// const NONE: LogBracket<0> = LogBracket::<0>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct LogBracket<const N: usize>;
 
 impl<const N: usize> LogBracket<N> {
@@ -169,7 +169,7 @@ impl<const N: usize> LogBracket<N> {
 /// // 8 times 32 is 256, and 3 + 5 = 8
 /// let _ = LogsAdd::<3, 5>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct LogsAdd<const K: usize, const J: usize>;
 
 impl<const K: usize, const J: usize> LogsAdd<K, J> {
@@ -195,7 +195,7 @@ impl<const K: usize, const J: usize> LogsAdd<K, J> {
 /// assert_eq!(LogsInvert::<6>::value(), (true, 6, 1));
 /// # let _ = inverted;
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct LogsInvert<const K: usize>;
 
 impl<const K: usize> LogsInvert<K> {
@@ -247,7 +247,7 @@ impl<const K: usize> LogsInvert<K> {
 /// // five quarters is above one, so its logarithm is positive
 /// const ABOVE: BelowOne<5, 4> = BelowOne::<5, 4>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct BelowOne<const NUMERATOR: usize, const DENOMINATOR: usize>;
 
 impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOMINATOR> {
@@ -307,7 +307,7 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOM
 /// // a total of a half does not exceed a bound of three quarters, so nothing follows
 /// const NOTHING_FOLLOWS: FreeTermMust<1, 2, 3, 4> = FreeTermMust::<1, 2, 3, 4>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct FreeTermMust<
     const TOTAL_N: usize,
     const TOTAL_D: usize,

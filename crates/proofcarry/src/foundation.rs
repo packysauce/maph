@@ -83,7 +83,7 @@ pub const PRINCIPLES: [Principle; 2] = [Principle::Completeness, Principle::LogI
 /// // there are two principles, not one: completeness does not define the logarithm
 /// const ONE: NeedsExactly<1> = NeedsExactly::<1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Proofs)]
 pub struct NeedsExactly<const COUNT: usize>;
 
 impl<const COUNT: usize> NeedsExactly<COUNT> {

@@ -167,7 +167,7 @@ impl<
 /// const TOO_CLOSE: AtLeastFromOne<1, 2, 9, 10> = AtLeastFromOne::<1, 2, 9, 10>::witness();
 /// ```
 
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct AtLeastFromOne<const DN: usize, const DD: usize, const RN: usize, const RD: usize>;
 
 impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize>
@@ -211,7 +211,7 @@ impl<const MN: usize, const MD: usize, const XN: usize, const XD: usize>
 /// // 9/10 + 3/4 i: (1/10)(3/4) = 3/40, which is nothing like 1/2
 /// const INSIDE: OutsideHorn<2, 9, 10, 3, 4> = OutsideHorn::<2, 9, 10, 3, 4>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct OutsideHorn<
     const K: usize,
     const XN: usize,

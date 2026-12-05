@@ -221,7 +221,7 @@ impl QuadraticCharacter for Broken {
 /// assert_eq!(Lawful::<Chi4>::period(), 4);
 /// assert!(Lawful::<Chi8>::is_even());
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct Lawful<C: QuadraticCharacter>(core::marker::PhantomData<C>);
 
 impl<C: QuadraticCharacter> Lawful<C> {
@@ -317,7 +317,7 @@ impl<C: QuadraticCharacter> Lawful<C> {
 /// assert_eq!(Distinct::members(), 4);
 /// assert_eq!(Distinct::periods(), [3, 4, 5, 8]);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct Distinct;
 
 impl Distinct {

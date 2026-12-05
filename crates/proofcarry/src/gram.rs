@@ -77,7 +77,7 @@ pub const fn hadamard_bound(matrix: [[i64; 2]; 2]) -> i64 {
 /// // slanted rows: strictly inside the bound
 /// assert!(!Hadamard::<4>::tight_when_slanted());
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct Hadamard<const SCALE: i64>;
 
 impl<const SCALE: i64> Hadamard<SCALE> {
@@ -129,7 +129,7 @@ impl<const SCALE: i64> Hadamard<SCALE> {
 /// // dependent ones: volume zero, which is not a lattice at all
 /// assert!(!IntegerVolume::<4>::well_formed([[2, 4], [1, 2]]));
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct IntegerVolume<const SCALE: i64>;
 
 impl<const SCALE: i64> IntegerVolume<SCALE> {

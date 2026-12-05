@@ -234,7 +234,7 @@ pub const fn local_partial(coefficient: Coefficient, p: usize, x: Frac, terms: u
 ///
 /// let _ = TheProductCollectsEachNumberOnce::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TheProductCollectsEachNumberOnce;
 
 impl TheProductCollectsEachNumberOnce {
@@ -303,7 +303,7 @@ impl TheProductCollectsEachNumberOnce {
 ///
 /// let _ = TheLocalFactorTelescopes::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TheLocalFactorTelescopes;
 
 impl TheLocalFactorTelescopes {
@@ -357,7 +357,7 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
 ///
 /// let _ = TheCharacterTelescopesLikeTheZeta::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TheCharacterTelescopesLikeTheZeta;
 
 impl TheCharacterTelescopesLikeTheZeta {

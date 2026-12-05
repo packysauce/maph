@@ -133,7 +133,7 @@ pub const fn spacing(exponent: usize, mantissa: usize) -> usize {
 ///
 /// let _ = AHandoffIsExactBelowTheMantissa::<24>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct AHandoffIsExactBelowTheMantissa<const MANTISSA: usize>;
 
 impl<const MANTISSA: usize> AHandoffIsExactBelowTheMantissa<MANTISSA> {
@@ -199,7 +199,7 @@ pub const fn may_replace(
 ///
 /// let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct TheHandoffCarriesStructureAndSpendsValues;
 
 impl TheHandoffCarriesStructureAndSpendsValues {
@@ -238,7 +238,7 @@ impl TheHandoffCarriesStructureAndSpendsValues {
 ///
 /// let _ = AReEvaluationIsExact::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct AReEvaluationIsExact;
 
 impl AReEvaluationIsExact {
@@ -280,7 +280,7 @@ impl AReEvaluationIsExact {
 ///
 /// let _ = OnlyTheSameLoopCountMayComeBack::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct OnlyTheSameLoopCountMayComeBack;
 
 impl OnlyTheSameLoopCountMayComeBack {

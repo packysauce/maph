@@ -325,7 +325,7 @@ mod products {
 ///
 /// let _ = TheProductIsTheThirdPlane::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheProductIsTheThirdPlane;
 
 /// The six ordered pairs of distinct planes, as one assertion each.
@@ -387,7 +387,7 @@ impl TheProductIsTheThirdPlane {
 ///
 /// let _ = TheSignIsTheOrder::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheSignIsTheOrder;
 
 impl TheSignIsTheOrder {
@@ -450,7 +450,7 @@ impl TheSignIsTheOrder {
 ///
 /// let _ = TheProductChains::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheProductChains;
 
 impl TheProductChains {
@@ -511,7 +511,7 @@ impl TheProductChains {
 ///
 /// let _ = NoRelabellingFlattensTheSign::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct NoRelabellingFlattensTheSign;
 
 impl NoRelabellingFlattensTheSign {

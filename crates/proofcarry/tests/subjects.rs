@@ -1,42 +1,34 @@
-//! What a thing is about: the module table, and the marker types that override it.
+//! What a thing is about: the marker types, and the mark on each claim.
 
 #![cfg(feature = "registry")]
 
 use proofcarry::registry::{ClaimSpec, inventory};
-use proofcarry::subject::{ALL, MODULE_SUBJECTS, Metadata, Subject, subject_of_module};
+use proofcarry::subject::{ALL, Metadata, Subject};
 
-/// Every registered module is assigned, so no claim can quietly land in a bucket called "unassigned".
+/// Every claim says what it is about, and says it with a name that exists.
 ///
-/// This is the gate the table exists for: the assignment is a judgement, but its *completeness* is not. A new module
-/// is named here on the first `cargo test` rather than appearing as a ninth subject nobody meant to create.
+/// The subject used to be looked up from the module in a seventy-four-row table, with its own completeness test. The
+/// mark is on the claim now, so the gate is simpler and stricter: a claim with no subject is named here, and a subject
+/// that is not one of [`ALL`] cannot be marked at all, because the mark is a type.
 #[test]
-fn every_module_has_a_subject() {
+fn every_claim_has_a_subject() {
     let mut missing: Vec<&str> = Vec::new();
     for claim in inventory::iter::<ClaimSpec>() {
-        if claim.subject.is_none()
-            && subject_of_module(claim.module).is_none()
-            && !missing.contains(&claim.module)
-        {
-            missing.push(claim.module);
+        match claim.subject {
+            Some(subject) if ALL.contains(&subject) => {}
+            Some(subject) => panic!(
+                "`{}` has subject `{subject}`, which is not one of {ALL:?}",
+                claim.name
+            ),
+            None => missing.push(claim.name),
         }
     }
-    assert!(missing.is_empty(), "module(s) with no subject: {missing:?}");
+    assert!(missing.is_empty(), "claim(s) with no subject: {missing:?}");
 }
 
-/// Every assignment names a subject that exists, so the table cannot invent a bucket.
-#[test]
-fn every_assignment_names_a_real_subject() {
-    for (module, subject) in MODULE_SUBJECTS {
-        assert!(
-            ALL.contains(subject),
-            "`{module}` is assigned to `{subject}`, which is not one of {ALL:?}"
-        );
-    }
-}
-
-/// A claim that marks itself wins over its module, and the mark is a **type**.
+/// A claim marks itself, and the mark is a **type**.
 ///
-/// The point of the marker is that this line cannot be a typo the compiler misses: `Analysis` is a type, and
+/// The point of the marker is that the line cannot be a typo the compiler misses: `Analysis` is a type, and
 /// `<Analysis as Subject>::NAME` is the same string the report groups by.
 #[test]
 fn a_mark_is_a_type_and_it_wins() {

@@ -112,7 +112,7 @@ pub fn path<P: Walk>() -> (usize, usize) {
 /// // one left is a half, not a third
 /// let _ = Mediant::<L<End>, 1, 3>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct Mediant<P, const NUMERATOR: usize, const DENOMINATOR: usize>(
     core::marker::PhantomData<P>,
 );
@@ -151,7 +151,7 @@ impl<P: Walk, const NUMERATOR: usize, const DENOMINATOR: usize> Mediant<P, NUMER
 /// let _ = Unimodular::<L<R<L<R<L<End>>>>>>::witness();
 /// assert_eq!(Unimodular::<R<R<End>>>::determinant(), 1);
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct Unimodular<P>(core::marker::PhantomData<P>);
 
 impl<P: Walk> Unimodular<P> {
@@ -188,7 +188,7 @@ impl<P: Walk> Unimodular<P> {
 /// let _ = Reduced::<L<R<L<R<End>>>>>::witness();
 /// assert_eq!(Reduced::<L<R<L<R<End>>>>>::gcd_of_answer(), 1);
 /// ```
-#[math]
+#[math(subject = crate::subject::Numbers)]
 pub struct Reduced<P>(core::marker::PhantomData<P>);
 
 impl<P: Walk> Reduced<P> {

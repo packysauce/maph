@@ -175,7 +175,7 @@ pub const ALTERNATING: Scale<12> = Scale {
 ///
 /// let _ = TheConstantSequenceConverges::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheConstantSequenceConverges;
 
 impl TheConstantSequenceConverges {
@@ -215,7 +215,7 @@ impl TheConstantSequenceConverges {
 ///
 /// let _ = TheReciprocalBeatsEveryEpsilon::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheReciprocalBeatsEveryEpsilon;
 
 impl TheReciprocalBeatsEveryEpsilon {
@@ -268,7 +268,7 @@ impl TheReciprocalBeatsEveryEpsilon {
 ///
 /// let _ = AlternatingNeverSettles::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct AlternatingNeverSettles;
 
 impl AlternatingNeverSettles {
@@ -307,7 +307,7 @@ impl AlternatingNeverSettles {
 ///
 /// let _ = ADroppedTermChangesNothing::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ADroppedTermChangesNothing;
 
 impl ADroppedTermChangesNothing {
@@ -356,7 +356,7 @@ impl ADroppedTermChangesNothing {
 ///
 /// let _ = TheSqueezeHolds::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TheSqueezeHolds;
 
 impl TheSqueezeHolds {
@@ -434,7 +434,7 @@ impl TheSqueezeHolds {
 ///
 /// let _ = TwoLimitsAgree::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct TwoLimitsAgree;
 
 impl TwoLimitsAgree {

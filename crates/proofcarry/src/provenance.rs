@@ -84,7 +84,7 @@ impl Axiom {
 ///
 /// const FOUR: DependsOnlyOnTheStandardThree<4> = DependsOnlyOnTheStandardThree::<4>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Proofs)]
 pub struct DependsOnlyOnTheStandardThree<const USED: usize>;
 
 impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
@@ -125,7 +125,7 @@ impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
 /// let _ = TheStatementIsTheArtefact::witness();
 /// assert_eq!(TheStatementIsTheArtefact::what_a_reader_needs().len(), 2);
 /// ```
-#[math]
+#[math(subject = crate::subject::Proofs)]
 pub struct TheStatementIsTheArtefact;
 
 impl TheStatementIsTheArtefact {

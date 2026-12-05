@@ -134,7 +134,7 @@ const fn equal8(left: &Elem<Zeta8>, right: &Elem<Zeta8>) -> bool {
 ///
 /// let _ = ThePeriodisationSamplesTheSpectrum::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ThePeriodisationSamplesTheSpectrum;
 
 impl ThePeriodisationSamplesTheSpectrum {
@@ -188,7 +188,7 @@ impl ThePeriodisationSamplesTheSpectrum {
 ///
 /// let _ = DecimationAliasesTheSpectrum::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct DecimationAliasesTheSpectrum;
 
 impl DecimationAliasesTheSpectrum {

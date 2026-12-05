@@ -131,7 +131,7 @@ pub const fn divisor_count(exponents: &[u32], power: u32) -> u64 {
 /// // and the leading coefficient is 2 * 3 = 6
 /// assert_eq!(DegreeIsThePrimeCount::leading_of(&[2, 3]), 6);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct DegreeIsThePrimeCount;
 
 impl DegreeIsThePrimeCount {
@@ -228,7 +228,7 @@ impl DegreeIsThePrimeCount {
 /// assert_eq!(AtMostTwoIsFalse::shared_power_count(), 256);
 /// assert_eq!(AtMostTwoIsFalse::distinct_counts(), 3);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct AtMostTwoIsFalse;
 
 impl AtMostTwoIsFalse {

@@ -338,7 +338,7 @@ const fn sample(index: usize) -> (Frac, Frac) {
 ///
 /// let _ = TheLiftLandsOnTheSphere::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheLiftLandsOnTheSphere;
 
 impl TheLiftLandsOnTheSphere {
@@ -379,7 +379,7 @@ impl TheLiftLandsOnTheSphere {
 /// assert_eq!(distance.denominator(), 13);
 /// let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheDistanceToThePoleIsTheReciprocalSquare;
 
 /// `1 - z` for the lift of the point at height `t` on the critical line.
@@ -449,7 +449,7 @@ impl TheDistanceToThePoleIsTheReciprocalSquare {
 ///
 /// let _ = TheSphereIsBounded::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheSphereIsBounded;
 
 impl TheSphereIsBounded {
@@ -497,7 +497,7 @@ impl TheSphereIsBounded {
 ///
 /// let _ = ThePoleIsTheOnlyPointAtInfinity::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct ThePoleIsTheOnlyPointAtInfinity;
 
 impl ThePoleIsTheOnlyPointAtInfinity {
@@ -548,7 +548,7 @@ impl ThePoleIsTheOnlyPointAtInfinity {
 ///
 /// let _ = TheLineIsAGreatCircle::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheLineIsAGreatCircle;
 
 impl TheLineIsAGreatCircle {
@@ -593,7 +593,7 @@ impl TheLineIsAGreatCircle {
 ///
 /// let _ = TheHemisphereIsTheHalfPlane::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheHemisphereIsTheHalfPlane;
 
 impl TheHemisphereIsTheHalfPlane {
@@ -633,7 +633,7 @@ impl TheHemisphereIsTheHalfPlane {
 ///
 /// let _ = TheTurnIsAHalfTurn::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheTurnIsAHalfTurn;
 
 impl TheTurnIsAHalfTurn {
@@ -697,7 +697,7 @@ impl TheTurnIsAHalfTurn {
 ///
 /// let _ = TheTurnIsConjugationByK::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheTurnIsConjugationByK;
 
 impl TheTurnIsConjugationByK {
@@ -751,7 +751,7 @@ impl TheTurnIsConjugationByK {
 ///
 /// let _ = TheDoubleCoverHidesTheSign::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheDoubleCoverHidesTheSign;
 
 impl TheDoubleCoverHidesTheSign {
@@ -874,7 +874,7 @@ impl TheDoubleCoverHidesTheSign {
 /// let slope = TheSlantArrivesAlongItsOwnDirection::slope(Frac::new(1, 2), Frac::new(3, 1));
 /// assert_eq!((slope.numerator(), slope.denominator()), (1, 6));
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheSlantArrivesAlongItsOwnDirection;
 
 impl TheSlantArrivesAlongItsOwnDirection {
@@ -939,7 +939,7 @@ impl TheSlantArrivesAlongItsOwnDirection {
 ///
 /// let _ = TheEquatorIsOneRotationAway::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheEquatorIsOneRotationAway;
 
 impl TheEquatorIsOneRotationAway {
@@ -991,7 +991,7 @@ impl TheEquatorIsOneRotationAway {
 /// // a thousand apart by one is a thousand and one points
 /// assert_eq!(ASeparationCapsTheCount::<1000, 1>::most_points(), 1001);
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct ASeparationCapsTheCount<const SPAN: usize, const SEPARATION: usize>;
 
 impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, SEPARATION> {
@@ -1044,7 +1044,7 @@ impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, S
 ///
 /// let _ = TheZerosOutgrowAnyArc::<1, 1000>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Geometry)]
 pub struct TheZerosOutgrowAnyArc<const SEPARATION: usize, const SPAN: usize>;
 
 impl<const SEPARATION: usize, const SPAN: usize> TheZerosOutgrowAnyArc<SEPARATION, SPAN> {

@@ -48,103 +48,11 @@ subjects! {
     Proofs => "Proof machinery",
 }
 
-/// Which subject each **module** belongs to, by its last path segment.
+/// `MODULE_SUBJECTS` used to live here: seventy-four rows mapping a module name to a subject, with a test to keep it
+/// complete. It was a table describing where the code was, and every claim had to be looked up in it to find out what
+/// it was about. The subject is written on the claim now -- `#[math(subject = Analysis)]` -- so the fact lives with
+/// the thing it is a fact about, and a new claim cannot land in a bucket nobody chose.
 ///
-/// The crate's module names are precise and useless as a table of contents: `kronecker`, `tower`, `seidel` say
-/// nothing to somebody looking for "the physics bit" or "the prime numbers bit". This is the coarse answer.
-///
-/// It is a hand table because it is a **judgement** -- `moment` is analysis here and could be number theory, and no
-/// derivation would be more right than this. What is not a judgement is whether it is *complete*:
-/// `every_module_has_a_subject` names any module that is missing, so a new module cannot quietly land in a bucket
-/// called "unassigned".
-///
-/// A claim that disagrees with its neighbours marks itself instead: `#[math(subject = Analysis)]`.
-pub const MODULE_SUBJECTS: &[(&str, &str)] = &[
-    ("algebra", "Algebra"),
-    ("answer", "Proof machinery"),
-    ("binary", "Numbers"),
-    ("bound", "Analysis"),
-    ("calculus", "Analysis"),
-    ("camera", "Picture & tooling"),
-    ("character", "Number theory"),
-    ("circulation", "Geometry"),
-    ("coins", "Numbers"),
-    ("complex", "Algebra"),
-    ("cone", "Geometry"),
-    ("contour", "Analysis"),
-    ("converge", "Analysis"),
-    ("cover", "Geometry"),
-    ("demo", "Picture & tooling"),
-    ("divisors", "Number theory"),
-    ("domain", "Analysis"),
-    ("error", "Numbers"),
-    ("euler", "Number theory"),
-    ("explicit", "Number theory"),
-    ("family", "Analysis"),
-    ("foundation", "Proof machinery"),
-    ("fourier", "Algebra"),
-    ("gauss", "Number theory"),
-    ("gon", "Number theory"),
-    ("gradient", "Analysis"),
-    ("gram", "Algebra"),
-    ("graph", "Picture & tooling"),
-    ("handoff", "Numbers"),
-    ("inert", "Number theory"),
-    ("interval", "Analysis"),
-    ("kronecker", "Number theory"),
-    ("leibniz", "Analysis"),
-    ("lemniscate", "Number theory"),
-    ("limit", "Analysis"),
-    ("linear", "Algebra"),
-    ("log", "Analysis"),
-    ("log2", "Analysis"),
-    ("matrix", "Algebra"),
-    ("moment", "Analysis"),
-    ("monomial", "Algebra"),
-    ("nodegraph", "Picture & tooling"),
-    ("octonion", "Algebra"),
-    ("period", "Number theory"),
-    ("phase", "Geometry"),
-    ("physics", "Units & physics"),
-    ("planes", "Algebra"),
-    ("poisson", "Analysis"),
-    ("preview", "Picture & tooling"),
-    ("progression", "Number theory"),
-    ("provenance", "Proof machinery"),
-    ("quadratic", "Number theory"),
-    ("quaternion", "Algebra"),
-    ("radix", "Numbers"),
-    ("rate", "Analysis"),
-    ("ratio", "Numbers"),
-    ("real", "Proof machinery"),
-    ("region", "Number theory"),
-    ("relog", "Analysis"),
-    ("rotor", "Algebra"),
-    ("seesaw", "Analysis"),
-    ("sheaf", "Algebra"),
-    ("signed", "Numbers"),
-    ("spectrum", "Algebra"),
-    ("sphere", "Geometry"),
-    ("stern", "Numbers"),
-    ("symbol", "Number theory"),
-    ("toolbox", "Picture & tooling"),
-    ("tower", "Algebra"),
-    ("tube", "Geometry"),
-    ("unitary", "Algebra"),
-    ("units", "Units & physics"),
-    ("wavelet", "Analysis"),
-    ("zero", "Number theory"),
-];
-
-/// The subject a module belongs to, by its last path segment.
-pub fn subject_of_module(module: &str) -> Option<&'static str> {
-    let last = module.rsplit("::").next().unwrap_or(module);
-    MODULE_SUBJECTS
-        .iter()
-        .find(|(name, _)| *name == last)
-        .map(|(_, subject)| *subject)
-}
-
 /// What a type is about.
 ///
 /// An associated **type**, not an associated `const &str`: a mistyped marker is then a compile error at the impl,

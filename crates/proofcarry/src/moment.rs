@@ -117,7 +117,7 @@ pub const fn total<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
 ///
 /// let _ = ASecondMomentBoundsACount::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ASecondMomentBoundsACount;
 
 impl ASecondMomentBoundsACount {
@@ -184,7 +184,7 @@ pub const FAMILIES: [[i64; 4]; 5] = [
 ///
 /// let _ = ParsevalIsTheSecondMomentComputedTwoWays::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Analysis)]
 pub struct ParsevalIsTheSecondMomentComputedTwoWays;
 
 impl ParsevalIsTheSecondMomentComputedTwoWays {

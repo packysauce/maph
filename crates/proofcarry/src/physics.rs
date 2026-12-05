@@ -187,7 +187,7 @@ impl Kinematic for Jerk {
 ///
 /// let _ = TheLadderIsTheMultiplicationTable::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct TheLadderIsTheMultiplicationTable;
 
 impl TheLadderIsTheMultiplicationTable {
@@ -236,7 +236,7 @@ impl TheLadderIsTheMultiplicationTable {
 ///
 /// let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct TheUnitRoundTripsAndTheValueDoesNot;
 
 impl TheUnitRoundTripsAndTheValueDoesNot {
@@ -279,7 +279,7 @@ impl TheUnitRoundTripsAndTheValueDoesNot {
 ///
 /// let _ = TheUiVocabularyStopsAtAcceleration::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct TheUiVocabularyStopsAtAcceleration;
 
 impl TheUiVocabularyStopsAtAcceleration {
@@ -407,7 +407,7 @@ where
 ///
 /// let _ = AnEdgeIsAStepAndACycleIsImpossible::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct AnEdgeIsAStepAndACycleIsImpossible;
 
 impl AnEdgeIsAStepAndACycleIsImpossible {
@@ -672,7 +672,7 @@ impl Multiply<Joules> for crate::units::Dimensionless {
 ///
 /// let _ = TheKilogramIsFinallyUsed::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct TheKilogramIsFinallyUsed;
 
 impl TheKilogramIsFinallyUsed {
@@ -718,7 +718,7 @@ impl TheKilogramIsFinallyUsed {
 ///
 /// let _ = TwoRoutesToOneEnergy::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct TwoRoutesToOneEnergy;
 
 impl TwoRoutesToOneEnergy {
@@ -823,7 +823,7 @@ pub const VECTOR_SUBTYPES: [&str; 10] = [
 ///
 /// let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::UnitsPhysics)]
 pub struct TheSubtypeEnumAlsoStopsAtAcceleration;
 
 impl TheSubtypeEnumAlsoStopsAtAcceleration {

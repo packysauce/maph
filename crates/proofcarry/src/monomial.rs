@@ -128,7 +128,7 @@ pub const fn cost(terms: &[Monomial]) -> u32 {
 /// assert!(ABitIsAMonomial::round_trips());
 /// assert_eq!(ABitIsAMonomial::cost_of_reading_a_bit(), 0);
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct ABitIsAMonomial;
 
 impl ABitIsAMonomial {
@@ -198,7 +198,7 @@ impl ABitIsAMonomial {
 /// let large = [Monomial { coefficient: 1, exponent: 4096 }];
 /// assert!(cost(&small) < cost(&large));
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheArgumentsArePricedDifferently;
 
 impl TheArgumentsArePricedDifferently {
@@ -288,7 +288,7 @@ pub const fn derivative(terms: &[Monomial]) -> [Monomial; 64] {
 /// // at x = 2 with h = 3, the leftover for 3x^2 + 5x is a multiple of 9
 /// assert!(TheDerivativeIsTheLinearTerm::leftover_is_a_multiple_of_h_squared());
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TheDerivativeIsTheLinearTerm;
 
 impl TheDerivativeIsTheLinearTerm {

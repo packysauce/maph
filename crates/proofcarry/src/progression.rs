@@ -79,7 +79,7 @@ pub const fn next_prime_in_class<const REMAINDER: usize>(n: usize) -> usize {
 /// assert!(Progresses::<1000, 3>::prime() > 1000);
 /// assert_eq!(Progresses::<1000, 3>::prime() % 4, 3);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct Progresses<const N: usize, const REMAINDER: usize>;
 
 impl<const N: usize, const REMAINDER: usize> Progresses<N, REMAINDER> {
@@ -137,7 +137,7 @@ const fn leaf_is_prime(value: usize) -> bool {
 /// let _ = StaysClearOfZero::<1>::witness();
 /// let _ = StaysClearOfZero::<11>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct StaysClearOfZero<const TERMS: usize>;
 
 impl<const TERMS: usize> StaysClearOfZero<TERMS> {
@@ -278,7 +278,7 @@ pub const fn counting_lower_bound(count: usize, up_to: usize) -> (usize, usize) 
 /// const IMPOSSIBLE: CountingCeiling<10_001, 10_000> =
 ///     CountingCeiling::<10_001, 10_000>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct CountingCeiling<const COUNT: usize, const UP_TO: usize>;
 
 impl<const COUNT: usize, const UP_TO: usize> CountingCeiling<COUNT, UP_TO> {
@@ -336,7 +336,7 @@ impl<const COUNT: usize, const UP_TO: usize> CountingCeiling<COUNT, UP_TO> {
 /// const TOO_TIGHT: FiniteClassIsBounded<10, 1, 1> =
 ///     FiniteClassIsBounded::<10, 1, 1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct FiniteClassIsBounded<const COUNT: usize, const NUM: usize, const DEN: usize>;
 
 impl<const COUNT: usize, const NUM: usize, const DEN: usize> FiniteClassIsBounded<COUNT, NUM, DEN> {
@@ -534,7 +534,7 @@ impl Citation for SeriesValue {
 /// }
 /// const UNSOURCED: Cited<Asserted> = Cited::<Asserted>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct Cited<C: Citation>(core::marker::PhantomData<C>);
 
 impl<C: Citation> Cited<C> {
@@ -683,7 +683,7 @@ pub const ARGUMENT: [Step; 12] = [
 /// // the argument has twelve steps, not eleven
 /// const SHORT: AssemblyIsComplete<11> = AssemblyIsComplete::<11>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct AssemblyIsComplete<const STEPS: usize>;
 
 impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
@@ -755,7 +755,7 @@ pub fn report() -> String {
 /// let _ = StaysClearEverywhere::<40>::witness();
 /// assert_eq!(StaysClearEverywhere::<40>::checked(), 40);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct StaysClearEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> StaysClearEverywhere<UP_TO> {
@@ -789,7 +789,7 @@ impl<const UP_TO: usize> StaysClearEverywhere<UP_TO> {
 /// let _ = ProgressesEverywhere::<200>::witness();
 /// assert_eq!(ProgressesEverywhere::<200>::checked(), 200);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct ProgressesEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
@@ -842,7 +842,7 @@ impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
 /// // twelve steps, and the gate is stated in terms of the real count
 /// const WRONG: NoCitations<11> = NoCitations::<11>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct NoCitations<const STEPS: usize>;
 
 impl<const STEPS: usize> NoCitations<STEPS> {
@@ -886,7 +886,7 @@ impl<const STEPS: usize> NoCitations<STEPS> {
 /// let _ = BitLengthDoesNotFall::<100, 1>::witness();
 /// let _ = BitLengthDoesNotFall::<100, 3>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct BitLengthDoesNotFall<const N: usize, const REMAINDER: usize>;
 
 impl<const N: usize, const REMAINDER: usize> BitLengthDoesNotFall<N, REMAINDER> {
@@ -934,7 +934,7 @@ impl<const N: usize, const REMAINDER: usize> BitLengthDoesNotFall<N, REMAINDER> 
 /// // class 1 mod 4 is five, which is three bits against two
 /// const TOO_TIGHT: BitLengthGrowth<1, 100, 0> = BitLengthGrowth::<1, 100, 0>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct BitLengthGrowth<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>;
 
 impl<const REMAINDER: usize, const UP_TO: usize, const SLACK: usize>

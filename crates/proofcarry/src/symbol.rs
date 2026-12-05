@@ -236,7 +236,7 @@ impl<const N: usize, const K: usize> Clone for RootOfUnity<N, K> {
 /// // there is only one first root, and it is 1, which is not zero
 /// const ONE: RootsSumToZero<1> = RootsSumToZero::<1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct RootsSumToZero<const N: usize>;
 
 impl<const N: usize> RootsSumToZero<N> {
@@ -272,7 +272,7 @@ impl<const N: usize> RootsSumToZero<N> {
 /// // K = 0 would claim zeta(0) is a trivial zero, and it is not: zeta(0) = -1/2
 /// const NONE: TrivialZero<0> = TrivialZero::<0>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TrivialZero<const K: usize>;
 
 impl<const K: usize> TrivialZero<K> {
@@ -353,7 +353,7 @@ impl Log {
 /// // there is no factor for 1: 1^-s is 1 for every s, so it never returns
 /// const NONE: EulerTurn<1> = EulerTurn::<1>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct EulerTurn<const P: usize>;
 
 impl<const P: usize> EulerTurn<P> {
@@ -513,7 +513,7 @@ impl Exponential {
 /// Every rational turn closes, so no `N` and `K` can make this refuse for a
 /// mathematical reason. `ExpTurn<0, 0>` is rejected because there is no turn to
 /// divide, which is a guard rail rather than a check.
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct ExpTurn<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> ExpTurn<N, K> {
@@ -570,7 +570,7 @@ impl<const N: usize, const K: usize> ExpTurn<N, K> {
 /// Every point on the circle has size one, so nothing mathematical makes this refuse.
 /// `UnitModulus<0, 0>` is rejected because there is no turn to divide — a guard rail,
 /// not a check.
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct UnitModulus<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> UnitModulus<N, K> {
@@ -745,7 +745,7 @@ impl Gamma {
 /// Both sides are the same number by construction, so there is no `N` that fails. This
 /// is a **verification**: it guards against the recurrence being written down wrongly,
 /// not against a false claim. Its value is the two-loop disagreement it would catch.
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct GammaAtWhole<const N: usize>;
 
 impl<const N: usize> GammaAtWhole<N> {
@@ -863,7 +863,7 @@ pub const fn has_decimal(text: &str) -> bool {
 ///
 /// The constant is the arity, so a rule added to `Pi` without checking it here is caught
 /// by [`RulesAreSymbolic`] staying at three while `RULES` grows.
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct RulesAreSymbolic<const COUNT: usize>;
 
 impl<const COUNT: usize> RulesAreSymbolic<COUNT> {
@@ -909,7 +909,7 @@ impl<const COUNT: usize> RulesAreSymbolic<COUNT> {
 /// // seven steps have no halfway point
 /// const NO_MIDDLE: HalfTurn<7> = HalfTurn::<7>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct HalfTurn<const N: usize>;
 
 impl<const N: usize> HalfTurn<N> {
@@ -955,7 +955,7 @@ impl<const N: usize> HalfTurn<N> {
 /// let _ = TwoTorsion::<10>::witness();
 /// assert_eq!(TwoTorsion::<10>::order_two(), [0, 5]);
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct TwoTorsion<const N: usize>;
 
 impl<const N: usize> TwoTorsion<N> {
@@ -1016,7 +1016,7 @@ impl<const N: usize> TwoTorsion<N> {
 /// // a run of no digits asks nothing, so there is nothing to search for
 /// const EMPTY: DigitSearch<0> = DigitSearch::<0>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::NumberTheory)]
 pub struct DigitSearch<const RUN: usize>;
 
 impl<const RUN: usize> DigitSearch<RUN> {

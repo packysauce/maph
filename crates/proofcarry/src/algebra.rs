@@ -174,7 +174,7 @@ impl Field for Ring6 {
 /// // two has no inverse modulo six, so the law fails and the witness refuses
 /// const BAD: InversesExist<Ring6> = InversesExist::<Ring6>::witness();
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct InversesExist<F: Field>(PhantomData<F>);
 
 impl<F: Field> InversesExist<F> {
@@ -211,7 +211,7 @@ impl<F: Field> InversesExist<F> {
 /// assert_ne!(Field5::MODULUS, Field7::MODULUS);
 /// assert_eq!(TwoHonestMembers::members(), 2);
 /// ```
-#[math]
+#[math(subject = crate::subject::Algebra)]
 pub struct TwoHonestMembers;
 
 impl TwoHonestMembers {
