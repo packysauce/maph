@@ -97,4 +97,15 @@ rust-analyzer search <pattern>...    # `$a.foo($b)`; prints matches, no file, no
 - `docs/style.md` — what a claim is.
 - `docs/the-language.md` — the noun/verb/reason grammar, and what it refuses.
 - `.github/skills/compiler-guided-proofs/SKILL.md` — the loop: write the claim, read the errors, build only what they
-  name.
+  name. **This file is `README.md`**, by symlink.
+
+Four guides, each one earned rather than written up front. Invoke by name.
+
+- `entrypoints` — which document is for which reader, which are generated and gated, and the rule that all four open
+  with the format. Read this before changing a doc.
+- `carry-verbs` — the interrogation surface: `toolbox` for the state of the argument, `deps` and `rules` for the
+  string edges, `function` and `nodes` for one thing's shape. Read this before concluding anything about the repo.
+- `const-limits` — what a `const fn` actually does on this toolchain, probed on 1.100.1 rather than remembered, plus
+  the ceiling pattern that replaces a computed array length. Read this before saying "cannot be const".
+- `drift` — the facts rustc cannot see: string edges, `//` fences that look like doctests, hand-kept tables. Read
+  this before adding a string that names an item.
