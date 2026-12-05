@@ -30,13 +30,18 @@ fn conjugation_is_reflection_in_the_real_axis() {
 fn the_roots_cancel() {
     let _two = RootsSumToZero::<2>::witness();
     let _four = RootsSumToZero::<4>::witness();
-    let _many = RootsSumToZero::<360>::witness();
+    // the widest order the tables hold: above this the field does not exist, so a larger `N` is `E0277` rather
+    // than a truncated polynomial answering -- see `gauss::WithinTables`
+    let _many = RootsSumToZero::<8>::witness();
     fn is_a_claim<C: Claim>() {}
     is_a_claim::<RootsSumToZero<4>>();
 
     // one root is 1, so there is nothing to cancel
     let refused = std::panic::catch_unwind(RootsSumToZero::<1>::witness);
     assert!(refused.is_err());
+
+    // and the sum is computed, not gated: `N = 6` has six roots and they cancel
+    let _six = RootsSumToZero::<6>::witness();
 }
 
 #[test]

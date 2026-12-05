@@ -319,16 +319,40 @@ impl<const N: usize, const K: usize> Clone for RootOfUnity<N, K> {
 #[maph(subject = crate::subject::NumberTheory)]
 pub struct RootsSumToZero<const N: usize>;
 
-impl<const N: usize> RootsSumToZero<N> {
+impl<const N: usize> RootsSumToZero<N>
+where
+    // the cancellation is computed in the cyclotomic integers, so `N` must be an order the tables hold
+    (): crate::gauss::WithinTables<N>,
+{
     /// Hand over the cancellation, or refuse.
     ///
-    /// **This is the gate, not the cancellation.** The sum `1 + zeta + ... + zeta^(N-1)` is zero because
-    /// `x^N - 1` has no `x^(N-1)` term, and the body below checks only that `N` is large enough for there to be
-    /// more than one root. Computing the sum in the cyclotomic integers needs `Root<N>`'s tables, which hold one
-    /// period of at most [`crate::quadratic::MAX_PERIOD`], while callers instantiate this at `N = 360` — so the
-    /// honest fix is a structural bound that makes `Root<N>` inexpressible above the window, not an `assert!`.
+    /// The sum itself: `1 + zeta + zeta^2 + ... + zeta^(N-1)` in `Z[zeta_N]`, which the geometric series sends to
+    /// zero because `zeta^N = 1` and `zeta != 1`. The bound is what makes that computable — above the tables the
+    /// field does not exist, so a larger `N` is `E0277` rather than a truncated polynomial quietly answering.
     pub const fn witness() -> Self {
         assert!(N >= 2, "one root is just 1, which does not sum to zero");
+        let mut total = crate::gauss::Elem::<crate::gauss::Root<N>>::zero();
+        let mut k = 0usize;
+        while k < N {
+            total = total.add(&crate::gauss::Elem::<crate::gauss::Root<N>>::root(k));
+            k += 1;
+        }
+        assert!(
+            matches!(total.as_rational(), Some(0)),
+            "the N-th roots of unity did not sum to zero"
+        );
+        // The control: one root short, the sum is `-zeta^(N-1)`, which is not a whole number for `N >= 2`. So this
+        // is arithmetic and not a gate -- a body that summed the wrong number of roots would not pass.
+        let mut short = crate::gauss::Elem::<crate::gauss::Root<N>>::zero();
+        let mut k = 0usize;
+        while k + 1 < N {
+            short = short.add(&crate::gauss::Elem::<crate::gauss::Root<N>>::root(k));
+            k += 1;
+        }
+        assert!(
+            !matches!(short.as_rational(), Some(0)),
+            "a sum one root short also vanished, so the sweep is not doing the arithmetic"
+        );
         Self
     }
 }

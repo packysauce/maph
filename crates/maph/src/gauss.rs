@@ -110,7 +110,30 @@ const fn widest_totient() -> usize {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Root<const Q: usize>;
 
-impl<const Q: usize> CyclotomicField for Root<Q> {
+/// The orders whose tables this crate actually holds.
+///
+/// `Root<Q>` stores `Phi_Q` in a buffer `MAX_DEGREE + 1` wide, and `MAX_DEGREE` is the widest `phi(q)` for
+/// `q <= MAX_ORDER`. Above that the buffer does not grow: `Root<360>` would compute with a five-coefficient
+/// approximation of a degree-96 polynomial and answer wrongly rather than refuse. So the field impl is **bounded**,
+/// and an order outside the tables is `E0277` instead of a silent truncation.
+///
+/// A range bound is not expressible in `where` (`where Q < 16` is not Rust), so it is a witness: one impl per order
+/// that fits. Eight lines, and every one of them is a fact the buffer depends on.
+pub trait WithinTables<const Q: usize> {}
+
+impl WithinTables<1> for () {}
+impl WithinTables<2> for () {}
+impl WithinTables<3> for () {}
+impl WithinTables<4> for () {}
+impl WithinTables<5> for () {}
+impl WithinTables<6> for () {}
+impl WithinTables<7> for () {}
+impl WithinTables<8> for () {}
+
+impl<const Q: usize> CyclotomicField for Root<Q>
+where
+    (): WithinTables<Q>,
+{
     const ORDER: usize = Q;
     const DEGREE: usize = totient(Q);
     const PHI: [i64; MAX_DEGREE + 1] = cyclotomic(Q);
