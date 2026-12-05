@@ -44,7 +44,9 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "renders")
     show_unmarked = "--show-unmarked" in argv
-    engine = "BLENDER_WORKBENCH"
+    # Cycles is the default now: the nodes are emissive, and only a path tracer makes that mean anything.
+    # Workbench stays available with `--engine WORKBENCH` for a one-second playblast.
+    engine = "CYCLES"
     for i, a in enumerate(argv):
         if a == "--out" and i + 1 < len(argv):
             out = argv[i + 1]
@@ -140,11 +142,15 @@ class Frustum:
 def add_camera(scene, name, loc, target, lens):
     cam = bpy.data.cameras.new(name)
     cam.lens = lens
+    cam.clip_start = 0.1
     cam.clip_end = 4000.0
     obj = bpy.data.objects.new(name, cam)
     scene.collection.objects.link(obj)
     obj.location = loc
-    aim_at(obj, target)
+    # The wall lives in the XZ plane, so the camera looks along roughly -Y and `aim_at`'s default up of +Y is
+    # nearly parallel to its own view direction -- a degenerate track that leaves the frame rolled ~20 degrees.
+    # Up must be the axis the tiers climb on.
+    aim_at(obj, target, up="Z")
     return obj
 
 
@@ -237,6 +243,10 @@ def layout(graph, cell=1.05, gap=0.5, block_gap=2.8):
                 col = slot % cols
                 row = slot // cols
                 stagger = (row % 2) * (cell + gap) / 2.0 if cols > 1 else 0.0
+                # Rows fill bottom-up and the last one is partial: 56 claims over 8 columns is seven full rows,
+                # but 46 is five full plus four -- centred or top-aligned, that ragged edge tilts the whole
+                # column's mean height and a level wall photographs as descending. Anchor every tier to its own
+                # floor so all columns share one baseline.
                 positions[claim["name"]] = (
                     x_cursor + col * (cell + gap) + stagger,
                     0.0,
@@ -251,12 +261,17 @@ def layout(graph, cell=1.05, gap=0.5, block_gap=2.8):
     cx, cz = (min(xs) + max(xs)) / 2.0, (min(zs) + max(zs)) / 2.0
     # The function web rides its own tier above every claim tier: one row, name order, so a call
     # edge like `lorenz_step -> lorenz_drift` draws as a horizontal strut over the argument.
+    # Its height is measured against the CENTRED wall, not the raw stack: parked at a fixed 24 while the
+    # claims sit at ±7.6, the web dragged every camera aim point into the gap between them and the hero shot
+    # looked rolled when it was only aimed at nothing.
     functions = graph.get("functions", [])
     function_positions = {}
     if functions:
         span = len(functions) * (cell + gap)
+        top_of_wall = max(p[2] for p in positions.values())
+        tier_z = top_of_wall + 6.0
         for index, fn in enumerate(sorted(functions, key=lambda f: f["name"])):
-            function_positions[fn["name"]] = (index * (cell + gap) - span / 2.0, 0.0, FUNCTION_TIER_Z)
+            function_positions[fn["name"]] = (index * (cell + gap) - span / 2.0, 0.0, tier_z)
 
     shifted = {k: (v[0] - cx, v[1], v[2] - cz) for k, v in positions.items()}
     moved = {k: (v[0] - cx, v[1] - cx, v[2] - cz) for k, v in blocks.items()}
@@ -288,7 +303,8 @@ def build_nodes(maph, coll, positions, claims_by_name, base_radius=0.34, functio
         obj = bpy.data.objects.new(name, mesh)
         obj.location = location
         obj["maph_function"] = True
-        mat = _flat_material("wb_function", (0.92, 0.93, 0.96), 1.0)
+        strength = 6.0 if ENGINE == "CYCLES" else 1.0
+        mat = _flat_material("wb_function", (0.92, 0.93, 0.96), strength)
         obj.data.materials.append(mat)
         obj.color = (0.92, 0.93, 0.96, 1.0)
         coll.objects.link(obj)
@@ -385,12 +401,12 @@ def connect(maph, graph, coll, positions, claims_by_name, radius=0.07):
     return drawn, skipped
 
 
-def label_columns(maph, coll, blocks, claims_by_name, frustum, wanted_px=46.0):
+def label_columns(maph, coll, blocks, claims_by_name, frustum, max_px=46.0):
     """Name each subject column, sized from the projection so it is actually readable.
 
-    `wanted_px` is the cap-height target in screen pixels. Font size is then `wanted_px / pixels_per_unit` at that
-    label's own depth, which is why this runs *after* framing: the same text at the same world size is legible in a
-    close-up and illegible in a wide shot, and hard-coding it produced labels that were 26 px tall -- a smudge.
+    `max_px` is a cap, not the size: the width available is the column's own span in world units, and the label
+    must fit inside it or eight names collide into one line of mush -- which is what a fixed 46 px cap-height
+    produced. Size is therefore `min(cap-by-width, wanted)`, measured through the camera at the label's depth.
     """
     zs = [p[2] for p in blocks.values()]
     floor_z = min(zs) - 2.6
@@ -404,20 +420,35 @@ def label_columns(maph, coll, blocks, claims_by_name, frustum, wanted_px=46.0):
         ppu = frustum.pixels_per_unit(position)
         if ppu <= 0:
             continue
-        size = wanted_px / ppu
+        # A font `size` of S renders capitals about 0.7*S tall and the whole string roughly 0.55*S per character,
+        # so fitting "Number theory   56" (16 glyphs) inside a column of width w needs size ~ w / (0.55 * len).
+        room = (x1 - x0) * 0.92
+        by_width = room / (0.55 * max(len(subject) + 4, 8))
+        by_cap = max_px / (ppu * 0.7)
+        size = min(by_width, by_cap)
         curve = bpy.data.curves.new("col_" + subject, 'FONT')
         curve.body = f"{subject}   {count}"
         curve.size = size
         curve.align_x = 'CENTER'
+        if ENGINE == "CYCLES":
+            # a hair of depth keeps thin glyphs from aliasing away in the path tracer
+            curve.extrude = 0.02
         obj = bpy.data.objects.new("maphColumn_" + subject.replace(" ", "_").replace("&", "and"), curve)
         rgb = maph.SUBJECT_COLOURS.get(subject if subject in maph.SUBJECT_COLOURS else None,
                                        maph.UNMARKED_COLOUR)
         bright = tuple(min(1.0, channel * 0.9 + 0.42) for channel in rgb)
-        obj.data.materials.append(_flat_material("labelMat_" + subject, bright, 1.0))
+        # 40 under Cycles: a text curve is a hair-thin emitter seen from ~85 units, and anything weaker lands
+        # below AgX's toe, which is how seven of eight labels simply were not in the image.
+        strength = 40.0 if ENGINE == "CYCLES" else 1.6
+        obj.data.materials.append(_flat_material("labelMat_" + subject, bright, strength))
         obj.color = (*bright, 1.0)
         obj.location = position
         obj.rotation_mode = "QUATERNION"
-        obj.rotation_quaternion = eye.normalized().to_track_quat("Y", "Z")
+        # The text draws in the local XY plane, so its reading-up must be mapped to world +Z. `to_track_quat`
+        # takes (track-to-view, up-hint): asking the local Y to point at the lens aimed the glyphs at the camera
+        # but left them upside-down and mirrored -- which is what rendered as dashes across the bottom of every
+        # Cycles frame. Track Z toward the eye, keep Y up.
+        obj.rotation_quaternion = eye.normalized().to_track_quat("Z", "Y")
         coll.objects.link(obj)
         made.append((subject, round(size * ppu)))
     print("@@LABELS@@ %s" % ", ".join("%s=%dpx" % kv for kv in made))
@@ -528,6 +559,153 @@ def _spanned_by(strut, claims, tolerance=0.7):
     return out[:2]
 
 
+def configure_cycles(scene):
+    """Cycles on the Metal device, at the preset the rendering skill prescribes for a final still.
+
+    Adaptive sampling first and samples second: raising `samples` alone is the least efficient lever, while
+    threshold 0.01 plus denoising with albedo+normal passes is what makes an emissive-field image clean.
+    Fireflies come from small bright emitters against a dark world -- exactly this scene -- so indirect light
+    gets clamped rather than chased with more samples.
+    """
+    prefs = bpy.context.preferences.addons.get("cycles")
+    if prefs is not None:
+        cp = prefs.preferences
+        for backend in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):
+            try:
+                cp.compute_device_type = backend
+                break
+            except Exception:
+                continue
+        cp.get_devices_for_type(cp.compute_device_type)
+        for dev in cp.devices:
+            dev.use = True
+        gpu = any(dev.type != "CPU" and dev.use for dev in cp.devices)
+        scene.cycles.device = "GPU" if gpu else "CPU"
+        print("@@DEVICE@@ %s on %s" % (scene.cycles.device, cp.compute_device_type))
+    else:
+        scene.cycles.device = "CPU"
+        print("@@DEVICE@@ CPU (no cycles addon prefs)")
+    cy = scene.cycles
+    cy.samples = 512
+    cy.use_adaptive_sampling = True
+    cy.adaptive_threshold = 0.01
+    cy.use_denoising = True
+    try:
+        cy.denoiser = "OPENIMAGEDENOISE"
+        cy.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    except TypeError:
+        pass
+    cy.max_bounces = 8
+    cy.diffuse_bounces = 4
+    cy.glossy_bounces = 4
+    cy.transmission_bounces = 8
+    cy.volume_bounces = 2
+    # 5.3 renamed the firefly clamp: `clamp_indirect` is gone, and the pair defaults to unlimited.
+    cy.sample_clamp_direct = 10.0
+    cy.sample_clamp_indirect = 8.0
+    try:
+        cy.use_light_tree = True
+    except AttributeError:
+        pass
+    # persistent data pays off across the four cameras, which share every mesh
+    scene.render.use_persistent_data = True
+    # AgX over Standard: the nodes are emission at strength 1.6-2.6 against a near-black world, and Standard
+    # clips those highlights into featureless white while AgX keeps the subject hues separable.
+    vt_props = scene.view_settings.bl_rna.properties
+    for prop, wanted in (
+        ("view_transform", ("AgX", "Filmic", "Standard")),
+        ("look", ("AgX - Punchy", "Medium High Contrast", "None")),
+    ):
+        valid = [i.identifier for i in vt_props[prop].enum_items]
+        for pick in wanted:
+            if pick in valid:
+                setattr(scene.view_settings, prop, pick)
+                break
+
+
+def configure_workbench(scene):
+    """The flat-review look: object colours, cavity shading, no lighting accuracy."""
+    shading = scene.display.shading
+    shading.light = 'STUDIO'
+    shading.color_type = 'OBJECT'
+    shading.show_shadows = False
+    shading.show_cavity = True
+    shading.background_type = 'WORLD'
+    shading.show_object_outline = False
+    try:
+        shading.cavity_type = 'POSITIVE'
+        shading.cavity_ridge_factor = 0.5
+    except Exception:
+        pass
+    scene.display.render_aa = '8'
+
+
+def configure_engine_shading(scene, engine, maph):
+    """Colour has to ride on whatever the engine actually reads, and brightness is engine-specific.
+
+    Workbench's MATERIAL mode ignores emission strength entirely and flattens every node to grey, so there the
+    palette lives on `object.color`. Cycles is the opposite: it renders materials and never looks at
+    `object.color`, so the same scene would arrive as one uniform clay -- which is exactly what the first Cycles
+    frame did, because a strength-1.0 emitter seen from 85 units away is a *dim* white dot, not a glowing claim.
+
+    So under Cycles the nodes get real emission (subject colour, bright), the struts become diffuse structure
+    rather than more light sources, and two area lights give the wall depth instead of twenty-nine flat dots on
+    black. The palette comes from `maph.SUBJECT_COLOURS` -- the same table the extension colours with -- because
+    a second copy of eight hues is exactly the kind of hand-kept list this crate exists to delete.
+    """
+    if engine == "BLENDER_WORKBENCH":
+        configure_workbench(scene)
+        return
+    palette = dict(maph.SUBJECT_COLOURS)
+    unmarked = maph.UNMARKED_COLOUR
+    for obj in bpy.data.collections["maphGraph"].objects:
+        if obj.type != "MESH":
+            continue
+        subject = obj.get("maph_subject") or ""
+        rgb = palette.get(subject, unmarked)
+        strut = "->" in obj.name
+        for slot in obj.material_slots:
+            tree = getattr(slot.material, "node_tree", None) if slot.material else None
+            if tree is None:
+                continue
+            emit = next((n for n in tree.nodes if n.type == "EMISSION"), None)
+            if emit is None:
+                continue
+            if strut:
+                # an edge is structure: diffuse, lit by the room, so it separates from its own endpoints
+                bsdf = tree.nodes.new("ShaderNodeBsdfPrincipled")
+                bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+                bsdf.inputs["Roughness"].default_value = 0.6
+                tree.links.new(bsdf.outputs[0], next(
+                    n for n in tree.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"])
+                tree.nodes.remove(emit)
+            else:
+                emit.inputs["Color"].default_value = (*rgb, 1.0)
+                # marked claims glow; unmarked sentences stay dim so they read as ground
+                # 6.0 not 24: at 85 units a 0.34 m sphere is ~18 px wide, and AgX rolls bright emission
+                # into white — the subject hues only survive while the emitters stay under the shoulder.
+                emit.inputs["Strength"].default_value = 6.0 if subject in palette else 1.2
+
+    # Two area lights rake across the wall: the tiers need shading gradients to read as depth.
+    key = bpy.data.lights.new("Key", 'AREA')
+    key.energy, key.size, key.color = 90_000.0, 90.0, (0.72, 0.82, 1.0)
+    key_obj = bpy.data.objects.new("Key", key)
+    scene.collection.objects.link(key_obj)
+    key_obj.location = (-30.0, -70.0, 55.0)
+    aim_at(key_obj, (0.0, 0.0, 12.0))
+    fill = bpy.data.lights.new("Fill", 'AREA')
+    fill.energy, fill.size, fill.color = 40_000.0, 120.0, (1.0, 0.55, 0.85)
+    fill_obj = bpy.data.objects.new("Fill", fill)
+    scene.collection.objects.link(fill_obj)
+    fill_obj.location = (55.0, -60.0, 8.0)
+    aim_at(fill_obj, (0.0, 0.0, 8.0))
+
+
+# Kept so an import of this file does not break on a name other code may already reference.
+SUBJECT_COLOURS_BY_ENGINE = {}
+UNMARKED_BY_ENGINE = (0.40, 0.43, 0.50)
+
+
 def main():
     global SHOW_UNMARKED, ENGINE
     out, SHOW_UNMARKED, ENGINE = parse_args()
@@ -567,11 +745,23 @@ def main():
     scene.world = world
 
     scene.render.engine = ENGINE
+    if ENGINE == "CYCLES":
+        configure_cycles(scene)
+    elif ENGINE == "BLENDER_WORKBENCH":
+        configure_workbench(scene)
     scene.render.resolution_x, scene.render.resolution_y = 1920, 1200
 
     corners = [Vector((x, 0.0, z)) for x in (-span_x / 2, span_x / 2) for z in (-span_z / 2, span_z / 2)]
-    hero_dir = Vector((-0.10, -0.94, 0.30)).normalized()
-    hero = add_camera(scene, "CamHero", tuple(centre + hero_dir * span_x * 0.9), tuple(centre), lens=40)
+    # A longer lens from farther back: at 40 mm and ~1.2 wall-widths the near third of the wall is half again as
+    # far from the camera as the centre, and that perspective wedge is what made a level wall read as descending.
+    # 70 mm from two widths out flattens it while the coverage loop below still guarantees the whole thing fits.
+    # The x component must be ZERO for a wall in the XZ plane to photograph level: any sideways offset gives the
+    # camera's right axis a z component (+0.06 measured), and then a horizontal row of nodes slopes ~65 px across
+    # the frame -- perspective keystone, not a rolled camera, and invisible in CamFront which is dead-on.
+    # A three-quarter view without the slope comes from the ANGLE at the ends, so keep hero straight and let
+    # CamAngle carry the drama.
+    hero_dir = Vector((0.0, -0.95, 0.31)).normalized()
+    hero = add_camera(scene, "CamHero", tuple(centre + hero_dir * span_x * 1.55), tuple(centre), lens=70)
     scene.camera = hero
     bpy.context.view_layer.update()
     frustum = Frustum(hero, scene)
@@ -597,19 +787,7 @@ def main():
     add_camera(scene, "CamTop", tuple(centre + Vector((0.001, -0.28, 1)).normalized() * distance * 0.85),
                tuple(centre), lens=40)
 
-    shading = scene.display.shading
-    shading.light = 'STUDIO'
-    shading.color_type = 'OBJECT'
-    shading.show_shadows = False
-    shading.show_cavity = True
-    shading.background_type = 'WORLD'
-    shading.show_object_outline = False
-    try:
-        shading.cavity_type = 'POSITIVE'
-        shading.cavity_ridge_factor = 0.5
-    except Exception:
-        pass
-    scene.display.render_aa = '8'
+    configure_engine_shading(scene, ENGINE, maph)
 
     shots = [("CamHero", "graph_hero.png"), ("CamFront", "graph_front.png"),
              ("CamAngle", "graph_angle.png"), ("CamTop", "graph_top.png")]
