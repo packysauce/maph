@@ -2152,3 +2152,16 @@ that happens to follow one.
      Then `--command extension build` caught a third: `wheels = ["./wheels/…"]` is relative to the **extension**
      directory, so a wheel kept beside it is not found. Three errors, each one line, each cheaper than a user with a
      zip that will not install.
+
+160. **A symbol is a shape, not a value.** `Pi` was a marker struct, a `RULES` table of `(says, status)` pairs, and a
+     `RulesAreSymbolic<COUNT>` claim whose const generic had to equal the table length -- three pieces, with the count
+     typed twice. `#[symbol(name = …, rule(…), rule(…), subject = …)]` emits all three, so adding a rule changes a type
+     parameter and the claim breaks by construction. `SU3` is the second symbol and the first one defined only because
+     a doc table needed somewhere honest to live.
+
+161. **A quaternion can be exact; a unitary group cannot.** `Quaternion` is four rational `Component`s with the sign
+     carried as `Flip::{Plain, Line, Plane, Both}` -- the Klein four-group, which *is* the sign structure of
+     `1, i, j, k` -- so its product is `const` and checkable. A general element of `SU(3)` has complex entries that no
+     const arithmetic here can hold, so what is checkable is the **integer arithmetic of its structure**: `n² - 1 = 8`
+     parameters, rank `n - 1 = 2`, Weyl order `n! = 6`, and `3 ⊗ 3* = 1 ⊕ 8` because `9 = 1 + 8`. A group enters this
+     crate as consequences, not as a matrix.

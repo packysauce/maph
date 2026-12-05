@@ -987,6 +987,150 @@ fn field_edges(
 /// #[derive(Refs)]
 /// pub struct Node { kind: String, inputs: Vec<Input> }
 /// ```
+/// A **symbol**: a name, the rules it is used by, and the claim that the rules stayed rules.
+///
+/// `Pi` is the shape this generalises. It is a marker struct, a `RULES` table of `(says, status)` pairs, and a
+/// `RulesAreSymbolic<COUNT>` claim whose const generic must equal the table length -- so growing the table breaks a
+/// claim instead of quietly changing a meaning. Every symbol in the crate repeats those three pieces by hand, and the
+/// count is typed twice.
+///
+/// ```ignore
+/// #[symbol(name = "su(3)", subject = crate::subject::Algebra,
+///          rule("unitarity fixes n^2 real parameters", "the definition of U(n)"),
+///          rule("det = 1 removes the last one", "the determinant is a unit-modulus phase"))]
+/// pub struct SU3;
+/// ```
+///
+/// The emitted claim is named `<Symbol>IsStillSymbolic<COUNT>`, so the failure reads as a sentence:
+/// *"SU3IsStillSymbolic"* — no, it reads as the assertion inside it, which says the count changed.
+#[proc_macro_attribute]
+pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
+        .map_err(darling::Error::from)
+        .and_then(|list| <SymbolArgs as FromMeta>::from_list(&list))
+    {
+        Ok(args) => args,
+        Err(error) => return error.write_errors().into(),
+    };
+    let parsed = match syn::parse::<syn::Item>(item.clone()) {
+        Ok(parsed) => parsed,
+        Err(_) => return item,
+    };
+    let name = match &parsed {
+        syn::Item::Struct(item) => item.ident.clone(),
+        other => {
+            return syn::Error::new_spanned(other, "`#[symbol]` belongs on a marker struct")
+                .to_compile_error()
+                .into();
+        }
+    };
+
+    let printed = &args.name;
+    let count = args.rules.len();
+    let claim = syn::Ident::new(&format!("{name}IsStillSymbolic"), name.span());
+    let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
+    let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
+    // The arguments are collected and joined, rather than concatenated with leading commas: an empty fragment
+    // produces `math(, subject = ...)`, which the compiler reads as a syntax error somewhere else entirely.
+    let mut arguments: Vec<proc_macro2::TokenStream> = Vec::new();
+    if let Some(marker) = &args.subject {
+        arguments.push(quote!(subject = #marker));
+    }
+    if let Some(cite) = &args.cite {
+        let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+        let venue = cite.venue.clone().unwrap_or_default();
+        arguments
+            .push(quote!(cite(authors = #authors, year = #year, title = #title, venue = #venue)));
+    }
+    let attribute = if arguments.is_empty() {
+        quote!(#[::proofcarry_macros::math])
+    } else {
+        quote!(#[::proofcarry_macros::math(#(#arguments),*)])
+    };
+
+    quote! {
+        #parsed
+
+        impl #name {
+            /// The name a table prints.
+            pub const NAME: &'static str = #printed;
+            /// The rules this symbol is used by, each with the source that says it holds.
+            pub const RULES: [::proofcarry::symbol::Rule; #count] = [
+                #(
+                    ::proofcarry::symbol::Rule { says: #says, status: #status },
+                )*
+            ];
+        }
+
+        /// The arity claim: the count in the type must equal the table, and no rule may carry a decimal.
+        ///
+        /// This is [`Pi`](proofcarry::symbol::Pi)'s `RulesAreSymbolic` generalised per symbol, so adding a rule means
+        /// changing a type parameter, and changing a number into a decimal breaks the claim by name.
+        #attribute
+        pub struct #claim<const COUNT: usize>;
+
+        impl<const COUNT: usize> #claim<COUNT> {
+            /// Hand over the rule count, or refuse.
+            pub const fn witness() -> Self {
+                assert!(
+                    COUNT == #name::RULES.len(),
+                    "the rule count changed: this claim names one number and the table holds another"
+                );
+                let mut index = 0usize;
+                while index < #name::RULES.len() {
+                    assert!(
+                        !::proofcarry::symbol::has_decimal(#name::RULES[index].says),
+                        "a rule carries a decimal, which is a number pretending to be a meaning"
+                    );
+                    assert!(
+                        !::proofcarry::symbol::has_decimal(#name::RULES[index].status),
+                        "a source carries a decimal"
+                    );
+                    index += 1;
+                }
+                Self
+            }
+        }
+    }
+    .into()
+}
+
+/// One `rule("…", "…")` inside a `#[symbol]`.
+struct RuleArgs {
+    says: String,
+    status: String,
+}
+
+impl darling::FromMeta for RuleArgs {
+    fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
+        let [says, status] = items else {
+            return Err(darling::Error::custom(
+                "a rule takes exactly two arguments: what it says, and who vouches for it",
+            ));
+        };
+        let text = |meta: &darling::ast::NestedMeta| match meta {
+            darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => Ok(text.value()),
+            other => Err(darling::Error::custom("a rule argument is a string").with_span(other)),
+        };
+        Ok(Self {
+            says: text(says)?,
+            status: text(status)?,
+        })
+    }
+}
+
+/// A `#[symbol(...)]` declaration.
+#[derive(darling::FromMeta)]
+struct SymbolArgs {
+    name: String,
+    #[darling(default, multiple, rename = "rule")]
+    rules: Vec<RuleArgs>,
+    #[darling(default)]
+    subject: Option<syn::Path>,
+    #[darling(default)]
+    cite: Option<CiteArgs>,
+}
+
 #[proc_macro_derive(Refs)]
 pub fn derive_refs(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);

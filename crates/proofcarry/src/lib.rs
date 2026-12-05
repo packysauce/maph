@@ -133,6 +133,7 @@ pub mod relog;
 mod specs;
 pub mod spectrum;
 pub mod sphere;
+pub mod su3;
 #[cfg(feature = "registry")]
 pub mod subject;
 pub mod toolbox;
