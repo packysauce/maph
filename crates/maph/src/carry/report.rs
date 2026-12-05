@@ -463,6 +463,46 @@ pub fn render_report(rows: &[Row]) -> String {
             .collect(),
     });
 
+    // What to build next, **ranked by what finishing it would bring in a chain** -- the same number `carry toolbox`
+    // prints. This is a table `docs/not-yet.md` used to keep by hand, and a hand-kept ranking of a computed quantity
+    // is a ranking that goes stale silently: the flow that produces it moves whenever a tool is finished.
+    {
+        use maph::toolbox::{TOOLS, is_built, is_startable, reachable_after};
+        let mut candidates: Vec<(usize, &&str, &str, usize, bool)> = Vec::new();
+        for tool in TOOLS.iter() {
+            if is_built(tool) {
+                continue;
+            }
+            let brings = reachable_after(tool.number);
+            if brings > 0 {
+                candidates.push((
+                    tool.number,
+                    &tool.name,
+                    state_word(tool.have),
+                    brings,
+                    is_startable(tool),
+                ));
+            }
+        }
+        candidates.sort_by_key(|(_, _, _, brings, _)| std::cmp::Reverse(*brings));
+        tables.push(Table {
+            title: "What to build next, by what finishing it brings",
+            head: vec!["#", "tool", "have", "brings in a chain", "startable now"],
+            body: candidates
+                .iter()
+                .map(|(number, name, have, brings, startable)| {
+                    vec![
+                        number.to_string(),
+                        (*name).to_string(),
+                        (*have).to_string(),
+                        brings.to_string(),
+                        if *startable { "yes" } else { "blocked" }.to_string(),
+                    ]
+                })
+                .collect(),
+        });
+    }
+
     // The function nodes: what each one takes, what it gives back, and what it rests on -- the edges are derived from
     // the body and the `where` bounds, so this table cannot claim a dependency the source does not have.
     let declared: Vec<&maph::registry::FunctionSpec> = maph::registry::functions().collect();
