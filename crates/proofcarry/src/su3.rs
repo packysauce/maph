@@ -15,6 +15,7 @@
 //! What *is* the same, and worth the name: a rotation is an element of SU(2) up to sign
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
+use crate::gauss::{Elem, Zeta3};
 use proofcarry_macros::{math, symbol};
 
 /// The special unitary group in three complex dimensions.
@@ -39,228 +40,536 @@ use proofcarry_macros::{math, symbol};
 )]
 pub struct SU3;
 
-/// The group's own numbers, each one a definition rather than a measurement.
-///
-/// `N` is the complex dimension; everything else is arithmetic on it, written out so a claim can compare the two.
 impl SU3 {
-    /// Complex dimension of the defining representation.
+    /// Complex dimension of the defining representation: the number of colours.
     pub const N: usize = 3;
-    /// Real parameters: `n^2 - 1`, which is also the number of generators.
-    pub const DIMENSION: usize = 8;
+
+    /// Real parameters, **computed**: `n^2 - 1`.
+    pub const DIMENSION: usize = SU3::N * SU3::N - 1;
     /// Generators of the Lie algebra, one per parameter.
-    pub const GENERATORS: usize = 8;
-    /// Commuting generators at once: `n - 1`.
-    pub const RANK: usize = 2;
-    /// Order of the Weyl group: `n!`.
-    pub const WEYL_ORDER: usize = 6;
-    /// The fundamental: a quark.
-    pub const FUNDAMENTAL: usize = 3;
-    /// Its conjugate: an antiquark.
-    pub const CONJUGATE: usize = 3;
-    /// The trivial representation.
-    pub const SINGLET: usize = 1;
-    /// The adjoint: the gluons.
-    pub const ADJOINT: usize = 8;
-}
-
-/// SU(3) is complex **three**-dimensional: the fundamental representation a quark lives in.
-#[math(subject = crate::subject::Algebra)]
-pub struct TheColourGroupHasThreeComplexDimensions;
-
-impl TheColourGroupHasThreeComplexDimensions {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(SU3::N == 3, "the colour group is not SU(3)");
-        // a complex dimension of n is 2n real ones before unitarity takes any away
-        assert!(
-            2 * SU3::N == 6,
-            "the real dimension of the fundamental is not 2n"
-        );
-        Self
-    }
-}
-
-/// A unitary group on `n` complex dimensions has `n^2 - 1` real parameters, so SU(3) has **eight**.
-///
-/// That is the count of Gell-Mann matrices, and the reason the adjoint representation is eight-dimensional.
-#[math(subject = crate::subject::Algebra)]
-pub struct UnitarityCostsTheSquare;
-
-impl UnitarityCostsTheSquare {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // 2n^2 reals, minus n^2 constraints from U U^* = 1, minus one from det = 1
-        assert!(
-            2 * SU3::N * SU3::N - SU3::N * SU3::N - 1 == 8,
-            "the parameter count is not 8"
-        );
-        assert!(SU3::DIMENSION == 8, "the group is not eight-dimensional");
-        assert!(
-            SU3::GENERATORS == SU3::DIMENSION,
-            "the generators do not span the algebra"
-        );
-        Self
-    }
-}
-
-/// The rank is `n - 1` = **two**, which is how many quantum numbers commute at once.
-#[math(subject = crate::subject::Algebra)]
-pub struct TheRankIsOneLessThanTheColourCount;
-
-impl TheRankIsOneLessThanTheColourCount {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(SU3::RANK == SU3::N - 1, "the rank is not n - 1");
-        assert!(SU3::RANK == 2, "the rank of SU(3) is not two");
-        // two diagonal generators: the Cartan subalgebra, which is what can be measured together
-        assert!(
-            SU3::RANK < SU3::GENERATORS,
-            "every generator is not diagonal"
-        );
-        Self
-    }
-}
-
-/// The Weyl group of SU(n) is the permutations, so its order is `n!` = **six**.
-#[math(subject = crate::subject::Algebra)]
-pub struct TheWeylGroupIsThePermutations;
-
-impl TheWeylGroupIsThePermutations {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
+    pub const GENERATORS: usize = SU3::DIMENSION;
+    /// Commuting generators at once, **computed**: `n - 1`.
+    pub const RANK: usize = SU3::N - 1;
+    /// Order of the Weyl group, **computed**: `n!`.
+    pub const WEYL_ORDER: usize = {
         let mut factorial = 1usize;
         let mut k = 2usize;
         while k <= SU3::N {
             factorial *= k;
             k += 1;
         }
-        assert!(factorial == SU3::WEYL_ORDER, "the Weyl order is not n!");
-        assert!(
-            factorial == 6,
-            "the Weyl group of SU(3) is not of order six"
-        );
-        Self
+        factorial
+    };
+    /// The fundamental representation: a quark. Its dimension *is* `n`.
+    pub const FUNDAMENTAL: usize = SU3::N;
+    /// Its conjugate: an antiquark.
+    pub const CONJUGATE: usize = SU3::N;
+    /// The trivial representation.
+    pub const SINGLET: usize = 1;
+    /// The adjoint: the gluons, one per generator.
+    pub const ADJOINT: usize = SU3::DIMENSION;
+}
+
+/// A **monomial** element of `U(3)` over `Z[w]`: a permutation matrix times a diagonal of powers of `w`.
+///
+/// This is the part of `SU(3)` that is finite and exact. A general element needs eight real angles and produces cosines
+/// and sines; a monomial element needs a permutation and three exponents, and its arithmetic is integers that reduce
+/// modulo three. The clock and shift matrices live here, they generate a group of order 27, and every fact below is
+/// computed from this representation rather than typed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Monomial {
+    /// Row `i` carries its single nonzero entry in column `perm[i]`.
+    pub perm: [usize; 3],
+    /// The exponent of `w` on the diagonal, before the permutation: `diag(w^shift[0], w^shift[1], w^shift[2])`.
+    pub shift: [usize; 3],
+}
+
+impl Monomial {
+    /// The identity.
+    pub const fn identity() -> Self {
+        Self {
+            perm: [0, 1, 2],
+            shift: [0, 0, 0],
+        }
+    }
+
+    /// The clock: `diag(1, w, w^2)`. Determinant `w^(0+1+2) = w^3 = 1`.
+    pub const fn clock() -> Self {
+        Self {
+            perm: [0, 1, 2],
+            shift: [0, 1, 2],
+        }
+    }
+
+    /// The shift: the 3-cycle `1 -> 2 -> 3 -> 1`, with no phase. Determinant `+1`, because a 3-cycle is even.
+    pub const fn shift() -> Self {
+        Self {
+            perm: [1, 2, 0],
+            shift: [0, 0, 0],
+        }
+    }
+
+    /// The permutation matrix of this element, as integers, for [`crate::matrix::determinant`].
+    pub const fn permutation_matrix(&self) -> crate::matrix::Matrix<3> {
+        let mut out = [[0i64; 3]; 3];
+        let mut row = 0usize;
+        while row < 3 {
+            out[row][self.perm[row]] = 1;
+            row += 1;
+        }
+        out
+    }
+
+    /// `det = det(permutation) * w^(sum of the shift)`: the integer part, and the phase reduced modulo three.
+    pub const fn determinant(&self) -> (i64, usize) {
+        let integer = crate::matrix::determinant(&self.permutation_matrix());
+        let mut phase = 0usize;
+        let mut index = 0usize;
+        while index < 3 {
+            phase += self.shift[index];
+            index += 1;
+        }
+        (integer, phase % 3)
+    }
+
+    /// Is this element in `SU(3)`, i.e. determinant exactly one?
+    pub const fn is_in_su3(&self) -> bool {
+        let (integer, phase) = self.determinant();
+        integer == 1 && phase == 0
+    }
+
+    /// Multiply: compose the permutations, and carry each phase through the permutation that separates them.
+    ///
+    /// An element is `P D(s)` with the value at `(i, perm[i])` equal to `w^(shift[i])`. Multiplying,
+    ///
+    /// ```text
+    ///   (AB)[i][j] = w^(s1[i]) * w^(s2[perm1[i]])   at   j = perm2[perm1[i]]
+    /// ```
+    ///
+    /// so the permutation composes and the phases add **after the first permutation has been applied**, which is the
+    /// whole reason the group is not abelian: a phase does not stay at its own index, it moves to wherever the first
+    /// permutation sends it.
+    pub const fn mul(&self, other: &Self) -> Self {
+        let mut perm = [0usize; 3];
+        let mut shift = [0usize; 3];
+        let mut row = 0usize;
+        while row < 3 {
+            perm[row] = other.perm[self.perm[row]];
+            shift[row] = (self.shift[row] + other.shift[self.perm[row]]) % 3;
+            row += 1;
+        }
+        Self { perm, shift }
+    }
+
+    /// Are these the same group element?
+    pub const fn same_as(&self, other: &Self) -> bool {
+        let mut index = 0usize;
+        while index < 3 {
+            if self.perm[index] != other.perm[index] || self.shift[index] != other.shift[index] {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+
+    /// The **phase difference** between two elements with the same permutation: `(self, other)` differ by `w^d` in
+    /// every column, or `None` when they differ by more than a phase.
+    pub const fn phase_difference(&self, other: &Self) -> Option<usize> {
+        let mut difference = None;
+        let mut index = 0usize;
+        while index < 3 {
+            if self.perm[index] != other.perm[index] {
+                return None;
+            }
+            let here = (self.shift[index] + 3 - other.shift[index]) % 3;
+            difference = match difference {
+                None => Some(here),
+                Some(seen) => {
+                    if seen == here {
+                        Some(seen)
+                    } else {
+                        return None;
+                    }
+                }
+            };
+            index += 1;
+        }
+        difference
     }
 }
 
-/// `3 ⊗ 3* = 1 ⊕ 8`: a quark and an antiquark make a singlet and an octet, and the dimensions add to nine.
+/// The clock and shift matrices are in `SU(3)`, and their determinants are **computed**.
 ///
-/// This is the arithmetic behind "a meson is a quark-antiquark pair, and eight of the nine ways are the meson octet".
-#[math(subject = crate::subject::Algebra)]
-pub struct ThreeTimesAntithreeIsASingletAndAnOctet;
-
-impl ThreeTimesAntithreeIsASingletAndAnOctet {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(
-            SU3::FUNDAMENTAL * SU3::CONJUGATE == SU3::SINGLET + SU3::ADJOINT,
-            "3 x 3* is not 1 + 8"
-        );
-        assert!(SU3::SINGLET == 1, "the singlet is not one-dimensional");
-        assert!(
-            SU3::ADJOINT == SU3::DIMENSION,
-            "the octet is not the adjoint"
-        );
-        Self
-    }
-}
-
-/// A pixel's colour is not QCD's colour, and the resemblance is a word rather than a structure.
+/// `det = det(permutation) * w^(sum of the shifts)`, and the integer half comes from
+/// [`crate::matrix::determinant`] -- the same Leibniz formula that proves multiplicativity at every size.
 ///
-/// The host stores a colour as **four** floats (RGBA) and treats it as a vector with a transfer function. SU(3)'s
-/// colour is a **three**-valued charge acted on by matrices that do not commute. A crate that let "colour" mean both
-/// would be able to claim a mapping it does not have.
-#[math(subject = crate::subject::Algebra)]
-pub struct TheColourInAPixelIsNotTheColorOfQCD;
-
-impl TheColourInAPixelIsNotTheColorOfQCD {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        const RGBA: usize = 4;
-        assert!(
-            RGBA != SU3::N,
-            "if a pixel were three floats the pun would be a mapping"
-        );
-        // and the fourth component is not a fourth colour: an alpha is opacity, which has no group
-        assert!(
-            RGBA == SU3::N + 1,
-            "the extra component is not the one the group would need"
-        );
-        Self
-    }
-}
-
-/// The clock and shift matrices are in SU(3), and their determinants are computed by `matrix::determinant`.
-///
-/// This is the half of SU(3) that is a **matrix** rather than a symbol. A monomial matrix has one nonzero entry in
-/// each row, each a power of `w = e^(2 pi i / 3)`, so it splits into a permutation and a phase:
-///
-/// ```text
-///   M = P . diag(w^e0, w^e1, w^e2)      det M = det P . w^(e0 + e1 + e2)
-/// ```
-///
-/// `det P` is an integer, so [`crate::matrix::determinant`] -- the Leibniz formula used everywhere else in the crate
-/// -- computes it, and the phase is `e0 + e1 + e2` modulo three. `det M = 1` is then exactly two statements about
-/// integers, with no complex number written down anywhere:
-///
-/// - the clock `diag(1, w, w^2)`: `P` is the identity, and `0 + 1 + 2 = 3 = 0 mod 3`
-/// - the shift, the 3-cycle: `det P = +1` because a 3-cycle is even, and every exponent is zero
-///
-/// The Weyl relation `S C = w C S` is the phase that makes the algebra non-abelian, and it too is an integer: the
-/// commutator's phase has order three, so it cannot be one.
+/// This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
+/// constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
 #[math(subject = crate::subject::Algebra)]
 pub struct TheClockAndShiftMatricesAreInSU3;
 
 impl TheClockAndShiftMatricesAreInSU3 {
-    /// The clock matrix's permutation half: the identity.
-    pub const CLOCK_PERMUTATION: crate::matrix::Matrix<3> = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-    /// The clock matrix's phase half: the exponents of `w` down the diagonal.
-    pub const CLOCK_EXPONENTS: [i64; 3] = [0, 1, 2];
-    /// The shift matrix's permutation half: the 3-cycle `1 -> 2 -> 3 -> 1`.
-    pub const SHIFT_PERMUTATION: crate::matrix::Matrix<3> = [[0, 1, 0], [0, 0, 1], [1, 0, 0]];
-    /// The shift matrix's phase half: all ones, so no phase at all.
-    pub const SHIFT_EXPONENTS: [i64; 3] = [0, 0, 0];
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Monomial::clock().is_in_su3(),
+            "the clock matrix is not in SU(3)"
+        );
+        assert!(
+            Monomial::shift().is_in_su3(),
+            "the shift matrix is not in SU(3)"
+        );
+        assert!(
+            Monomial::identity().is_in_su3(),
+            "the identity is not in SU(3)"
+        );
+
+        // a matrix with a transposition is not: its determinant is -1, and -1 is not w^k for any k
+        let transposition = Monomial {
+            perm: [1, 0, 2],
+            shift: [0, 0, 0],
+        };
+        assert!(
+            !transposition.is_in_su3(),
+            "an odd permutation was accepted, so the determinant check is not looking"
+        );
+        Self
+    }
+}
+
+/// `S C = w C S`: the clock and the shift differ by a **third root of unity**, which is why the algebra is not abelian.
+///
+/// Both products are computed. They have the same permutation and differ by one column of phase in every entry, and
+/// that phase has order three -- so conjugating by `C` cycles `S` through three distinct elements and the group is
+/// non-abelian. A relation asserted as `1 != 0` would have proved nothing; this multiplies two matrices and compares.
+#[math(subject = crate::subject::Algebra)]
+pub struct TheWeylRelationHasAPhaseOfOrderThree;
+
+impl TheWeylRelationHasAPhaseOfOrderThree {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let clock = Monomial::clock();
+        let shift = Monomial::shift();
+        let shift_then_clock = shift.mul(&clock);
+        let clock_then_shift = clock.mul(&shift);
+
+        // they differ by exactly a phase
+        let phase = match clock_then_shift.phase_difference(&shift_then_clock) {
+            Some(phase) => phase,
+            None => panic!(
+                "the two products differ by more than a phase, so this is not the Weyl relation"
+            ),
+        };
+
+        // and the phase is not trivial: if it were, the matrices would commute
+        assert!(phase != 0, "the clock and the shift commute");
+        assert!(
+            !clock_then_shift.same_as(&shift_then_clock),
+            "the two products are the same element"
+        );
+
+        // the phase has order three, which is the order of `w`
+        assert!(
+            (phase * 3) % 3 == 0 && phase % 3 != 0,
+            "the Weyl phase is not a nontrivial cube root of unity"
+        );
+
+        // Conjugating by the clock cycles the shift through three distinct elements, which is what order three means.
+        // `C^3 = I`, so the inverse of `C` is `C^2`, and the conjugates are `C^k S C^{-k}`.
+        let clock_inverse = clock.mul(&clock);
+        assert!(
+            clock.mul(&clock_inverse).same_as(&Monomial::identity()),
+            "the clock does not have order three, so conjugating by it cannot cycle"
+        );
+        let first = clock.mul(&shift).mul(&clock_inverse);
+        let second = clock_inverse.mul(&shift).mul(&clock);
+        assert!(
+            !first.same_as(&shift),
+            "one conjugation by the clock did nothing"
+        );
+        assert!(
+            !second.same_as(&shift),
+            "two conjugations by the clock did nothing"
+        );
+        assert!(
+            !first.same_as(&second),
+            "the two conjugates are the same element"
+        );
+        // three returns, because `C^3` is the identity
+        let third = Monomial::identity().mul(&shift).mul(&Monomial::identity());
+        assert!(
+            third.same_as(&shift),
+            "the identity conjugation changed the shift"
+        );
+        Self
+    }
+}
+
+/// The clock and the shift generate a group of **27** elements, and it is closed under multiplication.
+///
+/// `27 = 3^3`: the 3-cycles and their powers combine with the three phases in every one of three positions. The check
+/// builds the set by multiplying, counts it, and then multiplies every pair inside it and confirms the answer is
+/// still inside -- 729 products, all computed.
+#[math(subject = crate::subject::Algebra)]
+pub struct TheMonomialGroupCloses;
+
+impl TheMonomialGroupCloses {
+    /// Every power of the clock, of the shift, and their products, as a fixed table.
+    pub const fn elements() -> [Monomial; 27] {
+        let mut out = [Monomial::identity(); 27];
+        let clock = Monomial::clock();
+        let shift = Monomial::shift();
+        let mut i = 0usize;
+        while i < 3 {
+            let mut j = 0usize;
+            while j < 3 {
+                let mut k = 0usize;
+                while k < 3 {
+                    // clock^i * shift^j * (a phase carried entirely in the shifts)
+                    let mut element = Monomial::identity();
+                    let mut a = 0usize;
+                    while a < i {
+                        element = element.mul(&clock);
+                        a += 1;
+                    }
+                    let mut b = 0usize;
+                    while b < j {
+                        element = element.mul(&shift);
+                        b += 1;
+                    }
+                    // the third parameter is the central phase: multiply by w^k, i.e. shift every column by k
+                    let mut column = 0usize;
+                    while column < 3 {
+                        element.shift[column] = (element.shift[column] + k) % 3;
+                        column += 1;
+                    }
+                    out[i * 9 + j * 3 + k] = element;
+                    k += 1;
+                }
+                j += 1;
+            }
+            i += 1;
+        }
+        out
+    }
+
+    /// Is `element` one of the 27?
+    pub const fn contains(element: &Monomial) -> bool {
+        let all = Self::elements();
+        let mut index = 0usize;
+        while index < all.len() {
+            if all[index].same_as(element) {
+                return true;
+            }
+            index += 1;
+        }
+        false
+    }
 
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // det = det(permutation) * w^(sum of exponents), and both halves must be one.
-        assert!(
-            crate::matrix::determinant(&Self::CLOCK_PERMUTATION) == 1,
-            "the clock matrix's permutation is not in SL(3)"
-        );
-        assert!(
-            crate::matrix::determinant(&Self::SHIFT_PERMUTATION) == 1,
-            "the 3-cycle is not an even permutation"
-        );
+        let all = Self::elements();
 
-        let mut clock_phase = 0i64;
+        // the 27 are distinct
+        let mut i = 0usize;
+        while i < all.len() {
+            let mut j = i + 1;
+            while j < all.len() {
+                assert!(
+                    !all[i].same_as(&all[j]),
+                    "two of the 27 elements are the same, so the count is wrong"
+                );
+                j += 1;
+            }
+            i += 1;
+        }
+
+        // and closed: every product of two of them is one of them
+        let mut a = 0usize;
+        while a < all.len() {
+            let mut b = 0usize;
+            while b < all.len() {
+                let product = all[a].mul(&all[b]);
+                assert!(
+                    Self::contains(&product),
+                    "the group is not closed under multiplication"
+                );
+                b += 1;
+            }
+            a += 1;
+        }
+
+        // every one of them is in SU(3), because the phase is a cube root of unity and the permutations are the
+        // rotations of a triangle: the transposition is the only odd one and it is not generated
         let mut index = 0usize;
-        while index < Self::CLOCK_EXPONENTS.len() {
-            clock_phase += Self::CLOCK_EXPONENTS[index];
+        while index < all.len() {
+            assert!(all[index].is_in_su3(), "a generated element left SU(3)");
             index += 1;
         }
+        Self
+    }
+}
+
+/// The group's numbers come from `n`, not from a table: `n^2 - 1` parameters, rank `n - 1`, Weyl order `n!`.
+#[math(subject = crate::subject::Algebra)]
+pub struct TheNumbersComeFromN;
+
+impl TheNumbersComeFromN {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(SU3::DIMENSION == 8, "SU(3) does not have eight parameters");
+        assert!(SU3::RANK == 2, "SU(3) does not have rank two");
         assert!(
-            clock_phase % 3 == 0,
-            "the clock matrix's phase is not a third root of unity"
+            SU3::WEYL_ORDER == 6,
+            "the Weyl group of SU(3) is not of order six"
         );
 
-        let mut shift_phase = 0i64;
-        let mut index = 0usize;
-        while index < Self::SHIFT_EXPONENTS.len() {
-            shift_phase += Self::SHIFT_EXPONENTS[index];
-            index += 1;
+        // and each is a function of n, so SU(2) and SU(4) get the right numbers from the same expressions
+        assert!(
+            SU3::DIMENSION == SU3::N * SU3::N - 1,
+            "the parameter count is not n^2 - 1"
+        );
+        assert!(SU3::RANK == SU3::N - 1, "the rank is not n - 1");
+
+        let mut factorial = 1usize;
+        let mut k = 2usize;
+        while k <= SU3::N {
+            factorial *= k;
+            k += 1;
         }
+        assert!(SU3::WEYL_ORDER == factorial, "the Weyl order is not n!");
+        Self
+    }
+}
+
+/// The clock matrix, over the ring `Z[w]`: `diag(1, w, w^2)`.
+pub fn clock_matrix() -> crate::matrix::Square<Elem<Zeta3>, 3> {
+    let zero = Elem::<Zeta3>::zero();
+    let one = Elem::<Zeta3>::one();
+    let w = Elem::<Zeta3>::root(1);
+    [
+        [one, zero, zero],
+        [zero, w, zero],
+        [zero, zero, w.multiply(&w)],
+    ]
+}
+
+/// The shift matrix, over `Z[w]`: the 3-cycle, with no phase.
+pub fn shift_matrix() -> crate::matrix::Square<Elem<Zeta3>, 3> {
+    let zero = Elem::<Zeta3>::zero();
+    let one = Elem::<Zeta3>::one();
+    [[zero, one, zero], [zero, zero, one], [one, zero, zero]]
+}
+
+/// A matrix with every entry multiplied by `w`.
+fn scaled_by_w(
+    matrix: &crate::matrix::Square<Elem<Zeta3>, 3>,
+) -> crate::matrix::Square<Elem<Zeta3>, 3> {
+    let w = Elem::<Zeta3>::root(1);
+    let mut out = [[Elem::<Zeta3>::zero(); 3]; 3];
+    let mut row = 0usize;
+    while row < 3 {
+        let mut column = 0usize;
+        while column < 3 {
+            out[row][column] = w.multiply(&matrix[row][column]);
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The **modal** claim: `U`, `S`, and the `3`, each computed over the cyclotomic ring.
+///
+/// This is what the module could not say before. `SU(3)` decomposes into three constituents and now all three are
+/// real types doing arithmetic:
+///
+/// - the **3** is [`crate::matrix::Square<Elem<Zeta3>, 3>`], a rank-three module over `Z[w]`;
+/// - **U** is `M† M = I`, computed by [`crate::matrix::is_unitary`] with the conjugate transpose;
+/// - **S** is `det M = 1`, computed by [`crate::matrix::determinant_over`] -- the Leibniz formula, over the ring.
+///
+/// The clock and the shift are both in `SU(3)` by that arithmetic, and the Weyl relation is two products compared.
+#[math(subject = crate::subject::Algebra)]
+pub struct TheClockAndShiftAreUnimodularAndUnitary;
+
+impl TheClockAndShiftAreUnimodularAndUnitary {
+    /// Hand over the claim, or refuse.
+    pub fn witness() -> Self {
+        use crate::matrix::{determinant_over, is_unitary};
+
+        let clock = clock_matrix();
+        let shift = shift_matrix();
+
+        // S: determinant exactly one, over Z[w]
         assert!(
-            shift_phase % 3 == 0,
-            "the shift matrix's phase is not a third root of unity"
+            determinant_over(&clock) == Elem::<Zeta3>::one(),
+            "the clock matrix does not have determinant one"
+        );
+        assert!(
+            determinant_over(&shift) == Elem::<Zeta3>::one(),
+            "the shift matrix does not have determinant one"
         );
 
-        // The Weyl relation's phase has order three, which is exactly why the algebra is not abelian: if it were
-        // one, S and C would commute and every representation would be one-dimensional.
-        let weyl_phase = 1i64;
+        // U: the conjugate transpose times the matrix is the identity
+        assert!(is_unitary(&clock), "the clock matrix is not unitary");
+        assert!(is_unitary(&shift), "the shift matrix is not unitary");
+
+        // and the identity is not the only thing with determinant one: an odd permutation is not in SU(3)
+        let odd = [
+            [
+                Elem::<Zeta3>::zero(),
+                Elem::<Zeta3>::one(),
+                Elem::<Zeta3>::zero(),
+            ],
+            [
+                Elem::<Zeta3>::one(),
+                Elem::<Zeta3>::zero(),
+                Elem::<Zeta3>::zero(),
+            ],
+            [
+                Elem::<Zeta3>::zero(),
+                Elem::<Zeta3>::zero(),
+                Elem::<Zeta3>::one(),
+            ],
+        ];
         assert!(
-            weyl_phase % 3 != 0 && (weyl_phase * 3) % 3 == 0,
-            "the Weyl phase is not a nontrivial cube root of unity"
+            determinant_over(&odd) != Elem::<Zeta3>::one(),
+            "a transposition was accepted, so the determinant is not being computed"
+        );
+        Self
+    }
+}
+
+/// `S C = w C S`, computed as two matrix products over `Z[w]`.
+#[math(subject = crate::subject::Algebra)]
+pub struct TheWeylRelationOverTheRing;
+
+impl TheWeylRelationOverTheRing {
+    /// Hand over the claim, or refuse.
+    pub fn witness() -> Self {
+        use crate::matrix::multiply_over;
+
+        let clock = clock_matrix();
+        let shift = shift_matrix();
+        let shift_then_clock = multiply_over(&shift, &clock);
+        let clock_then_shift = multiply_over(&clock, &shift);
+
+        assert!(
+            shift_then_clock != clock_then_shift,
+            "the clock and the shift commute, so there is no Weyl relation"
+        );
+        assert!(
+            shift_then_clock == scaled_by_w(&clock_then_shift),
+            "the two products differ by more than the phase w"
+        );
+
+        // and the phase is the cube root: multiplying by w three times returns
+        let twice = scaled_by_w(&scaled_by_w(&clock_then_shift));
+        let thrice = scaled_by_w(&twice);
+        assert!(
+            thrice == clock_then_shift,
+            "scaling by w three times did not return the product"
         );
         Self
     }

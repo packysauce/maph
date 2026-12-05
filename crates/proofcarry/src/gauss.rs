@@ -63,7 +63,7 @@ pub trait CyclotomicField {
 }
 
 /// The field of the third roots of unity: `zeta^2 + zeta + 1 = 0`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Zeta3;
 
 impl CyclotomicField for Zeta3 {
@@ -73,7 +73,7 @@ impl CyclotomicField for Zeta3 {
 }
 
 /// The field of the fourth roots of unity: `zeta^2 + 1 = 0`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Zeta4;
 
 impl CyclotomicField for Zeta4 {
@@ -83,7 +83,7 @@ impl CyclotomicField for Zeta4 {
 }
 
 /// The field of the fifth roots of unity: `zeta^4 + zeta^3 + zeta^2 + zeta + 1 = 0`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Zeta5;
 
 impl CyclotomicField for Zeta5 {
@@ -93,7 +93,7 @@ impl CyclotomicField for Zeta5 {
 }
 
 /// The field of the eighth roots of unity: `zeta^4 + 1 = 0`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Zeta8;
 
 impl CyclotomicField for Zeta8 {

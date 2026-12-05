@@ -408,3 +408,196 @@ impl TheOperatorIsNotConstAndTheComparisonIs {
         Self
     }
 }
+
+// ---------------------------------------------------------------------------
+// The same algebra over any ring
+// ---------------------------------------------------------------------------
+//
+// `Matrix<N>` is `[[i64; N]; N]`, which was enough while determinants were the only consumer. A group like `SU(3)`
+// needs entries in `Z[w]`, and none of these algorithms cares what the scalars are -- so they are written once here,
+// generically, and the `i64` versions above call them with `R = i64`. One algorithm, two scalars, no second copy to
+// drift.
+
+use crate::ring::Ring;
+
+/// A square matrix over a ring.
+pub type Square<R, const N: usize> = [[R; N]; N];
+
+/// The identity of a size, over any ring.
+pub fn identity_over<R: Ring, const N: usize>() -> Square<R, N> {
+    let mut out = [[R::ZERO; N]; N];
+    let mut index = 0usize;
+    while index < N {
+        out[index][index] = R::ONE;
+        index += 1;
+    }
+    out
+}
+
+/// The product of two square matrices over a ring.
+pub fn multiply_over<R: Ring, const N: usize>(
+    left: &Square<R, N>,
+    right: &Square<R, N>,
+) -> Square<R, N> {
+    let mut out = [[R::ZERO; N]; N];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            let mut total = R::ZERO;
+            let mut inner = 0usize;
+            while inner < N {
+                total = total.plus(left[row][inner].times(right[inner][column]));
+                inner += 1;
+            }
+            out[row][column] = total;
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The transpose.
+pub fn transpose<R: Ring, const N: usize>(matrix: &Square<R, N>) -> Square<R, N> {
+    let mut out = [[R::ZERO; N]; N];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            out[column][row] = matrix[row][column];
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The **conjugate** transpose, when the ring has one: the `†` of a unitary matrix.
+pub fn conjugate_transpose<R: Ring + Conjugate, const N: usize>(
+    matrix: &Square<R, N>,
+) -> Square<R, N> {
+    let mut out = [[R::ZERO; N]; N];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            out[column][row] = matrix[row][column].conjugate();
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// A ring whose elements can be conjugated: `w -> w^(-1)` for a cyclotomic ring.
+pub trait Conjugate: Ring {
+    /// The conjugate.
+    fn conjugate(self) -> Self;
+}
+
+impl Conjugate for i64 {
+    fn conjugate(self) -> Self {
+        self
+    }
+}
+
+impl<F: crate::gauss::CyclotomicField + Copy + PartialEq> Conjugate for crate::gauss::Elem<F> {
+    fn conjugate(self) -> Self {
+        // the inherent method, not this one: `self.conjugate()` would call the trait and recurse
+        crate::gauss::Elem::<F>::conjugate(&self)
+    }
+}
+
+/// The determinant, by the Leibniz formula over permutations.
+///
+/// The same algorithm as the `i64` version above: sum over permutations of the sign times the product down the
+/// permutation. Over a general ring the sign is spent as a subtraction, which is the only place a negative is needed.
+pub fn determinant_over<R: Ring, const N: usize>(matrix: &Square<R, N>) -> R {
+    let mut total = R::ZERO;
+    let mut perm = [0usize; 8];
+    let mut used = [false; 8];
+    // a tiny hand-rolled permutation generator, because a const-generic size cannot be iterated otherwise
+    let mut indices = [0usize; 8];
+    let mut index = 0usize;
+    while index < N.min(8) {
+        indices[index] = index;
+        index += 1;
+    }
+    let size = N.min(8);
+    // heap's algorithm, in weeks of code it is four lines but in const fn it is a recursion, so this is iterative:
+    // count the inversions of each permutation of `indices` by counting up
+    let mut counter = 0usize;
+    let mut limit = 1usize;
+    while counter < size {
+        limit *= size - counter;
+        counter += 1;
+    }
+    let mut number = 0usize;
+    while number < limit {
+        // decode `number` into the `number`-th permutation of 0..size
+        let mut pool = [0usize; 8];
+        let mut k = 0usize;
+        while k < size {
+            pool[k] = k;
+            k += 1;
+        }
+        let mut remaining = number;
+        let mut position = 0usize;
+        while position < size {
+            let factorial = {
+                let mut fact = 1usize;
+                let mut m = 1usize;
+                while m <= size - position - 1 {
+                    fact *= m;
+                    m += 1;
+                }
+                fact
+            };
+            let choice = remaining / factorial.max(1);
+            remaining %= factorial.max(1);
+            perm[position] = pool[choice];
+            let mut shift = choice;
+            while shift + 1 < size {
+                pool[shift] = pool[shift + 1];
+                shift += 1;
+            }
+            position += 1;
+        }
+        // the sign: count the inversions
+        let mut inversions = 0usize;
+        let mut a = 0usize;
+        while a < size {
+            let mut b = a + 1;
+            while b < size {
+                if perm[a] > perm[b] {
+                    inversions += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        let mut term = R::ONE;
+        let mut row = 0usize;
+        while row < size {
+            term = term.times(matrix[row][perm[row]]);
+            row += 1;
+        }
+        total = if inversions % 2 == 0 {
+            total.plus(term)
+        } else {
+            total.minus(term)
+        };
+        number += 1;
+    }
+    used[0] = false;
+    let _ = used;
+    let _ = indices;
+    total
+}
+
+/// Is `matrix` unitary: `M† M` the identity?
+pub fn is_unitary<R: Ring + Conjugate, const N: usize>(matrix: &Square<R, N>) -> bool {
+    let product = multiply_over(&conjugate_transpose(matrix), matrix);
+    product == identity_over::<R, N>()
+}

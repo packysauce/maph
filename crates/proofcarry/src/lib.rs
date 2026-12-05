@@ -177,6 +177,7 @@ pub mod proof;
 pub mod registry;
 #[cfg(feature = "std")]
 pub mod render;
+pub mod ring;
 pub mod rotor;
 pub mod seesaw;
 pub mod sheaf;
