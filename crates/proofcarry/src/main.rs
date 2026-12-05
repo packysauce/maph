@@ -56,6 +56,7 @@ fn run(command: Verb) -> Result<(), String> {
         Verb::Flow { goal } => flow(goal.as_ref()),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
+        Verb::Function { name, tex, typst } => function(name.as_deref(), tex, typst),
         Verb::Nodes { name } => nodes(name.as_deref()),
         Verb::Toolbox { what } => match what.as_deref() {
             Some("graph") => codegen(),

@@ -147,6 +147,7 @@ pub mod tower;
 pub mod turn;
 pub mod wavelet;
 pub mod zero;
+pub mod zeta;
 
 // The party modes: files, strings, and the binary. Nothing here is trusted to
 // decide whether a claim holds, so nothing here has to be small.

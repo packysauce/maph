@@ -2219,3 +2219,26 @@ that happens to follow one.
      The edge cases are worth their own claim because they are where a formula would silently lie: a coin of one has
      no gap, and a pair with a common factor has no largest gap either -- `2` and `4` pay only even amounts, so `1001`
      is unpayable however high you climb. `ab - a - b` is a positive number for such a pair and means nothing.
+
+168. **A function's shape is its signature, so the macro should not be told what `syn` already holds.** `#[function]` reads
+     the name, the arity, each argument's name and type, and the return type out of the `ItemFn` it is attached to, and
+     generates the typeified node (`zeta` the `fn`, `Zeta` the type) from them. The attribute holds only what a parse
+     tree cannot: the two renderings and the rules. Every extra string in an attribute is a second transcription of the
+     source, and the second transcription is the one that goes stale.
+
+     The contract is three refusals, and each names a shape that claims more than it holds: a non-`const` fn cannot be
+     asked anything at compile time; an fn with no generic parameter is a constant wearing a signature; and a return
+     type that mentions no parameter leaves the arguments as decoration. All three are `compile_fail` doctests, so the
+     boundary is a claim rather than an accident.
+
+169. **`todo!()` is the honest body for a function whose definition is its rules.** `zeta` has no finite expression;
+     returning anything would be asserting an evaluation that does not exist, and `todo!()` is the one body that cannot
+     be mistaken for one. The definition lives in the generated `Zeta::RULES` -- textbook equations, each naming the
+     claim in this crate that checks the arithmetic underneath it, or empty when the rule is still prose. `carry rules`
+     counts both kinds, and `carry function zeta [--tex|--typst]` prints the node *as the function*: the equation, not
+     the letter.
+
+     The one thing that can fail about a function node is where its rules point. `TheRulesNameClaims` walks the table
+     and refuses a name that is not registered -- which it did, first run, on a plausible-looking `Reflected` that was a
+     type rather than a claim. A rule that names a claim nobody has is worse than a rule with no claim, because it
+     *looks* checked.

@@ -298,6 +298,57 @@ pub fn markers() -> impl Iterator<Item = &'static MarkerSpec> {
     inventory::iter::<MarkerSpec>()
 }
 
+/// One function this crate **declares**, as its own shape.
+///
+/// A function node is not a claim: there is no witness to run, because for `zeta` there is no finite expression to run.
+/// What a function node records is the *shape* -- how many arguments, of what type, returning what -- plus the rules
+/// that define it. The body is allowed to be `todo!()`, and for the functions this project cares about it has to be.
+///
+/// # Where each field comes from
+///
+/// Nothing here is typed twice. `name`, `signature`, `args` and `returns` are read off the `syn` tree by `#[function]`,
+/// so a rename moves them together and a signature that disagrees with the prose is not expressible. `tex` and `typst`
+/// are the two things a parse tree does not contain, so they have a derived fallback: a plain application
+/// (`\operatorname{zeta}(s)`) unless the author wrote the markup.
+pub struct FunctionSpec {
+    /// The name, as the `fn` is spelled.
+    pub name: &'static str,
+    /// Which module declares it, from `module_path!`.
+    pub module: &'static str,
+    /// The signature, verbatim from the source.
+    pub signature: &'static str,
+    /// The argument names, in order.
+    pub args: &'static [&'static str],
+    /// The return type, as written.
+    pub returns: &'static str,
+    /// The function as LaTeX, or the derived application when the author wrote none.
+    pub tex: &'static str,
+    /// The function as Typst, on the same terms.
+    pub typst: &'static str,
+    /// The equation that defines it, as LaTeX, or empty when the author wrote none.
+    ///
+    /// The function prints as *this*, not as its name: a node that says `zeta` is a lookup key, and a node that says
+    /// `zeta(s) = \\sum n^{-s}` is the function.
+    pub definition: &'static str,
+    /// The same equation as Typst.
+    pub definition_typst: &'static str,
+    /// What the function is about, when it said so with `subject = Marker`.
+    pub subject: Option<&'static str>,
+    /// Claims this function's definition rests on, by name.
+    pub needs: &'static [&'static str],
+    /// The rules that define it, in the order they were written.
+    pub rules: &'static [crate::symbol::Rule],
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(FunctionSpec);
+
+/// Every declared function, in the order the linker collected them.
+#[cfg(feature = "registry")]
+pub fn functions() -> impl Iterator<Item = &'static FunctionSpec> {
+    inventory::iter::<FunctionSpec>()
+}
+
 /// Push one byte tape through every registered mirror, and refuse the first one that breaks.
 ///
 /// This is the whole of the generated fuzz target's body: one call, and every claim written as a function is under

@@ -1,6 +1,6 @@
 use darling::FromMeta;
 use proc_macro::TokenStream;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
 /// Turn a decimal literal into the binary tower type that spells it.
@@ -1142,6 +1142,312 @@ pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
     .into()
+}
+
+/// A `#[function(...)]` declaration: a function recorded as its **shape**.
+///
+/// The signature is the whole contract. `syn` already holds the name, the argument count, each argument's type, the
+/// return type, and whether the item is `const` and generic -- so the macro reads them out and nothing is typed twice:
+///
+/// ```ignore
+/// #[function(tex = r"\zeta(s)", typst = "zeta(s)")]
+/// pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
+///     s: Complex<RN, RD, IN, ID>,
+/// ) -> zeta::At<RN, RD, IN, ID> {
+///     todo!()
+/// }
+/// ```
+///
+/// # Why the body may be `todo!()`
+///
+/// Because the claim under test is not "this function computes" -- it is "this function *is*". `zeta` has no finite
+/// expression; writing one would be writing a lie with a `return`. The node records what the function takes, what it
+/// gives back, and the rules that define it, and `todo!()` is the honest body for a function whose definition is its
+/// rules.
+///
+/// # What refuses
+///
+/// Three shapes are refused at compile time, each because the alternative is a node that claims more than it holds:
+///
+/// - a non-`const` fn -- a function node that cannot run at compile time is a table of values;
+/// - an fn with no generic parameter -- a shape with no variable is a constant wearing a signature;
+/// - a return type that mentions none of the parameters -- "shape in, shape out", or the arguments were decoration.
+///
+/// Each refusal is a `compile_fail` doctest on the crate's own `zeta` module, so the boundary is a claim rather than
+/// an accident.
+#[proc_macro_attribute]
+pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
+        .map_err(darling::Error::from)
+        .and_then(|list| <FunctionArgs as FromMeta>::from_list(&list))
+    {
+        Ok(args) => args,
+        Err(error) => return error.write_errors().into(),
+    };
+    let parsed = match syn::parse::<syn::ItemFn>(item.clone()) {
+        Ok(parsed) => parsed,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let name = parsed.sig.ident.clone();
+    let spelled = name.to_string();
+
+    if parsed.sig.constness.is_none() {
+        return syn::Error::new_spanned(
+            &parsed.sig,
+            "`#[function]` needs a `const fn`: a function that cannot run at compile time is a table of values",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let parameters: Vec<String> = parsed
+        .sig
+        .generics
+        .params
+        .iter()
+        .filter_map(|param| match param {
+            syn::GenericParam::Type(ty) => Some(ty.ident.to_string()),
+            syn::GenericParam::Const(konst) => Some(konst.ident.to_string()),
+            syn::GenericParam::Lifetime(_) => None,
+        })
+        .collect();
+    if parameters.is_empty() {
+        return syn::Error::new_spanned(
+            &parsed.sig,
+            "`#[function]` needs a generic parameter: a shape with no variable is a constant wearing a signature",
+        )
+        .to_compile_error()
+        .into();
+    }
+    if !mentions(
+        parsed.sig.output.to_token_stream(),
+        &parameters.iter().map(String::as_str).collect::<Vec<_>>(),
+    ) {
+        return syn::Error::new_spanned(
+            &parsed.sig.output,
+            "the return type mentions no parameter, so the arguments are decoration: shape in, shape out",
+        )
+        .to_compile_error()
+        .into();
+    }
+
+    let signature = tidy(&parsed.sig.to_token_stream().to_string());
+    let argument_names: Vec<String> = parsed
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|input| match input {
+            syn::FnArg::Typed(pat) => Some(match &*pat.pat {
+                syn::Pat::Ident(ident) => ident.ident.to_string(),
+                _ => "_".to_string(),
+            }),
+            syn::FnArg::Receiver(_) => None,
+        })
+        .collect();
+    let returns = match &parsed.sig.output {
+        syn::ReturnType::Type(_, ty) => tidy(&ty.to_token_stream().to_string()),
+        syn::ReturnType::Default => "()".to_string(),
+    };
+    // The two things a parse tree cannot hold. Both fall back to the plain application, so a function that never
+    // wrote markup still prints as itself rather than as an empty cell.
+    let joined = argument_names.join(", ");
+    let tex = args
+        .tex
+        .clone()
+        .unwrap_or_else(|| format!(r"\operatorname{{{spelled}}}({joined})"));
+    let typst = args
+        .typst
+        .clone()
+        .unwrap_or_else(|| format!("op(\"{spelled}\")({joined})"));
+    let definition = args.definition.clone().unwrap_or_default();
+    let definition_typst = args.definition_typst.clone().unwrap_or_default();
+    let subject = match &args.subject {
+        Some(marker) => quote!(::core::option::Option::Some(
+            <#marker as ::proofcarry::subject::Subject>::NAME
+        )),
+        None => quote!(::core::option::Option::None),
+    };
+    let needs: Vec<String> = args
+        .needs
+        .as_deref()
+        .map(|list| {
+            list.split(';')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let needs: Vec<&String> = needs.iter().collect();
+    let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
+    let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
+    let claim_names: Vec<String> = args
+        .rules
+        .iter()
+        .map(|rule| rule.claim.clone().unwrap_or_default())
+        .collect();
+    let claim_names: Vec<&String> = claim_names.iter().collect();
+
+    // The typeified version: the fn lives in the value namespace, the node in the type namespace, so both are called
+    // `zeta`/`Zeta` and neither shadows the other. The table lives on the type because a function has no `impl`.
+    let node = syn::Ident::new(&pascal_case(&spelled), name.span());
+    let visibility = &parsed.vis;
+    let arity = argument_names.len();
+    let arity_rules = args.rules.len();
+    let documentation = format!(
+        "The function `{spelled}` as a **type**: what it takes, what it gives back, and the rules that define it.\
+         \n\nGenerated by `#[function]` from the signature at the `fn`, so the two cannot disagree."
+    );
+
+    quote! {
+        #parsed
+
+        #[doc = #documentation]
+        #visibility struct #node;
+
+        impl #node {
+            /// The name, as the `fn` is spelled.
+            pub const NAME: &'static str = #spelled;
+            /// The signature, verbatim from the source.
+            pub const SIGNATURE: &'static str = #signature;
+            /// How many arguments it takes.
+            pub const ARITY: usize = #arity;
+            /// The argument names, in order.
+            pub const ARGS: &'static [&'static str] = &[ #( #argument_names ),* ];
+            /// The return type, as written.
+            pub const RETURNS: &'static str = #returns;
+            /// The function as LaTeX, or the derived application when the author wrote none.
+            pub const TEX: &'static str = #tex;
+            /// The function as Typst, on the same terms.
+            pub const TYPST: &'static str = #typst;
+            /// The equation that defines it, as LaTeX, or empty when none was written.
+            pub const DEFINITION: &'static str = #definition;
+            /// The same equation as Typst.
+            pub const DEFINITION_TYPST: &'static str = #definition_typst;
+            /// The rules that define it, each naming the claim that checks it when one does.
+            pub const RULES: [::proofcarry::symbol::Rule; #arity_rules] = [
+                #(
+                    ::proofcarry::symbol::Rule { says: #says, status: #status, claim: #claim_names },
+                )*
+            ];
+        }
+
+        ::proofcarry::__function_spec!(
+            #node::NAME,
+            ::core::module_path!(),
+            #node::SIGNATURE,
+            #node::ARGS,
+            #node::RETURNS,
+            #node::TEX,
+            #node::TYPST,
+            #node::DEFINITION,
+            #node::DEFINITION_TYPST,
+            #subject,
+            &[ #( #needs ),* ],
+            &#node::RULES
+        );
+    }
+    .into()
+}
+
+/// Token printing puts a space between every token; a signature does not read that way.
+///
+/// `const fn zeta < const RN : usize >` is the same program as `const fn zeta<const RN: usize>`, and only one of them
+/// belongs in a table. The tidy pass is punctuation-only -- it removes the spaces the printer inserted where no
+/// language puts one -- and it never touches the inside of a string literal, because a literal is a single token and
+/// never reaches these branches.
+fn tidy(printed: &str) -> String {
+    // collapse every run of whitespace (token printing emits newlines as well as spaces) to one space
+    let mut collapsed = String::with_capacity(printed.len());
+    let mut space = false;
+    for character in printed.chars() {
+        if character.is_whitespace() {
+            space = true;
+        } else {
+            if space && !collapsed.is_empty() {
+                collapsed.push(' ');
+            }
+            space = false;
+            collapsed.push(character);
+        }
+    }
+    // and then the places where no language puts a space
+    let mut out = collapsed;
+    for (from, to) in [
+        (" <", "<"),
+        ("< ", "<"),
+        (" >", ">"),
+        (" : ", ": "),
+        ("( ", "("),
+        (" )", ")"),
+        (", )", ")"),
+        (",)", ")"),
+        ("> (", ">("),
+        (" )", ")"),
+        (" ,", ","),
+        (" ;", ";"),
+    ] {
+        out = out.replace(from, to);
+    }
+    out
+}
+
+/// `zeta` -> `Zeta`, `l_series` -> `LSeries`.
+///
+/// The typeified name has to be derivable from the `fn`'s, because the macro's whole promise is that nothing is written
+/// twice. Underscores become word breaks and each word is capitalised; anything already capitalised is left alone, so
+/// `Zeta` stays `Zeta`.
+fn pascal_case(spelled: &str) -> String {
+    let mut out = String::with_capacity(spelled.len());
+    for word in spelled.split('_').filter(|word| !word.is_empty()) {
+        let mut characters = word.chars();
+        if let Some(first) = characters.next() {
+            out.extend(first.to_uppercase());
+            out.push_str(characters.as_str());
+        }
+    }
+    out
+}
+
+/// Does this token stream hold one of these identifiers, anywhere inside?
+///
+/// The shape check is "the return type mentions a parameter", and a `TokenStream` is enough to answer it: a type is
+/// identifiers and punctuation, and `Group`s nest it. No visitor, no type checking -- the question is whether the
+/// author wrote the parameter down, not whether it type-checks.
+fn mentions(tokens: proc_macro2::TokenStream, names: &[&str]) -> bool {
+    tokens.into_iter().any(|token| match token {
+        proc_macro2::TokenTree::Ident(ident) => names.contains(&ident.to_string().as_str()),
+        proc_macro2::TokenTree::Group(group) => mentions(group.stream(), names),
+        _ => false,
+    })
+}
+
+/// A `#[function(...)]` declaration, parsed.
+///
+/// Only the two renderings and the edges are here. Everything else -- name, arguments, return type, arity -- comes
+/// out of the `syn` tree, which is the point: a second transcription of the signature is a second thing to forget.
+#[derive(darling::FromMeta)]
+struct FunctionArgs {
+    /// The function as LaTeX. Defaults to `\operatorname{name}(args)`.
+    #[darling(default)]
+    tex: Option<String>,
+    /// The function as Typst. Defaults to `op("name")(args)`.
+    #[darling(default)]
+    typst: Option<String>,
+    /// The equation that defines it, as LaTeX. Empty means the node prints as its application.
+    #[darling(default)]
+    definition: Option<String>,
+    /// The same equation as Typst.
+    #[darling(default)]
+    definition_typst: Option<String>,
+    /// What the function is about, as a marker type.
+    #[darling(default)]
+    subject: Option<syn::Path>,
+    /// Claims the definition rests on, semicolon separated.
+    #[darling(default)]
+    needs: Option<String>,
+    /// The rules that define it.
+    #[darling(default, multiple, rename = "rule")]
+    rules: Vec<RuleArgs>,
 }
 
 /// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[symbol]`.

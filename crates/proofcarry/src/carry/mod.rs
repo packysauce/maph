@@ -116,6 +116,17 @@ pub enum Verb {
         #[arg(long)]
         check: bool,
     },
+    /// one function, printed as the function; omit the name to list them
+    Function {
+        /// the function's name, as its `fn` is spelled
+        name: Option<String>,
+        /// print it as LaTeX
+        #[arg(long)]
+        tex: bool,
+        /// print it as Typst
+        #[arg(long)]
+        typst: bool,
+    },
     /// the type graph, read off the fields
     Nodes {
         /// one type, or a name its fields mention

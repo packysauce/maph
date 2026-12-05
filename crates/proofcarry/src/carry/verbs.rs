@@ -65,6 +65,25 @@ pub fn rules() -> Result<(), String> {
             ));
         }
     }
+    // the function nodes: a function has no `impl`, so its rules live on the generated type
+    for spec in proofcarry::registry::functions() {
+        println!("{} (function): {} rule(s)", spec.name, spec.rules.len());
+        for rule in spec.rules {
+            if rule.claim.is_empty() {
+                prose += 1;
+                println!("  prose      {}", rule.says);
+            } else if names.contains(&rule.claim) {
+                checked += 1;
+                println!("  checked    {}  [{}]", rule.says, rule.claim);
+            } else {
+                return Err(format!(
+                    "`{}` names claim `{}`, which is not registered",
+                    rule.says, rule.claim
+                ));
+            }
+        }
+    }
+
     println!("\n{checked} checked by a claim, {prose} still prose");
     Ok(())
 }
@@ -72,6 +91,99 @@ pub fn rules() -> Result<(), String> {
 #[cfg(not(feature = "registry"))]
 pub fn rules() -> Result<(), String> {
     println!("rules: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
+/// One function node, printed as the function.
+///
+/// The verb exists for one question -- "what have we got that *is* `zeta`" -- and it answers with the shape the macro
+/// read off the `fn`, the equation that defines it, and every rule with the claim that checks it. Nothing here is a
+/// verdict on whether the function is complete: a rule naming no claim is printed as prose, which is the fact.
+#[cfg(feature = "registry")]
+pub fn function(name: Option<&str>, tex: bool, typst: bool) -> Result<(), String> {
+    use proofcarry::registry::{FunctionSpec, functions};
+
+    let specs: Vec<&FunctionSpec> = functions().collect();
+    let found: Option<&FunctionSpec> = match name {
+        Some(wanted) => specs.iter().copied().find(|spec| spec.name == wanted),
+        None if specs.len() == 1 => Some(specs[0]),
+        None => None,
+    };
+    let Some(spec) = found else {
+        if !tex && !typst {
+            println!("{} function(s) declared:", specs.len());
+            for spec in &specs {
+                println!("  {:<16} {} -> {}", spec.name, spec.signature, spec.returns);
+            }
+            return Ok(());
+        }
+        let Some(wanted) = name else {
+            return Err("which function? give a name".to_string());
+        };
+        return Err(format!(
+            "no function named `{wanted}`; declared: {}",
+            specs
+                .iter()
+                .map(|spec| spec.name)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    };
+
+    if tex {
+        if spec.definition.is_empty() {
+            println!("{}", spec.tex);
+        } else {
+            println!(
+                "{}
+\\[
+{}
+\\]",
+                spec.tex, spec.definition
+            );
+        }
+        return Ok(());
+    }
+    if typst {
+        if spec.definition_typst.is_empty() {
+            println!("{}", spec.typst);
+        } else {
+            println!("{}", spec.definition_typst);
+        }
+        return Ok(());
+    }
+
+    println!("{}", spec.name);
+    println!("  shape     {}", spec.signature);
+    println!("  takes     {}", spec.args.join(", "));
+    println!("  returns   {}", spec.returns);
+    println!("  module    {}", spec.module);
+    if let Some(subject) = spec.subject {
+        println!("  subject   {subject}");
+    }
+    println!("  tex       {}", spec.tex);
+    println!("  typst     {}", spec.typst);
+    if !spec.definition.is_empty() {
+        println!("  defines   {}", spec.definition);
+    }
+    if !spec.needs.is_empty() {
+        println!("  rests on  {}", spec.needs.join(", "));
+    }
+    println!("  rules");
+    for rule in spec.rules {
+        if rule.claim.is_empty() {
+            println!("    prose    {}", rule.says);
+        } else {
+            println!("    claim    {}  [{}]", rule.says, rule.claim);
+        }
+        println!("             {}", rule.status);
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn function(_name: Option<&str>, _tex: bool, _typst: bool) -> Result<(), String> {
+    println!("function: registry feature is off, so there is nothing to look up");
     Ok(())
 }
 

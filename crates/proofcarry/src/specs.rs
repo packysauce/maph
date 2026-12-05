@@ -79,6 +79,30 @@ macro_rules! __claim_spec {
 #[cfg(feature = "registry")]
 #[doc(hidden)]
 #[macro_export]
+macro_rules! __function_spec {
+    ($name:expr, $module:expr, $signature:expr, $args:expr, $returns:expr, $tex:expr, $typst:expr, $definition:expr, $definition_typst:expr, $subject:expr, $needs:expr, $rules:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::FunctionSpec {
+                name: $name,
+                module: $module,
+                signature: $signature,
+                args: $args,
+                returns: $returns,
+                tex: $tex,
+                typst: $typst,
+                definition: $definition,
+                definition_typst: $definition_typst,
+                subject: $subject,
+                needs: $needs,
+                rules: $rules,
+            }
+        }
+    };
+}
+
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
 macro_rules! __tool_spec {
     ($name:expr, $have:expr, $needs:expr, $unnamed:expr, $citation:expr) => {
         $crate::registry::inventory::submit! {
@@ -129,6 +153,13 @@ macro_rules! __fuzz_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __claim_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __function_spec {
     ($($tokens:tt)*) => {};
 }
 

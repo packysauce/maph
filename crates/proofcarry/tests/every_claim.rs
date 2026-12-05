@@ -47,3 +47,10 @@ fn the_edges_of_the_two_coin_theorem() {
 fn the_two_coin_gap_holds() {
     let _ = proofcarry::coins::FrobeniusNumber::witness();
 }
+
+/// The zeta node: its rules name claims that exist, and its series converges only past one.
+#[test]
+fn the_zeta_node_holds() {
+    let _ = proofcarry::zeta::TheSquaresStayUnderTwo::witness();
+    let _ = proofcarry::zeta::TheRulesNameClaims::witness();
+}
