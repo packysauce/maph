@@ -73,13 +73,13 @@ fn the_total_is_eulers_totient() {
 
 #[test]
 fn a_wrong_total_is_refused() {
-    let refused = std::panic::catch_unwind(|| SumsToTotient::<6, 3>::witness());
+    let refused = std::panic::catch_unwind(SumsToTotient::<6, 3>::witness);
     assert!(refused.is_err(), "mod 6 has two coprimes, not three");
 }
 
 #[test]
 fn there_is_no_character_mod_zero() {
-    let refused = std::panic::catch_unwind(|| Principal::<0>::new());
+    let refused = std::panic::catch_unwind(Principal::<0>::new);
     assert!(refused.is_err());
 }
 

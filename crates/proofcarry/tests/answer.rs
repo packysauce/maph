@@ -1,5 +1,7 @@
 //! The lift: the rung is a type, and the sentinel is what a lifted answer casts down.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::answer::{
     Answer, Lift, Line, Octave, Plane, Solid, TheLiftDoublesAndThenStops,
     TheSentinelIsTheShadowOfALift, shadow,

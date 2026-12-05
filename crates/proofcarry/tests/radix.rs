@@ -1,5 +1,6 @@
 //! The beano in any base: a bracket always, a polynomial only when you evaluate digits.
 
+#![allow(clippy::needless_range_loop)] // the index is the digit position under test
 use proofcarry::radix::{
     BracketHoldsInEveryBase, DigitsRoundTrip, digits, digits_of, power, value_of,
 };

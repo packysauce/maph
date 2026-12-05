@@ -2105,3 +2105,22 @@ that happens to follow one.
      What stayed empty is the interesting list: 274 of 280 claims have no citation because their evidence is this
      crate's arithmetic, and most have no Lean statement because a second kernel has not been asked. **Empty is only
      a finding once something could have been filled.**
+
+152. **A `// --- name ---` banner is a module that has not been moved yet.** `main.rs` was 2,617 lines with five such
+     banners in it -- verbs, pieces, reporting, codegen, the report -- so the seams were already drawn and the split
+     was a cut, not a design. It is 52 lines now: `mod carry;` and the dispatch. The sections kept their names.
+
+153. **The command line was typed three times and `clap` makes it once.** A `match args.first()`, a `VERBS` table, and a
+     `try:` string inside the error message. A `clap` tree is all three: the variants are the verbs, their doc comments
+     are `--help` *and* the table the status page renders, and an unknown verb gets a suggestion. The gate that runs
+     `cargo run ... -- report --check` did not change, because `cli` is a default feature.
+
+154. **The conveniences live behind a feature, because a claim must not pay for a CLI.** `clap`, `anyhow`, `tracing`
+     and its subscriber are all `cli = [...]`, off the library's path: `--no-default-features` still builds with zero
+     dependencies, which is what the `core only` gate proves. The binary requires `cli`; nothing else may.
+
+155. **Clippy's 69 warnings were 8 real and 61 the crate's idiom.** The real ones were a stale doc comment, a
+     `sort_by` that wanted `sort_by_key`, a `format!` inside `println!`, and a `const` evaluated only for its panic.
+     The rest were `assertions_on_constants` -- an assertion over a constant *is* the check, and clippy's suggestion
+     (move it into `const { }`) would have been an improvement, but the file-level allow with a reason says what the
+     test is doing. Zero warnings now.

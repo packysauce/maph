@@ -203,9 +203,8 @@ impl TheOrderOfQuantifiersIsTheTheorem {
             "the last step agreed too, so the strong form should have succeeded"
         );
         // `exists c, for every m`: false, and the failure is because the constants disagree
-        match has_a_single_constant(indefinite, definite) {
-            Some(_) => panic!("a pair that is not proportional was reported proportional"),
-            None => {}
+        if has_a_single_constant(indefinite, definite).is_some() {
+            panic!("a pair that is not proportional was reported proportional")
         }
         // and the pair that *is* proportional passes the strong form, with the constant handed back
         match has_a_single_constant([2, 4, 6], [1, 2, 3]) {

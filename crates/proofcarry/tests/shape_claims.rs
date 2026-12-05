@@ -3,6 +3,7 @@
 //! This is the route around `Family`'s limit: a claim's fillability can depend
 //! on the *structure* of the number even when it cannot depend on the value.
 
+#![allow(clippy::type_complexity)] // the type is the claim: spelling it out is the point
 use proofcarry::binary::{Evenness, HasProperty, Oddness, Twice, TwicePlusOne, Zero};
 use proofcarry::claims::{Claim, Family, ForAll};
 

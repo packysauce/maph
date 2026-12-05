@@ -34,7 +34,7 @@ fn a_value_bound_buys_a_weaker_speed_bound() {
     // and for a long span the speed bound is the tighter statement
     for span in [3usize, 10, 40, 1000] {
         assert!(
-            ValueLimitsTheSpeed::<1>::value_bound_over::<{ 40 }>() <= 2 * span * 40,
+            ValueLimitsTheSpeed::<1>::value_bound_over::<40>() <= 2 * span * 40,
             "the value route never beats the speed route"
         );
     }

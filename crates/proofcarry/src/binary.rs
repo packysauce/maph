@@ -1486,6 +1486,65 @@ pub fn assert_even<N: Even>() -> &'static str {
     "even by shape"
 }
 
+/// `n!`, as a value — descending.
+///
+/// The other definitions of the factorial in this file would multiply upwards; this
+/// one multiplies downwards, on purpose. Two loops that disagree are easier to see
+/// than one loop that is wrong, and the gamma gate compares them.
+///
+/// ```
+/// use proofcarry::binary::factorial;
+///
+/// assert_eq!(factorial(0), 1);
+/// assert_eq!(factorial(1), 1);
+/// assert_eq!(factorial(5), 120);
+/// ```
+/// How many bits it takes to write `n`: the floor of `log2(n) + 1`, for positive `n`.
+///
+/// The crate's stand-in for a logarithm when a bound only needs the *shape* of one.
+/// `log` is a symbol with rules and no value; a bit length is an integer and has both.
+///
+/// ```
+/// use proofcarry::binary::bit_length;
+///
+/// assert_eq!(bit_length(1), 1);
+/// assert_eq!(bit_length(2), 2);
+/// assert_eq!(bit_length(1_000_000), 20);
+/// ```
+pub const fn bit_length(n: usize) -> usize {
+    let mut bits = 0;
+    let mut value = n;
+    while value > 0 {
+        bits += 1;
+        value >>= 1;
+    }
+    bits
+}
+
+pub const fn factorial(n: usize) -> usize {
+    let mut product = 1usize;
+    let mut k = n;
+    while k > 1 {
+        product *= k;
+        k -= 1;
+    }
+    product
+}
+
+/// `n!`, as a value — ascending.
+///
+/// The twin of [`factorial`], climbing instead of descending. Same number, different
+/// order of multiplication, so an off-by-one has to disagree somewhere.
+pub const fn factorial_ascending(n: usize) -> usize {
+    let mut product = 1usize;
+    let mut k = 1usize;
+    while k <= n {
+        product *= k;
+        k += 1;
+    }
+    product
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1821,63 +1880,4 @@ mod tests {
         assert!(tree.contains("TwicePlusOne"));
         assert!(tree.contains("Zero"));
     }
-}
-
-/// `n!`, as a value — descending.
-///
-/// The other definitions of the factorial in this file would multiply upwards; this
-/// one multiplies downwards, on purpose. Two loops that disagree are easier to see
-/// than one loop that is wrong, and the gamma gate compares them.
-///
-/// ```
-/// use proofcarry::binary::factorial;
-///
-/// assert_eq!(factorial(0), 1);
-/// assert_eq!(factorial(1), 1);
-/// assert_eq!(factorial(5), 120);
-/// ```
-/// How many bits it takes to write `n`: the floor of `log2(n) + 1`, for positive `n`.
-///
-/// The crate's stand-in for a logarithm when a bound only needs the *shape* of one.
-/// `log` is a symbol with rules and no value; a bit length is an integer and has both.
-///
-/// ```
-/// use proofcarry::binary::bit_length;
-///
-/// assert_eq!(bit_length(1), 1);
-/// assert_eq!(bit_length(2), 2);
-/// assert_eq!(bit_length(1_000_000), 20);
-/// ```
-pub const fn bit_length(n: usize) -> usize {
-    let mut bits = 0;
-    let mut value = n;
-    while value > 0 {
-        bits += 1;
-        value >>= 1;
-    }
-    bits
-}
-
-pub const fn factorial(n: usize) -> usize {
-    let mut product = 1usize;
-    let mut k = n;
-    while k > 1 {
-        product *= k;
-        k -= 1;
-    }
-    product
-}
-
-/// `n!`, as a value — ascending.
-///
-/// The twin of [`factorial`], climbing instead of descending. Same number, different
-/// order of multiplication, so an off-by-one has to disagree somewhere.
-pub const fn factorial_ascending(n: usize) -> usize {
-    let mut product = 1usize;
-    let mut k = 1usize;
-    while k <= n {
-        product *= k;
-        k += 1;
-    }
-    product
 }

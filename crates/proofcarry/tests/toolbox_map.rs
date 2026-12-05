@@ -110,14 +110,14 @@ fn no_edge_points_at_a_node_that_is_not_drawn() {
     let text = map();
     for line in text.lines() {
         let line = line.trim();
-        if let Some(rest) = line.strip_prefix("n") {
-            if let Some((from, to)) = rest.split_once(" --> n") {
-                let to: usize = to.parse().unwrap_or_else(|_| panic!("bad edge: {line}"));
-                assert!(
-                    TOOLS.iter().any(|tool| tool.number == to),
-                    "edge {from} -> {to} points at a tool that is not on the table"
-                );
-            }
+        if let Some(rest) = line.strip_prefix("n")
+            && let Some((from, to)) = rest.split_once(" --> n")
+        {
+            let to: usize = to.parse().unwrap_or_else(|_| panic!("bad edge: {line}"));
+            assert!(
+                TOOLS.iter().any(|tool| tool.number == to),
+                "edge {from} -> {to} points at a tool that is not on the table"
+            );
         }
     }
 }

@@ -158,9 +158,8 @@ pub fn types() -> impl Iterator<Item = &'static TypeSpec> {
 /// say anything the forward edges do not already imply.
 #[cfg(feature = "registry")]
 pub fn contained_by(name: &str) -> Vec<&'static TypeSpec> {
-    let mut holders: Vec<&'static TypeSpec> = types()
-        .filter(|spec| spec.refs.iter().any(|reference| *reference == name))
-        .collect();
+    let mut holders: Vec<&'static TypeSpec> =
+        types().filter(|spec| spec.refs.contains(&name)).collect();
     holders.sort_by_key(|spec| spec.name);
     holders
 }

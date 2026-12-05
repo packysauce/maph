@@ -1,0 +1,689 @@
+//! Verbs.
+
+use super::*;
+use crate::carry::pieces::{
+    cargo, ledger, products, refuse_if_kit_broken, run_variants, write_products,
+};
+use crate::carry::reporting::{print_coverage, print_refusals};
+
+/// Every claim that names a source, and the count of those that do not.
+///
+/// A citation is a **type** on the claim (`cite(authors = ..., year = ..., title = ...)`), so this is a query rather
+/// than a grep: the question "which claims rest on a published source, and which are ours alone" has an answer now.
+#[cfg(feature = "registry")]
+pub fn cites(matching: Option<&str>) -> Result<(), String> {
+    use proofcarry::registry::{ClaimSpec, inventory};
+
+    let mut claims: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
+    claims.sort_unstable_by_key(|claim| claim.name);
+
+    let mut cited = 0usize;
+    for claim in &claims {
+        let Some(citation) = claim.citation else {
+            continue;
+        };
+        if let Some(bad) = citation.missing() {
+            return Err(format!("`{}` has a citation with no {bad}", claim.name));
+        }
+        if let Some(needle) = matching {
+            let haystack = format!(
+                "{} {} {} {} {}",
+                claim.name, citation.authors, citation.year, citation.title, citation.venue
+            )
+            .to_lowercase();
+            if !haystack.contains(&needle.to_lowercase()) {
+                continue;
+            }
+        }
+        cited += 1;
+        println!("{}", claim.name);
+        println!("    {}", citation.apa());
+        if !citation.venue.is_empty() && matching.is_some() {
+            println!("    {}", citation.mla());
+        }
+    }
+
+    // A technique has a source as much as a claim does, so the same query covers the toolbox.
+    let tools_cited: Vec<&proofcarry::registry::ToolSpec> = proofcarry::registry::tools()
+        .into_iter()
+        .filter(|tool| tool.citation.is_some())
+        .filter(|tool| {
+            matching.is_none_or(|needle| {
+                let citation = tool.citation.expect("filtered");
+                let haystack = format!(
+                    "{} {} {} {} {}",
+                    tool.name, citation.authors, citation.year, citation.title, citation.venue
+                )
+                .to_lowercase();
+                haystack.contains(&needle.to_lowercase())
+            })
+        })
+        .collect();
+    for tool in &tools_cited {
+        let citation = tool.citation.expect("filtered");
+        println!("{} (tool)", tool.name);
+        println!("    {}", citation.apa());
+    }
+
+    println!(
+        "\n{cited} of {} claim(s) and {} tool(s) name a source",
+        claims.len(),
+        tools_cited.len()
+    );
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn cites(_matching: Option<&str>) -> Result<(), String> {
+    println!("cites: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
+/// The claim registry, walked through the linker instead of grepped from the source.
+///
+/// A claim used to be found by scanning the source for its `impl Claim` line. That works only on code a human
+/// wrote, and `#[math]` now *expands* that impl -- so the scan sees the attribute and never the impl, and the two
+/// halves of the check disagree the moment the first file is converted. Registration is a fact now, not a grep.
+///
+/// What that costs is worth saying plainly: **a claim with no attribute is silent**, where the scan would have
+/// named it. Presence is a `submit!`; absence is a count that came out smaller than it should have -- which is why
+/// the number is printed rather than assumed.
+#[cfg(feature = "registry")]
+pub fn claims(matching: Option<&str>) -> Result<(), String> {
+    use proofcarry::registry::{ClaimSpec, inventory};
+    let mut registered: Vec<(&str, Option<&str>, &str)> = inventory::iter::<ClaimSpec>()
+        .map(|spec| (spec.name, spec.says, spec.module))
+        .collect();
+    if registered.is_empty() {
+        return Err("the claim registry is empty".to_string());
+    }
+    registered.sort_unstable();
+
+    // Naming a phrase lists the claims instead of counting them. The sentences are the ones the attribute lifted
+    // off each doc comment, so this is the crate describing itself in its own words rather than in mine.
+    if let Some(matching) = matching {
+        let needle = matching.to_lowercase();
+        let hits: Vec<_> = registered
+            .iter()
+            .filter(|(name, says, module)| {
+                name.to_lowercase().contains(&needle)
+                    || module.to_lowercase().contains(&needle)
+                    || says.is_some_and(|sentence| sentence.to_lowercase().contains(&needle))
+            })
+            .collect();
+        for (name, says, module) in &hits {
+            println!("{name}");
+            println!("    {}", says.unwrap_or("(no sentence)"));
+            println!("    {module}");
+        }
+        println!(
+            "\n{} of {} claim(s) mention `{matching}`",
+            hits.len(),
+            registered.len()
+        );
+        return Ok(());
+    }
+
+    let speaking = registered
+        .iter()
+        .filter(|(_, says, _)| says.is_some())
+        .count();
+    let mut modules: Vec<&str> = registered.iter().map(|(_, _, module)| *module).collect();
+    modules.sort_unstable();
+    modules.dedup();
+    println!(
+        "claims: {} registered across {} module(s), {speaking} with a sentence",
+        registered.len(),
+        modules.len()
+    );
+
+    // The count is a check now, not a curiosity: the attribute takes the sentence from the claim's own doc comment,
+    // so a registered claim with none means somebody bypassed it.
+    let mute: Vec<&str> = registered
+        .iter()
+        .filter(|(_, says, _)| says.is_none())
+        .map(|(name, _, _)| *name)
+        .collect();
+    if !mute.is_empty() {
+        return Err(format!(
+            "{} claim(s) say nothing: {}",
+            mute.len(),
+            mute.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+/// Without the registry there is nothing to walk, and saying so is the point: a feature that is off cannot fail.
+#[cfg(not(feature = "registry"))]
+pub fn claims() -> Result<(), String> {
+    println!("claims: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
+/// The node suite, when the registry is built. Without it there is nothing to walk, and saying so
+/// silently is the point: a feature that is off cannot fail.
+#[cfg(feature = "registry")]
+pub fn node_suite() -> Result<(), String> {
+    nodes(None)
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn node_suite() -> Result<(), String> {
+    Ok(())
+}
+
+/// The type graph: what each registered type is made of, read off its fields by `#[derive(Refs)]`.
+///
+/// With no argument it prints the forward edges. With a name it answers the two questions a reader actually has:
+/// **what is this made of**, all the way down, and **who is already made of it** -- by field, so the answer is
+/// `Source.im` rather than a bare type name. Only the derive sees a field and its type together, so the field name
+/// travels in the registry; the reverse direction is a scan over those same edges and not a second table.
+#[cfg(feature = "registry")]
+pub fn nodes(only: Option<&str>) -> Result<(), String> {
+    let mut types: Vec<&proofcarry::registry::TypeSpec> = proofcarry::registry::types().collect();
+    if types.is_empty() {
+        return Err(
+            "no type registered: the `registry` feature is on, but nothing submitted".into(),
+        );
+    }
+    types.sort_by_key(|spec| spec.name);
+
+    if let Some(name) = only {
+        use proofcarry::registry::{contained_by, parts_of, reaches};
+        // A primitive has no `TypeSpec` of its own, and that is fine: the question "who is made of `i64`" is
+        // answerable from the edges alone. So the name does not have to be a registered type, only *mentioned*.
+        let holders: Vec<String> = contained_by(name)
+            .iter()
+            .flat_map(|spec| {
+                spec.fields
+                    .iter()
+                    .filter(|field| field.ty == name)
+                    .map(move |field| {
+                        // The field's own name, and what its doc comment says about it. No invented label: the
+                        // name is what a reader greps for and the sentence is what the author wrote.
+                        let mut line = format!("{}.{}", spec.name, field.name);
+                        if !field.says.is_empty() {
+                            line.push_str(" -- ");
+                            line.push_str(field.says);
+                        }
+                        if !field.source.is_empty() {
+                            line.push_str(" [");
+                            line.push_str(field.source);
+                            line.push(']');
+                        }
+                        if !field.links.is_empty() {
+                            line.push_str(" -> ");
+                            line.push_str(&field.links.join(", "));
+                        }
+                        line
+                    })
+            })
+            .collect();
+        let registered = types.iter().any(|spec| spec.name == name);
+        if !registered && holders.is_empty() {
+            let close: Vec<&str> = types
+                .iter()
+                .map(|spec| spec.name)
+                .filter(|candidate| candidate.to_lowercase().contains(&name.to_lowercase()))
+                .collect();
+            return Err(if close.is_empty() {
+                format!("no type is named or mentions `{name}`")
+            } else {
+                format!(
+                    "no type is named or mentions `{name}`; did you mean: {}",
+                    close.join(", ")
+                )
+            });
+        }
+
+        println!("{name}");
+        println!(
+            "  held by:        {}",
+            if holders.is_empty() {
+                "nothing registered -- a leaf nobody composes".to_string()
+            } else {
+                holders.join(", ")
+            }
+        );
+
+        let above = reaches(name);
+        println!(
+            "  reached by:     {}",
+            if above.is_empty() {
+                "nothing".to_string()
+            } else {
+                above.join(", ")
+            }
+        );
+
+        let own = parts_of(name);
+        println!(
+            "  made of:        {}",
+            if own.is_empty() {
+                "nothing registered -- an atom".to_string()
+            } else {
+                own.join(", ")
+            }
+        );
+
+        println!();
+        println!("  a claim needing one could take it from any holder above, or build one here.");
+        return Ok(());
+    }
+    let registered: Vec<&str> = types.iter().map(|spec| spec.name).collect();
+
+    println!("{:<16} {:<44} kinds", "type", "fields mention");
+    println!();
+    let mut atoms = 0usize;
+    let mut built = 0usize;
+    for spec in &types {
+        let mut mentions = spec.refs.to_vec();
+        mentions.sort_unstable();
+        let internal = mentions
+            .iter()
+            .filter(|name| registered.contains(name))
+            .count();
+        let kind = if internal == 0 { "atom" } else { "built" };
+        if internal == 0 {
+            atoms += 1
+        } else {
+            built += 1
+        }
+        println!(
+            "{:<16} {:<44} {kind}",
+            spec.name,
+            if mentions.is_empty() {
+                "-".to_string()
+            } else {
+                mentions.join(", ")
+            }
+        );
+        // The type's own sentence, from its doc comment: what it is, in the author's words.
+        if !spec.says.is_empty() {
+            println!("{:<16} {}", "", spec.says);
+        }
+    }
+    println!();
+    println!();
+    println!(
+        "type graph: {} type(s) — {built} composed, {atoms} atom(s)",
+        types.len()
+    );
+
+    // The doc comment is the only place a field's meaning is written, so a field without one is a slot nobody
+    // explained. This is the check that makes the sentence mandatory rather than decorative -- the same rule the
+    // claims follow, one level down.
+    let mut mute: Vec<String> = Vec::new();
+    for spec in &types {
+        for field in spec.fields {
+            if field.says.is_empty() {
+                mute.push(format!("{}.{}", spec.name, field.name));
+            }
+        }
+    }
+    if !mute.is_empty() {
+        return Err(format!(
+            "{} field(s) have no doc sentence: {}",
+            mute.len(),
+            mute.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+/// The fuzz phase: run every mirror, and compare with the committed report.
+pub fn fuzz_phase() -> Result<(), String> {
+    const REPORT: &str = "fuzz/report.json";
+    let path = std::path::Path::new(REPORT);
+
+    let fresh = fuzz::collect()?;
+    if fresh.claims.is_empty() {
+        return Err("no @@FUZZ@@ lines in the test output; is any mirror wired in?".into());
+    }
+
+    let previous = fuzz::Report::load(path)?;
+    let regressions = match &previous {
+        Some(before) => fresh.regressions(before),
+        None => Vec::new(),
+    };
+
+    println!("{}", fresh.summary());
+    for (name, run) in &fresh.claims {
+        for (sibling, case) in &run.killed {
+            println!("  killed   {name}: {sibling} at {case}");
+        }
+        for sibling in &run.survivors {
+            println!("  SURVIVED {name}: {sibling}");
+        }
+    }
+
+    fresh.save(path)?;
+    println!("report: {REPORT}");
+
+    if !regressions.is_empty() {
+        for line in &regressions {
+            eprintln!("regression: {line}");
+        }
+        return Err("a mirror lost its teeth since the last run".into());
+    }
+    Ok(())
+}
+
+/// Ask Lean for the written form.
+pub fn write() -> Result<(), String> {
+    let sheet = proofcarry::export::sheet();
+    println!(
+        "sheet: {} claim(s) from {}",
+        sheet.claims.len(),
+        sheet.source
+    );
+    for claim in &sheet.claims {
+        println!("  {:<24} {}", claim.name, claim.statement);
+    }
+    Ok(())
+}
+
+/// Everything, in one go, with a table at the end.
+///
+/// Each step is a claim about the repository, and each one can fail on its own:
+///
+/// - the formatting is the project's, not one machine's;
+/// - the core builds with `core` only, so nothing behind `std` has leaked into the
+///   part that decides whether a claim holds;
+/// - the whole suite passes;
+/// - the generated table and picture still match `docs/toolbox.tsv`;
+/// - the pipeline runs end to end, including breaking every example on purpose;
+/// - and the tree still renders back to Lean that lake accepts.
+///
+/// A single failing step does not stop the others: knowing that formatting and the
+/// Lean round trip both broke is more useful than knowing about whichever came first.
+pub fn verify() -> Result<(), String> {
+    let steps: [(&str, &str, Vec<&str>); 8] = [
+        ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
+        (
+            "core only",
+            "cargo",
+            vec!["build", "-p", "proofcarry", "--no-default-features"],
+        ),
+        (
+            "suite",
+            "cargo",
+            vec!["test", "--workspace", "--all-features"],
+        ),
+        (
+            // The lints that catch a check which cannot fail. Everything else clippy says about this
+            // crate is allowed in `lib.rs` with a reason; these two are the crate's own rule as a gate.
+            "lint",
+            "cargo",
+            vec![
+                "clippy",
+                "--workspace",
+                "--all-features",
+                "--",
+                "-D",
+                "clippy::eq_op",
+                "-D",
+                "clippy::identity_op",
+            ],
+        ),
+        (
+            "pipeline",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--features",
+                "registry",
+                "--",
+                "all",
+            ],
+        ),
+        (
+            "lean",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--features",
+                "registry",
+                "--",
+                "lean",
+            ],
+        ),
+        (
+            "codegen",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--features",
+                "registry",
+                "--",
+                "codegen-check",
+            ],
+        ),
+        (
+            "report",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "proofcarry",
+                "--bin",
+                "carry",
+                "--features",
+                "registry,fuzz",
+                "--",
+                "report",
+                "--check",
+            ],
+        ),
+    ];
+
+    let mut failures = Vec::new();
+    let mut results = Vec::new();
+    for (name, program, arguments) in steps {
+        let status = Command::new(program)
+            .args(&arguments)
+            .status()
+            .map_err(|e| format!("running {program}: {e}"))?;
+        let ok = status.success();
+        if !ok {
+            failures.push(name);
+        }
+        results.push((name, ok));
+    }
+
+    println!();
+    println!("{:<12} result", "step");
+    for (name, ok) in &results {
+        println!("{name:<12} {}", if *ok { "ok" } else { "FAILED" });
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} step(s) failed: {}",
+            failures.len(),
+            failures.join(", ")
+        ))
+    }
+}
+
+/// Rust out to Lean, and nothing back.
+///
+/// The only direction that crosses the boundary: the claims in
+/// [`proofcarry::export`] are printed by `ToLean`, and lake is asked whether aLean kernel
+/// accepts them. No Lean source is checked in — the generated file is a build artifact —
+/// and nothing in the repository reads Lean.
+///
+/// The claims that carry a Lean statement, from the registry — or nothing when the feature is off.
+pub fn annotated_theorems() -> Vec<(String, String, String)> {
+    #[cfg(feature = "registry")]
+    {
+        proofcarry::registry::lean_claims()
+            .into_iter()
+            .map(|(name, prop, by)| (name.to_string(), prop.to_string(), by.to_string()))
+            .collect()
+    }
+    #[cfg(not(feature = "registry"))]
+    {
+        Vec::new()
+    }
+}
+
+/// A claim the renderer cannot write is refused by name instead of printed as `sorry`.
+pub fn lean() -> Result<(), String> {
+    // The argument itself, into the kernel: theorems for the checked steps, axioms for
+    // the cited ones, and `#print axioms` on the conclusion.
+    let mut text = String::from("import Std\n");
+    match proofcarry::export::lean_module() {
+        Ok(module) => text.push_str(&module),
+        Err(refused) => {
+            for step in refused {
+                println!("  refused {step}");
+            }
+            return Err("the argument could not be written to Lean".into());
+        }
+    };
+    // And the receipts, which are what the transcriber built crates for. Their module
+    // carries its own `import`, which has to be hoisted: Lean wants every import first.
+    let sheet = proofcarry::export::sheet();
+    let (claims, refused) = sheet_to_lean(&sheet);
+    for line in claims.lines() {
+        if line.starts_with("import ") {
+            continue;
+        }
+        text.push('\n');
+        text.push_str(line);
+    }
+    text.push('\n');
+
+    // And the claims that carry a statement of their own. This is the coverage mechanism: a claim reaches Lean by
+    // being annotated, not by being added to a list here, and the count below is a registry fact.
+    let annotated = annotated_theorems();
+    if !annotated.is_empty() {
+        text.push('\n');
+        text.push_str("-- claims that carry their own statement, from the registry\n");
+        for (name, prop, by) in &annotated {
+            text.push_str(&format!("theorem {name} : {prop} := by {by}\n"));
+        }
+    }
+
+    let path = format!("{LEAN_DIR}/sources/Generated.lean");
+    std::fs::write(&path, text).map_err(|e| format!("writing {path}: {e}"))?;
+    println!("wrote {path}");
+
+    for reason in &refused {
+        println!("  refused {reason}");
+    }
+
+    let status = Command::new("lake")
+        .args(["build", "Generated"])
+        .current_dir(LEAN_DIR)
+        .status()
+        .map_err(|e| format!("running lake: {e}"))?;
+    if !status.success() {
+        return Err("Lean refused the generated file".into());
+    }
+    println!(
+        "lean: the argument's {} steps and the receipts for {} claim(s) written, {} refused, and lake accepted the file",
+        proofcarry::progression::ARGUMENT.len(),
+        sheet.claims.len() - refused.len(),
+        refused.len()
+    );
+    Ok(())
+}
+
+/// Written form in, example crates out. No building.
+pub fn transcribe_examples() -> Result<(), String> {
+    let products = products()?;
+    let changed = write_products(&products)?;
+    print_refusals(&products);
+    println!(
+        "transcribed: {} example crate(s), {} variant(s){}",
+        products.examples.len(),
+        products.cases.len(),
+        if changed {
+            ", rewritten"
+        } else {
+            ", already current"
+        }
+    );
+    Ok(())
+}
+
+/// Build the broken variants and report.
+pub fn breakit_only() -> Result<(), String> {
+    let products = products()?;
+    let report = run_variants(&products)?;
+    print_coverage(&products, &report);
+    refuse_if_kit_broken(&report)?;
+    if report.toothless().is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} toothless claim(s)", report.toothless().len()))
+    }
+}
+
+/// The whole path: transcribe, build the examples, then break them.
+pub fn check() -> Result<(), String> {
+    let products = products()?;
+    let stale = write_products(&products)?;
+    print_refusals(&products);
+
+    let built = cargo(&["check", "--quiet", "--workspace"])?;
+
+    let report = run_variants(&products)?;
+    print_coverage(&products, &report);
+    refuse_if_kit_broken(&report)?;
+
+    ledger(&products)?;
+
+    if !built {
+        return Err("the example crates did not build".into());
+    }
+
+    if stale {
+        return Err(
+            "the generated tree was out of date and has been rewritten; review and commit it"
+                .into(),
+        );
+    }
+
+    let toothless = report.toothless();
+    if toothless.is_empty() {
+        println!("\nevery example builds, every broken variant was killed.");
+        Ok(())
+    } else {
+        Err(format!(
+            "{} toothless claim(s): {}",
+            toothless.len(),
+            toothless
+                .iter()
+                .map(|r| r.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    }
+}
+
+/// Just the ledger gate.
+pub fn ledger_only() -> Result<(), String> {
+    let products = products()?;
+    ledger(&products)
+}

@@ -1,5 +1,7 @@
 //! The period is a symbol with rules: it multiplies, and it cancels.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::kronecker::{ATwistOfTwoCharactersIsACharacter, D_VALUES, kronecker, twist};
 use proofcarry::kronecker::{
     CoprimeModuliMultiply, TheFourAreInstances, TheTwistIsCompletelyMultiplicative,

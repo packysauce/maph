@@ -57,7 +57,7 @@ fn the_trivial_zeros_are_the_integers_through_the_cover() {
         let doubled = trivial_zeros_are_the_cover(k);
         assert_eq!(doubled, 2 * k);
         // and the same number the symbol module already claims
-        let _ = proofcarry::symbol::TrivialZero::<{ 1 }>::witness();
+        let _ = proofcarry::symbol::TrivialZero::<1>::witness();
         assert_eq!(
             doubled % 2,
             0,

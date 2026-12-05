@@ -1,5 +1,7 @@
 //! One fact, every field; and the check that the family is not one type wearing a plural.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::algebra::{
     Field, Field5, Field7, InversesExist, Ring6, TwoHonestMembers, add, commutative, distributes,
     every_nonzero_has_an_inverse, find_inverse, multiply,

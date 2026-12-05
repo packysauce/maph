@@ -469,7 +469,7 @@ impl ARefusalIsNotAnAbsence {
             "an absence claimed to carry something"
         );
         assert!(
-            matches!(NoAnswer::Forbidden.modulus_squared(), None),
+            NoAnswer::Forbidden.modulus_squared().is_none(),
             "an absence produced a modulus"
         );
         // so the two are different shapes of answer, not one shape with a flag

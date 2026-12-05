@@ -86,15 +86,12 @@ const fn next_permutation<const N: usize>(mut perm: [usize; N]) -> ([usize; N], 
     while perm[swap] <= perm[left] {
         swap -= 1;
     }
-    let held = perm[left];
-    perm[left] = perm[swap];
-    perm[swap] = held;
+    let _held = perm[left];
+    perm.swap(left, swap);
     let mut low = pivot;
     let mut high = N - 1;
     while low < high {
-        let held = perm[low];
-        perm[low] = perm[high];
-        perm[high] = held;
+        perm.swap(low, high);
         low += 1;
         high -= 1;
     }

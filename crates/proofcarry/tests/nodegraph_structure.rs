@@ -105,7 +105,7 @@ fn dragging_off_a_number_offers_every_arithmetic_node() {
     assert!(offered.contains(&Operation::Add));
     assert!(offered.contains(&Operation::Multiply));
     // and the menu is not everything: a closure output would not feed arithmetic
-    assert!(!Operation::Differentiate.feeds(Operation::Add) == false);
+    assert!(Operation::Differentiate.feeds(Operation::Add));
     assert_eq!(offered.len(), Operation::ALL.len());
 }
 

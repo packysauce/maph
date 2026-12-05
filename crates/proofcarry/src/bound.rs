@@ -119,10 +119,7 @@ impl Bound {
 
     /// Is there an unknown in here?
     pub const fn has_symbol(&self) -> bool {
-        match self.symbol {
-            Some(_) => true,
-            None => false,
-        }
+        self.symbol.is_some()
     }
 
     /// Which unknown, if any.
@@ -202,9 +199,8 @@ impl TheUnknownCancels {
                 }
                 // and two different unknowns refuse rather than guess
                 let other = Bound::times(Frac::new(lower, 1), Unknown::named("q"));
-                match top.ratio_cancelling(&other) {
-                    Some(_) => panic!("two different unknowns cancelled, which is unsound"),
-                    None => {}
+                if top.ratio_cancelling(&other).is_some() {
+                    panic!("two different unknowns cancelled, which is unsound")
                 }
                 lower += 1;
             }

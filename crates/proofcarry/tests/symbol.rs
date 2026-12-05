@@ -1,5 +1,7 @@
 //! Roots of unity, and the one rule that makes characters work.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::claims::Claim;
 use proofcarry::symbol::{EulerTurn, Log, Pi, RootOfUnity, RootsSumToZero, TrivialZero};
 
@@ -33,7 +35,7 @@ fn the_roots_cancel() {
     is_a_claim::<RootsSumToZero<4>>();
 
     // one root is 1, so there is nothing to cancel
-    let refused = std::panic::catch_unwind(|| RootsSumToZero::<1>::witness());
+    let refused = std::panic::catch_unwind(RootsSumToZero::<1>::witness);
     assert!(refused.is_err());
 }
 
@@ -51,7 +53,7 @@ fn the_trivial_zeros_are_half_turns() {
     is_a_claim::<TrivialZero<1>>();
 
     // K = 0 would claim zeta(0) is trivial, and zeta(0) is -1/2
-    let refused = std::panic::catch_unwind(|| TrivialZero::<0>::witness());
+    let refused = std::panic::catch_unwind(TrivialZero::<0>::witness);
     assert!(refused.is_err());
 }
 
@@ -98,7 +100,7 @@ fn every_prime_has_its_lattice() {
     is_a_claim::<EulerTurn<2>>();
 
     // 1^-s is 1 for every s: no factor, no turning point
-    let refused = std::panic::catch_unwind(|| EulerTurn::<1>::witness());
+    let refused = std::panic::catch_unwind(EulerTurn::<1>::witness);
     assert!(refused.is_err());
 }
 
@@ -121,7 +123,7 @@ fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
     // the recurrence really climbs: Gamma(n+1) = n Gamma(n)
     assert_eq!(
         GammaAtWhole::<1>::from_recurrence(),
-        1 * GammaAtWhole::<0>::from_recurrence()
+        GammaAtWhole::<0>::from_recurrence()
     );
     assert_eq!(
         GammaAtWhole::<6>::from_recurrence(),

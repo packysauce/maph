@@ -90,8 +90,5 @@ fn a_compression_stops_at_its_floor() {
         );
     }
     // the original figure: 17.4 million down to 76 thousand is a factor of about 229, not a lifetime
-    assert_eq!(
-        CompressionFloor::<17_374_215, 76_000>::steps_to_the_floor() <= 8,
-        true
-    );
+    assert!(CompressionFloor::<17_374_215, 76_000>::steps_to_the_floor() <= 8);
 }

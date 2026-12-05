@@ -36,7 +36,7 @@ fn hugging_the_pole_needs_a_gentler_horn() {
     // gentler horn than it did at x = 1/3. The condition is
     //     (XD - XN) * LN * K >= XD * LD
     // and with these numbers it flips between K = 70 and K = 71.
-    let clears = |k: usize| (1 * 1413 * k) >= 1000 * 100;
+    let clears = |k: usize| (1413 * k) >= 1000 * 100;
     assert!(!clears(70), "70 barely fails: 98910 < 100000");
     assert!(clears(71), "71 barely clears: 100323 >= 100000");
 
@@ -78,7 +78,7 @@ fn non_adjacent_whole_numbers_are_refused() {
     use proofcarry::interval::SignChange;
     // a sign change between 14 and 16 says nothing precise: it could hide two
     // zeros, or none if the function crossed twice
-    let refused = std::panic::catch_unwind(|| SignChange::<14, 16>::cited());
+    let refused = std::panic::catch_unwind(SignChange::<14, 16>::cited);
     assert!(refused.is_err(), "the builder refuses a width of two");
 }
 

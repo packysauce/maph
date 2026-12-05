@@ -2,9 +2,9 @@
 
 use proofcarry::units::{
     ACCELERATION, AREA, Acceleration, Area, DIMENSIONLESS, Dimensionless, Kilograms, METRE, Metres,
-    Multiply as _, Multiply, PER_SECOND, PerSecond, RADIAN, SECOND, Seconds,
-    TheDimensionsAreAFreeAbelianGroup, TheRadianIsDimensionless, TheTableAgreesWithTheExponents,
-    VELOCITY, Velocity, dim, invert, is_dimensionless, multiply, same, times,
+    Multiply, PER_SECOND, PerSecond, RADIAN, SECOND, Seconds, TheDimensionsAreAFreeAbelianGroup,
+    TheRadianIsDimensionless, TheTableAgreesWithTheExponents, VELOCITY, Velocity, dim, invert,
+    is_dimensionless, multiply, same, times,
 };
 
 const GROUP: TheDimensionsAreAFreeAbelianGroup = TheDimensionsAreAFreeAbelianGroup::witness();

@@ -127,12 +127,9 @@ impl TheSliderIsAStairstep {
                     "the count rose as the threshold rose"
                 );
                 // and every change is a jump at a magnitude, with the multiplicity as its size
-                match jump_size(family, threshold) {
-                    Some(size) => {
-                        assert!(size > 0, "a jump of zero was reported");
-                        jumps_seen += 1;
-                    }
-                    None => {}
+                if let Some(size) = jump_size(family, threshold) {
+                    assert!(size > 0, "a jump of zero was reported");
+                    jumps_seen += 1;
                 }
                 previous = here;
                 threshold += 1;

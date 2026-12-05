@@ -1,5 +1,7 @@
 //! One behaviour, four cases, written once.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::family::{BlockCount, Case, Complete, Exclusion, Kind, Regrouping, Shown, Squeeze};
 
 const REGROUP: Shown<Regrouping> = Shown::<Regrouping>::witness();

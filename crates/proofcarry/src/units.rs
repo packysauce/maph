@@ -638,7 +638,6 @@ pub const fn dim<U: Unit>() -> Dim {
 /// let _: Area = times(Metres, Metres);
 /// let _: Metres = times(Velocity, Seconds);
 /// ```
-
 ///
 /// A product nobody declared does not compile, which is the point of declaring them at all:
 ///

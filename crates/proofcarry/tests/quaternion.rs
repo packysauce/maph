@@ -15,6 +15,8 @@ const SPHERES: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();
 const DIRECTIONS_CLAIM: RealCoefficientsIgnoreTheDirection<5> =
     RealCoefficientsIgnoreTheDirection::<5>::witness();
 const CONJUGATION: ConjugationKeepsTheTwo = ConjugationKeepsTheTwo::witness();
+// Evaluated for its effect: `witness()` panics if the claim stops holding, and a const is evaluated at compile time.
+#[allow(dead_code)]
 const PINNED: OnlyRealTargetsForgetTheDirection = OnlyRealTargetsForgetTheDirection::witness();
 
 // and so is the arithmetic itself
@@ -74,7 +76,7 @@ fn two_half_turns_come_back_to_the_line() {
     // (i*i) * (i*i) = (-1)(-1) = 1, with no minus left anywhere
     let again = squared.mul(&squared);
     assert_eq!(again.re().flip(), Flip::Plain);
-    assert!(again.re().flip().is_negative() == false);
+    assert!(!again.re().flip().is_negative());
     assert_eq!(again.re().magnitude(), Magnitude::one());
 }
 

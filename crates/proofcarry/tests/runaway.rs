@@ -14,7 +14,7 @@
 //! half: that the escapes really do keep the type fixed while the value grows, which is the
 //! claim that matters. Both tests below measure the value and assert the type is unchanged.
 
-use proofcarry::binary::{Shape, Twice, TwicePlusOne, Zero};
+use proofcarry::binary::{Shape, Twice, Zero};
 use std::any::Any;
 
 /// A number, as a heap chain: the *type* is one type at every depth.
@@ -85,8 +85,6 @@ fn growth_in_the_value_keeps_the_type_constant() {
 
 #[test]
 fn erasure_is_the_other_escape() {
-    use proofcarry::binary::Shape as _;
-
     // the same recursion, with the type erased: the return type is `Box<dyn Any>` at every
     // level, so there is one type and the value carries the depth
     fn runaway(value: Box<dyn Any>, steps: usize) -> Box<dyn Any> {

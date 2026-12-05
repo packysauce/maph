@@ -4,6 +4,7 @@
 //! point of `claim!`: the statement is written once, the siblings are written
 //! once, and the plumbing is generated.
 
+#![allow(clippy::manual_checked_ops)] // the zero guard is the case under test, not a missed helper
 use proofcarry::binary::divide;
 use proofcarry_tactic::{Case, Mutation, Seed, claim, fuzz, shrink};
 

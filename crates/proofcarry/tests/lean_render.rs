@@ -3,7 +3,9 @@
 //! These pin the rendering itself, not the claims. A reader of the generated file has
 //! no way to notice a silent drift in it, so a test has to.
 
-use proofcarry::lean::{ToLean, Unrenderable, sheet_to_lean};
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
+use proofcarry::lean::{ToLean, sheet_to_lean};
 use proofcarry::sheet::{Claim, Nat, Param, Proof, Shape};
 
 fn symm() -> Claim {

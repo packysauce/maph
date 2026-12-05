@@ -287,12 +287,11 @@ impl AlternatingNeverSettles {
         // grows with the window instead of with k, which is the difference between a rate and an accident
         let mut k = 1i64;
         while k <= 4 {
-            match converges(ALTERNATING, Target::ONE, k) {
-                Some(bound) => assert!(
+            if let Some(bound) = converges(ALTERNATING, Target::ONE, k) {
+                assert!(
                     bound > k as usize,
                     "the alternating sequence produced a rate after all"
-                ),
-                None => {}
+                )
             }
             k += 1;
         }

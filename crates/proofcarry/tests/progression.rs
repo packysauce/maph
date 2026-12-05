@@ -6,6 +6,8 @@
 //! both classes' reciprocal sums climb together, and that the character's series stays
 //! clear of zero — which is the nonvanishing the cited step consumes.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::binary::is_prime;
 use proofcarry::progression::{
     Progresses, STATEMENT, StaysClearOfZero, next_prime_in_class, reciprocal_sum_in_class, sign_at,

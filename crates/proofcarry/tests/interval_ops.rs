@@ -33,8 +33,8 @@ fn division_refuses_a_divisor_that_touches_zero() {
     // [1/2, 3/2] / [1/4, 1/2] = [1/2 / 1/2, 3/2 / 1/4] = [1, 6], compared as values
     let dividend = Bracket::<1, 2, 3, 2>::new();
     let (lo_n, lo_d, hi_n, hi_d) = dividend.divide_by_positive::<1, 4, 1, 2>().unwrap();
-    assert_eq!(lo_n * 1, 1 * lo_d, "the low end is one");
-    assert_eq!(hi_n * 1, 6 * hi_d, "the high end is six");
+    assert_eq!(lo_n, lo_d, "the low end is one");
+    assert_eq!(hi_n, 6 * hi_d, "the high end is six");
 
     // a divisor whose bottom is zero has no reciprocal to bracket
     let zero_bottom = Bracket::<1, 2, 3, 2>::new();
@@ -51,6 +51,6 @@ fn division_is_multiplication_by_the_reciprocal() {
     // and the reciprocal of a bracket that stays positive is a bracket
     let positive = Bracket::<1, 3, 1, 2>::new();
     let (lo_n, lo_d, hi_n, hi_d) = positive.divide_by_positive::<1, 1, 1, 1>().unwrap();
-    assert!(lo_n * 1 <= hi_n * 1, "the reciprocal kept its order");
+    assert!(lo_n <= hi_n, "the reciprocal kept its order");
     let _ = (lo_d, hi_d);
 }

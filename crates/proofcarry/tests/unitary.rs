@@ -1,5 +1,6 @@
 //! Complex-valued matrices: a ring identity that survives the move to Z[i], and a unitary one.
 
+#![allow(clippy::needless_range_loop)] // the index is the exponent under test, not an address
 use proofcarry::unitary::{
     AUnitaryGaussianMatrixHasAUnitDeterminant, Complex, MATRICES,
     TheAdjugateIdentityIsARingIdentity, TheDFTMatrixIsUnitary, adjoint, adjugate, determinant,

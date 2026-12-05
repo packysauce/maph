@@ -966,9 +966,8 @@ impl TheFlowIsConserved {
             "a built tool received no demand at all"
         );
         // and the absorption is what stops the walk, so a built tool is never a bottleneck
-        match heaviest_startable(landau) {
-            Some(11) => panic!("a built tool was named the bottleneck"),
-            _ => {}
+        if let Some(11) = heaviest_startable(landau) {
+            panic!("a built tool was named the bottleneck")
         }
         // a tool off the goal's ancestry carries nothing, which is the pruning
         assert!(
@@ -1107,9 +1106,8 @@ impl TheGraphHasNoGoalOfItsOwn {
             index += 1;
         }
         // so nothing is heaviest, and the mold would prune everything unbuilt
-        match heaviest_startable(0) {
-            Some(_) => panic!("the graph named a bottleneck with no goal"),
-            None => {}
+        if heaviest_startable(0).is_some() {
+            panic!("the graph named a bottleneck with no goal")
         }
         assert!(dead_tubes(0) > 0, "a goal-less graph pruned nothing");
         Self

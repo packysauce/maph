@@ -220,10 +220,10 @@ fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
     // `type Output = ...;` is where the product is named; without it the impl is not an edge this can record.
     let mut output = None;
     for entry in &item.items {
-        if let syn::ImplItem::Type(associated) = entry {
-            if associated.ident == "Output" {
-                output = Some(associated.ty.clone());
-            }
+        if let syn::ImplItem::Type(associated) = entry
+            && associated.ident == "Output"
+        {
+            output = Some(associated.ty.clone());
         }
     }
     let Some(output) = output else {
@@ -257,11 +257,11 @@ fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
 /// An *alias* is not the same thing: `Metres as Length` really does spell a different name, which is why the crate
 /// stopped aliasing a unit -- the registry caught that one already.
 fn bare_name(ty: &syn::Type) -> proc_macro2::TokenStream {
-    if let syn::Type::Path(path) = ty {
-        if let Some(segment) = path.path.segments.last() {
-            let ident = &segment.ident;
-            return quote!(::core::stringify!(#ident));
-        }
+    if let syn::Type::Path(path) = ty
+        && let Some(segment) = path.path.segments.last()
+    {
+        let ident = &segment.ident;
+        return quote!(::core::stringify!(#ident));
     }
     quote!(::core::stringify!(#ty))
 }

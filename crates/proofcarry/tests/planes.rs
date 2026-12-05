@@ -1,5 +1,7 @@
 //! `i`, `j`, `k` are planes: the product is the third one, and the sign is the order.
 
+// A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
+#![allow(clippy::assertions_on_constants)]
 use proofcarry::planes::{
     Minus, MinusOne, NoRelabellingFlattensTheSign, Plane, Signed, TheProductChains,
     TheProductIsTheThirdPlane, TheSignIsTheOrder, Xy, Yz, Zx,
@@ -99,7 +101,7 @@ fn the_sweep_of_labellings_finds_none() {
     while bits < 16 {
         let f = [
             0,
-            ((bits >> 0) & 1) as u8,
+            (bits & 1) as u8,
             ((bits >> 1) & 1) as u8,
             ((bits >> 2) & 1) as u8,
         ];
