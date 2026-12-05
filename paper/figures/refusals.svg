@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="314" height="198" viewBox="0 0 314 198" role="img">
+<g font-family="DejaVu Sans, Helvetica, sans-serif" fill="#222222">
+<text x="91" y="17.9" text-anchor="end" font-size="7.4">binary</text>
+<rect x="96" y="11" width="188" height="8" fill="#3b6ea5"/>
+<text x="288" y="17.9" font-size="7.2" fill="#6b6b6b">16</text>
+<text x="91" y="32.9" text-anchor="end" font-size="7.4">symbol</text>
+<rect x="96" y="26" width="94" height="8" fill="#3b6ea5"/>
+<text x="194" y="32.9" font-size="7.2" fill="#6b6b6b">8</text>
+<text x="91" y="47.9" text-anchor="end" font-size="7.4">character</text>
+<rect x="96" y="41" width="70.5" height="8" fill="#3b6ea5"/>
+<text x="170.5" y="47.9" font-size="7.2" fill="#6b6b6b">6</text>
+<text x="91" y="62.9" text-anchor="end" font-size="7.4">progression</text>
+<rect x="96" y="56" width="70.5" height="8" fill="#3b6ea5"/>
+<text x="170.5" y="62.9" font-size="7.2" fill="#6b6b6b">6</text>
+<text x="91" y="77.9" text-anchor="end" font-size="7.4">interval</text>
+<rect x="96" y="71" width="47" height="8" fill="#3b6ea5"/>
+<text x="147" y="77.9" font-size="7.2" fill="#6b6b6b">4</text>
+<text x="91" y="92.9" text-anchor="end" font-size="7.4">claims</text>
+<rect x="96" y="86" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="92.9" font-size="7.2" fill="#6b6b6b">3</text>
+<text x="91" y="107.9" text-anchor="end" font-size="7.4">complex</text>
+<rect x="96" y="101" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="107.9" font-size="7.2" fill="#6b6b6b">3</text>
+<text x="91" y="122.9" text-anchor="end" font-size="7.4">family</text>
+<rect x="96" y="116" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="122.9" font-size="7.2" fill="#6b6b6b">3</text>
+<text x="91" y="137.9" text-anchor="end" font-size="7.4">log2</text>
+<rect x="96" y="131" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="137.9" font-size="7.2" fill="#6b6b6b">3</text>
+<text x="91" y="152.9" text-anchor="end" font-size="7.4">planes</text>
+<rect x="96" y="146" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="152.9" font-size="7.2" fill="#6b6b6b">3</text>
+<text x="91" y="167.9" text-anchor="end" font-size="7.4">ratio</text>
+<rect x="96" y="161" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="167.9" font-size="7.2" fill="#6b6b6b">3</text>
+<text x="91" y="182.9" text-anchor="end" font-size="7.4">region</text>
+<rect x="96" y="176" width="35.25" height="8" fill="#3b6ea5"/>
+<text x="135.25" y="182.9" font-size="7.2" fill="#6b6b6b">3</text>
+</g></svg>
