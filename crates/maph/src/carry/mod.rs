@@ -200,6 +200,8 @@ pub enum Verb {
         /// a goal to read the graph against, or `graph` to regenerate it
         what: Option<String>,
     },
+    /// the conservation laws the crate states, and what each conserves over what
+    Conserved,
     /// what the receipts stand on
     Ledger,
     /// the mathematics, as GLSL; `--write <file>` replaces the block between the markers

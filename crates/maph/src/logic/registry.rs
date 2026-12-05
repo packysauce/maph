@@ -312,8 +312,33 @@ pub struct ProductSpec {
     pub refused: bool,
 }
 
+/// One **conservation law** the crate states: a quantity, what it is conserved over, and what it equals.
+///
+/// Filed by `#[maph(conserved(...))]`. The shape is deliberately narrow — three strings — because the point is not
+/// to re-derive physics but to make "this claim is of the *sum-of-signed-things* kind" a queryable fact, so a host
+/// (Blender's rigid-body constraints, say) can wire the laws instead of guessing which claims are balances.
+pub struct ConservedSpec {
+    /// The claim's name, which is also its identity in the graph.
+    pub claim: &'static str,
+    /// What is conserved: winding, demand, energy, the books.
+    pub quantity: &'static str,
+    /// Over what: a loop, a period, a walk down the ladder.
+    pub over: &'static str,
+    /// What the total equals, as spelled in the claim.
+    pub equals: &'static str,
+}
+
 #[cfg(feature = "registry")]
 inventory::collect!(ProductSpec);
+
+#[cfg(feature = "registry")]
+inventory::collect!(ConservedSpec);
+
+/// Every conservation law the crate states.
+#[cfg(feature = "registry")]
+pub fn conserved() -> impl Iterator<Item = &'static ConservedSpec> {
+    inventory::iter::<ConservedSpec>()
+}
 
 /// Every unit product the crate implements.
 #[cfg(feature = "registry")]

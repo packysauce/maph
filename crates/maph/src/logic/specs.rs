@@ -185,3 +185,19 @@ macro_rules! __type_spec {
 macro_rules! __fuzz_spec {
     ($($tokens:tt)*) => {};
 }
+
+/// File a conservation law beside the claim that states it.
+#[macro_export]
+macro_rules! __conserved_spec {
+    ($claim:expr, $quantity:expr, $over:expr, $equals:expr) => {
+        #[cfg(feature = "registry")]
+        $crate::registry::inventory::submit! {
+            $crate::registry::ConservedSpec {
+                claim: $claim,
+                quantity: $quantity,
+                over: $over,
+                equals: $equals,
+            }
+        }
+    };
+}

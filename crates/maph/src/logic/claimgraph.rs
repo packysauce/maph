@@ -233,3 +233,243 @@ impl ClaimVisitor for Mermaid {
         self.text = format!("flowchart RL\n{edges}");
     }
 }
+
+/// The claim graph as **data** rather than a drawing: owned strings, so it outlives the linker table and can be
+/// serialized for a host that has no registry of its own.
+///
+/// `Mermaid` renders the same shape into text a human reads in a chat; this renders it into JSON a program draws.
+/// Blender is the reason it exists -- `nodegraph::Graph` wants node indices, and a claim's `needs` are *names*, so
+/// something has to resolve names to positions. That resolution is [`Export::from_graph`], and doing it in Rust
+/// means a host cannot get it wrong: an edge that names nothing is dropped here and reported, not left dangling
+/// in a scene where it silently fails to link.
+#[cfg(feature = "std")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Export {
+    /// Every claim, in topological order when the graph has one.
+    pub claims: Vec<ExportClaim>,
+    /// `(claim, what it rests on)` as indices into [`Export::claims`].
+    pub edges: Vec<[usize; 2]>,
+    /// Edges whose target names no claim: findings, not dead links.
+    pub dangling: Vec<(String, String)>,
+    /// Is there an ordering at all? A cycle means the depth below is a guess.
+    pub acyclic: bool,
+    /// The declared function nodes, with their resolved call edges as indices into [`Export::functions`].
+    #[serde(default)]
+    pub functions: Vec<ExportFunction>,
+    /// The conservation laws the claims state, so a host wires physics from declared balances rather than
+    /// guessing which nodes repel. Each row is one `#[maph(conserved)]` claim.
+    #[serde(default)]
+    pub laws: Vec<ExportLaw>,
+}
+
+/// One function node: what `carry function --mermaid` draws, as data.
+#[cfg(feature = "std")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExportFunction {
+    /// The name, as the `fn` is spelled.
+    pub name: String,
+    /// What it says it returns.
+    pub returns: String,
+    /// Its subject marker, when it carried one.
+    pub subject: Option<String>,
+    /// The functions this one calls, as indices into [`Export::functions`]. Solid edges.
+    pub calls: Vec<usize>,
+    /// The functions it is merely bound to define it. Dotted edges.
+    pub bounds: Vec<usize>,
+}
+
+/// One claim, with everything a renderer needs to place and label it.
+#[cfg(feature = "std")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExportClaim {
+    /// The claim's name.
+    pub name: String,
+    /// Which module declares it.
+    pub module: String,
+    /// What it says, when a sentence was written.
+    pub says: Option<String>,
+    /// Its subject marker, when it carried one.
+    pub subject: Option<String>,
+    /// How deep it sits: `0` rests on nothing.
+    pub depth: usize,
+    /// How many claims rest on it.
+    pub rested_on_by: usize,
+}
+
+#[cfg(feature = "std")]
+impl Export {
+    /// Resolve the registry's names to indices, and compute each claim's depth from the edges.
+    ///
+    /// Depth is the longest path down, which is what makes a picture readable: foundations land on the floor and a
+    /// theorem floats above everything it needs. It is computed by repeated relaxation over the topological order,
+    /// so a cycle would spin -- hence [`Export::acyclic`] records whether the order existed.
+    pub fn from_graph(graph: &ClaimGraph) -> Self {
+        let order = match graph.order() {
+            Ok(order) => (order, true),
+            Err(order) => (order, false),
+        };
+        let index: std::collections::BTreeMap<&str, usize> = graph
+            .nodes()
+            .iter()
+            .enumerate()
+            .map(|(i, node)| (node.name, i))
+            .collect();
+
+        let mut depth = vec![0usize; graph.nodes().len()];
+        // Relax along the order until nothing moves: bounded by the node count because a finished graph is stable.
+        for _ in 0..graph.nodes().len() {
+            let mut moved = false;
+            for node in graph.nodes() {
+                let Some(&here) = index.get(node.name) else {
+                    continue;
+                };
+                for need in node.needs {
+                    if let Some(&there) = index.get(*need)
+                        && depth[there] + 1 > depth[here]
+                    {
+                        depth[here] = depth[there] + 1;
+                        moved = true;
+                    }
+                }
+            }
+            if !moved {
+                break;
+            }
+        }
+
+        let claims = graph
+            .nodes()
+            .iter()
+            .enumerate()
+            .map(|(i, node)| ExportClaim {
+                name: node.name.to_string(),
+                module: String::new(),
+                says: node.says.map(str::to_string),
+                subject: None,
+                depth: depth[i],
+                rested_on_by: graph.rested_on_by(node.name).len(),
+            })
+            .collect();
+
+        let mut edges: Vec<[usize; 2]> = Vec::new();
+        for node in graph.nodes() {
+            let Some(&from) = index.get(node.name) else {
+                continue;
+            };
+            for need in node.needs {
+                if let Some(&to) = index.get(*need) {
+                    edges.push([from, to]);
+                }
+            }
+        }
+
+        let dangling = graph
+            .dangling()
+            .into_iter()
+            .map(|(from, to)| (from.to_string(), to.to_string()))
+            .collect();
+
+        let _ = &order;
+        Self {
+            claims,
+            edges,
+            dangling,
+            acyclic: order.1,
+            functions: Vec::new(),
+            laws: Vec::new(),
+        }
+    }
+
+    /// Build straight from the linker registry, filling in the fields [`ClaimGraph`] does not carry.
+    #[cfg(feature = "registry")]
+    pub fn from_registry() -> Self {
+        use crate::registry::{ClaimSpec, FunctionSpec, SentenceSpec, inventory};
+        let mut export = Self::from_graph(&ClaimGraph::from_registry());
+        let mut specs: Vec<&'static FunctionSpec> = inventory::iter::<FunctionSpec>().collect();
+        specs.sort_by_key(|spec| spec.name);
+        let mut functions: Vec<ExportFunction> = specs
+            .iter()
+            .map(|spec| ExportFunction {
+                name: spec.name.to_string(),
+                returns: spec.returns.to_string(),
+                subject: spec.subject.map(str::to_string),
+                calls: Vec::new(),
+                bounds: Vec::new(),
+            })
+            .collect();
+        for (index, spec) in specs.iter().enumerate() {
+            for target in spec.called(&specs) {
+                if let Some(at) = functions.iter().position(|f| f.name == target) {
+                    functions[index].calls.push(at);
+                }
+            }
+            for target in spec.bound(&specs) {
+                if let Some(at) = functions.iter().position(|f| f.name == target) {
+                    functions[index].bounds.push(at);
+                }
+            }
+        }
+        // specs were sorted before building, so `functions` is already in name order and the indices hold.
+        export.functions = functions;
+        let mut laws: Vec<ExportLaw> = crate::registry::conserved()
+            .map(|law| ExportLaw {
+                claim: law.claim.to_string(),
+                quantity: law.quantity.to_string(),
+                over: law.over.to_string(),
+                equals: law.equals.to_string(),
+            })
+            .collect();
+        laws.sort_by(|a, b| a.claim.cmp(&b.claim));
+        export.laws = laws;
+        let mut meta: std::collections::BTreeMap<&str, (&str, Option<&str>)> =
+            inventory::iter::<ClaimSpec>()
+                .map(|claim| (claim.name, (claim.module, claim.subject)))
+                .chain(
+                    inventory::iter::<SentenceSpec>()
+                        .map(|sentence| (sentence.name, (sentence.module, None))),
+                )
+                .collect();
+        for claim in &mut export.claims {
+            if let Some((module, subject)) = meta.remove(claim.name.as_str()) {
+                claim.module = module.to_string();
+                claim.subject = subject.map(str::to_string);
+            }
+        }
+        export
+    }
+
+    /// The subjects present, each with how many claims carry it. Sorted, so a caller can assign colours once and
+    /// have them mean the same thing in every render.
+    #[cfg(feature = "std")]
+    pub fn subjects(&self) -> Vec<(String, usize)> {
+        let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+        for claim in &self.claims {
+            *counts
+                .entry(claim.subject.as_deref().unwrap_or("Unmarked"))
+                .or_default() += 1;
+        }
+        counts
+            .into_iter()
+            .map(|(name, count)| (name.to_string(), count))
+            .collect()
+    }
+
+    /// The deepest claim: what the whole argument is standing on top of.
+    pub fn apex(&self) -> Option<&ExportClaim> {
+        self.claims.iter().max_by_key(|claim| claim.depth)
+    }
+}
+
+/// One conservation law, as `carry conserved` prints it.
+#[cfg(feature = "std")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExportLaw {
+    /// The claim that states it.
+    pub claim: String,
+    /// What is conserved.
+    pub quantity: String,
+    /// Over what.
+    pub over: String,
+    /// What the total equals.
+    pub equals: String,
+}

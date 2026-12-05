@@ -20,6 +20,7 @@ fn maph_py(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(smoke, module)?)?;
     module.add_function(wrap_pyfunction!(claims, module)?)?;
     module.add_function(wrap_pyfunction!(by_subject, module)?)?;
+    module.add_function(wrap_pyfunction!(claim_graph, module)?)?;
     module.add_function(wrap_pyfunction!(demo_graph, module)?)?;
     module.add_function(wrap_pyfunction!(build, module)?)?;
     Ok(())
@@ -78,6 +79,18 @@ fn by_subject(phrase: Option<&str>) -> Vec<(String, Vec<String>)> {
     }
     buckets.sort_by(|left, right| left.0.cmp(&right.0));
     buckets
+}
+
+/// The claim graph as **JSON a renderer can draw**: every claim with its subject, module, sentence, depth and
+/// in-degree, plus the resolved edges and any dangling names.
+///
+/// This is the whole reason Blender can draw the argument rather than a list of it. `by_subject` gives buckets of
+/// names; the *edges* live in `ClaimSpec::needs`, which only Rust can read because the registry is a linker table.
+/// Depth is computed there too, so a scene places foundations on the floor without inventing its own traversal.
+#[pyfunction]
+fn claim_graph() -> PyResult<String> {
+    let export = maph::claimgraph::Export::from_registry();
+    serde_json::to_string(&export).map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
 }
 
 /// A two-node graph built in Rust and serialized — the input side of [`build`].
