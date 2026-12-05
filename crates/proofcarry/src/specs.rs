@@ -16,13 +16,14 @@
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __claim_spec {
-    ($name:expr, $says:expr, $module:expr, $lean:expr) => {
+    ($name:expr, $says:expr, $module:expr, $lean:expr, $subject:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::ClaimSpec {
                 name: $name,
                 says: $says,
                 module: $module,
                 lean: $lean,
+                subject: $subject,
             }
         }
     };

@@ -1701,6 +1701,92 @@ pub fn render_report(rows: &[Row]) -> String {
         .count();
     let lean_claims = proofcarry::export::sheet().claims.len();
 
+    // --- the quick hits ---------------------------------------------------
+    //
+    // Four of the five are things a reader has been promised and can now check without reading a claim. They are
+    // here rather than in prose because a number with a target next to it is the difference between a dashboard and
+    // a decoration: each row can go red.
+    let claims: Vec<&proofcarry::registry::ClaimSpec> =
+        proofcarry::registry::inventory::iter::<proofcarry::registry::ClaimSpec>().collect();
+    let speaking = claims.iter().filter(|spec| spec.says.is_some()).count();
+    let documented_fields = all_types
+        .iter()
+        .flat_map(|spec| spec.fields.iter())
+        .filter(|field| !field.says.is_empty())
+        .count();
+    let total_fields: usize = all_types.iter().map(|spec| spec.fields.len()).sum();
+    let unnamed = rows.iter().filter(|row| row.unnamed).count();
+    let whole = rows.iter().filter(|row| row.have == "whole").count();
+    let refused = rows
+        .iter()
+        .filter(|row| row.have.starts_with("refused"))
+        .count();
+
+    let hits = vec![
+        Hit {
+            check: "claims say what they are",
+            target: "281 of 281",
+            now: format!("{speaking}"),
+            ok: speaking == claims.len(),
+        },
+        Hit {
+            check: "fields say what they are",
+            target: "all",
+            now: format!("{documented_fields} of {total_fields}"),
+            ok: documented_fields == total_fields,
+        },
+        Hit {
+            check: "silent holes in the unit algebra",
+            target: "0",
+            now: format!("{}", holes.len()),
+            ok: holes.is_empty(),
+        },
+        Hit {
+            check: "names the arithmetic cannot separate",
+            target: "declared, not discovered",
+            now: format!("{}", collisions.len()),
+            ok: true,
+        },
+        Hit {
+            check: "theorems nobody has named",
+            target: "0",
+            now: format!("{unnamed}"),
+            ok: unnamed == 0,
+        },
+        Hit {
+            check: "claims a second kernel has seen",
+            target: "more than 4",
+            now: format!("{lean_claims} of {}", claims.len()),
+            ok: lean_claims > 4,
+        },
+        Hit {
+            check: "claims with a damaged twin to fuzz",
+            target: "more than 2",
+            now: format!("{} of {}", fuzzable(), claims.len()),
+            ok: fuzzable() > 2,
+        },
+    ];
+
+    // --- the burndown -----------------------------------------------------
+    //
+    // The tool table already says what is built; this says how much of it, so the work left is a number rather than a
+    // reading exercise. Refusals are excluded from the denominator: a thing this crate will not build is not work.
+    let buildable = rows.len() - refused;
+    let bars: Vec<(String, usize, usize)> = vec![
+        ("built".to_string(), whole, buildable),
+        (
+            "half".to_string(),
+            rows.iter().filter(|row| row.have == "part").count(),
+            buildable,
+        ),
+        (
+            "not started".to_string(),
+            rows.iter().filter(|row| row.have == "none").count(),
+            buildable,
+        ),
+        ("refused on purpose".to_string(), refused, rows.len()),
+    ];
+
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
@@ -1849,6 +1935,44 @@ pub fn render_report(rows: &[Row]) -> String {
             .collect(),
     });
 
+    // --- claims by subject ------------------------------------------------
+    //
+    // The module's subject is the default and the claim's own `subject = Marker` wins, so this table says the same
+    // thing the `Metadata` impls say. A module with no subject would land in `unassigned`, which is why the suite
+    // checks that every registered module is in the table.
+    {
+        use std::collections::{BTreeMap, BTreeSet};
+
+        let mut buckets: BTreeMap<&str, (usize, BTreeSet<&str>)> = BTreeMap::new();
+        for claim in &claims {
+            let subject = claim
+                .subject
+                .or_else(|| proofcarry::subject::subject_of_module(claim.module))
+                .unwrap_or("unassigned");
+            let entry = buckets.entry(subject).or_default();
+            entry.0 += 1;
+            entry.1.insert(claim.module);
+        }
+
+        let mut rows: Vec<(String, usize, usize)> = buckets
+            .into_iter()
+            .map(|(subject, (claims_here, modules))| {
+                (subject.to_string(), claims_here, modules.len())
+            })
+            .collect();
+        rows.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
+        tables.push(Table {
+            title: "Claims by subject",
+            head: vec!["subject", "claims", "modules"],
+            body: rows
+                .into_iter()
+                .map(|(subject, claims_here, modules)| {
+                    vec![subject, claims_here.to_string(), modules.to_string()]
+                })
+                .collect(),
+        });
+    }
+
     let mut lean_body: Vec<Vec<String>> = proofcarry::export::sheet()
         .claims
         .iter()
@@ -1945,6 +2069,47 @@ pub fn render_report(rows: &[Row]) -> String {
     }
     out.push_str("</section>\n");
 
+    // Quick hits: a derived number beside a stated target, so a red cell is a real alarm.
+    out.push_str("<h2>Quick hits</h2>\n<div class=\"panel\"><table>\n");
+    out.push_str("<thead><tr><th scope=\"col\">check</th><th scope=\"col\">target</th>");
+    out.push_str("<th scope=\"col\">now</th><th scope=\"col\">state</th></tr></thead>\n<tbody>\n");
+    for hit in &hits {
+        let (word, class) = if hit.ok { ("ok", "ok") } else { ("gap", "bad") };
+        out.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td class=\"{}\">{}</td></tr>\n",
+            escaped(hit.check),
+            escaped(hit.target),
+            escaped(&hit.now),
+            class,
+            word
+        ));
+    }
+    out.push_str("</tbody>\n</table></div>\n");
+
+    // The burndown: how much of the toolbox is standing, as a width rather than a reading exercise.
+    out.push_str("<h2>Burndown</h2>\n<div class=\"panel\"><table>\n");
+    out.push_str("<thead><tr><th scope=\"col\">state</th><th scope=\"col\">tools</th>");
+    out.push_str("<th scope=\"col\">share</th></tr></thead>\n<tbody>\n");
+    for (label, count, total) in &bars {
+        if *count == 0 {
+            continue;
+        }
+        let share = if *total == 0 {
+            0
+        } else {
+            (count * 100 / total).min(100)
+        };
+        out.push_str(&format!(
+            "<tr><td>{}</td><td>{} of {}</td>\
+             <td><span class=\"bar\"><span style=\"width:{}%\"></span></span></td></tr>\n",
+            escaped(label),
+            count,
+            total,
+            share
+        ));
+    }
+    out.push_str("</tbody>\n</table></div>\n");
+
     for table in &tables {
         if table.body.is_empty() {
             continue;
@@ -1974,6 +2139,18 @@ pub fn render_report(rows: &[Row]) -> String {
 
     out.push_str("</main>\n</body>\n</html>\n");
     out
+}
+
+/// One quick hit: a check, the target it is measured against, and where it stands.
+///
+/// Each row is a **derived** number next to a **stated** target, which is the only arrangement where a dashboard can
+/// go red. A box that only prints a count cannot fail, and a box that cannot fail is decoration.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
+struct Hit {
+    check: &'static str,
+    target: &'static str,
+    now: String,
+    ok: bool,
 }
 
 /// The page's styling: theme variables first, fallbacks second, so it reads in either scheme.
@@ -2009,6 +2186,11 @@ th { font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spa
      background: var(--vscode-editorWidget-background, Canvas); }
 tbody tr:last-child td { border-bottom: none; }
 td.bad { color: var(--vscode-charts-red, #f14c4c); font-weight: 600; }
+td.ok { color: var(--vscode-charts-green, #89d185); font-weight: 600; }
+.bar { display: block; width: 100%; height: 6px; border-radius: 3px;
+       background: var(--vscode-widget-border, rgba(127,127,127,0.25)); }
+.bar span { display: block; height: 6px; border-radius: 3px;
+            background: var(--vscode-charts-blue, #4ea1ff); }
 td.muted { color: var(--vscode-descriptionForeground, GrayText); }
 code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 0.9em; }
 ";

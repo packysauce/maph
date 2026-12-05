@@ -25,6 +25,11 @@ th { font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spa
      background: var(--vscode-editorWidget-background, Canvas); }
 tbody tr:last-child td { border-bottom: none; }
 td.bad { color: var(--vscode-charts-red, #f14c4c); font-weight: 600; }
+td.ok { color: var(--vscode-charts-green, #89d185); font-weight: 600; }
+.bar { display: block; width: 100%; height: 6px; border-radius: 3px;
+       background: var(--vscode-widget-border, rgba(127,127,127,0.25)); }
+.bar span { display: block; height: 6px; border-radius: 3px;
+            background: var(--vscode-charts-blue, #4ea1ff); }
 td.muted { color: var(--vscode-descriptionForeground, GrayText); }
 code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 0.9em; }
 </style>
@@ -44,6 +49,28 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="stat"><span class="n">36</span><span class="l">types in the graph</span></div>
 <div class="stat"><span class="n">2</span><span class="l">unnamed gaps</span></div>
 </section>
+<h2>Quick hits</h2>
+<div class="panel"><table>
+<thead><tr><th scope="col">check</th><th scope="col">target</th><th scope="col">now</th><th scope="col">state</th></tr></thead>
+<tbody>
+<tr><td>claims say what they are</td><td>281 of 281</td><td>281</td><td class="ok">ok</td></tr>
+<tr><td>fields say what they are</td><td>all</td><td>19 of 19</td><td class="ok">ok</td></tr>
+<tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
+<tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
+<tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
+<tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 281</td><td class="bad">gap</td></tr>
+<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>2 of 281</td><td class="bad">gap</td></tr>
+</tbody>
+</table></div>
+<h2>Burndown</h2>
+<div class="panel"><table>
+<thead><tr><th scope="col">state</th><th scope="col">tools</th><th scope="col">share</th></tr></thead>
+<tbody>
+<tr><td>built</td><td>8 of 39</td><td><span class="bar"><span style="width:20%"></span></span></td></tr>
+<tr><td>half</td><td>21 of 39</td><td><span class="bar"><span style="width:53%"></span></span></td></tr>
+<tr><td>not started</td><td>10 of 39</td><td><span class="bar"><span style="width:25%"></span></span></td></tr>
+</tbody>
+</table></div>
 <h2>The unit algebra</h2>
 <div class="panel"><table>
 <thead><tr><th scope="col">left</th><th scope="col">right</th><th scope="col">product</th><th scope="col">state</th></tr></thead>
@@ -181,6 +208,20 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>lean</td><td>the tree, as a Lean module</td></tr>
 <tr><td>verify</td><td>all eight gates</td></tr>
 <tr><td>all</td><td>write, check, claims, nodes</td></tr>
+</tbody>
+</table></div>
+<h2>Claims by subject</h2>
+<div class="panel"><table>
+<thead><tr><th scope="col">subject</th><th scope="col">claims</th><th scope="col">modules</th></tr></thead>
+<tbody>
+<tr><td>Analysis</td><td>65</td><td>18</td></tr>
+<tr><td>Number theory</td><td>61</td><td>15</td></tr>
+<tr><td>Algebra</td><td>50</td><td>15</td></tr>
+<tr><td>Geometry</td><td>34</td><td>6</td></tr>
+<tr><td>Picture &amp; tooling</td><td>28</td><td>6</td></tr>
+<tr><td>Numbers</td><td>23</td><td>8</td></tr>
+<tr><td>Units &amp; physics</td><td>13</td><td>2</td></tr>
+<tr><td>Proof machinery</td><td>7</td><td>4</td></tr>
 </tbody>
 </table></div>
 <h2>Claims that reach Lean</h2>

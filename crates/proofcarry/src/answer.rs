@@ -333,7 +333,9 @@ pub const fn partials(dimension: usize, order: usize) -> usize {
 ///
 /// let _ = TheDerivativeLadderDoesNotClose::witness();
 /// ```
-#[math]
+// This one lives in `answer` because it is about the tower of answers, but it is a fact about derivatives -- the
+// module table would file it under "Proof machinery" and a reader looking for the calculus would not find it.
+#[math(subject = crate::subject::Analysis)]
 pub struct TheDerivativeLadderDoesNotClose;
 
 impl TheDerivativeLadderDoesNotClose {

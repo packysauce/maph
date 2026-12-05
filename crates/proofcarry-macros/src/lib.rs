@@ -337,6 +337,13 @@ struct MathArgs {
     /// The claim's **Lean statement**, and the proof term that discharges it.
     #[darling(default)]
     lean: Option<LeanArgs>,
+    /// What the claim is about, as a **marker type** (`subject = Physics`).
+    ///
+    /// A type rather than a string, so a wrong subject is a compile error and `Metadata<Domain = Physics>` is a bound
+    /// somebody can actually write. The default is the module's subject, supplied by the report; the mark is for the
+    /// claims that disagree with their neighbours.
+    #[darling(default)]
+    subject: Option<syn::Path>,
 }
 
 /// A `lean(prop = "...", by = "...")` declaration: a proposition in Lean syntax and the tactic that closes it.
@@ -699,6 +706,12 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         }
         None => quote!(::core::option::Option::None),
     };
+    let subject = match &args.subject {
+        Some(marker) => quote!(::core::option::Option::Some(
+            <#marker as ::proofcarry::subject::Subject>::NAME
+        )),
+        None => quote!(::core::option::Option::None),
+    };
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     quote! {
@@ -724,7 +737,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
-        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean);
+        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject);
     }
     .into()
 }

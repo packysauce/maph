@@ -47,6 +47,11 @@ pub struct ClaimSpec {
     /// At the claim rather than in an export file, because a hand-kept list is what kept coverage at four: the
     /// statement has to live beside the check it is about, or nobody updates it.
     pub lean: Option<(&'static str, &'static str)>,
+    /// What the claim is about, when it said so with `subject = Marker`.
+    ///
+    /// `None` means the claim did not mark itself, and the reader falls back to the module's subject. The mark is
+    /// a **marker type** at the source (`<Physics as Subject>::NAME`), so a typo cannot reach this string.
+    pub subject: Option<&'static str>,
 }
 
 inventory::collect!(ClaimSpec);

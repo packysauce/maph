@@ -2019,3 +2019,22 @@ that happens to follow one.
      - **Absence** -- a claim nobody wrote. Nothing to lint, so no lint can catch it; only a count can.
 
      `pub` is therefore the one move that trades a real check for nothing. Spend it deliberately.
+
+141. **A box that cannot fail is decoration.** The status page had figures -- nine numbers, all true, none of them
+     measured against anything. A quick hit is a derived number next to a **stated target**, which is the only
+     arrangement where a dashboard can go red: `theorems nobody has named: target 0, now 2, gap`. Four of the seven
+     rows are checks; the rest exist to be seen. The target is written by hand, which is fine -- a target is a
+     promise, and a promise is exactly the thing a human should have to write down.
+
+142. **A taxonomy is a judgement; its completeness is not.** `MODULE_SUBJECTS` files seventy-four modules into eight
+     subjects, and every one of those assignments is arguable -- `moment` is analysis here and could be number
+     theory. What is not arguable is whether a module is missing: `every_module_has_a_subject` names it, so a new
+     module cannot quietly become a ninth bucket called "unassigned". The table is hand-typed on purpose; the gate is
+     what makes hand-typing safe.
+
+143. **The subject is a marker type, and the marker wins.** `#[math(subject = Analysis)]` emits
+     `impl Metadata for X { type Domain = Analysis; }` and stores `<Analysis as Subject>::NAME`. A type rather than a
+     string means a misspelt subject is a compile error, and `Metadata<Domain = Physics>` is a bound somebody can
+     write. The module table is the default because asking 281 claims to restate their neighbours would be 281 lines
+     of one judgement; the mark is for the claim that disagrees, and one does -- a derivative fact living in
+     `answer` now says `Analysis` and the report moves it there.
