@@ -27,16 +27,34 @@ use maph_macros::maph;
     subject = crate::subject::Algebra,
     definition = r"SU(3) = \left\{ U \in GL_3(\mathbb{C}) : U^\dagger U = 1,\ \det U = 1 \right\}",
     definition_typst = "SU(3) = {U in GL_3(CC) : U^dagger U = 1, det U = 1}",
+    rule(
+        "the clock and the shift are in SU(3): unitary, and determinant one",
+        "both matrices built over Z[w] and the Leibniz determinant, computed rather than typed",
+        "TheClockAndShiftAreUnimodularAndUnitary"
+    ),
+    rule(
+        "S C = w C S, so the algebra is not abelian",
+        "two matrix products over Z[w]; the phase has order three, which is why conjugating cycles S",
+        "TheWeylRelationOverTheRing"
+    ),
+    rule(
+        "the monomial group closes under multiplication and inverse",
+        "three permutations and three exponents reducing modulo three, so the group has order 27",
+        "TheMonomialGroupCloses"
+    ),
     rule("U(n) is closed under multiplication and inverse", "the definition of a unitary group"),
     rule("unitarity fixes n^2 real parameters", "an n x n complex matrix has 2n^2; U U^* = 1 imposes n^2"),
-    rule("the determinant of a unitary matrix has modulus one", "it is a phase, and det(AB) = det A det B"),
     rule(
         "det = 1 removes exactly one real parameter",
         "the unit-modulus phase is a circle, and fixing the determinant removes one of its dimensions"
     )
 )]
 pub const fn su3() -> Su3At {
-    // the group is a node, not a computation: its content is the rules, its value is the marker
+    // The group is its two generators. They are `const fn`s now, so the node's body is the arithmetic that defines it
+    // rather than a comment saying the arithmetic exists elsewhere — and the two calls are what make the graph show
+    // `su3 -> clock_matrix, shift_matrix` instead of the node resting on nothing.
+    let _ = clock_matrix();
+    let _ = shift_matrix();
     Su3At
 }
 
@@ -437,7 +455,7 @@ fn the_numbers_come_from_n() {
 }
 
 /// The clock matrix, over the ring `Z[w]`: `diag(1, w, w^2)`.
-pub fn clock_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
+pub const fn clock_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
     let zero = Elem::<Root<3>>::zero();
     let one = Elem::<Root<3>>::one();
     let w = Elem::<Root<3>>::root(1);
@@ -449,7 +467,7 @@ pub fn clock_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
 }
 
 /// The shift matrix, over `Z[w]`: the 3-cycle, with no phase.
-pub fn shift_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
+pub const fn shift_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
     let zero = Elem::<Root<3>>::zero();
     let one = Elem::<Root<3>>::one();
     [[zero, one, zero], [zero, zero, one], [one, zero, zero]]
