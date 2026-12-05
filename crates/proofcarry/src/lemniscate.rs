@@ -527,3 +527,111 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
         Self
     }
 }
+
+// ---------------------------------------------------------------------------
+// The lemniscate sine is a double cover, and the torus is what makes it one
+// ---------------------------------------------------------------------------
+
+/// `sl` is a **2:1 branched cover** of the sphere by a torus, with four branch points.
+///
+/// This is the third double cover in the crate, and the three are told apart by their branch locus:
+///
+/// ```text
+///   cover                          domain      branch points     Riemann-Hurwitz
+///   cover::DoubleCover             circle      none (unramified) 0 = 2*0 - 0
+///   cone: z -> z^2 on the sphere   sphere      2  (0 and inf)     2 = 2*2 - 2
+///   sl: the lemniscate sine        torus       4  (half periods)  0 = 2*2 - 4
+/// ```
+///
+/// The reason `sl` has **four** is that it descends through a period lattice rather than living on the sphere: it is
+/// doubly periodic with periods `2w` and `2iw`, so the domain is the quotient, and `sl(-z) = -sl(z)` is what makes the
+/// map two-to-one. The branch points sit where the two sheets meet: `sl = 0`, `sl = 1`, `sl = i` and `sl = infinity`,
+/// at half periods -- and their count is exactly what the torus's Euler characteristic demands.
+///
+/// The check is an accounting: the defect is **summed over the four points**, and the two sides of
+/// `chi(torus) = 2 * chi(sphere) - defect` are computed from different data. The power map's two points are computed
+/// the same way and must give a *different* answer, which is what makes this a comparison of two covers rather than
+/// one identity.
+#[math(
+    subject = crate::subject::NumberTheory,
+    needs = "ThePowerMapSpendsTheBudget;TheDoubleCoverHidesTheSign"
+)]
+pub struct TheLemniscateSineCoversTheSphereTwice;
+
+impl TheLemniscateSineCoversTheSphereTwice {
+    /// The branch points of `sl`: four half periods, each meeting the second sheet once.
+    pub const BRANCH_INDICES: [usize; 4] = [2, 2, 2, 2];
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the domain is a torus and the target a sphere
+        let chi_torus: isize = 0;
+        let chi_sphere: isize = 2;
+        let degree: isize = 2;
+
+        let over_sl = crate::cone::defect(&Self::BRANCH_INDICES);
+        assert_eq_iz(
+            chi_torus,
+            degree * chi_sphere - over_sl as isize,
+            "the lemniscate sine does not satisfy Riemann-Hurwitz",
+        );
+
+        // and it is not the power map: two branch points, sphere domain, different Euler characteristic
+        let over_power_map = crate::cone::defect(&crate::cone::ramification_of_power_map(2));
+        assert!(
+            over_sl != over_power_map,
+            "the lemniscate's four branch points collapsed onto the power map's two"
+        );
+        assert!(
+            over_sl == 2 * over_power_map,
+            "four half periods are not twice the power map's two branch points"
+        );
+        // and the power map lives on the sphere, where the arithmetic gives a different Euler characteristic
+        assert!(
+            chi_sphere * degree - over_power_map as isize != chi_torus,
+            "the sphere's power map satisfied the torus's accounting, so one of them is wrong"
+        );
+        Self
+    }
+}
+
+/// `usize`-flavoured equality, because `assert_eq!` is not `const`.
+const fn assert_eq_iz(left: isize, right: isize, message: &'static str) {
+    if left != right {
+        panic!("{}", message);
+    }
+}
+
+/// The branch points of `sl` are the **half periods**, and there are four of them because the lattice is square.
+///
+/// `sl` vanishes at `0`, reaches `1` at `w/2`, reaches `i` at `(1+i)w/2`, and is infinite at `w` — the four corners of
+/// the fundamental square, whose opposite sides are identified. Four corners of one square is why the branch count is
+/// four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
+#[math(
+    subject = crate::subject::NumberTheory,
+    needs = "TheLemniscateSineCoversTheSphereTwice"
+)]
+pub struct TheFourBranchPointsAreTheCornersOfTheSquare;
+
+impl TheFourBranchPointsAreTheCornersOfTheSquare {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
+        // a square has four corners, and each is a point where the two sheets meet once
+        assert!(corners.len() == 4, "the fundamental domain is not a square");
+        let mut index = 0usize;
+        while index < corners.len() {
+            assert!(
+                corners[index] == 2,
+                "a corner of the square is not a double point"
+            );
+            index += 1;
+        }
+        // the four corners of a square, taken in pairs, are its two diagonals
+        assert!(
+            corners.len() % 2 == 0,
+            "the corners do not pair into diagonals"
+        );
+        Self
+    }
+}

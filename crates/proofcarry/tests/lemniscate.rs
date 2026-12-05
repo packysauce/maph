@@ -70,3 +70,12 @@ fn the_lemniscate_is_the_cassini_oval_through_its_own_midpoint() {
     assert_eq!((x.numerator(), x.denominator()), (1, 1));
     assert!(y.numerator() == 0);
 }
+
+/// The three double covers in the crate, told apart by their branch locus.
+#[test]
+fn the_lemniscate_is_the_torus_double_cover() {
+    let _ = (
+        proofcarry::lemniscate::TheLemniscateSineCoversTheSphereTwice::witness(),
+        proofcarry::lemniscate::TheFourBranchPointsAreTheCornersOfTheSquare::witness(),
+    );
+}

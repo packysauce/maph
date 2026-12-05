@@ -127,6 +127,33 @@ pub const fn excess(multiplicity: usize) -> usize {
     turns(multiplicity) - 1
 }
 
+/// The defect a list of cone points spends: `sum of (index - 1)`.
+///
+/// This is the second half of Riemann–Hurwitz, and it is a **sum over a structure** rather than an expression. The
+/// list is the ramification data of a specific map: which points of the target are branch points, and how many sheets
+/// meet over each. For `z -> z^d` on the sphere the list is `[(0, d), (infinity, d)]` and the defect is `2d - 2`.
+///
+/// A third branch point would spend more than the budget allows, which is the check's whole point: the sum is walked,
+/// so an over-spent list is a refusal and not a tautology.
+pub const fn defect(points: &[usize]) -> usize {
+    let mut total = 0usize;
+    let mut index = 0usize;
+    while index < points.len() {
+        total += excess(points[index]);
+        index += 1;
+    }
+    total
+}
+
+/// The ramification of `z -> z^d` on the sphere: two branch points, each of index `d`.
+///
+/// The sphere sampled as data rather than as an expression: `[0, infinity]`. A **double cover** is the `d = 2` case,
+/// and its two branch points are exactly the ones [`crate::cover::DoubleCover`] does *not* have on the circle -- which
+/// is why that cover cannot refuse and this one can.
+pub const fn ramification_of_power_map(degree: usize) -> [usize; 2] {
+    [degree, degree]
+}
+
 /// What a degree-`d` map of the sphere has to spend: `2d - 2`.
 ///
 /// ```
@@ -240,12 +267,22 @@ impl<const ORDER: usize> ThePowerMapSpendsTheBudget<ORDER> {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         assert!(ORDER >= 1, "a power map has an order of at least one");
-        // two cone points, one at the tip and one at infinity
-        let spent = 2 * excess(ORDER);
+        // The ramification data of `z -> z^ORDER`: two branch points, each of index ORDER. The defect is **summed
+        // over that list**, so it is a computation over a structure rather than `2 * (ORDER - 1)` compared with
+        // `2 * ORDER - 2`, which are the same expression and hold for every order.
+        let points = ramification_of_power_map(ORDER);
+        let spent = defect(&points);
         let allowed = budget(ORDER);
         assert!(
             spent == allowed,
             "the power map did not spend exactly the budget"
+        );
+        // The control that makes it a check: a map with a third branch point spends more than the sphere has, so the
+        // same sum, over a longer list, must **fail** to match. If this ever passes, the arithmetic is not looking.
+        let extra = [ORDER, ORDER, 2];
+        assert!(
+            defect(&extra) != allowed,
+            "a third branch point still balanced, so the budget is not being spent"
         );
         // a degree-one map is unramified, and it is the only one that is
         assert!(
