@@ -37,7 +37,7 @@
 //! let _ = DecimationAliasesTheSpectrum::witness();
 //! ```
 
-use crate::gauss::{CyclotomicField, Elem, Zeta4, Zeta8};
+use crate::gauss::{CyclotomicField, Elem, Root};
 use crate::unitary::dft;
 use proofcarry_macros::math;
 
@@ -103,22 +103,22 @@ pub const fn decimate(values: [i64; 8]) -> [i64; 4] {
 /// assert_eq!(one.coefficient(0), 1);
 /// assert_eq!(one.coefficient(2), 0);
 /// ```
-pub const fn embed(value: Elem<Zeta4>) -> Elem<Zeta8> {
-    let real = Elem::<Zeta8>::one().scale(value.coefficient(0));
-    let imaginary = Elem::<Zeta8>::root(2).scale(value.coefficient(1));
+pub const fn embed(value: Elem<Root<4>>) -> Elem<Root<8>> {
+    let real = Elem::<Root<8>>::one().scale(value.coefficient(0));
+    let imaginary = Elem::<Root<8>>::root(2).scale(value.coefficient(1));
     real.add(&imaginary)
 }
 
 /// A fourth root of unity, for the doctest above.
-pub type Elem4 = Elem<Zeta4>;
+pub type Elem4 = Elem<Root<4>>;
 
 /// An eighth root of unity, for the doctest above.
-pub type Elem8 = Elem<Zeta8>;
+pub type Elem8 = Elem<Root<8>>;
 
 /// Whether two eighth-root elements agree coefficient by coefficient.
-const fn equal8(left: &Elem<Zeta8>, right: &Elem<Zeta8>) -> bool {
+const fn equal8(left: &Elem<Root<8>>, right: &Elem<Root<8>>) -> bool {
     let mut index = 0usize;
-    while index < <Zeta8 as CyclotomicField>::DEGREE {
+    while index < <Root<8> as CyclotomicField>::DEGREE {
         if left.coefficient(index) != right.coefficient(index) {
             return false;
         }
@@ -144,8 +144,8 @@ impl ThePeriodisationSamplesTheSpectrum {
         while which < BLOCKS.len() {
             let block = BLOCKS[which];
             let repeated = periodise(block);
-            let long = dft::<Zeta8, 8>(repeated);
-            let short = dft::<Zeta4, 4>(block);
+            let long = dft::<Root<8>, 8>(repeated);
+            let short = dft::<Root<4>, 4>(block);
             let mut m = 0usize;
             while m < 4 {
                 // the surviving frequency is twice the block's own
@@ -156,7 +156,7 @@ impl ThePeriodisationSamplesTheSpectrum {
                 );
                 // and the frequency between it is gone, exactly
                 assert!(
-                    equal8(&long[m * 2 + 1], &Elem::<Zeta8>::zero()),
+                    equal8(&long[m * 2 + 1], &Elem::<Root<8>>::zero()),
                     "a frequency between the samples did not vanish"
                 );
                 m += 1;
@@ -198,8 +198,8 @@ impl DecimationAliasesTheSpectrum {
         let mut folded = 0usize;
         while which < SEQUENCES.len() {
             let values = SEQUENCES[which];
-            let long = dft::<Zeta8, 8>(values);
-            let short = dft::<Zeta4, 4>(decimate(values));
+            let long = dft::<Root<8>, 8>(values);
+            let short = dft::<Root<4>, 4>(decimate(values));
             let mut k = 0usize;
             while k < 4 {
                 // twice the decimated spectrum is the pair of translates, summed

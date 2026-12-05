@@ -330,10 +330,10 @@ impl TheDFTMatrixIsUnitary {
         let mut order = 3usize;
         while order <= 8 {
             match order {
-                3 => Self::sweep::<crate::gauss::Zeta3>(),
-                4 => Self::sweep::<crate::gauss::Zeta4>(),
-                5 => Self::sweep::<crate::gauss::Zeta5>(),
-                8 => Self::sweep::<crate::gauss::Zeta8>(),
+                3 => Self::sweep::<crate::gauss::Root<3>>(),
+                4 => Self::sweep::<crate::gauss::Root<4>>(),
+                5 => Self::sweep::<crate::gauss::Root<5>>(),
+                8 => Self::sweep::<crate::gauss::Root<8>>(),
                 _ => {}
             }
             order += 1;
@@ -368,10 +368,10 @@ impl TheDFTMatrixIsUnitary {
 ///
 /// ```
 /// use proofcarry::unitary::dft;
-/// use proofcarry::gauss::{Elem, Zeta4};
+/// use proofcarry::gauss::{Elem, Root};
 ///
 /// // the sequence 1, 0, 0, 0 has a flat spectrum: every entry is one
-/// let spectrum = dft::<Zeta4, 4>([1, 0, 0, 0]);
+/// let spectrum = dft::<Root<4>, 4>([1, 0, 0, 0]);
 /// for entry in spectrum {
 ///     assert_eq!(entry.as_rational(), Some(1));
 /// }
@@ -462,11 +462,11 @@ impl TheRoundTripIsTheOrthogonalitySum {
 
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        Self::round_trip::<crate::gauss::Zeta4, 4>([1, 0, 0, 0]);
-        Self::round_trip::<crate::gauss::Zeta4, 4>([1, 2, 3, 4]);
-        Self::round_trip::<crate::gauss::Zeta4, 4>([-3, 0, 5, 0]);
-        Self::round_trip::<crate::gauss::Zeta3, 3>([7, -1, 2]);
-        Self::round_trip::<crate::gauss::Zeta8, 8>([1, -1, 1, -1, 2, 0, 0, 3]);
+        Self::round_trip::<crate::gauss::Root<4>, 4>([1, 0, 0, 0]);
+        Self::round_trip::<crate::gauss::Root<4>, 4>([1, 2, 3, 4]);
+        Self::round_trip::<crate::gauss::Root<4>, 4>([-3, 0, 5, 0]);
+        Self::round_trip::<crate::gauss::Root<3>, 3>([7, -1, 2]);
+        Self::round_trip::<crate::gauss::Root<8>, 8>([1, -1, 1, -1, 2, 0, 0, 3]);
         Self
     }
 }
@@ -521,11 +521,11 @@ impl TheTraceOfTheDFTIsAGaussSum {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // odd order: the squared modulus is the order itself
-        let odd = Self::expect::<crate::gauss::Zeta3>(3);
-        Self::expect::<crate::gauss::Zeta5>(5);
+        let odd = Self::expect::<crate::gauss::Root<3>>(3);
+        Self::expect::<crate::gauss::Root<5>>(5);
         // divisible by four: twice the order, which is where the extra sqrt(2) comes from
-        let divisible_by_four = Self::expect::<crate::gauss::Zeta4>(8);
-        Self::expect::<crate::gauss::Zeta8>(16);
+        let divisible_by_four = Self::expect::<crate::gauss::Root<4>>(8);
+        Self::expect::<crate::gauss::Root<8>>(16);
         // The two cases are genuinely different, so this is not one constant wearing two names. The comparison is
         // between the two **computed** moduli: comparing the literals 3 and 8 could never fail.
         assert!(

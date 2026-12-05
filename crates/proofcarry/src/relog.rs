@@ -51,7 +51,7 @@
 //! let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 //! ```
 
-use crate::gauss::{Elem, Zeta8};
+use crate::gauss::{Elem, Root};
 pub use crate::unitary::Complex;
 use proofcarry_macros::math;
 
@@ -199,7 +199,7 @@ impl AUnitCarriesNoSize {
         // and the eight eighth roots of unity, whose moduli have to come back as whole numbers
         let mut k = 0usize;
         while k < 8 {
-            let root: Elem<Zeta8> = Elem::<Zeta8>::root(k);
+            let root: Elem<Root<8>> = Elem::<Root<8>>::root(k);
             match root.squared_modulus() {
                 Some(modulus) => assert!(
                     modulus == 1,

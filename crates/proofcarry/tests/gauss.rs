@@ -1,8 +1,8 @@
 //! Gauss sums, checked in the cyclotomic integers with no floats anywhere.
 
 use proofcarry::gauss::{
-    Elem, Gauss, Gmod3, Gmod4, Gmod5, Gmod8, SquareIsTheParityTimesTheModulus,
-    SquaredModulusIsTheModulus, Zeta3, Zeta4, Zeta5, Zeta8,
+    Elem, Gauss, Gmod3, Gmod4, Gmod5, Gmod8, Root, SquareIsTheParityTimesTheModulus,
+    SquaredModulusIsTheModulus,
 };
 
 const MOD3: SquaredModulusIsTheModulus<Gmod3> = SquaredModulusIsTheModulus::<Gmod3>::witness();
@@ -35,7 +35,7 @@ fn the_sharper_square_has_the_parity_in_it() {
 #[test]
 fn the_cyclotomic_arithmetic_is_arithmetic() {
     // zeta_3 satisfies zeta^2 + zeta + 1 = 0, so zeta^2 = -1 - zeta
-    let zeta = Elem::<Zeta3>::root(1);
+    let zeta = Elem::<Root<3>>::root(1);
     let squared = zeta.multiply(&zeta);
     assert_eq!(squared.coefficient(0), -1);
     assert_eq!(squared.coefficient(1), -1);
@@ -44,7 +44,7 @@ fn the_cyclotomic_arithmetic_is_arithmetic() {
     assert_eq!(cubed.as_rational(), Some(1));
 
     // zeta_4 squared is minus one, exactly
-    let i = Elem::<Zeta4>::root(1);
+    let i = Elem::<Root<4>>::root(1);
     assert_eq!(i.multiply(&i).as_rational(), Some(-1));
     assert_eq!(
         i.multiply(&i).multiply(&i).multiply(&i).as_rational(),
@@ -52,16 +52,16 @@ fn the_cyclotomic_arithmetic_is_arithmetic() {
     );
 
     // zeta_5 to the fifth is one, through the cyclotomic polynomial
-    let fifth = Elem::<Zeta5>::root(1);
-    let mut power = Elem::<Zeta5>::root(1);
+    let fifth = Elem::<Root<5>>::root(1);
+    let mut power = Elem::<Root<5>>::root(1);
     for _ in 0..4 {
         power = power.multiply(&fifth);
     }
     assert_eq!(power.as_rational(), Some(1));
 
     // zeta_8 to the fourth is minus one
-    let eighth = Elem::<Zeta8>::root(1);
-    let mut power = Elem::<Zeta8>::root(1);
+    let eighth = Elem::<Root<8>>::root(1);
+    let mut power = Elem::<Root<8>>::root(1);
     for _ in 0..3 {
         power = power.multiply(&eighth);
     }
@@ -71,10 +71,10 @@ fn the_cyclotomic_arithmetic_is_arithmetic() {
 #[test]
 fn conjugation_is_the_inverse_and_fixes_the_whole_numbers() {
     for _ in 0..1 {
-        let zeta = Elem::<Zeta5>::root(3);
+        let zeta = Elem::<Root<5>>::root(3);
         let product = zeta.multiply(&zeta.conjugate());
         assert_eq!(product.as_rational(), Some(1));
-        let three = Elem::<Zeta5>::one().add(&Elem::<Zeta5>::one());
+        let three = Elem::<Root<5>>::one().add(&Elem::<Root<5>>::one());
         assert_eq!(three.conjugate().as_rational(), Some(2));
     }
 }

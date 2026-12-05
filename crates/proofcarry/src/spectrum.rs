@@ -32,10 +32,10 @@
 //!
 //! ```
 //! use proofcarry::spectrum::{dft, ParsevalForBits};
-//! use proofcarry::gauss::Zeta4;
+//! use proofcarry::gauss::Root;
 //!
-//! let _ = ParsevalForBits::<Zeta4, 0b1011, 4>::witness();
-//! let spectrum = dft::<Zeta4>(0b1011, 4);
+//! let _ = ParsevalForBits::<Root<4>, 0b1011, 4>::witness();
+//! let spectrum = dft::<Root<4>>(0b1011, 4);
 //! // the zeroth coefficient is the number of set bits
 //! assert_eq!(spectrum[0].as_rational(), Some(3));
 //! ```
@@ -84,11 +84,11 @@ pub const fn popcount(mask: u64, size: usize) -> u64 {
 ///
 /// ```
 /// use proofcarry::spectrum::ParsevalForBits;
-/// use proofcarry::gauss::{Zeta4, Zeta5, Zeta8};
+/// use proofcarry::gauss::{Root};
 ///
-/// let _ = ParsevalForBits::<Zeta4, 0b1011, 4>::witness();
-/// let _ = ParsevalForBits::<Zeta5, 0b10101, 5>::witness();
-/// let _ = ParsevalForBits::<Zeta8, 0b1100_1100, 8>::witness();
+/// let _ = ParsevalForBits::<Root<4>, 0b1011, 4>::witness();
+/// let _ = ParsevalForBits::<Root<5>, 0b10101, 5>::witness();
+/// let _ = ParsevalForBits::<Root<8>, 0b1100_1100, 8>::witness();
 /// ```
 #[math(subject = crate::subject::Algebra)]
 pub struct ParsevalForBits<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize>(
@@ -137,11 +137,11 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
 ///
 /// ```
 /// use proofcarry::spectrum::{dft, TheFrequencyIsAMonomial};
-/// use proofcarry::gauss::Zeta4;
+/// use proofcarry::gauss::Root;
 ///
 /// let _ = TheFrequencyIsAMonomial::witness();
 /// // bit 1 alone over four points: the frequencies are 1, i, -1, -i, in that order
-/// let single = dft::<Zeta4>(0b0010, 4);
+/// let single = dft::<Root<4>>(0b0010, 4);
 /// assert_eq!(single[0].as_rational(), Some(1));
 /// assert_eq!(single[1].coefficient(1), 1); // i
 /// ```
@@ -151,8 +151,8 @@ pub struct TheFrequencyIsAMonomial;
 impl TheFrequencyIsAMonomial {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        use crate::gauss::Zeta4;
-        let single = dft::<Zeta4>(0b0010, 4);
+        use crate::gauss::Root;
+        let single = dft::<Root<4>>(0b0010, 4);
         // frequency zero sees the bit as one
         let zero_frequency = match single[0].as_rational() {
             Some(value) => value,

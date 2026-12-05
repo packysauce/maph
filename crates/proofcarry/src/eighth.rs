@@ -21,18 +21,18 @@
 //! cyclotomic field the crate already has. `zeta_8` was already here for the character mod eight; this claim uses it
 //! for the thing the turn vocabulary was missing.
 
-use crate::gauss::{Elem, Zeta8};
+use crate::gauss::{Elem, Root};
 use proofcarry_macros::math;
 
 /// The eighth turn's cosine, doubled: `2 cos(pi/4) = zeta_8 + zeta_8^-1`.
-pub const fn twice_cosine() -> Elem<Zeta8> {
-    let root = Elem::<Zeta8>::root(1);
+pub const fn twice_cosine() -> Elem<Root<8>> {
+    let root = Elem::<Root<8>>::root(1);
     root.add(&root.conjugate())
 }
 
 /// The eighth turn's sine, doubled: `2 sin(pi/4) = zeta_8 - zeta_8^-1`.
-pub const fn twice_sine() -> Elem<Zeta8> {
-    let root = Elem::<Zeta8>::root(1);
+pub const fn twice_sine() -> Elem<Root<8>> {
+    let root = Elem::<Root<8>>::root(1);
     root.add(&root.conjugate().neg())
 }
 

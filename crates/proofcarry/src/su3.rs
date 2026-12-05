@@ -15,7 +15,7 @@
 //! What *is* the same, and worth the name: a rotation is an element of SU(2) up to sign
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
-use crate::gauss::{Elem, Zeta3};
+use crate::gauss::{Elem, Root};
 use proofcarry_macros::{function, math};
 
 /// The special unitary group in three complex dimensions.
@@ -455,10 +455,10 @@ impl TheNumbersComeFromN {
 }
 
 /// The clock matrix, over the ring `Z[w]`: `diag(1, w, w^2)`.
-pub fn clock_matrix() -> crate::matrix::Square<Elem<Zeta3>, 3> {
-    let zero = Elem::<Zeta3>::zero();
-    let one = Elem::<Zeta3>::one();
-    let w = Elem::<Zeta3>::root(1);
+pub fn clock_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
+    let zero = Elem::<Root<3>>::zero();
+    let one = Elem::<Root<3>>::one();
+    let w = Elem::<Root<3>>::root(1);
     [
         [one, zero, zero],
         [zero, w, zero],
@@ -467,18 +467,18 @@ pub fn clock_matrix() -> crate::matrix::Square<Elem<Zeta3>, 3> {
 }
 
 /// The shift matrix, over `Z[w]`: the 3-cycle, with no phase.
-pub fn shift_matrix() -> crate::matrix::Square<Elem<Zeta3>, 3> {
-    let zero = Elem::<Zeta3>::zero();
-    let one = Elem::<Zeta3>::one();
+pub fn shift_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
+    let zero = Elem::<Root<3>>::zero();
+    let one = Elem::<Root<3>>::one();
     [[zero, one, zero], [zero, zero, one], [one, zero, zero]]
 }
 
 /// A matrix with every entry multiplied by `w`.
 fn scaled_by_w(
-    matrix: &crate::matrix::Square<Elem<Zeta3>, 3>,
-) -> crate::matrix::Square<Elem<Zeta3>, 3> {
-    let w = Elem::<Zeta3>::root(1);
-    let mut out = [[Elem::<Zeta3>::zero(); 3]; 3];
+    matrix: &crate::matrix::Square<Elem<Root<3>>, 3>,
+) -> crate::matrix::Square<Elem<Root<3>>, 3> {
+    let w = Elem::<Root<3>>::root(1);
+    let mut out = [[Elem::<Root<3>>::zero(); 3]; 3];
     let mut row = 0usize;
     while row < 3 {
         let mut column = 0usize;
@@ -496,7 +496,7 @@ fn scaled_by_w(
 /// This is what the module could not say before. `SU(3)` decomposes into three constituents and now all three are
 /// real types doing arithmetic:
 ///
-/// - the **3** is [`crate::matrix::Square<Elem<Zeta3>, 3>`], a rank-three module over `Z[w]`;
+/// - the **3** is [`crate::matrix::Square<Elem<Root<3>>, 3>`], a rank-three module over `Z[w]`;
 /// - **U** is `M† M = I`, computed by [`crate::matrix::is_unitary`] with the conjugate transpose;
 /// - **S** is `det M = 1`, computed by [`crate::matrix::determinant_over`] -- the Leibniz formula, over the ring.
 ///
@@ -514,11 +514,11 @@ impl TheClockAndShiftAreUnimodularAndUnitary {
 
         // S: determinant exactly one, over Z[w]
         assert!(
-            determinant_over(&clock) == Elem::<Zeta3>::one(),
+            determinant_over(&clock) == Elem::<Root<3>>::one(),
             "the clock matrix does not have determinant one"
         );
         assert!(
-            determinant_over(&shift) == Elem::<Zeta3>::one(),
+            determinant_over(&shift) == Elem::<Root<3>>::one(),
             "the shift matrix does not have determinant one"
         );
 
@@ -529,23 +529,23 @@ impl TheClockAndShiftAreUnimodularAndUnitary {
         // and the identity is not the only thing with determinant one: an odd permutation is not in SU(3)
         let odd = [
             [
-                Elem::<Zeta3>::zero(),
-                Elem::<Zeta3>::one(),
-                Elem::<Zeta3>::zero(),
+                Elem::<Root<3>>::zero(),
+                Elem::<Root<3>>::one(),
+                Elem::<Root<3>>::zero(),
             ],
             [
-                Elem::<Zeta3>::one(),
-                Elem::<Zeta3>::zero(),
-                Elem::<Zeta3>::zero(),
+                Elem::<Root<3>>::one(),
+                Elem::<Root<3>>::zero(),
+                Elem::<Root<3>>::zero(),
             ],
             [
-                Elem::<Zeta3>::zero(),
-                Elem::<Zeta3>::zero(),
-                Elem::<Zeta3>::one(),
+                Elem::<Root<3>>::zero(),
+                Elem::<Root<3>>::zero(),
+                Elem::<Root<3>>::one(),
             ],
         ];
         assert!(
-            determinant_over(&odd) != Elem::<Zeta3>::one(),
+            determinant_over(&odd) != Elem::<Root<3>>::one(),
             "a transposition was accepted, so the determinant is not being computed"
         );
         Self

@@ -56,7 +56,7 @@ fn every_narrow_sequence_has_a_band_below_the_length() {
         let band = dft_band(values);
         assert!(band >= 1, "{values:?} had no frequencies");
         assert!(band < 8, "{values:?} was not narrow");
-        let live = support(dft::<proofcarry::gauss::Zeta8, 8>(values));
+        let live = support(dft::<proofcarry::gauss::Root<8>, 8>(values));
         assert_eq!(
             band,
             population(live),
@@ -68,9 +68,10 @@ fn every_narrow_sequence_has_a_band_below_the_length() {
 #[test]
 fn keeping_the_live_frequencies_is_the_whole_signal() {
     for values in NARROW {
-        let spectrum = dft::<proofcarry::gauss::Zeta8, 8>(values);
+        let spectrum = dft::<proofcarry::gauss::Root<8>, 8>(values);
         let kept = truncate_to_mask(spectrum, support(spectrum));
-        let rebuilt = proofcarry::explicit::inverse_dft_scaled::<proofcarry::gauss::Zeta8, 8>(kept);
+        let rebuilt =
+            proofcarry::explicit::inverse_dft_scaled::<proofcarry::gauss::Root<8>, 8>(kept);
         for (j, expected) in values.iter().enumerate() {
             // the inverse transform hands back N times the sequence
             assert_eq!(rebuilt[j].coefficient(0), expected * 8, "{values:?} at {j}");
@@ -81,7 +82,7 @@ fn keeping_the_live_frequencies_is_the_whole_signal() {
 #[test]
 fn a_prefix_of_the_right_length_can_still_be_the_wrong_prefix() {
     let values = [2, 0, 2, 0, 2, 0, 2, 0];
-    let live = support(dft::<proofcarry::gauss::Zeta8, 8>(values));
+    let live = support(dft::<proofcarry::gauss::Root<8>, 8>(values));
     assert_eq!(population(live), 2);
     assert!(live[0] && live[4], "the live pair moved");
 }

@@ -55,7 +55,7 @@ fn the_first_moment_does_not_determine_the_second() {
 #[test]
 fn parseval_is_the_same_number_counted_twice() {
     for sequence in SEQUENCES {
-        let spectrum = proofcarry::unitary::dft::<proofcarry::gauss::Zeta4, 4>(sequence);
+        let spectrum = proofcarry::unitary::dft::<proofcarry::gauss::Root<4>, 4>(sequence);
         let spectral: i64 = spectrum
             .iter()
             .map(|entry| entry.squared_modulus().expect("a whole modulus"))

@@ -193,7 +193,7 @@ impl ParsevalIsTheSecondMomentComputedTwoWays {
         let mut which = 0usize;
         while which < SEQUENCES.len() {
             let sequence = SEQUENCES[which];
-            let spectrum = crate::unitary::dft::<crate::gauss::Zeta4, 4>(sequence);
+            let spectrum = crate::unitary::dft::<crate::gauss::Root<4>, 4>(sequence);
             // the frequency-domain moment, as a whole number
             let mut spectral = 0i64;
             let mut k = 0usize;

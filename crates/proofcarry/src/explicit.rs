@@ -45,7 +45,7 @@
 //! assert_eq!(prime_side(2, 6), power(2, 6));
 //! ```
 
-use crate::gauss::{CyclotomicField, Elem, Zeta8};
+use crate::gauss::{CyclotomicField, Elem, Root};
 pub use crate::unitary::{dft, inverse_dft_scaled};
 use proofcarry_macros::math;
 
@@ -234,7 +234,7 @@ pub const fn band(values: [i64; 8]) -> usize {
 /// assert_eq!(dft_band([1, 0, 1, 0, 1, 0, 1, 0]), 2);
 /// ```
 pub const fn dft_band(values: [i64; 8]) -> usize {
-    let spectrum = dft::<Zeta8, 8>(values);
+    let spectrum = dft::<Root<8>, 8>(values);
     count_live(spectrum)
 }
 
@@ -244,11 +244,11 @@ pub const fn dft_band(values: [i64; 8]) -> usize {
 /// use proofcarry::explicit::{dft, support};
 ///
 /// // the constant sequence puts everything at one frequency
-/// let mask = support(dft::<proofcarry::gauss::Zeta8, 8>([1, 1, 1, 1, 1, 1, 1, 1]));
+/// let mask = support(dft::<proofcarry::gauss::Root<8>, 8>([1, 1, 1, 1, 1, 1, 1, 1]));
 /// assert!(mask[0]);
 /// assert!(!mask[4]);
 /// ```
-pub const fn support(spectrum: [Elem<Zeta8>; 8]) -> [bool; 8] {
+pub const fn support(spectrum: [Elem<Root<8>>; 8]) -> [bool; 8] {
     let mut mask = [false; 8];
     let mut k = 0usize;
     while k < 8 {
@@ -283,16 +283,16 @@ pub const fn population(mask: [bool; 8]) -> usize {
 /// use proofcarry::explicit::{dft, support, truncate_to_mask};
 ///
 /// let values = [1, 1, 1, 1, 1, 1, 1, 1];
-/// let spectrum = dft::<proofcarry::gauss::Zeta8, 8>(values);
+/// let spectrum = dft::<proofcarry::gauss::Root<8>, 8>(values);
 /// let kept = truncate_to_mask(spectrum, support(spectrum));
 /// assert!(proofcarry::explicit::spectra_agree(spectrum, kept));
 /// ```
-pub const fn truncate_to_mask(spectrum: [Elem<Zeta8>; 8], mask: [bool; 8]) -> [Elem<Zeta8>; 8] {
+pub const fn truncate_to_mask(spectrum: [Elem<Root<8>>; 8], mask: [bool; 8]) -> [Elem<Root<8>>; 8] {
     let mut out = spectrum;
     let mut k = 0usize;
     while k < 8 {
         if !mask[k] {
-            out[k] = Elem::<Zeta8>::zero();
+            out[k] = Elem::<Root<8>>::zero();
         }
         k += 1;
     }
@@ -331,7 +331,7 @@ pub const fn drop_one(mask: [bool; 8], index: usize) -> [bool; 8] {
 }
 
 /// The number of nonzero entries of a spectrum.
-const fn count_live(spectrum: [Elem<Zeta8>; 8]) -> usize {
+const fn count_live(spectrum: [Elem<Root<8>>; 8]) -> usize {
     let mut count = 0usize;
     let mut k = 0usize;
     while k < 8 {
@@ -344,9 +344,9 @@ const fn count_live(spectrum: [Elem<Zeta8>; 8]) -> usize {
 }
 
 /// Whether every coefficient is zero.
-const fn is_zero(value: &Elem<Zeta8>) -> bool {
+const fn is_zero(value: &Elem<Root<8>>) -> bool {
     let mut index = 0usize;
-    while index < <Zeta8 as CyclotomicField>::DEGREE {
+    while index < <Root<8> as CyclotomicField>::DEGREE {
         if value.coefficient(index) != 0 {
             return false;
         }
@@ -356,9 +356,9 @@ const fn is_zero(value: &Elem<Zeta8>) -> bool {
 }
 
 /// Whether two elements agree coefficient by coefficient.
-const fn equal(left: &Elem<Zeta8>, right: &Elem<Zeta8>) -> bool {
+const fn equal(left: &Elem<Root<8>>, right: &Elem<Root<8>>) -> bool {
     let mut index = 0usize;
-    while index < <Zeta8 as CyclotomicField>::DEGREE {
+    while index < <Root<8> as CyclotomicField>::DEGREE {
         if left.coefficient(index) != right.coefficient(index) {
             return false;
         }
@@ -372,10 +372,10 @@ const fn equal(left: &Elem<Zeta8>, right: &Elem<Zeta8>) -> bool {
 /// ```
 /// use proofcarry::explicit::{dft, spectra_agree};
 ///
-/// let spectrum = dft::<proofcarry::gauss::Zeta8, 8>([3, 0, 0, 0, 0, 0, 0, 0]);
+/// let spectrum = dft::<proofcarry::gauss::Root<8>, 8>([3, 0, 0, 0, 0, 0, 0, 0]);
 /// assert!(spectra_agree(spectrum, spectrum));
 /// ```
-pub const fn spectra_agree(left: [Elem<Zeta8>; 8], right: [Elem<Zeta8>; 8]) -> bool {
+pub const fn spectra_agree(left: [Elem<Root<8>>; 8], right: [Elem<Root<8>>; 8]) -> bool {
     let mut k = 0usize;
     while k < 8 {
         if !equal(&left[k], &right[k]) {
@@ -387,11 +387,14 @@ pub const fn spectra_agree(left: [Elem<Zeta8>; 8], right: [Elem<Zeta8>; 8]) -> b
 }
 
 /// Whether the reconstruction from a spectrum reproduces `scaled` times the original.
-const fn reconstructs(values: [i64; 8], spectrum: [Elem<Zeta8>; 8], scaled: i64) -> bool {
-    let rebuilt = inverse_dft_scaled::<Zeta8, 8>(spectrum);
+const fn reconstructs(values: [i64; 8], spectrum: [Elem<Root<8>>; 8], scaled: i64) -> bool {
+    let rebuilt = inverse_dft_scaled::<Root<8>, 8>(spectrum);
     let mut j = 0usize;
     while j < 8 {
-        if !equal(&rebuilt[j], &Elem::<Zeta8>::one().scale(values[j] * scaled)) {
+        if !equal(
+            &rebuilt[j],
+            &Elem::<Root<8>>::one().scale(values[j] * scaled),
+        ) {
             return false;
         }
         j += 1;
@@ -463,7 +466,7 @@ impl TruncationAtTheBandLosesNothing {
         let mut which = 0usize;
         while which < NARROW.len() {
             let values = NARROW[which];
-            let spectrum = dft::<Zeta8, 8>(values);
+            let spectrum = dft::<Root<8>, 8>(values);
             let live = support(spectrum);
             let count = population(live);
             assert!(
@@ -505,7 +508,7 @@ impl OneBelowTheBandLoses {
         let mut cuts = 0usize;
         while which < NARROW.len() {
             let values = NARROW[which];
-            let spectrum = dft::<Zeta8, 8>(values);
+            let spectrum = dft::<Root<8>, 8>(values);
             let live = support(spectrum);
             let mut k = 0usize;
             while k < 8 {
@@ -540,7 +543,7 @@ impl APrefixIsNotAnOrdering {
     pub const fn witness() -> Self {
         // one at every even entry: live at 0 and at 4, and nowhere else
         let values = [2, 0, 2, 0, 2, 0, 2, 0];
-        let spectrum = dft::<Zeta8, 8>(values);
+        let spectrum = dft::<Root<8>, 8>(values);
         let live = support(spectrum);
         let count = population(live);
         assert!(count == 2, "the example was not a band of two");

@@ -7,7 +7,7 @@
 //! # Two levels, again
 //!
 //! The *type* carries the fraction — `Ratio<1, 2>` — so a claim can name one.
-//! The *checking* happens in `const fn` bodies, because `{ A * D == C * B }` in a
+//! The *checking* happens in `const fn` bodies, because `{A * D == C * B}` in a
 //! type position is a generic const operation and is refused. The gate pattern
 //! from `examples/bertrand_bounded` applies unchanged: the maker calls a `const
 //! fn` that panics, and a false instance is `E0080` with a message a reader can
