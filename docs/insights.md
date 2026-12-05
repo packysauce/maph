@@ -2344,3 +2344,23 @@ that happens to follow one.
 
      The fix is the paper's own rule applied to itself: the sentence now interpolates `facts.stats.claims_checked`
      and `vocabulary_not_checks`, so it can only be wrong in the same way the registry is.
+
+181. **A claim is not a noun.** `TheEighthRootHasOrderEight`, then `TheRootsOfUnityCloseAt<F>`, then
+     `TheEighthTurnHasAnExactCosine` -- three sentences wearing a `struct` and a `witness()`. The owner's
+     correction: *"it's definition is a trait and an impl on the generics (that is the math part), and the long
+     name is the test."*
+
+     The distinction the sentence-as-type collapsed: a `struct TheX` is a **noun in the vocabulary**, so it appears
+     in `carry claims`, in the graph, and in the report next to real mathematics -- and it means nothing. What the
+     crate actually has is an operation and a check on it.
+
+     So, in order:
+     - the **trait and its impl** are the mathematics (`trait ExactTurn { const DOUBLED_COSINE_SQUARED: i64; }`,
+       implemented for `Root<8>`, computed by `whole_square` inside the field);
+     - the **long name is a `#[test]`** -- `fn the_eighth_turn_has_an_exact_cosine()`, which asserts the two
+       computed squares and their sum. The sentence is `#[test] fn`, the check is the trait's evaluation;
+     - a **refusal** stays a `const fn` that panics, because that is what makes the test able to fail at all.
+
+     The two claims that prompted this (`…HasOrderEight`, `…CloseAt`) did not need a better name, they needed to
+     stop existing: the order is now a const generic parameter and the table is computed from it, so there is no
+     pair of numbers that could disagree. A claim about a definition that cannot be wrong is prose.

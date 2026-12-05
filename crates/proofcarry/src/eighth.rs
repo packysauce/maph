@@ -22,7 +22,6 @@
 //! for the thing the turn vocabulary was missing.
 
 use crate::gauss::{Elem, Root};
-use proofcarry_macros::math;
 
 /// The eighth turn's cosine, doubled: `2 cos(pi/4) = zeta_8 + zeta_8^-1`.
 pub const fn twice_cosine() -> Elem<Root<8>> {
@@ -36,52 +35,39 @@ pub const fn twice_sine() -> Elem<Root<8>> {
     root.add(&root.conjugate().neg())
 }
 
-/// `(2 cos)^2 = 2` and `(2 sin)^2 = -2`, so the eighth turn's cosine is `sqrt 2 / 2` and its sine is the same.
+/// A turn whose doubled cosine and sine **square to whole numbers**, computed inside the field.
+///
+/// This is the definition, and it is the whole of the arithmetic: `4 cos^2` and `-4 sin^2`, read off as rational
+/// coefficients after multiplication in `Z[zeta_q]`. A decimal cannot satisfy it and cannot be read out of it.
 ///
 /// ```
-/// use proofcarry::eighth::{TheEighthTurnHasAnExactCosine, twice_cosine, twice_sine};
+/// use proofcarry::eighth::ExactTurn;
+/// use proofcarry::gauss::Root;
 ///
-/// let _ = TheEighthTurnHasAnExactCosine::witness();
-/// // both are exact, and both Moduli are 2: `z + z^-1 = sqrt 2` and `z - z^-1 = i sqrt 2`
-/// assert_eq!(twice_cosine().squared_modulus(), Some(2));
-/// assert_eq!(twice_sine().squared_modulus(), Some(2));
+/// // the eighth turn: cos = sin = sqrt 2 / 2, so 4 cos^2 = 2 and -4 sin^2 = 2
+/// assert_eq!(<Root<8> as ExactTurn>::DOUBLED_COSINE_SQUARED, 2);
+/// assert_eq!(<Root<8> as ExactTurn>::DOUBLED_SINE_SQUARED, -2);
 /// ```
+pub trait ExactTurn {
+    /// `(z + z^-1)^2`, which is `4 cos^2` at the turn `1/8`.
+    const DOUBLED_COSINE_SQUARED: i64;
+    /// `(z - z^-1)^2`, which is `-4 sin^2` at the turn `1/8`.
+    const DOUBLED_SINE_SQUARED: i64;
+}
+
+impl ExactTurn for Root<8> {
+    const DOUBLED_COSINE_SQUARED: i64 = whole_square(twice_cosine());
+    const DOUBLED_SINE_SQUARED: i64 = whole_square(twice_sine());
+}
+
+/// The square of an element that is expected to **be** a whole number, or a refusal.
 ///
-/// # What the check is
-///
-/// It multiplies in `Z[zeta_8]` and reads off the rational coefficient, so it is arithmetic on integers with a
-/// reduction by `zeta^4 = -1` between the steps. It cannot be satisfied by a decimal, and it cannot report a
-/// magnitude: the value it certifies is `sqrt 2 / 2`, and the square is the simplest exact witness of that.
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheEighthTurnHasAnExactCosine;
-
-impl TheEighthTurnHasAnExactCosine {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let cosine = twice_cosine();
-        let sine = twice_sine();
-
-        // (2 cos)^2 = 4 cos^2 = 4 * (1/2) = 2
-        let cosine_squared = cosine.multiply(&cosine);
-        assert!(
-            matches!(cosine_squared.as_rational(), Some(2)),
-            "the eighth turn's cosine did not square to a half"
-        );
-
-        // `z - z^-1 = 2i sin(pi/4)`, so its square is `-4 sin^2 = -2`: the sign is the `i`, and it survives squaring
-        let sine_squared = sine.multiply(&sine);
-        assert!(
-            matches!(sine_squared.as_rational(), Some(-2)),
-            "z - z^-1 did not square to minus two"
-        );
-
-        // `cos^2 + sin^2 = 1` at double scale: 2 + (-2) = 0
-        let sum = cosine_squared.add(&sine_squared);
-        assert!(
-            matches!(sum.as_rational(), Some(0)),
-            "the squares did not sum to the right multiple of one"
-        );
-
-        Self
+/// A refused square is not a smaller number, it is a failed reduction: an element with a `zeta` term left in it means
+/// the field is not the one the caller thought, and returning zero there would turn a wrong table into a passing
+/// check.
+pub const fn whole_square(value: Elem<Root<8>>) -> i64 {
+    match value.multiply(&value).as_rational() {
+        Some(whole) => whole,
+        None => panic!("a doubled turn squared to something that was not a whole number"),
     }
 }

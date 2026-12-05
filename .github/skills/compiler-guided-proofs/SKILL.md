@@ -267,3 +267,19 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
 - **Validate with the tool that owns the schema.** `blender --command extension validate`
   caught a tagline over 64 characters *and* one ending in punctuation; `--command
   extension build` caught a wheel path relative to the wrong directory.
+
+## A claim is a test, not a noun
+
+A sentence in a `struct` name (`TheEighthTurnHasAnExactCosine`) is a **noun in the vocabulary**: it shows up in
+`carry claims`, in the graph, and in the report beside real mathematics, and it means nothing. Split it:
+
+- 🧮 **The trait and its impl are the mathematics.** `trait ExactTurn { const DOUBLED_COSINE_SQUARED: i64; }`,
+  implemented for `Root<8>`, computed by a `const fn` inside the field.
+- 🧪 **The long name is a `#[test]`.** `fn the_eighth_turn_has_an_exact_cosine()` asserts the computed constants.
+  The sentence is the test; the check is the trait's evaluation.
+- 🚫 **The refusal stays a `const fn` that panics** -- that is what lets the test fail at all.
+
+Before writing a claim, ask what it would mean for it to be *false*. If the answer is "two numbers I typed could
+disagree", delete one of the numbers instead: make it a const generic parameter, compute the other from it. That is
+how `TheEighthRootHasOrderEight` and `TheRootsOfUnityCloseAt<F>` both died -- `Root<Q>` states the order once and
+`cyclotomic(Q)` computes the polynomial, so there is nothing left to check and nothing to name.

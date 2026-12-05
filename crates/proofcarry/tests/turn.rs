@@ -59,3 +59,19 @@ fn the_pair_is_on_the_circle() {
 fn the_magic_transform_claim_is_evaluated() {
     let _ = proofcarry::turn::TheMagicTransformIsMadeOfTurns::witness();
 }
+
+/// The first exact cosine that is not a quarter turn: `2 cos(pi/4) = sqrt 2`, and both squares are whole.
+#[test]
+fn the_eighth_turn_has_an_exact_cosine() {
+    use proofcarry::eighth::ExactTurn;
+    use proofcarry::gauss::Root;
+
+    // 4 cos^2 = 2 and -4 sin^2 = 2, so cos = sin = sqrt 2 / 2 -- irrational, and exact
+    assert_eq!(<Root<8> as ExactTurn>::DOUBLED_COSINE_SQUARED, 2);
+    assert_eq!(<Root<8> as ExactTurn>::DOUBLED_SINE_SQUARED, -2);
+
+    // the Pythagorean relation at double scale: 4 cos^2 + 4 sin^2 = 4, so the two squares sum to zero
+    let cosine = <Root<8> as ExactTurn>::DOUBLED_COSINE_SQUARED;
+    let sine = <Root<8> as ExactTurn>::DOUBLED_SINE_SQUARED;
+    assert_eq!(cosine + sine, 0);
+}
