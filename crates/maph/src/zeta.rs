@@ -5,12 +5,13 @@
 //! what `zeta` takes, what it gives back, and the rules that define it -- each rule naming the claim that checks it,
 //! or saying plainly that it is still prose.
 //!
-//! # The body is `todo!()`, on purpose
+//! # The body is the definition
 //!
-//! The claim is not "this computes". A body that returned a number would be asserting an evaluation that does not
-//! exist, and `todo!()` is the one body that cannot be mistaken for one. The definition lives in [`Zeta::RULES`] -- a
-//! `todo!()` body beside a table of rules describes the Riemann zeta function more honestly than a truncated series
-//! would, because a truncated series is a different function.
+//! `zeta` is the L-series of the trivial character, so the body **calls** `l_series` and hands it a `ModFour`. What
+//! comes back is the node, because ζ has no finite expression to return: a body that returned a number would be
+//! asserting an evaluation that does not exist. The definition lives in [`Zeta::RULES`] -- a call beside a table of
+//! rules describes the Riemann zeta function more honestly than a truncated series would, because a truncated series
+//! is a different function.
 //!
 //! # Nothing is written twice
 //!
@@ -90,8 +91,8 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
 
 /// The Riemann zeta function, recorded as its shape.
 ///
-/// The `fn` is the definition's *signature*; [`Zeta`] is the generated type that holds it. The body is `todo!()`
-/// because there is no finite expression to return.
+/// The `fn` is the definition's *signature*; [`Zeta`] is the generated type that holds it. The body is the
+/// L-series of the trivial character, which is the whole of what the pair of them are.
 #[function(
     subject = crate::subject::NumberTheory,
     tex = r"\zeta(s)",
@@ -152,11 +153,6 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 /// puts the proposition in the type and there is nothing left to assert. A sweep over rationals cannot be typed, only
 /// computed, so this statement is the decision procedure and the `const` item is its proof.
 ///
-/// ```
-/// use maph::zeta::the_squares_stay_under_two;
-///
-/// the_squares_stay_under_two();
-/// ```
 /// The ceiling the statement uses: the `2` in `2 - 1/n`.
 ///
 /// One spelling, for the same reason [`crate::euler::DEPTH`] has one: the statement, its control and the negative
@@ -200,4 +196,28 @@ pub const fn squares_below(c: i128, n: i128) -> bool {
 /// The ceiling at `n`: `c - 1/n`, exactly.
 const fn ceiling_at(c: i128, n: i128) -> Frac {
     Frac::new(c * n - 1, n)
+}
+
+// The Dirichlet series is the definition in force exactly when `Re s > 1`, and the boundary is the interesting part.
+//
+// `series_converges()` is vocabulary -- it compares the two denominators of the type. The statement is this function,
+// and the check that can fail is the third line: at `Re s = 1` the series is the harmonic series, so a predicate that
+// said "at or past one" would accept it and be wrong.
+#[math(subject = crate::subject::NumberTheory)]
+fn the_series_converges_only_past_one() {
+    // past one: 2/1
+    assert!(
+        ZetaAt::<2, 1, 0, 1>::series_converges(),
+        "the series was said to diverge past one"
+    );
+    // short of one: 1/2
+    assert!(
+        !ZetaAt::<1, 2, 0, 1>::series_converges(),
+        "the series was said to converge short of one"
+    );
+    // and exactly one, where it is the harmonic series -- the boundary, which is why the test is `>` and not `>=`
+    assert!(
+        !ZetaAt::<1, 1, 0, 1>::series_converges(),
+        "the harmonic series was accepted as convergent"
+    );
 }

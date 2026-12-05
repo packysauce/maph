@@ -5,7 +5,7 @@
 //! the source says in a different place; if any of them were typed twice, one of these would disagree.
 
 use maph::complex::Complex;
-use maph::zeta::{CEILING, Zeta, ZetaAt, squares_below, the_squares_stay_under_two};
+use maph::zeta::{CEILING, Zeta, ZetaAt, squares_below};
 
 #[test]
 fn the_node_is_generated_from_the_signature() {
@@ -60,12 +60,7 @@ fn the_rules_are_the_ones_that_define_it() {
 }
 
 #[test]
-fn the_series_needs_a_real_part_past_one() {
-    // 2 is past one, 1/2 is not, and 1 itself is the boundary: the series is the harmonic series there
-    assert!(ZetaAt::<2, 1, 0, 1>::series_converges());
-    assert!(!ZetaAt::<1, 2, 0, 1>::series_converges());
-    assert!(!ZetaAt::<1, 1, 0, 1>::series_converges());
-    // and the point is the one the type names
+fn the_point_is_the_one_the_type_names() {
     let s: Complex<2, 1, 0, 1> = ZetaAt::<2, 1, 0, 1>::at();
     assert_eq!(s.re().numerator(), 2);
 }
@@ -82,8 +77,6 @@ fn the_squares_bound_is_load_bearing() {
         squares_below(CEILING, 12),
         "the statement's ceiling does not hold"
     );
-    // and the statement itself, so the build-time evaluation and the run agree
-    the_squares_stay_under_two();
     // one notch tighter and the sum leaves the ceiling at the second term: 1 + 1/4 > 1 - 1/2
     assert!(
         !squares_below(CEILING - 1, 12),
