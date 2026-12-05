@@ -96,6 +96,58 @@ pub const fn coprime(a: usize, b: usize) -> bool {
     left == 1
 }
 
+/// The same theorem, swept at **runtime**, to whatever bound the caller can pay for.
+///
+/// The compile-time claim is a `const fn` over [`CHECKED_TO`] because the compiler's step budget is what bounds it.
+/// This is the same mathematics with the bound as an *argument*: `carry` or the Python module can hand it a thousand
+/// and get an answer in milliseconds, while the build only ever evaluates twelve.
+///
+/// The single point of the pair is that **the bound is the only difference between a proof and a fuzz run**. Same
+/// formula, same enumeration, same agreement — the compile-time version is the prefix the compiler can afford.
+///
+/// Returns the first disagreement as `(a, b, found)`, or `None` when every coprime pair below `to` agrees.
+pub fn first_disagreement(to: usize) -> Option<(usize, usize, usize)> {
+    let mut a = 2usize;
+    while a <= to {
+        let mut b = a + 1;
+        while b <= to {
+            if coprime(a, b) {
+                let found = largest_unpayable(a, b).unwrap_or(0);
+                if found != a * b - a - b {
+                    return Some((a, b, found));
+                }
+                if count_unpayable(a, b) != (a - 1) * (b - 1) / 2 {
+                    return Some((a, b, found));
+                }
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    None
+}
+
+/// How many coprime pairs a runtime sweep to `to` will examine.
+///
+/// The cost is a number, not a feeling: [`first_disagreement`] performs one payability test per amount below `a * b`
+/// for each pair, so this count times the average `a * b` is the work. That is the quantity the `not-yet` entry asks
+/// a claim to declare.
+pub fn pairs_below(to: usize) -> usize {
+    let mut a = 2usize;
+    let mut pairs = 0usize;
+    while a <= to {
+        let mut b = a + 1;
+        while b <= to {
+            if coprime(a, b) {
+                pairs += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    pairs
+}
+
 /// Every coprime pair up to this size is checked. A pair outside it is `generic` and unevaluated.
 pub const CHECKED_TO: usize = 12;
 

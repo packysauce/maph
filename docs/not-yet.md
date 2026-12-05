@@ -186,6 +186,23 @@ does not, the crate is underestimating its own work, which is a finding.
 Related and already true: `E0275` cannot distinguish "this recurses forever" from "this search is deeper than the
 limit", so a cost that is *computed* rather than discovered is the only way to tell them apart.
 
+**And the bound is the only difference between a proof and a fuzz run.** The compile-time sweep is a `const fn` over a
+small `CHECKED_TO`; the *same* mathematics with the bound as an argument runs at runtime over a domain the build can
+never pay for. `sylvester::first_disagreement(to)` is that second deployment, and the test beside it sweeps every
+coprime pair below forty -- more than three times the compile-time bound -- in a millisecond.
+
+So the shape has three parts, and the middle one is the mechanical one:
+
+```rust
+const CHECKED_TO: usize = 12;                       // what the compiler can pay
+pub fn first_disagreement(to: usize) -> ...          // the same check, bound as an argument
+// and the remote control: `carry` and the Python module hand it any bound they like
+```
+
+That is what the "remote control" is for. The compile-time claim says *this holds wherever the build looked*; the
+runtime sweep says *and here is where I have looked since*, at whatever bound the caller chooses, from the CLI or from
+Blender's console -- the same two functions, in fuzzing mode.
+
 ## Not attempted yet
 
 - Numbers other than `Nat`.
