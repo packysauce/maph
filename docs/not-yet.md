@@ -145,6 +145,47 @@ with the arithmetic in the type, rather than a numeric tower with operator surfa
 syntax. `num_traits` shows the same shape — it is excellent vocabulary for generic
 numeric code, and it has no `const fn` anywhere.
 
+### The cost of a check is a bound too, and it should be sayable
+
+Three declarations already say **how much was checked**, and each is a mathematical bound:
+
+```
+matrix::CHECKED_SIZES   = [1, 2, 3, 4, 5]     which sizes the build evaluated
+sylvester::CHECKED_TO   = 12                  34 coprime pairs
+transposes::BOUND       = 16                  every pair below it
+```
+
+What decides whether those numbers can be *raised* is not mathematics. It is the compiler's own limits:
+
+- `recursion_limit`, 128 by default -- and `examples/odd_square_mod_eight` needed 4096 before a primality search
+  around 65521 would resolve;
+- the const-evaluator's step budget, which turns a big sweep into a build that hangs or fails with no useful number.
+
+So an engineering bound silently decides a mathematical one. A reader cannot tell whether `CHECKED_TO = 12` was
+chosen because twelve is where the formula stops being checkable, or because twelve is where `cargo` got slow.
+
+**The avenue.** A claim should be able to state its own cost, in the crate's own idiom:
+
+```rust
+/// Payability tests this sweep performs: one per (pair, amount) it walks.
+pub const COST: usize = sweep_cost(CHECKED_TO);
+
+/// What the build is willing to spend on this claim.
+pub const BUDGET: usize = 200_000;
+
+// raising CHECKED_TO past what the budget allows fails as a claim, not as a slow build
+const _: () = assert!(COST <= BUDGET);
+```
+
+Both numbers are integers and both are computable by `const fn`, which makes the sentence *"this claim costs at most
+200,000 tests"* a claim in the same sense as any other. The experiment that decides the shape: raise `CHECKED_TO`
+until the compiler complains, record the knee, and see whether `COST` computed by the crate agrees with where the
+compiler actually gave up. If it does, the budget is honest and the compiler's limit is no longer invisible. If it
+does not, the crate is underestimating its own work, which is a finding.
+
+Related and already true: `E0275` cannot distinguish "this recurses forever" from "this search is deeper than the
+limit", so a cost that is *computed* rather than discovered is the only way to tell them apart.
+
 ## Not attempted yet
 
 - Numbers other than `Nat`.
