@@ -152,10 +152,8 @@ the tool the argument needs most.
 demand is zero, nothing is heaviest, and every unbuilt tube is dead. With no argument it prints a menu of
 what each goal would recommend, which makes the one input the crate cannot supply explicit:
 
-```text
-  14  landau                  12 L(s, chi)   finish a half-built one
-  20  theta lifts             18 poisson     build a root
-  15  N(T)                     6 re log      finish a half-built one
+```console
+$ carry toolbox 14     # and 20, and 15
 ```
 
 Same graph, same edges, three different next moves. **Which goal matters is a judgement about what the
@@ -535,19 +533,10 @@ The remaining real obstacles elsewhere are the three theorems, which are analysi
 
 ### 🎯 where the argument is stuck
 
-Pushing one unit at the conclusion (`carry toolbox 34`):
+Pushing one unit at the conclusion:
 
-```text
-  34  the exponent is one half      1000  blocked
-  12  L(s, chi)                      625  startable    the busiest buildable tube
-  33  the h cancels                  500  blocked
-  14  landau                         500  blocked
-  32  theorem C                      250  blocked
-  31  theorems A and B               250  blocked
-  29  seesaw identity                125  blocked
-  28  gram determinant                62  blocked
-  27  cm divisibility                 62  startable
-  18  poisson                         62  startable
+```console
+$ carry toolbox 34
 ```
 
 So the conclusion is **wide and shallow** in this accounting: the demand thins to a sixteenth by the time it
@@ -569,23 +558,19 @@ only as the narrower, true statement that there is no *value* in the crate.
 
 `Physarum` solves a network problem by pushing fluid through it and letting tubes that carry nothing die.
 The toolbox is the same shape, so the same computation applies: **push one unit of demand at a goal and
-read the flow.** A built tool absorbs what reaches it; an unbuilt one splits its demand among the tools it
-needs; a tube carrying zero is a dependency no goal uses. `carry toolbox` prints it.
+read the flow.** A `whole` tool absorbs what reaches it; one that is not splits its demand among the tools
+it needs; a tube carrying zero is a dependency no goal uses. `carry toolbox` prints it.
 
 Asking for **Landau's dichotomy**, in thousandths of one unit:
 
-```text
-  14  landau                  1000  blocked     the goal
-  12  L(s, chi)               1000  startable  the tube that was blocked is now the one to build
-  13  uniform conductor        500  blocked
-  11  kronecker and gauss      500  built, absorbs
-   1  euler product            500  built, absorbs
-  17 tubes carry nothing and would die
+```console
+$ carry toolbox 18
 ```
 
-That table **moved by itself** when the Euler product landed: the L-function went from blocked to
-startable and took over as the busiest buildable tube, and nothing in the prose was edited to say so.
-`toolbox::TheCongestionMovedToTheL` is the claim that records the movement rather than the state.
+That output **moved by itself** when the Euler product landed: the L-function went from blocked to
+startable and took over as the busiest buildable tube, and no prose was edited to say so.
+`toolbox::TheCongestionMovedToTheL` is the claim that records the movement rather than the state, and it
+is `const_check`ed -- the numbers above are the verb's, reproduced nowhere.
 
 Three things this says that the closure count cannot:
 

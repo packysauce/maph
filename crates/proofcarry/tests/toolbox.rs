@@ -73,8 +73,13 @@ fn the_toolbox_claim_evaluates_at_compile_time() {
     let _ = FRONTIER;
 }
 
+/// The table is well-formed and every tool is in exactly one state.
+///
+/// It used to be called `the_table_is_the_document` and assert `(8, 21)`, a pair typed here that the document it
+/// named had stopped stating. Nothing in this test reads that document, and nothing should: it is hand-written prose
+/// whose tool rows are not keyed by tool number. That is why it holds no counts -- a count there can only go stale.
 #[test]
-fn the_table_is_the_document() {
+fn the_table_is_well_formed() {
     assert_eq!(
         TOOLS.len(),
         proofcarry::toolbox::COUNT,
