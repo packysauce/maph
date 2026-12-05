@@ -1606,10 +1606,13 @@ fn codegen_is_current() -> Result<(), String> {
 /// the table declares is a separate, smaller set. Anything in the first and not the second is an edge nobody wrote,
 /// and [`proofcarry::physics::holes`] names each one.
 fn units() -> Result<(), String> {
-    use proofcarry::physics::{DECLARED, MARKERS, REFUSED, collisions, holes};
+    use proofcarry::physics::{MARKERS, REFUSED, collisions, holes};
 
     println!("unit markers: {}", MARKERS.len());
-    println!("declared products: {}", DECLARED.len());
+    // Read from the impls, not from a list: `#[math]` on each `Multiply` is what puts them here.
+    let products: Vec<&proofcarry::registry::ProductSpec> =
+        proofcarry::registry::products().collect();
+    println!("implemented products: {}", products.len());
     println!("refused on purpose: {}", REFUSED.len());
     println!();
 
@@ -1688,7 +1691,7 @@ struct Table {
 /// The whole page, from live data.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 pub fn render_report(rows: &[Row]) -> String {
-    use proofcarry::physics::{DECLARED, REFUSED, collisions, holes};
+    use proofcarry::physics::{REFUSED, collisions, holes};
     use proofcarry::registry::{claim_count, fuzzable, types};
 
     let holes = holes();
@@ -1797,8 +1800,8 @@ pub fn render_report(rows: &[Row]) -> String {
             label: "mirrors under the fuzzer",
         },
         Figure {
-            value: DECLARED.len().to_string(),
-            label: "declared unit products",
+            value: proofcarry::registry::products().count().to_string(),
+            label: "unit products implemented",
         },
         Figure {
             value: REFUSED.len().to_string(),
@@ -1829,14 +1832,14 @@ pub fn render_report(rows: &[Row]) -> String {
 
     let mut tables = Vec::new();
 
-    let mut units_body: Vec<Vec<String>> = DECLARED
-        .iter()
-        .map(|(left, right, output)| {
+    // The products come from the **impls**, which is why this table can no longer disagree with the type system.
+    let mut units_body: Vec<Vec<String>> = proofcarry::registry::products()
+        .map(|product| {
             vec![
-                (*left).to_string(),
-                (*right).to_string(),
-                (*output).to_string(),
-                "declared".to_string(),
+                product.left.to_string(),
+                product.right.to_string(),
+                product.output.to_string(),
+                "implemented".to_string(),
             ]
         })
         .collect();

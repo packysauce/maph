@@ -500,84 +500,111 @@ impl Unit for Area {
     const ONE: Self = Area;
 }
 
+#[math]
 impl Multiply<Metres> for Metres {
     type Output = Area;
 }
+#[math]
 impl Multiply<PerSecond> for Metres {
     type Output = Velocity;
 }
+#[math]
 impl Multiply<Metres> for PerSecond {
     type Output = Velocity;
 }
+#[math]
 impl Multiply<Seconds> for PerSecond {
     type Output = Dimensionless;
 }
+#[math]
 impl Multiply<PerSecond> for Seconds {
     type Output = Dimensionless;
 }
+#[math]
 impl Multiply<Seconds> for Velocity {
     type Output = Metres;
 }
+#[math]
 impl Multiply<Velocity> for Seconds {
     type Output = Metres;
 }
+#[math]
 impl Multiply<Seconds> for Acceleration {
     type Output = Velocity;
 }
+#[math]
 impl Multiply<Acceleration> for Seconds {
     type Output = Velocity;
 }
+#[math]
 impl Multiply<PerSecond> for Velocity {
     type Output = Acceleration;
 }
+#[math]
 impl Multiply<Velocity> for PerSecond {
     type Output = Acceleration;
 }
+#[math]
 impl Multiply<Dimensionless> for Metres {
     type Output = Metres;
 }
+#[math]
 impl Multiply<Metres> for Dimensionless {
     type Output = Metres;
 }
+#[math]
 impl Multiply<Dimensionless> for Seconds {
     type Output = Seconds;
 }
+#[math]
 impl Multiply<Seconds> for Dimensionless {
     type Output = Seconds;
 }
+#[math]
 impl Multiply<Dimensionless> for Velocity {
     type Output = Velocity;
 }
+#[math]
 impl Multiply<Velocity> for Dimensionless {
     type Output = Velocity;
 }
+#[math]
 impl Multiply<Dimensionless> for PerSecond {
     type Output = PerSecond;
 }
+#[math]
 impl Multiply<PerSecond> for Dimensionless {
     type Output = PerSecond;
 }
+#[math]
 impl Multiply<Dimensionless> for Acceleration {
     type Output = Acceleration;
 }
+#[math]
 impl Multiply<Acceleration> for Dimensionless {
     type Output = Acceleration;
 }
+#[math]
 impl Multiply<Dimensionless> for Area {
     type Output = Area;
 }
+#[math]
 impl Multiply<Area> for Dimensionless {
     type Output = Area;
 }
+#[math]
 impl Multiply<Dimensionless> for Kilograms {
     type Output = Kilograms;
 }
+#[math]
 impl Multiply<Kilograms> for Dimensionless {
     type Output = Kilograms;
 }
+#[math]
 impl Multiply<Radian> for Metres {
     type Output = Metres;
 }
+#[math]
 impl Multiply<Metres> for Radian {
     type Output = Metres;
 }

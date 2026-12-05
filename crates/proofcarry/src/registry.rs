@@ -239,6 +239,30 @@ pub struct FuzzSpec {
 #[cfg(feature = "fuzz")]
 inventory::collect!(FuzzSpec);
 
+/// One multiplication the crate **actually implements**, emitted by `#[math]` on the impl itself.
+///
+/// This is the answer to "where does `DECLARED` come from": it came from a hand-typed table, and the table drifted
+/// from the impls it claimed to describe. A proc macro cannot enumerate impls, but it sees each one as it is written,
+/// so the impl is the record. `holes()` compares the exponent arithmetic against **this**, which makes the detector's
+/// evidence the thing it is detecting about.
+pub struct ProductSpec {
+    /// The left-hand unit, as spelled.
+    pub left: &'static str,
+    /// The right-hand unit, as spelled.
+    pub right: &'static str,
+    /// The `type Output` the impl names.
+    pub output: &'static str,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(ProductSpec);
+
+/// Every unit product the crate implements.
+#[cfg(feature = "registry")]
+pub fn products() -> impl Iterator<Item = &'static ProductSpec> {
+    inventory::iter::<ProductSpec>()
+}
+
 /// Push one byte tape through every registered mirror, and refuse the first one that breaks.
 ///
 /// This is the whole of the generated fuzz target's body: one call, and every claim written as a function is under

@@ -162,6 +162,96 @@ pub fn lean(input: TokenStream) -> TokenStream {
     expanded.into()
 }
 
+/// `#[math]` on an `impl Multiply<Rhs> for Left { type Output = Out; }`: **the edge is the impl**.
+///
+/// `DECLARED` used to be a hand-typed table of `(left, right, output)` strings, and it drifted the only way a table
+/// can: twenty-nine of its rows named products no impl provided, while `holes()` read that same table and concluded
+/// there were no missing edges. The table was both the claim and the evidence.
+///
+/// A proc macro cannot enumerate impls, but it can see each one as it is written, so the one place that knows the
+/// answer is the impl itself. This emits the spec and leaves the impl alone: the registry is then a compile-time
+/// census of what the crate *actually multiplies*, and `holes()` compares the arithmetic against that.
+fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
+    let Some((path, _)) = &item.trait_ else {
+        return syn::Error::new_spanned(
+            &item,
+            "`#[math]` on an impl is for `Multiply<Rhs>`: an inherent impl has no edge to record",
+        )
+        .to_compile_error()
+        .into();
+    };
+    let Some(segment) = path.segments.last() else {
+        return syn::Error::new_spanned(path, "the trait path has no segment")
+            .to_compile_error()
+            .into();
+    };
+    if segment.ident != "Multiply" {
+        return syn::Error::new_spanned(
+            path,
+            "`#[math]` on an impl is for `Multiply<Rhs>`; this impl is some other trait",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return syn::Error::new_spanned(path, "`Multiply` needs its right-hand side")
+            .to_compile_error()
+            .into();
+    };
+    let Some(syn::GenericArgument::Type(right)) = arguments.args.first() else {
+        return syn::Error::new_spanned(path, "`Multiply` needs a type on the right")
+            .to_compile_error()
+            .into();
+    };
+
+    // `type Output = ...;` is where the product is named; without it the impl is not an edge this can record.
+    let mut output = None;
+    for entry in &item.items {
+        if let syn::ImplItem::Type(associated) = entry {
+            if associated.ident == "Output" {
+                output = Some(associated.ty.clone());
+            }
+        }
+    }
+    let Some(output) = output else {
+        return syn::Error::new_spanned(&item, "the `Multiply` impl has no `type Output`")
+            .to_compile_error()
+            .into();
+    };
+
+    // `args` is deliberately unused: the edge has nothing to configure, and taking it keeps one entry point.
+    let _ = args;
+
+    let left = bare_name(&item.self_ty);
+    let right = bare_name(right);
+    let output = bare_name(&output);
+
+    quote! {
+        #item
+
+        ::proofcarry::__product_spec!(#left, #right, #output);
+    }
+    .into()
+}
+
+/// The **bare** name of a type, for a table that compares names.
+///
+/// `stringify!` records the spelling, so `impl Multiply<Watts> for crate::units::Dimensionless` would file a unit
+/// called `crate :: units :: Dimensionless`, and every name comparison in `holes()` would miss it. A path names the
+/// same type as its last segment, so that is what gets recorded.
+///
+/// An *alias* is not the same thing: `Metres as Length` really does spell a different name, which is why the crate
+/// stopped aliasing a unit -- the registry caught that one already.
+fn bare_name(ty: &syn::Type) -> proc_macro2::TokenStream {
+    if let syn::Type::Path(path) = ty {
+        if let Some(segment) = path.path.segments.last() {
+            let ident = &segment.ident;
+            return quote!(::core::stringify!(#ident));
+        }
+    }
+    quote!(::core::stringify!(#ty))
+}
+
 /// A claim written as a **function**: the statement as values, plus the damaged siblings that should be caught.
 ///
 /// Emits the function unchanged, a holder type named from it, the variant table, the tactic crate's `Mirror` and
@@ -643,7 +733,8 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
             item.attrs.clone(),
         ),
         syn::Item::Fn(function) => return function_claim(&args, function.clone()),
-        syn::Item::Impl(_) | syn::Item::Mod(_) | syn::Item::Type(_) => {
+        syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
+        syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
             return syn::Error::new_spanned(
                 parsed,

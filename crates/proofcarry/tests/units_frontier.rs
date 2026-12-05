@@ -1,8 +1,8 @@
 //! The fuzz-o-matic for edges: arithmetic says which products should be named, the table says which are.
 
 use proofcarry::physics::{
-    DECLARED, MARKERS, REFUSED, TheKilogramIsFinallyUsed, TheProductTableHasNoSilentHoles,
-    collisions, holes, marker,
+    MARKERS, REFUSED, TheKilogramIsFinallyUsed, TheProductTableHasNoSilentHoles, collisions, holes,
+    marker,
 };
 use proofcarry::units::{multiply, same};
 
@@ -28,10 +28,15 @@ fn there_are_no_silent_holes() {
     );
 }
 
-/// Every declared row agrees with the exponent arithmetic, which is the half a mistyped impl cannot survive.
+/// Every **implemented** product agrees with the exponent arithmetic, which is the half a mistyped impl cannot survive.
+///
+/// The rows come from the impls now -- `#[math]` on each `Multiply` -- so this is no longer a test of a table against
+/// arithmetic. It is a test of the crate's own multiplication against the exponent algebra, which is the thing that
+/// would actually be wrong if the registry drifted.
 #[test]
-fn every_declared_row_agrees_with_the_arithmetic() {
-    for (left, right, output) in DECLARED {
+fn every_implemented_product_agrees_with_the_arithmetic() {
+    for product in proofcarry::registry::products() {
+        let (left, right, output) = (product.left, product.right, product.output);
         let left_dim = marker(left).unwrap_or_else(|| panic!("{left} is not a marker"));
         let right_dim = marker(right).unwrap_or_else(|| panic!("{right} is not a marker"));
         let output_dim = marker(output).unwrap_or_else(|| panic!("{output} is not a marker"));
@@ -56,14 +61,23 @@ fn every_refusal_is_a_real_refusal() {
     }
 }
 
-/// A declared pair and a refused pair never overlap, or the refusal means nothing.
+/// A refusal is a statement about **naming**, not about multiplication.
+///
+/// `Metres * Radian` has an impl -- it is metres, which is the whole point of the radian being the identity -- and it
+/// is refused because the crate will not give that product a second name. So the invariant is not "implemented and
+/// refused do not overlap"; it is "the overlap lands where the refusal says it does".
 #[test]
-fn nothing_is_both_declared_and_refused() {
-    for (left, right, _) in DECLARED {
-        for (refused_left, refused_right, _) in REFUSED {
-            assert!(
-                !(left == refused_left && right == refused_right),
-                "{left} x {right} is both declared and refused"
+fn every_refusal_still_multiplies_where_it_says() {
+    for (refused_left, refused_right, lands_on) in REFUSED {
+        // A refusal need not have an impl -- refusing something twice is allowed -- but where one exists it must
+        // land where the refusal says, or the refusal is describing a product nobody has.
+        if let Some(product) = proofcarry::registry::products()
+            .find(|product| product.left == *refused_left && product.right == *refused_right)
+        {
+            assert_eq!(
+                product.output, *lands_on,
+                "{refused_left} x {refused_right} refuses as {lands_on} but multiplies to {}",
+                product.output
             );
         }
     }
@@ -87,10 +101,13 @@ fn the_collisions_are_named() {
     );
 }
 
-/// The three theorems the detector found on its first run are in the table.
+/// The three theorems the detector found on its first run are implemented.
 #[test]
 fn the_edges_the_detector_found_are_declared() {
-    let has = |left: &str, right: &str| DECLARED.iter().any(|(a, b, _)| *a == left && *b == right);
+    let has = |left: &str, right: &str| {
+        proofcarry::registry::products()
+            .any(|product| product.left == left && product.right == right)
+    };
     assert!(has("Newtons", "Seconds"), "impulse F t = p is missing");
     assert!(
         has("Newtons", "Velocity"),

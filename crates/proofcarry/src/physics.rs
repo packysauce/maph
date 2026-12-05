@@ -41,10 +41,12 @@
 //! [`TheUiVocabularyStopsAtAcceleration`] is that boundary made explicit.
 
 use crate::units::{
-    ACCELERATION, AREA, DIMENSIONLESS, Dim, KILOGRAM, METRE, Metres, PER_SECOND, PerSecond, SECOND,
-    Seconds, Unit, VELOCITY, invert, multiply, same,
+    ACCELERATION, AREA, DIMENSIONLESS, Dim, KILOGRAM, METRE, Multiply, PER_SECOND, SECOND, Unit,
+    VELOCITY, invert, multiply, same,
 };
-pub use crate::units::{Acceleration, Velocity};
+pub use crate::units::{
+    Acceleration, Area, Dimensionless, Metres, PerSecond, Radian, Seconds, Velocity,
+};
 use proofcarry_macros::{Refs, math};
 
 /// A jerk: the rate of change of acceleration.
@@ -66,13 +68,64 @@ impl Unit for Jerk {
 
 // the differentiating edges: each rung is the one above times a frequency. The first rung is `Metres`, which
 // already has its product declared in `units`.
-impl crate::units::Multiply<PerSecond> for Acceleration {
+#[math]
+impl Multiply<PerSecond> for Acceleration {
     type Output = Jerk;
 }
 
 // the integrating edges: each rung times a time is the one above
-impl crate::units::Multiply<Seconds> for Jerk {
+#[math]
+impl Multiply<Seconds> for Jerk {
     type Output = Acceleration;
+}
+
+/// A volume: three lengths multiplied. The table names it, so the type has to exist for the table to be checkable.
+#[derive(Clone, Copy, Debug)]
+pub struct CubicMetres;
+
+impl Unit for CubicMetres {
+    const DIM: Dim = Dim {
+        length: 3,
+        time: 0,
+        mass: 0,
+    };
+    const ONE: Self = CubicMetres;
+}
+
+// The six products the table named and no impl provided. They are all real -- watts are joules per second, a momentum
+// per second is a force -- and until this audit existed nothing in the crate could tell that they were missing, while
+// `holes()` used the same table to conclude there was nothing missing at all.
+#[math]
+impl Multiply<Radian> for Dimensionless {
+    type Output = Radian;
+}
+#[math]
+impl Multiply<Joules> for PerSecond {
+    type Output = Watts;
+}
+#[math]
+impl Multiply<Momentum> for PerSecond {
+    type Output = Newtons;
+}
+#[math]
+impl Multiply<Watts> for Seconds {
+    type Output = Joules;
+}
+#[math]
+impl Multiply<Acceleration> for PerSecond {
+    type Output = Jerk;
+}
+#[math]
+impl crate::units::Multiply<Jerk> for Seconds {
+    type Output = Acceleration;
+}
+#[math]
+impl Multiply<Metres> for Area {
+    type Output = CubicMetres;
+}
+#[math]
+impl Multiply<Area> for Metres {
+    type Output = CubicMetres;
 }
 
 /// The Blender socket subtype a quantity is drawn as, when the UI has one.
@@ -415,7 +468,10 @@ pub const fn rung_after(steps: usize) -> Dim {
 // The mechanical chain: the first products to use the kilogram
 // ---------------------------------------------------------------------------
 
-use crate::units::{Kilograms, Metres as Length, multiply as mul};
+// `Metres` is imported under its own name, not as `Length`. An alias would read better and would make the registry
+// lie: `#[math]` records the **spelling** with `stringify!`, so `impl Multiply<Length> for Newtons` files a product
+// whose right-hand side is called `Length`, and `holes()` -- which compares names -- reports a hole that is not there.
+use crate::units::{Kilograms, multiply as mul};
 
 /// A force, in newtons.
 #[derive(Clone, Copy, Debug)]
@@ -473,98 +529,126 @@ impl Unit for Watts {
 }
 
 // F = m a, and the same edge read the other way round
-impl crate::units::Multiply<Acceleration> for Kilograms {
+#[math]
+impl Multiply<Acceleration> for Kilograms {
     type Output = Newtons;
 }
+#[math]
 impl crate::units::Multiply<Kilograms> for Acceleration {
     type Output = Newtons;
 }
 // p = m v
+#[math]
 impl crate::units::Multiply<Velocity> for Kilograms {
     type Output = Momentum;
 }
+#[math]
 impl crate::units::Multiply<Kilograms> for Velocity {
     type Output = Momentum;
 }
 // W = F s
-impl crate::units::Multiply<Length> for Newtons {
+#[math]
+impl crate::units::Multiply<Metres> for Newtons {
     type Output = Joules;
 }
-impl crate::units::Multiply<Newtons> for Length {
+#[math]
+impl Multiply<Newtons> for Metres {
     type Output = Joules;
 }
 // and W = p v, which is the other route to the same unit
+#[math]
 impl crate::units::Multiply<Velocity> for Momentum {
     type Output = Joules;
 }
-impl crate::units::Multiply<Momentum> for Velocity {
+#[math]
+impl Multiply<Momentum> for Velocity {
     type Output = Joules;
 }
 // Impulse: F t = p. Found by the hole detector, not by thinking about it.
-impl crate::units::Multiply<Seconds> for Newtons {
+#[math]
+impl Multiply<Seconds> for Newtons {
     type Output = Momentum;
 }
-impl crate::units::Multiply<Newtons> for Seconds {
+#[math]
+impl Multiply<Newtons> for Seconds {
     type Output = Momentum;
 }
 // Mechanical power: F v = P. Also found by the detector.
+#[math]
 impl crate::units::Multiply<Velocity> for Newtons {
     type Output = Watts;
 }
-impl crate::units::Multiply<Newtons> for Velocity {
+#[math]
+impl Multiply<Newtons> for Velocity {
     type Output = Watts;
 }
 // Newton's second law read as a rate: dp/dt = F. The third finding.
-impl crate::units::Multiply<PerSecond> for Momentum {
+#[math]
+impl Multiply<PerSecond> for Momentum {
     type Output = Newtons;
 }
 // `PerSecond * Acceleration = Jerk` already exists above in `units`, as the same edge from the other side.
 // a p = P: acceleration times momentum is power, which is the same Watt arrived at from kinematics.
-impl crate::units::Multiply<Momentum> for Acceleration {
+#[math]
+impl Multiply<Momentum> for Acceleration {
     type Output = Watts;
 }
-impl crate::units::Multiply<Acceleration> for Momentum {
+#[math]
+impl Multiply<Acceleration> for Momentum {
     type Output = Watts;
 }
-impl crate::units::Multiply<PerSecond> for Watts {
-    type Output = Joules;
-}
+// `Watts / PerSecond` used to sit here as a `Joules` impl, and it was wrong: a watt per second is `M L^2 T^-4`, and
+// a joule is `M L^2 T^-2`. Nothing noticed until the census started reading the impls, because the hand-typed table
+// only listed the products it wanted and this one was not in it. There is no unit with that exponent, so there is no
+// impl -- the exponent arithmetic is the oracle and it refused.
+#[math]
 impl crate::units::Multiply<crate::units::Dimensionless> for Watts {
     type Output = Watts;
 }
-impl crate::units::Multiply<Watts> for crate::units::Dimensionless {
+#[math]
+impl Multiply<Watts> for crate::units::Dimensionless {
     type Output = Watts;
 }
+#[math]
 impl crate::units::Multiply<crate::units::Dimensionless> for Momentum {
     type Output = Momentum;
 }
-impl crate::units::Multiply<Momentum> for crate::units::Dimensionless {
+#[math]
+impl Multiply<Momentum> for crate::units::Dimensionless {
     type Output = Momentum;
 }
+#[math]
 impl crate::units::Multiply<crate::units::Dimensionless> for Jerk {
     type Output = Jerk;
 }
+#[math]
 impl crate::units::Multiply<Jerk> for crate::units::Dimensionless {
     type Output = Jerk;
 }
 // P = W / t
-impl crate::units::Multiply<PerSecond> for Joules {
+#[math]
+impl Multiply<PerSecond> for Joules {
     type Output = Watts;
 }
-impl crate::units::Multiply<Seconds> for Watts {
+#[math]
+impl Multiply<Seconds> for Watts {
     type Output = Joules;
 }
 // the identity, so these units take part in the rest of the table
+#[math]
 impl crate::units::Multiply<crate::units::Dimensionless> for Newtons {
     type Output = Newtons;
 }
-impl crate::units::Multiply<Newtons> for crate::units::Dimensionless {
+#[math]
+impl Multiply<Newtons> for crate::units::Dimensionless {
     type Output = Newtons;
 }
+#[math]
 impl crate::units::Multiply<crate::units::Dimensionless> for Joules {
     type Output = Joules;
 }
-impl crate::units::Multiply<Joules> for crate::units::Dimensionless {
+#[math]
+impl Multiply<Joules> for crate::units::Dimensionless {
     type Output = Joules;
 }
 
@@ -582,7 +666,7 @@ impl TheKilogramIsFinallyUsed {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // no unit on the kinematic ladder carries mass, so nothing above could have used it
-        let kinematics = [Length::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
+        let kinematics = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
         let mut index = 0usize;
         while index < kinematics.len() {
             assert!(
@@ -628,7 +712,7 @@ impl TwoRoutesToOneEnergy {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // the first route: force times distance
-        let first = mul(FORCE, Length::DIM);
+        let first = mul(FORCE, Metres::DIM);
         // the second route: momentum times velocity
         let second = mul(MOMENTUM, Velocity::DIM);
         assert!(
@@ -638,7 +722,7 @@ impl TwoRoutesToOneEnergy {
         assert!(same(first, ENERGY), "neither route reached the energy unit");
         // and the two routes are genuinely different: neither is the other rearranged through the identity
         assert!(
-            !same(Length::DIM, Velocity::DIM),
+            !same(Metres::DIM, Velocity::DIM),
             "the two routes multiplied by the same thing"
         );
         assert!(
@@ -841,75 +925,11 @@ pub const MARKERS: [(&str, Dim); 15] = [
     ("CubicMetres", CUBIC_METRES),
 ];
 
-/// The products this crate actually declares, as `(left, right, output)` by marker name.
+/// The products this crate **refuses**: arithmetically fine, deliberately not named.
 ///
-/// One entry per `impl Multiply`. The claim below checks that this list and the impls agree, in the only direction a
-/// const can: a row here whose product the arithmetic rejects is a lie, and a pair the arithmetic accepts with no row
-/// here is an omission.
-pub const DECLARED: &[(&str, &str, &str)] = &[
-    ("Metres", "Metres", "Area"),
-    ("Metres", "PerSecond", "Velocity"),
-    ("PerSecond", "Metres", "Velocity"),
-    ("Seconds", "Velocity", "Metres"),
-    ("Velocity", "Seconds", "Metres"),
-    ("Acceleration", "Seconds", "Velocity"),
-    ("Seconds", "Acceleration", "Velocity"),
-    ("Velocity", "PerSecond", "Acceleration"),
-    ("PerSecond", "Velocity", "Acceleration"),
-    ("Dimensionless", "Metres", "Metres"),
-    ("Metres", "Dimensionless", "Metres"),
-    ("Dimensionless", "Seconds", "Seconds"),
-    ("Seconds", "Dimensionless", "Seconds"),
-    ("Dimensionless", "Velocity", "Velocity"),
-    ("Velocity", "Dimensionless", "Velocity"),
-    ("Dimensionless", "PerSecond", "PerSecond"),
-    ("PerSecond", "Dimensionless", "PerSecond"),
-    ("Dimensionless", "Acceleration", "Acceleration"),
-    ("Acceleration", "Dimensionless", "Acceleration"),
-    ("Dimensionless", "Area", "Area"),
-    ("Area", "Dimensionless", "Area"),
-    ("Dimensionless", "Kilograms", "Kilograms"),
-    ("Kilograms", "Dimensionless", "Kilograms"),
-    ("Dimensionless", "Radian", "Radian"),
-    ("Dimensionless", "Newtons", "Newtons"),
-    ("Newtons", "Dimensionless", "Newtons"),
-    ("Dimensionless", "Joules", "Joules"),
-    ("Joules", "Dimensionless", "Joules"),
-    ("Kilograms", "Acceleration", "Newtons"),
-    ("Acceleration", "Kilograms", "Newtons"),
-    ("Kilograms", "Velocity", "Momentum"),
-    ("Velocity", "Kilograms", "Momentum"),
-    ("Newtons", "Metres", "Joules"),
-    ("Metres", "Newtons", "Joules"),
-    ("Momentum", "Velocity", "Joules"),
-    ("Velocity", "Momentum", "Joules"),
-    ("Joules", "PerSecond", "Watts"),
-    ("Seconds", "Watts", "Joules"),
-    ("PerSecond", "Joules", "Watts"),
-    ("Watts", "Seconds", "Joules"),
-    ("Acceleration", "PerSecond", "Jerk"),
-    ("Jerk", "Seconds", "Acceleration"),
-    // Three edges the hole detector found on its first run, each of which is a theorem:
-    ("Newtons", "Seconds", "Momentum"),
-    ("Seconds", "Newtons", "Momentum"),
-    ("Newtons", "Velocity", "Watts"),
-    ("Velocity", "Newtons", "Watts"),
-    ("Momentum", "PerSecond", "Newtons"),
-    ("PerSecond", "Momentum", "Newtons"),
-    // Second pass. `PerSecond * Acceleration = Jerk` is the missing inverse of the differentiate edge;
-    // `Acceleration * Momentum = Watts` is a. p = P, which is mechanical power again by another route.
-    ("Seconds", "PerSecond", "Dimensionless"),
-    ("PerSecond", "Seconds", "Dimensionless"),
-    ("Seconds", "Jerk", "Acceleration"),
-    ("PerSecond", "Acceleration", "Jerk"),
-    ("Acceleration", "Momentum", "Watts"),
-    ("Momentum", "Acceleration", "Watts"),
-];
-
-/// Pairs whose product *is* a named unit, and which this crate deliberately does not declare an edge for.
-///
-/// A refusal is a decision, so it is written down. The alternative is silence, and silence is indistinguishable from
-/// an oversight -- which is what this whole section exists to stop.
+/// This is the half that stays hand-written, and it should: a product the crate implements is a fact the impl states
+/// for itself, while a refusal is a **judgement** nobody can derive. `Metres * Radian` is metres -- see
+/// [`crate::units::TheRadianIsDimensionless`] -- and choosing not to give that a second name is a decision.
 pub const REFUSED: &[(&str, &str, &str)] = &[
     // Metres * Metres * Metres needs an associativity the table does not have (see the note on why the third
     // power is a declared marker rather than a triple product).
@@ -1010,9 +1030,11 @@ pub fn holes() -> Vec<Hole> {
             let Some((lands_on, _)) = MARKERS.iter().find(|(_, dim)| same(*dim, product)) else {
                 continue;
             };
-            let declared = DECLARED
-                .iter()
-                .any(|(a, b, _)| same_name(a, left) && same_name(b, right));
+            // The evidence is the **impls**, collected at link time by `#[math]` on each `Multiply`. This used to be
+            // a hand-typed table that the detector also read, so the table was both the claim and the evidence --
+            // and twenty-nine rows of it described products nothing implemented.
+            let declared = crate::registry::products()
+                .any(|product| same_name(product.left, left) && same_name(product.right, right));
             let refused = REFUSED
                 .iter()
                 .any(|(a, b, _)| same_name(a, left) && same_name(b, right));
@@ -1043,36 +1065,14 @@ impl TheProductTableHasNoSilentHoles {
     pub const fn witness() -> Self {
         // `MARKERS.len() >= 15` used to stand here. It could not fail: the array's type is `[(&str, Dim); 15]`, so
         // the compiler had already made that assertion, which is the `(12 = 12)` beano wearing a const's clothes.
-        // What can fail is the rows themselves, and that is what the two loops below check.
-        assert!(!DECLARED.is_empty(), "nothing is declared");
+        //
+        // The **declared** half left this claim entirely when the table stopped being a table: a const fn cannot read
+        // a link-time registry, so what an impl provides is checked by `the_products_are_the_impls` instead. What
+        // stays here is the half a const can still see -- the refusals, and the markers they name.
         assert!(
             !REFUSED.is_empty(),
             "nothing is refused, so refusals are not being recorded"
         );
-
-        // every row of the drawer is self-consistent
-        let mut index = 0usize;
-        while index < DECLARED.len() {
-            let (left, right, output) = DECLARED[index];
-            let left_dim = match marker(left) {
-                Some(dim) => dim,
-                None => panic!("a declared product names a marker that does not exist"),
-            };
-            let right_dim = match marker(right) {
-                Some(dim) => dim,
-                None => panic!("a declared product names a marker that does not exist"),
-            };
-            let output_dim = match marker(output) {
-                Some(dim) => dim,
-                None => panic!("a declared product names a marker that does not exist"),
-            };
-            // the declared row agrees with the arithmetic, which is the half that catches a mistyped impl
-            assert!(
-                same(multiply(left_dim, right_dim), output_dim),
-                "a declared product disagrees with the exponent arithmetic"
-            );
-            index += 1;
-        }
 
         // every refusal names real markers and lands where it says it does
         let mut index = 0usize;

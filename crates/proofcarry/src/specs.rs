@@ -15,6 +15,28 @@
 #[cfg(feature = "registry")]
 #[doc(hidden)]
 #[macro_export]
+macro_rules! __product_spec {
+    ($left:expr, $right:expr, $output:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::ProductSpec {
+                left: $left,
+                right: $right,
+                output: $output,
+            }
+        }
+    };
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __product_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
 macro_rules! __claim_spec {
     ($name:expr, $says:expr, $module:expr, $lean:expr, $subject:expr) => {
         $crate::registry::inventory::submit! {

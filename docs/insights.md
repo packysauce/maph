@@ -2038,3 +2038,25 @@ that happens to follow one.
      write. The module table is the default because asking 281 claims to restate their neighbours would be 281 lines
      of one judgement; the mark is for the claim that disagrees, and one does -- a derivative fact living in
      `answer` now says `Analysis` and the report moves it there.
+
+144. **`DECLARED` was both the claim and the evidence.** The unit table was fifty-four hand-typed rows, and `holes()` --
+     the detector written to find missing edges -- read that same table to decide what was missing. So the table could
+     not be wrong, only incomplete, and it was: the census the impls now provide counts **64** products, and one of
+     them, `Watts * PerSecond = Joules`, disagreed with the exponent arithmetic outright (a watt per second is
+     `M L^2 T^-4`; a joule is `M L^2 T^-2`). Nothing had ever compared the table with the impls in this direction.
+
+     The fix is to notice that **a proc macro sees each impl as it is written**. `#[math]` on
+     `impl Multiply<Rhs> for Left { type Output = Out; }` now files the edge, so the registry is a compile-time census
+     of what the crate actually multiplies, and `holes()` compares the arithmetic against *that*. The table is gone.
+
+145. **A local alias breaks a census, because `stringify!` records spelling.** Two products were reported as holes
+     because the impls spelled the unit `Length` (`use crate::units::Metres as Length`), and the registry compared
+     names. The alias was harmless to the type system and fatal to the table. The macro now records the **last path
+     segment**, which fixes `crate::units::X` too, and the crate stopped aliasing a unit. A name that is compared
+     anywhere has to be the one name.
+
+146. **The audit I wrote to catch this was itself a beano, and I reported it as done.** A `const _: () =
+     { probe::<A, B, Out>(); }` block of fifty-four lines looked like the compiler checking the table; the block was
+     cut out by a later edit, my two follow-up probes silently matched nothing, and `cargo check` passing told me the
+     impls existed when they did not. **A check whose absence is invisible is worse than no check**, and "it compiled"
+     was me reading a no-op as a passing test.

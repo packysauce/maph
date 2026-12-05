@@ -42,11 +42,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="stat"><span class="n">4</span><span class="l">claims reaching Lean</span></div>
 <div class="stat"><span class="n">281</span><span class="l">claims registered</span></div>
 <div class="stat"><span class="n">4</span><span class="l">composed types</span></div>
-<div class="stat"><span class="n">54</span><span class="l">declared unit products</span></div>
 <div class="stat"><span class="n">2</span><span class="l">mirrors under the fuzzer</span></div>
 <div class="stat"><span class="n">6</span><span class="l">refused on purpose</span></div>
 <div class="stat"><span class="n">0</span><span class="l">silent holes</span></div>
 <div class="stat"><span class="n">36</span><span class="l">types in the graph</span></div>
+<div class="stat"><span class="n">64</span><span class="l">unit products implemented</span></div>
 <div class="stat"><span class="n">2</span><span class="l">unnamed gaps</span></div>
 </section>
 <h2>Quick hits</h2>
@@ -75,66 +75,76 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">left</th><th scope="col">right</th><th scope="col">product</th><th scope="col">state</th></tr></thead>
 <tbody>
-<tr><td>Acceleration</td><td>Dimensionless</td><td>Acceleration</td><td>declared</td></tr>
-<tr><td>Acceleration</td><td>Kilograms</td><td>Newtons</td><td>declared</td></tr>
-<tr><td>Acceleration</td><td>Momentum</td><td>Watts</td><td>declared</td></tr>
-<tr><td>Acceleration</td><td>PerSecond</td><td>Jerk</td><td>declared</td></tr>
-<tr><td>Acceleration</td><td>Seconds</td><td>Velocity</td><td>declared</td></tr>
-<tr><td>Area</td><td>Dimensionless</td><td>Area</td><td>declared</td></tr>
+<tr><td>Acceleration</td><td>Dimensionless</td><td>Acceleration</td><td>implemented</td></tr>
+<tr><td>Acceleration</td><td>Kilograms</td><td>Newtons</td><td>implemented</td></tr>
+<tr><td>Acceleration</td><td>Momentum</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>Acceleration</td><td>PerSecond</td><td>Jerk</td><td>implemented</td></tr>
+<tr><td>Acceleration</td><td>Seconds</td><td>Velocity</td><td>implemented</td></tr>
+<tr><td>Area</td><td>Dimensionless</td><td>Area</td><td>implemented</td></tr>
+<tr><td>Area</td><td>Metres</td><td>CubicMetres</td><td>implemented</td></tr>
 <tr><td>Area</td><td>Metres</td><td>CubicMetres</td><td>refused</td></tr>
-<tr><td>Dimensionless</td><td>Acceleration</td><td>Acceleration</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Area</td><td>Area</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Joules</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Kilograms</td><td>Kilograms</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Metres</td><td>Metres</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Newtons</td><td>Newtons</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>PerSecond</td><td>PerSecond</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Radian</td><td>Radian</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Seconds</td><td>Seconds</td><td>declared</td></tr>
-<tr><td>Dimensionless</td><td>Velocity</td><td>Velocity</td><td>declared</td></tr>
-<tr><td>Jerk</td><td>Seconds</td><td>Acceleration</td><td>declared</td></tr>
-<tr><td>Joules</td><td>Dimensionless</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Joules</td><td>PerSecond</td><td>Watts</td><td>declared</td></tr>
-<tr><td>Kilograms</td><td>Acceleration</td><td>Newtons</td><td>declared</td></tr>
-<tr><td>Kilograms</td><td>Dimensionless</td><td>Kilograms</td><td>declared</td></tr>
-<tr><td>Kilograms</td><td>Velocity</td><td>Momentum</td><td>declared</td></tr>
+<tr><td>Dimensionless</td><td>Acceleration</td><td>Acceleration</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Area</td><td>Area</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Jerk</td><td>Jerk</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Joules</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Kilograms</td><td>Kilograms</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Metres</td><td>Metres</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Momentum</td><td>Momentum</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Newtons</td><td>Newtons</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>PerSecond</td><td>PerSecond</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Radian</td><td>Radian</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Seconds</td><td>Seconds</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Velocity</td><td>Velocity</td><td>implemented</td></tr>
+<tr><td>Dimensionless</td><td>Watts</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>Jerk</td><td>Dimensionless</td><td>Jerk</td><td>implemented</td></tr>
+<tr><td>Jerk</td><td>Seconds</td><td>Acceleration</td><td>implemented</td></tr>
+<tr><td>Joules</td><td>Dimensionless</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Joules</td><td>PerSecond</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>Kilograms</td><td>Acceleration</td><td>Newtons</td><td>implemented</td></tr>
+<tr><td>Kilograms</td><td>Dimensionless</td><td>Kilograms</td><td>implemented</td></tr>
+<tr><td>Kilograms</td><td>Velocity</td><td>Momentum</td><td>implemented</td></tr>
+<tr><td>Metres</td><td>Area</td><td>CubicMetres</td><td>implemented</td></tr>
 <tr><td>Metres</td><td>Area</td><td>CubicMetres</td><td>refused</td></tr>
-<tr><td>Metres</td><td>Dimensionless</td><td>Metres</td><td>declared</td></tr>
-<tr><td>Metres</td><td>Metres</td><td>Area</td><td>declared</td></tr>
-<tr><td>Metres</td><td>Newtons</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Metres</td><td>PerSecond</td><td>Velocity</td><td>declared</td></tr>
+<tr><td>Metres</td><td>Dimensionless</td><td>Metres</td><td>implemented</td></tr>
+<tr><td>Metres</td><td>Metres</td><td>Area</td><td>implemented</td></tr>
+<tr><td>Metres</td><td>Newtons</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Metres</td><td>PerSecond</td><td>Velocity</td><td>implemented</td></tr>
+<tr><td>Metres</td><td>Radian</td><td>Metres</td><td>implemented</td></tr>
 <tr><td>Metres</td><td>Radian</td><td>Metres</td><td>refused</td></tr>
-<tr><td>Momentum</td><td>Acceleration</td><td>Watts</td><td>declared</td></tr>
-<tr><td>Momentum</td><td>PerSecond</td><td>Newtons</td><td>declared</td></tr>
-<tr><td>Momentum</td><td>Velocity</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Newtons</td><td>Dimensionless</td><td>Newtons</td><td>declared</td></tr>
-<tr><td>Newtons</td><td>Metres</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Newtons</td><td>Seconds</td><td>Momentum</td><td>declared</td></tr>
-<tr><td>Newtons</td><td>Velocity</td><td>Watts</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Acceleration</td><td>Jerk</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Dimensionless</td><td>PerSecond</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Joules</td><td>Watts</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Metres</td><td>Velocity</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Momentum</td><td>Newtons</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Seconds</td><td>Dimensionless</td><td>declared</td></tr>
-<tr><td>PerSecond</td><td>Velocity</td><td>Acceleration</td><td>declared</td></tr>
+<tr><td>Momentum</td><td>Acceleration</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>Momentum</td><td>Dimensionless</td><td>Momentum</td><td>implemented</td></tr>
+<tr><td>Momentum</td><td>PerSecond</td><td>Newtons</td><td>implemented</td></tr>
+<tr><td>Momentum</td><td>Velocity</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Newtons</td><td>Dimensionless</td><td>Newtons</td><td>implemented</td></tr>
+<tr><td>Newtons</td><td>Metres</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Newtons</td><td>Seconds</td><td>Momentum</td><td>implemented</td></tr>
+<tr><td>Newtons</td><td>Velocity</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Acceleration</td><td>Jerk</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Dimensionless</td><td>PerSecond</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Joules</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Metres</td><td>Velocity</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Momentum</td><td>Newtons</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Seconds</td><td>Dimensionless</td><td>implemented</td></tr>
+<tr><td>PerSecond</td><td>Velocity</td><td>Acceleration</td><td>implemented</td></tr>
+<tr><td>Radian</td><td>Metres</td><td>Metres</td><td>implemented</td></tr>
 <tr><td>Radian</td><td>Metres</td><td>Metres</td><td>refused</td></tr>
 <tr><td>Radian</td><td>Velocity</td><td>Velocity</td><td>refused</td></tr>
-<tr><td>Seconds</td><td>Acceleration</td><td>Velocity</td><td>declared</td></tr>
-<tr><td>Seconds</td><td>Dimensionless</td><td>Seconds</td><td>declared</td></tr>
-<tr><td>Seconds</td><td>Jerk</td><td>Acceleration</td><td>declared</td></tr>
-<tr><td>Seconds</td><td>Newtons</td><td>Momentum</td><td>declared</td></tr>
-<tr><td>Seconds</td><td>PerSecond</td><td>Dimensionless</td><td>declared</td></tr>
-<tr><td>Seconds</td><td>Velocity</td><td>Metres</td><td>declared</td></tr>
-<tr><td>Seconds</td><td>Watts</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Velocity</td><td>Dimensionless</td><td>Velocity</td><td>declared</td></tr>
-<tr><td>Velocity</td><td>Kilograms</td><td>Momentum</td><td>declared</td></tr>
-<tr><td>Velocity</td><td>Momentum</td><td>Joules</td><td>declared</td></tr>
-<tr><td>Velocity</td><td>Newtons</td><td>Watts</td><td>declared</td></tr>
-<tr><td>Velocity</td><td>PerSecond</td><td>Acceleration</td><td>declared</td></tr>
+<tr><td>Seconds</td><td>Acceleration</td><td>Velocity</td><td>implemented</td></tr>
+<tr><td>Seconds</td><td>Dimensionless</td><td>Seconds</td><td>implemented</td></tr>
+<tr><td>Seconds</td><td>Jerk</td><td>Acceleration</td><td>implemented</td></tr>
+<tr><td>Seconds</td><td>Newtons</td><td>Momentum</td><td>implemented</td></tr>
+<tr><td>Seconds</td><td>PerSecond</td><td>Dimensionless</td><td>implemented</td></tr>
+<tr><td>Seconds</td><td>Velocity</td><td>Metres</td><td>implemented</td></tr>
+<tr><td>Seconds</td><td>Watts</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Velocity</td><td>Dimensionless</td><td>Velocity</td><td>implemented</td></tr>
+<tr><td>Velocity</td><td>Kilograms</td><td>Momentum</td><td>implemented</td></tr>
+<tr><td>Velocity</td><td>Momentum</td><td>Joules</td><td>implemented</td></tr>
+<tr><td>Velocity</td><td>Newtons</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>Velocity</td><td>PerSecond</td><td>Acceleration</td><td>implemented</td></tr>
 <tr><td>Velocity</td><td>Radian</td><td>Velocity</td><td>refused</td></tr>
-<tr><td>Velocity</td><td>Seconds</td><td>Metres</td><td>declared</td></tr>
-<tr><td>Watts</td><td>Seconds</td><td>Joules</td><td>declared</td></tr>
+<tr><td>Velocity</td><td>Seconds</td><td>Metres</td><td>implemented</td></tr>
+<tr><td>Watts</td><td>Dimensionless</td><td>Watts</td><td>implemented</td></tr>
+<tr><td>Watts</td><td>Seconds</td><td>Joules</td><td>implemented</td></tr>
 </tbody>
 </table></div>
 <h2>Names the arithmetic cannot separate</h2>
