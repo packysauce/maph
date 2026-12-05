@@ -2095,3 +2095,13 @@ that happens to follow one.
 
      `venue` is the one field allowed to be empty. A result attributed to a person with no publication behind it is
      still a source, and demanding a journal would invite a fancier lie than the gap it closes.
+
+151. **Walk the graph until the missing data is what you chose to leave out.** The first pass over the metadata found
+     four things absent that cost nothing to add: a type's own sentence (the same doc-comment lift a field gets), a
+     tool's citation (a technique rests on a source as much as a claim does), and the two calls that make both
+     queryable -- `carry nodes <name>` prints what a type is, `carry cites` prints who says so for claims and tools
+     alike.
+
+     What stayed empty is the interesting list: 274 of 280 claims have no citation because their evidence is this
+     crate's arithmetic, and most have no Lean statement because a second kernel has not been asked. **Empty is only
+     a finding once something could have been filled.**

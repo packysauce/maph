@@ -77,6 +77,8 @@ pub struct ToolSpec {
     pub needs: &'static [&'static str],
     /// This tool's name is a **placeholder**: the result it stands for has no name yet.
     pub unnamed: bool,
+    /// The source the tool comes from, when it named one.
+    pub citation: Option<&'static crate::citation::Citation>,
 }
 
 #[cfg(feature = "registry")]
@@ -103,6 +105,8 @@ pub fn tools() -> Vec<&'static ToolSpec> {
 pub struct TypeSpec {
     /// The Rust type's own name.
     pub name: &'static str,
+    /// The first sentence of its doc comment: what the type is, in the author's words.
+    pub says: &'static str,
     /// The type names its fields mention, deduplicated and sorted.
     pub refs: &'static [&'static str],
     /// The same edges, spelled the way the source spells them and carrying what the field's doc says.

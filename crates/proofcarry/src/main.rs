@@ -163,7 +163,33 @@ fn cites(matching: Option<&str>) -> Result<(), String> {
         }
     }
 
-    println!("\n{cited} of {} claim(s) name a source", claims.len());
+    // A technique has a source as much as a claim does, so the same query covers the toolbox.
+    let tools_cited: Vec<&proofcarry::registry::ToolSpec> = proofcarry::registry::tools()
+        .into_iter()
+        .filter(|tool| tool.citation.is_some())
+        .filter(|tool| {
+            matching.is_none_or(|needle| {
+                let citation = tool.citation.expect("filtered");
+                let haystack = format!(
+                    "{} {} {} {} {}",
+                    tool.name, citation.authors, citation.year, citation.title, citation.venue
+                )
+                .to_lowercase();
+                haystack.contains(&needle.to_lowercase())
+            })
+        })
+        .collect();
+    for tool in &tools_cited {
+        let citation = tool.citation.expect("filtered");
+        println!("{} (tool)", tool.name);
+        println!("    {}", citation.apa());
+    }
+
+    println!(
+        "\n{cited} of {} claim(s) and {} tool(s) name a source",
+        claims.len(),
+        tools_cited.len()
+    );
     Ok(())
 }
 
@@ -393,6 +419,10 @@ fn nodes(only: Option<&str>) -> Result<(), String> {
                 mentions.join(", ")
             }
         );
+        // The type's own sentence, from its doc comment: what it is, in the author's words.
+        if !spec.says.is_empty() {
+            println!("{:<16} {}", "", spec.says);
+        }
     }
     println!();
     println!();

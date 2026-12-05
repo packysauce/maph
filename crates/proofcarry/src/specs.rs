@@ -78,13 +78,14 @@ macro_rules! __claim_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __tool_spec {
-    ($name:expr, $have:expr, $needs:expr, $unnamed:expr) => {
+    ($name:expr, $have:expr, $needs:expr, $unnamed:expr, $citation:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::ToolSpec {
                 name: $name,
                 have: $have,
                 needs: $needs,
                 unnamed: $unnamed,
+                citation: $citation,
             }
         }
     };
@@ -94,10 +95,11 @@ macro_rules! __tool_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __type_spec {
-    ($name:expr, $refs:expr, $fields:expr, $module:expr) => {
+    ($name:expr, $says:expr, $refs:expr, $fields:expr, $module:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::TypeSpec {
                 name: $name,
+                says: $says,
                 refs: $refs,
                 fields: $fields,
                 module: $module,

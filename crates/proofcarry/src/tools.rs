@@ -108,11 +108,27 @@ pub struct ZeroDensity;
 pub struct MeanValues;
 
 /// `poisson`.
-#[math(tool(name = "poisson", have = "part", needs = ""))]
+#[math(
+    tool(name = "poisson", have = "part", needs = ""),
+    cite(
+        authors = "Poisson, S. D.",
+        year = "1823",
+        title = "Mémoire sur la théorie du magnétisme",
+        venue = "Mémoires de l'Académie royale des sciences de l'Institut de France"
+    )
+)]
 pub struct Poisson;
 
 /// `theta modularity`.
-#[math(tool(name = "theta modularity", have = "none", needs = "poisson;limits"))]
+#[math(
+    tool(name = "theta modularity", have = "none", needs = "poisson;limits"),
+    cite(
+        authors = "Jacobi, C. G. J.",
+        year = "1829",
+        title = "Fundamenta nova theoriae functionum ellipticarum",
+        venue = "Königsberg"
+    )
+)]
 pub struct ThetaModularity;
 
 /// `theta lifts`.

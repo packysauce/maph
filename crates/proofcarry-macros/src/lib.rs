@@ -805,10 +805,20 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         };
         let needs: Vec<&String> = needs.iter().collect();
         let unnamed = tool.unnamed;
+        let citation = match &args.cite {
+            Some(cite) => {
+                let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+                let venue = cite.venue.clone().unwrap_or_default();
+                quote!(::core::option::Option::Some(
+                    &::proofcarry::citation::Citation::new(#authors, #year, #title, #venue)
+                ))
+            }
+            None => quote!(::core::option::Option::None),
+        };
         return quote! {
             #parsed
 
-            ::proofcarry::__tool_spec!(#name, #have, &[ #( #needs ),* ], #unnamed);
+            ::proofcarry::__tool_spec!(#name, #have, &[ #( #needs ),* ], #unnamed, #citation);
         }
         .into();
     }
@@ -1058,9 +1068,12 @@ pub fn derive_refs(input: TokenStream) -> TokenStream {
         }
     });
 
+    let says = doc_of(&input.attrs).says;
+
     quote! {
         ::proofcarry::__type_spec!(
             ::core::stringify!(#name),
+            #says,
             &[ #( #refs ),* ],
             &[ #( #paths ),* ],
             ::core::module_path!()
