@@ -1,19 +1,15 @@
 //! Re log: a size, not an argument, and the split that keeps two tools apart.
 
 use proofcarry::relog::{
-    AUnitCarriesNoSize, Complex, FACTORS, TheModulusForgetsThePhase,
-    TheRealPartOfALogIsTheLogOfAModulus, is_a_unit, product_modulus, rotated_modulus,
+    AUnitCarriesNoSize, Complex, FACTORS, is_a_unit, product_modulus, rotated_modulus,
     sum_of_moduli,
 };
 
-const MULTIPLICATIVE: TheRealPartOfALogIsTheLogOfAModulus =
-    TheRealPartOfALogIsTheLogOfAModulus::witness();
 const NO_SIZE: AUnitCarriesNoSize = AUnitCarriesNoSize::witness();
-const BLIND: TheModulusForgetsThePhase = TheModulusForgetsThePhase::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (MULTIPLICATIVE, NO_SIZE, BLIND);
+    let _ = NO_SIZE;
 }
 
 #[test]

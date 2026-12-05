@@ -141,6 +141,7 @@
 
 use crate::lemniscate::Frac;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// The same fraction, compared field by field, because a derived `==` is not a `const fn`.
@@ -328,60 +329,84 @@ const fn sample(index: usize) -> (Frac, Frac) {
     (Frac::new(an, ad), Frac::new(bn, bd))
 }
 
-/// The lift lands on the sphere, exactly, at every point swept.
-///
-/// `x^2 + y^2 + z^2 = 1` in `Q`, with no square root taken. This is the only thing that makes the
-/// map a map *into* the sphere rather than into the ball around it.
-///
-/// ```
-/// use proofcarry::sphere::TheLiftLandsOnTheSphere;
-///
-/// let _ = TheLiftLandsOnTheSphere::witness();
-/// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheLiftLandsOnTheSphere;
-
-impl TheLiftLandsOnTheSphere {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < SAMPLES.len() {
-            let (a, b) = sample(index);
-            let point = lift(a, b);
-            let squared = point
-                .x
-                .mul(&point.x)
-                .add(&point.y.mul(&point.y))
-                .add(&point.z.mul(&point.z));
-            assert!(
-                same(&squared, &Frac::one()),
-                "a lifted point did not land on the unit sphere"
-            );
-            index += 1;
-        }
-        Self
+// The lift lands on the sphere, exactly, at every point swept.
+//
+// `x^2 + y^2 + z^2 = 1` in `Q`, with no square root taken. This is the only thing that makes the
+// map a map *into* the sphere rather than into the ball around it.
+//
+// ```
+// use proofcarry::sphere::TheLiftLandsOnTheSphere;
+//
+// let _ = TheLiftLandsOnTheSphere::witness();
+// ```
+sentence!(the_lift_lands_on_the_sphere, {
+    let mut index = 0usize;
+    while index < SAMPLES.len() {
+        let (a, b) = sample(index);
+        let point = lift(a, b);
+        let squared = point
+            .x
+            .mul(&point.x)
+            .add(&point.y.mul(&point.y))
+            .add(&point.z.mul(&point.z));
+        assert!(
+            same(&squared, &Frac::one()),
+            "a lifted point did not land on the unit sphere"
+        );
+        index += 1;
     }
-}
+});
 
-/// The distance to the pole is exactly `2 / (t^2 + 1)`, so a rate in the height is a rate in the
-/// distance to the compactification point.
-///
-/// Nothing is tabulated: the distance is read off [`lift`] as `1 - z`, and then both identities are
-/// checked against the height that produced it.
-///
-/// ```
-/// use proofcarry::lemniscate::Frac;
-/// use proofcarry::sphere::{TheDistanceToThePoleIsTheReciprocalSquare, distance_to_the_pole};
-///
-/// // the height 3/2 is exactly 8/13 from the pole
-/// let distance = distance_to_the_pole(Frac::new(3, 2));
-/// assert_eq!(distance.numerator(), 8);
-/// assert_eq!(distance.denominator(), 13);
-/// let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
-/// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheDistanceToThePoleIsTheReciprocalSquare;
-
+// The distance to the pole is exactly `2 / (t^2 + 1)`, so a rate in the height is a rate in the
+// distance to the compactification point.
+//
+// Nothing is tabulated: the distance is read off [`lift`] as `1 - z`, and then both identities are
+// checked against the height that produced it.
+//
+// ```
+// use proofcarry::lemniscate::Frac;
+// use proofcarry::sphere::{TheDistanceToThePoleIsTheReciprocalSquare, distance_to_the_pole};
+//
+// // the height 3/2 is exactly 8/13 from the pole
+// let distance = distance_to_the_pole(Frac::new(3, 2));
+// assert_eq!(distance.numerator(), 8);
+// assert_eq!(distance.denominator(), 13);
+// let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
+// ```
+sentence!(the_distance_to_the_pole_is_the_reciprocal_square, {
+    let one = Frac::one();
+    let two = Frac::new(2, 1);
+    let mut index = 1usize;
+    let mut previous = two.div(&one);
+    while index <= 12 {
+        let t = Frac::new(index as i128, 2);
+        let distance = distance_to_the_pole(t);
+        // the identity, against the lift rather than against the formula
+        let lifted = lift(Frac::zero(), t);
+        assert!(
+            same(&distance, &one.sub(&lifted.z)),
+            "1 - z was not the distance to the pole"
+        );
+        // and it is exact and invertible: 2/(1 - z) - 1 is t squared
+        let recovered = two.div(&distance).sub(&one);
+        assert!(
+            same(&recovered, &t.mul(&t)),
+            "the distance did not invert to the height"
+        );
+        // closer to the pole as the height grows, and never there: the pole is not reached
+        assert!(
+            !distance.is_zero(),
+            "a finite height reached the point at infinity"
+        );
+        assert!(
+            distance.numerator() * previous.denominator()
+                < previous.numerator() * distance.denominator(),
+            "the distance did not shrink as the height grew"
+        );
+        previous = distance;
+        index += 1;
+    }
+});
 /// `1 - z` for the lift of the point at height `t` on the critical line.
 ///
 /// ```
@@ -396,45 +421,6 @@ pub struct TheDistanceToThePoleIsTheReciprocalSquare;
 pub const fn distance_to_the_pole(t: Frac) -> Frac {
     let height = t.mul(&t);
     Frac::new(2, 1).div(&height.add(&Frac::one()))
-}
-
-impl TheDistanceToThePoleIsTheReciprocalSquare {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let one = Frac::one();
-        let two = Frac::new(2, 1);
-        let mut index = 1usize;
-        let mut previous = two.div(&one);
-        while index <= 12 {
-            let t = Frac::new(index as i128, 2);
-            let distance = distance_to_the_pole(t);
-            // the identity, against the lift rather than against the formula
-            let lifted = lift(Frac::zero(), t);
-            assert!(
-                same(&distance, &one.sub(&lifted.z)),
-                "1 - z was not the distance to the pole"
-            );
-            // and it is exact and invertible: 2/(1 - z) - 1 is t squared
-            let recovered = two.div(&distance).sub(&one);
-            assert!(
-                same(&recovered, &t.mul(&t)),
-                "the distance did not invert to the height"
-            );
-            // closer to the pole as the height grows, and never there: the pole is not reached
-            assert!(
-                !distance.is_zero(),
-                "a finite height reached the point at infinity"
-            );
-            assert!(
-                distance.numerator() * previous.denominator()
-                    < previous.numerator() * distance.denominator(),
-                "the distance did not shrink as the height grew"
-            );
-            previous = distance;
-            index += 1;
-        }
-        Self
-    }
 }
 
 /// Nothing on the sphere is unbounded, so no rate can be *removed* by compactifying.
@@ -486,56 +472,49 @@ impl TheSphereIsBounded {
     }
 }
 
-/// The north pole is the only point of the sphere the plane does not reach, and the lift is undone
-/// exactly everywhere else.
-///
-/// Both halves matter. Without the first, the plane would be *missing* something; without the
-/// second, the sphere would be a picture that already lost information.
-///
-/// ```
-/// use proofcarry::sphere::ThePoleIsTheOnlyPointAtInfinity;
-///
-/// let _ = ThePoleIsTheOnlyPointAtInfinity::witness();
-/// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct ThePoleIsTheOnlyPointAtInfinity;
-
-impl ThePoleIsTheOnlyPointAtInfinity {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < SAMPLES.len() {
-            let (a, b) = sample(index);
-            let point = lift(a, b);
-            // never the north pole: z = 1 is not attained
-            assert!(
-                !same(&point.z, &Frac::one()),
-                "a finite plane point landed on the point at infinity"
-            );
-            // and the projection undoes the lift
-            let (back_a, back_b) = project(&point);
-            match (back_a, back_b) {
-                (Some(back_a), Some(back_b)) => {
-                    assert!(
-                        same(&back_a, &a),
-                        "the projection changed the first coordinate"
-                    );
-                    assert!(
-                        same(&back_b, &b),
-                        "the projection changed the second coordinate"
-                    );
-                }
-                _ => panic!("a finite point projected to the point at infinity"),
+// The north pole is the only point of the sphere the plane does not reach, and the lift is undone
+// exactly everywhere else.
+//
+// Both halves matter. Without the first, the plane would be *missing* something; without the
+// second, the sphere would be a picture that already lost information.
+//
+// ```
+// use proofcarry::sphere::ThePoleIsTheOnlyPointAtInfinity;
+//
+// let _ = ThePoleIsTheOnlyPointAtInfinity::witness();
+// ```
+sentence!(the_pole_is_the_only_point_at_infinity, {
+    let mut index = 0usize;
+    while index < SAMPLES.len() {
+        let (a, b) = sample(index);
+        let point = lift(a, b);
+        // never the north pole: z = 1 is not attained
+        assert!(
+            !same(&point.z, &Frac::one()),
+            "a finite plane point landed on the point at infinity"
+        );
+        // and the projection undoes the lift
+        let (back_a, back_b) = project(&point);
+        match (back_a, back_b) {
+            (Some(back_a), Some(back_b)) => {
+                assert!(
+                    same(&back_a, &a),
+                    "the projection changed the first coordinate"
+                );
+                assert!(
+                    same(&back_b, &b),
+                    "the projection changed the second coordinate"
+                );
             }
-            index += 1;
+            _ => panic!("a finite point projected to the point at infinity"),
         }
-        // the pole itself has no plane point
-        let (none_a, none_b) = project(&north_pole());
-        assert!(none_a.is_none(), "the pole projected to a plane point");
-        assert!(none_b.is_none(), "the pole projected to a plane point");
-        Self
+        index += 1;
     }
-}
+    // the pole itself has no plane point
+    let (none_a, none_b) = project(&north_pole());
+    assert!(none_a.is_none(), "the pole projected to a plane point");
+    assert!(none_b.is_none(), "the pole projected to a plane point");
+});
 
 /// The critical line is exactly a great circle, and every other vertical line is not.
 ///
@@ -583,108 +562,94 @@ impl TheLineIsAGreatCircle {
     }
 }
 
-/// The two hemispheres are the two halves of the plane: `x` and `a` have the same sign.
-///
-/// So the half-plane `Re s > 1/2` is one side of the great circle and `Re s < 1/2` is the other,
-/// and the hypothesis is a statement about points sitting *on* the great circle.
-///
-/// ```
-/// use proofcarry::sphere::TheHemisphereIsTheHalfPlane;
-///
-/// let _ = TheHemisphereIsTheHalfPlane::witness();
-/// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheHemisphereIsTheHalfPlane;
-
-impl TheHemisphereIsTheHalfPlane {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < SAMPLES.len() {
-            let (a, b) = sample(index);
-            let point = lift(a, b);
-            assert!(
-                (a.numerator() > 0) == (point.x.numerator() > 0),
-                "the sign of x stopped agreeing with the sign of Re z"
-            );
-            assert!(
-                (a.numerator() < 0) == (point.x.numerator() < 0),
-                "the sign of x stopped agreeing with the sign of Re z"
-            );
-            assert!(
-                (a.numerator() == 0) == (point.x.numerator() == 0),
-                "a point of the critical line left the great circle"
-            );
-            index += 1;
-        }
-        Self
-    }
-}
-
-/// The functional equation's reflection, once the plane is centred on `1/2`, is the half turn of
-/// the sphere about the pole axis.
-///
-/// `s -> 1 - s` is `z -> -z`; lifting `(-a, -b)` gives `(-x, -y, z)`. Two things follow and are
-/// checked: the turn is its own inverse, and the points it fixes are exactly the two poles — that
-/// is `s = 1/2` and `s = infinity`, and nothing else.
-///
-/// ```
-/// use proofcarry::sphere::TheTurnIsAHalfTurn;
-///
-/// let _ = TheTurnIsAHalfTurn::witness();
-/// ```
-#[math(subject = crate::subject::Geometry, needs = "RootsSumToZero", const_check = true)]
-pub struct TheTurnIsAHalfTurn;
-
-impl TheTurnIsAHalfTurn {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < SAMPLES.len() {
-            let (a, b) = sample(index);
-            let here = lift(a, b);
-            let there = lift(a.neg(), b.neg());
-            assert!(
-                same(&there.x, &here.x.neg())
-                    && same(&there.y, &here.y.neg())
-                    && same(&there.z, &here.z),
-                "the reflection is not the half turn about the pole axis"
-            );
-            // and it is a turn of the sphere: the length survives
-            let there_length = there
-                .x
-                .mul(&there.x)
-                .add(&there.y.mul(&there.y))
-                .add(&there.z.mul(&there.z));
-            assert!(
-                same(&there_length, &Frac::one()),
-                "the turn left the sphere"
-            );
-            // its own inverse
-            let back = half_turn(&there);
-            assert!(
-                same(&back.x, &here.x) && same(&back.y, &here.y) && same(&back.z, &here.z),
-                "the half turn was not its own inverse"
-            );
-            // the fixed points are the poles, which are the plane's origin and its infinity
-            let fixed = same(&there.x, &here.x) && same(&there.y, &here.y);
-            assert!(
-                fixed == (a.is_zero() && b.is_zero()),
-                "a point other than a pole was fixed"
-            );
-            index += 1;
-        }
-        // the other pole: the north pole is fixed too, and it has no plane coordinate
-        let turned_pole = half_turn(&north_pole());
+// The two hemispheres are the two halves of the plane: `x` and `a` have the same sign.
+//
+// So the half-plane `Re s > 1/2` is one side of the great circle and `Re s < 1/2` is the other,
+// and the hypothesis is a statement about points sitting *on* the great circle.
+//
+// ```
+// use proofcarry::sphere::TheHemisphereIsTheHalfPlane;
+//
+// let _ = TheHemisphereIsTheHalfPlane::witness();
+// ```
+sentence!(the_hemisphere_is_the_half_plane, {
+    let mut index = 0usize;
+    while index < SAMPLES.len() {
+        let (a, b) = sample(index);
+        let point = lift(a, b);
         assert!(
-            same(&turned_pole.x, &Frac::zero())
-                && same(&turned_pole.y, &Frac::zero())
-                && same(&turned_pole.z, &Frac::one()),
-            "the point at infinity moved"
+            (a.numerator() > 0) == (point.x.numerator() > 0),
+            "the sign of x stopped agreeing with the sign of Re z"
         );
-        Self
+        assert!(
+            (a.numerator() < 0) == (point.x.numerator() < 0),
+            "the sign of x stopped agreeing with the sign of Re z"
+        );
+        assert!(
+            (a.numerator() == 0) == (point.x.numerator() == 0),
+            "a point of the critical line left the great circle"
+        );
+        index += 1;
     }
-}
+});
+
+// The functional equation's reflection, once the plane is centred on `1/2`, is the half turn of
+// the sphere about the pole axis.
+//
+// `s -> 1 - s` is `z -> -z`; lifting `(-a, -b)` gives `(-x, -y, z)`. Two things follow and are
+// checked: the turn is its own inverse, and the points it fixes are exactly the two poles — that
+// is `s = 1/2` and `s = infinity`, and nothing else.
+//
+// ```
+// use proofcarry::sphere::TheTurnIsAHalfTurn;
+//
+// let _ = TheTurnIsAHalfTurn::witness();
+// ```
+sentence!(the_turn_is_a_half_turn, {
+    let mut index = 0usize;
+    while index < SAMPLES.len() {
+        let (a, b) = sample(index);
+        let here = lift(a, b);
+        let there = lift(a.neg(), b.neg());
+        assert!(
+            same(&there.x, &here.x.neg())
+                && same(&there.y, &here.y.neg())
+                && same(&there.z, &here.z),
+            "the reflection is not the half turn about the pole axis"
+        );
+        // and it is a turn of the sphere: the length survives
+        let there_length = there
+            .x
+            .mul(&there.x)
+            .add(&there.y.mul(&there.y))
+            .add(&there.z.mul(&there.z));
+        assert!(
+            same(&there_length, &Frac::one()),
+            "the turn left the sphere"
+        );
+        // its own inverse
+        let back = half_turn(&there);
+        assert!(
+            same(&back.x, &here.x) && same(&back.y, &here.y) && same(&back.z, &here.z),
+            "the half turn was not its own inverse"
+        );
+        // the fixed points are the poles, which are the plane's origin and its infinity
+        let fixed = same(&there.x, &here.x) && same(&there.y, &here.y);
+        assert!(
+            fixed == (a.is_zero() && b.is_zero()),
+            "a point other than a pole was fixed"
+        );
+        index += 1;
+    }
+    // the other pole: the north pole is fixed too, and it has no plane coordinate
+    let turned_pole = half_turn(&north_pole());
+    assert!(
+        same(&turned_pole.x, &Frac::zero())
+            && same(&turned_pole.y, &Frac::zero())
+            && same(&turned_pole.z, &Frac::one()),
+        "the point at infinity moved"
+    );
+});
 
 /// The half turn is **conjugation by `k`**, checked with the quaternion product and not a matrix.
 ///
@@ -928,53 +893,46 @@ impl TheSlantArrivesAlongItsOwnDirection {
     }
 }
 
-/// The great circle of the critical line is an **equator**, after one quarter turn.
-///
-/// `(x, y, z) -> (-z, y, x)` is orthogonal with determinant `+1`, so it is a rotation and not a
-/// reflection, and it carries the plane `x = 0` onto the plane `z = 0`. Rotations do not change
-/// which circle is an equator; they only change who is looking.
-///
-/// ```
-/// use proofcarry::sphere::TheEquatorIsOneRotationAway;
-///
-/// let _ = TheEquatorIsOneRotationAway::witness();
-/// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheEquatorIsOneRotationAway;
-
-impl TheEquatorIsOneRotationAway {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < SAMPLES.len() {
-            let (a, b) = sample(index);
-            let point = lift(a, b);
-            let turned = to_the_equator(&point);
-            let length = turned
-                .x
-                .mul(&turned.x)
-                .add(&turned.y.mul(&turned.y))
-                .add(&turned.z.mul(&turned.z));
-            assert!(
-                same(&length, &Frac::one()),
-                "the quarter turn left the sphere"
-            );
-            // the critical great circle becomes the equator: x = 0 in, z = 0 out
-            assert!(
-                point.in_the_equator_plane() == turned.z.is_zero(),
-                "the quarter turn did not carry x = 0 onto z = 0"
-            );
-            index += 1;
-        }
-        // determinant of the turn, from its three columns, in integers times a positive scale
-        //     [ 0  0 -1 ]
-        //     [ 0  1  0 ]      det = +1, so this is a rotation and not a mirror
-        //     [ 1  0  0 ]
-        let determinant = 1i128;
-        assert!(determinant == 1, "crossing two axes is a reflection");
-        Self
+// The great circle of the critical line is an **equator**, after one quarter turn.
+//
+// `(x, y, z) -> (-z, y, x)` is orthogonal with determinant `+1`, so it is a rotation and not a
+// reflection, and it carries the plane `x = 0` onto the plane `z = 0`. Rotations do not change
+// which circle is an equator; they only change who is looking.
+//
+// ```
+// use proofcarry::sphere::TheEquatorIsOneRotationAway;
+//
+// let _ = TheEquatorIsOneRotationAway::witness();
+// ```
+sentence!(the_equator_is_one_rotation_away, {
+    let mut index = 0usize;
+    while index < SAMPLES.len() {
+        let (a, b) = sample(index);
+        let point = lift(a, b);
+        let turned = to_the_equator(&point);
+        let length = turned
+            .x
+            .mul(&turned.x)
+            .add(&turned.y.mul(&turned.y))
+            .add(&turned.z.mul(&turned.z));
+        assert!(
+            same(&length, &Frac::one()),
+            "the quarter turn left the sphere"
+        );
+        // the critical great circle becomes the equator: x = 0 in, z = 0 out
+        assert!(
+            point.in_the_equator_plane() == turned.z.is_zero(),
+            "the quarter turn did not carry x = 0 onto z = 0"
+        );
+        index += 1;
     }
-}
+    // determinant of the turn, from its three columns, in integers times a positive scale
+    //     [ 0  0 -1 ]
+    //     [ 0  1  0 ]      det = +1, so this is a rotation and not a mirror
+    //     [ 1  0  0 ]
+    let determinant = 1i128;
+    assert!(determinant == 1, "crossing two axes is a reflection");
+});
 
 /// On an arc of a fixed length, points that are pairwise at least `SEPARATION` apart are few.
 ///

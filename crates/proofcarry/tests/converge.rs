@@ -2,27 +2,17 @@
 
 use proofcarry::converge::{
     ABOVE_ONE, ADroppedTermChangesNothing, ALTERNATING, AlternatingNeverSettles,
-    NEGATED_RECIPROCAL, RECIPROCAL, Scale, Target, TheConstantSequenceConverges,
-    TheReciprocalBeatsEveryEpsilon, TheSqueezeHolds, TwoLimitsAgree, converges, settle, within,
+    NEGATED_RECIPROCAL, RECIPROCAL, Scale, Target, TwoLimitsAgree, converges, settle, within,
 };
 
-const CONSTANT: TheConstantSequenceConverges = TheConstantSequenceConverges::witness();
-const RECIPROCAL_CLAIM: TheReciprocalBeatsEveryEpsilon = TheReciprocalBeatsEveryEpsilon::witness();
 const ALTERNATING_CLAIM: AlternatingNeverSettles = AlternatingNeverSettles::witness();
 const CROPPING: ADroppedTermChangesNothing = ADroppedTermChangesNothing::witness();
-const SQUEEZE: TheSqueezeHolds = TheSqueezeHolds::witness();
+
 const UNIQUE: TwoLimitsAgree = TwoLimitsAgree::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (
-        CONSTANT,
-        RECIPROCAL_CLAIM,
-        ALTERNATING_CLAIM,
-        CROPPING,
-        SQUEEZE,
-        UNIQUE,
-    );
+    let _ = (ALTERNATING_CLAIM, CROPPING, UNIQUE);
 }
 
 #[test]

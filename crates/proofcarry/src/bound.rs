@@ -32,6 +32,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// A positive quantity this crate will not evaluate, carried by its name.
@@ -163,52 +164,45 @@ impl Bound {
     }
 }
 
-/// The unknown cancels from both sides, so an upper bound and a lower bound **relative to the same main
-/// term** give a ratio with no main term in it -- which is the outline's closing move.
-///
-/// ```
-/// use proofcarry::bound::TheUnknownCancels;
-///
-/// let _ = TheUnknownCancels::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheUnknownCancels;
-
-impl TheUnknownCancels {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let h = Unknown::named("h");
-        let mut upper = 1i128;
-        while upper <= 6 {
-            let mut lower = 1i128;
-            while lower <= 6 {
-                let top = Bound::times(Frac::new(upper, 1), h);
-                let bottom = Bound::times(Frac::new(lower, 1), h);
-                match top.ratio_cancelling(&bottom) {
-                    Some(ratio) => {
-                        // the ratio is the ratio of the coefficients, with the symbol gone -- compared
-                        // against a fraction rather than against the two integers, because a ratio reduces
-                        let expected = Frac::new(upper, lower);
-                        assert!(
-                            ratio.numerator() == expected.numerator()
-                                && ratio.denominator() == expected.denominator(),
-                            "the ratio was not the coefficients' ratio"
-                        );
-                    }
-                    None => panic!("the same unknown did not cancel"),
+// The unknown cancels from both sides, so an upper bound and a lower bound **relative to the same main
+// term** give a ratio with no main term in it -- which is the outline's closing move.
+//
+// ```
+// use proofcarry::bound::TheUnknownCancels;
+//
+// let _ = TheUnknownCancels::witness();
+// ```
+sentence!(the_unknown_cancels, {
+    let h = Unknown::named("h");
+    let mut upper = 1i128;
+    while upper <= 6 {
+        let mut lower = 1i128;
+        while lower <= 6 {
+            let top = Bound::times(Frac::new(upper, 1), h);
+            let bottom = Bound::times(Frac::new(lower, 1), h);
+            match top.ratio_cancelling(&bottom) {
+                Some(ratio) => {
+                    // the ratio is the ratio of the coefficients, with the symbol gone -- compared
+                    // against a fraction rather than against the two integers, because a ratio reduces
+                    let expected = Frac::new(upper, lower);
+                    assert!(
+                        ratio.numerator() == expected.numerator()
+                            && ratio.denominator() == expected.denominator(),
+                        "the ratio was not the coefficients' ratio"
+                    );
                 }
-                // and two different unknowns refuse rather than guess
-                let other = Bound::times(Frac::new(lower, 1), Unknown::named("q"));
-                if top.ratio_cancelling(&other).is_some() {
-                    panic!("two different unknowns cancelled, which is unsound")
-                }
-                lower += 1;
+                None => panic!("the same unknown did not cancel"),
             }
-            upper += 1;
+            // and two different unknowns refuse rather than guess
+            let other = Bound::times(Frac::new(lower, 1), Unknown::named("q"));
+            if top.ratio_cancelling(&other).is_some() {
+                panic!("two different unknowns cancelled, which is unsound")
+            }
+            lower += 1;
         }
-        Self
+        upper += 1;
     }
-}
+});
 
 /// A bound is **uniform** in an unknown exactly when the unknown is absent from the answer.
 ///

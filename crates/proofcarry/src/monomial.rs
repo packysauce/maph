@@ -45,6 +45,7 @@
 //! ```
 
 use crate::divisors::multiplications;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// One term: a coefficient and an exponent.
@@ -181,48 +182,41 @@ impl ABitIsAMonomial {
     }
 }
 
-/// The claim that the two arguments are **priced differently**: the coefficient is a constant cost and
-/// the exponent is a cost in bits.
-///
-/// ```
-/// use proofcarry::monomial::{cost, Monomial, TheArgumentsArePricedDifferently};
-///
-/// let _ = TheArgumentsArePricedDifferently::witness();
-/// // the same count of terms, cheaper when the exponents are small
-/// let small = [Monomial { coefficient: 1, exponent: 1 }];
-/// let large = [Monomial { coefficient: 1, exponent: 4096 }];
-/// assert!(cost(&small) < cost(&large));
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheArgumentsArePricedDifferently;
-
-impl TheArgumentsArePricedDifferently {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let small = [Monomial {
-            coefficient: 1,
-            exponent: 3,
-        }];
-        let large = [Monomial {
-            coefficient: 1,
-            exponent: 4096,
-        }];
-        assert!(
-            cost(&small) < cost(&large),
-            "the exponent's size did not change the price"
-        );
-        // and the coefficient costs one multiply, whatever the exponent
-        let heavy = [Monomial {
-            coefficient: 7,
-            exponent: 3,
-        }];
-        assert!(
-            cost(&heavy) == cost(&small) + 1,
-            "a coefficient other than one did not cost exactly one multiply"
-        );
-        Self
-    }
-}
+// The claim that the two arguments are **priced differently**: the coefficient is a constant cost and
+// the exponent is a cost in bits.
+//
+// ```
+// use proofcarry::monomial::{cost, Monomial, TheArgumentsArePricedDifferently};
+//
+// let _ = TheArgumentsArePricedDifferently::witness();
+// // the same count of terms, cheaper when the exponents are small
+// let small = [Monomial { coefficient: 1, exponent: 1 }];
+// let large = [Monomial { coefficient: 1, exponent: 4096 }];
+// assert!(cost(&small) < cost(&large));
+// ```
+sentence!(the_arguments_are_priced_differently, {
+    let small = [Monomial {
+        coefficient: 1,
+        exponent: 3,
+    }];
+    let large = [Monomial {
+        coefficient: 1,
+        exponent: 4096,
+    }];
+    assert!(
+        cost(&small) < cost(&large),
+        "the exponent's size did not change the price"
+    );
+    // and the coefficient costs one multiply, whatever the exponent
+    let heavy = [Monomial {
+        coefficient: 7,
+        exponent: 3,
+    }];
+    assert!(
+        cost(&heavy) == cost(&small) + 1,
+        "a coefficient other than one did not cost exactly one multiply"
+    );
+});
 
 /// The **derivative** of a polynomial given as terms: `c * x^e` becomes `c * e * x^(e-1)`.
 ///

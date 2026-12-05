@@ -40,7 +40,7 @@
 //! ```
 
 use crate::moment::{count_at_least, second_moment};
-use proofcarry_macros::math;
+use crate::sentence;
 
 /// The bound as a theorem states it: `count * t^2 <= moment`.
 ///
@@ -100,126 +100,112 @@ pub const FAMILIES: [[i64; 6]; 4] = [
     [1, 1, 1, 1, 1, 1],
 ];
 
-/// The slider is a **monotone stairstep**, and every jump is at a member's magnitude.
-///
-/// ```
-/// use proofcarry::demo::TheSliderIsAStairstep;
-///
-/// let _ = TheSliderIsAStairstep::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheSliderIsAStairstep;
-
-impl TheSliderIsAStairstep {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        let mut jumps_seen = 0usize;
-        while which < FAMILIES.len() {
-            let family = FAMILIES[which];
-            let mut threshold = 0i64;
-            let mut previous = count_at_least(family, 0);
-            while threshold <= 12 {
-                let here = count_at_least(family, threshold);
-                // monotone: dragging the slider up never raises the count
-                assert!(
-                    here <= previous || threshold == 0,
-                    "the count rose as the threshold rose"
-                );
-                // and every change is a jump at a magnitude, with the multiplicity as its size
-                if let Some(size) = jump_size(family, threshold) {
-                    assert!(size > 0, "a jump of zero was reported");
-                    jumps_seen += 1;
-                }
-                previous = here;
-                threshold += 1;
-            }
-            // at the bottom of the travel every member is counted, and at the top none are
-            assert!(
-                count_at_least(family, 0) as usize == family.len(),
-                "the slider's lowest position did not count every member"
-            );
-            assert!(
-                count_at_least(family, 13) == 0,
-                "the slider's highest position still counted a member"
-            );
-            which += 1;
-        }
-        assert!(
-            jumps_seen > 0,
-            "no family had a jump, so the travel was flat"
-        );
-        Self
-    }
-}
-
-/// The slider can break a guess and never the theorem, and knowing which is the whole point of the demo.
-///
-/// ```
-/// use proofcarry::demo::TheSliderBreaksTheGuessAndNotTheTheorem;
-///
-/// let _ = TheSliderBreaksTheGuessAndNotTheTheorem::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheSliderBreaksTheGuessAndNotTheTheorem;
-
-impl TheSliderBreaksTheGuessAndNotTheTheorem {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        let mut breaks = 0usize;
-        let mut holds_everywhere = 0usize;
-        while which < FAMILIES.len() {
-            let family = FAMILIES[which];
-            let mut threshold = 0i64;
-            let mut guess_broke = false;
-            while threshold <= 12 {
-                // the theorem holds at every position of the slider, for every family
-                assert!(
-                    theorem_holds(family, threshold),
-                    "the theorem broke, so it was never a theorem"
-                );
-                if !loose_guess_holds(family, threshold) {
-                    guess_broke = true;
-                }
-                threshold += 1;
-            }
-            if guess_broke {
-                breaks += 1;
-            } else {
-                holds_everywhere += 1;
-            }
-            which += 1;
-        }
-        // at least one family can break the guess, or the slider never does anything
-        assert!(
-            breaks > 0,
-            "the guess held everywhere, so nothing could break"
-        );
-        // and at least one family cannot, so the two cases are genuinely different
-        assert!(
-            holds_everywhere > 0,
-            "every family broke the guess, so the contrast was never shown"
-        );
-        // and the exact place it breaks is a threshold, not a range: find the lowest one
-        let family = FAMILIES[0];
+// The slider is a **monotone stairstep**, and every jump is at a member's magnitude.
+//
+// ```
+// use proofcarry::demo::TheSliderIsAStairstep;
+//
+// let _ = TheSliderIsAStairstep::witness();
+// ```
+sentence!(the_slider_is_a_stairstep, {
+    let mut which = 0usize;
+    let mut jumps_seen = 0usize;
+    while which < FAMILIES.len() {
+        let family = FAMILIES[which];
         let mut threshold = 0i64;
-        let mut broken_at = -1i64;
+        let mut previous = count_at_least(family, 0);
         while threshold <= 12 {
-            if !loose_guess_holds(family, threshold) && broken_at < 0 {
-                broken_at = threshold;
+            let here = count_at_least(family, threshold);
+            // monotone: dragging the slider up never raises the count
+            assert!(
+                here <= previous || threshold == 0,
+                "the count rose as the threshold rose"
+            );
+            // and every change is a jump at a magnitude, with the multiplicity as its size
+            if let Some(size) = jump_size(family, threshold) {
+                assert!(size > 0, "a jump of zero was reported");
+                jumps_seen += 1;
+            }
+            previous = here;
+            threshold += 1;
+        }
+        // at the bottom of the travel every member is counted, and at the top none are
+        assert!(
+            count_at_least(family, 0) as usize == family.len(),
+            "the slider's lowest position did not count every member"
+        );
+        assert!(
+            count_at_least(family, 13) == 0,
+            "the slider's highest position still counted a member"
+        );
+        which += 1;
+    }
+    assert!(
+        jumps_seen > 0,
+        "no family had a jump, so the travel was flat"
+    );
+});
+
+// The slider can break a guess and never the theorem, and knowing which is the whole point of the demo.
+//
+// ```
+// use proofcarry::demo::TheSliderBreaksTheGuessAndNotTheTheorem;
+//
+// let _ = TheSliderBreaksTheGuessAndNotTheTheorem::witness();
+// ```
+sentence!(the_slider_breaks_the_guess_and_not_the_theorem, {
+    let mut which = 0usize;
+    let mut breaks = 0usize;
+    let mut holds_everywhere = 0usize;
+    while which < FAMILIES.len() {
+        let family = FAMILIES[which];
+        let mut threshold = 0i64;
+        let mut guess_broke = false;
+        while threshold <= 12 {
+            // the theorem holds at every position of the slider, for every family
+            assert!(
+                theorem_holds(family, threshold),
+                "the theorem broke, so it was never a theorem"
+            );
+            if !loose_guess_holds(family, threshold) {
+                guess_broke = true;
             }
             threshold += 1;
         }
-        assert!(
-            broken_at >= 0,
-            "the first breaking threshold was never found"
-        );
-        // and it is a real place: the sharpening holds one step below it
-        assert!(
-            broken_at == 0 || loose_guess_holds(family, broken_at - 1),
-            "the break was not at the boundary, so the slider would have no visible edge"
-        );
-        Self
+        if guess_broke {
+            breaks += 1;
+        } else {
+            holds_everywhere += 1;
+        }
+        which += 1;
     }
-}
+    // at least one family can break the guess, or the slider never does anything
+    assert!(
+        breaks > 0,
+        "the guess held everywhere, so nothing could break"
+    );
+    // and at least one family cannot, so the two cases are genuinely different
+    assert!(
+        holds_everywhere > 0,
+        "every family broke the guess, so the contrast was never shown"
+    );
+    // and the exact place it breaks is a threshold, not a range: find the lowest one
+    let family = FAMILIES[0];
+    let mut threshold = 0i64;
+    let mut broken_at = -1i64;
+    while threshold <= 12 {
+        if !loose_guess_holds(family, threshold) && broken_at < 0 {
+            broken_at = threshold;
+        }
+        threshold += 1;
+    }
+    assert!(
+        broken_at >= 0,
+        "the first breaking threshold was never found"
+    );
+    // and it is a real place: the sharpening holds one step below it
+    assert!(
+        broken_at == 0 || loose_guess_holds(family, broken_at - 1),
+        "the break was not at the boundary, so the slider would have no visible edge"
+    );
+});

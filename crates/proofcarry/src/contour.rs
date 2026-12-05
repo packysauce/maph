@@ -43,6 +43,7 @@
 //! assert_eq!(winding_image(&roots, 8, 2), 1);
 //! ```
 
+use crate::sentence;
 pub use crate::unitary::Complex;
 use proofcarry_macros::math;
 
@@ -246,40 +247,33 @@ pub const ROOT_SETS: [&[Complex]; 4] = [
     &[Complex::new(2, 6), Complex::new(6, 2)],
 ];
 
-/// The winding number is the number of roots inside, by two unrelated computations.
-///
-/// ```
-/// use proofcarry::contour::TheWindingNumberCountsTheZeros;
-///
-/// let _ = TheWindingNumberCountsTheZeros::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheWindingNumberCountsTheZeros;
-
-impl TheWindingNumberCountsTheZeros {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        let mut counts = [0usize; 4];
-        while which < ROOT_SETS.len() {
-            let roots = ROOT_SETS[which];
-            let inside = roots_inside(roots, 8);
-            let counted = winding_image(roots, 8, 1);
-            assert!(
-                counted == inside as i64,
-                "the winding number disagreed with the count of roots"
-            );
-            counts[which] = inside;
-            which += 1;
-        }
-        // the table has to contain more than one answer, or agreement proves nothing
+// The winding number is the number of roots inside, by two unrelated computations.
+//
+// ```
+// use proofcarry::contour::TheWindingNumberCountsTheZeros;
+//
+// let _ = TheWindingNumberCountsTheZeros::witness();
+// ```
+sentence!(the_winding_number_counts_the_zeros, {
+    let mut which = 0usize;
+    let mut counts = [0usize; 4];
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let inside = roots_inside(roots, 8);
+        let counted = winding_image(roots, 8, 1);
         assert!(
-            counts[0] != counts[1] || counts[0] != counts[3],
-            "every root set had the same count"
+            counted == inside as i64,
+            "the winding number disagreed with the count of roots"
         );
-        Self
+        counts[which] = inside;
+        which += 1;
     }
-}
+    // the table has to contain more than one answer, or agreement proves nothing
+    assert!(
+        counts[0] != counts[1] || counts[0] != counts[3],
+        "every root set had the same count"
+    );
+});
 
 /// A finer polygon on the same square gives the same integer.
 ///

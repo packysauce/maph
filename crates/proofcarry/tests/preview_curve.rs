@@ -1,15 +1,6 @@
 //! The curve widget: its knots must be a function, and its extrapolation is a stated choice.
 
-use proofcarry::preview::{
-    Extend, Knot, TheCurveWidgetRefusesARelation, curve_admissible, curve_is_drawable, is_a_graph,
-};
-
-const FUNCTION_ONLY: TheCurveWidgetRefusesARelation = TheCurveWidgetRefusesARelation::witness();
-
-#[test]
-fn the_claim_evaluates_at_compile_time() {
-    let _ = FUNCTION_ONLY;
-}
+use proofcarry::preview::{Extend, Knot, curve_admissible, curve_is_drawable, is_a_graph};
 
 #[test]
 fn a_curve_may_go_up_and_down_but_never_back() {

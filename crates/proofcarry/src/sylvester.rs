@@ -21,6 +21,7 @@
 //! gaps are exactly the numbers below the last representative, and the arithmetic of the cycle gives both formulas.
 //! The proof needs Bezout and is not in this crate; the two formulas are, and so is the check.
 
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// Is `n` a sum of non-negative multiples of `a` and `b`?
@@ -224,61 +225,47 @@ impl TheGapIsTheProductLessTheSum {
     }
 }
 
-/// The number of unpayable amounts is `(a - 1)(b - 1) / 2`, for every coprime pair checked.
-///
-/// This is the sharper half of Sylvester's result: the gaps are not merely bounded by a formula, they are **counted**
-/// by one, and the two formulas agree at the top because `ab - a - b` is the largest of exactly that many gaps.
-#[math(subject = crate::subject::Numbers, const_check = true)]
-pub struct TheUnpayableCountIsHalfTheProduct;
-
-impl TheUnpayableCountIsHalfTheProduct {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut a = 2usize;
-        while a <= CHECKED_TO {
-            let mut b = a + 1;
-            while b <= CHECKED_TO {
-                if coprime(a, b) {
-                    assert!(
-                        count_unpayable(a, b) == (a - 1) * (b - 1) / 2,
-                        "the unpayable count is not (a-1)(b-1)/2"
-                    );
-                }
-                b += 1;
+// The number of unpayable amounts is `(a - 1)(b - 1) / 2`, for every coprime pair checked.
+//
+// This is the sharper half of Sylvester's result: the gaps are not merely bounded by a formula, they are **counted**
+// by one, and the two formulas agree at the top because `ab - a - b` is the largest of exactly that many gaps.
+sentence!(the_unpayable_count_is_half_the_product, {
+    let mut a = 2usize;
+    while a <= CHECKED_TO {
+        let mut b = a + 1;
+        while b <= CHECKED_TO {
+            if coprime(a, b) {
+                assert!(
+                    count_unpayable(a, b) == (a - 1) * (b - 1) / 2,
+                    "the unpayable count is not (a-1)(b-1)/2"
+                );
             }
-            a += 1;
+            b += 1;
         }
-        Self
+        a += 1;
     }
-}
+});
 
-/// A coin of one pays everything, and coins with a common factor never stop leaving gaps.
-///
-/// The two edges of the theorem. With `a = 1` every amount is payable, so there is no largest gap; with a common
-/// factor `d > 1` only multiples of `d` are payable, so there is no largest gap either — but for the opposite reason,
-/// and a formula that returned `ab - a - b` for such a pair would be answering a question nobody asked.
-#[math(subject = crate::subject::Numbers, const_check = true)]
-pub struct TheEdgesOfTheTheorem;
-
-impl TheEdgesOfTheTheorem {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // one coin of value one pays every amount
-        let mut n = 0usize;
-        while n < 32 {
-            assert!(payable(1, 7, n), "a coin of one failed to pay an amount");
-            n += 1;
-        }
-        assert!(largest_unpayable(1, 7).is_none(), "a coin of one has a gap");
-
-        // two coins with a common factor leave gaps forever: 2 and 4 pay only even amounts, so 1001 is unpayable
-        assert!(!coprime(2, 4), "2 and 4 are not coprime");
-        assert!(
-            largest_unpayable(2, 4).is_none(),
-            "a common factor produced a largest gap, which cannot happen"
-        );
-        assert!(!payable(2, 4, 1001), "2 and 4 paid an odd amount");
-        assert!(payable(2, 4, 1000), "2 and 4 failed to pay an even amount");
-        Self
+// A coin of one pays everything, and coins with a common factor never stop leaving gaps.
+//
+// The two edges of the theorem. With `a = 1` every amount is payable, so there is no largest gap; with a common
+// factor `d > 1` only multiples of `d` are payable, so there is no largest gap either — but for the opposite reason,
+// and a formula that returned `ab - a - b` for such a pair would be answering a question nobody asked.
+sentence!(the_edges_of_the_theorem, {
+    // one coin of value one pays every amount
+    let mut n = 0usize;
+    while n < 32 {
+        assert!(payable(1, 7, n), "a coin of one failed to pay an amount");
+        n += 1;
     }
-}
+    assert!(largest_unpayable(1, 7).is_none(), "a coin of one has a gap");
+
+    // two coins with a common factor leave gaps forever: 2 and 4 pay only even amounts, so 1001 is unpayable
+    assert!(!coprime(2, 4), "2 and 4 are not coprime");
+    assert!(
+        largest_unpayable(2, 4).is_none(),
+        "a common factor produced a largest gap, which cannot happen"
+    );
+    assert!(!payable(2, 4, 1001), "2 and 4 paid an odd amount");
+    assert!(payable(2, 4, 1000), "2 and 4 failed to pay an even amount");
+});

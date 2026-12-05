@@ -2,42 +2,29 @@
 
 use proofcarry::lemniscate::Frac;
 use proofcarry::sphere::{
-    ASeparationCapsTheCount, OnSphere, TheDistanceToThePoleIsTheReciprocalSquare,
-    TheDoubleCoverHidesTheSign, TheEquatorIsOneRotationAway, TheHemisphereIsTheHalfPlane,
-    TheLiftLandsOnTheSphere, TheLineIsAGreatCircle, ThePoleIsTheOnlyPointAtInfinity,
-    TheSphereIsBounded, TheTurnIsAHalfTurn, TheTurnIsConjugationByK, TheZerosOutgrowAnyArc,
-    coordinates, distance_to_the_pole, half_turn, lift, north_pole, project, south_pole,
-    to_the_equator,
+    ASeparationCapsTheCount, OnSphere, TheDoubleCoverHidesTheSign, TheLineIsAGreatCircle,
+    TheSphereIsBounded, TheTurnIsConjugationByK, TheZerosOutgrowAnyArc, coordinates,
+    distance_to_the_pole, half_turn, lift, north_pole, project, south_pole, to_the_equator,
 };
 
-const LIFT: TheLiftLandsOnTheSphere = TheLiftLandsOnTheSphere::witness();
-const POLE: ThePoleIsTheOnlyPointAtInfinity = ThePoleIsTheOnlyPointAtInfinity::witness();
 const GREAT: TheLineIsAGreatCircle = TheLineIsAGreatCircle::witness();
-const HALF_PLANE: TheHemisphereIsTheHalfPlane = TheHemisphereIsTheHalfPlane::witness();
-const TURN: TheTurnIsAHalfTurn = TheTurnIsAHalfTurn::witness();
+
 const QUATERNION_TURN: TheTurnIsConjugationByK = TheTurnIsConjugationByK::witness();
 const DOUBLE_COVER: TheDoubleCoverHidesTheSign = TheDoubleCoverHidesTheSign::witness();
-const EQUATOR: TheEquatorIsOneRotationAway = TheEquatorIsOneRotationAway::witness();
+
 const SEPARATION: ASeparationCapsTheCount<1000, 1> = ASeparationCapsTheCount::<1000, 1>::witness();
 const REFUSAL: TheZerosOutgrowAnyArc<1, 1000> = TheZerosOutgrowAnyArc::<1, 1000>::witness();
-const POTENTIAL: TheDistanceToThePoleIsTheReciprocalSquare =
-    TheDistanceToThePoleIsTheReciprocalSquare::witness();
+
 const BOUNDED: TheSphereIsBounded = TheSphereIsBounded::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
     let _ = (
-        LIFT,
-        POLE,
         GREAT,
-        HALF_PLANE,
-        TURN,
         QUATERNION_TURN,
         DOUBLE_COVER,
-        EQUATOR,
         SEPARATION,
         REFUSAL,
-        POTENTIAL,
         BOUNDED,
     );
 }

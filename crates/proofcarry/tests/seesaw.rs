@@ -1,17 +1,12 @@
 //! The seesaw as a quantifier order: one constant for every lift, not one per lift.
 
-use proofcarry::seesaw::{
-    TheConstantCancels, TheOrderOfQuantifiersIsTheTheorem, TheSeesawIsAConstantRatio,
-    has_a_constant_at, has_a_single_constant,
-};
+use proofcarry::seesaw::{TheConstantCancels, has_a_constant_at, has_a_single_constant};
 
-const SEESAW: TheSeesawIsAConstantRatio = TheSeesawIsAConstantRatio::witness();
-const QUANTIFIERS: TheOrderOfQuantifiersIsTheTheorem = TheOrderOfQuantifiersIsTheTheorem::witness();
 const CANCELS: TheConstantCancels = TheConstantCancels::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (SEESAW, QUANTIFIERS, CANCELS);
+    let _ = CANCELS;
 }
 
 #[test]

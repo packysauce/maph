@@ -44,14 +44,9 @@
 //! assert_eq!(product_modulus(&[a, b]), sum_of_moduli(&[a, b]));
 //! // and the product is 25i, whose modulus is 625 squared -- the same number
 //! ```
-//!
-//! ```
-//! use proofcarry::relog::TheRealPartOfALogIsTheLogOfAModulus;
-//!
-//! let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
-//! ```
 
 use crate::gauss::{Elem, Root};
+use crate::sentence;
 pub use crate::unitary::Complex;
 use proofcarry_macros::math;
 
@@ -124,49 +119,42 @@ pub const FACTORS: [Complex; 4] = [
     Complex::new(-2, 5),
 ];
 
-/// A sum of log-moduli is the log-modulus of the product.
-///
-/// ```
-/// use proofcarry::relog::TheRealPartOfALogIsTheLogOfAModulus;
-///
-/// let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheRealPartOfALogIsTheLogOfAModulus;
-
-impl TheRealPartOfALogIsTheLogOfAModulus {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // every prefix at once, by carrying both sides forward
-        let mut running = Complex::one();
-        let mut running_moduli = 1i64;
-        let mut live = 0usize;
-        let mut index = 0usize;
-        while index < FACTORS.len() {
-            running = running.mul(&FACTORS[index]);
-            running_moduli *= FACTORS[index].norm_squared();
-            assert!(
-                running.norm_squared() == running_moduli,
-                "the product's modulus disagreed with the product of the moduli"
-            );
-            if running_moduli > 1 {
-                live += 1;
-            }
-            index += 1;
+// A sum of log-moduli is the log-modulus of the product.
+//
+// ```
+// use proofcarry::relog::TheRealPartOfALogIsTheLogOfAModulus;
+//
+// let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
+// ```
+sentence!(the_real_part_of_a_log_is_the_log_of_a_modulus, {
+    // every prefix at once, by carrying both sides forward
+    let mut running = Complex::one();
+    let mut running_moduli = 1i64;
+    let mut live = 0usize;
+    let mut index = 0usize;
+    while index < FACTORS.len() {
+        running = running.mul(&FACTORS[index]);
+        running_moduli *= FACTORS[index].norm_squared();
+        assert!(
+            running.norm_squared() == running_moduli,
+            "the product's modulus disagreed with the product of the moduli"
+        );
+        if running_moduli > 1 {
+            live += 1;
         }
-        // every factor is a non-unit, so nothing above was multiplied by one
-        assert!(live > 0, "no combination had a size at all");
-        let mut index = 0usize;
-        while index < FACTORS.len() {
-            assert!(
-                !is_a_unit(FACTORS[index]),
-                "a factor was a unit, so the product proved nothing"
-            );
-            index += 1;
-        }
-        Self
+        index += 1;
     }
-}
+    // every factor is a non-unit, so nothing above was multiplied by one
+    assert!(live > 0, "no combination had a size at all");
+    let mut index = 0usize;
+    while index < FACTORS.len() {
+        assert!(
+            !is_a_unit(FACTORS[index]),
+            "a factor was a unit, so the product proved nothing"
+        );
+        index += 1;
+    }
+});
 
 /// A unit carries no size, so a phase contributes nothing to the real part.
 ///
@@ -227,47 +215,40 @@ impl AUnitCarriesNoSize {
     }
 }
 
-/// `Re log` forgets the phase, and the level sets are circles with more than one point on them.
-///
-/// ```
-/// use proofcarry::relog::TheModulusForgetsThePhase;
-///
-/// let _ = TheModulusForgetsThePhase::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheModulusForgetsThePhase;
-
-impl TheModulusForgetsThePhase {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        let mut shared = 0usize;
-        while index < FACTORS.len() {
-            let value = FACTORS[index];
-            // conjugating and negating are not visible to a modulus
-            assert!(
-                value.norm_squared() == value.conjugate().norm_squared(),
-                "conjugation changed a modulus"
-            );
-            assert!(
-                value.norm_squared() == value.neg().norm_squared(),
-                "negation changed a modulus"
-            );
-            // and a different point can share the modulus, so the map is not injective
-            let swapped = Complex::new(value.im, value.re);
-            if swapped.re != value.re || swapped.im != value.im {
-                assert!(
-                    swapped.norm_squared() == value.norm_squared(),
-                    "swapping the parts changed the modulus"
-                );
-                shared += 1;
-            }
-            index += 1;
-        }
+// `Re log` forgets the phase, and the level sets are circles with more than one point on them.
+//
+// ```
+// use proofcarry::relog::TheModulusForgetsThePhase;
+//
+// let _ = TheModulusForgetsThePhase::witness();
+// ```
+sentence!(the_modulus_forgets_the_phase, {
+    let mut index = 0usize;
+    let mut shared = 0usize;
+    while index < FACTORS.len() {
+        let value = FACTORS[index];
+        // conjugating and negating are not visible to a modulus
         assert!(
-            shared > 0,
-            "no two points shared a modulus, so the map might have been injective"
+            value.norm_squared() == value.conjugate().norm_squared(),
+            "conjugation changed a modulus"
         );
-        Self
+        assert!(
+            value.norm_squared() == value.neg().norm_squared(),
+            "negation changed a modulus"
+        );
+        // and a different point can share the modulus, so the map is not injective
+        let swapped = Complex::new(value.im, value.re);
+        if swapped.re != value.re || swapped.im != value.im {
+            assert!(
+                swapped.norm_squared() == value.norm_squared(),
+                "swapping the parts changed the modulus"
+            );
+            shared += 1;
+        }
+        index += 1;
     }
-}
+    assert!(
+        shared > 0,
+        "no two points shared a modulus, so the map might have been injective"
+    );
+});

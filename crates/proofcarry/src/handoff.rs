@@ -57,6 +57,7 @@
 //! ```
 
 use crate::graph::loops;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// What a handoff is carrying.
@@ -192,40 +193,33 @@ pub const fn may_replace(
     loops(nodes_after, edges_after) >= loops(nodes_before, edges_before)
 }
 
-/// The handoff carries the structure and spends the value: one currency survives, one does not.
-///
-/// ```
-/// use proofcarry::handoff::TheHandoffCarriesStructureAndSpendsValues;
-///
-/// let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
-/// ```
-#[math(subject = crate::subject::Numbers, const_check = true)]
-pub struct TheHandoffCarriesStructureAndSpendsValues;
-
-impl TheHandoffCarriesStructureAndSpendsValues {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(
-            carries_both_ways(Currency::Structure),
-            "the structure did not survive"
-        );
-        assert!(
-            !carries_both_ways(Currency::Value),
-            "a value was allowed to come back"
-        );
-        // and they are opposites, so this is a split and not two separate opinions
-        assert!(
-            carries_both_ways(Currency::Structure) != carries_both_ways(Currency::Value),
-            "the two currencies behaved the same, so there is no split"
-        );
-        // the spent one is only safe because its loss is bounded, and the bound is the mantissa
-        assert!(
-            spacing(24, 24) == 2,
-            "the value's loss stopped being a bounded rounding"
-        );
-        Self
-    }
-}
+// The handoff carries the structure and spends the value: one currency survives, one does not.
+//
+// ```
+// use proofcarry::handoff::TheHandoffCarriesStructureAndSpendsValues;
+//
+// let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
+// ```
+sentence!(the_handoff_carries_structure_and_spends_values, {
+    assert!(
+        carries_both_ways(Currency::Structure),
+        "the structure did not survive"
+    );
+    assert!(
+        !carries_both_ways(Currency::Value),
+        "a value was allowed to come back"
+    );
+    // and they are opposites, so this is a split and not two separate opinions
+    assert!(
+        carries_both_ways(Currency::Structure) != carries_both_ways(Currency::Value),
+        "the two currencies behaved the same, so there is no split"
+    );
+    // the spent one is only safe because its loss is bounded, and the bound is the mantissa
+    assert!(
+        spacing(24, 24) == 2,
+        "the value's loss stopped being a bounded rounding"
+    );
+});
 
 /// Because a returned tree is a **program**, re-evaluating it is exact: no float reaches a claim.
 ///

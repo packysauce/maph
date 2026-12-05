@@ -1,16 +1,7 @@
 //! What stands between the Euler product and a Dirichlet L-function: one coefficient.
 
-use proofcarry::euler::{
-    Coefficient, TheCharacterTelescopesLikeTheZeta, from_exponents, local_value, series_value,
-};
+use proofcarry::euler::{Coefficient, from_exponents, local_value, series_value};
 use proofcarry::kronecker::{D_VALUES, kronecker};
-
-const CHARACTER: TheCharacterTelescopesLikeTheZeta = TheCharacterTelescopesLikeTheZeta::witness();
-
-#[test]
-fn the_claim_evaluates_at_compile_time() {
-    let _ = CHARACTER;
-}
 
 /// The character coefficient is the Kronecker symbol, so a coefficient is not a new object — it is chi.
 #[test]

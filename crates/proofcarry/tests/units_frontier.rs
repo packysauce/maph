@@ -1,12 +1,7 @@
 //! The fuzz-o-matic for edges: arithmetic says which products should be named, the **impls** say which are.
 
-use proofcarry::physics::{TheKilogramIsFinallyUsed, collisions, holes, marker, markers, refusals};
+use proofcarry::physics::{collisions, holes, marker, markers, refusals};
 use proofcarry::units::{multiply, same};
-
-#[test]
-fn the_claim_evaluates_at_compile_time() {
-    let _ = TheKilogramIsFinallyUsed::witness();
-}
 
 /// The finding this detector exists to produce. It must stay at zero, and the test says so in the same words.
 #[test]

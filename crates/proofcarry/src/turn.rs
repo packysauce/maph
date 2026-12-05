@@ -21,6 +21,7 @@
 //! the quarters are whole.
 
 use crate::ratio::Ratio;
+use crate::sentence;
 use proofcarry_macros::{function, math};
 
 /// Sine: the **vertical coordinate** of the point reached after a given fraction of a turn.
@@ -37,18 +38,18 @@ use proofcarry_macros::{function, math};
     rule(
         "sin(t + 1/2) = -sin(t)",
         "half a turn reflects the point through the centre",
-        "TheHalfTurnIsAReflection"
+        "the_half_turn_is_a_reflection"
     ),
     rule(
         "sin(1/4 - t) = cos(t)",
         "the complementary turn swaps the two coordinates",
         "AQuarterTurnSwapsTheCoordinates"
     ),
-    rule("sin^2(t) + cos^2(t) = 1", "the point is on the unit circle", "TheQuarterTurnsAreExact"),
+    rule("sin^2(t) + cos^2(t) = 1", "the point is on the unit circle", "the_quarter_turns_are_exact"),
     rule(
         "sin is zero exactly at whole turns",
         "the circle meets the real axis only there",
-        "TheSineVanishesAtWholeTurns"
+        "the_sine_vanishes_at_whole_turns"
     )
 )]
 pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N, D>
@@ -72,18 +73,18 @@ where
     rule(
         "cos(t + 1/2) = -cos(t)",
         "half a turn reflects the point through the centre",
-        "TheHalfTurnIsAReflection"
+        "the_half_turn_is_a_reflection"
     ),
     rule(
         "cos(1/4 - t) = sin(t)",
         "the complementary turn swaps the two coordinates",
         "AQuarterTurnSwapsTheCoordinates"
     ),
-    rule("cos(0) = 1", "a whole turn is the identity of the rotation", "TheQuarterTurnsAreExact"),
+    rule("cos(0) = 1", "a whole turn is the identity of the rotation", "the_quarter_turns_are_exact"),
     rule(
         "cos^2(t) + sin^2(t) = 1",
         "the same circle, read the other way round",
-        "TheQuarterTurnsAreExact"
+        "the_quarter_turns_are_exact"
     )
 )]
 pub const fn cosine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> CosineAt<N, D>
@@ -138,55 +139,41 @@ impl<const N: usize, const D: usize> CosineAt<N, D> {
     }
 }
 
-/// The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheQuarterTurnsAreExact;
-
-impl TheQuarterTurnsAreExact {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < QUARTER_TURNS.len() {
-            let (cosine, sine) = QUARTER_TURNS[index];
-            // an integer pair, and on the circle: the relation is exact, not approximate
-            assert!(
-                cosine * cosine + sine * sine == 1,
-                "a quarter turn left the unit circle"
-            );
-            // and it is a *cardinal* point: one coordinate is a unit and the other is zero
-            assert!(
-                (cosine == 0) != (sine == 0),
-                "a quarter turn is not on an axis"
-            );
-            index += 1;
-        }
-        Self
+// The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
+sentence!(the_quarter_turns_are_exact, {
+    let mut index = 0usize;
+    while index < QUARTER_TURNS.len() {
+        let (cosine, sine) = QUARTER_TURNS[index];
+        // an integer pair, and on the circle: the relation is exact, not approximate
+        assert!(
+            cosine * cosine + sine * sine == 1,
+            "a quarter turn left the unit circle"
+        );
+        // and it is a *cardinal* point: one coordinate is a unit and the other is zero
+        assert!(
+            (cosine == 0) != (sine == 0),
+            "a quarter turn is not on an axis"
+        );
+        index += 1;
     }
-}
+});
 
-/// A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
-///
-/// Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheHalfTurnIsAReflection;
-
-impl TheHalfTurnIsAReflection {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < QUARTER_TURNS.len() {
-            let (cosine, sine) = QUARTER_TURNS[index];
-            // a quarter turn later is the half-turn image of this one, and the table wraps mod four
-            let (next_cos, next_sin) = QUARTER_TURNS[(index + 2) % QUARTER_TURNS.len()];
-            assert!(
-                next_cos == -cosine && next_sin == -sine,
-                "half a turn did not negate both coordinates"
-            );
-            index += 1;
-        }
-        Self
+// A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
+//
+// Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
+sentence!(the_half_turn_is_a_reflection, {
+    let mut index = 0usize;
+    while index < QUARTER_TURNS.len() {
+        let (cosine, sine) = QUARTER_TURNS[index];
+        // a quarter turn later is the half-turn image of this one, and the table wraps mod four
+        let (next_cos, next_sin) = QUARTER_TURNS[(index + 2) % QUARTER_TURNS.len()];
+        assert!(
+            next_cos == -cosine && next_sin == -sine,
+            "half a turn did not negate both coordinates"
+        );
+        index += 1;
     }
-}
+});
 
 /// A quarter turn **swaps** the pair, which is `sin(1/4 - t) = cos(t)` with the sign the turn demands.
 ///

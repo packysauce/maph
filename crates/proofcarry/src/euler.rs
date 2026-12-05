@@ -45,7 +45,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use proofcarry_macros::math;
+use crate::sentence;
 
 /// The primes the window is built on: enough of them to say something, few enough to enumerate.
 pub const PRIMES: [usize; 4] = [2, 3, 5, 7];
@@ -222,117 +222,102 @@ pub const fn local_partial(coefficient: Coefficient, p: usize, x: Frac, terms: u
     total
 }
 
-/// The product over the primes collects every number in the window exactly once.
-///
-/// Two checks, and the second is the one that can actually fail. **Agreement**: `a(n)` computed by counting
-/// prime factors equals `a(n)` computed as a product of local values, at every one of the `(DEPTH + 1)^4`
-/// numbers in the window and for both coefficients. **Uniqueness**: no two different exponent vectors give
-/// the same number, which is what makes the product collect each `n` once instead of twice.
-///
-/// ```
-/// use proofcarry::euler::TheProductCollectsEachNumberOnce;
-///
-/// let _ = TheProductCollectsEachNumberOnce::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheProductCollectsEachNumberOnce;
-
-impl TheProductCollectsEachNumberOnce {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut checked = 0usize;
-        let mut a = 0usize;
-        while a <= DEPTH {
-            let mut b = 0usize;
-            while b <= DEPTH {
-                let mut c = 0usize;
-                while c <= DEPTH {
-                    let mut d = 0usize;
-                    while d <= DEPTH {
-                        let powers = [a, b, c, d];
-                        let n = from_exponents(powers);
-                        // the window and the factoring agree about which number this is
-                        match exponents_of(n) {
-                            Some(back) => {
-                                assert!(
-                                    back[0] == a && back[1] == b && back[2] == c && back[3] == d,
-                                    "the exponent vector was not the number's own"
-                                );
-                            }
-                            None => panic!("a number in the window factored outside it"),
+// The product over the primes collects every number in the window exactly once.
+//
+// Two checks, and the second is the one that can actually fail. **Agreement**: `a(n)` computed by counting
+// prime factors equals `a(n)` computed as a product of local values, at every one of the `(DEPTH + 1)^4`
+// numbers in the window and for both coefficients. **Uniqueness**: no two different exponent vectors give
+// the same number, which is what makes the product collect each `n` once instead of twice.
+//
+// ```
+// use proofcarry::euler::TheProductCollectsEachNumberOnce;
+//
+// let _ = TheProductCollectsEachNumberOnce::witness();
+// ```
+sentence!(the_product_collects_each_number_once, {
+    let mut checked = 0usize;
+    let mut a = 0usize;
+    while a <= DEPTH {
+        let mut b = 0usize;
+        while b <= DEPTH {
+            let mut c = 0usize;
+            while c <= DEPTH {
+                let mut d = 0usize;
+                while d <= DEPTH {
+                    let powers = [a, b, c, d];
+                    let n = from_exponents(powers);
+                    // the window and the factoring agree about which number this is
+                    match exponents_of(n) {
+                        Some(back) => {
+                            assert!(
+                                back[0] == a && back[1] == b && back[2] == c && back[3] == d,
+                                "the exponent vector was not the number's own"
+                            );
                         }
-                        // and the two ways of computing the coefficient agree
-                        assert!(
-                            series_value(Coefficient::One, n)
-                                == local_value(Coefficient::One, powers),
-                            "the product and the sum disagreed for the constant coefficient"
-                        );
-                        assert!(
-                            series_value(Coefficient::Liouville, n)
-                                == local_value(Coefficient::Liouville, powers),
-                            "the product and the sum disagreed for Liouville"
-                        );
-                        // uniqueness is the line above, run backwards: if two vectors gave the same
-                        // number, the round trip would have failed for one of them, so the product
-                        // cannot collect any number twice
-                        checked += 1;
-                        d += 1;
+                        None => panic!("a number in the window factored outside it"),
                     }
-                    c += 1;
+                    // and the two ways of computing the coefficient agree
+                    assert!(
+                        series_value(Coefficient::One, n) == local_value(Coefficient::One, powers),
+                        "the product and the sum disagreed for the constant coefficient"
+                    );
+                    assert!(
+                        series_value(Coefficient::Liouville, n)
+                            == local_value(Coefficient::Liouville, powers),
+                        "the product and the sum disagreed for Liouville"
+                    );
+                    // uniqueness is the line above, run backwards: if two vectors gave the same
+                    // number, the round trip would have failed for one of them, so the product
+                    // cannot collect any number twice
+                    checked += 1;
+                    d += 1;
                 }
-                b += 1;
+                c += 1;
             }
-            a += 1;
+            b += 1;
         }
-        assert!(
-            checked == (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1),
-            "the window was not swept whole"
-        );
-        Self
+        a += 1;
     }
-}
+    assert!(
+        checked == (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1),
+        "the window was not swept whole"
+    );
+});
 
-/// The local factor telescopes: `(1 - A x) * partial(k) = 1 - A^k x^k`, exactly.
-///
-/// This is the geometric series written so that no limit is taken and no real number is needed. What it does
-/// **not** say is that `1 + Ax + ...` converges to `1/(1 - Ax)` -- that needs the tail to vanish, which is
-/// the analytic hypothesis and is cited, not checked.
-///
-/// ```
-/// use proofcarry::euler::TheLocalFactorTelescopes;
-///
-/// let _ = TheLocalFactorTelescopes::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, cite(authors = "Euler, L.", year = "1737", title = "Variae observationes circa series infinitas", venue = "Commentarii academiae scientiarum Petropolitanae 9"), const_check = true)]
-pub struct TheLocalFactorTelescopes;
-
-impl TheLocalFactorTelescopes {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut denominator = 2i128;
-        while denominator <= 5 {
-            let x = Frac::new(1, denominator);
-            let coefficient = Coefficient::Liouville;
-            let p = 3usize;
-            let base = Frac::new(coefficient.apply(p) as i128, 1).mul(&x);
-            let left = Frac::one().sub(&base);
-            let mut terms = 1usize;
-            while terms <= 6 {
-                let partial = local_partial(coefficient, p, x, terms);
-                let closed = Frac::one().sub(&power_of(&base, terms));
-                let product = left.mul(&partial);
-                assert!(
-                    product.numerator() * closed.denominator()
-                        == closed.numerator() * product.denominator(),
-                    "the local factor did not telescope"
-                );
-                terms += 1;
-            }
-            denominator += 1;
+// The local factor telescopes: `(1 - A x) * partial(k) = 1 - A^k x^k`, exactly.
+//
+// This is the geometric series written so that no limit is taken and no real number is needed. What it does
+// **not** say is that `1 + Ax + ...` converges to `1/(1 - Ax)` -- that needs the tail to vanish, which is
+// the analytic hypothesis and is cited, not checked.
+//
+// ```
+// use proofcarry::euler::TheLocalFactorTelescopes;
+//
+// let _ = TheLocalFactorTelescopes::witness();
+// ```
+sentence!(the_local_factor_telescopes, {
+    let mut denominator = 2i128;
+    while denominator <= 5 {
+        let x = Frac::new(1, denominator);
+        let coefficient = Coefficient::Liouville;
+        let p = 3usize;
+        let base = Frac::new(coefficient.apply(p) as i128, 1).mul(&x);
+        let left = Frac::one().sub(&base);
+        let mut terms = 1usize;
+        while terms <= 6 {
+            let partial = local_partial(coefficient, p, x, terms);
+            let closed = Frac::one().sub(&power_of(&base, terms));
+            let product = left.mul(&partial);
+            assert!(
+                product.numerator() * closed.denominator()
+                    == closed.numerator() * product.denominator(),
+                "the local factor did not telescope"
+            );
+            terms += 1;
         }
-        Self
+        denominator += 1;
     }
-}
+});
 
 /// `base` raised to `power`, exactly.
 const fn power_of(base: &Frac, power: usize) -> Frac {
@@ -345,61 +330,54 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
     value
 }
 
-/// The Euler product is one construction with different coefficients: the character case telescopes exactly as the
-/// zeta case does, and the two algorithms still agree.
-///
-/// The telescopes claim already covers `1` and Liouville; this is the third coefficient and the one the
-/// L-function stands on. Nothing new is proved about the telescope — what is checked is that `Chi` *is* completely
-/// multiplicative over the window, which is what makes the same proof apply.
-///
-/// ```
-/// use proofcarry::euler::TheCharacterTelescopesLikeTheZeta;
-///
-/// let _ = TheCharacterTelescopesLikeTheZeta::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, cite(authors = "Dirichlet, P. G. L.", year = "1837", title = "Beweis eines Satzes über die arithmetische Progression", venue = "Journal für die reine und angewandte Mathematik 24"), const_check = true)]
-pub struct TheCharacterTelescopesLikeTheZeta;
-
-impl TheCharacterTelescopesLikeTheZeta {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the discriminants the crate carries tables for
-        let discriminants = [crate::kronecker::D_VALUES[0], -4, 8, 5];
-        let mut which = 0usize;
-        while which < discriminants.len() {
-            let coefficient = Coefficient::Chi(discriminants[which]);
-            // the two algorithms agree on every number in the window: the sum's coefficient at n, and the product of
-            // local values read off n's exponent vector
-            let mut powers = [0usize; 4];
-            loop {
-                let n = from_exponents(powers);
-                assert!(
-                    series_value(coefficient, n) == local_value(coefficient, powers),
-                    "the sum and the product disagreed, so the character is not multiplicative here"
-                );
-                // advance the exponent vector, least significant prime first
-                let mut index = 0usize;
-                let mut carry = true;
-                while index < 4 && carry {
-                    powers[index] += 1;
-                    if powers[index] > 2 {
-                        powers[index] = 0;
-                        index += 1;
-                    } else {
-                        carry = false;
-                    }
-                }
-                if carry {
-                    break;
+// The Euler product is one construction with different coefficients: the character case telescopes exactly as the
+// zeta case does, and the two algorithms still agree.
+//
+// The telescopes claim already covers `1` and Liouville; this is the third coefficient and the one the
+// L-function stands on. Nothing new is proved about the telescope — what is checked is that `Chi` *is* completely
+// multiplicative over the window, which is what makes the same proof apply.
+//
+// ```
+// use proofcarry::euler::TheCharacterTelescopesLikeTheZeta;
+//
+// let _ = TheCharacterTelescopesLikeTheZeta::witness();
+// ```
+sentence!(the_character_telescopes_like_the_zeta, {
+    // the discriminants the crate carries tables for
+    let discriminants = [crate::kronecker::D_VALUES[0], -4, 8, 5];
+    let mut which = 0usize;
+    while which < discriminants.len() {
+        let coefficient = Coefficient::Chi(discriminants[which]);
+        // the two algorithms agree on every number in the window: the sum's coefficient at n, and the product of
+        // local values read off n's exponent vector
+        let mut powers = [0usize; 4];
+        loop {
+            let n = from_exponents(powers);
+            assert!(
+                series_value(coefficient, n) == local_value(coefficient, powers),
+                "the sum and the product disagreed, so the character is not multiplicative here"
+            );
+            // advance the exponent vector, least significant prime first
+            let mut index = 0usize;
+            let mut carry = true;
+            while index < 4 && carry {
+                powers[index] += 1;
+                if powers[index] > 2 {
+                    powers[index] = 0;
+                    index += 1;
+                } else {
+                    carry = false;
                 }
             }
-            // and the character is not the constant one, or the check above is vacuous
-            assert!(
-                coefficient.apply(3) != 1 || coefficient.apply(5) != 1 || coefficient.apply(7) != 1,
-                "the character was plus one at 3, 5 and 7, so this checked zeta again"
-            );
-            which += 1;
+            if carry {
+                break;
+            }
         }
-        Self
+        // and the character is not the constant one, or the check above is vacuous
+        assert!(
+            coefficient.apply(3) != 1 || coefficient.apply(5) != 1 || coefficient.apply(7) != 1,
+            "the character was plus one at 3, 5 and 7, so this checked zeta again"
+        );
+        which += 1;
     }
-}
+});

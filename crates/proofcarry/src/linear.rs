@@ -33,6 +33,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// A two by two integer matrix, rows first.
@@ -150,92 +151,78 @@ pub const fn multiply3(a: Matrix3, b: Matrix3) -> Matrix3 {
     out
 }
 
-/// The determinant is multiplicative: `det(A B) = det(A) det(B)`.
-///
-/// This is the fact every linear-systems argument actually uses, and it is checked over a sweep of integer
-/// matrices at both sizes rather than argued. It is also why a change of basis cannot change whether a system
-/// has a solution.
-///
-/// ```
-/// use proofcarry::linear::TheDeterminantIsMultiplicative;
-///
-/// let _ = TheDeterminantIsMultiplicative::witness();
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheDeterminantIsMultiplicative;
-
-impl TheDeterminantIsMultiplicative {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < TWO_BY_TWO.len() {
-            let a = TWO_BY_TWO[index];
-            let mut other = 0usize;
-            while other < TWO_BY_TWO.len() {
-                let b = TWO_BY_TWO[other];
-                assert!(
-                    determinant2(multiply2(a, b)) == determinant2(a) * determinant2(b),
-                    "the two by two determinant was not multiplicative"
-                );
-                other += 1;
-            }
-            index += 1;
-        }
-        let mut index = 0usize;
-        while index < THREE_BY_THREE.len() {
-            let a = THREE_BY_THREE[index];
-            let mut other = 0usize;
-            while other < THREE_BY_THREE.len() {
-                let b = THREE_BY_THREE[other];
-                assert!(
-                    determinant3(multiply3(a, b)) == determinant3(a) * determinant3(b),
-                    "the three by three determinant was not multiplicative"
-                );
-                other += 1;
-            }
-            index += 1;
-        }
-        Self
-    }
-}
-
-/// `A adj(A) = det(A) I`: the adjugate is the inverse with the division postponed, and the identity is exact.
-///
-/// This is the whole of "invertible" in one equation. It also says what a singular matrix is: when the
-/// determinant vanishes, the adjugate is a nonzero matrix of null effects, which is the obstruction a system
-/// runs into.
-///
-/// ```
-/// use proofcarry::linear::TheAdjugateIsTheInverseTimesTheDeterminant;
-///
-/// let _ = TheAdjugateIsTheInverseTimesTheDeterminant::witness();
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheAdjugateIsTheInverseTimesTheDeterminant;
-
-impl TheAdjugateIsTheInverseTimesTheDeterminant {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < TWO_BY_TWO.len() {
-            let a = TWO_BY_TWO[index];
-            let det = determinant2(a);
-            let product = multiply2(a, adjugate2(a));
+// The determinant is multiplicative: `det(A B) = det(A) det(B)`.
+//
+// This is the fact every linear-systems argument actually uses, and it is checked over a sweep of integer
+// matrices at both sizes rather than argued. It is also why a change of basis cannot change whether a system
+// has a solution.
+//
+// ```
+// use proofcarry::linear::TheDeterminantIsMultiplicative;
+//
+// let _ = TheDeterminantIsMultiplicative::witness();
+// ```
+sentence!(the_determinant_is_multiplicative, {
+    let mut index = 0usize;
+    while index < TWO_BY_TWO.len() {
+        let a = TWO_BY_TWO[index];
+        let mut other = 0usize;
+        while other < TWO_BY_TWO.len() {
+            let b = TWO_BY_TWO[other];
             assert!(
-                is_scalar(product, det),
-                "the adjugate identity failed for a two by two matrix"
+                determinant2(multiply2(a, b)) == determinant2(a) * determinant2(b),
+                "the two by two determinant was not multiplicative"
             );
-            // and the other order agrees, which is not automatic from the first
-            let reversed = multiply2(adjugate2(a), a);
-            assert!(
-                is_scalar(reversed, det),
-                "the adjugate identity failed on the other side"
-            );
-            index += 1;
+            other += 1;
         }
-        Self
+        index += 1;
     }
-}
+    let mut index = 0usize;
+    while index < THREE_BY_THREE.len() {
+        let a = THREE_BY_THREE[index];
+        let mut other = 0usize;
+        while other < THREE_BY_THREE.len() {
+            let b = THREE_BY_THREE[other];
+            assert!(
+                determinant3(multiply3(a, b)) == determinant3(a) * determinant3(b),
+                "the three by three determinant was not multiplicative"
+            );
+            other += 1;
+        }
+        index += 1;
+    }
+});
+
+// `A adj(A) = det(A) I`: the adjugate is the inverse with the division postponed, and the identity is exact.
+//
+// This is the whole of "invertible" in one equation. It also says what a singular matrix is: when the
+// determinant vanishes, the adjugate is a nonzero matrix of null effects, which is the obstruction a system
+// runs into.
+//
+// ```
+// use proofcarry::linear::TheAdjugateIsTheInverseTimesTheDeterminant;
+//
+// let _ = TheAdjugateIsTheInverseTimesTheDeterminant::witness();
+// ```
+sentence!(the_adjugate_is_the_inverse_times_the_determinant, {
+    let mut index = 0usize;
+    while index < TWO_BY_TWO.len() {
+        let a = TWO_BY_TWO[index];
+        let det = determinant2(a);
+        let product = multiply2(a, adjugate2(a));
+        assert!(
+            is_scalar(product, det),
+            "the adjugate identity failed for a two by two matrix"
+        );
+        // and the other order agrees, which is not automatic from the first
+        let reversed = multiply2(adjugate2(a), a);
+        assert!(
+            is_scalar(reversed, det),
+            "the adjugate identity failed on the other side"
+        );
+        index += 1;
+    }
+});
 
 /// A system has one solution exactly when the determinant does not vanish, and Cramer's rule finds it.
 ///
@@ -485,64 +472,57 @@ impl TheKernelGeneratesTheSolutions {
     }
 }
 
-/// A system has one answer, none, a line, or the plane -- and the four are told apart by two counts.
-///
-/// This is the claim the `Option` could not make: the rank of the matrix and the rank of the augmented matrix
-/// are the whole story, and the third outcome is neither "one" nor "zero".
-///
-/// ```
-/// use proofcarry::linear::TheThreeAnswersAreToldApartByTwoRanks;
-///
-/// let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheThreeAnswersAreToldApartByTwoRanks;
-
-impl TheThreeAnswersAreToldApartByTwoRanks {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut none = 0usize;
-        let mut one = 0usize;
-        let mut along = 0usize;
-        let mut everywhere = 0usize;
-        let mut index = 0usize;
-        while index < TWO_BY_TWO.len() {
-            let a = TWO_BY_TWO[index];
-            let singular = determinant2(a) == 0;
-            let mut pick = 0usize;
-            while pick < RIGHT_HAND_SIDES.len() {
-                let b = RIGHT_HAND_SIDES[pick];
-                match solutions_of(a, b) {
-                    Solutions::None => {
-                        none += 1;
-                        // no solution means the augmented rank is above the matrix's
-                        assert!(singular, "a nonsingular system had no solution");
-                    }
-                    Solutions::One(_) => {
-                        one += 1;
-                        assert!(!singular, "a singular system claimed exactly one solution");
-                    }
-                    Solutions::Along(_, _) => {
-                        along += 1;
-                        assert!(singular, "a nonsingular system claimed a line");
-                    }
-                    Solutions::Everywhere => {
-                        everywhere += 1;
-                        assert!(singular, "a nonsingular system claimed the plane");
-                    }
+// A system has one answer, none, a line, or the plane -- and the four are told apart by two counts.
+//
+// This is the claim the `Option` could not make: the rank of the matrix and the rank of the augmented matrix
+// are the whole story, and the third outcome is neither "one" nor "zero".
+//
+// ```
+// use proofcarry::linear::TheThreeAnswersAreToldApartByTwoRanks;
+//
+// let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
+// ```
+sentence!(the_three_answers_are_told_apart_by_two_ranks, {
+    let mut none = 0usize;
+    let mut one = 0usize;
+    let mut along = 0usize;
+    let mut everywhere = 0usize;
+    let mut index = 0usize;
+    while index < TWO_BY_TWO.len() {
+        let a = TWO_BY_TWO[index];
+        let singular = determinant2(a) == 0;
+        let mut pick = 0usize;
+        while pick < RIGHT_HAND_SIDES.len() {
+            let b = RIGHT_HAND_SIDES[pick];
+            match solutions_of(a, b) {
+                Solutions::None => {
+                    none += 1;
+                    // no solution means the augmented rank is above the matrix's
+                    assert!(singular, "a nonsingular system had no solution");
                 }
-                pick += 1;
+                Solutions::One(_) => {
+                    one += 1;
+                    assert!(!singular, "a singular system claimed exactly one solution");
+                }
+                Solutions::Along(_, _) => {
+                    along += 1;
+                    assert!(singular, "a nonsingular system claimed a line");
+                }
+                Solutions::Everywhere => {
+                    everywhere += 1;
+                    assert!(singular, "a nonsingular system claimed the plane");
+                }
             }
-            index += 1;
+            pick += 1;
         }
-        assert!(
-            none > 0 && one > 0 && along > 0,
-            "the sweep did not produce all three interesting answers"
-        );
-        let _ = everywhere;
-        Self
+        index += 1;
     }
-}
+    assert!(
+        none > 0 && one > 0 && along > 0,
+        "the sweep did not produce all three interesting answers"
+    );
+    let _ = everywhere;
+});
 
 /// Singular systems that are nonetheless consistent, so the line case is actually exercised.
 pub const SINGULAR_CASES: [(Matrix2, [i64; 2]); 3] = [

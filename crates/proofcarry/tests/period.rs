@@ -2,22 +2,16 @@
 
 // A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
 #![allow(clippy::assertions_on_constants)]
+use proofcarry::kronecker::CoprimeModuliMultiply;
 use proofcarry::kronecker::{ATwistOfTwoCharactersIsACharacter, D_VALUES, kronecker, twist};
-use proofcarry::kronecker::{
-    CoprimeModuliMultiply, TheFourAreInstances, TheTwistIsCompletelyMultiplicative,
-};
-use proofcarry::period::{Period, ThePeriodNeedsRulesNotAValue, cancels};
+use proofcarry::period::{Period, cancels};
 
-const INSTANCES: TheFourAreInstances = TheFourAreInstances::witness();
-const MULTIPLICATIVE: TheTwistIsCompletelyMultiplicative =
-    TheTwistIsCompletelyMultiplicative::witness();
 const COPRIME: CoprimeModuliMultiply = CoprimeModuliMultiply::witness();
 const TWIST: ATwistOfTwoCharactersIsACharacter = ATwistOfTwoCharactersIsACharacter::witness();
-const PERIOD: ThePeriodNeedsRulesNotAValue = ThePeriodNeedsRulesNotAValue::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (INSTANCES, MULTIPLICATIVE, COPRIME, TWIST, PERIOD);
+    let _ = (COPRIME, TWIST);
 }
 
 #[test]

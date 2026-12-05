@@ -106,12 +106,12 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
     rule(
         "zeta(s) is the product over primes of (1 - p^-s)^-1, for Re s > 1",
         "Euler (1737): a whole number has exactly one vector of prime exponents",
-        "TheProductCollectsEachNumberOnce"
+        "the_product_collects_each_number_once"
     ),
     rule(
         "each local factor telescopes, so the product over p <= P is a finite sum",
         "the geometric sum, taken term by term with no limit",
-        "TheLocalFactorTelescopes"
+        "the_local_factor_telescopes"
     ),
     rule(
         "zeta has a simple pole at one, with residue one",
@@ -121,7 +121,7 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
     rule(
         "zeta is symmetric under s -> 1 - s, the functional equation",
         "Riemann (1859); the completed function is invariant under the reflection",
-        "TheHalfTurnIsAReflection"
+        "the_half_turn_is_a_reflection"
     )
 )]
 pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
@@ -197,12 +197,8 @@ pub struct TheRulesNameClaims;
 impl TheRulesNameClaims {
     /// Every rule either names a registered claim or says it is prose, or refuse.
     pub fn witness() -> Self {
-        use crate::registry::{ClaimSpec, inventory};
-        let names: Vec<&str> = inventory::iter::<ClaimSpec>()
-            .map(|claim: &ClaimSpec| claim.name)
-            .collect();
         for rule in Zeta::RULES {
-            if !rule.claim.is_empty() && !names.contains(&rule.claim) {
+            if !rule.claim.is_empty() && !crate::registry::is_checked(rule.claim) {
                 panic!(
                     "the rule `{}` names claim `{}`, which is not registered",
                     rule.says, rule.claim

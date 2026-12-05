@@ -26,6 +26,7 @@
 //! whose coefficients live in `Z[i]` cannot pick up a factor of `p` from the `i` part alone, which is exactly why the
 //! inert prime is forced and the split prime is not.
 
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// A Gaussian integer `a + b i`.
@@ -249,47 +250,40 @@ impl AnInertPrimeDividesBothParts {
     }
 }
 
-/// The norm is multiplicative: `N(zw) = N(z) N(w)`.
-///
-/// The one identity that makes `Z[i]` a normed ring, and the reason a factorisation in `Z[i]` is a statement about
-/// ordinary integers. Checked over a grid of small Gaussian integers, exactly.
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheNormIsMultiplicative;
-
-impl TheNormIsMultiplicative {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut ax = -4i64;
-        while ax <= 4 {
-            let mut ay = -4i64;
-            while ay <= 4 {
-                let left = Zig::new(ax, ay);
-                let mut bx = -4i64;
-                while bx <= 4 {
-                    let mut by = -4i64;
-                    while by <= 4 {
-                        let right = Zig::new(bx, by);
-                        let product = left.times(&right);
-                        assert!(
-                            product.norm() == left.norm() * right.norm(),
-                            "the norm is not multiplicative"
-                        );
-                        // and the conjugate is a ring homomorphism, which is the other half of the same story
-                        assert!(
-                            left.times(&right).conjugate().a
-                                == left.conjugate().times(&right.conjugate()).a
-                                && left.times(&right).conjugate().b
-                                    == left.conjugate().times(&right.conjugate()).b,
-                            "conjugation is not multiplicative"
-                        );
-                        by += 1;
-                    }
-                    bx += 1;
+// The norm is multiplicative: `N(zw) = N(z) N(w)`.
+//
+// The one identity that makes `Z[i]` a normed ring, and the reason a factorisation in `Z[i]` is a statement about
+// ordinary integers. Checked over a grid of small Gaussian integers, exactly.
+sentence!(the_norm_is_multiplicative, {
+    let mut ax = -4i64;
+    while ax <= 4 {
+        let mut ay = -4i64;
+        while ay <= 4 {
+            let left = Zig::new(ax, ay);
+            let mut bx = -4i64;
+            while bx <= 4 {
+                let mut by = -4i64;
+                while by <= 4 {
+                    let right = Zig::new(bx, by);
+                    let product = left.times(&right);
+                    assert!(
+                        product.norm() == left.norm() * right.norm(),
+                        "the norm is not multiplicative"
+                    );
+                    // and the conjugate is a ring homomorphism, which is the other half of the same story
+                    assert!(
+                        left.times(&right).conjugate().a
+                            == left.conjugate().times(&right.conjugate()).a
+                            && left.times(&right).conjugate().b
+                                == left.conjugate().times(&right.conjugate()).b,
+                        "conjugation is not multiplicative"
+                    );
+                    by += 1;
                 }
-                ay += 1;
+                bx += 1;
             }
-            ax += 1;
+            ay += 1;
         }
-        Self
+        ax += 1;
     }
-}
+});

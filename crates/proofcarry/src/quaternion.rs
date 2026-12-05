@@ -90,6 +90,7 @@
 //! and a bad claim fails the build, not a test run.
 
 use crate::ratio::gcd;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// An exact **unsigned** fraction: a magnitude, with no opinion about which side it is on.
@@ -822,60 +823,53 @@ impl APlaneTurnIsANegationOnTheLine {
     }
 }
 
-/// The claim that the two minuses are **different objects**, which is why they need different
-/// representations.
-///
-/// ```
-/// use proofcarry::quaternion::{TheTwoMinusesAreDifferent, Component};
-///
-/// let _ = TheTwoMinusesAreDifferent::witness();
-///
-/// // same magnitude, same effect on their axis, not the same number
-/// let from_line = Component::minus_one_on_the_line();
-/// let from_plane = Component::minus_one_around_a_plane();
-/// assert_eq!(from_line.magnitude(), from_plane.magnitude());
-/// assert_ne!(from_line, from_plane);
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheTwoMinusesAreDifferent;
-
-impl TheTwoMinusesAreDifferent {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let from_line = Component::minus_one_on_the_line();
-        let from_plane = Component::minus_one_around_a_plane();
-        assert!(
-            !from_line.same_as(&from_plane),
-            "a value and a location became the same number"
-        );
-        assert!(
-            from_line.magnitude().same_as(&from_plane.magnitude()),
-            "the two minuses did not even have the same size"
-        );
-        // composed, they undo: two minuses are a positive, whichever kinds they were
-        assert!(
-            !from_line.mul(&from_plane).flip().is_negative(),
-            "two minuses did not make a positive"
-        );
-        // and the same is true of two of one kind
-        assert!(!from_plane.mul(&from_plane).flip().is_negative());
-        // adding them is refused, because they are not the same kind of thing
-        assert!(
-            from_line.checked_add(&from_plane).is_none(),
-            "a value and a location added anyway"
-        );
-        // two of the *same* minus cancel, which is what makes them signs at all -- and the cancellation is
-        // a particular value, not merely the existence of one
-        match from_plane.checked_add(&from_plane.neg()) {
-            Some(summed) => assert!(
-                summed.is_zero(),
-                "a minus and its own negation added to something other than zero"
-            ),
-            None => panic!("a minus and its own negation did not cancel"),
-        }
-        Self
+// The claim that the two minuses are **different objects**, which is why they need different
+// representations.
+//
+// ```
+// use proofcarry::quaternion::{TheTwoMinusesAreDifferent, Component};
+//
+// let _ = TheTwoMinusesAreDifferent::witness();
+//
+// // same magnitude, same effect on their axis, not the same number
+// let from_line = Component::minus_one_on_the_line();
+// let from_plane = Component::minus_one_around_a_plane();
+// assert_eq!(from_line.magnitude(), from_plane.magnitude());
+// assert_ne!(from_line, from_plane);
+// ```
+sentence!(the_two_minuses_are_different, {
+    let from_line = Component::minus_one_on_the_line();
+    let from_plane = Component::minus_one_around_a_plane();
+    assert!(
+        !from_line.same_as(&from_plane),
+        "a value and a location became the same number"
+    );
+    assert!(
+        from_line.magnitude().same_as(&from_plane.magnitude()),
+        "the two minuses did not even have the same size"
+    );
+    // composed, they undo: two minuses are a positive, whichever kinds they were
+    assert!(
+        !from_line.mul(&from_plane).flip().is_negative(),
+        "two minuses did not make a positive"
+    );
+    // and the same is true of two of one kind
+    assert!(!from_plane.mul(&from_plane).flip().is_negative());
+    // adding them is refused, because they are not the same kind of thing
+    assert!(
+        from_line.checked_add(&from_plane).is_none(),
+        "a value and a location added anyway"
+    );
+    // two of the *same* minus cancel, which is what makes them signs at all -- and the cancellation is
+    // a particular value, not merely the existence of one
+    match from_plane.checked_add(&from_plane.neg()) {
+        Some(summed) => assert!(
+            summed.is_zero(),
+            "a minus and its own negation added to something other than zero"
+        ),
+        None => panic!("a minus and its own negation did not cancel"),
     }
-}
+});
 
 /// The reflection `q -> 1 - conj(q)`: the functional equation's symmetry, read in the quaternions.
 ///

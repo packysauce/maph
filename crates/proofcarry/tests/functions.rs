@@ -5,12 +5,13 @@
 //! what happened when the exponential moved from a symbol to a function -- three call sites still pointed at the
 //! deleted type -- so this walks the whole population rather than one function at a time.
 
-use proofcarry::registry::{ClaimSpec, FunctionSpec, functions, inventory};
+use proofcarry::registry::{ClaimSpec, FunctionSpec, SentenceSpec, functions, inventory};
 
 fn registered() -> Vec<&'static str> {
-    inventory::iter::<ClaimSpec>()
-        .map(|claim: &ClaimSpec| claim.name)
-        .collect()
+    // a rule may name a claim type or a `sentence!`, and both are checks
+    let claims = inventory::iter::<ClaimSpec>().map(|claim: &ClaimSpec| claim.name);
+    let sentences = inventory::iter::<SentenceSpec>().map(|sentence| sentence.name);
+    claims.chain(sentences).collect()
 }
 
 /// `l_series` -> `LSeriesAt`, the way `#[function]` derives it.
@@ -96,7 +97,7 @@ fn edges_come_from_the_body_and_the_rules() {
     assert!(
         find("sine")
             .edges(&all)
-            .contains(&"TheSineVanishesAtWholeTurns")
+            .contains(&"the_sine_vanishes_at_whole_turns")
     );
 }
 

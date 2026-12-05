@@ -2,19 +2,9 @@
 
 use proofcarry::units::{
     ACCELERATION, AREA, Acceleration, Area, DIMENSIONLESS, Dimensionless, Kilograms, METRE, Metres,
-    Multiply, PER_SECOND, PerSecond, RADIAN, SECOND, Seconds, TheDimensionsAreAFreeAbelianGroup,
-    TheRadianIsDimensionless, TheTableAgreesWithTheExponents, VELOCITY, Velocity, dim, invert,
+    Multiply, PER_SECOND, PerSecond, RADIAN, SECOND, Seconds, VELOCITY, Velocity, dim, invert,
     is_dimensionless, multiply, same, times,
 };
-
-const GROUP: TheDimensionsAreAFreeAbelianGroup = TheDimensionsAreAFreeAbelianGroup::witness();
-const TABLE: TheTableAgreesWithTheExponents = TheTableAgreesWithTheExponents::witness();
-const RADIANS: TheRadianIsDimensionless = TheRadianIsDimensionless::witness();
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (GROUP, TABLE, RADIANS);
-}
 
 #[test]
 fn the_markers_project_to_the_exponents_they_claim() {

@@ -80,6 +80,7 @@ use proofcarry_macros::{Refs, math};
 use serde::{Deserialize, Serialize};
 
 use crate::graph::loops;
+use crate::sentence;
 
 /// Where an input's value comes from.
 #[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -505,85 +506,78 @@ pub const fn sampled_index(index: i64, count: usize) -> usize {
     lifted as usize
 }
 
-/// The instance index wraps at both ends, and a clamp would get both wrong.
-///
-/// ```
-/// use proofcarry::nodegraph::TheInstanceIndexWrapsAtBothEnds;
-///
-/// let _ = TheInstanceIndexWrapsAtBothEnds::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheInstanceIndexWrapsAtBothEnds;
-
-impl TheInstanceIndexWrapsAtBothEnds {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut count = 1usize;
-        let mut saw_wrap = false;
-        while count <= 6 {
-            // in range, untouched
-            let mut index = 0i64;
-            while index < count as i64 {
-                assert!(
-                    sampled_index(index, count) == index as usize,
-                    "an index already in range was moved"
-                );
-                index += 1;
-            }
-            // too large wraps, and the wrap is a period rather than a clamp to the end
-            let beyond = count as i64 + 1;
-            if count > 1 {
-                assert!(
-                    sampled_index(beyond, count) == 1,
-                    "an index one past the end did not wrap to the second element"
-                );
-            } else {
-                // a list of one has nowhere else to go, so everything lands on the only element
-                assert!(
-                    sampled_index(beyond, count) == 0,
-                    "a one-element list wrapped to something other than its element"
-                );
-            }
-            if count > 2 {
-                assert!(
-                    sampled_index(beyond, count) != count - 1,
-                    "the wrap behaved like a clamp to the last element"
-                );
-            }
-            // negative counts back from the end rather than pinning to the first element
-            let behind = -(count as i64);
+// The instance index wraps at both ends, and a clamp would get both wrong.
+//
+// ```
+// use proofcarry::nodegraph::TheInstanceIndexWrapsAtBothEnds;
+//
+// let _ = TheInstanceIndexWrapsAtBothEnds::witness();
+// ```
+sentence!(the_instance_index_wraps_at_both_ends, {
+    let mut count = 1usize;
+    let mut saw_wrap = false;
+    while count <= 6 {
+        // in range, untouched
+        let mut index = 0i64;
+        while index < count as i64 {
             assert!(
-                sampled_index(behind, count) == 0,
-                "a negative index did not wrap to the front"
+                sampled_index(index, count) == index as usize,
+                "an index already in range was moved"
             );
-            if count > 2 {
-                assert!(
-                    sampled_index(-1, count) == count - 1,
-                    "minus one did not reach the last element"
-                );
-                assert!(
-                    sampled_index(-1, count) != 0,
-                    "a negative index behaved like a clamp to zero"
-                );
-            }
-            // and the wrap is a period: whole turns are the identity, wherever they start
-            if count > 2 {
-                assert!(
-                    sampled_index((count as i64) * 3 + 2, count) == 2,
-                    "three whole turns did not return to where they started"
-                );
-                assert!(
-                    sampled_index(-(count as i64) - 2, count) == count - 2,
-                    "three whole turns backwards did not return to the same place"
-                );
-            }
-            saw_wrap = true;
-            count += 1;
+            index += 1;
         }
-        assert!(saw_wrap, "no list length was tried");
-        Self
+        // too large wraps, and the wrap is a period rather than a clamp to the end
+        let beyond = count as i64 + 1;
+        if count > 1 {
+            assert!(
+                sampled_index(beyond, count) == 1,
+                "an index one past the end did not wrap to the second element"
+            );
+        } else {
+            // a list of one has nowhere else to go, so everything lands on the only element
+            assert!(
+                sampled_index(beyond, count) == 0,
+                "a one-element list wrapped to something other than its element"
+            );
+        }
+        if count > 2 {
+            assert!(
+                sampled_index(beyond, count) != count - 1,
+                "the wrap behaved like a clamp to the last element"
+            );
+        }
+        // negative counts back from the end rather than pinning to the first element
+        let behind = -(count as i64);
+        assert!(
+            sampled_index(behind, count) == 0,
+            "a negative index did not wrap to the front"
+        );
+        if count > 2 {
+            assert!(
+                sampled_index(-1, count) == count - 1,
+                "minus one did not reach the last element"
+            );
+            assert!(
+                sampled_index(-1, count) != 0,
+                "a negative index behaved like a clamp to zero"
+            );
+        }
+        // and the wrap is a period: whole turns are the identity, wherever they start
+        if count > 2 {
+            assert!(
+                sampled_index((count as i64) * 3 + 2, count) == 2,
+                "three whole turns did not return to where they started"
+            );
+            assert!(
+                sampled_index(-(count as i64) - 2, count) == count - 2,
+                "three whole turns backwards did not return to the same place"
+            );
+        }
+        saw_wrap = true;
+        count += 1;
     }
-}
+    assert!(saw_wrap, "no list length was tried");
+});
 
 /// The **structure** of a socket: how many values it carries, and whether they vary per element.
 ///

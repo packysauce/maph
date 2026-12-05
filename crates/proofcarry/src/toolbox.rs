@@ -58,6 +58,7 @@
 //! assert_eq!(observations(4), 6);
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::math;
 /// The number of edges a chain of `NODES` nodes has to declare: one fewer than the nodes.
 ///
@@ -671,112 +672,105 @@ pub const fn reachable_after(finish: usize) -> usize {
     count
 }
 
-/// The frontier is exactly the missing tools whose prerequisites are all built.
-///
-/// Two directions, both worth having: nothing on the frontier is blocked, and nothing buildable is left
-/// off it. The second is the one that would go stale silently -- a tool finished without the table being
-/// updated would leave the frontier too small, and a frontier too small is advice that costs a session.
-///
-/// ```
-/// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, number_named, reachable_after};
-///
-/// let _ = TheFrontierIsWhatHasNothingMissing::witness();
-/// // a whole tool buys nothing further by being finished again, and a half-built one buys a lot
-/// assert_eq!(reachable_after(number_named("limits")), 0);
-/// assert_eq!(reachable_after(number_named("poisson")), 3);
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheFrontierIsWhatHasNothingMissing;
-
-impl TheFrontierIsWhatHasNothingMissing {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
+// The frontier is exactly the missing tools whose prerequisites are all built.
+//
+// Two directions, both worth having: nothing on the frontier is blocked, and nothing buildable is left
+// off it. The second is the one that would go stale silently -- a tool finished without the table being
+// updated would leave the frontier too small, and a frontier too small is advice that costs a session.
+//
+// ```
+// use proofcarry::toolbox::{TheFrontierIsWhatHasNothingMissing, number_named, reachable_after};
+//
+// let _ = TheFrontierIsWhatHasNothingMissing::witness();
+// // a whole tool buys nothing further by being finished again, and a half-built one buys a lot
+// assert_eq!(reachable_after(number_named("limits")), 0);
+// assert_eq!(reachable_after(number_named("poisson")), 3);
+// ```
+sentence!(the_frontier_is_what_has_nothing_missing, {
+    assert!(
+        TOOLS.len() >= 21,
+        "the toolbox lost tools the document lists"
+    );
+    // every tool is numbered once and only once, in order
+    let mut index = 0usize;
+    while index < TOOLS.len() {
         assert!(
-            TOOLS.len() >= 21,
-            "the toolbox lost tools the document lists"
+            TOOLS[index].number == index + 1,
+            "the tools are not numbered in table order"
         );
-        // every tool is numbered once and only once, in order
-        let mut index = 0usize;
-        while index < TOOLS.len() {
-            assert!(
-                TOOLS[index].number == index + 1,
-                "the tools are not numbered in table order"
-            );
-            index += 1;
+        index += 1;
+    }
+    // No tool needs itself. It does **not** say a need is numbered before the tool: that was true when numbers
+    // were line order and stopped being true when they became sorted-name positions, which is the assumption that
+    // cost seven of thirty-seven tubes. The one-way property is enforced by `load_for`'s fixpoint now, and the
+    // names cannot dangle because `number_named` is a `const fn` that panics on a name it cannot find.
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        let tool = &TOOLS[index];
+        let mut need = 0usize;
+        while need < tool.needs.len() {
+            assert!(tool.needs[need] != tool.number, "a tool needs itself");
+            need += 1;
         }
-        // No tool needs itself. It does **not** say a need is numbered before the tool: that was true when numbers
-        // were line order and stopped being true when they became sorted-name positions, which is the assumption that
-        // cost seven of thirty-seven tubes. The one-way property is enforced by `load_for`'s fixpoint now, and the
-        // names cannot dangle because `number_named` is a `const fn` that panics on a name it cannot find.
-        let mut index = 0usize;
-        while index < TOOLS.len() {
-            let tool = &TOOLS[index];
+        index += 1;
+    }
+    // the frontier is empty, and that is now the fact worth stating: every unbuilt tool waits on another
+    // unbuilt tool, so the remaining work cannot be started from inside the table alone. The assertion is
+    // that this is true of *every* one of them and that there is something left to be true of.
+    let mut unbuilt = 0usize;
+    let mut with_a_start = 0usize;
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        let tool = &TOOLS[index];
+        // only the ones nobody has started: a `Part` tool is already in hand and its prerequisites can
+        // legitimately all be met
+        if matches!(tool.have, Have::None) {
+            unbuilt += 1;
+            let mut met = 0usize;
             let mut need = 0usize;
             while need < tool.needs.len() {
-                assert!(tool.needs[need] != tool.number, "a tool needs itself");
+                let prerequisite = &TOOLS[tool.needs[need] - 1];
+                if is_built(prerequisite) {
+                    met += 1;
+                }
                 need += 1;
             }
-            index += 1;
-        }
-        // the frontier is empty, and that is now the fact worth stating: every unbuilt tool waits on another
-        // unbuilt tool, so the remaining work cannot be started from inside the table alone. The assertion is
-        // that this is true of *every* one of them and that there is something left to be true of.
-        let mut unbuilt = 0usize;
-        let mut with_a_start = 0usize;
-        let mut index = 0usize;
-        while index < TOOLS.len() {
-            let tool = &TOOLS[index];
-            // only the ones nobody has started: a `Part` tool is already in hand and its prerequisites can
-            // legitimately all be met
-            if matches!(tool.have, Have::None) {
-                unbuilt += 1;
-                let mut met = 0usize;
-                let mut need = 0usize;
-                while need < tool.needs.len() {
-                    let prerequisite = &TOOLS[tool.needs[need] - 1];
-                    if is_built(prerequisite) {
-                        met += 1;
-                    }
-                    need += 1;
-                }
-                if met == tool.needs.len() {
-                    with_a_start += 1;
-                }
+            if met == tool.needs.len() {
+                with_a_start += 1;
             }
-            index += 1;
         }
-        assert!(
-            with_a_start == 0,
-            "an unbuilt tool had every prerequisite met, so the frontier is not empty after all"
-        );
-        assert!(
-            unbuilt > 0,
-            "nothing was left to be unbuilt, so the sweep above checked nothing"
-        );
-        assert!(
-            frontier_size() == 0,
-            "the frontier and the sweep disagreed about what has a start"
-        );
-        // and a built tool is never on it
-        let mut index = 0usize;
-        while index < TOOLS.len() {
-            if is_built(&TOOLS[index]) {
-                assert!(
-                    !on_the_frontier(&TOOLS[index]),
-                    "a built tool was on the frontier"
-                );
-                assert!(!is_blocked(&TOOLS[index]), "a built tool was blocked");
-            } else {
-                assert!(
-                    is_startable(&TOOLS[index]) != is_blocked(&TOOLS[index]),
-                    "an unfinished tool was both startable and blocked, or neither"
-                );
-            }
-            index += 1;
-        }
-        Self
+        index += 1;
     }
-}
+    assert!(
+        with_a_start == 0,
+        "an unbuilt tool had every prerequisite met, so the frontier is not empty after all"
+    );
+    assert!(
+        unbuilt > 0,
+        "nothing was left to be unbuilt, so the sweep above checked nothing"
+    );
+    assert!(
+        frontier_size() == 0,
+        "the frontier and the sweep disagreed about what has a start"
+    );
+    // and a built tool is never on it
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        if is_built(&TOOLS[index]) {
+            assert!(
+                !on_the_frontier(&TOOLS[index]),
+                "a built tool was on the frontier"
+            );
+            assert!(!is_blocked(&TOOLS[index]), "a built tool was blocked");
+        } else {
+            assert!(
+                is_startable(&TOOLS[index]) != is_blocked(&TOOLS[index]),
+                "an unfinished tool was both startable and blocked, or neither"
+            );
+        }
+        index += 1;
+    }
+});
 
 // --- the slime mold: push demand backwards and see which tubes carry it ---------------------------
 
@@ -1076,158 +1070,137 @@ const fn index_check(l: &Tool) {
 
 // --- what the graph cannot do for us --------------------------------------------------------------
 
-/// With no goal, the graph says nothing at all.
-///
-/// This is the honest limit and it is worth a claim. Every number `carry toolbox` prints -- the frontier,
-/// the flow, the bottleneck -- is computed *from a goal chosen by the caller* or *from an edge list written
-/// by hand*. Ask for no goal and the demand is zero everywhere: every tube is dead, nothing is heaviest,
-/// and the graph has no opinion. The question is ours.
-///
-/// ```
-/// use proofcarry::toolbox::{TheGraphHasNoGoalOfItsOwn, dead_tubes, heaviest_startable, load_of};
-///
-/// let _ = TheGraphHasNoGoalOfItsOwn::witness();
-/// // zero is not a tool, so nothing carries anything
-/// assert_eq!(load_of(0, 12), 0);
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheGraphHasNoGoalOfItsOwn;
-
-impl TheGraphHasNoGoalOfItsOwn {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // no goal, no demand: not one tool carries a unit, built or not
-        let mut index = 0usize;
-        while index < TOOLS.len() {
-            assert!(
-                load_of(0, TOOLS[index].number) == 0,
-                "the graph carried demand for a goal nobody asked about"
-            );
-            index += 1;
-        }
-        // so nothing is heaviest, and the mold would prune everything unbuilt
-        if heaviest_startable(0).is_some() {
-            panic!("the graph named a bottleneck with no goal")
-        }
-        assert!(dead_tubes(0) > 0, "a goal-less graph pruned nothing");
-        Self
+// With no goal, the graph says nothing at all.
+//
+// This is the honest limit and it is worth a claim. Every number `carry toolbox` prints -- the frontier,
+// the flow, the bottleneck -- is computed *from a goal chosen by the caller* or *from an edge list written
+// by hand*. Ask for no goal and the demand is zero everywhere: every tube is dead, nothing is heaviest,
+// and the graph has no opinion. The question is ours.
+//
+// ```
+// use proofcarry::toolbox::{TheGraphHasNoGoalOfItsOwn, dead_tubes, heaviest_startable, load_of};
+//
+// let _ = TheGraphHasNoGoalOfItsOwn::witness();
+// // zero is not a tool, so nothing carries anything
+// assert_eq!(load_of(0, 12), 0);
+// ```
+sentence!(the_graph_has_no_goal_of_its_own, {
+    // no goal, no demand: not one tool carries a unit, built or not
+    let mut index = 0usize;
+    while index < TOOLS.len() {
+        assert!(
+            load_of(0, TOOLS[index].number) == 0,
+            "the graph carried demand for a goal nobody asked about"
+        );
+        index += 1;
     }
-}
-
-/// The answer is a function of **which** goal was asked for, and of nothing else.
-///
-/// Landau and the theta lifts are both on the table. Toward Landau the busiest buildable tube is the
-/// `L`-function; toward the lifts it is Poisson summation. Same graph, same edges, two different answers,
-/// and **neither can be checked against anything** -- which goal matters is a judgement about what the work
-/// is for, and it is the one input the crate cannot supply.
-///
-/// ```
-/// use proofcarry::toolbox::TheAnswerDependsOnTheGoal;
-///
-/// let _ = TheAnswerDependsOnTheGoal::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheAnswerDependsOnTheGoal;
-
-impl TheAnswerDependsOnTheGoal {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let landau = number_named("landau");
-        let l_series = number_named("L(s, chi)");
-        let theta_modularity = number_named("theta modularity");
-        let poisson = number_named("poisson");
-        let limits = number_named("limits");
-        // landau: the congestion is the L-function
-        match heaviest_startable(landau) {
-            Some(found) if found == l_series => {}
-            _ => panic!("landau's bottleneck stopped being the L-function"),
-        }
-        // theta modularity: a different goal, and a **tie** -- poisson and limits each carry half. The goal is
-        // theta modularity and not theta lifts, because theta lifts needs only theta modularity and would show no
-        // split at all: the tie is one level further from the formula.
-        assert!(
-            load_of(theta_modularity, poisson) == DEMAND / 2
-                && load_of(theta_modularity, limits) == DEMAND / 2,
-            "theta modularity stopped splitting its demand between poisson and limits"
-        );
-        match heaviest_startable(theta_modularity) {
-            Some(found) if found == poisson || found == limits => {}
-            _ => panic!("theta modularity's bottleneck is neither poisson nor limits"),
-        }
-        // and the two loads are on different tubes, so this is not one answer twice
-        assert!(
-            load_of(landau, l_series) > 0 && load_of(theta_modularity, l_series) == 0,
-            "the two goals put their demand on the same tube"
-        );
-        assert!(
-            load_of(theta_modularity, poisson) > 0 && load_of(landau, poisson) == 0,
-            "the two goals are not actually different"
-        );
-        Self
+    // so nothing is heaviest, and the mold would prune everything unbuilt
+    if heaviest_startable(0).is_some() {
+        panic!("the graph named a bottleneck with no goal")
     }
-}
+    assert!(dead_tubes(0) > 0, "a goal-less graph pruned nothing");
+});
 
-/// The flow splits demand **equally**, because nothing here knows that one prerequisite matters more.
-///
-/// Push an ask at the conclusion and the load thins by half at every two-way split: `the exponent is one
-/// half` asks two of `the h cancels` and `landau`, that asks two of `theorems A and B` and `theorem C`,
-/// and so on, so a tool several splits down carries a small share of it. That is arithmetic, not judgement -- the
-/// model assumes **equal weights** and has no parameter to say otherwise.
-///
-/// It is the right default and the biggest blind spot at once. Equal weighting is the only choice that
-/// needs no argument, and it makes the ranking a function of the graph's *shape* alone -- so `cm
-/// divisibility` at a sixteenth of the conclusion is not "a sixteenth as important", it is "one of
-/// sixteen equally weighted paths". Whoever knows better has to say so, and nothing here can check them.
-///
-/// ```
-/// use proofcarry::toolbox::{DEMAND, TheFlowIsUniformlyWeighted, load_of, number_named};
-///
-/// let _ = TheFlowIsUniformlyWeighted::witness();
-/// // and it thins strictly at every step down the chain
-/// let goal = number_named("the exponent is one half");
-/// assert!(
-///     load_of(goal, number_named("gram determinant")) > load_of(goal, number_named("cm divisibility"))
-/// );
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheFlowIsUniformlyWeighted;
-
-impl TheFlowIsUniformlyWeighted {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let goal = number_named("the exponent is one half");
-        let first_split = number_named("the h cancels");
-        let gram = number_named("gram determinant");
-        let divisibility = number_named("cm divisibility");
-        let l_series = number_named("L(s, chi)");
-        // the goal keeps the whole unit and the first split halves it
-        assert!(
-            load_of(goal, goal) == DEMAND,
-            "the conclusion did not receive the ask"
-        );
-        assert!(
-            load_of(goal, first_split) * 2 == DEMAND,
-            "the first split was not even"
-        );
-        // and thinning is strict at every step down a chain, which is the property that survives the table
-        // growing -- an exact fraction would have to be rewritten whenever a prerequisite is added
-        assert!(
-            load_of(goal, gram) > load_of(goal, divisibility) && load_of(goal, divisibility) > 0,
-            "the demand did not thin strictly along the chain"
-        );
-        // a deeper tool carries strictly less, which is what thinning means
-        assert!(
-            load_of(goal, gram) > load_of(goal, divisibility),
-            "the deeper tool did not carry less"
-        );
-        // and the ranking shown to a reader is therefore a fact about shape, not about weight
-        assert!(
-            load_of(goal, l_series) > load_of(goal, divisibility),
-            "the shallow tube stopped carrying more than the deep one"
-        );
-        Self
+// The answer is a function of **which** goal was asked for, and of nothing else.
+//
+// Landau and the theta lifts are both on the table. Toward Landau the busiest buildable tube is the
+// `L`-function; toward the lifts it is Poisson summation. Same graph, same edges, two different answers,
+// and **neither can be checked against anything** -- which goal matters is a judgement about what the work
+// is for, and it is the one input the crate cannot supply.
+//
+// ```
+// use proofcarry::toolbox::TheAnswerDependsOnTheGoal;
+//
+// let _ = TheAnswerDependsOnTheGoal::witness();
+// ```
+sentence!(the_answer_depends_on_the_goal, {
+    let landau = number_named("landau");
+    let l_series = number_named("L(s, chi)");
+    let theta_modularity = number_named("theta modularity");
+    let poisson = number_named("poisson");
+    let limits = number_named("limits");
+    // landau: the congestion is the L-function
+    match heaviest_startable(landau) {
+        Some(found) if found == l_series => {}
+        _ => panic!("landau's bottleneck stopped being the L-function"),
     }
-}
+    // theta modularity: a different goal, and a **tie** -- poisson and limits each carry half. The goal is
+    // theta modularity and not theta lifts, because theta lifts needs only theta modularity and would show no
+    // split at all: the tie is one level further from the formula.
+    assert!(
+        load_of(theta_modularity, poisson) == DEMAND / 2
+            && load_of(theta_modularity, limits) == DEMAND / 2,
+        "theta modularity stopped splitting its demand between poisson and limits"
+    );
+    match heaviest_startable(theta_modularity) {
+        Some(found) if found == poisson || found == limits => {}
+        _ => panic!("theta modularity's bottleneck is neither poisson nor limits"),
+    }
+    // and the two loads are on different tubes, so this is not one answer twice
+    assert!(
+        load_of(landau, l_series) > 0 && load_of(theta_modularity, l_series) == 0,
+        "the two goals put their demand on the same tube"
+    );
+    assert!(
+        load_of(theta_modularity, poisson) > 0 && load_of(landau, poisson) == 0,
+        "the two goals are not actually different"
+    );
+});
+
+// The flow splits demand **equally**, because nothing here knows that one prerequisite matters more.
+//
+// Push an ask at the conclusion and the load thins by half at every two-way split: `the exponent is one
+// half` asks two of `the h cancels` and `landau`, that asks two of `theorems A and B` and `theorem C`,
+// and so on, so a tool several splits down carries a small share of it. That is arithmetic, not judgement -- the
+// model assumes **equal weights** and has no parameter to say otherwise.
+//
+// It is the right default and the biggest blind spot at once. Equal weighting is the only choice that
+// needs no argument, and it makes the ranking a function of the graph's *shape* alone -- so `cm
+// divisibility` at a sixteenth of the conclusion is not "a sixteenth as important", it is "one of
+// sixteen equally weighted paths". Whoever knows better has to say so, and nothing here can check them.
+//
+// ```
+// use proofcarry::toolbox::{DEMAND, TheFlowIsUniformlyWeighted, load_of, number_named};
+//
+// let _ = TheFlowIsUniformlyWeighted::witness();
+// // and it thins strictly at every step down the chain
+// let goal = number_named("the exponent is one half");
+// assert!(
+//     load_of(goal, number_named("gram determinant")) > load_of(goal, number_named("cm divisibility"))
+// );
+// ```
+sentence!(the_flow_is_uniformly_weighted, {
+    let goal = number_named("the exponent is one half");
+    let first_split = number_named("the h cancels");
+    let gram = number_named("gram determinant");
+    let divisibility = number_named("cm divisibility");
+    let l_series = number_named("L(s, chi)");
+    // the goal keeps the whole unit and the first split halves it
+    assert!(
+        load_of(goal, goal) == DEMAND,
+        "the conclusion did not receive the ask"
+    );
+    assert!(
+        load_of(goal, first_split) * 2 == DEMAND,
+        "the first split was not even"
+    );
+    // and thinning is strict at every step down a chain, which is the property that survives the table
+    // growing -- an exact fraction would have to be rewritten whenever a prerequisite is added
+    assert!(
+        load_of(goal, gram) > load_of(goal, divisibility) && load_of(goal, divisibility) > 0,
+        "the demand did not thin strictly along the chain"
+    );
+    // a deeper tool carries strictly less, which is what thinning means
+    assert!(
+        load_of(goal, gram) > load_of(goal, divisibility),
+        "the deeper tool did not carry less"
+    );
+    // and the ranking shown to a reader is therefore a fact about shape, not about weight
+    assert!(
+        load_of(goal, l_series) > load_of(goal, divisibility),
+        "the shallow tube stopped carrying more than the deep one"
+    );
+});
 
 /// Is `tool` buildable once `finish` is finished?
 pub const fn reaches(finish: usize, tool: usize) -> bool {

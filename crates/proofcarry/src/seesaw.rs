@@ -30,9 +30,9 @@
 //! [`crate::bound::Bound::ratio_cancelling`] already does.
 //!
 //! ```
-//! use proofcarry::seesaw::{TheSeesawIsAConstantRatio, has_a_single_constant};
+//! use proofcarry::seesaw::has_a_single_constant;
 //!
-//! let _ = TheSeesawIsAConstantRatio::witness();
+
 //! // proportional: one constant
 //! assert!(has_a_single_constant([2, 4, 6, 8], [1, 2, 3, 4]).is_some());
 //! // off by one step: no constant, which is the case the quantifier swap would call proved
@@ -40,6 +40,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// Is there **one** constant `c` with `I(m) = c D(m)` for every `m`, and what is it?
@@ -115,108 +116,94 @@ pub const fn same(left: Frac, right: Frac) -> bool {
     left.numerator() * right.denominator() == right.numerator() * left.denominator()
 }
 
-/// The seesaw is `has_a_single_constant` returning `Some`: **one** constant, before `m` is chosen.
-///
-/// The claim checks the two things that make this the theorem and not the triviality. A proportional pair
-/// yields the constant. A pair that is proportional at every step but one yields nothing -- and that pair is
-/// the shape of a real mistake, because with the quantifiers swapped it would have been "proved".
-///
-/// ```
-/// use proofcarry::seesaw::TheSeesawIsAConstantRatio;
-///
-/// let _ = TheSeesawIsAConstantRatio::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheSeesawIsAConstantRatio;
-
-impl TheSeesawIsAConstantRatio {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a chain that really is proportional, at every lift
-        let indefinite = [6, 12, 18, 24, 30];
-        let definite = [2, 4, 6, 8, 10];
-        let constant = match has_a_single_constant(indefinite, definite) {
-            Some(value) => value,
-            None => panic!("a proportional chain had no constant"),
-        };
-        assert!(
-            constant.numerator() == 3 && constant.denominator() == 1,
-            "the constant was not three"
-        );
-        // and the constant is the same one at every step, which is what "fixed" means
-        let mut step = 0usize;
-        while step < indefinite.len() {
-            match has_a_constant_at(indefinite, definite, step) {
-                Some(here) => assert!(
-                    here.numerator() == constant.numerator()
-                        && here.denominator() == constant.denominator(),
-                    "the per-step constant drifted, so it was not fixed"
-                ),
-                None => panic!("a step had no constant"),
-            }
-            step += 1;
-        }
-        Self
-    }
-}
-
-/// **`for every m, exists c`** is true of any two sequences; **`exists c, for every m`** is the theorem.
-///
-/// This is the Curry--Howard point made checkable. The proposition is a type; the two quantifier orders are
-/// two different types; and one of them is inhabited by a two-line function while the other is not inhabited
-/// until the sequences are proportional. A pair that fails at exactly one step is the sharpest demonstration,
-/// because every argument short of checking all of them would call it proved.
-///
-/// ```
-/// use proofcarry::seesaw::TheOrderOfQuantifiersIsTheTheorem;
-///
-/// let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheOrderOfQuantifiersIsTheTheorem;
-
-impl TheOrderOfQuantifiersIsTheTheorem {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a pair that is proportional at the first two steps and not at the third
-        let indefinite = [2, 4, 6];
-        let definite = [1, 2, 4];
-        // `for every m, exists c`: true, and the witnesses are right there -- so keep them instead of
-        // discarding them, because *which* constants they are is the whole reason the two forms differ
-        let mut constants = [Frac::zero(); 3];
-        let mut step = 0usize;
-        while step < indefinite.len() {
-            let Some(constant) = has_a_constant_at(indefinite, definite, step) else {
-                panic!("a per-step constant did not exist, so the weak form failed too");
-            };
-            constants[step] = constant;
-            step += 1;
-        }
-        // the first two steps agree on one constant, so every check short of the last one would call this
-        // proved -- and the last step is where the constant that worked stops working
-        assert!(
-            same(constants[0], constants[1]),
-            "the first two per-step constants disagreed, so the example is not the sharp one"
-        );
-        assert!(
-            !same(constants[1], constants[2]),
-            "the last step agreed too, so the strong form should have succeeded"
-        );
-        // `exists c, for every m`: false, and the failure is because the constants disagree
-        if has_a_single_constant(indefinite, definite).is_some() {
-            panic!("a pair that is not proportional was reported proportional")
-        }
-        // and the pair that *is* proportional passes the strong form, with the constant handed back
-        match has_a_single_constant([2, 4, 6], [1, 2, 3]) {
-            Some(constant) => assert!(
-                same(constant, Frac::new(2, 1)),
-                "a proportional pair was accepted with the wrong constant"
+// The seesaw is `has_a_single_constant` returning `Some`: **one** constant, before `m` is chosen.
+//
+// The claim checks the two things that make this the theorem and not the triviality. A proportional pair
+// yields the constant. A pair that is proportional at every step but one yields nothing -- and that pair is
+// the shape of a real mistake, because with the quantifiers swapped it would have been "proved".
+//
+// ```
+// use proofcarry::seesaw::TheSeesawIsAConstantRatio;
+//
+// let _ = TheSeesawIsAConstantRatio::witness();
+// ```
+sentence!(the_seesaw_is_a_constant_ratio, {
+    // a chain that really is proportional, at every lift
+    let indefinite = [6, 12, 18, 24, 30];
+    let definite = [2, 4, 6, 8, 10];
+    let constant = match has_a_single_constant(indefinite, definite) {
+        Some(value) => value,
+        None => panic!("a proportional chain had no constant"),
+    };
+    assert!(
+        constant.numerator() == 3 && constant.denominator() == 1,
+        "the constant was not three"
+    );
+    // and the constant is the same one at every step, which is what "fixed" means
+    let mut step = 0usize;
+    while step < indefinite.len() {
+        match has_a_constant_at(indefinite, definite, step) {
+            Some(here) => assert!(
+                here.numerator() == constant.numerator()
+                    && here.denominator() == constant.denominator(),
+                "the per-step constant drifted, so it was not fixed"
             ),
-            None => panic!("a proportional pair was refused"),
+            None => panic!("a step had no constant"),
         }
-        Self
+        step += 1;
     }
-}
+});
+
+// **`for every m, exists c`** is true of any two sequences; **`exists c, for every m`** is the theorem.
+//
+// This is the Curry--Howard point made checkable. The proposition is a type; the two quantifier orders are
+// two different types; and one of them is inhabited by a two-line function while the other is not inhabited
+// until the sequences are proportional. A pair that fails at exactly one step is the sharpest demonstration,
+// because every argument short of checking all of them would call it proved.
+//
+// ```
+// use proofcarry::seesaw::TheOrderOfQuantifiersIsTheTheorem;
+//
+// let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
+// ```
+sentence!(the_order_of_quantifiers_is_the_theorem, {
+    // a pair that is proportional at the first two steps and not at the third
+    let indefinite = [2, 4, 6];
+    let definite = [1, 2, 4];
+    // `for every m, exists c`: true, and the witnesses are right there -- so keep them instead of
+    // discarding them, because *which* constants they are is the whole reason the two forms differ
+    let mut constants = [Frac::zero(); 3];
+    let mut step = 0usize;
+    while step < indefinite.len() {
+        let Some(constant) = has_a_constant_at(indefinite, definite, step) else {
+            panic!("a per-step constant did not exist, so the weak form failed too");
+        };
+        constants[step] = constant;
+        step += 1;
+    }
+    // the first two steps agree on one constant, so every check short of the last one would call this
+    // proved -- and the last step is where the constant that worked stops working
+    assert!(
+        same(constants[0], constants[1]),
+        "the first two per-step constants disagreed, so the example is not the sharp one"
+    );
+    assert!(
+        !same(constants[1], constants[2]),
+        "the last step agreed too, so the strong form should have succeeded"
+    );
+    // `exists c, for every m`: false, and the failure is because the constants disagree
+    if has_a_single_constant(indefinite, definite).is_some() {
+        panic!("a pair that is not proportional was reported proportional")
+    }
+    // and the pair that *is* proportional passes the strong form, with the constant handed back
+    match has_a_single_constant([2, 4, 6], [1, 2, 3]) {
+        Some(constant) => assert!(
+            same(constant, Frac::new(2, 1)),
+            "a proportional pair was accepted with the wrong constant"
+        ),
+        None => panic!("a proportional pair was refused"),
+    }
+});
 
 /// The constant does not depend on the lift, so it cancels -- which is the seesaw's *fixed* and the period's
 /// *absent* being the same sentence.

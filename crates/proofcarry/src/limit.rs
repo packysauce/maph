@@ -39,6 +39,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// Is `a <= b`, exactly?
@@ -210,59 +211,52 @@ impl ANestedFamilyIntersects {
     }
 }
 
-/// The limit is unique: once the widths are below `1/k`, two members of the family cannot be `1/k` apart.
-///
-/// This is what replaces "a sequence has at most one limit" without ever naming a real. If every bracket
-/// after some step has width below `1/k`, then any two points that are in all of them agree to within
-/// `1/k` -- and since that holds for every whole `k`, they agree.
-///
-/// ```
-/// use proofcarry::limit::TheLimitIsUnique;
-///
-/// let _ = TheLimitIsUnique::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheLimitIsUnique;
-
-impl TheLimitIsUnique {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let nest = Nest::<8>::around_one();
-        // for every k up to eight there is a step whose width is at most 1/k
-        let mut k = 1i128;
-        while k <= 8 {
-            let mut step = 0usize;
-            let mut found = false;
-            while step < 8 {
-                let width = nest.width(step);
-                if le(width, Frac::new(1, k)) {
-                    found = true;
-                }
-                step += 1;
+// The limit is unique: once the widths are below `1/k`, two members of the family cannot be `1/k` apart.
+//
+// This is what replaces "a sequence has at most one limit" without ever naming a real. If every bracket
+// after some step has width below `1/k`, then any two points that are in all of them agree to within
+// `1/k` -- and since that holds for every whole `k`, they agree.
+//
+// ```
+// use proofcarry::limit::TheLimitIsUnique;
+//
+// let _ = TheLimitIsUnique::witness();
+// ```
+sentence!(the_limit_is_unique, {
+    let nest = Nest::<8>::around_one();
+    // for every k up to eight there is a step whose width is at most 1/k
+    let mut k = 1i128;
+    while k <= 8 {
+        let mut step = 0usize;
+        let mut found = false;
+        while step < 8 {
+            let width = nest.width(step);
+            if le(width, Frac::new(1, k)) {
+                found = true;
             }
-            assert!(
-                found,
-                "no step was tighter than 1/k, so the family does not converge"
-            );
-            k += 1;
+            step += 1;
         }
-        // and once it is tighter than 1/k, two members differ by less than 1/k: the endpoints of the last
-        // bracket differ by exactly its width, which is below every 1/k there is a step for
-        let (low, high) = nest.intersection();
-        let spread = high.sub(&low);
         assert!(
-            le(spread, Frac::new(1, 4)),
-            "the intersection was wider than the family's own tail"
+            found,
+            "no step was tighter than 1/k, so the family does not converge"
         );
-        // so a second point in every bracket has to be the same point: the bracket is narrower than the
-        // gap between any two distinct points it could hold
-        assert!(
-            !nest.contains(Frac::new(3, 2)),
-            "the family held a point it should have excluded"
-        );
-        Self
+        k += 1;
     }
-}
+    // and once it is tighter than 1/k, two members differ by less than 1/k: the endpoints of the last
+    // bracket differ by exactly its width, which is below every 1/k there is a step for
+    let (low, high) = nest.intersection();
+    let spread = high.sub(&low);
+    assert!(
+        le(spread, Frac::new(1, 4)),
+        "the intersection was wider than the family's own tail"
+    );
+    // so a second point in every bracket has to be the same point: the bracket is narrower than the
+    // gap between any two distinct points it could hold
+    assert!(
+        !nest.contains(Frac::new(3, 2)),
+        "the family held a point it should have excluded"
+    );
+});
 
 /// A nest of **open** brackets can have an empty intersection, and [`Nest::intersects`] would say otherwise.
 ///
@@ -348,24 +342,55 @@ impl TheEndsHaveToBeInIt {
     }
 }
 
-/// The `Frac` order and the `signed` order are the **same order**, so the crate has one comparison in two
-/// dialects rather than two comparisons.
-///
-/// [`crate::limit::le`] compares two `lemniscate::Frac`s; [`crate::signed::compare`] compares a flag and a
-/// magnitude. They are different carriers for one relation, and this claim converts one to the other on a
-/// sweep and insists the answers agree.
-///
-/// That is deliberately a **cross-check and not a delegation**. Delegation would have hidden the duplicate;
-/// agreement proves the duplicate is harmless, and would fail the build the moment either drifted.
-///
-/// ```
-/// use proofcarry::limit::TheFracOrderIsTheSignedOrder;
-///
-/// let _ = TheFracOrderIsTheSignedOrder::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheFracOrderIsTheSignedOrder;
-
+// The `Frac` order and the `signed` order are the **same order**, so the crate has one comparison in two
+// dialects rather than two comparisons.
+//
+// [`crate::limit::le`] compares two `lemniscate::Frac`s; [`crate::signed::compare`] compares a flag and a
+// magnitude. They are different carriers for one relation, and this claim converts one to the other on a
+// sweep and insists the answers agree.
+//
+// That is deliberately a **cross-check and not a delegation**. Delegation would have hidden the duplicate;
+// agreement proves the duplicate is harmless, and would fail the build the moment either drifted.
+//
+// ```
+// use proofcarry::limit::TheFracOrderIsTheSignedOrder;
+//
+// let _ = TheFracOrderIsTheSignedOrder::witness();
+// ```
+sentence!(the_frac_order_is_the_signed_order, {
+    use core::cmp::Ordering;
+    // a sweep of small fractions on both sides of zero
+    let mut a = -4i128;
+    while a <= 4 {
+        let mut b = -4i128;
+        while b <= 4 {
+            // every denominator from one to four, so the cross-multiplication is exercised
+            let mut da = 1i128;
+            while da <= 4 {
+                let mut db = 1i128;
+                while db <= 4 {
+                    let left = Frac::new(a, da);
+                    let right = Frac::new(b, db);
+                    let by_frac = le(left, right);
+                    let by_signed =
+                        match crate::signed::compare(as_directed(left), as_directed(right)) {
+                            Ordering::Greater => false,
+                            Ordering::Equal | Ordering::Less => true,
+                        };
+                    assert!(by_frac == by_signed, "the two orders disagreed on a pair");
+                    db += 1;
+                }
+                da += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    // and the conversion is faithful in the direction that matters: zero is not negative
+    let (negative, magnitude, denominator) = as_directed(Frac::zero());
+    assert!(!negative, "zero was given a sign");
+    assert!(magnitude == 0 && denominator == 1, "zero was not canonical");
+});
 /// A `Frac` as the `signed` module's flag and magnitude.
 ///
 /// ```
@@ -385,43 +410,4 @@ pub const fn as_directed(value: Frac) -> (bool, usize, usize) {
         magnitude as usize,
         value.denominator() as usize,
     )
-}
-
-impl TheFracOrderIsTheSignedOrder {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        use core::cmp::Ordering;
-        // a sweep of small fractions on both sides of zero
-        let mut a = -4i128;
-        while a <= 4 {
-            let mut b = -4i128;
-            while b <= 4 {
-                // every denominator from one to four, so the cross-multiplication is exercised
-                let mut da = 1i128;
-                while da <= 4 {
-                    let mut db = 1i128;
-                    while db <= 4 {
-                        let left = Frac::new(a, da);
-                        let right = Frac::new(b, db);
-                        let by_frac = le(left, right);
-                        let by_signed =
-                            match crate::signed::compare(as_directed(left), as_directed(right)) {
-                                Ordering::Greater => false,
-                                Ordering::Equal | Ordering::Less => true,
-                            };
-                        assert!(by_frac == by_signed, "the two orders disagreed on a pair");
-                        db += 1;
-                    }
-                    da += 1;
-                }
-                b += 1;
-            }
-            a += 1;
-        }
-        // and the conversion is faithful in the direction that matters: zero is not negative
-        let (negative, magnitude, denominator) = as_directed(Frac::zero());
-        assert!(!negative, "zero was given a sign");
-        assert!(magnitude == 0 && denominator == 1, "zero was not canonical");
-        Self
-    }
 }

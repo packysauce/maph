@@ -124,7 +124,6 @@ use core::marker::PhantomData;
 use core::ops::Mul;
 
 use crate::quaternion::{Flip, Quaternion};
-use proofcarry_macros::math;
 
 /// One of the three coordinate planes: named by the plane, not by its normal.
 ///
@@ -330,18 +329,6 @@ pub trait ProductDirection {
     const DIRECTION: u8;
     /// The minus the product carries, read off its own type.
     const FLIP: Flip;
-}
-
-/// The six ordered pairs of distinct planes, as one assertion each.
-macro_rules! distinct_pairs {
-    ($check:ident) => {{
-        $check!(Yz, Zx);
-        $check!(Zx, Yz);
-        $check!(Zx, Xy);
-        $check!(Xy, Zx);
-        $check!(Xy, Yz);
-        $check!(Yz, Xy);
-    }};
 }
 
 impl<A, B> ProductDirection for (A, B)

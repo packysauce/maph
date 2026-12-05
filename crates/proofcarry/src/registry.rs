@@ -35,6 +35,35 @@ pub use inventory;
 /// What that costs, plainly: presence is a `submit!` and **absence is silence**. A claim with no attribute is
 /// simply not counted, where the scan would have named it -- which is why the verb prints the count rather than
 /// asserting a total.
+/// A **sentence** that is not a claim type: a check written as a `const` item plus a test.
+///
+/// The migration off `struct TheBlahDoesABlah` moved seventy-five checks into [`crate::sentence!`], and a rule that
+/// names one of them has to be able to find it. Registering the name keeps `carry` able to say what vouches for a
+/// formula without a claim type existing to be that name.
+#[cfg(feature = "registry")]
+pub struct SentenceSpec {
+    /// The sentence, as the `const` item's identifier.
+    pub name: &'static str,
+    /// Which module declares it, from `module_path!`.
+    pub module: &'static str,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(SentenceSpec);
+
+/// Every sentence, in declaration order.
+#[cfg(feature = "registry")]
+pub fn sentences() -> impl Iterator<Item = &'static SentenceSpec> {
+    inventory::iter::<SentenceSpec>()
+}
+
+/// Is `name` a registered claim or a registered sentence?
+#[cfg(feature = "registry")]
+pub fn is_checked(name: &str) -> bool {
+    inventory::iter::<ClaimSpec>().any(|claim| claim.name == name)
+        || inventory::iter::<SentenceSpec>().any(|sentence| sentence.name == name)
+}
+
 pub struct ClaimSpec {
     /// The claim's name, as `#[math]` was told it.
     pub name: &'static str,

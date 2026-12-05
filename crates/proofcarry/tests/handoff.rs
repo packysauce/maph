@@ -2,12 +2,10 @@
 
 use proofcarry::handoff::{
     AHandoffIsExactBelowTheMantissa, AReEvaluationIsExact, Currency,
-    OnlyTheSameLoopCountMayComeBack, TheHandoffCarriesStructureAndSpendsValues, carries_both_ways,
-    exactly_representable_up_to, may_replace, spacing,
+    OnlyTheSameLoopCountMayComeBack, carries_both_ways, exactly_representable_up_to, may_replace,
+    spacing,
 };
 
-const SPLIT: TheHandoffCarriesStructureAndSpendsValues =
-    TheHandoffCarriesStructureAndSpendsValues::witness();
 const EXACT: AReEvaluationIsExact = AReEvaluationIsExact::witness();
 const GUARD: OnlyTheSameLoopCountMayComeBack = OnlyTheSameLoopCountMayComeBack::witness();
 const MANTISSA: AHandoffIsExactBelowTheMantissa<24> =
@@ -15,7 +13,7 @@ const MANTISSA: AHandoffIsExactBelowTheMantissa<24> =
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (SPLIT, EXACT, GUARD, MANTISSA);
+    let _ = (EXACT, GUARD, MANTISSA);
 }
 
 #[test]

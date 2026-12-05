@@ -44,6 +44,7 @@
 //! ```
 
 use crate::quadratic::{Chi3, Chi4, Chi5, Chi8, is_square};
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// The `d` values the symbol is defined for: the discriminants below a hundred in absolute value.
@@ -131,80 +132,66 @@ pub const fn legendre(d: i64, p: i64) -> i64 {
     }
 }
 
-/// The general symbol reproduces the four tables the crate already had.
-///
-/// This is the claim that turns four typed cases into four derived ones. It compares `kronecker(d, n)`
-/// against `Chi3`, `Chi4`, `Chi5` and `Chi8` at every residue of each period, so a discrepancy is a failed
-/// build and not a stale table.
-///
-/// ```
-/// use proofcarry::kronecker::TheFourAreInstances;
-///
-/// let _ = TheFourAreInstances::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheFourAreInstances;
-
-impl TheFourAreInstances {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut n = 1i64;
-        while n <= 24 {
-            assert!(
-                kronecker(-3, n) == Chi3::value(n),
-                "the symbol disagreed with the table for modulus three"
-            );
-            assert!(
-                kronecker(-4, n) == Chi4::value(n),
-                "the symbol disagreed with the table for modulus four"
-            );
-            assert!(
-                kronecker(5, n) == Chi5::value(n),
-                "the symbol disagreed with the table for modulus five"
-            );
-            assert!(
-                kronecker(8, n) == Chi8::value(n),
-                "the symbol disagreed with the table for modulus eight"
-            );
-            n += 1;
-        }
-        Self
+// The general symbol reproduces the four tables the crate already had.
+//
+// This is the claim that turns four typed cases into four derived ones. It compares `kronecker(d, n)`
+// against `Chi3`, `Chi4`, `Chi5` and `Chi8` at every residue of each period, so a discrepancy is a failed
+// build and not a stale table.
+//
+// ```
+// use proofcarry::kronecker::TheFourAreInstances;
+//
+// let _ = TheFourAreInstances::witness();
+// ```
+sentence!(the_four_are_instances, {
+    let mut n = 1i64;
+    while n <= 24 {
+        assert!(
+            kronecker(-3, n) == Chi3::value(n),
+            "the symbol disagreed with the table for modulus three"
+        );
+        assert!(
+            kronecker(-4, n) == Chi4::value(n),
+            "the symbol disagreed with the table for modulus four"
+        );
+        assert!(
+            kronecker(5, n) == Chi5::value(n),
+            "the symbol disagreed with the table for modulus five"
+        );
+        assert!(
+            kronecker(8, n) == Chi8::value(n),
+            "the symbol disagreed with the table for modulus eight"
+        );
+        n += 1;
     }
-}
+});
 
-/// `chi_d` is completely multiplicative in `n`, which is what gives `L(s, chi_d)` an Euler product.
-///
-/// ```
-/// use proofcarry::kronecker::TheTwistIsCompletelyMultiplicative;
-///
-/// let _ = TheTwistIsCompletelyMultiplicative::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheTwistIsCompletelyMultiplicative;
-
-impl TheTwistIsCompletelyMultiplicative {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < D_VALUES.len() {
-            let d = D_VALUES[index];
-            let mut m = 1i64;
-            while m <= 12 {
-                let mut n = 1i64;
-                while n <= 12 {
-                    assert!(
-                        kronecker(d, m * n) == kronecker(d, m) * kronecker(d, n),
-                        "the symbol was not completely multiplicative"
-                    );
-                    n += 1;
-                }
-                m += 1;
+// `chi_d` is completely multiplicative in `n`, which is what gives `L(s, chi_d)` an Euler product.
+//
+// ```
+// use proofcarry::kronecker::TheTwistIsCompletelyMultiplicative;
+//
+// let _ = TheTwistIsCompletelyMultiplicative::witness();
+// ```
+sentence!(the_twist_is_completely_multiplicative, {
+    let mut index = 0usize;
+    while index < D_VALUES.len() {
+        let d = D_VALUES[index];
+        let mut m = 1i64;
+        while m <= 12 {
+            let mut n = 1i64;
+            while n <= 12 {
+                assert!(
+                    kronecker(d, m * n) == kronecker(d, m) * kronecker(d, n),
+                    "the symbol was not completely multiplicative"
+                );
+                n += 1;
             }
-            index += 1;
+            m += 1;
         }
-        Self
+        index += 1;
     }
-}
+});
 
 /// Across coprime `d`, the symbols multiply: `chi_{d1} chi_{d2} = chi_{d1 d2}`.
 ///

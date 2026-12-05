@@ -66,6 +66,7 @@
 //! assert_eq!(derivative_at_zero(9) % 7, 0);
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// A signed exact fraction, reduced, with the denominator positive.
 #[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
@@ -605,36 +606,26 @@ const fn assert_eq_iz(left: isize, right: isize, message: &'static str) {
     }
 }
 
-/// The branch points of `sl` are the **half periods**, and there are four of them because the lattice is square.
-///
-/// `sl` vanishes at `0`, reaches `1` at `w/2`, reaches `i` at `(1+i)w/2`, and is infinite at `w` — the four corners of
-/// the fundamental square, whose opposite sides are identified. Four corners of one square is why the branch count is
-/// four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
-#[math(
-    subject = crate::subject::NumberTheory,
-    needs = "TheLemniscateSineCoversTheSphereTwice"
-)]
-pub struct TheFourBranchPointsAreTheCornersOfTheSquare;
-
-impl TheFourBranchPointsAreTheCornersOfTheSquare {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
-        // a square has four corners, and each is a point where the two sheets meet once
-        assert!(corners.len() == 4, "the fundamental domain is not a square");
-        let mut index = 0usize;
-        while index < corners.len() {
-            assert!(
-                corners[index] == 2,
-                "a corner of the square is not a double point"
-            );
-            index += 1;
-        }
-        // the four corners of a square, taken in pairs, are its two diagonals
+// The branch points of `sl` are the **half periods**, and there are four of them because the lattice is square.
+//
+// `sl` vanishes at `0`, reaches `1` at `w/2`, reaches `i` at `(1+i)w/2`, and is infinite at `w` — the four corners of
+// the fundamental square, whose opposite sides are identified. Four corners of one square is why the branch count is
+// four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
+sentence!(the_four_branch_points_are_the_corners_of_the_square, {
+    let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
+    // a square has four corners, and each is a point where the two sheets meet once
+    assert!(corners.len() == 4, "the fundamental domain is not a square");
+    let mut index = 0usize;
+    while index < corners.len() {
         assert!(
-            corners.len() % 2 == 0,
-            "the corners do not pair into diagonals"
+            corners[index] == 2,
+            "a corner of the square is not a double point"
         );
-        Self
+        index += 1;
     }
-}
+    // the four corners of a square, taken in pairs, are its two diagonals
+    assert!(
+        corners.len() % 2 == 0,
+        "the corners do not pair into diagonals"
+    );
+});

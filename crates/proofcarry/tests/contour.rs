@@ -1,18 +1,16 @@
 //! The contour integral: a winding number is a count, and the polygon is not the curve.
 
 use proofcarry::contour::{
-    Complex, ROOT_SETS, RefinementChangesNothing, ReversalFlipsTheSign,
-    TheWindingNumberCountsTheZeros, roots_inside, winding_image, winding_image_reversed,
-    winding_of,
+    Complex, ROOT_SETS, RefinementChangesNothing, ReversalFlipsTheSign, roots_inside,
+    winding_image, winding_image_reversed, winding_of,
 };
 
-const COUNTS: TheWindingNumberCountsTheZeros = TheWindingNumberCountsTheZeros::witness();
 const REFINES: RefinementChangesNothing = RefinementChangesNothing::witness();
 const REVERSES: ReversalFlipsTheSign = ReversalFlipsTheSign::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (COUNTS, REFINES, REVERSES);
+    let _ = (REFINES, REVERSES);
 }
 
 #[test]

@@ -38,6 +38,7 @@
 //! assert!(numerator < denominator);
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::math;
 /// An **additive** rate: every step adds `PER_STEP`, so `n` steps add `PER_STEP * n`.
 ///
@@ -451,59 +452,52 @@ pub const fn ordered_heights_below(limit: usize) -> usize {
     count
 }
 
-/// The rate chain is ordered **in windows**, not eventually -- and that is the encoding's limit.
-///
-/// The functions themselves are ordered for every large `T`:
-///
-/// ```text
-///   constant  <  sqrt(log log T)  <  log log T  <  log T / log log T  <  log T  <  T^(1/2)  <  T
-/// ```
-///
-/// The **bit-length encoding** is not, because it keeps whole bits. At a height of 64 bits
-/// `log log T` is three bits and `log T / log log T` is four, so the order holds; at 32 bits both are
-/// three, and at 128 bits both are four. So the chain is ordered in windows and unordered in between.
-///
-/// That is worth a claim rather than a footnote: it is the difference between a theorem and its
-/// measurement, and every rate statement in this crate is a measurement. [`crate::error`]'s ladder is
-/// safe for the same reason -- it compares *the same* encoding on both sides, so a coarse window cannot
-/// reverse a comparison that the encoding made in the first place.
-///
-/// ```
-/// use proofcarry::rate::TheRateChainIsOrderedInWindows;
-///
-/// let _ = TheRateChainIsOrderedInWindows::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheRateChainIsOrderedInWindows;
-
-impl TheRateChainIsOrderedInWindows {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a window where the whole chain is in order
-        assert!(
-            ordered_at(64),
-            "the chain was not in order at a height of 64 bits"
-        );
-        // and its two neighbours, where the coarse bits reorder it
-        assert!(!ordered_at(32), "32 bits had the chain in order after all");
-        assert!(
-            !ordered_at(128),
-            "128 bits had the chain in order, so the window is wider than claimed"
-        );
-        // so most heights are not ordered, which is the whole point
-        assert!(
-            ordered_heights_below(256) < 256,
-            "every height below 256 was ordered, so there are no windows"
-        );
-        assert!(
-            ordered_heights_below(256) > 0,
-            "no height below 256 was ordered, so there is no order at all"
-        );
-        // and the two error terms really are an order of magnitude apart where it counts
-        assert!(
-            Shape::Log.bits(64) * 4 < Shape::Root.bits(64),
-            "the wobble and the counting error stopped being far apart"
-        );
-        Self
-    }
-}
+// The rate chain is ordered **in windows**, not eventually -- and that is the encoding's limit.
+//
+// The functions themselves are ordered for every large `T`:
+//
+// ```text
+//   constant  <  sqrt(log log T)  <  log log T  <  log T / log log T  <  log T  <  T^(1/2)  <  T
+// ```
+//
+// The **bit-length encoding** is not, because it keeps whole bits. At a height of 64 bits
+// `log log T` is three bits and `log T / log log T` is four, so the order holds; at 32 bits both are
+// three, and at 128 bits both are four. So the chain is ordered in windows and unordered in between.
+//
+// That is worth a claim rather than a footnote: it is the difference between a theorem and its
+// measurement, and every rate statement in this crate is a measurement. [`crate::error`]'s ladder is
+// safe for the same reason -- it compares *the same* encoding on both sides, so a coarse window cannot
+// reverse a comparison that the encoding made in the first place.
+//
+// ```
+// use proofcarry::rate::TheRateChainIsOrderedInWindows;
+//
+// let _ = TheRateChainIsOrderedInWindows::witness();
+// ```
+sentence!(the_rate_chain_is_ordered_in_windows, {
+    // a window where the whole chain is in order
+    assert!(
+        ordered_at(64),
+        "the chain was not in order at a height of 64 bits"
+    );
+    // and its two neighbours, where the coarse bits reorder it
+    assert!(!ordered_at(32), "32 bits had the chain in order after all");
+    assert!(
+        !ordered_at(128),
+        "128 bits had the chain in order, so the window is wider than claimed"
+    );
+    // so most heights are not ordered, which is the whole point
+    assert!(
+        ordered_heights_below(256) < 256,
+        "every height below 256 was ordered, so there are no windows"
+    );
+    assert!(
+        ordered_heights_below(256) > 0,
+        "no height below 256 was ordered, so there is no order at all"
+    );
+    // and the two error terms really are an order of magnitude apart where it counts
+    assert!(
+        Shape::Log.bits(64) * 4 < Shape::Root.bits(64),
+        "the wobble and the counting error stopped being far apart"
+    );
+});

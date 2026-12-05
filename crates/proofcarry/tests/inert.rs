@@ -1,18 +1,6 @@
 //! The inert primes: the residues halve exactly, the primes inherit it only on average.
 
-use proofcarry::inert::{
-    TheClassificationIsAPartition, TheLeadIsNotLostInTheWindow, TheResiduesSplitEvenly, inert,
-    is_prime, period, positive_residues, prime_count, ramified, split,
-};
-
-const PARTITION: TheClassificationIsAPartition = TheClassificationIsAPartition::witness();
-const HALVED: TheResiduesSplitEvenly = TheResiduesSplitEvenly::witness();
-const BIASED: TheLeadIsNotLostInTheWindow = TheLeadIsNotLostInTheWindow::witness();
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (PARTITION, HALVED, BIASED);
-}
+use proofcarry::inert::{inert, is_prime, period, positive_residues, prime_count, ramified, split};
 
 #[test]
 fn the_three_classes_are_a_partition_of_the_primes() {

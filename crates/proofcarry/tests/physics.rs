@@ -1,16 +1,7 @@
 //! The physics ladder: rate of change as a typing rule, and the rung the UI cannot draw.
 
-use proofcarry::physics::{
-    Acceleration, Jerk, Kinematic, TheLadderIsTheMultiplicationTable,
-    TheUiVocabularyStopsAtAcceleration, TheUnitRoundTripsAndTheValueDoesNot, Velocity,
-};
-use proofcarry::units::{Metres, Multiply, PerSecond, SECONDS_ONE, Seconds, Unit, multiply, same};
-
-const LADDER: TheLadderIsTheMultiplicationTable = TheLadderIsTheMultiplicationTable::witness();
-const ROUND_TRIP: TheUnitRoundTripsAndTheValueDoesNot =
-    TheUnitRoundTripsAndTheValueDoesNot::witness();
-const VOCABULARY: TheUiVocabularyStopsAtAcceleration =
-    TheUiVocabularyStopsAtAcceleration::witness();
+use proofcarry::physics::{Acceleration, Jerk, Kinematic, Velocity};
+use proofcarry::units::{Metres, Multiply, PerSecond, Seconds, Unit, multiply, same};
 
 fn times<A, B>(a: A, b: B) -> <A as Multiply<B>>::Output
 where
@@ -19,11 +10,6 @@ where
 {
     let _ = (a, b);
     <<A as Multiply<B>>::Output as Unit>::ONE
-}
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (LADDER, ROUND_TRIP, VOCABULARY);
 }
 
 #[test]
@@ -92,7 +78,6 @@ fn every_rung_is_one_power_of_time_below_the_last() {
             "rung {index} disagreed with the walk"
         );
     }
-    let _ = SECONDS_ONE;
 }
 
 #[test]

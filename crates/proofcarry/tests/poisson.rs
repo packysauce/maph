@@ -2,12 +2,10 @@
 
 use proofcarry::gauss::Root;
 use proofcarry::poisson::{
-    BLOCKS, DecimationAliasesTheSpectrum, SEQUENCES, ThePeriodisationSamplesTheSpectrum, decimate,
-    embed, periodise,
+    BLOCKS, DecimationAliasesTheSpectrum, SEQUENCES, decimate, embed, periodise,
 };
 use proofcarry::unitary::dft;
 
-const SAMPLES: ThePeriodisationSamplesTheSpectrum = ThePeriodisationSamplesTheSpectrum::witness();
 const FOLDS: DecimationAliasesTheSpectrum = DecimationAliasesTheSpectrum::witness();
 
 /// Every coefficient of two eighth-root elements, compared one at a time.
@@ -20,7 +18,7 @@ fn agree(
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (SAMPLES, FOLDS);
+    let _ = FOLDS;
 }
 
 #[test]

@@ -51,12 +51,12 @@ use proofcarry_macros::function;
     rule(
         "e^(i theta) is the point theta of the way round the unit circle",
         "the exponential's imaginary argument is the angle, by Euler's formula",
-        "TheQuarterTurnsAreExact"
+        "the_quarter_turns_are_exact"
     ),
     rule(
         "e^(i(t + 1/2)) = -e^(i t)",
         "half a turn is the reflection through the centre",
-        "TheHalfTurnIsAReflection"
+        "the_half_turn_is_a_reflection"
     )
 )]
 pub const fn exponential<const N: usize, const D: usize>(turn: Ratio<N, D>) -> ExponentialAt<N, D>

@@ -3,12 +3,12 @@
 use proofcarry::quaternion::{
     APlaneTurnIsANegationOnTheLine, Component, ConjugationKeepsTheTwo, Flip, Magnitude,
     OnlyRealTargetsForgetTheDirection, Quaternion, RealCoefficientsIgnoreTheDirection,
-    ReflectionFixesTheHyperplane, TheTwoMinusesAreDifferent, ZerosArriveInSpheres,
+    ReflectionFixesTheHyperplane, ZerosArriveInSpheres,
 };
 
 // Every claim in the module is a `const fn`, so these are evaluated by the **compiler**, not by
 // the test runner. If one of them stopped holding, the crate would stop building.
-const MINUSES: TheTwoMinusesAreDifferent = TheTwoMinusesAreDifferent::witness();
+
 const LICENCE: APlaneTurnIsANegationOnTheLine = APlaneTurnIsANegationOnTheLine::witness();
 const HYPERPLANE: ReflectionFixesTheHyperplane = ReflectionFixesTheHyperplane::witness();
 const SPHERES: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();
@@ -43,8 +43,6 @@ fn squaring_a_planes_unit_is_a_plane_minus_not_the_value() {
     assert_eq!(squared.re().magnitude(), Magnitude::one());
     assert_ne!(squared.re(), Component::minus_one_on_the_line());
     assert!(squared.re().same_value(&Component::minus_one_on_the_line()));
-
-    let _ = TheTwoMinusesAreDifferent::witness();
 }
 
 #[test]
@@ -223,14 +221,7 @@ fn conjugation_cycles_the_axes_and_keeps_the_two_numbers() {
 #[test]
 fn the_compiler_checked_every_claim() {
     // nothing to assert about the witnesses: naming them in a `const` was the check
-    let _ = (
-        MINUSES,
-        LICENCE,
-        HYPERPLANE,
-        SPHERES,
-        DIRECTIONS_CLAIM,
-        CONJUGATION,
-    );
+    let _ = (LICENCE, HYPERPLANE, SPHERES, DIRECTIONS_CLAIM, CONJUGATION);
 
     // the arithmetic that matters, also at compile time
     assert!(SQUARED.re().flip().same_as(&Flip::Plane));

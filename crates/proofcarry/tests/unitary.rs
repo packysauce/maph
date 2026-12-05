@@ -2,19 +2,17 @@
 
 #![allow(clippy::needless_range_loop)] // the index is the exponent under test, not an address
 use proofcarry::unitary::{
-    AUnitaryGaussianMatrixHasAUnitDeterminant, Complex, MATRICES,
-    TheAdjugateIdentityIsARingIdentity, TheDFTMatrixIsUnitary, adjoint, adjugate, determinant,
-    multiply, orthogonality,
+    AUnitaryGaussianMatrixHasAUnitDeterminant, Complex, MATRICES, TheDFTMatrixIsUnitary, adjoint,
+    adjugate, determinant, multiply, orthogonality,
 };
 
-const RING: TheAdjugateIdentityIsARingIdentity = TheAdjugateIdentityIsARingIdentity::witness();
 const UNITARY: AUnitaryGaussianMatrixHasAUnitDeterminant =
     AUnitaryGaussianMatrixHasAUnitDeterminant::witness();
 const DFT: TheDFTMatrixIsUnitary = TheDFTMatrixIsUnitary::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (RING, UNITARY, DFT);
+    let _ = (UNITARY, DFT);
 }
 
 #[test]

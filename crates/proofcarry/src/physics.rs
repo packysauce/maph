@@ -180,146 +180,125 @@ impl Kinematic for Jerk {
     const SUBTYPE: &'static str = "NONE";
 }
 
-/// Each rung is the one above times a frequency, and its exponent drops by exactly one power of time.
-///
-/// ```
-/// use proofcarry::physics::TheLadderIsTheMultiplicationTable;
-///
-/// let _ = TheLadderIsTheMultiplicationTable::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheLadderIsTheMultiplicationTable;
-
-impl TheLadderIsTheMultiplicationTable {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
-        let names = ["position", "velocity", "acceleration", "jerk"];
-        let _ = names;
-        let mut index = 1usize;
-        while index < rungs.len() {
-            // the rung is the one above, times a frequency
-            assert!(
-                same(multiply(rungs[index - 1], PerSecond::DIM), rungs[index]),
-                "a rung was not the one above it multiplied by a frequency"
-            );
-            // and the difference is exactly one power of time, with length untouched
-            assert!(
-                rungs[index].length == rungs[index - 1].length
-                    && rungs[index].time == rungs[index - 1].time - 1
-                    && rungs[index].mass == rungs[index - 1].mass,
-                "a step down the ladder was not exactly one power of time"
-            );
-            index += 1;
-        }
-        // the ladder is four distinct units, so the steps above are not between equal things
-        let mut left = 0usize;
-        while left < rungs.len() {
-            let mut right = left + 1;
-            while right < rungs.len() {
-                assert!(
-                    !same(rungs[left], rungs[right]),
-                    "two rungs of the ladder were the same unit"
-                );
-                right += 1;
-            }
-            left += 1;
-        }
-        Self
-    }
-}
-
-/// The unit round-trips through differentiation and integration; the value does not.
-///
-/// ```
-/// use proofcarry::physics::TheUnitRoundTripsAndTheValueDoesNot;
-///
-/// let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheUnitRoundTripsAndTheValueDoesNot;
-
-impl TheUnitRoundTripsAndTheValueDoesNot {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM];
-        let mut index = 0usize;
-        while index < rungs.len() {
-            let here = rungs[index];
-            // differentiate: multiply by a frequency
-            let differentiated = multiply(here, PerSecond::DIM);
-            // integrate: multiply by a time
-            let restored = multiply(differentiated, Seconds::DIM);
-            assert!(
-                same(restored, here),
-                "the unit did not round-trip through differentiation and integration"
-            );
-            // and the rate really did change the unit, or the round trip proved nothing
-            assert!(
-                !same(differentiated, here),
-                "differentiating left the unit alone, so the round trip was the identity"
-            );
-            index += 1;
-        }
-        // the value direction is the crate's calculus claim: the constant is lost, so only the unit is exact.
-        // What makes that possible is that a frequency is *exactly* the inverse of a time, with no numeric
-        // approximation anywhere -- so the unit round trip is exact even where the value's is not.
+// Each rung is the one above times a frequency, and its exponent drops by exactly one power of time.
+//
+// ```
+// use proofcarry::physics::TheLadderIsTheMultiplicationTable;
+//
+// let _ = TheLadderIsTheMultiplicationTable::witness();
+// ```
+sentence!(the_ladder_is_the_multiplication_table, {
+    let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
+    let names = ["position", "velocity", "acceleration", "jerk"];
+    let _ = names;
+    let mut index = 1usize;
+    while index < rungs.len() {
+        // the rung is the one above, times a frequency
         assert!(
-            same(PerSecond::DIM, invert(Seconds::DIM)),
-            "a frequency was not the inverse of a time"
+            same(multiply(rungs[index - 1], PerSecond::DIM), rungs[index]),
+            "a rung was not the one above it multiplied by a frequency"
         );
-        Self
+        // and the difference is exactly one power of time, with length untouched
+        assert!(
+            rungs[index].length == rungs[index - 1].length
+                && rungs[index].time == rungs[index - 1].time - 1
+                && rungs[index].mass == rungs[index - 1].mass,
+            "a step down the ladder was not exactly one power of time"
+        );
+        index += 1;
     }
-}
-
-/// Three rungs are drawn, and the fourth is not: the UI's vocabulary stops at acceleration.
-///
-/// ```
-/// use proofcarry::physics::TheUiVocabularyStopsAtAcceleration;
-///
-/// let _ = TheUiVocabularyStopsAtAcceleration::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheUiVocabularyStopsAtAcceleration;
-
-impl TheUiVocabularyStopsAtAcceleration {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // exactly three rungs have a socket name
-        let mut named = 0usize;
-        let mut unnamed = 0usize;
-        let mut index = 0usize;
-        let sockets = [
-            Metres::SOCKET,
-            Velocity::SOCKET,
-            Acceleration::SOCKET,
-            Jerk::SOCKET,
-        ];
-        while index < sockets.len() {
-            match sockets[index] {
-                Some(_) => named += 1,
-                None => unnamed += 1,
-            }
-            index += 1;
+    // the ladder is four distinct units, so the steps above are not between equal things
+    let mut left = 0usize;
+    while left < rungs.len() {
+        let mut right = left + 1;
+        while right < rungs.len() {
+            assert!(
+                !same(rungs[left], rungs[right]),
+                "two rungs of the ladder were the same unit"
+            );
+            right += 1;
         }
-        assert!(named == 3, "the number of drawn rungs changed");
-        assert!(unnamed == 1, "exactly one rung should be undrawable");
-        // and it is the last one that is missing, not one in the middle -- so the UI's vocabulary is a prefix
-        assert!(
-            Metres::SOCKET.is_some()
-                && Velocity::SOCKET.is_some()
-                && Acceleration::SOCKET.is_some()
-                && Jerk::SOCKET.is_none(),
-            "the missing socket was not the top of the ladder"
-        );
-        // and the unit still exists, so the crate names something the UI cannot
-        assert!(
-            Jerk::DIM.time == -3,
-            "the undrawable rung was not a unit at all, so having no socket means nothing"
-        );
-        Self
+        left += 1;
     }
-}
+});
+
+// The unit round-trips through differentiation and integration; the value does not.
+//
+// ```
+// use proofcarry::physics::TheUnitRoundTripsAndTheValueDoesNot;
+//
+// let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
+// ```
+sentence!(the_unit_round_trips_and_the_value_does_not, {
+    let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM];
+    let mut index = 0usize;
+    while index < rungs.len() {
+        let here = rungs[index];
+        // differentiate: multiply by a frequency
+        let differentiated = multiply(here, PerSecond::DIM);
+        // integrate: multiply by a time
+        let restored = multiply(differentiated, Seconds::DIM);
+        assert!(
+            same(restored, here),
+            "the unit did not round-trip through differentiation and integration"
+        );
+        // and the rate really did change the unit, or the round trip proved nothing
+        assert!(
+            !same(differentiated, here),
+            "differentiating left the unit alone, so the round trip was the identity"
+        );
+        index += 1;
+    }
+    // the value direction is the crate's calculus claim: the constant is lost, so only the unit is exact.
+    // What makes that possible is that a frequency is *exactly* the inverse of a time, with no numeric
+    // approximation anywhere -- so the unit round trip is exact even where the value's is not.
+    assert!(
+        same(PerSecond::DIM, invert(Seconds::DIM)),
+        "a frequency was not the inverse of a time"
+    );
+});
+
+// Three rungs are drawn, and the fourth is not: the UI's vocabulary stops at acceleration.
+//
+// ```
+// use proofcarry::physics::TheUiVocabularyStopsAtAcceleration;
+//
+// let _ = TheUiVocabularyStopsAtAcceleration::witness();
+// ```
+sentence!(the_ui_vocabulary_stops_at_acceleration, {
+    // exactly three rungs have a socket name
+    let mut named = 0usize;
+    let mut unnamed = 0usize;
+    let mut index = 0usize;
+    let sockets = [
+        Metres::SOCKET,
+        Velocity::SOCKET,
+        Acceleration::SOCKET,
+        Jerk::SOCKET,
+    ];
+    while index < sockets.len() {
+        match sockets[index] {
+            Some(_) => named += 1,
+            None => unnamed += 1,
+        }
+        index += 1;
+    }
+    assert!(named == 3, "the number of drawn rungs changed");
+    assert!(unnamed == 1, "exactly one rung should be undrawable");
+    // and it is the last one that is missing, not one in the middle -- so the UI's vocabulary is a prefix
+    assert!(
+        Metres::SOCKET.is_some()
+            && Velocity::SOCKET.is_some()
+            && Acceleration::SOCKET.is_some()
+            && Jerk::SOCKET.is_none(),
+        "the missing socket was not the top of the ladder"
+    );
+    // and the unit still exists, so the crate names something the UI cannot
+    assert!(
+        Jerk::DIM.time == -3,
+        "the undrawable rung was not a unit at all, so having no socket means nothing"
+    );
+});
 
 // ---------------------------------------------------------------------------
 // The edges: the ladder as an acyclic graph, with the unit carried on the wire
@@ -480,6 +459,7 @@ pub const fn rung_after(steps: usize) -> Dim {
 // `Metres` is imported under its own name, not as `Length`. An alias would read better and would make the registry
 // lie: `#[math]` records the **spelling** with `stringify!`, so `impl Multiply<Length> for Newtons` files a product
 // whose right-hand side is called `Length`, and `holes()` -- which compares names -- reports a hole that is not there.
+use crate::sentence;
 use crate::units::{Kilograms, multiply as mul};
 
 /// A force, in newtons.
@@ -665,48 +645,41 @@ impl Multiply<Joules> for crate::units::Dimensionless {
     type Output = Joules;
 }
 
-/// The kilogram was a generator with no products at all, and force is the first edge that uses it.
-///
-/// ```
-/// use proofcarry::physics::TheKilogramIsFinallyUsed;
-///
-/// let _ = TheKilogramIsFinallyUsed::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheKilogramIsFinallyUsed;
-
-impl TheKilogramIsFinallyUsed {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // no unit on the kinematic ladder carries mass, so nothing above could have used it
-        let kinematics = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
-        let mut index = 0usize;
-        while index < kinematics.len() {
-            assert!(
-                kinematics[index].mass == 0,
-                "a kinematic unit carried mass, so the kilogram was reachable before this"
-            );
-            index += 1;
-        }
-        // and the first product that uses it is F = m a
+// The kilogram was a generator with no products at all, and force is the first edge that uses it.
+//
+// ```
+// use proofcarry::physics::TheKilogramIsFinallyUsed;
+//
+// let _ = TheKilogramIsFinallyUsed::witness();
+// ```
+sentence!(the_kilogram_is_finally_used, {
+    // no unit on the kinematic ladder carries mass, so nothing above could have used it
+    let kinematics = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
+    let mut index = 0usize;
+    while index < kinematics.len() {
         assert!(
-            same(mul(Kilograms::DIM, Acceleration::DIM), FORCE),
-            "mass times acceleration was not a force"
+            kinematics[index].mass == 0,
+            "a kinematic unit carried mass, so the kilogram was reachable before this"
         );
-        // the mass is genuinely in the answer, so the product is not just the acceleration renamed
-        assert!(FORCE.mass == 1, "the force had no mass in it");
-        assert!(
-            !same(FORCE, Acceleration::DIM),
-            "force and acceleration were the same unit"
-        );
-        // and the exponent is the one the arithmetic says: M L T^-2
-        assert!(
-            FORCE.length == 1 && FORCE.time == -2 && FORCE.mass == 1,
-            "the force exponent vector was not M L T^-2"
-        );
-        Self
+        index += 1;
     }
-}
+    // and the first product that uses it is F = m a
+    assert!(
+        same(mul(Kilograms::DIM, Acceleration::DIM), FORCE),
+        "mass times acceleration was not a force"
+    );
+    // the mass is genuinely in the answer, so the product is not just the acceleration renamed
+    assert!(FORCE.mass == 1, "the force had no mass in it");
+    assert!(
+        !same(FORCE, Acceleration::DIM),
+        "force and acceleration were the same unit"
+    );
+    // and the exponent is the one the arithmetic says: M L T^-2
+    assert!(
+        FORCE.length == 1 && FORCE.time == -2 && FORCE.mass == 1,
+        "the force exponent vector was not M L T^-2"
+    );
+});
 
 /// Two different physics formulas land on the same unit, and that is why they can be the same quantity.
 ///
@@ -816,60 +789,52 @@ pub const VECTOR_SUBTYPES: [&str; 10] = [
     "XYZ",
 ];
 
-/// A second slope is a dimension Blender will not draw: `JERK` is not in the subtype enum either.
-///
-/// ```
-/// use proofcarry::physics::TheSubtypeEnumAlsoStopsAtAcceleration;
-///
-/// let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheSubtypeEnumAlsoStopsAtAcceleration;
-
-impl TheSubtypeEnumAlsoStopsAtAcceleration {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // acceleration is the last *dimensional* member of the enum
-        let mut index = 0usize;
-        let mut acceleration_at = usize::MAX;
-        while index < VECTOR_SUBTYPES.len() {
-            if same_str(VECTOR_SUBTYPES[index], "ACCELERATION") {
-                acceleration_at = index;
-            }
-            index += 1;
+// A second slope is a dimension Blender will not draw: `JERK` is not in the subtype enum either.
+//
+// ```
+// use proofcarry::physics::TheSubtypeEnumAlsoStopsAtAcceleration;
+//
+// let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
+// ```
+sentence!(the_subtype_enum_also_stops_at_acceleration, {
+    // acceleration is the last *dimensional* member of the enum
+    let mut index = 0usize;
+    let mut acceleration_at = usize::MAX;
+    while index < VECTOR_SUBTYPES.len() {
+        if same_str(VECTOR_SUBTYPES[index], "ACCELERATION") {
+            acceleration_at = index;
         }
-        assert!(
-            acceleration_at != usize::MAX,
-            "acceleration was not in the enum, so this claim is about the wrong list"
-        );
-        // nothing past it is a dimension -- only shapes and identities
-        let mut later = acceleration_at + 1;
-        while later < VECTOR_SUBTYPES.len() {
-            assert!(
-                same_str(VECTOR_SUBTYPES[later], "EULER")
-                    || same_str(VECTOR_SUBTYPES[later], "XYZ"),
-                "a dimensional subtype came after acceleration, so the list is not in the order assumed"
-            );
-            later += 1;
-        }
-        // and the two words this crate needs and the UI does not have
-        let mut index = 0usize;
-        while index < VECTOR_SUBTYPES.len() {
-            assert!(
-                !same_str(VECTOR_SUBTYPES[index], "JERK"),
-                "the enum gained a jerk subtype, so the fallback is no longer necessary"
-            );
-            assert!(
-                !same_str(VECTOR_SUBTYPES[index], "FORCE")
-                    && !same_str(VECTOR_SUBTYPES[index], "MOMENTUM")
-                    && !same_str(VECTOR_SUBTYPES[index], "ENERGY"),
-                "the enum gained a mechanical subtype"
-            );
-            index += 1;
-        }
-        Self
+        index += 1;
     }
-}
+    assert!(
+        acceleration_at != usize::MAX,
+        "acceleration was not in the enum, so this claim is about the wrong list"
+    );
+    // nothing past it is a dimension -- only shapes and identities
+    let mut later = acceleration_at + 1;
+    while later < VECTOR_SUBTYPES.len() {
+        assert!(
+            same_str(VECTOR_SUBTYPES[later], "EULER") || same_str(VECTOR_SUBTYPES[later], "XYZ"),
+            "a dimensional subtype came after acceleration, so the list is not in the order assumed"
+        );
+        later += 1;
+    }
+    // and the two words this crate needs and the UI does not have
+    let mut index = 0usize;
+    while index < VECTOR_SUBTYPES.len() {
+        assert!(
+            !same_str(VECTOR_SUBTYPES[index], "JERK"),
+            "the enum gained a jerk subtype, so the fallback is no longer necessary"
+        );
+        assert!(
+            !same_str(VECTOR_SUBTYPES[index], "FORCE")
+                && !same_str(VECTOR_SUBTYPES[index], "MOMENTUM")
+                && !same_str(VECTOR_SUBTYPES[index], "ENERGY"),
+            "the enum gained a mechanical subtype"
+        );
+        index += 1;
+    }
+});
 
 /// String equality, because `==` on `&str` is not const.
 const fn same_str(left: &str, right: &str) -> bool {

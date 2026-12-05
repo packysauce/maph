@@ -1,15 +1,6 @@
 //! The widget is chosen by the topology: a circle, an interval, a line, or a symbol.
 
-use proofcarry::preview::{
-    QUANTITIES, Quantity, TheTopologyChoosesTheWidget, Widget, admits, widget_for,
-};
-
-const TOPOLOGY: TheTopologyChoosesTheWidget = TheTopologyChoosesTheWidget::witness();
-
-#[test]
-fn the_claim_evaluates_at_compile_time() {
-    let _ = TOPOLOGY;
-}
+use proofcarry::preview::{QUANTITIES, Quantity, Widget, admits, widget_for};
 
 #[test]
 fn every_quantity_has_a_widget_and_admits_it() {

@@ -3,19 +3,15 @@
 use proofcarry::lemniscate::Frac;
 use proofcarry::linear::{
     ASystemHasOneSolutionExactlyWhenTheObstructionVanishes, RIGHT_HAND_SIDES, THREE_BY_THREE,
-    TWO_BY_TWO, TheAdjugateIsTheInverseTimesTheDeterminant, TheDeterminantIsMultiplicative,
-    adjugate2, determinant2, determinant3, multiply2, multiply3, solve2,
+    TWO_BY_TWO, adjugate2, determinant2, determinant3, multiply2, multiply3, solve2,
 };
 
-const MULTIPLICATIVE: TheDeterminantIsMultiplicative = TheDeterminantIsMultiplicative::witness();
-const ADJUGATE: TheAdjugateIsTheInverseTimesTheDeterminant =
-    TheAdjugateIsTheInverseTimesTheDeterminant::witness();
 const SYSTEMS: ASystemHasOneSolutionExactlyWhenTheObstructionVanishes =
     ASystemHasOneSolutionExactlyWhenTheObstructionVanishes::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (MULTIPLICATIVE, ADJUGATE, SYSTEMS);
+    let _ = SYSTEMS;
 }
 
 #[test]
@@ -79,18 +75,13 @@ fn the_determinant_is_multiplicative_at_both_sizes() {
 
 // --- the three answers, and the generator -------------------------------------------------------
 
-use proofcarry::linear::{
-    SINGULAR_CASES, Solutions, TheKernelGeneratesTheSolutions,
-    TheThreeAnswersAreToldApartByTwoRanks, solutions_of,
-};
+use proofcarry::linear::{SINGULAR_CASES, Solutions, TheKernelGeneratesTheSolutions, solutions_of};
 
 const KERNEL: TheKernelGeneratesTheSolutions = TheKernelGeneratesTheSolutions::witness();
-const RANKS: TheThreeAnswersAreToldApartByTwoRanks =
-    TheThreeAnswersAreToldApartByTwoRanks::witness();
 
 #[test]
 fn the_three_answer_claims_evaluate_at_compile_time() {
-    let _ = (KERNEL, RANKS);
+    let _ = KERNEL;
 }
 
 #[test]

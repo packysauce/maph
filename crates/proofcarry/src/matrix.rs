@@ -40,9 +40,6 @@
 //! assert_eq!(identity::<5>()[4][4], 1);
 //! ```
 
-use crate::linear::{determinant2, determinant3, multiply2, multiply3};
-use proofcarry_macros::math;
-
 /// A square matrix whose size is part of its type.
 pub type Matrix<const N: usize> = [[i64; N]; N];
 

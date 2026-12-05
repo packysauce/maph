@@ -2,18 +2,7 @@
 
 // A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
 #![allow(clippy::assertions_on_constants)]
-use proofcarry::answer::{
-    Answer, Lift, Line, Octave, Plane, Solid, TheLiftDoublesAndThenStops,
-    TheSentinelIsTheShadowOfALift, shadow,
-};
-
-const DOUBLING: TheLiftDoublesAndThenStops = TheLiftDoublesAndThenStops::witness();
-const SHADOW: TheSentinelIsTheShadowOfALift = TheSentinelIsTheShadowOfALift::witness();
-
-#[test]
-fn both_claims_evaluate_at_compile_time() {
-    let _ = (DOUBLING, SHADOW);
-}
+use proofcarry::answer::{Answer, Lift, Line, Octave, Plane, Solid, shadow};
 
 #[test]
 fn the_rungs_are_1_2_4_8_and_the_walk_climbs_them() {
@@ -83,15 +72,14 @@ fn the_top_rung_cannot_lift_any_further() {
 
 use proofcarry::answer::{
     HurwitzBoundsDivisionNotDimension, SEDENION_DIMENSION, SEDENION_IS_A_DIVISION_ALGEBRA,
-    TheDerivativeLadderDoesNotClose, gradient_components, partials,
+    gradient_components, partials,
 };
 
-const OPEN_LADDER: TheDerivativeLadderDoesNotClose = TheDerivativeLadderDoesNotClose::witness();
 const NARROW: HurwitzBoundsDivisionNotDimension = HurwitzBoundsDivisionNotDimension::witness();
 
 #[test]
 fn the_open_and_narrow_claims_evaluate() {
-    let _ = (OPEN_LADDER, NARROW, DOUBLING, SHADOW);
+    let _ = NARROW;
 }
 
 #[test]

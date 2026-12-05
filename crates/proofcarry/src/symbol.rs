@@ -12,6 +12,7 @@
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
 use crate::ratio::Ratio;
+use crate::sentence;
 use crate::turn::sine;
 use proofcarry_macros::{function, math};
 
@@ -59,7 +60,7 @@ pub struct Rule {
     rule(
         "e^(2 pi i k/n) has exactly n distinct values",
         "Euler's formula, applied to the n-th roots of x^n - 1",
-        "TheNthRootsAreDistinct"
+        "the_nth_roots_are_distinct"
     ),
     rule(
         "the sum of all n of them is zero, for n > 1",
@@ -69,7 +70,7 @@ pub struct Rule {
     rule(
         "sin(pi k) is zero exactly when k is a whole number",
         "the zeros of sine, which are pi times the integers",
-        "TheSineVanishesAtWholeTurns"
+        "the_sine_vanishes_at_whole_turns"
     )
 )]
 pub const fn pi() -> PiAt {
@@ -122,36 +123,29 @@ impl Pi {
     pub const HAS_A_RATIO: bool = false;
 }
 
-/// The `n`-th roots of unity are **`n` distinct points**, for every `n` from two to eight.
-///
-/// `Pi`'s first rule, promoted from prose to a claim: `e^(2 pi i k/n)` for `k = 0..n-1` names `n` different points of
-/// the circle, which is why `RootOfUnity<N, K>` can be used as an index at all. The check is pairwise distinctness of
-/// the fractions `K/N`, which is congruence of fractions in integers.
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheNthRootsAreDistinct;
-
-impl TheNthRootsAreDistinct {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut n = 2usize;
-        while n <= 8 {
-            let mut k = 0usize;
-            while k < n {
-                let mut j = k + 1;
-                while j < n {
-                    // The one check, and it is the real one: two distinct indices must name two different points.
-                    // `assert!(k != j)` used to sit above it, which the loop's own bounds had already made true --
-                    // a second assertion that could never fail, which reads as a stronger check and is not one.
-                    assert!(!root_same(n, k, n, j), "the nth roots are not distinct");
-                    j += 1;
-                }
-                k += 1;
+// The `n`-th roots of unity are **`n` distinct points**, for every `n` from two to eight.
+//
+// `Pi`'s first rule, promoted from prose to a claim: `e^(2 pi i k/n)` for `k = 0..n-1` names `n` different points of
+// the circle, which is why `RootOfUnity<N, K>` can be used as an index at all. The check is pairwise distinctness of
+// the fractions `K/N`, which is congruence of fractions in integers.
+sentence!(the_nth_roots_are_distinct, {
+    let mut n = 2usize;
+    while n <= 8 {
+        let mut k = 0usize;
+        while k < n {
+            let mut j = k + 1;
+            while j < n {
+                // The one check, and it is the real one: two distinct indices must name two different points.
+                // `assert!(k != j)` used to sit above it, which the loop's own bounds had already made true --
+                // a second assertion that could never fail, which reads as a stronger check and is not one.
+                assert!(!root_same(n, k, n, j), "the nth roots are not distinct");
+                j += 1;
             }
-            n += 1;
+            k += 1;
         }
-        Self
+        n += 1;
     }
-}
+});
 
 /// Do `K/N` and `J/M` name the same point of the circle?
 ///
@@ -161,39 +155,33 @@ pub const fn root_same(n: usize, k: usize, m: usize, j: usize) -> bool {
     (k * m) % (n * m) == (j * n) % (n * m)
 }
 
-/// The sine vanishes exactly at whole numbers of **half turns**: `sin(pi k) = 0` when, and only when, `k` is whole.
-///
-/// `Pi`'s third rule, promoted from prose to a claim, and checked where the values are exact: at the four quarter
-/// turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
-#[math(subject = crate::subject::Geometry, const_check = true)]
-pub struct TheSineVanishesAtWholeTurns;
-
-impl TheSineVanishesAtWholeTurns {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the quarters, in order: (cos, sin)
-        let quarters = crate::turn::QUARTER_TURNS;
-        let mut index = 0usize;
-        while index < quarters.len() {
-            let sine = quarters[index].1;
-            // a whole number of half turns means an even number of quarters
-            let whole_half_turns = index % 2 == 0;
-            if whole_half_turns {
-                assert!(
-                    sine == 0,
-                    "the sine did not vanish at a whole number of half turns"
-                );
-            } else {
-                assert!(
-                    sine != 0,
-                    "the sine vanished at a half-integer number of half turns"
-                );
-            }
-            index += 1;
+// The sine vanishes exactly at whole numbers of **half turns**: `sin(pi k) = 0` when, and only when, `k` is whole.
+//
+// `Pi`'s third rule, promoted from prose to a claim, and checked where the values are exact: at the four quarter
+// turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
+sentence!(the_sine_vanishes_at_whole_turns, {
+    // the quarters, in order: (cos, sin)
+    let quarters = crate::turn::QUARTER_TURNS;
+    let mut index = 0usize;
+    while index < quarters.len() {
+        let sine = quarters[index].1;
+        // a whole number of half turns means an even number of quarters
+        let whole_half_turns = index % 2 == 0;
+        if whole_half_turns {
+            assert!(
+                sine == 0,
+                "the sine did not vanish at a whole number of half turns"
+            );
+        } else {
+            assert!(
+                sine != 0,
+                "the sine vanished at a half-integer number of half turns"
+            );
         }
-        Self
+        index += 1;
     }
-}
+});
+
 /// The `K`-th `N`-th root of unity: `e^(2 pi i K / N)`.
 ///
 /// ```

@@ -39,6 +39,7 @@
 //! assert_eq!(preview_for(Shape::Pair), Some(Preview::Polar));
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// What a shape needs a preview to keep, as bits.
 pub const ORDER: u8 = 1;
@@ -444,65 +445,57 @@ pub const fn admits(quantity: Quantity, widget: Widget) -> bool {
     }
 }
 
-/// The topology chooses the widget: a circle gets a dial, an interval gets a slider, a symbol gets a menu.
-///
-/// ```
-/// use proofcarry::preview::TheTopologyChoosesTheWidget;
-///
-/// let _ = TheTopologyChoosesTheWidget::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheTopologyChoosesTheWidget;
-
-impl TheTopologyChoosesTheWidget {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        let mut with_a_widget = 0usize;
-        while which < QUANTITIES.len() {
-            let quantity = QUANTITIES[which];
-            // every quantity has exactly one preferred widget, and it admits it
-            match widget_for(quantity) {
-                Some(widget) => {
-                    assert!(
-                        admits(quantity, widget),
-                        "the preferred widget was not admissible for its own quantity"
-                    );
-                    with_a_widget += 1;
-                }
-                None => panic!("a quantity had no widget at all"),
+// The topology chooses the widget: a circle gets a dial, an interval gets a slider, a symbol gets a menu.
+//
+// ```
+// use proofcarry::preview::TheTopologyChoosesTheWidget;
+//
+// let _ = TheTopologyChoosesTheWidget::witness();
+// ```
+sentence!(the_topology_chooses_the_widget, {
+    let mut which = 0usize;
+    let mut with_a_widget = 0usize;
+    while which < QUANTITIES.len() {
+        let quantity = QUANTITIES[which];
+        // every quantity has exactly one preferred widget, and it admits it
+        match widget_for(quantity) {
+            Some(widget) => {
+                assert!(
+                    admits(quantity, widget),
+                    "the preferred widget was not admissible for its own quantity"
+                );
+                with_a_widget += 1;
             }
-            which += 1;
+            None => panic!("a quantity had no widget at all"),
         }
-        assert!(
-            with_a_widget == QUANTITIES.len(),
-            "some quantity was skipped"
-        );
-        // a circle and an interval are not interchangeable, in both directions
-        assert!(
-            !admits(Quantity::Angle, Widget::Slider),
-            "a slider claimed to express a wrap"
-        );
-        assert!(
-            !admits(Quantity::Factor, Widget::Dial),
-            "a dial claimed to express an interval whose ends differ"
-        );
-        // a line refuses the wrap as well
-        assert!(
-            !admits(Quantity::Distance, Widget::Dial)
-                && !admits(Quantity::Wavelength, Widget::Dial),
-            "a dial was offered for a quantity that does not wrap"
-        );
-        // and a symbol refuses every magnitude
-        assert!(
-            !admits(Quantity::Symbol, Widget::Number)
-                && !admits(Quantity::Symbol, Widget::Slider)
-                && !admits(Quantity::Symbol, Widget::Dial),
-            "an opaque symbol was offered a numeric widget, which would give it a magnitude it does not have"
-        );
-        Self
+        which += 1;
     }
-}
+    assert!(
+        with_a_widget == QUANTITIES.len(),
+        "some quantity was skipped"
+    );
+    // a circle and an interval are not interchangeable, in both directions
+    assert!(
+        !admits(Quantity::Angle, Widget::Slider),
+        "a slider claimed to express a wrap"
+    );
+    assert!(
+        !admits(Quantity::Factor, Widget::Dial),
+        "a dial claimed to express an interval whose ends differ"
+    );
+    // a line refuses the wrap as well
+    assert!(
+        !admits(Quantity::Distance, Widget::Dial) && !admits(Quantity::Wavelength, Widget::Dial),
+        "a dial was offered for a quantity that does not wrap"
+    );
+    // and a symbol refuses every magnitude
+    assert!(
+        !admits(Quantity::Symbol, Widget::Number)
+            && !admits(Quantity::Symbol, Widget::Slider)
+            && !admits(Quantity::Symbol, Widget::Dial),
+        "an opaque symbol was offered a numeric widget, which would give it a magnitude it does not have"
+    );
+});
 
 /// One breakpoint of a curve widget: where the handle sits, and where the curve passes.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -581,75 +574,68 @@ pub const fn curve_is_drawable(knots: &[Knot], extension: Extend) -> bool {
     curve_admissible(knots)
 }
 
-/// The curve widget is admissible exactly when the knots are a function, and one duplicate breaks it.
-///
-/// ```
-/// use proofcarry::preview::TheCurveWidgetRefusesARelation;
-///
-/// let _ = TheCurveWidgetRefusesARelation::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheCurveWidgetRefusesARelation;
-
-impl TheCurveWidgetRefusesARelation {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a function is admitted
-        let rising = [
-            Knot { x: 0, y: 0 },
-            Knot { x: 2, y: 4 },
-            Knot { x: 5, y: 1 },
-        ];
-        assert!(curve_admissible(&rising), "a rising curve was refused");
-        // a curve is not required to be monotone in y, only in x
-        assert!(
-            rising[1].y > rising[2].y,
-            "the example was monotone in both directions, so the x-only rule is untested"
-        );
-        // duplicate x makes it a relation
-        let doubled = [
-            Knot { x: 0, y: 0 },
-            Knot { x: 2, y: 4 },
-            Knot { x: 2, y: 1 },
-        ];
-        assert!(
-            !curve_admissible(&doubled),
-            "two heights at one place were admitted as a curve"
-        );
-        // and backwards x is refused too, because the widget has a direction
-        let backwards = [Knot { x: 5, y: 1 }, Knot { x: 2, y: 4 }];
-        assert!(
-            !curve_admissible(&backwards),
-            "a backwards curve was admitted"
-        );
-        // one handle is a point, not a curve
-        assert!(
-            !curve_admissible(&[Knot { x: 1, y: 1 }]),
-            "a single handle was admitted as a curve"
-        );
-        // the refusal is about order and not content: sorted, the same knots are a curve
-        let sorted = [Knot { x: 2, y: 4 }, Knot { x: 5, y: 1 }];
-        assert!(
-            curve_admissible(&sorted),
-            "the sorted pair was still refused, so the rule was about the numbers"
-        );
-        // and an empty table is not a curve either
-        let empty: &[Knot] = &[];
-        assert!(!curve_admissible(empty), "an empty table was admitted");
-        // neither extension can make a relation drawable, so the refusal is about the knots alone
-        assert!(
-            !curve_is_drawable(&doubled, Extend::Horizontal)
-                && !curve_is_drawable(&doubled, Extend::Extrapolated),
-            "an extension rescued a table that is not a function"
-        );
-        assert!(
-            curve_is_drawable(&rising, Extend::Horizontal)
-                && curve_is_drawable(&rising, Extend::Extrapolated),
-            "an extension condemned a table that is a function"
-        );
-        Self
-    }
-}
+// The curve widget is admissible exactly when the knots are a function, and one duplicate breaks it.
+//
+// ```
+// use proofcarry::preview::TheCurveWidgetRefusesARelation;
+//
+// let _ = TheCurveWidgetRefusesARelation::witness();
+// ```
+sentence!(the_curve_widget_refuses_a_relation, {
+    // a function is admitted
+    let rising = [
+        Knot { x: 0, y: 0 },
+        Knot { x: 2, y: 4 },
+        Knot { x: 5, y: 1 },
+    ];
+    assert!(curve_admissible(&rising), "a rising curve was refused");
+    // a curve is not required to be monotone in y, only in x
+    assert!(
+        rising[1].y > rising[2].y,
+        "the example was monotone in both directions, so the x-only rule is untested"
+    );
+    // duplicate x makes it a relation
+    let doubled = [
+        Knot { x: 0, y: 0 },
+        Knot { x: 2, y: 4 },
+        Knot { x: 2, y: 1 },
+    ];
+    assert!(
+        !curve_admissible(&doubled),
+        "two heights at one place were admitted as a curve"
+    );
+    // and backwards x is refused too, because the widget has a direction
+    let backwards = [Knot { x: 5, y: 1 }, Knot { x: 2, y: 4 }];
+    assert!(
+        !curve_admissible(&backwards),
+        "a backwards curve was admitted"
+    );
+    // one handle is a point, not a curve
+    assert!(
+        !curve_admissible(&[Knot { x: 1, y: 1 }]),
+        "a single handle was admitted as a curve"
+    );
+    // the refusal is about order and not content: sorted, the same knots are a curve
+    let sorted = [Knot { x: 2, y: 4 }, Knot { x: 5, y: 1 }];
+    assert!(
+        curve_admissible(&sorted),
+        "the sorted pair was still refused, so the rule was about the numbers"
+    );
+    // and an empty table is not a curve either
+    let empty: &[Knot] = &[];
+    assert!(!curve_admissible(empty), "an empty table was admitted");
+    // neither extension can make a relation drawable, so the refusal is about the knots alone
+    assert!(
+        !curve_is_drawable(&doubled, Extend::Horizontal)
+            && !curve_is_drawable(&doubled, Extend::Extrapolated),
+        "an extension rescued a table that is not a function"
+    );
+    assert!(
+        curve_is_drawable(&rising, Extend::Horizontal)
+            && curve_is_drawable(&rising, Extend::Extrapolated),
+        "an extension condemned a table that is a function"
+    );
+});
 
 /// The most curves one widget holds at once.
 ///
@@ -747,59 +733,52 @@ pub const fn constants_shown(_steps: usize) -> usize {
     0
 }
 
-/// The four curves are channels, not rungs: a ladder keeps its count and loses its order.
-///
-/// ```
-/// use proofcarry::preview::TheFourCurvesAreChannelsNotRungs;
-///
-/// let _ = TheFourCurvesAreChannelsNotRungs::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheFourCurvesAreChannelsNotRungs;
-
-impl TheFourCurvesAreChannelsNotRungs {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the count works: four rungs fit, five do not
-        assert!(ladder_fits(1), "a single curve did not fit");
+// The four curves are channels, not rungs: a ladder keeps its count and loses its order.
+//
+// ```
+// use proofcarry::preview::TheFourCurvesAreChannelsNotRungs;
+//
+// let _ = TheFourCurvesAreChannelsNotRungs::witness();
+// ```
+sentence!(the_four_curves_are_channels_not_rungs, {
+    // the count works: four rungs fit, five do not
+    assert!(ladder_fits(1), "a single curve did not fit");
+    assert!(
+        ladder_fits(CURVES_PER_WIDGET),
+        "the full widget did not fit"
+    );
+    assert!(
+        !ladder_fits(CURVES_PER_WIDGET + 1),
+        "a fifth rung fit into four curves"
+    );
+    // and the fit is exactly the count, so a deeper ladder is refused for the right reason
+    assert!(
+        ladder_fits(CURVES_PER_WIDGET) && !ladder_fits(CURVES_PER_WIDGET + 1),
+        "the boundary was not at the number of curves"
+    );
+    // but no channel has an order, so the *rung* information is not in the picture
+    let mut index = 0usize;
+    while index < Channel::ALL.len() {
         assert!(
-            ladder_fits(CURVES_PER_WIDGET),
-            "the full widget did not fit"
+            Channel::ALL[index].rank().is_none(),
+            "a channel claimed an order, which would mean the ladder survives"
         );
-        assert!(
-            !ladder_fits(CURVES_PER_WIDGET + 1),
-            "a fifth rung fit into four curves"
-        );
-        // and the fit is exactly the count, so a deeper ladder is refused for the right reason
-        assert!(
-            ladder_fits(CURVES_PER_WIDGET) && !ladder_fits(CURVES_PER_WIDGET + 1),
-            "the boundary was not at the number of curves"
-        );
-        // but no channel has an order, so the *rung* information is not in the picture
-        let mut index = 0usize;
-        while index < Channel::ALL.len() {
-            assert!(
-                Channel::ALL[index].rank().is_none(),
-                "a channel claimed an order, which would mean the ladder survives"
-            );
-            index += 1;
-        }
-        // the channels are distinguishable, so the count is real and not four copies of one thing
-        let mut left = 0usize;
-        while left < Channel::ALL.len() {
-            let mut right = left + 1;
-            while right < Channel::ALL.len() {
-                assert!(
-                    !same_colour(Channel::ALL[left], Channel::ALL[right]),
-                    "two channels had the same colour, so they are not distinguishable"
-                );
-                right += 1;
-            }
-            left += 1;
-        }
-        Self
+        index += 1;
     }
-}
+    // the channels are distinguishable, so the count is real and not four copies of one thing
+    let mut left = 0usize;
+    while left < Channel::ALL.len() {
+        let mut right = left + 1;
+        while right < Channel::ALL.len() {
+            assert!(
+                !same_colour(Channel::ALL[left], Channel::ALL[right]),
+                "two channels had the same colour, so they are not distinguishable"
+            );
+            right += 1;
+        }
+        left += 1;
+    }
+});
 
 /// Whether two channels are drawn the same colour, because `==` on `&str` is not const.
 const fn same_colour(left: Channel, right: Channel) -> bool {
@@ -818,46 +797,39 @@ const fn same_colour(left: Channel, right: Channel) -> bool {
     true
 }
 
-/// The widget shows every derivative it can and none of the ambiguity: a constant is not a curve.
-///
-/// ```
-/// use proofcarry::preview::TheConstantIsTheOneThingACurveCannotShow;
-///
-/// let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
-/// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
-pub struct TheConstantIsTheOneThingACurveCannotShow;
-
-impl TheConstantIsTheOneThingACurveCannotShow {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut steps = 1usize;
-        let mut saw_loss = false;
-        while steps <= 9 {
-            // the constants lost grow without bound
-            assert!(
-                constants_lost(steps) == steps,
-                "the lost constants did not equal the number of integrations"
-            );
-            // and the constants shown are always zero, because a curve is a function of its input
-            assert!(
-                constants_shown(steps) == 0,
-                "a constant was shown by a widget that has no curve for one"
-            );
-            if constants_lost(steps) > 0 {
-                saw_loss = true;
-            }
-            steps += 1;
+// The widget shows every derivative it can and none of the ambiguity: a constant is not a curve.
+//
+// ```
+// use proofcarry::preview::TheConstantIsTheOneThingACurveCannotShow;
+//
+// let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
+// ```
+sentence!(the_constant_is_the_one_thing_a_curve_cannot_show, {
+    let mut steps = 1usize;
+    let mut saw_loss = false;
+    while steps <= 9 {
+        // the constants lost grow without bound
+        assert!(
+            constants_lost(steps) == steps,
+            "the lost constants did not equal the number of integrations"
+        );
+        // and the constants shown are always zero, because a curve is a function of its input
+        assert!(
+            constants_shown(steps) == 0,
+            "a constant was shown by a widget that has no curve for one"
+        );
+        if constants_lost(steps) > 0 {
+            saw_loss = true;
         }
-        assert!(
-            saw_loss,
-            "nothing was ever lost, so the omissions are vacuous"
-        );
-        // so the loss is unbounded while the display stays fixed: that gap cannot be closed by more curves
-        assert!(
-            constants_lost(9) > CURVES_PER_WIDGET,
-            "the loss never outgrew the widget, so four curves would have been enough"
-        );
-        Self
+        steps += 1;
     }
-}
+    assert!(
+        saw_loss,
+        "nothing was ever lost, so the omissions are vacuous"
+    );
+    // so the loss is unbounded while the display stays fixed: that gap cannot be closed by more curves
+    assert!(
+        constants_lost(9) > CURVES_PER_WIDGET,
+        "the loss never outgrew the widget, so four curves would have been enough"
+    );
+});

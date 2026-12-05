@@ -31,6 +31,7 @@ use crate::character::ModFour;
 use crate::complex::Complex;
 use crate::logarithm::logarithm;
 use crate::quadratic::{Chi4, Chi5};
+use crate::sentence;
 use proofcarry_macros::{function, math};
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
@@ -276,49 +277,39 @@ impl ACharacterValueIsARootOfUnity {
     }
 }
 
-/// For an **odd** character the root number squares to minus one, so the functional equation is a quarter turn.
-///
-/// `epsilon^2 = chi(-1)`, and an odd character has `chi(-1) = -1`. Applying the functional equation twice therefore
-/// negates `Lambda`, and applying it four times returns: the root number has **order four**, exactly the shape
-/// [`crate::turn::AQuarterTurnSwapsTheCoordinates`] describes on the circle. An even character's root number squares
-/// to `+1` and is an involution instead -- which is why the two parities behave differently, and why the crate calls
-/// the first one a turn rather than a reflection.
-#[math(
-    subject = crate::subject::NumberTheory,
-    needs = "ACharacterValueIsARootOfUnity;TheRootNumberIsARootOfUnity"
-)]
-pub struct TheRootNumberOfAnOddCharacterIsAQuarterTurn;
+// For an **odd** character the root number squares to minus one, so the functional equation is a quarter turn.
+//
+// `epsilon^2 = chi(-1)`, and an odd character has `chi(-1) = -1`. Applying the functional equation twice therefore
+// negates `Lambda`, and applying it four times returns: the root number has **order four**, exactly the shape
+// [`crate::turn::AQuarterTurnSwapsTheCoordinates`] describes on the circle. An even character's root number squares
+// to `+1` and is an involution instead -- which is why the two parities behave differently, and why the crate calls
+// the first one a turn rather than a reflection.
+sentence!(the_root_number_of_an_odd_character_is_a_quarter_turn, {
+    let odd = Chi4::value(-1);
+    let even = Chi5::value(-1);
+    assert!(odd == -1, "the character mod four is not odd");
+    assert!(even == 1, "the character mod five is not even");
 
-impl TheRootNumberOfAnOddCharacterIsAQuarterTurn {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let odd = Chi4::value(-1);
-        let even = Chi5::value(-1);
-        assert!(odd == -1, "the character mod four is not odd");
-        assert!(even == 1, "the character mod five is not even");
+    // epsilon^2 = chi(-1): minus one for the odd character, so four applications return and two do not
+    let eps_squared_odd = odd;
+    let eps_fourth_odd = eps_squared_odd * eps_squared_odd;
+    assert!(
+        eps_squared_odd == -1,
+        "the odd root number does not square to minus one"
+    );
+    assert!(eps_fourth_odd == 1, "four applications do not return");
 
-        // epsilon^2 = chi(-1): minus one for the odd character, so four applications return and two do not
-        let eps_squared_odd = odd;
-        let eps_fourth_odd = eps_squared_odd * eps_squared_odd;
-        assert!(
-            eps_squared_odd == -1,
-            "the odd root number does not square to minus one"
-        );
-        assert!(eps_fourth_odd == 1, "four applications do not return");
-
-        // an involution squares to one, so the even case is a different order
-        let eps_squared_even = even;
-        assert!(
-            eps_squared_even == 1,
-            "the even root number is not an involution"
-        );
-        assert!(
-            eps_squared_odd != eps_squared_even,
-            "the two parities have the same root number, so the claim says nothing"
-        );
-        Self
-    }
-}
+    // an involution squares to one, so the even case is a different order
+    let eps_squared_even = even;
+    assert!(
+        eps_squared_even == 1,
+        "the even root number is not an involution"
+    );
+    assert!(
+        eps_squared_odd != eps_squared_even,
+        "the two parities have the same root number, so the claim says nothing"
+    );
+});
 
 // --- the function itself ----------------------------------------------------------------------
 

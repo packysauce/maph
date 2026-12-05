@@ -44,7 +44,8 @@
 //! assert!(!cancels(6, 5));
 //! ```
 
-use proofcarry_macros::{Refs, math};
+use crate::sentence;
+use proofcarry_macros::Refs;
 /// A Chowla--Selberg period, as a symbol: one per discriminant, with a multiplication rule.
 ///
 /// ```
@@ -123,65 +124,58 @@ pub const fn cancels(a: i64, b: i64) -> bool {
     a <= b
 }
 
-/// The period needs rules and not a value, and this is the law that settles it.
-///
-/// Two things, both exact. The symbol has a **group law** on one discriminant -- `omega^a * omega^b` is
-/// `omega^(a+b)`, and no exponent ever produces a rational. And a **positive symbol cancels** from an
-/// integer inequality, which is the move the argument makes when the period arrives on both sides and has
-/// to go away.
-///
-/// What is *not* checked, and cannot be: that this symbol is a particular complex number, or that the
-/// constant the prime-sum side needs equals it. That is Chowla--Selberg, and it is cited.
-///
-/// ```
-/// use proofcarry::period::ThePeriodNeedsRulesNotAValue;
-///
-/// let _ = ThePeriodNeedsRulesNotAValue::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct ThePeriodNeedsRulesNotAValue;
-
-impl ThePeriodNeedsRulesNotAValue {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let omega = Period::of(-4);
-        // the group law, for both signs of exponent
-        let mut exponent = -4i32;
-        while exponent <= 4 {
-            let mut other = -4i32;
-            while other <= 4 {
-                let left = omega.power(exponent).times(&omega.power(other));
-                match left {
-                    Some(product) => assert!(
-                        product.same_symbol(&omega.power(exponent + other)),
-                        "the exponents did not add"
-                    ),
-                    None => panic!("the same symbol did not multiply with itself"),
-                }
-                other += 1;
+// The period needs rules and not a value, and this is the law that settles it.
+//
+// Two things, both exact. The symbol has a **group law** on one discriminant -- `omega^a * omega^b` is
+// `omega^(a+b)`, and no exponent ever produces a rational. And a **positive symbol cancels** from an
+// integer inequality, which is the move the argument makes when the period arrives on both sides and has
+// to go away.
+//
+// What is *not* checked, and cannot be: that this symbol is a particular complex number, or that the
+// constant the prime-sum side needs equals it. That is Chowla--Selberg, and it is cited.
+//
+// ```
+// use proofcarry::period::ThePeriodNeedsRulesNotAValue;
+//
+// let _ = ThePeriodNeedsRulesNotAValue::witness();
+// ```
+sentence!(the_period_needs_rules_not_a_value, {
+    let omega = Period::of(-4);
+    // the group law, for both signs of exponent
+    let mut exponent = -4i32;
+    while exponent <= 4 {
+        let mut other = -4i32;
+        while other <= 4 {
+            let left = omega.power(exponent).times(&omega.power(other));
+            match left {
+                Some(product) => assert!(
+                    product.same_symbol(&omega.power(exponent + other)),
+                    "the exponents did not add"
+                ),
+                None => panic!("the same symbol did not multiply with itself"),
             }
-            exponent += 1;
+            other += 1;
         }
-        // and nothing here can produce a ratio: the only things a caller can ask are the field and a product
-        assert!(
-            omega.discriminant() == -4,
-            "the symbol forgot which field it belongs to"
-        );
-        // the cancellation, in both directions
-        let mut a = -3i64;
-        while a <= 3 {
-            let mut b = -3i64;
-            while b <= 3 {
-                assert!(
-                    cancels(a, b) == (a <= b),
-                    "the positive symbol did not cancel cleanly"
-                );
-                b += 1;
-            }
-            a += 1;
-        }
-        // and a strict version, so this is not just reflexivity of `<` being copied
-        assert!(cancels(-1, 0) && !cancels(0, -1));
-        Self
+        exponent += 1;
     }
-}
+    // and nothing here can produce a ratio: the only things a caller can ask are the field and a product
+    assert!(
+        omega.discriminant() == -4,
+        "the symbol forgot which field it belongs to"
+    );
+    // the cancellation, in both directions
+    let mut a = -3i64;
+    while a <= 3 {
+        let mut b = -3i64;
+        while b <= 3 {
+            assert!(
+                cancels(a, b) == (a <= b),
+                "the positive symbol did not cancel cleanly"
+            );
+            b += 1;
+        }
+        a += 1;
+    }
+    // and a strict version, so this is not just reflexivity of `<` being copied
+    assert!(cancels(-1, 0) && !cancels(0, -1));
+});

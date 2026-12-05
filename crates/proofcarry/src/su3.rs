@@ -16,6 +16,7 @@
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
 use crate::gauss::{Elem, Root};
+use crate::sentence;
 use proofcarry_macros::{function, math};
 
 /// The special unitary group in three complex dimensions.
@@ -210,112 +211,98 @@ impl Monomial {
     }
 }
 
-/// The clock and shift matrices are in `SU(3)`, and their determinants are **computed**.
-///
-/// `det = det(permutation) * w^(sum of the shifts)`, and the integer half comes from
-/// [`crate::matrix::determinant`] -- the same Leibniz formula that proves multiplicativity at every size.
-///
-/// This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
-/// constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheClockAndShiftMatricesAreInSU3;
+// The clock and shift matrices are in `SU(3)`, and their determinants are **computed**.
+//
+// `det = det(permutation) * w^(sum of the shifts)`, and the integer half comes from
+// [`crate::matrix::determinant`] -- the same Leibniz formula that proves multiplicativity at every size.
+//
+// This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
+// constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
+sentence!(the_clock_and_shift_matrices_are_in_s_u3, {
+    assert!(
+        Monomial::clock().is_in_su3(),
+        "the clock matrix is not in SU(3)"
+    );
+    assert!(
+        Monomial::shift().is_in_su3(),
+        "the shift matrix is not in SU(3)"
+    );
+    assert!(
+        Monomial::identity().is_in_su3(),
+        "the identity is not in SU(3)"
+    );
 
-impl TheClockAndShiftMatricesAreInSU3 {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(
-            Monomial::clock().is_in_su3(),
-            "the clock matrix is not in SU(3)"
-        );
-        assert!(
-            Monomial::shift().is_in_su3(),
-            "the shift matrix is not in SU(3)"
-        );
-        assert!(
-            Monomial::identity().is_in_su3(),
-            "the identity is not in SU(3)"
-        );
+    // a matrix with a transposition is not: its determinant is -1, and -1 is not w^k for any k
+    let transposition = Monomial {
+        perm: [1, 0, 2],
+        shift: [0, 0, 0],
+    };
+    assert!(
+        !transposition.is_in_su3(),
+        "an odd permutation was accepted, so the determinant check is not looking"
+    );
+});
 
-        // a matrix with a transposition is not: its determinant is -1, and -1 is not w^k for any k
-        let transposition = Monomial {
-            perm: [1, 0, 2],
-            shift: [0, 0, 0],
-        };
-        assert!(
-            !transposition.is_in_su3(),
-            "an odd permutation was accepted, so the determinant check is not looking"
-        );
-        Self
-    }
-}
+// `S C = w C S`: the clock and the shift differ by a **third root of unity**, which is why the algebra is not abelian.
+//
+// Both products are computed. They have the same permutation and differ by one column of phase in every entry, and
+// that phase has order three -- so conjugating by `C` cycles `S` through three distinct elements and the group is
+// non-abelian. A relation asserted as `1 != 0` would have proved nothing; this multiplies two matrices and compares.
+sentence!(the_weyl_relation_has_a_phase_of_order_three, {
+    let clock = Monomial::clock();
+    let shift = Monomial::shift();
+    let shift_then_clock = shift.mul(&clock);
+    let clock_then_shift = clock.mul(&shift);
 
-/// `S C = w C S`: the clock and the shift differ by a **third root of unity**, which is why the algebra is not abelian.
-///
-/// Both products are computed. They have the same permutation and differ by one column of phase in every entry, and
-/// that phase has order three -- so conjugating by `C` cycles `S` through three distinct elements and the group is
-/// non-abelian. A relation asserted as `1 != 0` would have proved nothing; this multiplies two matrices and compares.
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheWeylRelationHasAPhaseOfOrderThree;
+    // they differ by exactly a phase
+    let phase = match clock_then_shift.phase_difference(&shift_then_clock) {
+        Some(phase) => phase,
+        None => {
+            panic!("the two products differ by more than a phase, so this is not the Weyl relation")
+        }
+    };
 
-impl TheWeylRelationHasAPhaseOfOrderThree {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let clock = Monomial::clock();
-        let shift = Monomial::shift();
-        let shift_then_clock = shift.mul(&clock);
-        let clock_then_shift = clock.mul(&shift);
+    // and the phase is not trivial: if it were, the matrices would commute
+    assert!(phase != 0, "the clock and the shift commute");
+    assert!(
+        !clock_then_shift.same_as(&shift_then_clock),
+        "the two products are the same element"
+    );
 
-        // they differ by exactly a phase
-        let phase = match clock_then_shift.phase_difference(&shift_then_clock) {
-            Some(phase) => phase,
-            None => panic!(
-                "the two products differ by more than a phase, so this is not the Weyl relation"
-            ),
-        };
+    // the phase has order three, which is the order of `w`
+    assert!(
+        (phase * 3) % 3 == 0 && phase % 3 != 0,
+        "the Weyl phase is not a nontrivial cube root of unity"
+    );
 
-        // and the phase is not trivial: if it were, the matrices would commute
-        assert!(phase != 0, "the clock and the shift commute");
-        assert!(
-            !clock_then_shift.same_as(&shift_then_clock),
-            "the two products are the same element"
-        );
-
-        // the phase has order three, which is the order of `w`
-        assert!(
-            (phase * 3) % 3 == 0 && phase % 3 != 0,
-            "the Weyl phase is not a nontrivial cube root of unity"
-        );
-
-        // Conjugating by the clock cycles the shift through three distinct elements, which is what order three means.
-        // `C^3 = I`, so the inverse of `C` is `C^2`, and the conjugates are `C^k S C^{-k}`.
-        let clock_inverse = clock.mul(&clock);
-        assert!(
-            clock.mul(&clock_inverse).same_as(&Monomial::identity()),
-            "the clock does not have order three, so conjugating by it cannot cycle"
-        );
-        let first = clock.mul(&shift).mul(&clock_inverse);
-        let second = clock_inverse.mul(&shift).mul(&clock);
-        assert!(
-            !first.same_as(&shift),
-            "one conjugation by the clock did nothing"
-        );
-        assert!(
-            !second.same_as(&shift),
-            "two conjugations by the clock did nothing"
-        );
-        assert!(
-            !first.same_as(&second),
-            "the two conjugates are the same element"
-        );
-        // three returns, because `C^3` is the identity
-        let third = Monomial::identity().mul(&shift).mul(&Monomial::identity());
-        assert!(
-            third.same_as(&shift),
-            "the identity conjugation changed the shift"
-        );
-        Self
-    }
-}
+    // Conjugating by the clock cycles the shift through three distinct elements, which is what order three means.
+    // `C^3 = I`, so the inverse of `C` is `C^2`, and the conjugates are `C^k S C^{-k}`.
+    let clock_inverse = clock.mul(&clock);
+    assert!(
+        clock.mul(&clock_inverse).same_as(&Monomial::identity()),
+        "the clock does not have order three, so conjugating by it cannot cycle"
+    );
+    let first = clock.mul(&shift).mul(&clock_inverse);
+    let second = clock_inverse.mul(&shift).mul(&clock);
+    assert!(
+        !first.same_as(&shift),
+        "one conjugation by the clock did nothing"
+    );
+    assert!(
+        !second.same_as(&shift),
+        "two conjugations by the clock did nothing"
+    );
+    assert!(
+        !first.same_as(&second),
+        "the two conjugates are the same element"
+    );
+    // three returns, because `C^3` is the identity
+    let third = Monomial::identity().mul(&shift).mul(&Monomial::identity());
+    assert!(
+        third.same_as(&shift),
+        "the identity conjugation changed the shift"
+    );
+});
 
 /// The clock and the shift generate a group of **27** elements, and it is closed under multiplication.
 ///
@@ -422,37 +409,30 @@ impl TheMonomialGroupCloses {
     }
 }
 
-/// The group's numbers come from `n`, not from a table: `n^2 - 1` parameters, rank `n - 1`, Weyl order `n!`.
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheNumbersComeFromN;
+// The group's numbers come from `n`, not from a table: `n^2 - 1` parameters, rank `n - 1`, Weyl order `n!`.
+sentence!(the_numbers_come_from_n, {
+    assert!(Su3::DIMENSION == 8, "SU(3) does not have eight parameters");
+    assert!(Su3::RANK == 2, "SU(3) does not have rank two");
+    assert!(
+        Su3::WEYL_ORDER == 6,
+        "the Weyl group of SU(3) is not of order six"
+    );
 
-impl TheNumbersComeFromN {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(Su3::DIMENSION == 8, "SU(3) does not have eight parameters");
-        assert!(Su3::RANK == 2, "SU(3) does not have rank two");
-        assert!(
-            Su3::WEYL_ORDER == 6,
-            "the Weyl group of SU(3) is not of order six"
-        );
+    // and each is a function of n, so SU(2) and SU(4) get the right numbers from the same expressions
+    assert!(
+        Su3::DIMENSION == Su3::N * Su3::N - 1,
+        "the parameter count is not n^2 - 1"
+    );
+    assert!(Su3::RANK == Su3::N - 1, "the rank is not n - 1");
 
-        // and each is a function of n, so SU(2) and SU(4) get the right numbers from the same expressions
-        assert!(
-            Su3::DIMENSION == Su3::N * Su3::N - 1,
-            "the parameter count is not n^2 - 1"
-        );
-        assert!(Su3::RANK == Su3::N - 1, "the rank is not n - 1");
-
-        let mut factorial = 1usize;
-        let mut k = 2usize;
-        while k <= Su3::N {
-            factorial *= k;
-            k += 1;
-        }
-        assert!(Su3::WEYL_ORDER == factorial, "the Weyl order is not n!");
-        Self
+    let mut factorial = 1usize;
+    let mut k = 2usize;
+    while k <= Su3::N {
+        factorial *= k;
+        k += 1;
     }
-}
+    assert!(Su3::WEYL_ORDER == factorial, "the Weyl order is not n!");
+});
 
 /// The clock matrix, over the ring `Z[w]`: `diag(1, w, w^2)`.
 pub fn clock_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {

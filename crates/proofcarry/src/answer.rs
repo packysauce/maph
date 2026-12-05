@@ -45,6 +45,7 @@
 //! assert_eq!(<Octave as Lift>::DIMENSION, 8);
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// A rung of the division-algebra tower: the dimension, and the rung above.
 ///
@@ -176,115 +177,98 @@ pub const fn shadow<L: Lift>(answer: &Answer<L, i64>) -> i64 {
     }
 }
 
-/// The lift doubles and then stops: 1, 2, 4, 8, and no sixteenth.
-///
-/// ```
-/// use proofcarry::answer::TheLiftDoublesAndThenStops;
-///
-/// let _ = TheLiftDoublesAndThenStops::witness();
-/// ```
-#[math(lean(
-    prop = "(2 : Nat) = 2 * 1 ∧ (4 : Nat) = 2 * 2 ∧ (8 : Nat) = 2 * 4 ∧ (8 : Nat) = 8",
-    by = "decide"
-), subject = crate::subject::Proofs)]
-pub struct TheLiftDoublesAndThenStops;
+// The lift doubles and then stops: 1, 2, 4, 8, and no sixteenth.
+//
+// ```
+// use proofcarry::answer::TheLiftDoublesAndThenStops;
+//
+// let _ = TheLiftDoublesAndThenStops::witness();
+// ```
+sentence!(the_lift_doubles_and_then_stops, {
+    // the four rungs, in order
+    assert!(
+        <Line as Lift>::DIMENSION == 1,
+        "the line was not one-dimensional"
+    );
+    assert!(
+        <Plane as Lift>::DIMENSION == 2,
+        "the plane was not two-dimensional"
+    );
+    assert!(
+        <Solid as Lift>::DIMENSION == 4,
+        "the solid was not four-dimensional"
+    );
+    assert!(
+        <Octave as Lift>::DIMENSION == 8,
+        "the octave was not eight-dimensional"
+    );
+    // each rung above doubles the one below
+    assert!(
+        <Line as Lift>::Up::DIMENSION == 2 * <Line as Lift>::DIMENSION,
+        "the first lift did not double"
+    );
+    assert!(
+        <Plane as Lift>::Up::DIMENSION == 2 * <Plane as Lift>::DIMENSION,
+        "the second lift did not double"
+    );
+    assert!(
+        <Solid as Lift>::Up::DIMENSION == 2 * <Solid as Lift>::DIMENSION,
+        "the third lift did not double"
+    );
+    // and the top is closed: there is no rung above the octonions
+    assert!(
+        <Octave as Lift>::Up::DIMENSION == <Octave as Lift>::DIMENSION,
+        "the tower kept going past the octonions, which Hurwitz forbids"
+    );
+    // every rung is distinct, so the walk was not between aliases
+    assert!(
+        <Line as Lift>::DIMENSION != <Plane as Lift>::DIMENSION
+            && <Plane as Lift>::DIMENSION != <Solid as Lift>::DIMENSION
+            && <Solid as Lift>::DIMENSION != <Octave as Lift>::DIMENSION,
+        "two rungs had the same dimension"
+    );
+});
 
-impl TheLiftDoublesAndThenStops {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the four rungs, in order
-        assert!(
-            <Line as Lift>::DIMENSION == 1,
-            "the line was not one-dimensional"
-        );
-        assert!(
-            <Plane as Lift>::DIMENSION == 2,
-            "the plane was not two-dimensional"
-        );
-        assert!(
-            <Solid as Lift>::DIMENSION == 4,
-            "the solid was not four-dimensional"
-        );
-        assert!(
-            <Octave as Lift>::DIMENSION == 8,
-            "the octave was not eight-dimensional"
-        );
-        // each rung above doubles the one below
-        assert!(
-            <Line as Lift>::Up::DIMENSION == 2 * <Line as Lift>::DIMENSION,
-            "the first lift did not double"
-        );
-        assert!(
-            <Plane as Lift>::Up::DIMENSION == 2 * <Plane as Lift>::DIMENSION,
-            "the second lift did not double"
-        );
-        assert!(
-            <Solid as Lift>::Up::DIMENSION == 2 * <Solid as Lift>::DIMENSION,
-            "the third lift did not double"
-        );
-        // and the top is closed: there is no rung above the octonions
-        assert!(
-            <Octave as Lift>::Up::DIMENSION == <Octave as Lift>::DIMENSION,
-            "the tower kept going past the octonions, which Hurwitz forbids"
-        );
-        // every rung is distinct, so the walk was not between aliases
-        assert!(
-            <Line as Lift>::DIMENSION != <Plane as Lift>::DIMENSION
-                && <Plane as Lift>::DIMENSION != <Solid as Lift>::DIMENSION
-                && <Solid as Lift>::DIMENSION != <Octave as Lift>::DIMENSION,
-            "two rungs had the same dimension"
-        );
-        Self
-    }
-}
-
-/// Every lifted answer projects to the sentinel, and the sentinel is reachable from the line itself.
-///
-/// ```
-/// use proofcarry::answer::TheSentinelIsTheShadowOfALift;
-///
-/// let _ = TheSentinelIsTheShadowOfALift::witness();
-/// ```
-#[math(subject = crate::subject::Proofs, const_check = true)]
-pub struct TheSentinelIsTheShadowOfALift;
-
-impl TheSentinelIsTheShadowOfALift {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the four rungs, one answer each, projected back onto the line
-        let on_the_line: Answer<Line, i64> = Answer::Ok(5);
-        let from_the_plane: Answer<Line, i64> = Answer::<Line, i64>::lifted();
-        let from_the_solid: Answer<Line, i64> = Answer::<Line, i64>::lifted();
-        assert!(
-            shadow(&on_the_line) == 5,
-            "an answer at the line was distorted"
-        );
-        assert!(
-            shadow(&from_the_plane) == -1,
-            "a lifted answer did not project to the sentinel"
-        );
-        assert!(
-            shadow(&from_the_solid) == -1,
-            "a lift from a higher rung did not project to the sentinel"
-        );
-        // so the projection is not injective: the sentinel is also a legitimate answer at the line
-        let the_sentinel_itself: Answer<Line, i64> = Answer::Ok(-1);
-        assert!(
-            shadow(&the_sentinel_itself) == shadow(&from_the_plane),
-            "the sentinel was distinguishable from a lift, so it is a safe encoding after all"
-        );
-        // and that ambiguity is exactly why the rung has to be in the type and not in the value
-        assert!(
-            on_the_line.dimension() != from_the_plane.dimension(),
-            "the two answers were at the same rung, so the type did not carry the difference"
-        );
-        assert!(
-            the_sentinel_itself.dimension() == 1 && from_the_plane.dimension() == 2,
-            "the rungs were not what the lift says"
-        );
-        Self
-    }
-}
+// Every lifted answer projects to the sentinel, and the sentinel is reachable from the line itself.
+//
+// ```
+// use proofcarry::answer::TheSentinelIsTheShadowOfALift;
+//
+// let _ = TheSentinelIsTheShadowOfALift::witness();
+// ```
+sentence!(the_sentinel_is_the_shadow_of_a_lift, {
+    // the four rungs, one answer each, projected back onto the line
+    let on_the_line: Answer<Line, i64> = Answer::Ok(5);
+    let from_the_plane: Answer<Line, i64> = Answer::<Line, i64>::lifted();
+    let from_the_solid: Answer<Line, i64> = Answer::<Line, i64>::lifted();
+    assert!(
+        shadow(&on_the_line) == 5,
+        "an answer at the line was distorted"
+    );
+    assert!(
+        shadow(&from_the_plane) == -1,
+        "a lifted answer did not project to the sentinel"
+    );
+    assert!(
+        shadow(&from_the_solid) == -1,
+        "a lift from a higher rung did not project to the sentinel"
+    );
+    // so the projection is not injective: the sentinel is also a legitimate answer at the line
+    let the_sentinel_itself: Answer<Line, i64> = Answer::Ok(-1);
+    assert!(
+        shadow(&the_sentinel_itself) == shadow(&from_the_plane),
+        "the sentinel was distinguishable from a lift, so it is a safe encoding after all"
+    );
+    // and that ambiguity is exactly why the rung has to be in the type and not in the value
+    assert!(
+        on_the_line.dimension() != from_the_plane.dimension(),
+        "the two answers were at the same rung, so the type did not carry the difference"
+    );
+    assert!(
+        the_sentinel_itself.dimension() == 1 && from_the_plane.dimension() == 2,
+        "the rungs were not what the lift says"
+    );
+});
 
 // ---------------------------------------------------------------------------
 // The ladder that does not close: how many numbers a derivative needs
@@ -326,64 +310,60 @@ pub const fn partials(dimension: usize, order: usize) -> usize {
     result
 }
 
-/// The derivative ladder passes the octonions at its first step and never comes back.
-///
-/// ```
-/// use proofcarry::answer::TheDerivativeLadderDoesNotClose;
-///
-/// let _ = TheDerivativeLadderDoesNotClose::witness();
-/// ```
 // This one lives in `answer` because it is about the tower of answers, but it is a fact about derivatives -- the
 // module table would file it under "Proof machinery" and a reader looking for the calculus would not find it.
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheDerivativeLadderDoesNotClose;
 
-impl TheDerivativeLadderDoesNotClose {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a three-dimensional vector field: the gradient is nine numbers, one past the octonions
+// The derivative ladder passes the octonions at its first step and never comes back.
+//
+// ```
+// use proofcarry::answer::TheDerivativeLadderDoesNotClose;
+//
+// let _ = TheDerivativeLadderDoesNotClose::witness();
+// ```
+// This one lives in `answer` because it is about the tower of answers, but it is a fact about derivatives -- the
+// module table would file it under "Proof machinery" and a reader looking for the calculus would not find it.
+sentence!(the_derivative_ladder_does_not_close, {
+    // a three-dimensional vector field: the gradient is nine numbers, one past the octonions
+    assert!(
+        gradient_components(3) == 9,
+        "the gradient of a 3-dimensional vector field was not nine numbers"
+    );
+    assert!(
+        gradient_components(3) > <Octave as Lift>::DIMENSION,
+        "the first derivative did not leave the octonions behind"
+    );
+    // and the scalar side grows without bound as the order rises
+    let mut order = 2usize;
+    let mut previous = partials(3, 1);
+    while order <= 8 {
+        let here = partials(3, order);
         assert!(
-            gradient_components(3) == 9,
-            "the gradient of a 3-dimensional vector field was not nine numbers"
+            here > previous,
+            "the count of distinct partials stopped growing, which would mean the ladder closed"
         );
         assert!(
-            gradient_components(3) > <Octave as Lift>::DIMENSION,
-            "the first derivative did not leave the octonions behind"
+            here > <Octave as Lift>::DIMENSION || order < 3,
+            "a high derivative stayed inside eight dimensions"
         );
-        // and the scalar side grows without bound as the order rises
-        let mut order = 2usize;
-        let mut previous = partials(3, 1);
-        while order <= 8 {
-            let here = partials(3, order);
-            assert!(
-                here > previous,
-                "the count of distinct partials stopped growing, which would mean the ladder closed"
-            );
-            assert!(
-                here > <Octave as Lift>::DIMENSION || order < 3,
-                "a high derivative stayed inside eight dimensions"
-            );
-            previous = here;
-            order += 1;
-        }
-        // so there is no ceiling to declare: the eighth derivative of a three-variable function already has
-        // more components than a sedenion has coordinates
-        assert!(
-            partials(3, 8) > SEDENION_DIMENSION,
-            "even the eighth derivative was small, so nothing was shown"
-        );
-        // and the two ladders are different objects: one closes, one does not
-        assert!(
-            <<Octave as Lift>::Up as Lift>::DIMENSION == <Octave as Lift>::DIMENSION,
-            "the division ladder did not close, so the contrast is absent"
-        );
-        assert!(
-            partials(3, 8) > partials(3, 4) && partials(3, 4) > partials(3, 1),
-            "the derivative ladder was flat, so it closed too"
-        );
-        Self
+        previous = here;
+        order += 1;
     }
-}
+    // so there is no ceiling to declare: the eighth derivative of a three-variable function already has
+    // more components than a sedenion has coordinates
+    assert!(
+        partials(3, 8) > SEDENION_DIMENSION,
+        "even the eighth derivative was small, so nothing was shown"
+    );
+    // and the two ladders are different objects: one closes, one does not
+    assert!(
+        <<Octave as Lift>::Up as Lift>::DIMENSION == <Octave as Lift>::DIMENSION,
+        "the division ladder did not close, so the contrast is absent"
+    );
+    assert!(
+        partials(3, 8) > partials(3, 4) && partials(3, 4) > partials(3, 1),
+        "the derivative ladder was flat, so it closed too"
+    );
+});
 
 /// Hurwitz bounds **normed division**, not dimension: the sedenions exist and are not one.
 ///

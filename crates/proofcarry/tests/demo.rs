@@ -1,18 +1,6 @@
 //! The slider: a monotone stairstep, a theorem it cannot break, and a guess it can.
 
-use proofcarry::demo::{
-    FAMILIES, TheSliderBreaksTheGuessAndNotTheTheorem, TheSliderIsAStairstep, jump_size,
-    loose_guess_holds, theorem_holds,
-};
-
-const STAIRSTEP: TheSliderIsAStairstep = TheSliderIsAStairstep::witness();
-const CONTRAST: TheSliderBreaksTheGuessAndNotTheTheorem =
-    TheSliderBreaksTheGuessAndNotTheTheorem::witness();
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (STAIRSTEP, CONTRAST);
-}
+use proofcarry::demo::{FAMILIES, jump_size, loose_guess_holds, theorem_holds};
 
 #[test]
 fn the_count_is_monotone_non_increasing_in_the_threshold() {

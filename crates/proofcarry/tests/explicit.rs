@@ -1,20 +1,18 @@
 //! The explicit formula: the two index sets are dual, and the band is not the ordering.
 
 use proofcarry::explicit::{
-    APrefixIsNotAnOrdering, NARROW, OneBelowTheBandLoses, TheSumOverTheDualIndexIsTheMainTerm,
-    TruncationAtTheBandLosesNothing, dft, dft_band, irreducibles, irreducibles_by_division, mobius,
-    population, power, prime_side, support, truncate_to_mask,
+    APrefixIsNotAnOrdering, NARROW, OneBelowTheBandLoses, TruncationAtTheBandLosesNothing, dft,
+    dft_band, irreducibles, irreducibles_by_division, mobius, population, power, prime_side,
+    support, truncate_to_mask,
 };
 
-const DUAL_IS_MAIN: TheSumOverTheDualIndexIsTheMainTerm =
-    TheSumOverTheDualIndexIsTheMainTerm::witness();
 const BAND_KEEPS: TruncationAtTheBandLosesNothing = TruncationAtTheBandLosesNothing::witness();
 const CUT_LOSES: OneBelowTheBandLoses = OneBelowTheBandLoses::witness();
 const PREFIX_IS_NOT_ORDER: APrefixIsNotAnOrdering = APrefixIsNotAnOrdering::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (DUAL_IS_MAIN, BAND_KEEPS, CUT_LOSES, PREFIX_IS_NOT_ORDER);
+    let _ = (BAND_KEEPS, CUT_LOSES, PREFIX_IS_NOT_ORDER);
 }
 
 #[test]

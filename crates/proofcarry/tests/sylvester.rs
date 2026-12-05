@@ -1,9 +1,6 @@
 //! The theorem at runtime, over a domain the compiler cannot afford.
 
-use proofcarry::sylvester::{
-    TheGapIsTheProductLessTheSum, TheUnpayableCountIsHalfTheProduct, first_disagreement,
-    pairs_below,
-};
+use proofcarry::sylvester::{TheGapIsTheProductLessTheSum, first_disagreement, pairs_below};
 
 /// The compile-time claim covers every coprime pair to twelve; this covers every pair to forty, at runtime.
 ///
@@ -23,8 +20,5 @@ fn the_sweep_agrees_far_past_what_the_build_can_pay() {
         "a coprime pair under forty broke Sylvester's formula"
     );
     // and the two claims are still doing their work at compile time
-    let _ = (
-        TheGapIsTheProductLessTheSum::witness(),
-        TheUnpayableCountIsHalfTheProduct::witness(),
-    );
+    let _ = TheGapIsTheProductLessTheSum::witness();
 }

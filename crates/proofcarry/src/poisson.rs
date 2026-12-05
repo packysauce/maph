@@ -31,13 +31,15 @@
 //! Without this node the explicit formula is a sentence about a contour; with it, the contour is decoration.
 //!
 //! ```
-//! use proofcarry::poisson::{ThePeriodisationSamplesTheSpectrum, DecimationAliasesTheSpectrum};
+//! use proofcarry::poisson::periodise;
 //!
-//! let _ = ThePeriodisationSamplesTheSpectrum::witness();
-//! let _ = DecimationAliasesTheSpectrum::witness();
+//! // a block of four, repeated, has eight entries and the four come back at the top
+//! let long = periodise([1, 2, 3, 4]);
+//! assert_eq!(long[0], long[4]);
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem, Root};
+use crate::sentence;
 use crate::unitary::dft;
 use proofcarry_macros::math;
 
@@ -127,59 +129,52 @@ const fn equal8(left: &Elem<Root<8>>, right: &Elem<Root<8>>) -> bool {
     true
 }
 
-/// Repeating a block samples its spectrum, and everything between the samples vanishes.
-///
-/// ```
-/// use proofcarry::poisson::ThePeriodisationSamplesTheSpectrum;
-///
-/// let _ = ThePeriodisationSamplesTheSpectrum::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct ThePeriodisationSamplesTheSpectrum;
-
-impl ThePeriodisationSamplesTheSpectrum {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        while which < BLOCKS.len() {
-            let block = BLOCKS[which];
-            let repeated = periodise(block);
-            let long = dft::<Root<8>, 8>(repeated);
-            let short = dft::<Root<4>, 4>(block);
-            let mut m = 0usize;
-            while m < 4 {
-                // the surviving frequency is twice the block's own
-                let twice = embed(short[m]).scale(2);
-                assert!(
-                    equal8(&long[m * 2], &twice),
-                    "a surviving frequency was not twice the block's"
-                );
-                // and the frequency between it is gone, exactly
-                assert!(
-                    equal8(&long[m * 2 + 1], &Elem::<Root<8>>::zero()),
-                    "a frequency between the samples did not vanish"
-                );
-                m += 1;
-            }
-            which += 1;
+// Repeating a block samples its spectrum, and everything between the samples vanishes.
+//
+// ```
+// use proofcarry::poisson::ThePeriodisationSamplesTheSpectrum;
+//
+// let _ = ThePeriodisationSamplesTheSpectrum::witness();
+// ```
+sentence!(the_periodisation_samples_the_spectrum, {
+    let mut which = 0usize;
+    while which < BLOCKS.len() {
+        let block = BLOCKS[which];
+        let repeated = periodise(block);
+        let long = dft::<Root<8>, 8>(repeated);
+        let short = dft::<Root<4>, 4>(block);
+        let mut m = 0usize;
+        while m < 4 {
+            // the surviving frequency is twice the block's own
+            let twice = embed(short[m]).scale(2);
+            assert!(
+                equal8(&long[m * 2], &twice),
+                "a surviving frequency was not twice the block's"
+            );
+            // and the frequency between it is gone, exactly
+            assert!(
+                equal8(&long[m * 2 + 1], &Elem::<Root<8>>::zero()),
+                "a frequency between the samples did not vanish"
+            );
+            m += 1;
         }
-        // and the blocks are not all zero, so nothing above is vacuous
-        let mut live = 0usize;
-        let mut index = 0usize;
-        while index < BLOCKS.len() {
-            let mut entry = 0usize;
-            while entry < 4 {
-                if BLOCKS[index][entry] != 0 {
-                    live += 1;
-                }
-                entry += 1;
-            }
-            index += 1;
-        }
-        assert!(live > 0, "every block was zero");
-        Self
+        which += 1;
     }
-}
+    // and the blocks are not all zero, so nothing above is vacuous
+    let mut live = 0usize;
+    let mut index = 0usize;
+    while index < BLOCKS.len() {
+        let mut entry = 0usize;
+        while entry < 4 {
+            if BLOCKS[index][entry] != 0 {
+                live += 1;
+            }
+            entry += 1;
+        }
+        index += 1;
+    }
+    assert!(live > 0, "every block was zero");
+});
 
 /// Sampling a sequence folds its spectrum: the sum of itself and its translate by half the length.
 ///

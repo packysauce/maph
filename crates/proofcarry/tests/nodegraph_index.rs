@@ -1,13 +1,6 @@
 //! The instance index: wrapping at both ends, which a clamp gets wrong twice.
 
-use proofcarry::nodegraph::{TheInstanceIndexWrapsAtBothEnds, sampled_index};
-
-const WRAPS: TheInstanceIndexWrapsAtBothEnds = TheInstanceIndexWrapsAtBothEnds::witness();
-
-#[test]
-fn the_claim_evaluates_at_compile_time() {
-    let _ = WRAPS;
-}
+use proofcarry::nodegraph::sampled_index;
 
 #[test]
 fn wrapping_agrees_with_euclidean_remainder_everywhere() {

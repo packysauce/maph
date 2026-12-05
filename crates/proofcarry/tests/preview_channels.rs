@@ -1,18 +1,8 @@
 //! How many curves one widget holds, and what a derivative ladder loses when it fills them.
 
 use proofcarry::preview::{
-    CURVES_PER_WIDGET, Channel, TheConstantIsTheOneThingACurveCannotShow,
-    TheFourCurvesAreChannelsNotRungs, constants_lost, constants_shown, ladder_fits,
+    CURVES_PER_WIDGET, Channel, constants_lost, constants_shown, ladder_fits,
 };
-
-const CHANNELS: TheFourCurvesAreChannelsNotRungs = TheFourCurvesAreChannelsNotRungs::witness();
-const CONSTANT: TheConstantIsTheOneThingACurveCannotShow =
-    TheConstantIsTheOneThingACurveCannotShow::witness();
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (CHANNELS, CONSTANT);
-}
 
 #[test]
 fn four_function_nodes_hold_one_three_and_four_curves() {

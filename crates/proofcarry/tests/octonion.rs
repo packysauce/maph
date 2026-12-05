@@ -2,7 +2,7 @@
 
 use proofcarry::octonion::{
     NormedDivisionAlgebra, Octonion, RootsOfOneArriveAsSpheres, SevenPlaneMinuses,
-    TheBracketingMatters, ZerosArriveInSixSpheres,
+    ZerosArriveInSixSpheres,
 };
 use proofcarry::quaternion::Flip;
 
@@ -10,13 +10,13 @@ use proofcarry::quaternion::Flip;
 const OCTONIONS: NormedDivisionAlgebra<8> = NormedDivisionAlgebra::<8>::witness();
 const QUATERNIONS: NormedDivisionAlgebra<4> = NormedDivisionAlgebra::<4>::witness();
 const PLANES: SevenPlaneMinuses = SevenPlaneMinuses::witness();
-const BRACKETING: TheBracketingMatters = TheBracketingMatters::witness();
+
 const SPHERES: ZerosArriveInSixSpheres<3> = ZerosArriveInSixSpheres::<3>::witness();
 const ROOTS: RootsOfOneArriveAsSpheres<3> = RootsOfOneArriveAsSpheres::<3>::witness();
 
 #[test]
 fn the_list_stops_at_eight() {
-    let _ = (OCTONIONS, QUATERNIONS, PLANES, BRACKETING, SPHERES, ROOTS);
+    let _ = (OCTONIONS, QUATERNIONS, PLANES, SPHERES, ROOTS);
 
     assert_eq!(NormedDivisionAlgebra::<1>::name(), "the reals");
     assert_eq!(NormedDivisionAlgebra::<2>::name(), "the complex numbers");

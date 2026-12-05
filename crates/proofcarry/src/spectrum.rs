@@ -41,6 +41,7 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem};
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// The discrete Fourier transform of a bitmask, over `size` points, in `Z[zeta_size]`.
@@ -133,49 +134,42 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
     }
 }
 
-/// The claim that **one bit at position `m` contributes exactly a monomial** at each frequency.
-///
-/// ```
-/// use proofcarry::spectrum::{dft, TheFrequencyIsAMonomial};
-/// use proofcarry::gauss::Root;
-///
-/// let _ = TheFrequencyIsAMonomial::witness();
-/// // bit 1 alone over four points: the frequencies are 1, i, -1, -i, in that order
-/// let single = dft::<Root<4>>(0b0010, 4);
-/// assert_eq!(single[0].as_rational(), Some(1));
-/// assert_eq!(single[1].coefficient(1), 1); // i
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheFrequencyIsAMonomial;
-
-impl TheFrequencyIsAMonomial {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        use crate::gauss::Root;
-        let single = dft::<Root<4>>(0b0010, 4);
-        // frequency zero sees the bit as one
-        let zero_frequency = match single[0].as_rational() {
-            Some(value) => value,
-            None => panic!("the zeroth frequency was not a whole number"),
-        };
-        assert!(
-            zero_frequency == 1,
-            "the zeroth frequency did not count the single bit"
-        );
-        // frequency one is i, frequency two is minus one, frequency three is minus i
-        assert!(
-            single[1].coefficient(0) == 0 && single[1].coefficient(1) == 1,
-            "frequency one was not i"
-        );
-        let two_frequency = match single[2].as_rational() {
-            Some(value) => value,
-            None => panic!("the second frequency was not a whole number"),
-        };
-        assert!(two_frequency == -1, "frequency two was not minus one");
-        assert!(
-            single[3].coefficient(0) == 0 && single[3].coefficient(1) == -1,
-            "frequency three was not minus i"
-        );
-        Self
-    }
-}
+// The claim that **one bit at position `m` contributes exactly a monomial** at each frequency.
+//
+// ```
+// use proofcarry::spectrum::{dft, TheFrequencyIsAMonomial};
+// use proofcarry::gauss::Root;
+//
+// let _ = TheFrequencyIsAMonomial::witness();
+// // bit 1 alone over four points: the frequencies are 1, i, -1, -i, in that order
+// let single = dft::<Root<4>>(0b0010, 4);
+// assert_eq!(single[0].as_rational(), Some(1));
+// assert_eq!(single[1].coefficient(1), 1); // i
+// ```
+sentence!(the_frequency_is_a_monomial, {
+    use crate::gauss::Root;
+    let single = dft::<Root<4>>(0b0010, 4);
+    // frequency zero sees the bit as one
+    let zero_frequency = match single[0].as_rational() {
+        Some(value) => value,
+        None => panic!("the zeroth frequency was not a whole number"),
+    };
+    assert!(
+        zero_frequency == 1,
+        "the zeroth frequency did not count the single bit"
+    );
+    // frequency one is i, frequency two is minus one, frequency three is minus i
+    assert!(
+        single[1].coefficient(0) == 0 && single[1].coefficient(1) == 1,
+        "frequency one was not i"
+    );
+    let two_frequency = match single[2].as_rational() {
+        Some(value) => value,
+        None => panic!("the second frequency was not a whole number"),
+    };
+    assert!(two_frequency == -1, "frequency two was not minus one");
+    assert!(
+        single[3].coefficient(0) == 0 && single[3].coefficient(1) == -1,
+        "frequency three was not minus i"
+    );
+});

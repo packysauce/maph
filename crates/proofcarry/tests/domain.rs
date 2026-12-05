@@ -1,16 +1,14 @@
 //! Three verdicts: held, broken, and not about this run.
 
 use proofcarry::domain::{
-    ADivisionByZeroIsNotACounterexample, Quotient, TheRendererCannotChangeTheVerdict, Verdict,
-    verdict, verdict_with_render,
+    ADivisionByZeroIsNotACounterexample, Quotient, Verdict, verdict, verdict_with_render,
 };
 
 const ZERO: ADivisionByZeroIsNotACounterexample = ADivisionByZeroIsNotACounterexample::witness();
-const RENDERER: TheRendererCannotChangeTheVerdict = TheRendererCannotChangeTheVerdict::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (ZERO, RENDERER);
+    let _ = ZERO;
 }
 
 #[test]
@@ -96,7 +94,7 @@ const THREE: ThreeSentencesNeedThreeCarriers = ThreeSentencesNeedThreeCarriers::
 
 #[test]
 fn the_symbolic_claims_evaluate_alongside_the_earlier_ones() {
-    let _ = (REFUSAL, THREE, ZERO, RENDERER);
+    let _ = (REFUSAL, THREE, ZERO);
 }
 
 #[test]

@@ -54,6 +54,7 @@
 //!
 //! [`crate::spectrum`]: ../proofcarry/spectrum/index.html
 
+use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// A complex number with integer coordinates: `re + im * i`.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,40 +179,33 @@ const fn is_scalar(m: GaussianMatrix, det: Complex) -> bool {
         && m[1][1].im == det.im
 }
 
-/// `A adj(A) = det(A) I` holds over the Gaussian integers **verbatim**, because it is a ring identity.
-///
-/// Nothing about this needed a field, and nothing needed a square root. That is worth asserting: the
-/// determinant and the adjugate are statements about multiplication and addition, so they survive the move
-/// from `Z` to `Z[i]` without any change at all -- and the same argument is why they survive a quotient.
-///
-/// ```
-/// use proofcarry::unitary::TheAdjugateIdentityIsARingIdentity;
-///
-/// let _ = TheAdjugateIdentityIsARingIdentity::witness();
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheAdjugateIdentityIsARingIdentity;
-
-impl TheAdjugateIdentityIsARingIdentity {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < MATRICES.len() {
-            let a = MATRICES[index];
-            let det = determinant(a);
-            assert!(
-                is_scalar(multiply(a, adjugate(a)), det),
-                "the adjugate identity failed over the Gaussian integers"
-            );
-            assert!(
-                is_scalar(multiply(adjugate(a), a), det),
-                "the adjugate identity failed on the other side"
-            );
-            index += 1;
-        }
-        Self
+// `A adj(A) = det(A) I` holds over the Gaussian integers **verbatim**, because it is a ring identity.
+//
+// Nothing about this needed a field, and nothing needed a square root. That is worth asserting: the
+// determinant and the adjugate are statements about multiplication and addition, so they survive the move
+// from `Z` to `Z[i]` without any change at all -- and the same argument is why they survive a quotient.
+//
+// ```
+// use proofcarry::unitary::TheAdjugateIdentityIsARingIdentity;
+//
+// let _ = TheAdjugateIdentityIsARingIdentity::witness();
+// ```
+sentence!(the_adjugate_identity_is_a_ring_identity, {
+    let mut index = 0usize;
+    while index < MATRICES.len() {
+        let a = MATRICES[index];
+        let det = determinant(a);
+        assert!(
+            is_scalar(multiply(a, adjugate(a)), det),
+            "the adjugate identity failed over the Gaussian integers"
+        );
+        assert!(
+            is_scalar(multiply(adjugate(a), a), det),
+            "the adjugate identity failed on the other side"
+        );
+        index += 1;
     }
-}
+});
 
 /// A unitary matrix over the Gaussian integers has `|det|^2 = 1`, and that is a statement about an integer.
 ///

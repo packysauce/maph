@@ -39,6 +39,7 @@
 //! assert!(multiply(VELOCITY, SECOND) == METRE);
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// The dimension of a quantity: an exponent on each base dimension.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,73 +178,66 @@ pub const TABLE: [Dim; 7] = [
     AREA,
 ];
 
-/// The dimensions form a free abelian group, and the group is not trivial.
-///
-/// ```
-/// use proofcarry::units::TheDimensionsAreAFreeAbelianGroup;
-///
-/// let _ = TheDimensionsAreAFreeAbelianGroup::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheDimensionsAreAFreeAbelianGroup;
-
-impl TheDimensionsAreAFreeAbelianGroup {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut i = 0usize;
-        while i < TABLE.len() {
-            let a = TABLE[i];
-            // identity
+// The dimensions form a free abelian group, and the group is not trivial.
+//
+// ```
+// use proofcarry::units::TheDimensionsAreAFreeAbelianGroup;
+//
+// let _ = TheDimensionsAreAFreeAbelianGroup::witness();
+// ```
+sentence!(the_dimensions_are_a_free_abelian_group, {
+    let mut i = 0usize;
+    while i < TABLE.len() {
+        let a = TABLE[i];
+        // identity
+        assert!(
+            same(multiply(a, DIMENSIONLESS), a) && same(multiply(DIMENSIONLESS, a), a),
+            "the empty dimension was not the identity"
+        );
+        // inverse
+        assert!(
+            same(multiply(a, invert(a)), DIMENSIONLESS),
+            "a dimension did not cancel with its own inverse"
+        );
+        assert!(
+            same(invert(invert(a)), a),
+            "inverting twice did not return the dimension"
+        );
+        let mut j = 0usize;
+        while j < TABLE.len() {
+            let b = TABLE[j];
+            // commutative
             assert!(
-                same(multiply(a, DIMENSIONLESS), a) && same(multiply(DIMENSIONLESS, a), a),
-                "the empty dimension was not the identity"
+                same(multiply(a, b), multiply(b, a)),
+                "multiplication was not commutative"
             );
-            // inverse
-            assert!(
-                same(multiply(a, invert(a)), DIMENSIONLESS),
-                "a dimension did not cancel with its own inverse"
-            );
-            assert!(
-                same(invert(invert(a)), a),
-                "inverting twice did not return the dimension"
-            );
-            let mut j = 0usize;
-            while j < TABLE.len() {
-                let b = TABLE[j];
-                // commutative
+            let mut k = 0usize;
+            while k < TABLE.len() {
+                // associative
                 assert!(
-                    same(multiply(a, b), multiply(b, a)),
-                    "multiplication was not commutative"
+                    same(
+                        multiply(multiply(a, b), TABLE[k]),
+                        multiply(a, multiply(b, TABLE[k]))
+                    ),
+                    "multiplication was not associative"
                 );
-                let mut k = 0usize;
-                while k < TABLE.len() {
-                    // associative
-                    assert!(
-                        same(
-                            multiply(multiply(a, b), TABLE[k]),
-                            multiply(a, multiply(b, TABLE[k]))
-                        ),
-                        "multiplication was not associative"
-                    );
-                    k += 1;
-                }
-                j += 1;
+                k += 1;
             }
-            i += 1;
+            j += 1;
         }
-        // and the group is not collapse-to-one: three generators are genuinely independent
-        assert!(
-            !same(METRE, SECOND) && !same(SECOND, KILOGRAM) && !same(METRE, KILOGRAM),
-            "two base dimensions were the same element"
-        );
-        // and there are elements that are not any base dimension, so the span is wider than its generators
-        assert!(
-            !same(VELOCITY, METRE) && !same(VELOCITY, SECOND) && !same(ACCELERATION, VELOCITY),
-            "a derived dimension landed on a base one"
-        );
-        Self
+        i += 1;
     }
-}
+    // and the group is not collapse-to-one: three generators are genuinely independent
+    assert!(
+        !same(METRE, SECOND) && !same(SECOND, KILOGRAM) && !same(METRE, KILOGRAM),
+        "two base dimensions were the same element"
+    );
+    // and there are elements that are not any base dimension, so the span is wider than its generators
+    assert!(
+        !same(VELOCITY, METRE) && !same(VELOCITY, SECOND) && !same(ACCELERATION, VELOCITY),
+        "a derived dimension landed on a base one"
+    );
+});
 
 /// Labelling a number with a unit is free; taking a unit off is a claim that has to be checked.
 ///
@@ -342,38 +336,31 @@ impl AccelerationTimesTimeIsVelocity {
     }
 }
 
-/// The radian is dimensionless, which is why a plain number is silently accepted as an angle.
-///
-/// ```
-/// use proofcarry::units::TheRadianIsDimensionless;
-///
-/// let _ = TheRadianIsDimensionless::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheRadianIsDimensionless;
-
-impl TheRadianIsDimensionless {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // an angle has no exponents at all, so it *is* the identity of the group
-        assert!(
-            is_dimensionless(RADIAN),
-            "an angle had a dimension, which would make the units bug impossible"
-        );
-        assert!(same(RADIAN, DIMENSIONLESS), "an angle was not the identity");
-        // and that is precisely why a plain number converts into an angle with no check
-        assert!(
-            same(multiply(RADIAN, METRE), METRE),
-            "multiplying a length by an angle changed its dimension, which would mean an angle is not dimensionless"
-        );
-        // so no arithmetic can catch it, and the only defence is a distinct *type*
-        assert!(
-            same(multiply(RADIAN, RADIAN), DIMENSIONLESS),
-            "an angle squared was not dimensionless"
-        );
-        Self
-    }
-}
+// The radian is dimensionless, which is why a plain number is silently accepted as an angle.
+//
+// ```
+// use proofcarry::units::TheRadianIsDimensionless;
+//
+// let _ = TheRadianIsDimensionless::witness();
+// ```
+sentence!(the_radian_is_dimensionless, {
+    // an angle has no exponents at all, so it *is* the identity of the group
+    assert!(
+        is_dimensionless(RADIAN),
+        "an angle had a dimension, which would make the units bug impossible"
+    );
+    assert!(same(RADIAN, DIMENSIONLESS), "an angle was not the identity");
+    // and that is precisely why a plain number converts into an angle with no check
+    assert!(
+        same(multiply(RADIAN, METRE), METRE),
+        "multiplying a length by an angle changed its dimension, which would mean an angle is not dimensionless"
+    );
+    // so no arithmetic can catch it, and the only defence is a distinct *type*
+    assert!(
+        same(multiply(RADIAN, RADIAN), DIMENSIONLESS),
+        "an angle squared was not dimensionless"
+    );
+});
 
 // ---------------------------------------------------------------------------
 // The marker layer: the unit is a type, and the projection to `Dim` is derived
@@ -656,117 +643,110 @@ where
     <<A as Multiply<B>>::Output as Unit>::ONE
 }
 
-/// The declared products agree with the exponent arithmetic, so the two layers cannot drift.
-///
-/// The type-level table is *declared* and the exponent group is *computed*, so a product written the wrong way
-/// round would satisfy the compiler and fail here. This is that check.
-///
-/// ```
-/// use proofcarry::units::TheTableAgreesWithTheExponents;
-///
-/// let _ = TheTableAgreesWithTheExponents::witness();
-/// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
-pub struct TheTableAgreesWithTheExponents;
-
-impl TheTableAgreesWithTheExponents {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // metres times metres
-        assert!(
-            same(
-                multiply(dim::<Metres>(), dim::<Metres>()),
-                dim::<<Metres as Multiply<Metres>>::Output>()
-            ),
-            "metres times metres disagreed with the exponents"
-        );
-        // a length times a frequency is a velocity -- and a length times a *time* is not, which is the
-        // mistake this table had first
-        assert!(
-            same(
-                multiply(dim::<Metres>(), dim::<PerSecond>()),
-                dim::<<Metres as Multiply<PerSecond>>::Output>()
-            ),
-            "metres times per second disagreed"
-        );
-        assert!(
-            same(
-                multiply(dim::<PerSecond>(), dim::<Metres>()),
-                dim::<<PerSecond as Multiply<Metres>>::Output>()
-            ),
-            "per second times metres disagreed"
-        );
-        assert!(
-            !same(
-                multiply(dim::<Metres>(), dim::<Seconds>()),
-                dim::<Velocity>()
-            ),
-            "a length times a time was accepted as a velocity, which is the error this table exists to stop"
-        );
-        // and the other way round, a velocity times a time is a length
-        assert!(
-            same(
-                multiply(dim::<Velocity>(), dim::<Seconds>()),
-                dim::<<Velocity as Multiply<Seconds>>::Output>()
-            ),
-            "velocity times seconds disagreed"
-        );
-        assert!(
-            same(
-                multiply(dim::<Seconds>(), dim::<Velocity>()),
-                dim::<<Seconds as Multiply<Velocity>>::Output>()
-            ),
-            "seconds times velocity disagreed"
-        );
-        // acceleration times time is velocity, and velocity times frequency is acceleration
-        assert!(
-            same(
-                multiply(dim::<Acceleration>(), dim::<Seconds>()),
-                dim::<<Acceleration as Multiply<Seconds>>::Output>()
-            ),
-            "acceleration times seconds disagreed"
-        );
-        assert!(
-            same(
-                multiply(dim::<Velocity>(), dim::<PerSecond>()),
-                dim::<<Velocity as Multiply<PerSecond>>::Output>()
-            ),
-            "velocity times per second disagreed"
-        );
-        // the identity, on both sides
-        assert!(
-            same(
-                multiply(dim::<Dimensionless>(), dim::<Metres>()),
-                dim::<<Dimensionless as Multiply<Metres>>::Output>()
-            ),
-            "the identity on the left disagreed"
-        );
-        assert!(
-            same(
-                multiply(dim::<Metres>(), dim::<Dimensionless>()),
-                dim::<<Metres as Multiply<Dimensionless>>::Output>()
-            ),
-            "the identity on the right disagreed"
-        );
-        // and the two routes to a length agree at the *type* level as well as in the arithmetic:
-        // (L T^-1) T  and  L (T^-1 T) both have to be a length
-        assert!(
-            same(
-                dim::<<<Metres as Multiply<PerSecond>>::Output as Multiply<Seconds>>::Output>(),
-                dim::<<Metres as Multiply<<PerSecond as Multiply<Seconds>>::Output>>::Output>()
-            ),
-            "the two routes to a length did not land on the same unit"
-        );
-        // and the inner bracket really does cancel, so the association is not trivially the same expression
-        assert!(
-            is_dimensionless(dim::<<PerSecond as Multiply<Seconds>>::Output>()),
-            "a frequency times a time was not dimensionless"
-        );
-        // the table is not the whole square: kilograms appears in no product at all
-        assert!(
-            !same(dim::<Kilograms>(), dim::<Metres>()),
-            "two base units collided, so the table could be anything"
-        );
-        Self
-    }
-}
+// The declared products agree with the exponent arithmetic, so the two layers cannot drift.
+//
+// The type-level table is *declared* and the exponent group is *computed*, so a product written the wrong way
+// round would satisfy the compiler and fail here. This is that check.
+//
+// ```
+// use proofcarry::units::TheTableAgreesWithTheExponents;
+//
+// let _ = TheTableAgreesWithTheExponents::witness();
+// ```
+sentence!(the_table_agrees_with_the_exponents, {
+    // metres times metres
+    assert!(
+        same(
+            multiply(dim::<Metres>(), dim::<Metres>()),
+            dim::<<Metres as Multiply<Metres>>::Output>()
+        ),
+        "metres times metres disagreed with the exponents"
+    );
+    // a length times a frequency is a velocity -- and a length times a *time* is not, which is the
+    // mistake this table had first
+    assert!(
+        same(
+            multiply(dim::<Metres>(), dim::<PerSecond>()),
+            dim::<<Metres as Multiply<PerSecond>>::Output>()
+        ),
+        "metres times per second disagreed"
+    );
+    assert!(
+        same(
+            multiply(dim::<PerSecond>(), dim::<Metres>()),
+            dim::<<PerSecond as Multiply<Metres>>::Output>()
+        ),
+        "per second times metres disagreed"
+    );
+    assert!(
+        !same(
+            multiply(dim::<Metres>(), dim::<Seconds>()),
+            dim::<Velocity>()
+        ),
+        "a length times a time was accepted as a velocity, which is the error this table exists to stop"
+    );
+    // and the other way round, a velocity times a time is a length
+    assert!(
+        same(
+            multiply(dim::<Velocity>(), dim::<Seconds>()),
+            dim::<<Velocity as Multiply<Seconds>>::Output>()
+        ),
+        "velocity times seconds disagreed"
+    );
+    assert!(
+        same(
+            multiply(dim::<Seconds>(), dim::<Velocity>()),
+            dim::<<Seconds as Multiply<Velocity>>::Output>()
+        ),
+        "seconds times velocity disagreed"
+    );
+    // acceleration times time is velocity, and velocity times frequency is acceleration
+    assert!(
+        same(
+            multiply(dim::<Acceleration>(), dim::<Seconds>()),
+            dim::<<Acceleration as Multiply<Seconds>>::Output>()
+        ),
+        "acceleration times seconds disagreed"
+    );
+    assert!(
+        same(
+            multiply(dim::<Velocity>(), dim::<PerSecond>()),
+            dim::<<Velocity as Multiply<PerSecond>>::Output>()
+        ),
+        "velocity times per second disagreed"
+    );
+    // the identity, on both sides
+    assert!(
+        same(
+            multiply(dim::<Dimensionless>(), dim::<Metres>()),
+            dim::<<Dimensionless as Multiply<Metres>>::Output>()
+        ),
+        "the identity on the left disagreed"
+    );
+    assert!(
+        same(
+            multiply(dim::<Metres>(), dim::<Dimensionless>()),
+            dim::<<Metres as Multiply<Dimensionless>>::Output>()
+        ),
+        "the identity on the right disagreed"
+    );
+    // and the two routes to a length agree at the *type* level as well as in the arithmetic:
+    // (L T^-1) T  and  L (T^-1 T) both have to be a length
+    assert!(
+        same(
+            dim::<<<Metres as Multiply<PerSecond>>::Output as Multiply<Seconds>>::Output>(),
+            dim::<<Metres as Multiply<<PerSecond as Multiply<Seconds>>::Output>>::Output>()
+        ),
+        "the two routes to a length did not land on the same unit"
+    );
+    // and the inner bracket really does cancel, so the association is not trivially the same expression
+    assert!(
+        is_dimensionless(dim::<<PerSecond as Multiply<Seconds>>::Output>()),
+        "a frequency times a time was not dimensionless"
+    );
+    // the table is not the whole square: kilograms appears in no product at all
+    assert!(
+        !same(dim::<Kilograms>(), dim::<Metres>()),
+        "two base units collided, so the table could be anything"
+    );
+});

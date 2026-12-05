@@ -40,6 +40,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// A sequence of rationals sharing a denominator: `values[n] / scale`.
@@ -168,98 +169,84 @@ pub const ALTERNATING: Scale<12> = Scale {
     scale: 1,
 };
 
-/// A constant sequence tends to its own value, and one term of head start is enough.
-///
-/// ```
-/// use proofcarry::converge::TheConstantSequenceConverges;
-///
-/// let _ = TheConstantSequenceConverges::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheConstantSequenceConverges;
-
-impl TheConstantSequenceConverges {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let constants = [
-            Scale::new([7, 7, 7, 7], 3),
-            Scale::new([-2, -2, -2, -2], 1),
-            Scale::new([0, 0, 0, 0], 5),
-        ];
-        let targets = [Target::new(7, 3), Target::new(-2, 1), Target::ZERO];
-        let mut which = 0usize;
-        while which < constants.len() {
-            let sequence = constants[which];
-            let target = targets[which];
-            let mut k = 1i64;
-            while k <= 9 {
-                match converges(sequence, target, k) {
-                    Some(bound) => assert!(
-                        bound == 1,
-                        "a constant sequence needed more than one term of head start"
-                    ),
-                    None => panic!("a constant sequence did not converge to its value"),
-                }
-                k += 1;
+// A constant sequence tends to its own value, and one term of head start is enough.
+//
+// ```
+// use proofcarry::converge::TheConstantSequenceConverges;
+//
+// let _ = TheConstantSequenceConverges::witness();
+// ```
+sentence!(the_constant_sequence_converges, {
+    let constants = [
+        Scale::new([7, 7, 7, 7], 3),
+        Scale::new([-2, -2, -2, -2], 1),
+        Scale::new([0, 0, 0, 0], 5),
+    ];
+    let targets = [Target::new(7, 3), Target::new(-2, 1), Target::ZERO];
+    let mut which = 0usize;
+    while which < constants.len() {
+        let sequence = constants[which];
+        let target = targets[which];
+        let mut k = 1i64;
+        while k <= 9 {
+            match converges(sequence, target, k) {
+                Some(bound) => assert!(
+                    bound == 1,
+                    "a constant sequence needed more than one term of head start"
+                ),
+                None => panic!("a constant sequence did not converge to its value"),
             }
-            which += 1;
+            k += 1;
         }
-        Self
+        which += 1;
     }
-}
+});
 
-/// `1/n` beats every `1/k`, and the witness is `k` itself.
-///
-/// ```
-/// use proofcarry::converge::TheReciprocalBeatsEveryEpsilon;
-///
-/// let _ = TheReciprocalBeatsEveryEpsilon::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheReciprocalBeatsEveryEpsilon;
-
-impl TheReciprocalBeatsEveryEpsilon {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut k = 1i64;
-        while k <= 8 {
-            match converges(RECIPROCAL, Target::ZERO, k) {
-                Some(bound) => assert!(
-                    bound == k as usize + 1,
-                    "1/n did not settle at exactly n = k + 1"
-                ),
-                None => panic!("1/n did not fall below 1/k inside the window"),
-            }
-            k += 1;
+// `1/n` beats every `1/k`, and the witness is `k` itself.
+//
+// ```
+// use proofcarry::converge::TheReciprocalBeatsEveryEpsilon;
+//
+// let _ = TheReciprocalBeatsEveryEpsilon::witness();
+// ```
+sentence!(the_reciprocal_beats_every_epsilon, {
+    let mut k = 1i64;
+    while k <= 8 {
+        match converges(RECIPROCAL, Target::ZERO, k) {
+            Some(bound) => assert!(
+                bound == k as usize + 1,
+                "1/n did not settle at exactly n = k + 1"
+            ),
+            None => panic!("1/n did not fall below 1/k inside the window"),
         }
-        // the same from the other side of zero -- and matching hands back the witness, so the rate can be
-        // asserted rather than only the existence
-        let mut k = 1i64;
-        while k <= 8 {
-            match converges(NEGATED_RECIPROCAL, Target::ZERO, k) {
-                Some(bound) => assert!(
-                    bound == k as usize + 1,
-                    "-1/n did not settle at exactly n = k + 1"
-                ),
-                None => panic!("-1/n did not converge to zero"),
-            }
-            k += 1;
-        }
-        // and one plus 1/n closes on one, from above, at the same rate
-        let mut k = 1i64;
-        while k <= 6 {
-            match converges(ABOVE_ONE, Target::ONE, k) {
-                Some(bound) => assert!(
-                    bound == k as usize + 1,
-                    "1 + 1/n did not settle at exactly n = k + 1"
-                ),
-                None => panic!("1 + 1/n did not converge to one"),
-            }
-            k += 1;
-        }
-        Self
+        k += 1;
     }
-}
+    // the same from the other side of zero -- and matching hands back the witness, so the rate can be
+    // asserted rather than only the existence
+    let mut k = 1i64;
+    while k <= 8 {
+        match converges(NEGATED_RECIPROCAL, Target::ZERO, k) {
+            Some(bound) => assert!(
+                bound == k as usize + 1,
+                "-1/n did not settle at exactly n = k + 1"
+            ),
+            None => panic!("-1/n did not converge to zero"),
+        }
+        k += 1;
+    }
+    // and one plus 1/n closes on one, from above, at the same rate
+    let mut k = 1i64;
+    while k <= 6 {
+        match converges(ABOVE_ONE, Target::ONE, k) {
+            Some(bound) => assert!(
+                bound == k as usize + 1,
+                "1 + 1/n did not settle at exactly n = k + 1"
+            ),
+            None => panic!("1 + 1/n did not converge to one"),
+        }
+        k += 1;
+    }
+});
 
 /// Alternating does not settle, and the failure is a whole window with no witness.
 ///
@@ -348,83 +335,72 @@ impl ADroppedTermChangesNothing {
     }
 }
 
-/// A sequence between two others that close on the same value closes on it too.
-///
-/// ```
-/// use proofcarry::converge::TheSqueezeHolds;
-///
-/// let _ = TheSqueezeHolds::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheSqueezeHolds;
-
-impl TheSqueezeHolds {
-    /// Hand over the claim, or refuse.
-    ///
-    /// The witness is **derived** rather than recomputed: take the later of the two walls' bounds, and show the
-    /// squeezed sequence is inside the band from there **because it is between them**. Then check that the
-    /// derivation costs nothing -- the squeezed sequence's own witness is no later than the walls'.
-    pub const fn witness() -> Self {
-        // zero <= squeezed <= upper, and the upper wall closes on zero
-        let floor = Scale::new([0, 0, 0, 0, 0, 0], 12);
-        let squeezed = Scale::new([3, 2, 2, 1, 1, 1], 12);
-        let upper = Scale::new([12, 6, 4, 3, 2, 2], 12);
-        let mut derived_somewhere = false;
-        let mut k = 1i64;
-        while k <= 5 {
-            // both walls close, so each has a witness
-            let wall = match converges(upper, Target::ZERO, k) {
-                Some(bound) => bound,
-                None => panic!("the upper wall did not close on zero"),
-            };
-            let flooring = match converges(floor, Target::ZERO, k) {
-                Some(bound) => bound,
-                None => panic!("the lower wall did not close on zero"),
-            };
-            // the derived witness is the later of the two
-            let derived = if wall > flooring { wall } else { flooring };
-            if derived > 1 {
-                derived_somewhere = true;
-            }
-            // and from there the squeezed sequence is inside the band *because it is bracketed*, term by term
-            let mut n = derived;
-            while n <= 6 {
-                assert!(
-                    floor.term(n) <= squeezed.term(n) && squeezed.term(n) <= upper.term(n),
-                    "the squeeze lost its order at a term past the derived bound"
-                );
-                assert!(
-                    within(squeezed.term(n), squeezed.scale, Target::ZERO, k),
-                    "a bracketed term was outside the band, so the bracket did not do the work"
-                );
-                n += 1;
-            }
-            // and the derivation is no worse than computing the squeezed sequence's own witness
-            match converges(squeezed, Target::ZERO, k) {
-                Some(own) => assert!(
-                    own <= derived,
-                    "the squeezed sequence's own witness came later than a witness that always works"
-                ),
-                None => panic!("the squeezed sequence did not converge, so the bracket failed"),
-            }
-            k += 1;
+// A sequence between two others that close on the same value closes on it too.
+//
+// ```
+// use proofcarry::converge::TheSqueezeHolds;
+//
+// let _ = TheSqueezeHolds::witness();
+// ```
+sentence!(the_squeeze_holds, {
+    // zero <= squeezed <= upper, and the upper wall closes on zero
+    let floor = Scale::new([0, 0, 0, 0, 0, 0], 12);
+    let squeezed = Scale::new([3, 2, 2, 1, 1, 1], 12);
+    let upper = Scale::new([12, 6, 4, 3, 2, 2], 12);
+    let mut derived_somewhere = false;
+    let mut k = 1i64;
+    while k <= 5 {
+        // both walls close, so each has a witness
+        let wall = match converges(upper, Target::ZERO, k) {
+            Some(bound) => bound,
+            None => panic!("the upper wall did not close on zero"),
+        };
+        let flooring = match converges(floor, Target::ZERO, k) {
+            Some(bound) => bound,
+            None => panic!("the lower wall did not close on zero"),
+        };
+        // the derived witness is the later of the two
+        let derived = if wall > flooring { wall } else { flooring };
+        if derived > 1 {
+            derived_somewhere = true;
         }
-        assert!(
-            derived_somewhere,
-            "the walls never needed a later witness, so being bracketed proved nothing"
-        );
-        // and the order really does hold at every term, not only past the bound
-        let mut n = 1usize;
+        // and from there the squeezed sequence is inside the band *because it is bracketed*, term by term
+        let mut n = derived;
         while n <= 6 {
             assert!(
-                floor.term(n) < squeezed.term(n) && squeezed.term(n) < upper.term(n),
-                "the squeeze lost its order"
+                floor.term(n) <= squeezed.term(n) && squeezed.term(n) <= upper.term(n),
+                "the squeeze lost its order at a term past the derived bound"
+            );
+            assert!(
+                within(squeezed.term(n), squeezed.scale, Target::ZERO, k),
+                "a bracketed term was outside the band, so the bracket did not do the work"
             );
             n += 1;
         }
-        Self
+        // and the derivation is no worse than computing the squeezed sequence's own witness
+        match converges(squeezed, Target::ZERO, k) {
+            Some(own) => assert!(
+                own <= derived,
+                "the squeezed sequence's own witness came later than a witness that always works"
+            ),
+            None => panic!("the squeezed sequence did not converge, so the bracket failed"),
+        }
+        k += 1;
     }
-}
+    assert!(
+        derived_somewhere,
+        "the walls never needed a later witness, so being bracketed proved nothing"
+    );
+    // and the order really does hold at every term, not only past the bound
+    let mut n = 1usize;
+    while n <= 6 {
+        assert!(
+            floor.term(n) < squeezed.term(n) && squeezed.term(n) < upper.term(n),
+            "the squeeze lost its order"
+        );
+        n += 1;
+    }
+});
 
 /// Two values a sequence converges to are the same value.
 ///

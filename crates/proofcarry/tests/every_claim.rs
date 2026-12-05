@@ -8,20 +8,7 @@
 /// The turn claims: the quarter table and its two symmetries.
 #[test]
 fn the_turn_claims_hold() {
-    let _ = (
-        proofcarry::turn::TheQuarterTurnsAreExact::witness(),
-        proofcarry::turn::TheHalfTurnIsAReflection::witness(),
-        proofcarry::turn::AQuarterTurnSwapsTheCoordinates::witness(),
-    );
-}
-
-/// The symbol claims: the roots are distinct and the sine vanishes where it should.
-#[test]
-fn the_symbol_claims_hold() {
-    let _ = (
-        proofcarry::symbol::TheNthRootsAreDistinct::witness(),
-        proofcarry::symbol::TheSineVanishesAtWholeTurns::witness(),
-    );
+    let _ = proofcarry::turn::AQuarterTurnSwapsTheCoordinates::witness();
 }
 
 /// The L-series: the product is the series, and the character lands in the roots of unity.
@@ -32,14 +19,7 @@ fn the_lseries_claims_hold() {
         proofcarry::lseries::ACharacterValueIsARootOfUnity::witness(),
         proofcarry::lseries::TheLocalFactorIsAGeometricSeries::witness(),
         proofcarry::lseries::TheRootNumberIsARootOfUnity::witness(),
-        proofcarry::lseries::TheRootNumberOfAnOddCharacterIsAQuarterTurn::witness(),
     );
-}
-
-/// Sylvester's edge cases: one coin pays everything, and a common factor never stops leaving gaps.
-#[test]
-fn the_edges_of_the_two_coin_theorem() {
-    let _ = proofcarry::sylvester::TheEdgesOfTheTheorem::witness();
 }
 
 /// The two-coin theorem at its own setting.

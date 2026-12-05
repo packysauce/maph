@@ -1,18 +1,10 @@
 //! The Euler product: the sum and the product collect the same numbers, once each.
 
 use proofcarry::euler::{
-    Coefficient, DEPTH, PRIMES, TheLocalFactorTelescopes, TheProductCollectsEachNumberOnce,
-    exponents_of, from_exponents, local_partial, local_value, series_value,
+    Coefficient, DEPTH, PRIMES, exponents_of, from_exponents, local_partial, local_value,
+    series_value,
 };
 use proofcarry::lemniscate::Frac;
-
-const COLLECTS: TheProductCollectsEachNumberOnce = TheProductCollectsEachNumberOnce::witness();
-const TELESCOPES: TheLocalFactorTelescopes = TheLocalFactorTelescopes::witness();
-
-#[test]
-fn every_claim_evaluates_at_compile_time() {
-    let _ = (COLLECTS, TELESCOPES);
-}
 
 #[test]
 fn the_window_and_the_factoring_agree_both_ways() {

@@ -1,17 +1,17 @@
 //! A bit is a monomial; the coefficient is the bit, the exponent is the position.
 
 use proofcarry::monomial::{
-    ABitIsAMonomial, Monomial, TheArgumentsArePricedDifferently, TheDerivativeIsTheLinearTerm,
-    cost, dense_terms, derivative, evaluate, membership,
+    ABitIsAMonomial, Monomial, TheDerivativeIsTheLinearTerm, cost, dense_terms, derivative,
+    evaluate, membership,
 };
 
 const BIT: ABitIsAMonomial = ABitIsAMonomial::witness();
-const PRICED: TheArgumentsArePricedDifferently = TheArgumentsArePricedDifferently::witness();
+
 const DERIVATIVE: TheDerivativeIsTheLinearTerm = TheDerivativeIsTheLinearTerm::witness();
 
 #[test]
 fn a_mask_is_a_polynomial_in_base_two() {
-    let _ = (BIT, PRICED, DERIVATIVE);
+    let _ = (BIT, DERIVATIVE);
     for mask in [0u64, 1, 2, 3, 0b1011, 255, 4096, 0xFFFF] {
         assert_eq!(evaluate(&dense_terms(mask), 2), mask, "mask {mask:b}");
     }

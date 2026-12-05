@@ -1,17 +1,14 @@
 //! One cancellation law behind three apparent impossibilities.
 
-use proofcarry::bound::{
-    Bound, TheUnknownCancels, ThreeImpossibilitiesOneLaw, UniformityIsAbsence, Unknown,
-};
+use proofcarry::bound::{Bound, ThreeImpossibilitiesOneLaw, UniformityIsAbsence, Unknown};
 use proofcarry::lemniscate::Frac;
 
-const CANCELS: TheUnknownCancels = TheUnknownCancels::witness();
 const UNIFORM: UniformityIsAbsence = UniformityIsAbsence::witness();
 const ONE_LAW: ThreeImpossibilitiesOneLaw = ThreeImpossibilitiesOneLaw::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (CANCELS, UNIFORM, ONE_LAW);
+    let _ = (UNIFORM, ONE_LAW);
 }
 
 #[test]

@@ -30,6 +30,7 @@
 //! assert!(matches!(verdict(0, false), Verdict::OutOfDomain));
 //! ```
 
+use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// What a run of a claim produced.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,61 +209,54 @@ impl ADivisionByZeroIsNotACounterexample {
     }
 }
 
-/// Whatever the renderer does with the number, the verdict is the same.
-///
-/// ```
-/// use proofcarry::domain::TheRendererCannotChangeTheVerdict;
-///
-/// let _ = TheRendererCannotChangeTheVerdict::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct TheRendererCannotChangeTheVerdict;
-
-impl TheRendererCannotChangeTheVerdict {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let denominators = [0i64, 1, -1, 2, 7, i64::MAX, i64::MIN];
-        let renders = [0i64, 1, -1, i64::MAX, i64::MIN];
-        let mut index = 0usize;
-        let mut varied = 0usize;
-        while index < denominators.len() {
-            let denominator = denominators[index];
-            let mut claim = 0usize;
-            while claim < 2 {
-                let holds = claim == 1;
-                let reference = verdict_with_render(denominator, holds, renders[0]);
-                let mut render = 1usize;
-                while render < renders.len() {
-                    let other = verdict_with_render(denominator, holds, renders[render]);
-                    assert!(
-                        reference.rank() == other.rank(),
-                        "two renders at the same site gave different verdicts"
-                    );
-                    if renders[render] != renders[0] {
-                        varied += 1;
-                    }
-                    render += 1;
+// Whatever the renderer does with the number, the verdict is the same.
+//
+// ```
+// use proofcarry::domain::TheRendererCannotChangeTheVerdict;
+//
+// let _ = TheRendererCannotChangeTheVerdict::witness();
+// ```
+sentence!(the_renderer_cannot_change_the_verdict, {
+    let denominators = [0i64, 1, -1, 2, 7, i64::MAX, i64::MIN];
+    let renders = [0i64, 1, -1, i64::MAX, i64::MIN];
+    let mut index = 0usize;
+    let mut varied = 0usize;
+    while index < denominators.len() {
+        let denominator = denominators[index];
+        let mut claim = 0usize;
+        while claim < 2 {
+            let holds = claim == 1;
+            let reference = verdict_with_render(denominator, holds, renders[0]);
+            let mut render = 1usize;
+            while render < renders.len() {
+                let other = verdict_with_render(denominator, holds, renders[render]);
+                assert!(
+                    reference.rank() == other.rank(),
+                    "two renders at the same site gave different verdicts"
+                );
+                if renders[render] != renders[0] {
+                    varied += 1;
                 }
-                claim += 1;
+                render += 1;
             }
-            index += 1;
+            claim += 1;
         }
-        assert!(
-            varied > 0,
-            "the renders never differed, so nothing was varied"
-        );
-        // and the verdict still tracks the hypothesis, so ignoring the render did not ignore everything
-        assert!(
-            matches!(verdict_with_render(0, true, 42), Verdict::OutOfDomain),
-            "ignoring the render also ignored the hypothesis"
-        );
-        assert!(
-            matches!(verdict_with_render(3, false, 42), Verdict::Broken),
-            "ignoring the render also ignored the claim"
-        );
-        Self
+        index += 1;
     }
-}
+    assert!(
+        varied > 0,
+        "the renders never differed, so nothing was varied"
+    );
+    // and the verdict still tracks the hypothesis, so ignoring the render did not ignore everything
+    assert!(
+        matches!(verdict_with_render(0, true, 42), Verdict::OutOfDomain),
+        "ignoring the render also ignored the hypothesis"
+    );
+    assert!(
+        matches!(verdict_with_render(3, false, 42), Verdict::Broken),
+        "ignoring the render also ignored the claim"
+    );
+});
 
 // ---------------------------------------------------------------------------
 // Not a number: a symbol, carrying what it has and naming who says so

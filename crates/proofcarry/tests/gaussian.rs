@@ -1,8 +1,8 @@
 //! The Gaussian integer claims, evaluated.
 
 use proofcarry::gaussian::{
-    AnInertPrimeDividesBothParts, TheNormIsMultiplicative, TheSplitPrimesAreTheSumsOfTwoSquares,
-    Zig, sqrt_of_minus_one, sum_of_two_squares,
+    AnInertPrimeDividesBothParts, TheSplitPrimesAreTheSumsOfTwoSquares, Zig, sqrt_of_minus_one,
+    sum_of_two_squares,
 };
 
 #[test]
@@ -10,7 +10,6 @@ fn every_gaussian_claim_is_evaluated() {
     let _ = (
         TheSplitPrimesAreTheSumsOfTwoSquares::witness(),
         AnInertPrimeDividesBothParts::witness(),
-        TheNormIsMultiplicative::witness(),
     );
 }
 

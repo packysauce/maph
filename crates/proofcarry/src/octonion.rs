@@ -47,6 +47,7 @@
 //! Everything here is a `const fn`, so every claim is decided by the compiler.
 
 use crate::quaternion::{Component, Flip, Magnitude};
+use crate::sentence;
 use proofcarry_macros::math;
 
 /// The seven lines of the Fano plane, as `(e_a * e_b = e_c)`.
@@ -342,34 +343,27 @@ impl<const DIM: usize> NormedDivisionAlgebra<DIM> {
     }
 }
 
-/// The claim that the octonions are **not** associative, with the smallest counterexample.
-///
-/// ```
-/// use proofcarry::octonion::TheBracketingMatters;
-///
-/// let _ = TheBracketingMatters::witness();
-/// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
-pub struct TheBracketingMatters;
-
-impl TheBracketingMatters {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let (e1, e2, e4) = (Octonion::basis(1), Octonion::basis(2), Octonion::basis(4));
-        let left = e1.mul(&e2).mul(&e4);
-        let right = e1.mul(&e2.mul(&e4));
-        assert!(
-            !left.same_as(&right),
-            "the two bracketings agreed, so this is not the octonions"
-        );
-        // they are exact opposites, which is the shape of the failure
-        assert!(
-            left.same_value(&right.neg()),
-            "the two bracketings were not opposites"
-        );
-        Self
-    }
-}
+// The claim that the octonions are **not** associative, with the smallest counterexample.
+//
+// ```
+// use proofcarry::octonion::TheBracketingMatters;
+//
+// let _ = TheBracketingMatters::witness();
+// ```
+sentence!(the_bracketing_matters, {
+    let (e1, e2, e4) = (Octonion::basis(1), Octonion::basis(2), Octonion::basis(4));
+    let left = e1.mul(&e2).mul(&e4);
+    let right = e1.mul(&e2.mul(&e4));
+    assert!(
+        !left.same_as(&right),
+        "the two bracketings agreed, so this is not the octonions"
+    );
+    // they are exact opposites, which is the shape of the failure
+    assert!(
+        left.same_value(&right.neg()),
+        "the two bracketings were not opposites"
+    );
+});
 
 /// The claim that every one of the seven imaginary units squares to a **plane** minus.
 ///

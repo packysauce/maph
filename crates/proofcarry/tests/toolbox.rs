@@ -62,16 +62,9 @@ fn the_pile_is_quadratic_and_the_audit_is_not() {
 // --- the analytic toolbox as a dependency graph ------------------------------------------------
 
 use proofcarry::toolbox::{
-    Have, TOOLS, TheFrontierIsWhatHasNothingMissing, frontier_size, is_blocked, is_built,
-    is_partial, is_startable, on_the_frontier, reachable_after,
+    Have, TOOLS, frontier_size, is_blocked, is_built, is_partial, is_startable, on_the_frontier,
+    reachable_after,
 };
-
-const FRONTIER: TheFrontierIsWhatHasNothingMissing = TheFrontierIsWhatHasNothingMissing::witness();
-
-#[test]
-fn the_toolbox_claim_evaluates_at_compile_time() {
-    let _ = FRONTIER;
-}
 
 /// The table is well-formed and every tool is in exactly one state.
 ///
@@ -190,15 +183,14 @@ fn the_states_are_the_three_this_table_allows() {
 
 // --- the rate encoding, and the nodes it found ---------------------------------------------------
 
-use proofcarry::rate::{Shape, TheRateChainIsOrderedInWindows, ordered_at, ordered_heights_below};
+use proofcarry::rate::{Shape, ordered_at, ordered_heights_below};
 use proofcarry::toolbox::TheTwoErrorTermsAreJoinedOnlyByANode;
 
-const WINDOWS: TheRateChainIsOrderedInWindows = TheRateChainIsOrderedInWindows::witness();
 const JOIN: TheTwoErrorTermsAreJoinedOnlyByANode = TheTwoErrorTermsAreJoinedOnlyByANode::witness();
 
 #[test]
 fn the_rate_claims_evaluate_at_compile_time() {
-    let _ = (WINDOWS, JOIN);
+    let _ = JOIN;
 }
 
 #[test]

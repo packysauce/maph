@@ -1,18 +1,17 @@
 //! The DFT of a bit sequence, exactly: a set bit is a monomial per frequency.
 
 use proofcarry::gauss::Root;
-use proofcarry::spectrum::{ParsevalForBits, TheFrequencyIsAMonomial, dft, popcount};
+use proofcarry::spectrum::{ParsevalForBits, dft, popcount};
 
 const FOUR: ParsevalForBits<Root<4>, 0b1011, 4> = ParsevalForBits::<Root<4>, 0b1011, 4>::witness();
 const FIVE: ParsevalForBits<Root<5>, 0b10101, 5> =
     ParsevalForBits::<Root<5>, 0b10101, 5>::witness();
 const EIGHT: ParsevalForBits<Root<8>, 0b1100_1100, 8> =
     ParsevalForBits::<Root<8>, 0b1100_1100, 8>::witness();
-const MONOMIAL: TheFrequencyIsAMonomial = TheFrequencyIsAMonomial::witness();
 
 #[test]
 fn parseval_holds_for_bits_in_every_length_tested() {
-    let _ = (FOUR, FIVE, EIGHT, MONOMIAL);
+    let _ = (FOUR, FIVE, EIGHT);
     // 0b1011 over four points: 4 * 3 = 12
     assert_eq!(ParsevalForBits::<Root<4>, 0b1011, 4>::energy(), Some(12));
     // three bits over five points: 5 * 3 = 15

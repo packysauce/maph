@@ -1,14 +1,13 @@
 //! Limits as nested brackets: no real number appears.
 
 use proofcarry::lemniscate::Frac;
-use proofcarry::limit::{ANestedFamilyIntersects, Nest, TheLimitIsUnique, le};
+use proofcarry::limit::{ANestedFamilyIntersects, Nest, le};
 
 const NESTED: ANestedFamilyIntersects = ANestedFamilyIntersects::witness();
-const UNIQUE: TheLimitIsUnique = TheLimitIsUnique::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (NESTED, UNIQUE);
+    let _ = NESTED;
 }
 
 #[test]

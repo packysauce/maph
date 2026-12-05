@@ -43,7 +43,7 @@
 //! ```
 
 use crate::kronecker::{D_VALUES, kronecker};
-use proofcarry_macros::math;
+use crate::sentence;
 
 /// Whether `n` is prime, by trial division.
 ///
@@ -202,135 +202,114 @@ pub const fn negative_residues(d: i64) -> usize {
     count
 }
 
-/// Every prime is inert, split, or ramified, and never two of them.
-///
-/// ```
-/// use proofcarry::inert::TheClassificationIsAPartition;
-///
-/// let _ = TheClassificationIsAPartition::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheClassificationIsAPartition;
-
-impl TheClassificationIsAPartition {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let limit = 120usize;
-        let total = prime_count(limit);
-        assert!(total > 0, "no primes were swept");
-        let mut which = 0usize;
-        while which < D_VALUES.len() {
-            let d = D_VALUES[which];
-            let parts = inert(d, limit) + split(d, limit) + ramified(d, limit);
-            assert!(
-                parts == total,
-                "the three classes did not add up to the primes"
-            );
-            which += 1;
-        }
-        Self
-    }
-}
-
-/// Over one full period the two signs have the same number of classes.
-///
-/// ```
-/// use proofcarry::inert::TheResiduesSplitEvenly;
-///
-/// let _ = TheResiduesSplitEvenly::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheResiduesSplitEvenly;
-
-impl TheResiduesSplitEvenly {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        while which < D_VALUES.len() {
-            let d = D_VALUES[which];
-            let positive = positive_residues(d);
-            let negative = negative_residues(d);
-            assert!(
-                positive == negative,
-                "the residue classes were not split evenly"
-            );
-            // and there is something to split, so the equality is not two zeroes
-            assert!(
-                positive > 0,
-                "a discriminant had no non-residue classes at all"
-            );
-            which += 1;
-        }
-        Self
-    }
-}
-
-/// The lead has a preferred side, and it is not the one I guessed.
-///
-/// ```
-/// use proofcarry::inert::TheLeadIsNotLostInTheWindow;
-///
-/// let _ = TheLeadIsNotLostInTheWindow::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheLeadIsNotLostInTheWindow;
-
-impl TheLeadIsNotLostInTheWindow {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the inert count runs ahead of the split count somewhere, for every discriminant
-        let mut which = 0usize;
-        while which < D_VALUES.len() {
-            let d = D_VALUES[which];
-            let mut saw_excess = false;
-            let mut limit = 3usize;
-            while limit <= 120 {
-                if inert(d, limit) > split(d, limit) {
-                    saw_excess = true;
-                }
-                limit += 1;
-            }
-            assert!(
-                saw_excess,
-                "a discriminant's inert count never ran ahead of its split count"
-            );
-            which += 1;
-        }
-        // and over the primes the lead is not even-handed: it sits on one side of the window entirely
-        // one running pass, not a prefix count per limit: the const evaluator counts every step
-        let ceiling = 400usize;
-        let mut p = 2usize;
-        let mut ahead = 0usize;
-        let mut behind = 0usize;
-        let mut total = 0usize;
-        let mut inert_total = 0usize;
-        let mut split_total = 0usize;
-        while p <= ceiling {
-            if is_prime(p) {
-                total += 1;
-                match kronecker(-4, p as i64) {
-                    -1 => inert_total += 1,
-                    1 => split_total += 1,
-                    _ => {}
-                }
-                if inert_total > split_total {
-                    ahead += 1;
-                } else if split_total > inert_total {
-                    behind += 1;
-                }
-            }
-            p += 1;
-        }
-        assert!(total > 0, "no limits were swept");
+// Every prime is inert, split, or ramified, and never two of them.
+//
+// ```
+// use proofcarry::inert::TheClassificationIsAPartition;
+//
+// let _ = TheClassificationIsAPartition::witness();
+// ```
+sentence!(the_classification_is_a_partition, {
+    let limit = 120usize;
+    let total = prime_count(limit);
+    assert!(total > 0, "no primes were swept");
+    let mut which = 0usize;
+    while which < D_VALUES.len() {
+        let d = D_VALUES[which];
+        let parts = inert(d, limit) + split(d, limit) + ramified(d, limit);
         assert!(
-            behind == 0,
-            "the split side led inside the window, so the bias is not one-sided here"
+            parts == total,
+            "the three classes did not add up to the primes"
         );
-        // Chebyshev's bias, in one inequality: the lead holds at more than three quarters of the limits
-        assert!(
-            ahead * 4 > total * 3,
-            "the lead was not one-sided enough to call it a bias"
-        );
-        Self
+        which += 1;
     }
-}
+});
+
+// Over one full period the two signs have the same number of classes.
+//
+// ```
+// use proofcarry::inert::TheResiduesSplitEvenly;
+//
+// let _ = TheResiduesSplitEvenly::witness();
+// ```
+sentence!(the_residues_split_evenly, {
+    let mut which = 0usize;
+    while which < D_VALUES.len() {
+        let d = D_VALUES[which];
+        let positive = positive_residues(d);
+        let negative = negative_residues(d);
+        assert!(
+            positive == negative,
+            "the residue classes were not split evenly"
+        );
+        // and there is something to split, so the equality is not two zeroes
+        assert!(
+            positive > 0,
+            "a discriminant had no non-residue classes at all"
+        );
+        which += 1;
+    }
+});
+
+// The lead has a preferred side, and it is not the one I guessed.
+//
+// ```
+// use proofcarry::inert::TheLeadIsNotLostInTheWindow;
+//
+// let _ = TheLeadIsNotLostInTheWindow::witness();
+// ```
+sentence!(the_lead_is_not_lost_in_the_window, {
+    // the inert count runs ahead of the split count somewhere, for every discriminant
+    let mut which = 0usize;
+    while which < D_VALUES.len() {
+        let d = D_VALUES[which];
+        let mut saw_excess = false;
+        let mut limit = 3usize;
+        while limit <= 120 {
+            if inert(d, limit) > split(d, limit) {
+                saw_excess = true;
+            }
+            limit += 1;
+        }
+        assert!(
+            saw_excess,
+            "a discriminant's inert count never ran ahead of its split count"
+        );
+        which += 1;
+    }
+    // and over the primes the lead is not even-handed: it sits on one side of the window entirely
+    // one running pass, not a prefix count per limit: the const evaluator counts every step
+    let ceiling = 400usize;
+    let mut p = 2usize;
+    let mut ahead = 0usize;
+    let mut behind = 0usize;
+    let mut total = 0usize;
+    let mut inert_total = 0usize;
+    let mut split_total = 0usize;
+    while p <= ceiling {
+        if is_prime(p) {
+            total += 1;
+            match kronecker(-4, p as i64) {
+                -1 => inert_total += 1,
+                1 => split_total += 1,
+                _ => {}
+            }
+            if inert_total > split_total {
+                ahead += 1;
+            } else if split_total > inert_total {
+                behind += 1;
+            }
+        }
+        p += 1;
+    }
+    assert!(total > 0, "no limits were swept");
+    assert!(
+        behind == 0,
+        "the split side led inside the window, so the bias is not one-sided here"
+    );
+    // Chebyshev's bias, in one inequality: the lead holds at more than three quarters of the limits
+    assert!(
+        ahead * 4 > total * 3,
+        "the lead was not one-sided enough to call it a bias"
+    );
+});
