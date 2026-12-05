@@ -124,9 +124,34 @@ allowed in `lib.rs`, each with its reason next to it.
 ## 🚫 what is out of the style
 
 - a claim whose `witness` returns `()`, or a `bool` a caller may ignore;
-- a helper that takes `&mut self` in a `const fn` — the crate avoids them on purpose;
 - a `compile_fail` doctest that does not say *which* refusal it expects;
 - a dependency in the proof path. Rendering may have one, with the reasoning stated where it lives.
+
+### what is *not* out of the style any more
+
+This list is dated, and the date is rustc's, not mine. Two rules used to be here and the compiler outgrew them. Probed
+on 1.100.1 rather than remembered:
+
+| construct | verdict |
+| --- | --- |
+| `&mut self` (or `&mut` to a local) in a `const fn` | **allowed** — `const_mut_refs`, stable since 1.83 |
+| floating-point arithmetic in a `const fn` | **allowed** — stable since 1.82 |
+| `match` / `if let` in a `const fn` | allowed |
+| indexing a slice in a `while` loop | allowed |
+| a trait **method** call through a bound | refused — `E0015`, const trait impls are still unstable |
+| `==` on arrays | refused — `PartialEq` is not a const trait |
+| `?` on `Option` | refused — `Try` is not a const trait |
+| calling through an `fn` pointer | refused |
+| a closure call | refused |
+| `for` loops, `Vec`, `Box` | refused |
+
+So the rule to follow is the first four rows: those are available and worth using. What is still forbidden is *calling
+a trait method*, which is why a fact that holds for every field is an **associated const** (`Algebra::DIMENSION`) or a
+const generic (`Modulo<N>`) rather than a method on a bound.
+
+**Check with a probe, not with memory.** A `const fn` limit written in a document is a fact about one rustc; put the
+construct in a scratch file and let `rustc` answer. The two rows that moved had been stated as permanent in this file
+for months.
 
 ## 🧮 the numbers, measured
 
