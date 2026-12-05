@@ -2165,3 +2165,16 @@ that happens to follow one.
      const arithmetic here can hold, so what is checkable is the **integer arithmetic of its structure**: `n² - 1 = 8`
      parameters, rank `n - 1 = 2`, Weyl order `n! = 6`, and `3 ⊗ 3* = 1 ⊕ 8` because `9 = 1 + 8`. A group enters this
      crate as consequences, not as a matrix.
+
+162. **`sin` is a relation, not a function.** A `sin` that returns a float is a number pretending to be a meaning: the
+     value at one radian is a decimal with an error term, and the crate's rule is that a decimal in a rule means the
+     constant was swapped for a number. So `Sin` and `Cos` are **symbols** with rules -- half a turn reflects, a
+     quarter swaps, the pair is on the circle -- and the only values ever computed are at turns where the answer is
+     whole. At the four quarters the pair is `(1,0) (0,1) (-1,0) (0,-1)`: integers, and Pythagoras holds exactly on
+     each. Everything else composes from the rules without a decimal appearing.
+
+163. **The "magic transform" is made of turns.** The `(k,n)` entry of a discrete Fourier transform is the point at
+     the turn `kn/N`, and at a rational turn that point is a **root of unity** -- exact algebra the crate already
+     carries as `RootOfUnity<N,K>`. So the transform never needs `cos` at all: it needs the count `N^2` entries, `N`
+     of them the identity, and the rows pairing off as conjugates. That is the whole checkable content, and it is
+     integer arithmetic.
