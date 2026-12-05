@@ -1,8 +1,7 @@
 //! The second moment: an average converted into a count.
 
 use maph::moment::{
-    FAMILIES, ParsevalIsTheSecondMomentComputedTwoWays, SEQUENCES, count_at_least, second_moment,
-    total,
+    ParsevalIsTheSecondMomentComputedTwoWays, SEQUENCES, count_at_least, second_moment, total,
 };
 
 const PARSEVAL: ParsevalIsTheSecondMomentComputedTwoWays =

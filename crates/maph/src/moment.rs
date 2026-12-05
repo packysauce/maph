@@ -157,7 +157,10 @@ fn a_second_moment_bounds_a_count() {
 }
 
 /// The families the claims sweep: a spike, a flat one, a straddling one, and a growing one.
-pub const FAMILIES: [[i64; 4]; 5] = [
+///
+/// Private on purpose: nothing outside this module reads it, and `pub` in a library is the one move that turns
+/// `dead_code` off.
+const FAMILIES: [[i64; 4]; 5] = [
     [3, 0, 0, 0],
     [1, 1, 1, 6],
     [3, 1, 1, 3],
