@@ -18,7 +18,6 @@ fn the_lseries_claims_hold() {
         proofcarry::lseries::TheEulerProductIsTheDirichletSeries::witness(),
         proofcarry::lseries::ACharacterValueIsARootOfUnity::witness(),
         proofcarry::lseries::TheLocalFactorIsAGeometricSeries::witness(),
-        proofcarry::lseries::TheRootNumberIsARootOfUnity::witness(),
     );
 }
 

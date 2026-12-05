@@ -145,43 +145,37 @@ impl TheEulerProductIsTheDirichletSeries {
     }
 }
 
-/// The root number is a **root of unity**, so the functional equation of `L(s, chi)` is a reflection.
-///
-/// [`crate::gauss`] proves `tau^2 = chi(-1) q` for a real character. Divide both sides by `q` and the root number
-/// `epsilon = tau / sqrt(q)` satisfies `epsilon^2 = chi(-1)`, which is `+1` or `-1`: a root of unity, so it has
-/// modulus one and cannot scale a zero. That is why the functional equation reads `Lambda(s) = epsilon Lambda(1-s)`
-/// rather than `Lambda(s) = (something growing) Lambda(1-s)`.
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+// The root number is a **root of unity**, so the functional equation of `L(s, chi)` is a reflection.
+//
+// [`crate::gauss`] proves `tau^2 = chi(-1) q` for a real character. Divide both sides by `q` and the root number
+// `epsilon = tau / sqrt(q)` satisfies `epsilon^2 = chi(-1)`, which is `+1` or `-1`: a root of unity, so it has
+// modulus one and cannot scale a zero. That is why the functional equation reads `Lambda(s) = epsilon Lambda(1-s)`
+// rather than `Lambda(s) = (something growing) Lambda(1-s)`.
+sentence!(the_root_number_is_a_root_of_unity, {
+    // a real character's sign at -1
+    let even = Chi5::value(-1);
+    let odd = Chi4::value(-1);
+
+    // epsilon^2 = chi(-1), which must be a unit of the integers
+    assert!(
+        even == 1 || even == -1,
+        "an even character's sign is not a unit"
+    );
+    assert!(
+        odd == 1 || odd == -1,
+        "an odd character's sign is not a unit"
+    );
+
+    // and the two cases really are different: one character is even, the other odd
+    assert!(even != odd, "the two characters have the same parity");
+
+    // a root of unity has modulus squared one, and here the modulus squared *is* chi(-1), so it is a unit
+    assert!(
+        even * even == 1 && odd * odd == 1,
+        "the root number's square is not one"
+    );
+});
 pub struct TheRootNumberIsARootOfUnity;
-
-impl TheRootNumberIsARootOfUnity {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a real character's sign at -1
-        let even = Chi5::value(-1);
-        let odd = Chi4::value(-1);
-
-        // epsilon^2 = chi(-1), which must be a unit of the integers
-        assert!(
-            even == 1 || even == -1,
-            "an even character's sign is not a unit"
-        );
-        assert!(
-            odd == 1 || odd == -1,
-            "an odd character's sign is not a unit"
-        );
-
-        // and the two cases really are different: one character is even, the other odd
-        assert!(even != odd, "the two characters have the same parity");
-
-        // a root of unity has modulus squared one, and here the modulus squared *is* chi(-1), so it is a unit
-        assert!(
-            even * even == 1 && odd * odd == 1,
-            "the root number's square is not one"
-        );
-        Self
-    }
-}
 
 /// Multiply by `(1 - c p^(-s))`, the inverse of the local factor.
 ///
