@@ -277,7 +277,10 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 /// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
 /// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(
+    subject = crate::subject::NumberTheory,
+    needs = "AnInertPrimeDividesBothParts;TheSplitPrimesAreTheSumsOfTwoSquares"
+)]
 pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
 
 impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
