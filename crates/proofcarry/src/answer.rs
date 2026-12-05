@@ -398,10 +398,11 @@ pub struct HurwitzBoundsDivisionNotDimension;
 impl HurwitzBoundsDivisionNotDimension {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // sixteen dimensions is a real rung of a real ladder, and it is not a division algebra
+        // Sixteen is one rung above eight, which is the thing worth checking: `SEDENION_DIMENSION == 16` on its own
+        // is a literal compared with the constant that holds it, and the compiler knew the answer already.
         assert!(
-            SEDENION_DIMENSION == 16,
-            "the sedenions lost their dimension"
+            SEDENION_DIMENSION == 2 * <Octave as Lift>::DIMENSION,
+            "the sedenions are not one doubling above the octonions"
         );
         assert!(
             SEDENION_DIMENSION > <Octave as Lift>::DIMENSION,

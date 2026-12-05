@@ -126,10 +126,9 @@ impl TheNthRootsAreDistinct {
             while k < n {
                 let mut j = k + 1;
                 while j < n {
-                    let left = RootOfUnity::<8, 0>::new();
-                    let _ = left;
-                    // compare K/N with J/N directly: same point exactly when the indices agree
-                    assert!(k != j, "two indices of one order named the same root");
+                    // The one check, and it is the real one: two distinct indices must name two different points.
+                    // `assert!(k != j)` used to sit above it, which the loop's own bounds had already made true --
+                    // a second assertion that could never fail, which reads as a stronger check and is not one.
                     assert!(!root_same(n, k, n, j), "the nth roots are not distinct");
                     j += 1;
                 }

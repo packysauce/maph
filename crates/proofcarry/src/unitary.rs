@@ -506,9 +506,14 @@ pub const fn dft_trace<F: crate::gauss::CyclotomicField>() -> crate::gauss::Elem
 
 impl TheTraceOfTheDFTIsAGaussSum {
     /// The squared modulus of the trace, or a refusal if it was not a whole number.
-    const fn expect<F: crate::gauss::CyclotomicField + Copy>(want: i64) {
+    ///
+    /// Returns the value it checked, so the caller can compare **two computed moduli** rather than two literals.
+    const fn expect<F: crate::gauss::CyclotomicField + Copy>(want: i64) -> i64 {
         match dft_trace::<F>().squared_modulus() {
-            Some(value) => assert!(value == want, "the trace had the wrong squared modulus"),
+            Some(value) => {
+                assert!(value == want, "the trace had the wrong squared modulus");
+                value
+            }
             None => panic!("the trace's squared modulus was not a whole number"),
         }
     }
@@ -516,13 +521,17 @@ impl TheTraceOfTheDFTIsAGaussSum {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         // odd order: the squared modulus is the order itself
-        Self::expect::<crate::gauss::Zeta3>(3);
+        let odd = Self::expect::<crate::gauss::Zeta3>(3);
         Self::expect::<crate::gauss::Zeta5>(5);
         // divisible by four: twice the order, which is where the extra sqrt(2) comes from
-        Self::expect::<crate::gauss::Zeta4>(8);
+        let divisible_by_four = Self::expect::<crate::gauss::Zeta4>(8);
         Self::expect::<crate::gauss::Zeta8>(16);
-        // and the two cases are genuinely different, so this is not one constant wearing two names
-        assert!(3 != 8, "the odd and even cases gave the same modulus");
+        // The two cases are genuinely different, so this is not one constant wearing two names. The comparison is
+        // between the two **computed** moduli: comparing the literals 3 and 8 could never fail.
+        assert!(
+            odd != divisible_by_four,
+            "the odd and even cases gave the same modulus"
+        );
         Self
     }
 }
