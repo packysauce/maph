@@ -172,11 +172,7 @@ impl<const Q: usize> Chi<Q> {
     }
 }
 
-impl<const Q: usize> Character<Quadratic> for Chi<Q>
-where
-    // the roots of unity this character's Gauss sum lives among are the ones the crate has tables for
-    (): crate::gauss::WithinTables<Q>,
-{
+impl<const Q: usize> Character<Quadratic> for Chi<Q> {
     const PERIOD: usize = Q;
     const PARITY: i64 = Chi::<Q>::parity();
     type Field = crate::gauss::Root<Q>;

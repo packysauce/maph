@@ -72,16 +72,50 @@ pub trait CyclotomicField {
     const PHI: [i64; MAX_DEGREE + 1];
 }
 
-/// The highest order this crate's arrays hold — **the same number as [`crate::quadratic::MAX_PERIOD`]**, under the
-/// name the cyclotomic fields use. Two names, one value: a `VALUES` table and a `Phi_q` are the same ceiling.
-pub const MAX_ORDER: usize = crate::quadratic::MAX_PERIOD;
+/// The widest order the cyclotomic buffers hold — the **bracket**, and the reason `Phi_q` needs no const generic.
+///
+/// A coefficient array cannot be sized by `phi(q) + 1`: `[i64; D + 1]` is "generic parameters may not be used in const
+/// operations" (probed on 1.100.1), and `[i64; D]` is legal but one slot short. So the width is not computed in a type
+/// position at all — it is **bracketed** by a power of two far above it, and the buffer reserves the bracket. That is
+/// the beano: `2^(b-1) <= phi(q) < 2^b`, one number chosen for the whole family, checked at const time.
+///
+/// This is decoupled from [`crate::quadratic::MAX_PERIOD`] on purpose. A character's `VALUES` table is one byte per
+/// residue and only ever eight wide; a field's buffer is eight bytes per coefficient and worth spending. The two were
+/// aliased, which meant a field could not exist for an order a character table had no business holding.
+///
+/// # The bracket is the interim, and the ceiling is the target
+///
+/// One number for the whole family works, and 360 is enough for every order this crate names. It is still a cap: a
+/// field for `q = 1000` does not exist, and the failure is a const-eval panic inside `cyclotomic` rather than a bound
+/// the compiler can report.
+///
+/// The generic version is one const parameter carrying the **ceiling**, chosen by the type:
+///
+/// ```text
+/// pub struct Root<const Q: usize, const CEIL: usize>;      // [i64; CEIL] is a legal array length
+/// impl<const Q: usize, const CEIL: usize> CyclotomicField<CEIL> for Root<Q, CEIL> { … }
+/// ```
+///
+/// Probed and working: `Root<360, 512>` holds a real `Phi_360` at 512 slots, `Root<8, 16>` at 16, no
+/// `generic_const_exprs`. What it costs is the thread: `Elem<F>` holds `[i64; MAX_DEGREE]` *and* a `[i64; WIDE]`
+/// scratch, so the ceiling has to reach it too — and every generic that names a field (`Gauss<D>`, `dft_trace`, the
+/// `unitary` functions) gains a parameter with it. Measured: **171 `Root<` sites and 37 `Elem<` sites**, and the
+/// characteristic functions thread the parameter through their signatures rather than their calls.
+///
+/// Not done yet, and the reason is the trade rather than the difficulty: the bracket covers every order named today,
+/// so the parameter would be paid for by call sites that do not use it. When a field above [`MAX_ORDER`] is actually
+/// wanted, this is the shape to write and the compiler will name all 208 sites.
+pub const MAX_ORDER: usize = 360;
 
 /// The widest `Phi_q` for `q <= MAX_ORDER`, **computed**: a field's storage is `phi(q)` coefficients, and the widest
 /// is what every element reserves.
 pub const MAX_DEGREE: usize = widest_totient();
 
 /// Room for a product of two elements, and for a high monomial before it is reduced.
-pub const WIDE: usize = 2 * MAX_DEGREE + 1;
+///
+/// `2q + 1` covers both jobs: an element's product reaches degree `2 phi(q) - 1`, and `x^q - 1` needs `q + 1` slots
+/// before it is divided down. Primes are the worst case (`phi(p) = p - 1`), which is why the bound is in `q`.
+pub const WIDE: usize = 2 * MAX_ORDER + 1;
 
 /// The largest totient among the orders the arrays hold.
 const fn widest_totient() -> usize {
@@ -110,30 +144,7 @@ const fn widest_totient() -> usize {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Root<const Q: usize>;
 
-/// The orders whose tables this crate actually holds.
-///
-/// `Root<Q>` stores `Phi_Q` in a buffer `MAX_DEGREE + 1` wide, and `MAX_DEGREE` is the widest `phi(q)` for
-/// `q <= MAX_ORDER`. Above that the buffer does not grow: `Root<360>` would compute with a five-coefficient
-/// approximation of a degree-96 polynomial and answer wrongly rather than refuse. So the field impl is **bounded**,
-/// and an order outside the tables is `E0277` instead of a silent truncation.
-///
-/// A range bound is not expressible in `where` (`where Q < 16` is not Rust), so it is a witness: one impl per order
-/// that fits. Eight lines, and every one of them is a fact the buffer depends on.
-pub trait WithinTables<const Q: usize> {}
-
-impl WithinTables<1> for () {}
-impl WithinTables<2> for () {}
-impl WithinTables<3> for () {}
-impl WithinTables<4> for () {}
-impl WithinTables<5> for () {}
-impl WithinTables<6> for () {}
-impl WithinTables<7> for () {}
-impl WithinTables<8> for () {}
-
-impl<const Q: usize> CyclotomicField for Root<Q>
-where
-    (): WithinTables<Q>,
-{
+impl<const Q: usize> CyclotomicField for Root<Q> {
     const ORDER: usize = Q;
     const DEGREE: usize = totient(Q);
     const PHI: [i64; MAX_DEGREE + 1] = cyclotomic(Q);

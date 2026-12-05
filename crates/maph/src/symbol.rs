@@ -319,16 +319,11 @@ impl<const N: usize, const K: usize> Clone for RootOfUnity<N, K> {
 #[maph(subject = crate::subject::NumberTheory)]
 pub struct RootsSumToZero<const N: usize>;
 
-impl<const N: usize> RootsSumToZero<N>
-where
-    // the cancellation is computed in the cyclotomic integers, so `N` must be an order the tables hold
-    (): crate::gauss::WithinTables<N>,
-{
+impl<const N: usize> RootsSumToZero<N> {
     /// Hand over the cancellation, or refuse.
     ///
     /// The sum itself: `1 + zeta + zeta^2 + ... + zeta^(N-1)` in `Z[zeta_N]`, which the geometric series sends to
-    /// zero because `zeta^N = 1` and `zeta != 1`. The bound is what makes that computable — above the tables the
-    /// field does not exist, so a larger `N` is `E0277` rather than a truncated polynomial quietly answering.
+    /// zero because `zeta^N = 1` and `zeta != 1`.
     pub const fn witness() -> Self {
         assert!(N >= 2, "one root is just 1, which does not sum to zero");
         let mut total = crate::gauss::Elem::<crate::gauss::Root<N>>::zero();

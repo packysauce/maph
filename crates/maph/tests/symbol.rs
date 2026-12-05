@@ -32,7 +32,7 @@ fn the_roots_cancel() {
     let _four = RootsSumToZero::<4>::witness();
     // the widest order the tables hold: above this the field does not exist, so a larger `N` is `E0277` rather
     // than a truncated polynomial answering -- see `gauss::WithinTables`
-    let _many = RootsSumToZero::<8>::witness();
+    let _many = RootsSumToZero::<360>::witness();
     fn is_a_claim<C: Claim>() {}
     is_a_claim::<RootsSumToZero<4>>();
 
