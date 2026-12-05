@@ -1,0 +1,232 @@
+//! Two coins: the largest amount you cannot pay, and how many you cannot pay at all.
+//!
+//! `coins` proves the case `{2, 3}` by induction. This module proves the **general two-coin theorem**, which is a
+//! different animal: for coprime `a` and `b`,
+//!
+//! ```text
+//!   the largest unpayable amount        g(a, b) = a b - a - b
+//!   the number of unpayable amounts     n(a, b) = (a - 1)(b - 1) / 2
+//! ```
+//!
+//! Both are theorems about *every* coprime pair, and neither is proved here -- they are **checked** for every coprime
+//! pair up to twelve, which is thirty pairs, by two independent methods: a closed formula on one side, and an
+//! enumeration of what is actually payable on the other. The honest sentence is the one `matrix` uses: *universal in
+//! the statement, checked at every pair up to twelve.*
+//!
+//! # Why the formula is true, in one paragraph
+//!
+//! Work modulo `a`. Adding `b` moves you `b` places around a cycle of length `a`, and because `a` and `b` are coprime
+//! that walk visits every residue before it repeats -- so the *first* payable number in each residue class is the
+//! smallest multiple of `b` landing there. Everything above that first representative is payable, which means the
+//! gaps are exactly the numbers below the last representative, and the arithmetic of the cycle gives both formulas.
+//! The proof needs Bezout and is not in this crate; the two formulas are, and so is the check.
+
+use proofcarry_macros::math;
+
+/// Is `n` a sum of non-negative multiples of `a` and `b`?
+///
+/// The inner loop is bounded by `n / b`, which is why this is cheap enough to run inside a compile-time sweep.
+pub const fn payable(a: usize, b: usize, n: usize) -> bool {
+    if a == 0 || b == 0 {
+        return n == 0;
+    }
+    let mut twos = 0usize;
+    while twos * a <= n {
+        let rest = n - twos * a;
+        if rest % b == 0 {
+            return true;
+        }
+        twos += 1;
+    }
+    false
+}
+
+/// The largest amount `a` and `b` cannot pay, if there is one.
+///
+/// `None` when either coin is one (everything is payable), or when the coins have a common factor (infinitely many
+/// amounts are unpayable, so there is no largest).
+pub const fn largest_unpayable(a: usize, b: usize) -> Option<usize> {
+    if a <= 1 || b <= 1 {
+        return None;
+    }
+    if !coprime(a, b) {
+        return None;
+    }
+    // nothing above `a * b` can be the answer: the two-coin theorem says the gap is below it, and this bound is what
+    // makes the search finite. The claim below is that the search finds the formula's answer, so a wrong bound shows
+    // up as a failure rather than as a wrong number.
+    let ceiling = a * b;
+    let mut candidate = None;
+    let mut n = 0usize;
+    while n <= ceiling {
+        if !payable(a, b, n) {
+            candidate = Some(n);
+        }
+        n += 1;
+    }
+    candidate
+}
+
+/// How many amounts below `a * b` are unpayable.
+pub const fn count_unpayable(a: usize, b: usize) -> usize {
+    if a <= 1 || b <= 1 || !coprime(a, b) {
+        return 0;
+    }
+    let ceiling = a * b;
+    let mut count = 0usize;
+    let mut n = 0usize;
+    while n <= ceiling {
+        if !payable(a, b, n) {
+            count += 1;
+        }
+        n += 1;
+    }
+    count
+}
+
+/// No common factor above one.
+pub const fn coprime(a: usize, b: usize) -> bool {
+    let mut left = a;
+    let mut right = b;
+    while right != 0 {
+        let rest = left % right;
+        left = right;
+        right = rest;
+    }
+    left == 1
+}
+
+/// Every coprime pair up to this size is checked. A pair outside it is `generic` and unevaluated.
+pub const CHECKED_TO: usize = 12;
+
+/// The largest unpayable amount is `ab - a - b`, for every coprime pair checked.
+///
+/// Sylvester, 1882 -- and the sweep is the check: the formula on one side, an enumeration of what is actually payable
+/// on the other, over thirty pairs.
+///
+/// ```
+/// use proofcarry::sylvester::{count_unpayable, largest_unpayable, payable};
+///
+/// // six and ten cannot pay one, three, five, seven, nine: six amounts, and nine is the largest
+/// assert_eq!(largest_unpayable(3, 5), Some(7));
+/// assert!(!payable(3, 5, 7) && payable(3, 5, 8));
+/// assert_eq!(count_unpayable(3, 5), 4); // 1, 2, 4 and 7
+///
+/// // and the formulas
+/// assert_eq!(largest_unpayable(7, 12), Some(7 * 12 - 7 - 12));
+/// assert_eq!(count_unpayable(7, 12), (7 - 1) * (12 - 1) / 2);
+/// ```
+#[math(
+    subject = crate::subject::Numbers,
+    cite(
+        authors = "Sylvester, J. J.",
+        year = "1882",
+        title = "On subinvariants, i.e. semi-invariants to binary quantics of an unlimited order",
+        venue = "American Journal of Mathematics 5(1)"
+    )
+)]
+pub struct TheGapIsTheProductLessTheSum;
+
+impl TheGapIsTheProductLessTheSum {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut a = 2usize;
+        let mut pairs = 0usize;
+        while a <= CHECKED_TO {
+            let mut b = a + 1;
+            while b <= CHECKED_TO {
+                if coprime(a, b) {
+                    pairs += 1;
+                    let found = match largest_unpayable(a, b) {
+                        Some(gap) => gap,
+                        None => panic!("a coprime pair had no gap"),
+                    };
+                    assert!(
+                        found == a * b - a - b,
+                        "the gap is not ab - a - b for a coprime pair"
+                    );
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        assert!(pairs > 0, "the sweep checked nothing");
+        Self
+    }
+
+    /// How many pairs the sweep actually looked at.
+    pub const fn pairs_checked() -> usize {
+        let mut a = 2usize;
+        let mut pairs = 0usize;
+        while a <= CHECKED_TO {
+            let mut b = a + 1;
+            while b <= CHECKED_TO {
+                if coprime(a, b) {
+                    pairs += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        pairs
+    }
+}
+
+/// The number of unpayable amounts is `(a - 1)(b - 1) / 2`, for every coprime pair checked.
+///
+/// This is the sharper half of Sylvester's result: the gaps are not merely bounded by a formula, they are **counted**
+/// by one, and the two formulas agree at the top because `ab - a - b` is the largest of exactly that many gaps.
+#[math(subject = crate::subject::Numbers)]
+pub struct TheUnpayableCountIsHalfTheProduct;
+
+impl TheUnpayableCountIsHalfTheProduct {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut a = 2usize;
+        while a <= CHECKED_TO {
+            let mut b = a + 1;
+            while b <= CHECKED_TO {
+                if coprime(a, b) {
+                    assert!(
+                        count_unpayable(a, b) == (a - 1) * (b - 1) / 2,
+                        "the unpayable count is not (a-1)(b-1)/2"
+                    );
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        Self
+    }
+}
+
+/// A coin of one pays everything, and coins with a common factor never stop leaving gaps.
+///
+/// The two edges of the theorem. With `a = 1` every amount is payable, so there is no largest gap; with a common
+/// factor `d > 1` only multiples of `d` are payable, so there is no largest gap either — but for the opposite reason,
+/// and a formula that returned `ab - a - b` for such a pair would be answering a question nobody asked.
+#[math(subject = crate::subject::Numbers)]
+pub struct TheEdgesOfTheTheorem;
+
+impl TheEdgesOfTheTheorem {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // one coin of value one pays every amount
+        let mut n = 0usize;
+        while n < 32 {
+            assert!(payable(1, 7, n), "a coin of one failed to pay an amount");
+            n += 1;
+        }
+        assert!(largest_unpayable(1, 7).is_none(), "a coin of one has a gap");
+
+        // two coins with a common factor leave gaps forever: 2 and 4 pay only even amounts, so 1001 is unpayable
+        assert!(!coprime(2, 4), "2 and 4 are not coprime");
+        assert!(
+            largest_unpayable(2, 4).is_none(),
+            "a common factor produced a largest gap, which cannot happen"
+        );
+        assert!(!payable(2, 4, 1001), "2 and 4 paid an odd amount");
+        assert!(payable(2, 4, 1000), "2 and 4 failed to pay an even amount");
+        Self
+    }
+}

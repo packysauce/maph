@@ -186,6 +186,7 @@ pub mod signed;
 pub mod spelling;
 pub mod statement;
 pub mod stern;
+pub mod sylvester;
 pub mod symbol;
 #[cfg(feature = "std")]
 pub mod transcribe;

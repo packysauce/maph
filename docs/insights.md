@@ -2208,3 +2208,14 @@ that happens to follow one.
      The general rule this repository keeps re-learning: **the source of a generated artifact is the generator.** An
      edit to the artifact is a note to yourself that nobody reads, and the tell is a build that behaves differently
      after a command you did not think was involved.
+
+167. **A theorem about every pair is checked on every pair you can enumerate, and the sentence says which.** Sylvester's
+     two-coin formulas -- `g(a,b) = ab - a - b` and `n(a,b) = (a-1)(b-1)/2` -- are universal, and this crate checks
+     them for the **34** coprime pairs up to twelve by two independent methods: a closed formula on one side, an
+     enumeration of what is actually payable on the other. 34 is not a proof and the module says so; what it buys is
+     that the formulas are wrong nowhere a machine looked, and that a wrong search bound shows up as a failure rather
+     than as a wrong number.
+
+     The edge cases are worth their own claim because they are where a formula would silently lie: a coin of one has
+     no gap, and a pair with a common factor has no largest gap either -- `2` and `4` pay only even amounts, so `1001`
+     is unpayable however high you climb. `ab - a - b` is a positive number for such a pair and means nothing.
