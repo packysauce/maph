@@ -2322,3 +2322,25 @@ that happens to follow one.
      The `#[symbol]` attribute is deleted, along with `SymbolArgs` and the `<Name>IsStillSymbolic<COUNT>` claim it
      emitted. `carry rules` now walks one population instead of two lists, and the hand-written table array is empty --
      which is the shape a registry should have when everything registers itself.
+
+179. **The paper's experiment found that the compiler's limit is a clock.** Raising `sylvester::CHECKED_TO` and
+     rebuilding gives 1.6 s at 12, 1.5 s at 24, 4.6 s at 48, and at 96:
+
+     ```text
+     error: constant evaluation is taking a long time
+       --> crates/proofcarry/src/sylvester.rs:34:5
+     ```
+
+     Not a recursion limit. Not a step count. The evaluator gives up on **wall time** and reports no number, so a
+     build that refuses to check something larger cannot tell you how much work it had done. That is the whole
+     argument for `COST <= BUDGET`: an assertion with two integers turns an invisible timeout into a sentence. Until
+     one exists, `CHECKED_TO = 12` means "where cargo got slow" and cannot be distinguished from "where the formula
+     stops being checkable".
+
+180. **Compile is not verify, for prose either.** The paper's page 11 said *"this report does not read that split
+     yet"* -- true when written, false an hour later once `report.html` grew the two cards. The build had nothing to
+     say: a stale sentence type-checks. Rendering the page and reading it is what found it, and it is the same failure
+     as a reply that drops the bars from a chart while claiming to show them.
+
+     The fix is the paper's own rule applied to itself: the sentence now interpolates `facts.stats.claims_checked`
+     and `vocabulary_not_checks`, so it can only be wrong in the same way the registry is.

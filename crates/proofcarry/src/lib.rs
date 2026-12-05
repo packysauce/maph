@@ -94,6 +94,7 @@ pub mod cover;
 pub mod defined;
 pub mod divisors;
 pub mod domain;
+pub mod eighth;
 pub mod error;
 pub mod euler;
 pub mod exp;
