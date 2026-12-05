@@ -13,8 +13,27 @@ had `q = 4` earlier, Madhava had `pi/4` around 1400. What is being built is the 
 that can only be satisfied by building a value, every refusal is a `compile_fail` doctest, and the interesting
 boundary is where a type system runs out and has to say *someone else proved this*.
 
+## The format: one macro, and you write a function
+
+```rust
+// what the statement says, and which of its checks can actually fail
+#[maph]
+fn the_odd_squares_are_one_mod_eight() {
+    assert!(squared_mod_eight(3) == 1);
+}
 ```
-294 claims · 75 modules             every one says what it is, in a sentence lifted from its own doc comment
+
+That is the whole of it. `#[maph]` is the only attribute; the **item's shape** decides what it means — a `struct` is
+a claim, a `fn()` is a statement, a `fn` returning a node is a function, an `impl` is a product edge. For a statement
+the macro writes the `const _: () = name();` that makes the compiler evaluate it, the `#[test]` beside it, the
+registry entry, the citation slot and the Lean mirror. The author writes the arithmetic and nothing else: no struct,
+no `witness()`, no doctest, no hand-written test.
+
+`crates/maph/examples/the_proof_format.rs` is the format with a finished theorem in it — copy it, write your
+theorem, `cargo run --example the_proof_format`. A bin that builds has run its proofs.
+
+```
+219 claims · 71 modules             every one says what it is, in a sentence lifted from its own doc comment
  66 unit products · 15 markers      discovered from `impl`s, not listed; 6 products refused on purpose
  36 types · 4 composed              read off the compiler's own view of the fields
   6 claims · 2 tools with a source  a `Citation` type, so "who says so" is a query

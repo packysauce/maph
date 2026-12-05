@@ -8,6 +8,23 @@ The point is to take those results apart by hand — to write down what each ste
 form a Rust compiler can check, and to find out where a type system runs out and has to
 say "someone else proved this".
 
+## What a proof looks like now
+
+One attribute, `#[maph]`, and the shape of the item says what you are writing. A statement is a function whose body
+is the mathematics:
+
+```rust
+#[maph]
+fn the_odd_squares_are_one_mod_eight() {
+    assert!(squared_mod_eight(3) == 1);
+}
+```
+
+The macro writes the `const _: () = name();` that makes the compiler evaluate the body, the `#[test]`, the registry
+entry and the Lean mirror. No struct to name the sentence, no `witness()` to call, no doctest repeating the call.
+[`crates/maph/examples/the_proof_format.rs`](crates/maph/examples/the_proof_format.rs) is a runnable template with a
+finished theorem in it: `cargo run --example the_proof_format`.
+
 That boundary is the interesting part, and it turns out an SRE already has good words for
 all of it:
 

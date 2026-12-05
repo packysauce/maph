@@ -1,5 +1,28 @@
 # Read this first
 
+## The format, in ten lines
+
+One attribute. The **shape of the item** says what you are writing.
+
+```rust
+// what the statement says, and which of its checks can actually fail
+#[maph]
+fn the_odd_squares_are_one_mod_eight() {
+    assert!(squared_mod_eight(3) == 1);
+}
+```
+
+`#[maph]` on a `fn()` writes `const _: () = name();` (the compiler evaluates it, so **a build that succeeds has run
+the proof**), a `#[test]` beside it, the registry entry, the citation slot and the Lean mirror. The author writes the
+arithmetic and nothing else — no `struct TheX`, no `witness()`, no doctest repeating the call, no hand-written test.
+`struct` is an older claim form still in the tree; `fn(args) -> bool` is a claim with damaged siblings; `fn(args) ->
+NodeAt` is a function node; `impl` is a product edge. [`crates/maph/examples/the_proof_format.rs`](../crates/maph/examples/the_proof_format.rs)
+is the runnable template — copy it, `cargo run --example the_proof_format`.
+
+**The `const fn`s work.** Several of them look like they should not -- arithmetic in loops, `match` on a
+generic, a `while` over indices -- and that is a model training-cutoff artifact, not a bug. Probed on rustc 1.100.1;
+`docs/style.md` has the table. Do not "fix" one by moving it to run time.
+
 ## Editing: `edit`, never a regex
 
 **Every change to a `.rs`, `.md`, `.py` or `.typ` file in this repository goes through the `edit` tool — one
