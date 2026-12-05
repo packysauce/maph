@@ -11,11 +11,13 @@
 //! divided by `pi` -- the continuous branch that starts at zero -- which is why it appears wherever a phase does:
 //! `Z(t) = e^(i theta(t)) zeta(1/2 + it)` is real exactly when the phase and the wobble cancel.
 //!
-//! # Why the body is `todo!()`
+//! # The body is the definition, not an evaluation
 //!
-//! `S(T)` counts where the zeros actually are, so evaluating it is the hypothesis again. The definition lives in
-//! [`Wobble::RULES`], and the node's one **edge** points at [`zero_count`](crate::count::zero_count) -- a function
-//! resting on a function, which is the shape this node was written to exercise.
+//! `S(T)` is `N(T)` minus its smooth part, so the body **calls the count** -- the same way [`crate::zeta`] calls the
+//! L-series of the trivial character. What comes back is the node, because a count of zeros is not a value the tower
+//! can return: it depends on where the zeros are, and where the zeros are is the hypothesis. The definition itself
+//! lives in [`Wobble::RULES`], and the node's one **edge** is that call -- a function resting on a function, which is
+//! the shape this node was written to exercise.
 
 use crate::ratio::Ratio;
 use maph_macros::function;
@@ -50,10 +52,11 @@ use maph_macros::function;
 )]
 pub const fn wobble<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> WobbleAt<P, Q>
 where
-    // S is the count minus its smooth part, and that is a statement about the shape
+    // S is the count minus its smooth part, so producing it consumes the count
     crate::count::ZeroCountAt<P, Q>: crate::defined::Defined,
 {
-    let _ = t;
+    // S(T) = N(T) - ((T/2pi) log(T/2pi) - T/2pi + 7/8): the count, minus the part of it that is smooth
+    let _ = crate::count::zero_count(t);
     WobbleAt
 }
 
