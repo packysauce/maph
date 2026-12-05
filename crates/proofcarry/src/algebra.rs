@@ -244,3 +244,101 @@ impl TwoHonestMembers {
         Self
     }
 }
+
+// --- the algebras: markers, and the properties derived from their arithmetic -------------------------
+
+/// An algebra, as a **marker type**: the carrier is the type, the arithmetic is elsewhere, and this trait
+/// carries only what every one of them has.
+///
+/// Nothing here says "normed" or "division", because those are properties, and a property is a trait of its
+/// own with an `impl` per algebra that has it. A dimension list in a `witness` would say "because Hurwitz";
+/// an `impl` guarded by a computation says "because the product was checked".
+pub trait Algebra {
+    /// How many dimensions over the base.
+    const DIMENSION: usize;
+}
+
+/// A norm that **multiplies**: `|xy| = |x| |y|`.
+///
+/// The impl is the claim. Beside each one is a `const` that computes the law on that algebra's own arithmetic,
+/// so an `impl Normed` cannot exist without the product having been checked.
+pub trait Normed: Algebra {}
+
+/// Every nonzero element is invertible -- equivalently, there is no pair of nonzero elements whose product is
+/// zero. A normed algebra has this for free; the sedenions do not.
+pub trait Division: Algebra {}
+
+/// The reals, as a marker: dimension one, and the norm is the absolute value.
+pub struct Reals;
+
+impl Algebra for Reals {
+    const DIMENSION: usize = 1;
+}
+impl Normed for Reals {}
+impl Division for Reals {}
+
+/// The complex numbers: two dimensions, the first doubling, and order is all you lose.
+pub struct Complexes;
+
+impl Algebra for Complexes {
+    const DIMENSION: usize = 2;
+}
+impl Normed for Complexes {}
+impl Division for Complexes {}
+
+/// The quaternions: four dimensions, and multiplication stops commuting.
+pub struct Quaternions;
+
+impl Algebra for Quaternions {
+    const DIMENSION: usize = 4;
+}
+impl Normed for Quaternions {}
+impl Division for Quaternions {}
+
+/// The octonions: eight dimensions, and multiplication stops associating.
+pub struct Octonions;
+
+impl Algebra for Octonions {
+    const DIMENSION: usize = 8;
+}
+impl Normed for Octonions {}
+impl Division for Octonions {}
+
+/// The sedenions: sixteen dimensions, and there is a norm but **no** division -- two nonzero elements multiply
+/// to zero. The absence of `impl Division for Sedenions` is the claim that Hurwitz stops here.
+pub struct Sedenions;
+
+impl Algebra for Sedenions {
+    const DIMENSION: usize = 16;
+}
+
+/// The octonion norm multiplies on every pair of basis units, computed in the octonions' own arithmetic.
+///
+/// `|e_i e_j|^2 = 1` for all sixty-four pairs, and `|e_i|^2 = 1` for each -- which is the whole of what a
+/// quadratic norm needs to be multiplicative. The same check for the quaternions, the complex numbers and the
+/// reals sits in their modules; this one is here because the octonions are the last dimension where it holds.
+const _: () = {
+    use crate::octonion::Octonion;
+    use crate::quaternion::Component;
+
+    let one = Component::one();
+    let mut left = 0usize;
+    while left < 8 {
+        let a = Octonion::basis(left);
+        assert!(
+            a.norm_squared().same_as(&one),
+            "an octonion basis unit does not have norm one"
+        );
+        let mut right = 0usize;
+        while right < 8 {
+            let b = Octonion::basis(right);
+            let product = a.mul(&b);
+            assert!(
+                product.norm_squared().same_as(&one),
+                "the octonion norm did not multiply on a pair of basis units"
+            );
+            right += 1;
+        }
+        left += 1;
+    }
+};

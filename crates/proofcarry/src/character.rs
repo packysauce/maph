@@ -71,11 +71,15 @@ impl<const Q: usize> Clone for Principal<Q> {
     }
 }
 
-/// The claim that the principal character is multiplicative at a given pair.
+/// The claim that **coprimality** is multiplicative at a given pair.
 ///
-/// `chi(a*b) = chi(a) * chi(b)`, which for this character is a theorem about
-/// coprimality: `a*b` shares a factor with `Q` exactly when one of `a`, `b`
-/// does. Checked by `gcd`, for the pair named.
+/// `coprime(a*b, Q) = coprime(a, Q) * coprime(b, Q)`, which is the arithmetic under
+/// `chi(a*b) = chi(a) * chi(b)` for the principal character: `a*b` shares a factor with
+/// `Q` exactly when one of `a`, `b` does. Checked by `gcd`, for the pair named.
+///
+/// It is *not* the same check as [`ModFourMultiplicative`], which compares the character's
+/// own values in the signed language; the two carry different sentences because they run
+/// different arithmetic.
 ///
 /// ```
 /// use proofcarry::character::Multiplicative;
@@ -180,10 +184,12 @@ impl Clone for ModFour {
     }
 }
 
-/// The claim that the character mod four is multiplicative at a given pair.
+/// The claim that the **character's values** are multiplicative at a given pair.
 ///
 /// Checked by integer arithmetic on the residues: `chi(ab) = chi(a) chi(b)`, with
-/// the values carried as directed fractions so the sign survives.
+/// the values carried as directed fractions so the sign survives. That is a different
+/// computation from [`Multiplicative`], which checks coprimality rather than the values --
+/// same law, two carriers, kept apart so the pair of them can disagree.
 ///
 /// ```
 /// use proofcarry::character::ModFourMultiplicative;

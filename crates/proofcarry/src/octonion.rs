@@ -17,8 +17,9 @@
 //! Hurwitz proved the list is complete: the only algebras with a norm and no zero divisors have
 //! dimension **1, 2, 4 or 8** -- the reals, the complex numbers, the quaternions, the octonions.
 //! Sixteen is already too far: the sedenions have pairs of nonzero numbers whose product is zero,
-//! so multiplying stops being reversible and squares stop being one-to-one. Asking for
-//! [`NormedDivisionAlgebra`] at 16 is a build failure, not a theorem with a caveat.
+//! so multiplying stops being reversible and squares stop being one-to-one. That is stated as an
+//! **absence of impls** rather than a list: [`crate::algebra::Division`] is implemented for the first
+//! four markers and not for [`crate::algebra::Sedenions`], so asking for it there is a build failure.
 //!
 //! # Roots of unity, aliased over directions
 //!
@@ -289,59 +290,33 @@ impl Octonion {
     }
 }
 
-/// The licences of the Hurwitz theorem: the only dimensions where a norm survives multiplication.
+/// The licence behind Hurwitz, stated as **impls** rather than as a dimension list.
 ///
-/// `1` the reals, `2` the complex numbers, `4` the quaternions, `8` the octonions. Sixteen already
-/// has zero divisors, so `NormedDivisionAlgebra<16>` does not exist.
+/// `algebra::Normed` and `algebra::Division` are separate traits, and an `impl` of each is the claim that the
+/// algebra has that property. The octonions get both -- their norm was checked on all sixty-four products of
+/// basis units, in [`crate::algebra`] -- and the sedenions get `Algebra` and nothing else, because a norm is not
+/// enough for division once a doubling passes the octonions.
 ///
 /// ```
-/// use proofcarry::octonion::NormedDivisionAlgebra;
+/// use proofcarry::algebra::{Algebra, Division, Normed, Octonions, Quaternions, Reals};
 ///
-/// const OCTONIONS: NormedDivisionAlgebra<8> = NormedDivisionAlgebra::<8>::witness();
-/// # let _ = OCTONIONS;
-/// assert_eq!(NormedDivisionAlgebra::<8>::name(), "the octonions");
-/// assert_eq!(NormedDivisionAlgebra::<4>::name(), "the quaternions");
-/// assert_eq!(NormedDivisionAlgebra::<1>::name(), "the reals");
+/// assert_eq!(Octonions::DIMENSION, 8);
+/// // the three properties, as bounds the compiler checks
+/// fn the_reals_are_normed<A: Normed>(_: &A) {}
+/// fn the_octonions_divided<A: Division>(_: &A) {}
+/// the_reals_are_normed(&Reals);
+/// the_octonions_divided(&Octonions);
+/// let _ = Quaternions::DIMENSION;
 /// ```
 ///
-/// The next doubling is not a bigger version of the same thing:
+/// The next doubling is not a bigger version of the same thing -- it has no `Division`:
 ///
 /// ```compile_fail
-/// use proofcarry::octonion::NormedDivisionAlgebra;
+/// use proofcarry::algebra::{Division, Sedenions};
 ///
-/// // sixteen dimensions: zero divisors, so there is no norm to hand over
-/// const SEDENIONS: NormedDivisionAlgebra<16> = NormedDivisionAlgebra::<16>::witness();
+/// fn every_doubling_divides<A: Division>(_: &A) {}
+/// every_doubling_divides(&Sedenions);
 /// ```
-#[math(subject = crate::subject::Algebra)]
-pub struct NormedDivisionAlgebra<const DIM: usize>;
-
-impl<const DIM: usize> NormedDivisionAlgebra<DIM> {
-    /// Hand over the dimension, or refuse.
-    pub const fn witness() -> Self {
-        assert!(
-            DIM == 1 || DIM == 2 || DIM == 4 || DIM == 8,
-            "no normed division algebra has this dimension"
-        );
-        Self
-    }
-
-    /// What lives in this many dimensions.
-    pub const fn name() -> &'static str {
-        match DIM {
-            1 => "the reals",
-            2 => "the complex numbers",
-            4 => "the quaternions",
-            8 => "the octonions",
-            _ => "nothing: the list stops at eight",
-        }
-    }
-
-    /// Does multiplication stay reversible in this dimension?
-    pub const fn has_no_zero_divisors() -> bool {
-        DIM == 1 || DIM == 2 || DIM == 4 || DIM == 8
-    }
-}
-
 // The claim that the octonions are **not** associative, with the smallest counterexample.
 //
 // ```
@@ -557,12 +532,5 @@ impl<const DIRECTIONS_TO_CHECK: usize> RootsOfOneArriveAsSpheres<DIRECTIONS_TO_C
     /// How many roots sit on the real line: `1` and `-1`, and no others.
     pub const fn points_at_the_real_line() -> usize {
         2
-    }
-}
-
-impl NormedDivisionAlgebra<8> {
-    /// The octonions' own name for the seven planes.
-    pub const fn planes() -> usize {
-        7
     }
 }

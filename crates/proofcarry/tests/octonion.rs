@@ -1,38 +1,41 @@
 //! Eight numbers, no associativity, and the end of the list.
 
+use proofcarry::algebra::{Algebra, Division, Normed, Octonions, Quaternions, Sedenions};
 use proofcarry::octonion::{
-    NormedDivisionAlgebra, Octonion, RootsOfOneArriveAsSpheres, SevenPlaneMinuses,
-    ZerosArriveInSixSpheres,
+    Octonion, RootsOfOneArriveAsSpheres, SevenPlaneMinuses, ZerosArriveInSixSpheres,
 };
 use proofcarry::quaternion::Flip;
 
 // Every claim is a `const fn`: the compiler decides these, not the test runner.
-const OCTONIONS: NormedDivisionAlgebra<8> = NormedDivisionAlgebra::<8>::witness();
-const QUATERNIONS: NormedDivisionAlgebra<4> = NormedDivisionAlgebra::<4>::witness();
 const PLANES: SevenPlaneMinuses = SevenPlaneMinuses::witness();
 
 const SPHERES: ZerosArriveInSixSpheres<3> = ZerosArriveInSixSpheres::<3>::witness();
 const ROOTS: RootsOfOneArriveAsSpheres<3> = RootsOfOneArriveAsSpheres::<3>::witness();
 
+/// The classification, as bounds rather than as a list.
+///
+/// A property is a trait and its `impl` is the claim, so this function compiles only for the algebras that were
+/// given the `Division` impl. `Sedenions` has `Algebra` and nothing else, which is why the last line is absent.
+fn a_normed_algebra_that_divides<A>()
+where
+    A: Normed + Division,
+{
+}
+
 #[test]
 fn the_list_stops_at_eight() {
-    let _ = (OCTONIONS, QUATERNIONS, PLANES, SPHERES, ROOTS);
+    let _ = (PLANES, SPHERES, ROOTS);
 
-    assert_eq!(NormedDivisionAlgebra::<1>::name(), "the reals");
-    assert_eq!(NormedDivisionAlgebra::<2>::name(), "the complex numbers");
-    assert_eq!(NormedDivisionAlgebra::<4>::name(), "the quaternions");
-    assert_eq!(NormedDivisionAlgebra::<8>::name(), "the octonions");
+    assert_eq!(Octonions::DIMENSION, 8);
+    assert_eq!(Quaternions::DIMENSION, 4);
+    assert_eq!(Sedenions::DIMENSION, 16);
 
-    for dimension in [1usize, 2, 4, 8] {
-        assert!(NormedDivisionAlgebra::<1>::has_no_zero_divisors() || dimension > 1);
-    }
-    assert!(NormedDivisionAlgebra::<8>::has_no_zero_divisors());
-    // sixteen is where multiplication stops being reversible
-    assert!(!NormedDivisionAlgebra::<16>::has_no_zero_divisors());
-    assert_eq!(
-        NormedDivisionAlgebra::<16>::name(),
-        "nothing: the list stops at eight"
-    );
+    // the four that divide, checked by the compiler accepting the calls
+    a_normed_algebra_that_divides::<proofcarry::algebra::Reals>();
+    a_normed_algebra_that_divides::<proofcarry::algebra::Complexes>();
+    a_normed_algebra_that_divides::<Quaternions>();
+    a_normed_algebra_that_divides::<Octonions>();
+    // `a_normed_algebra_that_divides::<Sedenions>();` is a compile error, and the doctest above says so
 }
 
 #[test]
