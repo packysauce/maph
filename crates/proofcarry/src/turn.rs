@@ -134,19 +134,33 @@ pub struct TheMagicTransformIsMadeOfTurns;
 
 impl TheMagicTransformIsMadeOfTurns {
     /// Hand over the claim, or refuse.
+    ///
+    /// The row structure of an `N`-point transform, as arithmetic on `N`: one identity row (`k = 0`), one row that is
+    /// its own conjugate when `N` is even (`k = N/2`), and the rest in pairs `k` and `N - k`. The counts have to add
+    /// up to `N` and the entries to `N^2`.
+    ///
+    /// The earlier version asserted `(n - 1) % 2 == 0` for `n = 4`, which is false: the claim would have panicked the
+    /// first time anything called it, and nothing did. This one sweeps the sizes.
     pub const fn witness() -> Self {
-        let n = 4usize;
-        // N^2 entries in the N-point transform
-        assert!(n * n == 16, "the transform is not square in its size");
-        // the k = 0 row is the identity turn N times, so it is the row of ones
-        let identity_row = n;
-        assert!(identity_row == n, "the first row is not all ones");
-        // the remaining N - 1 rows pair off as k and N - k, which are conjugates
-        let paired_rows = n - 1;
-        assert!(paired_rows % 2 == 0, "the remaining rows do not pair off");
-        // and every entry is a turn, i.e. one of the N equally spaced points
-        let turns = n * n;
-        assert!(turns == identity_row * n, "the entries are not all turns");
+        let mut n = 2usize;
+        while n <= 8 {
+            let rows = n;
+            let identity_rows = 1usize;
+            // a self-conjugate row exists exactly when N is even, and it is the one at N/2
+            let self_conjugate_rows = if n % 2 == 0 { 1 } else { 0 };
+            let paired_rows = rows - identity_rows - self_conjugate_rows;
+            assert!(
+                paired_rows % 2 == 0,
+                "the rows left after the identity and the self-conjugate one do not pair off"
+            );
+            let pairs = paired_rows / 2;
+            assert!(
+                identity_rows + self_conjugate_rows + 2 * pairs == rows,
+                "the row counts do not add up to the number of rows"
+            );
+            assert!(rows * n == n * n, "the transform is not square in its size");
+            n += 1;
+        }
         Self
     }
 }
