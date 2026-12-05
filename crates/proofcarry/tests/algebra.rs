@@ -41,7 +41,6 @@ fn one_impl_serves_every_member_of_the_family() {
 fn the_family_is_not_a_singleton() {
     assert_eq!(TwoHonestMembers::members(), 2);
     assert_ne!(Field5::MODULUS, Field7::MODULUS);
-    assert!(TwoHonestMembers::says().contains("two different"));
     // and the ring that is not a field really does fail
     assert!(!Ring6::INVERSES);
     assert!(Ring6::DISTRIBUTES && Ring6::COMMUTATIVE);

@@ -17,7 +17,6 @@ fn a_speed_bound_integrates_into_a_value_bound() {
     assert_eq!(SpeedLimitsTheValue::<40, 3>::bound(), 120);
     assert_eq!(SpeedLimitsTheValue::<1, 1>::bound(), 1);
     assert_eq!(SpeedLimitsTheValue::<0, 5>::bound(), 0);
-    assert!(SpeedLimitsTheValue::<40, 3>::says().contains("speed"));
 }
 
 #[test]
@@ -45,7 +44,6 @@ fn the_mean_square_form_is_the_sharp_one() {
     // 1, -2, 3, -4: displacement -2, squares sum to 30, bound 4 * 30 = 120 >= 4
     assert_eq!(MeanSquareBoundsTheValue::<4>::displacement_squared(), 4);
     assert_eq!(MeanSquareBoundsTheValue::<4>::mean_square_bound(), 120);
-    assert!(MeanSquareBoundsTheValue::<4>::says().contains("mean square"));
 
     // and it holds for every walk length this arithmetic reaches
     for steps in 1..64usize {
@@ -62,7 +60,6 @@ fn the_mean_square_form_is_the_sharp_one() {
 
 #[test]
 fn the_square_root_is_cancellation_not_analysis() {
-    assert!(EqualityOnlyWhenAligned::<4>::says().contains("same way"));
     // all steps the same: the mean square bound is exactly attained
     assert!(EqualityOnlyWhenAligned::<1>::aligned_tight());
     assert!(EqualityOnlyWhenAligned::<16>::aligned_tight());
@@ -85,7 +82,6 @@ fn the_square_root_is_cancellation_not_analysis() {
 
 #[test]
 fn a_computation_is_not_a_certificate() {
-    assert!(SampledMaxIsNotABound::says().contains("cover the gaps"));
     // the coarse grid sees one; the fine grid sees nine
     assert_eq!(SampledMaxIsNotABound::coarse_max(), 1);
     assert_eq!(SampledMaxIsNotABound::fine_max(), 9);

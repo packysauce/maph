@@ -524,9 +524,4 @@ impl<
         let (low_numerator, low_denominator, high_numerator, high_denominator) = Self::bounds();
         low_numerator * high_denominator == high_numerator * low_denominator
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "two brackets meet, in an overlap that is itself a bracket"
-    }
 }

@@ -64,11 +64,6 @@ impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
         // rounding up: a partial step still costs a step
         target.div_ceil(PER_STEP)
     }
-
-    /// What the rate says, in one line.
-    pub const fn says() -> &'static str {
-        "an additive rate reaches a target in a number of steps proportional to the distance"
-    }
 }
 
 /// A **multiplicative** rate: every step multiplies by `NUM / DEN`, which is a shrink when the
@@ -113,11 +108,6 @@ impl<const NUM: usize, const DEN: usize> MultiplicativeRate<NUM, DEN> {
     /// Is this a shrinking rate at all?
     pub const fn shrinks() -> bool {
         NUM < DEN
-    }
-
-    /// What the rate says, in one line.
-    pub const fn says() -> &'static str {
-        "a multiplicative rate reaches a target in a number of steps proportional to its logarithm"
     }
 }
 
@@ -179,11 +169,6 @@ impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
         }
         let (numerator, denominator) = MultiplicativeRate::<1, 2>::scaled(Self::START, step);
         numerator < ADDITIVE * step * denominator
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a shrinking rate beats any additive rate within a logarithmic number of steps"
     }
 }
 
@@ -263,11 +248,6 @@ impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a quadratic cost against a linear budget leaves a square root per step"
-    }
 }
 
 /// The claim that **a compression has a floor**, so extrapolating its rate runs through the floor
@@ -336,11 +316,6 @@ impl<const START: usize, const FLOOR: usize> CompressionFloor<START, FLOOR> {
         // and it stays there, however many more steps anybody claims
         assert_eq_free(Self::after(Self::steps_to_the_floor() * 100), FLOOR);
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a compression rate stops at its floor, so extrapolating through the floor is nonsense"
     }
 }
 

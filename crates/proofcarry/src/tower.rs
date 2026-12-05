@@ -178,11 +178,6 @@ impl TupleSurvivesTheTower {
         assert!(Self::membership_cost() == 0, "membership cost something");
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "interleaved fields keep their bits, and membership keeps its stride"
-    }
 }
 
 /// The claim that **a Gaussian packing does not multiply componentwise**.
@@ -222,11 +217,6 @@ impl GaussianPackingMixesTheSlots {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "packing two fields into one Gaussian integer loses componentwise multiplication"
-    }
 }
 
 /// The claim that the **split-complex tower** is what restores it, at the price of halves.
@@ -264,11 +254,6 @@ impl SplitComplexRestores {
             "the idempotent pair did not multiply componentwise"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the split-complex tower multiplies componentwise, and pays for it in halves"
     }
 }
 

@@ -165,11 +165,6 @@ impl<const UP_TO: u64, const MAX_BASE: u64> DigitsRoundTrip<UP_TO, MAX_BASE> {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "digits are a polynomial in the base, and evaluating it undoes the split"
-    }
 }
 
 /// The claim that the **bracket holds in every base**: `base^(d-1) <= n < base^d`.
@@ -212,10 +207,5 @@ impl<const UP_TO: u64, const MAX_BASE: u64> BracketHoldsInEveryBase<UP_TO, MAX_B
             base += 1;
         }
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the digit count brackets the logarithm in every base, and the edges are powers"
     }
 }

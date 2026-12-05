@@ -219,11 +219,6 @@ pub const GAP: usize = 1;
 pub struct Frobenius;
 
 impl Frobenius {
-    /// What it says.
-    pub const fn says() -> &'static str {
-        "every amount from two up is a sum of twos and threes"
-    }
-
     /// Whether this crate proves it. It does, by induction: two and three pay, and one more
     /// two keeps an amount payable.
     pub const fn is_proved() -> bool {

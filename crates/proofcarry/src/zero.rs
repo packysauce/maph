@@ -157,11 +157,6 @@ impl AtPoint {
     pub const fn what_the_reciprocal_does_to_a_zero() -> At {
         At::Zero.reciprocal()
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a zero is a value and a pole is not, and the reciprocal swaps them"
-    }
 }
 
 /// The claim that a **zero-free** region says nothing about poles.
@@ -205,11 +200,6 @@ impl NoZerosAllowsPoles {
     /// Is this outcome allowed inside a region with no zeros in it?
     pub const fn a_zero_free_region_may_contain(outcome: At) -> bool {
         !outcome.is_zero()
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a zero-free region excludes one outcome, and the pole is not it"
     }
 }
 
@@ -292,10 +282,5 @@ impl<const SAMPLES: usize> LimitIsNotASample<SAMPLES> {
             "the samples never got below one"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a limit can be zero while every sample is not, so an approach cannot see the line"
     }
 }

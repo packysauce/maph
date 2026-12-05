@@ -59,11 +59,6 @@ impl<const TURNS: usize> Winding<TURNS> {
     pub const fn is_obstructed() -> bool {
         TURNS != 0
     }
-
-    /// What the obstruction is, in one line.
-    pub const fn says() -> &'static str {
-        "local pieces that agree still fail to glue when the loop winds around a hole"
-    }
 }
 
 /// The claim that a branch is **single-valued**: it can be glued from local pieces.

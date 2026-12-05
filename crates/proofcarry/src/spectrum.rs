@@ -131,11 +131,6 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
         );
         Self(core::marker::PhantomData)
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the number of set bits is the total energy of the spectrum divided by the length"
-    }
 }
 
 /// The claim that **one bit at position `m` contributes exactly a monomial** at each frequency.
@@ -182,10 +177,5 @@ impl TheFrequencyIsAMonomial {
             "frequency three was not minus i"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a single set bit contributes one monomial per frequency, and nothing else"
     }
 }

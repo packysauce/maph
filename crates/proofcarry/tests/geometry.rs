@@ -90,5 +90,4 @@ fn local_pieces_glue_only_when_nothing_winds() {
         0,
         "agreement does not produce a section here"
     );
-    assert!(Winding::<1>::says().contains("glue"));
 }

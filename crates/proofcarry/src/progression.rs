@@ -356,11 +356,6 @@ impl<const COUNT: usize, const NUM: usize, const DEN: usize> FiniteClassIsBounde
     pub const fn tightest() -> (usize, usize) {
         (COUNT, 2)
     }
-
-    /// What the step says, in one line.
-    pub const fn says() -> &'static str {
-        "a class with finitely many primes has a reciprocal sum below every diverging value"
-    }
 }
 
 // --- the cited steps, as types --------------------------------------------
@@ -551,11 +546,6 @@ impl<C: Citation> Cited<C> {
     /// The arithmetic core this step carries, and discharges.
     pub const fn arithmetic() -> Arithmetic {
         C::ARITHMETIC
-    }
-
-    /// The sentence.
-    pub const fn says() -> &'static str {
-        C::SAYS
     }
 
     /// Who stands behind it.

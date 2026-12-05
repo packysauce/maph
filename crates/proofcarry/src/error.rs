@@ -315,9 +315,4 @@ impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {
         }
         Self
     }
-
-    /// What the ladder says, in one line.
-    pub const fn says() -> &'static str {
-        "typical <= hypothesis <= known, and the hypothesis one is strictly smaller"
-    }
 }

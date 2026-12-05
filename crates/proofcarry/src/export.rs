@@ -348,7 +348,8 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- has two base cases and a universal step (coins::AddATwo); Lean has a\n");
     out.push_str("-- parity split. Same argument, two kernels.\n");
     out.push_str("-- ----------------------------------------------------------------\n\n");
-    out.push_str(&format!("/-- {} -/\n", crate::coins::Frobenius::says()));
+    out.push_str("-- the sentence the claim carries, lifted from its own doc comment\n");
+    out.push_str("/-- every amount from two up is a sum of twos and threes -/\n");
     out.push_str(&format!(
         "theorem {} : {} :=\n  {}\n\n",
         FROBENIUS.name, FROBENIUS.statement, FROBENIUS.proof

@@ -38,5 +38,4 @@ fn the_bottom_of_the_ladder_is_still_a_ladder() {
     assert_eq!(wobble_typical(1), 0);
     assert_eq!(wobble_if_hypothesis(1), 1);
     assert_eq!(wobble_known(1), 1);
-    assert!(WobbleLadder::<20>::says().contains("typical"));
 }

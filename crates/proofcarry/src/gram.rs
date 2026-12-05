@@ -110,11 +110,6 @@ impl<const SCALE: i64> Hadamard<SCALE> {
         let slanted = [[SCALE, SCALE], [SCALE, 0]];
         det_squared(slanted) == hadamard_bound(slanted)
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the squared volume never exceeds the product of the squared lengths"
-    }
 }
 
 /// The claim that an **integer volume is at least one** whenever it is not zero -- the lower half of
@@ -157,10 +152,5 @@ impl<const SCALE: i64> IntegerVolume<SCALE> {
             "a dependent pair was treated as a lattice"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a nonzero integer volume is at least one"
     }
 }

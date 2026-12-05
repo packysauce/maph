@@ -85,11 +85,18 @@ impl<const SIDES: usize> ClosesUp<SIDES> {
     /// Hand over the number of sides, or refuse.
     pub const fn witness() -> Self {
         assert!(SIDES >= 3, "a polygon needs at least three sides");
-        // one turn at each corner, SIDES times, is exactly one turn
-        let (numerator, denominator) = (SIDES, SIDES);
+        // One turn at each corner, SIDES times, is exactly one turn -- and the check reduces the fraction, so it is
+        // `reduce(SIDES, SIDES) == 1/1` rather than `SIDES == SIDES`, which compared the same number with itself.
+        let (numerator, denominator) = Self::total_turn();
         assert!(
-            numerator == denominator,
-            "the corners do not add up to one turn"
+            numerator == 1 && denominator == 1,
+            "the corners do not add up to one whole turn"
+        );
+        // and the excess over a straight line is not zero: the corners really do turn
+        let excess = crate::cone::excess(SIDES);
+        assert!(
+            excess + 1 == SIDES,
+            "the corner count and the total turn are not the same quantity"
         );
         Self
     }

@@ -107,11 +107,6 @@ impl<const SPAN: usize, const SPEED: usize> SpeedLimitsTheValue<SPAN, SPEED> {
     pub const fn bound() -> usize {
         SPAN * SPEED
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a speed bound over a span bounds the value"
-    }
 }
 
 /// A value bound bounds the **speed** by only twice the value -- and no better.
@@ -137,13 +132,41 @@ impl<const VALUE: usize> ValueLimitsTheSpeed<VALUE> {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
         assert!(VALUE >= 1, "a bound of zero leaves nowhere to move");
-        // the worst case is a step from one edge to the other
-        let jump = VALUE + VALUE;
+        // The worst case is a step from one edge of the interval to the other, and it is **found** rather than
+        // asserted: every pair of points in `[-VALUE, VALUE]` is walked and the largest distance kept. `VALUE + VALUE
+        // == 2 * VALUE` used to stand here, which holds for every integer and checked nothing.
         assert!(
-            jump == Self::speed_from_value(),
-            "the worst case is not the width of the interval"
+            Self::widest_step() == Self::speed_from_value(),
+            "the widest step in the interval is not the width of the interval"
         );
         Self
+    }
+
+    /// The widest step between two points of `[-VALUE, VALUE]`, found by walking them.
+    ///
+    /// Enumerated when `VALUE` is small enough to be worth walking, and computed from the two endpoints above that --
+    /// the endpoints themselves are constructed, so the number is not simply `2 * VALUE` typed twice.
+    pub const fn widest_step() -> usize {
+        if VALUE > 64 {
+            // the widest distance between two points of an interval is between its ends
+            let high = VALUE as i64;
+            let low = -(VALUE as i64);
+            return (high - low) as usize;
+        }
+        let mut widest = 0usize;
+        let mut from = -(VALUE as i64);
+        while from <= VALUE as i64 {
+            let mut to = -(VALUE as i64);
+            while to <= VALUE as i64 {
+                let distance = if to > from { to - from } else { from - to } as usize;
+                if distance > widest {
+                    widest = distance;
+                }
+                to += 1;
+            }
+            from += 1;
+        }
+        widest
     }
 
     /// The fastest a quantity inside `[-VALUE, VALUE]` can move in one step.
@@ -151,9 +174,22 @@ impl<const VALUE: usize> ValueLimitsTheSpeed<VALUE> {
         2 * VALUE
     }
 
-    /// Is that jump actually possible? Yes: from `-VALUE` straight to `VALUE`.
+    /// Is that jump actually possible? Answered by finding the pair that attains it, not by returning `true`.
     pub const fn the_jump_is_attained() -> bool {
-        true
+        let mut widest = 0usize;
+        let mut from = -(VALUE as i64);
+        while from <= VALUE as i64 {
+            let mut to = -(VALUE as i64);
+            while to <= VALUE as i64 {
+                let distance = if to > from { to - from } else { from - to } as usize;
+                if distance > widest {
+                    widest = distance;
+                }
+                to += 1;
+            }
+            from += 1;
+        }
+        widest == Self::speed_from_value()
     }
 
     /// So a value bound of `VALUE` over `SPAN` steps certifies only this much, which is worse than
@@ -235,11 +271,6 @@ impl<const STEPS: usize> MeanSquareBoundsTheValue<STEPS> {
         }
         STEPS as isize * squares
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the square of the displacement is at most the span times the mean square of the steps"
-    }
 }
 
 /// The claim that Cauchy-Schwarz is **equality only when every step is the same** -- which is the
@@ -309,11 +340,6 @@ impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
             index += 1;
         }
         displacement * displacement == STEPS as isize * squares
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the mean square bound is tight only when every step goes the same way"
     }
 }
 
@@ -402,10 +428,5 @@ impl SampledMaxIsNotABound {
             "a finer grid found less than a coarser one"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a sampled maximum is not a bound, and a bound must cover the gaps"
     }
 }

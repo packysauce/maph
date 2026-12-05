@@ -34,7 +34,6 @@ fn the_gaussian_product_mixes_the_slots() {
     // which is neither 6 nor 1, the componentwise answer
     assert_eq!(GaussianPackingMixesTheSlots::componentwise(), (6, 1));
     assert_eq!(GaussianPackingMixesTheSlots::the_product(), (5, 5));
-    assert!(GaussianPackingMixesTheSlots::says().contains("loses"));
 }
 
 #[test]
@@ -45,7 +44,6 @@ fn the_split_tower_restores_the_componentwise_product() {
     assert_eq!((1 + 2) * (3 + 4), 21);
     assert_eq!((1 - 2) * (3 - 4), 1);
     assert_eq!((11 + 10, 11 - 10), (21, 1));
-    assert!(SplitComplexRestores::says().contains("halves"));
 }
 
 #[test]

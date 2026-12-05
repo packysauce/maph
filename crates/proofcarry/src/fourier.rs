@@ -116,7 +116,7 @@ impl<const N: usize> FourierSquaresToReflection<N> {
     ///
     /// These are the **fixed points**, and they are the discrete picture of the critical line:
     /// the axis a reflection about the middle leaves in place.
-    pub fn fixed_points() -> usize {
+    pub const fn fixed_points() -> usize {
         let mut count = 0usize;
         let mut j = 0usize;
         while j < N {
@@ -154,18 +154,28 @@ impl<const N: usize> MiddleIsFixed<N> {
             N % 2 == 0,
             "without an even count there is no halfway point"
         );
-        assert!(N / 2 % N == N / 2, "the middle is not fixed");
+        // Walk the points and check the reflection actually fixes the middle. `N / 2 % N == N / 2` used to stand
+        // here, which holds for every N and checked nothing.
+        assert!(
+            crate::fourier::reflect(N / 2, N) == N / 2,
+            "the middle is not fixed by the reflection"
+        );
+        // and exactly two points are fixed: nothing, and the middle
+        assert!(
+            crate::fourier::FourierSquaresToReflection::<N>::fixed_points() == 2,
+            "the reflection does not fix exactly two points"
+        );
         Self
     }
 
-    /// Is the halfway point fixed? Yes, by construction.
+    /// Is the halfway point fixed? Answered by reflecting it.
     pub const fn fixes_the_middle() -> bool {
-        true
+        crate::fourier::reflect(N / 2, N) == N / 2
     }
 
-    /// Are there two fixed points: nothing and the middle?
+    /// How many points are fixed: counted by walking, not typed.
     pub const fn fixed_point_count() -> usize {
-        2
+        crate::fourier::FourierSquaresToReflection::<N>::fixed_points()
     }
 
     /// The halfway point itself, in this size.

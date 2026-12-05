@@ -209,11 +209,6 @@ impl DegreeIsThePrimeCount {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "d(N^b) is a polynomial in b whose degree is the number of primes in N"
-    }
 }
 
 /// The claim that **`d(N^3)` does not determine `d(N)` up to two values** -- it takes three.
@@ -289,10 +284,5 @@ impl AtMostTwoIsFalse {
             divisor_count(Self::CASES[1], 1),
             divisor_count(Self::CASES[2], 1),
         ]
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "d(N^3) does not determine d(N) up to two values: three is enough to break it"
     }
 }

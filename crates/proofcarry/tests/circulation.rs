@@ -33,7 +33,6 @@ fn the_turn_count_is_the_zero_count() {
     );
     assert_eq!(WindsNTimes::<1>::turns(), 1);
     assert_eq!(WindsNTimes::<3>::turns(), 3);
-    assert!(WindsNTimes::<3>::says().contains("additive"));
 }
 
 #[test]
@@ -74,7 +73,6 @@ fn the_horn_is_a_circulation_free_region() {
 
 #[test]
 fn a_count_says_how_many_never_where() {
-    assert!(TwinPairCountsTwo::says().contains("never where"));
     assert_eq!(TwinPairCountsTwo::around_one(), 1);
     assert_eq!(TwinPairCountsTwo::around_both(), 2);
     // a loop around both twins reads exactly like a loop around two zeros on the line
@@ -96,7 +94,6 @@ fn the_count_splits_into_mirror_and_wobble() {
 
 #[test]
 fn a_zero_is_a_cone_with_one_wreath_per_order() {
-    assert!(AZeroIsACone::<1>::says().contains("cone"));
     assert_eq!(AZeroIsACone::<1>::wreaths(), 1);
     assert_eq!(AZeroIsACone::<2>::wreaths(), 2);
     assert_eq!(AZeroIsACone::<3>::wreaths(), 3);

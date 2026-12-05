@@ -73,5 +73,4 @@ fn sliding_a_plane_at_the_line_learns_nothing() {
     // but not below everything, because a finite sequence stops
     assert!(!LimitIsNotASample::<64>::eventually_below_one_over::<64>());
     assert!(!LimitIsNotASample::<8>::eventually_below_one_over::<8>());
-    assert!(LimitIsNotASample::<8>::says().contains("approach cannot see the line"));
 }

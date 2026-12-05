@@ -106,11 +106,6 @@ impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
     pub const fn is_classical() -> bool {
         USED > 0
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a proof depends on at most three axioms, and the audit says which"
-    }
 }
 
 /// The claim that the **statement** is the part of a formal proof worth mirroring.
@@ -146,10 +141,5 @@ impl TheStatementIsTheArtefact {
             "the type: what was proved",
             "the axioms: what it was proved from",
         ]
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "mirror the statement, audit the axioms, and do not try to read the term"
     }
 }

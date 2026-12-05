@@ -369,11 +369,6 @@ impl TheBracketingMatters {
         );
         Self
     }
-
-    /// The one line worth quoting.
-    pub const fn says() -> &'static str {
-        "these are the octonions: the product depends on the bracketing"
-    }
 }
 
 /// The claim that every one of the seven imaginary units squares to a **plane** minus.

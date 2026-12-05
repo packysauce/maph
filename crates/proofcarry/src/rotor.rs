@@ -101,11 +101,6 @@ impl<const K: usize, const N: usize> HalfAngle<K, N> {
         );
         Self
     }
-
-    /// What the halving buys, in one line.
-    pub const fn says() -> &'static str {
-        "a rotor turns by half of the turn it squares to"
-    }
 }
 
 /// The claim that a rotor names a **distinct** point on the circle, i.e. its half is not a

@@ -179,11 +179,6 @@ impl ABitIsAMonomial {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a bit is a monomial with the exponent in the position, and reading it costs nothing"
-    }
 }
 
 /// The claim that the two arguments are **priced differently**: the coefficient is a constant cost and
@@ -226,11 +221,6 @@ impl TheArgumentsArePricedDifferently {
             "a coefficient other than one did not cost exactly one multiply"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the exponent is priced in bits and the coefficient in one multiply"
     }
 }
 
@@ -344,10 +334,5 @@ impl TheDerivativeIsTheLinearTerm {
             "the slope was zero everywhere tested, so the claim proves nothing"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the derivative is the linear term, and the leftover is a multiple of h squared"
     }
 }

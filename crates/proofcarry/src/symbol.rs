@@ -996,11 +996,6 @@ impl<const N: usize> HalfTurn<N> {
     pub const fn point() -> (usize, usize) {
         (N / 2, N)
     }
-
-    /// The claim, in one line: doing it twice is doing nothing.
-    pub const fn says() -> &'static str {
-        "twice half a turn is a whole turn, and half a turn is not no turn"
-    }
 }
 
 /// The claim that the half turn is the **only** order-two symmetry besides standing still.

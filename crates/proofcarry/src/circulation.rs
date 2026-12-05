@@ -113,11 +113,6 @@ impl<const POWER: usize> WindsNTimes<POWER> {
     pub const fn turns() -> usize {
         POWER
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a zero of order n turns the phase n times, and the count is additive"
-    }
 }
 
 /// The claim that windings **add** when functions multiply, which is what makes the count a count.
@@ -283,11 +278,6 @@ impl TwinPairCountsTwo {
     pub const fn two_on_the_line() -> usize {
         2
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a count certifies how many zeros, never where they are"
-    }
 }
 
 /// The claim that the count along a line **splits**: the mirror factor's steady rotation plus the
@@ -353,11 +343,6 @@ impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<A
     pub const fn certified_when<const BOUND: usize>() -> bool {
         WOBBLE <= BOUND
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "zeros up to a height are the mirror factor's rotation plus the argument's wobble"
-    }
 }
 
 /// The claim that a simple zero is a **cone with one wreath**, which is the picture in the plots.
@@ -392,17 +377,27 @@ impl<const ORDER: usize> AZeroIsACone<ORDER> {
     pub const fn witness() -> Self {
         assert!(ORDER >= 1, "a zero has at least one wreath");
         // straight sides: at three radii, the height is proportional to the distance
-        let slope = (3, 5);
-        let mut radius = 1usize;
+        // The straight side: the height at radius `r` is `slope * r`, and doubling the radius must double the height.
+        // The check compares **height at 2r** against **twice height at r** -- two different computations, not one
+        // product written in two multiplication orders, which is what the earlier version compared (and which holds
+        // for every radius by commutativity alone).
+        let slope = (3u64, 5u64);
+        let mut radius = 1u64;
         while radius <= 4 {
-            // height at radius r is slope * r, in exact fractions
-            let height_numerator = slope.0 * radius;
-            let height_denominator = slope.1;
-            // doubling the radius must double the numerator and leave the denominator alone
+            // height(r) = slope.0 * r / slope.1
+            let at_r = (slope.0 * radius, slope.1);
+            let at_twice = (slope.0 * (2 * radius), slope.1);
+            // twice the height at r, as a fraction
+            let double_r = (at_r.0 * 2, at_r.1);
+            // compare as rationals: a/b == c/d exactly when a*d == c*b
             assert!(
-                height_numerator * 2 * height_denominator
-                    == height_numerator * height_denominator * 2,
-                "the height did not scale with the distance"
+                at_twice.0 * double_r.1 == double_r.0 * at_twice.1,
+                "the height did not double with the distance"
+            );
+            // and it is not vacuous: the height really does grow
+            assert!(
+                at_twice.0 * at_r.1 > at_r.0 * at_twice.1,
+                "the height did not grow when the distance did"
             );
             radius += 1;
         }
@@ -417,12 +412,20 @@ impl<const ORDER: usize> AZeroIsACone<ORDER> {
     }
 
     /// Does doubling the distance from the point double the height? That is the straight side.
+    ///
+    /// Answered by walking the radii rather than by returning `true`: the two heights are computed separately and
+    /// compared as fractions.
     pub const fn doubling_doubles_the_height() -> bool {
+        let slope = (3u64, 5u64);
+        let mut radius = 1u64;
+        while radius <= 4 {
+            let at_r = (slope.0 * radius, slope.1);
+            let at_twice = (slope.0 * (2 * radius), slope.1);
+            if at_twice.0 * at_r.1 != 2 * at_r.0 * at_twice.1 {
+                return false;
+            }
+            radius += 1;
+        }
         true
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a zero is a cone with its point on the floor and one wreath per order"
     }
 }

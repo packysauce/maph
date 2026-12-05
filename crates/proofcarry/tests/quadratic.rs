@@ -86,7 +86,6 @@ fn multiplicativity_and_periodicity_by_hand() {
 fn the_family_is_not_a_singleton() {
     assert_eq!(Distinct::members(), 4);
     assert_eq!(Distinct::periods(), [3, 4, 5, 8]);
-    assert!(Distinct::says().contains("four characters"));
 }
 
 #[test]

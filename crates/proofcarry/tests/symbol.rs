@@ -206,7 +206,6 @@ fn pi_is_the_half_turn_operator_and_the_digits_are_a_projection() {
     // the ontology: half a period, and not a ratio
     assert!(Pi::IS_HALF_A_PERIOD);
     assert!(!Pi::HAS_A_RATIO);
-    assert!(HalfTurn::<4>::says().contains("twice"));
 
     // the operator vocabulary the crate actually uses never needs the constant: every
     // circle fact is a fraction of a turn

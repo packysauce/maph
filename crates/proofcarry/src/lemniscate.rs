@@ -412,11 +412,6 @@ impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
         }
         true
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "primes that are 3 mod 4 divide the derivatives, and primes 1 mod 4 need not"
-    }
 }
 
 /// A point on the lemniscate, from the rational parameter `v`.
@@ -530,10 +525,5 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
             index += 1;
         }
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the distances to the two foci multiply to a half, at every point of the lemniscate"
     }
 }

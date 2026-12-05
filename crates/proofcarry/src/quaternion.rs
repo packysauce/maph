@@ -875,11 +875,6 @@ impl TheTwoMinusesAreDifferent {
         }
         Self
     }
-
-    /// The one line worth quoting.
-    pub const fn says() -> &'static str {
-        "-1 the value and -1 the answer-is-on-another-plane are different representations"
-    }
 }
 
 /// The reflection `q -> 1 - conj(q)`: the functional equation's symmetry, read in the quaternions.
@@ -990,11 +985,6 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
         }
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a power of a + b u has real part and imaginary length depending only on a and b"
-    }
 }
 
 /// The claim that **only a real target forgets the direction**.
@@ -1076,11 +1066,6 @@ impl OnlyRealTargetsForgetTheDirection {
             "a root in another direction reached the same target"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a real target takes every direction; a non-real one takes a single one"
     }
 }
 

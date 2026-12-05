@@ -363,9 +363,4 @@ impl Distinct {
         }
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "four characters, four periods, one set of laws"
-    }
 }

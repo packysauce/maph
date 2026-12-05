@@ -191,7 +191,6 @@ fn a_finite_class_cannot_carry_a_divergence() {
     assert!(refuses(|| {
         FiniteClassIsBounded::<100, 1, 100>::witness();
     }));
-    assert!(FiniteClassIsBounded::<10, 5, 1>::says().contains("finitely many"));
 }
 
 #[test]

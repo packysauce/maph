@@ -61,7 +61,6 @@ fn one_is_the_gap_and_one_past_it_pays() {
 
     // the claim about which theorem this is
     assert!(Frobenius::is_proved(), "this one IS proved here");
-    assert!(Frobenius::says().contains("twos and threes"));
 }
 
 #[test]

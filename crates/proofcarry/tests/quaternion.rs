@@ -187,7 +187,6 @@ fn a_zero_on_one_slice_is_a_whole_sphere() {
 #[test]
 fn real_coefficients_cannot_see_the_direction() {
     let _ = RealCoefficientsIgnoreTheDirection::<5>::witness();
-    assert!(RealCoefficientsIgnoreTheDirection::<5>::says().contains("depending only on a and b"));
 }
 
 #[test]

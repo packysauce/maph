@@ -34,7 +34,5 @@ fn a_proof_may_use_fewer_but_not_more() {
 
 #[test]
 fn what_a_reader_can_use_is_the_type_and_the_axioms() {
-    assert!(TheStatementIsTheArtefact::says().contains("mirror the statement"));
     assert_eq!(TheStatementIsTheArtefact::what_a_reader_needs().len(), 2);
-    assert!(DependsOnlyOnTheStandardThree::<3>::says().contains("audit"));
 }

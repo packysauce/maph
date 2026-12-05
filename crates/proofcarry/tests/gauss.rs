@@ -21,7 +21,6 @@ fn the_squared_modulus_is_the_modulus_for_every_character() {
     assert_eq!(Gauss::<Gmod4>::show().squared_modulus(), 4);
     assert_eq!(Gauss::<Gmod5>::show().squared_modulus(), 5);
     assert_eq!(Gauss::<Gmod8>::show().squared_modulus(), 8);
-    assert!(SquaredModulusIsTheModulus::<Gmod5>::says().contains("modulus"));
 }
 
 #[test]

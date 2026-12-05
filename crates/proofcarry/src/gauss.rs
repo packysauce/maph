@@ -466,11 +466,6 @@ impl<D: GaussData> SquaredModulusIsTheModulus<D> {
         );
         Self(core::marker::PhantomData)
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the squared modulus of a primitive Gauss sum is the modulus"
-    }
 }
 
 /// The sharper form for a **real** character: `tau^2 = chi(-1) * q`.

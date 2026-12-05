@@ -306,11 +306,6 @@ impl NearestWallIsCertified {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the ray reaches this wall first, and every other wall on it is further"
-    }
 }
 
 /// The brute-force sight: scan **every** cell of the grid and keep those on the ray's line.
@@ -574,11 +569,6 @@ impl BresenhamSlipsThroughCorners {
             "the two walls are not where the story puts them"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "Bresenham steps through a corner between two walls; supercover closes the gap"
     }
 }
 

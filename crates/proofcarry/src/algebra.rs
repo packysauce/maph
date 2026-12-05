@@ -243,9 +243,4 @@ impl TwoHonestMembers {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "two different lawful members, and one member refused"
-    }
 }

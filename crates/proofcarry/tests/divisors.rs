@@ -61,7 +61,6 @@ fn at_most_two_is_false_and_three_witnesses_it() {
     // and give three different d(N)
     assert_eq!(AtMostTwoIsFalse::the_three(), [16, 24, 36]);
     assert_eq!(AtMostTwoIsFalse::distinct_counts(), 3);
-    assert!(AtMostTwoIsFalse::says().contains("three is enough"));
 }
 
 #[test]

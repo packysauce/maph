@@ -113,7 +113,6 @@ fn the_derivative_shifts_the_exponent_down() {
 #[test]
 fn the_leftover_is_a_multiple_of_h_squared() {
     assert!(TheDerivativeIsTheLinearTerm::leftover_is_a_multiple_of_h_squared());
-    assert!(TheDerivativeIsTheLinearTerm::says().contains("linear term"));
     // spot-check one case by hand: x = 2, h = 3, p = 3x^2 + 5x + 7
     // p(5) = 107, p(2) = 29, slope(2) = 17, so 107 - 29 - 3*17 = 27 = 3 * 9
     let terms = TheDerivativeIsTheLinearTerm::terms();

@@ -237,11 +237,6 @@ impl PowerRulePeelsOne {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "differentiating a power peels exactly one exponent and multiplies the coefficient"
-    }
 }
 
 /// The claim that **the product rule holds exactly**: `(fg)' = f'g + fg'` at every integer tested.
@@ -309,11 +304,6 @@ impl TheProductRule {
         assert!(Self::holds(), "the product rule failed");
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the derivative of a product is the sum of the two one-sided products"
-    }
 }
 
 /// The claim that **the chain rule holds exactly**: `(f o g)' = (f' o g) * g'`.
@@ -348,11 +338,6 @@ impl TheChainRule {
     pub const fn witness() -> Self {
         assert!(Self::holds(), "the chain rule failed");
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "the derivative of a composition is the outer slope at the inner value times the inner slope"
     }
 }
 
@@ -424,11 +409,6 @@ impl IntegrationLosesTheConstant {
         );
         Self
     }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "an antiderivative is determined only up to a constant, so integration is a relation"
-    }
 }
 
 /// **Integration by parts**, on polynomials: `f' g = (f g)' - f g'`.
@@ -492,11 +472,6 @@ impl IntegrationByParts {
             "the two sides of integration by parts did not differ by a constant"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "f'g and (fg)' - fg' differ by a constant, so their integrals agree up to that constant"
     }
 }
 
@@ -597,10 +572,5 @@ impl SummationByParts {
             "the test sums were zero, so the identity proves nothing"
         );
         Self
-    }
-
-    /// What the claim says, in one line.
-    pub const fn says() -> &'static str {
-        "a sum weighted by f's growth becomes a boundary term minus a sum weighted by g's growth"
     }
 }
