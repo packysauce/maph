@@ -215,7 +215,7 @@ pub const GAP: usize = 1;
 
 /// The theorem, as a type. This one *is* proved here — see [`EveryAmountAbove`] for the
 /// induction and [`AddATwo`] for the step that carries it.
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, model = true)]
 pub struct Frobenius;
 
 impl Frobenius {

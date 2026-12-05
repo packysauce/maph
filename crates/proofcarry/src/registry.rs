@@ -54,6 +54,8 @@ pub struct ClaimSpec {
     pub subject: Option<&'static str>,
     /// The source the claim rests on, when it named one.
     pub citation: Option<&'static crate::citation::Citation>,
+    /// Is this a claim at all, or only vocabulary? A type with no `witness()` is a model.
+    pub is_claim: bool,
     /// Other claims this one rests on, by name.
     ///
     /// The claim graph: an edge exists because the author wrote it, and a name that matches no claim is a finding

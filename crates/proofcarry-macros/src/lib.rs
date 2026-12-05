@@ -444,6 +444,12 @@ struct MathArgs {
     /// The source this claim rests on, when it has one.
     #[darling(default)]
     cite: Option<CiteArgs>,
+    /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
+    ///
+    /// A registered type with no witness looks exactly like a checked claim in the registry, and that is a lie of
+    /// presentation. Marking it a model makes `carry claims` able to count the difference.
+    #[darling(default)]
+    model: bool,
     /// Other **claims** this one rests on, by name, separated by semicolons.
     ///
     /// The same shape a tool uses for its prerequisites: a claim that names what it stands on lets the graph be drawn
@@ -862,6 +868,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         )),
         None => quote!(::core::option::Option::None),
     };
+    let is_claim = !args.model;
     let needs: Vec<String> = match &args.needs {
         Some(list) => list
             .split(';')
@@ -897,7 +904,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
-        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ]);
+        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ], #is_claim);
     }
     .into()
 }

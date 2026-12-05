@@ -603,7 +603,7 @@ pub struct Oddness;
 /// // three is not even, so there is no maker to call
 /// let wrong = HasProperty::<Three, Evenness>::even();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, model = true)]
 pub struct HasProperty<K, P> {
     _marker: core::marker::PhantomData<(K, P)>,
 }

@@ -236,7 +236,7 @@ impl<
 /// It refuses non-adjacent integers, which is a fact about the *input*. The sign
 /// change itself is cited: nothing here checks that `Z` really vanishes between them,
 /// because checking that is analysis and this crate does arithmetic.
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, model = true)]
 pub struct SignChange<const LO: usize, const HI: usize>;
 
 impl<const LO: usize, const HI: usize> SignChange<LO, HI> {

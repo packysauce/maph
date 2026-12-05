@@ -295,10 +295,14 @@ pub fn claims(matching: Option<&str>) -> Result<(), String> {
     let mut modules: Vec<&str> = registered.iter().map(|(_, _, module)| *module).collect();
     modules.sort_unstable();
     modules.dedup();
+    let models = inventory::iter::<proofcarry::registry::ClaimSpec>()
+        .filter(|claim| !claim.is_claim)
+        .count();
     println!(
-        "claims: {} registered across {} module(s), {speaking} with a sentence",
+        "claims: {} registered across {} module(s), {speaking} with a sentence, {} checked and {models} vocabulary",
         registered.len(),
-        modules.len()
+        modules.len(),
+        registered.len() - models
     );
 
     // The count is a check now, not a curiosity: the attribute takes the sentence from the claim's own doc comment,

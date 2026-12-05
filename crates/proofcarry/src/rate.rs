@@ -47,7 +47,7 @@ use proofcarry_macros::math;
 /// assert_eq!(AdditiveRate::<3>::after(4), 12);
 /// assert_eq!(AdditiveRate::<0>::after(99), 0);
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, model = true)]
 pub struct AdditiveRate<const PER_STEP: usize>;
 
 impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
@@ -81,7 +81,7 @@ impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
 /// // and the fraction after the same three steps is one eighth
 /// assert_eq!(MultiplicativeRate::<1, 2>::after(3), (1, 8));
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, model = true)]
 pub struct MultiplicativeRate<const NUM: usize, const DEN: usize>;
 
 impl<const NUM: usize, const DEN: usize> MultiplicativeRate<NUM, DEN> {
