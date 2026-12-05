@@ -168,3 +168,12 @@ fn the_definitions_are_bounds_and_nothing_loops() {
     assert!(find("sine").edges(&all).contains(&"exponential"));
     assert!(find("zero_count").edges(&all).contains(&"wobble"));
 }
+
+/// The name a `where` bound spells is the name the macro generates, and the two must agree or an edge silently vanishes.
+#[test]
+fn the_application_name_is_the_node_name() {
+    use proofcarry::registry::application_name;
+    assert_eq!(application_name("zeta"), "ZetaAt");
+    assert_eq!(application_name("l_series"), "LSeriesAt");
+    assert_eq!(application_name("zero_count"), "ZeroCountAt");
+}

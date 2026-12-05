@@ -1353,7 +1353,10 @@ fn body_is_todo(block: &syn::Block) -> bool {
     // **Any** statement-level `todo!()` counts, not just a trailing one: a stub followed by dead code is still a stub,
     // and "the last statement runs" would have called that computing.
     block.stmts.iter().any(|statement| match statement {
+        // `todo!()` as a tail expression, and `todo!();` as a statement -- syn parses them differently, and a stub
+        // is a stub either way
         syn::Stmt::Expr(syn::Expr::Macro(reached), _) => reached.mac.path.is_ident("todo"),
+        syn::Stmt::Macro(reached) => reached.mac.path.is_ident("todo"),
         _ => false,
     })
 }
@@ -1617,5 +1620,35 @@ mod tests {
         assert!(doc.says.is_empty(), "an undocumented slot has no sentence");
         assert!(doc.source.is_empty());
         assert!(doc.links.is_empty());
+    }
+
+    fn block(source: &str) -> syn::Block {
+        *syn::parse_str::<syn::ItemFn>(source)
+            .expect("a function")
+            .block
+    }
+
+    #[test]
+    fn a_stub_is_a_stub_wherever_it_sits() {
+        assert!(body_is_todo(&block("fn f() -> u8 { todo!() }")));
+        assert!(body_is_todo(&block("fn f() -> u8 { let _ = 1; todo!() }")));
+        // the bug: `todo!()` followed by dead code is still a stub
+        assert!(body_is_todo(&block("fn f() -> u8 { todo!(); 1 }")));
+        // and a body that returns is not one
+        assert!(!body_is_todo(&block("fn f() -> u8 { 1 }")));
+    }
+
+    #[test]
+    fn a_bound_is_not_a_call() {
+        let sig = |source: &str| {
+            syn::parse_str::<syn::ItemFn>(source)
+                .expect("a function")
+                .sig
+        };
+        let bounded = sig("fn f<const N: usize>() -> X where YAt<N>: Defined { }");
+        assert_eq!(bounds_in(&bounded), vec!["YAt".to_string()]);
+        assert!(calls_in(&block("fn f() -> u8 { 1 }")).is_empty());
+        // a call in the body is collected, and the callee's name is what is recorded
+        assert!(calls_in(&block("fn f() -> u8 { g() }")).contains(&"g".to_string()));
     }
 }
