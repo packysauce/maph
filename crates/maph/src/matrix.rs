@@ -434,3 +434,193 @@ pub fn is_unitary<R: Ring + Conjugate, const N: usize>(matrix: &Square<R, N>) ->
     let product = multiply_over(&conjugate_transpose(matrix), matrix);
     product == identity_over::<R, N>()
 }
+
+// --- the same algorithms, in `const`, for a matrix over a cyclotomic field ------------------------
+//
+// The generic versions above dispatch through `Ring`, and a trait method cannot be called from a `const fn` (`E0015`).
+// `Elem`'s arithmetic is inherent and `const`, so specialising on `Elem` gives the identical algorithms a compile-time
+// life. That is what lets a *generic* proof over a group's generators be evaluated while the crate builds.
+
+/// The determinant, by the same Leibniz formula, evaluated at compile time.
+pub const fn determinant_elem<
+    F: crate::gauss::CyclotomicField<CEIL> + Copy,
+    const CEIL: usize,
+    const N: usize,
+>(
+    matrix: &Square<crate::gauss::Elem<F, CEIL>, N>,
+) -> crate::gauss::Elem<F, CEIL> {
+    let mut total = crate::gauss::Elem::<F, CEIL>::zero();
+    let mut perm = [0usize; 8];
+    let mut indices = [0usize; 8];
+    let size = if N < 8 { N } else { 8 };
+    let mut index = 0usize;
+    while index < size {
+        indices[index] = index;
+        index += 1;
+    }
+    let mut limit = 1usize;
+    let mut counter = 0usize;
+    while counter < size {
+        limit *= size - counter;
+        counter += 1;
+    }
+    let mut number = 0usize;
+    while number < limit {
+        let mut pool = [0usize; 8];
+        let mut k = 0usize;
+        while k < size {
+            pool[k] = k;
+            k += 1;
+        }
+        let mut remaining = number;
+        let mut position = 0usize;
+        while position < size {
+            let mut factorial = 1usize;
+            let mut m = 1usize;
+            while m <= size - position - 1 {
+                factorial *= m;
+                m += 1;
+            }
+            let divisor = if factorial < 1 { 1 } else { factorial };
+            let choice = remaining / divisor;
+            remaining %= divisor;
+            perm[position] = pool[choice];
+            let mut shift = choice;
+            while shift + 1 < size {
+                pool[shift] = pool[shift + 1];
+                shift += 1;
+            }
+            position += 1;
+        }
+        let mut inversions = 0usize;
+        let mut a = 0usize;
+        while a < size {
+            let mut b = a + 1;
+            while b < size {
+                if perm[a] > perm[b] {
+                    inversions += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        let mut term = crate::gauss::Elem::<F, CEIL>::one();
+        let mut row = 0usize;
+        while row < size {
+            term = term.multiply(&matrix[row][perm[row]]);
+            row += 1;
+        }
+        let signed = if inversions % 2 == 0 {
+            term
+        } else {
+            term.neg()
+        };
+        total = total.add(&signed);
+        number += 1;
+    }
+    total
+}
+
+/// The product of two matrices over a cyclotomic field, at compile time.
+pub const fn multiply_elem<
+    F: crate::gauss::CyclotomicField<CEIL> + Copy,
+    const CEIL: usize,
+    const N: usize,
+>(
+    left: &Square<crate::gauss::Elem<F, CEIL>, N>,
+    right: &Square<crate::gauss::Elem<F, CEIL>, N>,
+) -> Square<crate::gauss::Elem<F, CEIL>, N> {
+    let mut out = [[crate::gauss::Elem::<F, CEIL>::zero(); N]; N];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            let mut sum = crate::gauss::Elem::<F, CEIL>::zero();
+            let mut inner = 0usize;
+            while inner < N {
+                sum = sum.add(&left[row][inner].multiply(&right[inner][column]));
+                inner += 1;
+            }
+            out[row][column] = sum;
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The conjugate transpose, at compile time.
+pub const fn conjugate_transpose_elem<
+    F: crate::gauss::CyclotomicField<CEIL> + Copy,
+    const CEIL: usize,
+    const N: usize,
+>(
+    matrix: &Square<crate::gauss::Elem<F, CEIL>, N>,
+) -> Square<crate::gauss::Elem<F, CEIL>, N> {
+    let mut out = [[crate::gauss::Elem::<F, CEIL>::zero(); N]; N];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            out[column][row] = matrix[row][column].conjugate();
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The identity of a size, over a cyclotomic field.
+pub const fn identity_elem<
+    F: crate::gauss::CyclotomicField<CEIL> + Copy,
+    const CEIL: usize,
+    const N: usize,
+>() -> Square<crate::gauss::Elem<F, CEIL>, N> {
+    let mut out = [[crate::gauss::Elem::<F, CEIL>::zero(); N]; N];
+    let mut index = 0usize;
+    while index < N {
+        out[index][index] = crate::gauss::Elem::<F, CEIL>::one();
+        index += 1;
+    }
+    out
+}
+
+/// Are two elements of a cyclotomic field the same? `==` is not available in a `const fn`, so the coefficients are
+/// compared one by one.
+pub const fn same_elem<F: crate::gauss::CyclotomicField<CEIL> + Copy, const CEIL: usize>(
+    left: &crate::gauss::Elem<F, CEIL>,
+    right: &crate::gauss::Elem<F, CEIL>,
+) -> bool {
+    let mut index = 0usize;
+    while index < F::DEGREE {
+        if left.coefficient(index) != right.coefficient(index) {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// Is the matrix unitary over its field: `M† M = I`, at compile time.
+pub const fn is_unitary_elem<
+    F: crate::gauss::CyclotomicField<CEIL> + Copy,
+    const CEIL: usize,
+    const N: usize,
+>(
+    matrix: &Square<crate::gauss::Elem<F, CEIL>, N>,
+) -> bool {
+    let product = multiply_elem(&conjugate_transpose_elem(matrix), matrix);
+    let identity = identity_elem::<F, CEIL, N>();
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            if !same_elem(&product[row][column], &identity[row][column]) {
+                return false;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    true
+}

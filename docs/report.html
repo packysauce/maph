@@ -61,7 +61,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
 <tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 219</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 303</td><td class="ok">ok</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 304</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>2 of 219</td><td class="bad">gap</td></tr>
 </tbody>
 </table></div>
@@ -353,17 +353,17 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">function</th><th scope="col">takes</th><th scope="col">returns</th><th scope="col">rests on</th></tr></thead>
 <tbody>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
-<tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_nth_roots_are_distinct, RootsSumToZero, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>
+<tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_nth_roots_are_distinct, RootsSumToZero, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>su3</td><td></td><td>Su3At</td><td>TheClockAndShiftAreUnimodularAndUnitary, TheWeylRelationOverTheRing, TheMonomialGroupCloses</td></tr>
 <tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, AQuarterTurnSwapsTheCoordinates, the_quarter_turns_are_exact</td></tr>
 <tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, AQuarterTurnSwapsTheCoordinates, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
-<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
 <tr><td>zeta</td><td>s</td><td>ZetaAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_squares_stay_under_two, the_product_collects_each_number_once, the_local_factor_telescopes, the_half_turn_is_a_reflection</td></tr>
+<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
 <tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>cosine, sine, ExpTurn, UnitModulus, the_quarter_turns_are_exact, the_half_turn_is_a_reflection</td></tr>
 <tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm, TheEulerProductIsTheDirichletSeries, LeibnizAtOne</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
+<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
 </tbody>
 </table></div>
 </main>

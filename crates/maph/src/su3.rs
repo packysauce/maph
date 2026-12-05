@@ -680,3 +680,66 @@ impl TheWeylRelationOverTheRing {
         Self
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// The generators, carried by the type, so one proof covers every group.
+//
+// The traits above say *what* holds; this says *for which matrices*, and because the matrices are constants and the
+// arithmetic over `Elem` is `const`, a single generic body is evaluated at compile time for every implementing group.
+// Adding `U(2)` later means one impl and no new proof.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// A matrix group of rank `N` over `Z[w]`, by its two generators.
+pub trait Generators<
+    F: crate::gauss::CyclotomicField<{ crate::gauss::DEFAULT_CEIL }> + Copy,
+    const N: usize,
+>
+{
+    /// The clock: `diag(1, w, w^2, ...)`.
+    const CLOCK: crate::matrix::Square<crate::gauss::Elem<F>, N>;
+    /// The shift: the `N`-cycle, with no phase.
+    const SHIFT: crate::matrix::Square<crate::gauss::Elem<F>, N>;
+}
+
+impl Generators<Root<3>, 3> for Su3At {
+    const CLOCK: crate::matrix::Square<crate::gauss::Elem<Root<3>>, 3> = clock_matrix();
+    const SHIFT: crate::matrix::Square<crate::gauss::Elem<Root<3>>, 3> = shift_matrix();
+}
+
+/// Both generators are **unitary** and have **determinant one** — for every group that names its generators.
+///
+/// One body, every instance: `G::CLOCK` and `G::SHIFT` are constants, and `is_unitary_elem` / `determinant_elem` are
+/// `const fn`s over `Elem`'s own arithmetic, so the whole check is evaluated while the crate compiles. A group whose
+/// clock matrix is not unitary does not fail a test — it fails this instantiation.
+pub const fn the_generators_are_unitary_and_special<
+    F: crate::gauss::CyclotomicField<{ crate::gauss::DEFAULT_CEIL }> + Copy,
+    const N: usize,
+    G: Generators<F, N>,
+>() {
+    use crate::gauss::Elem;
+    use crate::matrix::{determinant_elem, is_unitary_elem, same_elem};
+
+    let one = Elem::<F>::one();
+    assert!(
+        is_unitary_elem(&G::CLOCK),
+        "the clock matrix is not unitary"
+    );
+    assert!(
+        is_unitary_elem(&G::SHIFT),
+        "the shift matrix is not unitary"
+    );
+    assert!(
+        same_elem(&determinant_elem(&G::CLOCK), &one),
+        "the clock matrix does not have determinant one"
+    );
+    assert!(
+        same_elem(&determinant_elem(&G::SHIFT), &one),
+        "the shift matrix does not have determinant one"
+    );
+}
+
+/// The instances are the claim.
+#[maph(subject = crate::subject::Algebra)]
+fn the_generators_of_the_matrix_group_are_unitary_and_special() {
+    the_generators_are_unitary_and_special::<Root<3>, 3, Su3At>();
+}
