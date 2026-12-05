@@ -47,10 +47,11 @@ use maph_macros::maph;
         "for the finite subgroup: 729 products, 27 inverses, and associativity over all 19,683 triples",
         "TheMonomialGroupCloses"
     ),
-    rule("unitarity fixes n^2 real parameters", "an n x n complex matrix has 2n^2; U U^* = 1 imposes n^2"),
+    rule("unitarity fixes n^2 real parameters", "an n x n complex matrix has 2n^2; U U^* = 1 imposes n^2", "su3_has_eight_real_dimensions"),
     rule(
         "det = 1 removes exactly one real parameter",
-        "the unit-modulus phase is a circle, and fixing the determinant removes one of its dimensions"
+        "the unit-modulus phase is a circle, and fixing the determinant removes one of its dimensions",
+        "su3_has_eight_real_dimensions"
     )
 )]
 pub const fn su3() -> Su3At {
@@ -742,4 +743,35 @@ pub const fn the_generators_are_unitary_and_special<
 #[maph(subject = crate::subject::Algebra)]
 fn the_generators_of_the_matrix_group_are_unitary_and_special() {
     the_generators_are_unitary_and_special::<Root<3>, 3, Su3At>();
+}
+
+/// The dimension count: `n^2 - 1` real parameters, which is eight for `SU(3)`.
+///
+/// The last two rules above were prose and are arithmetic. A complex `n x n` matrix is `2n^2` real numbers; the
+/// unitarity condition `U^* U = 1` is `n^2` real equations rather than `2n^2`, because `U^* U` is Hermitian; and
+/// `det U = 1` is one more. For `n = 3`: `18 - 9 - 1 = 8`.
+///
+/// What is **cited** rather than computed is that those equations are independent — that is the rank statement, and
+/// this crate has no machinery for it. What is computed is the count, which is the part that gets mistyped, and the
+/// assert is the mistyping it would catch.
+///
+/// So this is a verification and cannot refuse, in the same sense as
+/// [`GammaAtWhole`](crate::symbol::GammaAtWhole): there is no `n` that fails it.
+#[maph(subject = crate::subject::Algebra)]
+fn su3_has_eight_real_dimensions() {
+    let mut n = 1usize;
+    while n <= 8 {
+        // a complex entry is two real ones
+        let real_numbers = 2 * n * n;
+        // `U^* U` is Hermitian, so its `n^2` entries are `n^2` real equations
+        let unitarity = n * n;
+        // and the determinant is a single complex equation, which the group fixes to a real one
+        let determinant = 1;
+        let parameters = real_numbers - unitarity - determinant;
+        assert!(
+            parameters == n * n - 1,
+            "the parameter count was not n^2 - 1"
+        );
+        n += 1;
+    }
 }
