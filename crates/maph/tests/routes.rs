@@ -321,3 +321,41 @@ fn the_same_claim_is_refused_by_a_route_that_cannot_sweep() {
         "the general attempt should be kept and expected to fail"
     );
 }
+
+/// `sources/claims.txt` is hand-typed, so its **completeness** has to be gated — the rule this crate applies to every
+/// taxonomy it keeps. The direction that broke: five rows named claims that had left the sheet, so the file routed
+/// nothing and no gate noticed, because `carry check` prints a refusal and exits zero.
+///
+/// Only this direction is asserted. A sheet claim with *no* row is a real gap with a real cause -- two of them have a
+/// goal shape no route can carry -- so that stays a printed count rather than a failure.
+#[test]
+fn every_route_names_a_claim_in_the_sheet() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../sources/claims.txt"
+    ))
+    .expect("sources/claims.txt");
+
+    let sheet = maph::export::sheet();
+    let names: Vec<&str> = sheet
+        .claims
+        .iter()
+        .map(|claim| claim.name.as_str())
+        .collect();
+
+    let mut routed = 0usize;
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let name = line.split(':').next().expect("a line with a colon").trim();
+        assert!(
+            names.contains(&name),
+            "`{name}` is routed in sources/claims.txt but is not a claim in the sheet: {:?}",
+            names
+        );
+        routed += 1;
+    }
+    assert!(routed > 0, "no routes were read at all");
+}

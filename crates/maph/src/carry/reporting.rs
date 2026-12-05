@@ -6,6 +6,19 @@ pub fn print_refusals(products: &transcribe::Products) {
     for (claim, why) in &products.refused {
         println!("refused: {claim} — {why}");
     }
+    // A refusal is a claim in the sheet with no receipt, and a line nobody counts is a line nobody acts on. This is
+    // the same shape as `carry rules`: the gap is a number, printed every time, so it cannot grow quietly.
+    let carried = products
+        .examples
+        .iter()
+        .flat_map(|example| example.routes.iter().map(move |_| &example.name))
+        .count();
+    println!(
+        "\n{} of {} claim(s) in the sheet have a receipt; {} refused",
+        carried,
+        carried + products.refused.len(),
+        products.refused.len()
+    );
 }
 
 pub fn print_coverage(products: &transcribe::Products, report: &breakit::Report) {
