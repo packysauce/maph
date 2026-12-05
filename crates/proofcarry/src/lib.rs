@@ -94,6 +94,7 @@ pub mod divisors;
 pub mod domain;
 pub mod error;
 pub mod euler;
+pub mod exp;
 pub mod explicit;
 pub mod family;
 pub mod foundation;

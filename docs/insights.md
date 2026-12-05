@@ -2242,3 +2242,23 @@ that happens to follow one.
      and refuses a name that is not registered -- which it did, first run, on a plausible-looking `Reflected` that was a
      type rather than a claim. A rule that names a claim nobody has is worse than a rule with no claim, because it
      *looks* checked.
+
+170. **Write the ideal body first; the compiler's missing-symbol list is the dependency graph.** `sine` was written as
+     `exponential(turn).imaginary()` before `exponential` existed, and the build named exactly two things: the function
+     and the return contract. That is the same loop as the type-level probes, one level down -- at the value level the
+     error list is a *shopping list of functions*, and each one is built only when a body asks for it.
+
+     The contract this exposed: a function must return **its own node applied** (`sine` returns `SineAt<N, D>`), which is
+     now an error message rather than a convention. `#[function]` generates both halves -- the node `Sine` that holds the
+     rules, and the application `SineAt` that the function returns -- and refuses any other return type. A node that
+     holds no data and a value that cannot be computed are the same object seen twice.
+
+171. **Sine and cosine are one exponential read down two axes, and saying so is shorter than saying anything else.**
+     `sin(t) = Im(e^(it))` and `cos(t) = Re(e^(it))` are the definitions; the bodies are the calls, the printed
+     equations are the projections, and the rules that survive (`sin^2 + cos^2 = 1`, the half-turn sign, the quarter-turn
+     swap, the zeros at whole turns) are each checked by a claim the crate already had. Nothing about a series, a degree
+     or a decimal appears anywhere in the module.
+
+     What is exact is exactly what the exponential makes exact: four quarter turns, where `exact()` reads the pair off
+     the table after reducing the turn by whole turns. `4n == kd` decides it, not a division -- `1/6` is not a quarter
+     turn and rounding would say it was.

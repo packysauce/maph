@@ -1229,6 +1229,43 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
         .to_compile_error()
         .into();
     }
+    // The node's own parameters are const generics. A type parameter would need a phantom field, because the node
+    // holds no data -- and a node that had to be constructed would not be a shape.
+    if let Some(ty) = parsed
+        .sig
+        .generics
+        .params
+        .iter()
+        .find_map(|param| match param {
+            syn::GenericParam::Type(ty) => Some(ty),
+            _ => None,
+        })
+    {
+        return syn::Error::new_spanned(
+            ty,
+            "`#[function]` takes const generic parameters only: a type parameter would need a phantom field, and a \
+             node holds no data",
+        )
+        .to_compile_error()
+        .into();
+    }
+    // And the function returns its own application, so the node and the value cannot drift apart.
+    let node_at_name = format!("{}At", pascal_case(&spelled));
+    let returned = match &parsed.sig.output {
+        syn::ReturnType::Type(_, ty) => head_ident(ty.to_token_stream()),
+        syn::ReturnType::Default => None,
+    };
+    if returned.as_deref() != Some(node_at_name.as_str()) {
+        return syn::Error::new_spanned(
+            &parsed.sig.output,
+            format!(
+                "the return type must be `{node_at_name}`: a function returns its own node, or the node is a \
+                 parallel description of something else"
+            ),
+        )
+        .to_compile_error()
+        .into();
+    }
 
     let signature = tidy(&parsed.sig.to_token_stream().to_string());
     let argument_names: Vec<String> = parsed
@@ -1290,6 +1327,8 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // The typeified version: the fn lives in the value namespace, the node in the type namespace, so both are called
     // `zeta`/`Zeta` and neither shadows the other. The table lives on the type because a function has no `impl`.
     let node = syn::Ident::new(&pascal_case(&spelled), name.span());
+    let node_at = syn::Ident::new(&node_at_name, name.span());
+    let generics = &parsed.sig.generics;
     let visibility = &parsed.vis;
     let arity = argument_names.len();
     let arity_rules = args.rules.len();
@@ -1303,6 +1342,9 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         #[doc = #documentation]
         #visibility struct #node;
+
+        #[doc = concat!("The application of `", #spelled, "`: the node at these parameters, which is what the function returns.")]
+        #visibility struct #node_at #generics;
 
         impl #node {
             /// The name, as the `fn` is spelled.
@@ -1406,6 +1448,17 @@ fn pascal_case(spelled: &str) -> String {
         }
     }
     out
+}
+
+/// The first identifier in a token stream: the head of a type path.
+///
+/// `SineAt<N, D>` heads at `SineAt`; `Result<SineAt<N, D>, E>` heads at `Result`, which is the answer the return-type
+/// check wants, because a wrapped node is not the node.
+fn head_ident(tokens: proc_macro2::TokenStream) -> Option<String> {
+    tokens.into_iter().find_map(|token| match token {
+        proc_macro2::TokenTree::Ident(ident) => Some(ident.to_string()),
+        _ => None,
+    })
 }
 
 /// Does this token stream hold one of these identifiers, anywhere inside?

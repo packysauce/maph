@@ -5,7 +5,7 @@
 //! the source says in a different place; if any of them were typed twice, one of these would disagree.
 
 use proofcarry::complex::Complex;
-use proofcarry::zeta::{At, Zeta};
+use proofcarry::zeta::{Zeta, ZetaAt};
 
 #[test]
 fn the_node_is_generated_from_the_signature() {
@@ -62,10 +62,10 @@ fn the_rules_are_the_ones_that_define_it() {
 #[test]
 fn the_series_needs_a_real_part_past_one() {
     // 2 is past one, 1/2 is not, and 1 itself is the boundary: the series is the harmonic series there
-    assert!(At::<2, 1, 0, 1>::series_converges());
-    assert!(!At::<1, 2, 0, 1>::series_converges());
-    assert!(!At::<1, 1, 0, 1>::series_converges());
+    assert!(ZetaAt::<2, 1, 0, 1>::series_converges());
+    assert!(!ZetaAt::<1, 2, 0, 1>::series_converges());
+    assert!(!ZetaAt::<1, 1, 0, 1>::series_converges());
     // and the point is the one the type names
-    let s: Complex<2, 1, 0, 1> = At::<2, 1, 0, 1>::at();
+    let s: Complex<2, 1, 0, 1> = ZetaAt::<2, 1, 0, 1>::at();
     assert_eq!(s.re().numerator(), 2);
 }

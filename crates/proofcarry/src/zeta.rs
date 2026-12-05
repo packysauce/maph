@@ -71,14 +71,7 @@ use crate::complex::Complex;
 use crate::lemniscate::Frac;
 use proofcarry_macros::math;
 
-/// One value of `zeta`, at a point of the plane.
-///
-/// A marker, not a number: the type *is* the application `zeta(s)`, and the rules that apply to it are
-/// [`Zeta::RULES`]. Nothing here can be added or multiplied, because a zeta value is not known -- which is why the
-/// node is a type.
-pub struct At<const RN: usize, const RD: usize, const IN: usize, const ID: usize>;
-
-impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> At<RN, RD, IN, ID> {
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<RN, RD, IN, ID> {
     /// The point this value is at.
     pub const fn at() -> Complex<RN, RD, IN, ID> {
         Complex::new()
@@ -133,7 +126,7 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> At<RN, 
 )]
 pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
     s: Complex<RN, RD, IN, ID>,
-) -> At<RN, RD, IN, ID> {
+) -> ZetaAt<RN, RD, IN, ID> {
     let _ = s;
     todo!()
 }
