@@ -511,7 +511,7 @@ impl TheProductChains {
 ///
 /// let _ = NoRelabellingFlattensTheSign::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, needs = "TheSignIsTheOrder")]
 pub struct NoRelabellingFlattensTheSign;
 
 impl NoRelabellingFlattensTheSign {

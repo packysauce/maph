@@ -296,7 +296,7 @@ impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
 /// // the same fact twice is E0119, so the pile cannot hold a duplicate observation
 /// impl ConvertsInto<Signed> for Whole {}
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, needs = "TheChainClosesToEveryPair")]
 pub struct PresenceIsFreeAndAbsenceCostsATest;
 
 impl PresenceIsFreeAndAbsenceCostsATest {
@@ -933,7 +933,7 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// // and the L-function's whole unit is split between Euler and Kronecker
 /// assert_eq!(load_of(landau, number_named("euler product")), DEMAND / 2);
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, needs = "TheTwoErrorTermsAreJoinedOnlyByANode")]
 pub struct TheFlowIsConserved;
 
 impl TheFlowIsConserved {
@@ -1001,7 +1001,7 @@ impl TheFlowIsConserved {
 ///
 /// let _ = TheCongestionMovedToTheL::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, needs = "Euler;TheTwoErrorTermsAreJoinedOnlyByANode")]
 pub struct TheCongestionMovedToTheL;
 
 impl TheCongestionMovedToTheL {

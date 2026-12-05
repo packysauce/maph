@@ -81,6 +81,12 @@ pub enum Verb {
     Deps {
         /// one claim, its dependencies, and who depends on it
         name: Option<String>,
+        /// draw the graph as mermaid instead of listing it
+        #[arg(long)]
+        mermaid: bool,
+        /// print a topological order: every claim after the ones it rests on
+        #[arg(long)]
+        order: bool,
     },
     /// every claim that names a source, and every one that does not
     Cites {

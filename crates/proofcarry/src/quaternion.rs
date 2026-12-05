@@ -1091,7 +1091,7 @@ impl OnlyRealTargetsForgetTheDirection {
 ///
 /// const TOO_MANY: ZerosArriveInSpheres<5> = ZerosArriveInSpheres::<5>::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, needs = "APlaneTurnIsANegationOnTheLine")]
 pub struct ZerosArriveInSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK> {

@@ -1044,7 +1044,7 @@ impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, S
 ///
 /// let _ = TheZerosOutgrowAnyArc::<1, 1000>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, needs = "ASeparationCapsTheCount")]
 pub struct TheZerosOutgrowAnyArc<const SEPARATION: usize, const SPAN: usize>;
 
 impl<const SEPARATION: usize, const SPAN: usize> TheZerosOutgrowAnyArc<SEPARATION, SPAN> {

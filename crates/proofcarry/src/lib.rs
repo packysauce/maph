@@ -80,6 +80,9 @@ pub mod camera;
 pub mod character;
 pub mod circulation;
 pub mod citation;
+// The claim graph is a view of the link-time registry, so it exists only when the registry does.
+#[cfg(feature = "registry")]
+pub mod claimgraph;
 pub mod claims;
 pub mod coins;
 pub mod complex;

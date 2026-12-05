@@ -55,36 +55,31 @@ pub fn rules() -> Result<(), String> {
     Ok(())
 }
 
-/// The claim graph: what each claim says it rests on, and which names do not resolve.
+/// The claim graph, through its visitors.
 ///
-/// A claim declares its dependencies with `needs = "A;B"`, the same way a tool declares its prerequisites. That makes
-/// two questions answerable: what stands on nothing (the foundations), and **which edges point at nothing** -- a name
-/// in `needs` that matches no claim is a finding, not a dead link in a comment.
+/// One shape -- claims and what they rest on -- and three renderings: a listing, a mermaid flowchart, and a
+/// topological order. The order is also the cycle check, because a graph with a cycle has no order to give.
 #[cfg(feature = "registry")]
-pub fn deps(only: Option<&str>) -> Result<(), String> {
+pub fn deps(only: Option<&str>, mermaid: bool, order: bool) -> Result<(), String> {
+    use proofcarry::claimgraph::{ClaimGraph, Mermaid, Text, Walk};
     use proofcarry::registry::{ClaimSpec, inventory};
 
-    let claims: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
-    let names: Vec<&str> = claims.iter().map(|claim| claim.name).collect();
+    let graph = ClaimGraph::from_registry();
 
     if let Some(name) = only {
-        let Some(claim) = claims.iter().find(|claim| claim.name == name) else {
+        let Some(node) = graph.nodes().iter().find(|node| node.name == name) else {
             return Err(format!("no claim is named `{name}`"));
         };
+        let above = graph.rested_on_by(name);
         println!("{name}");
         println!(
-            "  rests on:  {}",
-            if claim.needs.is_empty() {
-                "nothing -- a foundation".to_string()
+            "  rests on:     {}",
+            if node.is_foundation() {
+                "nothing".to_string()
             } else {
-                claim.needs.join(", ")
+                node.needs.join(", ")
             }
         );
-        let above: Vec<&str> = claims
-            .iter()
-            .filter(|other| other.needs.contains(&claim.name))
-            .map(|other| other.name)
-            .collect();
         println!(
             "  rested on by: {}",
             if above.is_empty() {
@@ -96,76 +91,69 @@ pub fn deps(only: Option<&str>) -> Result<(), String> {
         return Ok(());
     }
 
-    let mut edges = 0usize;
-    let mut dangling: Vec<String> = Vec::new();
-    let mut foundations = 0usize;
-    for claim in &claims {
-        if claim.needs.is_empty() {
-            foundations += 1;
-            continue;
-        }
-        edges += claim.needs.len();
-        for need in claim.needs {
-            if !names.contains(need) {
-                dangling.push(format!("{} -> {need}", claim.name));
-            }
-        }
+    let dangling = graph.dangling();
+    let cycled = graph.order().err();
+
+    if mermaid {
+        let mut visitor = Mermaid::default();
+        graph.walk(&mut visitor);
+        print!("{}", visitor.text);
+        return Ok(());
     }
 
+    if order {
+        match graph.order() {
+            Ok(ordered) => {
+                for (position, name) in ordered.iter().enumerate() {
+                    println!("{:3}  {name}", position + 1);
+                }
+            }
+            Err(stuck) => {
+                return Err(format!(
+                    "no order exists: {} sit in a cycle",
+                    stuck.join(", ")
+                ));
+            }
+        }
+        return Ok(());
+    }
+
+    let mut visitor = Text::of(graph.clone());
+    graph.walk(&mut visitor);
+    let named = inventory::iter::<ClaimSpec>()
+        .filter(|claim| !claim.needs.is_empty())
+        .count();
     println!(
-        "claims: {} · with dependencies: {} · foundations: {foundations} · edges: {edges}",
-        claims.len(),
-        claims.len() - foundations
+        "claims: {} · with dependencies: {named} · foundations: {} · edges: {}",
+        graph.nodes().len(),
+        graph.foundations(),
+        graph.edges()
     );
     if dangling.is_empty() {
         println!("every declared dependency names a claim");
     } else {
-        println!("\n{} edge(s) name nothing:", dangling.len());
-        for edge in &dangling {
-            println!("  {edge}");
+        for (from, to) in &dangling {
+            println!("  {from} -> {to} (no such claim)");
         }
         return Err(format!("{} dangling claim edge(s)", dangling.len()));
     }
-
-    // A claim graph with a cycle has no order in which claims can be justified, so it is refused the same way the
-    // toolbox refuses one: peel the layer that rests on nothing, and if the peel stops before the set is empty,
-    // what is left is the cycle.
-    let mut remaining: Vec<&str> = claims.iter().map(|claim| claim.name).collect();
-    loop {
-        let peelable: Vec<&str> = remaining
-            .iter()
-            .copied()
-            .filter(|name| {
-                claims
-                    .iter()
-                    .find(|claim| claim.name == *name)
-                    .map(|claim| {
-                        claim
-                            .needs
-                            .iter()
-                            .all(|need| !remaining.contains(need) || *need == *name)
-                    })
-                    .unwrap_or(true)
-            })
-            .collect();
-        if peelable.is_empty() {
-            break;
+    match cycled {
+        None => {
+            println!("the graph is acyclic: an order exists and `carry deps --order` prints it")
         }
-        remaining.retain(|name| !peelable.contains(name));
+        Some(stuck) => {
+            return Err(format!(
+                "{} claim(s) sit in a cycle: {}",
+                stuck.len(),
+                stuck.join(", ")
+            ));
+        }
     }
-    if !remaining.is_empty() {
-        return Err(format!(
-            "{} claim(s) sit in a cycle: {}",
-            remaining.len(),
-            remaining.join(", ")
-        ));
-    }
-    println!("the graph is acyclic: every claim can be justified bottom-up");
     Ok(())
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn deps(_only: Option<&str>) -> Result<(), String> {
+pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool) -> Result<(), String> {
     println!("deps: registry feature is off, so there is nothing to walk");
     Ok(())
 }

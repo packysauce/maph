@@ -43,7 +43,11 @@ fn run(command: Verb) -> Result<(), String> {
         Verb::Fuzz => fuzz_phase(),
         Verb::Check => check(),
         Verb::Claims { phrase } => claims(phrase.as_deref()),
-        Verb::Deps { name } => deps(name.as_deref()),
+        Verb::Deps {
+            name,
+            mermaid,
+            order,
+        } => deps(name.as_deref(), mermaid, order),
         Verb::Rules => rules(),
         Verb::Cites { phrase } => cites(phrase.as_deref()),
         Verb::Codegen => codegen(),
