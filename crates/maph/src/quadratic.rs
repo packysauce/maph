@@ -42,9 +42,6 @@ use maph_macros::math;
 /// makes a character quadratic is that it is an instance of `Character<Quadratic>`, and the impl below is the evidence.
 pub struct Quadratic;
 
-/// A Dirichlet character of kind `K`, as a table of values over one period.
-///
-/// The kind is the parameter, so a second kind is `Character<Cubic>` plus one impl — not a second trait that has to
 /// The width of every character table in this crate, named once.
 ///
 /// The array length is a **type position**, so it cannot be a const generic (`[i8; N]` as an associated const needs
@@ -53,6 +50,9 @@ pub struct Quadratic;
 /// name the fields use.
 pub const MAX_PERIOD: usize = 8;
 
+/// A Dirichlet character of kind `K`, as a table of values over one period.
+///
+/// The kind is the parameter, so a second kind is `Character<Cubic>` plus one impl — not a second trait that has to
 /// repeat every law.
 pub trait Character<K> {
     /// The period: the modulus of the character.
@@ -61,6 +61,11 @@ pub trait Character<K> {
     const PARITY: i64;
     /// The values over one period, `VALUES[a mod PERIOD]`.
     const VALUES: [i8; MAX_PERIOD];
+    /// The field the roots of unity of this period live in.
+    ///
+    /// `Root<q>` for a modulus `q`. A **Gauss sum is an element here**, so the field is a fact about the character and
+    /// not about the sum: it was the only thing `GaussData` added, and the other three it carried were this trait's.
+    type Field: crate::gauss::CyclotomicField;
 
     /// The value at `a`, read off the table.
     fn value(a: i64) -> i64
@@ -170,6 +175,7 @@ impl<const Q: usize> Chi<Q> {
 impl<const Q: usize> Character<Quadratic> for Chi<Q> {
     const PERIOD: usize = Q;
     const PARITY: i64 = Chi::<Q>::parity();
+    type Field = crate::gauss::Root<Q>;
     const VALUES: [i8; crate::quadratic::MAX_PERIOD] = {
         let mut table = [0i8; crate::quadratic::MAX_PERIOD];
         let mut index = 0usize;
@@ -187,6 +193,7 @@ pub struct Broken;
 impl Character<Quadratic> for Broken {
     const PERIOD: usize = 4;
     const PARITY: i64 = -1;
+    type Field = crate::gauss::Root<4>;
     /// Two shares a factor with four and is given a value anyway.
     const VALUES: [i8; crate::quadratic::MAX_PERIOD] = [0, 1, 1, -1, 0, 0, 0, 0];
 }

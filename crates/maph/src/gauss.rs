@@ -456,34 +456,19 @@ impl<F: CyclotomicField> Elem<F> {
     }
 }
 
-/// A character paired with the field its Gauss sum lives in.
-pub trait GaussData {
-    /// The modulus.
-    const PERIOD: usize;
-    /// The character's values over one period.
-    const VALUES: [i8; crate::quadratic::MAX_PERIOD];
-    /// `chi(-1)`.
-    const PARITY: i64;
-    /// The field `zeta_q` lives in.
-    type Field: CyclotomicField;
-}
-
-/// A character's Gauss sum, as a type: the modulus is the parameter, so the table and the field cannot disagree
-/// with it.
-pub struct Gmod<const Q: usize>;
-
-impl<const Q: usize> GaussData for Gmod<Q> {
-    const PERIOD: usize = Q;
-    const VALUES: [i8; 8] =
-        <Chi<Q> as crate::quadratic::Character<crate::quadratic::Quadratic>>::VALUES;
-    const PARITY: i64 = Chi::<Q>::parity();
-    type Field = Root<Q>;
-}
+/// A character's Gauss sum, under the name the docs use.
+///
+/// An **alias**, not a struct: `Gmod<Q>` was a second name for a character that also carried a field, and once
+/// `Character<Quadratic>` owns `Field` there is nothing left for it to add. `Gauss<Gmod<3>>` and `Gauss<Chi<3>>` are
+/// the same type, which is the point.
+pub type Gmod<const Q: usize> = Chi<Q>;
 
 /// The Gauss sum itself, computed in the cyclotomic integers.
-pub struct Gauss<D: GaussData>(core::marker::PhantomData<D>);
+pub struct Gauss<D: crate::quadratic::Character<crate::quadratic::Quadratic>>(
+    core::marker::PhantomData<D>,
+);
 
-impl<D: GaussData> Gauss<D> {
+impl<D: crate::quadratic::Character<crate::quadratic::Quadratic>> Gauss<D> {
     /// The sum, ready to be asked for its value.
     pub const fn show() -> Self {
         Self(core::marker::PhantomData)
@@ -520,8 +505,8 @@ impl<D: GaussData> Gauss<D> {
     }
 }
 
-impl<D: GaussData> Copy for Gauss<D> {}
-impl<D: GaussData> Clone for Gauss<D> {
+impl<D: crate::quadratic::Character<crate::quadratic::Quadratic>> Copy for Gauss<D> {}
+impl<D: crate::quadratic::Character<crate::quadratic::Quadratic>> Clone for Gauss<D> {
     fn clone(&self) -> Self {
         *self
     }
@@ -532,7 +517,9 @@ impl<D: GaussData> Clone for Gauss<D> {
 /// A `const fn` and not a `#[test]`, because a test may not have non-lifetime generic parameters: a generic
 /// sentence can only be instantiated by its caller, and [`the_squared_modulus_is_the_modulus`] below is that
 /// caller. The body is the statement; there is no trait named after it and no `struct The…` to be a noun.
-pub const fn squared_modulus_is_the_modulus<D: GaussData>() {
+pub const fn squared_modulus_is_the_modulus<
+    D: crate::quadratic::Character<crate::quadratic::Quadratic>,
+>() {
     match Gauss::<D>(core::marker::PhantomData).squared_modulus() {
         Some(value) => assert!(
             value == D::PERIOD as i64,
@@ -558,7 +545,9 @@ fn the_squared_modulus_is_the_modulus() {
 /// `tau^2 = chi(-1) * q` — the same character, read without the conjugate.
 ///
 /// Only whole when the character is real, which every `Gmod` this crate names is.
-pub const fn square_is_the_parity_times_the_modulus<D: GaussData>() {
+pub const fn square_is_the_parity_times_the_modulus<
+    D: crate::quadratic::Character<crate::quadratic::Quadratic>,
+>() {
     let expected = D::PARITY * D::PERIOD as i64;
     match Gauss::<D>(core::marker::PhantomData).squared() {
         Some(value) => assert!(

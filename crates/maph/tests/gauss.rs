@@ -13,9 +13,9 @@ use maph::gauss::{Elem, Gauss, Gmod, Root, squared_modulus_is_the_modulus};
 /// sentence has to be one that panics.
 struct Lying;
 
-impl maph::gauss::GaussData for Lying {
+impl maph::quadratic::Character<maph::quadratic::Quadratic> for Lying {
     const PERIOD: usize = 3;
-    const VALUES: [i8; 8] = [0, 1, 0, 0, 0, 0, 0, 0];
+    const VALUES: [i8; maph::quadratic::MAX_PERIOD] = [0, 1, 0, 0, 0, 0, 0, 0];
     const PARITY: i64 = -1;
     type Field = Root<3>;
 }

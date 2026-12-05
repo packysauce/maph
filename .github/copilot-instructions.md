@@ -41,6 +41,34 @@ when its anchor has drifted — a summary is not a receipt.
 - **Verify with the compiler, not with a diff count.** `cargo build`, then the tests, then the four waves
   (`--lib`, `cargo test --lib --no-run`, `--bins`, `--tests`). A green `--lib` means one target compiled.
 
+## Writing the thing before placing it
+
+The shape of a change here is two steps, and they use different instruments.
+
+1. **Iterate in a scratch module, inside the crate.** `crates/maph/src/scratch.rs` plus one line in `lib.rs`, or a
+   `#[cfg(test)] mod` — anywhere `cargo build` type-checks it. It has to be *in the crate*: `rust-analyzer ssr` and
+   `search` resolve paths against the project, and a `/tmp` file is invisible to both. This is where the body, the
+   bounds and the refusal get worked out, and `cargo build` is the oracle. Delete it before committing.
+2. **Place it with `edit`, and place the *call sites* with `ssr`.** The definition moves by hand — a pattern
+   substitution cannot decide where a function belongs. The call sites are the part that is hundreds of
+   occurrences and where `grep` over-matches, and that is what SSR is for.
+
+What `rust-analyzer` actually offers, measured on 1.100.1:
+
+```
+rust-analyzer ssr <rule>...          # `$a.foo($b) ==>> bar($a, $b)`; edits in place, no dry run
+rust-analyzer search <pattern>...    # `$a.foo($b)`; prints matches, no file, no line
+  --debug <snippet>                  # debug info for nodes whose source equals the snippet
+```
+
+- **`search` first, always.** `ssr` has no `--dry-run`, so the only preview is the same pattern through `search`.
+  `search '$T::witness()'` returned 349 matches where `git grep` said 389 — the 40 it dropped were in comments and
+  dead doctests, which is exactly the over-match that makes a text sweep unsafe.
+- **A path that does not resolve is refused, before anything is matched.** That is the safety property, and it is
+  also the limit: `ssr` sees written code, so nothing `#[math]` emits is reachable by it.
+- **`ssr` cannot place a definition**, only replace an occurrence of one. Writing the function by hand and rewriting
+  its call sites is the division of labour.
+
 ## The rest
 
 - `docs/style.md` — what a claim is.
