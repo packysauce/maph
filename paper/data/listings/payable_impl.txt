@@ -1,0 +1,25 @@
+impl<const N: usize> Payable<N> {
+    /// Hand over the amount, or refuse.
+    pub const fn witness() -> Self {
+        match change(N) {
+            Some((twos, threes)) => {
+                assert!(worth(twos, threes) == N, "the change does not add up");
+            }
+            None => panic!("this amount cannot be paid"),
+        }
+        Self
+    }
+
+    /// What it is worth — which is `N`, or the gate would not have built.
+    pub const fn worth() -> usize {
+        N
+    }
+
+    /// The coins.
+    pub const fn coins() -> (usize, usize) {
+        match change(N) {
+            Some(coins) => coins,
+            None => (0, 0),
+        }
+    }
+}

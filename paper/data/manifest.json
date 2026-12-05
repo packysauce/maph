@@ -1,0 +1,60 @@
+{
+  "files": [
+    {
+      "bytes": 28434,
+      "path": "data/facts.json",
+      "sha256": "ea901a7d749558eb90637b979c53f2afaac1c780263c5326e90d7f73bc952ee5"
+    },
+    {
+      "bytes": 91,
+      "path": "data/facts.typ",
+      "sha256": "4f0fea7d60a32c8d89ca511162c84eba89b078458c93e48f097cf135c979f3b9"
+    },
+    {
+      "bytes": 181,
+      "path": "data/listings/bertrand_witness.txt",
+      "sha256": "1a49d0c871ab0b79572f6b00988a842c83380800e3b4ffbd40bb9cef88948a0b"
+    },
+    {
+      "bytes": 118,
+      "path": "data/listings/claims_false.txt",
+      "sha256": "b17702a212a00ab735d57d675429ba57d22c9480a6f978213c89450a308a6aae"
+    },
+    {
+      "bytes": 323,
+      "path": "data/listings/coins_change.txt",
+      "sha256": "8d43da8ec0b44ac34efd75c0436169698654052ee1d5f7af896605b3f58920cf"
+    },
+    {
+      "bytes": 659,
+      "path": "data/listings/payable_impl.txt",
+      "sha256": "b451b843b8a7e86b707e135cb8ab6ee1c1900218c57d124f15e594f76e91e1f8"
+    },
+    {
+      "bytes": 613,
+      "path": "data/listings/su3_clock.txt",
+      "sha256": "88444b3d10c714ee2dcab8d49c5ddc91fd5271da7d8cbf8c8cb6839d1f38f15c"
+    },
+    {
+      "bytes": 751,
+      "path": "data/listings/turn_exact.txt",
+      "sha256": "4415acb5bdf00390d90dd3cbbc2687ea826e83e704c0c3828e2afdce6a8c1f0c"
+    },
+    {
+      "bytes": 2560,
+      "path": "figures/refusals.svg",
+      "sha256": "74ad72147b3ead68f939b6526b2f598bd40a7376609f95b8f5d11f0a08e0384e"
+    },
+    {
+      "bytes": 2737,
+      "path": "figures/toolbox-layers.svg",
+      "sha256": "02f6762cce32e06041a45502a6677f3fe23f41655cbc7c88c437c0a88bf6bba2"
+    },
+    {
+      "bytes": 22280,
+      "path": "figures/units.svg",
+      "sha256": "c6f6bd3f533e4345b470fdb402b49d558cd05168daf76849613349adfe4f1445"
+    }
+  ],
+  "generated_by": "paper/tools/render.py"
+}
