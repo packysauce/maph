@@ -2262,3 +2262,26 @@ that happens to follow one.
      What is exact is exactly what the exponential makes exact: four quarter turns, where `exact()` reads the pair off
      the table after reducing the turn by whole turns. `4n == kd` decides it, not a division -- `1/6` is not a quarter
      turn and rounding would say it was.
+
+172. **Deleting an old model is how you find out what depended on it.** The exponential existed twice -- a hand-written
+     `symbol::Exponential` with four prose rules, and `exp::exponential` with a shape. Merging the rules into the
+     function and deleting the type broke three call sites immediately (`carry rules`' table list, `UnitModulus::rule`,
+     and two imports in `tests/character.rs`), which is the useful kind of breakage: the compiler enumerated every
+     place the old model was still being consulted. Kept in the tree, both would have drifted apart quietly.
+
+     `UnitModulus::rule()` used to return `Exponential::RULES[3]`. It now searches the table for the rule that says
+     "size exactly one" -- an index is a fact about a table's order, and the table's order changed the moment the two
+     models met.
+
+173. **A test that has never failed is a sentence, not a check.** `tests/functions.rs` walks every declared function and
+     refuses a rule or an edge that names no registered claim. To find out whether it could fail, a `needs` name was
+     misspelled on purpose:
+
+     ```text
+     `exponential` rests on `ExpTurnTypo`, which is not a registered claim
+     ```
+
+     Then the sabotage was reverted -- and the test kept failing, because `mv` restored the backup's *original mtime*
+     and cargo decided the artifact was newer than the source. `touch` fixed it. Both lessons are the same lesson: a
+     green run only means something once you know what red looks like, and the build cache has its own opinions about
+     when to check.

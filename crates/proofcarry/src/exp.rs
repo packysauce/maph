@@ -27,7 +27,27 @@ use proofcarry_macros::function;
     subject = crate::subject::Geometry,
     definition = r"e^{i\theta} = \cos\theta + i\sin\theta",
     definition_typst = "e^(i theta) = cos(theta) + i sin(theta)",
-    needs = "TheQuarterTurnsAreExact",
+    needs = "TheQuarterTurnsAreExact;UnitModulus;ExpTurn",
+    rule(
+        "exp(a + b) = exp(a) exp(b)",
+        "the defining property of the exponential: it turns addition into multiplication",
+        ""
+    ),
+    rule(
+        "exp(0) = 1",
+        "the previous rule with b = -a, since 1 is the only such value",
+        ""
+    ),
+    rule(
+        "exp(2 pi i K/N) is the K-th N-th root of unity",
+        "Euler's formula at a rational fraction of a full turn, checked by the powers closing",
+        "ExpTurn"
+    ),
+    rule(
+        "exp(i theta) has size exactly one, whatever theta is",
+        "Euler's formula with cos^2 + sin^2 = 1, which is the circle",
+        "UnitModulus"
+    ),
     rule(
         "e^(i theta) is the point theta of the way round the unit circle",
         "the exponential's imaginary argument is the angle, by Euler's formula",
@@ -37,16 +57,36 @@ use proofcarry_macros::function;
         "e^(i(t + 1/2)) = -e^(i t)",
         "half a turn is the reflection through the centre",
         "TheHalfTurnIsAReflection"
-    ),
-    rule(
-        "e^(i a) e^(i b) = e^(i(a + b))",
-        "turns add, which is what makes the roots of unity a group",
-        ""
     )
 )]
 pub const fn exponential<const N: usize, const D: usize>(turn: Ratio<N, D>) -> ExponentialAt<N, D> {
     let _ = turn;
     todo!()
+}
+
+impl Exponential {
+    /// The point a rational fraction of a turn reaches, as `(numerator, denominator)`.
+    ///
+    /// The reduced turn, which is what makes `2/8` and `1/4` the same point rather than two spellings of one.
+    ///
+    /// ```
+    /// use proofcarry::exp::Exponential;
+    ///
+    /// // a quarter of a turn is the fourth root of unity
+    /// assert_eq!(Exponential::at_turn(1, 4), (1, 4));
+    /// // no turn at all is the point one
+    /// assert_eq!(Exponential::at_turn(0, 1), (0, 1));
+    /// ```
+    pub const fn at_turn(turns: usize, per_turn: usize) -> (usize, usize) {
+        assert!(per_turn >= 1, "a turn needs at least one division");
+        let numerator = turns % per_turn;
+        let divisor = crate::ratio::gcd(numerator, per_turn);
+        if divisor == 0 {
+            (0, 1)
+        } else {
+            (numerator / divisor, per_turn / divisor)
+        }
+    }
 }
 
 impl<const N: usize, const D: usize> ExponentialAt<N, D> {

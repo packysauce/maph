@@ -25,11 +25,11 @@ pub fn rules() -> Result<(), String> {
         ("leibniz", proofcarry::leibniz::LIMIT),
         ("progression", proofcarry::progression::engine()),
     ];
-    let tables: [(&str, &[proofcarry::symbol::Rule]); 4] = [
+    // The exponential is not here any more: it is a function, and the function walk below already counts it.
+    let tables: [(&str, &[proofcarry::symbol::Rule]); 3] = [
         ("pi", &proofcarry::symbol::Pi::RULES),
         ("log", &proofcarry::symbol::Log::RULES),
         ("L(s, chi)", &proofcarry::symbol::LSeries::RULES),
-        ("exponential", &proofcarry::symbol::Exponential::RULES),
     ];
 
     let mut prose = 0usize;

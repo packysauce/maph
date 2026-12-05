@@ -278,8 +278,9 @@ fn roots_of_unity_multiply_and_climb_to_one() {
 
 #[test]
 fn a_rational_turn_closes_and_negative_exponents_are_reciprocals() {
+    use proofcarry::exp::Exponential;
     use proofcarry::signed::reciprocal;
-    use proofcarry::symbol::{ExpTurn, Exponential};
+    use proofcarry::symbol::ExpTurn;
 
     // every rational turn closes: N turns of K/N make whole turns
     for n in 1..25usize {
@@ -302,7 +303,8 @@ fn a_rational_turn_closes_and_negative_exponents_are_reciprocals() {
 
 #[test]
 fn eulers_identity_is_one_number_in_three_spellings() {
-    use proofcarry::symbol::{EulerIdentity, Exponential, RootOfUnity, UnitModulus};
+    use proofcarry::exp::Exponential;
+    use proofcarry::symbol::{EulerIdentity, RootOfUnity, UnitModulus};
 
     let identity = EulerIdentity::new();
     assert_eq!(identity.turn(), (1, 2)); // a half turn
@@ -325,18 +327,18 @@ fn eulers_identity_is_one_number_in_three_spellings() {
     let _ = UnitModulus::<7, 2>::witness();
     let _ = UnitModulus::<1, 0>::witness();
 
-    // The rule the modulus claim rides on must stay in the table, with its source.
+    // The rule the modulus claim rides on must stay in the table, with its source. Found by content rather than by
+    // index, because the exponential moved from a symbol to a function and its table grew on the way.
     let rules = Exponential::RULES;
-    assert_eq!(rules.len(), 4);
+    let modulus = rules
+        .iter()
+        .find(|rule| rule.says.contains("size exactly one"))
+        .expect("modulus rule went missing");
     assert!(
-        rules[3].says.contains("size exactly one"),
-        "modulus rule went missing"
-    );
-    assert!(
-        rules[3].status.contains("cos^2"),
+        modulus.status.contains("cos^2"),
         "modulus rule needs its source"
     );
-    assert_eq!(UnitModulus::<4, 1>::rule().says, rules[3].says);
+    assert_eq!(UnitModulus::<4, 1>::rule().says, modulus.says);
 }
 
 #[test]

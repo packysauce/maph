@@ -495,88 +495,6 @@ impl LSeries {
     ];
 }
 
-/// The exponential, as a symbol: `exp(a) = e^a`.
-///
-/// Nothing in the crate has needed `e` before, because every use of `pi` so far has
-/// been an **angle** and angles are integers over a whole turn. Exponents break
-/// that: `p^s` is `exp(s log p)`, and `s` is generally complex.
-///
-/// # Why a symbol and not a number
-///
-/// There is no decimal for `e^a` and the tower has no real numbers at all. What the
-/// tower *can* hold is the **rule structure**: the exponential is the one map that
-/// turns addition into multiplication, so it needs exactly three rules and every one
-/// of them is algebraic.
-///
-/// # The bridge that makes this cheap
-///
-/// ```text
-/// exp(2 pi i K / N)  =  the K-th N-th root of unity
-/// ```
-///
-/// That single rule ties the whole of [`RootOfUnity`] into exponentials. It is why
-/// `p^{it}` is a **point on the circle** at angle `t log p` and not an alien object:
-/// the circle half of every complex exponent is already checked arithmetic. What is
-/// left over — the magnitude `p^sigma` — is real and belongs to
-/// [`crate::interval::Bracket`], not here.
-pub struct Exponential;
-
-impl Exponential {
-    /// The name, for printing.
-    pub const NAME: &'static str = "exp";
-
-    /// What the symbol is allowed to do, and who says so.
-    ///
-    /// The fourth rule is the one that pays off here. Euler's identity splits
-    /// `exp(i theta)` into a **size** and an **angle**, and the size is always one —
-    /// so a complex exponent's magnitude is entirely `p^sigma`, and the circle half
-    /// never needs a bracket. Without that rule every `p^s` would drag an interval
-    /// around with it.
-    pub const RULES: [Rule; 4] = [
-        Rule {
-            says: "exp(a + b) = exp(a) exp(b)",
-            status: "the defining property of the exponential",
-            claim: "",
-        },
-        Rule {
-            says: "exp(0) = 1",
-            status: "the previous rule with b = -a, since 1 is the only such value",
-            claim: "",
-        },
-        Rule {
-            says: "exp(2 pi i K/N) is the K-th N-th root of unity",
-            status: "Euler's formula, at a rational fraction of a full turn",
-            claim: "",
-        },
-        Rule {
-            says: "exp(i theta) has size exactly one, whatever theta is",
-            status: "Euler's formula, e^(i theta) = cos theta + i sin theta, with cos^2 + sin^2 = 1",
-            claim: "",
-        },
-    ];
-
-    /// The point a rational fraction of a turn reaches, as `(numerator, denominator)`.
-    ///
-    /// ```
-    /// use proofcarry::symbol::Exponential;
-    ///
-    /// // a quarter of a turn is the fourth root of unity
-    /// assert_eq!(Exponential::at_turn(1, 4), (1, 4));
-    /// // no turn at all is the point one
-    /// assert_eq!(Exponential::at_turn(0, 1), (0, 1));
-    /// ```
-    pub const fn at_turn(turns: usize, per_turn: usize) -> (usize, usize) {
-        assert!(per_turn >= 1, "a turn needs at least one division");
-        let numerator = turns % per_turn;
-        let divisor = crate::ratio::gcd(numerator, per_turn);
-        if divisor == 0 {
-            (0, 1)
-        } else {
-            (numerator / divisor, per_turn / divisor)
-        }
-    }
-}
-
 /// The claim that a rational turn **closes**: repeated `N` times it returns to one.
 ///
 /// This is the one thing about `exp` at a rational turn that the tower can check on
@@ -675,9 +593,20 @@ impl<const N: usize, const K: usize> UnitModulus<N, K> {
         Self
     }
 
-    /// What the claim rests on.
+    /// What the claim rests on: the exponential's rule about size, found by content.
+    ///
+    /// Found rather than indexed, because the exponential moved from a symbol to a function and its table grew. An
+    /// index is a fact about a table's order; this is a fact about the rule.
     pub const fn rule() -> Rule {
-        Exponential::RULES[3]
+        let mut index = 0usize;
+        while index < crate::exp::Exponential::RULES.len() {
+            let rule = crate::exp::Exponential::RULES[index];
+            if contains(rule.says, "size exactly one") {
+                return rule;
+            }
+            index += 1;
+        }
+        panic!("the modulus rule is not in the exponential's table")
     }
 }
 
@@ -911,6 +840,34 @@ impl GammaAtHalf {
 /// assert!(has_decimal("the value is 3.14159"));
 /// assert!(!has_decimal("a full turn is one full turn"));
 /// ```
+/// Does `text` contain `needle`, as a `const fn`?
+///
+/// `str::contains` is not const, and a rule is looked up in a table at compile time, so this is the substring test
+/// written out.
+pub const fn contains(text: &str, needle: &str) -> bool {
+    let (haystack, needle) = (text.as_bytes(), needle.as_bytes());
+    if needle.len() > haystack.len() {
+        return false;
+    }
+    let mut start = 0usize;
+    while start + needle.len() <= haystack.len() {
+        let mut index = 0usize;
+        let mut same = true;
+        while index < needle.len() {
+            if haystack[start + index] != needle[index] {
+                same = false;
+                break;
+            }
+            index += 1;
+        }
+        if same {
+            return true;
+        }
+        start += 1;
+    }
+    false
+}
+
 pub const fn has_decimal(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut i = 0;
