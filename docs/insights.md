@@ -2178,3 +2178,23 @@ that happens to follow one.
      carries as `RootOfUnity<N,K>`. So the transform never needs `cos` at all: it needs the count `N^2` entries, `N`
      of them the identity, and the rows pairing off as conjugates. That is the whole checkable content, and it is
      integer arithmetic.
+
+164. **"Cannot be a const type" meant "cannot be an `i64`".** I said a general `SU(3)` element was out of reach three
+     times, and the third time I had already built the answer: `#[symbol]`, whose entire purpose is to carry a value
+     the arithmetic cannot hold. The crate's answer to an irrational is a **symbol**, and its answer to a symbol is a
+     **rule**; `sin` and `cos` became symbols one module later, which is exactly the machinery a general element
+     needs. The tell was the sentence "no const arithmetic here can hold it" written next to a file that exists to
+     hold what arithmetic cannot.
+
+     What is representable, stated properly:
+
+     - a **monomial** element (permutation times roots of unity) is a `Matrix<3>` plus three exponents, and
+       `det = det P * w^(sum e)` splits into two integer statements -- `matrix::determinant` does the first.
+     - a **general** element needs one thing the crate lacks: an expression algebra *over* symbols. `Formula` is for
+       statements, not values, so `cos t` cannot be added to `i sin t` today. That is a missing type, not a
+       missing proof.
+
+165. **A split into two integer statements is stronger than a claim about complex numbers.** `det(clock) = 1` reads as
+     one fact about `SU(3)`; written as `det P = 1` and `sum(e) = 0 mod 3` it is two facts the crate can compute --
+     and the permutation determinant comes from the same Leibniz formula that proves `det(AB) = det A det B` at
+     every size. The complex number never had to appear.

@@ -1,0 +1,18 @@
+{
+	"mcpServers": {
+		"blender": {
+			"type": "stdio",
+			"command": "uvx",
+			"args": [
+				"blender-mcp"
+			],
+			"tools": [
+				"*"
+			],
+			"env": {
+				"BLENDER_HOST": "localhost",
+				"BLENDER_PORT": "9876"
+			}
+		}
+	}
+}

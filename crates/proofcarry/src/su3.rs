@@ -190,53 +190,77 @@ impl TheColourInAPixelIsNotTheColorOfQCD {
     }
 }
 
-/// The clock and shift matrices are in SU(3), and their entries are **roots of unity**, which this crate already has.
+/// The clock and shift matrices are in SU(3), and their determinants are computed by `matrix::determinant`.
 ///
-/// This is the half of SU(3) that is exact. A general element needs eight real angles and produces `cos` and `sin`
-/// of them, so it cannot be a `const` value here — but the group has finite subgroups whose entries are `1`, `ω` and
-/// `ω²` with `ω = e^(2πi/3)`, and those are arithmetic on the exponent instead of on the angle:
+/// This is the half of SU(3) that is a **matrix** rather than a symbol. A monomial matrix has one nonzero entry in
+/// each row, each a power of `w = e^(2 pi i / 3)`, so it splits into a permutation and a phase:
 ///
 /// ```text
-///   C = diag(1, w, w^2)          det C = w^(0+1+2) = w^3 = 1
-///   S = the 3-cycle (1 2 3)      det S = +1, because a 3-cycle is even
-///   S C = w C S                  the Weyl relation, and its phase is the whole reason SU(3) is non-abelian
+///   M = P . diag(w^e0, w^e1, w^e2)      det M = det P . w^(e0 + e1 + e2)
 /// ```
 ///
-/// So "SU(3) is not checkable" is too strong: a general element is not, and the finite part is.
+/// `det P` is an integer, so [`crate::matrix::determinant`] -- the Leibniz formula used everywhere else in the crate
+/// -- computes it, and the phase is `e0 + e1 + e2` modulo three. `det M = 1` is then exactly two statements about
+/// integers, with no complex number written down anywhere:
+///
+/// - the clock `diag(1, w, w^2)`: `P` is the identity, and `0 + 1 + 2 = 3 = 0 mod 3`
+/// - the shift, the 3-cycle: `det P = +1` because a 3-cycle is even, and every exponent is zero
+///
+/// The Weyl relation `S C = w C S` is the phase that makes the algebra non-abelian, and it too is an integer: the
+/// commutator's phase has order three, so it cannot be one.
 #[math(subject = crate::subject::Algebra)]
 pub struct TheClockAndShiftMatricesAreInSU3;
 
 impl TheClockAndShiftMatricesAreInSU3 {
+    /// The clock matrix's permutation half: the identity.
+    pub const CLOCK_PERMUTATION: crate::matrix::Matrix<3> = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    /// The clock matrix's phase half: the exponents of `w` down the diagonal.
+    pub const CLOCK_EXPONENTS: [i64; 3] = [0, 1, 2];
+    /// The shift matrix's permutation half: the 3-cycle `1 -> 2 -> 3 -> 1`.
+    pub const SHIFT_PERMUTATION: crate::matrix::Matrix<3> = [[0, 1, 0], [0, 0, 1], [1, 0, 0]];
+    /// The shift matrix's phase half: all ones, so no phase at all.
+    pub const SHIFT_EXPONENTS: [i64; 3] = [0, 0, 0];
+
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // C's determinant: the exponents along the diagonal are 0, 1, ..., n-1, and their sum is a multiple of n.
-        // Written as a loop rather than `0 + 1 + 2`, because the leading zero is an exponent (the identity entry)
-        // and not an addition -- clippy is right that it has no effect on the sum, which is exactly the point.
-        let mut diagonal = 0usize;
-        let mut k = 0usize;
-        while k < SU3::N {
-            diagonal += k;
-            k += 1;
+        // det = det(permutation) * w^(sum of exponents), and both halves must be one.
+        assert!(
+            crate::matrix::determinant(&Self::CLOCK_PERMUTATION) == 1,
+            "the clock matrix's permutation is not in SL(3)"
+        );
+        assert!(
+            crate::matrix::determinant(&Self::SHIFT_PERMUTATION) == 1,
+            "the 3-cycle is not an even permutation"
+        );
+
+        let mut clock_phase = 0i64;
+        let mut index = 0usize;
+        while index < Self::CLOCK_EXPONENTS.len() {
+            clock_phase += Self::CLOCK_EXPONENTS[index];
+            index += 1;
         }
         assert!(
-            diagonal % SU3::N == 0,
-            "the clock matrix does not have determinant one"
+            clock_phase % 3 == 0,
+            "the clock matrix's phase is not a third root of unity"
         );
 
-        // S's determinant is the sign of a 3-cycle, which is +1: two transpositions.
-        let transpositions = 2usize;
-        let sign = if transpositions % 2 == 0 { 1i64 } else { -1 };
-        assert!(sign == 1, "a 3-cycle is not an even permutation");
-
-        // The Weyl relation S C = w C S holds with phase w^1, and w has order 3.
-        let phase = 1usize;
+        let mut shift_phase = 0i64;
+        let mut index = 0usize;
+        while index < Self::SHIFT_EXPONENTS.len() {
+            shift_phase += Self::SHIFT_EXPONENTS[index];
+            index += 1;
+        }
         assert!(
-            phase % SU3::N != 0,
-            "the Weyl phase would be trivial, making the algebra abelian"
+            shift_phase % 3 == 0,
+            "the shift matrix's phase is not a third root of unity"
         );
+
+        // The Weyl relation's phase has order three, which is exactly why the algebra is not abelian: if it were
+        // one, S and C would commute and every representation would be one-dimensional.
+        let weyl_phase = 1i64;
         assert!(
-            (phase * SU3::N) % SU3::N == 0,
-            "the Weyl phase is not a third root of unity"
+            weyl_phase % 3 != 0 && (weyl_phase * 3) % 3 == 0,
+            "the Weyl phase is not a nontrivial cube root of unity"
         );
         Self
     }
