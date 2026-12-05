@@ -1,0 +1,25 @@
+//! Out of the crate: the graph, the renderings, and the trip to Lean.
+//!
+//! Everything here reads the registries and produces something a reader or another tool consumes. Two of the files are
+//! generated (`toolbox_generated`), and the rest exist because a fact that is only in the compiler is not yet a fact a
+//! person can check.
+
+#[cfg(feature = "std")]
+pub mod breakit;
+#[cfg(feature = "std")]
+pub mod export;
+pub mod graph;
+pub mod handoff;
+#[cfg(feature = "std")]
+pub mod lean;
+#[cfg(feature = "std")]
+pub mod ledger;
+#[cfg(feature = "std")]
+pub mod nodegraph;
+pub mod preview;
+#[cfg(feature = "std")]
+pub mod render;
+pub mod toolbox;
+pub mod tools;
+#[cfg(feature = "std")]
+pub mod transcribe;

@@ -1,0 +1,24 @@
+//! Structures: the carriers and the operations on them.
+//!
+//! A marker says *which* object, a trait says *what holds*, and an `impl` says *that it holds here* — the pattern
+//! `algebra` establishes and every other module in this domain reuses. `units`, `su3` and `matrix` are the same idea at
+//! different scales: a free abelian group, a finite group, and a ring of entries.
+
+pub mod algebra;
+pub mod character;
+pub mod complex;
+pub mod family;
+pub mod gauss;
+pub mod gaussian;
+pub mod kronecker;
+pub mod linear;
+pub mod matrix;
+pub mod octonion;
+pub mod physics;
+pub mod planes;
+pub mod quadratic;
+pub mod quaternion;
+pub mod rotor;
+pub mod su3;
+pub mod unitary;
+pub mod units;

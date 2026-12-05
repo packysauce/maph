@@ -72,144 +72,26 @@
 // hides the strictness rather than clarifying it.
 #![allow(clippy::int_plus_one)]
 
-pub mod algebra;
-pub mod binary;
-pub mod bound;
-pub mod calculus;
-pub mod camera;
-pub mod character;
-pub mod circulation;
-pub mod citation;
-// The claim graph is a view of the link-time registry, so it exists only when the registry does.
-#[cfg(feature = "registry")]
-pub mod claimgraph;
-pub mod claims;
-pub mod coins;
-pub mod complex;
-pub mod cone;
-pub mod contour;
-pub mod converge;
-pub mod count;
-pub mod cover;
-pub mod defined;
-pub mod divisors;
-pub mod domain;
-pub mod eighth;
-pub mod error;
-pub mod euler;
-pub mod exp;
-pub mod explicit;
-pub mod family;
-pub mod foundation;
-pub mod fourier;
-pub mod gamma;
-pub mod gauss;
-pub mod gaussian;
-pub mod gon;
-pub mod gradient;
-pub mod gram;
-pub mod graph;
-pub mod handoff;
-pub mod interval;
-pub mod leibniz;
-pub mod lemniscate;
-pub mod limit;
-pub mod linear;
-pub mod log2;
-pub mod logarithm;
-pub mod lseries;
-#[cfg(all(feature = "std", feature = "fuzz"))]
-pub mod mathfn;
-pub mod matrix;
-pub mod moment;
-pub mod monomial;
-pub mod octonion;
-pub mod oeis;
-pub mod order;
-pub mod period;
-pub mod phase;
-pub mod physics;
-pub mod planes;
-pub mod poisson;
-pub mod preview;
-pub mod progression;
-pub mod provenance;
-pub mod quadratic;
-pub mod quaternion;
-pub mod radix;
-pub mod rate;
-pub mod ratio;
-pub mod real;
-pub mod region;
-pub mod relog;
-mod specs;
-pub mod spectrum;
-pub mod sphere;
-pub mod su3;
-#[cfg(feature = "registry")]
-pub mod subject;
-pub mod toolbox;
-pub mod tools;
-pub mod tower;
-pub mod turn;
-pub mod wavelet;
-pub mod wobble;
-pub mod zero;
-pub mod zeta;
+// The domains, and the one place their names are listed.
+//
+// `number` closes, `structure` holds the carriers, `analysis` brackets, `geometry` refuses to evaluate, `logic` is what a claim
+// is made of, and `pipeline` is what leaves the crate.
+//
+// Each domain re-exports its modules, so `crate::zeta` still resolves to `crate::analysis::zeta`. The files moved;
+// no call site changed, because the path a caller writes is the one this block keeps.
+pub mod analysis;
+pub mod geometry;
+pub mod logic;
+pub mod number;
+pub mod pipeline;
+pub mod structure;
 
-// The party modes: files, strings, and the binary. Nothing here is trusted to
-// decide whether a claim holds, so nothing here has to be small.
-#[cfg(feature = "std")]
-pub mod answer;
-#[cfg(feature = "std")]
-pub mod argument;
-#[cfg(feature = "std")]
-pub mod breakit;
-#[cfg(feature = "std")]
-pub mod demo;
-#[cfg(feature = "std")]
-pub mod derive;
-#[cfg(feature = "std")]
-pub mod export;
-#[cfg(feature = "std")]
-pub mod expr;
-#[cfg(feature = "std")]
-pub mod fuzz;
-#[cfg(feature = "std")]
-pub mod inert;
-pub mod kronecker;
-#[cfg(feature = "std")]
-pub mod lean;
-#[cfg(feature = "std")]
-pub mod ledger;
-#[cfg(feature = "std")]
-pub mod nodegraph;
-#[cfg(feature = "std")]
-pub mod proof;
-#[cfg(feature = "registry")]
-pub mod registry;
-#[cfg(feature = "std")]
-pub mod render;
-pub mod ring;
-pub mod rotor;
-pub mod seesaw;
-pub mod sheaf;
-#[cfg(feature = "std")]
-pub mod sheet;
-pub mod signed;
-#[cfg(feature = "std")]
-pub mod spelling;
-pub mod statement;
-pub mod stern;
-pub mod sylvester;
-pub mod symbol;
-#[cfg(feature = "std")]
-pub mod transcribe;
-pub mod tube;
-#[cfg(feature = "std")]
-pub mod typed;
-pub mod unitary;
-pub mod units;
+pub use analysis::*;
+pub use geometry::*;
+pub use logic::*;
+pub use number::*;
+pub use pipeline::*;
+pub use structure::*;
 
 extern crate self as maph;
 

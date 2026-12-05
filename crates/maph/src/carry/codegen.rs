@@ -7,7 +7,7 @@
 // the other. `carry verify` regenerates and fails on any difference, which is what makes "derived" mean something.
 
 /// Where the generated const table lands.
-pub const TOOLBOX_GENERATED: &str = "crates/maph/src/toolbox_generated.rs";
+pub const TOOLBOX_GENERATED: &str = "crates/maph/src/pipeline/toolbox_generated.rs";
 
 /// One row of the source table.
 pub struct Row {

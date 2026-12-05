@@ -1,0 +1,41 @@
+//! The analytic half: shapes, limits, and the error terms that come out of them.
+//!
+//! Nothing here evaluates. A transcendental is a **shape** with rules that name the claims checking them, a limit is a
+//! nested family of brackets, and an error term is a bracket on a bit length. The modules that do compute — `euler`,
+//! `spectrum`, `moment` — compute in exact integers, which is why they can be evaluated by the compiler at all.
+
+#[cfg(feature = "std")]
+pub mod argument;
+pub mod bound;
+pub mod calculus;
+pub mod circulation;
+pub mod contour;
+pub mod converge;
+pub mod count;
+pub mod eighth;
+pub mod error;
+pub mod euler;
+pub mod exp;
+pub mod explicit;
+pub mod fourier;
+pub mod gamma;
+pub mod gradient;
+pub mod gram;
+pub mod interval;
+pub mod leibniz;
+pub mod lemniscate;
+pub mod limit;
+pub mod logarithm;
+pub mod lseries;
+pub mod moment;
+pub mod period;
+pub mod phase;
+pub mod poisson;
+pub mod rate;
+pub mod region;
+pub mod relog;
+pub mod seesaw;
+pub mod spectrum;
+pub mod symbol;
+pub mod wobble;
+pub mod zeta;
