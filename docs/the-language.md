@@ -199,7 +199,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the seesaw is one constant for every lift" | `seesaw::TheSeesawIsAConstantRatio` | the compiler, a produced `c` |
 | "the quantifier order is the theorem" | `seesaw::TheOrderOfQuantifiersIsTheTheorem` | the weak form holds where the strong fails |
 | "the seesaw's constant cancels" | `seesaw::TheConstantCancels` | the compiler, six lifts, no symbol left |
-| "a second moment bounds a count" | `moment::ASecondMomentBoundsACount` | the compiler, every threshold |
+| "a second moment bounds a count" | `moment::a_second_moment_bounds_a_count` | the compiler, every threshold |
 | "parseval is the second moment computed twice" | `moment::ParsevalIsTheSecondMomentComputedTwoWays` | the compiler, four sequences |
 | "the finite explicit formula has no error" | `explicit::TheSumOverTheDualIndexIsTheMainTerm` | the compiler, four fields, twelve degrees |
 | "a count is not an ordering" | `explicit::APrefixIsNotAnOrdering` | the compiler, a band of two that sits at the top |

@@ -1591,7 +1591,7 @@ them added a feature.
      It is a tool, and the reason is one inequality: **the number of members at least `t` is at most the second
      moment over `t^2`.** That is Markov, and it converts an *average* into a *count* -- which is exactly what
      "enough forms" and "almost every twist" are. Nothing statistical is involved: over a finite family it is
-     arithmetic, and `ASecondMomentBoundsACount` checks it by counting.
+     arithmetic, and `a_second_moment_bounds_a_count` checks it by counting.
 
      And the crate already used the second moment in three places under three names -- `gradient`'s mean square,
      `spectrum`'s Parseval, `unitary`'s unitarity -- which is precisely why nobody noticed the tool was missing.

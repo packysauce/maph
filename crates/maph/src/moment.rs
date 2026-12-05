@@ -18,7 +18,7 @@
 //! # Why this crate can hold it
 //!
 //! Markov's inequality is exact arithmetic over a finite family: no distribution, no probability space, and no
-//! limit. [`ASecondMomentBoundsACount`] checks it by counting, and the count is the whole content.
+//! limit. [`a_second_moment_bounds_a_count`] checks it by counting, and the count is the whole content.
 //!
 //! And the second moment already appears in this crate under three other names, which is the point of giving it
 //! one:
@@ -107,61 +107,53 @@ pub const fn total<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
     sum
 }
 
-/// Markov's inequality, exactly: **the number of large members is bounded by the second moment.**
+/// Markov's inequality, exactly: the number of large members is bounded by the second moment.
 ///
-/// `count(t) * t * t <= sum of squares`, for every whole threshold. This is the whole engine of a
-/// second-moment argument, and it is arithmetic -- the estimate is not statistical, it is a count.
+/// `count(t) * t * t <= sum of squares`, for every whole threshold. This is the whole engine of a second-moment
+/// argument, and it is arithmetic -- the estimate is not statistical, it is a count.
 ///
-/// ```
-/// use maph::moment::ASecondMomentBoundsACount;
-///
-/// let _ = ASecondMomentBoundsACount::witness();
-/// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
-pub struct ASecondMomentBoundsACount;
-
-impl ASecondMomentBoundsACount {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        let mut checked = 0usize;
-        while which < FAMILIES.len() {
-            let family = FAMILIES[which];
-            let moment = second_moment(family);
-            let mut threshold = 1i64;
-            while threshold <= 12 {
-                let count = count_at_least(family, threshold);
-                assert!(
-                    count * threshold * threshold <= moment,
-                    "the count of large members exceeded the second moment's bound"
-                );
-                checked += 1;
-                threshold += 1;
-            }
-            which += 1;
+/// The body is the proof and the decorator buys everything else: `#[math]` turns this into a `const` that is evaluated
+/// while the crate compiles, a `#[test]` that runs the same body under the sentence's own name, the registry entry a
+/// `rule` cites, and the Lean mirror. Nothing here says "witness", because there is no struct left to be one.
+#[math(subject = crate::subject::Analysis)]
+fn a_second_moment_bounds_a_count() {
+    let mut which = 0usize;
+    let mut checked = 0usize;
+    while which < FAMILIES.len() {
+        let family = FAMILIES[which];
+        let moment = second_moment(family);
+        let mut threshold = 1i64;
+        while threshold <= 12 {
+            let count = count_at_least(family, threshold);
+            assert!(
+                count * threshold * threshold <= moment,
+                "the count of large members exceeded the second moment's bound"
+            );
+            checked += 1;
+            threshold += 1;
         }
-        assert!(checked > 0, "no family was swept");
-        // and the bound is attained, so it is not vacuous: one member at t with nothing else
-        let tight = [3, 0, 0, 0];
-        assert!(
-            count_at_least(tight, 3) * 9 == second_moment(tight),
-            "the bound was not tight"
-        );
-        // while two families with the same first moment have different second ones, which is why the second
-        // moment is a different fact and not a refinement of the first
-        // both sum to nine, and their second moments are 39 and 21
-        let flat = [1, 1, 1, 6];
-        let other = [3, 2, 2, 2];
-        assert!(
-            total(flat) == total(other),
-            "the two families do not share a first moment"
-        );
-        assert!(
-            second_moment(flat) != second_moment(other),
-            "the second moments agreed, so the families were the same in both"
-        );
-        Self
+        which += 1;
     }
+    assert!(checked > 0, "no family was swept");
+    // and the bound is attained, so it is not vacuous: one member at t with nothing else
+    let tight = [3, 0, 0, 0];
+    assert!(
+        count_at_least(tight, 3) * 9 == second_moment(tight),
+        "the bound was not tight"
+    );
+    // while two families with the same first moment have different second ones, which is why the second
+    // moment is a different fact and not a refinement of the first
+    // both sum to nine, and their second moments are 39 and 21
+    let flat = [1, 1, 1, 6];
+    let other = [3, 2, 2, 2];
+    assert!(
+        total(flat) == total(other),
+        "the two families do not share a first moment"
+    );
+    assert!(
+        second_moment(flat) != second_moment(other),
+        "the second moments agreed, so the families were the same in both"
+    );
 }
 
 /// The families the claims sweep: a spike, a flat one, a straddling one, and a growing one.

@@ -47,7 +47,7 @@ use maph_macros::function;
     rule(
         "a large value of S means many zeros off the smoothed count",
         "which is a fluctuation of the count, and the count is bounded by a second moment",
-        "ASecondMomentBoundsACount"
+        "a_second_moment_bounds_a_count"
     )
 )]
 pub const fn wobble<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> WobbleAt<P, Q>

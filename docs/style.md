@@ -45,6 +45,19 @@ still in the tree and still compiles, but it is not what new work uses: the stru
 nothing**, it has no body to be the statement, and its furniture (`Copy`, `Clone`, `Sealed`, `Claim`, a doctest)
 is four lines of ceremony per claim that `#[math]` can write instead.
 
+Two of the attribute flags exist **only** because that form has no body, and both retire with it:
+
+- `const_check = true` emits `const _: () = { let _ = TheX::witness(); };`, which is what makes a false claim fail
+  the **build** rather than a test run. Without it an old-form claim is checked only where something calls
+  `witness()` — and a *generic* claim cannot be called by the registry walker at all, because it has no parameter to
+  instantiate. A statement gets this unconditionally: the macro writes `const _: () = name();` under every
+  `#[math] fn`, so the flag is a no-op on the new form and is deleted as each claim moves.
+- `needs = "..."` hand-writes edges a `const fn`'s `where` bounds already state.
+
+Neither is a decision the author still makes. They are the struct form asking for what the function form cannot not
+do, which is the test of a structural flag: if deleting it changes nothing on the new form, it was describing the
+old one.
+
 ## 🔍 an assertion must be able to fail
 
 This is the rule the rest hangs on: **a check that cannot fail is not a check.**

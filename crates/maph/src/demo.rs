@@ -21,7 +21,7 @@
 //!   count(t) * t^2  <=  second moment
 //! ```
 //!
-//! which is [`crate::moment::ASecondMomentBoundsACount`]. So [`TheSliderIsAStairstep`] can say exactly where
+//! which is [`crate::moment::a_second_moment_bounds_a_count`]. So [`TheSliderIsAStairstep`] can say exactly where
 //! every jump is -- at a member's magnitude, by that magnitude's multiplicity -- and
 //! [`TheSliderBreaksTheGuessAndNotTheTheorem`] can say exactly which guess breaks, at which position, and
 //! which family never breaks it at all.

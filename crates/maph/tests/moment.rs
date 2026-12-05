@@ -1,30 +1,16 @@
 //! The second moment: an average converted into a count.
 
 use maph::moment::{
-    ASecondMomentBoundsACount, FAMILIES, ParsevalIsTheSecondMomentComputedTwoWays, SEQUENCES,
-    count_at_least, second_moment, total,
+    FAMILIES, ParsevalIsTheSecondMomentComputedTwoWays, SEQUENCES, count_at_least, second_moment,
+    total,
 };
 
-const BOUNDS: ASecondMomentBoundsACount = ASecondMomentBoundsACount::witness();
 const PARSEVAL: ParsevalIsTheSecondMomentComputedTwoWays =
     ParsevalIsTheSecondMomentComputedTwoWays::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (BOUNDS, PARSEVAL);
-}
-
-#[test]
-fn a_second_moment_bounds_a_count_at_every_threshold() {
-    for family in FAMILIES {
-        let moment = second_moment(family);
-        for threshold in 1..=12i64 {
-            assert!(
-                count_at_least(family, threshold) * threshold * threshold <= moment,
-                "{family:?} at {threshold}"
-            );
-        }
-    }
+    let _ = PARSEVAL;
 }
 
 #[test]

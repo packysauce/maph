@@ -40,7 +40,7 @@ use maph_macros::function;
     rule(
         "a count is bounded by the second moment over the family",
         "Markov's inequality, exactly: count(t) t t <= sum of squares",
-        "ASecondMomentBoundsACount"
+        "a_second_moment_bounds_a_count"
     ),
     rule(
         "inside a contour, N is a winding number",

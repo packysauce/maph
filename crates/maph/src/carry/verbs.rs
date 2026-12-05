@@ -13,14 +13,8 @@ use crate::carry::reporting::{print_coverage, print_refusals};
 /// how many are still assumptions.
 #[cfg(feature = "registry")]
 pub fn rules() -> Result<(), String> {
-    use maph::registry::{ClaimSpec, inventory};
-
-    let names: Vec<&str> = inventory::iter::<ClaimSpec>()
-        .map(|claim| claim.name)
-        .collect();
-    // The **standalone** cited steps: a `Rule` does not have to live in a function's table to carry a claim, and these
-    // two are exactly the analytic steps the crate cannot check for itself. Every other rule in the crate is reached
-    // through the function walk below -- there are no hand-written tables left to keep in step.
+    // `is_checked` consults **both** registers. A rule that names a migrated `#[math] fn` statement is naming a
+    // registered check, and looking only at `ClaimSpec` here is what made this verb abort at the first such rule.
     let standalone: [(&str, maph::symbol::Rule); 2] = [
         ("leibniz", maph::leibniz::LIMIT),
         ("progression", maph::progression::engine()),
@@ -32,7 +26,7 @@ pub fn rules() -> Result<(), String> {
         if rule.claim.is_empty() {
             prose += 1;
             println!("{name}: prose      {}", rule.says);
-        } else if names.contains(&rule.claim) {
+        } else if maph::registry::is_checked(rule.claim) {
             checked += 1;
             println!("{name}: checked    {}  [{}]", rule.says, rule.claim);
         } else {
@@ -49,7 +43,7 @@ pub fn rules() -> Result<(), String> {
             if rule.claim.is_empty() {
                 prose += 1;
                 println!("  prose      {}", rule.says);
-            } else if names.contains(&rule.claim) {
+            } else if maph::registry::is_checked(rule.claim) {
                 checked += 1;
                 println!("  checked    {}  [{}]", rule.says, rule.claim);
             } else {

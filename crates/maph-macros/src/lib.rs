@@ -547,6 +547,10 @@ struct MathArgs {
     ///
     /// Only possible for a claim with no generic parameters: `X::witness()` needs a concrete `X`. A generic claim is
     /// evaluated wherever it is instantiated, which is what the `const` items in its doctests do.
+    ///
+    /// **The struct form only.** A `#[math] fn` statement emits `const _: () = name();` under every body without asking,
+    /// so this flag is a no-op there and is deleted as each claim moves (`docs/style.md`, "the retired form"). Read
+    /// nowhere but [`claim`], where the absence of a body is the reason the opt-in has to exist.
     #[darling(default)]
     const_check: bool,
     /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
