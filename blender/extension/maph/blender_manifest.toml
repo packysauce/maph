@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "maph"
-name = "ProofCarry"
+name = "maph"
 version = "0.1.0"
 tagline = "Proofs re-checked by the Rust compiler, drawn as nodes"
 maintainer = "packy"
