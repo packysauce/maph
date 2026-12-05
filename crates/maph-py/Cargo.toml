@@ -1,8 +1,8 @@
 [package]
 name = "maph-py"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
-description = "ProofCarry inside Blender: the graph becomes nodes in-process."
+description = "maph inside Blender: the graph becomes nodes in-process."
 
 [lib]
 # The Rust crate is `maph_py` so it does not shadow the library it wraps; the **Python** module is still

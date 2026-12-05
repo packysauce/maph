@@ -1,9 +1,9 @@
 ---
 name: compiler-guided-proofs
-description: Use when adding a claim, an arithmetic operation, or any vocabulary to ProofCarry. Write the proof as a user first, let the compiler list what is missing, implement only that, then audit value and shape.
+description: Use when adding a claim, an arithmetic operation, or any vocabulary to maph. Write the proof as a user first, let the compiler list what is missing, implement only that, then audit value and shape.
 ---
 
-# ProofCarry
+# maph
 
 **Proofs written in Lean, re-checked by the Rust compiler.**
 Somebody's hobby: taking existing mathematics apart by hand until a type system either checks it or refuses.

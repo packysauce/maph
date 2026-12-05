@@ -1,5 +1,5 @@
 /**
- * An agent that audits ProofCarry's claims.
+ * An agent that audits maph's claims.
  *
  * The point of the SDK here is not conversation: it is that the crate already knows things an auditor needs, and the
  * SDK lets an agent *ask*. Three tools, each a `carry` verb that reads the link-time registry -- so the agent sees
@@ -79,7 +79,7 @@ const session = await client.createSession({
   tools: [findClaims, claimGraph, symbolRules, unitHoles],
   systemMessage: {
     content:
-      "You are an independent auditor for ProofCarry, a Rust crate where a mathematical claim is a type whose const fn witness() panics when the claim is false. You read the registry through tools. You never edit files. You judge whether a check can actually fail, and you say plainly when a claim is decoration. Be terse and specific: claim name first, then the reason.",
+      "You are an independent auditor for maph, a Rust crate where a mathematical claim is a type whose const fn witness() panics when the claim is false. You read the registry through tools. You never edit files. You judge whether a check can actually fail, and you say plainly when a claim is decoration. Be terse and specific: claim name first, then the reason.",
   },
 });
 

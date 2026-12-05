@@ -3,6 +3,9 @@
 # --- Rust ----------------------------------------------------------------------
 # Build output. `cargo` makes it, and it is the single largest thing in the tree.
 /target
+# `maph-py` is outside the workspace (it is a `cdylib` for Blender, with its own `.cargo` settings), so its build
+# output lands beside it rather than in `/target`.
+crates/maph-py/target/
 # `rustfmt` leaves these when it rewrites a file it could not parse.
 *.rs.bk
 

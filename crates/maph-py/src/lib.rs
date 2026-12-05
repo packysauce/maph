@@ -1,4 +1,4 @@
-//! ProofCarry inside Blender.
+//! maph inside Blender.
 //!
 //! A `cdylib` that Blender's own Python imports. Nothing here decides anything: the graph is built by `maph`,
 //! and this only **carries it into `bpy`**, where a failure comes back as a Python exception rather than a broken
@@ -19,6 +19,7 @@ fn maph_py(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(version, module)?)?;
     module.add_function(wrap_pyfunction!(smoke, module)?)?;
     module.add_function(wrap_pyfunction!(claims, module)?)?;
+    module.add_function(wrap_pyfunction!(by_subject, module)?)?;
     module.add_function(wrap_pyfunction!(demo_graph, module)?)?;
     module.add_function(wrap_pyfunction!(build, module)?)?;
     Ok(())
@@ -46,6 +47,39 @@ fn claims(phrase: Option<&str>) -> Vec<String> {
         .collect()
 }
 
+/// The claims, **grouped by the subject marker they carry**.
+///
+/// A subject is a marker type in Rust (`#[math(subject = Algebra)]`), and grouping here rather than in Python means the
+/// buckets are the ones the crate declares: a claim cannot land in a name nobody chose, and a new marker appears in
+/// Blender the moment it exists. The list is already sorted, so a node tree built from it is stable between runs.
+///
+/// Claims that named no subject are collected under "Unmarked" rather than dropped: an absence is information.
+#[pyfunction]
+#[pyo3(signature = (phrase=None))]
+fn by_subject(phrase: Option<&str>) -> Vec<(String, Vec<String>)> {
+    let needle = phrase.map(str::to_lowercase);
+    let mut buckets: Vec<(String, Vec<String>)> = Vec::new();
+    for claim in maph::registry::inventory::iter::<maph::registry::ClaimSpec>() {
+        if let Some(needle) = &needle {
+            let named = claim.name.to_lowercase().contains(needle)
+                || claim.says.unwrap_or("").to_lowercase().contains(needle);
+            if !named {
+                continue;
+            }
+        }
+        let subject = claim.subject.unwrap_or("Unmarked").to_string();
+        match buckets.iter_mut().find(|(name, _)| *name == subject) {
+            Some((_, claims)) => claims.push(claim.name.to_string()),
+            None => buckets.push((subject, vec![claim.name.to_string()])),
+        }
+    }
+    for (_, claims) in buckets.iter_mut() {
+        claims.sort();
+    }
+    buckets.sort_by(|left, right| left.0.cmp(&right.0));
+    buckets
+}
+
 /// A two-node graph built in Rust and serialized — the input side of [`build`].
 #[pyfunction]
 fn demo_graph() -> PyResult<String> {
@@ -63,7 +97,7 @@ fn demo_graph() -> PyResult<String> {
 /// The walk is single pass because `Graph` can only point backwards, so a link's source node always exists by the
 /// time it is wired. Every failure names the node it happened on -- that is what the file could not do.
 #[pyfunction]
-#[pyo3(signature = (graph_json, name="ProofCarry"))]
+#[pyo3(signature = (graph_json, name="maph"))]
 fn build(py: Python<'_>, graph_json: &str, name: &str) -> PyResult<String> {
     let graph: Graph = serde_json::from_str(graph_json)
         .map_err(|error| pyo3::exceptions::PyValueError::new_err(format!("not a graph: {error}")))?;
@@ -120,7 +154,7 @@ fn smoke(py: Python<'_>) -> PyResult<String> {
     let group = bpy
         .getattr("data")?
         .getattr("node_groups")?
-        .call_method1("new", ("ProofCarrySmoke", "GeometryNodeTree"))?;
+        .call_method1("new", ("maphSmoke", "GeometryNodeTree"))?;
     let nodes = group.getattr("nodes")?;
     let source = nodes.call_method1("new", ("FunctionNodeInputVector",))?;
     let target = nodes.call_method1("new", ("ShaderNodeVectorMath",))?;

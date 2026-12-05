@@ -4,7 +4,7 @@
   "canvases": [
     {
       "id": "maph-proof-trees",
-      "displayName": "ProofCarry Trees",
+      "displayName": "maph Trees",
       "description": "Compares the compile-time and runtime proof trees.",
       "actions": [
         {

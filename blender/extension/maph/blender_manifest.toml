@@ -2,7 +2,7 @@ schema_version = "1.0.0"
 
 id = "maph"
 name = "maph"
-version = "0.1.0"
+version = "0.1.1"
 tagline = "Proofs re-checked by the Rust compiler, drawn as nodes"
 maintainer = "packy"
 type = "add-on"
@@ -15,6 +15,10 @@ license = ["SPDX:GPL-3.0-or-later"]
 #     cd crates/maph-py && maturin build --release --out ../../blender/extension/maph/wheels
 #
 # A wheel that is not bundled here is not available to a user, so the list is the deployment.
+#
+# Blender unpacks wheels into one shared `extensions/.local` site-packages keyed by **filename**, so a rebuild at the
+# same version installs nothing and the old `.so` keeps importing. Bump `crates/maph-py/Cargo.toml`'s version whenever
+# the Rust module changes, and the new filename is a cache miss.
 wheels = [
-  "./wheels/maph-0.1.0-cp313-abi3-macosx_11_0_arm64.whl",
+  "./wheels/maph-0.1.1-cp313-abi3-macosx_11_0_arm64.whl",
 ]
