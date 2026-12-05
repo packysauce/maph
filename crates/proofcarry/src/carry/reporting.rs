@@ -197,7 +197,7 @@ pub fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
                 "mixed: see the state column above"
             };
             println!(
-                "no goal given, so the graph has no goal of its own. For every unbuilt goal the next move is the same shape: {advice}."
+                "no goal given, so the graph has no goal of its own. For every goal that is not `whole` the next move is the same shape: {advice}."
             );
             println!(
                 "{:<24} {:<6} which goals want it",
