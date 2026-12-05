@@ -47,6 +47,12 @@ trait, and once that existed it exposed a latent bug in `Times`.
 
 ## The loop
 
+0. 📄 **Copy the template.** [`crates/maph/examples/the_proof_format.rs`](crates/maph/examples/the_proof_format.rs) is
+   the format with a finished theorem in it — vocabulary, premise, law, generic sentence, the instance list as a
+   `#[math]` statement, the oracle, and the `#[should_panic]` that proves the check can fail. Copy it to a new name,
+   write your theorem, and `cargo run --example <name>`: a bin that builds has run its proofs, because every
+   `#[math]` body is a `const`. When it is right, move the pieces into `src/` — the vocabulary and the law by hand,
+   the call sites with `rust-analyzer ssr` — and delete the copy.
 1. ✍️ Write the claim as the user would write it. Do not stub the vocabulary —
    expect it **not** to compile.
 2. 🧨 Compile. Read the errors as an ordered work list; they are the spec's
