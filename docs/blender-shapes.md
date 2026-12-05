@@ -84,3 +84,24 @@ Every instantiable node type, fingerprinted by `(input socket types) → (output
 
 This has to be **re-run, never written down**: the numbers came from instantiating every type in a live session, and a
 hand table of 279 signatures would be stale the day Blender ships a node.
+
+## 🎨 the natural mappings, measured
+
+| Blender socket | what the default actually holds | our type | is it the same structure? |
+|---|---|---|---|
+| `NodeSocketColor` | **4 floats** — `(0, 0, 0, 1)`, RGBA | 4 floats is the *arity* of `Quaternion`, and that is where the resemblance stops | **no.** Colour is a vector with a transfer function; a quaternion is a division algebra. "Colour is SU(3)" is QCD's colour, not a pixel's |
+| `NodeSocketRotation` | an **Euler (3)** at the socket — but `mathutils.Quaternion` exists and `object.rotation_quaternion` is 4 | `Quaternion` / `Rotor`, unit quaternions, `cover::DoubleCover`, and `sphere::TheDoubleCoverHidesTheSign` | **yes, exactly.** A rotation *is* an element of `SU(2)` up to sign, so Blender exhibits the claim the crate makes |
+| `NodeSocketVector` | 3 floats | the imaginary part of our `Quaternion` | **yes** — `R³ ≅ Im ℍ` |
+| `NodeSocketMatrix` | 4×4, and the interface socket has no `default_value` at all | `matrix::Matrix<const N>` | shape yes; ours is `N×N`, theirs is the homogeneous 4×4 |
+
+### 🧨 three things that pass for mappings and are not
+
+- **Colour.** RGBA is four floats and nothing else: the "colour" in SU(3) is a gauge charge with three values and no
+  transfer function. Same word, different object — the pun is the trap.
+- **The rotation socket shows the *weaker* type.** The interface hands you an Euler; the storage is a quaternion. So a
+  visitor that writes an Euler and reads it back has already lost the sign the double cover is about.
+- **The matrix socket has no default value.** It is a shape you can declare and not seed, which means a matrix port is
+  a hole the graph cannot fill with a constant.
+
+That is the same finding as `structure_type` being two writes and `ShaderNodeMath`'s hidden third input: **the type a
+socket shows is not always the type it stores.** Read the storage before calling two things the same.
