@@ -394,22 +394,34 @@ pub struct FunctionSpec {
 }
 
 impl FunctionSpec {
-    /// What this function rests on: the functions its body calls, and the claims its rules name.
+    /// The functions this one **calls**, which execute.
     ///
-    /// Two sources, both already in the source file: `calls` comes from the body, and each rule already carries the
-    /// claim that checks it. There is no `needs` list, because a list would be a third transcription of facts the
-    /// parser has.
+    /// Separate from [`bound`](Self::bound) because the two answer different questions. A call runs, so it is an edge
+    /// in the evaluation; a bound does not, so it is an edge in the *definition* and the cycle
+    /// `exponential -> cosine -> exponential` is harmless precisely because only one direction is a call.
+    pub fn called<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
+        resolve(&self.calls, declared)
+    }
+
+    /// The functions whose **application** this one requires, as a `where` bound. Declared, not executed.
+    pub fn bound<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
+        resolve(&self.bounds, declared)
+    }
+
+    /// What this function rests on: the functions it calls or binds, and the claims its rules name.
+    ///
+    /// The union, for a graph. Two sources, both already in the source file: `calls` and `bounds` come from the item,
+    /// and each rule already carries the claim that checks it. There is no `needs` list, because a list would be a third
+    /// transcription of facts the parser has.
     pub fn edges<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
         let mut edges: Vec<&str> = Vec::new();
-        // a call names the function (`exponential`); a bound names its application (`ExponentialAt`)
-        for called in self.calls.iter().chain(self.bounds.iter()) {
-            let named = declared
-                .iter()
-                .find(|spec| spec.name == *called || application_name(spec.name) == **called);
-            if let Some(spec) = named
-                && !edges.contains(&spec.name)
-            {
-                edges.push(spec.name);
+        for name in self
+            .called(declared)
+            .into_iter()
+            .chain(self.bound(declared))
+        {
+            if !edges.contains(&name) {
+                edges.push(name);
             }
         }
         for rule in self.rules {
@@ -419,6 +431,24 @@ impl FunctionSpec {
         }
         edges
     }
+}
+
+/// Resolve spelled names against the declared functions: a call names the function (`exponential`), a bound names its
+/// **application** (`ExponentialAt`). Anything that is not a function node resolves to nothing, which is why the
+/// spelling is a pre-filter rather than a guess.
+fn resolve<'a>(spelled: &[&'static str], declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
+    let mut out: Vec<&str> = Vec::new();
+    for called in spelled {
+        let named = declared
+            .iter()
+            .find(|spec| spec.name == *called || application_name(spec.name) == **called);
+        if let Some(spec) = named
+            && !out.contains(&spec.name)
+        {
+            out.push(spec.name);
+        }
+    }
+    out
 }
 
 /// `l_series` -> `LSeriesAt`: the type a function returns, and the name a `where` bound spells.

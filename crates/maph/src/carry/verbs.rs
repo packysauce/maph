@@ -161,6 +161,14 @@ pub fn function(name: Option<&str>, tex: bool, typst: bool, mermaid: bool) -> Re
     if !spec.definition.is_empty() {
         println!("  defines   {}", spec.definition);
     }
+    let calls = spec.called(&specs);
+    let binds = spec.bound(&specs);
+    if !calls.is_empty() {
+        println!("  calls     {}", calls.join(", "));
+    }
+    if !binds.is_empty() {
+        println!("  binds     {}", binds.join(", "));
+    }
     let edges = spec.edges(&specs);
     if !edges.is_empty() {
         println!("  rests on  {}", edges.join(", "));
