@@ -165,3 +165,73 @@ The rules that keep the two honest:
 
 If no user code would ask for the feature, do not build it. Write the claim first; an
 API with no claimant is a guess.
+
+## Traps this project has already paid for
+
+Each line cost a session. Read them before adding a table, a macro, or a binding.
+
+### 🧾 Tables
+
+- **A table may hold a judgement, never a restatement.** `MARKERS`, `DECLARED`, `REFUSED`
+  and `MODULE_SUBJECTS` were all transcriptions of things `impl`s and doc comments
+  already said; each drifted. The test: *does the code already say this somewhere
+  else?* `VERBS` survives because a list of dispatch arms has no other home.
+- **Discover from the item, with `inventory`.** `#[math]` on `impl Multiply` /
+  `impl Unit` files the operand and the dimension, so the registry *is* the census and
+  `holes()` compares the arithmetic against it. A macro cannot enumerate impls, but it
+  sees each one as it is written.
+- **A taxonomy may be hand-typed; its completeness must be gated.** Assigning
+  `moment` to "Analysis" is a judgement; forgetting `log2` is not. Name the module in a
+  test.
+- **A const claim may only assert what a const can see.** A `const fn` over a link-time
+  registry is a category error that only works while the data is hand-typed. Move the
+  invariant into the suite.
+
+### 🔤 Names
+
+- **`stringify!` records spelling, not type.** `use Metres as Length` filed a unit
+  called `Length` and `holes()` reported a hole that was not there. Record the last
+  path segment; never alias a value that gets compared by name.
+- **A box that cannot fail is decoration.** A number with no target beside it cannot go
+  red. `assert!(MARKERS.len() >= 15)` on a `[_; 15]` is the `(12 = 12)` theorem.
+
+### 🧩 Macros
+
+- **Macro output is resolved in the caller.** `#[cfg(feature = "registry")]` in emitted
+  code tests the *caller's* manifest — `unexpected cfg condition value` in every
+  downstream build. Put the gate in a `macro_rules!` **defined in the defining crate**,
+  where the body resolves at definition time.
+- **A public macro needs a probe crate.** `pub(crate)` paths, feature cfgs and module
+  names fail only downstream; `cargo test` inside the crate can never see it. Two
+  defects hid behind that for weeks.
+- **`pub` in a library erases `dead_code`** — the one move that trades a real check for
+  nothing. `#[math]` does *not* launder a leftover: the submission stringifies, it never
+  constructs, so a private unused claim still warns.
+- **A check whose absence is invisible is worse than no check.** A 54-line `const` probe
+  block was cut by a later edit; two follow-up probes matched nothing and `cargo check`
+  passing read as confirmation. Verify the check exists before trusting it.
+
+### 📐 Shapes
+
+- **A signature is a property of `(node, tree)`.** `ShaderNodeMath` has a hidden third
+  input that only appears inside a `ShaderNodeTree`; fingerprint per container.
+- **"Cannot be a const type" usually means "cannot be an `i64`".** The constraint is
+  *exactness*, not *integrality*: rationals, `RootOfUnity`, and `#[symbol]` are three
+  ways to be exact without a float. A general `SU(3)` element needs an **expression
+  algebra over symbols** — a missing type, not a missing proof.
+- **Splitting a claim into two integer statements is stronger than one complex
+  statement.** `det M = det P · ω^Σe` is `matrix::determinant` plus a sum `mod 3`, both
+  computable, and the complex number never appears.
+- **The type a boundary shows is not always the type it stores.** A rotation socket
+  displays an Euler and stores a quaternion; a dimension is two writes. Read the storage
+  before calling two things the same.
+
+### 📦 Shipping
+
+- **Test the distribution artifact, not the build artifact.** Cargo's cdylib records an
+  install name pointing into `target/`; copying it makes the host load a second set of
+  statics and macOS kills the process with `Killed: 9` and no output. `otool -L` says it
+  in one line. The wheel is the thing a user gets.
+- **Validate with the tool that owns the schema.** `blender --command extension validate`
+  caught a tagline over 64 characters *and* one ending in punctuation; `--command
+  extension build` caught a wheel path relative to the wrong directory.
