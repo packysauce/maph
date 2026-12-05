@@ -59,3 +59,28 @@ number of hosts is a number of *renderers*, not a number of IRs.
 
 - `SocketSpec` on `Input` — it is the one gap that every host shares.
 - Then a **driver** visitor, because `Formula` already exists and a driver is a formula with a target.
+
+## 🧬 the shape pass: 380 node types, 279 shapes
+
+Every instantiable node type, fingerprinted by `(input socket types) → (output socket types)` in the live session:
+
+```
+380 instantiable node types   →   279 distinct signatures
+
+10  (GEOMETRY, BOOLEAN)         → GEOMETRY      curve handles, delete, merge, set-id
+ 9  ()                          → INT           input constants, IDs, fill indices
+ 7  ()                          → BOOLEAN       inputs, handle types, visibility
+ 7  (GEOMETRY, BOOLEAN, INT)    → GEOMETRY      edge paths, merge points, set id
+ 5  (INT, VALUE, INT)           → (INT, INT)    corners of edge / face / vertex
+```
+
+- **A third of the catalogue is the same shape wearing different names** — the `MARKERS` lesson again: names are many,
+  shapes are few.
+- `(VALUE, VALUE, INT, INT)` is **unique**: `GeometryNodeMeshGrid` has no twin in 380. Two reals for the extent, two
+  ints for the density — which is `interval`'s bracket with a sampling count, and `demo`'s "a count times a moment".
+- **`(INT, VALUE) → BOOLEAN` does not exist.** Nothing in Blender takes a count and a real and answers a verdict, so a
+  per-vertex claim has no node to land on: Geometry Nodes supplies the field plumbing and *we* supply the verdict.
+  That is the integration in one line — not mapping onto 380 shapes, but adding one Blender does not have.
+
+This has to be **re-run, never written down**: the numbers came from instantiating every type in a live session, and a
+hand table of 279 signatures would be stale the day Blender ships a node.
