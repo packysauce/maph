@@ -142,3 +142,21 @@ fn the_zero_count_knows_its_domain() {
     assert!(ZeroCountAt::<7, 3>::in_domain());
     assert!(!ZeroCountAt::<0, 1>::in_domain());
 }
+
+/// The state is read off the body, not declared: `todo!()` is "declared, not computed", and a call to one is the same
+/// answer one hop later.
+#[test]
+fn a_node_computes_only_when_the_whole_path_does() {
+    let all = declared();
+    let find = |name: &str| all.iter().find(|spec| spec.name == name).expect("declared");
+    // `pi` ends in `todo!()` itself
+    assert!(!find("pi").computes_directly);
+    assert!(!find("pi").computes(&all));
+    // `sine` has a real body, and calls `exponential`, which does not compute
+    assert!(find("sine").computes_directly);
+    assert!(!find("sine").computes(&all));
+    // `wobble`'s body ends in `todo!()` as well, and the call before it is what makes the edge
+    assert!(!find("wobble").computes_directly);
+    assert!(!find("wobble").computes(&all));
+    assert!(find("wobble").edges(&all).contains(&"zero_count"));
+}

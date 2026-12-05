@@ -143,6 +143,14 @@ pub fn function(name: Option<&str>, tex: bool, typst: bool) -> Result<(), String
     if !spec.definition.is_empty() {
         println!("  defines   {}", spec.definition);
     }
+    println!(
+        "  computes  {}",
+        if spec.computes(&specs) {
+            "yes -- the body runs and everything it calls runs"
+        } else {
+            "no -- declared, not computed (a body on the path is `todo!()`)"
+        }
+    );
     let edges = spec.edges(&specs);
     if !edges.is_empty() {
         println!("  rests on  {}", edges.join(", "));

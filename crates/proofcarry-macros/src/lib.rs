@@ -1188,6 +1188,7 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // one of its **rules names it** -- both are in the parse tree the macro already has, so `needs = "..."` was a
     // second transcription of the same facts.
     let calls = calls_in(&parsed.block);
+    let computes = !body_is_todo(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
     let claim_names: Vec<String> = args
@@ -1258,6 +1259,7 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
             #node::DEFINITION_TYPST,
             #subject,
             &[ #( #calls ),* ],
+            #computes,
             &#node::RULES
         );
     }
@@ -1316,6 +1318,19 @@ fn calls_in(block: &syn::Block) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     collect_calls(block.to_token_stream(), &mut found);
     found
+}
+
+/// Does this body do nothing but `todo!()`?
+///
+/// This is the fact `have = "part"` was invented to carry, and the body already carries it: a node whose body is
+/// `todo!()` is declared and not computed. Detected mechanically -- the first identifier is `todo`, followed by `!` and
+/// a parenthesised group -- so the answer cannot drift from the code.
+fn body_is_todo(block: &syn::Block) -> bool {
+    // A body **ending** in `todo!()` never returns, whichever statements lead up to it.
+    matches!(
+        block.stmts.last(),
+        Some(syn::Stmt::Expr(syn::Expr::Macro(reached), _)) if reached.mac.path.is_ident("todo")
+    )
 }
 
 /// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.
