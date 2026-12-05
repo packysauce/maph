@@ -1,9 +1,13 @@
-//! Constants known by their rules, never by their decimals.
+//! The constant `pi`, and the shape of a **rule**.
 //!
-//! `pi` enters this subject as an **angle**, not as a number: `e^(2 pi i k/n)`, the
-//! vanishing of `sin(pi s / 2)`, and the spacing `2 pi / log p` of each Euler
-//! factor's lattice. None of those needs 3.14159 — they need the fact that a full
-//! turn is one full turn.
+//! This module used to be the symbol model: a marker type per constant, with a table of rules attached by a
+//! `#[symbol]` attribute. That attribute is gone — `pi` is a zero-argument [`function`](crate::symbol::pi) whose node
+//! is generated from its signature — and what is left here is the constant and the [`Rule`] type every function's
+//! table is made of.
+//!
+//! `pi` enters this subject as an **angle**, not as a number: `e^(2 pi i k/n)`, the vanishing of `sin(pi s / 2)`, and
+//! the spacing `2 pi / log p` of each Euler factor's lattice. None of those needs 3.14159 — they need the fact that a
+//! full turn is one full turn.
 //!
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 

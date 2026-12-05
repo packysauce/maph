@@ -18,36 +18,16 @@ pub fn rules() -> Result<(), String> {
     let names: Vec<&str> = inventory::iter::<ClaimSpec>()
         .map(|claim| claim.name)
         .collect();
-    // the symbols whose rules this crate declares, each with its own table
-    // The symbol tables, plus the **standalone** cited steps: a `Rule` does not have to live in a table to carry a
-    // claim, and the ones that do are exactly the analytic steps the crate cannot check for itself.
+    // The **standalone** cited steps: a `Rule` does not have to live in a function's table to carry a claim, and these
+    // two are exactly the analytic steps the crate cannot check for itself. Every other rule in the crate is reached
+    // through the function walk below -- there are no hand-written tables left to keep in step.
     let standalone: [(&str, proofcarry::symbol::Rule); 2] = [
         ("leibniz", proofcarry::leibniz::LIMIT),
         ("progression", proofcarry::progression::engine()),
     ];
-    // There are no hand-written symbol tables any more: `pi` and `su(3)` are zero-argument functions, and the
-    // function walk below counts every rule in the crate.
-    let tables: [(&str, &[proofcarry::symbol::Rule]); 0] = [];
 
     let mut prose = 0usize;
     let mut checked = 0usize;
-    for (symbol, table) in tables {
-        println!("{symbol}: {} rule(s)", table.len());
-        for rule in table {
-            if rule.claim.is_empty() {
-                prose += 1;
-                println!("  prose      {}", rule.says);
-            } else if names.contains(&rule.claim) {
-                checked += 1;
-                println!("  checked    {}  [{}]", rule.says, rule.claim);
-            } else {
-                return Err(format!(
-                    "`{}` names claim `{}`, which is not registered",
-                    rule.says, rule.claim
-                ));
-            }
-        }
-    }
     for (name, rule) in standalone {
         if rule.claim.is_empty() {
             prose += 1;
