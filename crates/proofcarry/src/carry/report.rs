@@ -626,7 +626,47 @@ pub fn report(_check: bool) -> Result<(), String> {
 ///
 /// It prints the whole graph from the goal, not just the ancestors, because the finding is usually a tube carrying
 /// nothing that a reader expected to carry something, and a list of ancestors cannot show an absence.
-pub fn flow(goal: Option<&String>) -> Result<(), String> {
+/// How a verb that has a table to show should show it.
+///
+/// `Text` is for a person at a terminal; `Json` is for the agent, which parses one object instead of re-reading a
+/// padded table; `Html` is the bare fragment a chat can render inline; `HtmlFile` is the same page written to disk, so
+/// the bytes never have to travel through a message at all.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// the padded table, for reading
+    Text,
+    /// one object, for parsing
+    Json,
+    /// a fragment, for a chat surface to render inline
+    Html,
+    /// a whole page on disk, whose path is the only thing printed
+    HtmlFile,
+}
+
+/// One tube in the flow, before it is rendered.
+///
+/// `load` is `u64` because [`DEMAND`](proofcarry::toolbox::DEMAND) is: the share is a count of the whole ask, and
+/// narrowing it to `usize` at the boundary would be a cast that can only fail on a 32-bit target.
+struct Carried {
+    number: usize,
+    name: &'static str,
+    have: &'static str,
+    load: u64,
+    needs: &'static [usize],
+}
+
+fn state_word(have: proofcarry::toolbox::Have) -> &'static str {
+    use proofcarry::toolbox::Have;
+    match have {
+        Have::Whole => "whole",
+        Have::Part => "part",
+        Have::None => "none",
+        Have::Refused => "refused",
+    }
+}
+
+/// How far a goal's prerequisites carry, tube by tube.
+pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
     use proofcarry::toolbox::{DEMAND, TOOLS, load_of, number_of};
 
     let Some(goal_name) = goal else {
@@ -646,43 +686,201 @@ pub fn flow(goal: Option<&String>) -> Result<(), String> {
     };
     let goal_tool = &TOOLS[number - 1];
 
-    println!(
-        "goal: {} {} (demand {DEMAND})\n",
-        goal_tool.number, goal_tool.name
-    );
-    println!(
-        "{:>9}  {:<28} {:<10} {:>10}",
-        "number", "tool", "have", "load"
-    );
-    let mut carrying = 0usize;
-    let mut dead = 0usize;
+    let mut carrying: Vec<Carried> = Vec::new();
+    let mut dead: Vec<&'static str> = Vec::new();
     for tool in TOOLS.iter() {
         let load = load_of(number, tool.number);
         if load == 0 {
-            dead += 1;
+            dead.push(tool.name);
             continue;
         }
-        carrying += 1;
-        println!(
-            "{:>9}  {:<28} {:<10} {:>10}",
-            tool.number,
-            tool.name,
-            // Three words, matching the toolbox: a half-built tool is not "unbuilt", and it is not standable-on
-            // either. `is_built` stays strict -- only `whole` carries -- but the label must not overstate the gap.
-            // The declared words, again: `whole`, `part`, `none`. A reporter must not upgrade a declaration into a
-            // measurement, and "built" was doing exactly that.
-            match tool.have {
-                proofcarry::toolbox::Have::Whole => "whole",
-                proofcarry::toolbox::Have::Part => "part",
-                proofcarry::toolbox::Have::None => "none",
-                proofcarry::toolbox::Have::Refused => "refused",
-            },
-            load
-        );
+        carrying.push(Carried {
+            number: tool.number,
+            name: tool.name,
+            have: state_word(tool.have),
+            load,
+            needs: tool.needs,
+        });
     }
-    println!(
-        "\n{carrying} tube(s) carrying, {dead} carrying nothing. \
-         A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs."
-    );
+    carrying.sort_by_key(|tube| std::cmp::Reverse(tube.load));
+
+    match format {
+        Format::Json => {
+            let tubes: Vec<String> = carrying
+                .iter()
+                .map(|tube| {
+                    let needs: Vec<String> = tube.needs.iter().map(usize::to_string).collect();
+                    format!(
+                        r#"{{"n":{},"name":"{}","have":"{}","load":{},"needs":[{}]}}"#,
+                        tube.number,
+                        tube.name,
+                        tube.have,
+                        tube.load,
+                        needs.join(",")
+                    )
+                })
+                .collect();
+            println!(
+                r#"{{"goal":{{"n":{},"name":"{}","have":"{}"}},"demand":{},"carrying":[{}],"dead":{}}}"#,
+                goal_tool.number,
+                goal_tool.name,
+                state_word(goal_tool.have),
+                DEMAND,
+                tubes.join(","),
+                dead.len()
+            );
+        }
+        Format::Html => {
+            // a fragment, not a page: the chat surface supplies the background and the outer padding
+            println!(
+                "{}",
+                html_body(
+                    goal_tool.number,
+                    goal_tool.name,
+                    state_word(goal_tool.have),
+                    &carrying,
+                    &dead
+                )
+            );
+        }
+        Format::HtmlFile => {
+            let path = html_flow(
+                goal_tool.number,
+                goal_tool.name,
+                state_word(goal_tool.have),
+                &carrying,
+                &dead,
+            );
+            // one line, so the caller learns the path and nothing else has to travel
+            println!("{path}");
+        }
+        Format::Text => {
+            println!(
+                "goal: {} {} (demand {DEMAND})\n",
+                goal_tool.number, goal_tool.name
+            );
+            println!(
+                "{:>9}  {:<28} {:<10} {:>10}",
+                "number", "tool", "have", "load"
+            );
+            for tube in &carrying {
+                println!(
+                    "{:>9}  {:<28} {:<10} {:>10}",
+                    tube.number, tube.name, tube.have, tube.load
+                );
+            }
+            println!(
+                "\n{} tube(s) carrying, {} carrying nothing. \
+                 A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs.",
+                carrying.len(),
+                dead.len()
+            );
+        }
+    }
     Ok(())
+}
+
+/// Write the flow as a page, and hand back the path.
+///
+/// Self-contained: no stylesheet, no script, no image. The bars are inline `span`s whose width is a percentage, so the
+/// file opens anywhere and the numbers are the same ones the terminal printed.
+fn html_flow(
+    number: usize,
+    name: &str,
+    have: &str,
+    carrying: &[Carried],
+    dead: &[&'static str],
+) -> String {
+    use proofcarry::toolbox::DEMAND;
+    let mut rows = String::new();
+    for tube in carrying {
+        let percent = tube.load * 100 / DEMAND.max(1);
+        rows.push_str(&format!(
+            "<tr><td class=\"n\">{}</td><td>{}</td><td class=\"s s-{}\">{}</td>\
+             <td class=\"load\"><span class=\"bar\"><span style=\"width:{}%\"></span></span>{}<span class=\"pct\">{}%</span></td></tr>\n",
+            tube.number,
+            escape_html(tube.name),
+            tube.have,
+            tube.have,
+            percent,
+            tube.load,
+            percent
+        ));
+    }
+    let path = proofcarry::FLOW_PATH_IN_DOCS;
+    let page = format!(
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
+         <title>carry flow — {name}</title></head><body>{}</body></html>\n",
+        html_body(number, name, have, carrying, dead)
+    );
+    if let Err(why) = std::fs::write(path, page) {
+        eprintln!("carry: could not write {path}: {why}");
+    }
+    path.to_string()
+}
+
+/// The flow as a **fragment**, for a chat surface to render inline.
+///
+/// No `<html>`, no `<body>`, no background, no outer padding: the host supplies those, and a page that brought its own
+/// would fight the one it was pasted into. The styles are `var(--vscode-…)` with fallbacks, so the same markup reads
+/// correctly in the app and in a plain browser.
+fn html_body(
+    number: usize,
+    name: &str,
+    have: &str,
+    carrying: &[Carried],
+    dead: &[&'static str],
+) -> String {
+    use proofcarry::toolbox::DEMAND;
+    let mut rows = String::new();
+    for tube in carrying {
+        let percent = tube.load * 100 / DEMAND.max(1);
+        rows.push_str(&format!(
+            "<tr><td class=\"n\">{}</td><td>{}</td><td class=\"s s-{}\">{}</td>\
+             <td class=\"load\"><span class=\"bar\"><span style=\"width:{}%\"></span></span>{}<span class=\"pct\">{}%</span></td></tr>\n",
+            tube.number,
+            escape_html(tube.name),
+            tube.have,
+            tube.have,
+            percent,
+            tube.load,
+            percent
+        ));
+    }
+    let dead_list: Vec<String> = dead.iter().map(|tool| escape_html(tool)).collect();
+    format!(
+        "<style>\
+         .flow{{font-family:ui-sans-serif,system-ui,sans-serif;line-height:1.4;color:inherit}}\
+         .flow h1{{font-size:1.05rem;margin:0 0 .25rem}}.flow p.sub{{margin:0 0 1rem;color:var(--vscode-descriptionForeground,#57606a);font-size:.85rem}}\
+         .flow table{{border-collapse:collapse;width:100%;font-size:.85rem}}\
+         .flow th,.flow td{{text-align:left;padding:.3rem .5rem;border-bottom:1px solid var(--vscode-widget-border,#d0d7de)}}\
+         .flow th{{font-weight:600;color:var(--vscode-descriptionForeground,#57606a)}}\
+         .flow td.n,.flow td.load{{text-align:right;white-space:nowrap}}\
+         .flow .s{{font-variant:small-caps}}.flow .s-whole{{color:var(--vscode-charts-green,#1a7f37)}}\
+         .flow .s-part{{color:var(--vscode-charts-yellow,#9a6700)}}.flow .s-none{{color:var(--vscode-descriptionForeground,#57606a)}}\
+         .flow .s-refused{{color:var(--vscode-charts-red,#cf222e)}}\
+         .flow .bar{{display:inline-block;width:12rem;height:.55rem;background:var(--vscode-widget-border,#d0d7de);border-radius:3px;overflow:hidden;vertical-align:middle;margin-right:.5rem}}\
+         .flow .bar>span{{display:block;height:100%;background:var(--vscode-charts-blue,#0969da)}}\
+         .flow .pct{{color:var(--vscode-descriptionForeground,#57606a);margin-left:.5rem;font-size:.78rem}}\
+         .flow details{{margin-top:1rem;font-size:.82rem}}\
+         .flow summary{{cursor:pointer;color:var(--vscode-textLink-foreground,#0969da)}}\
+         </style>\n<div class=\"flow\">\
+         <h1>{number} {}</h1>\n<p class=\"sub\">have <b class=\"s s-{have}\">{have}</b> · demand {DEMAND} · {} tube(s) carrying · {} carrying nothing</p>\n\
+         <table><thead><tr><th>#</th><th>tube</th><th>have</th><th>load</th></tr></thead><tbody>\n{rows}</tbody></table>\n\
+         <details><summary>the {} tube(s) carrying nothing</summary><p>{}</p></details>\n</div>",
+        escape_html(name),
+        carrying.len(),
+        dead.len(),
+        dead.len(),
+        dead_list.join(" · ")
+    )
+}
+
+/// Escape the five characters that change meaning inside HTML text.
+fn escape_html(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }

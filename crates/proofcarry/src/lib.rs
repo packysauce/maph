@@ -213,3 +213,9 @@ pub const REPORT_PATH_IN_DOCS: &str = "docs/report.html";
 
 /// Where `carry codegen` writes the toolbox picture, relative to the repository root.
 pub const TOOLBOX_MAP_IN_DOCS: &str = "docs/toolbox-graph.mmd";
+
+/// Where `carry flow --html` writes its page, relative to the repository root.
+///
+/// Written rather than printed so the page can be opened by a browser tool: the bytes stay on disk and only the path
+/// travels through the conversation.
+pub const FLOW_PATH_IN_DOCS: &str = "docs/flow.html";

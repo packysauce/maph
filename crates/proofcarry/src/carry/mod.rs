@@ -103,6 +103,15 @@ pub enum Verb {
     Flow {
         /// the tool to walk back from
         goal: Option<String>,
+        /// print one JSON object instead of a padded table
+        #[arg(long)]
+        json: bool,
+        /// print an HTML fragment, for a chat surface to render inline
+        #[arg(long)]
+        html: bool,
+        /// write the whole page to `docs/flow.html` and print only its path
+        #[arg(long)]
+        html_file: bool,
     },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]

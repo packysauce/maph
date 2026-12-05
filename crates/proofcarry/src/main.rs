@@ -8,7 +8,7 @@ use carry::Cli;
 use carry::Verb;
 use carry::codegen::{codegen, codegen_is_current, units};
 use carry::probe::prove;
-use carry::report::{flow, report};
+use carry::report::{Format, flow, report};
 use carry::reporting::toolbox_graph;
 use carry::verbs::*;
 
@@ -53,7 +53,20 @@ fn run(command: Verb) -> Result<(), String> {
         Verb::Codegen => codegen(),
         Verb::CodegenCheck => codegen_is_current(),
         Verb::Units => units(),
-        Verb::Flow { goal } => flow(goal.as_ref()),
+        Verb::Flow {
+            goal,
+            json,
+            html,
+            html_file,
+        } => flow(
+            goal.as_ref(),
+            match (json, html, html_file) {
+                (true, _, _) => Format::Json,
+                (_, true, _) => Format::Html,
+                (_, _, true) => Format::HtmlFile,
+                _ => Format::Text,
+            },
+        ),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
         Verb::Function { name, tex, typst } => function(name.as_deref(), tex, typst),
