@@ -49,6 +49,12 @@ pub struct SentenceSpec {
     /// The checks it rests on, by name. A sentence can declare these as well as a claim type can, so moving a
     /// claim into a sentence does not lose its place in the graph.
     pub needs: &'static [&'static str],
+    /// The source the sentence rests on, when it named one.
+    ///
+    /// The same slot a claim type has, and for the same reason: the migration to statements moved the checks and left
+    /// this behind once, so a `cite(...)` on a statement was parsed, accepted, and dropped on the floor. A citation
+    /// that disappears without an error is worse than one that fails to compile.
+    pub citation: Option<&'static crate::citation::Citation>,
 }
 
 #[cfg(feature = "registry")]

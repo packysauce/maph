@@ -59,6 +59,14 @@ pub fn render_report(rows: &[Row]) -> String {
     // a decoration: each row can go red.
     let claims: Vec<&maph::registry::ClaimSpec> =
         maph::registry::inventory::iter::<maph::registry::ClaimSpec>().collect();
+    // A statement carries a citation too, and the migration is moving claims into statements one at a time. Counting
+    // only claim types here would make this number fall as the migration succeeds.
+    let sentences: Vec<&maph::registry::SentenceSpec> = maph::registry::sentences().collect();
+    let cited_count = claims.iter().filter(|spec| spec.citation.is_some()).count()
+        + sentences
+            .iter()
+            .filter(|spec| spec.citation.is_some())
+            .count();
     let speaking = claims.iter().filter(|spec| spec.says.is_some()).count();
     let documented_fields = all_types
         .iter()
@@ -111,21 +119,10 @@ pub fn render_report(rows: &[Row]) -> String {
             ok: lean_claims > 4,
         },
         Hit {
-            check: "claims that name a source",
+            check: "claims and statements that name a source",
             target: "5 at least",
-            now: format!(
-                "{} of {}",
-                claims
-                    .iter()
-                    .filter(|claim| claim.citation.is_some())
-                    .count(),
-                claims.len()
-            ),
-            ok: claims
-                .iter()
-                .filter(|claim| claim.citation.is_some())
-                .count()
-                >= 5,
+            now: format!("{cited_count} of {}", claims.len() + sentences.len()),
+            ok: cited_count >= 5,
         },
         Hit {
             check: "claims with a damaged twin to fuzz",
@@ -326,21 +323,23 @@ pub fn render_report(rows: &[Row]) -> String {
     // A citation is a type on the claim, so this is a query rather than a transcription: every row is somebody's
     // source. The claims with none are the ones whose evidence is this crate's own arithmetic.
     {
-        let mut cited: Vec<&maph::registry::ClaimSpec> = claims
-            .iter()
-            .copied()
-            .filter(|claim| claim.citation.is_some())
-            .collect();
-        cited.sort_by_key(|claim| claim.name);
+        let mut cited: Vec<(&'static str, &'static maph::citation::Citation)> =
+            claims
+                .iter()
+                .filter_map(|claim| claim.citation.map(|citation| (claim.name, citation)))
+                .chain(sentences.iter().filter_map(|sentence| {
+                    sentence.citation.map(|citation| (sentence.name, citation))
+                }))
+                .collect();
+        cited.sort_by_key(|(name, _)| *name);
         tables.push(Table {
             title: "Claims that name a source",
             head: vec!["claim", "author", "year", "title", "venue"],
             body: cited
                 .iter()
-                .map(|claim| {
-                    let citation = claim.citation.expect("filtered");
+                .map(|(name, citation)| {
                     vec![
-                        claim.name.to_string(),
+                        (*name).to_string(),
                         citation.authors.to_string(),
                         citation.year.to_string(),
                         citation.title.to_string(),

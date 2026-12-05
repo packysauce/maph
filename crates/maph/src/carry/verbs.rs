@@ -308,7 +308,8 @@ pub fn cites(matching: Option<&str>) -> Result<(), String> {
     let mut claims: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
     claims.sort_unstable_by_key(|claim| claim.name);
 
-    let mut cited = 0usize;
+    let mut matched = 0usize;
+    let mut claims_cited = 0usize;
     for claim in &claims {
         let Some(citation) = claim.citation else {
             continue;
@@ -316,6 +317,7 @@ pub fn cites(matching: Option<&str>) -> Result<(), String> {
         if let Some(bad) = citation.missing() {
             return Err(format!("`{}` has a citation with no {bad}", claim.name));
         }
+        claims_cited += 1;
         if let Some(needle) = matching {
             let haystack = format!(
                 "{} {} {} {} {}",
@@ -326,7 +328,7 @@ pub fn cites(matching: Option<&str>) -> Result<(), String> {
                 continue;
             }
         }
-        cited += 1;
+        matched += 1;
         println!("{}", claim.name);
         println!("    {}", citation.apa());
         if !citation.venue.is_empty() && matching.is_some() {
@@ -334,33 +336,66 @@ pub fn cites(matching: Option<&str>) -> Result<(), String> {
         }
     }
 
+    // A sentence carries the same slot, so the query covers the migrated form as well as the claim types. Walking only
+    // `ClaimSpec` here is what made a cited statement invisible.
+    let mut sentences: Vec<&maph::registry::SentenceSpec> = maph::registry::sentences().collect();
+    sentences.sort_unstable_by_key(|sentence| sentence.name);
+    let mut sentences_cited = 0usize;
+    for sentence in &sentences {
+        let Some(citation) = sentence.citation else {
+            continue;
+        };
+        if let Some(bad) = citation.missing() {
+            return Err(format!("`{}` has a citation with no {bad}", sentence.name));
+        }
+        sentences_cited += 1;
+        if let Some(needle) = matching {
+            let haystack = format!(
+                "{} {} {} {} {}",
+                sentence.name, citation.authors, citation.year, citation.title, citation.venue
+            )
+            .to_lowercase();
+            if !haystack.contains(&needle.to_lowercase()) {
+                continue;
+            }
+        }
+        matched += 1;
+        println!("{} (sentence)", sentence.name);
+        println!("    {}", citation.apa());
+        if !citation.venue.is_empty() && matching.is_some() {
+            println!("    {}", citation.mla());
+        }
+    }
+
     // A technique has a source as much as a claim does, so the same query covers the toolbox.
-    let tools_cited: Vec<&maph::registry::ToolSpec> = maph::registry::tools()
-        .into_iter()
-        .filter(|tool| tool.citation.is_some())
-        .filter(|tool| {
-            matching.is_none_or(|needle| {
-                let citation = tool.citation.expect("filtered");
-                let haystack = format!(
-                    "{} {} {} {} {}",
-                    tool.name, citation.authors, citation.year, citation.title, citation.venue
-                )
-                .to_lowercase();
-                haystack.contains(&needle.to_lowercase())
-            })
-        })
-        .collect();
-    for tool in &tools_cited {
+    let tools = maph::registry::tools();
+    let tools_cited = tools.iter().filter(|tool| tool.citation.is_some()).count();
+    for tool in tools.iter().filter(|tool| tool.citation.is_some()) {
         let citation = tool.citation.expect("filtered");
+        if let Some(needle) = matching {
+            let haystack = format!(
+                "{} {} {} {} {}",
+                tool.name, citation.authors, citation.year, citation.title, citation.venue
+            )
+            .to_lowercase();
+            if !haystack.contains(&needle.to_lowercase()) {
+                continue;
+            }
+        }
+        matched += 1;
         println!("{} (tool)", tool.name);
         println!("    {}", citation.apa());
     }
 
     println!(
-        "\n{cited} of {} claim(s) and {} tool(s) name a source",
+        "\n{claims_cited} of {} claim(s), {sentences_cited} of {} sentence(s) and {tools_cited} of {} tool(s) name a source",
         claims.len(),
-        tools_cited.len()
+        sentences.len(),
+        tools.len()
     );
+    if matching.is_some() {
+        println!("{matched} citation(s) match");
+    }
     Ok(())
 }
 

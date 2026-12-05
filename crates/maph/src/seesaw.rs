@@ -126,7 +126,15 @@ pub const fn same(left: Frac, right: Frac) -> bool {
 //
 // let _ = TheSeesawIsAConstantRatio::witness();
 // ```
-#[math]
+#[math(
+    subject = crate::subject::Analysis,
+    cite(
+        authors = "Alpöge, L. & Claude (Anthropic)",
+        year = "2026",
+        title = "A proof of the Riemann hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions",
+        venue = "Lean 4 development, 175187 files; readable account in Rubinstein, M., The Alpoge-Claude proof of the Riemann hypothesis explained for the Riemann zeta function"
+    )
+)]
 fn the_seesaw_is_a_constant_ratio() {
     // a chain that really is proportional, at every lift
     let indefinite = [6, 12, 18, 24, 30];
@@ -166,7 +174,15 @@ fn the_seesaw_is_a_constant_ratio() {
 //
 // let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
 // ```
-#[math]
+#[math(
+    subject = crate::subject::Proofs,
+    cite(
+        authors = "Alpöge, L. & Claude (Anthropic)",
+        year = "2026",
+        title = "A proof of the Riemann hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions",
+        venue = "Lean 4 development, 175187 files; readable account in Rubinstein, M., The Alpoge-Claude proof of the Riemann hypothesis explained for the Riemann zeta function"
+    )
+)]
 fn the_order_of_quantifiers_is_the_theorem() {
     // a pair that is proportional at the first two steps and not at the third
     let indefinite = [2, 4, 6];

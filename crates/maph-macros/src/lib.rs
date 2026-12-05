@@ -447,6 +447,18 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
         (None, None) => quote!(::core::option::Option::None),
     };
+    // The same four fields a claim type carries. Statements are the form the crate is moving to, so this slot has to
+    // exist here too -- without it a `cite(...)` on a statement parses, compiles, and is silently discarded.
+    let citation = match &args.cite {
+        Some(cite) => {
+            let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+            let venue = cite.venue.clone().unwrap_or_default();
+            quote!(::core::option::Option::Some(
+                &::maph::citation::Citation::new(#authors, #year, #title, #venue)
+            ))
+        }
+        None => quote!(::core::option::Option::None),
+    };
 
     quote! {
         // The author's own function, as a `const fn`: the body IS the statement, and `const` is what lets it be
@@ -487,6 +499,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
                 name: ::core::stringify!(#name),
                 module: ::core::module_path!(),
                 needs: &[],
+                citation: #citation,
             }
         }
     }
