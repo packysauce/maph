@@ -159,25 +159,38 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 /// ```
 #[math(subject = crate::subject::NumberTheory)]
 const fn the_squares_stay_under_two() {
-    let mut sum = Frac::zero();
-    let mut n = 1i128;
-    while n <= 12 {
-        sum = sum.add(&Frac::new(1, n * n));
-        assert!(
-            sum.sub(&bound(n)).numerator() <= 0,
-            "the squares exceeded 2 - 1/n, so the domination argument is not established here"
-        );
-        n += 1;
-    }
+    // every prefix of the sum stays at or below 2 - 1/k, which is [`squares_below`] with the ceiling at two
+    assert!(
+        squares_below(2, 12),
+        "the squares exceeded 2 - 1/n, so the domination argument is not established here"
+    );
     // the control: the same bound fails at 1/n by n = 3, so the inequality above is about the exponent
     let harmonic = Frac::one().add(&Frac::new(1, 2)).add(&Frac::new(1, 3));
     assert!(
-        harmonic.sub(&bound(3)).numerator() > 0,
+        harmonic.sub(&ceiling_at(2, 3)).numerator() > 0,
         "the harmonic sum did not break the bound, so this check would pass for any series"
     );
 }
 
-/// The bound at `n`: `2 - 1/n`, exactly.
-const fn bound(n: i128) -> Frac {
-    Frac::new(2 * n - 1, n)
+/// Does every prefix of `1/1 + 1/4 + ... + 1/n^2` stay at or below `c - 1/k`?
+///
+/// The statement's inequality with the ceiling as a parameter, so the same predicate can be asked to **fail**.
+/// `squares_below(2, 12)` is the statement; `squares_below(1, 12)` is its negative, and `tests/zeta.rs` asserts
+/// both -- the `2` is load-bearing, not slack.
+pub const fn squares_below(c: i128, n: i128) -> bool {
+    let mut sum = Frac::zero();
+    let mut k = 1i128;
+    while k <= n {
+        sum = sum.add(&Frac::new(1, k * k));
+        if sum.sub(&ceiling_at(c, k)).numerator() > 0 {
+            return false;
+        }
+        k += 1;
+    }
+    true
+}
+
+/// The ceiling at `n`: `c - 1/n`, exactly.
+const fn ceiling_at(c: i128, n: i128) -> Frac {
+    Frac::new(c * n - 1, n)
 }

@@ -5,7 +5,7 @@
 //! the source says in a different place; if any of them were typed twice, one of these would disagree.
 
 use maph::complex::Complex;
-use maph::zeta::{Zeta, ZetaAt};
+use maph::zeta::{Zeta, ZetaAt, squares_below, the_squares_stay_under_two};
 
 #[test]
 fn the_node_is_generated_from_the_signature() {
@@ -68,4 +68,31 @@ fn the_series_needs_a_real_part_past_one() {
     // and the point is the one the type names
     let s: Complex<2, 1, 0, 1> = ZetaAt::<2, 1, 0, 1>::at();
     assert_eq!(s.re().numerator(), 2);
+}
+
+/// The negative assertion: the predicate the statement rests on **can fail**, and the constant is what stops it.
+///
+/// A check that cannot fail is decoration, so the same `squares_below` is asked twice -- once at the ceiling the
+/// statement uses, once one notch lower. The first holds through the window; the second is already false at the
+/// second term. If the `2` were slack, both would pass and this test would go red.
+#[test]
+fn the_squares_bound_is_load_bearing() {
+    // the statement's own predicate, on the ceiling it uses
+    assert!(
+        squares_below(2, 12),
+        "the statement's ceiling does not hold"
+    );
+    // and the statement itself, so the build-time evaluation and the run agree
+    the_squares_stay_under_two();
+    // one notch tighter and the sum leaves the ceiling at the second term: 1 + 1/4 > 1 - 1/2
+    assert!(
+        !squares_below(1, 12),
+        "the bound was never broken, so the check would pass for any constant"
+    );
+    assert!(
+        !squares_below(1, 2),
+        "the break is not where this test says it is"
+    );
+    // the ceiling is tight at the first term too: 1 <= 2 - 1 is false, so 1 - 1/k is not generous either
+    assert!(!squares_below(1, 1), "one did not exceed its own ceiling");
 }
