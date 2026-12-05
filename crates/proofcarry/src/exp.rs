@@ -27,7 +27,6 @@ use proofcarry_macros::function;
     subject = crate::subject::Geometry,
     definition = r"e^{i\theta} = \cos\theta + i\sin\theta",
     definition_typst = "e^(i theta) = cos(theta) + i sin(theta)",
-    needs = "TheQuarterTurnsAreExact;UnitModulus;ExpTurn",
     rule(
         "exp(a + b) = exp(a) exp(b)",
         "the defining property of the exponential: it turns addition into multiplication",

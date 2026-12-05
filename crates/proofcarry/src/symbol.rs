@@ -50,7 +50,6 @@ pub struct Rule {
     subject = crate::subject::NumberTheory,
     definition = r"e^{2\pi i} = 1",
     definition_typst = "e^(2 pi i) = 1",
-    needs = "TheNthRootsAreDistinct;RootsSumToZero;TheSineVanishesAtWholeTurns",
     rule(
         "e^(2 pi i k/n) has exactly n distinct values",
         "Euler's formula, applied to the n-th roots of x^n - 1",

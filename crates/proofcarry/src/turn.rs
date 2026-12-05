@@ -35,7 +35,6 @@ use proofcarry_macros::{function, math};
     subject = crate::subject::Geometry,
     definition = r"\sin(\theta) = \Im\left(e^{i\theta}\right)",
     definition_typst = "sin(theta) = Im(e^(i theta))",
-    needs = "TheSineVanishesAtWholeTurns",
     rule(
         "sin(t + 1/2) = -sin(t)",
         "half a turn reflects the point through the centre",
@@ -67,7 +66,6 @@ pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N
     subject = crate::subject::Geometry,
     definition = r"\cos(\theta) = \Re\left(e^{i\theta}\right)",
     definition_typst = "cos(theta) = Re(e^(i theta))",
-    needs = "TheQuarterTurnsAreExact",
     rule(
         "cos(t + 1/2) = -cos(t)",
         "half a turn reflects the point through the centre",

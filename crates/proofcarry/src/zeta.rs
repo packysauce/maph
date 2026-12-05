@@ -97,7 +97,6 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
     typst = "zeta(s)",
     definition = r"\zeta(s) = \sum_{n=1}^{\infty} n^{-s} \quad (\Re s > 1)",
     definition_typst = "zeta(s) = sum_(n=1)^infinity n^(-s) quad (Re s > 1)",
-    needs = "TheSquaresStayUnderTwo;TheProductCollectsEachNumberOnce",
     rule(
         "zeta(s) is the sum of n^-s over the whole numbers, for Re s > 1",
         "Dirichlet (1837); the series is dominated by the squares there",

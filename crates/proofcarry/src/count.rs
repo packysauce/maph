@@ -27,7 +27,6 @@ use proofcarry_macros::function;
     subject = crate::subject::NumberTheory,
     definition = r"N(T) = \#\{\rho : \zeta(\rho) = 0,\ 0 < \Im\rho \le T\}",
     definition_typst = "N(T) = # {rho : zeta(rho) = 0, 0 < Im rho <= T}",
-    needs = "ASecondMomentBoundsACount",
     rule(
         "N(T) counts the zeros of zeta with 0 < Im rho <= T",
         "the definition: a count, not an integral",

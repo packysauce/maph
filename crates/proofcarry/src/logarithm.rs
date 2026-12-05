@@ -28,7 +28,6 @@ use proofcarry_macros::function;
     subject = crate::subject::Analysis,
     definition = r"\log(ab) = \log a + \log b",
     definition_typst = "log(a b) = log(a) + log(b)",
-    needs = "LogsAdd;LogsInvert",
     rule(
         "log(ab) = log a + log b",
         "the defining property of a logarithm: it turns multiplication into addition",

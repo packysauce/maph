@@ -1184,18 +1184,10 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
         )),
         None => quote!(::core::option::Option::None),
     };
-    let needs: Vec<String> = args
-        .needs
-        .as_deref()
-        .map(|list| {
-            list.split(';')
-                .map(str::trim)
-                .filter(|name| !name.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-    let needs: Vec<&String> = needs.iter().collect();
+    // The edges are read, not declared. A function rests on another when its **body calls it**, and on a claim when
+    // one of its **rules names it** -- both are in the parse tree the macro already has, so `needs = "..."` was a
+    // second transcription of the same facts.
+    let calls = calls_in(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
     let claim_names: Vec<String> = args
@@ -1265,7 +1257,7 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
             #node::DEFINITION,
             #node::DEFINITION_TYPST,
             #subject,
-            &[ #( #needs ),* ],
+            &[ #( #calls ),* ],
             &#node::RULES
         );
     }
@@ -1314,8 +1306,40 @@ fn tidy(printed: &str) -> String {
     out
 }
 
-/// `zeta` -> `Zeta`, `l_series` -> `LSeries`.
+/// Every identifier the body calls, in the order it calls them.
 ///
+/// A call is an identifier followed by a parenthesised group -- `exponential(turn)`, `zero_count(t)`,
+/// `Rate::new(x)` picks up `new`. The list is deliberately **unfiltered**: the macro cannot know which of these are
+/// declared functions, so it records what the body says and the registry keeps the ones that resolve. An edge that
+/// points at nothing is then a finding, not a typo that compiles.
+fn calls_in(block: &syn::Block) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    collect_calls(block.to_token_stream(), &mut found);
+    found
+}
+
+/// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.
+fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
+    use proc_macro2::{Delimiter, TokenTree};
+    let mut previous: Option<String> = None;
+    for token in tokens {
+        match token {
+            TokenTree::Ident(ident) => previous = Some(ident.to_string()),
+            TokenTree::Group(group) => {
+                if group.delimiter() == Delimiter::Parenthesis
+                    && let Some(called) = previous.take()
+                    && !found.contains(&called)
+                {
+                    found.push(called);
+                }
+                collect_calls(group.stream(), found);
+            }
+            _ => previous = None,
+        }
+    }
+}
+
+/// `zeta` -> `Zeta`, `l_series` -> `LSeries`.///
 /// The typeified name has to be derivable from the `fn`'s, because the macro's whole promise is that nothing is written
 /// twice. Underscores become word breaks and each word is capitalised; anything already capitalised is left alone, so
 /// `Zeta` stays `Zeta`.
@@ -1376,9 +1400,6 @@ struct FunctionArgs {
     /// What the function is about, as a marker type.
     #[darling(default)]
     subject: Option<syn::Path>,
-    /// Claims the definition rests on, semicolon separated.
-    #[darling(default)]
-    needs: Option<String>,
     /// The rules that define it.
     #[darling(default, multiple, rename = "rule")]
     rules: Vec<RuleArgs>,

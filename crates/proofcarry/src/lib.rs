@@ -150,6 +150,7 @@ pub mod tools;
 pub mod tower;
 pub mod turn;
 pub mod wavelet;
+pub mod wobble;
 pub mod zero;
 pub mod zeta;
 

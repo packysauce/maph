@@ -340,7 +340,6 @@ impl TheRootNumberOfAnOddCharacterIsAQuarterTurn {
     subject = crate::subject::NumberTheory,
     definition = r"L(s, \chi) = \prod_p \left(1 - \chi(p) p^{-s}\right)^{-1}",
     definition_typst = "L(s, chi) = product_p (1 - chi(p) p^(-s))^(-1)",
-    needs = "TheEulerProductIsTheDirichletSeries;LeibnizAtOne",
     rule(
         "the sum of chi(n)/n^s over every n is a product over every prime",
         "Dirichlet (1837): the Euler product, applied factor by factor",

@@ -163,8 +163,9 @@ pub fn function(name: Option<&str>, tex: bool, typst: bool) -> Result<(), String
     if !spec.definition.is_empty() {
         println!("  defines   {}", spec.definition);
     }
-    if !spec.needs.is_empty() {
-        println!("  rests on  {}", spec.needs.join(", "));
+    let edges = spec.edges(&specs);
+    if !edges.is_empty() {
+        println!("  rests on  {}", edges.join(", "));
     }
     println!("  rules");
     for rule in spec.rules {

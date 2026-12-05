@@ -61,18 +61,43 @@ fn every_rule_names_a_registered_claim_or_says_it_is_prose() {
 }
 
 #[test]
-fn every_edge_names_a_registered_claim() {
-    let names = registered();
-    for spec in declared() {
-        for need in spec.needs {
-            assert!(
-                names.contains(need),
-                "`{}` rests on `{}`, which is not a registered claim",
-                spec.name,
-                need
-            );
+/// Every edge points at something that exists — a function via the **body**, a claim via a **rule**.
+///
+/// There is no `needs` list to validate any more: a function edge is a call in the body, so a misspelled one does not
+/// compile, and a claim edge is a rule's third argument, which is what this test can still check by name.
+fn every_edge_points_at_something() {
+    let claims = registered();
+    let all = declared();
+    for spec in &all {
+        for rule in spec.rules {
+            if !rule.claim.is_empty() {
+                assert!(
+                    claims.contains(&rule.claim),
+                    "`{}` names claim `{}`, which is not registered",
+                    spec.name,
+                    rule.claim
+                );
+            }
         }
     }
+}
+
+/// The two derive from different places, and both places are the source.
+#[test]
+fn edges_come_from_the_body_and_the_rules() {
+    let all = declared();
+    let find = |name: &str| all.iter().find(|spec| spec.name == name).expect("declared");
+    // a function edge: `sine`'s body calls `exponential`
+    assert!(find("sine").edges(&all).contains(&"exponential"));
+    assert!(find("cosine").edges(&all).contains(&"exponential"));
+    // and `wobble` calls `zero_count`, which is the definition it is written as
+    assert!(find("wobble").edges(&all).contains(&"zero_count"));
+    // a claim edge comes from a rule, not from the body
+    assert!(
+        find("sine")
+            .edges(&all)
+            .contains(&"TheSineVanishesAtWholeTurns")
+    );
 }
 
 #[test]

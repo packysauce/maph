@@ -334,10 +334,36 @@ pub struct FunctionSpec {
     pub definition_typst: &'static str,
     /// What the function is about, when it said so with `subject = Marker`.
     pub subject: Option<&'static str>,
-    /// Claims this function's definition rests on, by name.
-    pub needs: &'static [&'static str],
+    /// Every identifier the function's **body calls**, in order, unfiltered.
+    ///
+    /// This is what an edge is made of. The macro records what the body says; [`edges`] keeps the calls that name a
+    /// declared function, so a call to a function that does not exist stays visible as a call rather than silently
+    /// becoming an edge to nothing.
+    pub calls: &'static [&'static str],
     /// The rules that define it, in the order they were written.
     pub rules: &'static [crate::symbol::Rule],
+}
+
+impl FunctionSpec {
+    /// What this function rests on: the functions its body calls, and the claims its rules name.
+    ///
+    /// Two sources, both already in the source file: `calls` comes from the body, and each rule already carries the
+    /// claim that checks it. There is no `needs` list, because a list would be a third transcription of facts the
+    /// parser has.
+    pub fn edges<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
+        let mut edges: Vec<&str> = Vec::new();
+        for called in self.calls {
+            if declared.iter().any(|spec| spec.name == *called) && !edges.contains(called) {
+                edges.push(called);
+            }
+        }
+        for rule in self.rules {
+            if !rule.claim.is_empty() && !edges.contains(&rule.claim) {
+                edges.push(rule.claim);
+            }
+        }
+        edges
+    }
 }
 
 #[cfg(feature = "registry")]

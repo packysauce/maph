@@ -26,7 +26,6 @@ use proofcarry_macros::function;
     subject = crate::subject::NumberTheory,
     definition = r"\Gamma(s) = \int_0^\infty t^{s-1} e^{-t}\,dt",
     definition_typst = "Gamma(s) = integral_0^infinity t^(s-1) e^(-t) dif t",
-    needs = "GammaAtWhole;GammaAtHalf",
     rule(
         "Gamma(s + 1) = s Gamma(s)",
         "the defining recurrence, from integration by parts",
