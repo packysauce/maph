@@ -20,7 +20,6 @@
 //! [`crate::symbol::RootOfUnity`]. So the transform is made of turns, and the turn is made of a pair whose values at
 //! the quarters are whole.
 
-use crate::exp::exponential;
 use crate::ratio::Ratio;
 use proofcarry_macros::{function, math};
 
@@ -52,9 +51,15 @@ use proofcarry_macros::{function, math};
         "TheSineVanishesAtWholeTurns"
     )
 )]
-pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N, D> {
-    exponential(turn).imaginary()
+pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N, D>
+where
+    crate::exp::ExponentialAt<N, D>: crate::defined::Defined,
+{
+    let _ = turn;
+    SineAt
 }
+
+impl<const N: usize, const D: usize> crate::defined::Defined for SineAt<N, D> {}
 
 /// Cosine: the **horizontal coordinate** of the same point.
 ///
@@ -83,9 +88,15 @@ pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N
         "TheQuarterTurnsAreExact"
     )
 )]
-pub const fn cosine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> CosineAt<N, D> {
-    exponential(turn).real()
+pub const fn cosine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> CosineAt<N, D>
+where
+    crate::exp::ExponentialAt<N, D>: crate::defined::Defined,
+{
+    let _ = turn;
+    CosineAt
 }
+
+impl<const N: usize, const D: usize> crate::defined::Defined for CosineAt<N, D> {}
 
 /// `(cos, sin)` at the four quarter turns, as whole numbers.
 ///

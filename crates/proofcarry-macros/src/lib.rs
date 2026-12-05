@@ -1187,7 +1187,10 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // The edges are read, not declared. A function rests on another when its **body calls it**, and on a claim when
     // one of its **rules names it** -- both are in the parse tree the macro already has, so `needs = "..."` was a
     // second transcription of the same facts.
-    let calls = calls_in(&parsed.block);
+    let mut calls = calls_in(&parsed.block);
+    // a `where SineAt<N, D>: Defined` bound is an edge too: the definition moved into the signature
+    calls.extend(bounds_in(&parsed.sig));
+    calls.dedup();
     let computes = !body_is_todo(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
@@ -1317,6 +1320,26 @@ fn tidy(printed: &str) -> String {
 fn calls_in(block: &syn::Block) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     collect_calls(block.to_token_stream(), &mut found);
+    found
+}
+
+/// Every node type named in the signature's `where` clause.
+///
+/// A transcendental is defined by a **bound** rather than a call, so `where ExponentialAt<N, D>: Defined` is the edge
+/// that a call used to be. The names are recorded as written; the registry matches them to declared functions.
+fn bounds_in(sig: &syn::Signature) -> Vec<String> {
+    use proc_macro2::TokenTree;
+    let mut found: Vec<String> = Vec::new();
+    if let Some(clause) = &sig.generics.where_clause {
+        for token in clause.to_token_stream() {
+            if let TokenTree::Ident(ident) = token {
+                let spelled = ident.to_string();
+                if spelled.ends_with("At") && !found.contains(&spelled) {
+                    found.push(spelled);
+                }
+            }
+        }
+    }
     found
 }
 

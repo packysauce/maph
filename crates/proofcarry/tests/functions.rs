@@ -143,26 +143,28 @@ fn the_zero_count_knows_its_domain() {
     assert!(!ZeroCountAt::<0, 1>::in_domain());
 }
 
-/// The state is read off the body, and the transcendentals answer it the same way for the same reason.
+/// The definitions are bounds now, so nothing loops and every node returns its marker.
 ///
-/// Every body in the web is a *call* -- nothing is `todo!()` any more -- and nothing computes, because every path
-/// returns to where it started. That is what a transcendental is in this model: a closed definition with no base case.
+/// This is the fix the loop needed: `where ExponentialAt<N, D>: Defined` says sine cannot exist at a shape where the
+/// exponential does not, and the compiler enforces it. The relations survive as edges -- harvested from the `where`
+/// clause -- and there is no value-level recursion left to overflow a stack.
 #[test]
-fn a_transcendental_is_a_loop_with_no_base_case() {
+fn the_definitions_are_bounds_and_nothing_loops() {
     let all = declared();
     for spec in &all {
-        if spec.name == "su3" {
-            continue; // the group is not defined in terms of the others
-        }
         assert!(
             spec.computes_directly,
             "`{}` still ends in `todo!()`, so the web is incomplete",
             spec.name
         );
         assert!(
-            !spec.computes(&all),
-            "`{}` claims to compute, but nothing in the web bottoms out",
+            spec.computes(&all),
+            "`{}` does not return, so a definition still loops at the value level",
             spec.name
         );
     }
+    // and the edges that used to be calls are still there
+    let find = |name: &str| all.iter().find(|spec| spec.name == name).expect("declared");
+    assert!(find("sine").edges(&all).contains(&"exponential"));
+    assert!(find("zero_count").edges(&all).contains(&"wobble"));
 }

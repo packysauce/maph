@@ -16,8 +16,9 @@
 //! The four quarter turns, where the pair is `(1,0)`, `(0,1)`, `(-1,0)`, `(0,-1)`. Nothing else has a value: there is no
 //! decimal in this crate, so `e^(i/8)` is a point the crate can name and cannot evaluate.
 
+use crate::defined::Defined;
 use crate::ratio::Ratio;
-use crate::turn::{CosineAt, SineAt, cosine, sine};
+use crate::turn::{CosineAt, SineAt};
 use proofcarry_macros::function;
 
 /// The exponential, as a shape: a turn in, the point at that turn out.
@@ -58,11 +59,18 @@ use proofcarry_macros::function;
         "TheHalfTurnIsAReflection"
     )
 )]
-pub const fn exponential<const N: usize, const D: usize>(turn: Ratio<N, D>) -> ExponentialAt<N, D> {
-    // Euler, read upwards: the point *is* its two projections, and they are what define it
-    let _ = (cosine(turn), sine(turn));
+pub const fn exponential<const N: usize, const D: usize>(turn: Ratio<N, D>) -> ExponentialAt<N, D>
+where
+    // Euler, read upwards: the point is its two projections, and they are what define it. The relation is a bound
+    // rather than a call, so the definition is checked by the compiler instead of looping at run time.
+    CosineAt<N, D>: Defined,
+    SineAt<N, D>: Defined,
+{
+    let _ = turn;
     ExponentialAt
 }
+
+impl<const N: usize, const D: usize> Defined for ExponentialAt<N, D> {}
 
 impl Exponential {
     /// The point a rational fraction of a turn reaches, as `(numerator, denominator)`.

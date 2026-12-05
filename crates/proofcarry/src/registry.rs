@@ -359,8 +359,14 @@ impl FunctionSpec {
     pub fn edges<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
         let mut edges: Vec<&str> = Vec::new();
         for called in self.calls {
-            if declared.iter().any(|spec| spec.name == *called) && !edges.contains(called) {
-                edges.push(called);
+            // a call names the function (`exponential`); a bound names its application (`ExponentialAt`)
+            let named = declared
+                .iter()
+                .find(|spec| spec.name == *called || application_name(spec.name) == **called);
+            if let Some(spec) = named
+                && !edges.contains(&spec.name)
+            {
+                edges.push(spec.name);
             }
         }
         for rule in self.rules {
@@ -400,6 +406,23 @@ impl FunctionSpec {
         visited.pop();
         true
     }
+}
+
+/// `l_series` -> `LSeriesAt`: the type a function returns, and the name a `where` bound spells.
+///
+/// The macro applies the same rule when it generates the node, so an edge written as a bound and an edge written as a
+/// call resolve to the same function.
+pub fn application_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 2);
+    for word in name.split('_').filter(|word| !word.is_empty()) {
+        let mut characters = word.chars();
+        if let Some(first) = characters.next() {
+            out.extend(first.to_uppercase());
+            out.push_str(characters.as_str());
+        }
+    }
+    out.push_str("At");
+    out
 }
 
 #[cfg(feature = "registry")]

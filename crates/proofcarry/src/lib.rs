@@ -91,6 +91,7 @@ pub mod contour;
 pub mod converge;
 pub mod count;
 pub mod cover;
+pub mod defined;
 pub mod divisors;
 pub mod domain;
 pub mod error;

@@ -18,7 +18,6 @@
 //! them from the node is what makes the tool's `part` an honest word rather than a hope.
 
 use crate::ratio::Ratio;
-use crate::wobble::wobble;
 use proofcarry_macros::function;
 
 /// `N(T)`: the number of zeros of zeta with positive imaginary part up to `T`.
@@ -54,11 +53,16 @@ use proofcarry_macros::function;
         ""
     )
 )]
-pub const fn zero_count<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> ZeroCountAt<P, Q> {
-    // N = main term + S, so the count is defined by the wobble it contains
-    let _ = wobble(t);
+pub const fn zero_count<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> ZeroCountAt<P, Q>
+where
+    // N = main term + S, so the count is defined by the wobble it contains -- as a bound, not a call
+    crate::wobble::WobbleAt<P, Q>: crate::defined::Defined,
+{
+    let _ = t;
     ZeroCountAt
 }
+
+impl<const P: usize, const Q: usize> crate::defined::Defined for ZeroCountAt<P, Q> {}
 
 /// The count at a height, with the one thing the crate decides exactly: whether the height is in the domain.
 impl<const P: usize, const Q: usize> ZeroCountAt<P, Q> {

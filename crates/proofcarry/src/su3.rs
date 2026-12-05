@@ -36,9 +36,11 @@ use proofcarry_macros::{function, math};
     )
 )]
 pub const fn su3() -> Su3At {
-    // the group is a value: asking for it is the whole of what it takes
-    todo!()
+    // the group is a node, not a computation: its content is the rules, its value is the marker
+    Su3At
 }
+
+impl crate::defined::Defined for Su3At {}
 
 /// The group as a value, with the arithmetic the crate checks beside it.
 impl Su3At {

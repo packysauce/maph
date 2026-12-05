@@ -17,7 +17,6 @@
 //! [`Wobble::RULES`], and the node's one **edge** points at [`zero_count`](crate::count::zero_count) -- a function
 //! resting on a function, which is the shape this node was written to exercise.
 
-use crate::count::zero_count;
 use crate::ratio::Ratio;
 use proofcarry_macros::function;
 
@@ -49,11 +48,16 @@ use proofcarry_macros::function;
         "ASecondMomentBoundsACount"
     )
 )]
-pub const fn wobble<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> WobbleAt<P, Q> {
-    // the definition, as a call: S is the count minus its smooth part, and the count is `zero_count`
-    let _ = zero_count(t);
+pub const fn wobble<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> WobbleAt<P, Q>
+where
+    // S is the count minus its smooth part, and that is a statement about the shape
+    crate::count::ZeroCountAt<P, Q>: crate::defined::Defined,
+{
+    let _ = t;
     WobbleAt
 }
+
+impl<const P: usize, const Q: usize> crate::defined::Defined for WobbleAt<P, Q> {}
 
 /// The wobble at a height, with the same domain question its parent has: a height at or below zero is not one.
 impl<const P: usize, const Q: usize> WobbleAt<P, Q> {
