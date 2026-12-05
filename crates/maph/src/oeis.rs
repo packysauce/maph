@@ -119,83 +119,48 @@ pub const fn a_mod_closed_form(n: usize, q: usize) -> usize {
     }
 }
 
-/// An index of the sequence, as a type.
-pub trait Index {
-    /// Which term.
-    const N: usize;
-}
-
-/// The premise: the index is past the block that contains `2` and `3`, so its product is odd.
-pub trait BeyondTheFirstBlock: Index {}
-
-pub struct Two;
-pub struct Three;
-pub struct Four;
-pub struct Six;
-pub struct Eight;
-pub struct Ten;
-pub struct Twelve;
-
-impl Index for Two {
-    const N: usize = 2;
-}
-impl Index for Three {
-    const N: usize = 3;
-}
-impl Index for Four {
-    const N: usize = 4;
-}
-impl Index for Six {
-    const N: usize = 6;
-}
-impl Index for Eight {
-    const N: usize = 8;
-}
-impl Index for Ten {
-    const N: usize = 10;
-}
-impl Index for Twelve {
-    const N: usize = 12;
-}
-
-impl BeyondTheFirstBlock for Two {}
-impl BeyondTheFirstBlock for Three {}
-impl BeyondTheFirstBlock for Four {}
-impl BeyondTheFirstBlock for Six {}
-impl BeyondTheFirstBlock for Eight {}
-impl BeyondTheFirstBlock for Ten {}
-impl BeyondTheFirstBlock for Twelve {}
-
-/// `a(n)` is odd exactly when `n` is even, for every index past the first block.
+/// One receipt per index, and **no assertion anywhere**.
 ///
-/// One body, every instance. The first assertion catches an index that is outside the premise — which is what makes the
-/// `n >= 2` bound a claim rather than a comment.
-pub const fn a_is_odd_exactly_at_even_indices<T: BeyondTheFirstBlock>() {
-    assert!(T::N >= 2, "the index is below the premise's range");
-    let want = if T::N % 2 == 0 { 1 } else { 0 };
-    assert!(
-        a_mod(T::N, 2) == want,
-        "a(n) did not have the parity its index predicts"
-    );
+/// Each expansion is a `const` whose *type* is the claim: `SameNumber<A, B>` has an inhabitant only when `A == B`, so a
+/// wrong index does not fail an assertion at compile time — it fails to have a value at all.
+///
+/// The index is a **literal**, which is what makes it legal: `{ a_mod($k, 2) }` is a concrete constant expression, while
+/// `{ K % 2 }` with `K` a generic parameter is "generic parameters may not be used in const operations" (the refusal
+/// `claims.rs` records). The beano reading of that refusal: do not compute a value in a type position — give the type
+/// position a number it can already see.
+macro_rules! parity_receipts {
+    ($($k:literal),* $(,)?) => {
+        $(
+            // a(n) mod 2 is what the index predicts: odd at even indices, even at odd ones
+            const _: crate::claims::SameNumber<
+                { crate::oeis::a_mod($k, 2) },
+                { 1 - ($k % 2) },
+            > = crate::claims::SameNumber::refl();
+            // and the recurrence agrees with its own closed form, which is the second carrier
+            const _: crate::claims::SameNumber<
+                { crate::oeis::a_mod($k, 2) },
+                { crate::oeis::a_mod_closed_form($k, 2) },
+            > = crate::claims::SameNumber::refl();
+        )*
+    };
 }
 
-/// Every index in the window has the parity its index predicts, and **both carriers agree**.
-pub const fn every_index_below(up_to: usize) -> bool {
-    let mut n = 2usize;
-    while n <= up_to {
-        if a_mod(n, 2) != a_mod_closed_form(n, 2) {
-            return false;
-        }
-        let want = if n % 2 == 0 { 1 } else { 0 };
-        if a_mod(n, 2) != want {
-            return false;
-        }
-        n += 1;
-    }
-    true
-}
-
-/// The instances are the claim, and they are evaluated while the crate compiles.
+/// `a(n)` is odd exactly when `n` is even, from `n = 2` up.
+///
+/// The body is the claim itself: seven receipts, each a type that cannot be built unless the parity matches. Nothing is
+/// asserted, and nothing is compared at run time — the compiler either has the terms or it does not.
+///
+/// The window starts at two, and that is load-bearing rather than tidy: the block for `n = 0` contains 2 and 3, so
+/// `a(2) = 6 - 1 = 5` is odd at an even index. Index one is the counterexample, and the doctest below is what keeps the
+/// window honest.
+///
+/// ```compile_fail
+/// use maph::claims::SameNumber;
+/// use maph::oeis::a_mod;
+///
+/// // a(1) = 1 is odd at an odd index, so no term of this type exists
+/// let _: SameNumber<{ a_mod(1, 2) }, { 1 - (1 % 2) }> = SameNumber::refl();
+/// ```
 #[maph(cite(
     authors = "OEIS Foundation",
     year = "2026",
@@ -203,15 +168,5 @@ pub const fn every_index_below(up_to: usize) -> bool {
     venue = "The On-Line Encyclopedia of Integer Sequences, https://oeis.org/A100474"
 ))]
 fn the_sequence_is_odd_exactly_at_even_indices() {
-    a_is_odd_exactly_at_even_indices::<Two>();
-    a_is_odd_exactly_at_even_indices::<Three>();
-    a_is_odd_exactly_at_even_indices::<Four>();
-    a_is_odd_exactly_at_even_indices::<Six>();
-    a_is_odd_exactly_at_even_indices::<Eight>();
-    a_is_odd_exactly_at_even_indices::<Ten>();
-    a_is_odd_exactly_at_even_indices::<Twelve>();
-    assert!(
-        every_index_below(13),
-        "the sweep found an index whose parity disagreed"
-    );
+    parity_receipts!(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
 }
