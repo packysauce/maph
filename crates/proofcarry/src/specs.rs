@@ -16,12 +16,27 @@
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __product_spec {
-    ($left:expr, $right:expr, $output:expr) => {
+    ($left:expr, $right:expr, $output:expr, $refused:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::ProductSpec {
                 left: $left,
                 right: $right,
                 output: $output,
+                refused: $refused,
+            }
+        }
+    };
+}
+
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __marker_spec {
+    ($name:expr, $dim:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::MarkerSpec {
+                name: $name,
+                dim: $dim,
             }
         }
     };
@@ -31,6 +46,13 @@ macro_rules! __product_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __product_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __marker_spec {
     ($($tokens:tt)*) => {};
 }
 

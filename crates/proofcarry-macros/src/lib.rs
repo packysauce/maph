@@ -185,6 +185,19 @@ fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
             .to_compile_error()
             .into();
     };
+    // `impl Unit for X` is a **marker**: it says this crate names the unit and what its dimension is. Filing it here
+    // is what lets `MARKERS` stop being a table -- every unit that exists is one that wrote this impl.
+    if segment.ident == "Unit" {
+        let name = bare_name(&item.self_ty);
+        let self_ty = &item.self_ty;
+        return quote! {
+            #item
+
+            ::proofcarry::__marker_spec!(#name, <#self_ty as ::proofcarry::units::Unit>::DIM);
+        }
+        .into();
+    }
+
     if segment.ident != "Multiply" {
         return syn::Error::new_spanned(
             path,
@@ -225,11 +238,12 @@ fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
     let left = bare_name(&item.self_ty);
     let right = bare_name(right);
     let output = bare_name(&output);
+    let refused = args.refused;
 
     quote! {
         #item
 
-        ::proofcarry::__product_spec!(#left, #right, #output);
+        ::proofcarry::__product_spec!(#left, #right, #output, #refused);
     }
     .into()
 }
@@ -434,6 +448,12 @@ struct MathArgs {
     /// claims that disagree with their neighbours.
     #[darling(default)]
     subject: Option<syn::Path>,
+    /// An implemented product that the crate deliberately does **not** name.
+    ///
+    /// A refusal is a judgement, but it belongs on the impl it is about rather than in a table elsewhere: the product
+    /// exists, the crate declines to give it a second name, and one attribute says both.
+    #[darling(default)]
+    refused: bool,
 }
 
 /// A `lean(prop = "...", by = "...")` declaration: a proposition in Lean syntax and the tactic that closes it.

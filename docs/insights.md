@@ -2060,3 +2060,20 @@ that happens to follow one.
      cut out by a later edit, my two follow-up probes silently matched nothing, and `cargo check` passing told me the
      impls existed when they did not. **A check whose absence is invisible is worse than no check**, and "it compiled"
      was me reading a no-op as a passing test.
+
+147. **Two const tables in the unit layer were transcriptions, and both are gone.** `MARKERS` was fifteen rows of
+     `(name, Dim)` next to fifteen `impl Unit for X` blocks that already said the same thing; `REFUSED` was six rows
+     next to the impls that refused. `#[math]` now files a `MarkerSpec` from each `impl Unit` (with
+     `<X as Unit>::DIM`, so the dimension cannot be typed twice) and a `refused: true` flag on the impl that refuses.
+     `marker()`, `markers()` and `refusals()` read the census.
+
+     The rule that decides which tables may stay: **a table may hold a judgement, never a restatement.** `REFUSED`
+     looked like the first and was the second -- the impl already said the product existed, and the const said the
+     crate would not name it, and nothing kept them together. A refusal written on its own impl cannot drift from it.
+
+148. **A const claim cannot have a registry as its subject.** `TheProductTableHasNoSilentHoles` was a `const fn` that
+     consulted `MARKERS`, `DECLARED` and `REFUSED` to say every pair was declared, refused, or not a named unit. Once
+     the data moved behind `inventory`, the claim could not read it -- and the honest move was to delete the claim, not
+     to weaken it or to keep a table alive for its sake. The invariant still runs, in `units_frontier`, against the
+     impls. **A claim may only assert what its own context can see**; a `const fn` over a link-time census was a
+     category error that only worked while the data was hand-typed.

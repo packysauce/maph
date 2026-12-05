@@ -1,16 +1,11 @@
-//! The fuzz-o-matic for edges: arithmetic says which products should be named, the table says which are.
+//! The fuzz-o-matic for edges: arithmetic says which products should be named, the **impls** say which are.
 
-use proofcarry::physics::{
-    MARKERS, REFUSED, TheKilogramIsFinallyUsed, TheProductTableHasNoSilentHoles, collisions, holes,
-    marker,
-};
+use proofcarry::physics::{TheKilogramIsFinallyUsed, collisions, holes, marker, markers, refusals};
 use proofcarry::units::{multiply, same};
-
-const NO_HOLES: TheProductTableHasNoSilentHoles = TheProductTableHasNoSilentHoles::witness();
 
 #[test]
 fn the_claim_evaluates_at_compile_time() {
-    let _ = (NO_HOLES, TheKilogramIsFinallyUsed::witness());
+    let _ = TheKilogramIsFinallyUsed::witness();
 }
 
 /// The finding this detector exists to produce. It must stay at zero, and the test says so in the same words.
@@ -50,7 +45,7 @@ fn every_implemented_product_agrees_with_the_arithmetic() {
 /// And every refusal refuses something real: its two sides really do compose into the unit it names.
 #[test]
 fn every_refusal_is_a_real_refusal() {
-    for (left, right, lands_on) in REFUSED {
+    for (left, right, lands_on) in refusals() {
         let left_dim = marker(left).unwrap_or_else(|| panic!("{left} is not a marker"));
         let right_dim = marker(right).unwrap_or_else(|| panic!("{right} is not a marker"));
         let target = marker(lands_on).unwrap_or_else(|| panic!("{lands_on} is not a marker"));
@@ -68,14 +63,15 @@ fn every_refusal_is_a_real_refusal() {
 /// refused do not overlap"; it is "the overlap lands where the refusal says it does".
 #[test]
 fn every_refusal_still_multiplies_where_it_says() {
-    for (refused_left, refused_right, lands_on) in REFUSED {
+    for (refused_left, refused_right, lands_on) in refusals() {
+        let (refused_left, refused_right) = (refused_left, refused_right);
         // A refusal need not have an impl -- refusing something twice is allowed -- but where one exists it must
         // land where the refusal says, or the refusal is describing a product nobody has.
         if let Some(product) = proofcarry::registry::products()
-            .find(|product| product.left == *refused_left && product.right == *refused_right)
+            .find(|product| product.left == refused_left && product.right == refused_right)
         {
             assert_eq!(
-                product.output, *lands_on,
+                product.output, lands_on,
                 "{refused_left} x {refused_right} refuses as {lands_on} but multiplies to {}",
                 product.output
             );
@@ -120,15 +116,21 @@ fn the_edges_the_detector_found_are_declared() {
     assert!(has("Acceleration", "Momentum"), "a p = P is missing");
 }
 
-/// The marker drawer and the arithmetic agree on its size, so a unit cannot be added to one and not the other.
+/// Every unit that exists is findable by the name it was written with.
+///
+/// `MARKERS` used to be a table this compared against; the census now *is* the list, so what is worth checking is that
+/// the two directions agree -- a `MarkerSpec` by name resolves, and the marker names do not collide.
 #[test]
-fn the_drawer_is_what_the_claim_says() {
-    assert!(MARKERS.len() >= 15);
-    for (name, dim) in MARKERS {
+fn every_unit_is_findable_by_its_own_name() {
+    let all = markers();
+    assert!(all.len() >= 15, "the marker census lost most of its units");
+    for (name, dim) in &all {
         assert_eq!(
             marker(name),
-            Some(dim),
-            "{name} is not findable by its own name"
+            Some(*dim),
+            "{name} is not findable by its name"
         );
     }
+    let unique: std::collections::BTreeSet<&str> = all.iter().map(|(name, _)| *name).collect();
+    assert_eq!(unique.len(), all.len(), "two units share a name");
 }

@@ -252,6 +252,8 @@ pub struct ProductSpec {
     pub right: &'static str,
     /// The `type Output` the impl names.
     pub output: &'static str,
+    /// The crate implements this product and deliberately does **not** name it.
+    pub refused: bool,
 }
 
 #[cfg(feature = "registry")]
@@ -261,6 +263,27 @@ inventory::collect!(ProductSpec);
 #[cfg(feature = "registry")]
 pub fn products() -> impl Iterator<Item = &'static ProductSpec> {
     inventory::iter::<ProductSpec>()
+}
+
+/// One unit this crate **names**, filed by `#[math]` on its `impl Unit`.
+///
+/// `MARKERS` was a fifteen-row table of `(name, Dim)` and `marker()` searched it. Both are gone: a unit that exists is
+/// one that wrote `impl Unit for X`, so the impls are the list and the dimension is `<X as Unit>::DIM` rather than a
+/// second transcription of the same exponents.
+pub struct MarkerSpec {
+    /// The unit's type name, as spelled.
+    pub name: &'static str,
+    /// The exponent vector it declares.
+    pub dim: crate::units::Dim,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(MarkerSpec);
+
+/// Every unit the crate names.
+#[cfg(feature = "registry")]
+pub fn markers() -> impl Iterator<Item = &'static MarkerSpec> {
+    inventory::iter::<MarkerSpec>()
 }
 
 /// Push one byte tape through every registered mirror, and refuse the first one that breaks.

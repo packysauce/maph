@@ -463,38 +463,47 @@ pub struct Acceleration;
 #[derive(Refs, Clone, Copy, Debug)]
 pub struct Area;
 
+#[math]
 impl Unit for Dimensionless {
     const DIM: Dim = DIMENSIONLESS;
     const ONE: Self = Dimensionless;
 }
+#[math]
 impl Unit for Metres {
     const DIM: Dim = METRE;
     const ONE: Self = Metres;
 }
+#[math]
 impl Unit for Seconds {
     const DIM: Dim = SECOND;
     const ONE: Self = Seconds;
 }
+#[math]
 impl Unit for PerSecond {
     const DIM: Dim = PER_SECOND;
     const ONE: Self = PerSecond;
 }
+#[math]
 impl Unit for Radian {
     const DIM: Dim = RADIAN;
     const ONE: Self = Radian;
 }
+#[math]
 impl Unit for Kilograms {
     const DIM: Dim = KILOGRAM;
     const ONE: Self = Kilograms;
 }
+#[math]
 impl Unit for Velocity {
     const DIM: Dim = VELOCITY;
     const ONE: Self = Velocity;
 }
+#[math]
 impl Unit for Acceleration {
     const DIM: Dim = ACCELERATION;
     const ONE: Self = Acceleration;
 }
+#[math]
 impl Unit for Area {
     const DIM: Dim = AREA;
     const ONE: Self = Area;
@@ -600,11 +609,11 @@ impl Multiply<Dimensionless> for Kilograms {
 impl Multiply<Kilograms> for Dimensionless {
     type Output = Kilograms;
 }
-#[math]
+#[math(refused)]
 impl Multiply<Radian> for Metres {
     type Output = Metres;
 }
-#[math]
+#[math(refused)]
 impl Multiply<Metres> for Radian {
     type Output = Metres;
 }

@@ -1606,14 +1606,14 @@ fn codegen_is_current() -> Result<(), String> {
 /// the table declares is a separate, smaller set. Anything in the first and not the second is an edge nobody wrote,
 /// and [`proofcarry::physics::holes`] names each one.
 fn units() -> Result<(), String> {
-    use proofcarry::physics::{MARKERS, REFUSED, collisions, holes};
+    use proofcarry::physics::{collisions, holes, markers, refusals};
 
-    println!("unit markers: {}", MARKERS.len());
+    println!("unit markers: {}", markers().len());
     // Read from the impls, not from a list: `#[math]` on each `Multiply` is what puts them here.
     let products: Vec<&proofcarry::registry::ProductSpec> =
         proofcarry::registry::products().collect();
     println!("implemented products: {}", products.len());
-    println!("refused on purpose: {}", REFUSED.len());
+    println!("refused on purpose: {}", refusals().len());
     println!();
 
     let collisions = collisions();
@@ -1691,7 +1691,7 @@ struct Table {
 /// The whole page, from live data.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 pub fn render_report(rows: &[Row]) -> String {
-    use proofcarry::physics::{REFUSED, collisions, holes};
+    use proofcarry::physics::{collisions, holes, refusals};
     use proofcarry::registry::{claim_count, fuzzable, types};
 
     let holes = holes();
@@ -1804,7 +1804,7 @@ pub fn render_report(rows: &[Row]) -> String {
             label: "unit products implemented",
         },
         Figure {
-            value: REFUSED.len().to_string(),
+            value: refusals().len().to_string(),
             label: "refused on purpose",
         },
         Figure {
@@ -1843,7 +1843,7 @@ pub fn render_report(rows: &[Row]) -> String {
             ]
         })
         .collect();
-    for (left, right, output) in REFUSED {
+    for (left, right, output) in refusals() {
         units_body.push(vec![
             (*left).to_string(),
             (*right).to_string(),

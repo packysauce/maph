@@ -40,13 +40,10 @@
 //! vector and the dimension is lost at the boundary, which is [`crate::handoff`]'s lossy currency arriving again.
 //! [`TheUiVocabularyStopsAtAcceleration`] is that boundary made explicit.
 
-use crate::units::{
-    ACCELERATION, AREA, DIMENSIONLESS, Dim, KILOGRAM, METRE, Multiply, PER_SECOND, SECOND, Unit,
-    VELOCITY, invert, multiply, same,
-};
 pub use crate::units::{
     Acceleration, Area, Dimensionless, Metres, PerSecond, Radian, Seconds, Velocity,
 };
+use crate::units::{DIMENSIONLESS, Dim, Multiply, Unit, invert, multiply, same};
 use proofcarry_macros::{Refs, math};
 
 /// A jerk: the rate of change of acceleration.
@@ -57,6 +54,7 @@ pub struct Jerk;
 // second marker with the same exponent vector would be the exact drift the table exists to prevent -- two types
 // for one unit means two `impl`s to keep in step and one of them eventually stale.
 
+#[math]
 impl Unit for Jerk {
     const DIM: Dim = Dim {
         length: 1,
@@ -83,6 +81,7 @@ impl Multiply<Seconds> for Jerk {
 #[derive(Clone, Copy, Debug)]
 pub struct CubicMetres;
 
+#[math]
 impl Unit for CubicMetres {
     const DIM: Dim = Dim {
         length: 3,
@@ -98,6 +97,16 @@ impl Unit for CubicMetres {
 #[math]
 impl Multiply<Radian> for Dimensionless {
     type Output = Radian;
+}
+// A radian times a speed is a speed: the radian is the identity, and this pair is refused because naming it would
+// claim the angle survived -- the same reason `Metres * Radian` is refused.
+#[math(refused)]
+impl Multiply<Radian> for Velocity {
+    type Output = Velocity;
+}
+#[math(refused)]
+impl Multiply<Velocity> for Radian {
+    type Output = Velocity;
 }
 #[math]
 impl Multiply<Joules> for PerSecond {
@@ -119,11 +128,11 @@ impl Multiply<Acceleration> for PerSecond {
 impl crate::units::Multiply<Jerk> for Seconds {
     type Output = Acceleration;
 }
-#[math]
+#[math(refused)]
 impl Multiply<Metres> for Area {
     type Output = CubicMetres;
 }
-#[math]
+#[math(refused)]
 impl Multiply<Area> for Metres {
     type Output = CubicMetres;
 }
@@ -511,18 +520,22 @@ pub const POWER: Dim = Dim {
     mass: 1,
 };
 
+#[math]
 impl Unit for Newtons {
     const DIM: Dim = FORCE;
     const ONE: Self = Newtons;
 }
+#[math]
 impl Unit for Momentum {
     const DIM: Dim = MOMENTUM;
     const ONE: Self = Momentum;
 }
+#[math]
 impl Unit for Joules {
     const DIM: Dim = ENERGY;
     const ONE: Self = Joules;
 }
+#[math]
 impl Unit for Watts {
     const DIM: Dim = POWER;
     const ONE: Self = Watts;
@@ -902,57 +915,49 @@ pub const CUBIC_METRES: Dim = Dim {
     mass: 0,
 };
 
-/// Every unit this crate names, with the exponent vector it declares.
-///
-/// Two of these rows used to write the `Dim` out inline while the other thirteen pointed at a const, which is the
-/// same hand-assembly this crate keeps deleting: a number in a table next to its own name. `JERK` and
-/// `CUBIC_METRES` are consts now too, so every row is `(name, const)` and nothing is transcribed twice.
-pub const MARKERS: [(&str, Dim); 15] = [
-    ("Dimensionless", DIMENSIONLESS),
-    ("Metres", METRE),
-    ("Seconds", SECOND),
-    ("PerSecond", PER_SECOND),
-    ("Kilograms", KILOGRAM),
-    ("Velocity", VELOCITY),
-    ("Acceleration", ACCELERATION),
-    ("Area", AREA),
-    ("Radian", DIMENSIONLESS),
-    ("Newtons", FORCE),
-    ("Momentum", MOMENTUM),
-    ("Joules", ENERGY),
-    ("Watts", POWER),
-    ("Jerk", JERK),
-    ("CubicMetres", CUBIC_METRES),
-];
-
-/// The products this crate **refuses**: arithmetically fine, deliberately not named.
-///
-/// This is the half that stays hand-written, and it should: a product the crate implements is a fact the impl states
-/// for itself, while a refusal is a **judgement** nobody can derive. `Metres * Radian` is metres -- see
-/// [`crate::units::TheRadianIsDimensionless`] -- and choosing not to give that a second name is a decision.
-pub const REFUSED: &[(&str, &str, &str)] = &[
-    // Metres * Metres * Metres needs an associativity the table does not have (see the note on why the third
-    // power is a declared marker rather than a triple product).
-    ("Area", "Metres", "CubicMetres"),
-    ("Metres", "Area", "CubicMetres"),
-    // an angle times a length is a length, but that is `Dimensionless` at work and declaring it would hide the
-    // fact that the radian *is* the identity
-    ("Radian", "Metres", "Metres"),
-    ("Metres", "Radian", "Metres"),
-    ("Radian", "Velocity", "Velocity"),
-    ("Velocity", "Radian", "Velocity"),
-];
-
 /// The dim of a marker by name, if this crate names it.
-pub const fn marker(name: &str) -> Option<Dim> {
-    let mut index = 0usize;
-    while index < MARKERS.len() {
-        if same_name(MARKERS[index].0, name) {
-            return Some(MARKERS[index].1);
-        }
-        index += 1;
-    }
+///
+/// `MARKERS` used to be a fifteen-row table and this searched it. A unit that exists is one that wrote
+/// `impl Unit for X`, and `#[math]` files each of those with its `<X as Unit>::DIM`, so the census *is* the list.
+#[cfg(feature = "std")]
+pub fn marker(name: &str) -> Option<Dim> {
+    crate::registry::markers()
+        .find(|marker| same_name(marker.name, name))
+        .map(|marker| marker.dim)
+}
+
+/// The dim of a marker by name, for the `no_std` build, where there is no linker table to search.
+///
+/// The core build has no `inventory`, so it keeps the arithmetic and drops the census: `holes()` and the report are
+/// `std`-only for exactly this reason, and saying so here is better than a second copy of the markers.
+#[cfg(not(feature = "std"))]
+pub const fn marker(_name: &str) -> Option<Dim> {
     None
+}
+
+/// The markers this crate names, when the linker can be asked.
+#[cfg(feature = "std")]
+pub fn markers() -> Vec<(&'static str, Dim)> {
+    let mut found: Vec<(&'static str, Dim)> = crate::registry::markers()
+        .map(|marker| (marker.name, marker.dim))
+        .collect();
+    found.sort_unstable_by(|left, right| left.0.cmp(right.0));
+    found
+}
+
+/// The products this crate **implements and deliberately does not name**.
+///
+/// It used to be a six-row const beside a seventy-row const, and both described products that the impls already
+/// stated. A refusal is now a flag on the impl that refuses -- `#[math(refused)]` -- so the judgement lives with the
+/// product instead of in a second list that can disagree with it.
+#[cfg(feature = "std")]
+pub fn refusals() -> Vec<(&'static str, &'static str, &'static str)> {
+    let mut found: Vec<(&'static str, &'static str, &'static str)> = crate::registry::products()
+        .filter(|product| product.refused)
+        .map(|product| (product.left, product.right, product.output))
+        .collect();
+    found.sort_unstable();
+    found
 }
 
 /// Name equality, because `==` on `&str` is not const.
@@ -987,9 +992,10 @@ pub struct Collision {
 /// Pairs of distinct markers whose exponent vectors agree.
 #[cfg(feature = "std")]
 pub fn collisions() -> Vec<Collision> {
+    let names = markers();
     let mut found = Vec::new();
-    for (index, (left, left_dim)) in MARKERS.iter().enumerate() {
-        for (right, right_dim) in MARKERS.iter().skip(index + 1) {
+    for (index, (left, left_dim)) in names.iter().enumerate() {
+        for (right, right_dim) in names.iter().skip(index + 1) {
             if same(*left_dim, *right_dim) {
                 found.push(Collision { left, right });
             }
@@ -1016,18 +1022,19 @@ pub struct Hole {
 /// decide, which is why the list is short enough to read.
 #[cfg(feature = "std")]
 pub fn holes() -> Vec<Hole> {
+    let names = markers();
     let mut found = Vec::new();
-    for (left, left_dim) in MARKERS {
-        for (right, right_dim) in MARKERS {
+    for (left, left_dim) in &names {
+        for (right, right_dim) in &names {
             // The identity is covered once, not once per unit: `Dimensionless * U = U` is its own claim, and a
             // radian is dimensionally the identity, so pairs through either are the same edge wearing two names.
             // Reporting them as holes would bury the real ones -- three of which this detector found on first run.
-            if same(left_dim, DIMENSIONLESS) || same(right_dim, DIMENSIONLESS) {
+            if same(*left_dim, DIMENSIONLESS) || same(*right_dim, DIMENSIONLESS) {
                 continue;
             }
-            let product = multiply(left_dim, right_dim);
+            let product = multiply(*left_dim, *right_dim);
             // does the product land on a unit this crate names?
-            let Some((lands_on, _)) = MARKERS.iter().find(|(_, dim)| same(*dim, product)) else {
+            let Some((lands_on, _)) = names.iter().find(|(_, dim)| same(*dim, product)) else {
                 continue;
             };
             // The evidence is the **impls**, collected at link time by `#[math]` on each `Multiply`. This used to be
@@ -1035,9 +1042,8 @@ pub fn holes() -> Vec<Hole> {
             // and twenty-nine rows of it described products nothing implemented.
             let declared = crate::registry::products()
                 .any(|product| same_name(product.left, left) && same_name(product.right, right));
-            let refused = REFUSED
-                .iter()
-                .any(|(a, b, _)| same_name(a, left) && same_name(b, right));
+            let refused = crate::registry::products()
+                .any(|p| p.refused && same_name(p.left, left) && same_name(p.right, right));
             if !declared && !refused {
                 found.push(Hole {
                     left,
@@ -1050,52 +1056,11 @@ pub fn holes() -> Vec<Hole> {
     found
 }
 
-/// Every pair whose product is a named unit is either declared or refused -- there is no third state.
-///
-/// ```
-/// use proofcarry::physics::TheProductTableHasNoSilentHoles;
-///
-/// let _ = TheProductTableHasNoSilentHoles::witness();
-/// ```
-#[math]
-pub struct TheProductTableHasNoSilentHoles;
-
-impl TheProductTableHasNoSilentHoles {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // `MARKERS.len() >= 15` used to stand here. It could not fail: the array's type is `[(&str, Dim); 15]`, so
-        // the compiler had already made that assertion, which is the `(12 = 12)` beano wearing a const's clothes.
-        //
-        // The **declared** half left this claim entirely when the table stopped being a table: a const fn cannot read
-        // a link-time registry, so what an impl provides is checked by `the_products_are_the_impls` instead. What
-        // stays here is the half a const can still see -- the refusals, and the markers they name.
-        assert!(
-            !REFUSED.is_empty(),
-            "nothing is refused, so refusals are not being recorded"
-        );
-
-        // every refusal names real markers and lands where it says it does
-        let mut index = 0usize;
-        while index < REFUSED.len() {
-            let (left, right, lands_on) = REFUSED[index];
-            let left_dim = match marker(left) {
-                Some(dim) => dim,
-                None => panic!("a refusal names a marker that does not exist"),
-            };
-            let right_dim = match marker(right) {
-                Some(dim) => dim,
-                None => panic!("a refusal names a marker that does not exist"),
-            };
-            let target = match marker(lands_on) {
-                Some(dim) => dim,
-                None => panic!("a refusal names an output that does not exist"),
-            };
-            assert!(
-                same(multiply(left_dim, right_dim), target),
-                "a refusal disagrees with the arithmetic, so it is refusing nothing"
-            );
-            index += 1;
-        }
-        Self
-    }
-}
+// `TheProductTableHasNoSilentHoles` used to live here: a `const fn` witness that consulted `DECLARED`, `REFUSED` and
+// `MARKERS` to say every pair was declared, refused, or not a named unit. Two of those were hand tables and the third
+// is a link-time census, so the claim was a const fn pretending to read data it could only have if it were typed --
+// the exact shape of the thing that drifted.
+//
+// The invariant is still checked, in `tests/units_frontier.rs`: `holes()` is the detector, the suite asserts it is
+// empty, and it runs against the impls. Deleting the claim rather than weakening it keeps the rule honest: **a const
+// claim may only assert what a const can see**, and this one's subject is a registry.
