@@ -157,17 +157,24 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 ///
 /// the_squares_stay_under_two();
 /// ```
+/// The ceiling the statement uses: the `2` in `2 - 1/n`.
+///
+/// One spelling, for the same reason [`crate::euler::DEPTH`] has one: the statement, its control and the negative
+/// test all read this, so raising or lowering the constant moves all three at once instead of leaving a test
+/// asserting a number the statement has stopped using.
+pub const CEILING: i128 = 2;
+
 #[math(subject = crate::subject::NumberTheory)]
 const fn the_squares_stay_under_two() {
-    // every prefix of the sum stays at or below 2 - 1/k, which is [`squares_below`] with the ceiling at two
+    // every prefix of the sum stays at or below CEILING - 1/k
     assert!(
-        squares_below(2, 12),
-        "the squares exceeded 2 - 1/n, so the domination argument is not established here"
+        squares_below(CEILING, 12),
+        "the squares left the ceiling, so the domination argument is not established here"
     );
     // the control: the same bound fails at 1/n by n = 3, so the inequality above is about the exponent
     let harmonic = Frac::one().add(&Frac::new(1, 2)).add(&Frac::new(1, 3));
     assert!(
-        harmonic.sub(&ceiling_at(2, 3)).numerator() > 0,
+        harmonic.sub(&ceiling_at(CEILING, 3)).numerator() > 0,
         "the harmonic sum did not break the bound, so this check would pass for any series"
     );
 }
@@ -175,8 +182,8 @@ const fn the_squares_stay_under_two() {
 /// Does every prefix of `1/1 + 1/4 + ... + 1/n^2` stay at or below `c - 1/k`?
 ///
 /// The statement's inequality with the ceiling as a parameter, so the same predicate can be asked to **fail**.
-/// `squares_below(2, 12)` is the statement; `squares_below(1, 12)` is its negative, and `tests/zeta.rs` asserts
-/// both -- the `2` is load-bearing, not slack.
+/// `squares_below(CEILING, 12)` is the statement; `squares_below(CEILING - 1, 12)` is its negative, and
+/// `tests/zeta.rs` asserts both -- the ceiling is load-bearing, not slack.
 pub const fn squares_below(c: i128, n: i128) -> bool {
     let mut sum = Frac::zero();
     let mut k = 1i128;
