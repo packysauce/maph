@@ -107,6 +107,7 @@ pub mod lemniscate;
 pub mod limit;
 pub mod linear;
 pub mod log2;
+pub mod lseries;
 #[cfg(all(feature = "std", feature = "fuzz"))]
 pub mod mathfn;
 pub mod matrix;

@@ -6,6 +6,86 @@ use crate::carry::pieces::{
 };
 use crate::carry::reporting::{print_coverage, print_refusals};
 
+/// The claim graph: what each claim says it rests on, and which names do not resolve.
+///
+/// A claim declares its dependencies with `needs = "A;B"`, the same way a tool declares its prerequisites. That makes
+/// two questions answerable: what stands on nothing (the foundations), and **which edges point at nothing** -- a name
+/// in `needs` that matches no claim is a finding, not a dead link in a comment.
+#[cfg(feature = "registry")]
+pub fn deps(only: Option<&str>) -> Result<(), String> {
+    use proofcarry::registry::{ClaimSpec, inventory};
+
+    let claims: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
+    let names: Vec<&str> = claims.iter().map(|claim| claim.name).collect();
+
+    if let Some(name) = only {
+        let Some(claim) = claims.iter().find(|claim| claim.name == name) else {
+            return Err(format!("no claim is named `{name}`"));
+        };
+        println!("{name}");
+        println!(
+            "  rests on:  {}",
+            if claim.needs.is_empty() {
+                "nothing -- a foundation".to_string()
+            } else {
+                claim.needs.join(", ")
+            }
+        );
+        let above: Vec<&str> = claims
+            .iter()
+            .filter(|other| other.needs.contains(&claim.name))
+            .map(|other| other.name)
+            .collect();
+        println!(
+            "  rested on by: {}",
+            if above.is_empty() {
+                "nothing".to_string()
+            } else {
+                above.join(", ")
+            }
+        );
+        return Ok(());
+    }
+
+    let mut edges = 0usize;
+    let mut dangling: Vec<String> = Vec::new();
+    let mut foundations = 0usize;
+    for claim in &claims {
+        if claim.needs.is_empty() {
+            foundations += 1;
+            continue;
+        }
+        edges += claim.needs.len();
+        for need in claim.needs {
+            if !names.contains(need) {
+                dangling.push(format!("{} -> {need}", claim.name));
+            }
+        }
+    }
+
+    println!(
+        "claims: {} · with dependencies: {} · foundations: {foundations} · edges: {edges}",
+        claims.len(),
+        claims.len() - foundations
+    );
+    if dangling.is_empty() {
+        println!("every declared dependency names a claim");
+    } else {
+        println!("\n{} edge(s) name nothing:", dangling.len());
+        for edge in &dangling {
+            println!("  {edge}");
+        }
+        return Err(format!("{} dangling claim edge(s)", dangling.len()));
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn deps(_only: Option<&str>) -> Result<(), String> {
+    println!("deps: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
 /// Every claim that names a source, and the count of those that do not.
 ///
 /// A citation is a **type** on the claim (`cite(authors = ..., year = ..., title = ...)`), so this is a query rather

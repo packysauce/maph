@@ -54,6 +54,11 @@ pub struct ClaimSpec {
     pub subject: Option<&'static str>,
     /// The source the claim rests on, when it named one.
     pub citation: Option<&'static crate::citation::Citation>,
+    /// Other claims this one rests on, by name.
+    ///
+    /// The claim graph: an edge exists because the author wrote it, and a name that matches no claim is a finding
+    /// rather than a silently dead link -- the same contract `ToolSpec::needs` has.
+    pub needs: &'static [&'static str],
 }
 
 inventory::collect!(ClaimSpec);

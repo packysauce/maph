@@ -75,6 +75,11 @@ pub enum Verb {
         /// only the claims whose name, module or sentence mentions this
         phrase: Option<String>,
     },
+    /// the claim graph: what rests on what, and which names nothing
+    Deps {
+        /// one claim, its dependencies, and who depends on it
+        name: Option<String>,
+    },
     /// every claim that names a source, and every one that does not
     Cites {
         /// only the citations whose author, year, title or venue mentions this

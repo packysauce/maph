@@ -444,6 +444,12 @@ struct MathArgs {
     /// The source this claim rests on, when it has one.
     #[darling(default)]
     cite: Option<CiteArgs>,
+    /// Other **claims** this one rests on, by name, separated by semicolons.
+    ///
+    /// The same shape a tool uses for its prerequisites: a claim that names what it stands on lets the graph be drawn
+    /// and lets a dangling name be a finding rather than a dead link in prose.
+    #[darling(default)]
+    needs: Option<String>,
     /// What the claim is about, as a **marker type** (`subject = Physics`).
     ///
     /// A type rather than a string, so a wrong subject is a compile error and `Metadata<Domain = Physics>` is a bound
@@ -856,6 +862,16 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         )),
         None => quote!(::core::option::Option::None),
     };
+    let needs: Vec<String> = match &args.needs {
+        Some(list) => list
+            .split(';')
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .collect(),
+        None => Vec::new(),
+    };
+    let needs: Vec<&String> = needs.iter().collect();
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     quote! {
@@ -881,7 +897,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
-        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation);
+        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ]);
     }
     .into()
 }
