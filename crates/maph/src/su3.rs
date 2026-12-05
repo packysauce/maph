@@ -42,7 +42,11 @@ use maph_macros::maph;
         "three permutations and three exponents reducing modulo three, so the group has order 27",
         "TheMonomialGroupCloses"
     ),
-    rule("U(n) is closed under multiplication and inverse", "the definition of a unitary group"),
+    rule(
+        "U(n) is closed under multiplication and inverse",
+        "for the finite subgroup: 729 products, 27 inverses, and associativity over all 19,683 triples",
+        "TheMonomialGroupCloses"
+    ),
     rule("unitarity fixes n^2 real parameters", "an n x n complex matrix has 2n^2; U U^* = 1 imposes n^2"),
     rule(
         "det = 1 removes exactly one real parameter",
@@ -402,7 +406,7 @@ impl TheMonomialGroupCloses {
             i += 1;
         }
 
-        // and closed: every product of two of them is one of them
+        // closure: every product of two of them is one of them
         let mut a = 0usize;
         while a < all.len() {
             let mut b = 0usize;
@@ -412,6 +416,61 @@ impl TheMonomialGroupCloses {
                     Self::contains(&product),
                     "the group is not closed under multiplication"
                 );
+                b += 1;
+            }
+            a += 1;
+        }
+
+        // identity: the neutral element is one of the 27, and multiplying by it changes nothing
+        let identity = Monomial::identity();
+        assert!(
+            Self::contains(&identity),
+            "the identity is not among the 27"
+        );
+        let mut i = 0usize;
+        while i < all.len() {
+            assert!(
+                all[i].mul(&identity).same_as(&all[i]) && identity.mul(&all[i]).same_as(&all[i]),
+                "the identity does not act as one"
+            );
+            i += 1;
+        }
+
+        // inverses: every element has one inside the set, and it is on both sides
+        let mut i = 0usize;
+        while i < all.len() {
+            let mut found = false;
+            let mut j = 0usize;
+            while j < all.len() {
+                if all[i].mul(&all[j]).same_as(&identity) && all[j].mul(&all[i]).same_as(&identity)
+                {
+                    found = true;
+                }
+                j += 1;
+            }
+            assert!(found, "an element of the 27 has no inverse inside the set");
+            i += 1;
+        }
+
+        // associativity: 19,683 triples, `(ab)c = a(bc)`. Closure plus an identity alone is a semigroup --
+        // inverses only follow from it when the operation is associative, so this is the assumption that makes
+        // the word "group" true rather than the word "monoid".
+        let mut a = 0usize;
+        while a < all.len() {
+            let mut b = 0usize;
+            while b < all.len() {
+                let left = all[a].mul(&all[b]);
+                let mut c = 0usize;
+                while c < all.len() {
+                    let left_then = left.mul(&all[c]);
+                    let right = all[b].mul(&all[c]);
+                    let then_right = all[a].mul(&right);
+                    assert!(
+                        left_then.same_as(&then_right),
+                        "multiplication is not associative on the 27"
+                    );
+                    c += 1;
+                }
                 b += 1;
             }
             a += 1;
