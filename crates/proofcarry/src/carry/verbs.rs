@@ -77,10 +77,34 @@ pub fn rules() -> Result<(), String> {
 /// read off the `fn`, the equation that defines it, and every rule with the claim that checks it. Nothing here is a
 /// verdict on whether the function is complete: a rule naming no claim is printed as prose, which is the fact.
 #[cfg(feature = "registry")]
-pub fn function(name: Option<&str>, tex: bool, typst: bool) -> Result<(), String> {
+pub fn function(name: Option<&str>, tex: bool, typst: bool, mermaid: bool) -> Result<(), String> {
     use proofcarry::registry::{FunctionSpec, functions};
 
     let specs: Vec<&FunctionSpec> = functions().collect();
+
+    if mermaid {
+        // the web, as the registry holds it: solid for a body call, dotted for a `where` bound
+        println!("flowchart TD");
+        for spec in &specs {
+            println!("  {}[\"{}\"]", spec.name, spec.name);
+        }
+        for spec in &specs {
+            for called in spec.calls {
+                if specs.iter().any(|other| other.name == *called) {
+                    println!("  {} --> {}", spec.name, called);
+                }
+            }
+            for bound in spec.bounds {
+                if let Some(target) = specs
+                    .iter()
+                    .find(|other| proofcarry::registry::application_name(other.name) == **bound)
+                {
+                    println!("  {} -.-> {}", spec.name, target.name);
+                }
+            }
+        }
+        return Ok(());
+    }
     let found: Option<&FunctionSpec> = match name {
         Some(wanted) => specs.iter().copied().find(|spec| spec.name == wanted),
         None if specs.len() == 1 => Some(specs[0]),
@@ -168,7 +192,12 @@ pub fn function(name: Option<&str>, tex: bool, typst: bool) -> Result<(), String
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn function(_name: Option<&str>, _tex: bool, _typst: bool) -> Result<(), String> {
+pub fn function(
+    _name: Option<&str>,
+    _tex: bool,
+    _typst: bool,
+    _mermaid: bool,
+) -> Result<(), String> {
     println!("function: registry feature is off, so there is nothing to look up");
     Ok(())
 }

@@ -135,6 +135,9 @@ pub enum Verb {
         /// print it as Typst
         #[arg(long)]
         typst: bool,
+        /// draw the web of functions as mermaid instead
+        #[arg(long)]
+        mermaid: bool,
     },
     /// the type graph, read off the fields
     Nodes {

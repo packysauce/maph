@@ -69,7 +69,12 @@ fn run(command: Verb) -> Result<(), String> {
         ),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
-        Verb::Function { name, tex, typst } => function(name.as_deref(), tex, typst),
+        Verb::Function {
+            name,
+            tex,
+            typst,
+            mermaid,
+        } => function(name.as_deref(), tex, typst, mermaid),
         Verb::Nodes { name } => nodes(name.as_deref()),
         Verb::Toolbox { what } => match what.as_deref() {
             Some("graph") => codegen(),

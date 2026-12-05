@@ -1187,10 +1187,10 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // The edges are read, not declared. A function rests on another when its **body calls it**, and on a claim when
     // one of its **rules names it** -- both are in the parse tree the macro already has, so `needs = "..."` was a
     // second transcription of the same facts.
-    let mut calls = calls_in(&parsed.block);
-    // a `where SineAt<N, D>: Defined` bound is an edge too: the definition moved into the signature
-    calls.extend(bounds_in(&parsed.sig));
-    calls.dedup();
+    // Two kinds of edge, kept apart because they answer different questions: a **call** executes, a **bound** does
+    // not. Both point at functions; only the calls matter when asking whether a node returns.
+    let calls = calls_in(&parsed.block);
+    let bounds = bounds_in(&parsed.sig);
     let computes = !body_is_todo(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
@@ -1262,6 +1262,7 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
             #node::DEFINITION_TYPST,
             #subject,
             &[ #( #calls ),* ],
+            &[ #( #bounds ),* ],
             #computes,
             &#node::RULES
         );
@@ -1349,11 +1350,12 @@ fn bounds_in(sig: &syn::Signature) -> Vec<String> {
 /// `todo!()` is declared and not computed. Detected mechanically -- the first identifier is `todo`, followed by `!` and
 /// a parenthesised group -- so the answer cannot drift from the code.
 fn body_is_todo(block: &syn::Block) -> bool {
-    // A body **ending** in `todo!()` never returns, whichever statements lead up to it.
-    matches!(
-        block.stmts.last(),
-        Some(syn::Stmt::Expr(syn::Expr::Macro(reached), _)) if reached.mac.path.is_ident("todo")
-    )
+    // **Any** statement-level `todo!()` counts, not just a trailing one: a stub followed by dead code is still a stub,
+    // and "the last statement runs" would have called that computing.
+    block.stmts.iter().any(|statement| match statement {
+        syn::Stmt::Expr(syn::Expr::Macro(reached), _) => reached.mac.path.is_ident("todo"),
+        _ => false,
+    })
 }
 
 /// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.

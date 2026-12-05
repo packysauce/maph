@@ -340,6 +340,11 @@ pub struct FunctionSpec {
     /// declared function, so a call to a function that does not exist stays visible as a call rather than silently
     /// becoming an edge to nothing.
     pub calls: &'static [&'static str],
+    /// Every node type named in the signature's `where` clause.
+    ///
+    /// Separate from `calls` because a bound is checked, not executed: it says the node exists at these parameters,
+    /// and it is an edge in the graph, but calling this function does not call that one.
+    pub bounds: &'static [&'static str],
     /// Does the body do anything other than `todo!()`?
     ///
     /// This is what `have = "part"` was invented to carry, and the body already carries it. The macro reads it off the
@@ -358,8 +363,8 @@ impl FunctionSpec {
     /// parser has.
     pub fn edges<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
         let mut edges: Vec<&str> = Vec::new();
-        for called in self.calls {
-            // a call names the function (`exponential`); a bound names its application (`ExponentialAt`)
+        // a call names the function (`exponential`); a bound names its application (`ExponentialAt`)
+        for called in self.calls.iter().chain(self.bounds.iter()) {
             let named = declared
                 .iter()
                 .find(|spec| spec.name == *called || application_name(spec.name) == **called);
@@ -396,6 +401,7 @@ impl FunctionSpec {
             return false;
         }
         visited.push(self.name);
+        // only **calls** execute; a bound is checked by the compiler and never run
         for called in self.calls {
             if let Some(callee) = declared.iter().find(|spec| spec.name == *called)
                 && !callee.computes_with(declared, visited)
