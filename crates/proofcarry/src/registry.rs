@@ -46,6 +46,9 @@ pub struct SentenceSpec {
     pub name: &'static str,
     /// Which module declares it, from `module_path!`.
     pub module: &'static str,
+    /// The checks it rests on, by name. A sentence can declare these as well as a claim type can, so moving a
+    /// claim into a sentence does not lose its place in the graph.
+    pub needs: &'static [&'static str],
 }
 
 #[cfg(feature = "registry")]

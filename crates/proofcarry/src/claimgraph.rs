@@ -64,6 +64,14 @@ impl ClaimGraph {
                 needs: claim.needs,
                 says: claim.says,
             })
+            // a sentence is a check too, and it carries its own edges
+            .chain(
+                inventory::iter::<crate::registry::SentenceSpec>().map(|sentence| Node {
+                    name: sentence.name,
+                    needs: sentence.needs,
+                    says: None,
+                }),
+            )
             .collect();
         nodes.sort_unstable_by_key(|node| node.name);
         Self { nodes }

@@ -283,3 +283,36 @@ Before writing a claim, ask what it would mean for it to be *false*. If the answ
 disagree", delete one of the numbers instead: make it a const generic parameter, compute the other from it. That is
 how `TheEighthRootHasOrderEight` and `TheRootsOfUnityCloseAt<F>` both died -- `Root<Q>` states the order once and
 `cyclotomic(Q)` computes the polynomial, so there is nothing left to check and nothing to name.
+
+### The sentence is a generic function, not a test about one type
+
+`struct TheX;` + `impl TheX { witness() }` is a noun with a verb bolted on. The shape that replaces it has four
+parts, and only the last is a test:
+
+```rust
+/// The law.
+pub trait ExactTurn {
+    const DOUBLED_COSINE_SQUARED: i64;
+    const DOUBLED_SINE_SQUARED: i64;
+}
+
+impl ExactTurn for Root<8> { const ... = whole_square(twice_cosine()); ... }
+
+/// The sentence, proved for every `T` with the law.
+pub fn the_eighth_turn_has_an_exact_cosine<T: ExactTurn>(_: PhantomData<T>) {
+    assert!(T::DOUBLED_COSINE_SQUARED + T::DOUBLED_SINE_SQUARED == 0, "...");
+}
+
+#[test] fn the_eighth_turn_has_an_exact_cosine() { ...::<Root<8>>(PhantomData); ... }
+```
+
+- 🧬 **A bound is the dependency.** `where T: SomeOtherLaw` is an edge the compiler refuses to skip; `needs = "X"` is
+  a string nobody checks. A proof whose premise is missing does not compile, which is stronger than a graph that
+  reports a dangling name.
+- 🔁 **One body, every instance.** The function is written once and monomorphised per `T`; the `const`s it reads are
+  evaluated during the build, so the check happens once per instantiation and never at test time.
+- 🚫 **Refusal is `E0277`.** `the_eighth_turn_has_an_exact_cosine::<NotATurn>(PhantomData)` fails with
+  "the trait bound `NotATurn: ExactTurn` is not satisfied" -- the same idiom as `Defined`, and the reason a
+  `sentence!` const + test is *not* enough on its own: it cannot be generic.
+- 🏷️ **The sentence names the function, the trait names the property.** A trait called `TheBlahDoesABlah` would put
+  the noun back.

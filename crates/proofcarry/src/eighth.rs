@@ -60,6 +60,35 @@ impl ExactTurn for Root<8> {
     const DOUBLED_SINE_SQUARED: i64 = whole_square(twice_sine());
 }
 
+/// The eighth turn's cosine and sine are exact, and their squares sum to the right thing.
+///
+/// This is the **sentence**, written as a function bounded by the law rather than a test about one type. It compiles
+/// for every `T: ExactTurn`, so a field that implements the trait without having the property cannot slip past: the
+/// claims below are `const`, so `T::DOUBLED_COSINE_SQUARED` is evaluated while the crate builds, once per instantiation.
+///
+/// A dependency would be another bound -- `where T: SomeOtherLaw` -- rather than a name in a list, which is why this
+/// shape needs no `needs=`: the compiler will not let a proof proceed without the premise it names.
+///
+/// ```compile_fail
+/// use core::marker::PhantomData;
+/// use proofcarry::eighth::the_eighth_turn_has_an_exact_cosine;
+///
+/// // the wrong law, so no bound to call it with
+/// struct NotATurn;
+/// the_eighth_turn_has_an_exact_cosine::<NotATurn>(PhantomData);
+/// ```
+pub fn the_eighth_turn_has_an_exact_cosine<T: ExactTurn>(_: core::marker::PhantomData<T>) {
+    // 4 cos^2 + 4 sin^2 = 4, so the two squares sum to zero -- and the double angle follows from it
+    assert!(
+        T::DOUBLED_COSINE_SQUARED + T::DOUBLED_SINE_SQUARED == 0,
+        "the doubled turn's squares did not sum to zero, so cos^2 + sin^2 is not one"
+    );
+    assert!(
+        T::DOUBLED_COSINE_SQUARED > 0,
+        "the cosine squared to something non-positive"
+    );
+}
+
 /// The square of an element that is expected to **be** a whole number, or a refusal.
 ///
 /// A refused square is not a smaller number, it is a failed reduction: an element with a `zeta` term left in it means

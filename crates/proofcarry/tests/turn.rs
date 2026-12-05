@@ -61,17 +61,19 @@ fn the_magic_transform_claim_is_evaluated() {
 }
 
 /// The first exact cosine that is not a quarter turn: `2 cos(pi/4) = sqrt 2`, and both squares are whole.
+///
+/// The proof is the generic function; this instantiates it at the one field that has the law, and checks the two
+/// computed squares as well as the identity between them.
 #[test]
 fn the_eighth_turn_has_an_exact_cosine() {
-    use proofcarry::eighth::ExactTurn;
+    use core::marker::PhantomData;
+    use proofcarry::eighth::{ExactTurn, the_eighth_turn_has_an_exact_cosine};
     use proofcarry::gauss::Root;
+
+    // the sentence, proved for every field with the law, checked here at the eighth turn
+    the_eighth_turn_has_an_exact_cosine::<Root<8>>(PhantomData);
 
     // 4 cos^2 = 2 and -4 sin^2 = 2, so cos = sin = sqrt 2 / 2 -- irrational, and exact
     assert_eq!(<Root<8> as ExactTurn>::DOUBLED_COSINE_SQUARED, 2);
     assert_eq!(<Root<8> as ExactTurn>::DOUBLED_SINE_SQUARED, -2);
-
-    // the Pythagorean relation at double scale: 4 cos^2 + 4 sin^2 = 4, so the two squares sum to zero
-    let cosine = <Root<8> as ExactTurn>::DOUBLED_COSINE_SQUARED;
-    let sine = <Root<8> as ExactTurn>::DOUBLED_SINE_SQUARED;
-    assert_eq!(cosine + sine, 0);
 }

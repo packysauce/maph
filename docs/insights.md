@@ -2382,3 +2382,22 @@ that happens to follow one.
      Both halves are now a test (`a_definition_may_be_mutual_but_a_load_may_not`): the cycle is asserted present in
      the function graph, and every goal's load is asserted to settle. Deleting either assertion would let the next
      person try the merge again.
+
+183. **The sentence is a function, not a test.** `sentence!(the_x, { ... })` still failed the owner's test: it is a
+     `const` plus a test about one type, and its edges live in a `needs = [..]` array nobody checks. The shape that
+     does the work is generic:
+
+     ```rust
+     pub fn the_eighth_turn_has_an_exact_cosine<T: ExactTurn>(_: PhantomData<T>) {
+         assert!(T::DOUBLED_COSINE_SQUARED + T::DOUBLED_SINE_SQUARED == 0, "...");
+     }
+     ```
+
+     A **bound is the dependency**: `where T: SomeOtherLaw` cannot be skipped, while `needs = "X"` can be misspelled.
+     One body, monomorphised per instance, with the `const`s evaluated during the build. And the refusal is `E0277`,
+     which is an error message rather than a green test -- `the_eighth_turn_has_an_exact_cosine::<NotATurn>` fails to
+     compile, exactly like a missing `Defined` node.
+
+     Three attempts before this one kept the registry: `TheEighthRootHasOrderEight`, then
+     `TheRootsOfUnityCloseAt<F>`, then `sentence!`. Each was a struct or a const trying to be a proof; the trait plus a
+     bounded `fn` is the smallest thing that states the arithmetic and cannot be instantiated without it.

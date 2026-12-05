@@ -17,9 +17,20 @@
 /// Evaluate `body` at compile time and again as a test named after `name`.
 ///
 /// The test is `name::sentence`, because a function inside the module cannot also be called `name`.
+///
+/// A sentence that rests on other checks says so, and the dependency graph keeps the edge:
+///
+/// ```
+/// proofcarry::sentence!(the_second_follows, needs = ["two_and_two_are_four"], {
+///     assert!(2 + 2 == 4);
+/// });
+/// ```
 #[macro_export]
 macro_rules! sentence {
     ($(#[$meta:meta])* $name:ident, $body:block) => {
+        $crate::sentence!($(#[$meta])* $name, needs = [], $body);
+    };
+    ($(#[$meta:meta])* $name:ident, needs = [$($need:literal),* $(,)?], $body:block) => {
         $(#[$meta])*
         #[allow(non_upper_case_globals, dead_code)]
         const $name: () = $body;
@@ -29,6 +40,7 @@ macro_rules! sentence {
             $crate::registry::SentenceSpec {
                 name: stringify!($name),
                 module: module_path!(),
+                needs: &[$($need),*],
             }
         }
 
