@@ -559,6 +559,11 @@ impl<const N: usize, const K: usize> UnitModulus<N, K> {
 pub struct EulerIdentity;
 
 impl EulerIdentity {
+    /// Hand over the identity, or refuse. The name `witness` is what a registry entry calls.
+    pub const fn witness() -> Self {
+        Self::new()
+    }
+
     /// The identity, provided all three spellings still agree.
     pub const fn new() -> Self {
         // A half turn: index 1 of order 2, reduced to 1/2.

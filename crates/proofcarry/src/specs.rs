@@ -60,7 +60,7 @@ macro_rules! __marker_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __claim_spec {
-    ($name:expr, $says:expr, $module:expr, $lean:expr, $subject:expr, $citation:expr, $needs:expr, $is_claim:expr) => {
+    ($name:expr, $says:expr, $module:expr, $lean:expr, $subject:expr, $citation:expr, $needs:expr, $is_claim:expr, $evaluate:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::ClaimSpec {
                 name: $name,
@@ -71,6 +71,7 @@ macro_rules! __claim_spec {
                 citation: $citation,
                 needs: $needs,
                 is_claim: $is_claim,
+                evaluate: $evaluate,
             }
         }
     };
@@ -80,7 +81,7 @@ macro_rules! __claim_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __function_spec {
-    ($name:expr, $module:expr, $signature:expr, $args:expr, $returns:expr, $tex:expr, $typst:expr, $definition:expr, $definition_typst:expr, $subject:expr, $calls:expr, $bounds:expr, $computes:expr, $rules:expr) => {
+    ($name:expr, $module:expr, $signature:expr, $args:expr, $returns:expr, $tex:expr, $typst:expr, $definition:expr, $definition_typst:expr, $subject:expr, $calls:expr, $bounds:expr, $rules:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::FunctionSpec {
                 name: $name,
@@ -95,7 +96,6 @@ macro_rules! __function_spec {
                 subject: $subject,
                 calls: $calls,
                 bounds: $bounds,
-                computes_directly: $computes,
                 rules: $rules,
             }
         }

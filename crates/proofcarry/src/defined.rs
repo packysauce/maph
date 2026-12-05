@@ -25,4 +25,16 @@
 ///
 /// Implemented for a node's application type when the node is declared; used as a `where` bound wherever another node
 /// is defined in terms of it.
+///
+/// # The error names the node
+///
+/// A bound that nobody satisfies is a **missing graph node**, and the compiler says which one and what to write. That is
+/// the loop this trait exists for: write the definition, let the build fail, and build exactly the nodes it names.
+#[diagnostic::on_unimplemented(
+    message = "the graph node `{Self}` is not declared",
+    label = "the definition of this function rests on it",
+    note = "declare it next to the function that returns `{Self}`:",
+    note = "    impl<const N: usize, const D: usize> Defined for {Self} {{}}",
+    note = "then add the function whose node it is, with the rules that define it"
+)]
 pub trait Defined {}

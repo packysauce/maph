@@ -56,6 +56,12 @@ pub struct ClaimSpec {
     pub citation: Option<&'static crate::citation::Citation>,
     /// Is this a claim at all, or only vocabulary? A type with no `witness()` is a model.
     pub is_claim: bool,
+    /// How to **call** the claim, when it takes no parameters.
+    ///
+    /// `Some` for every non-generic claim, so a test can walk the registry and evaluate the whole population without
+    /// naming it: the proofs are the tests. `None` for a generic claim, because a call needs a concrete parameter and
+    /// only the author knows which one.
+    pub evaluate: Option<fn()>,
     /// Other claims this one rests on, by name.
     ///
     /// The claim graph: an edge exists because the author wrote it, and a name that matches no claim is a finding
@@ -345,12 +351,6 @@ pub struct FunctionSpec {
     /// Separate from `calls` because a bound is checked, not executed: it says the node exists at these parameters,
     /// and it is an edge in the graph, but calling this function does not call that one.
     pub bounds: &'static [&'static str],
-    /// Does the body do anything other than `todo!()`?
-    ///
-    /// This is what `have = "part"` was invented to carry, and the body already carries it. The macro reads it off the
-    /// block, so the answer cannot drift from the code — and [`computes`](FunctionSpec::computes) closes the transitive
-    /// question: a node whose body is a call to a `todo!()` node does not compute either.
-    pub computes_directly: bool,
     /// The rules that define it, in the order they were written.
     pub rules: &'static [crate::symbol::Rule],
 }
@@ -380,37 +380,6 @@ impl FunctionSpec {
             }
         }
         edges
-    }
-
-    /// Does this node compute, all the way down?
-    ///
-    /// `true` when the body is not `todo!()` **and** every function it calls computes too. A node that calls a
-    /// `todo!()` node panics when asked, so it does not compute in any sense a caller can use — which is the state
-    /// `have = "part"` was hand-declared to express, now read off the code.
-    pub fn computes(&self, declared: &[&FunctionSpec]) -> bool {
-        self.computes_with(declared, &mut Vec::new())
-    }
-
-    /// The recursive half, carrying the path so a cycle can be answered rather than looped.
-    fn computes_with(&self, declared: &[&FunctionSpec], visited: &mut Vec<&'static str>) -> bool {
-        if visited.contains(&self.name) {
-            // a loop is not a value: the call returns to where it started and never bottoms out
-            return false;
-        }
-        if !self.computes_directly {
-            return false;
-        }
-        visited.push(self.name);
-        // only **calls** execute; a bound is checked by the compiler and never run
-        for called in self.calls {
-            if let Some(callee) = declared.iter().find(|spec| spec.name == *called)
-                && !callee.computes_with(declared, visited)
-            {
-                return false;
-            }
-        }
-        visited.pop();
-        true
     }
 }
 

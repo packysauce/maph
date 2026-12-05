@@ -59,8 +59,6 @@ where
     SineAt
 }
 
-impl<const N: usize, const D: usize> crate::defined::Defined for SineAt<N, D> {}
-
 /// Cosine: the **horizontal coordinate** of the same point.
 ///
 /// The same call, read through the other coordinate: `cos(t) = Re(e^(i t))`. Sine and cosine are not two functions
@@ -96,6 +94,7 @@ where
     CosineAt
 }
 
+impl<const N: usize, const D: usize> crate::defined::Defined for SineAt<N, D> {}
 impl<const N: usize, const D: usize> crate::defined::Defined for CosineAt<N, D> {}
 
 /// `(cos, sin)` at the four quarter turns, as whole numbers.

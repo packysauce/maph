@@ -887,6 +887,18 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
     } else {
         quote!()
     };
+    // A claim that needs no parameters can be **called** from the registry, so the test harness is generated rather
+    // than enumerated: the proofs are the tests. A generic claim cannot be, because a call needs a concrete parameter
+    // and only its author knows which one.
+    let evaluate = if is_claim && generics.params.is_empty() {
+        quote!(::core::option::Option::Some(
+            (|| {
+                let _ = <#name>::witness();
+            }) as fn()
+        ))
+    } else {
+        quote!(::core::option::Option::None)
+    };
     let needs: Vec<String> = match &args.needs {
         Some(list) => list
             .split(';')
@@ -924,7 +936,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
-        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ], #is_claim);
+        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ], #is_claim, #evaluate);
     }
     .into()
 }
@@ -1191,7 +1203,6 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // not. Both point at functions; only the calls matter when asking whether a node returns.
     let calls = calls_in(&parsed.block);
     let bounds = bounds_in(&parsed.sig);
-    let computes = !body_is_todo(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
     let claim_names: Vec<String> = args
@@ -1263,7 +1274,6 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
             #subject,
             &[ #( #calls ),* ],
             &[ #( #bounds ),* ],
-            #computes,
             &#node::RULES
         );
     }
@@ -1324,43 +1334,6 @@ fn calls_in(block: &syn::Block) -> Vec<String> {
     found
 }
 
-/// Every node type named in the signature's `where` clause.
-///
-/// A transcendental is defined by a **bound** rather than a call, so `where ExponentialAt<N, D>: Defined` is the edge
-/// that a call used to be. The names are recorded as written; the registry matches them to declared functions.
-fn bounds_in(sig: &syn::Signature) -> Vec<String> {
-    use proc_macro2::TokenTree;
-    let mut found: Vec<String> = Vec::new();
-    if let Some(clause) = &sig.generics.where_clause {
-        for token in clause.to_token_stream() {
-            if let TokenTree::Ident(ident) = token {
-                let spelled = ident.to_string();
-                if spelled.ends_with("At") && !found.contains(&spelled) {
-                    found.push(spelled);
-                }
-            }
-        }
-    }
-    found
-}
-
-/// Does this body do nothing but `todo!()`?
-///
-/// This is the fact `have = "part"` was invented to carry, and the body already carries it: a node whose body is
-/// `todo!()` is declared and not computed. Detected mechanically -- the first identifier is `todo`, followed by `!` and
-/// a parenthesised group -- so the answer cannot drift from the code.
-fn body_is_todo(block: &syn::Block) -> bool {
-    // **Any** statement-level `todo!()` counts, not just a trailing one: a stub followed by dead code is still a stub,
-    // and "the last statement runs" would have called that computing.
-    block.stmts.iter().any(|statement| match statement {
-        // `todo!()` as a tail expression, and `todo!();` as a statement -- syn parses them differently, and a stub
-        // is a stub either way
-        syn::Stmt::Expr(syn::Expr::Macro(reached), _) => reached.mac.path.is_ident("todo"),
-        syn::Stmt::Macro(reached) => reached.mac.path.is_ident("todo"),
-        _ => false,
-    })
-}
-
 /// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.
 fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
     use proc_macro2::{Delimiter, TokenTree};
@@ -1380,6 +1353,26 @@ fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
             _ => previous = None,
         }
     }
+}
+
+/// Every node type named in the signature's `where` clause.
+///
+/// A transcendental is defined by a **bound** rather than a call, so `where ExponentialAt<N, D>: Defined` is the edge
+/// that a call used to be. The names are recorded as written; the registry matches them to declared functions.
+fn bounds_in(sig: &syn::Signature) -> Vec<String> {
+    use proc_macro2::TokenTree;
+    let mut found: Vec<String> = Vec::new();
+    if let Some(clause) = &sig.generics.where_clause {
+        for token in clause.to_token_stream() {
+            if let TokenTree::Ident(ident) = token {
+                let spelled = ident.to_string();
+                if spelled.ends_with("At") && !found.contains(&spelled) {
+                    found.push(spelled);
+                }
+            }
+        }
+    }
+    found
 }
 
 /// `zeta` -> `Zeta`, `l_series` -> `LSeries`.///
@@ -1626,16 +1619,6 @@ mod tests {
         *syn::parse_str::<syn::ItemFn>(source)
             .expect("a function")
             .block
-    }
-
-    #[test]
-    fn a_stub_is_a_stub_wherever_it_sits() {
-        assert!(body_is_todo(&block("fn f() -> u8 { todo!() }")));
-        assert!(body_is_todo(&block("fn f() -> u8 { let _ = 1; todo!() }")));
-        // the bug: `todo!()` followed by dead code is still a stub
-        assert!(body_is_todo(&block("fn f() -> u8 { todo!(); 1 }")));
-        // and a body that returns is not one
-        assert!(!body_is_todo(&block("fn f() -> u8 { 1 }")));
     }
 
     #[test]

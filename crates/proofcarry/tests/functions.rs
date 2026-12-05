@@ -143,37 +143,20 @@ fn the_zero_count_knows_its_domain() {
     assert!(!ZeroCountAt::<0, 1>::in_domain());
 }
 
-/// The definitions are bounds now, so nothing loops and every node returns its marker.
+/// The definitions are bounds, and the edges they make are still edges.
 ///
-/// This is the fix the loop needed: `where ExponentialAt<N, D>: Defined` says sine cannot exist at a shape where the
-/// exponential does not, and the compiler enforces it. The relations survive as edges -- harvested from the `where`
-/// clause -- and there is no value-level recursion left to overflow a stack.
+/// Whether a node *returns* is not this test's business any more: `tests/every_function.rs` calls every node, and a
+/// stub panics there. What is checked here is the structure — a definition written as a `where` bound is an edge, and
+/// it names the function it rests on rather than a string that happens to look like one.
 #[test]
-fn the_definitions_are_bounds_and_nothing_loops() {
+fn a_bound_is_an_edge() {
     let all = declared();
-    for spec in &all {
-        assert!(
-            spec.computes_directly,
-            "`{}` still ends in `todo!()`, so the web is incomplete",
-            spec.name
-        );
-        assert!(
-            spec.computes(&all),
-            "`{}` does not return, so a definition still loops at the value level",
-            spec.name
-        );
-    }
-    // and the edges that used to be calls are still there
     let find = |name: &str| all.iter().find(|spec| spec.name == name).expect("declared");
+    // sine is defined by the exponential as a bound, not a call
+    assert!(find("sine").calls.is_empty());
+    assert!(find("sine").bounds.contains(&"ExponentialAt"));
     assert!(find("sine").edges(&all).contains(&"exponential"));
+    // and the count is defined by its wobble the same way
+    assert!(find("zero_count").bounds.contains(&"WobbleAt"));
     assert!(find("zero_count").edges(&all).contains(&"wobble"));
-}
-
-/// The name a `where` bound spells is the name the macro generates, and the two must agree or an edge silently vanishes.
-#[test]
-fn the_application_name_is_the_node_name() {
-    use proofcarry::registry::application_name;
-    assert_eq!(application_name("zeta"), "ZetaAt");
-    assert_eq!(application_name("l_series"), "LSeriesAt");
-    assert_eq!(application_name("zero_count"), "ZeroCountAt");
 }

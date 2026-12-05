@@ -167,14 +167,6 @@ pub fn function(name: Option<&str>, tex: bool, typst: bool, mermaid: bool) -> Re
     if !spec.definition.is_empty() {
         println!("  defines   {}", spec.definition);
     }
-    println!(
-        "  computes  {}",
-        if spec.computes(&specs) {
-            "yes -- the body runs and everything it calls runs"
-        } else {
-            "no -- the definition never bottoms out (a `todo!()`, or a loop back to here)"
-        }
-    );
     let edges = spec.edges(&specs);
     if !edges.is_empty() {
         println!("  rests on  {}", edges.join(", "));
