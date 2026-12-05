@@ -69,6 +69,29 @@ This is the rule the rest hangs on: **a check that cannot fail is not a check.**
 - `clippy::eq_op` and `clippy::identity_op` are **denied** in the `lint` gate for exactly this, so the
   rule is a build failure and not a matter of taste.
 
+### and the const is the check, not a cache of it
+
+`const _: () = name();` is evaluated by the compiler. If that item is in the tree and the tree compiles, the body ran
+on exactly the inputs written in it. It cannot be skipped, filtered by a test name, marked `#[ignore]`, or quietly not
+collected — none of those are things the compiler offers.
+
+A `#[test]` running the same body is the **weaker** copy: it works only if the harness reaches it.
+
+So:
+
+- **if the code compiles, it works.** That is the whole claim, and it is why the migration to `#[math] fn` matters:
+  the const is emitted by the macro under every body, so no claim can be registered without having been evaluated.
+- **never move a check from compile time to run time**, and never prove one with a runtime measurement. Line coverage
+  reports what a test run touched; the compiler reports what it *evaluated*. When a claim is a `const fn`, the second
+  is total and the first is a percentage that `assert!(true)` satisfies.
+- **a generic claim is no exception.** `WobbleLadder<20>` cannot be evaluated until something names the parameter, so
+  the `const LADDER: WobbleLadder<20> = WobbleLadder::<20>::witness();` in the test file is doing the work — still a
+  compile-time evaluation, not a test. That is why `const_check` was needed on the generic ones and is a no-op on a
+  statement.
+- **what is left for a test is the residue a const cannot express**: a different input, a bounded window, a failure
+  that has to be observed rather than derived. Write those, and do not write a second copy of what the const already
+  proves.
+
 ## 📐 derive, do not type
 
 If a table can be read off the thing it describes, read it off:
