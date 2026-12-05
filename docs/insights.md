@@ -2086,3 +2086,12 @@ that happens to follow one.
      What stayed typed, and why: `VERBS`, because a list of the program's own dispatch arms has nothing to be discovered
      from. Everything else that used to be a table is now a census -- claims, tools, types, mirrors, products, markers,
      refusals, subjects. **The test for a table is whether the code already says the same thing somewhere else.**
+
+150. **A citation is a type, not a sentence.** The crate named its sources in prose -- `Rule::status` carries "Madhava
+     of Sangamagrama (c. 1400); Leibniz (1674)" -- and prose is not queryable: nothing could ask which claims rest on a
+     nineteenth-century source, or which rest on none. `cite(authors = "...", year = "...", title = "...",
+     venue = "...")` on `#[math]` files a `Citation` with four fields and two renderings (APA and MLA), so
+     `carry cites` answers both questions and the report grows a table.
+
+     `venue` is the one field allowed to be empty. A result attributed to a person with no publication behind it is
+     still a source, and demanding a journal would invite a fancier lie than the gap it closes.

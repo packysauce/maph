@@ -42,3 +42,38 @@ fn a_mark_is_a_type_and_it_wins() {
         "the marker type renders its own name"
     );
 }
+
+/// A citation names an author, a year and a title — the three fields that make it checkable.
+///
+/// `venue` is allowed to be empty: a result attributed to a person with no publication behind it is still a source,
+/// and demanding a journal would invite a fancier lie.
+#[test]
+fn every_citation_is_checkable() {
+    let mut cited = 0usize;
+    for claim in inventory::iter::<ClaimSpec>() {
+        let Some(citation) = claim.citation else {
+            continue;
+        };
+        cited += 1;
+        assert!(
+            citation.missing().is_none(),
+            "`{}` is missing its {}",
+            claim.name,
+            citation.missing().unwrap_or("")
+        );
+        assert!(
+            !citation.apa().is_empty(),
+            "`{}` renders nothing in APA",
+            claim.name
+        );
+        assert!(
+            citation.mla().ends_with('.'),
+            "`{}` renders no terminator in MLA",
+            claim.name
+        );
+    }
+    assert!(
+        cited >= 5,
+        "the crate cites nothing, so nothing is borrowed"
+    );
+}

@@ -522,7 +522,7 @@ pub const DIAGONAL_GAP: [u64; 4] = [0b0000, 0b0100, 0b0010, 0b0000];
 /// // supercover stops at the corner, where the walls are
 /// assert_eq!(BresenhamSlipsThroughCorners::supercover_stops_at(), (2, 1));
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, cite(authors = "Bresenham, J. E.", year = "1965", title = "Algorithm for computer control of a digital plotter", venue = "IBM Systems Journal 4(1)"))]
 pub struct BresenhamSlipsThroughCorners;
 
 impl BresenhamSlipsThroughCorners {

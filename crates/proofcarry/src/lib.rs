@@ -79,6 +79,7 @@ pub mod calculus;
 pub mod camera;
 pub mod character;
 pub mod circulation;
+pub mod citation;
 pub mod claims;
 pub mod coins;
 pub mod complex;

@@ -46,6 +46,10 @@ const VERBS: &[(&str, &str)] = &[
     ("check", "transcribe, build, and break"),
     ("claims", "the claim registry, walked through the linker"),
     (
+        "cites",
+        "every claim that names a source, and every one that does not",
+    ),
+    (
         "codegen",
         "the toolbox table, the picture, and the fuzz crate",
     ),
@@ -100,6 +104,7 @@ fn main() {
             other => toolbox_graph(other),
         },
         "claims" => claims(args.get(1).map(String::as_str)),
+        "cites" => cites(args.get(1).map(String::as_str)),
         "units" => units(),
         "flow" => flow(args.get(1)),
         "prove" => prove(&args[1..]),
@@ -120,6 +125,53 @@ fn main() {
 }
 
 // --- verbs ----------------------------------------------------------------
+
+/// Every claim that names a source, and the count of those that do not.
+///
+/// A citation is a **type** on the claim (`cite(authors = ..., year = ..., title = ...)`), so this is a query rather
+/// than a grep: the question "which claims rest on a published source, and which are ours alone" has an answer now.
+#[cfg(feature = "registry")]
+fn cites(matching: Option<&str>) -> Result<(), String> {
+    use proofcarry::registry::{ClaimSpec, inventory};
+
+    let mut claims: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
+    claims.sort_unstable_by_key(|claim| claim.name);
+
+    let mut cited = 0usize;
+    for claim in &claims {
+        let Some(citation) = claim.citation else {
+            continue;
+        };
+        if let Some(bad) = citation.missing() {
+            return Err(format!("`{}` has a citation with no {bad}", claim.name));
+        }
+        if let Some(needle) = matching {
+            let haystack = format!(
+                "{} {} {} {} {}",
+                claim.name, citation.authors, citation.year, citation.title, citation.venue
+            )
+            .to_lowercase();
+            if !haystack.contains(&needle.to_lowercase()) {
+                continue;
+            }
+        }
+        cited += 1;
+        println!("{}", claim.name);
+        println!("    {}", citation.apa());
+        if !citation.venue.is_empty() && matching.is_some() {
+            println!("    {}", citation.mla());
+        }
+    }
+
+    println!("\n{cited} of {} claim(s) name a source", claims.len());
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+fn cites(_matching: Option<&str>) -> Result<(), String> {
+    println!("cites: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
 
 /// The claim registry, walked through the linker instead of grepped from the source.
 ///
@@ -1763,6 +1815,23 @@ pub fn render_report(rows: &[Row]) -> String {
             ok: lean_claims > 4,
         },
         Hit {
+            check: "claims that name a source",
+            target: "5 at least",
+            now: format!(
+                "{} of {}",
+                claims
+                    .iter()
+                    .filter(|claim| claim.citation.is_some())
+                    .count(),
+                claims.len()
+            ),
+            ok: claims
+                .iter()
+                .filter(|claim| claim.citation.is_some())
+                .count()
+                >= 5,
+        },
+        Hit {
             check: "claims with a damaged twin to fuzz",
             target: "more than 2",
             now: format!("{} of {}", fuzzable(), claims.len()),
@@ -1937,6 +2006,40 @@ pub fn render_report(rows: &[Row]) -> String {
             .map(|(name, what)| vec![(*name).to_string(), (*what).to_string()])
             .collect(),
     });
+
+    // --- who says so ------------------------------------------------------
+    //
+    // A citation is a type on the claim, so this is a query rather than a transcription: every row is somebody's
+    // source. The claims with none are the ones whose evidence is this crate's own arithmetic.
+    {
+        let mut cited: Vec<&proofcarry::registry::ClaimSpec> = claims
+            .iter()
+            .copied()
+            .filter(|claim| claim.citation.is_some())
+            .collect();
+        cited.sort_by_key(|claim| claim.name);
+        tables.push(Table {
+            title: "Claims that name a source",
+            head: vec!["claim", "author", "year", "title", "venue"],
+            body: cited
+                .iter()
+                .map(|claim| {
+                    let citation = claim.citation.expect("filtered");
+                    vec![
+                        claim.name.to_string(),
+                        citation.authors.to_string(),
+                        citation.year.to_string(),
+                        citation.title.to_string(),
+                        if citation.venue.is_empty() {
+                            "-".to_string()
+                        } else {
+                            citation.venue.to_string()
+                        },
+                    ]
+                })
+                .collect(),
+        });
+    }
 
     // --- claims by subject ------------------------------------------------
     //

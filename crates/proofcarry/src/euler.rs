@@ -303,7 +303,7 @@ impl TheProductCollectsEachNumberOnce {
 ///
 /// let _ = TheLocalFactorTelescopes::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, cite(authors = "Euler, L.", year = "1737", title = "Variae observationes circa series infinitas", venue = "Commentarii academiae scientiarum Petropolitanae 9"))]
 pub struct TheLocalFactorTelescopes;
 
 impl TheLocalFactorTelescopes {
@@ -357,7 +357,7 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
 ///
 /// let _ = TheCharacterTelescopesLikeTheZeta::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, cite(authors = "Dirichlet, P. G. L.", year = "1837", title = "Beweis eines Satzes über die arithmetische Progression", venue = "Journal für die reine und angewandte Mathematik 24"))]
 pub struct TheCharacterTelescopesLikeTheZeta;
 
 impl TheCharacterTelescopesLikeTheZeta {

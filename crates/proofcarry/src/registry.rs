@@ -52,6 +52,8 @@ pub struct ClaimSpec {
     /// `None` means the claim did not mark itself, and the reader falls back to the module's subject. The mark is
     /// a **marker type** at the source (`<Physics as Subject>::NAME`), so a typo cannot reach this string.
     pub subject: Option<&'static str>,
+    /// The source the claim rests on, when it named one.
+    pub citation: Option<&'static crate::citation::Citation>,
 }
 
 inventory::collect!(ClaimSpec);

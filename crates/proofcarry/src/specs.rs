@@ -60,7 +60,7 @@ macro_rules! __marker_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __claim_spec {
-    ($name:expr, $says:expr, $module:expr, $lean:expr, $subject:expr) => {
+    ($name:expr, $says:expr, $module:expr, $lean:expr, $subject:expr, $citation:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::ClaimSpec {
                 name: $name,
@@ -68,6 +68,7 @@ macro_rules! __claim_spec {
                 module: $module,
                 lean: $lean,
                 subject: $subject,
+                citation: $citation,
             }
         }
     };

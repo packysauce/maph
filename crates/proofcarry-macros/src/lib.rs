@@ -441,6 +441,9 @@ struct MathArgs {
     /// The claim's **Lean statement**, and the proof term that discharges it.
     #[darling(default)]
     lean: Option<LeanArgs>,
+    /// The source this claim rests on, when it has one.
+    #[darling(default)]
+    cite: Option<CiteArgs>,
     /// What the claim is about, as a **marker type** (`subject = Physics`).
     ///
     /// A type rather than a string, so a wrong subject is a compile error and `Metadata<Domain = Physics>` is a bound
@@ -454,6 +457,16 @@ struct MathArgs {
     /// exists, the crate declines to give it a second name, and one attribute says both.
     #[darling(default)]
     refused: bool,
+}
+
+/// A `cite(authors = "...", year = "...", title = "...", venue = "...")` declaration.
+#[derive(darling::FromMeta)]
+struct CiteArgs {
+    authors: String,
+    year: String,
+    title: String,
+    #[darling(default)]
+    venue: Option<String>,
 }
 
 /// A `lean(prop = "...", by = "...")` declaration: a proposition in Lean syntax and the tactic that closes it.
@@ -817,6 +830,16 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         }
         None => quote!(::core::option::Option::None),
     };
+    let citation = match &args.cite {
+        Some(cite) => {
+            let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+            let venue = cite.venue.clone().unwrap_or_default();
+            quote!(::core::option::Option::Some(
+                &::proofcarry::citation::Citation::new(#authors, #year, #title, #venue)
+            ))
+        }
+        None => quote!(::core::option::Option::None),
+    };
     let subject = match &args.subject {
         Some(marker) => quote!(::core::option::Option::Some(
             <#marker as ::proofcarry::subject::Subject>::NAME
@@ -848,7 +871,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
-        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject);
+        ::proofcarry::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation);
     }
     .into()
 }
