@@ -447,6 +447,34 @@ pub fn render_report(rows: &[Row]) -> String {
             .collect(),
     });
 
+    // The function nodes: what each one takes, what it gives back, and what it rests on -- the edges are derived from
+    // the body and the `where` bounds, so this table cannot claim a dependency the source does not have.
+    let declared: Vec<&proofcarry::registry::FunctionSpec> =
+        proofcarry::registry::functions().collect();
+    let function_body: Vec<Vec<String>> = declared
+        .iter()
+        .map(|spec| {
+            vec![
+                spec.name.to_string(),
+                spec.args.join(", "),
+                spec.returns.to_string(),
+                {
+                    let edges = spec.edges(&declared);
+                    if edges.is_empty() {
+                        "-".to_string()
+                    } else {
+                        edges.join(", ")
+                    }
+                },
+            ]
+        })
+        .collect();
+    tables.push(Table {
+        title: "The function nodes",
+        head: vec!["function", "takes", "returns", "rests on"],
+        body: function_body,
+    });
+
     let mut out = String::new();
     out.push_str("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
     out.push_str("<title>ProofCarry</title>\n<style>\n");
