@@ -39,7 +39,7 @@
 //! assert_eq!(preview_for(Shape::Pair), Some(Preview::Polar));
 //! ```
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 /// What a shape needs a preview to keep, as bits.
 pub const ORDER: u8 = 1;
 /// Its size.
@@ -207,7 +207,7 @@ pub const fn admissible_count(shape: Shape) -> usize {
 ///
 /// let _ = APreviewKeepsWhatTheShapeNeeds::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct APreviewKeepsWhatTheShapeNeeds;
 
 impl APreviewKeepsWhatTheShapeNeeds {
@@ -260,7 +260,7 @@ impl APreviewKeepsWhatTheShapeNeeds {
 ///
 /// let _ = OnlyTheRecursiveShapeHasNoPicture::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct OnlyTheRecursiveShapeHasNoPicture;
 
 impl OnlyTheRecursiveShapeHasNoPicture {
@@ -451,7 +451,7 @@ pub const fn admits(quantity: Quantity, widget: Widget) -> bool {
 //
 // let _ = TheTopologyChoosesTheWidget::witness();
 // ```
-#[math]
+#[maph]
 fn the_topology_chooses_the_widget() {
     let mut which = 0usize;
     let mut with_a_widget = 0usize;
@@ -581,7 +581,7 @@ pub const fn curve_is_drawable(knots: &[Knot], extension: Extend) -> bool {
 //
 // let _ = TheCurveWidgetRefusesARelation::witness();
 // ```
-#[math]
+#[maph]
 fn the_curve_widget_refuses_a_relation() {
     // a function is admitted
     let rising = [
@@ -741,7 +741,7 @@ pub const fn constants_shown(_steps: usize) -> usize {
 //
 // let _ = TheFourCurvesAreChannelsNotRungs::witness();
 // ```
-#[math]
+#[maph]
 fn the_four_curves_are_channels_not_rungs() {
     // the count works: four rungs fit, five do not
     assert!(ladder_fits(1), "a single curve did not fit");
@@ -806,7 +806,7 @@ const fn same_colour(left: Channel, right: Channel) -> bool {
 //
 // let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
 // ```
-#[math]
+#[maph]
 fn the_constant_is_the_one_thing_a_curve_cannot_show() {
     let mut steps = 1usize;
     let mut saw_loss = false;

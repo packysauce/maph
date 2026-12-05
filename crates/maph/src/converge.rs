@@ -40,7 +40,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A sequence of rationals sharing a denominator: `values[n] / scale`.
 #[derive(Clone, Copy)]
@@ -175,7 +175,7 @@ pub const ALTERNATING: Scale<12> = Scale {
 //
 // let _ = TheConstantSequenceConverges::witness();
 // ```
-#[math]
+#[maph]
 fn the_constant_sequence_converges() {
     let constants = [
         Scale::new([7, 7, 7, 7], 3),
@@ -209,7 +209,7 @@ fn the_constant_sequence_converges() {
 //
 // let _ = TheReciprocalBeatsEveryEpsilon::witness();
 // ```
-#[math]
+#[maph]
 fn the_reciprocal_beats_every_epsilon() {
     let mut k = 1i64;
     while k <= 8 {
@@ -256,7 +256,7 @@ fn the_reciprocal_beats_every_epsilon() {
 ///
 /// let _ = AlternatingNeverSettles::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct AlternatingNeverSettles;
 
 impl AlternatingNeverSettles {
@@ -294,7 +294,7 @@ impl AlternatingNeverSettles {
 ///
 /// let _ = ADroppedTermChangesNothing::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ADroppedTermChangesNothing;
 
 impl ADroppedTermChangesNothing {
@@ -343,7 +343,7 @@ impl ADroppedTermChangesNothing {
 //
 // let _ = TheSqueezeHolds::witness();
 // ```
-#[math]
+#[maph]
 fn the_squeeze_holds() {
     // zero <= squeezed <= upper, and the upper wall closes on zero
     let floor = Scale::new([0, 0, 0, 0, 0, 0], 12);
@@ -411,7 +411,7 @@ fn the_squeeze_holds() {
 ///
 /// let _ = TwoLimitsAgree::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct TwoLimitsAgree;
 
 impl TwoLimitsAgree {

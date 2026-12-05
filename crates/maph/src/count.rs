@@ -18,10 +18,10 @@
 //! them from the node is what makes the tool's `part` an honest word rather than a hope.
 
 use crate::ratio::Ratio;
-use maph_macros::function;
+use maph_macros::maph;
 
 /// `N(T)`: the number of zeros of zeta with positive imaginary part up to `T`.
-#[function(
+#[maph(
     tex = r"N(T)",
     typst = "N(T)",
     subject = crate::subject::NumberTheory,

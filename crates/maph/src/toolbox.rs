@@ -58,7 +58,7 @@
 //! assert_eq!(observations(4), 6);
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The number of edges a chain of `NODES` nodes has to declare: one fewer than the nodes.
 ///
 /// ```
@@ -180,7 +180,7 @@ const fn close<const N: usize>(mut reach: [[bool; N]; N]) -> [[bool; N]; N] {
 /// let _ = TheChainClosesToEveryPair::witness();
 /// assert_eq!(TheChainClosesToEveryPair::reachable_pairs(), observations(4));
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct TheChainClosesToEveryPair;
 
 impl TheChainClosesToEveryPair {
@@ -239,7 +239,7 @@ impl TheChainClosesToEveryPair {
 ///
 /// let _ = AToolboxIsQuadraticInItsDeclarations::<8>::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[maph(subject = crate::subject::Picture)]
 pub struct AToolboxIsQuadraticInItsDeclarations<const NODES: usize>;
 
 impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
@@ -296,7 +296,7 @@ impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
 /// // the same fact twice is E0119, so the pile cannot hold a duplicate observation
 /// impl ConvertsInto<Signed> for Whole {}
 /// ```
-#[math(subject = crate::subject::Picture, needs = "TheChainClosesToEveryPair", const_check = true)]
+#[maph(subject = crate::subject::Picture, needs = "TheChainClosesToEveryPair", const_check = true)]
 pub struct PresenceIsFreeAndAbsenceCostsATest;
 
 impl PresenceIsFreeAndAbsenceCostsATest {
@@ -397,7 +397,7 @@ pub enum Rate {
 ///
 /// let _ = TheTwoErrorTermsAreJoinedOnlyByANode::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct TheTwoErrorTermsAreJoinedOnlyByANode;
 
 /// Text equality, because `==` on `&str` is not const.
@@ -685,7 +685,7 @@ pub const fn reachable_after(finish: usize) -> usize {
 // assert_eq!(reachable_after(number_named("limits")), 0);
 // assert_eq!(reachable_after(number_named("poisson")), 3);
 // ```
-#[math]
+#[maph]
 fn the_frontier_is_what_has_nothing_missing() {
     assert!(
         TOOLS.len() >= 21,
@@ -927,7 +927,7 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// // and the L-function's whole unit is split between Euler and Kronecker
 /// assert_eq!(load_of(landau, number_named("euler product")), DEMAND / 2);
 /// ```
-#[math(subject = crate::subject::Picture, needs = "TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true)]
+#[maph(subject = crate::subject::Picture, needs = "TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true)]
 pub struct TheFlowIsConserved;
 
 impl TheFlowIsConserved {
@@ -995,7 +995,7 @@ impl TheFlowIsConserved {
 ///
 /// let _ = TheCongestionMovedToTheL::witness();
 /// ```
-#[math(subject = crate::subject::Picture, needs = "Euler;TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true)]
+#[maph(subject = crate::subject::Picture, needs = "Euler;TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true)]
 pub struct TheCongestionMovedToTheL;
 
 impl TheCongestionMovedToTheL {
@@ -1084,7 +1084,7 @@ const fn index_check(l: &Tool) {
 // // zero is not a tool, so nothing carries anything
 // assert_eq!(load_of(0, 12), 0);
 // ```
-#[math]
+#[maph]
 fn the_graph_has_no_goal_of_its_own() {
     // no goal, no demand: not one tool carries a unit, built or not
     let mut index = 0usize;
@@ -1114,7 +1114,7 @@ fn the_graph_has_no_goal_of_its_own() {
 //
 // let _ = TheAnswerDependsOnTheGoal::witness();
 // ```
-#[math]
+#[maph]
 fn the_answer_depends_on_the_goal() {
     let landau = number_named("landau");
     let l_series = number_named("L(s, chi)");
@@ -1171,7 +1171,7 @@ fn the_answer_depends_on_the_goal() {
 //     load_of(goal, number_named("gram determinant")) > load_of(goal, number_named("cm divisibility"))
 // );
 // ```
-#[math]
+#[maph]
 fn the_flow_is_uniformly_weighted() {
     let goal = number_named("the exponent is one half");
     let first_split = number_named("the h cancels");
@@ -1245,7 +1245,7 @@ pub fn number_of(name: &str) -> Option<usize> {
 ///
 /// let _ = AnUnnamedTheoremIsStillAGap::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct AnUnnamedTheoremIsStillAGap;
 
 impl AnUnnamedTheoremIsStillAGap {

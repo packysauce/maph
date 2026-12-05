@@ -40,7 +40,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// Is there **one** constant `c` with `I(m) = c D(m)` for every `m`, and what is it?
 ///
@@ -126,7 +126,7 @@ pub const fn same(left: Frac, right: Frac) -> bool {
 //
 // let _ = TheSeesawIsAConstantRatio::witness();
 // ```
-#[math(
+#[maph(
     subject = crate::subject::Analysis,
     cite(
         authors = "Alpöge, L. & Claude (Anthropic)",
@@ -174,7 +174,7 @@ fn the_seesaw_is_a_constant_ratio() {
 //
 // let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
 // ```
-#[math(
+#[maph(
     subject = crate::subject::Proofs,
     cite(
         authors = "Alpöge, L. & Claude (Anthropic)",
@@ -234,7 +234,7 @@ fn the_order_of_quantifiers_is_the_theorem() {
 ///
 /// let _ = TheConstantCancels::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheConstantCancels;
 
 impl TheConstantCancels {

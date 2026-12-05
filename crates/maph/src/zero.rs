@@ -57,7 +57,7 @@
 //! let nothing: False = False::Nothing;
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// What a function does at one point.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum At {
@@ -121,7 +121,7 @@ impl At {
 /// let _ = AtPoint::witness();
 /// assert_eq!(AtPoint::what_the_reciprocal_does_to_a_zero(), At::NoValue);
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct AtPoint;
 
 impl AtPoint {
@@ -174,7 +174,7 @@ impl AtPoint {
 /// assert!(NoZerosAllowsPoles::a_zero_free_region_may_contain(At::NoValue));
 /// assert!(!NoZerosAllowsPoles::a_zero_free_region_may_contain(At::Zero));
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct NoZerosAllowsPoles;
 
 impl NoZerosAllowsPoles {
@@ -229,7 +229,7 @@ impl NoZerosAllowsPoles {
 /// assert!(LimitIsNotASample::<64>::every_sample_is_nonzero());
 /// assert!(LimitIsNotASample::<64>::eventually_below_one_over::<8>());
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct LimitIsNotASample<const SAMPLES: usize>;
 
 impl<const SAMPLES: usize> LimitIsNotASample<SAMPLES> {

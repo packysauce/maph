@@ -21,14 +21,14 @@
 //! the quarters are whole.
 
 use crate::ratio::Ratio;
-use maph_macros::{function, math};
+use maph_macros::maph;
 
 /// Sine: the **vertical coordinate** of the point reached after a given fraction of a turn.
 ///
 /// The body is the definition, and the definition is a call: `sin(t) = Im(e^(i t))`. There is no series here, no
 /// degree, no decimal -- the exponential carries the point, and sine reads the coordinate off it. What is exact is
 /// exactly what the exponential makes exact: the four quarter turns, where the pair is whole numbers.
-#[function(
+#[maph(
     tex = r"\sin",
     typst = "sin",
     subject = crate::subject::Geometry,
@@ -63,7 +63,7 @@ where
 ///
 /// The same call, read through the other coordinate: `cos(t) = Re(e^(i t))`. Sine and cosine are not two functions
 /// here, they are one exponential seen down two axes.
-#[function(
+#[maph(
     tex = r"\cos",
     typst = "cos",
     subject = crate::subject::Geometry,
@@ -139,7 +139,7 @@ impl<const N: usize, const D: usize> CosineAt<N, D> {
 }
 
 // The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
-#[math]
+#[maph]
 fn the_quarter_turns_are_exact() {
     let mut index = 0usize;
     while index < QUARTER_TURNS.len() {
@@ -161,7 +161,7 @@ fn the_quarter_turns_are_exact() {
 // A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
 //
 // Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
-#[math]
+#[maph]
 fn the_half_turn_is_a_reflection() {
     let mut index = 0usize;
     while index < QUARTER_TURNS.len() {
@@ -180,7 +180,7 @@ fn the_half_turn_is_a_reflection() {
 ///
 /// This is the rotation by a right angle, the smallest case of the addition rule, and the reason a right angle needs
 /// no trigonometry: it is a permutation of two coordinates.
-#[math(subject = crate::subject::Geometry, const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct AQuarterTurnSwapsTheCoordinates;
 
 impl AQuarterTurnSwapsTheCoordinates {
@@ -205,7 +205,7 @@ impl AQuarterTurnSwapsTheCoordinates {
 ///
 /// The count is what is checkable without a decimal: `N^2` entries, `N` of them the identity turn, and the rest
 /// coming in conjugate pairs, because a turn and its negative are reflections of one another.
-#[math(subject = crate::subject::Algebra, needs = "RootsSumToZero", const_check = true)]
+#[maph(subject = crate::subject::Algebra, needs = "RootsSumToZero", const_check = true)]
 pub struct TheMagicTransformIsMadeOfTurns;
 
 impl TheMagicTransformIsMadeOfTurns {

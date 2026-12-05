@@ -65,7 +65,7 @@
 //! from `T -> infinity` to `z -> pole`.
 
 use crate::binary::bit_length;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The integer square root: the largest `r` with `r * r <= n`.
 ///
@@ -144,7 +144,7 @@ const fn root_bits_of_length(bits: usize) -> usize {
 //
 // let _ = TheErrorIsOneRotorBelowTheMainTerm::witness();
 // ```
-#[math]
+#[maph]
 fn the_error_is_one_rotor_below_the_main_term() {
     // the exponent 1/2, as a rotor
     let (numerator, denominator) = crate::rotor::Rotor::<1, 1>::turn();
@@ -182,7 +182,7 @@ fn the_error_is_one_rotor_below_the_main_term() {
 ///
 /// the_root_has_half_the_bits();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 const fn the_root_has_half_the_bits() {
     let mut n = 1usize;
     while n <= 10_000 {
@@ -215,7 +215,7 @@ const fn the_root_has_half_the_bits() {
 /// // sixteen needs one bit of rounding and is refused no slack at all
 /// const TOO_TIGHT: HalfTheBitsWithin<16, 0> = HalfTheBitsWithin::<16, 0>::witness();
 /// ```
-#[math(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
+#[maph(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
 pub struct HalfTheBitsWithin<const X: usize, const SLACK: usize>;
 
 impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
@@ -259,7 +259,7 @@ impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
 /// let _ = HalvingHolds::<64>::witness();
 /// assert_eq!(HalvingHolds::<64>::checked(), 64);
 /// ```
-#[math(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
+#[maph(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
 pub struct HalvingHolds<const UP_TO: usize>;
 
 impl<const UP_TO: usize> HalvingHolds<UP_TO> {
@@ -369,7 +369,7 @@ pub const fn wobble_typical(levels: usize) -> usize {
 /// assert_eq!(wobble_typical(1), 0);
 /// assert_eq!(wobble_if_hypothesis(1), 1);
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct WobbleLadder<const MAX_LEVELS: usize>;
 
 impl<const MAX_LEVELS: usize> WobbleLadder<MAX_LEVELS> {

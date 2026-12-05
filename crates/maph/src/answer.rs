@@ -45,7 +45,7 @@
 //! assert_eq!(<Octave as Lift>::DIMENSION, 8);
 //! ```
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 /// A rung of the division-algebra tower: the dimension, and the rung above.
 ///
 /// `Up` is **declared**, not computed, because `N + 1` cannot be written in type position.
@@ -183,7 +183,7 @@ pub const fn shadow<L: Lift>(answer: &Answer<L, i64>) -> i64 {
 //
 // let _ = TheLiftDoublesAndThenStops::witness();
 // ```
-#[math]
+#[maph]
 fn the_lift_doubles_and_then_stops() {
     // the four rungs, in order
     assert!(
@@ -236,7 +236,7 @@ fn the_lift_doubles_and_then_stops() {
 //
 // let _ = TheSentinelIsTheShadowOfALift::witness();
 // ```
-#[math]
+#[maph]
 fn the_sentinel_is_the_shadow_of_a_lift() {
     // the four rungs, one answer each, projected back onto the line
     let on_the_line: Answer<Line, i64> = Answer::Ok(5);
@@ -323,7 +323,7 @@ pub const fn partials(dimension: usize, order: usize) -> usize {
 // ```
 // This one lives in `answer` because it is about the tower of answers, but it is a fact about derivatives -- the
 // module table would file it under "Proof machinery" and a reader looking for the calculus would not find it.
-#[math]
+#[maph]
 fn the_derivative_ladder_does_not_close() {
     // a three-dimensional vector field: the gradient is nine numbers, one past the octonions
     assert!(
@@ -374,7 +374,7 @@ fn the_derivative_ladder_does_not_close() {
 ///
 /// let _ = HurwitzBoundsDivisionNotDimension::witness();
 /// ```
-#[math(subject = crate::subject::Proofs, const_check = true)]
+#[maph(subject = crate::subject::Proofs, const_check = true)]
 pub struct HurwitzBoundsDivisionNotDimension;
 
 impl HurwitzBoundsDivisionNotDimension {

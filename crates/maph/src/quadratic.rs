@@ -35,7 +35,7 @@
 //! const BAD: Lawful<Broken> = Lawful::<Broken>::witness();
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// What kind of character: the quadratic one, so far.
 ///
 /// A **marker type**, because a kind is a category and a category is a type. It carries no data and needs none: what
@@ -210,7 +210,7 @@ impl Character<Quadratic> for Broken {
 /// assert_eq!(Lawful::<Chi<4>>::period(), 4);
 /// assert!(Lawful::<Chi<8>>::is_even());
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct Lawful<C>(core::marker::PhantomData<C>)
 where
     C: Character<Quadratic>;
@@ -311,7 +311,7 @@ where
 /// assert_eq!(Distinct::members(), 4);
 /// assert_eq!(Distinct::periods(), [3, 4, 5, 8]);
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct Distinct;
 
 impl Distinct {

@@ -100,7 +100,7 @@
 //! // a degree-3 map of the sphere spends exactly four
 //! assert_eq!(budget(3), 4);
 //! ```
-use maph_macros::math;
+use maph_macros::maph;
 
 /// How many whole turns of surface a cone point of this order gathers at one point.
 ///
@@ -189,7 +189,7 @@ pub const fn budget(degree: usize) -> usize {
 /// let _ = ThePowerMapWrapsOneTurnPerSheet::<2, 3>::witness();
 /// let _ = ThePowerMapWrapsOneTurnPerSheet::<4, 2>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct ThePowerMapWrapsOneTurnPerSheet<const SHEETS: usize, const CELLS: usize>;
 
 impl<const SHEETS: usize, const CELLS: usize> ThePowerMapWrapsOneTurnPerSheet<SHEETS, CELLS> {
@@ -260,7 +260,7 @@ impl<const SHEETS: usize, const CELLS: usize> ThePowerMapWrapsOneTurnPerSheet<SH
 ///
 /// let _ = ThePowerMapSpendsTheBudget::<4>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct ThePowerMapSpendsTheBudget<const ORDER: usize>;
 
 impl<const ORDER: usize> ThePowerMapSpendsTheBudget<ORDER> {
@@ -305,7 +305,7 @@ impl<const ORDER: usize> ThePowerMapSpendsTheBudget<ORDER> {
 /// // (z^2 - 1) / z : two zeros, and a pole at 0 and another at infinity
 /// let _ = ZeroesAndPolesBalance::<2, 1>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct ZeroesAndPolesBalance<const NUMERATOR: usize, const DENOMINATOR: usize>;
 
 impl<const NUMERATOR: usize, const DENOMINATOR: usize>
@@ -363,7 +363,7 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize>
 ///
 /// let _ = TheBooksDoNotBalance::<1_000>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct TheBooksDoNotBalance<const ZEROS: usize>;
 
 impl<const ZEROS: usize> TheBooksDoNotBalance<ZEROS> {
@@ -423,7 +423,7 @@ pub const fn half_turns(order: usize) -> usize {
 ///
 /// let _ = TheNormalIsRetainedOnlyOnEvenCones::<3>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct TheNormalIsRetainedOnlyOnEvenCones<const ORDER: usize>;
 
 impl<const ORDER: usize> TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
@@ -462,7 +462,7 @@ impl<const ORDER: usize> TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
 ///
 /// let _ = TheFlipsCancelInPairs::<7>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct TheFlipsCancelInPairs<const COUNT: usize>;
 
 /// The product of `count` copies of the plane's minus.

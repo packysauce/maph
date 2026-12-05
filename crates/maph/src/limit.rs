@@ -39,7 +39,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// Is `a <= b`, exactly?
 ///
@@ -173,7 +173,7 @@ impl<const STEPS: usize> Nest<STEPS> {
 ///
 /// let _ = ANestedFamilyIntersects::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ANestedFamilyIntersects;
 
 impl ANestedFamilyIntersects {
@@ -221,7 +221,7 @@ impl ANestedFamilyIntersects {
 //
 // let _ = TheLimitIsUnique::witness();
 // ```
-#[math]
+#[maph]
 fn the_limit_is_unique() {
     let nest = Nest::<8>::around_one();
     // for every k up to eight there is a step whose width is at most 1/k
@@ -288,7 +288,7 @@ pub const fn open_family() -> Nest<8> {
     Nest::new(lows, highs)
 }
 
-#[math]
+#[maph]
 fn the_ends_have_to_be_in_it() {
     let open = open_family();
     // the arithmetic of closed intervals says this family has a common point
@@ -347,7 +347,7 @@ fn the_ends_have_to_be_in_it() {
 //
 // let _ = TheFracOrderIsTheSignedOrder::witness();
 // ```
-#[math]
+#[maph]
 fn the_frac_order_is_the_signed_order() {
     use core::cmp::Ordering;
     // a sweep of small fractions on both sides of zero

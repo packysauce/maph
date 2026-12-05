@@ -141,7 +141,7 @@
 
 use crate::lemniscate::Frac;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The same fraction, compared field by field, because a derived `==` is not a `const fn`.
 const fn same(left: &Frac, right: &Frac) -> bool {
@@ -339,7 +339,7 @@ const fn sample(index: usize) -> (Frac, Frac) {
 // let _ = TheLiftLandsOnTheSphere::witness();
 // ```
 /// Every lifted point lands on the unit sphere: `x^2 + y^2 + z^2 = 1` exactly, in rationals.
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 const fn the_lift_lands_on_the_sphere() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
@@ -374,7 +374,7 @@ const fn the_lift_lands_on_the_sphere() {
 // assert_eq!(distance.denominator(), 13);
 // let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
 // ```
-#[math]
+#[maph]
 fn the_distance_to_the_pole_is_the_reciprocal_square() {
     let one = Frac::one();
     let two = Frac::new(2, 1);
@@ -437,7 +437,7 @@ pub const fn distance_to_the_pole(t: Frac) -> Frac {
 ///
 /// let _ = TheSphereIsBounded::witness();
 /// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheSphereIsBounded;
 
 impl TheSphereIsBounded {
@@ -485,7 +485,7 @@ impl TheSphereIsBounded {
 //
 // let _ = ThePoleIsTheOnlyPointAtInfinity::witness();
 // ```
-#[math]
+#[maph]
 fn the_pole_is_the_only_point_at_infinity() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
@@ -530,7 +530,7 @@ fn the_pole_is_the_only_point_at_infinity() {
 ///
 /// let _ = TheLineIsAGreatCircle::witness();
 /// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheLineIsAGreatCircle;
 
 impl TheLineIsAGreatCircle {
@@ -575,7 +575,7 @@ impl TheLineIsAGreatCircle {
 //
 // let _ = TheHemisphereIsTheHalfPlane::witness();
 // ```
-#[math]
+#[maph]
 fn the_hemisphere_is_the_half_plane() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
@@ -609,7 +609,7 @@ fn the_hemisphere_is_the_half_plane() {
 //
 // let _ = TheTurnIsAHalfTurn::witness();
 // ```
-#[math]
+#[maph]
 fn the_turn_is_a_half_turn() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
@@ -667,7 +667,7 @@ fn the_turn_is_a_half_turn() {
 ///
 /// let _ = TheTurnIsConjugationByK::witness();
 /// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheTurnIsConjugationByK;
 
 impl TheTurnIsConjugationByK {
@@ -721,7 +721,7 @@ impl TheTurnIsConjugationByK {
 ///
 /// let _ = TheDoubleCoverHidesTheSign::witness();
 /// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheDoubleCoverHidesTheSign;
 
 impl TheDoubleCoverHidesTheSign {
@@ -844,7 +844,7 @@ impl TheDoubleCoverHidesTheSign {
 /// let slope = TheSlantArrivesAlongItsOwnDirection::slope(Frac::new(1, 2), Frac::new(3, 1));
 /// assert_eq!((slope.numerator(), slope.denominator()), (1, 6));
 /// ```
-#[math(subject = crate::subject::Geometry, const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheSlantArrivesAlongItsOwnDirection;
 
 impl TheSlantArrivesAlongItsOwnDirection {
@@ -909,7 +909,7 @@ impl TheSlantArrivesAlongItsOwnDirection {
 //
 // let _ = TheEquatorIsOneRotationAway::witness();
 // ```
-#[math]
+#[maph]
 fn the_equator_is_one_rotation_away() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
@@ -955,7 +955,7 @@ fn the_equator_is_one_rotation_away() {
 /// // a thousand apart by one is a thousand and one points
 /// assert_eq!(ASeparationCapsTheCount::<1000, 1>::most_points(), 1001);
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct ASeparationCapsTheCount<const SPAN: usize, const SEPARATION: usize>;
 
 impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, SEPARATION> {
@@ -1008,7 +1008,7 @@ impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, S
 ///
 /// let _ = TheZerosOutgrowAnyArc::<1, 1000>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "ASeparationCapsTheCount")]
+#[maph(subject = crate::subject::Geometry, needs = "ASeparationCapsTheCount")]
 pub struct TheZerosOutgrowAnyArc<const SEPARATION: usize, const SPAN: usize>;
 
 impl<const SEPARATION: usize, const SPAN: usize> TheZerosOutgrowAnyArc<SEPARATION, SPAN> {

@@ -44,7 +44,7 @@
 //! ```
 
 pub use crate::unitary::Complex;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// How many vertices the largest polygon here can hold.
 pub const CAPACITY: usize = 48;
@@ -253,7 +253,7 @@ pub const ROOT_SETS: [&[Complex]; 4] = [
 //
 // let _ = TheWindingNumberCountsTheZeros::witness();
 // ```
-#[math]
+#[maph]
 fn the_winding_number_counts_the_zeros() {
     let mut which = 0usize;
     let mut counts = [0usize; 4];
@@ -282,7 +282,7 @@ fn the_winding_number_counts_the_zeros() {
 ///
 /// let _ = RefinementChangesNothing::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct RefinementChangesNothing;
 
 impl RefinementChangesNothing {
@@ -316,7 +316,7 @@ impl RefinementChangesNothing {
 ///
 /// let _ = ReversalFlipsTheSign::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ReversalFlipsTheSign;
 
 impl ReversalFlipsTheSign {

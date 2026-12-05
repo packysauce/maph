@@ -14,7 +14,7 @@ fn registered() -> Vec<&'static str> {
     claims.chain(sentences).collect()
 }
 
-/// `l_series` -> `LSeriesAt`, the way `#[function]` derives it.
+/// `l_series` -> `LSeriesAt`, the way `#[maph]` derives it.
 fn application_of(name: &str) -> String {
     let mut out = String::new();
     for word in name.split('_').filter(|word| !word.is_empty()) {

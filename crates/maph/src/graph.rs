@@ -57,7 +57,7 @@
 //! ```
 
 use crate::planes::Signed;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The number of independent loops in one connected component: `E - V + 1`, and never negative.
 ///
@@ -89,7 +89,7 @@ pub const fn loops(nodes: usize, edges: usize) -> usize {
 ///
 /// let _ = ATreeProvesOnceAndEachLoopOwesACheck::<6, 9>::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[maph(subject = crate::subject::Picture)]
 pub struct ATreeProvesOnceAndEachLoopOwesACheck<const NODES: usize, const EDGES: usize>;
 
 impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesACheck<NODES, EDGES> {
@@ -132,7 +132,7 @@ impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesAChec
 ///
 /// let _ = ThePlaneTriangleIsCurvedByOneSign::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct ThePlaneTriangleIsCurvedByOneSign;
 
 impl ThePlaneTriangleIsCurvedByOneSign {

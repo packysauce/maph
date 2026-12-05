@@ -40,7 +40,7 @@
 
 use crate::gauss::{CyclotomicField, Elem, Root};
 use crate::unitary::dft;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A block of four, ready to be repeated.
 pub const BLOCKS: [[i64; 4]; 5] = [
@@ -135,7 +135,7 @@ const fn equal8(left: &Elem<Root<8>>, right: &Elem<Root<8>>) -> bool {
 //
 // let _ = ThePeriodisationSamplesTheSpectrum::witness();
 // ```
-#[math]
+#[maph]
 fn the_periodisation_samples_the_spectrum() {
     let mut which = 0usize;
     while which < BLOCKS.len() {
@@ -183,7 +183,7 @@ fn the_periodisation_samples_the_spectrum() {
 ///
 /// let _ = DecimationAliasesTheSpectrum::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct DecimationAliasesTheSpectrum;
 
 impl DecimationAliasesTheSpectrum {

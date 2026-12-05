@@ -54,7 +54,7 @@
 //!
 //! [`crate::spectrum`]: ../maph/spectrum/index.html
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 /// A complex number with integer coordinates: `re + im * i`.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Complex {
@@ -189,7 +189,7 @@ const fn is_scalar(m: GaussianMatrix, det: Complex) -> bool {
 //
 // let _ = TheAdjugateIdentityIsARingIdentity::witness();
 // ```
-#[math]
+#[maph]
 fn the_adjugate_identity_is_a_ring_identity() {
     let mut index = 0usize;
     while index < MATRICES.len() {
@@ -218,7 +218,7 @@ fn the_adjugate_identity_is_a_ring_identity() {
 ///
 /// let _ = AUnitaryGaussianMatrixHasAUnitDeterminant::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct AUnitaryGaussianMatrixHasAUnitDeterminant;
 
 impl AUnitaryGaussianMatrixHasAUnitDeterminant {
@@ -314,7 +314,7 @@ pub const fn orthogonality<F: crate::gauss::CyclotomicField>(m: usize) -> Option
 ///
 /// let _ = TheDFTMatrixIsUnitary::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, needs = "TheMagicTransformIsMadeOfTurns", const_check = true)]
+#[maph(subject = crate::subject::Algebra, needs = "TheMagicTransformIsMadeOfTurns", const_check = true)]
 pub struct TheDFTMatrixIsUnitary;
 
 impl TheDFTMatrixIsUnitary {
@@ -431,7 +431,7 @@ pub const fn inverse_dft_scaled<F: crate::gauss::CyclotomicField + Copy, const L
 ///
 /// let _ = TheRoundTripIsTheOrthogonalitySum::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheRoundTripIsTheOrthogonalitySum;
 
 impl TheRoundTripIsTheOrthogonalitySum {
@@ -484,7 +484,7 @@ impl TheRoundTripIsTheOrthogonalitySum {
 ///
 /// let _ = TheTraceOfTheDFTIsAGaussSum::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, needs = "SquaredModulusIsTheModulus", const_check = true)]
+#[maph(subject = crate::subject::Algebra, needs = "SquaredModulusIsTheModulus", const_check = true)]
 pub struct TheTraceOfTheDFTIsAGaussSum;
 
 /// The trace of the DFT matrix: `sum over j of zeta^(j^2)`.

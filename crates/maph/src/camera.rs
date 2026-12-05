@@ -48,7 +48,7 @@
 //! assert_eq!(sight.distance_in_sixteenths(), 80);
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// A grid of walls, one row per line, one bit per cell.
 pub struct Grid<const W: usize, const H: usize> {
     rows: [u64; H],
@@ -258,7 +258,7 @@ pub const CORRIDOR: [u64; 8] = [
 /// assert_eq!(NearestWallIsCertified::nearest(), (4, 5));
 /// assert_eq!(NearestWallIsCertified::numerator(), 25);
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct NearestWallIsCertified;
 
 impl NearestWallIsCertified {
@@ -517,7 +517,7 @@ pub const DIAGONAL_GAP: [u64; 4] = [0b0000, 0b0100, 0b0010, 0b0000];
 /// // supercover stops at the corner, where the walls are
 /// assert_eq!(BresenhamSlipsThroughCorners::supercover_stops_at(), (2, 1));
 /// ```
-#[math(subject = crate::subject::Picture, cite(authors = "Bresenham, J. E.", year = "1965", title = "Algorithm for computer control of a digital plotter", venue = "IBM Systems Journal 4(1)"), const_check = true)]
+#[maph(subject = crate::subject::Picture, cite(authors = "Bresenham, J. E.", year = "1965", title = "Algorithm for computer control of a digital plotter", venue = "IBM Systems Journal 4(1)"), const_check = true)]
 pub struct BresenhamSlipsThroughCorners;
 
 impl BresenhamSlipsThroughCorners {

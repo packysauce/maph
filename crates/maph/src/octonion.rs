@@ -48,7 +48,7 @@
 //! Everything here is a `const fn`, so every claim is decided by the compiler.
 
 use crate::quaternion::{Component, Flip, Magnitude};
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The seven lines of the Fano plane, as `(e_a * e_b = e_c)`.
 ///
@@ -324,7 +324,7 @@ impl Octonion {
 //
 // let _ = TheBracketingMatters::witness();
 // ```
-#[math]
+#[maph]
 fn the_bracketing_matters() {
     let (e1, e2, e4) = (Octonion::basis(1), Octonion::basis(2), Octonion::basis(4));
     let left = e1.mul(&e2).mul(&e4);
@@ -352,7 +352,7 @@ fn the_bracketing_matters() {
 /// let _ = SevenPlaneMinuses::witness();
 /// assert_eq!(SevenPlaneMinuses::count(), 7);
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct SevenPlaneMinuses;
 
 impl SevenPlaneMinuses {
@@ -393,7 +393,7 @@ impl SevenPlaneMinuses {
 /// let _ = ZerosArriveInSixSpheres::<3>::witness();
 /// assert_eq!(ZerosArriveInSixSpheres::<3>::sphere_dimension(), 6);
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct ZerosArriveInSixSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 /// Rational unit directions in the seven imaginary dimensions: Pythagorean, so the length is one.
@@ -489,7 +489,7 @@ impl Octonion {
 /// let _ = RootsOfOneArriveAsSpheres::<3>::witness();
 /// assert_eq!(RootsOfOneArriveAsSpheres::<3>::points_at_the_real_line(), 2);
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct RootsOfOneArriveAsSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 impl<const DIRECTIONS_TO_CHECK: usize> RootsOfOneArriveAsSpheres<DIRECTIONS_TO_CHECK> {

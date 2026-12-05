@@ -33,7 +33,7 @@
 //! let _ = Hadamard::<4>::witness();
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The determinant of a two-by-two integer matrix, squared.
 ///
 /// Taking the square keeps everything integral: a Gram determinant is naturally a square, and a
@@ -77,7 +77,7 @@ pub const fn hadamard_bound(matrix: [[i64; 2]; 2]) -> i64 {
 /// // slanted rows: strictly inside the bound
 /// assert!(!Hadamard::<4>::tight_when_slanted());
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct Hadamard<const SCALE: i64>;
 
 impl<const SCALE: i64> Hadamard<SCALE> {
@@ -124,7 +124,7 @@ impl<const SCALE: i64> Hadamard<SCALE> {
 /// // dependent ones: volume zero, which is not a lattice at all
 /// assert!(!IntegerVolume::<4>::well_formed([[2, 4], [1, 2]]));
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct IntegerVolume<const SCALE: i64>;
 
 impl<const SCALE: i64> IntegerVolume<SCALE> {

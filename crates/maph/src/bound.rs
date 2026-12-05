@@ -32,7 +32,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A positive quantity this crate will not evaluate, carried by its name.
 ///
@@ -171,7 +171,7 @@ impl Bound {
 //
 // let _ = TheUnknownCancels::witness();
 // ```
-#[math]
+#[maph]
 fn the_unknown_cancels() {
     let h = Unknown::named("h");
     let mut upper = 1i128;
@@ -216,7 +216,7 @@ fn the_unknown_cancels() {
 ///
 /// let _ = UniformityIsAbsence::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct UniformityIsAbsence;
 
 impl UniformityIsAbsence {
@@ -257,7 +257,7 @@ impl UniformityIsAbsence {
 ///
 /// let _ = ThreeImpossibilitiesOneLaw::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ThreeImpossibilitiesOneLaw;
 
 impl ThreeImpossibilitiesOneLaw {

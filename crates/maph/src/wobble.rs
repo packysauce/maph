@@ -27,10 +27,10 @@
 //! the shape this node was written to exercise.
 
 use crate::ratio::Ratio;
-use maph_macros::function;
+use maph_macros::maph;
 
 /// `S(T)`: the argument of zeta on the critical line, in units of `pi` -- the count's non-smooth part.
-#[function(
+#[maph(
     tex = r"S(T)",
     typst = "S(T)",
     subject = crate::subject::NumberTheory,

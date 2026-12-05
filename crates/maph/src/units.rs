@@ -39,7 +39,7 @@
 //! assert!(multiply(VELOCITY, SECOND) == METRE);
 //! ```
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 /// The dimension of a quantity: an exponent on each base dimension.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dim {
@@ -184,7 +184,7 @@ pub const TABLE: [Dim; 7] = [
 //
 // let _ = TheDimensionsAreAFreeAbelianGroup::witness();
 // ```
-#[math]
+#[maph]
 fn the_dimensions_are_a_free_abelian_group() {
     let mut i = 0usize;
     while i < TABLE.len() {
@@ -246,7 +246,7 @@ fn the_dimensions_are_a_free_abelian_group() {
 ///
 /// let _ = LabellingIsFreeAndStrippingIsAClaim::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
+#[maph(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct LabellingIsFreeAndStrippingIsAClaim;
 
 impl LabellingIsFreeAndStrippingIsAClaim {
@@ -299,7 +299,7 @@ impl LabellingIsFreeAndStrippingIsAClaim {
 ///
 /// let _ = AccelerationTimesTimeIsVelocity::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
+#[maph(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct AccelerationTimesTimeIsVelocity;
 
 impl AccelerationTimesTimeIsVelocity {
@@ -343,7 +343,7 @@ impl AccelerationTimesTimeIsVelocity {
 //
 // let _ = TheRadianIsDimensionless::witness();
 // ```
-#[math]
+#[maph]
 fn the_radian_is_dimensionless() {
     // an angle has no exponents at all, so it *is* the identity of the group
     assert!(
@@ -456,157 +456,157 @@ pub struct Acceleration;
 #[derive(Refs, Clone, Copy, Debug)]
 pub struct Area;
 
-#[math]
+#[maph]
 impl Unit for Dimensionless {
     const DIM: Dim = DIMENSIONLESS;
     const ONE: Self = Dimensionless;
 }
-#[math]
+#[maph]
 impl Unit for Metres {
     const DIM: Dim = METRE;
     const ONE: Self = Metres;
 }
-#[math]
+#[maph]
 impl Unit for Seconds {
     const DIM: Dim = SECOND;
     const ONE: Self = Seconds;
 }
-#[math]
+#[maph]
 impl Unit for PerSecond {
     const DIM: Dim = PER_SECOND;
     const ONE: Self = PerSecond;
 }
-#[math]
+#[maph]
 impl Unit for Radian {
     const DIM: Dim = RADIAN;
     const ONE: Self = Radian;
 }
-#[math]
+#[maph]
 impl Unit for Kilograms {
     const DIM: Dim = KILOGRAM;
     const ONE: Self = Kilograms;
 }
-#[math]
+#[maph]
 impl Unit for Velocity {
     const DIM: Dim = VELOCITY;
     const ONE: Self = Velocity;
 }
-#[math]
+#[maph]
 impl Unit for Acceleration {
     const DIM: Dim = ACCELERATION;
     const ONE: Self = Acceleration;
 }
-#[math]
+#[maph]
 impl Unit for Area {
     const DIM: Dim = AREA;
     const ONE: Self = Area;
 }
 
-#[math]
+#[maph]
 impl Multiply<Metres> for Metres {
     type Output = Area;
 }
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Metres {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<Metres> for PerSecond {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<Seconds> for PerSecond {
     type Output = Dimensionless;
 }
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Seconds {
     type Output = Dimensionless;
 }
-#[math]
+#[maph]
 impl Multiply<Seconds> for Velocity {
     type Output = Metres;
 }
-#[math]
+#[maph]
 impl Multiply<Velocity> for Seconds {
     type Output = Metres;
 }
-#[math]
+#[maph]
 impl Multiply<Seconds> for Acceleration {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<Acceleration> for Seconds {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Velocity {
     type Output = Acceleration;
 }
-#[math]
+#[maph]
 impl Multiply<Velocity> for PerSecond {
     type Output = Acceleration;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for Metres {
     type Output = Metres;
 }
-#[math]
+#[maph]
 impl Multiply<Metres> for Dimensionless {
     type Output = Metres;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for Seconds {
     type Output = Seconds;
 }
-#[math]
+#[maph]
 impl Multiply<Seconds> for Dimensionless {
     type Output = Seconds;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for Velocity {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<Velocity> for Dimensionless {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for PerSecond {
     type Output = PerSecond;
 }
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Dimensionless {
     type Output = PerSecond;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for Acceleration {
     type Output = Acceleration;
 }
-#[math]
+#[maph]
 impl Multiply<Acceleration> for Dimensionless {
     type Output = Acceleration;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for Area {
     type Output = Area;
 }
-#[math]
+#[maph]
 impl Multiply<Area> for Dimensionless {
     type Output = Area;
 }
-#[math]
+#[maph]
 impl Multiply<Dimensionless> for Kilograms {
     type Output = Kilograms;
 }
-#[math]
+#[maph]
 impl Multiply<Kilograms> for Dimensionless {
     type Output = Kilograms;
 }
-#[math(refused)]
+#[maph(refused)]
 impl Multiply<Radian> for Metres {
     type Output = Metres;
 }
-#[math(refused)]
+#[maph(refused)]
 impl Multiply<Metres> for Radian {
     type Output = Metres;
 }
@@ -659,7 +659,7 @@ where
 //
 // let _ = TheTableAgreesWithTheExponents::witness();
 // ```
-#[math]
+#[maph]
 fn the_table_agrees_with_the_exponents() {
     // metres times metres
     assert!(

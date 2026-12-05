@@ -19,10 +19,10 @@
 use crate::defined::Defined;
 use crate::ratio::Ratio;
 use crate::turn::{CosineAt, SineAt};
-use maph_macros::function;
+use maph_macros::maph;
 
 /// The exponential, as a shape: a turn in, the point at that turn out.
-#[function(
+#[maph(
     tex = r"e^{i\theta}",
     typst = "e^(i theta)",
     subject = crate::subject::Geometry,

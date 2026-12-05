@@ -44,7 +44,7 @@ pub use crate::units::{
     Acceleration, Area, Dimensionless, Metres, PerSecond, Radian, Seconds, Velocity,
 };
 use crate::units::{DIMENSIONLESS, Dim, Multiply, Unit, invert, multiply, same};
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 
 /// A jerk: the rate of change of acceleration.
 #[derive(Clone, Copy, Debug)]
@@ -54,7 +54,7 @@ pub struct Jerk;
 // second marker with the same exponent vector would be the exact drift the table exists to prevent -- two types
 // for one unit means two `impl`s to keep in step and one of them eventually stale.
 
-#[math]
+#[maph]
 impl Unit for Jerk {
     const DIM: Dim = Dim {
         length: 1,
@@ -66,13 +66,13 @@ impl Unit for Jerk {
 
 // the differentiating edges: each rung is the one above times a frequency. The first rung is `Metres`, which
 // already has its product declared in `units`.
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Acceleration {
     type Output = Jerk;
 }
 
 // the integrating edges: each rung times a time is the one above
-#[math]
+#[maph]
 impl Multiply<Seconds> for Jerk {
     type Output = Acceleration;
 }
@@ -81,7 +81,7 @@ impl Multiply<Seconds> for Jerk {
 #[derive(Clone, Copy, Debug)]
 pub struct CubicMetres;
 
-#[math]
+#[maph]
 impl Unit for CubicMetres {
     const DIM: Dim = Dim {
         length: 3,
@@ -94,45 +94,45 @@ impl Unit for CubicMetres {
 // The six products the table named and no impl provided. They are all real -- watts are joules per second, a momentum
 // per second is a force -- and until this audit existed nothing in the crate could tell that they were missing, while
 // `holes()` used the same table to conclude there was nothing missing at all.
-#[math]
+#[maph]
 impl Multiply<Radian> for Dimensionless {
     type Output = Radian;
 }
 // A radian times a speed is a speed: the radian is the identity, and this pair is refused because naming it would
 // claim the angle survived -- the same reason `Metres * Radian` is refused.
-#[math(refused)]
+#[maph(refused)]
 impl Multiply<Radian> for Velocity {
     type Output = Velocity;
 }
-#[math(refused)]
+#[maph(refused)]
 impl Multiply<Velocity> for Radian {
     type Output = Velocity;
 }
-#[math]
+#[maph]
 impl Multiply<Joules> for PerSecond {
     type Output = Watts;
 }
-#[math]
+#[maph]
 impl Multiply<Momentum> for PerSecond {
     type Output = Newtons;
 }
-#[math]
+#[maph]
 impl Multiply<Watts> for Seconds {
     type Output = Joules;
 }
-#[math]
+#[maph]
 impl Multiply<Acceleration> for PerSecond {
     type Output = Jerk;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<Jerk> for Seconds {
     type Output = Acceleration;
 }
-#[math(refused)]
+#[maph(refused)]
 impl Multiply<Metres> for Area {
     type Output = CubicMetres;
 }
-#[math(refused)]
+#[maph(refused)]
 impl Multiply<Area> for Metres {
     type Output = CubicMetres;
 }
@@ -187,7 +187,7 @@ impl Kinematic for Jerk {
 //
 // let _ = TheLadderIsTheMultiplicationTable::witness();
 // ```
-#[math]
+#[maph]
 fn the_ladder_is_the_multiplication_table() {
     let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
     let names = ["position", "velocity", "acceleration", "jerk"];
@@ -230,7 +230,7 @@ fn the_ladder_is_the_multiplication_table() {
 //
 // let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
 // ```
-#[math]
+#[maph]
 fn the_unit_round_trips_and_the_value_does_not() {
     let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM];
     let mut index = 0usize;
@@ -267,7 +267,7 @@ fn the_unit_round_trips_and_the_value_does_not() {
 //
 // let _ = TheUiVocabularyStopsAtAcceleration::witness();
 // ```
-#[math]
+#[maph]
 fn the_ui_vocabulary_stops_at_acceleration() {
     // exactly three rungs have a socket name
     let mut named = 0usize;
@@ -389,7 +389,7 @@ where
 ///
 /// let _ = AnEdgeIsAStepAndACycleIsImpossible::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
+#[maph(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct AnEdgeIsAStepAndACycleIsImpossible;
 
 impl AnEdgeIsAStepAndACycleIsImpossible {
@@ -460,7 +460,7 @@ pub const fn rung_after(steps: usize) -> Dim {
 // ---------------------------------------------------------------------------
 
 // `Metres` is imported under its own name, not as `Length`. An alias would read better and would make the registry
-// lie: `#[math]` records the **spelling** with `stringify!`, so `impl Multiply<Length> for Newtons` files a product
+// lie: `#[maph]` records the **spelling** with `stringify!`, so `impl Multiply<Length> for Newtons` files a product
 // whose right-hand side is called `Length`, and `holes()` -- which compares names -- reports a hole that is not there.
 use crate::units::{Kilograms, multiply as mul};
 
@@ -502,93 +502,93 @@ pub const POWER: Dim = Dim {
     mass: 1,
 };
 
-#[math]
+#[maph]
 impl Unit for Newtons {
     const DIM: Dim = FORCE;
     const ONE: Self = Newtons;
 }
-#[math]
+#[maph]
 impl Unit for Momentum {
     const DIM: Dim = MOMENTUM;
     const ONE: Self = Momentum;
 }
-#[math]
+#[maph]
 impl Unit for Joules {
     const DIM: Dim = ENERGY;
     const ONE: Self = Joules;
 }
-#[math]
+#[maph]
 impl Unit for Watts {
     const DIM: Dim = POWER;
     const ONE: Self = Watts;
 }
 
 // F = m a, and the same edge read the other way round
-#[math]
+#[maph]
 impl Multiply<Acceleration> for Kilograms {
     type Output = Newtons;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<Kilograms> for Acceleration {
     type Output = Newtons;
 }
 // p = m v
-#[math]
+#[maph]
 impl crate::units::Multiply<Velocity> for Kilograms {
     type Output = Momentum;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<Kilograms> for Velocity {
     type Output = Momentum;
 }
 // W = F s
-#[math]
+#[maph]
 impl crate::units::Multiply<Metres> for Newtons {
     type Output = Joules;
 }
-#[math]
+#[maph]
 impl Multiply<Newtons> for Metres {
     type Output = Joules;
 }
 // and W = p v, which is the other route to the same unit
-#[math]
+#[maph]
 impl crate::units::Multiply<Velocity> for Momentum {
     type Output = Joules;
 }
-#[math]
+#[maph]
 impl Multiply<Momentum> for Velocity {
     type Output = Joules;
 }
 // Impulse: F t = p. Found by the hole detector, not by thinking about it.
-#[math]
+#[maph]
 impl Multiply<Seconds> for Newtons {
     type Output = Momentum;
 }
-#[math]
+#[maph]
 impl Multiply<Newtons> for Seconds {
     type Output = Momentum;
 }
 // Mechanical power: F v = P. Also found by the detector.
-#[math]
+#[maph]
 impl crate::units::Multiply<Velocity> for Newtons {
     type Output = Watts;
 }
-#[math]
+#[maph]
 impl Multiply<Newtons> for Velocity {
     type Output = Watts;
 }
 // Newton's second law read as a rate: dp/dt = F. The third finding.
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Momentum {
     type Output = Newtons;
 }
 // `PerSecond * Acceleration = Jerk` already exists above in `units`, as the same edge from the other side.
 // a p = P: acceleration times momentum is power, which is the same Watt arrived at from kinematics.
-#[math]
+#[maph]
 impl Multiply<Momentum> for Acceleration {
     type Output = Watts;
 }
-#[math]
+#[maph]
 impl Multiply<Acceleration> for Momentum {
     type Output = Watts;
 }
@@ -596,53 +596,53 @@ impl Multiply<Acceleration> for Momentum {
 // a joule is `M L^2 T^-2`. Nothing noticed until the census started reading the impls, because the hand-typed table
 // only listed the products it wanted and this one was not in it. There is no unit with that exponent, so there is no
 // impl -- the exponent arithmetic is the oracle and it refused.
-#[math]
+#[maph]
 impl crate::units::Multiply<crate::units::Dimensionless> for Watts {
     type Output = Watts;
 }
-#[math]
+#[maph]
 impl Multiply<Watts> for crate::units::Dimensionless {
     type Output = Watts;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<crate::units::Dimensionless> for Momentum {
     type Output = Momentum;
 }
-#[math]
+#[maph]
 impl Multiply<Momentum> for crate::units::Dimensionless {
     type Output = Momentum;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<crate::units::Dimensionless> for Jerk {
     type Output = Jerk;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<Jerk> for crate::units::Dimensionless {
     type Output = Jerk;
 }
 // P = W / t
-#[math]
+#[maph]
 impl Multiply<PerSecond> for Joules {
     type Output = Watts;
 }
-#[math]
+#[maph]
 impl Multiply<Seconds> for Watts {
     type Output = Joules;
 }
 // the identity, so these units take part in the rest of the table
-#[math]
+#[maph]
 impl crate::units::Multiply<crate::units::Dimensionless> for Newtons {
     type Output = Newtons;
 }
-#[math]
+#[maph]
 impl Multiply<Newtons> for crate::units::Dimensionless {
     type Output = Newtons;
 }
-#[math]
+#[maph]
 impl crate::units::Multiply<crate::units::Dimensionless> for Joules {
     type Output = Joules;
 }
-#[math]
+#[maph]
 impl Multiply<Joules> for crate::units::Dimensionless {
     type Output = Joules;
 }
@@ -654,7 +654,7 @@ impl Multiply<Joules> for crate::units::Dimensionless {
 //
 // let _ = TheKilogramIsFinallyUsed::witness();
 // ```
-#[math]
+#[maph]
 fn the_kilogram_is_finally_used() {
     // no unit on the kinematic ladder carries mass, so nothing above could have used it
     let kinematics = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
@@ -694,7 +694,7 @@ fn the_kilogram_is_finally_used() {
 ///
 /// let _ = TwoRoutesToOneEnergy::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
+#[maph(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TwoRoutesToOneEnergy;
 
 impl TwoRoutesToOneEnergy {
@@ -799,7 +799,7 @@ pub const VECTOR_SUBTYPES: [&str; 10] = [
 //
 // let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
 // ```
-#[math]
+#[maph]
 fn the_subtype_enum_also_stops_at_acceleration() {
     // acceleration is the last *dimensional* member of the enum
     let mut index = 0usize;
@@ -887,7 +887,7 @@ pub const CUBIC_METRES: Dim = Dim {
 /// The dim of a marker by name, if this crate names it.
 ///
 /// `MARKERS` used to be a fifteen-row table and this searched it. A unit that exists is one that wrote
-/// `impl Unit for X`, and `#[math]` files each of those with its `<X as Unit>::DIM`, so the census *is* the list.
+/// `impl Unit for X`, and `#[maph]` files each of those with its `<X as Unit>::DIM`, so the census *is* the list.
 #[cfg(feature = "std")]
 pub fn marker(name: &str) -> Option<Dim> {
     crate::registry::markers()
@@ -917,7 +917,7 @@ pub fn markers() -> Vec<(&'static str, Dim)> {
 /// The products this crate **implements and deliberately does not name**.
 ///
 /// It used to be a six-row const beside a seventy-row const, and both described products that the impls already
-/// stated. A refusal is now a flag on the impl that refuses -- `#[math(refused)]` -- so the judgement lives with the
+/// stated. A refusal is now a flag on the impl that refuses -- `#[maph(refused)]` -- so the judgement lives with the
 /// product instead of in a second list that can disagree with it.
 #[cfg(feature = "std")]
 pub fn refusals() -> Vec<(&'static str, &'static str, &'static str)> {
@@ -1006,7 +1006,7 @@ pub fn holes() -> Vec<Hole> {
             let Some((lands_on, _)) = names.iter().find(|(_, dim)| same(*dim, product)) else {
                 continue;
             };
-            // The evidence is the **impls**, collected at link time by `#[math]` on each `Multiply`. This used to be
+            // The evidence is the **impls**, collected at link time by `#[maph]` on each `Multiply`. This used to be
             // a hand-typed table that the detector also read, so the table was both the claim and the evidence --
             // and twenty-nine rows of it described products nothing implemented.
             let declared = crate::registry::products()

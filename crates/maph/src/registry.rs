@@ -3,12 +3,12 @@
 //! # Why a link-time registry
 //!
 //! A hand-maintained list is the one thing this crate keeps deleting: it drifts the moment something is added and
-//! nobody remembers the file. [`inventory`] solves that properly -- each `#[math]` or `#[derive(Refs)]` contributes a
+//! nobody remembers the file. [`inventory`] solves that properly -- each `#[maph]` or `#[derive(Refs)]` contributes a
 //! static, the linker collects them, and nothing has to be edited when a claim, a tool or a type appears.
 //!
 //! ```text
-//!   #[math]              a claim, or a tool: the four impls and a ClaimSpec, or a ToolSpec
-//!   #[math(fault(..))]   plus a FuzzSpec, because a claim written as a function has a callable mirror
+//!   #[maph]              a claim, or a tool: the four impls and a ClaimSpec, or a ToolSpec
+//!   #[maph(fault(..))]   plus a FuzzSpec, because a claim written as a function has a callable mirror
 //!   #[derive(Refs)]      a data type: a TypeSpec whose refs are read off its own fields
 //! ```
 //!
@@ -29,7 +29,7 @@ pub use inventory;
 /// One claim, as the linker holds it.
 ///
 /// The same idea as the type registry, one layer down. A claim used to be found by grepping the source for its
-/// `impl Claim` line, which works only on code a human wrote -- and `#[math]` expands that impl, so the scan sees
+/// `impl Claim` line, which works only on code a human wrote -- and `#[maph]` expands that impl, so the scan sees
 /// the attribute and never the impl. So the claim **says so** instead, and the CLI walks whatever was linked.
 ///
 /// What that costs, plainly: presence is a `submit!` and **absence is silence**. A claim with no attribute is
@@ -74,7 +74,7 @@ pub fn is_checked(name: &str) -> bool {
 }
 
 pub struct ClaimSpec {
-    /// The claim's name, as `#[math]` was told it.
+    /// The claim's name, as `#[maph]` was told it.
     pub name: &'static str,
     /// The sentence the claim says, when one was written.
     pub says: Option<&'static str>,
@@ -112,7 +112,7 @@ inventory::collect!(ClaimSpec);
 /// One tool of the analytic toolbox, as the marker type that declares it.
 ///
 /// The toolbox used to be a hand-written `const` array with a text file as its source, which meant *parsing text* to
-/// find out what the crate contained -- the exact thing `#[math]` exists to remove. Now a tool is a type, the registry
+/// find out what the crate contained -- the exact thing `#[maph]` exists to remove. Now a tool is a type, the registry
 /// is the table, and the `const` the claims read is generated from it.
 ///
 /// The number is **derived from the sorted name**, so nothing hands out counters and adding a tool cannot renumber
@@ -280,7 +280,7 @@ pub fn reaches(name: &str) -> Vec<&'static str> {
 /// One claim that can be **fuzzed**: a statement written as values, and its damaged siblings.
 ///
 /// Separate from [`ClaimSpec`] because a claim type cannot be called. Fuzzing needs the callable twin, and only the
-/// function form of `#[math]` produces one -- so the two registries are genuinely different populations, and a claim
+/// function form of `#[maph]` produces one -- so the two registries are genuinely different populations, and a claim
 /// absent from this one is not a claim that failed, it is a claim nobody wrote a mirror for.
 #[cfg(feature = "fuzz")]
 pub struct FuzzSpec {
@@ -295,7 +295,7 @@ pub struct FuzzSpec {
 #[cfg(feature = "fuzz")]
 inventory::collect!(FuzzSpec);
 
-/// One multiplication the crate **actually implements**, emitted by `#[math]` on the impl itself.
+/// One multiplication the crate **actually implements**, emitted by `#[maph]` on the impl itself.
 ///
 /// This is the answer to "where does `DECLARED` come from": it came from a hand-typed table, and the table drifted
 /// from the impls it claimed to describe. A proc macro cannot enumerate impls, but it sees each one as it is written,
@@ -321,7 +321,7 @@ pub fn products() -> impl Iterator<Item = &'static ProductSpec> {
     inventory::iter::<ProductSpec>()
 }
 
-/// One unit this crate **names**, filed by `#[math]` on its `impl Unit`.
+/// One unit this crate **names**, filed by `#[maph]` on its `impl Unit`.
 ///
 /// `MARKERS` was a fifteen-row table of `(name, Dim)` and `marker()` searched it. Both are gone: a unit that exists is
 /// one that wrote `impl Unit for X`, so the impls are the list and the dimension is `<X as Unit>::DIM` rather than a
@@ -350,7 +350,7 @@ pub fn markers() -> impl Iterator<Item = &'static MarkerSpec> {
 ///
 /// # Where each field comes from
 ///
-/// Nothing here is typed twice. `name`, `signature`, `args` and `returns` are read off the `syn` tree by `#[function]`,
+/// Nothing here is typed twice. `name`, `signature`, `args` and `returns` are read off the `syn` tree by `#[maph]`,
 /// so a rename moves them together and a signature that disagrees with the prose is not expressible. `tex` and `typst`
 /// are the two things a parse tree does not contain, so they have a derived fallback: a plain application
 /// (`\operatorname{zeta}(s)`) unless the author wrote the markup.

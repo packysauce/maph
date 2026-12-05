@@ -16,7 +16,7 @@
 //! a constant, and two coin counts. Staying inside that boundary is more useful than a
 //! bigger statement nobody can check.
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The change for `n`: how many twos, how many threes. Nothing if it cannot be paid.
 ///
 /// Built by induction on the amount rather than by search: every amount of two or more pays
@@ -69,7 +69,7 @@ pub const fn worth(twos: usize, threes: usize) -> usize {
 /// // one cannot be paid with twos and threes
 /// const GAP: Payable<1> = Payable::<1>::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct Payable<const N: usize>;
 
 impl<const N: usize> Payable<N> {
@@ -112,7 +112,7 @@ impl<const N: usize> Payable<N> {
 /// let _ = AddATwo::<3, 4>::witness();
 /// assert_eq!(AddATwo::<3, 4>::grown(), (4, 4));  // one more two
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct AddATwo<const TWOS: usize, const THREES: usize>;
 
 impl<const TWOS: usize, const THREES: usize> AddATwo<TWOS, THREES> {
@@ -148,7 +148,7 @@ impl<const TWOS: usize, const THREES: usize> AddATwo<TWOS, THREES> {
 /// let _ = EveryAmountAbove::<1000>::witness();
 /// assert_eq!(EveryAmountAbove::<1000>::checked(), 999);
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct EveryAmountAbove<const UP_TO: usize>;
 
 impl<const UP_TO: usize> EveryAmountAbove<UP_TO> {
@@ -186,7 +186,7 @@ impl<const UP_TO: usize> EveryAmountAbove<UP_TO> {
 /// let _ = FrobeniusNumber::witness();
 /// assert!(!FrobeniusNumber::payable(GAP));
 /// ```
-#[math(subject = crate::subject::Numbers, cite(authors = "Brauer, A.", year = "1942", title = "On a problem of partitions", venue = "American Journal of Mathematics 64(1)"), const_check = true)]
+#[maph(subject = crate::subject::Numbers, cite(authors = "Brauer, A.", year = "1942", title = "On a problem of partitions", venue = "American Journal of Mathematics 64(1)"), const_check = true)]
 pub struct FrobeniusNumber;
 
 impl FrobeniusNumber {
@@ -215,7 +215,7 @@ pub const GAP: usize = 1;
 
 /// The theorem, as a type. This one *is* proved here — see [`EveryAmountAbove`] for the
 /// induction and [`AddATwo`] for the step that carries it.
-#[math(subject = crate::subject::Numbers, model = true)]
+#[maph(subject = crate::subject::Numbers, model = true)]
 pub struct Frobenius;
 
 impl Frobenius {

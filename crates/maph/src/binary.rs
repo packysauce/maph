@@ -26,7 +26,7 @@
 //! assert_odd::<number!(6)>();
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 pub use maph_macros::number;
 
 /// Zero. The end of every number.
@@ -607,7 +607,7 @@ pub struct Oddness;
 /// // three is not even, so there is no maker to call
 /// let wrong = HasProperty::<Three, Evenness>::even();
 /// ```
-#[math(subject = crate::subject::Numbers, model = true)]
+#[maph(subject = crate::subject::Numbers, model = true)]
 pub struct HasProperty<K, P> {
     _marker: core::marker::PhantomData<(K, P)>,
 }

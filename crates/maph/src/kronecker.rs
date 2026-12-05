@@ -44,7 +44,7 @@
 //! ```
 
 use crate::quadratic::{Chi, is_square};
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The `d` values the symbol is defined for: the discriminants below a hundred in absolute value.
 ///
@@ -142,7 +142,7 @@ pub const fn legendre(d: i64, p: i64) -> i64 {
 //
 // let _ = TheFourAreInstances::witness();
 // ```
-#[math]
+#[maph]
 fn the_four_are_instances() {
     let mut n = 1i64;
     while n <= 24 {
@@ -173,7 +173,7 @@ fn the_four_are_instances() {
 //
 // let _ = TheTwistIsCompletelyMultiplicative::witness();
 // ```
-#[math]
+#[maph]
 fn the_twist_is_completely_multiplicative() {
     let mut index = 0usize;
     while index < D_VALUES.len() {
@@ -205,7 +205,7 @@ fn the_twist_is_completely_multiplicative() {
 ///
 /// let _ = CoprimeModuliMultiply::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct CoprimeModuliMultiply;
 
 impl CoprimeModuliMultiply {
@@ -251,7 +251,7 @@ impl CoprimeModuliMultiply {
 ///
 /// let _ = ATwistOfTwoCharactersIsACharacter::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct ATwistOfTwoCharactersIsACharacter;
 
 /// The pointwise product of two symbols, which is the twist.

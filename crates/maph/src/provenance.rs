@@ -29,7 +29,7 @@
 //! thing that tells you which. That is why this module exists as a type rather than a sentence: the
 //! count is a refusal.
 
-use maph_macros::math;
+use maph_macros::maph;
 /// One of the three axioms a classical Lean proof may rest on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Axiom {
@@ -84,7 +84,7 @@ impl Axiom {
 ///
 /// const FOUR: DependsOnlyOnTheStandardThree<4> = DependsOnlyOnTheStandardThree::<4>::witness();
 /// ```
-#[math(subject = crate::subject::Proofs)]
+#[maph(subject = crate::subject::Proofs)]
 pub struct DependsOnlyOnTheStandardThree<const USED: usize>;
 
 impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
@@ -120,7 +120,7 @@ impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
 /// let _ = TheStatementIsTheArtefact::witness();
 /// assert_eq!(TheStatementIsTheArtefact::what_a_reader_needs().len(), 2);
 /// ```
-#[math(subject = crate::subject::Proofs, const_check = true)]
+#[maph(subject = crate::subject::Proofs, const_check = true)]
 pub struct TheStatementIsTheArtefact;
 
 impl TheStatementIsTheArtefact {

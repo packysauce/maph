@@ -14,7 +14,7 @@
 //! That is the shape of a verified zero computation: the transcendental part is
 //! quoted, the inequalities are checked, and the conclusion is only as strong as
 //! the citation says it is.
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A closed interval of fractions, `low <= high`.
 ///
@@ -166,7 +166,7 @@ impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Clone
 ///     BracketClearsHorn::<70, 999, 1000, 1413, 100, 1414, 100>::witness();
 /// ```
 
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct BracketClearsHorn<
     const K: usize,
     const XN: usize,
@@ -236,7 +236,7 @@ impl<
 /// It refuses non-adjacent integers, which is a fact about the *input*. The sign
 /// change itself is cited: nothing here checks that `Z` really vanishes between them,
 /// because checking that is analysis and this crate does arithmetic.
-#[math(subject = crate::subject::Analysis, model = true)]
+#[maph(subject = crate::subject::Analysis, model = true)]
 pub struct SignChange<const LO: usize, const HI: usize>;
 
 impl<const LO: usize, const HI: usize> SignChange<LO, HI> {
@@ -309,7 +309,7 @@ const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 /// const TOO_TIGHT: BracketSum<1, 1, 3, 2, 1, 4, 1, 2, 3, 2, 7, 4> =
 ///     BracketSum::<1, 1, 3, 2, 1, 4, 1, 2, 3, 2, 7, 4>::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct BracketSum<
     const AN: usize,
     const AD: usize,
@@ -371,7 +371,7 @@ impl<
 /// // two hundredths and one hundredth make three
 /// let _ = WidthsAdd::<1, 100, 1, 100>::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct WidthsAdd<const WN: usize, const WD: usize, const VN: usize, const VD: usize>;
 
 impl<const WN: usize, const WD: usize, const VN: usize, const VD: usize> WidthsAdd<WN, WD, VN, VD> {
@@ -478,7 +478,7 @@ impl<const LN: usize, const LD: usize, const HN: usize, const HD: usize> Bracket
 /// // [1/4, 1/3] and [1/2, 3/4] do not meet
 /// const MISS: Overlap<1, 4, 1, 3, 1, 2, 3, 4> = Overlap::<1, 4, 1, 3, 1, 2, 3, 4>::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct Overlap<
     const LN: usize,
     const LD: usize,

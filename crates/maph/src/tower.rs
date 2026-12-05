@@ -55,7 +55,7 @@
 //! assert_eq!(gaussian_product((2, 1), (3, 1)), (5, 5));
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The coefficient's bits at even positions, the exponent's at odd ones.
 ///
 /// ```
@@ -124,7 +124,7 @@ pub const fn gaussian_product(first: (i64, i64), second: (i64, i64)) -> (i64, i6
 /// assert!(TupleSurvivesTheTower::round_trips());
 /// assert_eq!(TupleSurvivesTheTower::membership_cost(), 0);
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct TupleSurvivesTheTower;
 
 impl TupleSurvivesTheTower {
@@ -189,7 +189,7 @@ impl TupleSurvivesTheTower {
 /// // (2 + i)(3 + i) = 5 + 5i, where componentwise would have been (6, 1)
 /// assert_eq!(GaussianPackingMixesTheSlots::the_product(), (5, 5));
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct GaussianPackingMixesTheSlots;
 
 impl GaussianPackingMixesTheSlots {
@@ -232,7 +232,7 @@ impl GaussianPackingMixesTheSlots {
 /// // (1 + 2j)(3 + 4j) = 3 + 4j + 6j + 8 = 11 + 10j, and the idempotent pair is (21, 1)
 /// assert_eq!(the_split_tower((1, 2), (3, 4)), (11, 10));
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct SplitComplexRestores;
 
 impl SplitComplexRestores {

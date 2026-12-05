@@ -42,7 +42,7 @@
 //! assert!(count_at_least(family, 10) * 100 <= second_moment(family));
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The sum of squares of a family.
 ///
 /// ```
@@ -112,10 +112,10 @@ pub const fn total<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
 /// `count(t) * t * t <= sum of squares`, for every whole threshold. This is the whole engine of a second-moment
 /// argument, and it is arithmetic -- the estimate is not statistical, it is a count.
 ///
-/// The body is the proof and the decorator buys everything else: `#[math]` turns this into a `const` that is evaluated
+/// The body is the proof and the decorator buys everything else: `#[maph]` turns this into a `const` that is evaluated
 /// while the crate compiles, a `#[test]` that runs the same body under the sentence's own name, the registry entry a
 /// `rule` cites, and the Lean mirror. Nothing here says "witness", because there is no struct left to be one.
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 fn a_second_moment_bounds_a_count() {
     let mut which = 0usize;
     let mut checked = 0usize;
@@ -179,7 +179,7 @@ const FAMILIES: [[i64; 4]; 5] = [
 ///
 /// let _ = ParsevalIsTheSecondMomentComputedTwoWays::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, cite(authors = "Parseval des Chênes, M.-A.", year = "1806", title = "Mémoire sur les séries et sur l'intégration complète d'une équation aux différences partielles linéaires du second ordre", venue = "Mémoires présentés à l'Institut des Sciences, Lettres et Arts"), const_check = true)]
+#[maph(subject = crate::subject::Analysis, cite(authors = "Parseval des Chênes, M.-A.", year = "1806", title = "Mémoire sur les séries et sur l'intégration complète d'une équation aux différences partielles linéaires du second ordre", venue = "Mémoires présentés à l'Institut des Sciences, Lettres et Arts"), const_check = true)]
 pub struct ParsevalIsTheSecondMomentComputedTwoWays;
 
 impl ParsevalIsTheSecondMomentComputedTwoWays {

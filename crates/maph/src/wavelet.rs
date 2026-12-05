@@ -54,7 +54,7 @@
 //! ```
 
 use crate::error::isqrt;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The length of the approximate functional equation's sum: `N` with `N^2 * DENSITY <= height`.
 ///
@@ -84,7 +84,7 @@ pub const fn truncation(height: usize, density: usize) -> usize {
 /// let _ = TheTruncationIsTheRootOfTheHeight::<9, 2>::witness();
 /// ```
 
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct TheTruncationIsTheRootOfTheHeight<const LENGTH: usize, const DENSITY: usize>;
 
 impl<const LENGTH: usize, const DENSITY: usize> TheTruncationIsTheRootOfTheHeight<LENGTH, DENSITY> {
@@ -145,7 +145,7 @@ impl<const LENGTH: usize, const DENSITY: usize> TheTruncationIsTheRootOfTheHeigh
 ///
 /// let _ = AGeodesicClosesAndASwirlDoesNot::<6, 12, 2>::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct AGeodesicClosesAndASwirlDoesNot<
     const LAPS: usize,
     const PER_LAP: usize,

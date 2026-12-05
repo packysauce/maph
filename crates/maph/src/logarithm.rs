@@ -20,10 +20,10 @@
 
 use crate::exp::exponential;
 use crate::ratio::Ratio;
-use maph_macros::function;
+use maph_macros::maph;
 
 /// The logarithm, as a shape: a positive magnitude in, its logarithm as a node.
-#[function(
+#[maph(
     tex = r"\log",
     typst = "log",
     subject = crate::subject::Analysis,

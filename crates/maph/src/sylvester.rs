@@ -21,7 +21,7 @@
 //! gaps are exactly the numbers below the last representative, and the arithmetic of the cycle gives both formulas.
 //! The proof needs Bezout and is not in this crate; the two formulas are, and so is the check.
 
-use maph_macros::math;
+use maph_macros::maph;
 
 /// Is `n` a sum of non-negative multiples of `a` and `b`?
 ///
@@ -168,7 +168,7 @@ pub const CHECKED_TO: usize = 12;
 /// assert_eq!(largest_unpayable(7, 12), Some(7 * 12 - 7 - 12));
 /// assert_eq!(count_unpayable(7, 12), (7 - 1) * (12 - 1) / 2);
 /// ```
-#[math(
+#[maph(
     subject = crate::subject::Numbers,
     cite(
         authors = "Sylvester, J. J.",
@@ -228,7 +228,7 @@ impl TheGapIsTheProductLessTheSum {
 //
 // This is the sharper half of Sylvester's result: the gaps are not merely bounded by a formula, they are **counted**
 // by one, and the two formulas agree at the top because `ab - a - b` is the largest of exactly that many gaps.
-#[math]
+#[maph]
 fn the_unpayable_count_is_half_the_product() {
     let mut a = 2usize;
     while a <= CHECKED_TO {
@@ -251,7 +251,7 @@ fn the_unpayable_count_is_half_the_product() {
 // The two edges of the theorem. With `a = 1` every amount is payable, so there is no largest gap; with a common
 // factor `d > 1` only multiples of `d` are payable, so there is no largest gap either — but for the opposite reason,
 // and a formula that returned `ab - a - b` for such a pair would be answering a question nobody asked.
-#[math]
+#[maph]
 fn the_edges_of_the_theorem() {
     // one coin of value one pays every amount
     let mut n = 0usize;

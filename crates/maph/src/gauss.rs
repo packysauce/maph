@@ -56,7 +56,7 @@
 //! assertion is one that can.
 
 use crate::quadratic::Chi;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A cyclotomic field --- `zeta_q`, with everything else a **function of `q`**.
 ///
@@ -532,9 +532,9 @@ pub const fn squared_modulus_is_the_modulus<
 /// The characters this crate names, and nothing else: a modulus nobody lists is checked by nobody, which is
 /// the honest cost of `D` being a type rather than a value.
 ///
-/// `#[math]` writes `const _: () = the_squared_modulus_is_the_modulus();` under this body, so the four
+/// `#[maph]` writes `const _: () = the_squared_modulus_is_the_modulus();` under this body, so the four
 /// instantiations are evaluated while the crate compiles.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 fn the_squared_modulus_is_the_modulus() {
     squared_modulus_is_the_modulus::<Gmod<3>>();
     squared_modulus_is_the_modulus::<Gmod<4>>();
@@ -559,7 +559,7 @@ pub const fn square_is_the_parity_times_the_modulus<
 }
 
 /// The same four characters, and the same problem: the list is the claim.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 fn the_square_is_the_parity_times_the_modulus() {
     square_is_the_parity_times_the_modulus::<Gmod<3>>();
     square_is_the_parity_times_the_modulus::<Gmod<4>>();

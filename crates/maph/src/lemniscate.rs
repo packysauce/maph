@@ -66,7 +66,7 @@
 //! assert_eq!(derivative_at_zero(9) % 7, 0);
 //! ```
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 /// A signed exact fraction, reduced, with the denominator positive.
 #[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Frac {
@@ -277,7 +277,7 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 /// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
 /// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
 /// ```
-#[math(
+#[maph(
     subject = crate::subject::NumberTheory,
     needs = "AnInertPrimeDividesBothParts;TheSplitPrimesAreTheSumsOfTwoSquares"
 )]
@@ -495,7 +495,7 @@ pub const fn distance_product_squared(x: Frac, y: Frac) -> Frac {
 /// let (x, y) = point_at(Frac::new(1, 2));
 /// assert_eq!(TheProductOfDistancesIsAHalf::<4>::product_at(x, y), (1, 4));
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TheProductOfDistancesIsAHalf<const POINTS: usize>;
 
 impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
@@ -555,7 +555,7 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
 /// `chi(torus) = 2 * chi(sphere) - defect` are computed from different data. The power map's two points are computed
 /// the same way and must give a *different* answer, which is what makes this a comparison of two covers rather than
 /// one identity.
-#[math(
+#[maph(
     subject = crate::subject::NumberTheory,
     needs = "ThePowerMapSpendsTheBudget;TheDoubleCoverHidesTheSign"
 )]
@@ -610,7 +610,7 @@ const fn assert_eq_iz(left: isize, right: isize, message: &'static str) {
 // `sl` vanishes at `0`, reaches `1` at `w/2`, reaches `i` at `(1+i)w/2`, and is infinite at `w` — the four corners of
 // the fundamental square, whose opposite sides are identified. Four corners of one square is why the branch count is
 // four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
-#[math]
+#[maph]
 fn the_four_branch_points_are_the_corners_of_the_square() {
     let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
     // a square has four corners, and each is a point where the two sheets meet once

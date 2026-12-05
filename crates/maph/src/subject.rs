@@ -5,7 +5,7 @@
 //! **marker type** so that a wrong one is a compile error rather than a wrong cell in a table:
 //!
 //! ```ignore
-//! #[math(subject = Physics)]
+//! #[maph(subject = Physics)]
 //! pub struct MassIsNotWeight;
 //! ```
 //!
@@ -50,7 +50,7 @@ subjects! {
 
 /// `MODULE_SUBJECTS` used to live here: seventy-four rows mapping a module name to a subject, with a test to keep it
 /// complete. It was a table describing where the code was, and every claim had to be looked up in it to find out what
-/// it was about. The subject is written on the claim now -- `#[math(subject = Analysis)]` -- so the fact lives with
+/// it was about. The subject is written on the claim now -- `#[maph(subject = Analysis)]` -- so the fact lives with
 /// the thing it is a fact about, and a new claim cannot land in a bucket nobody chose.
 ///
 /// What a type is about.

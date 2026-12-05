@@ -47,7 +47,7 @@
 
 use crate::gauss::{Elem, Root};
 pub use crate::unitary::Complex;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// `|product of the values|^2`, the left side of the multiplicative identity.
 ///
@@ -125,7 +125,7 @@ pub const FACTORS: [Complex; 4] = [
 //
 // let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 // ```
-#[math]
+#[maph]
 fn the_real_part_of_a_log_is_the_log_of_a_modulus() {
     // every prefix at once, by carrying both sides forward
     let mut running = Complex::one();
@@ -163,7 +163,7 @@ fn the_real_part_of_a_log_is_the_log_of_a_modulus() {
 ///
 /// let _ = AUnitCarriesNoSize::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct AUnitCarriesNoSize;
 
 impl AUnitCarriesNoSize {
@@ -222,7 +222,7 @@ impl AUnitCarriesNoSize {
 //
 // let _ = TheModulusForgetsThePhase::witness();
 // ```
-#[math]
+#[maph]
 fn the_modulus_forgets_the_phase() {
     let mut index = 0usize;
     let mut shared = 0usize;

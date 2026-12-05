@@ -1,4 +1,4 @@
-//! The four submission helpers `#[math]` and `#[derive(Refs)]` call.
+//! The four submission helpers `#[maph]` and `#[derive(Refs)]` call.
 //!
 //! A proc macro writes code into **the caller's** crate, so a `#[cfg(feature = "registry")]` in its output tests the
 //! *caller's* features -- which is `unexpected cfg condition value: registry` in every crate that uses this library,
@@ -7,7 +7,7 @@
 //!
 //! A `macro_rules!` body is resolved at **definition** time, so these are the one construct that can carry the gate.
 //! Each has two definitions: one that submits when the feature is on, and one that accepts the same arguments and
-//! expands to nothing when it is off. The caller's `#[math]` never mentions a feature, and never warns.
+//! expands to nothing when it is off. The caller's `#[maph]` never mentions a feature, and never warns.
 //!
 //! This module is compiled unconditionally -- only the `on` halves are gated -- because a macro that does not exist
 //! in the core build is a compile error in the caller rather than a no-op.

@@ -76,7 +76,7 @@
 //! assert!(!maph::nodegraph::points_backwards(&maph::nodegraph::PLANE_TRIANGLE));
 //! ```
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 use serde::{Deserialize, Serialize};
 
 use crate::graph::loops;
@@ -278,7 +278,7 @@ pub const PLANE_TRIANGLE: [(u32, u32); 3] = [(0, 1), (1, 2), (2, 0)];
 /// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::drawn(), 5);
 /// assert_eq!(ThePictureIsTheSpanningTree::<6, 9>::omitted(), 4);
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[maph(subject = crate::subject::Picture)]
 pub struct ThePictureIsTheSpanningTree<const NODES: usize, const EDGES: usize>;
 
 impl<const NODES: usize, const EDGES: usize> ThePictureIsTheSpanningTree<NODES, EDGES> {
@@ -428,7 +428,7 @@ pub const fn has_a_numbering(refs: &[(usize, usize)], count: usize) -> bool {
 ///
 /// let _ = TheNumberingExistsExactlyWhenThereIsNoCycle::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct TheNumberingExistsExactlyWhenThereIsNoCycle;
 
 impl TheNumberingExistsExactlyWhenThereIsNoCycle {
@@ -512,7 +512,7 @@ pub const fn sampled_index(index: i64, count: usize) -> usize {
 //
 // let _ = TheInstanceIndexWrapsAtBothEnds::witness();
 // ```
-#[math]
+#[maph]
 fn the_instance_index_wraps_at_both_ends() {
     let mut count = 1usize;
     let mut saw_wrap = false;
@@ -650,7 +650,7 @@ pub const fn broadcasts_into(from: Structure, to: Structure) -> bool {
 ///
 /// let _ = ABroadcastIsFreeAndASamplingIsNot::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct ABroadcastIsFreeAndASamplingIsNot;
 
 impl ABroadcastIsFreeAndASamplingIsNot {
@@ -969,7 +969,7 @@ const fn same_text(left: &str, right: &str) -> bool {
 ///
 /// let _ = AnOperationDeclaresWhatItProduces::witness();
 /// ```
-#[math(subject = crate::subject::Picture, const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct AnOperationDeclaresWhatItProduces;
 
 impl AnOperationDeclaresWhatItProduces {

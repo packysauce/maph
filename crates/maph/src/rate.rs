@@ -38,7 +38,7 @@
 //! assert!(numerator < denominator);
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// An **additive** rate: every step adds `PER_STEP`, so `n` steps add `PER_STEP * n`.
 ///
 /// ```
@@ -47,7 +47,7 @@ use maph_macros::math;
 /// assert_eq!(AdditiveRate::<3>::after(4), 12);
 /// assert_eq!(AdditiveRate::<0>::after(99), 0);
 /// ```
-#[math(subject = crate::subject::Analysis, model = true)]
+#[maph(subject = crate::subject::Analysis, model = true)]
 pub struct AdditiveRate<const PER_STEP: usize>;
 
 impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
@@ -81,7 +81,7 @@ impl<const PER_STEP: usize> AdditiveRate<PER_STEP> {
 /// // and the fraction after the same three steps is one eighth
 /// assert_eq!(MultiplicativeRate::<1, 2>::after(3), (1, 8));
 /// ```
-#[math(subject = crate::subject::Analysis, model = true)]
+#[maph(subject = crate::subject::Analysis, model = true)]
 pub struct MultiplicativeRate<const NUM: usize, const DEN: usize>;
 
 impl<const NUM: usize, const DEN: usize> MultiplicativeRate<NUM, DEN> {
@@ -129,7 +129,7 @@ impl<const NUM: usize, const DEN: usize> MultiplicativeRate<NUM, DEN> {
 /// assert_eq!(ShrinkingBeatsAdding::<1>::first_winning_step(), 8);
 /// assert!(ShrinkingBeatsAdding::<1>::wins_there());
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct ShrinkingBeatsAdding<const ADDITIVE: usize>;
 
 impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
@@ -206,7 +206,7 @@ impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
 /// assert!(!QuadraticCostMeetsBudget::<100>::fits(11));
 /// assert!(QuadraticCostMeetsBudget::<100>::fits(10));
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct QuadraticCostMeetsBudget<const BUDGET: usize>;
 
 impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
@@ -274,7 +274,7 @@ impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
 /// // and the same stepping again does not go below it
 /// assert_eq!(CompressionFloor::<40_000, 20>::after(400), 20);
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct CompressionFloor<const START: usize, const FLOOR: usize>;
 
 impl<const START: usize, const FLOOR: usize> CompressionFloor<START, FLOOR> {
@@ -473,7 +473,7 @@ pub const fn ordered_heights_below(limit: usize) -> usize {
 //
 // let _ = TheRateChainIsOrderedInWindows::witness();
 // ```
-#[math]
+#[maph]
 fn the_rate_chain_is_ordered_in_windows() {
     // a window where the whole chain is in order
     assert!(

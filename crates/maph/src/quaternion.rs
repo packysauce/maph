@@ -90,7 +90,7 @@
 //! and a bad claim fails the build, not a test run.
 
 use crate::ratio::gcd;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// An exact **unsigned** fraction: a magnitude, with no opinion about which side it is on.
 ///
@@ -769,7 +769,7 @@ impl Quaternion {
 /// assert_eq!(as_a_value.flip(), Flip::Line);
 /// assert_eq!(as_a_value, Component::minus_one_on_the_line());
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct APlaneTurnIsANegationOnTheLine;
 
 impl APlaneTurnIsANegationOnTheLine {
@@ -836,7 +836,7 @@ impl APlaneTurnIsANegationOnTheLine {
 // assert_eq!(from_line.magnitude(), from_plane.magnitude());
 // assert_ne!(from_line, from_plane);
 // ```
-#[math]
+#[maph]
 fn the_two_minuses_are_different() {
     let from_line = Component::minus_one_on_the_line();
     let from_plane = Component::minus_one_around_a_plane();
@@ -886,7 +886,7 @@ fn the_two_minuses_are_different() {
 /// let on_the_plane = Quaternion::new(half, Component::zero(), Component::one(), Component::zero());
 /// assert!(ReflectionFixesTheHyperplane::is_fixed(&on_the_plane));
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct ReflectionFixesTheHyperplane;
 
 impl ReflectionFixesTheHyperplane {
@@ -951,7 +951,7 @@ impl ReflectionFixesTheHyperplane {
 ///
 /// let _ = RealCoefficientsIgnoreTheDirection::<5>::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct RealCoefficientsIgnoreTheDirection<const DEGREE: usize>;
 
 impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
@@ -1007,7 +1007,7 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
 ///
 /// The general statement is theirs; what is checked here is the smallest case that shows both
 /// behaviours, because the interesting roots of a general target are not rational.
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct OnlyRealTargetsForgetTheDirection;
 
 impl OnlyRealTargetsForgetTheDirection {
@@ -1085,7 +1085,7 @@ impl OnlyRealTargetsForgetTheDirection {
 ///
 /// const TOO_MANY: ZerosArriveInSpheres<5> = ZerosArriveInSpheres::<5>::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, needs = "APlaneTurnIsANegationOnTheLine")]
+#[maph(subject = crate::subject::Algebra, needs = "APlaneTurnIsANegationOnTheLine")]
 pub struct ZerosArriveInSpheres<const DIRECTIONS_TO_CHECK: usize>;
 
 impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK> {
@@ -1167,7 +1167,7 @@ impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
 /// let rotor = ConjugationKeepsTheTwo::cyclic_rotor();
 /// assert_eq!(ConjugationKeepsTheTwo::rotate(&Quaternion::i(), &rotor), Quaternion::j());
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct ConjugationKeepsTheTwo;
 
 impl ConjugationKeepsTheTwo {

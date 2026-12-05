@@ -1827,7 +1827,7 @@ that happens to follow one.
 
 122. **Claims inherit visibility; graphs do not.** Measured rather than asserted: 93 modules, 51 with claims,
      156 claim impls, 36 toolbox nodes. The claim registry is **derived** -- it began as `carry style` scanning the
-     source for `witness()`, and is now `#[math]` submitting each claim to the link-time registry. The toolbox is a hand-written
+     source for `witness()`, and is now `#[maph]` submitting each claim to the link-time registry. The toolbox is a hand-written
      table of *techniques* and the type graph is a four-node demonstration, so a new module shows up in neither
      unless a row is written.
 
@@ -1936,14 +1936,14 @@ that happens to follow one.
      crate, so every path and every cfg it writes is about that crate, not this one.** Same reason the claim impls had
      to say `::maph::claims::…` rather than `crate::claims::…`.
 
-131. **A function is not a proposition.** Migrating the example forced the right boundary into view. `#[math]` on a
-     `struct` emits the four impls a claim needs plus a `ClaimSpec`, because a claim is a type. `#[math]` on a `fn`
+131. **A function is not a proposition.** Migrating the example forced the right boundary into view. `#[maph]` on a
+     `struct` emits the four impls a claim needs plus a `ClaimSpec`, because a claim is a type. `#[maph]` on a `fn`
      now emits the holder, `VARIANTS`, `Mirror`, `Mutation` and a `FuzzSpec` — and **deliberately no `Claim` impls and
      no `ClaimSpec`**, because a callable twin is the shape a claim is *fuzzed through*, not the claim. Before this,
      a `fn` claimed to be a claim and the count included it; now `carry claims` counts propositions and the fuzzer
      counts mirrors, and the report says "mirrors under the fuzzer" instead of "claims with a mirror".
 
-132. **The sweep counted a spelling, not the thing.** `#[math]` sat on 218 claims and `carry claims` printed 218, which
+132. **The sweep counted a spelling, not the thing.** `#[maph]` sat on 218 claims and `carry claims` printed 218, which
      looked like the whole crate. It was not: **63 more claims were hand-written**, and every one of them was
      generic, because the migration matched `impl Claim for Name {}` **on one line** while a generic claim says
      `impl<const N: usize, ...> crate::claims::Claim for` and then the name on the next line. 218 of 281.
@@ -1983,10 +1983,10 @@ that happens to follow one.
      The general shape: **a relation emitted without its address is only half a relation.** Whoever asks "who holds
      this" usually needs to be told where, and the place that could have said so is the place that saw both ends.
 
-137. **The seal was the interface, and it only worked from the inside.** `#[math]` emits
+137. **The seal was the interface, and it only worked from the inside.** `#[maph]` emits
      `impl ::maph::claims::sealed::Sealed for X`, and `sealed` was `pub(crate)`. A proc macro's output is
      resolved **as if written at the caller's site**, so privacy applies to it: the first downstream crate to write
-     `#[math]` got `module 'sealed' is private` and nothing else. The whole advertised interface failed on line one,
+     `#[maph]` got `module 'sealed' is private` and nothing else. The whole advertised interface failed on line one,
      and no test in this repository could see it, because every test lives inside the crate where the private path
      resolves fine.
 
@@ -1996,19 +1996,19 @@ that happens to follow one.
 138. **A `#[cfg(feature = ...)]` in macro output is a question about the caller's manifest.** Moving the gate into
      `macro_rules!` helpers (`__claim_spec`, `__type_spec`, …) fixes it because a `macro_rules!` body is resolved at
      **definition** time, so the `cfg` is asked about `maph`'s own features. Two definitions per helper -- one
-     that submits, one that accepts the same arguments and expands to nothing -- and the caller's `#[math]` never
+     that submits, one that accepts the same arguments and expands to nothing -- and the caller's `#[maph]` never
      mentions a feature at all.
 
      The same fix removed `unexpected cfg condition value: registry` from every downstream build, which was a warning
      on the student's first keystroke. **A warning is the tool apologising for existing.**
 
-139. **Registration is a default, not an opt-in.** `#[math]` was the interface and `registry` was a feature, so the
+139. **Registration is a default, not an opt-in.** `#[maph]` was the interface and `registry` was a feature, so the
      simplest possible use -- throw the attribute on a type, ask the tool what it has -- silently produced nothing.
      `registry` is in `default` now, and `--no-default-features` is still the dependency-free core the `core only`
      gate builds. An opt-in whose absence looks like a bug is a trap, and the trap was invisible from inside the
      crate for the same reason as 137.
 
-140. **`#[math]` does not launder a leftover.** Measured in a probe crate, because I had asserted the opposite twice:
+140. **`#[maph]` does not launder a leftover.** Measured in a probe crate, because I had asserted the opposite twice:
      a private tagged type that nothing constructs still gets `dead_code` -- the submission uses `stringify!` and a
      const, never the type, so the lint is right that nothing uses it. What actually silences the lint is `pub` in a
      library, which makes the compiler blind on purpose.
@@ -2032,7 +2032,7 @@ that happens to follow one.
      module cannot quietly become a ninth bucket called "unassigned". The table is hand-typed on purpose; the gate is
      what makes hand-typing safe.
 
-143. **The subject is a marker type, and the marker wins.** `#[math(subject = Analysis)]` emits
+143. **The subject is a marker type, and the marker wins.** `#[maph(subject = Analysis)]` emits
      `impl Metadata for X { type Domain = Analysis; }` and stores `<Analysis as Subject>::NAME`. A type rather than a
      string means a misspelt subject is a compile error, and `Metadata<Domain = Physics>` is a bound somebody can
      write. The module table is the default because asking 281 claims to restate their neighbours would be 281 lines
@@ -2045,7 +2045,7 @@ that happens to follow one.
      them, `Watts * PerSecond = Joules`, disagreed with the exponent arithmetic outright (a watt per second is
      `M L^2 T^-4`; a joule is `M L^2 T^-2`). Nothing had ever compared the table with the impls in this direction.
 
-     The fix is to notice that **a proc macro sees each impl as it is written**. `#[math]` on
+     The fix is to notice that **a proc macro sees each impl as it is written**. `#[maph]` on
      `impl Multiply<Rhs> for Left { type Output = Out; }` now files the edge, so the registry is a compile-time census
      of what the crate actually multiplies, and `holes()` compares the arithmetic against *that*. The table is gone.
 
@@ -2063,7 +2063,7 @@ that happens to follow one.
 
 147. **Two const tables in the unit layer were transcriptions, and both are gone.** `MARKERS` was fifteen rows of
      `(name, Dim)` next to fifteen `impl Unit for X` blocks that already said the same thing; `REFUSED` was six rows
-     next to the impls that refused. `#[math]` now files a `MarkerSpec` from each `impl Unit` (with
+     next to the impls that refused. `#[maph]` now files a `MarkerSpec` from each `impl Unit` (with
      `<X as Unit>::DIM`, so the dimension cannot be typed twice) and a `refused: true` flag on the impl that refuses.
      `marker()`, `markers()` and `refusals()` read the census.
 
@@ -2080,7 +2080,7 @@ that happens to follow one.
 
 149. **The last table described where the code was, not what it said.** `MODULE_SUBJECTS` mapped seventy-four modules to
      eight subjects, and every claim had to be looked up in it to learn what it was about. Two hundred and seventy-nine
-     claims now carry `#[math(subject = crate::subject::Analysis)]`, and the lookup is gone: the fact lives on the
+     claims now carry `#[maph(subject = crate::subject::Analysis)]`, and the lookup is gone: the fact lives on the
      thing it is a fact about, and a new claim cannot land in a bucket nobody chose because it must name one.
 
      What stayed typed, and why: `VERBS`, because a list of the program's own dispatch arms has nothing to be discovered
@@ -2090,7 +2090,7 @@ that happens to follow one.
 150. **A citation is a type, not a sentence.** The crate named its sources in prose -- `Rule::status` carries "Madhava
      of Sangamagrama (c. 1400); Leibniz (1674)" -- and prose is not queryable: nothing could ask which claims rest on a
      nineteenth-century source, or which rest on none. `cite(authors = "...", year = "...", title = "...",
-     venue = "...")` on `#[math]` files a `Citation` with four fields and two renderings (APA and MLA), so
+     venue = "...")` on `#[maph]` files a `Citation` with four fields and two renderings (APA and MLA), so
      `carry cites` answers both questions and the report grows a table.
 
      `venue` is the one field allowed to be empty. A result attributed to a person with no publication behind it is
@@ -2220,7 +2220,7 @@ that happens to follow one.
      no gap, and a pair with a common factor has no largest gap either -- `2` and `4` pay only even amounts, so `1001`
      is unpayable however high you climb. `ab - a - b` is a positive number for such a pair and means nothing.
 
-168. **A function's shape is its signature, so the macro should not be told what `syn` already holds.** `#[function]` reads
+168. **A function's shape is its signature, so the macro should not be told what `syn` already holds.** `#[maph]` reads
      the name, the arity, each argument's name and type, and the return type out of the `ItemFn` it is attached to, and
      generates the typeified node (`zeta` the `fn`, `Zeta` the type) from them. The attribute holds only what a parse
      tree cannot: the two renderings and the rules. Every extra string in an attribute is a second transcription of the
@@ -2249,7 +2249,7 @@ that happens to follow one.
      error list is a *shopping list of functions*, and each one is built only when a body asks for it.
 
      The contract this exposed: a function must return **its own node applied** (`sine` returns `SineAt<N, D>`), which is
-     now an error message rather than a convention. `#[function]` generates both halves -- the node `Sine` that holds the
+     now an error message rather than a convention. `#[maph]` generates both halves -- the node `Sine` that holds the
      rules, and the application `SineAt` that the function returns -- and refuses any other return type. A node that
      holds no data and a value that cannot be computed are the same object seen twice.
 
@@ -2289,9 +2289,9 @@ that happens to follow one.
 174. **The rules can outlive the type that held them, and the gate is what notices.** `Gamma` was never a `#[symbol]` --
      it was a hand-written struct whose doc comment was a copy-paste of `Pi`'s, complete with `IS_A_REAL_NUMBER` and
      `IS_HALF_A_PERIOD` describing a circle. So `carry rules` never counted it, and its three rules were invisible. It is
-     a `#[function]` now, and the prose that described `pi` is gone with it.
+     a `#[maph]` now, and the prose that described `pi` is gone with it.
 
-     Moving it exposed one more: `GammaAtHalf` named rule three of the table but had no `#[math]`, so it was not a claim
+     Moving it exposed one more: `GammaAtHalf` named rule three of the table but had no `#[maph]`, so it was not a claim
      -- `carry rules` refused the table outright with *"names claim `GammaAtHalf`, which is not registered"*. The fix was
      not to drop the name but to make the type a claim, with the only witness a citation can have: the rule exists, it
      names a source, and the source is not a decimal.
@@ -2365,7 +2365,7 @@ that happens to follow one.
      stop existing: the order is now a const generic parameter and the table is computed from it, so there is no
      pair of numbers that could disagree. A claim about a definition that cannot be wrong is prose.
 
-182. **Two graphs, not one.** The hunt for non-`#[function]` shapes found 38 tool markers and 11 function nodes, and
+182. **Two graphs, not one.** The hunt for non-`#[maph]` shapes found 38 tool markers and 11 function nodes, and
      the obvious migration -- make each tool a function -- fails three separate ways:
 
      | derivation | what it gets wrong |

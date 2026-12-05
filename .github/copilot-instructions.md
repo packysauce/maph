@@ -21,7 +21,7 @@ in a way the script reported as success:
 
 | sweep | what it did | how it was caught |
 | --- | --- | --- |
-| claim → sentence | replaced the `#[math]` attribute and left `pub struct TheX;` standing, because the end of an attribute is not the end of a declaration | the duplicated names |
+| claim → sentence | replaced the `#[maph]` attribute and left `pub struct TheX;` standing, because the end of an attribute is not the end of a declaration | the duplicated names |
 | same | deleted from the struct to the impl, swallowing a free function that lived between them (`limit::as_directed`, three call sites) | the build |
 | same | removed **every** `let _ = X::witness();`, including the live one inside a `catch_unwind`, so a refusal test silently stopped testing a refusal | the test failing, not the script |
 | `Chi4` → `Chi<4>` | a `\b`-anchored substitution skipped multi-line `use` blocks, then a "dedupe" pass matched function bodies and mangled them | the build |
@@ -36,7 +36,7 @@ when its anchor has drifted — a summary is not a receipt.
 - **Read before you edit.** `grep -n` for the anchor, `view` the range, then patch. A guessed path or a guessed anchor
   is the failure this rule exists for.
 - **If a change would touch 50 sites, ask why.** The crate's answer is always the same: change the *macro* or the
-  *type*, so the sites do not exist. `Root<Q>`, `Chi<Q>`, `Modulo<N>` and `#[math]` on a function all deleted their
+  *type*, so the sites do not exist. `Root<Q>`, `Chi<Q>`, `Modulo<N>` and `#[maph]` on a function all deleted their
   call sites instead of rewriting them.
 - **Verify with the compiler, not with a diff count.** `cargo build`, then the tests, then the four waves
   (`--lib`, `cargo test --lib --no-run`, `--bins`, `--tests`). A green `--lib` means one target compiled.
@@ -65,7 +65,7 @@ rust-analyzer search <pattern>...    # `$a.foo($b)`; prints matches, no file, no
   `search '$T::witness()'` returned 349 matches where `git grep` said 389 — the 40 it dropped were in comments and
   dead doctests, which is exactly the over-match that makes a text sweep unsafe.
 - **A path that does not resolve is refused, before anything is matched.** That is the safety property, and it is
-  also the limit: `ssr` sees written code, so nothing `#[math]` emits is reachable by it.
+  also the limit: `ssr` sees written code, so nothing `#[maph]` emits is reachable by it.
 - **`ssr` cannot place a definition**, only replace an occurrence of one. Writing the function by hand and rewriting
   its call sites is the division of labour.
 

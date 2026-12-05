@@ -15,7 +15,7 @@
 //!
 //! # Nothing is written twice
 //!
-//! `#[function]` reads the name, the arity, the argument types and the return type out of the `syn` tree and generates
+//! `#[maph]` reads the name, the arity, the argument types and the return type out of the `syn` tree and generates
 //! [`Zeta`] from them, so the node and the `fn` cannot disagree. Only the two renderings and the rules are written by
 //! hand, because a parse tree does not hold LaTeX.
 //!
@@ -25,7 +25,7 @@
 //! ```compile_fail
 //! use maph::zeta::function;
 //!
-//! #[function]
+//! #[maph]
 //! pub const fn nothing() -> u8 {
 //!     0
 //! }
@@ -37,7 +37,7 @@
 //! use maph::complex::Complex;
 //! use maph::zeta::function;
 //!
-//! #[function]
+//! #[maph]
 //! pub fn unrun<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
 //!     s: Complex<RN, RD, IN, ID>,
 //! ) -> Complex<RN, RD, IN, ID> {
@@ -51,7 +51,7 @@
 //! use maph::complex::Complex;
 //! use maph::zeta::function;
 //!
-//! #[function]
+//! #[maph]
 //! pub const fn forgetful<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
 //!     s: Complex<RN, RD, IN, ID>,
 //! ) -> u8 {
@@ -66,12 +66,10 @@
 //! A rule whose claim is empty is prose: assumed, cited where it can be, and counted by `carry rules` so the
 //! assumption stays visible.
 
-pub use maph_macros::function;
-
 use crate::complex::Complex;
 use crate::lemniscate::Frac;
 use crate::lseries::l_series;
-use maph_macros::math;
+use maph_macros::maph;
 
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<RN, RD, IN, ID> {
     /// The point this value is at.
@@ -93,7 +91,7 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
 ///
 /// The `fn` is the definition's *signature*; [`Zeta`] is the generated type that holds it. The body is the
 /// L-series of the trivial character, which is the whole of what the pair of them are.
-#[function(
+#[maph(
     subject = crate::subject::NumberTheory,
     tex = r"\zeta(s)",
     typst = "zeta(s)",
@@ -144,7 +142,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 /// exact inequality that does the dominating, and the control at `1/n` is what makes the check about the exponent
 /// rather than about arithmetic in general.
 ///
-/// Curry-Howard, run through `const`: **the check is the proof**. The body is a `const fn`, `#[math]` lands it in a
+/// Curry-Howard, run through `const`: **the check is the proof**. The body is a `const fn`, `#[maph]` lands it in a
 /// `const` item beside it, and the compiler's acceptance of that item -- not a test run agreeing afterwards -- is what
 /// says the inequality holds. A false one is `E0080` naming the message below, which is the same class of event as a
 /// type error.
@@ -160,7 +158,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 /// asserting a number the statement has stopped using.
 pub const CEILING: i128 = 2;
 
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 const fn the_squares_stay_under_two() {
     // every prefix of the sum stays at or below CEILING - 1/k
     assert!(
@@ -203,7 +201,7 @@ const fn ceiling_at(c: i128, n: i128) -> Frac {
 // `series_converges()` is vocabulary -- it compares the two denominators of the type. The statement is this function,
 // and the check that can fail is the third line: at `Re s = 1` the series is the harmonic series, so a predicate that
 // said "at or past one" would accept it and be wrong.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 fn the_series_converges_only_past_one() {
     // past one: 2/1
     assert!(

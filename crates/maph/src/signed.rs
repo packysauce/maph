@@ -61,7 +61,7 @@
 //! duplicate instead of proving it harmless.
 
 use crate::ratio::gcd;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A fraction with a direction: `-N/D` when the flag is set, `+N/D` otherwise.
 ///
@@ -264,7 +264,7 @@ pub const fn compare(a: (bool, usize, usize), b: (bool, usize, usize)) -> core::
 ///
 /// let _ = DirectedNumbersAreOrdered::witness();
 /// ```
-#[math(subject = crate::subject::Numbers, const_check = true)]
+#[maph(subject = crate::subject::Numbers, const_check = true)]
 pub struct DirectedNumbersAreOrdered;
 
 impl DirectedNumbersAreOrdered {
@@ -345,7 +345,7 @@ impl DirectedNumbersAreOrdered {
 //
 // let _ = TheTwoCanonsAreOneRule::witness();
 // ```
-#[math]
+#[maph]
 fn the_two_canons_are_one_rule() {
     // the beano layer's canonical zero: two minus two is Zero, and zero is unsigned by construction
     type TwoMinusTwo =

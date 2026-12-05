@@ -1,12 +1,12 @@
 //! An odd square is one modulo eight — Euler's theorem, standing in as a blank form.
 //!
 //! Copy this file, write your theorem in it, and `cargo run --example <name>`. A bin that builds has run its proofs:
-//! every `#[math]` body is a `const`. `cargo test --example <name>` runs the refusal. Then move it to `src/`.
+//! every `#[maph]` body is a `const`. `cargo test --example <name>` runs the refusal. Then move it to `src/`.
 
 // A template is copied and edited, so its items are unreferenced until the work is done.
 #![allow(dead_code)]
 
-use maph_macros::math;
+use maph_macros::maph;
 
 // The arithmetic, written out.
 pub const fn squared_mod_eight(n: usize) -> usize {
@@ -51,9 +51,9 @@ pub const fn an_odd_square_is_one_mod_eight<T: Odd>() {
     );
 }
 
-// The instances are the claim. `#[math]` evaluates this while the crate compiles, writes a test beside it, and
+// The instances are the claim. `#[maph]` evaluates this while the crate compiles, writes a test beside it, and
 // records the citation -- which is the only thing a reader cannot check for themselves.
-#[math(cite(
+#[maph(cite(
     authors = "Euler, L.",
     year = "1748",
     title = "Introductio in analysin infinitorum",
@@ -71,7 +71,7 @@ fn the_odd_squares_are_one_mod_eight() {
 
 // The premise is **necessary**, and that is a separate claim: two squared is four, so the theorem fails without it.
 // A liar type shows the guard works; this shows the guard is needed.
-#[math]
+#[maph]
 fn two_is_why_the_premise_is_there() {
     assert!(
         squared_mod_eight(2) != 1,

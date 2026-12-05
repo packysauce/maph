@@ -11,7 +11,7 @@ maph.build(json, "Name")  # a graph becomes nodes
 ```
 
 `by_subject()` is the one that is not just a listing. A subject is a **marker type** in the crate
-(`#[math(subject = Algebra)]`), so the buckets are the ones the source declares rather than a list kept in Python, and
+(`#[maph(subject = Algebra)]`), so the buckets are the ones the source declares rather than a list kept in Python, and
 a new marker appears in Blender the moment it exists. The add-on turns each bucket into a node group, which is how a
 subject gets a place in `Shift+A`.
 

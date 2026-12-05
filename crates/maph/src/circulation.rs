@@ -41,7 +41,7 @@
 //! ```
 
 use crate::sheaf::Winding;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The total turn of `z -> z^POWER`, walked in `SAMPLES` equal steps around the circle.
 ///
@@ -85,7 +85,7 @@ pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> (usiz
 /// // zero order means no winding, which is a different claim
 /// const NOTHING: WindsNTimes<0> = WindsNTimes::<0>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct WindsNTimes<const POWER: usize>;
 
 impl<const POWER: usize> WindsNTimes<POWER> {
@@ -128,7 +128,7 @@ impl<const POWER: usize> WindsNTimes<POWER> {
 /// let _ = WindingsAdd::<1, 2>::witness();
 /// assert_eq!(WindingsAdd::<1, 2>::total(), 3);
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "WindsNTimes")]
+#[maph(subject = crate::subject::Geometry, needs = "WindsNTimes")]
 pub struct WindingsAdd<const LEFT: usize, const RIGHT: usize>;
 
 impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
@@ -163,7 +163,7 @@ impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
 /// let _ = CirculationFreeHoldsNoZeros::witness();
 /// assert_eq!(CirculationFreeHoldsNoZeros::zeros_inside(), 0);
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "Branch", const_check = true)]
+#[maph(subject = crate::subject::Geometry, needs = "Branch", const_check = true)]
 pub struct CirculationFreeHoldsNoZeros;
 
 impl CirculationFreeHoldsNoZeros {
@@ -206,7 +206,7 @@ impl CirculationFreeHoldsNoZeros {
 /// let _ = HornIsCirculationFree::<2>::witness();
 /// assert_eq!(HornIsCirculationFree::<2>::turns(), 0);
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "CirculationFreeHoldsNoZeros;OutsideHorn")]
+#[maph(subject = crate::subject::Geometry, needs = "CirculationFreeHoldsNoZeros;OutsideHorn")]
 pub struct HornIsCirculationFree<const ROOM: usize>;
 
 impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
@@ -242,7 +242,7 @@ impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
 /// // and two zeros on the line count the same two
 /// assert_eq!(TwinPairCountsTwo::around_both(), TwinPairCountsTwo::two_on_the_line());
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "WindsNTimes", const_check = true)]
+#[maph(subject = crate::subject::Geometry, needs = "WindsNTimes", const_check = true)]
 pub struct TwinPairCountsTwo;
 
 impl TwinPairCountsTwo {
@@ -319,7 +319,7 @@ impl TwinPairCountsTwo {
 /// assert!(CountSplitsIntoMirrorAndWobble::<20, 1>::certified_when::<2>());
 /// assert!(!CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<2>());
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "WindingsAdd")]
+#[maph(subject = crate::subject::Geometry, needs = "WindingsAdd")]
 pub struct CountSplitsIntoMirrorAndWobble<const AVERAGE: usize, const WOBBLE: usize>;
 
 impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE> {
@@ -369,7 +369,7 @@ impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<A
 /// assert_eq!(AZeroIsACone::<2>::wreaths(), 2);
 /// assert!(AZeroIsACone::<1>::doubling_doubles_the_height());
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "WindsNTimes")]
+#[maph(subject = crate::subject::Geometry, needs = "WindsNTimes")]
 pub struct AZeroIsACone<const ORDER: usize>;
 
 impl<const ORDER: usize> AZeroIsACone<ORDER> {

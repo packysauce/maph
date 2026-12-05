@@ -30,7 +30,7 @@
 //! assert!(matches!(verdict(0, false), Verdict::OutOfDomain));
 //! ```
 
-use maph_macros::{Refs, math};
+use maph_macros::{Refs, maph};
 /// What a run of a claim produced.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -153,7 +153,7 @@ impl Quotient {
 ///
 /// let _ = ADivisionByZeroIsNotACounterexample::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ADivisionByZeroIsNotACounterexample;
 
 impl ADivisionByZeroIsNotACounterexample {
@@ -215,7 +215,7 @@ impl ADivisionByZeroIsNotACounterexample {
 //
 // let _ = TheRendererCannotChangeTheVerdict::witness();
 // ```
-#[math]
+#[maph]
 fn the_renderer_cannot_change_the_verdict() {
     let denominators = [0i64, 1, -1, 2, 7, i64::MAX, i64::MIN];
     let renders = [0i64, 1, -1, i64::MAX, i64::MIN];
@@ -441,7 +441,7 @@ pub const KINDS: [NoAnswer; 3] = [
 ///
 /// let _ = ARefusalIsNotAnAbsence::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ARefusalIsNotAnAbsence;
 
 impl ARefusalIsNotAnAbsence {
@@ -486,7 +486,7 @@ impl ARefusalIsNotAnAbsence {
 ///
 /// let _ = ThreeSentencesNeedThreeCarriers::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct ThreeSentencesNeedThreeCarriers;
 
 impl ThreeSentencesNeedThreeCarriers {

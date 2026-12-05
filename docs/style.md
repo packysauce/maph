@@ -7,7 +7,7 @@ One page, because the point is that a person can hold it.
 A claim is a **function whose body is the statement**, plus a **noun for each way it can be wrong**.
 
 ```rust
-#[math(fault("only for positives", only_for_positives))]
+#[maph(fault("only for positives", only_for_positives))]
 pub fn divisibility_is_reflexive(value: usize) -> bool {
     value % value.max(1) == 0
 }
@@ -16,7 +16,7 @@ pub fn divisibility_is_reflexive(value: usize) -> bool {
 - the body is the algorithm — the arithmetic, and nothing else;
 - the label on a `fault` is a **noun**: "only for positives" is `Positive`, a type, and the sibling is the same
   rule narrowed to that domain;
-- `#[math]` writes everything else: `MATH_NAME`, `MATH_SAYS`, `VARIANTS`, the fuzz entry, the tactic mirror, and
+- `#[maph]` writes everything else: `MATH_NAME`, `MATH_SAYS`, `VARIANTS`, the fuzz entry, the tactic mirror, and
   the test that sweeps the statement and kills every sibling. The author writes no struct, no `witness`, no test.
 
 The language calls these three things a **noun** (the claim), a **verb** (how it is checked) and a **reason** (what
@@ -25,10 +25,10 @@ how a claim is spelled.
 
 ### A claim that varies by a shape, not a value
 
-When the statement is about a *family* rather than a number, the shape is the signature and `#[function]` reads it:
+When the statement is about a *family* rather than a number, the shape is the signature and `#[maph]` reads it:
 
 ```rust
-#[function(tex = r"\sin", …)]
+#[maph(tex = r"\sin", …)]
 pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N, D>
 where
     ExponentialAt<N, D>: Defined,
@@ -43,7 +43,7 @@ body is a dependency, and a `where` bound is a premise the compiler will not let
 `pub struct TheProductIsTheThirdPlane;` + `impl { const fn witness() -> Self }` is what claims used to be. It is
 still in the tree and still compiles, but it is not what new work uses: the struct is a **noun that means
 nothing**, it has no body to be the statement, and its furniture (`Copy`, `Clone`, `Sealed`, `Claim`, a doctest)
-is four lines of ceremony per claim that `#[math]` can write instead.
+is four lines of ceremony per claim that `#[maph]` can write instead.
 
 Two of the attribute flags exist **only** because that form has no body, and both retire with it:
 
@@ -51,7 +51,7 @@ Two of the attribute flags exist **only** because that form has no body, and bot
   the **build** rather than a test run. Without it an old-form claim is checked only where something calls
   `witness()` — and a *generic* claim cannot be called by the registry walker at all, because it has no parameter to
   instantiate. A statement gets this unconditionally: the macro writes `const _: () = name();` under every
-  `#[math] fn`, so the flag is a no-op on the new form and is deleted as each claim moves.
+  `#[maph] fn`, so the flag is a no-op on the new form and is deleted as each claim moves.
 - `needs = "..."` hand-writes edges a `const fn`'s `where` bounds already state.
 
 Neither is a decision the author still makes. They are the struct form asking for what the function form cannot not
@@ -79,7 +79,7 @@ A `#[test]` running the same body is the **weaker** copy: it works only if the h
 
 So:
 
-- **if the code compiles, it works.** That is the whole claim, and it is why the migration to `#[math] fn` matters:
+- **if the code compiles, it works.** That is the whole claim, and it is why the migration to `#[maph] fn` matters:
   the const is emitted by the macro under every body, so no claim can be registered without having been evaluated.
 - **never move a check from compile time to run time**, and never prove one with a runtime measurement. Line coverage
   reports what a test run touched; the compiler reports what it *evaluated*. When a claim is a `const fn`, the second

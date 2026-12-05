@@ -18,10 +18,10 @@
 
 use crate::ratio::Ratio;
 use crate::symbol::pi;
-use maph_macros::function;
+use maph_macros::maph;
 
 /// The gamma function, as a shape: a point on the line in, its gamma as a node.
-#[function(
+#[maph(
     tex = r"\Gamma",
     typst = "Gamma",
     subject = crate::subject::NumberTheory,

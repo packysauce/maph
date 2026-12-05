@@ -32,7 +32,7 @@
 //! assert_eq!(Winding::<1>::shift(), (1, 1));
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// How many times a loop goes around the hole, and what that does to a section.
 ///
 /// The shift is measured in **turns**, not radians: going around once adds one full turn to
@@ -79,7 +79,7 @@ impl<const TURNS: usize> Winding<TURNS> {
 /// // a branch that winds once cannot be glued into a single value
 /// const LOG: Branch<1> = Branch::<1>::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct Branch<const TURNS: usize>;
 
 impl<const TURNS: usize> Branch<TURNS> {
@@ -110,7 +110,7 @@ impl<const TURNS: usize> Branch<TURNS> {
 /// let _ = Glue::<0>::witness();
 /// assert_eq!(Glue::<0>::sections(), 1);
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct Glue<const TURNS: usize>;
 
 impl<const TURNS: usize> Glue<TURNS> {

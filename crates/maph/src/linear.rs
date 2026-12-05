@@ -33,7 +33,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A two by two integer matrix, rows first.
 pub type Matrix2 = [[i64; 2]; 2];
@@ -161,7 +161,7 @@ pub const fn multiply3(a: Matrix3, b: Matrix3) -> Matrix3 {
 //
 // let _ = TheDeterminantIsMultiplicative::witness();
 // ```
-#[math]
+#[maph]
 fn the_determinant_is_multiplicative() {
     let mut index = 0usize;
     while index < TWO_BY_TWO.len() {
@@ -204,7 +204,7 @@ fn the_determinant_is_multiplicative() {
 //
 // let _ = TheAdjugateIsTheInverseTimesTheDeterminant::witness();
 // ```
-#[math]
+#[maph]
 fn the_adjugate_is_the_inverse_times_the_determinant() {
     let mut index = 0usize;
     while index < TWO_BY_TWO.len() {
@@ -236,7 +236,7 @@ fn the_adjugate_is_the_inverse_times_the_determinant() {
 ///
 /// let _ = ASystemHasOneSolutionExactlyWhenTheObstructionVanishes::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct ASystemHasOneSolutionExactlyWhenTheObstructionVanishes;
 
 impl ASystemHasOneSolutionExactlyWhenTheObstructionVanishes {
@@ -412,7 +412,7 @@ pub const fn solutions_of(a: Matrix2, b: [i64; 2]) -> Solutions {
 ///
 /// let _ = TheKernelGeneratesTheSolutions::witness();
 /// ```
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheKernelGeneratesTheSolutions;
 
 impl TheKernelGeneratesTheSolutions {
@@ -483,7 +483,7 @@ impl TheKernelGeneratesTheSolutions {
 //
 // let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
 // ```
-#[math]
+#[maph]
 fn the_three_answers_are_told_apart_by_two_ranks() {
     let mut none = 0usize;
     let mut one = 0usize;

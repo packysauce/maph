@@ -15,7 +15,7 @@
 use crate::character::ModFour;
 use crate::ratio::gcd;
 use crate::symbol::Rule;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The `k`-th positive pair of the series, `1/(2k+1) - 1/(2k+3)`.
 ///
@@ -101,7 +101,7 @@ pub const fn partial_sum(terms: usize) -> (bool, usize, usize) {
 ///
 /// The pairs shrink for every `K >= 1`, so nothing mathematical makes this refuse.
 /// `K = 0` has no previous pair to shrink from — a guard rail, not a check.
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct ShrinkingPair<const K: usize>;
 
 impl<const K: usize> ShrinkingPair<K> {
@@ -143,7 +143,7 @@ pub const LIMIT: Rule = Rule {
 ///
 /// let _ = LeibnizAtOne::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct LeibnizAtOne;
 
 impl LeibnizAtOne {
@@ -200,7 +200,7 @@ impl LeibnizAtOne {
 /// let _ = ShrinkingEverywhere::<64>::witness();
 /// assert_eq!(ShrinkingEverywhere::<64>::checked(), 64);
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct ShrinkingEverywhere<const UP_TO: usize>;
 
 impl<const UP_TO: usize> ShrinkingEverywhere<UP_TO> {

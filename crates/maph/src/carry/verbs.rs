@@ -13,7 +13,7 @@ use crate::carry::reporting::{print_coverage, print_refusals};
 /// how many are still assumptions.
 #[cfg(feature = "registry")]
 pub fn rules() -> Result<(), String> {
-    // `is_checked` consults **both** registers. A rule that names a migrated `#[math] fn` statement is naming a
+    // `is_checked` consults **both** registers. A rule that names a migrated `#[maph] fn` statement is naming a
     // registered check, and looking only at `ClaimSpec` here is what made this verb abort at the first such rule.
     let standalone: [(&str, maph::symbol::Rule); 2] = [
         ("leibniz", maph::leibniz::LIMIT),
@@ -402,7 +402,7 @@ pub fn cites(_matching: Option<&str>) -> Result<(), String> {
 /// The claim registry, walked through the linker instead of grepped from the source.
 ///
 /// A claim used to be found by scanning the source for its `impl Claim` line. That works only on code a human
-/// wrote, and `#[math]` now *expands* that impl -- so the scan sees the attribute and never the impl, and the two
+/// wrote, and `#[maph]` now *expands* that impl -- so the scan sees the attribute and never the impl, and the two
 /// halves of the check disagree the moment the first file is converted. Registration is a fact now, not a grep.
 ///
 /// What that costs is worth saying plainly: **a claim with no attribute is silent**, where the scan would have

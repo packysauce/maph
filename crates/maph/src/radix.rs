@@ -45,7 +45,7 @@
 //! assert_eq!(value_of(&[0, 0, 0, 1], 10), 1000);
 //! assert_eq!(value_of(&[0, 0, 0, 1], 7), 343);
 //! ```
-use maph_macros::math;
+use maph_macros::maph;
 
 /// How many digits `n` has in base `base`, by repeated division.
 ///
@@ -126,7 +126,7 @@ pub const fn value_of(digit_string: &[u64], base: u64) -> u64 {
 /// assert!(DigitsRoundTrip::<512, 20>::holds_everywhere());
 /// ```
 
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct DigitsRoundTrip<const UP_TO: u64, const MAX_BASE: u64>;
 
 impl<const UP_TO: u64, const MAX_BASE: u64> DigitsRoundTrip<UP_TO, MAX_BASE> {
@@ -178,7 +178,7 @@ impl<const UP_TO: u64, const MAX_BASE: u64> DigitsRoundTrip<UP_TO, MAX_BASE> {
 /// let _ = BracketHoldsInEveryBase::<256, 16>::witness();
 /// assert_eq!(BracketHoldsInEveryBase::<256, 16>::edge_of(4, 10), 10_000);
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct BracketHoldsInEveryBase<const UP_TO: u64, const MAX_BASE: u64>;
 
 impl<const UP_TO: u64, const MAX_BASE: u64> BracketHoldsInEveryBase<UP_TO, MAX_BASE> {

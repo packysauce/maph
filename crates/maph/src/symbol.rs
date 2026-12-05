@@ -13,7 +13,7 @@
 
 use crate::ratio::Ratio;
 use crate::turn::sine;
-use maph_macros::{function, math};
+use maph_macros::maph;
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
 ///
@@ -50,7 +50,7 @@ pub struct Rule {
 /// The list is also **incomplete on purpose**. It holds the three rules this
 /// project has needed so far, chosen by use rather than by any claim to
 /// axiomatise the constant. A fourth would be added the day something needs it.
-#[function(
+#[maph(
     tex = r"\pi",
     typst = "pi",
     subject = crate::subject::NumberTheory,
@@ -127,7 +127,7 @@ impl Pi {
 // `Pi`'s first rule, promoted from prose to a claim: `e^(2 pi i k/n)` for `k = 0..n-1` names `n` different points of
 // the circle, which is why `RootOfUnity<N, K>` can be used as an index at all. The check is pairwise distinctness of
 // the fractions `K/N`, which is congruence of fractions in integers.
-#[math]
+#[maph]
 fn the_nth_roots_are_distinct() {
     let mut n = 2usize;
     while n <= 8 {
@@ -159,7 +159,7 @@ pub const fn root_same(n: usize, k: usize, m: usize, j: usize) -> bool {
 //
 // `Pi`'s third rule, promoted from prose to a claim, and checked where the values are exact: at the four quarter
 // turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
-#[math]
+#[maph]
 fn the_sine_vanishes_at_whole_turns() {
     // the quarters, in order: (cos, sin)
     let quarters = crate::turn::QUARTER_TURNS;
@@ -316,7 +316,7 @@ impl<const N: usize, const K: usize> Clone for RootOfUnity<N, K> {
 /// // there is only one first root, and it is 1, which is not zero
 /// const ONE: RootsSumToZero<1> = RootsSumToZero::<1>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct RootsSumToZero<const N: usize>;
 
 impl<const N: usize> RootsSumToZero<N> {
@@ -352,7 +352,7 @@ impl<const N: usize> RootsSumToZero<N> {
 /// // K = 0 would claim zeta(0) is a trivial zero, and it is not: zeta(0) = -1/2
 /// const NONE: TrivialZero<0> = TrivialZero::<0>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TrivialZero<const K: usize>;
 
 impl<const K: usize> TrivialZero<K> {
@@ -388,7 +388,7 @@ impl<const K: usize> TrivialZero<K> {
 /// // there is no factor for 1: 1^-s is 1 for every s, so it never returns
 /// const NONE: EulerTurn<1> = EulerTurn::<1>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct EulerTurn<const P: usize>;
 
 impl<const P: usize> EulerTurn<P> {
@@ -436,7 +436,7 @@ impl<const P: usize> EulerTurn<P> {
 /// Every rational turn closes, so no `N` and `K` can make this refuse for a
 /// mathematical reason. `ExpTurn<0, 0>` is rejected because there is no turn to
 /// divide, which is a guard rail rather than a check.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct ExpTurn<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> ExpTurn<N, K> {
@@ -493,7 +493,7 @@ impl<const N: usize, const K: usize> ExpTurn<N, K> {
 /// Every point on the circle has size one, so nothing mathematical makes this refuse.
 /// `UnitModulus<0, 0>` is rejected because there is no turn to divide — a guard rail,
 /// not a check.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct UnitModulus<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> UnitModulus<N, K> {
@@ -544,7 +544,7 @@ impl<const N: usize, const K: usize> UnitModulus<N, K> {
 /// assert_eq!(identity.turn(), (1, 2));       // half a turn
 /// assert_eq!(identity.signed(), (true, 1, 1)); // negative one
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct EulerIdentity;
 
 impl EulerIdentity {
@@ -601,7 +601,7 @@ impl EulerIdentity {
 /// Both sides are the same number by construction, so there is no `N` that fails. This
 /// is a **verification**: it guards against the recurrence being written down wrongly,
 /// not against a false claim. Its value is the two-loop disagreement it would catch.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct GammaAtWhole<const N: usize>;
 
 impl<const N: usize> GammaAtWhole<N> {
@@ -648,7 +648,7 @@ impl<const N: usize> GammaAtWhole<N> {
 /// assert!(GammaAtHalf::rule().says.contains("square root of pi"));
 /// assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
 /// ```
-#[math(subject = crate::subject::NumberTheory, needs = "GammaAtWhole")]
+#[maph(subject = crate::subject::NumberTheory, needs = "GammaAtWhole")]
 pub struct GammaAtHalf;
 
 impl GammaAtHalf {
@@ -788,7 +788,7 @@ pub const fn has_decimal(text: &str) -> bool {
 /// // seven steps have no halfway point
 /// const NO_MIDDLE: HalfTurn<7> = HalfTurn::<7>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct HalfTurn<const N: usize>;
 
 impl<const N: usize> HalfTurn<N> {
@@ -829,7 +829,7 @@ impl<const N: usize> HalfTurn<N> {
 /// let _ = TwoTorsion::<10>::witness();
 /// assert_eq!(TwoTorsion::<10>::order_two(), [0, 5]);
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TwoTorsion<const N: usize>;
 
 impl<const N: usize> TwoTorsion<N> {
@@ -890,7 +890,7 @@ impl<const N: usize> TwoTorsion<N> {
 /// // a run of no digits asks nothing, so there is nothing to search for
 /// const EMPTY: DigitSearch<0> = DigitSearch::<0>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct DigitSearch<const RUN: usize>;
 
 impl<const RUN: usize> DigitSearch<RUN> {

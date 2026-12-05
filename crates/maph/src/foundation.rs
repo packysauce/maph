@@ -29,7 +29,7 @@
 //! disagree with it. That is the whole gain from unfolding, and it is worth stating plainly
 //! rather than claiming the stack has no bottom.
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The two things the argument cannot get below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Principle {
@@ -83,7 +83,7 @@ pub const PRINCIPLES: [Principle; 2] = [Principle::Completeness, Principle::LogI
 /// // there are two principles, not one: completeness does not define the logarithm
 /// const ONE: NeedsExactly<1> = NeedsExactly::<1>::witness();
 /// ```
-#[math(subject = crate::subject::Proofs)]
+#[maph(subject = crate::subject::Proofs)]
 pub struct NeedsExactly<const COUNT: usize>;
 
 impl<const COUNT: usize> NeedsExactly<COUNT> {

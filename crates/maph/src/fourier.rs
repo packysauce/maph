@@ -39,7 +39,7 @@
 //! let _ = FourierSquaresToReflection::<8>::witness();
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 /// The reflection a transform applied twice induces: `j` becomes `N - j`, modulo `N`.
 ///
 /// ```
@@ -90,7 +90,7 @@ pub const fn twice(j: usize, n: usize) -> usize {
 /// // a transform needs at least two points; one point transforms to itself and says nothing
 /// const NOTHING: FourierSquaresToReflection<1> = FourierSquaresToReflection::<1>::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct FourierSquaresToReflection<const N: usize>;
 
 impl<const N: usize> FourierSquaresToReflection<N> {
@@ -143,7 +143,7 @@ impl<const N: usize> FourierSquaresToReflection<N> {
 /// // and an odd count has no halfway point to fix
 /// assert_eq!(MiddleIsFixed::<10>::middle(), 5);
 /// ```
-#[math(subject = crate::subject::Algebra, needs = "FourierSquaresToReflection")]
+#[maph(subject = crate::subject::Algebra, needs = "FourierSquaresToReflection")]
 pub struct MiddleIsFixed<const N: usize>;
 
 impl<const N: usize> MiddleIsFixed<N> {

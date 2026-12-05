@@ -1,14 +1,14 @@
 //! The same mirror, written as an attribute instead of a bespoke form.
 //!
-//! `#[math]` on a function leaves it an ordinary function; the siblings stay ordinary functions too, named once in
+//! `#[maph]` on a function leaves it an ordinary function; the siblings stay ordinary functions too, named once in
 //! `fault(...)`. This was `#[fuzzable]`, which existed for exactly this job and had exactly this one user -- so the
 //! capability moved into the attribute the rest of the crate already uses and the separate macro is gone.
 
 use maph::binary::is_prime;
-use maph_macros::math;
+use maph_macros::maph;
 use maph_tactic::{Case, Mutation, Seed, fuzz};
 
-#[math(fault("narrows the window to n+2", narrow_window))]
+#[maph(fault("narrows the window to n+2", narrow_window))]
 fn has_prime_between(n: usize) -> bool {
     n >= 2 && {
         let mut p = n + 1;

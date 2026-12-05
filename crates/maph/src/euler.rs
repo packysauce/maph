@@ -4,12 +4,12 @@
 // The shape, and it is four lines:
 //
 //     // what the statement says, and which of its checks can actually fail
-//     #[math]
+//     #[maph]
 //     fn the_thing_is_true() { ...the arithmetic, and nothing else... }
 //
 // Above it, plain `pub const fn` helpers: that is the vocabulary, and the claim is the one function
 // that compares two of them. No struct, no `witness()`, no doctest, no test file, no `const_check`.
-// `#[math]` buys the const, the test, the registry entry and the Lean mirror. The doctest fence that
+// `#[maph]` buys the const, the test, the registry entry and the Lean mirror. The doctest fence that
 // used to sit in front of each of these was calling a type the migration had already deleted, and
 // nothing could see it, because `//` is not compiled.
 //
@@ -65,7 +65,7 @@
 
 use crate::binary::{AtMost, Shape, count};
 use crate::lemniscate::Frac;
-use maph_macros::{math, number};
+use maph_macros::{maph, number};
 
 /// The primes the window is built on: enough of them to say something, few enough to enumerate.
 pub const PRIMES: [usize; 4] = [2, 3, 5, 7];
@@ -363,7 +363,7 @@ pub const fn local_partial(coefficient: Coefficient, p: usize, x: Frac, terms: u
 // takes the cell back to the pair of pairs that built it, and both coefficients compute the same value
 // from the number and from the exponents. **Once**: no two cells hold the same number, checked directly
 // rather than argued from the round trip.
-#[math]
+#[maph]
 fn the_product_collects_each_number_once() {
     let table = window();
     let mut row = 0usize;
@@ -425,7 +425,7 @@ fn the_product_collects_each_number_once() {
 // This is the geometric series written so that no limit is taken and no real number is needed. What it does
 // **not** say is that `1 + Ax + ...` converges to `1/(1 - Ax)` -- that needs the tail to vanish, which is
 // the analytic hypothesis and is cited, not checked.
-#[math]
+#[maph]
 fn the_local_factor_telescopes() {
     let mut denominator = 2i128;
     while denominator <= 5 {
@@ -467,7 +467,7 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
 // The telescopes claim already covers `1` and Liouville; this is the third coefficient and the one the
 // L-function stands on. Nothing new is proved about the telescope — what is checked is that `Chi` *is* completely
 // multiplicative over the window, which is what makes the same proof apply.
-#[math]
+#[maph]
 fn the_character_telescopes_like_the_zeta() {
     // the discriminants the crate carries tables for
     let discriminants = [crate::kronecker::D_VALUES[0], -4, 8, 5];

@@ -20,7 +20,7 @@ fn there_are_no_silent_holes() {
 
 /// Every **implemented** product agrees with the exponent arithmetic, which is the half a mistyped impl cannot survive.
 ///
-/// The rows come from the impls now -- `#[math]` on each `Multiply` -- so this is no longer a test of a table against
+/// The rows come from the impls now -- `#[maph]` on each `Multiply` -- so this is no longer a test of a table against
 /// arithmetic. It is a test of the crate's own multiplication against the exponent algebra, which is the thing that
 /// would actually be wrong if the registry drifted.
 #[test]

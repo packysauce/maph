@@ -162,7 +162,7 @@ pub fn lean(input: TokenStream) -> TokenStream {
     expanded.into()
 }
 
-/// `#[math]` on an `impl Multiply<Rhs> for Left { type Output = Out; }`: **the edge is the impl**.
+/// `#[maph]` on an `impl Multiply<Rhs> for Left { type Output = Out; }`: **the edge is the impl**.
 ///
 /// `DECLARED` used to be a hand-typed table of `(left, right, output)` strings, and it drifted the only way a table
 /// can: twenty-nine of its rows named products no impl provided, while `holes()` read that same table and concluded
@@ -175,7 +175,7 @@ fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
     let Some((path, _)) = &item.trait_ else {
         return syn::Error::new_spanned(
             &item,
-            "`#[math]` on an impl is for `Multiply<Rhs>`: an inherent impl has no edge to record",
+            "`#[maph]` on an impl is for `Multiply<Rhs>`: an inherent impl has no edge to record",
         )
         .to_compile_error()
         .into();
@@ -201,7 +201,7 @@ fn product_edge(args: &MathArgs, item: syn::ItemImpl) -> TokenStream {
     if segment.ident != "Multiply" {
         return syn::Error::new_spanned(
             path,
-            "`#[math]` on an impl is for `Multiply<Rhs>`; this impl is some other trait",
+            "`#[maph]` on an impl is for `Multiply<Rhs>`; this impl is some other trait",
         )
         .to_compile_error()
         .into();
@@ -363,7 +363,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 
         // **No `Claim` impls, and no `ClaimSpec`.** A claim is a proposition, and a function is its callable twin --
         // the crate's own doctrine is that "a claim here is a type, and a type cannot be called". Emitting the claim
-        // impls from a `fn` would have made a mirror a claim, and it would also have made `#[math]` unusable outside
+        // impls from a `fn` would have made a mirror a claim, and it would also have made `#[maph]` unusable outside
         // this crate, because `claims::sealed` is `pub(crate)` on purpose.
         // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
         // statement, and panics on a violation -- a panic IS the finding, which is what a fuzz target wants.
@@ -431,7 +431,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let name = &function.sig.ident;
     let body = &function.block;
-    // Everything except `#[math]` itself: an attribute macro still sees its own attribute on the item, and emitting it
+    // Everything except `#[maph]` itself: an attribute macro still sees its own attribute on the item, and emitting it
     // again would expand this macro on its own output.
     let attributes: Vec<&syn::Attribute> = function
         .attrs
@@ -513,10 +513,21 @@ fn takes_nothing_and_returns_nothing(function: &syn::ItemFn) -> bool {
         && function.sig.generics.params.is_empty()
 }
 
-/// The arguments of `#[math]`.
+/// Is this the **claim** shape: `fn name(args) -> bool`, a sweep with damaged siblings?
+///
+/// The other `fn` with arguments is a **node** — shape in, shape out — and the return type is what tells them apart.
+/// A node returns its own application (`ZetaAt`), a claim returns the verdict.
+fn returns_a_verdict(function: &syn::ItemFn) -> bool {
+    matches!(
+        &function.sig.output,
+        syn::ReturnType::Type(_, ty) if ty.to_token_stream().to_string() == "bool"
+    )
+}
+
+/// The arguments of `#[maph]`.
 ///
 /// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
-/// derive-only, and `#[math]` has to sit on items that are not derives.
+/// derive-only, and `#[maph]` has to sit on items that are not derives.
 ///
 /// Unknown keys are an error on purpose: an argument that arrives before the stage that reads it should fail
 /// loudly rather than be silently ignored.
@@ -548,7 +559,7 @@ struct MathArgs {
     /// Only possible for a claim with no generic parameters: `X::witness()` needs a concrete `X`. A generic claim is
     /// evaluated wherever it is instantiated, which is what the `const` items in its doctests do.
     ///
-    /// **The struct form only.** A `#[math] fn` statement emits `const _: () = name();` under every body without asking,
+    /// **The struct form only.** A `#[maph] fn` statement emits `const _: () = name();` under every body without asking,
     /// so this flag is a no-op there and is deleted as each claim moves (`docs/style.md`, "the retired form"). Read
     /// nowhere but [`claim`], where the absence of a body is the reason the opt-in has to exist.
     #[darling(default)]
@@ -578,6 +589,57 @@ struct MathArgs {
     /// exists, the crate declines to give it a second name, and one attribute says both.
     #[darling(default)]
     refused: bool,
+    // --- the function node's arguments, folded in from the retired `#[maph]` ---
+    //
+    // One attribute, and the **item's shape** decides which half of these it may use: a `fn` with arguments and a
+    // return is a node and reads all five, a struct is a claim and reads none of them. `tex` on a struct is an error,
+    // not a field nobody reads.
+    /// The function as LaTeX. Defaults to `\operatorname{name}(args)`.
+    #[darling(default)]
+    tex: Option<String>,
+    /// The function as Typst. Defaults to `op("name")(args)`.
+    #[darling(default)]
+    typst: Option<String>,
+    /// The equation that defines it, as LaTeX. Empty means the node prints as its application.
+    #[darling(default)]
+    definition: Option<String>,
+    /// The same equation as Typst.
+    #[darling(default)]
+    definition_typst: Option<String>,
+    /// The rules that define a function node.
+    #[darling(default, multiple, rename = "rule")]
+    rules: Vec<RuleArgs>,
+}
+
+impl MathArgs {
+    /// Did the caller write an argument only a **node** understands?
+    ///
+    /// The shape of the item decides most of the dispatch, but these five are unambiguous: a claim has no rendering
+    /// and no rules, so seeing one is the author telling us which reading they meant.
+    fn declares_a_node(&self) -> bool {
+        self.tex.is_some()
+            || self.typst.is_some()
+            || self.definition.is_some()
+            || self.definition_typst.is_some()
+            || !self.rules.is_empty()
+    }
+
+    /// And the reverse, so a struct carrying `tex` is refused rather than silently ignored.
+    fn node_arguments(&self) -> Option<&'static str> {
+        if self.tex.is_some() {
+            Some("tex")
+        } else if self.typst.is_some() {
+            Some("typst")
+        } else if self.definition.is_some() {
+            Some("definition")
+        } else if self.definition_typst.is_some() {
+            Some("definition_typst")
+        } else if !self.rules.is_empty() {
+            Some("rule")
+        } else {
+            None
+        }
+    }
 }
 
 /// A `cite(authors = "...", year = "...", title = "...", venue = "...")` declaration.
@@ -656,7 +718,7 @@ impl darling::FromMeta for FaultArgs {
 /// One attribute, on every top-level item kind: the claim plumbing, and the records the tables read.
 ///
 /// ```ignore
-/// #[math(says = "the lift doubles then stops")]
+/// #[maph(says = "the lift doubles then stops")]
 /// pub struct TheLiftDoublesThenStops;
 /// ```
 ///
@@ -860,7 +922,7 @@ fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
 }
 
 #[proc_macro_attribute]
-pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
+pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
     let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
         .map_err(darling::Error::from)
         .and_then(|list| <MathArgs as FromMeta>::from_list(&list))
@@ -889,13 +951,19 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         syn::Item::Fn(function) if takes_nothing_and_returns_nothing(function) => {
             return statement_test(&args, function.clone());
         }
-        syn::Item::Fn(function) => return function_claim(&args, function.clone()),
+        // Two shapes take arguments, and the **return type** is the discriminator: a verdict is a claim, its own
+        // application is a node. Naming a rendering or a rule forces the node reading, so a mistyped `-> bool` on a
+        // function with `tex` is an error instead of a claim that silently drops its LaTeX.
+        syn::Item::Fn(function) if returns_a_verdict(function) && !args.declares_a_node() => {
+            return function_claim(&args, function.clone());
+        }
+        syn::Item::Fn(function) => return function_node(&args, function.clone()),
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
         syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
             return syn::Error::new_spanned(
                 parsed,
-                "`#[math]` on this item kind is not wired yet: use it on a struct or an enum",
+                "`#[maph]` on this item kind is not wired yet: use it on a struct or an enum",
             )
             .to_compile_error()
             .into();
@@ -903,7 +971,7 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         other => {
             return syn::Error::new_spanned(
                 other,
-                "`#[math]` belongs on a claim: a struct, an enum, an impl, a fn, a module or an alias",
+                "`#[maph]` belongs on a claim: a struct, an enum, an impl, a fn, a module or an alias",
             )
             .to_compile_error()
             .into();
@@ -944,6 +1012,22 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
             ::maph::__tool_spec!(#name, #have, &[ #( #needs ),* ], #unnamed, #citation);
         }
+        .into();
+    }
+
+    // A claim has no rendering and no rules: those describe a **function node**, which has a signature to render and
+    // rules to be defined by. Seeing one here is the author having written the wrong shape, so it is an error rather
+    // than an argument this path quietly ignores.
+    if let Some(argument) = args.node_arguments() {
+        return syn::Error::new_spanned(
+            &parsed,
+            format!(
+                "`{argument}` belongs on a function node, not on a claim: a claim has no signature to render and no \
+                 rules to be defined by. Write `const fn {}(args) -> <Node>At` instead, or drop the argument.",
+                "the_name"
+            ),
+        )
+        .to_compile_error()
         .into();
     }
 
@@ -1135,13 +1219,13 @@ fn field_edges(
     }
 }
 
-/// A `#[function(...)]` declaration: a function recorded as its **shape**.
+/// A `#[maph(...)]` declaration: a function recorded as its **shape**.
 ///
 /// The signature is the whole contract. `syn` already holds the name, the argument count, each argument's type, the
 /// return type, and whether the item is `const` and generic -- so the macro reads them out and nothing is typed twice:
 ///
 /// ```ignore
-/// #[function(tex = r"\zeta(s)", typst = "zeta(s)")]
+/// #[maph(tex = r"\zeta(s)", typst = "zeta(s)")]
 /// pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
 ///     s: Complex<RN, RD, IN, ID>,
 /// ) -> zeta::At<RN, RD, IN, ID> {
@@ -1170,26 +1254,14 @@ fn field_edges(
 ///
 /// Each refusal is a `compile_fail` doctest on the crate's own `zeta` module, so the boundary is a claim rather than
 /// an accident.
-#[proc_macro_attribute]
-pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
-    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
-        .map_err(darling::Error::from)
-        .and_then(|list| <FunctionArgs as FromMeta>::from_list(&list))
-    {
-        Ok(args) => args,
-        Err(error) => return error.write_errors().into(),
-    };
-    let parsed = match syn::parse::<syn::ItemFn>(item.clone()) {
-        Ok(parsed) => parsed,
-        Err(error) => return error.to_compile_error().into(),
-    };
+fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
     let name = parsed.sig.ident.clone();
     let spelled = name.to_string();
 
     if parsed.sig.constness.is_none() {
         return syn::Error::new_spanned(
             &parsed.sig,
-            "`#[function]` needs a `const fn`: a function that cannot run at compile time is a table of values",
+            "`#[maph]` needs a `const fn`: a function that cannot run at compile time is a table of values",
         )
         .to_compile_error()
         .into();
@@ -1242,7 +1314,7 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     {
         return syn::Error::new_spanned(
             ty,
-            "`#[function]` takes const generic parameters only: a type parameter would need a phantom field, and a \
+            "`#[maph]` takes const generic parameters only: a type parameter would need a phantom field, and a \
              node holds no data",
         )
         .to_compile_error()
@@ -1328,7 +1400,7 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
     let arity_rules = args.rules.len();
     let documentation = format!(
         "The function `{spelled}` as a **type**: what it takes, what it gives back, and the rules that define it.\
-         \n\nGenerated by `#[function]` from the signature at the `fn`, so the two cannot disagree."
+         \n\nGenerated by `#[maph]` from the signature at the `fn`, so the two cannot disagree."
     );
 
     quote! {
@@ -1521,33 +1593,11 @@ fn mentions(tokens: proc_macro2::TokenStream, names: &[&str]) -> bool {
     })
 }
 
-/// A `#[function(...)]` declaration, parsed.
+/// A `#[maph(...)]` declaration, parsed.
 ///
 /// Only the two renderings and the edges are here. Everything else -- name, arguments, return type, arity -- comes
-/// out of the `syn` tree, which is the point: a second transcription of the signature is a second thing to forget.
-#[derive(darling::FromMeta)]
-struct FunctionArgs {
-    /// The function as LaTeX. Defaults to `\operatorname{name}(args)`.
-    #[darling(default)]
-    tex: Option<String>,
-    /// The function as Typst. Defaults to `op("name")(args)`.
-    #[darling(default)]
-    typst: Option<String>,
-    /// The equation that defines it, as LaTeX. Empty means the node prints as its application.
-    #[darling(default)]
-    definition: Option<String>,
-    /// The same equation as Typst.
-    #[darling(default)]
-    definition_typst: Option<String>,
-    /// What the function is about, as a marker type.
-    #[darling(default)]
-    subject: Option<syn::Path>,
-    /// The rules that define it.
-    #[darling(default, multiple, rename = "rule")]
-    rules: Vec<RuleArgs>,
-}
 
-/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[function]`.
+/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[maph]`.
 ///
 /// The third argument names the **claim** that checks the formula. Two arguments means the rule is still prose, and
 /// that is a fact worth being able to count.

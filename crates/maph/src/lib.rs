@@ -23,9 +23,9 @@
 //!
 //! | mechanism | input | what it produces |
 //! |---|---|---|
-//! | **`#[math]`** | a `struct` or `enum` claim | the four impls a claim needs, and a registry entry |
+//! | **`#[maph]`** | a `struct` or `enum` claim | the four impls a claim needs, and a registry entry |
 //! | `impl Claim` by hand | a type | the claim itself — the compiler checks it |
-//! | **`#[math]` on a `fn`** | a predicate `fn` plus `fault(..)`s | `VARIANTS`, `Mirror`, `Mutation`: the callable twin a claim is *fuzzed* through |
+//! | **`#[maph]` on a `fn`** | a predicate `fn` plus `fault(..)`s | `VARIANTS`, `Mirror`, `Mutation`: the callable twin a claim is *fuzzed* through |
 //! | `maph_tactic::claim!` | a body returning `Answer` | a tactic-style claim: proved, refuted, or pending |
 //! | `leaf_recorded!` / `leaf!` | a recorded formula, or a statement literal | a [`lean::Lean`] leaf: the kernel's view of a step |
 //!
@@ -33,7 +33,7 @@
 //! which cost a reader real time. The attribute is now `fuzzable`, because that is all it
 //! is: the fuzz shape, with no view on whether anything is true.
 //!
-//! `#[math]` came last and absorbed the first row. A claim is a type, and the type system needs
+//! `#[maph]` came last and absorbed the first row. A claim is a type, and the type system needs
 //! `Copy`, `Clone`, the private `Sealed` marker and `Claim` before it counts as one — four impls that were
 //! identical for all 155 hand-written claims. Writing them by hand is not a judgement call, so it is not a
 //! thing a reader should be asked to do. The attribute also submits the claim to the link-time registry,

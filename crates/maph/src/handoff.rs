@@ -57,7 +57,7 @@
 //! ```
 
 use crate::graph::loops;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// What a handoff is carrying.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,7 +133,7 @@ pub const fn spacing(exponent: usize, mantissa: usize) -> usize {
 ///
 /// let _ = AHandoffIsExactBelowTheMantissa::<24>::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[maph(subject = crate::subject::Numbers)]
 pub struct AHandoffIsExactBelowTheMantissa<const MANTISSA: usize>;
 
 impl<const MANTISSA: usize> AHandoffIsExactBelowTheMantissa<MANTISSA> {
@@ -199,7 +199,7 @@ pub const fn may_replace(
 //
 // let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
 // ```
-#[math]
+#[maph]
 fn the_handoff_carries_structure_and_spends_values() {
     assert!(
         carries_both_ways(Currency::Structure),
@@ -232,7 +232,7 @@ fn the_handoff_carries_structure_and_spends_values() {
 ///
 /// let _ = AReEvaluationIsExact::witness();
 /// ```
-#[math(subject = crate::subject::Numbers, const_check = true)]
+#[maph(subject = crate::subject::Numbers, const_check = true)]
 pub struct AReEvaluationIsExact;
 
 impl AReEvaluationIsExact {
@@ -274,7 +274,7 @@ impl AReEvaluationIsExact {
 ///
 /// let _ = OnlyTheSameLoopCountMayComeBack::witness();
 /// ```
-#[math(subject = crate::subject::Numbers, const_check = true)]
+#[maph(subject = crate::subject::Numbers, const_check = true)]
 pub struct OnlyTheSameLoopCountMayComeBack;
 
 impl OnlyTheSameLoopCountMayComeBack {

@@ -84,7 +84,7 @@
 //! generic `const fn`.**
 
 use core::marker::PhantomData;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// Which kind of arithmetic a case needs. Four, and no more, because four shapes are all the
 /// integer cores in this crate take.
@@ -178,7 +178,7 @@ impl Case for Squeeze {
 }
 
 /// One case's arithmetic, shown. The behaviour is written **once**, here, and every case gets it.
-#[math(subject = crate::subject::Analysis)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct Shown<C: Case>(PhantomData<C>);
 
 impl<C: Case> Shown<C> {
@@ -218,7 +218,7 @@ impl<C: Case> Shown<C> {
 /// assert!(Complete::is_complete());
 /// assert_eq!(Complete::cases(), 4);
 /// ```
-#[math(subject = crate::subject::Analysis, const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct Complete;
 
 impl Complete {

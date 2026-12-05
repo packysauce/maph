@@ -17,7 +17,7 @@
 //! coprimality, and the character's total becomes a count.
 
 use crate::ratio::gcd;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// Is `a` coprime to `q`? The principal character's whole story.
 pub const fn coprime(a: usize, q: usize) -> bool {
@@ -93,7 +93,7 @@ impl<const Q: usize> Clone for Principal<Q> {
 /// Multiplicativity holds for every pair, so there is no input that breaks this. It is
 /// a verification of the arithmetic, not a gate: what it catches is `gcd` being
 /// implemented wrongly, not a false claim.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct Multiplicative<const Q: usize, const A: usize, const B: usize>;
 
 impl<const Q: usize, const A: usize, const B: usize> Multiplicative<Q, A, B> {
@@ -126,7 +126,7 @@ impl<const Q: usize, const A: usize, const B: usize> Multiplicative<Q, A, B> {
 /// // the total for mod 6 is 2, not 3
 /// const WRONG: SumsToTotient<6, 3> = SumsToTotient::<6, 3>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct SumsToTotient<const Q: usize, const PHI: usize>;
 
 impl<const Q: usize, const PHI: usize> SumsToTotient<Q, PHI> {
@@ -213,7 +213,7 @@ impl Clone for ModFour {
 ///
 /// Where a claim has no failing case, its value is the arithmetic it runs, not the
 /// refusal it saves.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct ModFourMultiplicative<const A: usize, const B: usize>;
 
 impl<const A: usize, const B: usize> ModFourMultiplicative<A, B> {
@@ -260,7 +260,7 @@ impl<const A: usize, const B: usize> ModFourMultiplicative<A, B> {
 /// // the character vanishes on even arguments, so there is no root to name
 /// const EVEN: ChiFourAt<2, 0> = ChiFourAt::<2, 0>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct ChiFourAt<const A: usize, const K: usize>;
 
 impl<const A: usize, const K: usize> ChiFourAt<A, K> {
@@ -304,7 +304,7 @@ impl<const A: usize, const K: usize> ChiFourAt<A, K> {
 /// // there is no third value between 1 and -1 to agree about
 /// const GAP: SameValue<1> = SameValue::<1>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct SameValue<const K: usize>;
 
 impl<const K: usize> SameValue<K> {
@@ -554,7 +554,7 @@ pub const fn turn(a: usize) -> ChiValue {
 /// The character is multiplicative everywhere, so this is a verification: it pins the
 /// two languages to each other and would catch the group law being written wrongly.
 /// There is no pair that makes it fail for a mathematical reason.
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct MultiplicativeOnCircle<const A: usize, const B: usize>;
 
 impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
@@ -627,7 +627,7 @@ pub fn characters_mod_four(a: usize) -> [ChiValue; 2] {
 /// // the characters cancel at 3, so the total is not two
 /// const WRONG: Orthogonal<3, 2> = Orthogonal::<3, 2>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct Orthogonal<const A: usize, const TOTAL: usize>;
 
 impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
@@ -666,7 +666,7 @@ impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
 /// let _ = ValuesAreSigns::<3>::witness();
 /// let _ = ValuesAreSigns::<1_000_001>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, needs = "Reduced")]
+#[maph(subject = crate::subject::NumberTheory, needs = "Reduced")]
 pub struct ValuesAreSigns<const A: usize>;
 
 impl<const A: usize> ValuesAreSigns<A> {

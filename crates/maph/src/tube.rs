@@ -62,7 +62,7 @@
 use crate::binary::bit_length;
 use crate::error::isqrt;
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The term a term comes back as: `HEIGHT / (DENSITY * n)`.
 ///
@@ -91,7 +91,7 @@ pub const fn reflection(height: usize, density: usize, n: usize) -> Frac {
 /// let _ = TheTruncationKeepsOneOfEachReflection::<144, 4>::witness();
 /// ```
 
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct TheTruncationKeepsOneOfEachReflection<const HEIGHT: usize, const DENSITY: usize>;
 
 impl<const HEIGHT: usize, const DENSITY: usize>
@@ -153,7 +153,7 @@ impl<const HEIGHT: usize, const DENSITY: usize>
 ///
 /// let _ = TheTubeLengthIsTheErrorBound::<3, 6>::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct TheTubeLengthIsTheErrorBound<const LENGTH: usize, const DENSITY: usize>;
 
 impl<const LENGTH: usize, const DENSITY: usize> TheTubeLengthIsTheErrorBound<LENGTH, DENSITY> {

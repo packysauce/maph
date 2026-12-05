@@ -41,7 +41,7 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem};
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The discrete Fourier transform of a bitmask, over `size` points, in `Z[zeta_size]`.
 ///
@@ -90,7 +90,7 @@ pub const fn popcount(mask: u64, size: usize) -> u64 {
 /// let _ = ParsevalForBits::<Root<5>, 0b10101, 5>::witness();
 /// let _ = ParsevalForBits::<Root<8>, 0b1100_1100, 8>::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct ParsevalForBits<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize>(
     core::marker::PhantomData<F>,
 );
@@ -145,7 +145,7 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
 // assert_eq!(single[0].as_rational(), Some(1));
 // assert_eq!(single[1].coefficient(1), 1); // i
 // ```
-#[math]
+#[maph]
 fn the_frequency_is_a_monomial() {
     use crate::gauss::Root;
     let single = dft::<Root<4>>(0b0010, 4);

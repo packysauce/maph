@@ -26,7 +26,7 @@
 //! whose coefficients live in `Z[i]` cannot pick up a factor of `p` from the `i` part alone, which is exactly why the
 //! inert prime is forced and the split prime is not.
 
-use maph_macros::math;
+use maph_macros::maph;
 
 /// A Gaussian integer `a + b i`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -135,7 +135,7 @@ pub const CHECKED_TO: i64 = 120;
 /// Checked for every odd prime below [`CHECKED_TO`] -- twenty-nine primes. The three sides are computed by different
 /// searches, so this is not one fact restated: a prime that is a sum of two squares but has no square root of minus one
 /// would break it, and so would the converse.
-#[math(
+#[maph(
     subject = crate::subject::NumberTheory,
     cite(
         authors = "Fermat, P. de",
@@ -210,7 +210,7 @@ impl TheSplitPrimesAreTheSumsOfTwoSquares {
 /// `a + bi` with `b != 0` can have both parts cancelled by `p`. That is the arithmetic fact standing behind
 /// [`crate::lemniscate::InertPrimesDivideTheDerivatives`], and it is checked by searching for a counterexample: a
 /// Gaussian integer whose norm is divisible by `p` while one of its parts is not.
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct AnInertPrimeDividesBothParts;
 
 impl AnInertPrimeDividesBothParts {
@@ -253,7 +253,7 @@ impl AnInertPrimeDividesBothParts {
 //
 // The one identity that makes `Z[i]` a normed ring, and the reason a factorisation in `Z[i]` is a statement about
 // ordinary integers. Checked over a grid of small Gaussian integers, exactly.
-#[math]
+#[maph]
 fn the_norm_is_multiplicative() {
     let mut ax = -4i64;
     while ax <= 4 {

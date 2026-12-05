@@ -16,12 +16,12 @@
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
 use crate::gauss::{Elem, Root};
-use maph_macros::{function, math};
+use maph_macros::maph;
 
 /// The special unitary group in three complex dimensions.
 ///
 /// See the [module docs](self) for what is and is not being claimed.
-#[function(
+#[maph(
     tex = r"SU(3)",
     typst = "SU(3)",
     subject = crate::subject::Algebra,
@@ -217,7 +217,7 @@ impl Monomial {
 //
 // This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
 // constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
-#[math]
+#[maph]
 fn the_clock_and_shift_matrices_are_in_s_u3() {
     assert!(
         Monomial::clock().is_in_su3(),
@@ -248,7 +248,7 @@ fn the_clock_and_shift_matrices_are_in_s_u3() {
 // Both products are computed. They have the same permutation and differ by one column of phase in every entry, and
 // that phase has order three -- so conjugating by `C` cycles `S` through three distinct elements and the group is
 // non-abelian. A relation asserted as `1 != 0` would have proved nothing; this multiplies two matrices and compares.
-#[math]
+#[maph]
 fn the_weyl_relation_has_a_phase_of_order_three() {
     let clock = Monomial::clock();
     let shift = Monomial::shift();
@@ -310,7 +310,7 @@ fn the_weyl_relation_has_a_phase_of_order_three() {
 /// `27 = 3^3`: the 3-cycles and their powers combine with the three phases in every one of three positions. The check
 /// builds the set by multiplying, counts it, and then multiplies every pair inside it and confirms the answer is
 /// still inside -- 729 products, all computed.
-#[math(subject = crate::subject::Algebra, const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheMonomialGroupCloses;
 
 impl TheMonomialGroupCloses {
@@ -411,7 +411,7 @@ impl TheMonomialGroupCloses {
 }
 
 // The group's numbers come from `n`, not from a table: `n^2 - 1` parameters, rank `n - 1`, Weyl order `n!`.
-#[math]
+#[maph]
 fn the_numbers_come_from_n() {
     assert!(Su3::DIMENSION == 8, "SU(3) does not have eight parameters");
     assert!(Su3::RANK == 2, "SU(3) does not have rank two");
@@ -483,7 +483,7 @@ fn scaled_by_w(
 /// - **S** is `det M = 1`, computed by [`crate::matrix::determinant_over`] -- the Leibniz formula, over the ring.
 ///
 /// The clock and the shift are both in `SU(3)` by that arithmetic, and the Weyl relation is two products compared.
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct TheClockAndShiftAreUnimodularAndUnitary;
 
 impl TheClockAndShiftAreUnimodularAndUnitary {
@@ -535,7 +535,7 @@ impl TheClockAndShiftAreUnimodularAndUnitary {
 }
 
 /// `S C = w C S`, computed as two matrix products over `Z[w]`.
-#[math(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct TheWeylRelationOverTheRing;
 
 impl TheWeylRelationOverTheRing {

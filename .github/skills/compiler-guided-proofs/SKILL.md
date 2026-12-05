@@ -49,9 +49,9 @@ trait, and once that existed it exposed a latent bug in `Times`.
 
 0. 📄 **Copy the template.** [`crates/maph/examples/the_proof_format.rs`](crates/maph/examples/the_proof_format.rs) is
    the format with a finished theorem in it — vocabulary, premise, law, generic sentence, the instance list as a
-   `#[math]` statement, the oracle, and the `#[should_panic]` that proves the check can fail. Copy it to a new name,
+   `#[maph]` statement, the oracle, and the `#[should_panic]` that proves the check can fail. Copy it to a new name,
    write your theorem, and `cargo run --example <name>`: a bin that builds has run its proofs, because every
-   `#[math]` body is a `const`. When it is right, move the pieces into `src/` — the vocabulary and the law by hand,
+   `#[maph]` body is a `const`. When it is right, move the pieces into `src/` — the vocabulary and the law by hand,
    the call sites with `rust-analyzer ssr` — and delete the copy.
 1. ✍️ Write the claim as the user would write it. Do not stub the vocabulary —
    expect it **not** to compile.
@@ -214,7 +214,7 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
   and `MODULE_SUBJECTS` were all transcriptions of things `impl`s and doc comments
   already said; each drifted. The test: *does the code already say this somewhere
   else?* `VERBS` survives because a list of dispatch arms has no other home.
-- **Discover from the item, with `inventory`.** `#[math]` on `impl Multiply` /
+- **Discover from the item, with `inventory`.** `#[maph]` on `impl Multiply` /
   `impl Unit` files the operand and the dimension, so the registry *is* the census and
   `holes()` compares the arithmetic against it. A macro cannot enumerate impls, but it
   sees each one as it is written.
@@ -243,7 +243,7 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
   names fail only downstream; `cargo test` inside the crate can never see it. Two
   defects hid behind that for weeks.
 - **`pub` in a library erases `dead_code`** — the one move that trades a real check for
-  nothing. `#[math]` does *not* launder a leftover: the submission stringifies, it never
+  nothing. `#[maph]` does *not* launder a leftover: the submission stringifies, it never
   constructs, so a private unused claim still warns.
 - **A check whose absence is invisible is worse than no check.** A 54-line `const` probe
   block was cut by a later edit; two follow-up probes matched nothing and `cargo check`

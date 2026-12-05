@@ -36,7 +36,7 @@
 //! equivalence is worth pinning in a gate.
 
 use crate::ratio::gcd;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// One angle, doubled: the covering map `U(1) -> SO(2)`.
 ///
@@ -115,7 +115,7 @@ const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 /// let _ = DoubleCover::<2, 1>::witness();  // the half turn, covered by quarters
 /// let _ = DoubleCover::<4, 1>::witness();  // a quarter, covered by eighths
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry)]
 pub struct DoubleCover<const N: usize, const K: usize>;
 
 impl<const N: usize, const K: usize> DoubleCover<N, K> {

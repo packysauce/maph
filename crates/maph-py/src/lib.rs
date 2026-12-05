@@ -49,7 +49,7 @@ fn claims(phrase: Option<&str>) -> Vec<String> {
 
 /// The claims, **grouped by the subject marker they carry**.
 ///
-/// A subject is a marker type in Rust (`#[math(subject = Algebra)]`), and grouping here rather than in Python means the
+/// A subject is a marker type in Rust (`#[maph(subject = Algebra)]`), and grouping here rather than in Python means the
 /// buckets are the ones the crate declares: a claim cannot land in a name nobody chose, and a new marker appears in
 /// Blender the moment it exists. The list is already sorted, so a node tree built from it is stable between runs.
 ///

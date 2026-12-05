@@ -1,4 +1,4 @@
-//! A claim written as a **function**, which is the form `#[math]` absorbs from the retired `fuzzable`.
+//! A claim written as a **function**, which is the form `#[maph]` absorbs from the retired `fuzzable`.
 //!
 //! The function is the statement written as values, and each `fault` is a sibling that should be caught where the
 //! statement holds. Two experiments run over one set of cases and they are not the same experiment: the statement
@@ -15,13 +15,13 @@
 //! assert!(DivisibilityIsReflexive::VARIANTS.len() > 1);
 //! ```
 
-use maph_macros::math;
+use maph_macros::maph;
 
 /// Every whole number divides itself.
 ///
 /// The fault is the plausible slip: forgetting the zero case, where `0` divides `0` only because the definition
 /// says so and the division does not exist.
-#[math(fault("only for positives", only_for_positives))]
+#[maph(fault("only for positives", only_for_positives))]
 pub fn divisibility_is_reflexive(value: usize) -> bool {
     value % value.max(1) == 0
 }
@@ -48,7 +48,7 @@ fn only_for_positives(value: usize) -> bool {
 /// let (_, fault) = RatioPlusOne::VARIANTS[1];
 /// assert!(!fault(3, 4));
 /// ```
-#[math(fault("add one to the top", one_to_the_top))]
+#[maph(fault("add one to the top", one_to_the_top))]
 pub fn ratio_plus_one(top: usize, bottom: usize) -> bool {
     use crate::lemniscate::Frac;
     let bottom = (bottom % 20 + 1) as i128;

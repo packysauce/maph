@@ -31,7 +31,7 @@
 
 use crate::binary::bit_length;
 use crate::symbol::Rule;
-use maph_macros::math;
+use maph_macros::maph;
 
 /// The trigonometric polynomial `3 + 4c + cos(2 theta)` as coefficients in `c = cos theta`.
 ///
@@ -77,7 +77,7 @@ pub const fn as_a_square() -> [i64; 3] {
 ///
 /// let _ = IsASquare::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct IsASquare;
 
 impl IsASquare {
@@ -119,7 +119,7 @@ impl IsASquare {
 /// // at a half turn the polynomial is exactly zero, so it is not positive there
 /// const AT_HALF: PositiveAt<-1> = PositiveAt::<-1>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct PositiveAt<const COSINE: i64>;
 
 impl<const COSINE: i64> PositiveAt<COSINE> {
@@ -184,7 +184,7 @@ impl<const COSINE: i64> PositiveAt<COSINE> {
 /// // and GRH's half is not reachable by this argument at any height
 /// const ON_THE_LINE: ZeroFree<1, 2, 1_000_000> = ZeroFree::<1, 2, 1_000_000>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct ZeroFree<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>;
 
 impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>

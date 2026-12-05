@@ -31,7 +31,7 @@ use crate::character::ModFour;
 use crate::complex::Complex;
 use crate::logarithm::logarithm;
 use crate::quadratic::Chi;
-use maph_macros::{function, math};
+use maph_macros::maph;
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
 pub const CHECKED_TO: usize = 60;
@@ -116,7 +116,7 @@ pub fn dirichlet_series(character: fn(i64) -> i64) -> Series {
 /// This is the shape of an L-function, and the whole reason `L(s, chi)` can be computed from primes at all. Checked
 /// for the characters mod four and mod five, every coefficient below sixty: two independent constructions, one
 /// convolving local factors and the other reading the character, required to agree everywhere.
-#[math(
+#[maph(
     subject = crate::subject::NumberTheory,
     needs = "ACharacterValueIsARootOfUnity"
 )]
@@ -150,7 +150,7 @@ impl TheEulerProductIsTheDirichletSeries {
 // `epsilon = tau / sqrt(q)` satisfies `epsilon^2 = chi(-1)`, which is `+1` or `-1`: a root of unity, so it has
 // modulus one and cannot scale a zero. That is why the functional equation reads `Lambda(s) = epsilon Lambda(1-s)`
 // rather than `Lambda(s) = (something growing) Lambda(1-s)`.
-#[math]
+#[maph]
 fn the_root_number_is_a_root_of_unity() {
     // a real character's sign at -1
     let even = Chi::<5>::value(-1);
@@ -200,7 +200,7 @@ pub const fn times_euler_factor_inverse(coefficients: &Series, p: usize, c: i64)
 /// [`crate::symbol::Pi`] carries "the geometric sum" as a rule; this is that rule applied where an L-function needs
 /// it. Multiplying by the factor and then by its inverse returns the unit series coefficient for coefficient, for
 /// every character value below the bound -- which is what "the factor is `1/(1 - r)`" means as arithmetic.
-#[math(
+#[maph(
     subject = crate::subject::NumberTheory,
     needs = "ACharacterValueIsARootOfUnity"
 )]
@@ -237,7 +237,7 @@ impl TheLocalFactorIsAGeometricSeries {
 /// of unity, so every value has modulus one -- and for the real quadratic characters that means `+-1`, which is the
 /// **second** root of unity. [`crate::symbol::RootOfUnity`] names the general object; this says a character lands in
 /// it.
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct ACharacterValueIsARootOfUnity;
 
 impl ACharacterValueIsARootOfUnity {
@@ -278,7 +278,7 @@ impl ACharacterValueIsARootOfUnity {
 // [`crate::turn::AQuarterTurnSwapsTheCoordinates`] describes on the circle. An even character's root number squares
 // to `+1` and is an involution instead -- which is why the two parities behave differently, and why the crate calls
 // the first one a turn rather than a reflection.
-#[math]
+#[maph]
 fn the_root_number_of_an_odd_character_is_a_quarter_turn() {
     let odd = Chi::<4>::value(-1);
     let even = Chi::<5>::value(-1);
@@ -321,7 +321,7 @@ fn the_root_number_of_an_odd_character_is_a_quarter_turn() {
 /// -- and both the sum and the product are analysis, so neither is evaluated here. The body is `todo!()`, and what the
 /// crate *can* check is everything the character contributes: multiplicativity, the period, the angles adding. Those
 /// live in [`crate::character`] and they are the parts the product depends on.
-#[function(
+#[maph(
     tex = r"L(s, \chi)",
     typst = "L(s, chi)",
     subject = crate::subject::NumberTheory,

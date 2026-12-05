@@ -47,7 +47,7 @@
 
 use crate::gauss::{CyclotomicField, Elem, Root};
 pub use crate::unitary::{dft, inverse_dft_scaled};
-use maph_macros::math;
+use maph_macros::maph;
 
 /// `base` raised to `exponent`, for a const context.
 ///
@@ -417,7 +417,7 @@ pub const NARROW: [[i64; 8]; 4] = [
 //
 // let _ = TheSumOverTheDualIndexIsTheMainTerm::witness();
 // ```
-#[math]
+#[maph]
 fn the_sum_over_the_dual_index_is_the_main_term() {
     let fields = [2i64, 3, 5, 7];
     let mut which = 0usize;
@@ -451,7 +451,7 @@ fn the_sum_over_the_dual_index_is_the_main_term() {
 ///
 /// let _ = TruncationAtTheBandLosesNothing::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TruncationAtTheBandLosesNothing;
 
 impl TruncationAtTheBandLosesNothing {
@@ -492,7 +492,7 @@ impl TruncationAtTheBandLosesNothing {
 ///
 /// let _ = OneBelowTheBandLoses::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct OneBelowTheBandLoses;
 
 impl OneBelowTheBandLoses {
@@ -529,7 +529,7 @@ impl OneBelowTheBandLoses {
 ///
 /// let _ = APrefixIsNotAnOrdering::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct APrefixIsNotAnOrdering;
 
 impl APrefixIsNotAnOrdering {
