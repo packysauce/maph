@@ -12,6 +12,21 @@ float arithmetic (1.82).
 Put the construct in a scratch crate and let `rustc` answer. Ten lines, one command, and it is a fact rather than a
 recollection.
 
+## try the call, then read what the refusal is *about*
+
+**Write the function you want and let the compiler object.** Do not survey the API for what looks const-admissible
+and design around the gap — that is how a fact about one method gets recorded as a fact about the arithmetic.
+
+`E0015: cannot call non-const method 'f64::sqrt'` is not "a const fn cannot take a square root". It is "that
+*method* has not been made const". The operations it is built from — `+`, `*`, `-`, `<`, a `while` loop — are all
+allowed, so the root is writable and the refusal only says which spelling of it exists. The same reading applies to
+every row of the refused table below: each one names a *call* that is unavailable, not an operation that is
+impossible. `Ord::min` is not const, so write `if a < b { a } else { b }`; `PartialEq` on arrays is not const, so
+compare the elements.
+
+The habit this replaces is worse than an unnecessary ceiling: a rule invented from one error message reads exactly
+like a measurement, and gets quoted back as one.
+
 ## measured on rustc 1.100.1
 
 **Allowed, and look like they should not be:**

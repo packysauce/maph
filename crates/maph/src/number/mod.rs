@@ -7,6 +7,7 @@
 pub mod binary;
 pub mod coins;
 pub mod divisors;
+pub mod double;
 #[cfg(feature = "std")]
 pub mod inert;
 pub mod log2;

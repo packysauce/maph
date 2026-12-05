@@ -132,6 +132,46 @@ the mathematics is not the subject being illustrated, it is the art direction.
 More than once you reached into another codebase of yours for a structure
 that already fit. The pattern is portable because you built it more than once.
 
+### A type has no address
+> "i submit for the redneck textbook: 'the difference between a type and a value is
+> the same as 'im gonna steal _a_ car' and 'im gonna steal _your_ car''"
+
+The joke is a memory-model argument in a straw hat, and it sharpens the entry above
+it into a definition. There are three rungs, not two: "a car" is the type — satisfied
+by any inhabitant, occupying no address, therefore unstealable, because you cannot
+take what is not anywhere. "The car" is the value — definite, one of them, at an
+address. "Your car" is the borrow: not yours, exclusive for a window you promise to
+close. So the type says *shape*, the value says *this one*, and `&mut` says
+*custody*. That is why the chapter heading is "how to take what ain't nailed down"
+and `Copy` is what's nailed down: you take it and it is still on their lawn.
+
+### An f64 is a u64
+> "An f64 is a u64. The representation is exact — every float is a well-defined
+> number, no approximation in the storage. What rounds is the operations."
+> "Proving that floating point is not a field is exactly the kind of statement this
+> repository is built to hold: a refusal, not a caution."
+> "Precision as a type parameter, like Root<Q>, Chi<Q>, Modulo<N>, Root<Q, CEIL>.
+> Then 'this bound holds to 2^-20' stops being a comment and becomes an
+> instantiation."
+> "Frac carries an arbitrary denominator and overflows; Fix<FRAC> carries a fixed one
+> and doesn't — it just can't represent 1/3. So the two are complementary."
+
+The move is to notice that the thing everyone calls approximate is exact in the only
+place the crate would store it, so `Double(u64)` makes the *operations* the liar and
+promotes "floats are not a field" from a warning to a counterexample — the register
+`Broken` and `Lying` already live in. `Fix<FRAC>` is the same instinct pointed the
+other way: put precision where every other parameter in this crate already lives, so
+mixing two precisions needs a declared edge rather than a silent coercion.
+
+Probed on 1.100.1 with a throwaway module: `+`, `*`, `==`, `<`, `to_bits`,
+`from_bits`, unary `-` and `f64::NAN` are all legal in a `const fn`. `f64::sqrt` is
+refused (`E0015`) — and that error is about a **method that has not been made const**,
+not about the arithmetic being unavailable. The distinction is the whole lesson: a
+`const fn` may not *call* something unproven, so the answer is to write the algorithm
+instead of the call. Newton's iteration is `while`, `*`, `-` and `<`, every one of
+which this toolchain allows, so a const square root is a thing you can have. Write the
+function you want into the crate and let the compiler be the one to object.
+
 ---
 
 ## 🔬 Evidence — where the discipline of this repo comes from
