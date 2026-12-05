@@ -63,13 +63,13 @@ use maph_macros::maph;
 /// The order is a parameter, not a number an author types next to a table an author also types. `Zeta<8>` says eight
 /// once; the degree and the polynomial are computed from it, so they cannot disagree with it. A field with a
 /// mistyped table is not a field this crate can describe.
-pub trait CyclotomicField {
+pub trait CyclotomicField<const CEIL: usize = DEFAULT_CEIL> {
     /// The order: `zeta_q`.
     const ORDER: usize;
     /// The degree of the cyclotomic polynomial, `phi(q)`.
     const DEGREE: usize;
-    /// The coefficients of `Phi_q`, lowest power first, `DEGREE + 1` of them.
-    const PHI: [i64; MAX_DEGREE + 1];
+    /// The coefficients of `Phi_q`, lowest power first, `DEGREE + 1` of them and zero padding above.
+    const PHI: [i64; CEIL];
 }
 
 /// The widest order the cyclotomic buffers hold — the **bracket**, and the reason `Phi_q` needs no const generic.
@@ -83,52 +83,36 @@ pub trait CyclotomicField {
 /// residue and only ever eight wide; a field's buffer is eight bytes per coefficient and worth spending. The two were
 /// aliased, which meant a field could not exist for an order a character table had no business holding.
 ///
-/// # The bracket is the interim, and the ceiling is the target
+/// # The bracket, and the ceiling that replaced it
 ///
-/// One number for the whole family works, and 360 is enough for every order this crate names. It is still a cap: a
-/// field for `q = 1000` does not exist, and the failure is a const-eval panic inside `cyclotomic` rather than a bound
-/// the compiler can report.
+/// A coefficient array cannot be sized by `phi(q) + 1`: `[i64; D + 1]` is "generic parameters may not be used in const
+/// operations" (probed on 1.100.1), and `[i64; D]` is legal but one slot short. So the width is never computed in a
+/// type position. It is **carried**: [`Root`] and [`Elem`] take a ceiling as a const parameter and reserve it.
 ///
-/// The generic version is one const parameter carrying the **ceiling**, chosen by the type:
+/// The reason that costs nothing is that **const generic defaults are stable** (probed on 1.100.1):
 ///
 /// ```text
-/// pub struct Root<const Q: usize, const CEIL: usize>;      // [i64; CEIL] is a legal array length
-/// impl<const Q: usize, const CEIL: usize> CyclotomicField<CEIL> for Root<Q, CEIL> { … }
+/// pub struct Root<const Q: usize, const CEIL: usize = DEFAULT_CEIL>;
+/// Root<8>            // every existing site, unchanged, gets 512 slots
+/// Root<8, 16>        // and a caller who knows better can narrow it
 /// ```
 ///
-/// Probed and working: `Root<360, 512>` holds a real `Phi_360` at 512 slots, `Root<8, 16>` at 16, no
-/// `generic_const_exprs`. What it costs is the thread: `Elem<F>` holds `[i64; MAX_DEGREE]` *and* a `[i64; WIDE]`
-/// scratch, so the ceiling has to reach it too — and every generic that names a field (`Gauss<D>`, `dft_trace`, the
-/// `unitary` functions) gains a parameter with it. Measured: **171 `Root<` sites and 37 `Elem<` sites**, and the
-/// characteristic functions thread the parameter through their signatures rather than their calls.
-///
-/// Not done yet, and the reason is the trade rather than the difficulty: the bracket covers every order named today,
-/// so the parameter would be paid for by call sites that do not use it. When a field above [`MAX_ORDER`] is actually
-/// wanted, this is the shape to write and the compiler will name all 208 sites.
+/// So this number is no longer a cap on which fields can exist — it is the default ceiling, and a field for an order
+/// above it is one written parameter away. What [`MAX_ORDER`] still bounds is the *tables*, not the type.
 pub const MAX_ORDER: usize = 360;
 
-/// The widest `Phi_q` for `q <= MAX_ORDER`, **computed**: a field's storage is `phi(q)` coefficients, and the widest
-/// is what every element reserves.
-pub const MAX_DEGREE: usize = widest_totient();
-
-/// Room for a product of two elements, and for a high monomial before it is reduced.
+/// The ceiling a field gets when the caller does not name one.
 ///
-/// `2q + 1` covers both jobs: an element's product reaches degree `2 phi(q) - 1`, and `x^q - 1` needs `q + 1` slots
-/// before it is divided down. Primes are the worst case (`phi(p) = p - 1`), which is why the bound is in `q`.
-pub const WIDE: usize = 2 * MAX_ORDER + 1;
+/// This is what makes the generic version cost nothing: `const` generic **defaults are stable**, so `Root<8>` still
+/// means `Root<8, DEFAULT_CEIL>` at every existing site while `Root<8, 16>` can narrow the buffer. Probed on 1.100.1 --
+/// `struct Root<const Q: usize, const CEIL: usize = 512>` accepts both spellings.
+pub const DEFAULT_CEIL: usize = 512;
 
-/// The largest totient among the orders the arrays hold.
-const fn widest_totient() -> usize {
-    let mut widest = 0usize;
-    let mut q = 1usize;
-    while q <= MAX_ORDER {
-        let degree = totient(q);
-        if degree > widest {
-            widest = degree;
-        }
-        q += 1;
-    }
-    widest
+/// How many slots `Phi_q` needs, **for that one order**: `q + 1` for `x^q - 1` before it is divided down, and
+/// `2 phi(q) - 1` for a product of two elements. The larger, because both buffers are the same buffer.
+pub const fn ceiling_needed(q: usize) -> usize {
+    let product = 2 * totient(q) - 1;
+    if q + 1 > product { q + 1 } else { product }
 }
 
 /// `zeta_q` itself. The only thing the caller supplies is the order.
@@ -142,12 +126,20 @@ const fn widest_totient() -> usize {
 /// assert_eq!(fourth.as_rational(), Some(-1));
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Root<const Q: usize>;
+pub struct Root<const Q: usize, const CEIL: usize = DEFAULT_CEIL>;
 
-impl<const Q: usize> CyclotomicField for Root<Q> {
+impl<const Q: usize, const CEIL: usize> CyclotomicField<CEIL> for Root<Q, CEIL> {
     const ORDER: usize = Q;
     const DEGREE: usize = totient(Q);
-    const PHI: [i64; MAX_DEGREE + 1] = cyclotomic(Q);
+    const PHI: [i64; CEIL] = {
+        // the bracket, checked where the type can see it: a ceiling too small for this order is a build failure
+        // naming the number it needs, not a truncated polynomial.
+        assert!(
+            CEIL >= ceiling_needed(Q),
+            "the ceiling is too narrow for this order"
+        );
+        cyclotomic::<CEIL>(Q)
+    };
 }
 
 /// Euler's totient --- how many integers up to `q` share no factor with it. This is `phi(q)`, the degree of `Phi_q`.
@@ -179,24 +171,24 @@ const fn shares_no_factor(a: usize, b: usize) -> bool {
 ///
 /// Computed rather than typed. A table an author writes is a second copy of a fact, and two copies drift; the two
 /// places a cyclotomic polynomial used to be stated (`ORDER` and `PHI`) are now one.
-pub const fn cyclotomic(q: usize) -> [i64; MAX_DEGREE + 1] {
+pub const fn cyclotomic<const CEIL: usize>(q: usize) -> [i64; CEIL] {
     assert!(
-        q <= MAX_ORDER,
-        "the coefficient arrays do not hold a cyclotomic polynomial this tall"
+        CEIL >= ceiling_needed(q),
+        "the coefficient array is too narrow for a cyclotomic polynomial this tall"
     );
-    let mut numerator = [0i64; WIDE];
+    let mut numerator = [0i64; CEIL];
     numerator[0] = -1;
     numerator[q] = 1;
     let mut divisor = 1usize;
     while divisor < q {
         if q % divisor == 0 {
-            numerator = divide(numerator, &cyclotomic(divisor), totient(divisor));
+            numerator = divide(numerator, &cyclotomic::<CEIL>(divisor), totient(divisor));
         }
         divisor += 1;
     }
-    let mut coefficients = [0i64; MAX_DEGREE + 1];
+    let mut coefficients = [0i64; CEIL];
     let mut index = 0usize;
-    while index < MAX_DEGREE + 1 {
+    while index < CEIL {
         coefficients[index] = numerator[index];
         index += 1;
     }
@@ -204,14 +196,14 @@ pub const fn cyclotomic(q: usize) -> [i64; MAX_DEGREE + 1] {
 }
 
 /// Divide by a monic `factor` of the given degree, assuming the division is exact.
-const fn divide(
-    numerator: [i64; WIDE],
-    factor: &[i64; MAX_DEGREE + 1],
+const fn divide<const CEIL: usize>(
+    numerator: [i64; CEIL],
+    factor: &[i64; CEIL],
     degree: usize,
-) -> [i64; WIDE] {
+) -> [i64; CEIL] {
     let mut working = numerator;
-    let mut quotient = [0i64; WIDE];
-    let mut top = WIDE - 1;
+    let mut quotient = [0i64; CEIL];
+    let mut top = CEIL - 1;
     while top > 0 && working[top] == 0 {
         top -= 1;
     }
@@ -271,23 +263,23 @@ const fn check_order<F: CyclotomicField>() {
 
 /// An element of `Z[zeta_q]`: integer coefficients below `phi(q)`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Elem<F: CyclotomicField> {
-    coefficients: [i64; MAX_DEGREE],
+pub struct Elem<F: CyclotomicField<CEIL>, const CEIL: usize = DEFAULT_CEIL> {
+    coefficients: [i64; CEIL],
     field: core::marker::PhantomData<F>,
 }
 
-impl<F: CyclotomicField> Elem<F> {
+impl<F: CyclotomicField<CEIL>, const CEIL: usize> Elem<F, CEIL> {
     /// Zero.
     pub const fn zero() -> Self {
         Self {
-            coefficients: [0; MAX_DEGREE],
+            coefficients: [0; CEIL],
             field: core::marker::PhantomData,
         }
     }
 
     /// One.
     pub const fn one() -> Self {
-        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut coefficients = [0i64; CEIL];
         coefficients[0] = 1;
         Self {
             coefficients,
@@ -298,7 +290,7 @@ impl<F: CyclotomicField> Elem<F> {
     /// The monomial `zeta^k`, reduced.
     pub const fn root(k: usize) -> Self {
         let exponent = k % F::ORDER;
-        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut coefficients = [0i64; CEIL];
         if exponent < F::DEGREE {
             coefficients[exponent] = 1;
             Self {
@@ -308,7 +300,7 @@ impl<F: CyclotomicField> Elem<F> {
         } else {
             // reduce x^exponent by the cyclotomic polynomial, one degree at a time
             // start from the monomial and work down
-            let mut working = [0i64; WIDE];
+            let mut working = [0i64; CEIL];
             working[exponent] = 1;
             let mut degree = exponent;
             while degree >= F::DEGREE {
@@ -356,9 +348,9 @@ impl<F: CyclotomicField> Elem<F> {
 
     /// Plus.
     pub const fn add(&self, other: &Self) -> Self {
-        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut coefficients = [0i64; CEIL];
         let mut index = 0usize;
-        while index < MAX_DEGREE {
+        while index < CEIL {
             coefficients[index] = self.coefficients[index] + other.coefficients[index];
             index += 1;
         }
@@ -370,7 +362,7 @@ impl<F: CyclotomicField> Elem<F> {
 
     /// Times, with the product reduced by the cyclotomic polynomial.
     pub const fn multiply(&self, other: &Self) -> Self {
-        let mut raw = [0i64; WIDE];
+        let mut raw = [0i64; CEIL];
         let mut left = 0usize;
         while left < F::DEGREE {
             let mut right = 0usize;
@@ -397,7 +389,7 @@ impl<F: CyclotomicField> Elem<F> {
             }
             degree -= 1;
         }
-        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut coefficients = [0i64; CEIL];
         let mut index = 0usize;
         while index < F::DEGREE {
             coefficients[index] = raw[index];
@@ -436,9 +428,9 @@ impl<F: CyclotomicField> Elem<F> {
     /// assert_eq!(sum.as_rational(), Some(0));
     /// ```
     pub const fn neg(&self) -> Self {
-        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut coefficients = [0i64; CEIL];
         let mut index = 0usize;
-        while index < MAX_DEGREE {
+        while index < CEIL {
             coefficients[index] = -self.coefficients[index];
             index += 1;
         }
@@ -461,9 +453,9 @@ impl<F: CyclotomicField> Elem<F> {
     /// assert_eq!(Elem::<Root<4>>::root(1).scale(0).as_rational(), Some(0));
     /// ```
     pub const fn scale(&self, times: i64) -> Self {
-        let mut coefficients = [0i64; MAX_DEGREE];
+        let mut coefficients = [0i64; CEIL];
         let mut index = 0usize;
-        while index < MAX_DEGREE {
+        while index < CEIL {
             coefficients[index] = self.coefficients[index] * times;
             index += 1;
         }
