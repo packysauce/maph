@@ -30,7 +30,7 @@
 use crate::character::ModFour;
 use crate::complex::Complex;
 use crate::logarithm::logarithm;
-use crate::quadratic::{Character, Chi, Quadratic};
+use crate::quadratic::Chi;
 use proofcarry_macros::{function, math};
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
