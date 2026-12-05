@@ -272,6 +272,10 @@ where
 
 /// Multiplication: strip the low bit of each factor, multiply the tails, and
 /// add the pieces back.
+///
+/// This is computation **during trait solving**: the solver recurses on the tower and arrives at `Output`.
+/// There is no `mul` method and no value, because the operands are shapes. That is the first phase of the
+/// build, and it is why a product can be a type the machine never handles.
 pub trait Times<Rhs> {
     type Output;
 }

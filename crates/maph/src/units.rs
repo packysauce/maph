@@ -403,6 +403,11 @@ pub trait Unit: Copy {
 
 /// The product of two units, declared edge by edge.
 ///
+/// A **lookup**, not a computation: no type-level formula names [`Velocity`] from [`Metres`] and
+/// [`PerSecond`], so the impl is the record, and `tests/units_frontier.rs` audits every record against
+/// [`multiply`] -- which runs at const time, the second phase. Same phase as [`crate::binary::Times`],
+/// different trust: the solver re-derives `Times`, while this is stated once and checked by arithmetic.
+///
 /// ```
 /// use maph::units::{Metres, Multiply, PerSecond, Unit, Velocity};
 ///
