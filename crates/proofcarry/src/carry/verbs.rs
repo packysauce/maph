@@ -25,9 +25,9 @@ pub fn rules() -> Result<(), String> {
         ("leibniz", proofcarry::leibniz::LIMIT),
         ("progression", proofcarry::progression::engine()),
     ];
-    // Only `pi` is still a hand-written table. The exponential, the logarithm, the L-series and gamma all moved to
-    // `#[function]`, and the function walk below counts their rules.
-    let tables: [(&str, &[proofcarry::symbol::Rule]); 1] = [("pi", &proofcarry::symbol::Pi::RULES)];
+    // There are no hand-written symbol tables any more: `pi` and `su(3)` are zero-argument functions, and the
+    // function walk below counts every rule in the crate.
+    let tables: [(&str, &[proofcarry::symbol::Rule]); 0] = [];
 
     let mut prose = 0usize;
     let mut checked = 0usize;

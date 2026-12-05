@@ -7,7 +7,7 @@
 //!
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
-use proofcarry_macros::{math, symbol};
+use proofcarry_macros::{function, math};
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
 ///
@@ -44,9 +44,13 @@ pub struct Rule {
 /// The list is also **incomplete on purpose**. It holds the three rules this
 /// project has needed so far, chosen by use rather than by any claim to
 /// axiomatise the constant. A fourth would be added the day something needs it.
-#[symbol(
-    name = "pi",
+#[function(
+    tex = r"\pi",
+    typst = "pi",
     subject = crate::subject::NumberTheory,
+    definition = r"e^{2\pi i} = 1",
+    definition_typst = "e^(2 pi i) = 1",
+    needs = "TheNthRootsAreDistinct;RootsSumToZero;TheSineVanishesAtWholeTurns",
     rule(
         "e^(2 pi i k/n) has exactly n distinct values",
         "Euler's formula, applied to the n-th roots of x^n - 1",
@@ -63,7 +67,10 @@ pub struct Rule {
         "TheSineVanishesAtWholeTurns"
     )
 )]
-pub struct Pi;
+pub const fn pi() -> PiAt {
+    // pi is a value, not a computation: asking for it is the whole of what it takes
+    todo!()
+}
 
 impl Pi {
     /// Is `pi` a real number? **Yes**, in the sense mathematics means: one specific

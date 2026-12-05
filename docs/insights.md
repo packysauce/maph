@@ -2312,3 +2312,13 @@ that happens to follow one.
      nothing, and I wrote it to make a red test green. Replaced with the contract it was supposed to be testing: the
      return type's head must equal `Pascal(name) + "At"`, derived in the test rather than read back from the macro.
      The tell is the shape of the expression: a comparison between two reads of one field is a typo, not a check.
+
+178. **A constant is a function with no arguments, and that is what killed the last two symbols.** `pi` and `su(3)` take
+     nothing, so `#[symbol]` was the only way to record them -- until the function attribute stopped refusing the
+     zero-parameter case. `pi()` returns `PiAt`, `su3()` returns `Su3At`, and both register in the same table as `zeta`.
+     The refusal that remains is the one that was always the point: *a function that takes an argument must be generic
+     in it*, or the shape is one point and the node is a value wearing a signature.
+
+     The `#[symbol]` attribute is deleted, along with `SymbolArgs` and the `<Name>IsStillSymbolic<COUNT>` claim it
+     emitted. `carry rules` now walks one population instead of two lists, and the hand-written table array is empty --
+     which is the shape a registry should have when everything registers itself.

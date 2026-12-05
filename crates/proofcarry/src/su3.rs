@@ -16,58 +16,67 @@
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
 use crate::gauss::{Elem, Zeta3};
-use proofcarry_macros::{math, symbol};
+use proofcarry_macros::{function, math};
 
 /// The special unitary group in three complex dimensions.
 ///
 /// See the [module docs](self) for what is and is not being claimed.
-#[symbol(
-    name = "su(3)",
+#[function(
+    tex = r"SU(3)",
+    typst = "SU(3)",
     subject = crate::subject::Algebra,
+    definition = r"SU(3) = \left\{ U \in GL_3(\mathbb{C}) : U^\dagger U = 1,\ \det U = 1 \right\}",
+    definition_typst = "SU(3) = {U in GL_3(CC) : U^dagger U = 1, det U = 1}",
     rule("U(n) is closed under multiplication and inverse", "the definition of a unitary group"),
     rule("unitarity fixes n^2 real parameters", "an n x n complex matrix has 2n^2; U U^* = 1 imposes n^2"),
     rule("the determinant of a unitary matrix has modulus one", "it is a phase, and det(AB) = det A det B"),
     rule(
         "det = 1 removes exactly one real parameter",
         "the unit-modulus phase is a circle, and fixing the determinant removes one of its dimensions"
-    ),
-    cite(
-        authors = "Gell-Mann, M.",
-        year = "1962",
-        title = "Symmetries of baryons and mesons",
-        venue = "Physical Review 125(3)"
     )
 )]
-pub struct SU3;
+pub const fn su3() -> Su3At {
+    // the group is a value: asking for it is the whole of what it takes
+    todo!()
+}
 
-impl SU3 {
+/// The group as a value, with the arithmetic the crate checks beside it.
+impl Su3At {
+    /// Complex dimension of the defining representation: the number of colours.
+    pub const N: usize = 3;
+
+    /// The name the citation gives the group.
+    pub const CITATION: &'static str = "Gell-Mann, M. (1962), Symmetries of baryons and mesons";
+}
+
+impl Su3 {
     /// Complex dimension of the defining representation: the number of colours.
     pub const N: usize = 3;
 
     /// Real parameters, **computed**: `n^2 - 1`.
-    pub const DIMENSION: usize = SU3::N * SU3::N - 1;
+    pub const DIMENSION: usize = Su3::N * Su3::N - 1;
     /// Generators of the Lie algebra, one per parameter.
-    pub const GENERATORS: usize = SU3::DIMENSION;
+    pub const GENERATORS: usize = Su3::DIMENSION;
     /// Commuting generators at once, **computed**: `n - 1`.
-    pub const RANK: usize = SU3::N - 1;
+    pub const RANK: usize = Su3::N - 1;
     /// Order of the Weyl group, **computed**: `n!`.
     pub const WEYL_ORDER: usize = {
         let mut factorial = 1usize;
         let mut k = 2usize;
-        while k <= SU3::N {
+        while k <= Su3::N {
             factorial *= k;
             k += 1;
         }
         factorial
     };
     /// The fundamental representation: a quark. Its dimension *is* `n`.
-    pub const FUNDAMENTAL: usize = SU3::N;
+    pub const FUNDAMENTAL: usize = Su3::N;
     /// Its conjugate: an antiquark.
-    pub const CONJUGATE: usize = SU3::N;
+    pub const CONJUGATE: usize = Su3::N;
     /// The trivial representation.
     pub const SINGLET: usize = 1;
     /// The adjoint: the gluons, one per generator.
-    pub const ADJOINT: usize = SU3::DIMENSION;
+    pub const ADJOINT: usize = Su3::DIMENSION;
 }
 
 /// A **monomial** element of `U(3)` over `Z[w]`: a permutation matrix times a diagonal of powers of `w`.
@@ -418,27 +427,27 @@ pub struct TheNumbersComeFromN;
 impl TheNumbersComeFromN {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        assert!(SU3::DIMENSION == 8, "SU(3) does not have eight parameters");
-        assert!(SU3::RANK == 2, "SU(3) does not have rank two");
+        assert!(Su3::DIMENSION == 8, "SU(3) does not have eight parameters");
+        assert!(Su3::RANK == 2, "SU(3) does not have rank two");
         assert!(
-            SU3::WEYL_ORDER == 6,
+            Su3::WEYL_ORDER == 6,
             "the Weyl group of SU(3) is not of order six"
         );
 
         // and each is a function of n, so SU(2) and SU(4) get the right numbers from the same expressions
         assert!(
-            SU3::DIMENSION == SU3::N * SU3::N - 1,
+            Su3::DIMENSION == Su3::N * Su3::N - 1,
             "the parameter count is not n^2 - 1"
         );
-        assert!(SU3::RANK == SU3::N - 1, "the rank is not n - 1");
+        assert!(Su3::RANK == Su3::N - 1, "the rank is not n - 1");
 
         let mut factorial = 1usize;
         let mut k = 2usize;
-        while k <= SU3::N {
+        while k <= Su3::N {
             factorial *= k;
             k += 1;
         }
-        assert!(SU3::WEYL_ORDER == factorial, "the Weyl order is not n!");
+        assert!(Su3::WEYL_ORDER == factorial, "the Weyl order is not n!");
         Self
     }
 }

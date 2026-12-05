@@ -1017,133 +1017,6 @@ fn field_edges(
     }
 }
 
-/// Register a **data type** as a node of the type graph, with its refs read off its own fields.
-///
-/// The difference from `#[derive(Node)]` is what the refs are: that one asks `schemars` for a JSON Schema and reads
-/// the `$ref`s back out, which needs the whole schema feature. This reads the **Rust field types** directly, so it
-/// works on a plain struct in a `core`-only build and needs no dependency at all.
-///
-/// What it buys is the question the graph exists for: *what is this made of*. A struct whose fields are all
-/// primitives is an **atom**, and the atoms are the answer to "where do `Real` and `Period` actually live".
-///
-/// ```ignore
-/// #[derive(Refs)]
-/// pub struct Node { kind: String, inputs: Vec<Input> }
-/// ```
-/// A **symbol**: a name, the rules it is used by, and the claim that the rules stayed rules.
-///
-/// `Pi` is the shape this generalises. It is a marker struct, a `RULES` table of `(says, status)` pairs, and a
-/// `<Symbol>IsStillSymbolic<COUNT>` claim whose const generic must equal the table length -- so growing the table
-/// breaks a claim instead of quietly changing a meaning. `Pi` used to spell those three pieces by hand with the count
-/// typed twice; it is the first symbol this macro replaced, not just the first one it was written for.
-///
-/// ```ignore
-/// #[symbol(name = "su(3)", subject = crate::subject::Algebra,
-///          rule("unitarity fixes n^2 real parameters", "the definition of U(n)"),
-///          rule("det = 1 removes the last one", "the determinant is a unit-modulus phase"))]
-/// pub struct SU3;
-/// ```
-///
-/// The emitted claim is named `<Symbol>IsStillSymbolic<COUNT>`, so the failure reads as a sentence:
-/// *"SU3IsStillSymbolic"* — no, it reads as the assertion inside it, which says the count changed.
-#[proc_macro_attribute]
-pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
-    let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
-        .map_err(darling::Error::from)
-        .and_then(|list| <SymbolArgs as FromMeta>::from_list(&list))
-    {
-        Ok(args) => args,
-        Err(error) => return error.write_errors().into(),
-    };
-    let parsed = match syn::parse::<syn::Item>(item.clone()) {
-        Ok(parsed) => parsed,
-        Err(_) => return item,
-    };
-    let name = match &parsed {
-        syn::Item::Struct(item) => item.ident.clone(),
-        other => {
-            return syn::Error::new_spanned(other, "`#[symbol]` belongs on a marker struct")
-                .to_compile_error()
-                .into();
-        }
-    };
-
-    let printed = &args.name;
-    let count = args.rules.len();
-    let claim = syn::Ident::new(&format!("{name}IsStillSymbolic"), name.span());
-    let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
-    let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
-    let claim_names: Vec<String> = args
-        .rules
-        .iter()
-        .map(|rule| rule.claim.clone().unwrap_or_default())
-        .collect();
-    let claim_names: Vec<&String> = claim_names.iter().collect();
-    // The arguments are collected and joined, rather than concatenated with leading commas: an empty fragment
-    // produces `math(, subject = ...)`, which the compiler reads as a syntax error somewhere else entirely.
-    let mut arguments: Vec<proc_macro2::TokenStream> = Vec::new();
-    if let Some(marker) = &args.subject {
-        arguments.push(quote!(subject = #marker));
-    }
-    if let Some(cite) = &args.cite {
-        let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
-        let venue = cite.venue.clone().unwrap_or_default();
-        arguments
-            .push(quote!(cite(authors = #authors, year = #year, title = #title, venue = #venue)));
-    }
-    let attribute = if arguments.is_empty() {
-        quote!(#[::proofcarry_macros::math])
-    } else {
-        quote!(#[::proofcarry_macros::math(#(#arguments),*)])
-    };
-
-    quote! {
-        #parsed
-
-        impl #name {
-            /// The name a table prints.
-            pub const NAME: &'static str = #printed;
-            /// The rules this symbol is used by, each with the source that says it holds.
-            pub const RULES: [::proofcarry::symbol::Rule; #count] = [
-                #(
-                    ::proofcarry::symbol::Rule { says: #says, status: #status, claim: #claim_names },
-                )*
-            ];
-        }
-
-        /// The arity claim: the count in the type must equal the table, and no rule may carry a decimal.
-        ///
-        /// This is what `Pi` used to spell by hand, generalised per symbol: adding a rule means changing a type
-        /// parameter, and a rule that carries a decimal breaks the claim by name.
-        #attribute
-        pub struct #claim<const COUNT: usize>;
-
-        impl<const COUNT: usize> #claim<COUNT> {
-            /// Hand over the rule count, or refuse.
-            pub const fn witness() -> Self {
-                assert!(
-                    COUNT == #name::RULES.len(),
-                    "the rule count changed: this claim names one number and the table holds another"
-                );
-                let mut index = 0usize;
-                while index < #name::RULES.len() {
-                    assert!(
-                        !::proofcarry::symbol::has_decimal(#name::RULES[index].says),
-                        "a rule carries a decimal, which is a number pretending to be a meaning"
-                    );
-                    assert!(
-                        !::proofcarry::symbol::has_decimal(#name::RULES[index].status),
-                        "a source carries a decimal"
-                    );
-                    index += 1;
-                }
-                Self
-            }
-        }
-    }
-    .into()
-}
-
 /// A `#[function(...)]` declaration: a function recorded as its **shape**.
 ///
 /// The signature is the whole contract. `syn` already holds the name, the argument count, each argument's type, the
@@ -1170,8 +1043,12 @@ pub fn symbol(attributes: TokenStream, item: TokenStream) -> TokenStream {
 /// Three shapes are refused at compile time, each because the alternative is a node that claims more than it holds:
 ///
 /// - a non-`const` fn -- a function node that cannot run at compile time is a table of values;
-/// - an fn with no generic parameter -- a shape with no variable is a constant wearing a signature;
+/// - an fn that takes an argument but has no generic parameter -- the shape would be one point, not a shape;
 /// - a return type that mentions none of the parameters -- "shape in, shape out", or the arguments were decoration.
+///
+/// A function with **no** parameters is the constant case, and it is the last thing `#[symbol]` was for: `pi` takes
+/// nothing, so `pi()` is a zero-ary function and `Pi` is its node. That is why the symbol model was deleted rather than
+/// kept beside this one.
 ///
 /// Each refusal is a `compile_fail` doctest on the crate's own `zeta` module, so the boundary is a claim rather than
 /// an accident.
@@ -1210,18 +1087,22 @@ pub fn function(attributes: TokenStream, item: TokenStream) -> TokenStream {
             syn::GenericParam::Lifetime(_) => None,
         })
         .collect();
-    if parameters.is_empty() {
+    // Zero parameters is the **constant** case: a value that has to be asked for. Anything that takes an argument must
+    // be generic in it, or the "shape" is one point and the node is a value wearing a signature.
+    if parameters.is_empty() && !parsed.sig.inputs.is_empty() {
         return syn::Error::new_spanned(
             &parsed.sig,
-            "`#[function]` needs a generic parameter: a shape with no variable is a constant wearing a signature",
+            "a function with an argument needs a generic parameter: the shape would be one point, not a shape",
         )
         .to_compile_error()
         .into();
     }
-    if !mentions(
-        parsed.sig.output.to_token_stream(),
-        &parameters.iter().map(String::as_str).collect::<Vec<_>>(),
-    ) {
+    if !parameters.is_empty()
+        && !mentions(
+            parsed.sig.output.to_token_stream(),
+            &parameters.iter().map(String::as_str).collect::<Vec<_>>(),
+        )
+    {
         return syn::Error::new_spanned(
             &parsed.sig.output,
             "the return type mentions no parameter, so the arguments are decoration: shape in, shape out",
@@ -1503,7 +1384,7 @@ struct FunctionArgs {
     rules: Vec<RuleArgs>,
 }
 
-/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[symbol]`.
+/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[function]`.
 ///
 /// The third argument names the **claim** that checks the formula. Two arguments means the rule is still prose, and
 /// that is a fact worth being able to count.
@@ -1533,18 +1414,6 @@ impl darling::FromMeta for RuleArgs {
             },
         })
     }
-}
-
-/// A `#[symbol(...)]` declaration.
-#[derive(darling::FromMeta)]
-struct SymbolArgs {
-    name: String,
-    #[darling(default, multiple, rename = "rule")]
-    rules: Vec<RuleArgs>,
-    #[darling(default)]
-    subject: Option<syn::Path>,
-    #[darling(default)]
-    cite: Option<CiteArgs>,
 }
 
 #[proc_macro_derive(Refs)]
