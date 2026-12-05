@@ -64,10 +64,46 @@ pub const fn su3() -> Su3At {
 
 impl crate::defined::Defined for Su3At {}
 
+// ---------------------------------------------------------------------------------------------------------------
+// The name decomposes into S, U, and 3 — so the types say so, in `algebra`'s vocabulary.
+//
+// `Algebra` carries the one number every carrier has, `Unitary` and `SpecialLinear` are the properties, and the impls
+// are the evidence — the same shape as `Reals`/`Normed`/`Division`, and for the same reason: `Sedenions` is not a
+// division algebra because the impl is *absent*, not because a sentence says so.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// `U(3)`: unitary, determinant free.
+pub struct U3At;
+
+/// `SL(3)`: determinant one, not necessarily unitary.
+pub struct Sl3At;
+
+impl crate::algebra::Algebra for U3At {
+    const DIMENSION: usize = RANK;
+}
+impl crate::algebra::Unitary for U3At {}
+
+impl crate::algebra::Algebra for Sl3At {
+    const DIMENSION: usize = RANK;
+}
+impl crate::algebra::SpecialLinear for Sl3At {}
+
+impl crate::algebra::Algebra for Su3At {
+    const DIMENSION: usize = RANK;
+}
+impl crate::algebra::Unitary for Su3At {}
+impl crate::algebra::SpecialLinear for Su3At {}
+
+impl crate::defined::Defined for U3At {}
+impl crate::defined::Defined for Sl3At {}
+
+/// The rank, named once: the `3` in `U(3)`, `SL(3)` and `SU(3)` is one number.
+pub const RANK: usize = 3;
+
 /// The group as a value, with the arithmetic the crate checks beside it.
 impl Su3At {
     /// Complex dimension of the defining representation: the number of colours.
-    pub const N: usize = 3;
+    pub const N: usize = RANK;
 
     /// The name the citation gives the group.
     pub const CITATION: &'static str = "Gell-Mann, M. (1962), Symmetries of baryons and mesons";

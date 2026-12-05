@@ -268,6 +268,19 @@ pub trait Normed: Algebra {}
 /// zero. A normed algebra has this for free; the sedenions do not.
 pub trait Division: Algebra {}
 
+/// `M† M = I`: the **U** in `U(n)`.
+///
+/// The same kind of statement as [`Normed`] — a property of a carrier, whose impl is the claim — and it lives here
+/// rather than beside its first user for the same reason: one vocabulary, so `U(3)`, `SU(3)` and any later group read
+/// the same sentence. What makes it true for a matrix group is `M† M` computed over its ring, not asserted.
+pub trait Unitary: Algebra {}
+
+/// `det M = 1`: the **S** in `SL(n)`.
+///
+/// The property that drops a dimension, and therefore the one that separates `SU(n)` from `U(n)`: both are
+/// [`Unitary`], and only the intersection with this one is special.
+pub trait SpecialLinear: Algebra {}
+
 /// The reals, as a marker: dimension one, and the norm is the absolute value.
 pub struct Reals;
 
