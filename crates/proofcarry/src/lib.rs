@@ -99,6 +99,7 @@ pub mod explicit;
 pub mod family;
 pub mod foundation;
 pub mod fourier;
+pub mod gamma;
 pub mod gauss;
 pub mod gaussian;
 pub mod gon;
@@ -112,6 +113,7 @@ pub mod lemniscate;
 pub mod limit;
 pub mod linear;
 pub mod log2;
+pub mod logarithm;
 pub mod lseries;
 #[cfg(all(feature = "std", feature = "fuzz"))]
 pub mod mathfn;

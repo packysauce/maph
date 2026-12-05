@@ -3,7 +3,7 @@
 // A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
 #![allow(clippy::assertions_on_constants)]
 use proofcarry::claims::Claim;
-use proofcarry::symbol::{EulerTurn, Log, Pi, RootOfUnity, RootsSumToZero, TrivialZero};
+use proofcarry::symbol::{EulerTurn, Pi, RootOfUnity, RootsSumToZero, TrivialZero};
 
 #[test]
 fn two_names_for_one_point_of_the_circle() {
@@ -81,13 +81,20 @@ fn every_rule_says_where_it_comes_from() {
     }
 }
 
+/// The logarithm is a function now, and the same two facts hold: it has a name, and every rule has provenance.
 #[test]
-fn log_is_rules_with_provenance_too() {
-    assert_eq!(Log::NAME, "log");
-    for rule in Log::RULES {
+fn the_logarithm_is_rules_with_provenance_too() {
+    use proofcarry::logarithm::{Logarithm, LogarithmAt};
+    // the registry name is the fn's, and the printed form is `\log`: the name is a key, the markup is the mathematics
+    assert_eq!(Logarithm::NAME, "logarithm");
+    assert_eq!(Logarithm::TEX, r"\log");
+    for rule in Logarithm::RULES {
         assert!(!rule.says.is_empty());
         assert!(!rule.status.is_empty(), "no provenance: {}", rule.says);
     }
+    // and the shape refuses what has no logarithm: zero is not in the domain
+    assert!(LogarithmAt::<1, 2>::in_domain());
+    assert!(!LogarithmAt::<0, 1>::in_domain());
 }
 
 #[test]
@@ -106,7 +113,8 @@ fn every_prime_has_its_lattice() {
 
 #[test]
 fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
-    use proofcarry::symbol::{Gamma, GammaAtHalf, GammaAtWhole};
+    use proofcarry::gamma::Gamma;
+    use proofcarry::symbol::{GammaAtHalf, GammaAtWhole};
 
     // every index up to here, both loops and the recurrence
     for n in 0..12usize {
@@ -136,10 +144,22 @@ fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
 
     // the half-integer rule is where pi enters, and it is cited
     assert!(GammaAtHalf::rule().says.contains("square root of pi"));
-    assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
+    let half = Gamma::RULES
+        .iter()
+        .find(|rule| rule.says.contains("square root of pi"))
+        .expect("the half-integer rule went missing");
+    assert_eq!(GammaAtHalf::rule().status, half.status);
     assert_eq!(Gamma::RULES.len(), 3);
     // the factorial rule must not be dressed up as an assumption
-    assert!(Gamma::RULES[1].status.contains("checked"));
+    let factorial = Gamma::RULES
+        .iter()
+        .find(|rule| rule.says.contains("factorial"))
+        .expect("the factorial rule went missing");
+    assert!(factorial.status.contains("checked"));
+    assert_eq!(factorial.claim, "GammaAtWhole");
+    // and the shape knows when gamma is a factorial: at the whole numbers
+    assert!(proofcarry::gamma::GammaAt::<6, 1>::is_whole());
+    assert!(!proofcarry::gamma::GammaAt::<1, 2>::is_whole());
 }
 
 #[test]

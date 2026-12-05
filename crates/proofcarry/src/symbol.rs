@@ -365,56 +365,6 @@ impl<const K: usize> TrivialZero<K> {
         2 * K
     }
 }
-
-/// The logarithm, as a symbol.
-///
-/// The last transcendental we were avoiding, and the one the Euler product needs:
-/// each factor is `p^-s = e^(-s log p)`, so the factor returns to one exactly when
-/// `s` has moved by one turn **divided by `log p`** — `2 pi i / log p`.
-///
-/// Like [`Pi`], it has no value, and the rules are chosen by use.
-///
-/// # Where the rules come from
-///
-/// Theorems of the logarithm, assumed here: the homomorphism, the value at one,
-/// and injectivity past one. Everything the crate does with `log` is arithmetic
-/// that follows from those three sentences.
-pub struct Log;
-
-impl Log {
-    /// The name, for printing.
-    pub const NAME: &'static str = "log";
-
-    /// What the symbol is allowed to do, and who says so.
-    pub const RULES: [Rule; 5] = [
-        Rule {
-            says: "log(ab) = log a + log b",
-            status: "the defining property of a logarithm",
-            claim: "",
-        },
-        Rule {
-            says: "log(1/x) = -log x",
-            status: "the first rule with b = 1/x, since the product is one",
-            claim: "",
-        },
-        Rule {
-            says: "log 1 = 0",
-            status: "the previous rule with b = 1, since a * 1 = a",
-            claim: "",
-        },
-        Rule {
-            says: "log p is not zero once p is past one",
-            status: "log is injective, and only 1 has logarithm zero",
-            claim: "",
-        },
-        Rule {
-            says: "log x is finite whenever x is finite, nonzero, and positive",
-            status: "the logarithm is continuous on the positive reals, and unbounded only at the ends",
-            claim: "",
-        },
-    ];
-}
-
 /// The claim that a prime's Euler factor returns to one after a single turn.
 ///
 /// `p^-s = 1` exactly when `s` steps by `2 pi i / log p`, so the solutions of one
@@ -668,86 +618,6 @@ impl Clone for EulerIdentity {
     }
 }
 
-/// The gamma function, as a symbol.
-///
-/// `Gamma` is what the exponential and `pi` were missing to state the functional
-/// equation: the completed zeta function is `pi^(-s/2) Gamma(s/2) zeta(s)`, and so is
-/// its twin for every Dirichlet L-function. Without `Gamma` the equation cannot even
-/// be written down.
-///
-/// # Three rules, one of them checkable
-///
-/// The factorial rule is not taken on faith: [`GammaAtWhole`] runs the recurrence from
-/// `Gamma(1) = 1` and compares it against the tower's own factorial, two loops
-/// multiplying in opposite orders.
-///
-/// The half-integer value is `sqrt(pi)`, which is where `Gamma` and [`Pi`] meet — and
-/// exactly where arithmetic stops and the citation starts, since neither side has a
-/// decimal here.
-pub struct Gamma;
-
-impl Gamma {
-    /// The name, for printing.
-    pub const NAME: &'static str = "Gamma";
-
-    /// Is `pi` a real number? **Yes**, in the sense mathematics means: one specific
-    /// point on the line, the ratio of a circle's circumference to its diameter.
-    ///
-    /// This constant exists because the answer in this crate is different, and the two
-    /// senses are easy to confuse:
-    ///
-    /// | sense | answer | why |
-    /// |---|---|---|
-    /// | a point on the number line | yes | it is one number, not a family |
-    /// | a `Ratio` | no | irrationality (Lambert, 1761), so **no** ratio is `pi` |
-    /// | a decimal | no | transcendence (Lindemann, 1882) |
-    /// | a bracket, any width | yes | density of the rationals, which every real has |
-    /// | a symbol with rules | yes | [`RULES`](Self::RULES), each with a source |
-    ///
-    /// The `Ratio` row is the one that matters. "No ratio is `pi`" is a theorem, so a
-    /// rational stand-in would not be *imprecise* about `pi` — it would be about
-    /// something else. That is why the crate carries `pi` as angle arithmetic and as
-    /// brackets, and never as a fraction.
-    pub const IS_A_REAL_NUMBER: bool = true;
-
-    /// Is `pi` **half a period**? Yes — and this is the reading the crate computes with.
-    ///
-    /// The circle's period is `2 pi`, so translation by `pi` is a symmetry with order two,
-    /// and it is the *only* non-identity symmetry with order two. That operator is what
-    /// the symbol names; the decimal is a projection of it onto a coordinate line.
-    ///
-    /// Nothing here multiplies by `pi`. Every circle fact in this crate is stated as a
-    /// fraction of a turn ([`RootOfUnity`], [`crate::character::turn`]), which is the
-    /// operator's own vocabulary and needs no constant at all. See [`HalfTurn`] for the
-    /// order-two statement made checkable.
-    pub const IS_HALF_A_PERIOD: bool = true;
-
-    /// Is `pi` a ratio of whole numbers? No, and that is a theorem, not a shortcut.
-    ///
-    /// See [`IS_A_REAL_NUMBER`](Self::IS_A_REAL_NUMBER) for what this does and does not
-    /// rule out.
-    pub const HAS_A_RATIO: bool = false;
-
-    /// What the symbol is allowed to do, and who says so.
-    pub const RULES: [Rule; 3] = [
-        Rule {
-            says: "Gamma(s + 1) = s Gamma(s)",
-            status: "the defining recurrence, from integration by parts",
-            claim: "",
-        },
-        Rule {
-            says: "Gamma(n + 1) = n factorial for a whole n",
-            status: "the recurrence started at Gamma(1) = 1 — checked below, not assumed",
-            claim: "",
-        },
-        Rule {
-            says: "Gamma(1/2) = the square root of pi",
-            status: "the Gaussian integral; this is where Gamma meets pi",
-            claim: "",
-        },
-    ];
-}
-
 /// The claim that the recurrence and the factorial agree at `N`.
 ///
 /// `Gamma(N+1)` computed by climbing the recurrence, against `N!` computed by
@@ -802,22 +672,48 @@ impl<const N: usize> GammaAtWhole<N> {
 
 /// Where `Gamma` and `pi` meet: the half-integer value.
 ///
-/// `Gamma(1/2) = sqrt(pi)`, rule three of [`Gamma::RULES`]. Named here so that a
+/// `Gamma(1/2) = sqrt(pi)`, the third rule of [`Gamma::RULES`](crate::gamma::Gamma::RULES). Named here so that a
 /// statement about the completed zeta function can say what it is standing on at the
 /// one point where the two symbols touch.
 ///
 /// ```
-/// use proofcarry::symbol::{GammaAtHalf, Gamma};
+/// use proofcarry::gamma::Gamma;
+/// use proofcarry::symbol::GammaAtHalf;
 ///
 /// assert!(GammaAtHalf::rule().says.contains("square root of pi"));
 /// assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
 /// ```
+#[math(subject = crate::subject::NumberTheory, needs = "GammaAtWhole")]
 pub struct GammaAtHalf;
 
 impl GammaAtHalf {
-    /// The rule this rests on.
+    /// Hand over the citation, or refuse.
+    ///
+    /// The mathematics is the Gaussian integral, which is analysis and not arithmetic, so what can be checked is the
+    /// *citation*: the rule exists, it names a source, and the source is not a decimal pretending to be a meaning.
+    pub const fn witness() -> Self {
+        let rule = Self::rule();
+        assert!(!rule.status.is_empty(), "a cited rule with no source");
+        assert!(
+            !has_decimal(rule.status),
+            "the source is a decimal, which is a number pretending to be a meaning"
+        );
+        Self
+    }
+
+    /// The rule this rests on, found by content rather than by index.
+    ///
+    /// The gamma table moved from a symbol to a function, and an index is a fact about a table's order.
     pub const fn rule() -> Rule {
-        Gamma::RULES[2]
+        let mut index = 0usize;
+        while index < crate::gamma::Gamma::RULES.len() {
+            let rule = crate::gamma::Gamma::RULES[index];
+            if contains(rule.says, "square root of pi") {
+                return rule;
+            }
+            index += 1;
+        }
+        panic!("the half-integer rule is not in the gamma table")
     }
 }
 

@@ -2285,3 +2285,18 @@ that happens to follow one.
      and cargo decided the artifact was newer than the source. `touch` fixed it. Both lessons are the same lesson: a
      green run only means something once you know what red looks like, and the build cache has its own opinions about
      when to check.
+
+174. **The rules can outlive the type that held them, and the gate is what notices.** `Gamma` was never a `#[symbol]` --
+     it was a hand-written struct whose doc comment was a copy-paste of `Pi`'s, complete with `IS_A_REAL_NUMBER` and
+     `IS_HALF_A_PERIOD` describing a circle. So `carry rules` never counted it, and its three rules were invisible. It is
+     a `#[function]` now, and the prose that described `pi` is gone with it.
+
+     Moving it exposed one more: `GammaAtHalf` named rule three of the table but had no `#[math]`, so it was not a claim
+     -- `carry rules` refused the table outright with *"names claim `GammaAtHalf`, which is not registered"*. The fix was
+     not to drop the name but to make the type a claim, with the only witness a citation can have: the rule exists, it
+     names a source, and the source is not a decimal.
+
+175. **A name is a key; the markup is the mathematics.** `logarithm` is registered as `logarithm` and prints as `\log`.
+     An earlier test asserted `NAME == "log"` because the symbol had been named by hand; the function's name comes from
+     the `fn`, so the assertion moved to the two facts that are actually true -- the registry key is the identifier, and
+     the LaTeX is `\log`. Nothing about the mathematics changed, and nothing had to be kept in sync by hand.

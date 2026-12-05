@@ -54,3 +54,10 @@ fn the_zeta_node_holds() {
     let _ = proofcarry::zeta::TheSquaresStayUnderTwo::witness();
     let _ = proofcarry::zeta::TheRulesNameClaims::witness();
 }
+
+/// The gamma table: the factorial rule is discharged, and the half-integer one has its citation.
+#[test]
+fn the_gamma_rules_hold() {
+    let _ = proofcarry::symbol::GammaAtWhole::<0>::witness();
+    let _ = proofcarry::symbol::GammaAtHalf::witness();
+}

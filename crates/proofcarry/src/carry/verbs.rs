@@ -25,10 +25,10 @@ pub fn rules() -> Result<(), String> {
         ("leibniz", proofcarry::leibniz::LIMIT),
         ("progression", proofcarry::progression::engine()),
     ];
-    // The exponential is not here any more: it is a function, and the function walk below already counts it.
-    let tables: [(&str, &[proofcarry::symbol::Rule]); 3] = [
+    // The exponential and the logarithm are not here any more: both are functions, and the function walk below
+    // already counts them. What remains is what is still hand-written.
+    let tables: [(&str, &[proofcarry::symbol::Rule]); 2] = [
         ("pi", &proofcarry::symbol::Pi::RULES),
-        ("log", &proofcarry::symbol::Log::RULES),
         ("L(s, chi)", &proofcarry::symbol::LSeries::RULES),
     ];
 
