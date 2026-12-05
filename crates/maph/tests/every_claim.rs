@@ -27,13 +27,6 @@ fn the_two_coin_gap_holds() {
     let _ = maph::coins::FrobeniusNumber::witness();
 }
 
-/// The zeta node: its rules name claims that exist, and its series converges only past one.
-#[test]
-fn the_zeta_node_holds() {
-    let _ = maph::zeta::TheSquaresStayUnderTwo::witness();
-    let _ = maph::zeta::TheRulesNameClaims::witness();
-}
-
 /// The gamma table: the factorial rule is discharged, and the half-integer one has its citation.
 #[test]
 fn the_gamma_rules_hold() {

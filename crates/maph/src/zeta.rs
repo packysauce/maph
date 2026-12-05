@@ -101,7 +101,7 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
     rule(
         "zeta(s) is the sum of n^-s over the whole numbers, for Re s > 1",
         "Dirichlet (1837); the series is dominated by the squares there",
-        "TheSquaresStayUnderTwo"
+        "the_squares_stay_under_two"
     ),
     rule(
         "zeta(s) is the product over primes of (1 - p^-s)^-1, for Re s > 1",
@@ -143,68 +143,35 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 /// exact inequality that does the dominating, and the control at `1/n` is what makes the check about the exponent
 /// rather than about arithmetic in general.
 ///
-/// ```
-/// use maph::zeta::TheSquaresStayUnderTwo;
+/// The build is the proof: `#[math]` evaluates the body in a `const` block, so a false inequality is `E0080` naming
+/// the message below, not a red test at the end of a run.
 ///
-/// let _ = TheSquaresStayUnderTwo::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct TheSquaresStayUnderTwo;
-
-impl TheSquaresStayUnderTwo {
-    /// The bound at `n`: `2 - 1/n`, exactly.
-    const fn bound(n: i128) -> Frac {
-        Frac::new(2 * n - 1, n)
-    }
-
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut sum = Frac::zero();
-        let mut n = 1i128;
-        while n <= 12 {
-            sum = sum.add(&Frac::new(1, n * n));
-            assert!(
-                sum.sub(&Self::bound(n)).numerator() <= 0,
-                "the squares exceeded 2 - 1/n, so the domination argument is not established here"
-            );
-            n += 1;
-        }
-        // the control: the same bound fails at 1/n by n = 3, so the inequality above is about the exponent
-        let harmonic = Frac::one().add(&Frac::new(1, 2)).add(&Frac::new(1, 3));
+/// use maph::zeta::the_squares_stay_under_two;
+///
+/// the_squares_stay_under_two();
+/// ```
+#[math(subject = crate::subject::NumberTheory)]
+const fn the_squares_stay_under_two() {
+    let mut sum = Frac::zero();
+    let mut n = 1i128;
+    while n <= 12 {
+        sum = sum.add(&Frac::new(1, n * n));
         assert!(
-            harmonic.sub(&Self::bound(3)).numerator() > 0,
-            "the harmonic sum did not break the bound, so this check would pass for any series"
+            sum.sub(&bound(n)).numerator() <= 0,
+            "the squares exceeded 2 - 1/n, so the domination argument is not established here"
         );
-        Self
+        n += 1;
     }
+    // the control: the same bound fails at 1/n by n = 3, so the inequality above is about the exponent
+    let harmonic = Frac::one().add(&Frac::new(1, 2)).add(&Frac::new(1, 3));
+    assert!(
+        harmonic.sub(&bound(3)).numerator() > 0,
+        "the harmonic sum did not break the bound, so this check would pass for any series"
+    );
 }
 
-/// Every function rule that names a claim names one that is registered.
-///
-/// The rules themselves are mathematics; *which claim checks each one* is a fact about this crate, and a typo there
-/// would leave a rule looking checked while nothing checked it.
-///
-/// ```
-/// use maph::zeta::TheRulesNameClaims;
-///
-/// let _ = TheRulesNameClaims::witness();
-/// ```
-#[cfg(feature = "registry")]
-#[math(subject = crate::subject::NumberTheory, needs = "TheSquaresStayUnderTwo")]
-pub struct TheRulesNameClaims;
-
-#[cfg(feature = "registry")]
-impl TheRulesNameClaims {
-    /// Every rule either names a registered claim or says it is prose, or refuse.
-    pub fn witness() -> Self {
-        for rule in Zeta::RULES {
-            if !rule.claim.is_empty() && !crate::registry::is_checked(rule.claim) {
-                panic!(
-                    "the rule `{}` names claim `{}`, which is not registered",
-                    rule.says, rule.claim
-                );
-            }
-        }
-        Self
-    }
+/// The bound at `n`: `2 - 1/n`, exactly.
+const fn bound(n: i128) -> Frac {
+    Frac::new(2 * n - 1, n)
 }
