@@ -814,10 +814,11 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
                 );
             }
             println!(
-                "\n{} tube(s) carrying, {} carrying nothing.\n\
+                "\n{} tube(s) carrying, {} carrying nothing from this goal.\n\
                  `load` is the share of the ask that crosses a tube -- it is not how far along the tube is. \
                  `have` is the state; a whole tube can carry almost nothing, and the goal itself carries all of it.\n\
-                 A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs.",
+                 A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs.\n\
+                 A tube carrying nothing here is a dependency **this** goal does not use; another goal may rest on it.",
                 carrying.len(),
                 dead.len()
             );
@@ -912,12 +913,13 @@ fn html_body(
          .flow details{{margin-top:1rem;font-size:.82rem}}\
          .flow summary{{cursor:pointer;color:var(--vscode-textLink-foreground,#0969da)}}\
          </style>\n<div class=\"flow\">\
-         <h1>{number} {}</h1>\n<p class=\"sub\">have <b class=\"s s-{have}\">{have}</b> · demand {DEMAND} · {} tube(s) carrying · {} carrying nothing</p>\n\
+         <h1>{number} {}</h1>\n<p class=\"sub\">have <b class=\"s s-{have}\">{have}</b> · demand {DEMAND} · {} tube(s) carrying · {} carrying nothing from this goal</p>\n\
          <table><thead><tr><th>#</th><th>tube</th><th>have</th><th>share of the ask</th></tr></thead><tbody>\n{rows}</tbody></table>\n\
          <p class=\"lg\">A bar is how much of the ask <em>crosses</em> a tube, not how far along the tube is: \
          <b>have</b> is the state, and the two are independent. A <b>whole</b> tube can carry almost nothing \
-         (<i>linear algebra</i>, 1%), and the goal itself carries all of it (100%) while being <b>none</b>.</p>\n\
-         <details><summary>the {} tube(s) carrying nothing</summary><p>{}</p></details>\n</div>",
+         (<i>linear algebra</i>, 1%), and the goal itself carries all of it (100%) while being <b>none</b>. \
+         A tube carrying nothing here is a dependency <b>this</b> goal does not use; another goal may rest on it.</p>\n\
+         <details><summary>the {} tube(s) carrying nothing toward this goal</summary><p>{}</p></details>\n</div>",
         escape_html(name),
         carrying.len(),
         dead.len(),

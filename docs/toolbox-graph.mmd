@@ -21,13 +21,11 @@ flowchart RL
     n25{{"25 prime-counting error\npart"}}:::part
     n26(["26 re log\nwhole"]):::whole
     n28{{"28 second moment\npart"}}:::part
-    n38{{"38 wobble S(T)\npart"}}:::part
   end
   subgraph layer1["layer 1"]
     n1{{"1 L(s, chi)\npart"}}:::part
     n5{{"5 argument principle\npart"}}:::part
     n7{{"7 cm divisibility\npart"}}:::part
-    n12{{"12 explicit formula\npart"}}:::part
     n16{{"16 inert-prime count\npart"}}:::part
     n27{{"27 root number\npart"}}:::part
     n35["35 theta modularity\nuntouched"]:::untouched
@@ -45,17 +43,19 @@ flowchart RL
     n18{{"18 landau\npart"}}:::part
     n29{{"29 seesaw identity\npart"}}:::part
     n32>"32 theorem C\nunnamed"<]:::unnamed
-    n39["39 zero density\nuntouched"]:::untouched
+    n38{{"38 wobble S(T)\npart"}}:::part
   end
   subgraph layer4["layer 4"]
+    n12{{"12 explicit formula\npart"}}:::part
     n33>"33 theorems A and B\nunnamed"<]:::unnamed
-    n36["36 twisted zero density\nuntouched"]:::untouched
   end
   subgraph layer5["layer 5"]
     n31{{"31 the h cancels\npart"}}:::part
+    n39["39 zero density\nuntouched"]:::untouched
   end
   subgraph layer6["layer 6"]
     n30["30 the exponent is one half\nuntouched"]:::untouched
+    n36["36 twisted zero density\nuntouched"]:::untouched
   end
   n1 --> n11
   n1 --> n17
@@ -100,6 +100,7 @@ flowchart RL
   n36 --> n17
   n36 --> n28
   n37 --> n1
+  n38 --> n2
   n39 --> n2
   n39 --> n12
   classDef whole fill:#0b3d20,stroke:#39d353,color:#d8ffe4

@@ -559,12 +559,13 @@ only as the narrower, true statement that there is no *value* in the crate.
 `Physarum` solves a network problem by pushing fluid through it and letting tubes that carry nothing die.
 The toolbox is the same shape, so the same computation applies: **push one unit of demand at a goal and
 read the flow.** A `whole` tool absorbs what reaches it; one that is not splits its demand among the tools
-it needs; a tube carrying zero is a dependency no goal uses. `carry toolbox` prints it.
+it needs; a tube carrying zero is a dependency **this** goal does not use -- another goal may rest on it, which
+is why the dead list is per goal and never a verdict on the tool. `carry flow` prints it.
 
 Asking for **Landau's dichotomy**, in thousandths of one unit:
 
 ```console
-$ carry toolbox 18
+$ carry flow 18
 ```
 
 That output **moved by itself** when the Euler product landed: the L-function went from blocked to
@@ -587,10 +588,16 @@ needs, so the load is a flow and not a score), and a built tool **absorbs** rath
 
 ### 🌱 and the roots
 
-Four tools have **no prerequisites at all** -- Euler product, contour integral, limits, Poisson. A root is
-not an edge, and the frontier is mostly roots: it says the series and complex layers can be finished from
-what is here, while the automorphic layer is a chain hanging off Poisson, which has to be built from
-nothing.
+Sixteen tools have **no prerequisites at all** -- abel summation, archimedean factor, chowla-selberg period,
+contour integral, derivative operator, divisors, euler product, kronecker and gauss, lift budget, limits,
+linear algebra, mean values, poisson, prime-counting error, re log, second moment. A root is not an edge,
+and the frontier is mostly roots: it says the series and complex layers can be finished from what is here,
+while the automorphic layer is a chain hanging off Poisson, which has to be built from nothing.
+
+The wobble is **not** one of them, and it used to be. `carry function wobble` is the shape dump that says
+why: its `defines` is `S(T) = (1/pi) arg zeta(1/2 + iT)` and its `rests on` names `zero_count`. A tool whose
+definition names another tool cannot be a root, so the table carries the edge -- `wobble S(T)` needs `N(T)` --
+and the error term of the zero count stops being something the graph says can be built from nothing.
 
 ## 🐇 what the rabbit hole actually changed
 

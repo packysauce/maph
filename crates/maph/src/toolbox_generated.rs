@@ -271,7 +271,7 @@ pub const TOOLS: [Tool; COUNT] = [
         number: 38,
         name: "wobble S(T)",
         have: Have::Part,
-        needs: &[],
+        needs: &[2],
         unnamed: false,
     },
     Tool {

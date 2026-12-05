@@ -134,8 +134,10 @@ fn the_leverage_moved_off_the_euler_product_when_it_was_built() {
     assert_eq!(reachable_after(number_of("poisson").unwrap()), 3);
     // limits is whole now too, so it buys nothing further by being finished again
     assert_eq!(reachable_after(number_of("limits").unwrap()), 0);
-    // contour is the biggest lever now that limits is whole: finishing it carries four tools
-    assert_eq!(reachable_after(number_of("contour integral").unwrap()), 4);
+    // contour is the biggest lever now that limits is whole: finishing it carries five tools -- the argument
+    // principle, which needs only the contour; `N(T)`, which needs the principle and `re log`; the wobble, whose
+    // error term it is; and Littlewood, which needed the principle and had been waiting behind the contour
+    assert_eq!(reachable_after(number_of("contour integral").unwrap()), 5);
     // nothing outranks it, which is what the advice table is sorted by -- and the sweep covers the table,
     // not a number that was true when this was written
     let best = reachable_after(number_of("contour integral").unwrap());

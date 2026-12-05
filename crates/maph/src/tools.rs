@@ -166,7 +166,16 @@ pub struct HeckeAndEulerSystems;
 pub struct PrimeCountingError;
 
 /// `wobble S(T)`.
-#[math(tool(name = "wobble S(T)", have = "part", needs = ""))]
+///
+/// The shape dump already says what this is: [`crate::wobble`]'s `defines` is `S(T) = (1/pi) arg zeta(1/2 + iT)`, the
+/// **winding of zeta on the critical line**, and its `rests on` names `zero_count`. So the edge below is Riemann's
+/// twice: the wobble is the argument of zeta *at* `1/2 + iT`, and it is the error term of the count the argument
+/// principle produces, which is why it cannot be started from nothing however much of its ladder is here.
+///
+/// `part` is honest about the half that is: the **sizes** are ordered by shape arithmetic in [`crate::rate`] --
+/// `log T` with no hypothesis (Backlund), `log T / log log T` under it (Littlewood), `sqrt(log log T)` typically
+/// (Selberg) -- and what is missing is the count it wobbles about, which is itself only partly built.
+#[math(tool(name = "wobble S(T)", have = "part", needs = "N(T)"))]
 pub struct WobbleST;
 
 /// `explicit formula`.
