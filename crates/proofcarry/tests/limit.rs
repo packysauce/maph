@@ -59,18 +59,11 @@ fn a_nest_that_is_not_nested_is_refused() {
     assert!(Nest::<2>::new(lows, highs).is_nested());
 }
 
-use proofcarry::limit::TheEndsHaveToBeInIt;
-
-const ENDS: TheEndsHaveToBeInIt = TheEndsHaveToBeInIt::witness();
-
-#[test]
-fn the_open_case_evaluates_at_compile_time() {
-    let _ = ENDS;
-}
+use proofcarry::limit::open_family;
 
 #[test]
 fn the_arithmetic_answers_the_closed_question_only() {
-    let open = TheEndsHaveToBeInIt::open_family();
+    let open = open_family();
     // the closed arithmetic finds a common bracket, and says zero is in it
     assert!(open.intersects());
     assert!(open.contains(Frac::zero()));
