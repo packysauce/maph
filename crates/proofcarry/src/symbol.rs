@@ -114,7 +114,7 @@ impl Pi {
 /// `Pi`'s first rule, promoted from prose to a claim: `e^(2 pi i k/n)` for `k = 0..n-1` names `n` different points of
 /// the circle, which is why `RootOfUnity<N, K>` can be used as an index at all. The check is pairwise distinctness of
 /// the fractions `K/N`, which is congruence of fractions in integers.
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheNthRootsAreDistinct;
 
 impl TheNthRootsAreDistinct {
@@ -152,7 +152,7 @@ pub const fn root_same(n: usize, k: usize, m: usize, j: usize) -> bool {
 ///
 /// `Pi`'s third rule, promoted from prose to a claim, and checked where the values are exact: at the four quarter
 /// turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheSineVanishesAtWholeTurns;
 
 impl TheSineVanishesAtWholeTurns {

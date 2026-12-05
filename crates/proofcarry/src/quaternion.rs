@@ -769,7 +769,7 @@ impl Quaternion {
 /// assert_eq!(as_a_value.flip(), Flip::Line);
 /// assert_eq!(as_a_value, Component::minus_one_on_the_line());
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct APlaneTurnIsANegationOnTheLine;
 
 impl APlaneTurnIsANegationOnTheLine {
@@ -836,7 +836,7 @@ impl APlaneTurnIsANegationOnTheLine {
 /// assert_eq!(from_line.magnitude(), from_plane.magnitude());
 /// assert_ne!(from_line, from_plane);
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheTwoMinusesAreDifferent;
 
 impl TheTwoMinusesAreDifferent {
@@ -892,7 +892,7 @@ impl TheTwoMinusesAreDifferent {
 /// let on_the_plane = Quaternion::new(half, Component::zero(), Component::one(), Component::zero());
 /// assert!(ReflectionFixesTheHyperplane::is_fixed(&on_the_plane));
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct ReflectionFixesTheHyperplane;
 
 impl ReflectionFixesTheHyperplane {
@@ -1013,7 +1013,7 @@ impl<const DEGREE: usize> RealCoefficientsIgnoreTheDirection<DEGREE> {
 ///
 /// The general statement is theirs; what is checked here is the smallest case that shows both
 /// behaviours, because the interesting roots of a general target are not rational.
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct OnlyRealTargetsForgetTheDirection;
 
 impl OnlyRealTargetsForgetTheDirection {
@@ -1173,7 +1173,7 @@ impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
 /// let rotor = ConjugationKeepsTheTwo::cyclic_rotor();
 /// assert_eq!(ConjugationKeepsTheTwo::rotate(&Quaternion::i(), &rotor), Quaternion::j());
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct ConjugationKeepsTheTwo;
 
 impl ConjugationKeepsTheTwo {

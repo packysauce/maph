@@ -444,6 +444,12 @@ struct MathArgs {
     /// The source this claim rests on, when it has one.
     #[darling(default)]
     cite: Option<CiteArgs>,
+    /// Evaluate the claim **while the crate compiles**, so a false claim fails the build rather than a test.
+    ///
+    /// Only possible for a claim with no generic parameters: `X::witness()` needs a concrete `X`. A generic claim is
+    /// evaluated wherever it is instantiated, which is what the `const` items in its doctests do.
+    #[darling(default)]
+    const_check: bool,
     /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
     ///
     /// A registered type with no witness looks exactly like a checked claim in the registry, and that is a lie of
@@ -869,6 +875,18 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
         None => quote!(::core::option::Option::None),
     };
     let is_claim = !args.model;
+    // A const item is evaluated at compile time, so a claim that is false with no generics to instantiate fails the
+    // build instead of a test run. This is the difference between "it compiled" and "it was checked".
+    let evaluated = if args.const_check {
+        quote! {
+            // The claim, evaluated while this crate compiles: if `witness` panics, the build fails here.
+            const _: () = {
+                let _ = <#name>::witness();
+            };
+        }
+    } else {
+        quote!()
+    };
     let needs: Vec<String> = match &args.needs {
         Some(list) => list
             .split(';')
@@ -883,6 +901,8 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
 
     quote! {
         #parsed
+
+        #evaluated
 
         // The four impls that make a type a claim. They are identical for every claim in the crate, which is
         // why a reader should not be writing them.

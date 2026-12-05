@@ -126,7 +126,7 @@ pub const fn same(left: Frac, right: Frac) -> bool {
 ///
 /// let _ = TheSeesawIsAConstantRatio::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheSeesawIsAConstantRatio;
 
 impl TheSeesawIsAConstantRatio {
@@ -172,7 +172,7 @@ impl TheSeesawIsAConstantRatio {
 ///
 /// let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheOrderOfQuantifiersIsTheTheorem;
 
 impl TheOrderOfQuantifiersIsTheTheorem {
@@ -230,7 +230,7 @@ impl TheOrderOfQuantifiersIsTheTheorem {
 ///
 /// let _ = TheConstantCancels::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheConstantCancels;
 
 impl TheConstantCancels {

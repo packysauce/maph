@@ -153,7 +153,7 @@ impl Quotient {
 ///
 /// let _ = ADivisionByZeroIsNotACounterexample::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct ADivisionByZeroIsNotACounterexample;
 
 impl ADivisionByZeroIsNotACounterexample {
@@ -215,7 +215,7 @@ impl ADivisionByZeroIsNotACounterexample {
 ///
 /// let _ = TheRendererCannotChangeTheVerdict::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheRendererCannotChangeTheVerdict;
 
 impl TheRendererCannotChangeTheVerdict {
@@ -447,7 +447,7 @@ pub const KINDS: [NoAnswer; 3] = [
 ///
 /// let _ = ARefusalIsNotAnAbsence::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct ARefusalIsNotAnAbsence;
 
 impl ARefusalIsNotAnAbsence {
@@ -492,7 +492,7 @@ impl ARefusalIsNotAnAbsence {
 ///
 /// let _ = ThreeSentencesNeedThreeCarriers::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct ThreeSentencesNeedThreeCarriers;
 
 impl ThreeSentencesNeedThreeCarriers {

@@ -195,7 +195,7 @@ pub const fn antiderivative(terms: &[Monomial]) -> Option<[Monomial; 64]> {
 /// let _ = PowerRulePeelsOne::witness();
 /// assert!(PowerRulePeelsOne::holds());
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct PowerRulePeelsOne;
 
 impl PowerRulePeelsOne {
@@ -247,7 +247,7 @@ impl PowerRulePeelsOne {
 /// let _ = TheProductRule::witness();
 /// assert!(TheProductRule::holds());
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheProductRule;
 
 impl TheProductRule {
@@ -314,7 +314,7 @@ impl TheProductRule {
 /// let _ = TheChainRule::witness();
 /// assert!(TheChainRule::holds());
 /// ```
-#[math(subject = crate::subject::Analysis, needs = "TheProductRule")]
+#[math(subject = crate::subject::Analysis, needs = "TheProductRule", const_check = true)]
 pub struct TheChainRule;
 
 impl TheChainRule {
@@ -350,7 +350,7 @@ impl TheChainRule {
 /// // two different antiderivatives, one derivative
 /// assert!(IntegrationLosesTheConstant::the_loss_is_real());
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct IntegrationLosesTheConstant;
 
 impl IntegrationLosesTheConstant {
@@ -427,7 +427,7 @@ impl IntegrationLosesTheConstant {
 /// let _ = IntegrationByParts::witness();
 /// assert!(IntegrationByParts::the_split_agrees());
 /// ```
-#[math(subject = crate::subject::Analysis, needs = "TheProductRule")]
+#[math(subject = crate::subject::Analysis, needs = "TheProductRule", const_check = true)]
 pub struct IntegrationByParts;
 
 impl IntegrationByParts {
@@ -493,7 +493,7 @@ impl IntegrationByParts {
 /// let _ = SummationByParts::witness();
 /// assert!(SummationByParts::holds());
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct SummationByParts;
 
 impl SummationByParts {

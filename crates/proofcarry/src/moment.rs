@@ -117,7 +117,7 @@ pub const fn total<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
 ///
 /// let _ = ASecondMomentBoundsACount::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct ASecondMomentBoundsACount;
 
 impl ASecondMomentBoundsACount {
@@ -184,7 +184,7 @@ pub const FAMILIES: [[i64; 4]; 5] = [
 ///
 /// let _ = ParsevalIsTheSecondMomentComputedTwoWays::witness();
 /// ```
-#[math(subject = crate::subject::Analysis, cite(authors = "Parseval des Chênes, M.-A.", year = "1806", title = "Mémoire sur les séries et sur l'intégration complète d'une équation aux différences partielles linéaires du second ordre", venue = "Mémoires présentés à l'Institut des Sciences, Lettres et Arts"))]
+#[math(subject = crate::subject::Analysis, cite(authors = "Parseval des Chênes, M.-A.", year = "1806", title = "Mémoire sur les séries et sur l'intégration complète d'une équation aux différences partielles linéaires du second ordre", venue = "Mémoires présentés à l'Institut des Sciences, Lettres et Arts"), const_check = true)]
 pub struct ParsevalIsTheSecondMomentComputedTwoWays;
 
 impl ParsevalIsTheSecondMomentComputedTwoWays {

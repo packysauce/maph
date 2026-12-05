@@ -218,7 +218,7 @@ impl<C: Case> Shown<C> {
 /// assert!(Complete::is_complete());
 /// assert_eq!(Complete::cases(), 4);
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct Complete;
 
 impl Complete {

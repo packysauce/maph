@@ -148,7 +148,7 @@ impl<const BOUND: usize> NoBoundOnTheErrorIsAPropertyOfThePhase<BOUND> {
 ///
 /// let _ = TheAngleIsAUnitNotAThreshold::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheAngleIsAUnitNotAThreshold;
 
 impl TheAngleIsAUnitNotAThreshold {

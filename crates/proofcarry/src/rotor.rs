@@ -157,7 +157,7 @@ impl<const K: usize, const N: usize> SingleValued<K, N> {
 /// // and two full turns are back to nothing
 /// assert!(Rotor::<2, 1>::is_identity());
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct BeltTrick;
 
 impl BeltTrick {

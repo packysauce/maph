@@ -145,7 +145,7 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
 /// assert_eq!(single[0].as_rational(), Some(1));
 /// assert_eq!(single[1].coefficient(1), 1); // i
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheFrequencyIsAMonomial;
 
 impl TheFrequencyIsAMonomial {

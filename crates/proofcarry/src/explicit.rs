@@ -414,7 +414,7 @@ pub const NARROW: [[i64; 8]; 4] = [
 ///
 /// let _ = TheSumOverTheDualIndexIsTheMainTerm::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheSumOverTheDualIndexIsTheMainTerm;
 
 impl TheSumOverTheDualIndexIsTheMainTerm {
@@ -454,7 +454,7 @@ impl TheSumOverTheDualIndexIsTheMainTerm {
 ///
 /// let _ = TruncationAtTheBandLosesNothing::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TruncationAtTheBandLosesNothing;
 
 impl TruncationAtTheBandLosesNothing {
@@ -495,7 +495,7 @@ impl TruncationAtTheBandLosesNothing {
 ///
 /// let _ = OneBelowTheBandLoses::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct OneBelowTheBandLoses;
 
 impl OneBelowTheBandLoses {
@@ -532,7 +532,7 @@ impl OneBelowTheBandLoses {
 ///
 /// let _ = APrefixIsNotAnOrdering::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct APrefixIsNotAnOrdering;
 
 impl APrefixIsNotAnOrdering {

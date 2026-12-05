@@ -138,7 +138,7 @@ pub const fn cancels(a: i64, b: i64) -> bool {
 ///
 /// let _ = ThePeriodNeedsRulesNotAValue::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct ThePeriodNeedsRulesNotAValue;
 
 impl ThePeriodNeedsRulesNotAValue {

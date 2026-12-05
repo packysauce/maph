@@ -349,7 +349,7 @@ impl<const DIM: usize> NormedDivisionAlgebra<DIM> {
 ///
 /// let _ = TheBracketingMatters::witness();
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheBracketingMatters;
 
 impl TheBracketingMatters {
@@ -383,7 +383,7 @@ impl TheBracketingMatters {
 /// let _ = SevenPlaneMinuses::witness();
 /// assert_eq!(SevenPlaneMinuses::count(), 7);
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct SevenPlaneMinuses;
 
 impl SevenPlaneMinuses {

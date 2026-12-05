@@ -187,7 +187,7 @@ impl Kinematic for Jerk {
 ///
 /// let _ = TheLadderIsTheMultiplicationTable::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheLadderIsTheMultiplicationTable;
 
 impl TheLadderIsTheMultiplicationTable {
@@ -236,7 +236,7 @@ impl TheLadderIsTheMultiplicationTable {
 ///
 /// let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheUnitRoundTripsAndTheValueDoesNot;
 
 impl TheUnitRoundTripsAndTheValueDoesNot {
@@ -279,7 +279,7 @@ impl TheUnitRoundTripsAndTheValueDoesNot {
 ///
 /// let _ = TheUiVocabularyStopsAtAcceleration::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheUiVocabularyStopsAtAcceleration;
 
 impl TheUiVocabularyStopsAtAcceleration {
@@ -407,7 +407,7 @@ where
 ///
 /// let _ = AnEdgeIsAStepAndACycleIsImpossible::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct AnEdgeIsAStepAndACycleIsImpossible;
 
 impl AnEdgeIsAStepAndACycleIsImpossible {
@@ -672,7 +672,7 @@ impl Multiply<Joules> for crate::units::Dimensionless {
 ///
 /// let _ = TheKilogramIsFinallyUsed::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheKilogramIsFinallyUsed;
 
 impl TheKilogramIsFinallyUsed {
@@ -718,7 +718,7 @@ impl TheKilogramIsFinallyUsed {
 ///
 /// let _ = TwoRoutesToOneEnergy::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TwoRoutesToOneEnergy;
 
 impl TwoRoutesToOneEnergy {
@@ -823,7 +823,7 @@ pub const VECTOR_SUBTYPES: [&str; 10] = [
 ///
 /// let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheSubtypeEnumAlsoStopsAtAcceleration;
 
 impl TheSubtypeEnumAlsoStopsAtAcceleration {

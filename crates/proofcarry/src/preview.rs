@@ -207,7 +207,7 @@ pub const fn admissible_count(shape: Shape) -> usize {
 ///
 /// let _ = APreviewKeepsWhatTheShapeNeeds::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct APreviewKeepsWhatTheShapeNeeds;
 
 impl APreviewKeepsWhatTheShapeNeeds {
@@ -260,7 +260,7 @@ impl APreviewKeepsWhatTheShapeNeeds {
 ///
 /// let _ = OnlyTheRecursiveShapeHasNoPicture::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct OnlyTheRecursiveShapeHasNoPicture;
 
 impl OnlyTheRecursiveShapeHasNoPicture {
@@ -451,7 +451,7 @@ pub const fn admits(quantity: Quantity, widget: Widget) -> bool {
 ///
 /// let _ = TheTopologyChoosesTheWidget::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheTopologyChoosesTheWidget;
 
 impl TheTopologyChoosesTheWidget {
@@ -588,7 +588,7 @@ pub const fn curve_is_drawable(knots: &[Knot], extension: Extend) -> bool {
 ///
 /// let _ = TheCurveWidgetRefusesARelation::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheCurveWidgetRefusesARelation;
 
 impl TheCurveWidgetRefusesARelation {
@@ -754,7 +754,7 @@ pub const fn constants_shown(_steps: usize) -> usize {
 ///
 /// let _ = TheFourCurvesAreChannelsNotRungs::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheFourCurvesAreChannelsNotRungs;
 
 impl TheFourCurvesAreChannelsNotRungs {
@@ -825,7 +825,7 @@ const fn same_colour(left: Channel, right: Channel) -> bool {
 ///
 /// let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheConstantIsTheOneThingACurveCannotShow;
 
 impl TheConstantIsTheOneThingACurveCannotShow {

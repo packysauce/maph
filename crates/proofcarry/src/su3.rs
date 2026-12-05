@@ -206,7 +206,7 @@ impl Monomial {
 ///
 /// This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
 /// constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheClockAndShiftMatricesAreInSU3;
 
 impl TheClockAndShiftMatricesAreInSU3 {
@@ -243,7 +243,7 @@ impl TheClockAndShiftMatricesAreInSU3 {
 /// Both products are computed. They have the same permutation and differ by one column of phase in every entry, and
 /// that phase has order three -- so conjugating by `C` cycles `S` through three distinct elements and the group is
 /// non-abelian. A relation asserted as `1 != 0` would have proved nothing; this multiplies two matrices and compares.
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheWeylRelationHasAPhaseOfOrderThree;
 
 impl TheWeylRelationHasAPhaseOfOrderThree {
@@ -311,7 +311,7 @@ impl TheWeylRelationHasAPhaseOfOrderThree {
 /// `27 = 3^3`: the 3-cycles and their powers combine with the three phases in every one of three positions. The check
 /// builds the set by multiplying, counts it, and then multiplies every pair inside it and confirms the answer is
 /// still inside -- 729 products, all computed.
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheMonomialGroupCloses;
 
 impl TheMonomialGroupCloses {
@@ -412,7 +412,7 @@ impl TheMonomialGroupCloses {
 }
 
 /// The group's numbers come from `n`, not from a table: `n^2 - 1` parameters, rank `n - 1`, Weyl order `n!`.
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheNumbersComeFromN;
 
 impl TheNumbersComeFromN {

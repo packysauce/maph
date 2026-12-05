@@ -131,7 +131,7 @@ pub const FACTORS: [Complex; 4] = [
 ///
 /// let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheRealPartOfALogIsTheLogOfAModulus;
 
 impl TheRealPartOfALogIsTheLogOfAModulus {
@@ -175,7 +175,7 @@ impl TheRealPartOfALogIsTheLogOfAModulus {
 ///
 /// let _ = AUnitCarriesNoSize::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct AUnitCarriesNoSize;
 
 impl AUnitCarriesNoSize {
@@ -234,7 +234,7 @@ impl AUnitCarriesNoSize {
 ///
 /// let _ = TheModulusForgetsThePhase::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheModulusForgetsThePhase;
 
 impl TheModulusForgetsThePhase {

@@ -120,7 +120,7 @@ impl<const USED: usize> DependsOnlyOnTheStandardThree<USED> {
 /// let _ = TheStatementIsTheArtefact::witness();
 /// assert_eq!(TheStatementIsTheArtefact::what_a_reader_needs().len(), 2);
 /// ```
-#[math(subject = crate::subject::Proofs)]
+#[math(subject = crate::subject::Proofs, const_check = true)]
 pub struct TheStatementIsTheArtefact;
 
 impl TheStatementIsTheArtefact {

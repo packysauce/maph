@@ -317,7 +317,7 @@ impl<C: QuadraticCharacter> Lawful<C> {
 /// assert_eq!(Distinct::members(), 4);
 /// assert_eq!(Distinct::periods(), [3, 4, 5, 8]);
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct Distinct;
 
 impl Distinct {

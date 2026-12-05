@@ -364,7 +364,7 @@ impl<const STEPS: usize> EqualityOnlyWhenAligned<STEPS> {
 /// assert_eq!(SampledMaxIsNotABound::fine_max(), 9);
 /// assert!(SampledMaxIsNotABound::the_gap_hides_it());
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct SampledMaxIsNotABound;
 
 impl SampledMaxIsNotABound {

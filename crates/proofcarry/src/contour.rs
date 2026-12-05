@@ -253,7 +253,7 @@ pub const ROOT_SETS: [&[Complex]; 4] = [
 ///
 /// let _ = TheWindingNumberCountsTheZeros::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheWindingNumberCountsTheZeros;
 
 impl TheWindingNumberCountsTheZeros {
@@ -288,7 +288,7 @@ impl TheWindingNumberCountsTheZeros {
 ///
 /// let _ = RefinementChangesNothing::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct RefinementChangesNothing;
 
 impl RefinementChangesNothing {
@@ -322,7 +322,7 @@ impl RefinementChangesNothing {
 ///
 /// let _ = ReversalFlipsTheSign::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct ReversalFlipsTheSign;
 
 impl ReversalFlipsTheSign {

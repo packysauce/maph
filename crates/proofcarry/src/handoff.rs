@@ -199,7 +199,7 @@ pub const fn may_replace(
 ///
 /// let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheHandoffCarriesStructureAndSpendsValues;
 
 impl TheHandoffCarriesStructureAndSpendsValues {
@@ -238,7 +238,7 @@ impl TheHandoffCarriesStructureAndSpendsValues {
 ///
 /// let _ = AReEvaluationIsExact::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct AReEvaluationIsExact;
 
 impl AReEvaluationIsExact {
@@ -280,7 +280,7 @@ impl AReEvaluationIsExact {
 ///
 /// let _ = OnlyTheSameLoopCountMayComeBack::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct OnlyTheSameLoopCountMayComeBack;
 
 impl OnlyTheSameLoopCountMayComeBack {

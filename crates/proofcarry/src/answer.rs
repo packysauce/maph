@@ -245,7 +245,7 @@ impl TheLiftDoublesAndThenStops {
 ///
 /// let _ = TheSentinelIsTheShadowOfALift::witness();
 /// ```
-#[math(subject = crate::subject::Proofs)]
+#[math(subject = crate::subject::Proofs, const_check = true)]
 pub struct TheSentinelIsTheShadowOfALift;
 
 impl TheSentinelIsTheShadowOfALift {
@@ -335,7 +335,7 @@ pub const fn partials(dimension: usize, order: usize) -> usize {
 /// ```
 // This one lives in `answer` because it is about the tower of answers, but it is a fact about derivatives -- the
 // module table would file it under "Proof machinery" and a reader looking for the calculus would not find it.
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheDerivativeLadderDoesNotClose;
 
 impl TheDerivativeLadderDoesNotClose {
@@ -392,7 +392,7 @@ impl TheDerivativeLadderDoesNotClose {
 ///
 /// let _ = HurwitzBoundsDivisionNotDimension::witness();
 /// ```
-#[math(subject = crate::subject::Proofs)]
+#[math(subject = crate::subject::Proofs, const_check = true)]
 pub struct HurwitzBoundsDivisionNotDimension;
 
 impl HurwitzBoundsDivisionNotDimension {

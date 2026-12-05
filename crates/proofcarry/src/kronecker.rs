@@ -142,7 +142,7 @@ pub const fn legendre(d: i64, p: i64) -> i64 {
 ///
 /// let _ = TheFourAreInstances::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheFourAreInstances;
 
 impl TheFourAreInstances {
@@ -179,7 +179,7 @@ impl TheFourAreInstances {
 ///
 /// let _ = TheTwistIsCompletelyMultiplicative::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheTwistIsCompletelyMultiplicative;
 
 impl TheTwistIsCompletelyMultiplicative {
@@ -217,7 +217,7 @@ impl TheTwistIsCompletelyMultiplicative {
 ///
 /// let _ = CoprimeModuliMultiply::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct CoprimeModuliMultiply;
 
 impl CoprimeModuliMultiply {
@@ -263,7 +263,7 @@ impl CoprimeModuliMultiply {
 ///
 /// let _ = ATwistOfTwoCharactersIsACharacter::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct ATwistOfTwoCharactersIsACharacter;
 
 /// The pointwise product of two symbols, which is the twist.

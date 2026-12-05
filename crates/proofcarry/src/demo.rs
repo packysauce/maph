@@ -107,7 +107,7 @@ pub const FAMILIES: [[i64; 6]; 4] = [
 ///
 /// let _ = TheSliderIsAStairstep::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheSliderIsAStairstep;
 
 impl TheSliderIsAStairstep {
@@ -160,7 +160,7 @@ impl TheSliderIsAStairstep {
 ///
 /// let _ = TheSliderBreaksTheGuessAndNotTheTheorem::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheSliderBreaksTheGuessAndNotTheTheorem;
 
 impl TheSliderBreaksTheGuessAndNotTheTheorem {

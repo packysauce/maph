@@ -209,7 +209,7 @@ pub const fn negative_residues(d: i64) -> usize {
 ///
 /// let _ = TheClassificationIsAPartition::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheClassificationIsAPartition;
 
 impl TheClassificationIsAPartition {
@@ -239,7 +239,7 @@ impl TheClassificationIsAPartition {
 ///
 /// let _ = TheResiduesSplitEvenly::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheResiduesSplitEvenly;
 
 impl TheResiduesSplitEvenly {
@@ -272,7 +272,7 @@ impl TheResiduesSplitEvenly {
 ///
 /// let _ = TheLeadIsNotLostInTheWindow::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheLeadIsNotLostInTheWindow;
 
 impl TheLeadIsNotLostInTheWindow {

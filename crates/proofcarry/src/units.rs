@@ -184,7 +184,7 @@ pub const TABLE: [Dim; 7] = [
 ///
 /// let _ = TheDimensionsAreAFreeAbelianGroup::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheDimensionsAreAFreeAbelianGroup;
 
 impl TheDimensionsAreAFreeAbelianGroup {
@@ -252,7 +252,7 @@ impl TheDimensionsAreAFreeAbelianGroup {
 ///
 /// let _ = LabellingIsFreeAndStrippingIsAClaim::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct LabellingIsFreeAndStrippingIsAClaim;
 
 impl LabellingIsFreeAndStrippingIsAClaim {
@@ -305,7 +305,7 @@ impl LabellingIsFreeAndStrippingIsAClaim {
 ///
 /// let _ = AccelerationTimesTimeIsVelocity::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct AccelerationTimesTimeIsVelocity;
 
 impl AccelerationTimesTimeIsVelocity {
@@ -349,7 +349,7 @@ impl AccelerationTimesTimeIsVelocity {
 ///
 /// let _ = TheRadianIsDimensionless::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheRadianIsDimensionless;
 
 impl TheRadianIsDimensionless {
@@ -666,7 +666,7 @@ where
 ///
 /// let _ = TheTableAgreesWithTheExponents::witness();
 /// ```
-#[math(subject = crate::subject::UnitsPhysics)]
+#[math(subject = crate::subject::UnitsPhysics, const_check = true)]
 pub struct TheTableAgreesWithTheExponents;
 
 impl TheTableAgreesWithTheExponents {

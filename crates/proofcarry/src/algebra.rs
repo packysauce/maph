@@ -211,7 +211,7 @@ impl<F: Field> InversesExist<F> {
 /// assert_ne!(Field5::MODULUS, Field7::MODULUS);
 /// assert_eq!(TwoHonestMembers::members(), 2);
 /// ```
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TwoHonestMembers;
 
 impl TwoHonestMembers {

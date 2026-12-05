@@ -77,7 +77,7 @@ pub const fn as_a_square() -> [i64; 3] {
 ///
 /// let _ = IsASquare::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct IsASquare;
 
 impl IsASquare {

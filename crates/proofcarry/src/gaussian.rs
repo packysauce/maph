@@ -210,7 +210,7 @@ impl TheSplitPrimesAreTheSumsOfTwoSquares {
 /// `a + bi` with `b != 0` can have both parts cancelled by `p`. That is the arithmetic fact standing behind
 /// [`crate::lemniscate::InertPrimesDivideTheDerivatives`], and it is checked by searching for a counterexample: a
 /// Gaussian integer whose norm is divisible by `p` while one of its parts is not.
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct AnInertPrimeDividesBothParts;
 
 impl AnInertPrimeDividesBothParts {
@@ -253,7 +253,7 @@ impl AnInertPrimeDividesBothParts {
 ///
 /// The one identity that makes `Z[i]` a normed ring, and the reason a factorisation in `Z[i]` is a statement about
 /// ordinary integers. Checked over a grid of small Gaussian integers, exactly.
-#[math(subject = crate::subject::Algebra)]
+#[math(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheNormIsMultiplicative;
 
 impl TheNormIsMultiplicative {

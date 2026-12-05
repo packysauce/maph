@@ -228,7 +228,7 @@ impl TheGapIsTheProductLessTheSum {
 ///
 /// This is the sharper half of Sylvester's result: the gaps are not merely bounded by a formula, they are **counted**
 /// by one, and the two formulas agree at the top because `ab - a - b` is the largest of exactly that many gaps.
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheUnpayableCountIsHalfTheProduct;
 
 impl TheUnpayableCountIsHalfTheProduct {
@@ -257,7 +257,7 @@ impl TheUnpayableCountIsHalfTheProduct {
 /// The two edges of the theorem. With `a = 1` every amount is payable, so there is no largest gap; with a common
 /// factor `d > 1` only multiples of `d` are payable, so there is no largest gap either — but for the opposite reason,
 /// and a formula that returned `ab - a - b` for such a pair would be answering a question nobody asked.
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheEdgesOfTheTheorem;
 
 impl TheEdgesOfTheTheorem {

@@ -473,7 +473,7 @@ pub const fn ordered_heights_below(limit: usize) -> usize {
 ///
 /// let _ = TheRateChainIsOrderedInWindows::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheRateChainIsOrderedInWindows;
 
 impl TheRateChainIsOrderedInWindows {

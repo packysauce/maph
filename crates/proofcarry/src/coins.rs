@@ -186,7 +186,7 @@ impl<const UP_TO: usize> EveryAmountAbove<UP_TO> {
 /// let _ = FrobeniusNumber::witness();
 /// assert!(!FrobeniusNumber::payable(GAP));
 /// ```
-#[math(subject = crate::subject::Numbers, cite(authors = "Brauer, A.", year = "1942", title = "On a problem of partitions", venue = "American Journal of Mathematics 64(1)"))]
+#[math(subject = crate::subject::Numbers, cite(authors = "Brauer, A.", year = "1942", title = "On a problem of partitions", venue = "American Journal of Mathematics 64(1)"), const_check = true)]
 pub struct FrobeniusNumber;
 
 impl FrobeniusNumber {

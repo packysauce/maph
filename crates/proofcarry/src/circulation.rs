@@ -163,7 +163,7 @@ impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
 /// let _ = CirculationFreeHoldsNoZeros::witness();
 /// assert_eq!(CirculationFreeHoldsNoZeros::zeros_inside(), 0);
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "Branch")]
+#[math(subject = crate::subject::Geometry, needs = "Branch", const_check = true)]
 pub struct CirculationFreeHoldsNoZeros;
 
 impl CirculationFreeHoldsNoZeros {
@@ -242,7 +242,7 @@ impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
 /// // and two zeros on the line count the same two
 /// assert_eq!(TwinPairCountsTwo::around_both(), TwinPairCountsTwo::two_on_the_line());
 /// ```
-#[math(subject = crate::subject::Geometry, needs = "WindsNTimes")]
+#[math(subject = crate::subject::Geometry, needs = "WindsNTimes", const_check = true)]
 pub struct TwinPairCountsTwo;
 
 impl TwinPairCountsTwo {

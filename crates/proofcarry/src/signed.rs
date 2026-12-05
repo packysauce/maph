@@ -264,7 +264,7 @@ pub const fn compare(a: (bool, usize, usize), b: (bool, usize, usize)) -> core::
 ///
 /// let _ = DirectedNumbersAreOrdered::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct DirectedNumbersAreOrdered;
 
 impl DirectedNumbersAreOrdered {
@@ -345,7 +345,7 @@ impl DirectedNumbersAreOrdered {
 ///
 /// let _ = TheTwoCanonsAreOneRule::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheTwoCanonsAreOneRule;
 
 impl TheTwoCanonsAreOneRule {

@@ -147,7 +147,7 @@ impl TheEulerProductIsTheDirichletSeries {
 /// `epsilon = tau / sqrt(q)` satisfies `epsilon^2 = chi(-1)`, which is `+1` or `-1`: a root of unity, so it has
 /// modulus one and cannot scale a zero. That is why the functional equation reads `Lambda(s) = epsilon Lambda(1-s)`
 /// rather than `Lambda(s) = (something growing) Lambda(1-s)`.
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct TheRootNumberIsARootOfUnity;
 
 impl TheRootNumberIsARootOfUnity {
@@ -239,7 +239,7 @@ impl TheLocalFactorIsAGeometricSeries {
 /// of unity, so every value has modulus one -- and for the real quadratic characters that means `+-1`, which is the
 /// **second** root of unity. [`crate::symbol::RootOfUnity`] names the general object; this says a character lands in
 /// it.
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct ACharacterValueIsARootOfUnity;
 
 impl ACharacterValueIsARootOfUnity {

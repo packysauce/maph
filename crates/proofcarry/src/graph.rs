@@ -132,7 +132,7 @@ impl<const NODES: usize, const EDGES: usize> ATreeProvesOnceAndEachLoopOwesAChec
 ///
 /// let _ = ThePlaneTriangleIsCurvedByOneSign::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct ThePlaneTriangleIsCurvedByOneSign;
 
 impl ThePlaneTriangleIsCurvedByOneSign {

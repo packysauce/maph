@@ -143,7 +143,7 @@ pub const LIMIT: Rule = Rule {
 ///
 /// let _ = LeibnizAtOne::witness();
 /// ```
-#[math(subject = crate::subject::Analysis)]
+#[math(subject = crate::subject::Analysis, const_check = true)]
 pub struct LeibnizAtOne;
 
 impl LeibnizAtOne {

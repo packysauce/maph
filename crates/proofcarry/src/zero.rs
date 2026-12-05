@@ -121,7 +121,7 @@ impl At {
 /// let _ = AtPoint::witness();
 /// assert_eq!(AtPoint::what_the_reciprocal_does_to_a_zero(), At::NoValue);
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct AtPoint;
 
 impl AtPoint {
@@ -174,7 +174,7 @@ impl AtPoint {
 /// assert!(NoZerosAllowsPoles::a_zero_free_region_may_contain(At::NoValue));
 /// assert!(!NoZerosAllowsPoles::a_zero_free_region_may_contain(At::Zero));
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, const_check = true)]
 pub struct NoZerosAllowsPoles;
 
 impl NoZerosAllowsPoles {

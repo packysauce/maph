@@ -51,7 +51,7 @@ pub struct Cos;
 pub const QUARTER_TURNS: [(i64, i64); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 /// The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheQuarterTurnsAreExact;
 
 impl TheQuarterTurnsAreExact {
@@ -79,7 +79,7 @@ impl TheQuarterTurnsAreExact {
 /// A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
 ///
 /// Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, const_check = true)]
 pub struct TheHalfTurnIsAReflection;
 
 impl TheHalfTurnIsAReflection {
@@ -104,7 +104,7 @@ impl TheHalfTurnIsAReflection {
 ///
 /// This is the rotation by a right angle, the smallest case of the addition rule, and the reason a right angle needs
 /// no trigonometry: it is a permutation of two coordinates.
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, const_check = true)]
 pub struct AQuarterTurnSwapsTheCoordinates;
 
 impl AQuarterTurnSwapsTheCoordinates {
@@ -129,7 +129,7 @@ impl AQuarterTurnSwapsTheCoordinates {
 ///
 /// The count is what is checkable without a decimal: `N^2` entries, `N` of them the identity turn, and the rest
 /// coming in conjugate pairs, because a turn and its negative are reflections of one another.
-#[math(subject = crate::subject::Algebra, needs = "RootsSumToZero")]
+#[math(subject = crate::subject::Algebra, needs = "RootsSumToZero", const_check = true)]
 pub struct TheMagicTransformIsMadeOfTurns;
 
 impl TheMagicTransformIsMadeOfTurns {

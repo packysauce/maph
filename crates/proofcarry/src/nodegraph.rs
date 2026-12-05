@@ -428,7 +428,7 @@ pub const fn has_a_numbering(refs: &[(usize, usize)], count: usize) -> bool {
 ///
 /// let _ = TheNumberingExistsExactlyWhenThereIsNoCycle::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheNumberingExistsExactlyWhenThereIsNoCycle;
 
 impl TheNumberingExistsExactlyWhenThereIsNoCycle {
@@ -512,7 +512,7 @@ pub const fn sampled_index(index: i64, count: usize) -> usize {
 ///
 /// let _ = TheInstanceIndexWrapsAtBothEnds::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct TheInstanceIndexWrapsAtBothEnds;
 
 impl TheInstanceIndexWrapsAtBothEnds {
@@ -656,7 +656,7 @@ pub const fn broadcasts_into(from: Structure, to: Structure) -> bool {
 ///
 /// let _ = ABroadcastIsFreeAndASamplingIsNot::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct ABroadcastIsFreeAndASamplingIsNot;
 
 impl ABroadcastIsFreeAndASamplingIsNot {
@@ -975,7 +975,7 @@ const fn same_text(left: &str, right: &str) -> bool {
 ///
 /// let _ = AnOperationDeclaresWhatItProduces::witness();
 /// ```
-#[math(subject = crate::subject::Picture)]
+#[math(subject = crate::subject::Picture, const_check = true)]
 pub struct AnOperationDeclaresWhatItProduces;
 
 impl AnOperationDeclaresWhatItProduces {

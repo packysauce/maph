@@ -95,7 +95,7 @@ pub const fn isqrt(n: usize) -> usize {
 ///
 /// let _ = TheErrorIsOneRotorBelowTheMainTerm::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheErrorIsOneRotorBelowTheMainTerm;
 
 impl TheErrorIsOneRotorBelowTheMainTerm {
