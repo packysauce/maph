@@ -143,8 +143,14 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 /// exact inequality that does the dominating, and the control at `1/n` is what makes the check about the exponent
 /// rather than about arithmetic in general.
 ///
-/// The build is the proof: `#[math]` evaluates the body in a `const` block, so a false inequality is `E0080` naming
-/// the message below, not a red test at the end of a run.
+/// Curry-Howard, run through `const`: **the check is the proof**. The body is a `const fn`, `#[math]` lands it in a
+/// `const` item beside it, and the compiler's acceptance of that item -- not a test run agreeing afterwards -- is what
+/// says the inequality holds. A false one is `E0080` naming the message below, which is the same class of event as a
+/// type error.
+///
+/// The stronger form is available wherever the solver can *decide* the arithmetic: a bound like [`crate::binary::AtMost`]
+/// puts the proposition in the type and there is nothing left to assert. A sweep over rationals cannot be typed, only
+/// computed, so this statement is the decision procedure and the `const` item is its proof.
 ///
 /// ```
 /// use maph::zeta::the_squares_stay_under_two;
