@@ -1,14 +1,33 @@
-//! An external corpus, as claims: the parity of OEIS A100474.
+//! An external corpus, as a claim: the parity of OEIS A100474.
 //!
-//! # Why this module exists
+//! # The problem, and the fact that it is open
 //!
-//! `google-deepmind/formal-conjectures` states 8,524 theorems and marks 1,898 of them `research open`. The OEIS slice
-//! is 366 entries, 229 of which carry an open conjecture, and 147 of those are **existential** — `∃ n, P(a n)` — which
-//! a search can settle positively rather than merely check.
+//! The statement is taken from `google-deepmind/formal-conjectures` at commit `9097e2f90e66`, file
+//! [`FormalConjectures/OEIS/100474.lean`](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66/FormalConjectures/OEIS/100474.lean),
+//! where it carries `@[category research open, question, AMS 11]`:
 //!
-//! This is one of them, and the honest reach is small: `a(n)` leaves `usize` at `n = 9`, so the conjecture itself is out
-//! of range. What is *not* out of range is a structural fact about the recurrence, and it is a real reduction: any
-//! prime beyond `a(2) = 5` sits at an even index.
+//! ```lean
+//! theorem conjecture : ∃ n > 2, (a n).Prime := by
+//!   sorry
+//! ```
+//!
+//! **There is no proof of it to link, here or there.** The `sorry` is the problem, not a placeholder waiting on us. The
+//! corpus states it; nobody has settled it.
+//!
+//! # What this module adds, and what it does not
+//!
+//! It does **not** prove the conjecture, and it cannot: `a(n)` leaves `usize` at `n = 9`, while the witness would be some
+//! index past that. What it does is narrow the search by one structural fact — for `n >= 2`, `a(n)` is **odd exactly
+//! when `n` is even**, so any prime beyond `a(2) = 5` sits at an even index and the odd indices can be skipped.
+//!
+//! That is a reduction, not a result about primes, and the distinction is the whole point of writing it down: a
+//! contribution to an open problem that is not a solution has to be checkable as exactly what it is.
+//!
+//! # Why this shape, from a corpus of 8,524 theorems
+//!
+//! 1,898 are marked `research open`. The OEIS slice is 366 entries, 229 of which carry an open conjecture, and 147 of
+//! those are **existential** — `∃ n, P(a n)` — which a search can settle positively rather than merely check. This is
+//! one of the 147, and it is the closest to reach.
 //!
 //! # The sequence
 //!

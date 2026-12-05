@@ -46,6 +46,21 @@ grep -n '^// let _ = The[A-Za-z]*::witness();' crates/maph/src/*.rs
 The fix is not to convert them to `///` — a doctest calling `witness()` is redundant twice over, because `#[maph]`
 already emits the `const` and the test. Delete them.
 
+## a claim from outside pins its source and quotes it
+
+When a claim comes from someone else's corpus, the docstring is the only place the provenance can live, and three things
+have to be in it or the claim becomes unfalsifiable:
+
+1. **the commit**, not just the repository — `formal-conjectures` at `9097e2f90e66`, linked with the SHA in the URL, so
+   the line still resolves when `main` moves;
+2. **the statement quoted verbatim**, because a paraphrase of someone else's theorem is a claim about your reading of it;
+3. **the status**: open or settled, said plainly. `theorem conjecture : ∃ n > 2, (a n).Prime := by sorry` — the `sorry`
+   *is* the problem. Saying "there is no proof to link, here or there" is more useful than a citation to a page nobody
+   has proved.
+
+And say what the module **does not** do, in the same breath as what it does. A contribution to an open problem that is
+not a solution has to be checkable as exactly what it is, or the next reader will assume more.
+
 ## hand-kept tables
 
 The crate's own rule: **a table may hold a judgement, never a restatement**, and *a taxonomy may be hand-typed; its
