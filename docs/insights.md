@@ -2124,3 +2124,14 @@ that happens to follow one.
      The rest were `assertions_on_constants` -- an assertion over a constant *is* the check, and clippy's suggestion
      (move it into `const { }`) would have been an improvement, but the file-level allow with a reason says what the
      test is doing. Zero warnings now.
+
+156. **A regex over code is a regex over comments, strings and macros too.** Converting forty `Result<_, String>`
+     signatures to `anyhow` looked mechanical: replace the signature, `Err(format!(..))` becomes `bail!(..)`,
+     `map_err(|e| format!(..))` becomes `with_context`. It mangled `println!("    {}", says.unwrap_or("(no sentence)")`
+     on the way, because the pattern that closed a `bail!` also closed a `println!` one paren short. Twelve errors in,
+     the tree was worse than when the pass started and the fix was a revert.
+
+     The rule the compiler was already enforcing: **a script that edits expressions has to be driven by the compiler,
+     one error at a time** -- which is the same conclusion as the probe audit in 146, from the other side. `anyhow`
+     stays where it earns its keep (the one boundary where a process chooses an exit code); the verbs keep returning
+     sentences.

@@ -33,36 +33,31 @@ fn main() {
     }
 }
 
-/// A verb's result, unchanged: the arms all return the same `Result<(), String>` the verbs do.
-fn ok(result: Result<(), String>) -> Result<(), String> {
-    result
-}
-
 /// One verb, dispatched. Every verb still returns a `String` -- a sentence a person reads -- and `main` wraps that in
 /// `anyhow` at the one place where a process has to decide an exit code.
 fn run(command: Verb) -> Result<(), String> {
     match command {
-        Verb::Write => ok(write()),
-        Verb::Transcribe => ok(transcribe_examples()),
-        Verb::Breakit => ok(breakit_only()),
-        Verb::Fuzz => ok(fuzz_phase()),
-        Verb::Check => ok(check()),
-        Verb::Claims { phrase } => ok(claims(phrase.as_deref())),
-        Verb::Cites { phrase } => ok(cites(phrase.as_deref())),
-        Verb::Codegen => ok(codegen()),
-        Verb::CodegenCheck => ok(codegen_is_current()),
-        Verb::Units => ok(units()),
-        Verb::Flow { goal } => ok(flow(goal.as_ref())),
-        Verb::Prove { args } => ok(prove(&args)),
-        Verb::Report { check } => ok(report(check)),
-        Verb::Nodes { name } => ok(nodes(name.as_deref())),
+        Verb::Write => write(),
+        Verb::Transcribe => transcribe_examples(),
+        Verb::Breakit => breakit_only(),
+        Verb::Fuzz => fuzz_phase(),
+        Verb::Check => check(),
+        Verb::Claims { phrase } => claims(phrase.as_deref()),
+        Verb::Cites { phrase } => cites(phrase.as_deref()),
+        Verb::Codegen => codegen(),
+        Verb::CodegenCheck => codegen_is_current(),
+        Verb::Units => units(),
+        Verb::Flow { goal } => flow(goal.as_ref()),
+        Verb::Prove { args } => prove(&args),
+        Verb::Report { check } => report(check),
+        Verb::Nodes { name } => nodes(name.as_deref()),
         Verb::Toolbox { what } => match what.as_deref() {
-            Some("graph") => ok(codegen()),
-            other => ok(toolbox_graph(other)),
+            Some("graph") => codegen(),
+            other => toolbox_graph(other),
         },
-        Verb::Ledger => ok(ledger_only()),
-        Verb::Lean => ok(lean()),
-        Verb::Verify => ok(verify()),
+        Verb::Ledger => ledger_only(),
+        Verb::Lean => lean(),
+        Verb::Verify => verify(),
         Verb::All => {
             write()?;
             check()?;
