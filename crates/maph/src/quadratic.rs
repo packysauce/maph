@@ -229,7 +229,7 @@ where
             "a character needs a modulus of at least two"
         );
         assert!(
-            C::PERIOD <= 8,
+            C::PERIOD <= crate::quadratic::MAX_PERIOD,
             "the table holds one period of at most eight"
         );
         // values are signs or zero

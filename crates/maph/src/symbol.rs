@@ -321,6 +321,12 @@ pub struct RootsSumToZero<const N: usize>;
 
 impl<const N: usize> RootsSumToZero<N> {
     /// Hand over the cancellation, or refuse.
+    ///
+    /// **This is the gate, not the cancellation.** The sum `1 + zeta + ... + zeta^(N-1)` is zero because
+    /// `x^N - 1` has no `x^(N-1)` term, and the body below checks only that `N` is large enough for there to be
+    /// more than one root. Computing the sum in the cyclotomic integers needs `Root<N>`'s tables, which hold one
+    /// period of at most [`crate::quadratic::MAX_PERIOD`], while callers instantiate this at `N = 360` — so the
+    /// honest fix is a structural bound that makes `Root<N>` inexpressible above the window, not an `assert!`.
     pub const fn witness() -> Self {
         assert!(N >= 2, "one root is just 1, which does not sum to zero");
         Self

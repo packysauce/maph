@@ -215,13 +215,9 @@ pub const GAP: usize = 1;
 
 /// The theorem, as a type. This one *is* proved here — see [`EveryAmountAbove`] for the
 /// induction and [`AddATwo`] for the step that carries it.
+///
+/// "Proved here" is a **claim about this crate**, not a check: there is no `is_proved()` returning `true`, because
+/// a method whose body is the literal `true` is decoration and asserting it proves nothing. What makes it true is
+/// that the two claims above are evaluated by the compiler.
 #[maph(subject = crate::subject::Numbers, model = true)]
 pub struct Frobenius;
-
-impl Frobenius {
-    /// Whether this crate proves it. It does, by induction: two and three pay, and one more
-    /// two keeps an amount payable.
-    pub const fn is_proved() -> bool {
-        true
-    }
-}

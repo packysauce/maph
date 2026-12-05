@@ -1,8 +1,6 @@
 //! Frobenius for two and three: the induction, the step, and the gap.
 
-use maph::coins::{
-    AddATwo, EveryAmountAbove, Frobenius, FrobeniusNumber, GAP, Payable, change, worth,
-};
+use maph::coins::{AddATwo, EveryAmountAbove, FrobeniusNumber, GAP, Payable, change, worth};
 
 #[test]
 fn every_amount_from_two_is_payable_by_induction() {
@@ -58,9 +56,6 @@ fn one_is_the_gap_and_one_past_it_pays() {
     let _ = FrobeniusNumber::witness();
     assert!(!FrobeniusNumber::payable(1));
     assert!(FrobeniusNumber::payable(2));
-
-    // the claim about which theorem this is
-    assert!(Frobenius::is_proved(), "this one IS proved here");
 }
 
 #[test]

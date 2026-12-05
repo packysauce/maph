@@ -484,7 +484,7 @@ impl TheRoundTripIsTheOrthogonalitySum {
 ///
 /// let _ = TheTraceOfTheDFTIsAGaussSum::witness();
 /// ```
-#[maph(subject = crate::subject::Algebra, needs = "SquaredModulusIsTheModulus", const_check = true)]
+#[maph(subject = crate::subject::Algebra, needs = "the_squared_modulus_is_the_modulus", const_check = true)]
 pub struct TheTraceOfTheDFTIsAGaussSum;
 
 /// The trace of the DFT matrix: `sum over j of zeta^(j^2)`.
