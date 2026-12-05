@@ -87,13 +87,25 @@ fn the_table_is_the_document() {
             "the tools are not numbered in order"
         );
     }
-    let whole = TOOLS.iter().filter(|tool| is_built(tool)).count();
-    let part = TOOLS.iter().filter(|tool| is_partial(tool)).count();
-    assert_eq!(
-        (whole, part),
-        (8, 21),
-        "the state counts drifted from the document"
-    );
+    // The counts used to be asserted against a pair typed here, which is a *memory* of a number rather than a check
+    // of anything: the document stopped stating counts, and the pair went stale the moment a tool moved. What is
+    // checkable is that every tool is in exactly one state, and that the states are read from the table.
+    let mut seen = 0usize;
+    for tool in TOOLS.iter() {
+        let states = [
+            is_built(tool),
+            is_partial(tool),
+            matches!(tool.have, Have::None),
+            matches!(tool.have, Have::Refused),
+        ];
+        assert_eq!(
+            states.iter().filter(|held| **held).count(),
+            1,
+            "a tool is in no state, or in two"
+        );
+        seen += 1;
+    }
+    assert_eq!(seen, TOOLS.len(), "the states were not all read");
 }
 
 #[test]

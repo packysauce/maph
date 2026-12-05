@@ -177,7 +177,9 @@ pub const fn engine() -> Rule {
     Rule {
         says: "the reciprocals of the primes in each class modulo four diverge",
         status: "Euler for q = 4; Dirichlet (1837) in general, from L(1, chi) != 0",
-        claim: "",
+        // What is *checked* is the identity that makes the value non-zero: the alternating odd series' terms are the
+        // character's values, and the shrinking pairs keep the sum off zero. The divergence itself stays cited.
+        claim: "LeibnizAtOne",
     }
 }
 

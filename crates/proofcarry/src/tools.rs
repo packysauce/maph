@@ -92,7 +92,12 @@ pub struct LSChi;
 pub struct UniformConductor;
 
 /// `landau`.
-#[math(tool(name = "landau", have = "none", needs = "L(s, chi);uniform conductor"))]
+///
+/// `part`, not `none`: the non-vanishing at `s = 1` is the crate's oldest analytic content -- `L(1, chi_4) = pi/4`,
+/// with the coefficient identity checked in [`crate::leibniz::LeibnizAtOne`] and the shape of `L` checked in
+/// [`crate::lseries`] (the Euler product is the Dirichlet series, coefficient for coefficient). What is *not* here is
+/// Landau's own theorem: a **zero-free region** to the left of `1`, which is what the exponent argument needs.
+#[math(tool(name = "landau", have = "part", needs = "L(s, chi);uniform conductor"))]
 pub struct Landau;
 
 /// `N(T)`.

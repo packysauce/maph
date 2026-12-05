@@ -75,18 +75,20 @@ pub fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
         }
         // a half-built tool can still be blocked, and saying only "part" hides that -- which is how the
         // missing edges out of `limits` went unnoticed for a whole session
+        // The words are the **declared** ones from the attribute, not a reporter's adjective: `have` is the author's
+        // statement of how much of the tool is here, and "built" would claim a measurement nobody made.
         let state = if is_built(tool) {
-            "built"
+            "whole"
         } else if is_refused(tool) {
-            "REFUSED"
+            "refused"
         } else if is_partial(tool) && is_blocked(tool) {
             "part, blocked"
         } else if is_partial(tool) {
             "part, ready"
         } else if on_the_frontier(tool) {
-            "FRONTIER"
+            "none, frontier"
         } else {
-            "blocked"
+            "none, blocked"
         };
         let needs = if tool.needs.is_empty() {
             "-".to_string()
@@ -107,7 +109,7 @@ pub fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
             Have::Whole => "whole",
             Have::Part => "part",
             Have::Refused => "REFUSED",
-            Have::None => "-",
+            Have::None => "none",
         };
         println!(
             "{:<3} {:<24} {:<8} {:<14} {}",

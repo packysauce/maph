@@ -19,6 +19,12 @@ pub fn rules() -> Result<(), String> {
         .map(|claim| claim.name)
         .collect();
     // the symbols whose rules this crate declares, each with its own table
+    // The symbol tables, plus the **standalone** cited steps: a `Rule` does not have to live in a table to carry a
+    // claim, and the ones that do are exactly the analytic steps the crate cannot check for itself.
+    let standalone: [(&str, proofcarry::symbol::Rule); 2] = [
+        ("leibniz", proofcarry::leibniz::LIMIT),
+        ("progression", proofcarry::progression::engine()),
+    ];
     let tables: [(&str, &[proofcarry::symbol::Rule]); 4] = [
         ("pi", &proofcarry::symbol::Pi::RULES),
         ("log", &proofcarry::symbol::Log::RULES),
@@ -43,6 +49,20 @@ pub fn rules() -> Result<(), String> {
                     rule.says, rule.claim
                 ));
             }
+        }
+    }
+    for (name, rule) in standalone {
+        if rule.claim.is_empty() {
+            prose += 1;
+            println!("{name}: prose      {}", rule.says);
+        } else if names.contains(&rule.claim) {
+            checked += 1;
+            println!("{name}: checked    {}  [{}]", rule.says, rule.claim);
+        } else {
+            return Err(format!(
+                "`{}` names claim `{}`, which is not registered",
+                rule.says, rule.claim
+            ));
         }
     }
     println!("\n{checked} checked by a claim, {prose} still prose");

@@ -130,7 +130,7 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 18,
         name: "landau",
-        have: Have::None,
+        have: Have::Part,
         needs: &[1, 37],
         unnamed: false,
     },

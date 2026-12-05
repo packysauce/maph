@@ -627,7 +627,7 @@ pub fn report(_check: bool) -> Result<(), String> {
 /// It prints the whole graph from the goal, not just the ancestors, because the finding is usually a tube carrying
 /// nothing that a reader expected to carry something, and a list of ancestors cannot show an absence.
 pub fn flow(goal: Option<&String>) -> Result<(), String> {
-    use proofcarry::toolbox::{DEMAND, TOOLS, is_built, load_of, number_of};
+    use proofcarry::toolbox::{DEMAND, TOOLS, load_of, number_of};
 
     let Some(goal_name) = goal else {
         let roots: Vec<String> = TOOLS
@@ -667,13 +667,22 @@ pub fn flow(goal: Option<&String>) -> Result<(), String> {
             "{:>9}  {:<28} {:<10} {:>10}",
             tool.number,
             tool.name,
-            if is_built(tool) { "built" } else { "unbuilt" },
+            // Three words, matching the toolbox: a half-built tool is not "unbuilt", and it is not standable-on
+            // either. `is_built` stays strict -- only `whole` carries -- but the label must not overstate the gap.
+            // The declared words, again: `whole`, `part`, `none`. A reporter must not upgrade a declaration into a
+            // measurement, and "built" was doing exactly that.
+            match tool.have {
+                proofcarry::toolbox::Have::Whole => "whole",
+                proofcarry::toolbox::Have::Part => "part",
+                proofcarry::toolbox::Have::None => "none",
+                proofcarry::toolbox::Have::Refused => "refused",
+            },
             load
         );
     }
     println!(
         "\n{carrying} tube(s) carrying, {dead} carrying nothing. \
-         A goal's own load is the whole ask; every unbuilt tool splits its share equally among its needs."
+         A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs."
     );
     Ok(())
 }
