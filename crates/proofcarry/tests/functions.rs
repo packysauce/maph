@@ -108,3 +108,12 @@ fn every_node_reports_a_shape() {
         );
     }
 }
+
+/// `N(T)` takes a height and refuses one it is not defined at.
+#[test]
+fn the_zero_count_knows_its_domain() {
+    use proofcarry::count::ZeroCountAt;
+    assert!(ZeroCountAt::<1, 1>::in_domain());
+    assert!(ZeroCountAt::<7, 3>::in_domain());
+    assert!(!ZeroCountAt::<0, 1>::in_domain());
+}
