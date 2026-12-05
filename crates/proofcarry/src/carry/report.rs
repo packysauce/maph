@@ -155,10 +155,27 @@ pub fn render_report(rows: &[Row]) -> String {
         ("refused on purpose".to_string(), refused, rows.len()),
     ];
 
+    // the split `carry claims` prints: a model is vocabulary, not a check
+    let vocabulary_count = || {
+        proofcarry::registry::inventory::iter::<proofcarry::registry::ClaimSpec>()
+            .filter(|claim| !claim.is_claim)
+            .count()
+    };
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
             label: "claims registered",
+        },
+        // The split `carry claims` prints and this page did not: a claim is *checked* when it has a witness, and
+        // *vocabulary* when it is a name for an operation. The paper needed the two numbers separately, which is how
+        // the omission was found.
+        Figure {
+            value: claim_count().saturating_sub(vocabulary_count()).to_string(),
+            label: "claims checked",
+        },
+        Figure {
+            value: vocabulary_count().to_string(),
+            label: "vocabulary, not checks",
         },
         Figure {
             value: fuzzable().to_string(),
