@@ -633,7 +633,7 @@ impl TheHemisphereIsTheHalfPlane {
 ///
 /// let _ = TheTurnIsAHalfTurn::witness();
 /// ```
-#[math(subject = crate::subject::Geometry)]
+#[math(subject = crate::subject::Geometry, needs = "RootsSumToZero")]
 pub struct TheTurnIsAHalfTurn;
 
 impl TheTurnIsAHalfTurn {

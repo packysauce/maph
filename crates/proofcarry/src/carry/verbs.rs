@@ -77,6 +77,41 @@ pub fn deps(only: Option<&str>) -> Result<(), String> {
         }
         return Err(format!("{} dangling claim edge(s)", dangling.len()));
     }
+
+    // A claim graph with a cycle has no order in which claims can be justified, so it is refused the same way the
+    // toolbox refuses one: peel the layer that rests on nothing, and if the peel stops before the set is empty,
+    // what is left is the cycle.
+    let mut remaining: Vec<&str> = claims.iter().map(|claim| claim.name).collect();
+    loop {
+        let peelable: Vec<&str> = remaining
+            .iter()
+            .copied()
+            .filter(|name| {
+                claims
+                    .iter()
+                    .find(|claim| claim.name == *name)
+                    .map(|claim| {
+                        claim
+                            .needs
+                            .iter()
+                            .all(|need| !remaining.contains(need) || *need == *name)
+                    })
+                    .unwrap_or(true)
+            })
+            .collect();
+        if peelable.is_empty() {
+            break;
+        }
+        remaining.retain(|name| !peelable.contains(name));
+    }
+    if !remaining.is_empty() {
+        return Err(format!(
+            "{} claim(s) sit in a cycle: {}",
+            remaining.len(),
+            remaining.join(", ")
+        ));
+    }
+    println!("the graph is acyclic: every claim can be justified bottom-up");
     Ok(())
 }
 

@@ -453,7 +453,7 @@ impl<D: GaussData> Clone for Gauss<D> {
 /// let _ = SquaredModulusIsTheModulus::<Gmod5>::witness();
 /// let _ = SquaredModulusIsTheModulus::<Gmod8>::witness();
 /// ```
-#[math(subject = crate::subject::NumberTheory)]
+#[math(subject = crate::subject::NumberTheory, needs = "RootsSumToZero")]
 pub struct SquaredModulusIsTheModulus<D: GaussData>(core::marker::PhantomData<D>);
 
 impl<D: GaussData> SquaredModulusIsTheModulus<D> {
