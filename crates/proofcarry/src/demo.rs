@@ -40,7 +40,7 @@
 //! ```
 
 use crate::moment::{count_at_least, second_moment};
-use crate::sentence;
+use proofcarry_macros::math;
 
 /// The bound as a theorem states it: `count * t^2 <= moment`.
 ///
@@ -107,7 +107,8 @@ pub const FAMILIES: [[i64; 6]; 4] = [
 //
 // let _ = TheSliderIsAStairstep::witness();
 // ```
-sentence!(the_slider_is_a_stairstep, {
+#[math]
+fn the_slider_is_a_stairstep() {
     let mut which = 0usize;
     let mut jumps_seen = 0usize;
     while which < FAMILIES.len() {
@@ -144,7 +145,7 @@ sentence!(the_slider_is_a_stairstep, {
         jumps_seen > 0,
         "no family had a jump, so the travel was flat"
     );
-});
+}
 
 // The slider can break a guess and never the theorem, and knowing which is the whole point of the demo.
 //
@@ -153,7 +154,8 @@ sentence!(the_slider_is_a_stairstep, {
 //
 // let _ = TheSliderBreaksTheGuessAndNotTheTheorem::witness();
 // ```
-sentence!(the_slider_breaks_the_guess_and_not_the_theorem, {
+#[math]
+fn the_slider_breaks_the_guess_and_not_the_theorem() {
     let mut which = 0usize;
     let mut breaks = 0usize;
     let mut holds_everywhere = 0usize;
@@ -208,4 +210,4 @@ sentence!(the_slider_breaks_the_guess_and_not_the_theorem, {
         broken_at == 0 || loose_guess_holds(family, broken_at - 1),
         "the break was not at the boundary, so the slider would have no visible edge"
     );
-});
+}

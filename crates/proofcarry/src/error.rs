@@ -57,7 +57,6 @@
 //! from `T -> infinity` to `z -> pole`.
 
 use crate::binary::bit_length;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// The integer square root: the largest `r` with `r * r <= n`.
@@ -96,7 +95,8 @@ pub const fn isqrt(n: usize) -> usize {
 //
 // let _ = TheErrorIsOneRotorBelowTheMainTerm::witness();
 // ```
-sentence!(the_error_is_one_rotor_below_the_main_term, {
+#[math]
+fn the_error_is_one_rotor_below_the_main_term() {
     // the exponent 1/2, as a rotor
     let (numerator, denominator) = crate::rotor::Rotor::<1, 1>::turn();
     assert!(
@@ -120,7 +120,7 @@ sentence!(the_error_is_one_rotor_below_the_main_term, {
         );
         x += 1;
     }
-});
+}
 
 /// The claim that a square root halves a bit length, allowing `SLACK` bits of rounding.
 ///

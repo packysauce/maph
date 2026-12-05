@@ -44,8 +44,8 @@
 //! assert!(!cancels(6, 5));
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::Refs;
+use proofcarry_macros::math;
 /// A Chowla--Selberg period, as a symbol: one per discriminant, with a multiplication rule.
 ///
 /// ```
@@ -139,7 +139,8 @@ pub const fn cancels(a: i64, b: i64) -> bool {
 //
 // let _ = ThePeriodNeedsRulesNotAValue::witness();
 // ```
-sentence!(the_period_needs_rules_not_a_value, {
+#[math]
+fn the_period_needs_rules_not_a_value() {
     let omega = Period::of(-4);
     // the group law, for both signs of exponent
     let mut exponent = -4i32;
@@ -178,4 +179,4 @@ sentence!(the_period_needs_rules_not_a_value, {
     }
     // and a strict version, so this is not just reflexivity of `<` being copied
     assert!(cancels(-1, 0) && !cancels(0, -1));
-});
+}

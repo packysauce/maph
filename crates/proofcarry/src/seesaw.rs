@@ -40,7 +40,6 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// Is there **one** constant `c` with `I(m) = c D(m)` for every `m`, and what is it?
@@ -127,7 +126,8 @@ pub const fn same(left: Frac, right: Frac) -> bool {
 //
 // let _ = TheSeesawIsAConstantRatio::witness();
 // ```
-sentence!(the_seesaw_is_a_constant_ratio, {
+#[math]
+fn the_seesaw_is_a_constant_ratio() {
     // a chain that really is proportional, at every lift
     let indefinite = [6, 12, 18, 24, 30];
     let definite = [2, 4, 6, 8, 10];
@@ -152,7 +152,7 @@ sentence!(the_seesaw_is_a_constant_ratio, {
         }
         step += 1;
     }
-});
+}
 
 // **`for every m, exists c`** is true of any two sequences; **`exists c, for every m`** is the theorem.
 //
@@ -166,7 +166,8 @@ sentence!(the_seesaw_is_a_constant_ratio, {
 //
 // let _ = TheOrderOfQuantifiersIsTheTheorem::witness();
 // ```
-sentence!(the_order_of_quantifiers_is_the_theorem, {
+#[math]
+fn the_order_of_quantifiers_is_the_theorem() {
     // a pair that is proportional at the first two steps and not at the third
     let indefinite = [2, 4, 6];
     let definite = [1, 2, 4];
@@ -203,7 +204,7 @@ sentence!(the_order_of_quantifiers_is_the_theorem, {
         ),
         None => panic!("a proportional pair was refused"),
     }
-});
+}
 
 /// The constant does not depend on the lift, so it cancels -- which is the seesaw's *fixed* and the period's
 /// *absent* being the same sentence.

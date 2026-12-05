@@ -30,7 +30,6 @@
 //! assert!(matches!(verdict(0, false), Verdict::OutOfDomain));
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// What a run of a claim produced.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +215,8 @@ impl ADivisionByZeroIsNotACounterexample {
 //
 // let _ = TheRendererCannotChangeTheVerdict::witness();
 // ```
-sentence!(the_renderer_cannot_change_the_verdict, {
+#[math]
+fn the_renderer_cannot_change_the_verdict() {
     let denominators = [0i64, 1, -1, 2, 7, i64::MAX, i64::MIN];
     let renders = [0i64, 1, -1, i64::MAX, i64::MIN];
     let mut index = 0usize;
@@ -256,7 +256,7 @@ sentence!(the_renderer_cannot_change_the_verdict, {
         matches!(verdict_with_render(3, false, 42), Verdict::Broken),
         "ignoring the render also ignored the claim"
     );
-});
+}
 
 // ---------------------------------------------------------------------------
 // Not a number: a symbol, carrying what it has and naming who says so

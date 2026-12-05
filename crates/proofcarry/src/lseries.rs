@@ -31,7 +31,6 @@ use crate::character::ModFour;
 use crate::complex::Complex;
 use crate::logarithm::logarithm;
 use crate::quadratic::{Chi4, Chi5};
-use crate::sentence;
 use proofcarry_macros::{function, math};
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
@@ -151,7 +150,8 @@ impl TheEulerProductIsTheDirichletSeries {
 // `epsilon = tau / sqrt(q)` satisfies `epsilon^2 = chi(-1)`, which is `+1` or `-1`: a root of unity, so it has
 // modulus one and cannot scale a zero. That is why the functional equation reads `Lambda(s) = epsilon Lambda(1-s)`
 // rather than `Lambda(s) = (something growing) Lambda(1-s)`.
-sentence!(the_root_number_is_a_root_of_unity, {
+#[math]
+fn the_root_number_is_a_root_of_unity() {
     // a real character's sign at -1
     let even = Chi5::value(-1);
     let odd = Chi4::value(-1);
@@ -174,7 +174,7 @@ sentence!(the_root_number_is_a_root_of_unity, {
         even * even == 1 && odd * odd == 1,
         "the root number's square is not one"
     );
-});
+}
 pub struct TheRootNumberIsARootOfUnity;
 
 /// Multiply by `(1 - c p^(-s))`, the inverse of the local factor.
@@ -278,7 +278,8 @@ impl ACharacterValueIsARootOfUnity {
 // [`crate::turn::AQuarterTurnSwapsTheCoordinates`] describes on the circle. An even character's root number squares
 // to `+1` and is an involution instead -- which is why the two parities behave differently, and why the crate calls
 // the first one a turn rather than a reflection.
-sentence!(the_root_number_of_an_odd_character_is_a_quarter_turn, {
+#[math]
+fn the_root_number_of_an_odd_character_is_a_quarter_turn() {
     let odd = Chi4::value(-1);
     let even = Chi5::value(-1);
     assert!(odd == -1, "the character mod four is not odd");
@@ -303,7 +304,7 @@ sentence!(the_root_number_of_an_odd_character_is_a_quarter_turn, {
         eps_squared_odd != eps_squared_even,
         "the two parities have the same root number, so the claim says nothing"
     );
-});
+}
 
 // --- the function itself ----------------------------------------------------------------------
 

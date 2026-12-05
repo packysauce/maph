@@ -16,7 +16,6 @@
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
 use crate::gauss::{Elem, Root};
-use crate::sentence;
 use proofcarry_macros::{function, math};
 
 /// The special unitary group in three complex dimensions.
@@ -218,7 +217,8 @@ impl Monomial {
 //
 // This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
 // constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
-sentence!(the_clock_and_shift_matrices_are_in_s_u3, {
+#[math]
+fn the_clock_and_shift_matrices_are_in_s_u3() {
     assert!(
         Monomial::clock().is_in_su3(),
         "the clock matrix is not in SU(3)"
@@ -241,14 +241,15 @@ sentence!(the_clock_and_shift_matrices_are_in_s_u3, {
         !transposition.is_in_su3(),
         "an odd permutation was accepted, so the determinant check is not looking"
     );
-});
+}
 
 // `S C = w C S`: the clock and the shift differ by a **third root of unity**, which is why the algebra is not abelian.
 //
 // Both products are computed. They have the same permutation and differ by one column of phase in every entry, and
 // that phase has order three -- so conjugating by `C` cycles `S` through three distinct elements and the group is
 // non-abelian. A relation asserted as `1 != 0` would have proved nothing; this multiplies two matrices and compares.
-sentence!(the_weyl_relation_has_a_phase_of_order_three, {
+#[math]
+fn the_weyl_relation_has_a_phase_of_order_three() {
     let clock = Monomial::clock();
     let shift = Monomial::shift();
     let shift_then_clock = shift.mul(&clock);
@@ -302,7 +303,7 @@ sentence!(the_weyl_relation_has_a_phase_of_order_three, {
         third.same_as(&shift),
         "the identity conjugation changed the shift"
     );
-});
+}
 
 /// The clock and the shift generate a group of **27** elements, and it is closed under multiplication.
 ///
@@ -410,7 +411,8 @@ impl TheMonomialGroupCloses {
 }
 
 // The group's numbers come from `n`, not from a table: `n^2 - 1` parameters, rank `n - 1`, Weyl order `n!`.
-sentence!(the_numbers_come_from_n, {
+#[math]
+fn the_numbers_come_from_n() {
     assert!(Su3::DIMENSION == 8, "SU(3) does not have eight parameters");
     assert!(Su3::RANK == 2, "SU(3) does not have rank two");
     assert!(
@@ -432,7 +434,7 @@ sentence!(the_numbers_come_from_n, {
         k += 1;
     }
     assert!(Su3::WEYL_ORDER == factorial, "the Weyl order is not n!");
-});
+}
 
 /// The clock matrix, over the ring `Z[w]`: `diag(1, w, w^2)`.
 pub fn clock_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {

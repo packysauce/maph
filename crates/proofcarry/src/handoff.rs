@@ -57,7 +57,6 @@
 //! ```
 
 use crate::graph::loops;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// What a handoff is carrying.
@@ -200,7 +199,8 @@ pub const fn may_replace(
 //
 // let _ = TheHandoffCarriesStructureAndSpendsValues::witness();
 // ```
-sentence!(the_handoff_carries_structure_and_spends_values, {
+#[math]
+fn the_handoff_carries_structure_and_spends_values() {
     assert!(
         carries_both_ways(Currency::Structure),
         "the structure did not survive"
@@ -219,7 +219,7 @@ sentence!(the_handoff_carries_structure_and_spends_values, {
         spacing(24, 24) == 2,
         "the value's loss stopped being a bounded rounding"
     );
-});
+}
 
 /// Because a returned tree is a **program**, re-evaluating it is exact: no float reaches a claim.
 ///

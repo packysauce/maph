@@ -141,7 +141,6 @@ pub mod ratio;
 pub mod real;
 pub mod region;
 pub mod relog;
-pub mod sentence;
 mod specs;
 pub mod spectrum;
 pub mod sphere;

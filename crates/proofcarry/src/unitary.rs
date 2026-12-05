@@ -54,7 +54,6 @@
 //!
 //! [`crate::spectrum`]: ../proofcarry/spectrum/index.html
 
-use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// A complex number with integer coordinates: `re + im * i`.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,7 +189,8 @@ const fn is_scalar(m: GaussianMatrix, det: Complex) -> bool {
 //
 // let _ = TheAdjugateIdentityIsARingIdentity::witness();
 // ```
-sentence!(the_adjugate_identity_is_a_ring_identity, {
+#[math]
+fn the_adjugate_identity_is_a_ring_identity() {
     let mut index = 0usize;
     while index < MATRICES.len() {
         let a = MATRICES[index];
@@ -205,7 +205,7 @@ sentence!(the_adjugate_identity_is_a_ring_identity, {
         );
         index += 1;
     }
-});
+}
 
 /// A unitary matrix over the Gaussian integers has `|det|^2 = 1`, and that is a statement about an integer.
 ///

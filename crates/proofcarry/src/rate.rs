@@ -38,7 +38,6 @@
 //! assert!(numerator < denominator);
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::math;
 /// An **additive** rate: every step adds `PER_STEP`, so `n` steps add `PER_STEP * n`.
 ///
@@ -474,7 +473,8 @@ pub const fn ordered_heights_below(limit: usize) -> usize {
 //
 // let _ = TheRateChainIsOrderedInWindows::witness();
 // ```
-sentence!(the_rate_chain_is_ordered_in_windows, {
+#[math]
+fn the_rate_chain_is_ordered_in_windows() {
     // a window where the whole chain is in order
     assert!(
         ordered_at(64),
@@ -500,4 +500,4 @@ sentence!(the_rate_chain_is_ordered_in_windows, {
         Shape::Log.bits(64) * 4 < Shape::Root.bits(64),
         "the wobble and the counting error stopped being far apart"
     );
-});
+}

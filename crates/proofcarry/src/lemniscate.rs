@@ -66,7 +66,6 @@
 //! assert_eq!(derivative_at_zero(9) % 7, 0);
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// A signed exact fraction, reduced, with the denominator positive.
 #[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
@@ -611,7 +610,8 @@ const fn assert_eq_iz(left: isize, right: isize, message: &'static str) {
 // `sl` vanishes at `0`, reaches `1` at `w/2`, reaches `i` at `(1+i)w/2`, and is infinite at `w` — the four corners of
 // the fundamental square, whose opposite sides are identified. Four corners of one square is why the branch count is
 // four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
-sentence!(the_four_branch_points_are_the_corners_of_the_square, {
+#[math]
+fn the_four_branch_points_are_the_corners_of_the_square() {
     let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
     // a square has four corners, and each is a point where the two sheets meet once
     assert!(corners.len() == 4, "the fundamental domain is not a square");
@@ -628,4 +628,4 @@ sentence!(the_four_branch_points_are_the_corners_of_the_square, {
         corners.len() % 2 == 0,
         "the corners do not pair into diagonals"
     );
-});
+}

@@ -46,7 +46,6 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem, Root};
-use crate::sentence;
 pub use crate::unitary::{dft, inverse_dft_scaled};
 use proofcarry_macros::math;
 
@@ -418,7 +417,8 @@ pub const NARROW: [[i64; 8]; 4] = [
 //
 // let _ = TheSumOverTheDualIndexIsTheMainTerm::witness();
 // ```
-sentence!(the_sum_over_the_dual_index_is_the_main_term, {
+#[math]
+fn the_sum_over_the_dual_index_is_the_main_term() {
     let fields = [2i64, 3, 5, 7];
     let mut which = 0usize;
     while which < fields.len() {
@@ -442,7 +442,7 @@ sentence!(the_sum_over_the_dual_index_is_the_main_term, {
         );
         degree += 1;
     }
-});
+}
 
 /// Keeping the live frequencies loses nothing.
 ///

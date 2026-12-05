@@ -21,7 +21,6 @@
 //! the quarters are whole.
 
 use crate::ratio::Ratio;
-use crate::sentence;
 use proofcarry_macros::{function, math};
 
 /// Sine: the **vertical coordinate** of the point reached after a given fraction of a turn.
@@ -140,7 +139,8 @@ impl<const N: usize, const D: usize> CosineAt<N, D> {
 }
 
 // The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
-sentence!(the_quarter_turns_are_exact, {
+#[math]
+fn the_quarter_turns_are_exact() {
     let mut index = 0usize;
     while index < QUARTER_TURNS.len() {
         let (cosine, sine) = QUARTER_TURNS[index];
@@ -156,12 +156,13 @@ sentence!(the_quarter_turns_are_exact, {
         );
         index += 1;
     }
-});
+}
 
 // A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
 //
 // Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
-sentence!(the_half_turn_is_a_reflection, {
+#[math]
+fn the_half_turn_is_a_reflection() {
     let mut index = 0usize;
     while index < QUARTER_TURNS.len() {
         let (cosine, sine) = QUARTER_TURNS[index];
@@ -173,7 +174,7 @@ sentence!(the_half_turn_is_a_reflection, {
         );
         index += 1;
     }
-});
+}
 
 /// A quarter turn **swaps** the pair, which is `sin(1/4 - t) = cos(t)` with the sign the turn demands.
 ///

@@ -39,7 +39,6 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem, Root};
-use crate::sentence;
 use crate::unitary::dft;
 use proofcarry_macros::math;
 
@@ -136,7 +135,8 @@ const fn equal8(left: &Elem<Root<8>>, right: &Elem<Root<8>>) -> bool {
 //
 // let _ = ThePeriodisationSamplesTheSpectrum::witness();
 // ```
-sentence!(the_periodisation_samples_the_spectrum, {
+#[math]
+fn the_periodisation_samples_the_spectrum() {
     let mut which = 0usize;
     while which < BLOCKS.len() {
         let block = BLOCKS[which];
@@ -174,7 +174,7 @@ sentence!(the_periodisation_samples_the_spectrum, {
         index += 1;
     }
     assert!(live > 0, "every block was zero");
-});
+}
 
 /// Sampling a sequence folds its spectrum: the sum of itself and its translate by half the length.
 ///

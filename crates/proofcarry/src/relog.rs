@@ -46,7 +46,6 @@
 //! ```
 
 use crate::gauss::{Elem, Root};
-use crate::sentence;
 pub use crate::unitary::Complex;
 use proofcarry_macros::math;
 
@@ -126,7 +125,8 @@ pub const FACTORS: [Complex; 4] = [
 //
 // let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 // ```
-sentence!(the_real_part_of_a_log_is_the_log_of_a_modulus, {
+#[math]
+fn the_real_part_of_a_log_is_the_log_of_a_modulus() {
     // every prefix at once, by carrying both sides forward
     let mut running = Complex::one();
     let mut running_moduli = 1i64;
@@ -154,7 +154,7 @@ sentence!(the_real_part_of_a_log_is_the_log_of_a_modulus, {
         );
         index += 1;
     }
-});
+}
 
 /// A unit carries no size, so a phase contributes nothing to the real part.
 ///
@@ -222,7 +222,8 @@ impl AUnitCarriesNoSize {
 //
 // let _ = TheModulusForgetsThePhase::witness();
 // ```
-sentence!(the_modulus_forgets_the_phase, {
+#[math]
+fn the_modulus_forgets_the_phase() {
     let mut index = 0usize;
     let mut shared = 0usize;
     while index < FACTORS.len() {
@@ -251,4 +252,4 @@ sentence!(the_modulus_forgets_the_phase, {
         shared > 0,
         "no two points shared a modulus, so the map might have been injective"
     );
-});
+}

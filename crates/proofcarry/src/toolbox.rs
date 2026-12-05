@@ -58,7 +58,6 @@
 //! assert_eq!(observations(4), 6);
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::math;
 /// The number of edges a chain of `NODES` nodes has to declare: one fewer than the nodes.
 ///
@@ -686,7 +685,8 @@ pub const fn reachable_after(finish: usize) -> usize {
 // assert_eq!(reachable_after(number_named("limits")), 0);
 // assert_eq!(reachable_after(number_named("poisson")), 3);
 // ```
-sentence!(the_frontier_is_what_has_nothing_missing, {
+#[math]
+fn the_frontier_is_what_has_nothing_missing() {
     assert!(
         TOOLS.len() >= 21,
         "the toolbox lost tools the document lists"
@@ -770,7 +770,7 @@ sentence!(the_frontier_is_what_has_nothing_missing, {
         }
         index += 1;
     }
-});
+}
 
 // --- the slime mold: push demand backwards and see which tubes carry it ---------------------------
 
@@ -1084,7 +1084,8 @@ const fn index_check(l: &Tool) {
 // // zero is not a tool, so nothing carries anything
 // assert_eq!(load_of(0, 12), 0);
 // ```
-sentence!(the_graph_has_no_goal_of_its_own, {
+#[math]
+fn the_graph_has_no_goal_of_its_own() {
     // no goal, no demand: not one tool carries a unit, built or not
     let mut index = 0usize;
     while index < TOOLS.len() {
@@ -1099,7 +1100,7 @@ sentence!(the_graph_has_no_goal_of_its_own, {
         panic!("the graph named a bottleneck with no goal")
     }
     assert!(dead_tubes(0) > 0, "a goal-less graph pruned nothing");
-});
+}
 
 // The answer is a function of **which** goal was asked for, and of nothing else.
 //
@@ -1113,7 +1114,8 @@ sentence!(the_graph_has_no_goal_of_its_own, {
 //
 // let _ = TheAnswerDependsOnTheGoal::witness();
 // ```
-sentence!(the_answer_depends_on_the_goal, {
+#[math]
+fn the_answer_depends_on_the_goal() {
     let landau = number_named("landau");
     let l_series = number_named("L(s, chi)");
     let theta_modularity = number_named("theta modularity");
@@ -1145,7 +1147,7 @@ sentence!(the_answer_depends_on_the_goal, {
         load_of(theta_modularity, poisson) > 0 && load_of(landau, poisson) == 0,
         "the two goals are not actually different"
     );
-});
+}
 
 // The flow splits demand **equally**, because nothing here knows that one prerequisite matters more.
 //
@@ -1169,7 +1171,8 @@ sentence!(the_answer_depends_on_the_goal, {
 //     load_of(goal, number_named("gram determinant")) > load_of(goal, number_named("cm divisibility"))
 // );
 // ```
-sentence!(the_flow_is_uniformly_weighted, {
+#[math]
+fn the_flow_is_uniformly_weighted() {
     let goal = number_named("the exponent is one half");
     let first_split = number_named("the h cancels");
     let gram = number_named("gram determinant");
@@ -1200,7 +1203,7 @@ sentence!(the_flow_is_uniformly_weighted, {
         load_of(goal, l_series) > load_of(goal, divisibility),
         "the shallow tube stopped carrying more than the deep one"
     );
-});
+}
 
 /// Is `tool` buildable once `finish` is finished?
 pub const fn reaches(finish: usize, tool: usize) -> bool {

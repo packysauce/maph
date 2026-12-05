@@ -33,7 +33,6 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// A two by two integer matrix, rows first.
@@ -162,7 +161,8 @@ pub const fn multiply3(a: Matrix3, b: Matrix3) -> Matrix3 {
 //
 // let _ = TheDeterminantIsMultiplicative::witness();
 // ```
-sentence!(the_determinant_is_multiplicative, {
+#[math]
+fn the_determinant_is_multiplicative() {
     let mut index = 0usize;
     while index < TWO_BY_TWO.len() {
         let a = TWO_BY_TWO[index];
@@ -191,7 +191,7 @@ sentence!(the_determinant_is_multiplicative, {
         }
         index += 1;
     }
-});
+}
 
 // `A adj(A) = det(A) I`: the adjugate is the inverse with the division postponed, and the identity is exact.
 //
@@ -204,7 +204,8 @@ sentence!(the_determinant_is_multiplicative, {
 //
 // let _ = TheAdjugateIsTheInverseTimesTheDeterminant::witness();
 // ```
-sentence!(the_adjugate_is_the_inverse_times_the_determinant, {
+#[math]
+fn the_adjugate_is_the_inverse_times_the_determinant() {
     let mut index = 0usize;
     while index < TWO_BY_TWO.len() {
         let a = TWO_BY_TWO[index];
@@ -222,7 +223,7 @@ sentence!(the_adjugate_is_the_inverse_times_the_determinant, {
         );
         index += 1;
     }
-});
+}
 
 /// A system has one solution exactly when the determinant does not vanish, and Cramer's rule finds it.
 ///
@@ -482,7 +483,8 @@ impl TheKernelGeneratesTheSolutions {
 //
 // let _ = TheThreeAnswersAreToldApartByTwoRanks::witness();
 // ```
-sentence!(the_three_answers_are_told_apart_by_two_ranks, {
+#[math]
+fn the_three_answers_are_told_apart_by_two_ranks() {
     let mut none = 0usize;
     let mut one = 0usize;
     let mut along = 0usize;
@@ -522,7 +524,7 @@ sentence!(the_three_answers_are_told_apart_by_two_ranks, {
         "the sweep did not produce all three interesting answers"
     );
     let _ = everywhere;
-});
+}
 
 /// Singular systems that are nonetheless consistent, so the line case is actually exercised.
 pub const SINGULAR_CASES: [(Matrix2, [i64; 2]); 3] = [

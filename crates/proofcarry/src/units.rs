@@ -39,7 +39,6 @@
 //! assert!(multiply(VELOCITY, SECOND) == METRE);
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// The dimension of a quantity: an exponent on each base dimension.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -185,7 +184,8 @@ pub const TABLE: [Dim; 7] = [
 //
 // let _ = TheDimensionsAreAFreeAbelianGroup::witness();
 // ```
-sentence!(the_dimensions_are_a_free_abelian_group, {
+#[math]
+fn the_dimensions_are_a_free_abelian_group() {
     let mut i = 0usize;
     while i < TABLE.len() {
         let a = TABLE[i];
@@ -237,7 +237,7 @@ sentence!(the_dimensions_are_a_free_abelian_group, {
         !same(VELOCITY, METRE) && !same(VELOCITY, SECOND) && !same(ACCELERATION, VELOCITY),
         "a derived dimension landed on a base one"
     );
-});
+}
 
 /// Labelling a number with a unit is free; taking a unit off is a claim that has to be checked.
 ///
@@ -343,7 +343,8 @@ impl AccelerationTimesTimeIsVelocity {
 //
 // let _ = TheRadianIsDimensionless::witness();
 // ```
-sentence!(the_radian_is_dimensionless, {
+#[math]
+fn the_radian_is_dimensionless() {
     // an angle has no exponents at all, so it *is* the identity of the group
     assert!(
         is_dimensionless(RADIAN),
@@ -360,7 +361,7 @@ sentence!(the_radian_is_dimensionless, {
         same(multiply(RADIAN, RADIAN), DIMENSIONLESS),
         "an angle squared was not dimensionless"
     );
-});
+}
 
 // ---------------------------------------------------------------------------
 // The marker layer: the unit is a type, and the projection to `Dim` is derived
@@ -653,7 +654,8 @@ where
 //
 // let _ = TheTableAgreesWithTheExponents::witness();
 // ```
-sentence!(the_table_agrees_with_the_exponents, {
+#[math]
+fn the_table_agrees_with_the_exponents() {
     // metres times metres
     assert!(
         same(
@@ -749,4 +751,4 @@ sentence!(the_table_agrees_with_the_exponents, {
         !same(dim::<Kilograms>(), dim::<Metres>()),
         "two base units collided, so the table could be anything"
     );
-});
+}

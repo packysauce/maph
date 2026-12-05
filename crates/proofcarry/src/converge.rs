@@ -40,7 +40,6 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// A sequence of rationals sharing a denominator: `values[n] / scale`.
@@ -176,7 +175,8 @@ pub const ALTERNATING: Scale<12> = Scale {
 //
 // let _ = TheConstantSequenceConverges::witness();
 // ```
-sentence!(the_constant_sequence_converges, {
+#[math]
+fn the_constant_sequence_converges() {
     let constants = [
         Scale::new([7, 7, 7, 7], 3),
         Scale::new([-2, -2, -2, -2], 1),
@@ -200,7 +200,7 @@ sentence!(the_constant_sequence_converges, {
         }
         which += 1;
     }
-});
+}
 
 // `1/n` beats every `1/k`, and the witness is `k` itself.
 //
@@ -209,7 +209,8 @@ sentence!(the_constant_sequence_converges, {
 //
 // let _ = TheReciprocalBeatsEveryEpsilon::witness();
 // ```
-sentence!(the_reciprocal_beats_every_epsilon, {
+#[math]
+fn the_reciprocal_beats_every_epsilon() {
     let mut k = 1i64;
     while k <= 8 {
         match converges(RECIPROCAL, Target::ZERO, k) {
@@ -246,7 +247,7 @@ sentence!(the_reciprocal_beats_every_epsilon, {
         }
         k += 1;
     }
-});
+}
 
 /// Alternating does not settle, and the failure is a whole window with no witness.
 ///
@@ -342,7 +343,8 @@ impl ADroppedTermChangesNothing {
 //
 // let _ = TheSqueezeHolds::witness();
 // ```
-sentence!(the_squeeze_holds, {
+#[math]
+fn the_squeeze_holds() {
     // zero <= squeezed <= upper, and the upper wall closes on zero
     let floor = Scale::new([0, 0, 0, 0, 0, 0], 12);
     let squeezed = Scale::new([3, 2, 2, 1, 1, 1], 12);
@@ -400,7 +402,7 @@ sentence!(the_squeeze_holds, {
         );
         n += 1;
     }
-});
+}
 
 /// Two values a sequence converges to are the same value.
 ///

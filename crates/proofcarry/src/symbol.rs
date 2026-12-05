@@ -12,7 +12,6 @@
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
 use crate::ratio::Ratio;
-use crate::sentence;
 use crate::turn::sine;
 use proofcarry_macros::{function, math};
 
@@ -128,7 +127,8 @@ impl Pi {
 // `Pi`'s first rule, promoted from prose to a claim: `e^(2 pi i k/n)` for `k = 0..n-1` names `n` different points of
 // the circle, which is why `RootOfUnity<N, K>` can be used as an index at all. The check is pairwise distinctness of
 // the fractions `K/N`, which is congruence of fractions in integers.
-sentence!(the_nth_roots_are_distinct, {
+#[math]
+fn the_nth_roots_are_distinct() {
     let mut n = 2usize;
     while n <= 8 {
         let mut k = 0usize;
@@ -145,7 +145,7 @@ sentence!(the_nth_roots_are_distinct, {
         }
         n += 1;
     }
-});
+}
 
 /// Do `K/N` and `J/M` name the same point of the circle?
 ///
@@ -159,7 +159,8 @@ pub const fn root_same(n: usize, k: usize, m: usize, j: usize) -> bool {
 //
 // `Pi`'s third rule, promoted from prose to a claim, and checked where the values are exact: at the four quarter
 // turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
-sentence!(the_sine_vanishes_at_whole_turns, {
+#[math]
+fn the_sine_vanishes_at_whole_turns() {
     // the quarters, in order: (cos, sin)
     let quarters = crate::turn::QUARTER_TURNS;
     let mut index = 0usize;
@@ -180,7 +181,7 @@ sentence!(the_sine_vanishes_at_whole_turns, {
         }
         index += 1;
     }
-});
+}
 
 /// The `K`-th `N`-th root of unity: `e^(2 pi i K / N)`.
 ///

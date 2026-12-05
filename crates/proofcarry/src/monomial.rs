@@ -45,7 +45,6 @@
 //! ```
 
 use crate::divisors::multiplications;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// One term: a coefficient and an exponent.
@@ -194,7 +193,8 @@ impl ABitIsAMonomial {
 // let large = [Monomial { coefficient: 1, exponent: 4096 }];
 // assert!(cost(&small) < cost(&large));
 // ```
-sentence!(the_arguments_are_priced_differently, {
+#[math]
+fn the_arguments_are_priced_differently() {
     let small = [Monomial {
         coefficient: 1,
         exponent: 3,
@@ -216,7 +216,7 @@ sentence!(the_arguments_are_priced_differently, {
         cost(&heavy) == cost(&small) + 1,
         "a coefficient other than one did not cost exactly one multiply"
     );
-});
+}
 
 /// The **derivative** of a polynomial given as terms: `c * x^e` becomes `c * e * x^(e-1)`.
 ///

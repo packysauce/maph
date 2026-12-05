@@ -80,7 +80,6 @@ use proofcarry_macros::{Refs, math};
 use serde::{Deserialize, Serialize};
 
 use crate::graph::loops;
-use crate::sentence;
 
 /// Where an input's value comes from.
 #[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -513,7 +512,8 @@ pub const fn sampled_index(index: i64, count: usize) -> usize {
 //
 // let _ = TheInstanceIndexWrapsAtBothEnds::witness();
 // ```
-sentence!(the_instance_index_wraps_at_both_ends, {
+#[math]
+fn the_instance_index_wraps_at_both_ends() {
     let mut count = 1usize;
     let mut saw_wrap = false;
     while count <= 6 {
@@ -577,7 +577,7 @@ sentence!(the_instance_index_wraps_at_both_ends, {
         count += 1;
     }
     assert!(saw_wrap, "no list length was tried");
-});
+}
 
 /// The **structure** of a socket: how many values it carries, and whether they vary per element.
 ///

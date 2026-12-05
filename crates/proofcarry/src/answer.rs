@@ -45,7 +45,6 @@
 //! assert_eq!(<Octave as Lift>::DIMENSION, 8);
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// A rung of the division-algebra tower: the dimension, and the rung above.
 ///
@@ -184,7 +183,8 @@ pub const fn shadow<L: Lift>(answer: &Answer<L, i64>) -> i64 {
 //
 // let _ = TheLiftDoublesAndThenStops::witness();
 // ```
-sentence!(the_lift_doubles_and_then_stops, {
+#[math]
+fn the_lift_doubles_and_then_stops() {
     // the four rungs, in order
     assert!(
         <Line as Lift>::DIMENSION == 1,
@@ -227,7 +227,7 @@ sentence!(the_lift_doubles_and_then_stops, {
             && <Solid as Lift>::DIMENSION != <Octave as Lift>::DIMENSION,
         "two rungs had the same dimension"
     );
-});
+}
 
 // Every lifted answer projects to the sentinel, and the sentinel is reachable from the line itself.
 //
@@ -236,7 +236,8 @@ sentence!(the_lift_doubles_and_then_stops, {
 //
 // let _ = TheSentinelIsTheShadowOfALift::witness();
 // ```
-sentence!(the_sentinel_is_the_shadow_of_a_lift, {
+#[math]
+fn the_sentinel_is_the_shadow_of_a_lift() {
     // the four rungs, one answer each, projected back onto the line
     let on_the_line: Answer<Line, i64> = Answer::Ok(5);
     let from_the_plane: Answer<Line, i64> = Answer::<Line, i64>::lifted();
@@ -268,7 +269,7 @@ sentence!(the_sentinel_is_the_shadow_of_a_lift, {
         the_sentinel_itself.dimension() == 1 && from_the_plane.dimension() == 2,
         "the rungs were not what the lift says"
     );
-});
+}
 
 // ---------------------------------------------------------------------------
 // The ladder that does not close: how many numbers a derivative needs
@@ -322,7 +323,8 @@ pub const fn partials(dimension: usize, order: usize) -> usize {
 // ```
 // This one lives in `answer` because it is about the tower of answers, but it is a fact about derivatives -- the
 // module table would file it under "Proof machinery" and a reader looking for the calculus would not find it.
-sentence!(the_derivative_ladder_does_not_close, {
+#[math]
+fn the_derivative_ladder_does_not_close() {
     // a three-dimensional vector field: the gradient is nine numbers, one past the octonions
     assert!(
         gradient_components(3) == 9,
@@ -363,7 +365,7 @@ sentence!(the_derivative_ladder_does_not_close, {
         partials(3, 8) > partials(3, 4) && partials(3, 4) > partials(3, 1),
         "the derivative ladder was flat, so it closed too"
     );
-});
+}
 
 /// Hurwitz bounds **normed division**, not dimension: the sedenions exist and are not one.
 ///

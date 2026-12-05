@@ -431,36 +431,63 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let name = &function.sig.ident;
     let body = &function.block;
-    let attributes = &function.attrs;
+    // Everything except `#[math]` itself: an attribute macro still sees its own attribute on the item, and emitting it
+    // again would expand this macro on its own output.
+    let attributes: Vec<&syn::Attribute> = function
+        .attrs
+        .iter()
+        .filter(|attribute| !attribute.path().is_ident("math"))
+        .collect();
     let claimed = match &args.name {
         Some(name) => quote!(#name),
         None => quote!(::core::stringify!(#name)),
     };
-    let says = match (&args.says, sentence_of(attributes)) {
+    let says = match (&args.says, sentence_of(&function.attrs)) {
         (Some(says), _) => quote!(::core::option::Option::Some(#says)),
         (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
         (None, None) => quote!(::core::option::Option::None),
     };
 
     quote! {
-        // The compile-time half: the body is evaluated as a `const` item, so a wrong statement is `E0080`
-        // with the author's own message rather than a red test at the end of the run.
-        const _: () = #body;
+        // The author's own function, as a `const fn`: the body IS the statement, and `const` is what lets it be
+        // evaluated during the build. Its doc comment stays on it, so the prose a reader sees is the prose written.
+        #(#attributes)*
+        pub const fn #name() #body
 
-        #[cfg(test)]
-        #[test]
-        fn #name() #body
+        // The compile-time half: `E0080` with the author's own message, not a red test at the end of the run.
+        const _: () = #name();
 
-        #[cfg(feature = "registry")]
+        // One module holds both registers: the test and the table name. A module lives in the type namespace and
+        // the function in the value namespace, so the two can share the sentence's own identifier.
         mod #name {
             #[allow(unused_imports)]
             use super::*;
 
+            /// The runtime half: the same body, under the sentence's name.
+            #[cfg(test)]
+            #[test]
+            fn sentence() {
+                super::#name()
+            }
+
             /// The statement's name, as the tables print it.
+            #[cfg(feature = "registry")]
             pub const MATH_NAME: &'static str = #claimed;
 
             /// The sentence it says, when one was written.
+            #[cfg(feature = "registry")]
             pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+
+        // The registry entry, so a rule can name this statement and `carry deps` can walk it. A sentence declares no
+        // dependencies of its own: its premises are the types its body mentions, which the compiler already enforces.
+        #[cfg(feature = "registry")]
+        ::proofcarry::registry::inventory::submit! {
+            ::proofcarry::registry::SentenceSpec {
+                name: ::core::stringify!(#name),
+                module: ::core::module_path!(),
+                needs: &[],
+            }
         }
     }
     .into()

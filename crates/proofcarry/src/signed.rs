@@ -61,7 +61,6 @@
 //! duplicate instead of proving it harmless.
 
 use crate::ratio::gcd;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// A fraction with a direction: `-N/D` when the flag is set, `+N/D` otherwise.
@@ -346,7 +345,8 @@ impl DirectedNumbersAreOrdered {
 //
 // let _ = TheTwoCanonsAreOneRule::witness();
 // ```
-sentence!(the_two_canons_are_one_rule, {
+#[math]
+fn the_two_canons_are_one_rule() {
     // the beano layer's canonical zero: two minus two is Zero, and zero is unsigned by construction
     type TwoMinusTwo =
         <crate::binary::number!(2) as crate::binary::Minus<crate::binary::number!(2)>>::Output;
@@ -375,4 +375,4 @@ sentence!(the_two_canons_are_one_rule, {
         magnitude == 3 && denominator == 4,
         "the magnitudes did not multiply"
     );
-});
+}

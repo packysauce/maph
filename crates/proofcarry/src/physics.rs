@@ -187,7 +187,8 @@ impl Kinematic for Jerk {
 //
 // let _ = TheLadderIsTheMultiplicationTable::witness();
 // ```
-sentence!(the_ladder_is_the_multiplication_table, {
+#[math]
+fn the_ladder_is_the_multiplication_table() {
     let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
     let names = ["position", "velocity", "acceleration", "jerk"];
     let _ = names;
@@ -220,7 +221,7 @@ sentence!(the_ladder_is_the_multiplication_table, {
         }
         left += 1;
     }
-});
+}
 
 // The unit round-trips through differentiation and integration; the value does not.
 //
@@ -229,7 +230,8 @@ sentence!(the_ladder_is_the_multiplication_table, {
 //
 // let _ = TheUnitRoundTripsAndTheValueDoesNot::witness();
 // ```
-sentence!(the_unit_round_trips_and_the_value_does_not, {
+#[math]
+fn the_unit_round_trips_and_the_value_does_not() {
     let rungs = [Metres::DIM, Velocity::DIM, Acceleration::DIM];
     let mut index = 0usize;
     while index < rungs.len() {
@@ -256,7 +258,7 @@ sentence!(the_unit_round_trips_and_the_value_does_not, {
         same(PerSecond::DIM, invert(Seconds::DIM)),
         "a frequency was not the inverse of a time"
     );
-});
+}
 
 // Three rungs are drawn, and the fourth is not: the UI's vocabulary stops at acceleration.
 //
@@ -265,7 +267,8 @@ sentence!(the_unit_round_trips_and_the_value_does_not, {
 //
 // let _ = TheUiVocabularyStopsAtAcceleration::witness();
 // ```
-sentence!(the_ui_vocabulary_stops_at_acceleration, {
+#[math]
+fn the_ui_vocabulary_stops_at_acceleration() {
     // exactly three rungs have a socket name
     let mut named = 0usize;
     let mut unnamed = 0usize;
@@ -298,7 +301,7 @@ sentence!(the_ui_vocabulary_stops_at_acceleration, {
         Jerk::DIM.time == -3,
         "the undrawable rung was not a unit at all, so having no socket means nothing"
     );
-});
+}
 
 // ---------------------------------------------------------------------------
 // The edges: the ladder as an acyclic graph, with the unit carried on the wire
@@ -459,7 +462,6 @@ pub const fn rung_after(steps: usize) -> Dim {
 // `Metres` is imported under its own name, not as `Length`. An alias would read better and would make the registry
 // lie: `#[math]` records the **spelling** with `stringify!`, so `impl Multiply<Length> for Newtons` files a product
 // whose right-hand side is called `Length`, and `holes()` -- which compares names -- reports a hole that is not there.
-use crate::sentence;
 use crate::units::{Kilograms, multiply as mul};
 
 /// A force, in newtons.
@@ -652,7 +654,8 @@ impl Multiply<Joules> for crate::units::Dimensionless {
 //
 // let _ = TheKilogramIsFinallyUsed::witness();
 // ```
-sentence!(the_kilogram_is_finally_used, {
+#[math]
+fn the_kilogram_is_finally_used() {
     // no unit on the kinematic ladder carries mass, so nothing above could have used it
     let kinematics = [Metres::DIM, Velocity::DIM, Acceleration::DIM, Jerk::DIM];
     let mut index = 0usize;
@@ -679,7 +682,7 @@ sentence!(the_kilogram_is_finally_used, {
         FORCE.length == 1 && FORCE.time == -2 && FORCE.mass == 1,
         "the force exponent vector was not M L T^-2"
     );
-});
+}
 
 /// Two different physics formulas land on the same unit, and that is why they can be the same quantity.
 ///
@@ -796,7 +799,8 @@ pub const VECTOR_SUBTYPES: [&str; 10] = [
 //
 // let _ = TheSubtypeEnumAlsoStopsAtAcceleration::witness();
 // ```
-sentence!(the_subtype_enum_also_stops_at_acceleration, {
+#[math]
+fn the_subtype_enum_also_stops_at_acceleration() {
     // acceleration is the last *dimensional* member of the enum
     let mut index = 0usize;
     let mut acceleration_at = usize::MAX;
@@ -834,7 +838,7 @@ sentence!(the_subtype_enum_also_stops_at_acceleration, {
         );
         index += 1;
     }
-});
+}
 
 /// String equality, because `==` on `&str` is not const.
 const fn same_str(left: &str, right: &str) -> bool {

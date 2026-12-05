@@ -21,7 +21,6 @@
 //! gaps are exactly the numbers below the last representative, and the arithmetic of the cycle gives both formulas.
 //! The proof needs Bezout and is not in this crate; the two formulas are, and so is the check.
 
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// Is `n` a sum of non-negative multiples of `a` and `b`?
@@ -229,7 +228,8 @@ impl TheGapIsTheProductLessTheSum {
 //
 // This is the sharper half of Sylvester's result: the gaps are not merely bounded by a formula, they are **counted**
 // by one, and the two formulas agree at the top because `ab - a - b` is the largest of exactly that many gaps.
-sentence!(the_unpayable_count_is_half_the_product, {
+#[math]
+fn the_unpayable_count_is_half_the_product() {
     let mut a = 2usize;
     while a <= CHECKED_TO {
         let mut b = a + 1;
@@ -244,14 +244,15 @@ sentence!(the_unpayable_count_is_half_the_product, {
         }
         a += 1;
     }
-});
+}
 
 // A coin of one pays everything, and coins with a common factor never stop leaving gaps.
 //
 // The two edges of the theorem. With `a = 1` every amount is payable, so there is no largest gap; with a common
 // factor `d > 1` only multiples of `d` are payable, so there is no largest gap either — but for the opposite reason,
 // and a formula that returned `ab - a - b` for such a pair would be answering a question nobody asked.
-sentence!(the_edges_of_the_theorem, {
+#[math]
+fn the_edges_of_the_theorem() {
     // one coin of value one pays every amount
     let mut n = 0usize;
     while n < 32 {
@@ -268,4 +269,4 @@ sentence!(the_edges_of_the_theorem, {
     );
     assert!(!payable(2, 4, 1001), "2 and 4 paid an odd amount");
     assert!(payable(2, 4, 1000), "2 and 4 failed to pay an even amount");
-});
+}

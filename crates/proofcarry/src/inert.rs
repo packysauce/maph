@@ -43,7 +43,7 @@
 //! ```
 
 use crate::kronecker::{D_VALUES, kronecker};
-use crate::sentence;
+use proofcarry_macros::math;
 
 /// Whether `n` is prime, by trial division.
 ///
@@ -209,7 +209,8 @@ pub const fn negative_residues(d: i64) -> usize {
 //
 // let _ = TheClassificationIsAPartition::witness();
 // ```
-sentence!(the_classification_is_a_partition, {
+#[math]
+fn the_classification_is_a_partition() {
     let limit = 120usize;
     let total = prime_count(limit);
     assert!(total > 0, "no primes were swept");
@@ -223,7 +224,7 @@ sentence!(the_classification_is_a_partition, {
         );
         which += 1;
     }
-});
+}
 
 // Over one full period the two signs have the same number of classes.
 //
@@ -232,7 +233,8 @@ sentence!(the_classification_is_a_partition, {
 //
 // let _ = TheResiduesSplitEvenly::witness();
 // ```
-sentence!(the_residues_split_evenly, {
+#[math]
+fn the_residues_split_evenly() {
     let mut which = 0usize;
     while which < D_VALUES.len() {
         let d = D_VALUES[which];
@@ -249,7 +251,7 @@ sentence!(the_residues_split_evenly, {
         );
         which += 1;
     }
-});
+}
 
 // The lead has a preferred side, and it is not the one I guessed.
 //
@@ -258,7 +260,8 @@ sentence!(the_residues_split_evenly, {
 //
 // let _ = TheLeadIsNotLostInTheWindow::witness();
 // ```
-sentence!(the_lead_is_not_lost_in_the_window, {
+#[math]
+fn the_lead_is_not_lost_in_the_window() {
     // the inert count runs ahead of the split count somewhere, for every discriminant
     let mut which = 0usize;
     while which < D_VALUES.len() {
@@ -312,4 +315,4 @@ sentence!(the_lead_is_not_lost_in_the_window, {
         ahead * 4 > total * 3,
         "the lead was not one-sided enough to call it a bias"
     );
-});
+}

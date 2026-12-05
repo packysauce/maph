@@ -141,7 +141,6 @@
 
 use crate::lemniscate::Frac;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// The same fraction, compared field by field, because a derived `==` is not a `const fn`.
@@ -341,7 +340,7 @@ const fn sample(index: usize) -> (Frac, Frac) {
 // ```
 /// Every lifted point lands on the unit sphere: `x^2 + y^2 + z^2 = 1` exactly, in rationals.
 #[math(subject = crate::subject::Geometry)]
-fn the_lift_lands_on_the_sphere() {
+const fn the_lift_lands_on_the_sphere() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
         let (a, b) = sample(index);
@@ -375,7 +374,8 @@ fn the_lift_lands_on_the_sphere() {
 // assert_eq!(distance.denominator(), 13);
 // let _ = TheDistanceToThePoleIsTheReciprocalSquare::witness();
 // ```
-sentence!(the_distance_to_the_pole_is_the_reciprocal_square, {
+#[math]
+fn the_distance_to_the_pole_is_the_reciprocal_square() {
     let one = Frac::one();
     let two = Frac::new(2, 1);
     let mut index = 1usize;
@@ -408,7 +408,7 @@ sentence!(the_distance_to_the_pole_is_the_reciprocal_square, {
         previous = distance;
         index += 1;
     }
-});
+}
 /// `1 - z` for the lift of the point at height `t` on the critical line.
 ///
 /// ```
@@ -485,7 +485,8 @@ impl TheSphereIsBounded {
 //
 // let _ = ThePoleIsTheOnlyPointAtInfinity::witness();
 // ```
-sentence!(the_pole_is_the_only_point_at_infinity, {
+#[math]
+fn the_pole_is_the_only_point_at_infinity() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
         let (a, b) = sample(index);
@@ -516,7 +517,7 @@ sentence!(the_pole_is_the_only_point_at_infinity, {
     let (none_a, none_b) = project(&north_pole());
     assert!(none_a.is_none(), "the pole projected to a plane point");
     assert!(none_b.is_none(), "the pole projected to a plane point");
-});
+}
 
 /// The critical line is exactly a great circle, and every other vertical line is not.
 ///
@@ -574,7 +575,8 @@ impl TheLineIsAGreatCircle {
 //
 // let _ = TheHemisphereIsTheHalfPlane::witness();
 // ```
-sentence!(the_hemisphere_is_the_half_plane, {
+#[math]
+fn the_hemisphere_is_the_half_plane() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
         let (a, b) = sample(index);
@@ -593,7 +595,7 @@ sentence!(the_hemisphere_is_the_half_plane, {
         );
         index += 1;
     }
-});
+}
 
 // The functional equation's reflection, once the plane is centred on `1/2`, is the half turn of
 // the sphere about the pole axis.
@@ -607,7 +609,8 @@ sentence!(the_hemisphere_is_the_half_plane, {
 //
 // let _ = TheTurnIsAHalfTurn::witness();
 // ```
-sentence!(the_turn_is_a_half_turn, {
+#[math]
+fn the_turn_is_a_half_turn() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
         let (a, b) = sample(index);
@@ -651,7 +654,7 @@ sentence!(the_turn_is_a_half_turn, {
             && same(&turned_pole.z, &Frac::one()),
         "the point at infinity moved"
     );
-});
+}
 
 /// The half turn is **conjugation by `k`**, checked with the quaternion product and not a matrix.
 ///
@@ -906,7 +909,8 @@ impl TheSlantArrivesAlongItsOwnDirection {
 //
 // let _ = TheEquatorIsOneRotationAway::witness();
 // ```
-sentence!(the_equator_is_one_rotation_away, {
+#[math]
+fn the_equator_is_one_rotation_away() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
         let (a, b) = sample(index);
@@ -934,7 +938,7 @@ sentence!(the_equator_is_one_rotation_away, {
     //     [ 1  0  0 ]
     let determinant = 1i128;
     assert!(determinant == 1, "crossing two axes is a reflection");
-});
+}
 
 /// On an arc of a fixed length, points that are pairwise at least `SEPARATION` apart are few.
 ///

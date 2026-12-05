@@ -39,7 +39,6 @@
 //! assert_eq!(preview_for(Shape::Pair), Some(Preview::Polar));
 //! ```
 
-use crate::sentence;
 use proofcarry_macros::{Refs, math};
 /// What a shape needs a preview to keep, as bits.
 pub const ORDER: u8 = 1;
@@ -452,7 +451,8 @@ pub const fn admits(quantity: Quantity, widget: Widget) -> bool {
 //
 // let _ = TheTopologyChoosesTheWidget::witness();
 // ```
-sentence!(the_topology_chooses_the_widget, {
+#[math]
+fn the_topology_chooses_the_widget() {
     let mut which = 0usize;
     let mut with_a_widget = 0usize;
     while which < QUANTITIES.len() {
@@ -495,7 +495,7 @@ sentence!(the_topology_chooses_the_widget, {
             && !admits(Quantity::Symbol, Widget::Dial),
         "an opaque symbol was offered a numeric widget, which would give it a magnitude it does not have"
     );
-});
+}
 
 /// One breakpoint of a curve widget: where the handle sits, and where the curve passes.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
@@ -581,7 +581,8 @@ pub const fn curve_is_drawable(knots: &[Knot], extension: Extend) -> bool {
 //
 // let _ = TheCurveWidgetRefusesARelation::witness();
 // ```
-sentence!(the_curve_widget_refuses_a_relation, {
+#[math]
+fn the_curve_widget_refuses_a_relation() {
     // a function is admitted
     let rising = [
         Knot { x: 0, y: 0 },
@@ -635,7 +636,7 @@ sentence!(the_curve_widget_refuses_a_relation, {
             && curve_is_drawable(&rising, Extend::Extrapolated),
         "an extension condemned a table that is a function"
     );
-});
+}
 
 /// The most curves one widget holds at once.
 ///
@@ -740,7 +741,8 @@ pub const fn constants_shown(_steps: usize) -> usize {
 //
 // let _ = TheFourCurvesAreChannelsNotRungs::witness();
 // ```
-sentence!(the_four_curves_are_channels_not_rungs, {
+#[math]
+fn the_four_curves_are_channels_not_rungs() {
     // the count works: four rungs fit, five do not
     assert!(ladder_fits(1), "a single curve did not fit");
     assert!(
@@ -778,7 +780,7 @@ sentence!(the_four_curves_are_channels_not_rungs, {
         }
         left += 1;
     }
-});
+}
 
 /// Whether two channels are drawn the same colour, because `==` on `&str` is not const.
 const fn same_colour(left: Channel, right: Channel) -> bool {
@@ -804,7 +806,8 @@ const fn same_colour(left: Channel, right: Channel) -> bool {
 //
 // let _ = TheConstantIsTheOneThingACurveCannotShow::witness();
 // ```
-sentence!(the_constant_is_the_one_thing_a_curve_cannot_show, {
+#[math]
+fn the_constant_is_the_one_thing_a_curve_cannot_show() {
     let mut steps = 1usize;
     let mut saw_loss = false;
     while steps <= 9 {
@@ -832,4 +835,4 @@ sentence!(the_constant_is_the_one_thing_a_curve_cannot_show, {
         constants_lost(9) > CURVES_PER_WIDGET,
         "the loss never outgrew the widget, so four curves would have been enough"
     );
-});
+}

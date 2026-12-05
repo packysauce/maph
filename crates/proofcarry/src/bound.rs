@@ -32,7 +32,6 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// A positive quantity this crate will not evaluate, carried by its name.
@@ -172,7 +171,8 @@ impl Bound {
 //
 // let _ = TheUnknownCancels::witness();
 // ```
-sentence!(the_unknown_cancels, {
+#[math]
+fn the_unknown_cancels() {
     let h = Unknown::named("h");
     let mut upper = 1i128;
     while upper <= 6 {
@@ -202,7 +202,7 @@ sentence!(the_unknown_cancels, {
         }
         upper += 1;
     }
-});
+}
 
 /// A bound is **uniform** in an unknown exactly when the unknown is absent from the answer.
 ///

@@ -90,7 +90,6 @@
 //! and a bad claim fails the build, not a test run.
 
 use crate::ratio::gcd;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// An exact **unsigned** fraction: a magnitude, with no opinion about which side it is on.
@@ -837,7 +836,8 @@ impl APlaneTurnIsANegationOnTheLine {
 // assert_eq!(from_line.magnitude(), from_plane.magnitude());
 // assert_ne!(from_line, from_plane);
 // ```
-sentence!(the_two_minuses_are_different, {
+#[math]
+fn the_two_minuses_are_different() {
     let from_line = Component::minus_one_on_the_line();
     let from_plane = Component::minus_one_around_a_plane();
     assert!(
@@ -869,7 +869,7 @@ sentence!(the_two_minuses_are_different, {
         ),
         None => panic!("a minus and its own negation did not cancel"),
     }
-});
+}
 
 /// The reflection `q -> 1 - conj(q)`: the functional equation's symmetry, read in the quaternions.
 ///

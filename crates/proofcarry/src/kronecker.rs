@@ -44,7 +44,6 @@
 //! ```
 
 use crate::quadratic::{Chi3, Chi4, Chi5, Chi8, is_square};
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// The `d` values the symbol is defined for: the discriminants below a hundred in absolute value.
@@ -143,7 +142,8 @@ pub const fn legendre(d: i64, p: i64) -> i64 {
 //
 // let _ = TheFourAreInstances::witness();
 // ```
-sentence!(the_four_are_instances, {
+#[math]
+fn the_four_are_instances() {
     let mut n = 1i64;
     while n <= 24 {
         assert!(
@@ -164,7 +164,7 @@ sentence!(the_four_are_instances, {
         );
         n += 1;
     }
-});
+}
 
 // `chi_d` is completely multiplicative in `n`, which is what gives `L(s, chi_d)` an Euler product.
 //
@@ -173,7 +173,8 @@ sentence!(the_four_are_instances, {
 //
 // let _ = TheTwistIsCompletelyMultiplicative::witness();
 // ```
-sentence!(the_twist_is_completely_multiplicative, {
+#[math]
+fn the_twist_is_completely_multiplicative() {
     let mut index = 0usize;
     while index < D_VALUES.len() {
         let d = D_VALUES[index];
@@ -191,7 +192,7 @@ sentence!(the_twist_is_completely_multiplicative, {
         }
         index += 1;
     }
-});
+}
 
 /// Across coprime `d`, the symbols multiply: `chi_{d1} chi_{d2} = chi_{d1 d2}`.
 ///

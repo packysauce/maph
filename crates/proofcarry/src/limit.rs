@@ -39,7 +39,6 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// Is `a <= b`, exactly?
@@ -222,7 +221,8 @@ impl ANestedFamilyIntersects {
 //
 // let _ = TheLimitIsUnique::witness();
 // ```
-sentence!(the_limit_is_unique, {
+#[math]
+fn the_limit_is_unique() {
     let nest = Nest::<8>::around_one();
     // for every k up to eight there is a step whose width is at most 1/k
     let mut k = 1i128;
@@ -256,7 +256,7 @@ sentence!(the_limit_is_unique, {
         !nest.contains(Frac::new(3, 2)),
         "the family held a point it should have excluded"
     );
-});
+}
 
 /// A nest of **open** brackets can have an empty intersection, and [`Nest::intersects`] would say otherwise.
 ///
@@ -288,7 +288,8 @@ pub const fn open_family() -> Nest<8> {
     Nest::new(lows, highs)
 }
 
-sentence!(the_ends_have_to_be_in_it, {
+#[math]
+fn the_ends_have_to_be_in_it() {
     let open = open_family();
     // the arithmetic of closed intervals says this family has a common point
     assert!(open.is_nested(), "the family was not nested");
@@ -329,7 +330,7 @@ sentence!(the_ends_have_to_be_in_it, {
         closed.contains_open(Frac::zero()),
         "a family straddling zero excluded it strictly"
     );
-});
+}
 
 // The `Frac` order and the `signed` order are the **same order**, so the crate has one comparison in two
 // dialects rather than two comparisons.
@@ -346,7 +347,8 @@ sentence!(the_ends_have_to_be_in_it, {
 //
 // let _ = TheFracOrderIsTheSignedOrder::witness();
 // ```
-sentence!(the_frac_order_is_the_signed_order, {
+#[math]
+fn the_frac_order_is_the_signed_order() {
     use core::cmp::Ordering;
     // a sweep of small fractions on both sides of zero
     let mut a = -4i128;
@@ -379,7 +381,7 @@ sentence!(the_frac_order_is_the_signed_order, {
     let (negative, magnitude, denominator) = as_directed(Frac::zero());
     assert!(!negative, "zero was given a sign");
     assert!(magnitude == 0 && denominator == 1, "zero was not canonical");
-});
+}
 /// A `Frac` as the `signed` module's flag and magnitude.
 ///
 /// ```

@@ -47,7 +47,6 @@
 //! Everything here is a `const fn`, so every claim is decided by the compiler.
 
 use crate::quaternion::{Component, Flip, Magnitude};
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// The seven lines of the Fano plane, as `(e_a * e_b = e_c)`.
@@ -350,7 +349,8 @@ impl<const DIM: usize> NormedDivisionAlgebra<DIM> {
 //
 // let _ = TheBracketingMatters::witness();
 // ```
-sentence!(the_bracketing_matters, {
+#[math]
+fn the_bracketing_matters() {
     let (e1, e2, e4) = (Octonion::basis(1), Octonion::basis(2), Octonion::basis(4));
     let left = e1.mul(&e2).mul(&e4);
     let right = e1.mul(&e2.mul(&e4));
@@ -363,7 +363,7 @@ sentence!(the_bracketing_matters, {
         left.same_value(&right.neg()),
         "the two bracketings were not opposites"
     );
-});
+}
 
 /// The claim that every one of the seven imaginary units squares to a **plane** minus.
 ///

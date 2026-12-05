@@ -26,7 +26,6 @@
 //! whose coefficients live in `Z[i]` cannot pick up a factor of `p` from the `i` part alone, which is exactly why the
 //! inert prime is forced and the split prime is not.
 
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// A Gaussian integer `a + b i`.
@@ -254,7 +253,8 @@ impl AnInertPrimeDividesBothParts {
 //
 // The one identity that makes `Z[i]` a normed ring, and the reason a factorisation in `Z[i]` is a statement about
 // ordinary integers. Checked over a grid of small Gaussian integers, exactly.
-sentence!(the_norm_is_multiplicative, {
+#[math]
+fn the_norm_is_multiplicative() {
     let mut ax = -4i64;
     while ax <= 4 {
         let mut ay = -4i64;
@@ -286,4 +286,4 @@ sentence!(the_norm_is_multiplicative, {
         }
         ax += 1;
     }
-});
+}

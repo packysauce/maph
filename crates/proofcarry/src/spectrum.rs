@@ -41,7 +41,6 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem};
-use crate::sentence;
 use proofcarry_macros::math;
 
 /// The discrete Fourier transform of a bitmask, over `size` points, in `Z[zeta_size]`.
@@ -146,7 +145,8 @@ impl<F: CyclotomicField + Copy, const MASK: u64, const SIZE: usize> ParsevalForB
 // assert_eq!(single[0].as_rational(), Some(1));
 // assert_eq!(single[1].coefficient(1), 1); // i
 // ```
-sentence!(the_frequency_is_a_monomial, {
+#[math]
+fn the_frequency_is_a_monomial() {
     use crate::gauss::Root;
     let single = dft::<Root<4>>(0b0010, 4);
     // frequency zero sees the bit as one
@@ -172,4 +172,4 @@ sentence!(the_frequency_is_a_monomial, {
         single[3].coefficient(0) == 0 && single[3].coefficient(1) == -1,
         "frequency three was not minus i"
     );
-});
+}

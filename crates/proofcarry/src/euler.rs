@@ -45,7 +45,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
-use crate::sentence;
+use proofcarry_macros::math;
 
 /// The primes the window is built on: enough of them to say something, few enough to enumerate.
 pub const PRIMES: [usize; 4] = [2, 3, 5, 7];
@@ -234,7 +234,8 @@ pub const fn local_partial(coefficient: Coefficient, p: usize, x: Frac, terms: u
 //
 // let _ = TheProductCollectsEachNumberOnce::witness();
 // ```
-sentence!(the_product_collects_each_number_once, {
+#[math]
+fn the_product_collects_each_number_once() {
     let mut checked = 0usize;
     let mut a = 0usize;
     while a <= DEPTH {
@@ -282,7 +283,7 @@ sentence!(the_product_collects_each_number_once, {
         checked == (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1),
         "the window was not swept whole"
     );
-});
+}
 
 // The local factor telescopes: `(1 - A x) * partial(k) = 1 - A^k x^k`, exactly.
 //
@@ -295,7 +296,8 @@ sentence!(the_product_collects_each_number_once, {
 //
 // let _ = TheLocalFactorTelescopes::witness();
 // ```
-sentence!(the_local_factor_telescopes, {
+#[math]
+fn the_local_factor_telescopes() {
     let mut denominator = 2i128;
     while denominator <= 5 {
         let x = Frac::new(1, denominator);
@@ -317,7 +319,7 @@ sentence!(the_local_factor_telescopes, {
         }
         denominator += 1;
     }
-});
+}
 
 /// `base` raised to `power`, exactly.
 const fn power_of(base: &Frac, power: usize) -> Frac {
@@ -342,7 +344,8 @@ const fn power_of(base: &Frac, power: usize) -> Frac {
 //
 // let _ = TheCharacterTelescopesLikeTheZeta::witness();
 // ```
-sentence!(the_character_telescopes_like_the_zeta, {
+#[math]
+fn the_character_telescopes_like_the_zeta() {
     // the discriminants the crate carries tables for
     let discriminants = [crate::kronecker::D_VALUES[0], -4, 8, 5];
     let mut which = 0usize;
@@ -380,4 +383,4 @@ sentence!(the_character_telescopes_like_the_zeta, {
         );
         which += 1;
     }
-});
+}

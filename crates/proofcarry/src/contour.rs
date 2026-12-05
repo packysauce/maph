@@ -43,7 +43,6 @@
 //! assert_eq!(winding_image(&roots, 8, 2), 1);
 //! ```
 
-use crate::sentence;
 pub use crate::unitary::Complex;
 use proofcarry_macros::math;
 
@@ -254,7 +253,8 @@ pub const ROOT_SETS: [&[Complex]; 4] = [
 //
 // let _ = TheWindingNumberCountsTheZeros::witness();
 // ```
-sentence!(the_winding_number_counts_the_zeros, {
+#[math]
+fn the_winding_number_counts_the_zeros() {
     let mut which = 0usize;
     let mut counts = [0usize; 4];
     while which < ROOT_SETS.len() {
@@ -273,7 +273,7 @@ sentence!(the_winding_number_counts_the_zeros, {
         counts[0] != counts[1] || counts[0] != counts[3],
         "every root set had the same count"
     );
-});
+}
 
 /// A finer polygon on the same square gives the same integer.
 ///
