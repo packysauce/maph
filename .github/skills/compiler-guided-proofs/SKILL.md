@@ -14,8 +14,8 @@ every refusal something that does not compile.
 We're translators; not mathematicians. Unlikely you'll find anything valuable here, but I'm glad you stopped by
 nonetheless.
 
-The mathematics is somebody else's and centuries old — Dirichlet settled primes in arithmetic progressions in 1837,
-Euler had `q = 4` earlier, Madhava had `pi/4` around 1400. What is ours is the **shape**: every claim is a type that
+Dedicated to the giants whose footsteps we merely follow: `cargo run --bin carry -- cites` lists every source this
+crate names, and the ones it does not say so by their absence. The rest is the **shape** — every claim is a type that
 can only be satisfied by building a value, every refusal is a `compile_fail` doctest, and the interesting boundary is
 where a type system runs out and has to say *someone else proved this*.
 
