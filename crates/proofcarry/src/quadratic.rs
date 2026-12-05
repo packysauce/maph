@@ -15,15 +15,15 @@
 //! computed.
 //!
 //! ```
-//! use proofcarry::quadratic::{Chi3, Chi4, Chi5, Chi8, Distinct, Lawful};
+//! use proofcarry::quadratic::{Chi, Distinct, Lawful};
 //!
-//! let _ = Lawful::<Chi5>::witness();
+//! let _ = Lawful::<Chi<5>>::witness();
 //! let _ = Distinct::witness();
 //! // two is a square mod five, three is not
-//! assert_eq!(Chi5::value(4), 1);
-//! assert_eq!(Chi5::value(2), -1);
+//! assert_eq!(Chi::<5>::value(4), 1);
+//! assert_eq!(Chi::<5>::value(2), -1);
 //! // and minus one is a square mod five, so the character is even
-//! assert!(Lawful::<Chi5>::is_even());
+//! assert!(Lawful::<Chi<5>>::is_even());
 //! ```
 //!
 //! And a case that gets its table wrong is refused, in a `const` context:
@@ -36,8 +36,17 @@
 //! ```
 
 use proofcarry_macros::math;
-/// A quadratic Dirichlet character, as a table of values over one period.
-pub trait QuadraticCharacter {
+/// What kind of character: the quadratic one, so far.
+///
+/// A **marker type**, because a kind is a category and a category is a type. It carries no data and needs none: what
+/// makes a character quadratic is that it is an instance of `Character<Quadratic>`, and the impl below is the evidence.
+pub struct Quadratic;
+
+/// A Dirichlet character of kind `K`, as a table of values over one period.
+///
+/// The kind is the parameter, so a second kind is `Character<Cubic>` plus one impl — not a second trait that has to
+/// repeat every law.
+pub trait Character<K> {
     /// The period: the modulus of the character.
     const PERIOD: usize;
     /// What `chi(-1)` is, which is `1` for an even character and `-1` for an odd one.
@@ -46,7 +55,10 @@ pub trait QuadraticCharacter {
     const VALUES: [i8; 8];
 
     /// The value at `a`, read off the table.
-    fn value(a: i64) -> i64 {
+    fn value(a: i64) -> i64
+    where
+        Self: Sized,
+    {
         let period = Self::PERIOD as i64;
         let residue = ((a % period) + period) % period;
         Self::VALUES[residue as usize] as i64
@@ -78,121 +90,83 @@ pub const fn is_square(a: usize, modulus: usize) -> bool {
     false
 }
 
-/// The character modulo three, the `-3` one: odd.
-pub struct Chi3;
+/// The quadratic character modulo `Q`.
+///
+/// One type for every modulus, because the four characters differ only in `Q` -- and `Q` as a const parameter is what
+/// lets the table be computed by the compiler instead of written per struct.
+///
+/// ```
+/// use proofcarry::quadratic::{Chi, Character, Quadratic};
+///
+/// assert_eq!(Chi::<4>::value(3), -1);
+/// assert_eq!(Chi::<8>::value(7), 1);
+/// ```
+pub struct Chi<const Q: usize>;
 
-impl Chi3 {
-    /// The value, from the rule rather than a table: `1` on the residues, `-1` on the other
-    /// coprime class, `0` on the multiples of three.
-    pub const fn value(a: i64) -> i64 {
-        let residue = ((a % 3) + 3) % 3;
-        if residue == 0 {
-            0
-        } else if is_square(residue as usize, 3) {
-            1
-        } else {
-            -1
-        }
+/// `chi_q(a)`, for the moduli this crate states.
+///
+/// `4` and `8` have their own branches because the quadratic character is **not** "is a square" there: the squares
+/// modulo `8` are `{0, 1, 4}`, so `7` is not a square while `chi_8(7) = +1`. For an odd modulus the two agree, which
+/// is Euler's criterion.
+pub const fn character_value(q: usize, a: i64) -> i64 {
+    if q == 0 {
+        return 0;
     }
-}
-
-impl QuadraticCharacter for Chi3 {
-    const PERIOD: usize = 3;
-    const PARITY: i64 = -1;
-    const VALUES: [i8; 8] = {
-        let mut table = [0i8; 8];
-        let mut index = 0usize;
-        while index < 3 {
-            table[index] = Self::value(index as i64) as i8;
-            index += 1;
-        }
-        table
-    };
-}
-
-/// The character modulo four, the `-4` one: odd.
-pub struct Chi4;
-
-impl Chi4 {
-    /// The value: `0` on the evens, `1` on `1 mod 4`, `-1` on `3 mod 4`.
-    pub const fn value(a: i64) -> i64 {
-        let residue = ((a % 4) + 4) % 4;
-        match residue {
+    let modulus = q as i64;
+    let residue = ((a % modulus) + modulus) % modulus;
+    match q {
+        4 => match residue {
             1 => 1,
             3 => -1,
             _ => 0,
-        }
-    }
-}
-
-impl QuadraticCharacter for Chi4 {
-    const PERIOD: usize = 4;
-    const PARITY: i64 = -1;
-    const VALUES: [i8; 8] = {
-        let mut table = [0i8; 8];
-        let mut index = 0usize;
-        while index < 4 {
-            table[index] = Self::value(index as i64) as i8;
-            index += 1;
-        }
-        table
-    };
-}
-
-/// The character modulo five, the `5` one: even.
-pub struct Chi5;
-
-impl Chi5 {
-    /// The value, found by searching for a square root modulo five.
-    pub const fn value(a: i64) -> i64 {
-        let residue = ((a % 5) + 5) % 5;
-        if residue == 0 {
-            0
-        } else if is_square(residue as usize, 5) {
-            1
-        } else {
-            -1
-        }
-    }
-}
-
-impl QuadraticCharacter for Chi5 {
-    const PERIOD: usize = 5;
-    const PARITY: i64 = 1;
-    const VALUES: [i8; 8] = {
-        let mut table = [0i8; 8];
-        let mut index = 0usize;
-        while index < 5 {
-            table[index] = Self::value(index as i64) as i8;
-            index += 1;
-        }
-        table
-    };
-}
-
-/// The character modulo eight: even.
-pub struct Chi8;
-
-impl Chi8 {
-    /// The value: `0` on the evens, `1` on `1` and `7`, `-1` on `3` and `5`.
-    pub const fn value(a: i64) -> i64 {
-        let residue = ((a % 8) + 8) % 8;
-        match residue {
+        },
+        8 => match residue {
             1 | 7 => 1,
             3 | 5 => -1,
             _ => 0,
+        },
+        _ => {
+            if residue == 0 {
+                0
+            } else if is_square(residue as usize, q) {
+                1
+            } else {
+                -1
+            }
         }
     }
 }
 
-impl QuadraticCharacter for Chi8 {
-    const PERIOD: usize = 8;
-    const PARITY: i64 = 1;
+impl<const Q: usize> Chi<Q> {
+    /// The value at `a`.
+    pub const fn value(a: i64) -> i64 {
+        character_value(Q, a)
+    }
+
+    /// What `chi(-1)` is: `1` for an even character, `-1` for an odd one.
+    pub const fn parity() -> i64 {
+        if Q == 4 {
+            return -1;
+        }
+        if Q == 8 {
+            return 1;
+        }
+        if Q % 2 == 1 && (Q / 2) % 2 == 1 {
+            -1
+        } else {
+            1
+        }
+    }
+}
+
+impl<const Q: usize> Character<Quadratic> for Chi<Q> {
+    const PERIOD: usize = Q;
+    const PARITY: i64 = Chi::<Q>::parity();
     const VALUES: [i8; 8] = {
         let mut table = [0i8; 8];
         let mut index = 0usize;
         while index < 8 {
-            table[index] = Self::value(index as i64) as i8;
+            table[index] = Chi::<Q>::value(index as i64) as i8;
             index += 1;
         }
         table
@@ -202,7 +176,7 @@ impl QuadraticCharacter for Chi8 {
 /// A case whose table is wrong on purpose, so the laws have something to refuse.
 pub struct Broken;
 
-impl QuadraticCharacter for Broken {
+impl Character<Quadratic> for Broken {
     const PERIOD: usize = 4;
     const PARITY: i64 = -1;
     /// Two shares a factor with four and is given a value anyway.
@@ -212,19 +186,24 @@ impl QuadraticCharacter for Broken {
 /// The laws, written **once** for every quadratic character.
 ///
 /// ```
-/// use proofcarry::quadratic::{Chi3, Chi4, Chi5, Chi8, Lawful};
+/// use proofcarry::quadratic::{Chi, Lawful};
 ///
-/// let _ = Lawful::<Chi3>::witness();
-/// let _ = Lawful::<Chi4>::witness();
-/// let _ = Lawful::<Chi5>::witness();
-/// let _ = Lawful::<Chi8>::witness();
-/// assert_eq!(Lawful::<Chi4>::period(), 4);
-/// assert!(Lawful::<Chi8>::is_even());
+/// let _ = Lawful::<Chi<3>>::witness();
+/// let _ = Lawful::<Chi<4>>::witness();
+/// let _ = Lawful::<Chi<5>>::witness();
+/// let _ = Lawful::<Chi<8>>::witness();
+/// assert_eq!(Lawful::<Chi<4>>::period(), 4);
+/// assert!(Lawful::<Chi<8>>::is_even());
 /// ```
 #[math(subject = crate::subject::NumberTheory)]
-pub struct Lawful<C: QuadraticCharacter>(core::marker::PhantomData<C>);
+pub struct Lawful<C>(core::marker::PhantomData<C>)
+where
+    C: Character<Quadratic>;
 
-impl<C: QuadraticCharacter> Lawful<C> {
+impl<C> Lawful<C>
+where
+    C: Character<Quadratic>,
+{
     /// Hand over the laws, or refuse.
     ///
     /// Five of them, each walked over two whole periods: values in `{-1, 0, 1}`; zero exactly on
@@ -323,26 +302,23 @@ pub struct Distinct;
 impl Distinct {
     /// How many lawful members the family has.
     pub const fn members() -> usize {
+        // the family is the four moduli the crate states, as a list rather than four names
         let mut count = 0usize;
-        // each of these is lawful, checked by its own constant
-        if Chi3::PARITY != 0 {
-            count += 1;
-        }
-        if Chi4::PARITY != 0 {
-            count += 1;
-        }
-        if Chi5::PARITY != 0 {
-            count += 1;
-        }
-        if Chi8::PARITY != 0 {
-            count += 1;
+        let periods = Self::periods();
+        let mut index = 0usize;
+        while index < periods.len() {
+            let modulus = periods[index];
+            if character_value(modulus, 0) == 0 && modulus >= 2 {
+                count += 1;
+            }
+            index += 1;
         }
         count
     }
 
     /// Their periods, in order.
     pub const fn periods() -> [usize; 4] {
-        [Chi3::PERIOD, Chi4::PERIOD, Chi5::PERIOD, Chi8::PERIOD]
+        [3, 4, 5, 8]
     }
 
     /// Hand over the claim, or refuse.

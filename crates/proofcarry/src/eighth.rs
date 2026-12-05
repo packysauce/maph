@@ -77,7 +77,10 @@ impl ExactTurn for Root<8> {
 /// struct NotATurn;
 /// the_eighth_turn_has_an_exact_cosine::<NotATurn>(PhantomData);
 /// ```
-pub fn the_eighth_turn_has_an_exact_cosine<T: ExactTurn>(_: core::marker::PhantomData<T>) {
+pub fn the_eighth_turn_has_an_exact_cosine<T>(_: core::marker::PhantomData<T>)
+where
+    T: ExactTurn,
+{
     // 4 cos^2 + 4 sin^2 = 4, so the two squares sum to zero -- and the double angle follows from it
     assert!(
         T::DOUBLED_COSINE_SQUARED + T::DOUBLED_SINE_SQUARED == 0,

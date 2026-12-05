@@ -41,10 +41,10 @@ fn a_positive_symbol_cancels() {
 fn the_four_tables_are_instances_of_one_symbol() {
     // the general symbol reproduces every residue of every existing character
     for n in 1..=24i64 {
-        assert_eq!(kronecker(-3, n), proofcarry::quadratic::Chi3::value(n));
-        assert_eq!(kronecker(-4, n), proofcarry::quadratic::Chi4::value(n));
-        assert_eq!(kronecker(5, n), proofcarry::quadratic::Chi5::value(n));
-        assert_eq!(kronecker(8, n), proofcarry::quadratic::Chi8::value(n));
+        assert_eq!(kronecker(-3, n), proofcarry::quadratic::Chi::<3>::value(n));
+        assert_eq!(kronecker(-4, n), proofcarry::quadratic::Chi::<4>::value(n));
+        assert_eq!(kronecker(5, n), proofcarry::quadratic::Chi::<5>::value(n));
+        assert_eq!(kronecker(8, n), proofcarry::quadratic::Chi::<8>::value(n));
     }
 }
 

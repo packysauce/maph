@@ -158,7 +158,7 @@ impl TheSplitPrimesAreTheSumsOfTwoSquares {
                 let has_root = sqrt_of_minus_one(p).is_some();
                 let one_mod_four = p % 4 == 1;
                 // the character's own answer, computed from the quadratic rule rather than from `p % 4`
-                let character = crate::quadratic::Chi4::value(p) == 1;
+                let character = crate::quadratic::Chi::<4>::value(p) == 1;
 
                 assert!(
                     splits == one_mod_four,

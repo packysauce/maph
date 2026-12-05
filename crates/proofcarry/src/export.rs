@@ -374,7 +374,7 @@ pub fn lean_module() -> Result<String, Vec<String>> {
 /// identity `tau * conj(tau) = q` lives in `Z[zeta_q]`, and Lean core has no cyclotomic integers.
 /// That one is checked on the Rust side, in exact integer arithmetic, and this file points at it.
 pub fn gauss_lean() -> String {
-    use crate::quadratic::{Chi3, Chi4, Chi5, Chi8, QuadraticCharacter};
+    use crate::quadratic::{Character, Chi, Quadratic};
 
     let mut out = String::new();
     out.push_str("namespace ProofCarry.Gauss\n\n");
@@ -386,10 +386,10 @@ pub fn gauss_lean() -> String {
 
     // (name, period, table) for the four members of the family.
     let members: [(&str, usize, [i8; 8]); 4] = [
-        ("chi3", Chi3::PERIOD, <Chi3 as QuadraticCharacter>::VALUES),
-        ("chi4", Chi4::PERIOD, <Chi4 as QuadraticCharacter>::VALUES),
-        ("chi5", Chi5::PERIOD, <Chi5 as QuadraticCharacter>::VALUES),
-        ("chi8", Chi8::PERIOD, <Chi8 as QuadraticCharacter>::VALUES),
+        ("chi3", 3, <Chi<3> as Character<Quadratic>>::VALUES),
+        ("chi4", 4, <Chi<4> as Character<Quadratic>>::VALUES),
+        ("chi5", 5, <Chi<5> as Character<Quadratic>>::VALUES),
+        ("chi8", 8, <Chi<8> as Character<Quadratic>>::VALUES),
     ];
 
     for (name, period, table) in members {

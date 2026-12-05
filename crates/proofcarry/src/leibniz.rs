@@ -160,7 +160,7 @@ impl LeibnizAtOne {
         let mut n = 1i64;
         let mut terms = 0usize;
         while n < 64 {
-            let value = crate::quadratic::Chi4::value(n);
+            let value = crate::quadratic::Chi::<4>::value(n);
             // the position in the alternating series: n = 2k + 1, so the sign is (-1)^k
             let k = (n - 1) / 2;
             let alternating = if k % 2 == 0 { 1 } else { -1 };

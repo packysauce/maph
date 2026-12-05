@@ -28,28 +28,28 @@
 //! So the identity is proved exactly, in integers, once per character:
 //!
 //! ```
-//! use proofcarry::gauss::{Gauss, Gmod3, Gmod4, Gmod5, Gmod8, SquaredModulusIsTheModulus};
+//! use proofcarry::gauss::{Gauss, Gmod, SquaredModulusIsTheModulus};
 //!
-//! let _ = SquaredModulusIsTheModulus::<Gmod4>::witness();
-//! let _ = SquaredModulusIsTheModulus::<Gmod5>::witness();
+//! let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
+//! let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
 //! // the character mod four has tau = 2i, so its squared modulus is four
-//! assert_eq!(Gauss::<Gmod4>::show().squared_modulus(), 4);
-//! assert_eq!(Gauss::<Gmod5>::show().squared_modulus(), 5);
+//! assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), 4);
+//! assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), 5);
 //! ```
 //!
 //! And for a real character, the sharper square:
 //!
 //! ```
-//! use proofcarry::gauss::{Gauss, Gmod3, Gmod5, SquareIsTheParityTimesTheModulus};
+//! use proofcarry::gauss::{Gauss, Gmod, SquareIsTheParityTimesTheModulus};
 //!
-//! let _ = SquareIsTheParityTimesTheModulus::<Gmod3>::witness();
+//! let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
 //! // mod three: tau^2 = -3, because the character is odd
-//! assert_eq!(Gauss::<Gmod3>::show().squared(), -3);
+//! assert_eq!(Gauss::<Gmod<3>>::show().squared(), -3);
 //! // mod five: tau^2 = +5, because it is even
-//! assert_eq!(Gauss::<Gmod5>::show().squared(), 5);
+//! assert_eq!(Gauss::<Gmod<5>>::show().squared(), 5);
 //! ```
 
-use crate::quadratic::{Chi3, Chi4, Chi5, Chi8};
+use crate::quadratic::Chi;
 use proofcarry_macros::math;
 
 /// A cyclotomic field --- `zeta_q`, with everything else a **function of `q`**.
@@ -461,44 +461,16 @@ pub trait GaussData {
     type Field: CyclotomicField;
 }
 
-/// The character mod three, in `Z[zeta_3]`.
-pub struct Gmod3;
+/// A character's Gauss sum, as a type: the modulus is the parameter, so the table and the field cannot disagree
+/// with it.
+pub struct Gmod<const Q: usize>;
 
-impl GaussData for Gmod3 {
-    const PERIOD: usize = 3;
-    const VALUES: [i8; 8] = <Chi3 as crate::quadratic::QuadraticCharacter>::VALUES;
-    const PARITY: i64 = -1;
-    type Field = Root<3>;
-}
-
-/// The character mod four, in `Z[zeta_4]`.
-pub struct Gmod4;
-
-impl GaussData for Gmod4 {
-    const PERIOD: usize = 4;
-    const VALUES: [i8; 8] = <Chi4 as crate::quadratic::QuadraticCharacter>::VALUES;
-    const PARITY: i64 = -1;
-    type Field = Root<4>;
-}
-
-/// The character mod five, in `Z[zeta_5]`.
-pub struct Gmod5;
-
-impl GaussData for Gmod5 {
-    const PERIOD: usize = 5;
-    const VALUES: [i8; 8] = <Chi5 as crate::quadratic::QuadraticCharacter>::VALUES;
-    const PARITY: i64 = 1;
-    type Field = Root<5>;
-}
-
-/// The character mod eight, in `Z[zeta_8]`.
-pub struct Gmod8;
-
-impl GaussData for Gmod8 {
-    const PERIOD: usize = 8;
-    const VALUES: [i8; 8] = <Chi8 as crate::quadratic::QuadraticCharacter>::VALUES;
-    const PARITY: i64 = 1;
-    type Field = Root<8>;
+impl<const Q: usize> GaussData for Gmod<Q> {
+    const PERIOD: usize = Q;
+    const VALUES: [i8; 8] =
+        <Chi<Q> as crate::quadratic::Character<crate::quadratic::Quadratic>>::VALUES;
+    const PARITY: i64 = Chi::<Q>::parity();
+    type Field = Root<Q>;
 }
 
 /// The Gauss sum itself, computed in the cyclotomic integers.
@@ -556,12 +528,12 @@ impl<D: GaussData> Clone for Gauss<D> {
 /// The claim that **the squared modulus of the Gauss sum is the modulus**, for a primitive character.
 ///
 /// ```
-/// use proofcarry::gauss::{Gmod3, Gmod4, Gmod5, Gmod8, SquaredModulusIsTheModulus};
+/// use proofcarry::gauss::{Gmod, SquaredModulusIsTheModulus};
 ///
-/// let _ = SquaredModulusIsTheModulus::<Gmod3>::witness();
-/// let _ = SquaredModulusIsTheModulus::<Gmod4>::witness();
-/// let _ = SquaredModulusIsTheModulus::<Gmod5>::witness();
-/// let _ = SquaredModulusIsTheModulus::<Gmod8>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<3>>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
+/// let _ = SquaredModulusIsTheModulus::<Gmod<8>>::witness();
 /// ```
 #[math(subject = crate::subject::NumberTheory, needs = "RootsSumToZero")]
 pub struct SquaredModulusIsTheModulus<D: GaussData>(core::marker::PhantomData<D>);
@@ -581,10 +553,10 @@ impl<D: GaussData> SquaredModulusIsTheModulus<D> {
 /// The sharper form for a **real** character: `tau^2 = chi(-1) * q`.
 ///
 /// ```
-/// use proofcarry::gauss::{Gmod3, Gmod8, SquareIsTheParityTimesTheModulus};
+/// use proofcarry::gauss::{Gmod, SquareIsTheParityTimesTheModulus};
 ///
-/// let _ = SquareIsTheParityTimesTheModulus::<Gmod3>::witness();
-/// let _ = SquareIsTheParityTimesTheModulus::<Gmod8>::witness();
+/// let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
+/// let _ = SquareIsTheParityTimesTheModulus::<Gmod<8>>::witness();
 /// ```
 #[math(subject = crate::subject::NumberTheory)]
 pub struct SquareIsTheParityTimesTheModulus<D: GaussData>(core::marker::PhantomData<D>);

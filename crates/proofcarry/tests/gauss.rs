@@ -1,35 +1,37 @@
 //! Gauss sums, checked in the cyclotomic integers with no floats anywhere.
 
 use proofcarry::gauss::{
-    Elem, Gauss, Gmod3, Gmod4, Gmod5, Gmod8, Root, SquareIsTheParityTimesTheModulus,
-    SquaredModulusIsTheModulus,
+    Elem, Gauss, Gmod, Root, SquareIsTheParityTimesTheModulus, SquaredModulusIsTheModulus,
 };
 
-const MOD3: SquaredModulusIsTheModulus<Gmod3> = SquaredModulusIsTheModulus::<Gmod3>::witness();
-const MOD4: SquaredModulusIsTheModulus<Gmod4> = SquaredModulusIsTheModulus::<Gmod4>::witness();
-const MOD5: SquaredModulusIsTheModulus<Gmod5> = SquaredModulusIsTheModulus::<Gmod5>::witness();
-const MOD8: SquaredModulusIsTheModulus<Gmod8> = SquaredModulusIsTheModulus::<Gmod8>::witness();
-const SQUARE3: SquareIsTheParityTimesTheModulus<Gmod3> =
-    SquareIsTheParityTimesTheModulus::<Gmod3>::witness();
-const SQUARE8: SquareIsTheParityTimesTheModulus<Gmod8> =
-    SquareIsTheParityTimesTheModulus::<Gmod8>::witness();
+// The two claims below are **generic** in the character, so the macro cannot evaluate them on its own: a `const _`
+// needs a concrete `D`. These are the instantiations, and they are the only reason the eight names existed. Rust has
+// no loop over types, so one line per (claim, modulus) is the irreducible cost -- but it is one block, not a const
+// and a `let _ = (...)` guard per family.
+const _: () = {
+    let _ = SquaredModulusIsTheModulus::<Gmod<3>>::witness();
+    let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
+    let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
+    let _ = SquaredModulusIsTheModulus::<Gmod<8>>::witness();
+    let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
+    let _ = SquareIsTheParityTimesTheModulus::<Gmod<8>>::witness();
+};
 
 #[test]
 fn the_squared_modulus_is_the_modulus_for_every_character() {
-    let _ = (MOD3, MOD4, MOD5, MOD8, SQUARE3, SQUARE8);
-    assert_eq!(Gauss::<Gmod3>::show().squared_modulus(), 3);
-    assert_eq!(Gauss::<Gmod4>::show().squared_modulus(), 4);
-    assert_eq!(Gauss::<Gmod5>::show().squared_modulus(), 5);
-    assert_eq!(Gauss::<Gmod8>::show().squared_modulus(), 8);
+    assert_eq!(Gauss::<Gmod<3>>::show().squared_modulus(), 3);
+    assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), 4);
+    assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), 5);
+    assert_eq!(Gauss::<Gmod<8>>::show().squared_modulus(), 8);
 }
 
 #[test]
 fn the_sharper_square_has_the_parity_in_it() {
     // odd characters: tau^2 is minus the modulus; even ones: plus
-    assert_eq!(Gauss::<Gmod3>::show().squared(), -3);
-    assert_eq!(Gauss::<Gmod4>::show().squared(), -4);
-    assert_eq!(Gauss::<Gmod5>::show().squared(), 5);
-    assert_eq!(Gauss::<Gmod8>::show().squared(), 8);
+    assert_eq!(Gauss::<Gmod<3>>::show().squared(), -3);
+    assert_eq!(Gauss::<Gmod<4>>::show().squared(), -4);
+    assert_eq!(Gauss::<Gmod<5>>::show().squared(), 5);
+    assert_eq!(Gauss::<Gmod<8>>::show().squared(), 8);
 }
 
 #[test]
@@ -82,7 +84,7 @@ fn conjugation_is_the_inverse_and_fixes_the_whole_numbers() {
 #[test]
 fn the_gauss_sum_mod_four_is_two_i() {
     // tau = i - (-1)(-i) = 2i: no real part, coefficient of i equal to two
-    let tau = Gauss::<Gmod4>::tau();
+    let tau = Gauss::<Gmod<4>>::tau();
     assert_eq!(tau.coefficient(0), 0);
     assert_eq!(tau.coefficient(1), 2);
 }

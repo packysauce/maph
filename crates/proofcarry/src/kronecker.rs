@@ -43,7 +43,7 @@
 //! assert!(D_VALUES.contains(&-3));
 //! ```
 
-use crate::quadratic::{Chi3, Chi4, Chi5, Chi8, is_square};
+use crate::quadratic::{Chi, is_square};
 use proofcarry_macros::math;
 
 /// The `d` values the symbol is defined for: the discriminants below a hundred in absolute value.
@@ -147,19 +147,19 @@ fn the_four_are_instances() {
     let mut n = 1i64;
     while n <= 24 {
         assert!(
-            kronecker(-3, n) == Chi3::value(n),
+            kronecker(-3, n) == Chi::<3>::value(n),
             "the symbol disagreed with the table for modulus three"
         );
         assert!(
-            kronecker(-4, n) == Chi4::value(n),
+            kronecker(-4, n) == Chi::<4>::value(n),
             "the symbol disagreed with the table for modulus four"
         );
         assert!(
-            kronecker(5, n) == Chi5::value(n),
+            kronecker(5, n) == Chi::<5>::value(n),
             "the symbol disagreed with the table for modulus five"
         );
         assert!(
-            kronecker(8, n) == Chi8::value(n),
+            kronecker(8, n) == Chi::<8>::value(n),
             "the symbol disagreed with the table for modulus eight"
         );
         n += 1;

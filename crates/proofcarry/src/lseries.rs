@@ -30,7 +30,7 @@
 use crate::character::ModFour;
 use crate::complex::Complex;
 use crate::logarithm::logarithm;
-use crate::quadratic::{Chi4, Chi5};
+use crate::quadratic::{Character, Chi, Quadratic};
 use proofcarry_macros::{function, math};
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
@@ -125,7 +125,7 @@ pub struct TheEulerProductIsTheDirichletSeries;
 impl TheEulerProductIsTheDirichletSeries {
     /// Hand over the claim, or refuse.
     pub fn witness() -> Self {
-        let characters: [fn(i64) -> i64; 2] = [Chi4::value, Chi5::value];
+        let characters: [fn(i64) -> i64; 2] = [Chi::<4>::value, Chi::<5>::value];
         let mut which = 0usize;
         while which < characters.len() {
             let product = euler_product(characters[which]);
@@ -153,8 +153,8 @@ impl TheEulerProductIsTheDirichletSeries {
 #[math]
 fn the_root_number_is_a_root_of_unity() {
     // a real character's sign at -1
-    let even = Chi5::value(-1);
-    let odd = Chi4::value(-1);
+    let even = Chi::<5>::value(-1);
+    let odd = Chi::<4>::value(-1);
 
     // epsilon^2 = chi(-1), which must be a unit of the integers
     assert!(
@@ -209,7 +209,7 @@ pub struct TheLocalFactorIsAGeometricSeries;
 impl TheLocalFactorIsAGeometricSeries {
     /// Hand over the claim, or refuse.
     pub fn witness() -> Self {
-        let characters: [fn(i64) -> i64; 2] = [Chi4::value, Chi5::value];
+        let characters: [fn(i64) -> i64; 2] = [Chi::<4>::value, Chi::<5>::value];
         let mut which = 0usize;
         while which < characters.len() {
             let mut p = 2usize;
@@ -249,9 +249,9 @@ impl ACharacterValueIsARootOfUnity {
             let mut which = 0usize;
             while which < 2 {
                 let value = if which == 0 {
-                    Chi4::value(n as i64)
+                    Chi::<4>::value(n as i64)
                 } else {
-                    Chi5::value(n as i64)
+                    Chi::<5>::value(n as i64)
                 };
                 assert!(
                     value * value == 0 || value * value == 1,
@@ -280,8 +280,8 @@ impl ACharacterValueIsARootOfUnity {
 // the first one a turn rather than a reflection.
 #[math]
 fn the_root_number_of_an_odd_character_is_a_quarter_turn() {
-    let odd = Chi4::value(-1);
-    let even = Chi5::value(-1);
+    let odd = Chi::<4>::value(-1);
+    let even = Chi::<5>::value(-1);
     assert!(odd == -1, "the character mod four is not odd");
     assert!(even == 1, "the character mod five is not even");
 
