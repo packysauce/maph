@@ -28,26 +28,32 @@
 //! So the identity is proved exactly, in integers, once per character:
 //!
 //! ```
-//! use maph::gauss::{Gauss, Gmod, SquaredModulusIsTheModulus};
+//! use maph::gauss::{Gauss, Gmod, squared_modulus_is_the_modulus};
 //!
-//! let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
-//! let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
+//! squared_modulus_is_the_modulus::<Gmod<4>>();
+//! squared_modulus_is_the_modulus::<Gmod<5>>();
 //! // the character mod four has tau = 2i, so its squared modulus is four
-//! assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), 4);
-//! assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), 5);
+//! assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), Some(4));
+//! assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), Some(5));
 //! ```
 //!
 //! And for a real character, the sharper square:
 //!
 //! ```
-//! use maph::gauss::{Gauss, Gmod, SquareIsTheParityTimesTheModulus};
+//! use maph::gauss::{Gauss, Gmod, square_is_the_parity_times_the_modulus};
 //!
-//! let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
+//! square_is_the_parity_times_the_modulus::<Gmod<3>>();
 //! // mod three: tau^2 = -3, because the character is odd
-//! assert_eq!(Gauss::<Gmod<3>>::show().squared(), -3);
+//! assert_eq!(Gauss::<Gmod<3>>::show().squared(), Some(-3));
 //! // mod five: tau^2 = +5, because it is even
-//! assert_eq!(Gauss::<Gmod<5>>::show().squared(), 5);
+//! assert_eq!(Gauss::<Gmod<5>>::show().squared(), Some(5));
 //! ```
+//!
+//! Both are `pub const fn`s generic in the character, because a sentence about every character cannot have a
+//! `struct The…` for a name: the noun would be the property and the instances would live in a test file. The
+//! registered statements, `the_squared_modulus_is_the_modulus` and `the_square_is_the_parity_times_the_modulus`,
+//! are the four moduli this crate names, and `tests/gauss.rs` carries a character that deliberately fails so the
+//! assertion is one that can.
 
 use crate::quadratic::Chi;
 use maph_macros::math;
@@ -66,8 +72,9 @@ pub trait CyclotomicField {
     const PHI: [i64; MAX_DEGREE + 1];
 }
 
-/// The highest order this crate's arrays hold.
-pub const MAX_ORDER: usize = 8;
+/// The highest order this crate's arrays hold — **the same number as [`crate::quadratic::MAX_PERIOD`]**, under the
+/// name the cyclotomic fields use. Two names, one value: a `VALUES` table and a `Phi_q` are the same ceiling.
+pub const MAX_ORDER: usize = crate::quadratic::MAX_PERIOD;
 
 /// The widest `Phi_q` for `q <= MAX_ORDER`, **computed**: a field's storage is `phi(q)` coefficients, and the widest
 /// is what every element reserves.
@@ -454,7 +461,7 @@ pub trait GaussData {
     /// The modulus.
     const PERIOD: usize;
     /// The character's values over one period.
-    const VALUES: [i8; 8];
+    const VALUES: [i8; crate::quadratic::MAX_PERIOD];
     /// `chi(-1)`.
     const PARITY: i64;
     /// The field `zeta_q` lives in.
@@ -498,23 +505,18 @@ impl<D: GaussData> Gauss<D> {
     }
 
     /// `tau * conjugate(tau)`, which must be the whole number `q`.
-    pub const fn squared_modulus(&self) -> i64 {
+    ///
+    /// `None` when the product is not a whole number, which is the refusal: the crate returns the `Option` its own
+    /// `Elem::squared_modulus` already gives rather than flattening it into a number that silently compares unequal.
+    pub const fn squared_modulus(&self) -> Option<i64> {
         let tau = Self::tau();
-        let product = tau.multiply(&tau.conjugate());
-        match product.as_rational() {
-            Some(value) => value,
-            None => -1_000_000,
-        }
+        tau.multiply(&tau.conjugate()).as_rational()
     }
 
     /// `tau^2`, which is a whole number only for a real character.
-    pub const fn squared(&self) -> i64 {
+    pub const fn squared(&self) -> Option<i64> {
         let tau = Self::tau();
-        let product = tau.multiply(&tau);
-        match product.as_rational() {
-            Some(value) => value,
-            None => -1_000_000,
-        }
+        tau.multiply(&tau).as_rational()
     }
 }
 
@@ -525,51 +527,53 @@ impl<D: GaussData> Clone for Gauss<D> {
     }
 }
 
-/// The claim that **the squared modulus of the Gauss sum is the modulus**, for a primitive character.
+/// `|tau|^2 = q`, written **once for every character** — the sentence has no instances in it.
 ///
-/// ```
-/// use maph::gauss::{Gmod, SquaredModulusIsTheModulus};
-///
-/// let _ = SquaredModulusIsTheModulus::<Gmod<3>>::witness();
-/// let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
-/// let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
-/// let _ = SquaredModulusIsTheModulus::<Gmod<8>>::witness();
-/// ```
-#[math(subject = crate::subject::NumberTheory, needs = "RootsSumToZero")]
-pub struct SquaredModulusIsTheModulus<D: GaussData>(core::marker::PhantomData<D>);
-
-impl<D: GaussData> SquaredModulusIsTheModulus<D> {
-    /// Hand over the identity, or refuse.
-    pub const fn witness() -> Self {
-        let gauss = Gauss::<D>(core::marker::PhantomData);
-        assert!(
-            gauss.squared_modulus() == D::PERIOD as i64,
+/// A `const fn` and not a `#[test]`, because a test may not have non-lifetime generic parameters: a generic
+/// sentence can only be instantiated by its caller, and [`the_squared_modulus_is_the_modulus`] below is that
+/// caller. The body is the statement; there is no trait named after it and no `struct The…` to be a noun.
+pub const fn squared_modulus_is_the_modulus<D: GaussData>() {
+    match Gauss::<D>(core::marker::PhantomData).squared_modulus() {
+        Some(value) => assert!(
+            value == D::PERIOD as i64,
             "the Gauss sum's squared modulus was not the modulus"
-        );
-        Self(core::marker::PhantomData)
+        ),
+        None => panic!("the Gauss sum's squared modulus was not a whole number"),
     }
 }
 
-/// The sharper form for a **real** character: `tau^2 = chi(-1) * q`.
+/// The characters this crate names, and nothing else: a modulus nobody lists is checked by nobody, which is
+/// the honest cost of `D` being a type rather than a value.
 ///
-/// ```
-/// use maph::gauss::{Gmod, SquareIsTheParityTimesTheModulus};
-///
-/// let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
-/// let _ = SquareIsTheParityTimesTheModulus::<Gmod<8>>::witness();
-/// ```
+/// `#[math]` writes `const _: () = the_squared_modulus_is_the_modulus();` under this body, so the four
+/// instantiations are evaluated while the crate compiles.
 #[math(subject = crate::subject::NumberTheory)]
-pub struct SquareIsTheParityTimesTheModulus<D: GaussData>(core::marker::PhantomData<D>);
+fn the_squared_modulus_is_the_modulus() {
+    squared_modulus_is_the_modulus::<Gmod<3>>();
+    squared_modulus_is_the_modulus::<Gmod<4>>();
+    squared_modulus_is_the_modulus::<Gmod<5>>();
+    squared_modulus_is_the_modulus::<Gmod<8>>();
+}
 
-impl<D: GaussData> SquareIsTheParityTimesTheModulus<D> {
-    /// Hand over the identity, or refuse.
-    pub const fn witness() -> Self {
-        let gauss = Gauss::<D>(core::marker::PhantomData);
-        let expected = D::PARITY * D::PERIOD as i64;
-        assert!(
-            gauss.squared() == expected,
+/// `tau^2 = chi(-1) * q` — the same character, read without the conjugate.
+///
+/// Only whole when the character is real, which every `Gmod` this crate names is.
+pub const fn square_is_the_parity_times_the_modulus<D: GaussData>() {
+    let expected = D::PARITY * D::PERIOD as i64;
+    match Gauss::<D>(core::marker::PhantomData).squared() {
+        Some(value) => assert!(
+            value == expected,
             "tau squared was not the parity times the modulus"
-        );
-        Self(core::marker::PhantomData)
+        ),
+        None => panic!("tau squared was not a whole number, so the character is not real"),
     }
+}
+
+/// The same four characters, and the same problem: the list is the claim.
+#[math(subject = crate::subject::NumberTheory)]
+fn the_square_is_the_parity_times_the_modulus() {
+    square_is_the_parity_times_the_modulus::<Gmod<3>>();
+    square_is_the_parity_times_the_modulus::<Gmod<4>>();
+    square_is_the_parity_times_the_modulus::<Gmod<5>>();
+    square_is_the_parity_times_the_modulus::<Gmod<8>>();
 }

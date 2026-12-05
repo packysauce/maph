@@ -1,37 +1,46 @@
 //! Gauss sums, checked in the cyclotomic integers with no floats anywhere.
 
-use maph::gauss::{
-    Elem, Gauss, Gmod, Root, SquareIsTheParityTimesTheModulus, SquaredModulusIsTheModulus,
-};
+use maph::gauss::{Elem, Gauss, Gmod, Root, squared_modulus_is_the_modulus};
 
-// The two claims below are **generic** in the character, so the macro cannot evaluate them on its own: a `const _`
-// needs a concrete `D`. These are the instantiations, and they are the only reason the eight names existed. Rust has
-// no loop over types, so one line per (claim, modulus) is the irreducible cost -- but it is one block, not a const
-// and a `let _ = (...)` guard per family.
-const _: () = {
-    let _ = SquaredModulusIsTheModulus::<Gmod<3>>::witness();
-    let _ = SquaredModulusIsTheModulus::<Gmod<4>>::witness();
-    let _ = SquaredModulusIsTheModulus::<Gmod<5>>::witness();
-    let _ = SquaredModulusIsTheModulus::<Gmod<8>>::witness();
-    let _ = SquareIsTheParityTimesTheModulus::<Gmod<3>>::witness();
-    let _ = SquareIsTheParityTimesTheModulus::<Gmod<8>>::witness();
-};
+// The two sentences are **generic** in the character, so the macro cannot instantiate them on its own: a `const _`
+// needs a concrete `D`, and the statements in `src/gauss.rs` supply the list. Rust has no loop over types, so one
+// line per (sentence, modulus) is the irreducible cost.
+
+/// A character whose values do not multiply out, so the law **can** fail.
+///
+/// `VALUES` puts a single primitive cube root in the sum, so `tau = omega` and `|tau|^2 = 1`, while `PERIOD` says
+/// three. Nothing in the type system can catch that -- the impl is the mathematics -- which is exactly why the
+/// sentence has to be one that panics.
+struct Lying;
+
+impl maph::gauss::GaussData for Lying {
+    const PERIOD: usize = 3;
+    const VALUES: [i8; 8] = [0, 1, 0, 0, 0, 0, 0, 0];
+    const PARITY: i64 = -1;
+    type Field = Root<3>;
+}
+
+#[test]
+#[should_panic(expected = "the Gauss sum's squared modulus was not the modulus")]
+fn a_character_that_does_not_multiply_out_breaks_the_law() {
+    squared_modulus_is_the_modulus::<Lying>();
+}
 
 #[test]
 fn the_squared_modulus_is_the_modulus_for_every_character() {
-    assert_eq!(Gauss::<Gmod<3>>::show().squared_modulus(), 3);
-    assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), 4);
-    assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), 5);
-    assert_eq!(Gauss::<Gmod<8>>::show().squared_modulus(), 8);
+    assert_eq!(Gauss::<Gmod<3>>::show().squared_modulus(), Some(3));
+    assert_eq!(Gauss::<Gmod<4>>::show().squared_modulus(), Some(4));
+    assert_eq!(Gauss::<Gmod<5>>::show().squared_modulus(), Some(5));
+    assert_eq!(Gauss::<Gmod<8>>::show().squared_modulus(), Some(8));
 }
 
 #[test]
 fn the_sharper_square_has_the_parity_in_it() {
     // odd characters: tau^2 is minus the modulus; even ones: plus
-    assert_eq!(Gauss::<Gmod<3>>::show().squared(), -3);
-    assert_eq!(Gauss::<Gmod<4>>::show().squared(), -4);
-    assert_eq!(Gauss::<Gmod<5>>::show().squared(), 5);
-    assert_eq!(Gauss::<Gmod<8>>::show().squared(), 8);
+    assert_eq!(Gauss::<Gmod<3>>::show().squared(), Some(-3));
+    assert_eq!(Gauss::<Gmod<4>>::show().squared(), Some(-4));
+    assert_eq!(Gauss::<Gmod<5>>::show().squared(), Some(5));
+    assert_eq!(Gauss::<Gmod<8>>::show().squared(), Some(8));
 }
 
 #[test]

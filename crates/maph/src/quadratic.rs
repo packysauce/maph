@@ -45,6 +45,14 @@ pub struct Quadratic;
 /// A Dirichlet character of kind `K`, as a table of values over one period.
 ///
 /// The kind is the parameter, so a second kind is `Character<Cubic>` plus one impl — not a second trait that has to
+/// The width of every character table in this crate, named once.
+///
+/// The array length is a **type position**, so it cannot be a const generic (`[i8; N]` as an associated const needs
+/// `generic_const_exprs`, which is unstable). One number here means a modulus above it is refused by
+/// `Chi::<Q>::value`'s own bounds rather than silently truncated, and `gauss::MAX_ORDER` is the same number under the
+/// name the fields use.
+pub const MAX_PERIOD: usize = 8;
+
 /// repeat every law.
 pub trait Character<K> {
     /// The period: the modulus of the character.
@@ -52,7 +60,7 @@ pub trait Character<K> {
     /// What `chi(-1)` is, which is `1` for an even character and `-1` for an odd one.
     const PARITY: i64;
     /// The values over one period, `VALUES[a mod PERIOD]`.
-    const VALUES: [i8; 8];
+    const VALUES: [i8; MAX_PERIOD];
 
     /// The value at `a`, read off the table.
     fn value(a: i64) -> i64
@@ -162,10 +170,10 @@ impl<const Q: usize> Chi<Q> {
 impl<const Q: usize> Character<Quadratic> for Chi<Q> {
     const PERIOD: usize = Q;
     const PARITY: i64 = Chi::<Q>::parity();
-    const VALUES: [i8; 8] = {
-        let mut table = [0i8; 8];
+    const VALUES: [i8; crate::quadratic::MAX_PERIOD] = {
+        let mut table = [0i8; crate::quadratic::MAX_PERIOD];
         let mut index = 0usize;
-        while index < 8 {
+        while index < crate::quadratic::MAX_PERIOD {
             table[index] = Chi::<Q>::value(index as i64) as i8;
             index += 1;
         }
@@ -180,7 +188,7 @@ impl Character<Quadratic> for Broken {
     const PERIOD: usize = 4;
     const PARITY: i64 = -1;
     /// Two shares a factor with four and is given a value anyway.
-    const VALUES: [i8; 8] = [0, 1, 1, -1, 0, 0, 0, 0];
+    const VALUES: [i8; crate::quadratic::MAX_PERIOD] = [0, 1, 1, -1, 0, 0, 0, 0];
 }
 
 /// The laws, written **once** for every quadratic character.
