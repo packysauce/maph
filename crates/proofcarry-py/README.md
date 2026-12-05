@@ -18,7 +18,7 @@ as a file that opened wrong later.
 ## build
 
 ```sh
-maturin build --release --out ../../blender/wheels     # one abi3 wheel per platform
+maturin build --release --out ../../blender/extension/proofcarry/wheels     # one abi3 wheel per platform
 ```
 
 Blender 5.x runs CPython 3.13 (`cpython-313-darwin` on macOS), and an abi3 wheel built for 3.13 imports there

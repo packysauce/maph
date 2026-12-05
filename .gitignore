@@ -48,4 +48,4 @@ npm-debug.log*
 # --- Scratch -------------------------------------------------------------------
 # Anything a run leaves behind that is not itself a result.
 *.log
-blender/wheels/*.whl
+blender/extension/proofcarry/wheels/*.whl

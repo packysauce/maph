@@ -2135,3 +2135,20 @@ that happens to follow one.
      one error at a time** -- which is the same conclusion as the probe audit in 146, from the other side. `anyhow`
      stays where it earns its keep (the one boundary where a process chooses an exit code); the verbs keep returning
      sentences.
+
+157. **A cdylib copied by hand is not a wheel.** `target/debug/libproofcarry_py.dylib` records an install name pointing
+     back into `target/`, so copying it to `proofcarry.so` made the interpreter load a *second* copy of the Rust
+     statics -- and macOS killed Blender with `Killed: 9` and **no output at all**, which read like a crash in our code.
+     `otool -L` says it in one line. maturin's wheel links `@rpath/...` and the system libraries, and imports cleanly.
+     **The distribution artifact is the thing to test, not the build artifact.**
+
+158. **The Rust lib name and the Python module name are different names.** The crate is `proofcarry_py` (or `use
+     proofcarry::...` resolves to itself), and the `#[pymodule]` keeps `proofcarry` (or a Blender user types
+     `import proofcarry_py`). maturin needs `module-name` in `pyproject.toml` to agree with the `#[pymodule]`, and says
+     so -- "Couldn't find the symbol `PyInit_proofcarry_py`" is that mismatch, not a build failure.
+
+159. **The extension manifest is validated by a command, so validate it.** `blender --command extension validate <dir>`
+     caught two rules a TOML parser does not: `tagline` must be ≤ 64 characters **and must not end with punctuation**.
+     Then `--command extension build` caught a third: `wheels = ["./wheels/…"]` is relative to the **extension**
+     directory, so a wheel kept beside it is not found. Three errors, each one line, each cheaper than a user with a
+     zip that will not install.
