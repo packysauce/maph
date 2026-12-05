@@ -5,17 +5,23 @@
 //! a few bits for the log factor.
 
 use maph::binary::bit_length;
-use maph::error::{HalfTheBitsWithin, HalvingHolds, READING, isqrt, log_squared_bits};
+use maph::error::{HalfTheBitsWithin, HalvingHolds, READING, isqrt, log_squared_bits, root_bits};
 
 #[test]
 fn a_square_root_halves_the_bit_length_to_within_one_bit() {
-    // the sweep the claim runs, and a much longer one beside it
-    assert_eq!(HalvingHolds::<10_000>::checked(), 9_999);
-    let _ = HalvingHolds::<10_000>::witness();
+    // the claim proper: every bit length, which is every number a machine word can hold
+    assert_eq!(HalvingHolds::<64>::checked(), 64);
+    let _ = HalvingHolds::<64>::witness();
 
+    // and the bridge, measured past the window the statement uses: the bracket against the root
     let mut worst = 0isize;
     let mut at = 0usize;
     for x in 1..200_000usize {
+        assert_eq!(
+            root_bits(x),
+            bit_length(isqrt(x)),
+            "the bracket disagreed with the root at {x}"
+        );
         let gap = 2 * bit_length(isqrt(x)) as isize - bit_length(x) as isize;
         if gap.abs() > worst.abs() {
             worst = gap;

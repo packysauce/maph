@@ -28,6 +28,12 @@
 //!
 //! Measured for every `x` below two hundred thousand, the gap never exceeds one
 //! ([`HalfTheBitsWithin`] lets a caller state a slack and refuses one that is too tight).
+//!
+//! And it is the beano again. The root's bit length depends on the number only through the
+//! number's bit length -- `2^(b-1) <= n < 2^b` brackets the root between two perfect squares --
+//! so [`root_bits`] answers without a root ever being taken, and the claim is a line of
+//! arithmetic on `b`. What is *measured* is a window where [`isqrt`] is the oracle
+//! ([`the_root_has_half_the_bits`]); what is *proved* is the bracket above it, which is every `n`.
 //! The `log^2 x` factor is smaller still: two times the bit length of a bit length, which
 //! for a machine word is about ten.
 //!
@@ -49,7 +55,9 @@
 //! # And the height direction, where the sphere is
 //!
 //! The other error term in this subject is the wobble of `N(T)` about its mean, `S(T) = O(log T)`.
-//! That one is a rate in the **height**, and [`crate::sphere`] says what a rate in the height is
+//! That is the **cone of the error term** -- packy's phrase, and the next section says why it is
+//! exact: the rate is counted in bits here, and the cone is counted in half turns there.
+//! A rate in the **height**, and [`crate::sphere`] says what a rate in the height is
 //! once the line is rolled up: the distance to the compactification point is exactly
 //! `2 / (T^2 + 1)`, so `log T` is `-log(distance)/2`, and a logarithmic bound in `T` is a statement
 //! that the singularity at the pole is no worse than the Green's function there. Rolling up does
@@ -61,6 +69,10 @@ use maph_macros::math;
 
 /// The integer square root: the largest `r` with `r * r <= n`.
 ///
+/// Bit by bit, from the top. The root's width is already known ([`root_bits`]), so the search starts at the highest
+/// power of four and halves the stride every step: `O(bits)` comparisons, not `O(sqrt n)` increments. That is the
+/// difference between a root a `const` block can afford ten thousand of and one it cannot.
+///
 /// ```
 /// use maph::error::isqrt;
 ///
@@ -70,15 +82,52 @@ use maph_macros::math;
 /// assert_eq!(isqrt(1_000_000), 1_000);
 /// ```
 pub const fn isqrt(n: usize) -> usize {
-    let mut r = 0usize;
-    // stop once the square would overflow, which is the only way out past the root
-    while let Some(square) = (r + 1).checked_mul(r + 1) {
-        if square > n {
-            break;
+    let mut rest = n;
+    let mut root = 0usize;
+    let mut bit = 1usize << highest_power_of_four(n);
+    while bit != 0 {
+        if rest >= root + bit {
+            rest -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
         }
-        r += 1;
+        bit >>= 2;
     }
-    r
+    root
+}
+
+/// The largest **even** exponent `e` with `2^e <= n`, so `1 << e` is the highest power of four at most `n`.
+const fn highest_power_of_four(n: usize) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    let bits = bit_length(n);
+    if bits % 2 == 0 { bits - 2 } else { bits - 1 }
+}
+
+/// The bit length of the integer root of `n` -- **without taking the root**.
+///
+/// The beano, applied to the square root. `2^(b-1) <= n < 2^b`, and both ends of
+/// `2^(2k-2) <= n < 2^(2k)` are perfect squares, so `2^(k-1) <= isqrt(n) < 2^k` exactly when
+/// `k = (b + 1) / 2`. The root's width is decided by comparing bit lengths and nothing else,
+/// which is why the sweep below costs one line per bit length instead of one root per number.
+///
+/// ```
+/// use maph::error::root_bits;
+///
+/// // sixteen is five bits, its root is four and three bits
+/// assert_eq!(root_bits(16), 3);
+/// // a million is twenty bits, its root is a thousand and ten
+/// assert_eq!(root_bits(1_000_000), 10);
+/// ```
+pub const fn root_bits(n: usize) -> usize {
+    root_bits_of_length(bit_length(n))
+}
+
+/// The root's bit length for a number with `bits` bits: the half, rounded up.
+const fn root_bits_of_length(bits: usize) -> usize {
+    (bits + 1) / 2
 }
 
 // The exponent `1/2` is a rotor, and squaring the error returns the main term.
@@ -122,6 +171,29 @@ fn the_error_is_one_rotor_below_the_main_term() {
     }
 }
 
+/// The integer root of `n` has `(bits(n) + 1) / 2` bits, and no root is ever taken.
+///
+/// The bridge between the beano and the implementation: `isqrt` is the oracle, and the sweep is a **window** over
+/// it, because the identity above it is a bracket argument about every `n` and a window is the only way to compare
+/// the theorem with the code rather than have one restate the other.
+///
+/// ```
+/// use maph::error::the_root_has_half_the_bits;
+///
+/// the_root_has_half_the_bits();
+/// ```
+#[math(subject = crate::subject::Numbers)]
+const fn the_root_has_half_the_bits() {
+    let mut n = 1usize;
+    while n <= 10_000 {
+        assert!(
+            root_bits(n) == bit_length(isqrt(n)),
+            "the bracket and the root disagreed about the root's width"
+        );
+        n += 1;
+    }
+}
+
 /// The claim that a square root halves a bit length, allowing `SLACK` bits of rounding.
 ///
 /// `2 * bits(sqrt(X)) <= bits(X) + SLACK`. The slack is needed because a bit length is an
@@ -143,14 +215,15 @@ fn the_error_is_one_rotor_below_the_main_term() {
 /// // sixteen needs one bit of rounding and is refused no slack at all
 /// const TOO_TIGHT: HalfTheBitsWithin<16, 0> = HalfTheBitsWithin::<16, 0>::witness();
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
 pub struct HalfTheBitsWithin<const X: usize, const SLACK: usize>;
 
 impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
     /// Hand over the number and the slack, or refuse.
     pub const fn witness() -> Self {
         assert!(X >= 1, "zero has no logarithm");
-        let halved = 2 * bit_length(isqrt(X));
+        // the root's width, read off the bit length: no root is taken, so the gate costs a line
+        let halved = 2 * root_bits(X);
         assert!(
             halved <= bit_length(X) + SLACK,
             "the square root did not halve the bit length within the slack"
@@ -160,7 +233,7 @@ impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
 
     /// `bits(sqrt(X))` — the error term's width, in bits.
     pub const fn error_bits() -> usize {
-        bit_length(isqrt(X))
+        root_bits(X)
     }
 
     /// `bits(X)` — the range's width.
@@ -169,38 +242,50 @@ impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
     }
 }
 
-/// The sweep: one bit of rounding covers the square root at **every** size below `UP_TO`.
+/// The sweep: one bit of rounding covers the square root at **every bit length** below `UP_TO`.
 ///
-/// A verification rather than a gate — no bound in this range makes it fail — and it is
-/// worth having because "one bit is enough" is a claim about all of them, not an anecdote
-/// about sixteen.
+/// The claim depends on the number only through its bit length, so a sweep over numbers was a thousandth of the
+/// space it meant to cover. Sweeping bit lengths instead is one line of arithmetic per rung and reaches **every**
+/// number: a `usize` is at most sixty-four bits, so `HalvingHolds::<64>` is all of `usize`, where ten thousand
+/// numbers was ten thousand numbers.
+///
+/// The gap is exact, not merely bounded: `2 * ((b + 1) / 2) - b` is one when `b` is odd and zero when it is even, so
+/// the slack is the halving's own rounding and nothing else. What makes the identity about numbers is
+/// [`the_root_has_half_the_bits`], which compares [`root_bits`] against [`isqrt`] on a window.
 ///
 /// ```
 /// use maph::error::HalvingHolds;
 ///
-/// let _ = HalvingHolds::<10_000>::witness();
-/// assert_eq!(HalvingHolds::<10_000>::checked(), 9_999);
+/// let _ = HalvingHolds::<64>::witness();
+/// assert_eq!(HalvingHolds::<64>::checked(), 64);
 /// ```
-#[math(subject = crate::subject::Numbers)]
+#[math(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
 pub struct HalvingHolds<const UP_TO: usize>;
 
 impl<const UP_TO: usize> HalvingHolds<UP_TO> {
-    /// Hand over the bound, or refuse.
+    /// Hand over the number of bit lengths, or refuse.
     pub const fn witness() -> Self {
-        let mut x = 1usize;
-        while x <= UP_TO {
+        assert!(UP_TO >= 1, "a sweep needs at least one bit length");
+        let mut bits = 1usize;
+        while bits <= UP_TO {
+            let halved = 2 * root_bits_of_length(bits);
             assert!(
-                2 * bit_length(isqrt(x)) <= bit_length(x) + 1,
+                halved <= bits + 1,
                 "the square root failed to halve the bit length"
             );
-            x += 1;
+            // and the gap is exactly the parity, which is what makes one bit the whole of the slack
+            assert!(
+                halved - bits == bits % 2,
+                "the rounding was not the halving's own"
+            );
+            bits += 1;
         }
         Self
     }
 
-    /// How many sizes were checked.
+    /// How many bit lengths were checked.
     pub const fn checked() -> usize {
-        UP_TO - 1
+        UP_TO
     }
 }
 

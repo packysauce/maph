@@ -11,6 +11,13 @@
 //! divided by `pi` -- the continuous branch that starts at zero -- which is why it appears wherever a phase does:
 //! `Z(t) = e^(i theta(t)) zeta(1/2 + it)` is real exactly when the phase and the wobble cancel.
 //!
+//! # The cone of the error term
+//!
+//! packy's name for it, and it is exact: `S` is `arg zeta / pi`, so **one unit of `S` is a half turn** -- and a half
+//! turn is the unit [`crate::cone::half_turns`] counts a zero's cone in. The error term has a rate, counted in bits by
+//! [`crate::error`], and a cone, counted here in half turns. `Z(t) = e^(i theta(t)) zeta(1/2 + it)` is real exactly
+//! where the phase and the cone cancel, which is why the wobble appears wherever a phase does.
+//!
 //! # The body is the definition, not an evaluation
 //!
 //! `S(T)` is `N(T)` minus its smooth part, so the body **calls the count** -- the same way [`crate::zeta`] calls the
