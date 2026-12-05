@@ -1,0 +1,20 @@
+schema_version = "1.0.0"
+
+id = "proofcarry"
+name = "ProofCarry"
+version = "0.1.0"
+tagline = "Proofs written in Lean, re-checked by the Rust compiler, drawn as nodes."
+maintainer = "packy"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+# The Rust module ships as an abi3 wheel: one wheel per platform, importable by any CPython >= 3.13, which is what
+# Blender 5.x runs. Build it with:
+#
+#     cd crates/proofcarry-py && maturin build --release --out ../../blender/wheels
+#
+# A wheel that is not bundled here is not available to a user, so the list is the deployment.
+wheels = [
+  "./wheels/proofcarry-0.1.0-cp313-abi3-macosx_11_0_arm64.whl",
+]
