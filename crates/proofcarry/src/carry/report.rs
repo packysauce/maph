@@ -761,7 +761,7 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
             );
             println!(
                 "{:>9}  {:<28} {:<10} {:>10}",
-                "number", "tool", "have", "load"
+                "number", "tool", "have", "load of ask"
             );
             for tube in &carrying {
                 println!(
@@ -770,7 +770,9 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
                 );
             }
             println!(
-                "\n{} tube(s) carrying, {} carrying nothing. \
+                "\n{} tube(s) carrying, {} carrying nothing.\n\
+                 `load` is the share of the ask that crosses a tube -- it is not how far along the tube is. \
+                 `have` is the state; a whole tube can carry almost nothing, and the goal itself carries all of it.\n\
                  A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs.",
                 carrying.len(),
                 dead.len()
@@ -862,11 +864,15 @@ fn html_body(
          .flow .bar{{display:inline-block;width:12rem;height:.55rem;background:var(--vscode-widget-border,#d0d7de);border-radius:3px;overflow:hidden;vertical-align:middle;margin-right:.5rem}}\
          .flow .bar>span{{display:block;height:100%;background:var(--vscode-charts-blue,#0969da)}}\
          .flow .pct{{color:var(--vscode-descriptionForeground,#57606a);margin-left:.5rem;font-size:.78rem}}\
+         .flow p.lg{{margin:.5rem 0 0;color:var(--vscode-descriptionForeground,#57606a);font-size:.78rem;line-height:1.35}}\
          .flow details{{margin-top:1rem;font-size:.82rem}}\
          .flow summary{{cursor:pointer;color:var(--vscode-textLink-foreground,#0969da)}}\
          </style>\n<div class=\"flow\">\
          <h1>{number} {}</h1>\n<p class=\"sub\">have <b class=\"s s-{have}\">{have}</b> · demand {DEMAND} · {} tube(s) carrying · {} carrying nothing</p>\n\
-         <table><thead><tr><th>#</th><th>tube</th><th>have</th><th>load</th></tr></thead><tbody>\n{rows}</tbody></table>\n\
+         <table><thead><tr><th>#</th><th>tube</th><th>have</th><th>share of the ask</th></tr></thead><tbody>\n{rows}</tbody></table>\n\
+         <p class=\"lg\">A bar is how much of the ask <em>crosses</em> a tube, not how far along the tube is: \
+         <b>have</b> is the state, and the two are independent. A <b>whole</b> tube can carry almost nothing \
+         (<i>linear algebra</i>, 1%), and the goal itself carries all of it (100%) while being <b>none</b>.</p>\n\
          <details><summary>the {} tube(s) carrying nothing</summary><p>{}</p></details>\n</div>",
         escape_html(name),
         carrying.len(),
