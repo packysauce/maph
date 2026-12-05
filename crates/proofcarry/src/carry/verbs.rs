@@ -148,7 +148,7 @@ pub fn function(name: Option<&str>, tex: bool, typst: bool) -> Result<(), String
         if spec.computes(&specs) {
             "yes -- the body runs and everything it calls runs"
         } else {
-            "no -- declared, not computed (a body on the path is `todo!()`)"
+            "no -- the definition never bottoms out (a `todo!()`, or a loop back to here)"
         }
     );
     let edges = spec.edges(&specs);

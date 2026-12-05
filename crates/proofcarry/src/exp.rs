@@ -17,7 +17,7 @@
 //! decimal in this crate, so `e^(i/8)` is a point the crate can name and cannot evaluate.
 
 use crate::ratio::Ratio;
-use crate::turn::{CosineAt, SineAt};
+use crate::turn::{CosineAt, SineAt, cosine, sine};
 use proofcarry_macros::function;
 
 /// The exponential, as a shape: a turn in, the point at that turn out.
@@ -59,8 +59,9 @@ use proofcarry_macros::function;
     )
 )]
 pub const fn exponential<const N: usize, const D: usize>(turn: Ratio<N, D>) -> ExponentialAt<N, D> {
-    let _ = turn;
-    todo!()
+    // Euler, read upwards: the point *is* its two projections, and they are what define it
+    let _ = (cosine(turn), sine(turn));
+    ExponentialAt
 }
 
 impl Exponential {

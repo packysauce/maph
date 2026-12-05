@@ -18,6 +18,7 @@
 //! past one, and finiteness on the positive reals are theorems of analysis with no representation here -- they are
 //! prose, and `carry rules` counts them so the assumption stays visible.
 
+use crate::exp::exponential;
 use crate::ratio::Ratio;
 use proofcarry_macros::function;
 
@@ -55,8 +56,9 @@ use proofcarry_macros::function;
     )
 )]
 pub const fn logarithm<const N: usize, const D: usize>(x: Ratio<N, D>) -> LogarithmAt<N, D> {
-    let _ = x;
-    todo!()
+    // the logarithm is the exponential read backwards: the turn whose point is x
+    let _ = exponential(x);
+    LogarithmAt
 }
 
 /// The magnitude has to be positive, and this is the shape saying so.

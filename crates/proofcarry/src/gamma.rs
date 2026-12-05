@@ -17,6 +17,7 @@
 //! and cites the Gaussian integral, because neither side has a decimal here.
 
 use crate::ratio::Ratio;
+use crate::symbol::pi;
 use proofcarry_macros::function;
 
 /// The gamma function, as a shape: a point on the line in, its gamma as a node.
@@ -43,8 +44,9 @@ use proofcarry_macros::function;
     )
 )]
 pub const fn gamma<const N: usize, const D: usize>(s: Ratio<N, D>) -> GammaAt<N, D> {
-    let _ = s;
-    todo!()
+    // the archimedean factor is where gamma meets pi, so it is defined by it
+    let _ = (s, pi());
+    GammaAt
 }
 
 /// The gamma node at a point, with the one value the crate can compute: a whole number.

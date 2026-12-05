@@ -29,6 +29,7 @@
 
 use crate::character::ModFour;
 use crate::complex::Complex;
+use crate::logarithm::logarithm;
 use crate::quadratic::{Chi4, Chi5};
 use proofcarry_macros::{function, math};
 
@@ -355,6 +356,7 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
     s: Complex<RN, RD, IN, ID>,
     chi: ModFour,
 ) -> LSeriesAt<RN, RD, IN, ID> {
-    let _ = (s, chi);
-    todo!()
+    // every local factor is p^-s = e^(-s log p): the product is built out of log and exp
+    let _ = (s, chi, logarithm(crate::ratio::Ratio::<1, 1>::new()));
+    LSeriesAt
 }

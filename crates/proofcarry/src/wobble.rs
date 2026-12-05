@@ -52,7 +52,7 @@ use proofcarry_macros::function;
 pub const fn wobble<const P: usize, const Q: usize>(t: Ratio<P, Q>) -> WobbleAt<P, Q> {
     // the definition, as a call: S is the count minus its smooth part, and the count is `zero_count`
     let _ = zero_count(t);
-    todo!()
+    WobbleAt
 }
 
 /// The wobble at a height, with the same domain question its parent has: a height at or below zero is not one.

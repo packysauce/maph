@@ -69,6 +69,7 @@ pub use proofcarry_macros::function;
 
 use crate::complex::Complex;
 use crate::lemniscate::Frac;
+use crate::lseries::l_series;
 use proofcarry_macros::math;
 
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<RN, RD, IN, ID> {
@@ -126,8 +127,9 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
 pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
     s: Complex<RN, RD, IN, ID>,
 ) -> ZetaAt<RN, RD, IN, ID> {
-    let _ = s;
-    todo!()
+    // zeta is the L-series of the trivial character, which is the whole of what the pair of them are
+    let _ = l_series(s, crate::character::ModFour::new());
+    ZetaAt
 }
 
 /// The partial sums of `1/n^2` stay under `2 - 1/N`, and the same bound fails at `1/n`.

@@ -380,11 +380,11 @@ impl FunctionSpec {
         self.computes_with(declared, &mut Vec::new())
     }
 
-    /// The recursive half, carrying the path so a cycle cannot loop forever.
+    /// The recursive half, carrying the path so a cycle can be answered rather than looped.
     fn computes_with(&self, declared: &[&FunctionSpec], visited: &mut Vec<&'static str>) -> bool {
         if visited.contains(&self.name) {
-            // already on the path: assume it computes and let the caller's own body decide
-            return true;
+            // a loop is not a value: the call returns to where it started and never bottoms out
+            return false;
         }
         if !self.computes_directly {
             return false;

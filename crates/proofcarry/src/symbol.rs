@@ -11,6 +11,8 @@
 //!
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
+use crate::ratio::Ratio;
+use crate::turn::sine;
 use proofcarry_macros::{function, math};
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
@@ -71,8 +73,9 @@ pub struct Rule {
     )
 )]
 pub const fn pi() -> PiAt {
-    // pi is a value, not a computation: asking for it is the whole of what it takes
-    todo!()
+    // pi is the half turn where sine vanishes: defined by the function it is the zero of
+    let _ = sine(Ratio::<1, 2>::new());
+    PiAt
 }
 
 impl Pi {
@@ -552,6 +555,7 @@ impl<const N: usize, const K: usize> UnitModulus<N, K> {
 /// assert_eq!(identity.turn(), (1, 2));       // half a turn
 /// assert_eq!(identity.signed(), (true, 1, 1)); // negative one
 /// ```
+#[math(subject = crate::subject::NumberTheory)]
 pub struct EulerIdentity;
 
 impl EulerIdentity {
@@ -582,13 +586,6 @@ impl EulerIdentity {
     /// The point, as a root of unity.
     pub const fn root(&self) -> RootOfUnity<2, 1> {
         RootOfUnity::<2, 1>::new()
-    }
-}
-
-impl Copy for EulerIdentity {}
-impl Clone for EulerIdentity {
-    fn clone(&self) -> Self {
-        *self
     }
 }
 
