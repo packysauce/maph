@@ -4,45 +4,46 @@ One page, because the point is that a person can hold it.
 
 ## 🧱 a claim
 
-A claim is a **unit struct named as a sentence**, and a `const fn witness()` that hands one over or panics.
+A claim is a **function whose body is the statement**, plus a **noun for each way it can be wrong**.
 
 ```rust
-pub struct TheProductIsTheThirdPlane;
-
-impl TheProductIsTheThirdPlane {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self { /* assert the thing; return Self */ }
+#[math(fault("only for positives", only_for_positives))]
+pub fn divisibility_is_reflexive(value: usize) -> bool {
+    value % value.max(1) == 0
 }
 ```
 
-- the name is the sentence, so a reader can grep for what they believe.
-- `witness` returns `Self`, so *having* one is the proof.
-- it is `const`, so a bad claim fails the **build**, not a test run.
-- it panics with a sentence, never a bare `assert!`.
+- the body is the algorithm — the arithmetic, and nothing else;
+- the label on a `fault` is a **noun**: "only for positives" is `Positive`, a type, and the sibling is the same
+  rule narrowed to that domain;
+- `#[math]` writes everything else: `MATH_NAME`, `MATH_SAYS`, `VARIANTS`, the fuzz entry, the tactic mirror, and
+  the test that sweeps the statement and kills every sibling. The author writes no struct, no `witness`, no test.
 
-## 📎 four impls and a doctest
+The language calls these three things a **noun** (the claim), a **verb** (how it is checked) and a **reason** (what
+the receipt stands on); [`the-language.md`](the-language.md) is the page for that, and this section is only about
+how a claim is spelled.
 
-Every claim carries exactly this furniture, in this order, at the bottom of the file:
+### A claim that varies by a shape, not a value
 
-```rust
-impl Copy for <Claim> {}
-impl Clone for <Claim> { fn clone(&self) -> Self { *self } }
-impl crate::claims::sealed::Sealed for <Claim> {}
-impl crate::claims::Claim for <Claim> {}
-```
-
-and a doctest that constructs it, so the claim is compiled and evaluated every time the docs are:
+When the statement is about a *family* rather than a number, the shape is the signature and `#[function]` reads it:
 
 ```rust
-/// ```
-/// use proofcarry::module::<Claim>;
-///
-/// let _ = <Claim>::witness();
-/// ```
+#[function(tex = r"\sin", …)]
+pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N, D>
+where
+    ExponentialAt<N, D>: Defined,
+{ … }
 ```
 
-`carry all` runs `style`, which scans the source for a `witness` with no `impl Claim` and refuses. It reads
-the same text a reader reads, so it cannot disagree with the page.
+The node type, the argument list, the return type and the edges are all derived from the signature — a call in the
+body is a dependency, and a `where` bound is a premise the compiler will not let a proof skip.
+
+### The retired form
+
+`pub struct TheProductIsTheThirdPlane;` + `impl { const fn witness() -> Self }` is what claims used to be. It is
+still in the tree and still compiles, but it is not what new work uses: the struct is a **noun that means
+nothing**, it has no body to be the statement, and its furniture (`Copy`, `Clone`, `Sealed`, `Claim`, a doctest)
+is four lines of ceremony per claim that `#[math]` can write instead.
 
 ## 🔍 an assertion must be able to fail
 

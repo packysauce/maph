@@ -414,6 +414,65 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     .into()
 }
 
+/// A statement written as a **test**: no arguments, no return, the body is the proof.
+///
+/// This is the shape a proof starts in. You write the test you wish you could write, with the types the mathematics
+/// wants, and the compiler answers with the nodes that are missing -- the same loop [`crate::zeta`] documents, where
+/// the signature and the rules are written first and the body is `todo!()` until there is something honest to put
+/// there. `carry function <name>` then prints what the node rests on, read from the body's calls and the `where`
+/// clause's bounds, so the graph is visible from the CLI as well as from the error list.
+///
+/// The macro writes **both halves** from that one body:
+///
+/// - `const _: () = { body };` runs it while the crate compiles, so a false statement fails the **build**;
+/// - `#[test] fn name() { body }` is the same body under the sentence's name, so `cargo test name` finds it.
+///
+/// One body, two renderings -- the same shape as `carry flow`'s text/JSON/HTML, applied to the language itself.
+fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+    let name = &function.sig.ident;
+    let body = &function.block;
+    let attributes = &function.attrs;
+    let claimed = match &args.name {
+        Some(name) => quote!(#name),
+        None => quote!(::core::stringify!(#name)),
+    };
+    let says = match (&args.says, sentence_of(attributes)) {
+        (Some(says), _) => quote!(::core::option::Option::Some(#says)),
+        (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
+        (None, None) => quote!(::core::option::Option::None),
+    };
+
+    quote! {
+        // The compile-time half: the body is evaluated as a `const` item, so a wrong statement is `E0080`
+        // with the author's own message rather than a red test at the end of the run.
+        const _: () = #body;
+
+        #[cfg(test)]
+        #[test]
+        fn #name() #body
+
+        #[cfg(feature = "registry")]
+        mod #name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            /// The statement's name, as the tables print it.
+            pub const MATH_NAME: &'static str = #claimed;
+
+            /// The sentence it says, when one was written.
+            pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
+        }
+    }
+    .into()
+}
+
+/// Is this the statement shape: `fn name()`, no arguments, no return?
+fn takes_nothing_and_returns_nothing(function: &syn::ItemFn) -> bool {
+    function.sig.inputs.is_empty()
+        && matches!(function.sig.output, syn::ReturnType::Default)
+        && function.sig.generics.params.is_empty()
+}
+
 /// The arguments of `#[math]`.
 ///
 /// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
@@ -783,6 +842,9 @@ pub fn math(attributes: TokenStream, item: TokenStream) -> TokenStream {
             item.generics.clone(),
             item.attrs.clone(),
         ),
+        syn::Item::Fn(function) if takes_nothing_and_returns_nothing(function) => {
+            return statement_test(&args, function.clone());
+        }
         syn::Item::Fn(function) => return function_claim(&args, function.clone()),
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
         syn::Item::Mod(_) | syn::Item::Type(_) => {

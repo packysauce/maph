@@ -339,7 +339,9 @@ const fn sample(index: usize) -> (Frac, Frac) {
 //
 // let _ = TheLiftLandsOnTheSphere::witness();
 // ```
-sentence!(the_lift_lands_on_the_sphere, {
+/// Every lifted point lands on the unit sphere: `x^2 + y^2 + z^2 = 1` exactly, in rationals.
+#[math(subject = crate::subject::Geometry)]
+fn the_lift_lands_on_the_sphere() {
     let mut index = 0usize;
     while index < SAMPLES.len() {
         let (a, b) = sample(index);
@@ -355,7 +357,7 @@ sentence!(the_lift_lands_on_the_sphere, {
         );
         index += 1;
     }
-});
+}
 
 // The distance to the pole is exactly `2 / (t^2 + 1)`, so a rate in the height is a rate in the
 // distance to the compactification point.
