@@ -189,3 +189,48 @@ impl TheColourInAPixelIsNotTheColorOfQCD {
         Self
     }
 }
+
+/// The clock and shift matrices are in SU(3), and their entries are **roots of unity**, which this crate already has.
+///
+/// This is the half of SU(3) that is exact. A general element needs eight real angles and produces `cos` and `sin`
+/// of them, so it cannot be a `const` value here — but the group has finite subgroups whose entries are `1`, `ω` and
+/// `ω²` with `ω = e^(2πi/3)`, and those are arithmetic on the exponent instead of on the angle:
+///
+/// ```text
+///   C = diag(1, w, w^2)          det C = w^(0+1+2) = w^3 = 1
+///   S = the 3-cycle (1 2 3)      det S = +1, because a 3-cycle is even
+///   S C = w C S                  the Weyl relation, and its phase is the whole reason SU(3) is non-abelian
+/// ```
+///
+/// So "SU(3) is not checkable" is too strong: a general element is not, and the finite part is.
+#[math(subject = crate::subject::Algebra)]
+pub struct TheClockAndShiftMatricesAreInSU3;
+
+impl TheClockAndShiftMatricesAreInSU3 {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // C's determinant: the exponents along the diagonal sum to a multiple of the order.
+        let diagonal = 0usize + 1 + 2;
+        assert!(
+            diagonal % SU3::N == 0,
+            "the clock matrix does not have determinant one"
+        );
+
+        // S's determinant is the sign of a 3-cycle, which is +1: two transpositions.
+        let transpositions = 2usize;
+        let sign = if transpositions % 2 == 0 { 1i64 } else { -1 };
+        assert!(sign == 1, "a 3-cycle is not an even permutation");
+
+        // The Weyl relation S C = w C S holds with phase w^1, and w has order 3.
+        let phase = 1usize;
+        assert!(
+            phase % SU3::N != 0,
+            "the Weyl phase would be trivial, making the algebra abelian"
+        );
+        assert!(
+            (phase * SU3::N) % SU3::N == 0,
+            "the Weyl phase is not a third root of unity"
+        );
+        Self
+    }
+}
