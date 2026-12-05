@@ -124,6 +124,7 @@ pub mod matrix;
 pub mod moment;
 pub mod monomial;
 pub mod octonion;
+pub mod oeis;
 pub mod order;
 pub mod period;
 pub mod phase;
