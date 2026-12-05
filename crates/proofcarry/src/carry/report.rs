@@ -141,9 +141,9 @@ pub fn render_report(rows: &[Row]) -> String {
     // reading exercise. Refusals are excluded from the denominator: a thing this crate will not build is not work.
     let buildable = rows.len() - refused;
     let bars: Vec<(String, usize, usize)> = vec![
-        ("built".to_string(), whole, buildable),
+        ("whole".to_string(), whole, buildable),
         (
-            "half".to_string(),
+            "part".to_string(),
             rows.iter().filter(|row| row.have == "part").count(),
             buildable,
         ),
@@ -283,7 +283,7 @@ pub fn render_report(rows: &[Row]) -> String {
                 } else {
                     holders.join(", ")
                 },
-                if internal { "built" } else { "atom" }.to_string(),
+                if internal { "composite" } else { "atom" }.to_string(),
             ]
         })
         .collect();

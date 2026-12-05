@@ -452,7 +452,7 @@ pub fn nodes(only: Option<&str>) -> Result<(), String> {
     println!("{:<16} {:<44} kinds", "type", "fields mention");
     println!();
     let mut atoms = 0usize;
-    let mut built = 0usize;
+    let mut composite = 0usize;
     for spec in &types {
         let mut mentions = spec.refs.to_vec();
         mentions.sort_unstable();
@@ -460,11 +460,11 @@ pub fn nodes(only: Option<&str>) -> Result<(), String> {
             .iter()
             .filter(|name| registered.contains(name))
             .count();
-        let kind = if internal == 0 { "atom" } else { "built" };
+        let kind = if internal == 0 { "atom" } else { "composite" };
         if internal == 0 {
             atoms += 1
         } else {
-            built += 1
+            composite += 1
         }
         println!(
             "{:<16} {:<44} {kind}",
@@ -483,7 +483,7 @@ pub fn nodes(only: Option<&str>) -> Result<(), String> {
     println!();
     println!();
     println!(
-        "type graph: {} type(s) — {built} composed, {atoms} atom(s)",
+        "type graph: {} type(s) — {composite} composed, {atoms} atom(s)",
         types.len()
     );
 

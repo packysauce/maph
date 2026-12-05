@@ -147,7 +147,7 @@ pub fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
     println!();
     println!("startable now, by what finishing one brings in a chain:");
     for (brings, number, name, partial) in &startable {
-        let note = if *partial { "  (half-built)" } else { "" };
+        let note = if *partial { "  (part)" } else { "" };
         println!("  {number:>2} {name:<24} {brings}{note}");
     }
     println!();
@@ -190,7 +190,7 @@ pub fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
                 .iter()
                 .all(|group| group.0 != 0 && is_partial(&TOOLS[group.0 - 1]))
             {
-                "finish a half-built one"
+                "finish a part one"
             } else if groups.iter().any(|group| group.0 == 0) {
                 "some goals have no path from what is buildable"
             } else {
