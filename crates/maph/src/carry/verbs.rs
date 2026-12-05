@@ -1136,6 +1136,34 @@ pub fn check() -> Result<(), String> {
     }
 }
 
+/// The conservation laws: every claim that says a total is fixed, and what it conserves over.
+///
+/// This is the census Blender's rigid-body wiring reads: a law whose quantity is a turn count becomes a hinge,
+/// one whose quantity is demand becomes a spring with a rest length. Nothing here decides that mapping -- it
+/// prints what the claims declared, in name order, so the host can.
+pub fn conserved() -> Result<(), String> {
+    use maph::registry::{conserved as laws, inventory};
+    let _ = inventory::iter::<maph::registry::ConservedSpec>;
+    let mut rows: Vec<&'static maph::registry::ConservedSpec> = laws().collect();
+    if rows.is_empty() {
+        println!("no claim states a conservation law yet");
+        return Ok(());
+    }
+    rows.sort_by_key(|law| law.claim);
+    println!("{:<40} {:<14} {:<34} equals", "claim", "quantity", "over");
+    for law in &rows {
+        println!(
+            "{:<40} {:<14} {:<34} {}",
+            law.claim, law.quantity, law.over, law.equals
+        );
+    }
+    println!(
+        "\n{} law(s) registered through #[maph(conserved)]",
+        rows.len()
+    );
+    Ok(())
+}
+
 /// Just the ledger gate.
 pub fn ledger_only() -> Result<(), String> {
     let products = products()?;

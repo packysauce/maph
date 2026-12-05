@@ -85,7 +85,7 @@ pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> (usiz
 /// // zero order means no winding, which is a different claim
 /// const NOTHING: WindsNTimes<0> = WindsNTimes::<0>::witness();
 /// ```
-#[maph(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry, conserved(quantity = "winding", over = "one lap of the loop", equals = "POWER"))]
 pub struct WindsNTimes<const POWER: usize>;
 
 impl<const POWER: usize> WindsNTimes<POWER> {

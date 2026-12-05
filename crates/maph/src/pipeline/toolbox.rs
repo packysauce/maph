@@ -913,7 +913,7 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// // and the L-function's whole unit is split between Euler and Kronecker
 /// assert_eq!(load_of(landau, number_named("euler product")), DEMAND / 2);
 /// ```
-#[maph(subject = crate::subject::Picture, needs = "TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true)]
+#[maph(subject = crate::subject::Picture, needs = "TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true, conserved(quantity = "demand", over = "a walk down the tubes", equals = "DEMAND at the goal"))]
 pub struct TheFlowIsConserved;
 
 impl TheFlowIsConserved {

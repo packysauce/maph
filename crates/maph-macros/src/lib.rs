@@ -547,6 +547,9 @@ fn returns_a_verdict(function: &syn::ItemFn) -> bool {
 /// loudly rather than be silently ignored.
 #[derive(darling::FromMeta)]
 struct MathArgs {
+    /// A **conservation law** stated by this claim: `conserved(quantity = "...", over = "...", equals = "...")`.
+    #[darling(default)]
+    conserved: Option<ConservedArgs>,
     /// The sentence the claim says, for the generated tables.
     #[darling(default)]
     says: Option<String>,
@@ -671,6 +674,14 @@ struct CiteArgs {
 struct LeanArgs {
     prop: String,
     by: String,
+}
+
+/// A `conserved(quantity = "...", over = "...", equals = "...")` declaration.
+#[derive(darling::FromMeta)]
+struct ConservedArgs {
+    quantity: String,
+    over: String,
+    equals: String,
 }
 
 /// A `tool(name = "...", have = "...", needs = [..])` declaration.
@@ -1079,6 +1090,19 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         None => quote!(::core::option::Option::None),
     };
     let is_claim = !args.model;
+    // A conservation law files a ConservedSpec beside the claim. The strings are the author's, verbatim;
+    // what they equal is checked by the witness, not here -- this records the SHAPE so a host can wire it.
+    let conserved = match &args.conserved {
+        Some(law) => {
+            let quantity = &law.quantity;
+            let over = &law.over;
+            let equals = &law.equals;
+            quote! {
+                ::maph::__conserved_spec!(#claimed, #quantity, #over, #equals);
+            }
+        }
+        None => quote!(),
+    };
     // A const item is evaluated at compile time, so a claim that is false with no generics to instantiate fails the
     // build instead of a test run. This is the difference between "it compiled" and "it was checked".
     let evaluated = if args.const_check {
@@ -1141,6 +1165,8 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
         ::maph::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ], #is_claim, #evaluate);
+
+        #conserved
     }
     .into()
 }

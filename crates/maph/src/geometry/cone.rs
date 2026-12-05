@@ -363,7 +363,7 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize>
 ///
 /// let _ = TheBooksDoNotBalance::<1_000>::witness();
 /// ```
-#[maph(subject = crate::subject::Geometry)]
+#[maph(subject = crate::subject::Geometry, conserved(quantity = "zeros minus poles", over = "any compactification", equals = "ZEROS - 1"))]
 pub struct TheBooksDoNotBalance<const ZEROS: usize>;
 
 impl<const ZEROS: usize> TheBooksDoNotBalance<ZEROS> {
