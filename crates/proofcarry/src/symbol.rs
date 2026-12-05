@@ -409,42 +409,6 @@ impl<const P: usize> EulerTurn<P> {
     }
 }
 
-/// The series a character generates, named: `L(s, chi) = sum of chi(n)/n^s`.
-///
-/// Its Euler product is the reason characters are the right tool:
-///
-/// ```text
-/// L(s, chi) = product over primes p of  (1 - chi(p) p^-s)^-1
-/// ```
-///
-/// Both the sum and the product are analysis — one runs over every `n`, the other
-/// over every prime, and nothing in the tower can sum an infinite series. So they
-/// enter as rules, with sources, exactly like [`Pi`]'s.
-///
-/// What *is* checkable is everything the character contributes: that `chi` is
-/// multiplicative, that a full period cancels, and that the angles add. Those live
-/// in [`crate::character`], and they are the parts the Euler product depends on.
-pub struct LSeries;
-
-impl LSeries {
-    /// The name, for printing.
-    pub const NAME: &'static str = "L(s, chi)";
-
-    /// What this symbol is allowed to do, and who says so.
-    pub const RULES: [Rule; 2] = [
-        Rule {
-            says: "the sum of chi(n)/n^s over every n is a product over every prime",
-            status: "Dirichlet (1837): the Euler product, applied factor by factor",
-            claim: "TheEulerProductIsTheDirichletSeries",
-        },
-        Rule {
-            says: "at s = 1 the character mod four gives pi/4",
-            status: "Madhava (c. 1400); Leibniz (1674) — the alternating odd series",
-            claim: "LeibnizAtOne",
-        },
-    ];
-}
-
 /// The claim that a rational turn **closes**: repeated `N` times it returns to one.
 ///
 /// This is the one thing about `exp` at a rational turn that the tower can check on

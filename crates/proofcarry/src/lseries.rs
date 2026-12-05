@@ -27,8 +27,10 @@
 //! here is the consequence that matters for `L(s, chi) = 0`: the root number is a **root of unity**, so it cannot
 //! vanish and cannot scale.
 
+use crate::character::ModFour;
+use crate::complex::Complex;
 use crate::quadratic::{Chi4, Chi5};
-use proofcarry_macros::math;
+use proofcarry_macros::{function, math};
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
 pub const CHECKED_TO: usize = 60;
@@ -315,4 +317,45 @@ impl TheRootNumberOfAnOddCharacterIsAQuarterTurn {
         );
         Self
     }
+}
+
+// --- the function itself ----------------------------------------------------------------------
+
+/// The series a character generates, named: `L(s, chi) = sum of chi(n)/n^s`.
+///
+/// The first function in the crate with **two** shapes, which is what makes it worth writing down: the point in the
+/// plane and the character are both part of what it takes, so the node's name depends on where you are *and* what you
+/// are summing. The Euler product is the reason characters are the right tool --
+///
+/// ```text
+/// L(s, chi) = product over primes p of  (1 - chi(p) p^-s)^-1
+/// ```
+///
+/// -- and both the sum and the product are analysis, so neither is evaluated here. The body is `todo!()`, and what the
+/// crate *can* check is everything the character contributes: multiplicativity, the period, the angles adding. Those
+/// live in [`crate::character`] and they are the parts the product depends on.
+#[function(
+    tex = r"L(s, \chi)",
+    typst = "L(s, chi)",
+    subject = crate::subject::NumberTheory,
+    definition = r"L(s, \chi) = \prod_p \left(1 - \chi(p) p^{-s}\right)^{-1}",
+    definition_typst = "L(s, chi) = product_p (1 - chi(p) p^(-s))^(-1)",
+    needs = "TheEulerProductIsTheDirichletSeries;LeibnizAtOne",
+    rule(
+        "the sum of chi(n)/n^s over every n is a product over every prime",
+        "Dirichlet (1837): the Euler product, applied factor by factor",
+        "TheEulerProductIsTheDirichletSeries"
+    ),
+    rule(
+        "at s = 1 the character mod four gives pi/4",
+        "Madhava (c. 1400); Leibniz (1674) -- the alternating odd series",
+        "LeibnizAtOne"
+    )
+)]
+pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
+    s: Complex<RN, RD, IN, ID>,
+    chi: ModFour,
+) -> LSeriesAt<RN, RD, IN, ID> {
+    let _ = (s, chi);
+    todo!()
 }

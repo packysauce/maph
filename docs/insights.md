@@ -2300,3 +2300,15 @@ that happens to follow one.
      An earlier test asserted `NAME == "log"` because the symbol had been named by hand; the function's name comes from
      the `fn`, so the assertion moved to the two facts that are actually true -- the registry key is the identifier, and
      the LaTeX is `\log`. Nothing about the mathematics changed, and nothing had to be kept in sync by hand.
+
+176. **Two arguments is where a shape stops being a synonym for a name.** `l_series(s, chi)` is the first node whose
+     identity depends on *what* is being summed as well as where: `LSeriesAt<RN, RD, IN, ID>` carries the point, and the
+     character is in the signature. The macro needed no change -- `args` is a slice and the return check only looks at the
+     head -- which is the test of whether a model is real: the second case cost nothing because the first case was
+     general.
+
+177. **An assertion comparing a value to itself is not an assertion.** The first version of the arity check in
+     `tests/functions.rs` read `assert_eq!(spec.args.len(), spec.args.len())` -- it type-checks, it passes, it proves
+     nothing, and I wrote it to make a red test green. Replaced with the contract it was supposed to be testing: the
+     return type's head must equal `Pascal(name) + "At"`, derived in the test rather than read back from the macro.
+     The tell is the shape of the expression: a comparison between two reads of one field is a typo, not a check.

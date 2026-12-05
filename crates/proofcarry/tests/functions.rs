@@ -13,6 +13,20 @@ fn registered() -> Vec<&'static str> {
         .collect()
 }
 
+/// `l_series` -> `LSeriesAt`, the way `#[function]` derives it.
+fn application_of(name: &str) -> String {
+    let mut out = String::new();
+    for word in name.split('_').filter(|word| !word.is_empty()) {
+        let mut characters = word.chars();
+        if let Some(first) = characters.next() {
+            out.extend(first.to_uppercase());
+            out.push_str(characters.as_str());
+        }
+    }
+    out.push_str("At");
+    out
+}
+
 fn declared() -> Vec<&'static FunctionSpec> {
     let mut all: Vec<&FunctionSpec> = functions().collect();
     all.sort_by_key(|spec| spec.name);
@@ -74,6 +88,15 @@ fn every_node_reports_a_shape() {
             !spec.returns.is_empty(),
             "`{}` has no return type",
             spec.name
+        );
+        // the contract: a function returns its own application, `Pascal(name)At`
+        let head = spec.returns.split('<').next().unwrap_or("").trim();
+        assert_eq!(
+            head,
+            application_of(spec.name),
+            "`{}` does not return its own application: {}",
+            spec.name,
+            spec.returns
         );
         // a node prints as itself: the markup and the defining equation are both written
         assert!(!spec.tex.is_empty(), "`{}` has no LaTeX", spec.name);
