@@ -63,14 +63,19 @@
 //! assert_eq!(series_value(Coefficient::One, n), local_value(Coefficient::One, [2, 1, 0, 0]));
 //! ```
 
+use crate::binary::{AtMost, Shape, count};
 use crate::lemniscate::Frac;
-use maph_macros::math;
+use maph_macros::{math, number};
 
 /// The primes the window is built on: enough of them to say something, few enough to enumerate.
 pub const PRIMES: [usize; 4] = [2, 3, 5, 7];
 
-/// The largest exponent the window allows on each prime.
-pub const DEPTH: usize = 3;
+/// The window's depth, **as a type**: every exponent in the window is at most this.
+pub type Depth = number!(3);
+
+/// The largest exponent the window allows, read back out of [`Depth`] so the bound and the loops cannot
+/// disagree about how deep the window is.
+pub const DEPTH: usize = count::<Depth>();
 
 /// A coefficient function that is completely multiplicative: `f(m n) = f(m) f(n)` for **every** pair, not
 /// only for coprimes.
@@ -199,6 +204,116 @@ pub const fn exponents_of(n: usize) -> Option<[usize; 4]> {
     if left == 1 { Some(powers) } else { None }
 }
 
+/// The side of the window's multiplication table: `DEPTH + 1` exponent choices on each of two primes.
+pub const SIDE: usize = (DEPTH + 1) * (DEPTH + 1);
+
+/// The `SIDE` factors `p^a q^b`, indexed `a * (DEPTH + 1) + b`.
+const fn pair_factors(p: usize, q: usize) -> [usize; SIDE] {
+    let mut factors = [1usize; SIDE];
+    let mut index = 0usize;
+    while index < SIDE {
+        let mut factor = 1usize;
+        let mut step = 0usize;
+        while step < index / (DEPTH + 1) {
+            factor *= p;
+            step += 1;
+        }
+        step = 0usize;
+        while step < index % (DEPTH + 1) {
+            factor *= q;
+            step += 1;
+        }
+        factors[index] = factor;
+        index += 1;
+    }
+    factors
+}
+
+/// The window as a `SIDE` by `SIDE` multiplication table.
+///
+/// A row names the exponents on `2` and `3`, a column names the exponents on `5` and `7`, and the cell is
+/// the number all four exponents spell. `SIDE * SIDE` is `(DEPTH + 1)^4`, which is every vector in the
+/// window -- so the table is where "collected once" becomes a statement about a matrix: no two cells hold
+/// the same number. The split into two pairs is packy's: four primes is sixteen by sixteen.
+pub const fn window() -> crate::matrix::Matrix<SIDE> {
+    let rows = pair_factors(PRIMES[0], PRIMES[1]);
+    let columns = pair_factors(PRIMES[2], PRIMES[3]);
+    let mut table = [[0i64; SIDE]; SIDE];
+    let mut row = 0usize;
+    while row < SIDE {
+        let mut column = 0usize;
+        while column < SIDE {
+            table[row][column] = (rows[row] * columns[column]) as i64;
+            column += 1;
+        }
+        row += 1;
+    }
+    table
+}
+
+/// The window collects the number its four exponents spell exactly once -- the single-cell form of
+/// [`the_product_collects_each_number_once`], which checks all of them at once.
+///
+/// The exponents are **types**, so the window is a bound the compiler checks: `A: AtMost<Depth>` says the
+/// exponent is inside the window, and a vector outside it cannot be named at all. Nothing here is a new noun;
+/// the bounds are the hypothesis and the body is the sentence.
+///
+/// ```
+/// use maph::euler::collected_once;
+/// use maph_macros::number;
+///
+/// // 12 = 2^2 * 3, and its cell in the table says so
+/// collected_once::<number!(2), number!(1), number!(0), number!(0)>();
+/// ```
+///
+/// ```compile_fail
+/// use maph::euler::collected_once;
+/// use maph_macros::number;
+///
+/// // four is outside the window, so the shape is refused at the bound
+/// collected_once::<number!(4), number!(0), number!(0), number!(0)>();
+/// ```
+pub const fn collected_once<A, B, C, D>()
+where
+    A: Shape + AtMost<Depth>,
+    B: Shape + AtMost<Depth>,
+    C: Shape + AtMost<Depth>,
+    D: Shape + AtMost<Depth>,
+{
+    let powers = [count::<A>(), count::<B>(), count::<C>(), count::<D>()];
+    let n = from_exponents(powers);
+    // the table's own cell holds this number, not another
+    let table = window();
+    let row = powers[0] * (DEPTH + 1) + powers[1];
+    let column = powers[2] * (DEPTH + 1) + powers[3];
+    assert!(
+        table[row][column] == n as i64,
+        "the table and the exponents named different numbers"
+    );
+    // and the factoring takes it back to the exponents it was named by
+    match exponents_of(n) {
+        Some(back) => {
+            assert!(
+                back[0] == powers[0]
+                    && back[1] == powers[1]
+                    && back[2] == powers[2]
+                    && back[3] == powers[3],
+                "the exponent vector was not the number's own"
+            );
+        }
+        None => panic!("a number in the window factored outside it"),
+    }
+    // and the two ways of computing the coefficient agree
+    assert!(
+        series_value(Coefficient::One, n) == local_value(Coefficient::One, powers),
+        "the product and the sum disagreed for the constant coefficient"
+    );
+    assert!(
+        series_value(Coefficient::Liouville, n) == local_value(Coefficient::Liouville, powers),
+        "the product and the sum disagreed for Liouville"
+    );
+}
+
 /// `a(n)` computed **from the number itself**, by counting prime factors.
 pub const fn series_value(coefficient: Coefficient, n: usize) -> i64 {
     coefficient.apply(n)
@@ -243,59 +358,66 @@ pub const fn local_partial(coefficient: Coefficient, p: usize, x: Frac, terms: u
 
 // The product over the primes collects every number in the window exactly once.
 //
-// Two checks, and the second is the one that can actually fail. **Agreement**: `a(n)` computed by counting
-// prime factors equals `a(n)` computed as a product of local values, at every one of the `(DEPTH + 1)^4`
-// numbers in the window and for both coefficients. **Uniqueness**: no two different exponent vectors give
-// the same number, which is what makes the product collect each `n` once instead of twice.
+// The window is the `SIDE` by `SIDE` table [`window`] builds, and both halves of unique factorisation are
+// statements about it. **Agreement**: each cell is the number its four exponents name -- `exponents_of`
+// takes the cell back to the pair of pairs that built it, and both coefficients compute the same value
+// from the number and from the exponents. **Once**: no two cells hold the same number, checked directly
+// rather than argued from the round trip.
 #[math]
 fn the_product_collects_each_number_once() {
-    let mut checked = 0usize;
-    let mut a = 0usize;
-    while a <= DEPTH {
-        let mut b = 0usize;
-        while b <= DEPTH {
-            let mut c = 0usize;
-            while c <= DEPTH {
-                let mut d = 0usize;
-                while d <= DEPTH {
-                    let powers = [a, b, c, d];
-                    let n = from_exponents(powers);
-                    // the window and the factoring agree about which number this is
-                    match exponents_of(n) {
-                        Some(back) => {
-                            assert!(
-                                back[0] == a && back[1] == b && back[2] == c && back[3] == d,
-                                "the exponent vector was not the number's own"
-                            );
-                        }
-                        None => panic!("a number in the window factored outside it"),
-                    }
-                    // and the two ways of computing the coefficient agree
+    let table = window();
+    let mut row = 0usize;
+    while row < SIDE {
+        let mut column = 0usize;
+        while column < SIDE {
+            let powers = [
+                row / (DEPTH + 1),
+                row % (DEPTH + 1),
+                column / (DEPTH + 1),
+                column % (DEPTH + 1),
+            ];
+            let n = table[row][column] as usize;
+            // the table and the factoring agree about which number this is
+            match exponents_of(n) {
+                Some(back) => {
                     assert!(
-                        series_value(Coefficient::One, n) == local_value(Coefficient::One, powers),
-                        "the product and the sum disagreed for the constant coefficient"
+                        back[0] == powers[0]
+                            && back[1] == powers[1]
+                            && back[2] == powers[2]
+                            && back[3] == powers[3],
+                        "the exponent vector was not the number's own"
                     );
-                    assert!(
-                        series_value(Coefficient::Liouville, n)
-                            == local_value(Coefficient::Liouville, powers),
-                        "the product and the sum disagreed for Liouville"
-                    );
-                    // uniqueness is the line above, run backwards: if two vectors gave the same
-                    // number, the round trip would have failed for one of them, so the product
-                    // cannot collect any number twice
-                    checked += 1;
-                    d += 1;
                 }
-                c += 1;
+                None => panic!("a number in the window factored outside it"),
             }
-            b += 1;
+            // and the two ways of computing the coefficient agree
+            assert!(
+                series_value(Coefficient::One, n) == local_value(Coefficient::One, powers),
+                "the product and the sum disagreed for the constant coefficient"
+            );
+            assert!(
+                series_value(Coefficient::Liouville, n)
+                    == local_value(Coefficient::Liouville, powers),
+                "the product and the sum disagreed for Liouville"
+            );
+            // and no earlier cell already held it: once, not twice
+            let mut earlier_row = 0usize;
+            while earlier_row <= row {
+                let earlier_columns = if earlier_row == row { column } else { SIDE };
+                let mut earlier_column = 0usize;
+                while earlier_column < earlier_columns {
+                    assert!(
+                        table[earlier_row][earlier_column] != table[row][column],
+                        "the product collected a number twice"
+                    );
+                    earlier_column += 1;
+                }
+                earlier_row += 1;
+            }
+            column += 1;
         }
-        a += 1;
+        row += 1;
     }
-    assert!(
-        checked == (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1) * (DEPTH + 1),
-        "the window was not swept whole"
-    );
 }
 
 // The local factor telescopes: `(1 - A x) * partial(k) = 1 - A^k x^k`, exactly.
