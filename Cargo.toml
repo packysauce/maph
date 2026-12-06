@@ -4,6 +4,7 @@ exclude = ["fuzz", "crates/maph-py"]
 members = [
     "crates/maph",
     "crates/maph-macros",
+    "crates/maph-mcp",
     "crates/maph-tactic",
     "examples/transposes",
     "examples/and_symm",

@@ -160,9 +160,25 @@ pub fn write_workspace(products: &transcribe::Products) -> Result<(), String> {
     // hand edit that added `maph-py` disappeared without a diff to show for it.
     text.push_str("exclude = [\"fuzz\", \"crates/maph-py\"]\n");
     text.push_str("members = [\n");
-    text.push_str("    \"crates/maph\",\n");
-    text.push_str("    \"crates/maph-macros\",\n");
-    text.push_str("    \"crates/maph-tactic\",\n");
+    // The crates under `crates/` are enumerated, not listed: a new one is a directory, and the generator cannot
+    // forget it. `maph-py` is the only exclusion, and it is in the line above with its reason.
+    let mut crates: Vec<String> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir("crates") {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if path.join("Cargo.toml").is_file() && name != "maph-py" {
+                crates.push(format!("crates/{name}"));
+            }
+        }
+    }
+    crates.sort();
+    for name in crates {
+        text.push_str(&format!("    \"{name}\",\n"));
+    }
     for example in &products.examples {
         text.push_str(&format!("    \"examples/{}\",\n", example.name));
     }

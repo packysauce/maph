@@ -356,9 +356,8 @@ pub fn render_report(rows: &[Row]) -> String {
 
     // --- claims by subject ------------------------------------------------
     //
-    // The module's subject is the default and the claim's own `subject = Marker` wins, so this table says the same
-    // thing the `Metadata` impls say. A module with no subject would land in `unassigned`, which is why the suite
-    // checks that every registered module is in the table.
+    // The claim's own `subject = Marker` is the only source; there is no module default and no fallback table. A
+    // claim with no subject cannot happen: `tests/subjects.rs` names every one, and `Subject::ALL` is the set.
     {
         use std::collections::{BTreeMap, BTreeSet};
 

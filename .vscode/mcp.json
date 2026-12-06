@@ -1,4 +1,8 @@
 {
   "servers": {
+    "maph": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/target/debug/maph-mcp"
+    }
   }
 }

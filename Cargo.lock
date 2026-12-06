@@ -443,6 +443,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "maph-mcp"
+version = "0.1.0"
+dependencies = [
+ "maph",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "maph-tactic"
 version = "0.1.0"
 dependencies = [

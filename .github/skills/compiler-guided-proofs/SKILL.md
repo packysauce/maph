@@ -238,7 +238,8 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
 - **A table may hold a judgement, never a restatement.** `MARKERS`, `DECLARED`, `REFUSED`
   and `MODULE_SUBJECTS` were all transcriptions of things `impl`s and doc comments
   already said; each drifted. The test: *does the code already say this somewhere
-  else?* `VERBS` survives because a list of dispatch arms has no other home.
+  else?* `VERBS` was the last one, and it is gone: the clap tree is the list, and
+  `carry schema` reads it.
 - **Discover from the item, with `inventory`.** `#[maph]` on `impl Multiply` /
   `impl Unit` files the operand and the dimension, so the registry *is* the census and
   `holes()` compares the arithmetic against it. A macro cannot enumerate impls, but it

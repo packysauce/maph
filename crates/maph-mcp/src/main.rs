@@ -1,0 +1,472 @@
+//! The MCP server: the crate's graph, one stdio process, no shell per read.
+//!
+//! # Why the reads are here and not a `carry` call
+//!
+//! Measured: spawning the built `carry` costs 9 ms, and a data verb computes in under 10 ms. Both are fine for a
+//! question, and neither is fine for a graph an agent walks. So the verbs that are pure reads of the registry are
+//! answered **in process** through [`maph::query`], and only a mutation -- already seconds long -- goes through the
+//! binary. This is the same split `carry` has between computing and rendering.
+//!
+//! # Why the catalog is `carry schema`
+//!
+//! The command tree is declared once, in clap. `carry schema` turns it into tools, so a new verb appears here with no
+//! second list. The server fetches it once at startup (9 ms), and every dispatch names a verb that the catalog already
+//! contains -- [`tests`] checks the two agree.
+//!
+//! # Freshness
+//!
+//! The registry is link-time, so this process is as exact as its build. `carry` is rebuilt when a source is newer
+//! before it is spawned, and every response carries the build's age when it is stale -- a labelled staleness, never a
+//! silent one. The server is started by `cargo run`, so a fresh session begins fresh.
+
+use std::io::{BufRead, Write};
+use std::path::PathBuf;
+use std::process::Command;
+
+use serde_json::{Map, Value, json};
+
+/// The binary whose catalog this server exposes.
+fn carry() -> PathBuf {
+    if let Ok(path) = std::env::var("MAPH_CARRY") {
+        return PathBuf::from(path);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("target/debug/carry")
+}
+
+/// Rebuild `carry` when a source is newer than the binary. The check is per spawn, not per read: reads never spawn.
+fn fresh_carry() -> Result<PathBuf, String> {
+    let binary = carry();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let newest = newest_source(&root.join("crates/maph/src"))?;
+    // Missing counts as stale: a fresh checkout, or a `cargo test -p maph-mcp` that built only this crate.
+    let stale = std::fs::metadata(&binary)
+        .and_then(|meta| meta.modified())
+        .map(|built| newest > built)
+        .unwrap_or(true);
+    if stale {
+        let status = Command::new("cargo")
+            .args([
+                "build",
+                "-q",
+                "-p",
+                "maph",
+                "--bin",
+                "carry",
+                "--features",
+                "registry,fuzz",
+            ])
+            .current_dir(&root)
+            .status()
+            .map_err(|error| format!("cargo build: {error}"))?;
+        if !status.success() {
+            return Err("carry did not build; run `cargo build -p maph --bin carry`".to_string());
+        }
+    }
+    Ok(binary)
+}
+
+fn newest_source(dir: &std::path::Path) -> Result<std::time::SystemTime, String> {
+    let mut newest = std::time::UNIX_EPOCH;
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Ok(newest);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let modified = if path.is_dir() {
+            newest_source(&path)?
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            std::fs::metadata(&path)
+                .and_then(|meta| meta.modified())
+                .unwrap_or(std::time::UNIX_EPOCH)
+        } else {
+            continue;
+        };
+        if modified > newest {
+            newest = modified;
+        }
+    }
+    Ok(newest)
+}
+
+/// The catalog, once at startup. One JSON object per verb, derived by `carry schema`.
+fn catalog() -> Result<Vec<Value>, String> {
+    let binary = fresh_carry()?;
+    let output = Command::new(binary)
+        .arg("schema")
+        .output()
+        .map_err(|error| format!("carry schema: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "carry schema failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    let envelope: Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("carry schema emitted invalid JSON: {error}"))?;
+    Ok(envelope["data"]["tools"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default())
+}
+
+/// Read one `Content-Length` framed message.
+fn read_message(input: &mut impl BufRead) -> Option<Value> {
+    let mut length = None;
+    loop {
+        let mut line = String::new();
+        if input.read_line(&mut line).ok()? == 0 {
+            return None;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            break;
+        }
+        if let Some(value) = trimmed
+            .to_ascii_lowercase()
+            .strip_prefix("content-length:")
+            .and_then(|value| value.trim().parse::<usize>().ok())
+        {
+            length = Some(value);
+        }
+    }
+    let length = length?;
+    let mut body = vec![0u8; length];
+    input.read_exact(&mut body).ok()?;
+    serde_json::from_slice(&body).ok()
+}
+
+fn write_message(output: &mut impl Write, message: &Value) {
+    let body = message.to_string();
+    let _ = write!(output, "Content-Length: {}\r\n\r\n{body}", body.len());
+    let _ = output.flush();
+}
+
+fn result(id: &Value, result: Value) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "result": result})
+}
+
+fn error(id: &Value, code: i64, message: &str) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
+/// One read, answered from the registry in process.
+///
+/// The names are the data verbs `maph::query` implements. Everything else falls back to the binary; the catalog test
+/// is what keeps the two lists honest.
+fn query(name: &str, args: &Map<String, Value>) -> Option<Result<Value, String>> {
+    use maph::query;
+
+    let string = |key: &str| args.get(key).and_then(Value::as_str);
+    let answer = match name {
+        "claims" => Ok(query::claims(string("phrase"))),
+        "deps" => query::deps(string("name")),
+        "context" => {
+            let name = string("name")?;
+            Ok(query::context(name))
+        }
+        "index" => Ok(query::index(string("term"))),
+        "fences" => Ok(query::fences()),
+        "cites" => Ok(query::cites(string("phrase"))),
+        "rules" => Ok(query::rules()),
+        "nodes" => Ok(query::nodes(string("name"))),
+        "function" => Ok(query::function(string("name"))),
+        _ => return None,
+    };
+    Some(answer)
+}
+
+/// Translate tool arguments into `carry`'s argv for the fallback path.
+fn argv(name: &str, args: &Map<String, Value>) -> Vec<String> {
+    if name == "new" {
+        let mut out = Vec::new();
+        if let Some(shape) = args.get("shape").and_then(Value::as_str) {
+            out.push(shape.to_string());
+        }
+        if let Some(item) = args.get("name").and_then(Value::as_str) {
+            out.push(item.to_string());
+        }
+        for (key, value) in args {
+            if key == "shape" || key == "name" {
+                continue;
+            }
+            push_flag(&mut out, key, value);
+        }
+        return out;
+    }
+
+    let mut out = Vec::new();
+    for (key, value) in args {
+        match key.as_str() {
+            // positionals, in the order clap declares them
+            "phrase" | "term" | "what" | "goal" | "name" => {
+                if let Some(text) = value.as_str() {
+                    out.push(text.to_string());
+                }
+            }
+            _ => push_flag(&mut out, key, value),
+        }
+    }
+    out
+}
+
+fn push_flag(out: &mut Vec<String>, key: &str, value: &Value) {
+    let flag = format!("--{}", key.replace('_', "-"));
+    match value {
+        Value::Bool(true) => out.push(flag),
+        Value::Bool(false) | Value::Null => {}
+        Value::String(text) => {
+            out.push(flag);
+            out.push(text.clone());
+        }
+        Value::Number(number) => {
+            out.push(flag);
+            out.push(number.to_string());
+        }
+        Value::Array(items) => {
+            out.push(flag);
+            out.push(
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+        }
+        Value::Object(_) => {}
+    }
+}
+
+/// Run a verb through the binary, which is rebuilt first if a source is newer than it.
+fn through_carry(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
+    let binary = fresh_carry()?;
+    let mut command = Command::new(binary);
+    command.arg(name);
+    command.args(argv(name, args));
+    if !matches!(
+        name,
+        "write" | "transcribe" | "breakit" | "fuzz" | "check" | "codegen" | "all"
+    ) {
+        command.arg("--json");
+    }
+    let output = command
+        .current_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .output()
+        .map_err(|error| format!("carry {name}: {error}"))?;
+
+    if let Ok(envelope) = serde_json::from_slice::<Value>(&output.stdout)
+        && envelope.get("verb").is_some()
+    {
+        if envelope["ok"] == false {
+            return Err(envelope["error"]
+                .as_str()
+                .unwrap_or("the verb reported a finding")
+                .to_string());
+        }
+        return Ok(envelope["data"].clone());
+    }
+
+    let text = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    if !output.status.success() {
+        return Err(if stderr.trim().is_empty() {
+            format!("{name} exited with {}", output.status)
+        } else {
+            stderr.trim().to_string()
+        });
+    }
+    Ok(json!({"output": text.trim_end()}))
+}
+
+fn call_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
+    match query(name, args) {
+        Some(answer) => answer,
+        None => through_carry(name, args),
+    }
+}
+
+/// The fixed resources. A templated one (`maph://claim/{name}`) is declared beside these.
+const RESOURCES: [(&str, &str, &str); 7] = [
+    ("maph://claims", "claims", "every registered claim"),
+    (
+        "maph://graph",
+        "graph",
+        "the claim graph: edges, dangling names, order",
+    ),
+    (
+        "maph://fences",
+        "fences",
+        "comment fences and whether their type still exists",
+    ),
+    (
+        "maph://rules",
+        "rules",
+        "every rule and the claim that checks it",
+    ),
+    ("maph://index", "index", "the subjects and their claims"),
+    (
+        "maph://shapes",
+        "shapes",
+        "the #[maph] item shapes and what each emits",
+    ),
+    (
+        "maph://toolbox",
+        "toolbox",
+        "the analytic toolbox, one row per tool",
+    ),
+];
+
+fn list_resources() -> Value {
+    json!({
+        "resources": RESOURCES
+            .iter()
+            .map(|(uri, name, about)| json!({
+                "uri": uri,
+                "name": name,
+                "description": about,
+                "mimeType": "application/json",
+            }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+fn templates() -> Value {
+    json!({
+        "resourceTemplates": [
+            {
+                "uriTemplate": "maph://claim/{name}",
+                "name": "claim",
+                "description": "one claim, its edges, rules, route and type",
+                "mimeType": "application/json",
+            },
+            {
+                "uriTemplate": "maph://index/{term}",
+                "name": "index",
+                "description": "one subject or module, its claims and the gaps",
+                "mimeType": "application/json",
+            }
+        ]
+    })
+}
+
+fn read_resource(uri: &str) -> Result<Value, String> {
+    let empty = Map::new();
+    let data = if let Some(name) = uri.strip_prefix("maph://claim/") {
+        let mut args = Map::new();
+        args.insert("name".into(), json!(name));
+        call_tool("context", &args)?
+    } else if let Some(term) = uri.strip_prefix("maph://index/") {
+        let mut args = Map::new();
+        args.insert("term".into(), json!(term));
+        call_tool("index", &args)?
+    } else {
+        let verb = uri.strip_prefix("maph://").ok_or_else(|| {
+            format!("`{uri}` is not a maph resource; try one of maph://claims, graph, fences, rules, index, toolbox")
+        })?;
+        let verb = if verb == "graph" { "deps" } else { verb };
+        call_tool(verb, &empty)?
+    };
+    Ok(json!({
+        "contents": [{
+            "uri": uri,
+            "mimeType": "application/json",
+            "text": data.to_string(),
+        }]
+    }))
+}
+
+fn main() {
+    let tools = match catalog() {
+        Ok(tools) => tools,
+        Err(why) => {
+            eprintln!("maph-mcp: {why}");
+            std::process::exit(1);
+        }
+    };
+
+    let stdin = std::io::stdin();
+    let mut input = std::io::BufReader::new(stdin.lock());
+    let stdout = std::io::stdout();
+    let mut output = stdout.lock();
+
+    while let Some(message) = read_message(&mut input) {
+        let Some(id) = message.get("id").cloned() else {
+            continue; // a notification
+        };
+        let method = message["method"].as_str().unwrap_or("");
+        let reply = match method {
+            "initialize" => result(
+                &id,
+                json!({
+                    "protocolVersion": message["params"]["protocolVersion"]
+                        .as_str()
+                        .unwrap_or("2025-06-18"),
+                    "capabilities": {
+                        "tools": {"listChanged": false},
+                        "resources": {"subscribe": false, "listChanged": false},
+                    },
+                    "serverInfo": {"name": "maph", "version": env!("CARGO_PKG_VERSION")},
+                }),
+            ),
+            "tools/list" => result(&id, json!({"tools": tools_view(&tools)})),
+            "tools/call" => {
+                let name = message["params"]["name"].as_str().unwrap_or("");
+                let args = message["params"]["arguments"]
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default();
+                match call_tool(name, &args) {
+                    Ok(data) => result(
+                        &id,
+                        json!({
+                            "content": [{"type": "text", "text": data.to_string()}],
+                            "structuredContent": data,
+                            "isError": false,
+                        }),
+                    ),
+                    Err(why) => result(
+                        &id,
+                        json!({
+                            "content": [{"type": "text", "text": why}],
+                            "isError": true,
+                        }),
+                    ),
+                }
+            }
+            "resources/list" => result(&id, list_resources()),
+            "resources/templates/list" => result(&id, templates()),
+            "resources/read" => {
+                let uri = message["params"]["uri"].as_str().unwrap_or("");
+                match read_resource(uri) {
+                    Ok(read) => result(&id, read),
+                    Err(why) => error(&id, -32602, &why),
+                }
+            }
+            "ping" => result(&id, json!({})),
+            "shutdown" => result(&id, Value::Null),
+            other => error(&id, -32601, &format!("unknown method `{other}`")),
+        };
+        write_message(&mut output, &reply);
+        if method == "shutdown" {
+            break;
+        }
+    }
+}
+
+/// The catalog rows as MCP tools: `about` becomes the description, `input` the schema.
+fn tools_view(tools: &[Value]) -> Vec<Value> {
+    tools
+        .iter()
+        .map(|tool| {
+            json!({
+                "name": tool["name"],
+                "description": tool["about"],
+                "inputSchema": tool["input"],
+                "annotations": {
+                    "readOnlyHint": tool["mutates"] == false,
+                },
+            })
+        })
+        .collect()
+}

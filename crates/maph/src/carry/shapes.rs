@@ -44,6 +44,15 @@ pub enum Shape {
     Marker { name: String },
 }
 
+/// What `carry new` fills in: the subject, and the body when the author already has one.
+#[derive(Clone, Copy)]
+pub struct Draft<'a> {
+    /// The subject marker's type name, e.g. `Geometry`.
+    pub subject: &'a str,
+    /// The body; `None` leaves the shape's own placeholder, which is what makes an unfilled item fail loudly.
+    pub body: Option<&'a str>,
+}
+
 impl Shape {
     /// What the shape is called in help text and JSON.
     pub fn key(&self) -> &'static str {
@@ -60,24 +69,63 @@ impl Shape {
     /// The Rust item the author writes, spelled out. This is the whole point of the verb: the answer to "what do
     /// I type" without reading the macro.
     pub fn skeleton(&self) -> String {
+        self.draft(&Draft {
+            subject: self.default_subject(),
+            body: None,
+        })
+    }
+
+    /// The subject `skeleton()` writes when nobody chose one: the module a fresh item of this shape lands in.
+    pub fn default_subject(&self) -> &'static str {
         match self {
-            Shape::Claim { name } => format!(
-                "#[maph(subject = crate::subject::Algebra, const_check = true)]\npub struct {name};\n\nimpl {name} {{\n    pub const fn witness() -> Self {{\n        todo!(\"the check that can fail\")\n    }}\n}}"
-            ),
-            Shape::Statement { name } => {
-                format!("#[maph]\nfn {name}() {{\n    assert!(/* arithmetic */);\n}}")
+            Shape::Claim { .. } => "Algebra",
+            Shape::Verdict { .. } | Shape::Node { .. } => "Numbers",
+            Shape::Statement { .. } | Shape::Product { .. } | Shape::Marker { .. } => "",
+        }
+    }
+
+    /// The same skeleton with a chosen subject and body. `skeleton()` is this with the defaults, so the table's
+    /// printed output is unchanged and `carry new` gets the parameterised form from the same place.
+    pub fn draft(&self, draft: &Draft<'_>) -> String {
+        let subject = draft.subject;
+        let attribute = |extra: &str| -> String {
+            if subject.is_empty() {
+                format!("#[maph{extra}]")
+            } else if extra.is_empty() {
+                format!("#[maph(subject = crate::subject::{subject})]")
+            } else {
+                format!("#[maph(subject = crate::subject::{subject}, {extra})]")
             }
-            Shape::Verdict { name, args } => format!(
-                "#[maph(subject = crate::subject::Numbers)]\npub const fn {name}({args}) -> bool {{\n    /* the statement as values */\n}}"
-            ),
+        };
+        match self {
+            Shape::Claim { name } => {
+                let body = draft.body.unwrap_or("todo!(\"the check that can fail\")");
+                format!(
+                    "{}\npub struct {name};\n\nimpl {name} {{\n    pub const fn witness() -> Self {{\n        {body}\n    }}\n}}",
+                    attribute("const_check = true")
+                )
+            }
+            Shape::Statement { name } => {
+                let body = draft.body.unwrap_or("assert!(/* arithmetic */);");
+                format!("{}\nfn {name}() {{\n    {body}\n}}", attribute(""))
+            }
+            Shape::Verdict { name, args } => {
+                let body = draft.body.unwrap_or("/* the statement as values */");
+                format!(
+                    "{}\npub const fn {name}({args}) -> bool {{\n    {body}\n}}",
+                    attribute("")
+                )
+            }
             Shape::Node {
                 name,
                 params,
                 returns,
             } => {
                 let arguments = name_arg(params);
+                let body = draft.body.unwrap_or("/* the body */");
                 format!(
-                    "#[maph(subject = crate::subject::Numbers, tex = \"...\")]\npub const fn {name}<{params}>({arguments}) -> {returns}"
+                    "{}\npub const fn {name}<{params}>({arguments}) -> {returns} {{\n    {body}\n}}",
+                    attribute("tex = \"...\"")
                 )
             }
             Shape::Product {
@@ -197,18 +245,20 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
     if json {
         // one object per shape, with the skeleton as a single string: newlines escaped by serde, so a caller
         // gets valid JSON rather than a table that happens to look like one
-        let rows: Vec<String> = chosen
+        let rows: Vec<serde_json::Value> = chosen
             .iter()
             .map(|shape| {
-                format!(
-                    "{{\"key\":\"{}\",\"emission\":{},\"skeleton\":{}}}",
-                    shape.key(),
-                    quote(shape.emission()),
-                    quote(&shape.skeleton())
-                )
+                serde_json::json!({
+                    "key": shape.key(),
+                    "emission": shape.emission(),
+                    "skeleton": shape.skeleton(),
+                })
             })
             .collect();
-        println!("{{\"shapes\":[{}]}}", rows.join(","));
+        println!(
+            "{}",
+            super::envelope("shapes", true, serde_json::json!({"shapes": rows}), None)
+        );
         return Ok(());
     }
     if skeleton {
@@ -232,19 +282,6 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
 
 /// A JSON string literal, because this module has no serde dependency and hand-rolling escapes is worse than
 /// the two lines that do it correctly.
-fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for ch in text.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            other => out.push(other),
-        }
-    }
-    out.push('"');
-    out
-}
 
 #[cfg(test)]
 mod checks {
