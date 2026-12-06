@@ -179,12 +179,53 @@ pub struct PrimeCountingError;
 pub struct WobbleST;
 
 /// `explicit formula`.
+///
+/// The hinge, and the one place the two sides meet: the prime sum and the zero sum are the same statement read in two
+/// directions. The three prerequisites below are its analytic half; the two terms it relates are `psi(x)` and
+/// `zero sum`, which are tools of their own.
 #[maph(tool(
     name = "explicit formula",
     have = "part",
     needs = "prime-counting error;wobble S(T);limits"
 ))]
 pub struct ExplicitFormula;
+
+/// `psi(x)`.
+///
+/// Chebyshev's sum over the prime powers: the left side of the explicit formula. The crate sieves primes and counts
+/// them; the sum is the same data read one power at a time.
+#[maph(tool(name = "psi(x)", have = "part", needs = "euler product"))]
+pub struct Psi;
+
+/// `prime sum`.
+///
+/// The sum over primes. The Euler product gives the coefficients; this is the same data read one term at a time.
+#[maph(tool(name = "prime sum", have = "part", needs = "euler product"))]
+pub struct PrimeSum;
+
+/// `zero sum`.
+///
+/// The sum over the nontrivial zeros: the right side of the explicit formula. The argument principle locates them, and
+/// this is the side the rate bound acts on.
+#[maph(tool(name = "zero sum", have = "none", needs = "argument principle"))]
+pub struct ZeroSum;
+
+/// `residue class`.
+///
+/// A prime in one class mod `q`. The character arithmetic is `kronecker and gauss`; what is missing is the class.
+#[maph(tool(name = "residue class", have = "part", needs = "kronecker and gauss"))]
+pub struct ResidueClass;
+
+/// `least prime in a progression`.
+///
+/// The second consequence-side blank: a prime in the residue class below the squared bit length. It needs the
+/// character, a conductor that does not depend on the class, and the class itself.
+#[maph(tool(
+    name = "least prime in a progression",
+    have = "none",
+    needs = "L(s, chi);uniform conductor;residue class"
+))]
+pub struct LeastPrimeInAProgression;
 
 /// `inert-prime count`.
 #[maph(tool(

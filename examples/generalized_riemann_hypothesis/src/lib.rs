@@ -80,8 +80,8 @@ pub const SOURCE_CHECK: &str =
 
 /// The blanks on the consequence side, top down.
 pub const BLANKS: [&str; 2] = [
-    "needs psi(x), the sum over primes, and the sum over zeros",
-    "needs a prime in the residue class below the squared bit length",
+    "needs psi(x), the sum over primes, and the sum over zeros — tools: psi(x), prime sum, zero sum",
+    "needs a prime in the residue class below the squared bit length — tools: least prime in a progression, residue class",
 ];
 
 /// The square of a number's bit length, as a type.
