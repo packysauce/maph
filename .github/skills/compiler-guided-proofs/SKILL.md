@@ -5,58 +5,118 @@ description: Use when adding a claim, an arithmetic operation, or any vocabulary
 
 # maph
 
-**math + graph.**
+**Proofs you can read, in every format the crate knows.**
 
-A toolbox for poking at mathematics, built because all that Lean shit was confusing. You write the theorem as a Rust
-function, the compiler evaluates it, and the graph is what falls out: every claim is a node, every premise an edge,
-every refusal something that does not compile.
+The crate is a pile of public math primitives. A primitive is declared once, as a `#[maph]` function that says the
+**shape** of the transformation; its lemmas are unit tests.
 
-We're translators; not mathematicians. Unlikely you'll find anything valuable here, but I'm glad you stopped by
-nonetheless.
+If it compiles, it is done. The same item is a test, a registry row, a graph edge, a Lean theorem, a toolbox node, a
+rendered report, or a shader.
 
-Dedicated to the giants whose footsteps we merely follow: `cargo run --bin carry -- cites` lists every source this
-crate names, and the ones it does not say so by their absence. The rest is the **shape** — every claim is a type that
-can only be satisfied by building a value, every refusal is a `compile_fail` doctest, and the interesting boundary is
-where a type system runs out and has to say *someone else proved this*.
+## Three steps
 
-## The format: one macro, and you write a function
+**1. Declare the shape.**
 
 ```rust
-// what the statement says, and which of its checks can actually fail
-#[maph]
-fn the_odd_squares_are_one_mod_eight() {
-    assert!(squared_mod_eight(3) == 1);
+#[maph(
+    tex = r"\sin",
+    definition = r"\sin(\theta) = \Im(e^{i\theta})",
+    rule("sin^2(t) + cos^2(t) = 1", "the point is on the unit circle", "the_quarter_turns_are_exact"),
+    rule("sin is zero exactly at whole turns", "the circle meets the real axis only there", "the_sine_vanishes_at_whole_turns"),
+)]
+pub const fn sine<const N: usize, const D: usize>(turn: Ratio<N, D>) -> SineAt<N, D>
+where
+    ExponentialAt<N, D>: Defined,
+{
+    let _ = turn;
+    SineAt
 }
 ```
 
-That is the whole of it. `#[maph]` is the only attribute; the **item's shape** decides what it means — a `struct` is
-a claim, a `fn()` is a statement, a `fn` returning a node is a function, an `impl` is a product edge. For a statement
-the macro writes the `const _: () = name();` that makes the compiler evaluate it, the `#[test]` beside it, the
-registry entry, the citation slot and the Lean mirror. The author writes the arithmetic and nothing else: no struct,
-no `witness()`, no doctest, no hand-written test.
+The body declares the shape. The rules are the mathematics, each naming the claim that checks it.
 
-`crates/maph/examples/the_proof_format.rs` is the format with a finished theorem in it — copy it, write your
-theorem, `cargo run --example the_proof_format`. A bin that builds has run its proofs.
+**2. Prove the lemma.**
 
+```rust
+use maph::turn::QUARTER_TURNS;
+
+#[maph]
+fn the_sine_vanishes_at_whole_turns() {
+    let mut index = 0usize;
+    while index < QUARTER_TURNS.len() {
+        let sine = QUARTER_TURNS[index].1;
+        if index % 2 == 0 {
+            assert!(sine == 0, "the sine did not vanish at a whole number of half turns");
+        } else {
+            assert!(sine != 0, "the sine vanished at a half-integer number of half turns");
+        }
+        index += 1;
+    }
+}
 ```
-220 claims · 71 modules             every one says what it is, in a sentence lifted from its own doc comment
- 66 unit products · 15 markers      discovered from `impl`s, not listed; 6 products refused on purpose
- 36 types · 4 composed              read off the compiler's own view of the fields
-  6 claims · 2 tools with a source  a `Citation` type, so "who says so" is a query
-  8 gates                           format · core only · suite · lint · pipeline · lean · codegen · report
-```
+
+A zero-argument `#[maph] fn` is the proof. The macro evaluates the body during the build and writes the `#[test]`
+beside it. The test is where the lemmas live.
+
+**3. Compile it, then spend it.**
 
 ```sh
-cargo run --bin carry -- help        # what the binary can do
-cargo run --bin carry -- verify      # all eight gates
-cargo run --bin carry -- claims unit # the registry, filtered by a phrase
-cargo run --bin carry -- report      # write docs/report.html from the registries
+cargo test -p maph --lib              # the const ran during the build
+cargo run --bin carry -- function sine # the signature, the rules, the claims
+cargo run --bin carry -- report        # the rendered page
 ```
 
-- 📖 the pitch, the standard, and whose mathematics it is: [docs/about.md](docs/about.md)
-- 🎨 what it looks like: [docs/report.html](docs/report.html)
-- 🧱 why no Mathlib, and what is refused: [docs/why-no-mathlib.md](docs/why-no-mathlib.md), [docs/what-we-refuse.md](docs/what-we-refuse.md)
-- 🕰️ the whole reasoning, in order: [docs/insights.md](docs/insights.md)
+That is the loop. A build that succeeds has run the proofs.
+
+```mermaid
+graph LR
+  shape["#[maph] fn f(x) -> Node"] --> node["function node"]
+  lemma["#[maph] fn lemma()"] --> test["const + #[test]"]
+  node --> function["carry function"]
+  node --> deps["carry deps"]
+  node --> lean["carry lean"]
+  node --> report["report.html"]
+```
+
+## What you get for free
+
+| you write | you also get | ask with |
+| --- | --- | --- |
+| `#[maph] fn f(x) -> At` | a function node: signature, `rests on`, rules with claims | `carry function f` |
+| `#[maph] fn name()` | a build-time `const`, a `#[test]`, a registry row, a citation slot, a Lean mirror | `carry claims`, `carry lean` |
+| `#[maph] struct` / `enum` | a claim as a type, the `Claim` impls | `carry nodes` |
+| `#[maph] impl Multiply` | a product edge | `carry units` |
+| `#[maph(tool(...))]` | a toolbox row and its load graph | `carry toolbox`, `carry flow <goal>` |
+| `#[glsl] fn` | a GLSL definition, call-ordered | `carry glsl` |
+| a `compile_fail` doctest | the refusal, kept as a claim | `cargo test --doc` |
+
+## What working here teaches
+
+- **The claim is the specification.** Write it first; the compile errors are the work list.
+- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement, `struct` claim, `impl` edge, `tool` marker.
+- **A blank is a type.** The rate is the worked case: `r <= 1/2` and `1 - r <= 1/2` are `2N <= D <= 2N`.
+- **The CLI is the first probe.** `toolbox` and `flow` for the argument; `deps`/`rules` for the string edges.
+- **Generate, never transcribe.** The report, the Lean mirror, the toolbox table, the shader.
+- **A check that cannot fail is decoration.** A claim that cannot fail is not a claim.
+- **The boundary is "someone else proved this".** Cite the leaf; do not dress an assumption as a theorem.
+
+## The format, short
+
+`#[maph]` is the only attribute; the **item's shape** decides what it means. Primitives are `pub`: a primitive a caller
+cannot reach is not one.
+
+```
+220 claims · 71 modules · 44 tools · 8 gates
+```
+
+![the theorem as light](docs/zeta-proof.jpg)
+
+- 📖 the pitch: [docs/about.md](docs/about.md)
+- 🎨 the rendered page: [docs/report.html](docs/report.html)
+- 🧱 the refusals: [docs/why-no-mathlib.md](docs/why-no-mathlib.md), [docs/what-we-refuse.md](docs/what-we-refuse.md)
+- 🕰️ the reasoning, in order: [docs/insights.md](docs/insights.md)
+
+Dedicated to the giants whose footsteps we follow: `carry cites` names every source, and the absences say the rest.
 
 ---
 
