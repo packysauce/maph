@@ -289,10 +289,81 @@ fn through_carry(name: &str, args: &Map<String, Value>) -> Result<Value, String>
 }
 
 fn call_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
+    if name == "rust_diagnostics" {
+        return rust_diagnostics(args);
+    }
     match query(name, args) {
         Some(answer) => answer,
         None => through_carry(name, args),
     }
+}
+
+/// One `at crate …` line, as a diagnostic.
+///
+/// The subcommand is documented as unstable, so this parses defensively: a line that does not match is skipped, and
+/// the raw tail is returned beside the parsed rows rather than pretending the parse was complete.
+fn parse_diagnostic(line: &str) -> Option<Value> {
+    let rest = line.strip_prefix("at crate ")?;
+    let (_, rest) = rest.split_once(", file ")?;
+    let (path, rest) = rest.split_once(": ")?;
+    let (severity, rest) = rest.split_once(' ')?;
+    let (_, rest) = rest.split_once("from LineCol { line: ")?;
+    let (line_number, rest) = rest.split_once(',')?;
+    let (_, rest) = rest.split_once("col: ")?;
+    let (column, rest) = rest.split_once(' ')?;
+    let (_, message) = rest.split_once("}: ")?;
+    Some(json!({
+        "path": path,
+        "line": line_number.trim().parse::<u32>().ok()?,
+        "column": column.trim().parse::<u32>().ok()?,
+        "severity": severity,
+        "message": message,
+    }))
+}
+
+/// `rust-analyzer diagnostics`, which is the one RA CLI that carries a location.
+///
+/// It is not a replacement for `cargo check`: it reports code behind a switched-off `#[cfg]`, which the compiler never
+/// sees, so a claim gated off by a feature is visible here and nowhere else.
+fn rust_diagnostics(args: &Map<String, Value>) -> Result<Value, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let severity = args
+        .get("severity")
+        .and_then(Value::as_str)
+        // The RA CLI takes `error`, `warning` and `weak`; `weak` is the one that surfaces code behind a switched-off
+        // `#[cfg]`, which is the finding cargo cannot give.
+        .unwrap_or("weak");
+    let output = Command::new("rust-analyzer")
+        .arg("diagnostics")
+        .arg(".")
+        .arg("--severity")
+        .arg(severity)
+        .current_dir(&root)
+        .output()
+        .map_err(|error| format!("rust-analyzer is not on PATH: {error}"))?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut diagnostics = Vec::new();
+    let mut unparsed = Vec::new();
+    for line in text.lines() {
+        if !line.starts_with("at crate ") {
+            continue;
+        }
+        match parse_diagnostic(line) {
+            Some(diagnostic) => diagnostics.push(diagnostic),
+            None => unparsed.push(line.to_string()),
+        }
+    }
+    if diagnostics.is_empty() && !output.status.success() {
+        return Err(format!(
+            "rust-analyzer diagnostics failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(json!({
+        "count": diagnostics.len(),
+        "diagnostics": diagnostics,
+        "unparsed": unparsed,
+    }))
 }
 
 /// The fixed resources. A templated one (`maph://claim/{name}`) is declared beside these.
@@ -386,13 +457,29 @@ fn read_resource(uri: &str) -> Result<Value, String> {
 }
 
 fn main() {
-    let tools = match catalog() {
+    let mut tools = match catalog() {
         Ok(tools) => tools,
         Err(why) => {
             eprintln!("maph-mcp: {why}");
             std::process::exit(1);
         }
     };
+    // rust-analyzer is not a `carry` verb, so it is one row beside the derived catalog rather than a second list of
+    // the other 27. The LSP-backed tools (symbols, references, definition, hover, ssr preview) are the next step.
+    tools.push(json!({
+        "name": "rust_diagnostics",
+        "about": "rust-analyzer diagnostics with file:line, including code behind a switched-off #[cfg]",
+        "input": {
+            "type": "object",
+            "properties": {
+                "severity": {"type": "string", "description": "error, warning, or weak"},
+            },
+            "required": [],
+        },
+        "returns": "json",
+        "mutates": false,
+        "slow": true,
+    }));
 
     let stdin = std::io::stdin();
     let mut input = std::io::BufReader::new(stdin.lock());
