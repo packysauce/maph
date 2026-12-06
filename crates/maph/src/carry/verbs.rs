@@ -238,7 +238,16 @@ pub fn function(
 #[cfg(feature = "registry")]
 pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Result<(), String> {
     if json {
-        let value = maph::query::deps(only)?;
+        let value = match maph::query::deps(only) {
+            Ok(value) => value,
+            Err(why) => {
+                println!(
+                    "{}",
+                    envelope("deps", false, serde_json::Value::Null, Some(&why))
+                );
+                return Err(why);
+            }
+        };
         let finding = only.is_none()
             && (value["acyclic"] == false
                 || value["dangling"]
