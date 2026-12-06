@@ -778,79 +778,65 @@ fn the_frontier_is_what_has_nothing_missing() {
 /// to within less than one unit in a million, and a tube carrying anything at all reads as non-zero.
 pub const DEMAND: u64 = crate::structure::flow::DEMAND;
 
-/// How much of an ask for `goal` arrives at each tool, by number.
+/// The toolbox as masks, which is what the compile-time push wants: bit `k` of `NEEDS[n]` is
+/// "tool `n` needs tool `k`", and bit `k` of `WHOLE` is "tool `k` is whole, so it absorbs".
 ///
-/// The physics is the slime mold's, not a heuristic. Demand starts at the goal, a **built** tool absorbs
-/// what reaches it because it can already satisfy the ask, an unbuilt tool splits its demand among the
-/// tools it needs, and the remainder of an uneven split goes to the first need so nothing is lost. What
-/// comes back is a load per tool: a tube carrying nothing is a dependency no goal uses.
-pub const fn load_for(goal: usize) -> [u64; COUNT] {
-    let mut previous = [0u64; COUNT];
-    let mut index = 0usize;
-    while index < TOOLS.len() {
-        if TOOLS[index].number == goal {
-            previous[index] = DEMAND;
-        }
-        index += 1;
-    }
-
-    // Recompute from the previous round rather than adding to it. Accumulating would grow without bound -- each pass
-    // would re-send what the last one sent -- while recomputing converges, because the graph is a DAG and each round
-    // pushes the frontier one level further from the goal.
-    let mut rounds = 0usize;
-    loop {
-        rounds += 1;
-        assert!(
-            rounds <= TOOLS.len() + 2,
-            "the toolbox has a cycle, so the flow never settles"
-        );
-        let mut next = [0u64; COUNT];
-        let mut index = 0usize;
-        while index < TOOLS.len() {
-            if TOOLS[index].number == goal {
-                next[index] = DEMAND;
-            }
-            index += 1;
-        }
-        let mut cursor = 0usize;
-        while cursor < TOOLS.len() {
-            let arriving = previous[cursor];
-            let tool = &TOOLS[cursor];
-            let needs = tool.needs;
-            if arriving > 0 && !is_built(tool) && !needs.is_empty() {
-                let share = arriving / needs.len() as u64;
-                // the remainder goes to the first need, so nothing is lost to integer division
-                let mut spare = arriving - share * (needs.len() as u64 - 1);
-                let mut need = 0usize;
-                while need < needs.len() {
-                    let wanted = needs[need];
-                    let drop = if need == 0 { spare } else { share };
-                    spare = 0;
-                    let mut scan = 0usize;
-                    while scan < TOOLS.len() {
-                        if TOOLS[scan].number == wanted {
-                            next[scan] += drop;
-                        }
-                        scan += 1;
-                    }
-                    need += 1;
+/// `Tool::needs` holds tool *numbers* while a mask wants positions, so the translation happens
+/// here, once, in `const` -- which is also why a graph wider than a `u64` cannot take this path.
+const fn needs_masks() -> [u64; COUNT] {
+    let mut masks = [0u64; COUNT];
+    let mut at = 0usize;
+    while at < COUNT {
+        let needs = TOOLS[at].needs;
+        let mut need = 0usize;
+        while need < needs.len() {
+            let mut scan = 0usize;
+            while scan < COUNT {
+                if TOOLS[scan].number == needs[need] {
+                    masks[at] |= 1u64 << scan;
                 }
+                scan += 1;
             }
-            cursor += 1;
+            need += 1;
         }
-        let mut settled = true;
-        let mut check = 0usize;
-        while check < COUNT {
-            if next[check] != previous[check] {
-                settled = false;
-            }
-            check += 1;
-        }
-        previous = next;
-        if settled {
-            return previous;
-        }
+        at += 1;
     }
+    masks
+}
+
+const fn whole_mask() -> u64 {
+    let mut mask = 0u64;
+    let mut at = 0usize;
+    while at < COUNT {
+        if is_built(&TOOLS[at]) {
+            mask |= 1u64 << at;
+        }
+        at += 1;
+    }
+    mask
+}
+
+const NEEDS: [u64; COUNT] = needs_masks();
+const WHOLE: u64 = whole_mask();
+
+/// How much of an ask for `goal` arrives at each tool, by position.
+///
+/// The physics is the slime mold's, not a heuristic: demand starts at the goal, a **built** tool
+/// absorbs what reaches it because it can already satisfy the ask, and an unbuilt one splits its
+/// demand among the tools it needs. What comes back is a load per tool; a tube carrying nothing is a
+/// dependency no goal uses.
+///
+/// The push itself is [`crate::structure::flow::masked`], so this is a table lookup rather than a
+/// second copy of the arithmetic.
+pub const fn load_for(goal: usize) -> [u64; COUNT] {
+    let mut at = 0usize;
+    while at < COUNT {
+        if TOOLS[at].number == goal {
+            return crate::structure::flow::masked(&NEEDS, WHOLE, at, DEMAND);
+        }
+        at += 1;
+    }
+    [0u64; COUNT]
 }
 
 /// The load on one tool when a goal is asked for.
@@ -1308,12 +1294,13 @@ mod tests {
         }
     }
 
-    /// The copy is honest: the generic demand push reproduces the `const fn` the toolkit asks at
-    /// compile time, for every goal in the toolbox.
+    /// The two implementations agree: the mask push the compile time path uses, and the trait push
+    /// a graph read off a file uses.
     ///
-    /// `load_for` has its own body because a `const fn` cannot call a non-`const` trait method, so
-    /// there are two implementations and this is what keeps them one function. It is also the
-    /// cheapest audit of the graph there is: every goal, every node, one comparison each.
+    /// There have to be two, because a `const fn` cannot call a trait method and the runtime side
+    /// cannot know a graph's width until it has read it. This is the audit: every goal, every node,
+    /// one comparison each, and the whole toolbox in 44 lines.
+    ///
     #[test]
     fn the_generic_flow_is_the_const_flow() {
         let graph: Vec<Positioned> = TOOLS
@@ -1348,5 +1335,13 @@ mod tests {
                 tool.number
             );
         }
+    }
+
+    /// `load_for` stays a `const fn`, which is the whole reason the mask path exists: `dead_tubes`
+    /// and `heaviest_startable` call it from `const` contexts.
+    #[test]
+    fn the_flow_is_still_a_const() {
+        const CARRIED: [u64; COUNT] = load_for(2);
+        assert_eq!(CARRIED[1], DEMAND, "a goal carries the whole ask");
     }
 }
