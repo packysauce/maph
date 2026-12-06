@@ -731,10 +731,10 @@ pub enum Format {
 /// narrowing it to `usize` at the boundary would be a cast that can only fail on a 32-bit target.
 struct Carried {
     number: usize,
-    name: &'static str,
-    have: &'static str,
+    name: String,
+    have: String,
     load: u64,
-    needs: &'static [usize],
+    needs: Vec<usize>,
 }
 
 fn state_word(have: maph::toolbox::Have) -> &'static str {
@@ -748,7 +748,16 @@ fn state_word(have: maph::toolbox::Have) -> &'static str {
 }
 
 /// How far a goal's prerequisites carry, tube by tube.
-pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
+///
+/// Two graphs answer to this verb: the toolbox the crate ships, and any graph handed in with
+/// `--graph`. The second is what makes the demand push an instrument rather than an anecdote -- an
+/// agent, or a timing pass in another repository, asks the same question about its own nodes. Both
+/// settle through [`maph::structure::flow`] and print through [`show_flow`], so there is one piece
+/// of arithmetic and one table.
+pub fn flow(goal: Option<&String>, graph: Option<&String>, format: Format) -> Result<(), String> {
+    if let Some(path) = graph {
+        return flow_supplied(path, goal, format);
+    }
     use maph::toolbox::{DEMAND, TOOLS, load_of, number_of};
 
     let Some(goal_name) = goal else {
@@ -786,21 +795,43 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
     let goal_tool = &TOOLS[number - 1];
 
     let mut carrying: Vec<Carried> = Vec::new();
-    let mut dead: Vec<&'static str> = Vec::new();
+    let mut dead: Vec<String> = Vec::new();
     for tool in TOOLS.iter() {
         let load = load_of(number, tool.number);
         if load == 0 {
-            dead.push(tool.name);
+            dead.push(tool.name.to_string());
             continue;
         }
         carrying.push(Carried {
             number: tool.number,
-            name: tool.name,
-            have: state_word(tool.have),
+            name: tool.name.to_string(),
+            have: state_word(tool.have).to_string(),
             load,
-            needs: tool.needs,
+            needs: tool.needs.to_vec(),
         });
     }
+    show_flow(
+        goal_tool.number,
+        goal_tool.name,
+        state_word(goal_tool.have),
+        DEMAND,
+        carrying,
+        dead,
+        format,
+    )
+}
+
+/// One goal, one set of loads, one rendering -- whichever graph they came from.
+#[allow(clippy::too_many_arguments)]
+fn show_flow(
+    number: usize,
+    name: &str,
+    have: &str,
+    demand: u64,
+    mut carrying: Vec<Carried>,
+    dead: Vec<String>,
+    format: Format,
+) -> Result<(), String> {
     carrying.sort_by_key(|tube| std::cmp::Reverse(tube.load));
 
     match format {
@@ -824,11 +855,11 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
                     true,
                     serde_json::json!({
                         "goal": {
-                            "n": goal_tool.number,
-                            "name": goal_tool.name,
-                            "have": state_word(goal_tool.have),
+                            "n": number,
+                            "name": name,
+                            "have": have,
                         },
-                        "demand": DEMAND,
+                        "demand": demand,
                         "carrying": tubes,
                         "dead": dead.len(),
                     }),
@@ -840,34 +871,19 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
             // a fragment, not a page: the chat surface supplies the background and the outer padding
             println!(
                 "{}",
-                html_body(
-                    goal_tool.number,
-                    goal_tool.name,
-                    state_word(goal_tool.have),
-                    &carrying,
-                    &dead
-                )
+                html_body(number, name, have, demand, &carrying, &dead)
             );
         }
         Format::HtmlFile => {
-            let path = html_flow(
-                goal_tool.number,
-                goal_tool.name,
-                state_word(goal_tool.have),
-                &carrying,
-                &dead,
-            );
+            let path = html_flow(number, name, have, demand, &carrying, &dead);
             // one line, so the caller learns the path and nothing else has to travel
             println!("{path}");
         }
         Format::Text => {
-            println!(
-                "goal: {} {} (demand {DEMAND})\n",
-                goal_tool.number, goal_tool.name
-            );
+            println!("goal: {} {} (demand {demand})\n", number, name);
             println!(
                 "{:>9}  {:<28} {:<10} {:>10}",
-                "number", "tool", "have", "load of ask"
+                "number", "node", "have", "load of ask"
             );
             for tube in &carrying {
                 println!(
@@ -879,7 +895,7 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
                 "\n{} tube(s) carrying, {} carrying nothing from this goal.\n\
                  `load` is the share of the ask that crosses a tube -- it is not how far along the tube is. \
                  `have` is the state; a whole tube can carry almost nothing, and the goal itself carries all of it.\n\
-                 A goal's own load is the whole ask; every tool that is not `whole` splits its share equally among its needs.\n\
+                 A goal's own load is the whole ask; every node that is not absorbed splits its share equally among its needs.\n\
                  A tube carrying nothing here is a dependency **this** goal does not use; another goal may rest on it.",
                 carrying.len(),
                 dead.len()
@@ -887,6 +903,120 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A graph handed in from outside: `carry flow --graph plan.json`.
+///
+/// The shape is the one the toolbox already has, so the same JSON writes a build plan, a timing
+/// graph read off a netlist, or an agent's dependency list:
+///
+/// ```json
+/// {"goal": 0, "nodes": [{"name": "regfile", "built": false, "needs": [1, 2]}, ...]}
+/// ```
+///
+/// `goal` may be an index or a name, and the command line's own goal wins over the file's. `built`
+/// is `absorbs`: a node that already satisfies the ask keeps what reaches it instead of passing it
+/// on, which is the difference between a leaf of the search and a cell that has already failed.
+#[derive(serde::Deserialize)]
+struct Supplied {
+    name: String,
+    #[serde(default)]
+    built: bool,
+    #[serde(default)]
+    needs: Vec<usize>,
+}
+
+impl maph::structure::flow::Flow for Supplied {
+    fn needs(&self) -> &[usize] {
+        &self.needs
+    }
+
+    fn absorbs(&self) -> bool {
+        self.built
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct Plan {
+    #[serde(default)]
+    goal: Option<serde_json::Value>,
+    #[serde(default)]
+    demand: Option<u64>,
+    nodes: Vec<Supplied>,
+}
+
+fn flow_supplied(path: &str, goal: Option<&String>, format: Format) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|why| format!("cannot read {path}: {why}"))?;
+    let plan: Plan =
+        serde_json::from_str(&text).map_err(|why| format!("{path} is not a flow graph: {why}"))?;
+    if plan.nodes.is_empty() {
+        return Err(format!("{path} has no nodes"));
+    }
+    let demand = plan.demand.unwrap_or(maph::structure::flow::DEMAND);
+    let index = index_of(&plan, goal)?;
+    let node = &plan.nodes[index];
+    let loads = maph::structure::flow::ride(&plan.nodes, index, demand);
+
+    let mut carrying: Vec<Carried> = Vec::new();
+    let mut dead: Vec<String> = Vec::new();
+    for (at, node) in plan.nodes.iter().enumerate() {
+        if loads[at] == 0 {
+            dead.push(node.name.clone());
+            continue;
+        }
+        carrying.push(Carried {
+            // the number a supplied graph reports is the index you write in `needs`, so the output
+            // can be fed back in unchanged
+            number: at,
+            name: node.name.clone(),
+            have: if node.built { "built" } else { "open" }.to_string(),
+            load: loads[at],
+            needs: node.needs.clone(),
+        });
+    }
+    show_flow(
+        index,
+        &node.name,
+        if node.built { "built" } else { "open" },
+        demand,
+        carrying,
+        dead,
+        format,
+    )
+}
+
+/// The goal of a supplied graph: the command line's, then the file's, by index or by name.
+fn index_of(plan: &Plan, goal: Option<&String>) -> Result<usize, String> {
+    let asked = goal.map(|text| text.as_str()).or(match &plan.goal {
+        Some(serde_json::Value::String(text)) => Some(text.as_str()),
+        _ => None,
+    });
+    if let Some(text) = asked {
+        if let Ok(number) = text.parse::<usize>() {
+            if number < plan.nodes.len() {
+                return Ok(number);
+            }
+        }
+        return match plan.nodes.iter().position(|node| node.name == text) {
+            Some(index) => Ok(index),
+            None => Err(format!("no node called `{text}`")),
+        };
+    }
+    match plan.goal.as_ref().and_then(serde_json::Value::as_u64) {
+        Some(number) if (number as usize) < plan.nodes.len() => Ok(number as usize),
+        _ => {
+            let names: Vec<&str> = plan
+                .nodes
+                .iter()
+                .filter(|node| node.needs.is_empty())
+                .map(|node| node.name.as_str())
+                .collect();
+            Err(format!(
+                "which goal? the graph names none, so one of:\n  {}",
+                names.join("\n  ")
+            ))
+        }
+    }
 }
 
 /// Write the flow as a page, and hand back the path.
@@ -897,18 +1027,18 @@ fn html_flow(
     number: usize,
     name: &str,
     have: &str,
+    demand: u64,
     carrying: &[Carried],
-    dead: &[&'static str],
+    dead: &[String],
 ) -> String {
-    use maph::toolbox::DEMAND;
     let mut rows = String::new();
     for tube in carrying {
-        let percent = tube.load * 100 / DEMAND.max(1);
+        let percent = tube.load * 100 / demand.max(1);
         rows.push_str(&format!(
             "<tr><td class=\"n\">{}</td><td>{}</td><td class=\"s s-{}\">{}</td>\
              <td class=\"load\"><span class=\"bar\"><span style=\"width:{}%\"></span></span>{}<span class=\"pct\">{}%</span></td></tr>\n",
             tube.number,
-            escape_html(tube.name),
+            escape_html(&tube.name),
             tube.have,
             tube.have,
             percent,
@@ -920,7 +1050,7 @@ fn html_flow(
     let page = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <title>carry flow — {name}</title></head><body>{}</body></html>\n",
-        html_body(number, name, have, carrying, dead)
+        html_body(number, name, have, demand, carrying, dead)
     );
     if let Err(why) = std::fs::write(path, page) {
         eprintln!("carry: could not write {path}: {why}");
@@ -937,18 +1067,18 @@ fn html_body(
     number: usize,
     name: &str,
     have: &str,
+    demand: u64,
     carrying: &[Carried],
-    dead: &[&'static str],
+    dead: &[String],
 ) -> String {
-    use maph::toolbox::DEMAND;
     let mut rows = String::new();
     for tube in carrying {
-        let percent = tube.load * 100 / DEMAND.max(1);
+        let percent = tube.load * 100 / demand.max(1);
         rows.push_str(&format!(
             "<tr><td class=\"n\">{}</td><td>{}</td><td class=\"s s-{}\">{}</td>\
              <td class=\"load\"><span class=\"bar\"><span style=\"width:{}%\"></span></span>{}<span class=\"pct\">{}%</span></td></tr>\n",
             tube.number,
-            escape_html(tube.name),
+            escape_html(&tube.name),
             tube.have,
             tube.have,
             percent,
@@ -975,7 +1105,7 @@ fn html_body(
          .flow details{{margin-top:1rem;font-size:.82rem}}\
          .flow summary{{cursor:pointer;color:var(--vscode-textLink-foreground,#0969da)}}\
          </style>\n<div class=\"flow\">\
-         <h1>{number} {}</h1>\n<p class=\"sub\">have <b class=\"s s-{have}\">{have}</b> · demand {DEMAND} · {} tube(s) carrying · {} carrying nothing from this goal</p>\n\
+         <h1>{number} {}</h1>\n<p class=\"sub\">have <b class=\"s s-{have}\">{have}</b> · demand {demand} · {} tube(s) carrying · {} carrying nothing from this goal</p>\n\
          <table><thead><tr><th>#</th><th>tube</th><th>have</th><th>share of the ask</th></tr></thead><tbody>\n{rows}</tbody></table>\n\
          <p class=\"lg\">A bar is how much of the ask <em>crosses</em> a tube, not how far along the tube is: \
          <b>have</b> is the state, and the two are independent. A <b>whole</b> tube can carry almost nothing \

@@ -183,6 +183,9 @@ fn argv(name: &str, args: &Map<String, Value>) -> Vec<String> {
                     out.push(text.to_string());
                 }
             }
+            // the bridge adds `--json` for a verb whose catalog entry returns one object, so a
+            // caller that also asks for it would make clap refuse the duplicated flag
+            "json" => {}
             _ => push_flag(&mut out, key, value),
         }
     }

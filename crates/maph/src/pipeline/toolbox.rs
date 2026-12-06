@@ -504,17 +504,6 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
 ///
 /// `Part` is not enough. A half-built `Re log` cannot carry an `N(T)`; the rule is deliberately strict so
 /// the frontier means "buildable now" and not "buildable hopefully".
-/// The toolbox's half of the generic demand push: a tool's needs, and "whole" as absorbed.
-impl crate::structure::flow::Flow for Tool {
-    fn needs(&self) -> &'static [usize] {
-        self.needs
-    }
-
-    fn absorbs(&self) -> bool {
-        is_built(self)
-    }
-}
-
 pub const fn is_built(tool: &Tool) -> bool {
     matches!(tool.have, Have::Whole)
 }
@@ -1289,5 +1278,75 @@ impl AnUnnamedTheoremIsStillAGap {
             "more unnamed tools than named ones, which means the drawer is placeholders"
         );
         Self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::structure::flow::{DEMAND, ride};
+
+    /// A tool as the generic flow sees it: needs **by position**, which is not what a tool stores.
+    ///
+    /// `Tool::needs` holds tool *numbers* -- the number a reader types on the command line -- while
+    /// [`Flow::needs`] means indices into the slice being walked. Translating here rather than in a
+    /// trait impl is the point: a `Flow` impl on `Tool` would have been a lie that type-checked,
+    /// because for today's toolbox `number == position + 1` and the mistake would only surface the
+    /// first time a tool was added at the front.
+    struct Positioned {
+        needs: Vec<usize>,
+        built: bool,
+    }
+
+    impl crate::structure::flow::Flow for Positioned {
+        fn needs(&self) -> &[usize] {
+            &self.needs
+        }
+
+        fn absorbs(&self) -> bool {
+            self.built
+        }
+    }
+
+    /// The copy is honest: the generic demand push reproduces the `const fn` the toolkit asks at
+    /// compile time, for every goal in the toolbox.
+    ///
+    /// `load_for` has its own body because a `const fn` cannot call a non-`const` trait method, so
+    /// there are two implementations and this is what keeps them one function. It is also the
+    /// cheapest audit of the graph there is: every goal, every node, one comparison each.
+    #[test]
+    fn the_generic_flow_is_the_const_flow() {
+        let graph: Vec<Positioned> = TOOLS
+            .iter()
+            .map(|tool| Positioned {
+                needs: tool
+                    .needs
+                    .iter()
+                    .map(|number| {
+                        TOOLS
+                            .iter()
+                            .position(|candidate| candidate.number == *number)
+                            .unwrap_or_else(|| {
+                                panic!("tool {number} is named as a need but absent")
+                            })
+                    })
+                    .collect(),
+                built: is_built(tool),
+            })
+            .collect();
+
+        for (index, tool) in TOOLS.iter().enumerate() {
+            assert_eq!(
+                tool.number,
+                index + 1,
+                "the numbers stopped being positions, so the two indexings disagree"
+            );
+            assert_eq!(
+                ride(&graph, index, DEMAND),
+                load_for(tool.number),
+                "goal {} is pushed differently by the two implementations",
+                tool.number
+            );
+        }
     }
 }

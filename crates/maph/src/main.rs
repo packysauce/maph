@@ -58,10 +58,12 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         Verb::Units => units(),
         Verb::Flow {
             goal,
+            graph,
             html,
             html_file,
         } => flow(
             goal.as_ref(),
+            graph.as_ref(),
             match (json, html, html_file) {
                 (true, _, _) => Format::Json,
                 (_, true, _) => Format::Html,
