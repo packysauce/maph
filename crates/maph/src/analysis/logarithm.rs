@@ -20,6 +20,7 @@
 
 use crate::exp::exponential;
 use crate::ratio::Ratio;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// The logarithm, as a shape: a positive magnitude in, its logarithm as a node.
@@ -58,7 +59,7 @@ use maph_macros::maph;
 pub const fn logarithm<const N: usize, const D: usize>(x: Ratio<N, D>) -> LogarithmAt<N, D> {
     // the logarithm is the exponential read backwards: the turn whose point is x
     let _ = exponential(x);
-    LogarithmAt
+    LogarithmAt(PhantomData)
 }
 
 /// The magnitude has to be positive, and this is the shape saying so.

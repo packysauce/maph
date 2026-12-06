@@ -18,6 +18,7 @@
 //! them from the node is what makes the tool's `part` an honest word rather than a hope.
 
 use crate::ratio::Ratio;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// `N(T)`: the number of zeros of zeta with positive imaginary part up to `T`.
@@ -59,7 +60,7 @@ where
     crate::wobble::WobbleAt<P, Q>: crate::defined::Defined,
 {
     let _ = t;
-    ZeroCountAt
+    ZeroCountAt(PhantomData)
 }
 
 impl<const P: usize, const Q: usize> crate::defined::Defined for ZeroCountAt<P, Q> {}

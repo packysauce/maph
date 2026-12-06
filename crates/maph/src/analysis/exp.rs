@@ -19,6 +19,7 @@
 use crate::defined::Defined;
 use crate::ratio::Ratio;
 use crate::turn::{CosineAt, SineAt};
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// The exponential, as a shape: a turn in, the point at that turn out.
@@ -67,7 +68,7 @@ where
     SineAt<N, D>: Defined,
 {
     let _ = turn;
-    ExponentialAt
+    ExponentialAt(PhantomData)
 }
 
 impl<const N: usize, const D: usize> Defined for ExponentialAt<N, D> {}

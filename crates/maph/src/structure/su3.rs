@@ -16,6 +16,7 @@
 //! ([`crate::sphere::TheDoubleCoverHidesTheSign`]), so the crate already talks to a host that stores quaternions.
 
 use crate::gauss::{Elem, Root};
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// The special unitary group in three complex dimensions.
@@ -60,7 +61,7 @@ pub const fn su3() -> Su3At {
     // `su3 -> clock_matrix, shift_matrix` instead of the node resting on nothing.
     let _ = clock_matrix();
     let _ = shift_matrix();
-    Su3At
+    Su3At(PhantomData)
 }
 
 impl crate::defined::Defined for Su3At {}

@@ -27,6 +27,7 @@
 //! the shape this node was written to exercise.
 
 use crate::ratio::Ratio;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// `S(T)`: the argument of zeta on the critical line, in units of `pi` -- the count's non-smooth part.
@@ -64,7 +65,7 @@ where
 {
     // S(T) = N(T) - ((T/2pi) log(T/2pi) - T/2pi + 7/8): the count, minus the part of it that is smooth
     let _ = crate::count::zero_count(t);
-    WobbleAt
+    WobbleAt(PhantomData)
 }
 
 impl<const P: usize, const Q: usize> crate::defined::Defined for WobbleAt<P, Q> {}

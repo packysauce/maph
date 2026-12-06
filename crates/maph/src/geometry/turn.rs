@@ -22,6 +22,7 @@
 //! the quarters are whole.
 
 use crate::ratio::Ratio;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// Sine: the **vertical coordinate** of the point reached after a given fraction of a turn.
@@ -57,7 +58,7 @@ where
     crate::exp::ExponentialAt<N, D>: crate::defined::Defined,
 {
     let _ = turn;
-    SineAt
+    SineAt(PhantomData)
 }
 
 /// Cosine: the **horizontal coordinate** of the same point.
@@ -92,7 +93,7 @@ where
     crate::exp::ExponentialAt<N, D>: crate::defined::Defined,
 {
     let _ = turn;
-    CosineAt
+    CosineAt(PhantomData)
 }
 
 /// Tangent: the ratio of the vertical and horizontal coordinates, where the latter is nonzero.
@@ -119,7 +120,7 @@ where
 {
     let _ = sine(turn);
     let _ = cosine(turn);
-    TangentAt
+    TangentAt(PhantomData)
 }
 
 impl<const N: usize, const D: usize> crate::defined::Defined for TangentAt<N, D> {}

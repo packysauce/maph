@@ -18,6 +18,7 @@
 
 use crate::ratio::Ratio;
 use crate::symbol::pi;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// The gamma function, as a shape: a point on the line in, its gamma as a node.
@@ -46,7 +47,7 @@ use maph_macros::maph;
 pub const fn gamma<const N: usize, const D: usize>(s: Ratio<N, D>) -> GammaAt<N, D> {
     // the archimedean factor is where gamma meets pi, so it is defined by it
     let _ = (s, pi());
-    GammaAt
+    GammaAt(PhantomData)
 }
 
 /// The gamma node at a point, with the one value the crate can compute: a whole number.

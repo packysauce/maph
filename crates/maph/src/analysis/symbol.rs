@@ -13,6 +13,7 @@
 
 use crate::ratio::Ratio;
 use crate::turn::sine;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// One thing the symbol is allowed to do, and where that permission comes from.
@@ -75,7 +76,7 @@ pub struct Rule {
 pub const fn pi() -> PiAt {
     // pi is the half turn where sine vanishes: defined by the function it is the zero of
     let _ = sine(Ratio::<1, 2>::new());
-    PiAt
+    PiAt(PhantomData)
 }
 
 impl Pi {

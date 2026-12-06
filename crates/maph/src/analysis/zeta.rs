@@ -69,6 +69,7 @@
 use crate::complex::Complex;
 use crate::lemniscate::Frac;
 use crate::lseries::l_series;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<RN, RD, IN, ID> {
@@ -136,7 +137,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 ) -> ZetaAt<RN, RD, IN, ID> {
     // zeta is the L-series of the trivial character, which is the whole of what the pair of them are
     let _ = l_series(s, crate::character::ModFour::new());
-    ZetaAt
+    ZetaAt(PhantomData)
 }
 
 /// The partial sums of `1/n^2` stay under `2 - 1/N`, and the same bound fails at `1/n`.

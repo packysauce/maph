@@ -1314,26 +1314,26 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         .to_compile_error()
         .into();
     }
-    // The node's own parameters are const generics. A type parameter would need a phantom field, because the node
-    // holds no data -- and a node that had to be constructed would not be a shape.
-    if let Some(ty) = parsed
+    // A type or lifetime parameter is allowed because the node carries a `PhantomData` for it: the node is still a
+    // value, not a container, and a body may now compute one. Const parameters are part of the type on their own.
+    let phantom: Vec<proc_macro2::TokenStream> = parsed
         .sig
         .generics
         .params
         .iter()
-        .find_map(|param| match param {
-            syn::GenericParam::Type(ty) => Some(ty),
-            _ => None,
+        .filter_map(|param| match param {
+            syn::GenericParam::Type(ty) => {
+                let ident = &ty.ident;
+                Some(quote!(#ident))
+            }
+            syn::GenericParam::Lifetime(lt) => {
+                let lifetime = &lt.lifetime;
+                Some(quote!(&#lifetime ()))
+            }
+            syn::GenericParam::Const(_) => None,
         })
-    {
-        return syn::Error::new_spanned(
-            ty,
-            "`#[maph]` takes const generic parameters only: a type parameter would need a phantom field, and a \
-             node holds no data",
-        )
-        .to_compile_error()
-        .into();
-    }
+        .collect();
+    let phantom = quote!((#(#phantom,)*));
     // And the function returns its own application, so the node and the value cannot drift apart.
     let node_at_name = format!("{}At", pascal_case(&spelled));
     let returned = match &parsed.sig.output {
@@ -1393,7 +1393,10 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
     // second transcription of the same facts.
     // Two kinds of edge, kept apart because they answer different questions: a **call** executes, a **bound** does
     // not. Both point at functions; only the calls matter when asking whether a node returns.
-    let calls = calls_in(&parsed.block);
+    let calls: Vec<String> = calls_in(&parsed.block)
+        .into_iter()
+        .filter(|called| called != &node_at_name && called != "PhantomData")
+        .collect();
     let bounds = bounds_in(&parsed.sig);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
@@ -1409,6 +1412,7 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
     let node = syn::Ident::new(&pascal_case(&spelled), name.span());
     let node_at = syn::Ident::new(&node_at_name, name.span());
     let generics = &parsed.sig.generics;
+    let (impl_generics, _, where_clause) = generics.split_for_impl();
     let visibility = &parsed.vis;
     let arity = argument_names.len();
     let arity_rules = args.rules.len();
@@ -1424,7 +1428,7 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         #visibility struct #node;
 
         #[doc = concat!("The application of `", #spelled, "`: the node at these parameters, which is what the function returns.")]
-        #visibility struct #node_at #generics;
+        #visibility struct #node_at #impl_generics(#visibility ::core::marker::PhantomData<#phantom>) #where_clause;
 
         impl #node {
             /// The name, as the `fn` is spelled.

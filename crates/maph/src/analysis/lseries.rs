@@ -31,6 +31,7 @@ use crate::character::ModFour;
 use crate::complex::Complex;
 use crate::logarithm::logarithm;
 use crate::quadratic::Chi;
+use core::marker::PhantomData;
 use maph_macros::maph;
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
@@ -344,5 +345,5 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
 ) -> LSeriesAt<RN, RD, IN, ID> {
     // every local factor is p^-s = e^(-s log p): the product is built out of log and exp
     let _ = (s, chi, logarithm(crate::ratio::Ratio::<1, 1>::new()));
-    LSeriesAt
+    LSeriesAt(PhantomData)
 }

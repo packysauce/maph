@@ -18,6 +18,8 @@ rendered report, or a shader.
 **1. Declare the shape.**
 
 ```rust
+use core::marker::PhantomData;
+
 #[maph(
     tex = r"\sin",
     definition = r"\sin(\theta) = \Im(e^{i\theta})",
@@ -29,11 +31,12 @@ where
     ExponentialAt<N, D>: Defined,
 {
     let _ = turn;
-    SineAt
+    SineAt(PhantomData)
 }
 ```
 
-The body declares the shape. The rules are the mathematics, each naming the claim that checks it.
+The body returns the node's marker. The `PhantomData` says the node carries its parameters without carrying data.
+The rules are the mathematics, each naming the claim that checks it.
 
 **2. Prove the lemma.**
 
