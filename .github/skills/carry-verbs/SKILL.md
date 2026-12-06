@@ -9,9 +9,9 @@ description: Use when you need to know the state of this repo rather than the st
 `--features registry,fuzz`; without them most verbs print "registry feature is off".
 
 **`--json` is global.** `carry --json <verb>` writes exactly one object — `{verb, ok, data, error}` — and nothing
-else to stdout. The data verbs are the ones with a schema: `claims`, `index`, `context`, `deps`, `cites`, `rules`,
-`nodes`, `function`, `toolbox`, `flow`, `ledger`, `fences`, `verify`, `report`, `shapes`. The MCP server calls the
-same functions through `maph::query`, so the CLI and the server cannot disagree.
+else to stdout. The verbs with a JSON branch are `claims`, `index`, `context`, `deps`, `cites`, `rules`, `nodes`,
+`function`, `flow`, `fences` and `shapes`; the rest still print tables, and `carry schema` says which is which under
+`returns`. The MCP server calls the same functions through `maph::query`, so the CLI and the server cannot disagree.
 
 ## what is the state of the argument
 
