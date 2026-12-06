@@ -8,6 +8,7 @@ pub mod algebra;
 pub mod character;
 pub mod complex;
 pub mod family;
+pub mod flow;
 pub mod gauss;
 pub mod gaussian;
 pub mod kronecker;

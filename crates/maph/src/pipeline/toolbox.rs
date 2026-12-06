@@ -504,6 +504,17 @@ impl TheTwoErrorTermsAreJoinedOnlyByANode {
 ///
 /// `Part` is not enough. A half-built `Re log` cannot carry an `N(T)`; the rule is deliberately strict so
 /// the frontier means "buildable now" and not "buildable hopefully".
+/// The toolbox's half of the generic demand push: a tool's needs, and "whole" as absorbed.
+impl crate::structure::flow::Flow for Tool {
+    fn needs(&self) -> &'static [usize] {
+        self.needs
+    }
+
+    fn absorbs(&self) -> bool {
+        is_built(self)
+    }
+}
+
 pub const fn is_built(tool: &Tool) -> bool {
     matches!(tool.have, Have::Whole)
 }
@@ -776,7 +787,7 @@ fn the_frontier_is_what_has_nothing_missing() {
 
 /// The demand unit. One ask of a goal is this many units, so an even split among three needs stays exact
 /// to within less than one unit in a million, and a tube carrying anything at all reads as non-zero.
-pub const DEMAND: u64 = 1 << 20;
+pub const DEMAND: u64 = crate::structure::flow::DEMAND;
 
 /// How much of an ask for `goal` arrives at each tool, by number.
 ///
