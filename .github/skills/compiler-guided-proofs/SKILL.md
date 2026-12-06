@@ -90,6 +90,7 @@ graph LR
 | `#[maph] struct` / `enum` | a claim as a type, the `Claim` impls | `carry nodes` |
 | `#[maph] impl Multiply` | a product edge | `carry units` |
 | `#[maph(tool(...))]` | a toolbox row and its load graph | `carry toolbox`, `carry flow <goal>` |
+| any graph, as JSON | the same demand push over someone else's nodes | `carry flow --graph <file>` |
 | `#[glsl] fn` | a GLSL definition, call-ordered | `carry glsl` |
 | a `compile_fail` doctest | the refusal, kept as a claim | `cargo test --doc` |
 
@@ -99,6 +100,9 @@ graph LR
 - **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement, `struct` claim, `impl` edge, `tool` marker.
 - **A blank is a type.** The rate is the worked case: `r <= 1/2` and `1 - r <= 1/2` are `2N <= D <= 2N`.
 - **The CLI is the first probe.** `toolbox` and `flow` for the argument; `deps`/`rules` for the string edges.
+- **A graph from elsewhere is still a graph.** `--graph` takes the shape the toolbox has, so a timing
+  graph, a build plan or an agent's dependency list gets the same push, the same table and the same
+  `--json`. `soc map plan --fit` in the FPGA checkout writes one; `carry flow --graph` reads it.
 - **Generate, never transcribe.** The report, the Lean mirror, the toolbox table, the shader.
 - **A check that cannot fail is decoration.** A claim that cannot fail is not a claim.
 - **A window is a window.** Name the claim for the set the test checks, not the theorem you wish it were.
