@@ -1,9 +1,10 @@
-//! Sine and cosine as **relations**, not functions.
+//! Sine, cosine, and tangent as **relations**, not functions.
 //!
 //! A `sin` that returns a float is a number pretending to be a meaning: `sin(1)` is a decimal with an error term,
 //! and the crate's rule is that a decimal in a rule means the constant was replaced by a number. So `sin` and `cos`
 //! are symbols here, with the rules that define them, and the only values that are ever *computed* are at turns where
 //! the answer is a whole number.
+//! Tangent is their ratio wherever cosine is nonzero.
 //!
 //! # What is exact, and it is more than you would think
 //!
@@ -94,6 +95,35 @@ where
     CosineAt
 }
 
+/// Tangent: the ratio of the vertical and horizontal coordinates, where the latter is nonzero.
+#[maph(
+    tex = r"\tan",
+    typst = "tan",
+    subject = crate::subject::Geometry,
+    definition = r"\tan(\theta) = \sin(\theta)/\cos(\theta)",
+    definition_typst = "tan(theta) = sin(theta) / cos(theta)",
+    rule(
+        "tan(t + 1/2) = tan(t) when defined",
+        "a half turn negates both coordinates, leaving their ratio unchanged",
+        "the_half_turn_leaves_the_ratio_on_exact_turns"
+    ),
+    rule(
+        "tan(0) = 0",
+        "at a whole turn sine is zero and cosine is one",
+        "the_tangent_is_zero_at_zero"
+    )
+)]
+pub const fn tangent<const N: usize, const D: usize>(turn: Ratio<N, D>) -> TangentAt<N, D>
+where
+    crate::exp::ExponentialAt<N, D>: crate::defined::Defined,
+{
+    let _ = sine(turn);
+    let _ = cosine(turn);
+    TangentAt
+}
+
+impl<const N: usize, const D: usize> crate::defined::Defined for TangentAt<N, D> {}
+
 impl<const N: usize, const D: usize> crate::defined::Defined for SineAt<N, D> {}
 impl<const N: usize, const D: usize> crate::defined::Defined for CosineAt<N, D> {}
 
@@ -173,6 +203,49 @@ fn the_half_turn_is_a_reflection() {
             "half a turn did not negate both coordinates"
         );
         index += 1;
+    }
+}
+
+// On the exact quarter turns, a half turn negates both coordinates, so their ratio is unchanged. The rule is the
+// universal statement; this window is the check.
+#[maph]
+fn the_half_turn_leaves_the_ratio_on_exact_turns() {
+    let _ = tangent(Ratio::<0, 1>::new());
+    let _ = tangent(Ratio::<1, 4>::new());
+    let _ = tangent(Ratio::<1, 2>::new());
+    let _ = tangent(Ratio::<3, 4>::new());
+    let mut index = 0usize;
+    while index < QUARTER_TURNS.len() {
+        let (cosine, sine) = QUARTER_TURNS[index];
+        let (half_cosine, half_sine) = QUARTER_TURNS[(index + 2) % QUARTER_TURNS.len()];
+        if cosine != 0 {
+            assert!(
+                half_cosine != 0,
+                "a defined tangent became undefined after a half turn"
+            );
+            assert!(
+                sine * half_cosine == half_sine * cosine,
+                "a half turn changed the tangent ratio"
+            );
+        }
+        index += 1;
+    }
+}
+
+// At zero, public sine and cosine are 0 and 1, so their ratio is zero.
+#[maph]
+fn the_tangent_is_zero_at_zero() {
+    let turn = Ratio::<0, 1>::new();
+    let _ = tangent(turn);
+    let _ = sine(turn);
+    let _ = cosine(turn);
+
+    match (SineAt::<0, 1>::exact(), CosineAt::<0, 1>::exact()) {
+        (Some(sine), Some(cosine)) => {
+            assert!(cosine != 0, "tangent was undefined at zero");
+            assert!(sine / cosine == 0, "tangent was not zero at zero");
+        }
+        _ => panic!("zero turn had no exact coordinates"),
     }
 }
 

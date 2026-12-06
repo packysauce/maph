@@ -98,6 +98,7 @@ graph LR
 - **The CLI is the first probe.** `toolbox` and `flow` for the argument; `deps`/`rules` for the string edges.
 - **Generate, never transcribe.** The report, the Lean mirror, the toolbox table, the shader.
 - **A check that cannot fail is decoration.** A claim that cannot fail is not a claim.
+- **A window is a window.** Name the claim for the set the test checks, not the theorem you wish it were.
 - **The boundary is "someone else proved this".** Cite the leaf; do not dress an assumption as a theorem.
 
 ## The format, short
