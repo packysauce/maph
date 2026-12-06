@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>ζ — the theorem is the ray</title>
+<title>ζ — the line as light</title>
 <style>
   html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
@@ -66,7 +66,7 @@
 <body>
 <canvas id="view"></canvas>
 <div class="panel">
-  <b>ζ(σ + it)</b> · the proof as light · hue = arg ζ, flow = arg ζ′<br>
+  <b>ζ(σ + it)</b> · the line as light · hue = arg ζ, flow = arg ζ′<br>
   <span class="hint">drag to look · WASD to walk · wheel to rise · hover a zero to count its order</span>
   <label>margin δ <input id="delta" type="range" min="0" max="100" value="26"></label>
   <label>coverage c <input id="cover" type="range" min="0" max="100" value="67"></label>
@@ -76,11 +76,11 @@
   <label><input id="ground" type="checkbox" checked> show the ground plane</label>
   <label><input id="stereo" type="checkbox"> cross-eye stereo</label>
   <button id="aim">aim at ±i∞</button>
-  <button id="play">play the proof</button>
+  <button id="play">play the coverage</button>
 </div>
 <div class="coord" id="hud"></div>
 <div class="sticky-note">
-  the theorem is the ray.
+  what a ray sees of the line.
   <small>
     a zero-width emitter is visible only from a ray that lies in it.
     0.416 (Aug 2026 rank inequality) → 0.672 → 1.0 (the 2026 development):
@@ -587,7 +587,7 @@ document.getElementById('play').addEventListener('click', () => {
   playing = performance.now();
 });
 
-function proofArc(now) {
+function coverageArc(now) {
   if (playing === null) return;
   const span = 9000;
   const progress = Math.min(1, (now - playing) / span);
@@ -617,7 +617,7 @@ function frame(now) {
   if (keys['a'] || keys['arrowleft']) step(right, -speed);
   if (keys['d'] || keys['arrowright']) step(right, speed);
   if (moved) dirty = true;
-  proofArc(now);
+  coverageArc(now);
   if (dirty) { draw(); dirty = false; }
   requestAnimationFrame(frame);
 }

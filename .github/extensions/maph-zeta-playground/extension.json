@@ -5,7 +5,7 @@
     {
       "id": "maph-zeta-playground",
       "displayName": "Riemann's Revenge",
-      "description": "A playground for the zeta function: domain coloring, a curtain, a landscape, an endless horizon, the plane rolled up into a sphere, and the proof as light.",
+      "description": "A playground for the zeta function: domain coloring, a curtain, a landscape, an endless horizon, the plane rolled up into a sphere, and the critical line as light.",
       "actions": [
         {
           "name": "refresh",
@@ -25,7 +25,7 @@
                   "landscape",
                   "horizon",
                   "sphere",
-                  "proof"
+                  "emission"
                 ]
               }
             },

@@ -109,7 +109,7 @@ cannot reach is not one.
 220 claims · 71 modules · 44 tools · 8 gates
 ```
 
-![the theorem as light](docs/zeta-proof.jpg)
+![the critical line as light](docs/zeta-emission.jpg)
 
 - 📖 the pitch: [docs/about.md](docs/about.md)
 - 🎨 the rendered page: [docs/report.html](docs/report.html)
