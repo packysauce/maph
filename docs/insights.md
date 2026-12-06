@@ -657,6 +657,9 @@ them added a feature.
     as if the distance were along a route. Sometimes the answer is that the two things are separated
     by a boundary, not by a distance, and the useful action is to label it and stop measuring.
 
+    *Correction (184): one opening **is** type-shaped — the rate. `ratio::TheRatePinsTheLine` checks it,
+    so "none is type-shaped" was wrong at exactly one item.*
+
 41. **Curry-Howard guarantees the argument is in the term, not that the term is an argument.** A
     formal proof of GRH is a term, and the term is the proof -- so "the representation is in there"
     is literally true. But a tactic-produced term records the order goals were discharged, not why
@@ -2441,3 +2444,16 @@ that happens to follow one.
      Three attempts before this one kept the registry: `TheEighthRootHasOrderEight`, then
      `TheRootsOfUnityCloseAt<F>`, then `sentence!`. Each was a struct or a const trying to be a proof; the trait plus a
      bounded `fn` is the smallest thing that states the arithmetic and cannot be instantiated without it.
+
+184. **The rate of the error term is type-shaped; #40 was wrong about one opening.** The explicit formula turns a
+     rate bound into a zero bound: if the error is `O(x^R)`, every zero has `Re rho <= R`. The functional equation
+     reflects the zero to `1 - rho`, so the same bound applies to the mirror. Writing `r = N/D`, the two premises
+     are `2N <= D` and `2(D - N) <= D`, and together they are `D <= 2N <= D`. The solution set is empty for
+     `R < 1/2`, a **point** for `R = 1/2`, and an interval for `R > 1/2`. So the pinning step is not a blank:
+     `ratio::TheRatePinsTheLine` refuses any rate but one half and any off-line zero, and
+     `a_half_rate_leaves_only_the_line` checks the equivalence over a window of 64.
+
+     What stays cited is the bridge itself — "error rate `R` implies every zero is at most `R`" — which is the
+     explicit formula. The improvement is narrow and real: the gap between "a sharp error" and "pinned zeros" was
+     two things, one analytic (cited) and one arithmetic (now checked). #40 counted the openings as blocks; the
+     rate is the one that splits.

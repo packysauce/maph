@@ -57,3 +57,17 @@ fn the_margin_decides_the_exponent() {
     fn is_a_claim<C: Claim>() {}
     is_a_claim::<RootBound<1, 2>>();
 }
+
+#[test]
+fn a_half_rate_pins_the_line() {
+    use maph::ratio::{Rate, TheRatePinsTheLine};
+
+    // the witness builds only when the rate is one half and the two bounds meet
+    let _ = TheRatePinsTheLine::<1, 2, 1, 2>::witness();
+
+    let line = Rate::<1, 2>::new();
+    assert!(line.is_half());
+    assert_eq!(line.complement(), (1, 2), "one half is its own complement");
+    assert!(!line.at_most(1, 3), "one half is not at most one third");
+    assert!(line.at_most(2, 3));
+}

@@ -87,9 +87,12 @@ claim about today.
 A second tree in the same crate runs from the statement down: analytic
 continuation, the functional equation, a zero-free region short of the line, the
 source's sharpened square-root error term, and then the step from a sharp error to
-pinned zeros. That last step is the gap; the crate cites the source for the error
-term and does not reproduce the argument that finishes it. The two directions meet
-at the same `ExplicitFormula` type, instantiated with different premises.
+pinned zeros. That last step is **not** a gap any more. The explicit formula is the
+cited bridge — an error rate `R` bounds every zero by `R` — and the pinning is
+arithmetic: `ratio::TheRatePinsTheLine` checks that the two bounds at rate `1/2`
+meet only at `Re rho = 1/2`, and refuses a zero witness at any other rate. What
+remains cited is the explicit formula itself. The two directions meet at the same
+`ExplicitFormula` type, instantiated with different premises.
 
 ### Proofs with holes
 

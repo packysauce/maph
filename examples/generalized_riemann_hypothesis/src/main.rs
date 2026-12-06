@@ -1,5 +1,5 @@
 use generalized_riemann_hypothesis::{
-    ARGUMENT, BLANKS, PROOF_BLANKS, argument_ledger, bound, explicit_error, tree,
+    ARGUMENT, BLANKS, argument_ledger, bound, explicit_error, tree,
 };
 use maph::binary::number;
 use maph::ledger::Kind;
@@ -45,9 +45,7 @@ fn main() {
     for (index, blank) in BLANKS.iter().enumerate() {
         println!("  {}. {blank}", index + 1);
     }
-    for blank in PROOF_BLANKS {
-        println!("  + {blank}");
-    }
+    println!("  + none — the pinning is rate arithmetic (ratio::TheRatePinsTheLine)");
 
     println!(
         "\nThe explicit formula is the hinge: one type, two premises. The DAG renders as Mermaid via argument_mermaid()."

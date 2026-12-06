@@ -39,7 +39,7 @@ no `witness()`, no doctest, no hand-written test.
 theorem, `cargo run --example the_proof_format`. A bin that builds has run its proofs.
 
 ```
-219 claims · 71 modules             every one says what it is, in a sentence lifted from its own doc comment
+220 claims · 71 modules             every one says what it is, in a sentence lifted from its own doc comment
  66 unit products · 15 markers      discovered from `impl`s, not listed; 6 products refused on purpose
  36 types · 4 composed              read off the compiler's own view of the fields
   6 claims · 2 tools with a source  a `Citation` type, so "who says so" is a query

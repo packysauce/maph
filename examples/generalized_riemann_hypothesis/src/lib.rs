@@ -27,17 +27,19 @@
 //!
 //! - ⬇️ Consequences: cited root, wired steps, two blanks.
 //! - ⬆️ Proving: the statement, the classical ingredients, the source's sharp
-//!   error term, and the one step this crate does not reproduce.
+//!   error term, and the pinning step, which is the rate arithmetic.
 //!
 //! The hinge is [`ExplicitFormula`]. Going down it converts zeros into primes;
 //! going up it is the tool whose error term the source sharpened. One type, two
 //! premises — that is the connection between the directions.
 //!
-//! Two pieces of arithmetic around the blanks are already typed:
+//! Three pieces of arithmetic around the blanks are already typed:
 //!
 //! - `(log q)^2` for the least-prime bound, via `BitLength` and `Times`.
 //! - `x · (log x)^4` for the error term, which is the square-root inequality with
 //!   both sides squared, so no square root appears.
+//! - the rate `R` in `x^R`: `maph::ratio::TheRatePinsTheLine` checks that the two
+//!   bounds at rate `1/2` meet only at `Re rho = 1/2`, and refuses any other rate.
 //!
 //! The logarithms are bit lengths, which is log base two. The base change is a
 //! constant factor, and that constant belongs to the blank, not to this
@@ -81,10 +83,6 @@ pub const BLANKS: [&str; 2] = [
     "needs psi(x), the sum over primes, and the sum over zeros",
     "needs a prime in the residue class below the squared bit length",
 ];
-
-/// The blank on the proving side.
-pub const PROOF_BLANKS: [&str; 1] =
-    ["needs the step from a sharp explicit-formula error to pinned zeros"];
 
 /// The square of a number's bit length, as a type.
 pub trait SquaredBitLength {
@@ -359,8 +357,9 @@ pub struct StrongErrorTerm<Premise> {
 
 /// The step from a sharp error term to every zero being pinned on the line.
 ///
-/// This is the proof-side blank: the source supplies the error term, and this
-/// crate has not reproduced the argument that turns it into zero locations.
+/// This is no longer a blank: the explicit formula is the cited bridge that turns
+/// the error rate into a zero bound, and [`maph::ratio::TheRatePinsTheLine`] checks
+/// the arithmetic — the two bounds at rate one half meet only at `Re rho = 1/2`.
 #[derive(ProofView)]
 pub struct ZeroPinning<Premise> {
     #[step]
@@ -393,8 +392,8 @@ pub const fn proving_grh() -> ZeroPinning<StrongErrorTerm<ExplicitFormula<ZeroFr
             status: "cited",
             note: "the source's square-root error term",
         },
-        status: "blank",
-        note: PROOF_BLANKS[0],
+        status: "checked",
+        note: "the two rate bounds at one half meet on the line — ratio::TheRatePinsTheLine; the explicit formula is the cited bridge",
     }
 }
 
@@ -429,7 +428,10 @@ pub const fn build_argument() -> Argument {
     let region = graph.node(Kind::Cited, "a zero-free region short of the line");
     let formula = graph.node(Kind::Cited, "the explicit formula");
     let strong = graph.node(Kind::Cited, "the source's square-root error term");
-    let pinning = graph.node(Kind::Blank, "the step from a sharp error to pinned zeros");
+    let pinning = graph.node(
+        Kind::Checked,
+        "the two rate bounds at one half meet on the line",
+    );
     let zeros = graph.node(Kind::Claim, "zeros on the line");
     let least = graph.node(
         Kind::Blank,
@@ -483,8 +485,8 @@ mod tests {
         assert_eq!(graph.edge_count(), 11);
         assert_eq!(graph.count(Kind::Claim), 2);
         assert_eq!(graph.count(Kind::Cited), 4);
-        assert_eq!(graph.count(Kind::Blank), 2);
-        assert_eq!(graph.count(Kind::Checked), 2);
+        assert_eq!(graph.count(Kind::Blank), 1);
+        assert_eq!(graph.count(Kind::Checked), 3);
         assert_eq!(graph.in_degree(ARGUMENT.statement), 0);
         assert_eq!(graph.in_degree(ARGUMENT.pinning), 2);
         assert_eq!(graph.in_degree(ARGUMENT.least), 3);
@@ -498,14 +500,14 @@ mod tests {
                 .lines()
                 .filter(|line| line.starts_with("[blank]"))
                 .count(),
-            2
+            1
         );
         assert_eq!(
             ledger
                 .lines()
                 .filter(|line| line.starts_with("[checked]"))
                 .count(),
-            2
+            3
         );
         let mermaid = argument_mermaid();
         assert!(mermaid.starts_with("graph TD"));
@@ -547,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn the_proving_tree_ends_in_the_pinning_gap() {
+    fn the_proving_tree_ends_at_the_rate() {
         let tree = obligations();
         for step in [
             "FunctionalEquation",
@@ -558,10 +560,21 @@ mod tests {
         ] {
             assert!(tree.contains(step), "missing {step}");
         }
-        assert_eq!(tree.matches("status = \"blank\"").count(), 1);
-        for blank in PROOF_BLANKS {
-            assert!(tree.contains(blank), "missing proof blank: {blank}");
-        }
+        assert_eq!(
+            tree.matches("status = \"blank\"").count(),
+            0,
+            "the proving side still has a blank"
+        );
+        assert_eq!(tree.matches("status = \"checked\"").count(), 1);
+        assert!(
+            tree.contains("TheRatePinsTheLine"),
+            "the rate witness is not named"
+        );
+    }
+
+    #[test]
+    fn the_pinning_is_a_rate_witness() {
+        let _ = maph::ratio::TheRatePinsTheLine::<1, 2, 1, 2>::witness();
     }
 
     #[test]
