@@ -111,3 +111,50 @@ fn the_handshake_lists_calls_and_reads() {
     let parsed: Value = serde_json::from_str(text).expect("the resource is JSON");
     assert!(parsed["count"].as_u64().unwrap_or(0) > 0);
 }
+
+/// The LSP half: a name resolves to locations, and each one carries the source line.
+///
+/// This fails rather than skips when `rust-analyzer` is absent, because a tool that silently does nothing is the
+/// failure this repo keeps naming. It is slow on purpose: the analyzer loads the crate graph once per server.
+#[test]
+fn the_lsp_tools_answer_with_locations() {
+    let mut server = Server::start();
+    server.call(
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {}}),
+    );
+
+    let symbols = server.call(
+        "tools/call",
+        json!({"name": "rust_symbols", "arguments": {"query": "WindsNTimes", "limit": 5}}),
+    );
+    let found = &symbols["result"]["structuredContent"]["symbols"];
+    assert!(
+        found.as_array().is_some_and(|symbols| !symbols.is_empty()),
+        "no symbols came back: {}",
+        symbols["result"]
+    );
+
+    let references = server.call(
+        "tools/call",
+        json!({"name": "rust_references", "arguments": {"name": "WindsNTimes"}}),
+    );
+    let refs = &references["result"]["structuredContent"]["references"];
+    let refs = refs.as_array().expect("references array");
+    assert!(!refs.is_empty(), "no references came back");
+    let first = &refs[0];
+    assert!(
+        first["path"]
+            .as_str()
+            .is_some_and(|path| path.ends_with(".rs")),
+        "a reference needs a path: {first}"
+    );
+    assert!(
+        first["line"].as_u64().unwrap_or(0) >= 1,
+        "lines are 1-based"
+    );
+    assert!(
+        !first["text"].as_str().unwrap_or("").is_empty(),
+        "a reference needs its source line: {first}"
+    );
+}
