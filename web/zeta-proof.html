@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ζ — the theorem is the ray</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  canvas.dragging { cursor: grabbing; }
+  .panel {
+    position: fixed; left: 16px; bottom: 16px;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #cfd6e4; background: rgba(5, 6, 10, .76);
+    border: 1px solid rgba(207, 214, 228, .18);
+    border-radius: 8px; padding: 10px 12px; pointer-events: auto;
+    backdrop-filter: blur(6px); max-width: 420px;
+  }
+  .panel b { color: #fff; font-weight: 600; }
+  .hint { color: #7f8aa3; }
+  .panel label { display: block; margin-top: 6px; }
+  .panel input[type=range] { width: 100%; }
+  .panel button {
+    font: inherit; color: #cfd6e4; background: rgba(207,214,228,.08);
+    border: 1px solid rgba(207,214,228,.22); border-radius: 5px;
+    padding: 3px 7px; margin: 4px 4px 0 0; cursor: pointer;
+  }
+  .panel button:hover { background: rgba(207,214,228,.16); }
+  .coord {
+    position: fixed; pointer-events: none;
+    font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #9fb0cc; text-shadow: 0 0 5px #05060a;
+  }
+  #hud { left: 16px; top: 16px; }
+  #error {
+    position: fixed; inset: 24px; overflow: auto; white-space: pre-wrap;
+    font: 12px/1.4 ui-monospace, Menlo, monospace; color: #ffd0d0;
+    background: rgba(20, 0, 0, .92); padding: 16px; border-radius: 8px;
+    display: none;
+  }
+  .sticky-note {
+    position: fixed; top: 22px; right: 22px; width: 320px;
+    padding: 16px 18px 16px;
+    background: linear-gradient(160deg, #fff7a8, #ffe873);
+    color: #24200f;
+    font: 600 15px/1.4 "Comic Sans MS", "Chalkboard SE", "Marker Felt", "Bradley Hand", cursive;
+    transform: rotate(-2.5deg);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, .5), inset 0 0 22px rgba(255,255,255,.35);
+    border-radius: 2px 14px 4px 10px;
+    pointer-events: none; z-index: 10;
+    text-shadow: 0 1px 0 rgba(255,255,255,.5);
+  }
+  .sticky-note::before {
+    content: ""; position: absolute; top: -11px; left: 50%;
+    transform: translateX(-50%) rotate(1.5deg);
+    width: 96px; height: 22px;
+    background: rgba(255,255,255,.6);
+    box-shadow: 0 1px 2px rgba(0,0,0,.18);
+  }
+  .sticky-note small {
+    display: block; margin-top: 9px; font-weight: 400;
+    font-size: 12px; color: #6b5a1c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel">
+  <b>ζ(σ + it)</b> · the proof as light · hue = arg ζ, flow = arg ζ′<br>
+  <span class="hint">drag to look · WASD to walk · wheel to rise · hover a zero to count its order</span>
+  <label>margin δ <input id="delta" type="range" min="0" max="100" value="26"></label>
+  <label>coverage c <input id="cover" type="range" min="0" max="100" value="67"></label>
+  <label>exposure <input id="exposure" type="range" min="0" max="100" value="20"></label>
+  <label><input id="model" type="checkbox"> beam (axial) instead of surface (isotropic)</label>
+  <label><input id="flow" type="checkbox" checked> Jacobian flow texture</label>
+  <label><input id="ground" type="checkbox" checked> show the ground plane</label>
+  <label><input id="stereo" type="checkbox"> cross-eye stereo</label>
+  <button id="aim">aim at ±i∞</button>
+  <button id="play">play the proof</button>
+</div>
+<div class="coord" id="hud"></div>
+<div class="sticky-note">
+  the theorem is the ray.
+  <small>
+    a zero-width emitter is visible only from a ray that lies in it.
+    0.416 (Aug 2026 rank inequality) → 0.672 → 1.0 (the 2026 development):
+    the width goes to zero, and the picture becomes a laser.
+    a picture, not a proof.
+  </small>
+</div>
+<div id="error"></div>
+
+<script id="zeta-glsl" type="text/plain">
+// BEGIN GENERATED glsl (carry glsl)
+vec2 cexp(vec2 z) {
+    float e = exp(z.x);
+    return vec2((e * cos(z.y)), (e * sin(z.y)));
+}
+
+vec2 cmul(vec2 a, vec2 b) {
+    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
+}
+
+vec2 cdiv(vec2 a, vec2 b) {
+    float d = dot(b, b);
+    return vec2(((((a.x * b.x) + (a.y * b.y))) / d), ((((a.y * b.x) - (a.x * b.y))) / d));
+}
+
+vec2 zeta_series(vec2 s) {
+    int terms = int(clamp((48.0 + (3.0 * abs(s.y))), 48.0, 200.0));
+    vec2 sum = vec2(0.0, 0.0);
+    for (int n = 1; n < 200; n++) {
+        if ((n >= terms)) {
+            break;
+        }
+        float ln = log(float(n));
+        float mag = exp(((-s.x) * ln));
+        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
+    }
+    float nf = float(terms);
+    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
+    vec2 n1ms = (nms * nf);
+    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
+    vec2 t2 = (0.5 * nms);
+    vec2 nms1 = (nms / nf);
+    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
+    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
+    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
+    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
+    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
+    return (((((sum + t1) + t2) + t3) + t4) + t5);
+}
+
+vec2 cpowr(float base, vec2 z) {
+    return cexp(cmul(vec2(log(base), 0.0), z));
+}
+
+vec2 csin(vec2 z) {
+    float eb = exp(z.y);
+    float ch = (0.5 * ((eb + (1.0 / eb))));
+    float sh = (0.5 * ((eb - (1.0 / eb))));
+    return vec2((sin(z.x) * ch), (cos(z.x) * sh));
+}
+
+vec2 clog(vec2 z) {
+    return vec2(log(length(z)), atan(z.y, z.x));
+}
+
+const float PI = 3.141592653589793;
+vec2 cgamma_lanczos(vec2 z) {
+    vec2 zz = vec2((z.x - 1.0), z.y);
+    vec2 x = vec2(0.99999999999980993, 0.0);
+    x = (x + cdiv(vec2(676.5203681218851, 0.0), vec2((zz.x + 1.0), zz.y)));
+    x = (x + cdiv(vec2((-1259.1392167224028), 0.0), vec2((zz.x + 2.0), zz.y)));
+    x = (x + cdiv(vec2(771.32342877765313, 0.0), vec2((zz.x + 3.0), zz.y)));
+    x = (x + cdiv(vec2((-176.61502916214059), 0.0), vec2((zz.x + 4.0), zz.y)));
+    x = (x + cdiv(vec2(12.507343278686905, 0.0), vec2((zz.x + 5.0), zz.y)));
+    x = (x + cdiv(vec2((-0.13857109526572012), 0.0), vec2((zz.x + 6.0), zz.y)));
+    x = (x + cdiv(vec2(9.9843695780195716e-6, 0.0), vec2((zz.x + 7.0), zz.y)));
+    x = (x + cdiv(vec2(1.5056327351493116e-7, 0.0), vec2((zz.x + 8.0), zz.y)));
+    vec2 t = vec2((zz.x + 7.5), zz.y);
+    vec2 halfway = vec2((zz.x + 0.5), zz.y);
+    vec2 w = cexp((cmul(halfway, clog(t)) - t));
+    return cmul(vec2(sqrt((2.0 * PI)), 0.0), cmul(w, x));
+}
+
+vec2 cgamma(vec2 z) {
+    if ((z.x < 0.5)) {
+        vec2 s = csin(cmul(vec2(PI, 0.0), z));
+        return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2((1.0 - z.x), (-z.y)))));
+    }
+    return cgamma_lanczos(z);
+}
+
+vec2 chi(vec2 s) {
+    vec2 one = vec2(1.0, 0.0);
+    vec2 halfway = vec2(0.5, 0.0);
+    return cmul(cpowr(PI, (s - halfway)), cdiv(cgamma((((one - s)) * 0.5)), cgamma((s * 0.5))));
+}
+
+const float SERIES_BOUNDARY = 1.0;
+const float CRITICAL_LINE = 0.5;
+vec2 zeta(vec2 s) {
+    if ((s.x >= SERIES_BOUNDARY)) {
+        return zeta_series(s);
+    }
+    vec2 reflected = cmul(chi(s), zeta_series(vec2((1.0 - s.x), (-s.y))));
+    if ((s.x < CRITICAL_LINE)) {
+        return reflected;
+    }
+    float w = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
+    return mix(reflected, zeta_series(s), w);
+}
+
+vec3 hsv(float h, float s, float v) {
+    float i = floor((h * 6.0));
+    float f = ((h * 6.0) - i);
+    float p = (v * ((1.0 - s)));
+    float q = (v * ((1.0 - (f * s))));
+    float u = (v * ((1.0 - (((1.0 - f)) * s))));
+    int k = int(i);
+    if ((k == 0)) {
+        return vec3(v, q, p);
+    }
+    if ((k == 1)) {
+        return vec3(u, v, p);
+    }
+    if ((k == 2)) {
+        return vec3(p, v, u);
+    }
+    if ((k == 3)) {
+        return vec3(p, q, v);
+    }
+    if ((k == 4)) {
+        return vec3(u, p, v);
+    }
+    return vec3(v, p, q);
+}
+
+const float DOMAIN_HUE = 0.32;
+vec3 domain_colour(vec2 s, float t) {
+    vec2 z = zeta(s);
+    float mag = length(z);
+    float phase = atan(z.y, z.x);
+    float hue = fract(((((phase / ((2.0 * PI))) + 0.5) + (0.02 * t)) + DOMAIN_HUE));
+    float ring = (0.82 + (0.18 * cos((((2.0 * PI) * log((mag + 1.0e-12))) * 1.5))));
+    return hsv(hue, 0.86, ring);
+}
+
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+
+float rosette(float order, vec2 p, vec2 centre) {
+    vec2 d = (p - centre);
+    float r = length(d);
+    float angle = atan(d.y, d.x);
+    float spokes = (0.5 + (0.5 * cos((order * angle))));
+    float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
+    return (pow(spokes, 6.0) * ring);
+}
+
+float emission(float distance, float delta) {
+    float x = (distance / delta);
+    return exp(((-x) * x));
+}
+// END GENERATED glsl
+</script>
+
+<script>
+'use strict';
+
+const canvas = document.getElementById('view');
+const gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
+if (!gl) throw new Error('no webgl');
+
+const generated = document.getElementById('zeta-glsl').textContent;
+
+const frag = `
+precision highp float;
+
+uniform vec2  u_res;
+uniform vec3  u_eye;
+uniform float u_yaw;
+uniform float u_pitch;
+uniform float u_delta;
+uniform float u_cover;
+uniform float u_exposure;
+uniform int   u_model;
+uniform int   u_stereo;
+uniform int   u_flow;
+uniform int   u_ground;
+uniform vec2  u_cursor;
+uniform int   u_hover;
+
+${generated}
+
+const float TAU = 6.283185307179586;
+
+vec3 line_colour(float t) {
+  vec2 z = zeta(vec2(0.5, t));
+  float gate = smoothstep(-9.0, -5.5, log(length(z) + 1e-12));
+  return domain_colour(vec2(0.5, t), t) * gate;
+}
+
+float zero_order(vec2 s) {
+  float turns = 0.0;
+  float r = 0.06;
+  vec2 z0 = zeta(s + vec2(r, 0.0));
+  float previous = atan(z0.y, z0.x);
+  for (int k = 1; k <= 8; k++) {
+    float a = float(k) * 0.7853981633974483;
+    vec2 z = zeta(s + r * vec2(cos(a), sin(a)));
+    float angle = atan(z.y, z.x);
+    float d = angle - previous;
+    d = atan(sin(d), cos(d));
+    turns += d;
+    previous = angle;
+  }
+  return abs(turns) / TAU;
+}
+
+float closest_t(vec3 origin, vec3 dir) {
+  float a = dir.x * dir.x + dir.y * dir.y;
+  if (a < 1e-6) return origin.z;
+  float s = -(origin.x * dir.x + origin.y * dir.y) / a;
+  if (s < 0.0) s = 0.0;
+  return origin.z + s * dir.z;
+}
+
+float ray_cylinder(vec3 origin, vec3 dir, float radius) {
+  float a = dir.x * dir.x + dir.y * dir.y;
+  if (a < 1e-6) {
+    return (origin.x * origin.x + origin.y * origin.y <= radius * radius) ? 60.0 : 0.0;
+  }
+  float b = 2.0 * (origin.x * dir.x + origin.y * dir.y);
+  float c = origin.x * origin.x + origin.y * origin.y - radius * radius;
+  float disc = b * b - 4.0 * a * c;
+  if (disc <= 0.0) return 0.0;
+  float root = sqrt(disc);
+  float s0 = (-b - root) / (2.0 * a);
+  float s1 = (-b + root) / (2.0 * a);
+  float near = max(s0, 0.0);
+  float far = min(s1, 80.0);
+  return max(0.0, far - near);
+}
+
+vec3 ground_at(vec2 p) {
+  float sigma = p.x + 0.5;
+  float t = p.y;
+  vec3 colour = domain_colour(vec2(sigma, t), t);
+  float mag = length(zeta(vec2(sigma, t)));
+  colour *= smoothstep(-9.0, -5.5, log(mag + 1e-12));
+
+  if (u_flow == 1) {
+    vec2 dz = zeta_prime(vec2(sigma, t));
+    float rotation = atan(dz.y, dz.x);
+    float scale = 1.0 / (0.2 + length(dz));
+    vec2 q = mat2(cos(rotation), -sin(rotation), sin(rotation), cos(rotation)) * p * scale * 5.0;
+    vec2 g = abs(fract(q) - 0.5);
+    float lines = smoothstep(0.44, 0.5, max(g.x, g.y));
+    colour *= 0.78 + 0.22 * lines;
+  }
+
+  colour *= 0.55 * (1.0 - u_cover);
+  return colour;
+}
+
+vec3 filament(vec3 origin, vec3 dir, vec2 hit, bool hit_ground) {
+  if (u_model == 0) {
+    if (!hit_ground) return vec3(0.0);
+    float attenuation = emission(abs(hit.x), max(u_delta, 1e-4));
+    return line_colour(hit.y) * attenuation * u_cover * 2.5;
+  }
+  float path = ray_cylinder(origin, dir, max(u_delta, 1e-4));
+  return line_colour(closest_t(origin, dir)) * path * 0.35 * u_cover;}
+
+vec3 shade(vec3 origin, vec3 dir) {
+  vec3 sky = vec3(0.02, 0.03, 0.06);
+  bool hit = dir.y < -0.0001;
+  float travel = 80.0;
+  vec2 p = vec2(origin.x, origin.z + 80.0 * dir.z);
+  if (hit) {
+    travel = -origin.y / dir.y;
+    p = origin.xz + dir.xz * travel;
+  }
+
+  vec3 ground = vec3(0.0);
+  if (hit && u_ground == 1) ground = ground_at(p);
+  vec3 light = filament(origin, dir, p, hit);
+
+  if (u_hover == 1) {
+    vec2 c = vec2(u_cursor.x - 0.5, u_cursor.y);
+    float mag = length(zeta(u_cursor));
+    if (mag < 0.6) {
+      float order = max(zero_order(u_cursor), 1.0);
+      float glyph = rosette(order, p, c);
+      ground += vec3(0.85, 0.90, 1.0) * glyph * 0.55;
+    }
+  }
+
+  float fog = 1.0 - exp(-travel * 0.025);
+  vec3 colour = mix(ground + light, sky, fog);
+  return 1.0 - exp(-colour * u_exposure);
+}
+
+void main() {
+  float aspect = u_res.x / u_res.y;
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  vec2 local = uv;
+  float eye_sign = 1.0;
+  if (u_stereo == 1) {
+    if (uv.x < 0.0) {
+      eye_sign = -1.0;
+      local.x = 2.0 * uv.x + aspect * 0.5;
+    } else {
+      eye_sign = 1.0;
+      local.x = 2.0 * uv.x - aspect * 0.5;
+    }
+  }
+
+  vec3 fwd = vec3(sin(u_yaw) * cos(u_pitch), sin(u_pitch), cos(u_yaw) * cos(u_pitch));
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
+  vec3 up = cross(fwd, right);
+  vec3 eye = u_eye + right * (eye_sign * 0.06);
+  vec3 dir = normalize(fwd + local.x * right + local.y * up);
+
+  vec3 colour = shade(eye, dir);
+  gl_FragColor = vec4(pow(colour, vec3(0.95)), 1.0);
+}
+`;
+
+const vert = `
+attribute vec2 a_pos;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+`;
+
+function compile(type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh);
+    document.getElementById('error').style.display = 'block';
+    document.getElementById('error').textContent = log + '\n\n' + src;
+    throw new Error(log);
+  }
+  return sh;
+}
+
+const program = gl.createProgram();
+gl.attachShader(program, compile(gl.VERTEX_SHADER, vert));
+gl.attachShader(program, compile(gl.FRAGMENT_SHADER, frag));
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+
+const buffer = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(program, 'a_pos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const uniform = name => gl.getUniformLocation(program, name);
+const U = {
+  res: uniform('u_res'), eye: uniform('u_eye'), yaw: uniform('u_yaw'), pitch: uniform('u_pitch'),
+  delta: uniform('u_delta'), cover: uniform('u_cover'), exposure: uniform('u_exposure'),
+  model: uniform('u_model'), stereo: uniform('u_stereo'), flow: uniform('u_flow'),
+  ground: uniform('u_ground'), cursor: uniform('u_cursor'), hover: uniform('u_hover'),
+};
+
+let eye = [0.7, 2.2, 12.0];
+let yaw = 0.0;
+let pitch = -0.20;
+let delta = 0.02;
+let cover = 1.0;
+let exposure = 1.0;
+let model = 0;
+let stereo = 0;
+let flow = 1;
+let ground = 1;
+let cursor = [0.5, 12.0];
+let hover = 0;
+let dirty = true;
+let playing = null;
+const keys = Object.create(null);
+
+const deltaInput = document.getElementById('delta');
+const coverInput = document.getElementById('cover');
+const exposureInput = document.getElementById('exposure');
+const modelInput = document.getElementById('model');
+const flowInput = document.getElementById('flow');
+const groundInput = document.getElementById('ground');
+const stereoInput = document.getElementById('stereo');
+
+function readControls() {
+  delta = 0.001 + (Number(deltaInput.value) / 100) ** 2 * 0.3;
+  cover = Number(coverInput.value) / 100;
+  exposure = 0.2 + Number(exposureInput.value) / 100 * 3.8;
+  model = modelInput.checked ? 1 : 0;
+  flow = flowInput.checked ? 1 : 0;
+  ground = groundInput.checked ? 1 : 0;
+  stereo = stereoInput.checked ? 1 : 0;
+  dirty = true;
+}
+for (const input of [deltaInput, coverInput, exposureInput, modelInput, flowInput, groundInput, stereoInput]) {
+  input.addEventListener('input', readControls);
+}
+
+function camera() {
+  const fwd = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const norm = v => { const n = Math.hypot(...v); return v.map(x => x / n); };
+  const r = norm(right);
+  const up = [
+    fwd[1] * r[2] - fwd[2] * r[1],
+    fwd[2] * r[0] - fwd[0] * r[2],
+    fwd[0] * r[1] - fwd[1] * r[0],
+  ];
+  return { fwd: norm(fwd), right: r, up: norm(up) };
+}
+
+function pointUnder(mx, my) {
+  const rect = canvas.getBoundingClientRect();
+  const uvx = (mx - rect.left - 0.5 * rect.width) / rect.height;
+  const uvy = (0.5 * rect.height - (my - rect.top)) / rect.height;
+  const { fwd, right, up } = camera();
+  const dir = [0, 1, 2].map(i => fwd[i] + uvx * right[i] + uvy * up[i]);
+  const n = Math.hypot(...dir);
+  dir[0] /= n; dir[1] /= n; dir[2] /= n;
+  if (dir[1] >= -0.0001) return null;
+  const travel = -eye[1] / dir[1];
+  return [eye[0] + dir[0] * travel + 0.5, eye[2] + dir[2] * travel];
+}
+
+function draw() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(canvas.clientWidth * dpr);
+  const h = Math.floor(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.uniform2f(U.res, w, h);
+  gl.uniform3f(U.eye, eye[0], eye[1], eye[2]);
+  gl.uniform1f(U.yaw, yaw);
+  gl.uniform1f(U.pitch, pitch);
+  gl.uniform1f(U.delta, delta);
+  gl.uniform1f(U.cover, cover);
+  gl.uniform1f(U.exposure, exposure);
+  gl.uniform1i(U.model, model);
+  gl.uniform1i(U.stereo, stereo);
+  gl.uniform1i(U.flow, flow);
+  gl.uniform1i(U.ground, ground);
+  gl.uniform2f(U.cursor, cursor[0], cursor[1]);
+  gl.uniform1i(U.hover, hover);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  document.getElementById('hud').textContent =
+    `sigma ${(eye[0] + 0.5).toFixed(3)}   t ${eye[2].toFixed(1)}   eye ${eye[1].toFixed(2)}   ` +
+    `delta ${delta.toFixed(4)}   coverage ${cover.toFixed(3)}   ${model ? 'beam' : 'surface'}`;
+}
+
+let dragging = false;
+let last = [0, 0];
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  last = [e.clientX, e.clientY];
+  canvas.classList.add('dragging');
+});
+window.addEventListener('pointerup', () => {
+  dragging = false;
+  canvas.classList.remove('dragging');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (dragging) {
+    yaw -= (e.clientX - last[0]) * 0.005;
+    pitch = Math.max(-1.2, Math.min(1.0, pitch - (e.clientY - last[1]) * 0.004));
+    last = [e.clientX, e.clientY];
+    dirty = true;
+  }
+  const point = pointUnder(e.clientX, e.clientY);
+  if (point) { cursor = point; hover = 1; } else { hover = 0; }
+  dirty = true;
+});
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  eye[1] = Math.max(0.05, Math.min(14, eye[1] * Math.exp(e.deltaY * 0.001)));
+  dirty = true;
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; dirty = true; });
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+document.getElementById('aim').addEventListener('click', () => {
+  // stand on the critical line and look along it; drag level for the exact axis ray
+  eye = [0.0, 0.35, eye[2]];
+  yaw = 0.0;
+  pitch = -0.12;
+  dirty = true;
+});
+
+const detents = [0.0, 0.416, 0.672, 1.0];
+document.getElementById('play').addEventListener('click', () => {
+  playing = performance.now();
+});
+
+function proofArc(now) {
+  if (playing === null) return;
+  const span = 9000;
+  const progress = Math.min(1, (now - playing) / span);
+  const segment = Math.min(detents.length - 2, Math.floor(progress * (detents.length - 1)));
+  const local = progress * (detents.length - 1) - segment;
+  const from = detents[segment];
+  const to = detents[segment + 1];
+  const eased = local * local * (3 - 2 * local);
+  cover = from + (to - from) * eased;
+  delta = 0.25 * (1 - cover) * (1 - cover) + 0.002;
+  coverInput.value = String(Math.round(cover * 100));
+  deltaInput.value = String(Math.round(Math.sqrt((delta - 0.001) / 0.3) * 100));
+  dirty = true;
+  if (progress >= 1) playing = null;
+}
+
+let previous = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - previous) / 1000);
+  previous = now;
+  const speed = 6.0 * dt;
+  const { fwd, right } = camera();
+  let moved = false;
+  const step = (v, s) => { eye[0] += v[0] * s; eye[2] += v[2] * s; moved = true; };
+  if (keys['w'] || keys['arrowup']) step(fwd, speed);
+  if (keys['s'] || keys['arrowdown']) step(fwd, -speed);
+  if (keys['a'] || keys['arrowleft']) step(right, -speed);
+  if (keys['d'] || keys['arrowright']) step(right, speed);
+  if (moved) dirty = true;
+  proofArc(now);
+  if (dirty) { draw(); dirty = false; }
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', () => { dirty = true; });
+readControls();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

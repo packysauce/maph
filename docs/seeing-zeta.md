@@ -1,6 +1,6 @@
 # Seeing ζ
 
-Four pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point at
+Six pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point at
 where to look and show you a counterexample, and that is all.
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
@@ -11,6 +11,37 @@ where to look and show you a counterexample, and that is all.
 - `web/zeta-horizon.html` — an endless plane: drag to look, WASD to walk, wheel to
   rise. Relief comes from screen-space derivatives, so the surface never leaves
   the plane it is drawn on.
+- `web/zeta-proof.html` — the theorem is the ray. The critical line is an emitter whose
+  half-width is the certified margin `δ` and whose brightness is the certified fraction
+  `c`; `c` runs `0.416` (the August 2026 rank-inequality result) → `0.672` → `1.0` (the
+  2026 development), and `δ` goes to zero. In the **surface** model a ray sees the line
+  only where its ground hit lands within `δ`; in the **beam** model it sees only the chord
+  it travels inside a tube of radius `δ`. Hover a zero to count its order as spokes.
+  Cross-eye stereo is a toggle, and the Jacobian flow texture is the local rotation and
+  dilation the hue alone throws away.
+
+### the shader is generated, not typed
+
+The ζ in `zeta-proof.html` is not a string. It is
+[`crates/maph/src/gl/zeta.rs`](../crates/maph/src/gl/zeta.rs), where each function is ordinary
+Rust annotated `#[glsl]`. The attribute walks the body and emits a GLSL definition, and
+`GlslFn::with_dependencies` puts the definitions in call order. `carry glsl` prints the prelude;
+`carry glsl --write web/zeta-proof.html` replaces the block between the markers;
+`carry glsl --write <file> --check` is the currency gate. The states are the crate's own:
+`gl::zeta::state(n, d)` asks `ZetaAt::series_converges`, so the shader's
+`if (s.x >= SERIES_BOUNDARY)` and the type's `RN > RD` cannot drift.
+
+The two emission laws the page makes visible:
+
+| model | what the eye gets | the law |
+| --- | --- | --- |
+| surface (isotropic) | only rays whose ground hit is within `δ` | brightness ∝ `1/d` for a line, and the colour is the local hue, because `∫ dt/(t−t₀)²` diverges at your feet |
+| beam (axial) | only the chord inside a tube of radius `δ` | the whole line contributes, and the hue staircase (half a turn per zero, plus the `0.02 t` drift) averages to grey |
+
+The first is why "ray-trace to get the colour" returns the hue at your feet; the second is why
+"the colour of the whole line" is featureless. A zero-width emitter is visible only from a ray that
+lies in it, which is the same refusal `camera::Sight::look` makes — and why a landed proof, which
+takes the width to zero, is the ray.
 
 For flying rather than orbiting, there is a Blender scene with no mesh in it:
 

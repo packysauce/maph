@@ -1311,3 +1311,67 @@ pub fn context(_name: &str, _json: bool) -> Result<(), String> {
     println!("context: registry feature is off, so there is nothing to look up");
     Ok(())
 }
+
+/// The start of the generated GLSL block. The page is hand-written around it.
+pub const GLSL_BEGIN: &str = "// BEGIN GENERATED glsl (carry glsl)";
+
+/// The end of the generated GLSL block.
+pub const GLSL_END: &str = "// END GENERATED glsl";
+
+/// Print the shader prelude, or splice it into a page between the markers.
+///
+/// The source is `maph::gl::prelude()`: the functions in [`maph::gl::zeta`], rendered by the `#[glsl]` attribute and
+/// ordered by their calls. Nothing here decides what the shader says.
+pub fn glsl(write: Option<&str>, check: bool) -> Result<(), String> {
+    let source = maph::gl::prelude();
+    let Some(path) = write else {
+        if check {
+            return Err("`--check` needs a file: pass `--write <path> --check`".into());
+        }
+        print!("{source}");
+        return Ok(());
+    };
+    if check {
+        return compare_block(path, &source);
+    }
+    splice_block(path, &source)?;
+    println!("{path}: wrote {} bytes of GLSL", source.len());
+    Ok(())
+}
+
+fn block_bounds(text: &str, path: &str) -> Result<(usize, usize), String> {
+    let Some(start) = text.find(GLSL_BEGIN) else {
+        return Err(format!("{path}: no `{GLSL_BEGIN}` marker"));
+    };
+    let body_start = start + GLSL_BEGIN.len();
+    let Some(end) = text[body_start..].find(GLSL_END) else {
+        return Err(format!("{path}: no `{GLSL_END}` marker"));
+    };
+    Ok((body_start, body_start + end))
+}
+
+fn splice_block(path: &str, source: &str) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|why| format!("{path}: {why}"))?;
+    let (start, end) = block_bounds(&text, path)?;
+    let mut out = String::with_capacity(text.len() + source.len());
+    out.push_str(&text[..start]);
+    out.push('\n');
+    out.push_str(source.trim_matches('\n'));
+    out.push('\n');
+    out.push_str(&text[end..]);
+    std::fs::write(path, out).map_err(|why| format!("{path}: {why}"))
+}
+
+fn compare_block(path: &str, source: &str) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|why| format!("{path}: {why}"))?;
+    let (start, end) = block_bounds(&text, path)?;
+    let current = text[start..end].trim_matches('\n');
+    if current == source.trim_matches('\n') {
+        println!("{path}: the generated GLSL block is current");
+        Ok(())
+    } else {
+        Err(format!(
+            "{path}: the generated GLSL block is stale; run `cargo run --bin carry -- glsl --write {path}`"
+        ))
+    }
+}

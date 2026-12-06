@@ -1,0 +1,606 @@
+//! One body, a second rendering: a Rust function compiled to GLSL.
+//!
+//! This is the same idea as [`LeanVisitor`](../maph/src/pipeline/lean.rs): the item is the source of truth, and a
+//! visitor decides what it reads as. Here the item is a Rust function, the visitor walks its `syn` tree, and the output
+//! is a GLSL definition plus the list of functions it calls.
+//!
+//! The subset is deliberately small, and everything outside it is a **compile error naming the construct**. A shader
+//! that silently mistranslates a body is a picture that lies, which is worse than a refusal.
+//!
+//! The shapes that are accepted:
+//!
+//! ```text
+//!   fn name(params) -> type { statements }
+//!   const NAME: f32 = <literal>;
+//! ```
+//!
+//! Inside a body: typed `let`s, assignment, `if`/`else if`/`else`, `while`, `for i in 0..n`, `break`, `continue`,
+//! `return`, and expressions built from literals, variables, calls, fields, casts, unary and binary operators.
+//!
+//! # Why the type annotation is required
+//!
+//! GLSL has no inferred local types, and a Rust `let` has no type in its token stream. So `let x = ...` is refused and
+//! `let x: f32 = ...` is required. That is the one extra keystroke the translation costs, and it is also the thing that
+//! makes the emitted shader readable.
+
+use proc_macro::TokenStream;
+use quote::{format_ident, quote};
+
+/// Names GLSL already has, so a call to one is not a dependency on a `#[glsl]` item.
+const BUILTINS: &[&str] = &[
+    "abs",
+    "acos",
+    "asin",
+    "atan",
+    "ceil",
+    "clamp",
+    "cos",
+    "cross",
+    "degrees",
+    "distance",
+    "dot",
+    "exp",
+    "exp2",
+    "faceforward",
+    "floor",
+    "fract",
+    "inversesqrt",
+    "length",
+    "log",
+    "log2",
+    "max",
+    "min",
+    "mix",
+    "mod",
+    "normalize",
+    "pow",
+    "radians",
+    "reflect",
+    "refract",
+    "sign",
+    "sin",
+    "smoothstep",
+    "sqrt",
+    "step",
+    "tan",
+    "vec2",
+    "vec3",
+    "vec4",
+    "mat2",
+    "mat3",
+    "mat4",
+    "float",
+    "int",
+    "bool",
+    // Rust-side names that render to a GLSL builtin; see `glsl_name`.
+    "mix_vec",
+    "mix_col",
+];
+
+/// Words that look like calls to [`crate::calls_in`] but are control flow.
+const KEYWORDS: &[&str] = &[
+    "if", "else", "while", "for", "loop", "match", "return", "break", "continue", "let", "in",
+    "as", "move", "ref", "mut", "true", "false", "self", "Self",
+];
+
+fn is_builtin(name: &str) -> bool {
+    BUILTINS.contains(&name)
+}
+
+fn is_keyword(name: &str) -> bool {
+    KEYWORDS.contains(&name)
+}
+
+/// The GLSL spelling of a Rust helper that exists only because Rust has no overloading.
+fn glsl_name(name: &str) -> &str {
+    match name {
+        "mix_vec" | "mix_col" => "mix",
+        other => other,
+    }
+}
+
+/// The arguments `#[glsl(...)]` accepts: `deps(A, B)`, naming constants the body reads.
+///
+/// A call is visible in the token stream; a *read* of a constant is not, so the constants a body uses are named. A
+/// missing one is a compile error on the synthesised `GLSL_A` path, which is the gate.
+#[derive(Default)]
+struct GlslArgs {
+    deps: Vec<syn::Ident>,
+}
+
+impl syn::parse::Parse for GlslArgs {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let mut deps = Vec::new();
+        while !input.is_empty() {
+            let keyword: syn::Ident = input.parse()?;
+            if keyword != "deps" {
+                return Err(syn::Error::new(
+                    keyword.span(),
+                    "the only `#[glsl]` argument is `deps(A, B)`",
+                ));
+            }
+            let content;
+            syn::parenthesized!(content in input);
+            let list = content
+                .parse_terminated(<syn::Ident as syn::parse::Parse>::parse, syn::Token![,])?;
+            deps.extend(list);
+            if input.peek(syn::Token![,]) {
+                input.parse::<syn::Token![,]>()?;
+            }
+        }
+        Ok(Self { deps })
+    }
+}
+
+/// The GLSL spelling of a Rust type, or a refusal.
+fn glsl_ty(ty: &syn::Type) -> Result<String, syn::Error> {
+    match ty {
+        syn::Type::Tuple(tuple) if tuple.elems.is_empty() => Ok("void".to_string()),
+        syn::Type::Path(path) => {
+            let Some(segment) = path.path.segments.last() else {
+                return Err(syn::Error::new_spanned(ty, "a GLSL type needs a name"));
+            };
+            let spelled = segment.ident.to_string();
+            let out = match spelled.as_str() {
+                "f32" | "f64" => "float",
+                "i32" | "u32" | "i64" | "u64" | "usize" | "isize" => "int",
+                "bool" => "bool",
+                "V2" => "vec2",
+                "V3" => "vec3",
+                "V4" => "vec4",
+                other => {
+                    return Err(syn::Error::new_spanned(
+                        ty,
+                        format!(
+                            "GLSL has no type `{other}`; use f32, i32, usize, bool, V2, V3 or V4"
+                        ),
+                    ));
+                }
+            };
+            Ok(out.to_string())
+        }
+        other => Err(syn::Error::new_spanned(
+            other,
+            "GLSL has no type for this; use f32, i32, usize, bool, V2, V3 or V4",
+        )),
+    }
+}
+
+fn glsl_binop(op: &syn::BinOp) -> Result<&'static str, syn::Error> {
+    Ok(match op {
+        syn::BinOp::Add(_) => "+",
+        syn::BinOp::Sub(_) => "-",
+        syn::BinOp::Mul(_) => "*",
+        syn::BinOp::Div(_) => "/",
+        syn::BinOp::Rem(_) => "%",
+        syn::BinOp::And(_) => "&&",
+        syn::BinOp::Or(_) => "||",
+        syn::BinOp::Eq(_) => "==",
+        syn::BinOp::Ne(_) => "!=",
+        syn::BinOp::Lt(_) => "<",
+        syn::BinOp::Le(_) => "<=",
+        syn::BinOp::Gt(_) => ">",
+        syn::BinOp::Ge(_) => ">=",
+        other => {
+            return Err(syn::Error::new_spanned(
+                other,
+                "GLSL cannot render this binary operator",
+            ));
+        }
+    })
+}
+
+fn glsl_unop(op: &syn::UnOp) -> Result<&'static str, syn::Error> {
+    Ok(match op {
+        syn::UnOp::Neg(_) => "-",
+        syn::UnOp::Not(_) => "!",
+        other => {
+            return Err(syn::Error::new_spanned(
+                other,
+                "GLSL cannot render this unary operator",
+            ));
+        }
+    })
+}
+
+fn glsl_literal(lit: &syn::Lit) -> Result<String, syn::Error> {
+    match lit {
+        syn::Lit::Int(value) => Ok(value.base10_digits().to_string()),
+        syn::Lit::Float(value) => Ok(value.base10_digits().to_string()),
+        syn::Lit::Bool(value) => Ok(value.value.to_string()),
+        other => Err(syn::Error::new_spanned(
+            other,
+            "GLSL has no literal for this",
+        )),
+    }
+}
+
+/// The writer: a Rust body walked into GLSL, one statement at a time.
+struct Body {
+    indent: usize,
+    out: String,
+}
+
+impl Body {
+    fn line(&mut self, text: &str) {
+        for _ in 0..self.indent {
+            self.out.push_str("    ");
+        }
+        self.out.push_str(text);
+        self.out.push('\n');
+    }
+
+    fn block(&mut self, block: &syn::Block) -> Result<(), syn::Error> {
+        let count = block.stmts.len();
+        for (index, statement) in block.stmts.iter().enumerate() {
+            self.statement(statement, index + 1 == count)?;
+        }
+        Ok(())
+    }
+
+    fn statement(&mut self, statement: &syn::Stmt, last: bool) -> Result<(), syn::Error> {
+        match statement {
+            syn::Stmt::Local(local) => {
+                // syn 3 keeps `let x: f32 = ...` as a typed *pattern*; the annotation is required, because GLSL has no
+                // inferred locals and the token stream does not carry a type anywhere else.
+                let (pattern, ty) = match &local.pat {
+                    syn::Pat::Type(typed) => match &*typed.pat {
+                        syn::Pat::Ident(pattern) => (pattern, &typed.ty),
+                        other => {
+                            return Err(syn::Error::new_spanned(
+                                other,
+                                "a GLSL local must name one variable",
+                            ));
+                        }
+                    },
+                    other => {
+                        return Err(syn::Error::new_spanned(
+                            other,
+                            "a GLSL local needs a type annotation: `let x: f32 = ...`",
+                        ));
+                    }
+                };
+                let Some(init) = &local.init else {
+                    return Err(syn::Error::new_spanned(
+                        &local.pat,
+                        "a GLSL local needs a value",
+                    ));
+                };
+                let name = pattern.ident.to_string();
+                let ty = glsl_ty(ty)?;
+                let value = self.expression(&init.expr)?;
+                self.line(&format!("{ty} {name} = {value};"));
+                Ok(())
+            }
+            syn::Stmt::Expr(expression, _) => self.expression_statement(expression, last),
+            syn::Stmt::Item(item) => Err(syn::Error::new_spanned(
+                item,
+                "a GLSL body holds no nested items",
+            )),
+            syn::Stmt::Macro(mac) => Err(syn::Error::new_spanned(
+                mac,
+                "GLSL cannot render a macro in a body",
+            )),
+        }
+    }
+
+    fn expression_statement(
+        &mut self,
+        expression: &syn::Expr,
+        last: bool,
+    ) -> Result<(), syn::Error> {
+        match expression {
+            syn::Expr::If(it) => self.if_statement(it),
+            syn::Expr::While(it) => {
+                let condition = self.expression(&it.cond)?;
+                self.line(&format!("while ({condition}) {{"));
+                self.indent += 1;
+                self.block(&it.body)?;
+                self.indent -= 1;
+                self.line("}");
+                Ok(())
+            }
+            syn::Expr::ForLoop(it) => self.for_statement(it),
+            syn::Expr::Assign(it) => {
+                let left = self.expression(&it.left)?;
+                let right = self.expression(&it.right)?;
+                self.line(&format!("{left} = {right};"));
+                Ok(())
+            }
+            syn::Expr::Break(_) => {
+                self.line("break;");
+                Ok(())
+            }
+            syn::Expr::Continue(_) => {
+                self.line("continue;");
+                Ok(())
+            }
+            syn::Expr::Return(it) => {
+                let value = match &it.expr {
+                    Some(value) => format!(" {}", self.expression(value)?),
+                    None => String::new(),
+                };
+                self.line(&format!("return{value};"));
+                Ok(())
+            }
+            other => {
+                let value = self.expression(other)?;
+                if last {
+                    self.line(&format!("return {value};"));
+                } else {
+                    self.line(&format!("{value};"));
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn if_statement(&mut self, it: &syn::ExprIf) -> Result<(), syn::Error> {
+        let condition = self.expression(&it.cond)?;
+        self.line(&format!("if ({condition}) {{"));
+        self.indent += 1;
+        self.block(&it.then_branch)?;
+        self.indent -= 1;
+        match &it.else_branch {
+            Some((_, alternative)) => match &**alternative {
+                syn::Expr::If(nested) => {
+                    self.line("} else {");
+                    self.indent += 1;
+                    self.if_statement(nested)?;
+                    self.indent -= 1;
+                    self.line("}");
+                }
+                syn::Expr::Block(block) => {
+                    self.line("} else {");
+                    self.indent += 1;
+                    self.block(&block.block)?;
+                    self.indent -= 1;
+                    self.line("}");
+                }
+                other => {
+                    return Err(syn::Error::new_spanned(
+                        other,
+                        "GLSL only knows `else if` and `else { }`",
+                    ));
+                }
+            },
+            None => self.line("}"),
+        }
+        Ok(())
+    }
+
+    fn for_statement(&mut self, it: &syn::ExprForLoop) -> Result<(), syn::Error> {
+        let syn::Pat::Ident(pattern) = &*it.pat else {
+            return Err(syn::Error::new_spanned(
+                &it.pat,
+                "a GLSL loop must name one counter",
+            ));
+        };
+        let syn::Expr::Range(range) = &*it.expr else {
+            return Err(syn::Error::new_spanned(
+                &it.expr,
+                "a GLSL loop must be over `0..n` or `0..=n`",
+            ));
+        };
+        let start = match &range.start {
+            Some(start) => self.expression(start)?,
+            None => "0".to_string(),
+        };
+        let Some(end) = &range.end else {
+            return Err(syn::Error::new_spanned(
+                &it.expr,
+                "a GLSL loop needs an end",
+            ));
+        };
+        let end = self.expression(end)?;
+        let comparison = match range.limits {
+            syn::RangeLimits::Closed(_) => "<=",
+            syn::RangeLimits::HalfOpen(_) => "<",
+        };
+        let counter = pattern.ident.to_string();
+        self.line(&format!(
+            "for (int {counter} = {start}; {counter} {comparison} {end}; {counter}++) {{"
+        ));
+        self.indent += 1;
+        self.block(&it.body)?;
+        self.indent -= 1;
+        self.line("}");
+        Ok(())
+    }
+
+    fn expression(&mut self, expression: &syn::Expr) -> Result<String, syn::Error> {
+        Ok(match expression {
+            syn::Expr::Lit(lit) => glsl_literal(&lit.lit)?,
+            syn::Expr::Path(path) => {
+                let Some(ident) = path.path.get_ident() else {
+                    return Err(syn::Error::new_spanned(
+                        path,
+                        "GLSL cannot render a multi-segment path",
+                    ));
+                };
+                ident.to_string()
+            }
+            syn::Expr::Paren(paren) => format!("({})", self.expression(&paren.expr)?),
+            syn::Expr::Binary(binary) => {
+                let left = self.expression(&binary.left)?;
+                let right = self.expression(&binary.right)?;
+                format!("({left} {} {right})", glsl_binop(&binary.op)?)
+            }
+            syn::Expr::Unary(unary) => {
+                let value = self.expression(&unary.expr)?;
+                format!("({}{value})", glsl_unop(&unary.op)?)
+            }
+            syn::Expr::Call(call) => {
+                let syn::Expr::Path(function) = &*call.func else {
+                    return Err(syn::Error::new_spanned(
+                        &call.func,
+                        "GLSL can only call a named function",
+                    ));
+                };
+                let Some(name) = function.path.get_ident() else {
+                    return Err(syn::Error::new_spanned(
+                        function,
+                        "GLSL can only call a bare function name",
+                    ));
+                };
+                let mut arguments = Vec::new();
+                for argument in &call.args {
+                    arguments.push(self.expression(argument)?);
+                }
+                format!("{}({})", glsl_name(&name.to_string()), arguments.join(", "))
+            }
+            syn::Expr::Field(field) => {
+                let base = self.expression(&field.base)?;
+                let member = match &field.member {
+                    syn::Member::Named(name) => name.to_string(),
+                    syn::Member::Unnamed(index) => index.index.to_string(),
+                };
+                format!("{base}.{member}")
+            }
+            syn::Expr::Cast(cast) => {
+                let value = self.expression(&cast.expr)?;
+                format!("{}({value})", glsl_ty(&cast.ty)?)
+            }
+            other => {
+                return Err(syn::Error::new_spanned(
+                    other,
+                    "GLSL cannot render this expression; the subset is literals, paths, calls, fields, casts, binary, unary and parentheses",
+                ));
+            }
+        })
+    }
+}
+
+fn definition(function: &syn::ItemFn) -> Result<String, syn::Error> {
+    if !function.sig.generics.params.is_empty() {
+        return Err(syn::Error::new_spanned(
+            &function.sig.generics,
+            "GLSL has no generics; write a monomorphic function",
+        ));
+    }
+    let name = function.sig.ident.to_string();
+    let mut parameters = Vec::new();
+    for argument in &function.sig.inputs {
+        match argument {
+            syn::FnArg::Typed(typed) => {
+                let syn::Pat::Ident(pattern) = &*typed.pat else {
+                    return Err(syn::Error::new_spanned(
+                        typed,
+                        "a GLSL parameter must name one variable",
+                    ));
+                };
+                parameters.push(format!("{} {}", glsl_ty(&typed.ty)?, pattern.ident));
+            }
+            syn::FnArg::Receiver(receiver) => {
+                return Err(syn::Error::new_spanned(
+                    receiver,
+                    "GLSL functions have no `self`",
+                ));
+            }
+        }
+    }
+    let returns = match &function.sig.output {
+        syn::ReturnType::Default => "void".to_string(),
+        syn::ReturnType::Type(_, ty) => glsl_ty(ty)?,
+    };
+    let mut body = Body {
+        indent: 1,
+        out: String::new(),
+    };
+    body.block(&function.block)?;
+    Ok(format!(
+        "{returns} {name}({}) {{\n{}}}\n",
+        parameters.join(", "),
+        body.out
+    ))
+}
+
+/// The functions a body calls, minus builtins and control-flow words. These become `GLSL_*` dependencies.
+fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
+    crate::calls_in(&function.block)
+        .into_iter()
+        .filter(|called| !is_builtin(called) && !is_keyword(called))
+        .map(|called| format_ident!("GLSL_{}", called.to_uppercase()))
+        .collect()
+}
+
+pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    let arguments = match syn::parse::<GlslArgs>(arguments) {
+        Ok(arguments) => arguments,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let parsed = match syn::parse::<syn::Item>(item.clone()) {
+        Ok(parsed) => parsed,
+        // not an item at all: hand it through so the real error points at the real problem
+        Err(_) => return item,
+    };
+    match parsed {
+        syn::Item::Fn(function) => {
+            let name = function.sig.ident.clone();
+            let text = match definition(&function) {
+                Ok(text) => text,
+                Err(error) => return error.to_compile_error().into(),
+            };
+            let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
+            let mut dependencies = calls(&function);
+            for extra in arguments.deps {
+                let extra = format_ident!("GLSL_{}", extra.to_string().to_uppercase());
+                if !dependencies.contains(&extra) {
+                    dependencies.push(extra);
+                }
+            }
+            let text = syn::LitStr::new(&text, name.span());
+            quote! {
+                #function
+
+                /// The GLSL rendering of the function above, generated from its body.
+                #[allow(dead_code)]
+                pub const #constant: ::maph::gl::GlslFn = ::maph::gl::GlslFn {
+                    name: ::core::stringify!(#name),
+                    definition: #text,
+                    dependencies: &[ #( & #dependencies ),* ],
+                };
+            }
+            .into()
+        }
+        syn::Item::Const(item_const) => {
+            let name = item_const.ident.clone();
+            let ty = match glsl_ty(&item_const.ty) {
+                Ok(ty) => ty,
+                Err(error) => return error.to_compile_error().into(),
+            };
+            let syn::Expr::Lit(lit) = &*item_const.expr else {
+                return syn::Error::new_spanned(
+                    &item_const.expr,
+                    "a GLSL constant must be a literal",
+                )
+                .to_compile_error()
+                .into();
+            };
+            let value = match glsl_literal(&lit.lit) {
+                Ok(value) => value,
+                Err(error) => return error.to_compile_error().into(),
+            };
+            let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
+            let text = syn::LitStr::new(&format!("const {ty} {name} = {value};"), name.span());
+            quote! {
+                #item_const
+
+                /// The GLSL rendering of the constant above.
+                #[allow(dead_code)]
+                pub const #constant: ::maph::gl::GlslFn = ::maph::gl::GlslFn {
+                    name: ::core::stringify!(#name),
+                    definition: #text,
+                    dependencies: &[],
+                };
+            }
+            .into()
+        }
+        other => syn::Error::new_spanned(
+            other,
+            "`#[glsl]` belongs on a function or a literal constant",
+        )
+        .to_compile_error()
+        .into(),
+    }
+}

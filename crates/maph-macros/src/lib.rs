@@ -3,6 +3,20 @@ use proc_macro::TokenStream;
 use quote::{ToTokens, quote};
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
+mod glsl;
+
+/// Render a Rust function (or a literal constant) as GLSL, and emit `GLSL_<NAME>`.
+///
+/// The body is the source of truth: the same statements compile as Rust, so a shader cannot say something the tested
+/// function does not. The accepted subset is small -- typed `let`s, assignment, `if`, `while`, `for i in 0..n`,
+/// `return`, and expressions over literals, variables, calls, fields, casts and operators -- and a construct outside it
+/// is a compile error naming the construct. `deps(A, B)` names the constants the body reads, because a read is not a
+/// call and the macro cannot see scope.
+#[proc_macro_attribute]
+pub fn glsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    glsl::expand(arguments, item)
+}
+
 /// Turn a decimal literal into the binary tower type that spells it.
 ///
 /// `number!(6)` becomes the nested type for 110 in binary, with the least

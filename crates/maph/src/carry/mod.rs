@@ -198,6 +198,15 @@ pub enum Verb {
     },
     /// what the receipts stand on
     Ledger,
+    /// the mathematics, as GLSL; `--write <file>` replaces the block between the markers
+    Glsl {
+        /// the page whose generated block to replace
+        #[arg(long)]
+        write: Option<String>,
+        /// compare the generated block instead of writing it
+        #[arg(long)]
+        check: bool,
+    },
     /// the tree, as a Lean module
     Lean,
     /// all eight gates

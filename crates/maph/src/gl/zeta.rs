@@ -1,0 +1,279 @@
+//! ζ, as the states its own rules name, rendered to GLSL.
+//!
+//! [`crate::zeta`] records ζ as a signature and five rules. The two rules that compute are the Dirichlet series (for
+//! `Re s > 1`) and the functional equation (`s -> 1 - s`). Those are the **states** below, and the shader's branch is
+//! the same comparison the type-level predicate makes.
+//!
+//! ```
+//! use maph::gl::zeta::{state, State};
+//!
+//! // the series is the definition past one, and the reflection is the definition short of it
+//! assert_eq!(state(2, 1), State::Series);
+//! assert_eq!(state(1, 1), State::Reflected);
+//! ```
+
+// The constants are the full-precision values a shader should carry, and `PI` is deliberately written as a literal so
+// the attribute can render it; a rounded `f32` would change the emitted GLSL.
+#![allow(clippy::approx_constant, clippy::excessive_precision)]
+
+use maph_macros::glsl;
+
+use super::{
+    V2, V3, abs, atan, clamp, cos, dot, exp, floor, fract, length, log, mix_vec, pow, sin,
+    smoothstep, sqrt, vec2, vec3,
+};
+
+/// π, to the precision a `float` can carry.
+#[glsl]
+pub const PI: f32 = 3.141592653589793;
+
+/// Where the Dirichlet series stops being the definition in force: `Re s = 1`.
+#[glsl]
+pub const SERIES_BOUNDARY: f32 = 1.0;
+
+/// The critical line: `Re s = 1/2`.
+#[glsl]
+pub const CRITICAL_LINE: f32 = 0.5;
+
+/// The palette's fixed turn, so the hue at `s = 1/2` is not a special direction.
+#[glsl]
+pub const DOMAIN_HUE: f32 = 0.32;
+
+/// Which half of the plane the definition is in.
+///
+/// The distinction is not a numerical convenience: [`crate::zeta::ZetaAt::series_converges`] decides it from the
+/// rational real part, and [`state`] is that predicate on two whole numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    /// `Re s > 1`, where `sum n^-s` converges and is the definition.
+    Series,
+    /// `Re s <= 1`, where the functional equation is the definition; the strip blends the two renderings.
+    Reflected,
+}
+
+/// The crate's convergence predicate, asked of a rational real part `n / d`.
+pub const fn state(real_numerator: usize, real_denominator: usize) -> State {
+    if crate::zeta::series_converges(real_numerator, real_denominator) {
+        State::Series
+    } else {
+        State::Reflected
+    }
+}
+
+/// The same state with the real part in the **type**, so the compiler selects it.
+///
+/// `ZetaAt::<N, D, 0, 1>::series_converges()` is `N > D`; this is that predicate with nothing left at run time. The
+/// assertions below are `const`, so a wrong boundary fails the build.
+pub const fn state_of<const N: usize, const D: usize>() -> State {
+    if crate::zeta::ZetaAt::<N, D, 0, 1>::series_converges() {
+        State::Series
+    } else {
+        State::Reflected
+    }
+}
+
+const _: () = assert!(matches!(state_of::<2, 1>(), State::Series));
+const _: () = assert!(matches!(state_of::<1, 1>(), State::Reflected));
+const _: () = assert!(matches!(state_of::<1, 2>(), State::Reflected));
+
+/// Complex multiplication.
+#[glsl]
+pub fn cmul(a: V2, b: V2) -> V2 {
+    vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x)
+}
+
+/// Complex division.
+#[glsl]
+pub fn cdiv(a: V2, b: V2) -> V2 {
+    let d: f32 = dot(b, b);
+    vec2((a.x * b.x + a.y * b.y) / d, (a.y * b.x - a.x * b.y) / d)
+}
+
+/// Complex exponential.
+#[glsl]
+pub fn cexp(z: V2) -> V2 {
+    let e: f32 = exp(z.x);
+    vec2(e * cos(z.y), e * sin(z.y))
+}
+
+/// The principal complex logarithm.
+#[glsl]
+pub fn clog(z: V2) -> V2 {
+    vec2(log(length(z)), atan(z.y, z.x))
+}
+
+/// A real base to a complex power.
+#[glsl]
+pub fn cpowr(base: f32, z: V2) -> V2 {
+    cexp(cmul(vec2(log(base), 0.0), z))
+}
+
+/// The complex sine, without recursion.
+#[glsl]
+pub fn csin(z: V2) -> V2 {
+    let eb: f32 = exp(z.y);
+    let ch: f32 = 0.5 * (eb + 1.0 / eb);
+    let sh: f32 = 0.5 * (eb - 1.0 / eb);
+    vec2(sin(z.x) * ch, cos(z.x) * sh)
+}
+
+/// The Lanczos gamma, `g = 7`, coefficients unrolled because GLSL has no recursion.
+#[glsl(deps(PI))]
+pub fn cgamma_lanczos(z: V2) -> V2 {
+    let zz: V2 = vec2(z.x - 1.0, z.y);
+    let mut x: V2 = vec2(0.99999999999980993, 0.0);
+    x = x + cdiv(vec2(676.5203681218851, 0.0), vec2(zz.x + 1.0, zz.y));
+    x = x + cdiv(vec2(-1259.1392167224028, 0.0), vec2(zz.x + 2.0, zz.y));
+    x = x + cdiv(vec2(771.32342877765313, 0.0), vec2(zz.x + 3.0, zz.y));
+    x = x + cdiv(vec2(-176.61502916214059, 0.0), vec2(zz.x + 4.0, zz.y));
+    x = x + cdiv(vec2(12.507343278686905, 0.0), vec2(zz.x + 5.0, zz.y));
+    x = x + cdiv(vec2(-0.13857109526572012, 0.0), vec2(zz.x + 6.0, zz.y));
+    x = x + cdiv(vec2(9.9843695780195716e-6, 0.0), vec2(zz.x + 7.0, zz.y));
+    x = x + cdiv(vec2(1.5056327351493116e-7, 0.0), vec2(zz.x + 8.0, zz.y));
+    let t: V2 = vec2(zz.x + 7.5, zz.y);
+    let halfway: V2 = vec2(zz.x + 0.5, zz.y);
+    let w: V2 = cexp(cmul(halfway, clog(t)) - t);
+    cmul(vec2(sqrt(2.0 * PI), 0.0), cmul(w, x))
+}
+
+/// The gamma, with the reflection written out so the shader never recurses.
+#[glsl(deps(PI))]
+pub fn cgamma(z: V2) -> V2 {
+    if z.x < 0.5 {
+        let s: V2 = csin(cmul(vec2(PI, 0.0), z));
+        return cdiv(
+            vec2(PI, 0.0),
+            cmul(s, cgamma_lanczos(vec2(1.0 - z.x, -z.y))),
+        );
+    }
+    cgamma_lanczos(z)
+}
+
+/// The Dirichlet series with Euler–Maclaurin corrections, in one state.
+///
+/// The term count grows with `|t|` because the corrections are asymptotic: far from the real axis the tail is larger,
+/// so the sum has to be cut later. `200` is the ceiling the `float` loop can afford.
+#[glsl]
+pub fn zeta_series(s: V2) -> V2 {
+    let terms: i32 = clamp(48.0 + 3.0 * abs(s.y), 48.0, 200.0) as i32;
+    let mut sum: V2 = vec2(0.0, 0.0);
+    // GLSL ES 1.00 only allows counted `for` loops, so the ceiling is the loop bound and `terms` is the early exit.
+    for n in 1..200 {
+        if n >= terms {
+            break;
+        }
+        let ln: f32 = log(n as f32);
+        let mag: f32 = exp(-s.x * ln);
+        sum = sum + mag * vec2(cos(-s.y * ln), sin(-s.y * ln));
+    }
+    let nf: f32 = terms as f32;
+    let nms: V2 = cexp(cmul(vec2(-log(nf), 0.0), s));
+    let n1ms: V2 = nms * nf;
+    let t1: V2 = cdiv(n1ms, vec2(s.x - 1.0, s.y));
+    let t2: V2 = 0.5 * nms;
+    let nms1: V2 = nms / nf;
+    let t3: V2 = cmul(s * (1.0 / 12.0), nms1);
+    let p: V2 = cmul(cmul(s, vec2(s.x + 1.0, s.y)), vec2(s.x + 2.0, s.y));
+    let t4: V2 = cmul(vec2(-p.x / 720.0, -p.y / 720.0), nms1 / (nf * nf));
+    let q: V2 = cmul(p, cmul(vec2(s.x + 3.0, s.y), vec2(s.x + 4.0, s.y)));
+    let t5: V2 = cmul(
+        vec2(q.x / 30240.0, q.y / 30240.0),
+        nms1 / (nf * nf * nf * nf),
+    );
+    sum + t1 + t2 + t3 + t4 + t5
+}
+
+/// The completed factor `chi(s) = pi^(s - 1/2) Gamma((1 - s)/2) / Gamma(s/2)`: the functional equation's rotor.
+#[glsl(deps(PI))]
+pub fn chi(s: V2) -> V2 {
+    let one: V2 = vec2(1.0, 0.0);
+    let halfway: V2 = vec2(0.5, 0.0);
+    cmul(
+        cpowr(PI, s - halfway),
+        cdiv(cgamma((one - s) * 0.5), cgamma(s * 0.5)),
+    )
+}
+
+/// The three states, in one body.
+///
+/// - past [`SERIES_BOUNDARY`] the series is the definition;
+/// - short of [`CRITICAL_LINE`] the reflection is;
+/// - between them both are valid approximations, and the blend is the transition between two definitions of the same
+///   function.
+#[glsl(deps(SERIES_BOUNDARY, CRITICAL_LINE))]
+pub fn zeta(s: V2) -> V2 {
+    if s.x >= SERIES_BOUNDARY {
+        return zeta_series(s);
+    }
+    let reflected: V2 = cmul(chi(s), zeta_series(vec2(1.0 - s.x, -s.y)));
+    if s.x < CRITICAL_LINE {
+        return reflected;
+    }
+    let w: f32 = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
+    mix_vec(reflected, zeta_series(s), w)
+}
+
+/// The HSV-to-RGB conversion the palette uses.
+#[glsl]
+pub fn hsv(h: f32, s: f32, v: f32) -> V3 {
+    let i: f32 = floor(h * 6.0);
+    let f: f32 = h * 6.0 - i;
+    let p: f32 = v * (1.0 - s);
+    let q: f32 = v * (1.0 - f * s);
+    let u: f32 = v * (1.0 - (1.0 - f) * s);
+    let k: i32 = i as i32;
+    if k == 0 {
+        return vec3(v, q, p);
+    }
+    if k == 1 {
+        return vec3(u, v, p);
+    }
+    if k == 2 {
+        return vec3(p, v, u);
+    }
+    if k == 3 {
+        return vec3(p, q, v);
+    }
+    if k == 4 {
+        return vec3(u, p, v);
+    }
+    vec3(v, p, q)
+}
+
+/// The complex derivative, by a central difference: the local rotation and dilation the flow texture shows.
+#[glsl]
+pub fn zeta_prime(s: V2) -> V2 {
+    let e: f32 = 0.01;
+    let right: V2 = zeta(vec2(s.x + e, s.y));
+    let left: V2 = zeta(vec2(s.x - e, s.y));
+    cdiv(right - left, vec2(2.0 * e, 0.0))
+}
+
+/// The domain colouring: hue is the argument, brightness is the magnitude, and the drift keeps the phase turning.
+#[glsl(deps(PI, DOMAIN_HUE))]
+pub fn domain_colour(s: V2, t: f32) -> V3 {
+    let z: V2 = zeta(s);
+    let mag: f32 = length(z);
+    let phase: f32 = atan(z.y, z.x);
+    let hue: f32 = fract(phase / (2.0 * PI) + 0.5 + 0.02 * t + DOMAIN_HUE);
+    let ring: f32 = 0.82 + 0.18 * cos(2.0 * PI * log(mag + 1.0e-12) * 1.5);
+    hsv(hue, 0.86, ring)
+}
+
+/// An `order`-spoked rosette at `centre`: the eye counts the spokes, so the order of a zero is a thing you can see.
+#[glsl]
+pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
+    let d: V2 = p - centre;
+    let r: f32 = length(d);
+    let angle: f32 = atan(d.y, d.x);
+    let spokes: f32 = 0.5 + 0.5 * cos(order * angle);
+    let ring: f32 = clamp(1.0 - r / 0.14, 0.0, 1.0);
+    pow(spokes, 6.0) * ring
+}
+
+/// The cross-section of an emitter of half-width `delta`: a Gaussian in the distance from the critical line.
+#[glsl]
+pub fn emission(distance: f32, delta: f32) -> f32 {
+    let x: f32 = distance / delta;
+    exp(-x * x)
+}

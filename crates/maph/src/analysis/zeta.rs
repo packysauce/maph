@@ -83,8 +83,16 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<
     /// is `RN/RD`, so it exceeds one exactly when `RN > RD`. Outside that half-plane the series diverges and the
     /// functional equation is the definition instead -- the same function, a different sentence.
     pub const fn series_converges() -> bool {
-        RN > RD
+        series_converges(RN, RD)
     }
+}
+
+/// Is the Dirichlet series the definition in force for the real part `n / d`?
+///
+/// The predicate above, without the type: the GLSL states in [`crate::gl::zeta`] ask the same question of two whole
+/// numbers, so the shader's branch and the type's branch cannot drift.
+pub const fn series_converges(real_numerator: usize, real_denominator: usize) -> bool {
+    real_numerator > real_denominator
 }
 
 /// The Riemann zeta function, recorded as its shape.

@@ -105,6 +105,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         },
         Verb::Shapes { shape, skeleton } => shapes(shape.as_deref(), skeleton, json),
         Verb::Ledger => ledger_only(),
+        Verb::Glsl { write, check } => glsl(write.as_deref(), check),
         Verb::Lean => lean(),
         Verb::Verify => verify(),
         Verb::All => {

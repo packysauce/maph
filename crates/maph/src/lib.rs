@@ -81,6 +81,8 @@
 // no call site changed, because the path a caller writes is the one this block keeps.
 pub mod analysis;
 pub mod geometry;
+#[cfg(feature = "std")]
+pub mod gl;
 pub mod logic;
 pub mod number;
 pub mod pipeline;
