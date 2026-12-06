@@ -757,14 +757,31 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
             .filter(|tool| tool.needs.is_empty())
             .map(|tool| format!("{} {}", tool.number, tool.name))
             .collect();
-        return Err(format!("which goal? one of:\n  {}", roots.join("\n  ")));
+        let why = format!("which goal? one of:\n  {}", roots.join("\n  "));
+        if format == Format::Json {
+            println!(
+                "{}",
+                super::envelope("flow", false, serde_json::Value::Null, Some(&why))
+            );
+        }
+        return Err(why);
     };
     // a number (as `carry toolbox` uses) or a name, because both are in every reader's hands
     let number = match goal_name.parse::<usize>() {
         Ok(number) if TOOLS.iter().any(|tool| tool.number == number) => number,
-        _ => number_of(goal_name).ok_or_else(|| {
-            format!("no tool called `{goal_name}` and no tool numbered {goal_name}")
-        })?,
+        _ => match number_of(goal_name) {
+            Some(number) => number,
+            None => {
+                let why = format!("no tool called `{goal_name}` and no tool numbered {goal_name}");
+                if format == Format::Json {
+                    println!(
+                        "{}",
+                        super::envelope("flow", false, serde_json::Value::Null, Some(&why))
+                    );
+                }
+                return Err(why);
+            }
+        },
     };
     let goal_tool = &TOOLS[number - 1];
 
@@ -788,28 +805,35 @@ pub fn flow(goal: Option<&String>, format: Format) -> Result<(), String> {
 
     match format {
         Format::Json => {
-            let tubes: Vec<String> = carrying
+            let tubes: Vec<serde_json::Value> = carrying
                 .iter()
                 .map(|tube| {
-                    let needs: Vec<String> = tube.needs.iter().map(usize::to_string).collect();
-                    format!(
-                        r#"{{"n":{},"name":"{}","have":"{}","load":{},"needs":[{}]}}"#,
-                        tube.number,
-                        tube.name,
-                        tube.have,
-                        tube.load,
-                        needs.join(",")
-                    )
+                    serde_json::json!({
+                        "n": tube.number,
+                        "name": tube.name,
+                        "have": tube.have,
+                        "load": tube.load,
+                        "needs": tube.needs,
+                    })
                 })
                 .collect();
             println!(
-                r#"{{"goal":{{"n":{},"name":"{}","have":"{}"}},"demand":{},"carrying":[{}],"dead":{}}}"#,
-                goal_tool.number,
-                goal_tool.name,
-                state_word(goal_tool.have),
-                DEMAND,
-                tubes.join(","),
-                dead.len()
+                "{}",
+                super::envelope(
+                    "flow",
+                    true,
+                    serde_json::json!({
+                        "goal": {
+                            "n": goal_tool.number,
+                            "name": goal_tool.name,
+                            "have": state_word(goal_tool.have),
+                        },
+                        "demand": DEMAND,
+                        "carrying": tubes,
+                        "dead": dead.len(),
+                    }),
+                    None
+                )
             );
         }
         Format::Html => {
