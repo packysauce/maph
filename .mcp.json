@@ -1,5 +1,9 @@
 {
 	"mcpServers": {
+		"maph": {
+			"type": "stdio",
+			"command": "target/debug/maph-mcp"
+		},
 		"blender": {
 			"type": "stdio",
 			"command": "uvx",

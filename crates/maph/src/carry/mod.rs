@@ -30,10 +30,12 @@ pub const CORE: &str = "crates/maph";
 pub const WORK: &str = "target";
 
 pub mod codegen;
+pub mod contribute;
 pub mod pieces;
 pub mod probe;
 pub mod report;
 pub mod reporting;
+pub mod schema;
 pub mod shapes;
 pub mod verbs;
 
@@ -54,6 +56,9 @@ pub struct Cli {
     /// say more about what is happening (`-v`, `-vv`)
     #[arg(short, long, global = true, action = clap::ArgAction::Count)]
     pub verbose: u8,
+    /// print one JSON object on stdout, for a tool that drives this rather than a person reading it
+    #[arg(long, global = true)]
+    pub json: bool,
     #[command(subcommand)]
     pub command: Option<Verb>,
 }
@@ -85,9 +90,6 @@ pub enum Verb {
         /// print the item skeleton instead of the sentence about its emission
         #[arg(long)]
         skeleton: bool,
-        /// print one JSON object, for a tool that drives this rather than a person reading it
-        #[arg(long)]
-        json: bool,
     },
     /// the claim graph: what rests on what, and which names nothing
     Deps {
@@ -115,15 +117,48 @@ pub enum Verb {
     Flow {
         /// the tool to walk back from
         goal: Option<String>,
-        /// print one JSON object instead of a padded table
-        #[arg(long)]
-        json: bool,
         /// print an HTML fragment, for a chat surface to render inline
         #[arg(long)]
         html: bool,
         /// write the whole page to `docs/flow.html` and print only its path
         #[arg(long)]
         html_file: bool,
+    },
+    /// every `//` comment that calls `X::witness()`, and whether `X` still exists
+    Fences,
+    /// the command tree as an MCP tool catalog: name, sentence, input schema, and whether it mutates
+    Schema,
+    /// the book's table of contents: one subject or module, its claims, and the gaps
+    Index {
+        /// a subject (`geometry`), a module prefix (`geometry/planes`), or nothing for every subject
+        term: Option<String>,
+    },
+    /// one call, the whole neighbourhood of a name: claim, edges, rules, type, route
+    Context {
+        /// the name, as the registry spells it
+        name: String,
+    },
+    /// scaffold a contribution from `carry shapes`, in the right module, with its metadata
+    New {
+        /// a `carry shapes` key: claim, statement, verdict, node, product, marker
+        shape: String,
+        /// the item's name, as it will be spelled
+        name: String,
+        /// the subject marker (`Geometry`, `Analysis`, …); omitted, the name is lowercased and matched
+        #[arg(long)]
+        subject: Option<String>,
+        /// the module path under `crates/maph/src`, e.g. `geometry/planes`; omitted, derived from the subject
+        #[arg(long)]
+        module: Option<String>,
+        /// the body; omitted, the scaffold panics and the build fails until it is written
+        #[arg(long)]
+        body: Option<String>,
+        /// a sheet route: `typing`, `numbers`, or `bounded N`
+        #[arg(long)]
+        route: Option<String>,
+        /// print the patch instead of writing it
+        #[arg(long)]
+        dry_run: bool,
     },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -183,4 +218,13 @@ pub fn verbs() -> Vec<(String, String)> {
             )
         })
         .collect()
+}
+
+/// One JSON object on stdout, and nothing else. The envelope every `--json` verb shares.
+pub fn envelope(verb: &str, ok: bool, data: serde_json::Value, error: Option<&str>) -> String {
+    let mut object = serde_json::json!({"verb": verb, "ok": ok, "data": data});
+    if let Some(error) = error {
+        object["error"] = serde_json::Value::String(error.to_string());
+    }
+    object.to_string()
 }

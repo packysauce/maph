@@ -7,9 +7,11 @@ mod carry;
 use carry::Cli;
 use carry::Verb;
 use carry::codegen::{codegen, codegen_is_current, units};
+use carry::contribute::new;
 use carry::probe::prove;
 use carry::report::{Format, flow, report};
 use carry::reporting::toolbox_graph;
+use carry::schema::schema;
 use carry::shapes::shapes;
 use carry::verbs::*;
 
@@ -27,7 +29,7 @@ fn main() {
         .init();
 
     let outcome: Result<(), anyhow::Error> =
-        run(cli.command.unwrap_or(Verb::All)).map_err(|why| anyhow::anyhow!("{why}"));
+        run(cli.command.unwrap_or(Verb::All), cli.json).map_err(|why| anyhow::anyhow!("{why}"));
     if let Err(why) = outcome {
         eprintln!("\ncarry: {why:#}");
         std::process::exit(1);
@@ -36,27 +38,26 @@ fn main() {
 
 /// One verb, dispatched. Every verb still returns a `String` -- a sentence a person reads -- and `main` wraps that in
 /// `anyhow` at the one place where a process has to decide an exit code.
-fn run(command: Verb) -> Result<(), String> {
+fn run(command: Verb, json: bool) -> Result<(), String> {
     match command {
         Verb::Write => write(),
         Verb::Transcribe => transcribe_examples(),
         Verb::Breakit => breakit_only(),
         Verb::Fuzz => fuzz_phase(),
         Verb::Check => check(),
-        Verb::Claims { phrase } => claims(phrase.as_deref()),
+        Verb::Claims { phrase } => claims(phrase.as_deref(), json),
         Verb::Deps {
             name,
             mermaid,
             order,
-        } => deps(name.as_deref(), mermaid, order),
-        Verb::Rules => rules(),
-        Verb::Cites { phrase } => cites(phrase.as_deref()),
+        } => deps(name.as_deref(), mermaid, order, json),
+        Verb::Rules => rules(json),
+        Verb::Cites { phrase } => cites(phrase.as_deref(), json),
         Verb::Codegen => codegen(),
         Verb::CodegenCheck => codegen_is_current(),
         Verb::Units => units(),
         Verb::Flow {
             goal,
-            json,
             html,
             html_file,
         } => flow(
@@ -68,6 +69,27 @@ fn run(command: Verb) -> Result<(), String> {
                 _ => Format::Text,
             },
         ),
+        Verb::Fences => fences(json),
+        Verb::Schema => schema(),
+        Verb::Index { term } => index(term.as_deref(), json),
+        Verb::Context { name } => context(&name, json),
+        Verb::New {
+            shape,
+            name,
+            subject,
+            module,
+            body,
+            route,
+            dry_run,
+        } => new(
+            &shape,
+            &name,
+            subject.as_deref(),
+            module.as_deref(),
+            body.as_deref(),
+            route.as_deref(),
+            dry_run,
+        ),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
         Verb::Function {
@@ -75,24 +97,20 @@ fn run(command: Verb) -> Result<(), String> {
             tex,
             typst,
             mermaid,
-        } => function(name.as_deref(), tex, typst, mermaid),
-        Verb::Nodes { name } => nodes(name.as_deref()),
+        } => function(name.as_deref(), tex, typst, mermaid, json),
+        Verb::Nodes { name } => nodes(name.as_deref(), json),
         Verb::Toolbox { what } => match what.as_deref() {
             Some("graph") => codegen(),
             other => toolbox_graph(other),
         },
-        Verb::Shapes {
-            shape,
-            skeleton,
-            json,
-        } => shapes(shape.as_deref(), skeleton, json),
+        Verb::Shapes { shape, skeleton } => shapes(shape.as_deref(), skeleton, json),
         Verb::Ledger => ledger_only(),
         Verb::Lean => lean(),
         Verb::Verify => verify(),
         Verb::All => {
             write()?;
             check()?;
-            claims(None)?;
+            claims(None, false)?;
             node_suite()
         }
     }

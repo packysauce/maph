@@ -24,7 +24,7 @@ a claim that had become a statement, and `unitary.rs` named one renamed an hour 
 `where` bound is checked by the compiler, a call is a fact the shape dump can read. `needs` exists only where an edge
 is not a call.
 
-## the one nothing catches
+## the one nothing catches, until now
 
 A **comment that looks like a doctest**:
 
@@ -36,15 +36,14 @@ A **comment that looks like a doctest**:
 ```
 
 `//`, not `///`. It is never compiled, so nothing in the toolchain can see that the type was deleted. Sixty-three of
-these across thirty-one files were citing types the migration had removed. Grep for them before trusting a module's
-examples:
+these across thirty-one files were citing types the migration had removed.
 
-```sh
-grep -n '^// let _ = The[A-Za-z]*::witness();' crates/maph/src/*.rs
-```
+**`carry fences` is the check now.** It walks `crates/` and `examples/`, finds every `//` fence, and asks the registry
+whether the name is still live — `Err` when one is not. It does not scan `///`, because a doc fence *is* compiled and a
+deleted type already fails the test run.
 
-The fix is not to convert them to `///` — a doctest calling `witness()` is redundant twice over, because `#[maph]`
-already emits the `const` and the test. Delete them.
+At the time of writing it reports **54 dead fences**. The fix is not to convert them to `///` — a doctest calling
+`witness()` is redundant twice over, because `#[maph]` already emits the `const` and the test. Delete them.
 
 ## a claim from outside pins its source and quotes it
 
@@ -69,7 +68,7 @@ completeness must be gated*.
 | table | status |
 | --- | --- |
 | `MARKERS`, `DECLARED`, `REFUSED`, `MODULE_SUBJECTS` | deleted — each transcribed what `impl`s and doc comments already said |
-| `VERBS` | survives — a list of dispatch arms has no other home |
+| `VERBS` | deleted — the clap tree is the list, and `carry schema` reads it for the MCP catalog |
 | `sources/claims.txt` | hand-typed, so its completeness is a test |
 | the build-next ranking | moved into `carry report`, because the order is `reachable_after` |
 

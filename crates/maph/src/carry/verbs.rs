@@ -12,7 +12,11 @@ use crate::carry::reporting::{print_coverage, print_refusals};
 /// checks. This verb counts the difference, because "the assumption says so out loud" only works if somebody can see
 /// how many are still assumptions.
 #[cfg(feature = "registry")]
-pub fn rules() -> Result<(), String> {
+pub fn rules(json: bool) -> Result<(), String> {
+    if json {
+        println!("{}", envelope("rules", true, maph::query::rules(), None));
+        return Ok(());
+    }
     // `is_checked` consults **both** registers. A rule that names a migrated `#[maph] fn` statement is naming a
     // registered check, and looking only at `ClaimSpec` here is what made this verb abort at the first such rule.
     let standalone: [(&str, maph::symbol::Rule); 2] = [
@@ -60,7 +64,7 @@ pub fn rules() -> Result<(), String> {
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn rules() -> Result<(), String> {
+pub fn rules(_json: bool) -> Result<(), String> {
     println!("rules: registry feature is off, so there is nothing to walk");
     Ok(())
 }
@@ -71,7 +75,37 @@ pub fn rules() -> Result<(), String> {
 /// read off the `fn`, the equation that defines it, and every rule with the claim that checks it. Nothing here is a
 /// verdict on whether the function is complete: a rule naming no claim is printed as prose, which is the fact.
 #[cfg(feature = "registry")]
-pub fn function(name: Option<&str>, tex: bool, typst: bool, mermaid: bool) -> Result<(), String> {
+pub fn function(
+    name: Option<&str>,
+    tex: bool,
+    typst: bool,
+    mermaid: bool,
+    json: bool,
+) -> Result<(), String> {
+    if json {
+        let value = maph::query::function(name);
+        let found = value["functions"]
+            .as_array()
+            .is_some_and(|found| !found.is_empty());
+        println!(
+            "{}",
+            envelope(
+                "function",
+                found,
+                value,
+                if found {
+                    None
+                } else {
+                    Some("no function with that name")
+                }
+            )
+        );
+        return if found {
+            Ok(())
+        } else {
+            Err("no function with that name".to_string())
+        };
+    }
     use maph::registry::{FunctionSpec, functions};
 
     let specs: Vec<&FunctionSpec> = functions().collect();
@@ -191,6 +225,7 @@ pub fn function(
     _tex: bool,
     _typst: bool,
     _mermaid: bool,
+    _json: bool,
 ) -> Result<(), String> {
     println!("function: registry feature is off, so there is nothing to look up");
     Ok(())
@@ -201,7 +236,22 @@ pub fn function(
 /// One shape -- claims and what they rest on -- and three renderings: a listing, a mermaid flowchart, and a
 /// topological order. The order is also the cycle check, because a graph with a cycle has no order to give.
 #[cfg(feature = "registry")]
-pub fn deps(only: Option<&str>, mermaid: bool, order: bool) -> Result<(), String> {
+pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Result<(), String> {
+    if json {
+        let value = maph::query::deps(only)?;
+        let finding = only.is_none()
+            && (value["acyclic"] == false
+                || value["dangling"]
+                    .as_array()
+                    .is_some_and(|dangling| !dangling.is_empty()));
+        let error = finding.then_some("the graph has a dangling edge or a cycle");
+        println!("{}", envelope("deps", !finding, value, error));
+        return if finding {
+            Err("the graph has a dangling edge or a cycle".to_string())
+        } else {
+            Ok(())
+        };
+    }
     use maph::claimgraph::{ClaimGraph, Mermaid, Text, Walk};
     use maph::registry::{ClaimSpec, inventory};
 
@@ -294,7 +344,7 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool) -> Result<(), String
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool) -> Result<(), String> {
+pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool, _json: bool) -> Result<(), String> {
     println!("deps: registry feature is off, so there is nothing to walk");
     Ok(())
 }
@@ -304,7 +354,14 @@ pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool) -> Result<(), Str
 /// A citation is a **type** on the claim (`cite(authors = ..., year = ..., title = ...)`), so this is a query rather
 /// than a grep: the question "which claims rest on a published source, and which are ours alone" has an answer now.
 #[cfg(feature = "registry")]
-pub fn cites(matching: Option<&str>) -> Result<(), String> {
+pub fn cites(matching: Option<&str>, json: bool) -> Result<(), String> {
+    if json {
+        println!(
+            "{}",
+            envelope("cites", true, maph::query::cites(matching), None)
+        );
+        return Ok(());
+    }
     use maph::registry::{ClaimSpec, inventory};
 
     let mut claims: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
@@ -402,7 +459,7 @@ pub fn cites(matching: Option<&str>) -> Result<(), String> {
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn cites(_matching: Option<&str>) -> Result<(), String> {
+pub fn cites(_matching: Option<&str>, _json: bool) -> Result<(), String> {
     println!("cites: registry feature is off, so there is nothing to walk");
     Ok(())
 }
@@ -417,7 +474,14 @@ pub fn cites(_matching: Option<&str>) -> Result<(), String> {
 /// named it. Presence is a `submit!`; absence is a count that came out smaller than it should have -- which is why
 /// the number is printed rather than assumed.
 #[cfg(feature = "registry")]
-pub fn claims(matching: Option<&str>) -> Result<(), String> {
+pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
+    if json {
+        println!(
+            "{}",
+            envelope("claims", true, maph::query::claims(matching), None)
+        );
+        return Ok(());
+    }
     use maph::registry::{ClaimSpec, inventory};
     let mut registered: Vec<(&str, Option<&str>, &str)> = inventory::iter::<ClaimSpec>()
         .map(|spec| (spec.name, spec.says, spec.module))
@@ -488,7 +552,7 @@ pub fn claims(matching: Option<&str>) -> Result<(), String> {
 
 /// Without the registry there is nothing to walk, and saying so is the point: a feature that is off cannot fail.
 #[cfg(not(feature = "registry"))]
-pub fn claims() -> Result<(), String> {
+pub fn claims(_matching: Option<&str>, _json: bool) -> Result<(), String> {
     println!("claims: registry feature is off, so there is nothing to walk");
     Ok(())
 }
@@ -497,7 +561,7 @@ pub fn claims() -> Result<(), String> {
 /// silently is the point: a feature that is off cannot fail.
 #[cfg(feature = "registry")]
 pub fn node_suite() -> Result<(), String> {
-    nodes(None)
+    nodes(None, false)
 }
 
 #[cfg(not(feature = "registry"))]
@@ -512,7 +576,39 @@ pub fn node_suite() -> Result<(), String> {
 /// `Source.im` rather than a bare type name. Only the derive sees a field and its type together, so the field name
 /// travels in the registry; the reverse direction is a scan over those same edges and not a second table.
 #[cfg(feature = "registry")]
-pub fn nodes(only: Option<&str>) -> Result<(), String> {
+pub fn nodes(only: Option<&str>, json: bool) -> Result<(), String> {
+    if json {
+        let value = maph::query::nodes(only);
+        let found = only.is_none()
+            || value["registered"] == true
+            || value["held_by"]
+                .as_array()
+                .is_some_and(|held| !held.is_empty())
+            || value["made_of"]
+                .as_array()
+                .is_some_and(|made| !made.is_empty())
+            || value["reached_by"]
+                .as_array()
+                .is_some_and(|reached| !reached.is_empty());
+        println!(
+            "{}",
+            envelope(
+                "nodes",
+                found,
+                value,
+                if found {
+                    None
+                } else {
+                    Some("no type is named or mentions that")
+                }
+            )
+        );
+        return if found {
+            Ok(())
+        } else {
+            Err("no type is named or mentions that".to_string())
+        };
+    }
     let mut types: Vec<&maph::registry::TypeSpec> = maph::registry::types().collect();
     if types.is_empty() {
         return Err(
@@ -1018,4 +1114,191 @@ pub fn check() -> Result<(), String> {
 pub fn ledger_only() -> Result<(), String> {
     let products = products()?;
     ledger(&products)
+}
+
+/// A list of names, or a dash.
+fn names(value: &serde_json::Value) -> String {
+    match value.as_array() {
+        Some(items) if !items.is_empty() => items
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+        _ => "nothing".to_string(),
+    }
+}
+
+/// Every `//` comment that calls `X::witness()`, and whether `X` still exists.
+///
+/// The drift skill calls this the one class nothing catches: a comment is never compiled, so a deleted type leaves no
+/// error behind. A dead fence is a dangling edge that no gate could see until this verb existed.
+#[cfg(feature = "registry")]
+pub fn fences(json: bool) -> Result<(), String> {
+    let value = maph::query::fences();
+    let dead = value["dead"].as_u64().unwrap_or(0);
+    let total = value["fences"].as_array().map_or(0, Vec::len) as u64;
+    if json {
+        println!(
+            "{}",
+            envelope(
+                "fences",
+                dead == 0,
+                value,
+                (dead > 0).then_some("dead comment fences")
+            )
+        );
+    } else {
+        for fence in value["fences"].as_array().into_iter().flatten() {
+            if fence["registered"] == false {
+                println!(
+                    "{}:{}  {} -- not registered",
+                    fence["path"].as_str().unwrap_or(""),
+                    fence["line"],
+                    fence["name"].as_str().unwrap_or("")
+                );
+            }
+        }
+        println!("\n{dead} dead of {total} fence(s)");
+    }
+    if dead == 0 {
+        Ok(())
+    } else {
+        Err(format!("{dead} dead comment fence(s)"))
+    }
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn fences(_json: bool) -> Result<(), String> {
+    println!("fences: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
+/// The book's table of contents: claims by subject, and the two gaps nobody can see today without a join.
+#[cfg(feature = "registry")]
+pub fn index(term: Option<&str>, json: bool) -> Result<(), String> {
+    let value = maph::query::index(term);
+    if json {
+        println!("{}", envelope("index", true, value, None));
+        return Ok(());
+    }
+    let matched = value["matched"].as_u64().unwrap_or(0);
+    match term {
+        Some(term) => println!("{term}: {matched} claim(s)"),
+        None => println!(
+            "{} subject(s), {matched} claim(s)",
+            value["subjects"].as_array().map_or(0, Vec::len)
+        ),
+    }
+    for claim in value["claims"].as_array().into_iter().flatten() {
+        println!(
+            "  {:<42} {:<30} {}",
+            claim["name"].as_str().unwrap_or(""),
+            claim["module"].as_str().unwrap_or(""),
+            claim["route"].as_str().unwrap_or("(no route)")
+        );
+    }
+    let gaps = &value["gaps"];
+    let no_route = gaps["no_route"].as_array().map_or(0, Vec::len);
+    let prose = gaps["prose_rules"].as_array().map_or(0, Vec::len);
+    println!("\n{no_route} claim(s) with no route, {prose} rule(s) still prose");
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn index(_term: Option<&str>, _json: bool) -> Result<(), String> {
+    println!("index: registry feature is off, so there is nothing to walk");
+    Ok(())
+}
+
+/// One call, the whole neighbourhood of a name: claim, edges, rules, type, function, tool, route.
+///
+/// This is the round-trip fix. "What is this node" used to be `claims`, `deps`, `function` and `rules` -- four tool
+/// calls, four model turns. Here it is one payload, and `missing` says which populations did not contain the name so
+/// the absence is a fact rather than an inference.
+#[cfg(feature = "registry")]
+pub fn context(name: &str, json: bool) -> Result<(), String> {
+    let value = maph::query::context(name);
+    let found = value["found"]
+        .as_array()
+        .is_some_and(|found| !found.is_empty());
+    let error = (!found).then_some("no population holds that name");
+    if json {
+        println!("{}", envelope("context", found, value, error));
+        return if found {
+            Ok(())
+        } else {
+            Err(error.unwrap().to_string())
+        };
+    }
+    println!("{name}");
+    println!("  found     {}", names(&value["found"]));
+    if let Some(claim) = value["claim"].as_object() {
+        println!(
+            "  says      {}",
+            claim["says"].as_str().unwrap_or("(no sentence)")
+        );
+        println!(
+            "  module    {}",
+            claim["module"].as_str().unwrap_or("(none)")
+        );
+        println!(
+            "  subject   {}",
+            claim["subject"].as_str().unwrap_or("(none)")
+        );
+        println!("  is_claim  {}", claim["is_claim"]);
+    }
+    if let Some(function) = value["function"].as_object() {
+        println!(
+            "  shape     {}",
+            function["signature"].as_str().unwrap_or("")
+        );
+        println!("  calls     {}", names(&function["calls"]));
+        println!("  binds     {}", names(&function["bounds"]));
+    }
+    if let Some(tool) = value["tool"].as_object() {
+        println!("  have      {}", tool["have"].as_str().unwrap_or(""));
+        println!("  needs     {}", names(&tool["needs"]));
+    }
+    if let Some(data_type) = value["type"].as_object() {
+        println!(
+            "  made of   {}",
+            names(&serde_json::Value::Array(
+                data_type["fields"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|field| field["ty"].clone())
+                    .collect()
+            ))
+        );
+    }
+    if let Some(rules) = value["rules"].as_array()
+        && !rules.is_empty()
+    {
+        println!("  rules");
+        for rule in rules {
+            println!(
+                "    {}  [{}]",
+                rule["says"].as_str().unwrap_or(""),
+                rule["status"].as_str().unwrap_or("")
+            );
+        }
+    }
+    println!("  needs     {}", names(&value["needs"]));
+    println!("  rested on by  {}", names(&value["rested_on_by"]));
+    println!(
+        "  route     {}",
+        value["route"].as_str().unwrap_or("(no route)")
+    );
+    println!("  missing   {}", names(&value["missing"]));
+    if !found {
+        return Err(error.unwrap().to_string());
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn context(_name: &str, _json: bool) -> Result<(), String> {
+    println!("context: registry feature is off, so there is nothing to look up");
+    Ok(())
 }

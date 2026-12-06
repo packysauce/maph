@@ -86,6 +86,10 @@ pub mod number;
 pub mod pipeline;
 pub mod structure;
 
+/// The registries as JSON, for every reader that is not a person reading a table.
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod query;
+
 pub use analysis::*;
 pub use geometry::*;
 pub use logic::*;

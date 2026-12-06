@@ -1,0 +1,16 @@
+[package]
+name = "maph-mcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "maph-mcp"
+path = "src/main.rs"
+
+[dependencies]
+# The server reads the registry in process; `carry` stays the text surface and the fallback for the verbs that are
+# not yet query functions.
+maph = { path = "../maph", features = ["registry", "fuzz", "cli"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

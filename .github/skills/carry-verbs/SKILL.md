@@ -5,8 +5,13 @@ description: Use when you need to know the state of this repo rather than the st
 
 # carry verbs
 
-`cargo run --bin carry --features registry,fuzz -- --help` lists 23 verbs. They fall into four questions. Always pass
+`cargo run --bin carry --features registry,fuzz -- --help` lists 28 verbs. They fall into five questions. Always pass
 `--features registry,fuzz`; without them most verbs print "registry feature is off".
+
+**`--json` is global.** `carry --json <verb>` writes exactly one object — `{verb, ok, data, error}` — and nothing
+else to stdout. The data verbs are the ones with a schema: `claims`, `index`, `context`, `deps`, `cites`, `rules`,
+`nodes`, `function`, `toolbox`, `flow`, `ledger`, `fences`, `verify`, `report`, `shapes`. The MCP server calls the
+same functions through `maph::query`, so the CLI and the server cannot disagree.
 
 ## what is the state of the argument
 
@@ -27,12 +32,23 @@ which is why "0 on the frontier" can be true while twelve tools are startable.
 
 | verb | what it prints |
 | --- | --- |
+| `index [term]` | **start here for a domain**: the claims of one subject or module, with their route, and the gaps (no route, prose rules) |
+| `context <name>` | **start here for a thing**: claim, edges, rules, type, function, tool and route in one payload, plus `missing` |
 | `function [name]` | one function node or the list: signature, what it takes and returns, `rests on` (derived edges), and each rule with the claim that checks it |
 | `nodes [name]` | the **type** graph, read off struct fields — claims and what they are composed of, not function nodes |
 | `units` | the unit algebra: implemented products, refused ones, and the pairs the arithmetic cannot separate |
 
 `nodes zeta` answers "no type is named or mentions `zeta`", because ζ is a function node and `nodes` reads claim
 types. That is not a bug; `function zeta` is the verb.
+
+## what to write, and how to add it
+
+| verb | what it does |
+| --- | --- |
+| `shapes [key] [--skeleton]` | the `#[maph]` item shapes, by key, and what each emits |
+| `new <shape> <name> --subject <S> [--module m] [--body b] [--route r] [--dry-run]` | scaffold a contribution: the skeleton, the right module, and the metadata. A bodyless scaffold panics, so the build fails until the statement is written |
+| `fences` | every `//` comment that calls `X::witness()` and whether `X` still exists |
+| `schema` | the command tree as an MCP tool catalog: name, sentence, input schema, `mutates` |
 
 ## what does the Lean side have
 

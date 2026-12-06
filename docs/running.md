@@ -1,8 +1,9 @@
 # Running it
 
-The verbs are listed once, in the `VERBS` table in `crates/maph/src/main.rs`, and rendered onto
+The verbs are the clap tree in `crates/maph/src/carry/mod.rs`, and rendered onto
 [`report.html`](report.html) by `carry report`. That is deliberate: this page used to keep its own copy and the
-copy had drifted -- eight verbs missing, four it still offered. The three you will type most:
+copy had drifted -- eight verbs missing, four it still offered. `carry schema` reads the same tree for the MCP tool
+catalog. The three you will type most:
 
 ```sh
 cargo run -p maph -- verify     # all eight gates, with a table at the end
@@ -148,6 +149,27 @@ Three things this measurement makes clear:
 
 The fixture in `sources/Starter.lean` is fully inside the readable set: 5 theorems, 4
 carried and 1 refused for its hole, and the 4 render back to Lean that lake accepts.
+
+## The MCP server
+
+`crates/maph-mcp` serves the registry to an agent. It is one stdio process, and the reads happen **in it** — measured
+at 0.4–1.8 ms per call, against 9 ms for spawning `carry` and 134 ms through `cargo run`.
+
+```sh
+cargo build -p maph-mcp
+./target/debug/maph-mcp        # MCP over stdin/stdout; .mcp.json already points at it
+```
+
+It serves two things:
+
+- **resources** for the addressable data: `maph://claims`, `maph://graph`, `maph://fences`, `maph://rules`,
+  `maph://index`, `maph://toolbox`, and the templates `maph://claim/{name}` and `maph://index/{term}`.
+- **tools** derived from this command tree: `carry schema` reads clap, so a new verb appears as a tool with no second
+  list. `carry context <name>` is the one to reach for first — it answers "what is this node" in one call instead of
+  `claims`, `deps`, `function` and `rules`.
+
+A mutation (`write`, `check`, `verify`, `new`, …) still goes through the `carry` binary, because it is seconds long
+anyway and a freshly built binary is the right tool. Reads never spawn anything.
 
 ## Adding a shape is one walk
 
