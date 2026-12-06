@@ -19,9 +19,13 @@
 //! before it is spawned, and every response carries the build's age when it is stale -- a labelled staleness, never a
 //! silent one. The server is started by `cargo run`, so a fresh session begins fresh.
 
-use std::io::{BufRead, Write};
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+mod analyzer;
+
+use analyzer::Analyzer;
 
 use serde_json::{Map, Value, json};
 
@@ -109,32 +113,6 @@ fn catalog() -> Result<Vec<Value>, String> {
         .as_array()
         .cloned()
         .unwrap_or_default())
-}
-
-/// Read one `Content-Length` framed message.
-fn read_message(input: &mut impl BufRead) -> Option<Value> {
-    let mut length = None;
-    loop {
-        let mut line = String::new();
-        if input.read_line(&mut line).ok()? == 0 {
-            return None;
-        }
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            break;
-        }
-        if let Some(value) = trimmed
-            .to_ascii_lowercase()
-            .strip_prefix("content-length:")
-            .and_then(|value| value.trim().parse::<usize>().ok())
-        {
-            length = Some(value);
-        }
-    }
-    let length = length?;
-    let mut body = vec![0u8; length];
-    input.read_exact(&mut body).ok()?;
-    serde_json::from_slice(&body).ok()
 }
 
 fn write_message(output: &mut impl Write, message: &Value) {
@@ -288,13 +266,52 @@ fn through_carry(name: &str, args: &Map<String, Value>) -> Result<Value, String>
     Ok(json!({"output": text.trim_end()}))
 }
 
-fn call_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
+fn call_tool(
+    name: &str,
+    args: &Map<String, Value>,
+    analyzer: &mut Option<Analyzer>,
+) -> Result<Value, String> {
     if name == "rust_diagnostics" {
         return rust_diagnostics(args);
+    }
+    if name.starts_with("rust_") {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        return rust_tool(name, args, analyzer, &root);
     }
     match query(name, args) {
         Some(answer) => answer,
         None => through_carry(name, args),
+    }
+}
+
+/// The LSP-backed tools. The analyzer starts on the first call and stays warm; a name that resolves to several
+/// declarations comes back as `candidates`, never as a guess.
+fn rust_tool(
+    name: &str,
+    args: &Map<String, Value>,
+    analyzer: &mut Option<Analyzer>,
+    root: &Path,
+) -> Result<Value, String> {
+    if analyzer.is_none() {
+        *analyzer = Some(Analyzer::start(root)?);
+    }
+    let analyzer = analyzer.as_mut().expect("just started");
+    let wanted = |args: &Map<String, Value>| -> Result<String, String> {
+        args.get("name")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| "`name` is required".to_string())
+    };
+    match name {
+        "rust_symbols" => {
+            let query = args.get("query").and_then(Value::as_str).unwrap_or("");
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
+            analyzer.symbols(query, limit)
+        }
+        "rust_references" => analyzer.references(&wanted(args)?),
+        "rust_definition" => analyzer.definition(&wanted(args)?),
+        "rust_hover" => analyzer.hover(&wanted(args)?),
+        other => Err(format!("`{other}` is not a rust-analyzer tool")),
     }
 }
 
@@ -430,22 +447,22 @@ fn templates() -> Value {
     })
 }
 
-fn read_resource(uri: &str) -> Result<Value, String> {
+fn read_resource(uri: &str, analyzer: &mut Option<Analyzer>) -> Result<Value, String> {
     let empty = Map::new();
     let data = if let Some(name) = uri.strip_prefix("maph://claim/") {
         let mut args = Map::new();
         args.insert("name".into(), json!(name));
-        call_tool("context", &args)?
+        call_tool("context", &args, analyzer)?
     } else if let Some(term) = uri.strip_prefix("maph://index/") {
         let mut args = Map::new();
         args.insert("term".into(), json!(term));
-        call_tool("index", &args)?
+        call_tool("index", &args, analyzer)?
     } else {
         let verb = uri.strip_prefix("maph://").ok_or_else(|| {
             format!("`{uri}` is not a maph resource; try one of maph://claims, graph, fences, rules, index, toolbox")
         })?;
         let verb = if verb == "graph" { "deps" } else { verb };
-        call_tool(verb, &empty)?
+        call_tool(verb, &empty, analyzer)?
     };
     Ok(json!({
         "contents": [{
@@ -464,8 +481,8 @@ fn main() {
             std::process::exit(1);
         }
     };
-    // rust-analyzer is not a `carry` verb, so it is one row beside the derived catalog rather than a second list of
-    // the other 27. The LSP-backed tools (symbols, references, definition, hover, ssr preview) are the next step.
+    // rust-analyzer is not a `carry` verb, so these ride beside the derived catalog rather than in a second list of
+    // the other 27. The description is the contract; the schema is what the tool accepts.
     tools.push(json!({
         "name": "rust_diagnostics",
         "about": "rust-analyzer diagnostics with file:line, including code behind a switched-off #[cfg]",
@@ -480,13 +497,55 @@ fn main() {
         "mutates": false,
         "slow": true,
     }));
+    for (name, about, properties, required) in [
+        (
+            "rust_symbols",
+            "rust-analyzer symbols by name, with file:line, from the loaded crate graph",
+            json!({
+                "query": {"type": "string", "description": "text to match against symbol names"},
+                "limit": {"type": "integer", "description": "how many symbols to return (default 20)"},
+            }),
+            Vec::<&str>::new(),
+        ),
+        (
+            "rust_references",
+            "every location that references a symbol, with the source line, from textDocument/references",
+            json!({"name": {"type": "string", "description": "the symbol's name, exactly as declared"}}),
+            vec!["name"],
+        ),
+        (
+            "rust_definition",
+            "where a symbol is declared, with file:line",
+            json!({"name": {"type": "string", "description": "the symbol's name, exactly as declared"}}),
+            vec!["name"],
+        ),
+        (
+            "rust_hover",
+            "a symbol's signature and docs, from textDocument/hover",
+            json!({"name": {"type": "string", "description": "the symbol's name, exactly as declared"}}),
+            vec!["name"],
+        ),
+    ] {
+        tools.push(json!({
+            "name": name,
+            "about": about,
+            "input": {"type": "object", "properties": properties, "required": required},
+            "returns": "json",
+            "mutates": false,
+            "slow": name != "rust_symbols",
+        }));
+    }
+
+    // The LSP-backed tools (symbols, references, definition, hover) start rust-analyzer on first use; the process
+    // stays warm for the life of the server.
+    let mut analyzer: Option<Analyzer> = None;
 
     let stdin = std::io::stdin();
     let mut input = std::io::BufReader::new(stdin.lock());
     let stdout = std::io::stdout();
     let mut output = stdout.lock();
 
-    while let Some(message) = read_message(&mut input) {
+    while let Some(message) = analyzer::read_frame(&mut input) {
         let Some(id) = message.get("id").cloned() else {
             continue; // a notification
         };
@@ -512,7 +571,7 @@ fn main() {
                     .as_object()
                     .cloned()
                     .unwrap_or_default();
-                match call_tool(name, &args) {
+                match call_tool(name, &args, &mut analyzer) {
                     Ok(data) => result(
                         &id,
                         json!({
@@ -534,7 +593,7 @@ fn main() {
             "resources/templates/list" => result(&id, templates()),
             "resources/read" => {
                 let uri = message["params"]["uri"].as_str().unwrap_or("");
-                match read_resource(uri) {
+                match read_resource(uri, &mut analyzer) {
                     Ok(read) => result(&id, read),
                     Err(why) => error(&id, -32602, &why),
                 }

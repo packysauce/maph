@@ -171,11 +171,22 @@ It serves two things:
 A mutation (`write`, `check`, `verify`, `new`, …) still goes through the `carry` binary, because it is seconds long
 anyway and a freshly built binary is the right tool. Reads never spawn anything.
 
-One rust-analyzer tool rides beside the catalog: `rust_diagnostics` runs `rust-analyzer diagnostics` and returns
-`{path, line, column, severity, message}` for each finding. It is the one RA CLI that carries a location, and it
-reports code behind a switched-off `#[cfg]`, which `cargo check` never compiles. The LSP-backed tools — `symbols`,
-`references`, `definition`, `hover`, `ssr_preview` — are the next step; the probe showed `workspace/symbol` ready in
-~2.5 s and `references` returning 17 locations in 0.5 s.
+Five rust-analyzer tools ride beside the catalog. `rust_diagnostics` runs `rust-analyzer diagnostics` and returns
+`{path, line, column, severity, message}` for each finding — the one RA CLI that carries a location, and the only way
+to see code behind a switched-off `#[cfg]`, which `cargo check` never compiles. The other four speak LSP to a child
+`rust-analyzer`, started on first use and kept warm:
+
+| tool | answer |
+| --- | --- |
+| `rust_symbols` | symbols matching a query, with `path`, `line`, `column` and kind |
+| `rust_references` | every reference to a symbol, **with the source line** |
+| `rust_definition` | where the symbol is declared |
+| `rust_hover` | its signature and docs |
+
+Measured on this tree: `rust_symbols` 2.7 s on the first call (the crate graph loading), `rust_references` 0.5 s for
+17 locations, `rust_hover` under a millisecond. A name that resolves to several declarations comes back as
+`candidates`, never as a guess. `rust_ssr_preview` — the dry run `ssr` does not have — is still to do; applying a
+rewrite stays a `bash` call so no tool rewrites source.
 
 ## Adding a shape is one walk
 
