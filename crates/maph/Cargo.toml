@@ -20,8 +20,7 @@ required-features = ["cli"]
 default = ["std", "registry", "cli"]
 # The meat: claims, numbers, and the ordering bridge need nothing at all.
 # Everything below `std` is a party mode — renderers, transcribers, files.
-std = ["dep:serde", "dep:serde_json"]
-# Link-time registration of the claims, the tools and the type graph, so no central list exists to drift.
+std = ["dep:serde", "dep:serde_json"]# Link-time registration of the claims, the tools and the type graph, so no central list exists to drift.
 # It used to require the `schema` feature, because the node suite carried a JSON Schema per type; the type
 # graph reads Rust field types now (`#[derive(Refs)]`), which needs no dependency at all, so schemars is gone.
 registry = ["std", "dep:inventory"]
@@ -34,7 +33,7 @@ fuzz = ["registry", "dep:maph-tactic", "maph-tactic/arbitrary"]
 # The binary and its conveniences. Kept off the library's path on purpose: a claim is checked by the compiler and
 # must not drag a CLI framework, an error wrapper and a subscriber into a `core`-only build. `--no-default-features`
 # still builds the crate with no dependencies at all, which is what the `core only` gate proves.
-cli = ["std", "registry", "dep:clap", "dep:anyhow", "dep:tracing", "dep:tracing-subscriber"]
+cli = ["std", "registry", "dep:clap", "dep:anyhow", "dep:tracing", "dep:tracing-subscriber", "dep:syn", "dep:prettyplease", "dep:quote", "dep:proc-macro2"]
 
 [dependencies]
 maph-macros = { path = "../maph-macros" }
@@ -47,3 +46,10 @@ clap = { version = "4", features = ["derive"], optional = true }
 anyhow = { version = "1", optional = true }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+# `carry bounds`: parse a node (`syn`), ask the compiler for the predicate it wants, write it back
+# (`prettyplease`), and compare predicates by their token text (`quote`). `span-locations` is what
+# lets `syn` say which line an item starts on, so a diagnostic's line finds the `#[maph] fn`.
+syn = { version = "2", features = ["full", "printing"], optional = true }
+prettyplease = { version = "0.2", optional = true }
+quote = { version = "1", optional = true }
+proc-macro2 = { version = "1", features = ["span-locations"], optional = true }

@@ -836,7 +836,7 @@ pub fn write() -> Result<(), String> {
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 pub fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 8] = [
+    let steps: [(&str, &str, Vec<&str>); 9] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -926,6 +926,23 @@ pub fn verify() -> Result<(), String> {
                 "registry,fuzz",
                 "--",
                 "report",
+                "--check",
+            ],
+        ),
+        (
+            "bounds",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "maph",
+                "--bin",
+                "carry",
+                "--features",
+                "registry",
+                "--",
+                "bounds",
                 "--check",
             ],
         ),
@@ -1374,4 +1391,9 @@ fn compare_block(path: &str, source: &str) -> Result<(), String> {
             "{path}: the generated GLSL block is stale; run `cargo run --bin carry -- glsl --write {path}`"
         ))
     }
+}
+
+/// The `where` clauses the compiler infers: `--check` gates, `--write` adds.
+pub fn bounds(name: Option<&str>, write: bool, check: bool) -> Result<(), String> {
+    crate::carry::bounds::run(name, write, check)
 }

@@ -11,6 +11,7 @@ pub mod family;
 pub mod gauss;
 pub mod gaussian;
 pub mod kronecker;
+pub mod laplacian;
 pub mod linear;
 pub mod matrix;
 pub mod octonion;

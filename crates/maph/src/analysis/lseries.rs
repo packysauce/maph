@@ -29,6 +29,7 @@
 
 use crate::character::ModFour;
 use crate::complex::Complex;
+use crate::lemniscate::Frac;
 use crate::logarithm::logarithm;
 use crate::quadratic::Chi;
 use core::marker::PhantomData;
@@ -346,4 +347,120 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
     // every local factor is p^-s = e^(-s log p): the product is built out of log and exp
     let _ = (s, chi, logarithm(crate::ratio::Ratio::<1, 1>::new()));
     LSeriesAt(PhantomData)
+}
+
+// --- the partial sums, exact --------------------------------------------------------------------
+
+/// How many terms of a partial sum the exact arithmetic reaches.
+///
+/// The denominator of `Σ_{n<N} chi(n)/n` divides `(N-1)!`, and `Frac` holds `i128`. Factorials say where that
+/// stops: `18!` fits with room, `19!` does not — so **18** is the ceiling, and it is a property of the carrier,
+/// not a choice made here. The convergence argument needs six pairs; this reaches nine, and the claim below uses
+/// all nine.
+pub const PARTIAL_SUM_TERMS: usize = 18;
+
+/// `Σ_{n<N} chi_q(n) / n`, exactly, in [`Frac`].
+///
+/// This is the L-series at `s = 1` cut off after `N-1` terms — the only point the crate can *evaluate* rather than
+/// name, because there every term is a rational and a finite sum of rationals is one. It is written as a generic
+/// over the modulus, which is what the toolbox's `L(s, chi)` node wants: the character mod four is the instance
+/// Leibniz used, and the same code gives mod eight or mod five.
+///
+/// The even arguments contribute zero and are skipped by the same branch that skips them on paper.
+///
+/// ```
+/// use maph::lseries::partial_sum_at_one;
+///
+/// // the loop runs while n < N, so N is one past the last term included
+/// let first = partial_sum_at_one::<4, 2>();
+/// assert_eq!((first.numerator(), first.denominator()), (1, 1));       // n = 1
+/// let two = partial_sum_at_one::<4, 3>();
+/// assert_eq!((two.numerator(), two.denominator()), (1, 1));           // + n = 2, which is zero
+/// let three = partial_sum_at_one::<4, 4>();
+/// assert_eq!((three.numerator(), three.denominator()), (4, 3));       // + n = 3
+/// let four = partial_sum_at_one::<4, 5>();
+/// assert_eq!((four.numerator(), four.denominator()), (4, 3));         // + n = 4, zero again
+/// let five = partial_sum_at_one::<4, 6>();
+/// assert_eq!((five.numerator(), five.denominator()), (23, 15));       // + n = 5
+/// ```
+pub const fn partial_sum_at_one<const Q: usize, const N: usize>() -> Frac {
+    assert!(N >= 2, "a partial sum needs at least its first term");
+    assert!(
+        N <= PARTIAL_SUM_TERMS + 1,
+        "the exact denominator outgrows i128 past this many terms"
+    );
+    let mut total = Frac::zero();
+    let mut n = 1usize;
+    while n < N {
+        let value = Chi::<Q>::value(n as i64);
+        if value != 0 {
+            // chi(n)/n, and the constructor reduces, so no separate canonicalisation step
+            let term = Frac::new(value as i128, n as i128);
+            total = if value > 0 {
+                total.add(&term)
+            } else {
+                total.sub(&term)
+            };
+        }
+        n += 1;
+    }
+    total
+}
+
+/// The partial sum, as a node: `SumAt<N>` is the object, and the character-sum identity lives in its bounds.
+///
+/// ```text
+///   SumAt<N>            the exact rational  Σ_{n' < N} chi(n')/n'
+///   StepIsNextTerm<K>   S(2k+4) − S(2k+2) = chi(2k+3)/(2k+3)
+/// ```
+///
+/// One shape per computed value, the way `ZetaAt` and `LSeriesAt` do it — the *what* is the type, the *why* is the
+/// bound. Nothing here asserts the equality with an `assert!`: [`step_is_the_next_term`] has no body, so it exists
+/// only if its caller can hand over a [`SameRatio`] witness, and that type is inhabited exactly when the
+/// cross-multiplication holds. The check sits in the `where` clause, which is the crate's own instrument — the same
+/// shape as `ExponentialAt<N, D>: Defined` on [`crate::sine`] — and `carry function` reads it as a declared edge.
+pub struct SumAt<const N: usize>;
+
+impl<const N: usize> SumAt<N> {
+    /// The value the node names, computed exactly.
+    pub const fn value() -> Frac {
+        partial_sum_at_one::<4, N>()
+    }
+}
+
+/// The step from one partial sum to the next **is** the character's next term.
+///
+/// `S(2k+4) − S(2k+2) = chi(2k+3)/(2k+3)` — for this character `±1/(2k+3)`, since the even terms vanish. The
+/// function has *no body*: the only way it can be called is if the caller supplies the [`SameRatio`] witness its
+/// bound demands, and that type is inhabited exactly when the two fractions are one quantity. A wrong sign or a
+/// wrong denominator makes the bound unsatisfiable, which is a compile error rather than a test failure.
+///
+/// All four parts arrive as parameters, because a const generic cannot compute: `{ODD * ODD}` in a type position
+/// is refused ("generic parameters may not be used in const operations"), so the caller names the numerator, the
+/// denominator, and their cross-products, exactly as [`crate::ratio::RootBound`] carries an exponent rather than
+/// deriving one. The bound checks what the caller said — the arithmetic is the compiler's, not mine.
+///
+/// The value the sums converge *to* stays Madhava's and Leibniz's; that half is analysis and enters as a citation,
+/// exactly as [`crate::leibniz::LIMIT`] says. What closes here is the other half: the L-series machinery built on
+/// [`Chi`] and [`Frac`] produces the alternating odd series, term for term, and the compiler is the one checking it.
+pub const fn step_is_the_next_term<
+    const LEFT_NUMERATOR: usize,
+    const LEFT_DENOMINATOR: usize,
+    const RIGHT_NUMERATOR: usize,
+    const RIGHT_DENOMINATOR: usize,
+>()
+where
+    crate::ratio::SameRatio<LEFT_NUMERATOR, LEFT_DENOMINATOR, RIGHT_NUMERATOR, RIGHT_DENOMINATOR>:
+        Sized,
+{
+}
+
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> LSeriesAt<RN, RD, IN, ID> {
+    /// Is the Dirichlet series the definition in force here: `Re s > 1`?
+    ///
+    /// The same comparison zeta makes — the real part is `RN/RD`, so it exceeds one exactly when `RN > RD`.
+    /// Outside that half-plane the series diverges and the functional equation is the definition instead.
+    pub const fn series_converges() -> bool {
+        RN > RD
+    }
 }

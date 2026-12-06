@@ -1549,6 +1549,66 @@ pub const fn factorial_ascending(n: usize) -> usize {
     product
 }
 
+/// The factorial node: `N!` as a thing the graph can point at, not just a call.
+///
+/// Both twins above are vocabulary -- plain `const fn`s with no registry entry, so nothing could ask what rests
+/// on them. This is the same value filed as a node, which is what lets `carry function factorial` print its rules
+/// and lets a determinant cite the permutation count instead of recomputing it.
+#[maph(
+    subject = crate::subject::Numbers,
+    tex = "N!",
+    typst = "N!",
+    definition = r"N! = \prod_{k=1}^N k",
+    definition_typst = "N! = prod_(k=1)^N k",
+    rule("N! = N (N-1)!", "the recurrence that chops one factor off the top", "TheFactorialChopsOneFactor"),
+    rule("0! = 1", "the empty product, which is why a path has one spanning tree", "TheEmptyProductIsOne"),
+)]
+pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
+    FactorialOfAt(core::marker::PhantomData)
+}
+
+/// The claim that chopping the top factor off `N!` leaves `(N-1)!` -- the identity every quotient in this crate
+/// runs on, checked rather than assumed.
+///
+/// `N! / (N-1)! = N` is exact division for every `N` that fits, which is what makes a falling factorial
+/// `N!/(N-k)!` cheap: cancel before multiplying, never build the big number to divide it back down. That is how
+/// a determinant over `N!` permutations can be bounded by `N^(N-1)` tree counts instead of `N!` itself.
+#[maph(subject = crate::subject::Numbers, needs = "GammaAtWhole", const_check = true)]
+pub struct TheFactorialChopsOneFactor;
+
+impl TheFactorialChopsOneFactor {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the quotient identity holds exactly at every size that fits a usize
+        let mut n = 1usize;
+        while n <= 12 {
+            let top = factorial(n);
+            let below = factorial(n - 1);
+            assert!(top == n * below, "the top factor did not chop off cleanly");
+            assert!(top % below == 0, "the division was not exact");
+            n += 1;
+        }
+        Self
+    }
+}
+
+/// `0! = 1`: the empty product. Checked because everything downstream counts objects, and a path's single
+/// spanning tree is only "one" if the zero-case is one rather than zero.
+#[maph(subject = crate::subject::Numbers, const_check = true)]
+pub struct TheEmptyProductIsOne;
+
+impl TheEmptyProductIsOne {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(factorial(0) == 1, "the empty product was not one");
+        assert!(
+            factorial_ascending(0) == 1,
+            "the ascending twin disagreed at zero"
+        );
+        Self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

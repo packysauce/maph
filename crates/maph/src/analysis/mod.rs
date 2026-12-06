@@ -22,6 +22,7 @@ pub mod gamma;
 pub mod gradient;
 pub mod gram;
 pub mod interval;
+pub mod laplacian_claims;
 pub mod leibniz;
 pub mod lemniscate;
 pub mod limit;

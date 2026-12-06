@@ -110,7 +110,7 @@ graph LR
 cannot reach is not one.
 
 ```
-220 claims · 71 modules · 44 tools · 8 gates
+220 claims · 71 modules · 44 tools · 9 gates
 ```
 
 ![the critical line as light](docs/zeta-emission.jpg)

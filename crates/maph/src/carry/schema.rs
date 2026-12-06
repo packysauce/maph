@@ -19,6 +19,10 @@ fn policy(name: &str) -> (&'static str, bool, bool) {
         "claims" | "rules" | "shapes" | "deps" | "cites" | "flow" | "fences" | "index"
         | "context" | "function" | "nodes" => ("json", false, false),
         "toolbox" | "units" | "ledger" => ("text", false, false),
+        // `--check` reads and `--write` mutates; the catalog cannot split a flag, so it says the
+        // stronger of the two and the `mutating_verbs_say_so` test can hold it to that. `glsl` was
+        // missing a policy from the rebase (it landed on the shader branch, the catalog on main).
+        "bounds" | "glsl" => ("text", true, false),
         "report" => ("text", true, false),
         "verify" => ("text", false, true),
         "write" | "transcribe" | "breakit" | "check" | "codegen" | "codegen_check" | "all"

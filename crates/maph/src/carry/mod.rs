@@ -29,6 +29,7 @@ pub const EXAMPLES: &str = "examples";
 pub const CORE: &str = "crates/maph";
 pub const WORK: &str = "target";
 
+pub mod bounds;
 pub mod codegen;
 pub mod contribute;
 pub mod pieces;
@@ -207,9 +208,20 @@ pub enum Verb {
         #[arg(long)]
         check: bool,
     },
+    /// the `where` clauses the compiler infers; `--check` gates, `--write` adds
+    Bounds {
+        /// one node's `fn` name
+        name: Option<String>,
+        /// write the missing predicates
+        #[arg(long)]
+        write: bool,
+        /// fail when a predicate is missing, changing nothing
+        #[arg(long)]
+        check: bool,
+    },
     /// the tree, as a Lean module
     Lean,
-    /// all eight gates
+    /// all nine gates
     Verify,
     /// write, check, claims, nodes
     All,

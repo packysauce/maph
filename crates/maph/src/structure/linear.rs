@@ -115,6 +115,50 @@ pub const fn solve2(a: Matrix2, b: [i64; 2]) -> Option<[Frac; 2]> {
     ])
 }
 
+/// The solution of a square integer system, by Cramer's rule, at any size.
+///
+/// `solve2` was this with the columns written out; this is the same rule with the column index as a loop, so a
+/// three-node graph and a seven-node one are the same program. Every entry is an exact fraction because Cramer
+/// divides one integer determinant by another -- no floats anywhere, and `None` means the matrix is singular,
+/// which for a grounded Laplacian means the graph is disconnected rather than that the arithmetic gave up.
+///
+/// The cost is honest and worth stating: `N + 1` determinants, each a walk over `N!` permutations. That is why
+/// the exact path has a ceiling at all, and why [`crate::structure::matrix::determinant_elem`] clamps at eight.
+///
+/// ```
+/// use maph::linear::solve;
+///
+/// // the triangle's grounded minor: two nodes, unit current in and out
+/// let potentials = solve([[2, -1], [-1, 2]], [1, -1]).expect("a connected graph");
+/// assert_eq!((potentials[0].numerator(), potentials[0].denominator()), (1, 3));
+/// ```
+pub const fn solve<const N: usize>(
+    a: crate::structure::matrix::Matrix<N>,
+    b: [i64; N],
+) -> Option<[Frac; N]> {
+    let det = crate::structure::matrix::determinant(&a);
+    if det == 0 {
+        return None;
+    }
+    let mut out = [Frac::new(0, 1); N];
+    let mut column = 0usize;
+    while column < N {
+        // Cramer: replace one column with the right-hand side and take that determinant too.
+        let mut swapped = a;
+        let mut row = 0usize;
+        while row < N {
+            swapped[row][column] = b[row];
+            row += 1;
+        }
+        out[column] = Frac::new(
+            crate::structure::matrix::determinant(&swapped) as i128,
+            det as i128,
+        );
+        column += 1;
+    }
+    Some(out)
+}
+
 /// The determinant of a three by three matrix, by the rule of Sarrus.
 ///
 /// ```
