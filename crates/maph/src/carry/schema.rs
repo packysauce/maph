@@ -11,12 +11,16 @@ use super::Cli;
 const RENDER_FLAGS: [&str; 6] = ["json", "html", "html_file", "tex", "typst", "mermaid"];
 
 /// What clap cannot tell us: `(returns, mutates, slow)`.
+///
+/// `returns` is the wire the verb actually writes: `json` for the ones with an envelope branch, `text` for the ones
+/// that still print a table. It is not a wish — the server's fallback reads this to decide what it receives.
 fn policy(name: &str) -> (&'static str, bool, bool) {
     match name {
-        "claims" | "rules" | "shapes" | "deps" | "cites" | "units" | "flow" | "fences"
-        | "index" | "context" | "function" | "nodes" | "toolbox" | "ledger" | "report" => {
-            ("json", name == "report", false)
-        }
+        "claims" | "rules" | "shapes" | "deps" | "cites" | "flow" | "fences" | "index"
+        | "context" | "function" | "nodes" => ("json", false, false),
+        "toolbox" | "units" | "ledger" => ("text", false, false),
+        "report" => ("text", true, false),
+        "verify" => ("text", false, true),
         "write" | "transcribe" | "breakit" | "check" | "codegen" | "codegen_check" | "all"
         | "fuzz" | "prove" | "lean" | "new" => (
             "text",
@@ -26,7 +30,6 @@ fn policy(name: &str) -> (&'static str, bool, bool) {
                 "breakit" | "check" | "all" | "fuzz" | "prove" | "lean"
             ),
         ),
-        "verify" => ("json", false, true),
         other => unreachable!("verb `{other}` has no catalog policy"),
     }
 }

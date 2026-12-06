@@ -238,16 +238,25 @@ fn push_flag(out: &mut Vec<String>, key: &str, value: &Value) {
     }
 }
 
+/// The verbs that actually write the envelope. `--json` on any other verb is an unknown argument, so the fallback
+/// appends it only here.
+const JSON_VERBS: [&str; 11] = [
+    "claims", "rules", "shapes", "deps", "cites", "flow", "fences", "index", "context", "function",
+    "nodes",
+];
+
 /// Run a verb through the binary, which is rebuilt first if a source is newer than it.
 fn through_carry(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
     let binary = fresh_carry()?;
     let mut command = Command::new(binary);
     command.arg(name);
+    // A tool calling `report` wants the comparison, not a rewrite; the schema says so with a default the wire cannot
+    // carry, so it is applied here.
+    if name == "report" && !args.contains_key("check") {
+        command.arg("--check");
+    }
     command.args(argv(name, args));
-    if !matches!(
-        name,
-        "write" | "transcribe" | "breakit" | "fuzz" | "check" | "codegen" | "all"
-    ) {
+    if JSON_VERBS.contains(&name) {
         command.arg("--json");
     }
     let output = command
