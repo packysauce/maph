@@ -10,6 +10,7 @@ use carry::codegen::{codegen, codegen_is_current, units};
 use carry::probe::prove;
 use carry::report::{Format, flow, report};
 use carry::reporting::toolbox_graph;
+use carry::shapes::shapes;
 use carry::verbs::*;
 
 fn main() {
@@ -80,6 +81,11 @@ fn run(command: Verb) -> Result<(), String> {
             Some("graph") => codegen(),
             other => toolbox_graph(other),
         },
+        Verb::Shapes {
+            shape,
+            skeleton,
+            json,
+        } => shapes(shape.as_deref(), skeleton, json),
         Verb::Ledger => ledger_only(),
         Verb::Lean => lean(),
         Verb::Verify => verify(),

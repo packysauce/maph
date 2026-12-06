@@ -34,6 +34,7 @@ pub mod pieces;
 pub mod probe;
 pub mod report;
 pub mod reporting;
+pub mod shapes;
 pub mod verbs;
 
 // The command line, declared once.
@@ -77,6 +78,17 @@ pub enum Verb {
     },
     /// which symbol rules are checked formulae and which are still prose
     Rules,
+    /// the `#[maph]` shapes: what item to write for each kind of object, and what the macro emits
+    Shapes {
+        /// one shape by key (`claim`, `statement`, `verdict`, `node`, `product`, `marker`)
+        shape: Option<String>,
+        /// print the item skeleton instead of the sentence about its emission
+        #[arg(long)]
+        skeleton: bool,
+        /// print one JSON object, for a tool that drives this rather than a person reading it
+        #[arg(long)]
+        json: bool,
+    },
     /// the claim graph: what rests on what, and which names nothing
     Deps {
         /// one claim, its dependencies, and who depends on it
