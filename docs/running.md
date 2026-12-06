@@ -171,6 +171,12 @@ It serves two things:
 A mutation (`write`, `check`, `verify`, `new`, …) still goes through the `carry` binary, because it is seconds long
 anyway and a freshly built binary is the right tool. Reads never spawn anything.
 
+One rust-analyzer tool rides beside the catalog: `rust_diagnostics` runs `rust-analyzer diagnostics` and returns
+`{path, line, column, severity, message}` for each finding. It is the one RA CLI that carries a location, and it
+reports code behind a switched-off `#[cfg]`, which `cargo check` never compiles. The LSP-backed tools — `symbols`,
+`references`, `definition`, `hover`, `ssr_preview` — are the next step; the probe showed `workspace/symbol` ready in
+~2.5 s and `references` returning 17 locations in 0.5 s.
+
 ## Adding a shape is one walk
 
 The written form's six shapes used to be spelled out three times — as Rust types, as
