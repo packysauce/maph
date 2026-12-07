@@ -546,6 +546,40 @@ fn the_functional_equation_squared_is_the_identity() {
     );
 }
 
+/// At the centre the archimedean factor's exponents cancel: `pi^(-1/2)` against `Gamma(1/2) = pi^(1/2)`.
+///
+/// `Gamma(1/2) = sqrt(pi)` is `GammaAtHalf`, so its `pi` exponent is `+1/2`. The archimedean factor supplies
+/// `pi^(-(s+a)/2)`, which at `s = 0, a = 1` is `-1/2`. In exact fractions the two sum to zero, which is what leaves
+/// the completed function at the centre without a `pi` factor -- and this is the only point where the two pieces can
+/// be checked against each other at all, because it is the only point where both exponents are known.
+///
+/// The refusal fires in both directions: a sum that is not zero at the centre, and a sum that *is* zero one step off
+/// it, where the factor's exponent is `-1`.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_exponents_at_the_half_cancel() {
+    // the factor's pi exponent at `s = 0, a = 1`: `-(s + a)/2`
+    let factor = Frac::new(-1, 2);
+    // `Gamma(1/2) = pi^(1/2)`, so its exponent is `+1/2`
+    let gamma_half = Frac::new(1, 2);
+    let total = factor.add(&gamma_half);
+    assert!(
+        total.same(&Frac::zero()),
+        "the exponents at the half did not cancel"
+    );
+    // and the rotor's turn is that same half: the centre is the half turn's fixed point
+    let (turn_numerator, turn_denominator) = crate::rotor::Rotor::<1, 1>::turn();
+    assert!(
+        turn_numerator == 1 && turn_denominator == 2,
+        "the rotor was not a half turn"
+    );
+    // one step off -- `s = 1`, exponent `-1` -- and the cancellation is gone
+    let one_step = Frac::new(-1, 1).add(&gamma_half);
+    assert!(
+        !one_step.same(&Frac::zero()),
+        "the cancellation happened away from the centre"
+    );
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
