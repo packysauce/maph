@@ -1,0 +1,3 @@
+/// The claim with no makers. Nothing can be built, so nothing can prove it.
+#[derive(Clone, Copy)]
+pub enum False {}

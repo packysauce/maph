@@ -55,3 +55,8 @@ blender/extension/maph/wheels/*.whl
 
 # A query answer, not a document: regenerated per goal, so it must never be committed.
 docs/flow.html
+
+
+# --- Paper build ---------------------------------------------------------------
+paper/out/
+paper/.check/

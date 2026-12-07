@@ -1,0 +1,4 @@
+/// One instance: the prime found for this `k`, and the proof standing beside it.
+pub const fn witness(k: usize) -> Witnessed<True> {
+    Witnessed::found(prime_between(k), True)
+}

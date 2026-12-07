@@ -1,0 +1,32 @@
+// The clock and shift matrices are in `SU(3)`, and their determinants are **computed**.
+//
+// `det = det(permutation) * w^(sum of the shifts)`, and the integer half comes from
+// [`crate::matrix::determinant`] -- the same Leibniz formula that proves multiplicativity at every size.
+//
+// This claim used to be nine typed constants and a `assert!(1 % 3 != 0)` standing in for the Weyl relation. The
+// constants are computed from `n` now, and the Weyl relation is the next claim, which multiplies.
+#[maph]
+fn the_clock_and_shift_matrices_are_in_s_u3() {
+    assert!(
+        Monomial::clock().is_in_su3(),
+        "the clock matrix is not in SU(3)"
+    );
+    assert!(
+        Monomial::shift().is_in_su3(),
+        "the shift matrix is not in SU(3)"
+    );
+    assert!(
+        Monomial::identity().is_in_su3(),
+        "the identity is not in SU(3)"
+    );
+
+    // a matrix with a transposition is not: its determinant is -1, and -1 is not w^k for any k
+    let transposition = Monomial {
+        perm: [1, 0, 2],
+        shift: [0, 0, 0],
+    };
+    assert!(
+        !transposition.is_in_su3(),
+        "an odd permutation was accepted, so the determinant check is not looking"
+    );
+}
