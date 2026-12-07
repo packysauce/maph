@@ -597,10 +597,23 @@ fn the_functional_equation_squared_is_the_identity() {
 ///
 /// The refusal fires in both directions: a sum that is not zero at the centre, and a sum that *is* zero one step off
 /// it, where the factor's exponent is `-1`.
+/// The exponent `pi` carries in the archimedean factor: `-(s + a)/2`, in exact fractions.
+///
+/// The one place the factor's formula is written as arithmetic, so the claims about it can **call** it instead of
+/// repeating its numbers. That is the weak link this closes: `the_exponents_at_the_half_cancel` used to hard-code
+/// `-1/2`, so a change to the factor's exponent would have left every claim green.
+pub const fn factor_exponent(s: Frac, a: Frac) -> Frac {
+    s.add(&a).mul(&Frac::new(-1, 2))
+}
+
 #[maph(subject = crate::subject::NumberTheory)]
 fn the_exponents_at_the_half_cancel() {
-    // the factor's pi exponent at `s = 0, a = 1`: `-(s + a)/2`
-    let factor = Frac::new(-1, 2);
+    // the factor's pi exponent at `s = 0, a = 1`, from the formula rather than from a literal
+    let factor = factor_exponent(Frac::zero(), Frac::one());
+    assert!(
+        factor.same(&Frac::new(-1, 2)),
+        "the factor's exponent at the centre was not minus a half"
+    );
     // `Gamma(1/2) = pi^(1/2)`, so its exponent is `+1/2`
     let gamma_half = Frac::new(1, 2);
     let total = factor.add(&gamma_half);
@@ -614,11 +627,17 @@ fn the_exponents_at_the_half_cancel() {
         turn_numerator == 1 && turn_denominator == 2,
         "the rotor was not a half turn"
     );
-    // one step off -- `s = 1`, exponent `-1` -- and the cancellation is gone
-    let one_step = Frac::new(-1, 1).add(&gamma_half);
+    // one step off -- `s = 1`, from the same formula -- and the cancellation is gone
+    let one_step = factor_exponent(Frac::one(), Frac::one()).add(&gamma_half);
     assert!(
         !one_step.same(&Frac::zero()),
         "the cancellation happened away from the centre"
+    );
+    // and the step between the two exponents, again from the formula, is the rotor's half
+    let step = factor_exponent(Frac::one(), Frac::one()).sub(&factor);
+    assert!(
+        step.same(&Frac::new(-1, 2)),
+        "the exponent did not fall by a half per step"
     );
 }
 
@@ -641,7 +660,8 @@ fn the_recurrence_needs_two_steps_of_the_exponent() {
         "two steps were not one whole argument"
     );
     // the pi exponent moves by -1/2 per step, so over the same two it moves by -1
-    let down = Frac::new(-1, 2);
+    let down =
+        factor_exponent(Frac::one(), Frac::one()).sub(&factor_exponent(Frac::zero(), Frac::one()));
     let over_two = down.add(&down);
     assert!(
         over_two.same(&Frac::new(-1, 1)),
