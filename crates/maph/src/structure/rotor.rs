@@ -27,7 +27,7 @@
 //! ```
 
 use crate::ratio::gcd;
-use maph_macros::maph;
+use maph_macros::{Refs, maph};
 
 /// A rotor: a turn by `K / (2N)` of a full turn.
 ///
@@ -41,6 +41,7 @@ use maph_macros::maph;
 /// let _ = SingleValued::<1, 4>::witness();
 /// assert_eq!(Rotor::<1, 4>::turn(), (1, 8));
 /// ```
+#[derive(Refs)]
 pub struct Rotor<const K: usize, const N: usize>;
 
 impl<const K: usize, const N: usize> Rotor<K, N> {
