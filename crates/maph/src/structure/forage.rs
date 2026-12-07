@@ -1,0 +1,541 @@
+//! Foraging an axis: which levels behave differently, found by bracket rather than by sweep.
+//!
+//! [`crate::structure::flow`] pushes one unit of demand through a graph of *needs* and reads
+//! back the cells it settles on. That answers **where a change would propagate**, and it answers
+//! it well.
+//!
+//! It is the wrong number for the question here. `1 - load/total` separates the *axes* of an
+//! incidence matrix and cannot rank the levels inside one — the report records that as a limit
+//! rather than a preference. This module asks level against level: given an oracle that answers
+//! per level, which adjacent levels disagree?
+//!
+//! The instrument is the beano's, aimed at a response instead of a number. A bracket `[lo, hi]`
+//! whose ends differ has a boundary inside, and halving it halves the search, so `k` boundaries
+//! among `n` levels cost `O(k log n)` probes rather than `n`. That is the whole of it.
+//!
+//! # Two phases, because a survey is not a bisection
+//!
+//! Bisection assumes the levels that differ are *contiguous*. A register table is mostly ranges,
+//! and a command table is not: one live opcode, a run of dead ones, another live one. On a
+//! sparse set a bracket whose ends agree may still hide a boundary, and halving it does not
+//! reveal that — both halves can look empty while one is not.
+//!
+//! So the budget is split. The first half surveys at a [`stride`](run_with) wide enough to
+//! touch every band, which finds *where* to look without resolving anything; the second half
+//! bisects the brackets the survey left open. A pure bisection on an unknown table is a bet on
+//! contiguity, and this module does not take that bet silently.
+//!
+//! # Why the demand push is not used here
+//!
+//! It is tempting to build a graph of unresolved brackets, hang each midpoint off them, and call
+//! `ride`. On a one-dimensional axis every midpoint is unique, no cell is shared by two
+//! brackets, and the push returns the same number for every candidate: the answer is the width,
+//! computed expensively. Where the push would earn its place — several axes at once, a probe
+//! that would settle more than one bracket — the object is no longer an interval and this module
+//! is not the tool. Saying that is cheaper than shipping the ceremony.
+//!
+//! # The one-sided oracle, and what a quiet bracket means
+//!
+//! An oracle that says yes or no supplies a witness for a yes and nothing for a no, which this
+//! crate records elsewhere as the shape of an unbounded search. It bites here: an interval whose
+//! samples all agree has *sampled* identically, not been proved uniform. The report keeps those
+//! in [`Report::unproven`] and never calls them the cut. Reporting them as empty would be
+//! inventing the answer, which is the one thing this crate refuses to do.
+
+use std::collections::BTreeSet;
+
+// ---------------------------------------------------------------------------
+// The half that can be `const`, and the half that cannot.
+//
+// A `const fn` cannot probe. Bisection is defined by an *edge* — a level it has not been told
+// about yet — and an oracle is a thing that answers at run time, so a `const` bisection would
+// have to be handed the whole bitmap up front, at which point there is nothing to search.
+//
+// What consts *can* do is the arithmetic over whatever bits are already known, and that is the
+// beano's move: the boundary set of a bitmap is one shift and one exclusive-or.
+//
+// The map back onto the axis is where the first guess was wrong, and the test caught it. Shifting
+// the mask left by `j` multiplies each *value* by `2^j`, so the bit at index `k` lands at index
+// `k + j` — but sample `k` lives at level `k * 2^j`, whose bit sits at index `k * 2^j`. Moving an
+// index by multiplication is a **dilation**: insert `j` zero bits below every bit. That operation
+// is `crate::tower`'s interleave seen from one side — its stride-of-two membership `(w >> 2k) & 1`
+// is a spread already performed — which is why the stride must be a power of two and why `spread`
+// is the function this half of the module needs rather than a shift.
+
+/// Something that can be asked about one level of an axis.
+///
+/// The behaviour is opaque: anything comparable will do, and `Ord` is only needed so a report can
+/// be printed in a stable order.
+pub trait Oracle {
+    /// What the oracle did or said at this level.
+    type Behaviour: Clone + Ord;
+
+    /// Ask about one level. An implementation is free to cache; the caller counts probes.
+    fn observe(&mut self, level: u32) -> Self::Behaviour;
+}
+
+/// Two levels and what each of them did.
+///
+/// The index-space cousin of [`crate::analysis::interval::Bracket`], and deliberately not sharing
+/// its name. That one encloses a number we cannot name between two fractions, and it is a *claim*:
+/// `Bracket::<1413, 100, 1414, 100>::new()` is checked by the compiler and `contains` answers a
+/// question about a rational. This one holds a level where a behaviour changes, and it is *data*,
+/// filled in by probes at run time. Two things called `Bracket` in one crate would cost a reader
+/// the same time that calling two things `claim` once did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span<B> {
+    pub lo: u32,
+    pub hi: u32,
+    pub at_lo: B,
+    pub at_hi: B,
+}
+
+impl<B: PartialEq> Span<B> {
+    /// The ends disagree, so a boundary lies strictly inside and bisection will find it.
+    pub fn separating(&self) -> bool {
+        self.at_lo != self.at_hi
+    }
+
+    pub fn width(&self) -> u32 {
+        self.hi - self.lo
+    }
+}
+
+/// What the forage established, and — just as much — what it did not.
+#[derive(Clone, Debug)]
+pub struct Report<B> {
+    /// Every level a probe touched, in probe order.
+    pub seen: Vec<(u32, B)>,
+    /// First level of a different behaviour, located exactly. Sorted and deduplicated.
+    ///
+    /// `h` here means the behaviour changes between `h - 1` and `h`; the survey may locate the
+    /// *end* of an axis as a boundary too, which is why this is a value and not a pair.
+    pub boundaries: Vec<u32>,
+    /// Spans the budget left open. Each **contains** a boundary; none of them is empty.
+    pub unresolved: Vec<(u32, u32)>,
+    /// Intervals sampled identically throughout, with no proof that they are uniform.
+    pub unproven: Vec<(u32, u32)>,
+    /// How many times the oracle was asked.
+    pub probes: u64,
+}
+
+impl<B: Clone + Ord> Report<B> {
+    /// Every level lies in exactly one of these three answers: seen, proven a boundary, or not
+    /// established. `unverified` counts the last two, which is the honest size of the ignorance.
+    pub fn unverified(&self) -> u64 {
+        let inside: u64 = self.unresolved.iter().map(|&(a, b)| (b - a) as u64).sum();
+        let quiet: u64 = self.unproven.iter().map(|&(a, b)| (b - a) as u64).sum();
+        inside + quiet
+    }
+
+    /// Nothing was left open and nothing was left quiet: the axis is fully described.
+    pub fn exact(&self) -> bool {
+        self.unresolved.is_empty() && self.unproven.is_empty()
+    }
+}
+
+fn merge(mut spans: Vec<(u32, u32)>) -> Vec<(u32, u32)> {
+    spans.sort_unstable();
+    let mut out: Vec<(u32, u32)> = Vec::with_capacity(spans.len());
+    for (lo, hi) in spans {
+        match out.last_mut() {
+            Some(last) if lo <= last.1.saturating_add(1) => last.1 = last.1.max(hi),
+            _ => out.push((lo, hi)),
+        }
+    }
+    out
+}
+
+/// Forage a whole axis with a stride of one — only sensible when the axis is small or known to be
+/// dense. [`run_with`] is the version that surveys.
+pub fn run<O: Oracle>(oracle: &mut O, lo: u32, hi: u32, budget: u64) -> Report<O::Behaviour> {
+    run_with(oracle, lo, hi, budget, 1)
+}
+
+/// Forage `lo..=hi`, spending at most `budget` probes, surveying at `stride` before bisecting.
+///
+/// The stride is raised when the budget cannot afford it: at most half the budget goes on the
+/// survey, so the other half is always available to resolve what the survey found.
+pub fn run_with<O: Oracle>(
+    oracle: &mut O,
+    lo: u32,
+    hi: u32,
+    budget: u64,
+    stride: u32,
+) -> Report<O::Behaviour> {
+    assert!(lo <= hi, "an axis that ends before it starts");
+    assert!(
+        budget > 0,
+        "a forage with no probes cannot establish anything"
+    );
+
+    let span = hi - lo + 1;
+    let survey_budget = (budget / 2).max(1);
+    // never ask for more samples than the survey can pay for, and never fewer than the axis needs
+    let affordable = (survey_budget as u32).max(1);
+    let stride = stride
+        .max(1)
+        .max(span.div_ceil(affordable).saturating_sub(1).max(1));
+
+    let mut seen: Vec<(u32, O::Behaviour)> = Vec::new();
+    let mut probes: u64 = 0;
+    let mut sample = |oracle: &mut O,
+                      level: u32,
+                      seen: &mut Vec<(u32, O::Behaviour)>,
+                      probes: &mut u64|
+     -> O::Behaviour {
+        let b = oracle.observe(level);
+        *probes += 1;
+        seen.push((level, b.clone()));
+        b
+    };
+
+    // ---- phase 1: the survey ----
+    let mut levels: Vec<u32> = Vec::new();
+    let mut at = lo;
+    while at < hi && probes < budget {
+        levels.push(at);
+        at = at.saturating_add(stride);
+    }
+    if levels.last().copied() != Some(hi) {
+        levels.push(hi);
+    }
+
+    let mut sampled: Vec<(u32, O::Behaviour)> = Vec::new();
+    for level in levels {
+        if probes >= budget {
+            break;
+        }
+        let b = sample(oracle, level, &mut seen, &mut probes);
+        sampled.push((level, b));
+    }
+
+    // ---- the brackets the survey left ----
+    let mut frontier: Vec<Span<O::Behaviour>> = Vec::new();
+    for pair in sampled.windows(2) {
+        let (a, b) = (&pair[0], &pair[1]);
+        frontier.push(Span {
+            lo: a.0,
+            hi: b.0,
+            at_lo: a.1.clone(),
+            at_hi: b.1.clone(),
+        });
+    }
+
+    // ---- phase 2: bisect, separating brackets first ----
+    let mut boundaries: BTreeSet<u32> = BTreeSet::new();
+    let mut unresolved: Vec<(u32, u32)> = Vec::new();
+    let mut unproven: Vec<(u32, u32)> = Vec::new();
+
+    while probes < budget {
+        // a separating bracket owes a boundary; a quiet one only owes a look
+        let pick = frontier
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.separating())
+            .max_by_key(|(_, b)| b.width())
+            .or_else(|| frontier.iter().enumerate().max_by_key(|(_, b)| b.width()))
+            .map(|(i, _)| i);
+        let Some(index) = pick else { break };
+        let b = frontier.swap_remove(index);
+
+        if b.width() <= 1 {
+            // adjacent and both sampled: fully described either way
+            if b.separating() {
+                boundaries.insert(b.hi);
+            }
+            continue;
+        }
+
+        let mid = b.lo + (b.hi - b.lo) / 2;
+        let at_mid = sample(oracle, mid, &mut seen, &mut probes);
+
+        let eq_lo = at_mid == b.at_lo;
+        let eq_hi = at_mid == b.at_hi;
+
+        if eq_lo && eq_hi {
+            unproven.push((b.lo, b.hi));
+        } else if eq_lo {
+            unproven.push((b.lo, mid));
+            frontier.push(Span {
+                lo: mid,
+                hi: b.hi,
+                at_lo: at_mid,
+                at_hi: b.at_hi,
+            });
+        } else if eq_hi {
+            unproven.push((mid, b.hi));
+            frontier.push(Span {
+                lo: b.lo,
+                hi: mid,
+                at_lo: b.at_lo,
+                at_hi: at_mid,
+            });
+        } else {
+            unproven.push((b.lo, mid));
+            unproven.push((mid, b.hi));
+            frontier.push(Span {
+                lo: b.lo,
+                hi: mid,
+                at_lo: b.at_lo,
+                at_hi: at_mid.clone(),
+            });
+            frontier.push(Span {
+                lo: mid,
+                hi: b.hi,
+                at_lo: at_mid,
+                at_hi: b.at_hi,
+            });
+        }
+    }
+
+    // whatever the budget did not reach keeps its meaning: known to contain, or simply unproven
+    for b in frontier {
+        if b.separating() {
+            unresolved.push((b.lo, b.hi));
+        } else {
+            unproven.push((b.lo, b.hi));
+        }
+    }
+
+    // No pruning. A span recorded as unproven keeps its meaning even when a boundary is located
+    // next door: its endpoints were sampled and its interior was not, and a boundary elsewhere in
+    // the range does not make the interior known. Dropping those spans would lose the levels they
+    // cover, which is the failure this test exists to catch.
+    let unproven = merge(unproven);
+
+    Report {
+        seen,
+        boundaries: boundaries.into_iter().collect(),
+        unresolved: merge(unresolved),
+        unproven,
+        probes,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The const half. No allocator, no oracle, no search — arithmetic over bits already known.
+
+/// The boundaries of a fully known bitmap: bit `k` is set when level `k` differs from `k - 1`.
+///
+/// One shift and one exclusive-or, because a transition is a disagreement between neighbours and
+/// neighbours are adjacent bits. `levels` bounds the answer; bit 0 is cleared because level 0 has
+/// no predecessor and is not a transition.
+pub const fn boundaries_of(answers: u64, levels: u32) -> u64 {
+    let mask = if levels >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << levels) - 1
+    };
+    (answers ^ (answers << 1)) & mask & !1
+}
+
+/// Spread the bits of a mask by one: bit `k` moves to bit `2k`.
+///
+/// This is the stride-two map from sample index to level, and it is the same operation
+/// `crate::tower` performs when it puts one number's bits beside another's. A shift would
+/// multiply the value; a boundary needs the index moved, which is why the masks look like the
+/// Morton constants rather than a `<<`.
+pub const fn spread_once(x: u64) -> u64 {
+    let x = x & 0x0000_0000_FFFF_FFFF;
+    let x = (x | (x << 16)) & 0x0000_FFFF_0000_FFFF;
+    let x = (x | (x << 8)) & 0x00FF_00FF_00FF_00FF;
+    let x = (x | (x << 4)) & 0x0F0F_0F0F_0F0F_0F0F;
+    let x = (x | (x << 2)) & 0x3333_3333_3333_3333;
+    (x | (x << 1)) & 0x5555_5555_5555_5555
+}
+
+/// `spread_once` repeated `j` times: bit `k` moves to bit `k * 2^j`.
+///
+/// A stride of `2^j` needs `j` spreads, which is the whole reason the survey's stride is a power
+/// of two. Any other stride maps `k` to `k * s`, a multiply, and a `const fn` cannot turn that
+/// into a mask operation.
+pub const fn spread(x: u64, j: u32) -> u64 {
+    let mut x = x;
+    let mut i = 0;
+    while i < j {
+        x = spread_once(x);
+        i += 1;
+    }
+    x
+}
+
+/// The boundaries a *survey* can claim, in level coordinates.
+///
+/// Sample `k` is level `k * 2^log_stride`, so the transitions found among the samples are moved
+/// onto the axis by a dilation of `log_stride`. Nothing is claimed about the levels between
+/// samples, which is why this is not a bisection and why [`run_with`] exists.
+pub const fn survey_boundaries(survey: u64, samples: u32, log_stride: u32) -> u64 {
+    spread(boundaries_of(survey, samples), log_stride)
+}
+
+#[cfg(test)]
+mod const_tests {
+    use super::*;
+
+    /// Levels 1, 3, 4 and 7 acknowledge; everything else refuses. Hand-computed transitions:
+    /// on at 1, off at 2, on at 3, still on at 4, off at 5, on at 7, off at 8.
+    const ANSWERS: u64 = (1 << 1) | (1 << 3) | (1 << 4) | (1 << 7);
+    const TRANSITIONS: u64 = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 8);
+
+    #[test]
+    fn the_boundary_set_is_one_shift_and_one_xor() {
+        assert_eq!(boundaries_of(ANSWERS, 16), TRANSITIONS);
+        assert_eq!(
+            boundaries_of(ANSWERS, 16) & 1,
+            0,
+            "level 0 has no predecessor"
+        );
+    }
+
+    #[test]
+    fn spreading_moves_the_index_and_a_shift_does_not() {
+        // bit 0 -> bit 0, bit 2 -> bit 4
+        assert_eq!(spread(0b0101, 1), 0b1_0001);
+        // the shift that looks equivalent moves bit 2 to bit 4 but bit 0 to bit 1
+        assert_eq!(0b0101u64 << 1, 0b1010);
+        assert_ne!(spread(0b0101, 1), 0b0101u64 << 1);
+    }
+
+    #[test]
+    fn a_survey_lands_on_the_levels_its_samples_came_from() {
+        // samples 0..3 answer 1,0,1,0, sampled every four: transitions at samples 1,2,3
+        // -> levels 4, 8, 12
+        let boundaries = survey_boundaries(0b0101, 4, 2);
+        assert_eq!(boundaries, (1 << 4) | (1 << 8) | (1 << 12));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A device that acknowledges inside one band and nowhere else: the shape bisection is for.
+    struct Band {
+        lo: u32,
+        hi: u32,
+        asked: u64,
+    }
+
+    impl Oracle for Band {
+        type Behaviour = bool;
+        fn observe(&mut self, level: u32) -> bool {
+            self.asked += 1;
+            level >= self.lo && level < self.hi
+        }
+    }
+
+    /// A device with two isolated responders, which is the shape bisection is *not* for.
+    struct Sparse(Vec<u32>);
+
+    impl Oracle for Sparse {
+        type Behaviour = bool;
+        fn observe(&mut self, level: u32) -> bool {
+            self.0.contains(&level)
+        }
+    }
+
+    fn covered(report: &Report<bool>, lo: u32, hi: u32) -> bool {
+        let mut seen: Vec<u32> = report.seen.iter().map(|&(l, _)| l).collect();
+        seen.sort_unstable();
+        for level in lo..=hi {
+            let hit = seen.contains(&level)
+                || report
+                    .unproven
+                    .iter()
+                    .any(|&(a, b)| level >= a && level <= b)
+                || report
+                    .unresolved
+                    .iter()
+                    .any(|&(a, b)| level >= a && level <= b);
+            if !hit {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[test]
+    fn a_band_is_found_and_both_edges_located() {
+        let mut oracle = Band {
+            lo: 16,
+            hi: 20,
+            asked: 0,
+        };
+        let report = run_with(&mut oracle, 0, 63, 40, 4);
+        assert_eq!(
+            report.boundaries,
+            vec![16, 20],
+            "the band's two edges, exactly"
+        );
+        assert!(report.probes <= 40);
+        assert!(covered(&report, 0, 63));
+    }
+
+    #[test]
+    fn bisection_costs_the_logarithm_not_the_width() {
+        let mut oracle = Band {
+            lo: 1000,
+            hi: 1200,
+            asked: 0,
+        };
+        let report = run_with(&mut oracle, 0, 4095, 48, 64);
+        assert_eq!(report.boundaries, vec![1000, 1200]);
+        assert!(
+            report.probes <= 48,
+            "a 4096-level axis is bracketed, not swept: {} probes",
+            report.probes
+        );
+    }
+
+    /// The point of the whole module: a sparse axis is *not* proved empty. The forager says what
+    /// it did not establish, and every level ends up in exactly one of the three answers.
+    #[test]
+    fn a_sparse_axis_is_reported_unproven_rather_than_empty() {
+        let mut oracle = Sparse(vec![17, 43]);
+        let report = run_with(&mut oracle, 0, 63, 12, 4);
+        assert!(
+            !report.exact(),
+            "with 12 probes on 64 levels it cannot be done"
+        );
+        assert!(
+            covered(&report, 0, 63),
+            "and it must not leave a level unaccounted for"
+        );
+        assert!(
+            !report.unproven.is_empty() || !report.unresolved.is_empty(),
+            "ignorance is recorded, not omitted"
+        );
+    }
+
+    #[test]
+    fn a_dense_sweep_is_exact() {
+        let mut oracle = Band {
+            lo: 2,
+            hi: 6,
+            asked: 0,
+        };
+        let report = run_with(&mut oracle, 0, 7, 16, 1);
+        assert_eq!(report.boundaries, vec![2, 6]);
+        assert!(covered(&report, 0, 7));
+    }
+
+    #[test]
+    fn every_probe_is_counted_and_no_level_is_probed_twice() {
+        let mut oracle = Band {
+            lo: 16,
+            hi: 20,
+            asked: 0,
+        };
+        let report = run_with(&mut oracle, 0, 63, 40, 4);
+        assert_eq!(
+            report.probes, oracle.asked,
+            "the report's count is the oracle's"
+        );
+        let mut levels: Vec<u32> = report.seen.iter().map(|&(l, _)| l).collect();
+        let before = levels.len();
+        levels.sort_unstable();
+        levels.dedup();
+        assert_eq!(before, levels.len(), "a level is not sampled twice");
+    }
+}
