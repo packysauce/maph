@@ -118,8 +118,9 @@ fn every_node_reports_a_shape() {
         );
         // A statement is a node too, but it is a **check**, not a symbol: it takes nothing and returns `()`, so there
         // is no application for it to return and no equation for it to print. Its meaning is its sentence, which the
-        // `says` slot carries; a check that wrote none is honest about that. The contract below is for real nodes.
-        if spec.returns == "()" {
+        // `says` slot carries; a check that wrote none is honest about that. A verdict is the same kind of thing with a
+        // value instead of nothing, so `returns` is `bool` and the contract below is for real nodes only.
+        if spec.returns == "()" || spec.returns == "bool" {
             continue;
         }
         // the contract: a function returns its own application, `Pascal(name)At`

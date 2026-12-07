@@ -364,6 +364,32 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         }
         None => quote!(::core::option::Option::None),
     };
+    // What the function graph needs: the signature as written, the argument names, the two renderings (the sentence,
+    // because a verdict prints as the claim it states), and the calls the body makes.
+    let signature = tidy(&function.sig.to_token_stream().to_string());
+    let argument_names: Vec<String> = patterns
+        .iter()
+        .map(|pat| match pat {
+            syn::Pat::Ident(ident) => ident.ident.to_string(),
+            _ => "_".to_string(),
+        })
+        .collect();
+    let spelled = name.to_string();
+    let joined = argument_names.join(", ");
+    let tex = args
+        .tex
+        .clone()
+        .unwrap_or_else(|| format!(r"\operatorname{{{spelled}}}({joined})"));
+    let typst = args
+        .typst
+        .clone()
+        .unwrap_or_else(|| format!("op(\"{spelled}\")({joined})"));
+    let sentence_text = args
+        .says
+        .clone()
+        .or_else(|| sentence_of(&function.attrs))
+        .unwrap_or_default();
+    let calls = calls_in(&function.block);
 
     quote! {
         #function
@@ -413,6 +439,25 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             &[],
             false,
             ::core::option::Option::None
+        );
+
+        // The **function-graph** half. A verdict is a check, and the derived edges are made of checks: two checks that
+        // call the same vocabulary meet at it. `returns = "bool"` is honest -- a verdict hands back a value, not one of
+        // this crate's `At` nodes -- so `every_node_reports_a_shape` exempts it the way it exempts a statement.
+        ::maph::__function_spec!(
+            ::core::stringify!(#name),
+            ::core::module_path!(),
+            #signature,
+            &[ #( #argument_names ),* ],
+            "bool",
+            #tex,
+            #typst,
+            #sentence_text,
+            #sentence_text,
+            #subject,
+            &[ #( #calls ),* ],
+            &[],
+            &[]
         );
 
         // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
