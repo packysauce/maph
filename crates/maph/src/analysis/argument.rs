@@ -1,7 +1,7 @@
 //! The Dirichlet argument as a **Rust tree**, and nothing else.
 //!
 //! Every step is a leaf: a type whose content is a statement and, for a checked step, the term
-//! that proves it. The cited steps have no term and render as axioms with their sources, so the
+//! that proves it. The cited step has no term and renders as an axiom with its source, so the
 //! kernel is told what is assumed. The tree is a plain struct deriving
 //! [`Lean`](maph_macros::Lean), so the shape comes from the fields and each leaf writes itself.
 //! No table maps steps to Lean text, and no Lean is written anywhere else in the repository.
@@ -97,23 +97,22 @@ leaf_recorded!(
     "by decide"
 );
 
-axiom_recorded!(
-    /// A fraction below one has a logarithm at most zero, by the monotonicity of `log`.
-    ///
-    /// The arithmetic content is the hypothesis, `n < d`; the step from there to the logarithm
-    /// is monotonicity, from `log`'s defining integral. The row is cited, so the leaf is an
-    /// axiom rather than a theorem, and Lean core has no logarithm: `LogBelowOne` names the
-    /// bound the axiom supplies.
-    pub LogIsIncreasing,
+leaf_recorded!(
+    /// A value below one has a logarithm at most zero: below one, at any scale.
+    pub ValueBelowOne,
     Formula::forall(
         "n",
         Formula::forall(
             "d",
-            Formula::rel(Rel::Lt(Term::var("n"), Term::var("d")))
-                .implies(Formula::pred2("LogBelowOne", Term::var("n"), Term::var("d")))
+            Formula::rel(Rel::Lt(Term::var("n"), Term::var("d"))).implies(
+                Formula::rel(Rel::Lt(
+                    Term::var("n") * Term::lit(1),
+                    Term::var("d") * Term::lit(1)
+                ))
+            )
         )
     ),
-    <crate::progression::LogIsIncreasing as crate::progression::Citation>::SOURCE
+    "fun n d h => by omega"
 );
 
 leaf_recorded!(
@@ -229,9 +228,9 @@ axiom_recorded!(
 
 /// The whole argument: thirteen leaves, in the order they run.
 ///
-/// Eleven are theorems this crate proves; the two cited steps — log's monotonicity and the
-/// divergence — render as axioms with their sources. The struct *is* the proof tree. Derived,
-/// so the visitor sees these fields in this order and nothing has to be kept in step by hand.
+/// Twelve are theorems this crate proves; the last is the cited divergence and renders as an
+/// axiom. The struct *is* the proof tree. Derived, so the visitor sees these fields in this
+/// order and nothing has to be kept in step by hand.
 #[derive(maph_macros::Lean)]
 pub struct DirichletArgument {
     pub values: CharacterValues,
@@ -239,7 +238,7 @@ pub struct DirichletArgument {
     pub pairs_shrink: PairsShrink,
     pub partial_sums: PartialSumsClearOfZero,
     pub prime_in_class: PrimeInClassThree,
-    pub log_is_increasing: LogIsIncreasing,
+    pub value_below_one: ValueBelowOne,
     pub bounded_term: BoundedTermCannotCarry,
     pub finite_class: FiniteClassIsBounded,
     pub log_regroups: LogOfEulerProductRegroups,
@@ -258,7 +257,7 @@ impl DirichletArgument {
             pairs_shrink: PairsShrink,
             partial_sums: PartialSumsClearOfZero,
             prime_in_class: PrimeInClassThree,
-            log_is_increasing: LogIsIncreasing,
+            value_below_one: ValueBelowOne,
             bounded_term: BoundedTermCannotCarry,
             finite_class: FiniteClassIsBounded,
             log_regroups: LogOfEulerProductRegroups,

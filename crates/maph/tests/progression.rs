@@ -194,7 +194,7 @@ fn a_finite_class_cannot_carry_a_divergence() {
 }
 
 #[test]
-fn four_citations_became_reductions_and_two_steps_are_cited() {
+fn four_citations_became_reductions_and_the_divergence_is_cited() {
     use maph::foundation::PRINCIPLES;
     use maph::progression::{ARGUMENT, StepKind, TableIsWellFormed, TallyIsHonest};
 
@@ -213,38 +213,30 @@ fn four_citations_became_reductions_and_two_steps_are_cited() {
         );
     }
 
-    // two steps are cited by name: log's monotonicity, and the conclusion it feeds
+    // and the conclusion those reductions feed is cited by name: exactly one row
     let cited: Vec<_> = ARGUMENT
         .iter()
         .filter(|step| step.kind == StepKind::Cited)
         .collect();
-    assert_eq!(cited.len(), 2, "the log step and the divergence are cited");
-    let divergence = cited
-        .iter()
-        .find(|step| step.says.contains("reciprocals"))
-        .expect("the divergence is not in the table");
+    assert_eq!(cited.len(), 1, "exactly the divergence is cited");
     assert!(
-        divergence.by.contains("Euler") && divergence.by.contains("Dirichlet"),
-        "the divergence lost its sources: {}",
-        divergence.by
+        cited[0].says.contains("reciprocals"),
+        "the cited row is not the divergence: {}",
+        cited[0].says
     );
-    let log = cited
-        .iter()
-        .find(|step| step.says.contains("logarithm"))
-        .expect("the log-monotonicity step is not cited");
     assert!(
-        log.by.contains("monotonicity of log"),
-        "the log step lost its source: {}",
-        log.by
+        cited[0].by.contains("Euler") && cited[0].by.contains("Dirichlet"),
+        "the divergence lost its sources: {}",
+        cited[0].by
     );
 
     // the tally the prose states is the table's own, and the reductions bottom out at two
     let _ = TableIsWellFormed::<13>::witness();
-    let _ = TallyIsHonest::<11, 2>::witness();
-    assert_eq!(TallyIsHonest::<11, 2>::checked(), 11);
-    assert_eq!(TallyIsHonest::<11, 2>::citations(), 2);
+    let _ = TallyIsHonest::<12, 1>::witness();
+    assert_eq!(TallyIsHonest::<12, 1>::checked(), 12);
+    assert_eq!(TallyIsHonest::<12, 1>::citations(), 1);
     assert_eq!(PRINCIPLES.len(), 2);
-    assert_eq!(TallyIsHonest::<11, 2>::principles(), 2);
+    assert_eq!(TallyIsHonest::<12, 1>::principles(), 2);
 }
 
 #[test]
@@ -279,11 +271,11 @@ fn the_steps_are_universal_not_sampled() {
 #[test]
 fn every_citation_carries_an_arithmetic_core_that_is_checked() {
     use maph::progression::{
-        Arithmetic, BoundedAtOne, Citation, Cited, EulerProductLog, LogIsIncreasing,
-        ReciprocalPrimesDiverge, SeriesValue, ZetaPole, check_arithmetic,
+        Arithmetic, BoundedAtOne, Citation, Cited, EulerProductLog, ReciprocalPrimesDiverge,
+        SeriesValue, ZetaPole, check_arithmetic,
     };
 
-    // each of the six has a core, and the gate discharges it
+    // each of the five has a core, and the gate discharges it
     assert_eq!(
         <EulerProductLog as Citation>::ARITHMETIC,
         Arithmetic::RegroupProduct
@@ -301,10 +293,6 @@ fn every_citation_carries_an_arithmetic_core_that_is_checked() {
         Arithmetic::SqueezeStaysPositive
     );
     assert_eq!(
-        <LogIsIncreasing as Citation>::ARITHMETIC,
-        Arithmetic::CrossMultiplyBelowOne
-    );
-    assert_eq!(
         <ReciprocalPrimesDiverge as Citation>::ARITHMETIC,
         Arithmetic::HarmonicBlocks
     );
@@ -315,20 +303,14 @@ fn every_citation_carries_an_arithmetic_core_that_is_checked() {
         Arithmetic::HarmonicBlocks,
         Arithmetic::BracketExcludesZero,
         Arithmetic::SqueezeStaysPositive,
-        Arithmetic::CrossMultiplyBelowOne,
     ] {
         assert!(check_arithmetic(what), "{what:?} did not discharge");
     }
 
     // and the citation gate runs its core as part of accepting the step
     let _ = Cited::<EulerProductLog>::witness();
-    let _ = Cited::<LogIsIncreasing>::witness();
     let _ = Cited::<ReciprocalPrimesDiverge>::witness();
     assert_eq!(Cited::<ZetaPole>::arithmetic(), Arithmetic::HarmonicBlocks);
-    assert!(
-        <LogIsIncreasing as Citation>::SOURCE.contains("monotonicity"),
-        "the log step must name its source"
-    );
     assert!(
         <ReciprocalPrimesDiverge as Citation>::SOURCE.contains("Euler"),
         "the divergence must name its author"

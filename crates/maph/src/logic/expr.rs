@@ -220,8 +220,6 @@ pub enum Formula {
     Rel(Rel),
     /// A predicate applied to a term, as a proposition: `ReciprocalSumDiverges 1`.
     Pred(&'static str, Box<Term>),
-    /// A two-place predicate applied to two terms: `LogBelowOne n d`.
-    Pred2(&'static str, Box<Term>, Box<Term>),
     /// Both at once.
     And(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
@@ -239,11 +237,6 @@ impl Formula {
     /// A predicate's application, used as a proposition.
     pub fn pred(name: &'static str, argument: Term) -> Self {
         Formula::Pred(name, Box::new(argument))
-    }
-
-    /// A two-place predicate's application, used as a proposition.
-    pub fn pred2(name: &'static str, first: Term, second: Term) -> Self {
-        Formula::Pred2(name, Box::new(first), Box::new(second))
     }
 
     /// If this, then that.
@@ -266,9 +259,6 @@ impl Formula {
         match self {
             Formula::Rel(rel) => rel.lean(),
             Formula::Pred(name, argument) => format!("{name} {}", argument.lean()),
-            Formula::Pred2(name, first, second) => {
-                format!("{name} {} {}", first.lean(), second.lean())
-            }
             Formula::And(left, right) => format!("({} ∧ {})", left.lean(), right.lean()),
             Formula::Forall(var, body) => format!("∀ {var} : Nat, {}", body.lean()),
             Formula::Implies(antecedent, consequent) => {
@@ -281,9 +271,8 @@ impl Formula {
     pub fn bound(&self) -> Vec<&'static str> {
         match self {
             Formula::Rel(_) => Vec::new(),
-            // a predicate's arguments are free variables; only a `forall` binds
+            // a predicate's argument is a free variable; only a `forall` binds
             Formula::Pred(_, _) => Vec::new(),
-            Formula::Pred2(_, _, _) => Vec::new(),
             Formula::And(left, right) => {
                 let mut out = left.bound();
                 out.extend(right.bound());

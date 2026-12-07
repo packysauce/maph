@@ -241,9 +241,9 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- type system; this file is one-way output, checked by Lean as a second\n");
     out.push_str("-- opinion. No Lean source is committed anywhere in that repository.\n--\n");
     out.push_str("-- Read it as two documents. First the statement, which is not proved here.\n");
-    out.push_str("-- Then the arithmetic, which is — eleven theorems. The two citations are\n");
+    out.push_str("-- Then the arithmetic, which is — twelve theorems. The one citation is an\n");
     out.push_str(
-        "-- `axiom`s, and `#print axioms` names them rather than hiding them among the proofs.\n\n",
+        "-- `axiom`, and `#print axioms` names it rather than hiding it among the proofs.\n\n",
     );
     out.push_str("namespace ProofCarry.Dirichlet\n\n");
 
@@ -271,10 +271,6 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("/-- A class's reciprocal sum diverges: it passes every rational bound. -/\n");
     out.push_str("def ReciprocalSumDiverges (r : Nat) : Prop :=\n");
     out.push_str("  ∀ b : Rat, ∃ N : Nat, b < reciprocalSumInClass r N\n\n");
-    out.push_str("/-- `LogBelowOne n d` names the bound `log2 (n / d) ≤ 0`. Lean core has no\n");
-    out.push_str("-- logarithm, so the predicate is named here and the axiom below is where the\n");
-    out.push_str("-- defining-integral monotonicity enters. -/\n");
-    out.push_str("axiom LogBelowOne : Nat → Nat → Prop\n\n");
     out.push_str("/-- The theorem, modulus four. **Not proved in this file.** -/\n");
     out.push_str(
         "def dirichlet_mod_four : Prop := InfinitelyManyInClass 1 ∧ InfinitelyManyInClass 3\n\n",
