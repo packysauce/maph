@@ -9,6 +9,8 @@ pub mod character;
 pub mod complex;
 pub mod family;
 pub mod flow;
+#[cfg(feature = "std")]
+pub mod forage;
 pub mod gauss;
 pub mod gaussian;
 pub mod kronecker;
