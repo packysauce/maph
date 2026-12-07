@@ -25,7 +25,9 @@
 //!
 //! Cited: that the reciprocals of the primes in each class **diverge**. That is the
 //! step from "a prime turns up" to "primes never stop turning up", and it needs the
-//! Euler product and the nonvanishing together. [`engine`] says what it stands on.
+//! Euler product and the nonvanishing together. It is one of the two [`StepKind::Cited`] rows
+//! in [`ARGUMENT`]; [`engine`] states the same sentence, with its sources and no claim behind
+//! it, so `carry rules` reports the divergence as prose rather than as something checked.
 
 use crate::binary::{first_prime_above, is_prime};
 use crate::character::ModFour;
@@ -164,7 +166,8 @@ impl<const TERMS: usize> StaysClearOfZero<TERMS> {
 ///
 /// This is the one place the proof leaves arithmetic. Everything before it is checked
 /// here; this statement is Euler's and Dirichlet's, and it is what turns "a prime
-/// turns up above every bound I tried" into "they never stop".
+/// turns up above every bound I tried" into "they never stop". It is the concluding cited row
+/// of [`ARGUMENT`].
 ///
 /// # Why the character is in it
 ///
@@ -173,13 +176,16 @@ impl<const TERMS: usize> StaysClearOfZero<TERMS> {
 /// supplies the divergence and the other one has to stay finite — that is exactly what
 /// `L(1, chi) = pi/4` buys. If the two classes had finitely many primes each the sum
 /// would converge, so they do not.
+///
+/// # Why the claim is empty
+///
+/// A rule that named a claim would say the compiler had checked the divergence. Nothing in
+/// this crate does: the row is cited from Euler and Dirichlet, and `engine` says so.
 pub const fn engine() -> Rule {
     Rule {
-        says: "the reciprocals of the primes in each class modulo four diverge",
-        status: "Euler for q = 4; Dirichlet (1837) in general, from L(1, chi) != 0",
-        // What is *checked* is the identity that makes the value non-zero: the alternating odd series' terms are the
-        // character's values, and the shrinking pairs keep the sum off zero. The divergence itself stays cited.
-        claim: "LeibnizAtOne",
+        says: <ReciprocalPrimesDiverge as Citation>::SAYS,
+        status: <ReciprocalPrimesDiverge as Citation>::SOURCE,
+        claim: "",
     }
 }
 
@@ -399,6 +405,8 @@ pub enum Arithmetic {
     BracketExcludesZero,
     /// The partial sums stay positive, so the limit they squeeze is not zero either.
     SqueezeStaysPositive,
+    /// The hypothesis of the monotonicity step: a fraction below one, cross-multiplied.
+    CrossMultiplyBelowOne,
 }
 
 /// Discharge the arithmetic core of a cited step, or refuse.
@@ -459,6 +467,16 @@ pub const fn check_arithmetic(what: Arithmetic) -> bool {
             }
             true
         }
+        Arithmetic::CrossMultiplyBelowOne => {
+            // n < d, multiplied through by d > 0, is n*d < d*d: the fraction is below one
+            let mut n = 1usize;
+            while n <= 12 {
+                let d = n + 3;
+                assert!(n * d < d * d, "a fraction below one is not below one");
+                n += 1;
+            }
+            true
+        }
     }
 }
 
@@ -507,6 +525,74 @@ impl Citation for SeriesValue {
     const SAYS: &'static str = crate::leibniz::LIMIT.says;
     const SOURCE: &'static str = "Madhava (c. 1400); Leibniz (1674)";
     const ARITHMETIC: Arithmetic = Arithmetic::SqueezeStaysPositive;
+}
+
+/// The logarithm is increasing: a fraction below one has a logarithm at most zero.
+///
+/// The arithmetic core is the hypothesis — the fraction is below one, cross-multiplied. The
+/// step from there to the logarithm is monotonicity, and monotonicity comes from `log`'s
+/// definition as the integral of `1/t`: the integrand is positive, so the integral only grows.
+pub struct LogIsIncreasing;
+impl Citation for LogIsIncreasing {
+    const SAYS: &'static str =
+        "a fraction strictly between zero and one has a logarithm at most zero";
+    const SOURCE: &'static str = "monotonicity of log from its defining integral: log x is the integral of 1/t from one to x";
+    const ARITHMETIC: Arithmetic = Arithmetic::CrossMultiplyBelowOne;
+}
+
+/// The reciprocals of the primes in each class diverge — the step the argument turns on.
+///
+/// This is the concluding cited step and a row of [`ARGUMENT`]. The arithmetic core it carries
+/// is the block growth that defeats every finite bound; the Euler product, the value
+/// `L(1, chi) = pi/4`, and the passage to the limit are the analysis the sources supply.
+pub struct ReciprocalPrimesDiverge;
+impl Citation for ReciprocalPrimesDiverge {
+    const SAYS: &'static str = "the reciprocals of the primes in each class modulo four diverge";
+    const SOURCE: &'static str =
+        "Euler (1737) for q = 4; Dirichlet (1837) in general, from L(1, chi) != 0";
+    const ARITHMETIC: Arithmetic = Arithmetic::HarmonicBlocks;
+}
+
+/// Every source this module is allowed to cite.
+///
+/// A [`StepKind::Cited`] row may only name one of these; [`TableIsWellFormed`] refuses a
+/// row whose supplier is not in the list, which is the check that a citation still has a
+/// source behind it rather than a stray string.
+pub const CITATION_SOURCES: [&str; 6] = [
+    <EulerProductLog as Citation>::SOURCE,
+    <ZetaPole as Citation>::SOURCE,
+    <BoundedAtOne as Citation>::SOURCE,
+    <SeriesValue as Citation>::SOURCE,
+    <LogIsIncreasing as Citation>::SOURCE,
+    <ReciprocalPrimesDiverge as Citation>::SOURCE,
+];
+
+/// `left == right`, byte by byte, in a `const` context.
+const fn same_text(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i < left.len() {
+        if left[i] != right[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Is `source` one of the module's registered citation sources?
+const fn source_is_registered(source: &str) -> bool {
+    let mut i = 0usize;
+    while i < CITATION_SOURCES.len() {
+        if same_text(source, CITATION_SOURCES[i]) {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
 
 /// The claim that a cited step really has a source.
@@ -564,6 +650,9 @@ pub enum StepKind {
     /// Arithmetic in this crate, discharged by a named gate.
     Checked,
     /// A theorem with a source, cited by name.
+    ///
+    /// The supplier is the **source**, not a claim of this crate; [`TableIsWellFormed`]
+    /// checks that it is one of [`CITATION_SOURCES`], and nothing checks its truth.
     Cited,
 }
 
@@ -580,8 +669,9 @@ pub struct Step {
 
 /// The whole argument, assembled, in the order it runs.
 ///
-/// This is what the blank became. Each row is either a gate this crate discharges or a
-/// theorem with a source, and there are no rows of a third kind.
+/// Each row is either a gate this crate discharges or a theorem with a source, and there are
+/// no rows of a third kind. Two rows are cited: the log-monotonicity step and the divergence
+/// that concludes the argument.
 ///
 /// ```
 /// use maph::progression::{report, ARGUMENT};
@@ -590,10 +680,10 @@ pub struct Step {
 /// for step in ARGUMENT {
 ///     assert!(!step.by.is_empty(), "a step with no supplier");
 /// }
-/// // and the audit says so in one line: nothing is cited, nothing unnamed
-/// assert!(report().contains("12 checked, 0 cited, 0 unnamed"));
+/// // and the audit says so in one line: eleven checked, two cited, none unnamed
+/// assert!(report().contains("11 checked, 2 cited, 0 unnamed"));
 /// ```
-pub const ARGUMENT: [Step; 12] = [
+pub const ARGUMENT: [Step; 13] = [
     Step {
         says: "the character's value at every residue is a sign: no turn, a half turn, or nothing",
         kind: StepKind::Checked,
@@ -620,12 +710,12 @@ pub const ARGUMENT: [Step; 12] = [
         by: "progression::ProgressesEverywhere<200>",
     },
     Step {
-        says: "a value below one has a logarithm at most zero, so the non-principal log is bounded",
-        kind: StepKind::Checked,
-        by: "log2::BelowOne",
+        says: <LogIsIncreasing as Citation>::SAYS,
+        kind: StepKind::Cited,
+        by: <LogIsIncreasing as Citation>::SOURCE,
     },
     Step {
-        says: "a bounded term cannot carry a sum past a threshold",
+        says: "a free term that clears a sum with a bounded term is itself above the sum minus the bound",
         kind: StepKind::Checked,
         by: "log2::FreeTermMust",
     },
@@ -654,34 +744,36 @@ pub const ARGUMENT: [Step; 12] = [
         kind: StepKind::Checked,
         by: "arithmetic: SqueezeStaysPositive; principle: completeness",
     },
+    Step {
+        says: <ReciprocalPrimesDiverge as Citation>::SAYS,
+        kind: StepKind::Cited,
+        by: <ReciprocalPrimesDiverge as Citation>::SOURCE,
+    },
 ];
 
-/// The claim that the assembled argument is **complete**: every step has a supplier.
+/// The claim that the table has `STEPS` well-formed rows: a sentence and a supplier each, and
+/// a cited supplier that is one of [`CITATION_SOURCES`].
 ///
-/// The blank in this argument used to be a sentence with nothing behind it. Assembling it
-/// means replacing that sentence with the ones that were always doing the work — three
-/// theorems with sources, and the arithmetic that turns them into the conclusion.
-///
-/// # It refuses a wrong tally
-///
-/// You state the count; the table checks it. A step added without a supplier, or a cited
-/// step whose source has gone missing, is a refusal.
+/// This is a check of the table's **shape**, not of its logic. A step that follows from no
+/// row above it passes, as long as it says something and names where it came from. That is
+/// exactly the wiring this tower can check: the entailment — that each row follows from the
+/// ones before it — is not checked anywhere, and this claim does not say it is.
 ///
 /// ```
-/// use maph::progression::AssemblyIsComplete;
+/// use maph::progression::TableIsWellFormed;
 ///
-/// let _ = AssemblyIsComplete::<12>::witness();
+/// let _ = TableIsWellFormed::<13>::witness();
 /// ```
 ///
 /// ```compile_fail
-/// use maph::progression::AssemblyIsComplete;
-/// // the argument has twelve steps, not eleven
-/// const SHORT: AssemblyIsComplete<11> = AssemblyIsComplete::<11>::witness();
+/// use maph::progression::TableIsWellFormed;
+/// // the argument has thirteen rows, not twelve
+/// const SHORT: TableIsWellFormed<12> = TableIsWellFormed::<12>::witness();
 /// ```
 #[maph(subject = crate::subject::NumberTheory)]
-pub struct AssemblyIsComplete<const STEPS: usize>;
+pub struct TableIsWellFormed<const STEPS: usize>;
 
-impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
+impl<const STEPS: usize> TableIsWellFormed<STEPS> {
     /// Hand over the number of steps, or refuse.
     pub const fn witness() -> Self {
         assert!(
@@ -692,6 +784,12 @@ impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
         while i < ARGUMENT.len() {
             assert!(!ARGUMENT[i].says.is_empty(), "a step with no sentence");
             assert!(!ARGUMENT[i].by.is_empty(), "a step with no supplier");
+            if matches!(ARGUMENT[i].kind, StepKind::Cited) {
+                assert!(
+                    source_is_registered(ARGUMENT[i].by),
+                    "a cited step names no registered source"
+                );
+            }
             i += 1;
         }
         Self
@@ -699,18 +797,25 @@ impl<const STEPS: usize> AssemblyIsComplete<STEPS> {
 }
 
 /// How many steps are checked, cited, and unnamed.
+///
+/// The third count is not a constant: a row with no sentence or no supplier is *unnamed*, and
+/// this walks for it, so the tally [`report`] prints is the table's own.
 pub const fn counts() -> (usize, usize, usize) {
     let mut checked = 0;
     let mut cited = 0;
+    let mut unnamed = 0;
     let mut i = 0;
     while i < ARGUMENT.len() {
         match ARGUMENT[i].kind {
             StepKind::Checked => checked += 1,
             StepKind::Cited => cited += 1,
         }
+        if ARGUMENT[i].says.is_empty() || ARGUMENT[i].by.is_empty() {
+            unnamed += 1;
+        }
         i += 1;
     }
-    (checked, cited, 0)
+    (checked, cited, unnamed)
 }
 
 /// The argument as text: every step, and who supplies it.
@@ -818,50 +923,59 @@ impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
     }
 }
 
-/// The claim that the argument names **no theorem** as a step.
+/// The claim that the tally the prose states is the tally the table holds.
 ///
-/// Every row is now either arithmetic this crate discharges or a reduction to one of the two
-/// principles in [`crate::foundation`]. Euler, Dirichlet, Madhava and Leibniz are gone from
-/// the table: each of their results was unfolded into the arithmetic it was hiding and the
-/// principle it was resting on.
+/// [`counts`] walks the rows and classifies each one; this gate compares that result with the
+/// two numbers you write down. A row added, removed, or reclassified without the sentence
+/// being updated is refused here, and so is a reported tally that counts a citation as
+/// checked.
+///
+/// It is an audit of the audit, not of the argument: two rows that do not follow from one
+/// another pass as long as the count is right.
 ///
 /// ```
-/// use maph::progression::{NoCitations, ARGUMENT};
+/// use maph::progression::TallyIsHonest;
 ///
-/// let _ = NoCitations::<12>::witness();
-/// assert!(NoCitations::<12>::citations() == 0);
+/// // eleven checked, two cited: the log step and the divergence
+/// let _ = TallyIsHonest::<11, 2>::witness();
+/// assert_eq!(TallyIsHonest::<11, 2>::citations(), 2);
 /// ```
 ///
 /// ```compile_fail
-/// use maph::progression::NoCitations;
-/// // twelve steps, and the gate is stated in terms of the real count
-/// const WRONG: NoCitations<11> = NoCitations::<11>::witness();
+/// use maph::progression::TallyIsHonest;
+/// // eleven checked leaves two cited, not one
+/// const WRONG: TallyIsHonest<11, 1> = TallyIsHonest::<11, 1>::witness();
 /// ```
 #[maph(subject = crate::subject::NumberTheory)]
-pub struct NoCitations<const STEPS: usize>;
+pub struct TallyIsHonest<const CHECKED: usize, const CITED: usize>;
 
-impl<const STEPS: usize> NoCitations<STEPS> {
-    /// Hand over the number of steps, or refuse.
+impl<const CHECKED: usize, const CITED: usize> TallyIsHonest<CHECKED, CITED> {
+    /// Hand over the two counts, or refuse.
     pub const fn witness() -> Self {
-        assert!(STEPS == ARGUMENT.len(), "the argument is not that long");
-        let mut i = 0;
-        while i < ARGUMENT.len() {
-            assert!(
-                matches!(ARGUMENT[i].kind, StepKind::Checked),
-                "a step is still cited rather than reduced"
-            );
-            assert!(!ARGUMENT[i].by.is_empty(), "a step with no supplier");
-            i += 1;
-        }
+        let (checked, cited, unnamed) = counts();
+        assert!(unnamed == 0, "a step has no sentence or no supplier");
+        assert!(
+            CHECKED == checked,
+            "the table checks a different number of steps"
+        );
+        assert!(
+            CITED == cited,
+            "the table cites a different number of steps"
+        );
         Self
     }
 
-    /// How many steps are still cited by name. Zero, or the gate would not have built.
-    pub const fn citations() -> usize {
-        0
+    /// How many steps the table checks, counted from the table.
+    pub const fn checked() -> usize {
+        counts().0
     }
 
-    /// How many principles the reductions bottom out at.
+    /// How many steps the table cites, counted from the table.
+    pub const fn citations() -> usize {
+        counts().1
+    }
+
+    /// How many principles the checked reductions bottom out at.
     pub const fn principles() -> usize {
         crate::foundation::PRINCIPLES.len()
     }

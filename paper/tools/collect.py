@@ -26,7 +26,8 @@ LISTINGS = DATA / "listings"
 INPUTS = PAPER / "inputs"
 
 STAT_KEYS = {
-    "claims checked": "claims_checked",
+    "claims checked (callable)": "claims_checked",
+    "generic, checked where instantiated": "generic_claims",
     "claims reaching Lean": "claims_reaching_lean",
     "claims registered": "claims_registered",
     "composed types": "composed_types",
@@ -34,6 +35,7 @@ STAT_KEYS = {
     "refused on purpose": "refused_on_purpose",
     "silent holes": "silent_holes",
     "types in the graph": "types_in_graph",
+    "verdict mirrors (function claims)": "verdict_mirrors",
     "vocabulary, not checks": "vocabulary_not_checks",
     "unit products implemented": "unit_products",
     "unnamed gaps": "unnamed_gaps",

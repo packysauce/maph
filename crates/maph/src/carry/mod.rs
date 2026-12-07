@@ -119,9 +119,12 @@ pub enum Verb {
     Flow {
         /// the tool to walk back from
         goal: Option<String>,
-        /// a graph to walk instead of the toolbox: JSON, `{"goal": 0, "nodes": [{"name", "built", "needs"}]}`
+        /// a graph to walk instead of the toolbox: JSON, `{"goal": 0, "nodes": [{"name", "built", "needs", "conductance"}]}`
         #[arg(long)]
         graph: Option<String>,
+        /// build the most-loaded startable node, again and again, and print the order
+        #[arg(long)]
+        schedule: bool,
         /// print an HTML fragment, for a chat surface to render inline
         #[arg(long)]
         html: bool,

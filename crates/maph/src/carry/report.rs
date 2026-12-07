@@ -155,31 +155,47 @@ pub fn render_report(rows: &[Row]) -> String {
         ("refused on purpose".to_string(), refused, rows.len()),
     ];
 
-    // the split `carry claims` prints: a model is vocabulary, not a check
-    let vocabulary_count = || {
-        maph::registry::inventory::iter::<maph::registry::ClaimSpec>()
-            .filter(|claim| !claim.is_claim)
-            .count()
-    };
+    // The same split `carry claims` prints, from the same counter: a **callable** claim is a witness the generated
+    // harness evaluates, a **generic** one is checked only where an author instantiates it, a **verdict** is a
+    // function-shaped check with a fuzz twin, and **vocabulary** is a name, not a check. Counting
+    // `registered - vocabulary` as "checked" is what made this page say 216 where the verb said 100.
+    let census = maph::registry::claim_census();
+    // How many mirrors the committed report actually ran, as against how many are registered. The
+    // predicate-first claims add fuzz specs; until a test prints their `@@FUZZ@@` lines, the report is the
+    // evidence and the registered count is the ceiling. The figure below is the evidence, not the ceiling.
+    let reported = maph::fuzz::Report::load(std::path::Path::new("fuzz/report.json"))
+        .ok()
+        .flatten()
+        .map(|report| report.claims.len())
+        .unwrap_or(0);
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
             label: "claims registered",
         },
-        // The split `carry claims` prints and this page did not: a claim is *checked* when it has a witness, and
-        // *vocabulary* when it is a name for an operation. The paper needed the two numbers separately, which is how
-        // the omission was found.
         Figure {
-            value: claim_count().saturating_sub(vocabulary_count()).to_string(),
-            label: "claims checked",
+            value: census.callable.to_string(),
+            label: "claims checked (callable)",
         },
         Figure {
-            value: vocabulary_count().to_string(),
+            value: census.generic.to_string(),
+            label: "generic, checked where instantiated",
+        },
+        Figure {
+            value: census.verdict.to_string(),
+            label: "verdict mirrors (function claims)",
+        },
+        Figure {
+            value: census.vocabulary.to_string(),
             label: "vocabulary, not checks",
         },
         Figure {
-            value: fuzzable().to_string(),
+            value: reported.to_string(),
             label: "mirrors under the fuzzer",
+        },
+        Figure {
+            value: fuzzable().to_string(),
+            label: "mirrors registered",
         },
         Figure {
             value: maph::registry::products().count().to_string(),
@@ -750,16 +766,23 @@ const fn state_word(have: maph::toolbox::Have) -> &'static str {
     }
 }
 
-/// How far a goal's prerequisites carry, tube by tube.
+/// How far a goal's prerequisites carry, tube by tube -- or, with `--schedule`, the order to build
+/// them in.
 ///
 /// Two graphs answer to this verb: the toolbox the crate ships, and any graph handed in with
 /// `--graph`. The second is what makes the demand push an instrument rather than an anecdote -- an
 /// agent, or a timing pass in another repository, asks the same question about its own nodes. Both
 /// settle through [`maph::structure::flow`] and print through [`show_flow`], so there is one piece
-/// of arithmetic and one table.
-pub fn flow(goal: Option<&String>, graph: Option<&String>, format: Format) -> Result<(), String> {
+/// of arithmetic and one table. `--schedule` runs the adaptation over the same graph and prints
+/// through [`show_plan`].
+pub fn flow(
+    goal: Option<&String>,
+    graph: Option<&String>,
+    schedule: bool,
+    format: Format,
+) -> Result<(), String> {
     if let Some(path) = graph {
-        return flow_supplied(path, goal, format);
+        return flow_supplied(path, goal, schedule, format);
     }
     use maph::toolbox::{DEMAND, TOOLS, load_of, number_of};
 
@@ -796,6 +819,10 @@ pub fn flow(goal: Option<&String>, graph: Option<&String>, format: Format) -> Re
         },
     };
     let goal_tool = &TOOLS[number - 1];
+
+    if schedule {
+        return schedule_toolbox(number, format);
+    }
 
     let mut carrying: Vec<Carried> = Vec::new();
     let mut dead: Vec<String> = Vec::new();
@@ -908,18 +935,157 @@ fn show_flow(
     Ok(())
 }
 
+/// One build in a plan: the node, what it was carrying, and the tubes the build made unnecessary.
+struct Build {
+    number: usize,
+    name: String,
+    load: u64,
+    dead: Vec<(usize, String)>,
+}
+
+/// The adaptation over the toolbox: project the table into nodes, then let the loop run.
+fn schedule_toolbox(goal: usize, format: Format) -> Result<(), String> {
+    use maph::toolbox::{DEMAND, TOOLS, is_built};
+
+    let position = TOOLS
+        .iter()
+        .position(|tool| tool.number == goal)
+        .ok_or_else(|| format!("no tool numbered {goal}"))?;
+    let mut nodes: Vec<Supplied> = TOOLS
+        .iter()
+        .map(|tool| Supplied {
+            name: tool.name.to_string(),
+            built: is_built(tool),
+            needs: tool
+                .needs
+                .iter()
+                .map(|number| {
+                    TOOLS
+                        .iter()
+                        .position(|candidate| candidate.number == *number)
+                        .expect("a need names a tool")
+                })
+                .collect(),
+            weights: Vec::new(),
+        })
+        .collect();
+
+    let steps = maph::structure::flow::schedule(&mut nodes, position, DEMAND);
+    let builds = steps
+        .into_iter()
+        .map(|step| Build {
+            number: TOOLS[step.built].number,
+            name: nodes[step.built].name.clone(),
+            load: step.load,
+            dead: step
+                .dead
+                .into_iter()
+                .map(|at| (TOOLS[at].number, nodes[at].name.clone()))
+                .collect(),
+        })
+        .collect();
+    show_plan(goal, TOOLS[position].name, DEMAND, builds, format)
+}
+
+/// The adaptation's table: the order to build in, and what each build makes unnecessary.
+fn show_plan(
+    number: usize,
+    name: &str,
+    demand: u64,
+    builds: Vec<Build>,
+    format: Format,
+) -> Result<(), String> {
+    match format {
+        Format::Json => {
+            let steps: Vec<serde_json::Value> = builds
+                .iter()
+                .map(|build| {
+                    serde_json::json!({
+                        "n": build.number,
+                        "name": build.name,
+                        "load": build.load,
+                        "dead": build
+                            .dead
+                            .iter()
+                            .map(|(n, name)| serde_json::json!({"n": n, "name": name}))
+                            .collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            println!(
+                "{}",
+                super::envelope(
+                    "flow",
+                    true,
+                    serde_json::json!({
+                        "goal": { "n": number, "name": name },
+                        "demand": demand,
+                        "schedule": steps,
+                    }),
+                    None
+                )
+            );
+        }
+        Format::Html | Format::HtmlFile => {
+            return Err(
+                "`--schedule` has no chart yet; ask for text or `--json` instead".to_string(),
+            );
+        }
+        Format::Text => {
+            if builds.is_empty() {
+                println!("{number} {name} is already whole: nothing to build.");
+                return Ok(());
+            }
+            println!("plan: {number} {name} (demand {demand})\n");
+            println!(
+                "{:>5}  {:<28} {:>10}  {}",
+                "step", "build", "carries", "makes unnecessary"
+            );
+            for (at, build) in builds.iter().enumerate() {
+                let dead = if build.dead.is_empty() {
+                    "--".to_string()
+                } else {
+                    build
+                        .dead
+                        .iter()
+                        .map(|(n, name)| format!("{n} {name}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                println!(
+                    "{:>5}  {:<28} {:>10}  {}",
+                    at + 1,
+                    build.name,
+                    build.load,
+                    dead
+                );
+            }
+            println!(
+                "\n{} step(s), and the plan leaves the goal whole. A step builds the startable node carrying \
+                 the most of the ask; `makes unnecessary` is the tubes that carried before that build and \
+                 carry nothing after it, **for this goal**. A node another goal rests on can still be dead \
+                 here.",
+                builds.len()
+            );
+        }
+    }
+    Ok(())
+}
+
 /// A graph handed in from outside: `carry flow --graph plan.json`.
 ///
 /// The shape is the one the toolbox already has, so the same JSON writes a build plan, a timing
 /// graph read off a netlist, or an agent's dependency list:
 ///
 /// ```json
-/// {"goal": 0, "nodes": [{"name": "regfile", "built": false, "needs": [1, 2]}, ...]}
+/// {"goal": 0, "nodes": [{"name": "regfile", "built": false, "needs": [1, 2], "weights": [1, 3]}, ...]}
 /// ```
 ///
 /// `goal` may be an index or a name, and the command line's own goal wins over the file's. `built`
 /// is `absorbs`: a node that already satisfies the ask keeps what reaches it instead of passing it
 /// on, which is the difference between a leaf of the search and a cell that has already failed.
+/// `weights` is one conductance per need, in the same order; a missing entry is one, which is the
+/// uniform flow.
 #[derive(serde::Deserialize)]
 struct Supplied {
     name: String,
@@ -927,6 +1093,8 @@ struct Supplied {
     built: bool,
     #[serde(default)]
     needs: Vec<usize>,
+    #[serde(default)]
+    weights: Vec<u32>,
 }
 
 impl maph::structure::flow::Flow for Supplied {
@@ -936,6 +1104,16 @@ impl maph::structure::flow::Flow for Supplied {
 
     fn absorbs(&self) -> bool {
         self.built
+    }
+
+    fn conductance(&self, at: usize) -> u32 {
+        self.weights.get(at).copied().unwrap_or(1)
+    }
+}
+
+impl maph::structure::flow::Builds for Supplied {
+    fn build(&mut self) {
+        self.built = true;
     }
 }
 
@@ -948,7 +1126,12 @@ struct Plan {
     nodes: Vec<Supplied>,
 }
 
-fn flow_supplied(path: &str, goal: Option<&String>, format: Format) -> Result<(), String> {
+fn flow_supplied(
+    path: &str,
+    goal: Option<&String>,
+    schedule: bool,
+    format: Format,
+) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|why| format!("cannot read {path}: {why}"))?;
     let plan: Plan =
         serde_json::from_str(&text).map_err(|why| format!("{path} is not a flow graph: {why}"))?;
@@ -957,6 +1140,24 @@ fn flow_supplied(path: &str, goal: Option<&String>, format: Format) -> Result<()
     }
     let demand = plan.demand.unwrap_or(maph::structure::flow::DEMAND);
     let index = index_of(&plan, goal)?;
+    if schedule {
+        let mut nodes = plan.nodes;
+        let steps = maph::structure::flow::schedule(&mut nodes, index, demand);
+        let builds = steps
+            .into_iter()
+            .map(|step| Build {
+                number: step.built,
+                name: nodes[step.built].name.clone(),
+                load: step.load,
+                dead: step
+                    .dead
+                    .into_iter()
+                    .map(|at| (at, nodes[at].name.clone()))
+                    .collect(),
+            })
+            .collect();
+        return show_plan(index, &nodes[index].name, demand, builds, format);
+    }
     let node = &plan.nodes[index];
     let loads = maph::structure::flow::ride(&plan.nodes, index, demand);
 

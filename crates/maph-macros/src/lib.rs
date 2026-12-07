@@ -531,6 +531,20 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let name = &function.sig.ident;
     let body = &function.block;
+    // A statement is `const _: () = name();`, so an empty body is a build success and a registered check that
+    // checked nothing. Only a body that *cannot* fail is refused: `let _ = the_claim::witness();` is allowed,
+    // because the witness may assert.
+    if block_cannot_fail(body) {
+        return syn::Error::new_spanned(
+            body,
+            "a `#[maph] fn` statement must have a body that can fail: nothing in this one can -- it is empty, a \
+             literal, `let _ = 1;`, `assert!(true)`, a return with nothing to return, or a branch behind `if \
+             false`/`while false`/`for _ in 0..0`. Write the arithmetic, or call the claim it rests on -- `let _ = \
+             TheClaim::witness();` is a body, because the witness may assert.",
+        )
+        .to_compile_error()
+        .into();
+    }
     // Everything except `#[maph]` itself: an attribute macro still sees its own attribute on the item, and emitting it
     // again would expand this macro on its own output.
     let attributes: Vec<&syn::Attribute> = function
@@ -721,6 +735,230 @@ fn takes_nothing_and_returns_nothing(function: &syn::ItemFn) -> bool {
         && function.sig.generics.params.is_empty()
 }
 
+/// Is this block a body that cannot fail?
+///
+/// The question is structural, not semantic: it asks whether the block **contains anything that could refuse**. A
+/// call may assert, and a witness is exactly a call that either answers or panics; an `assert!` family macro may
+/// assert; a loop or an `if` may contain either. What is inert is a block with no such statement -- empty, one
+/// literal, `let _ = 1;`, an `assert!(true)`, a bare `return`, or a body behind a guard that is constant-false
+/// (`if false`, `while false`, `for _ in 0..0`). `let _ = foo();` is **not** inert, because `foo` may assert, which
+/// is exactly the shape a statement borrowing a claim's witness takes.
+fn block_cannot_fail(block: &syn::Block) -> bool {
+    !block_has_check(block)
+}
+
+/// Does any statement in this block contain a check, at any depth?
+fn block_has_check(block: &syn::Block) -> bool {
+    block.stmts.iter().any(statement_has_check)
+}
+
+/// One statement: a binding is checked through its initializer, a macro through [`macro_has_check`], an expression
+/// through [`expression_has_check`], and an item (`type`/`use`) is not a check by itself.
+fn statement_has_check(statement: &syn::Stmt) -> bool {
+    match statement {
+        syn::Stmt::Local(local) => local
+            .init
+            .as_ref()
+            .is_some_and(|init| expression_has_check(&init.expr)),
+        syn::Stmt::Expr(expression, _) => expression_has_check(expression),
+        syn::Stmt::Macro(mac) => macro_has_check(&mac.mac),
+        _ => false,
+    }
+}
+
+/// The expression half: does this expression *contain* a call, a check macro, or a control-flow construct that holds
+/// one? Comparisons and literals do not count -- a bare `1 + 1 == 3` is computed and discarded, so it checks nothing.
+fn expression_has_check(expression: &syn::Expr) -> bool {
+    match expression {
+        // The call is the shape a statement borrows: a callee may assert, and a `const fn witness` is exactly a call
+        // that either answers or panics.
+        syn::Expr::Call(_) | syn::Expr::MethodCall(_) => true,
+        syn::Expr::Macro(mac) => macro_has_check(&mac.mac),
+        syn::Expr::If(choice) => {
+            // `if false { assert!(...) }` never runs its branch, so the assertion inside it cannot fire.
+            if is_literal_bool(&choice.cond, false) {
+                false
+            } else {
+                expression_has_check(&choice.cond)
+                    || block_has_check(&choice.then_branch)
+                    || choice
+                        .else_branch
+                        .as_ref()
+                        .is_some_and(|(_, otherwise)| expression_has_check(otherwise))
+            }
+        }
+        syn::Expr::Match(choice) => {
+            expression_has_check(&choice.expr)
+                || choice
+                    .arms
+                    .iter()
+                    .any(|arm| expression_has_check(&arm.body))
+        }
+        syn::Expr::While(loop_) => {
+            // `while false { ... }` is the same dead body as `if false { ... }`.
+            if is_literal_bool(&loop_.cond, false) {
+                false
+            } else {
+                expression_has_check(&loop_.cond) || block_has_check(&loop_.body)
+            }
+        }
+        syn::Expr::ForLoop(loop_) => {
+            // `for _ in 0..0 { ... }` iterates zero times by construction.
+            if is_empty_iteration(&loop_.expr) {
+                false
+            } else {
+                expression_has_check(&loop_.expr) || block_has_check(&loop_.body)
+            }
+        }
+        syn::Expr::Loop(loop_) => block_has_check(&loop_.body),
+        syn::Expr::Block(block) => block_has_check(&block.block),
+        syn::Expr::Unsafe(block) => block_has_check(&block.block),
+        syn::Expr::Const(block) => block_has_check(&block.block),
+        syn::Expr::Async(block) => block_has_check(&block.block),
+        syn::Expr::TryBlock(block) => block_has_check(&block.block),
+        syn::Expr::Paren(inner) => expression_has_check(&inner.expr),
+        syn::Expr::Group(inner) => expression_has_check(&inner.expr),
+        syn::Expr::Unary(inner) => expression_has_check(&inner.expr),
+        syn::Expr::Binary(inner) => {
+            expression_has_check(&inner.left) || expression_has_check(&inner.right)
+        }
+        syn::Expr::Cast(inner) => expression_has_check(&inner.expr),
+        syn::Expr::Reference(inner) => expression_has_check(&inner.expr),
+        syn::Expr::Field(inner) => expression_has_check(&inner.base),
+        syn::Expr::Index(inner) => {
+            expression_has_check(&inner.expr) || expression_has_check(&inner.index)
+        }
+        syn::Expr::Assign(inner) => {
+            expression_has_check(&inner.left) || expression_has_check(&inner.right)
+        }
+        syn::Expr::Return(inner) => inner
+            .expr
+            .as_ref()
+            .is_some_and(|value| expression_has_check(value)),
+        syn::Expr::Break(inner) => inner
+            .expr
+            .as_ref()
+            .is_some_and(|value| expression_has_check(value)),
+        syn::Expr::Tuple(tuple) => tuple.elems.iter().any(expression_has_check),
+        syn::Expr::Array(array) => array.elems.iter().any(expression_has_check),
+        syn::Expr::Repeat(repeat) => expression_has_check(&repeat.expr),
+        syn::Expr::Struct(structure) => structure
+            .fields
+            .iter()
+            .any(|field| expression_has_check(&field.expr)),
+        syn::Expr::Closure(closure) => expression_has_check(&closure.body),
+        syn::Expr::Let(binding) => expression_has_check(&binding.expr),
+        _ => false,
+    }
+}
+
+/// A macro in a body is a check unless it is an `assert!` family call on a literal, which cannot fail.
+///
+/// Every other macro is assumed to be able to refuse: `parity_receipts!` in this crate expands to assertions, and a
+/// structural read cannot see through it. The assert family is read because it is the one shape whose vacuous form
+/// (`assert!(true)`) is common enough to be worth naming.
+fn macro_has_check(mac: &syn::Macro) -> bool {
+    let name = mac
+        .path
+        .segments
+        .last()
+        .map(|segment| segment.ident.to_string())
+        .unwrap_or_default();
+    let comparison = matches!(
+        name.as_str(),
+        "assert_eq"
+            | "assert_ne"
+            | "debug_assert"
+            | "debug_assert_eq"
+            | "debug_assert_ne"
+            | "assert"
+    );
+    if !comparison {
+        return true;
+    }
+    let Ok(arguments) = mac.parse_body_with(
+        syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
+    ) else {
+        // unreadable is not the same as vacuous
+        return true;
+    };
+    let mut arguments = arguments.iter();
+    let Some(first) = arguments.next() else {
+        return true;
+    };
+    match name.as_str() {
+        "assert" | "debug_assert" => !is_literal_bool(first, true),
+        // `assert_eq!(1, 1)` compares one constant with itself -- but `assert_eq!(2 + 2, 4)` is arithmetic, so only
+        // a raw literal on both sides is the vacuous form.
+        _ => !(is_literal(first) && arguments.next().is_some_and(is_literal)),
+    }
+}
+
+/// Is this expression the literal `wanted`?
+fn is_literal_bool(expression: &syn::Expr, wanted: bool) -> bool {
+    matches!(
+        expression,
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Bool(syn::LitBool { value, .. }),
+            ..
+        }) if *value == wanted
+    )
+}
+
+/// Does this `for` expression iterate zero times by construction?
+///
+/// Two shapes are cheap to read and unambiguous: an empty array literal, and an exclusive range whose two endpoints
+/// are the same integer (`0..0`). `0..=0` runs once and is **not** empty.
+fn is_empty_iteration(expression: &syn::Expr) -> bool {
+    match unparenthesised(expression) {
+        syn::Expr::Array(array) => array.elems.is_empty(),
+        syn::Expr::Range(range) => {
+            let (Some(start), Some(end)) = (&range.start, &range.end) else {
+                return false;
+            };
+            matches!(range.limits, syn::RangeLimits::HalfOpen(_)) && same_integer(start, end)
+        }
+        _ => false,
+    }
+}
+
+/// Are these two expressions the same integer literal, spelled the same way?
+fn same_integer(left: &syn::Expr, right: &syn::Expr) -> bool {
+    match (unparenthesised(left), unparenthesised(right)) {
+        (
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(left),
+                ..
+            }),
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(right),
+                ..
+            }),
+        ) => left.base10_digits() == right.base10_digits(),
+        _ => false,
+    }
+}
+
+/// The expression with redundant parentheses and invisible groups removed.
+fn unparenthesised(expression: &syn::Expr) -> &syn::Expr {
+    match expression {
+        syn::Expr::Paren(inner) => unparenthesised(&inner.expr),
+        syn::Expr::Group(inner) => unparenthesised(&inner.expr),
+        other => other,
+    }
+}
+
+/// Is this expression a literal, modulo parentheses and a sign?
+fn is_literal(expression: &syn::Expr) -> bool {
+    match expression {
+        syn::Expr::Lit(_) => true,
+        syn::Expr::Paren(inner) => is_literal(&inner.expr),
+        syn::Expr::Group(inner) => is_literal(&inner.expr),
+        syn::Expr::Unary(inner) => matches!(inner.op, syn::UnOp::Neg(_)) && is_literal(&inner.expr),
+        _ => false,
+    }
+}
+
 /// Is this the **claim** shape: `fn name(args) -> bool`, a sweep with damaged siblings?
 ///
 /// The other `fn` with arguments is a **node** — shape in, shape out — and the return type is what tells them apart.
@@ -783,8 +1021,13 @@ struct MathArgs {
     /// evaluated wherever it is instantiated, which is what the `const` items in its doctests do.
     ///
     /// **The struct form only.** A `#[maph] fn` statement emits `const _: () = name();` under every body without asking,
-    /// so this flag is a no-op there and is deleted as each claim moves (`docs/style.md`, "the retired form"). Read
-    /// nowhere but [`claim`], where the absence of a body is the reason the opt-in has to exist.
+    /// so this flag is a no-op there and is deleted as each claim moves (`docs/style.md`, "the retired form"). A
+    /// generic claim carrying it is an error, not a silent no-op: there is no `X` for the `const` item to name.
+    ///
+    /// Why the default is not `true`: the check needs a `const fn witness`, and four claims evaluate runtime
+    /// arithmetic (a convolution in `lseries`, a matrix product in `su3`). Refusing them would be an unrelated edit
+    /// to a claim's arithmetic, so the flag stays the author's statement and `carry claims` reports the population
+    /// it covers.
     #[darling(default)]
     const_check: bool,
     /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
@@ -1419,6 +1662,21 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
     };
     // A const item is evaluated at compile time, so a claim that is false with no generics to instantiate fails the
     // build instead of a test run. This is the difference between "it compiled" and "it was checked".
+    //
+    // `const_check` stays opt-in because the check is only *possible* for a `const fn witness`: four claims evaluate
+    // runtime arithmetic (`lseries` walks a convolution, `su3` multiplies matrices) and cannot be evaluated in a
+    // `const` item, so flipping the default on would refuse them. The registry reports the population instead; see
+    // `carry claims`.
+    if args.const_check && !generics.params.is_empty() {
+        return syn::Error::new_spanned(
+            &generics,
+            "`const_check` needs a claim with no generic parameters: `X::witness()` is the only call a `const` item \
+             can make, and a generic claim has no single `X` to name. Instantiate it in a doctest's `const` item \
+             instead; that is where a generic claim is checked.",
+        )
+        .to_compile_error()
+        .into();
+    }
     let evaluated = if args.const_check {
         quote! {
             // The claim, evaluated while this crate compiles: if `witness` panics, the build fails here.
@@ -2411,5 +2669,47 @@ mod tests {
         assert!(calls_in(&block("fn f() -> u8 { 1 }")).is_empty());
         // a call in the body is collected, and the callee's name is what is recorded
         assert!(calls_in(&block("fn f() -> u8 { g() }")).contains(&"g".to_string()));
+    }
+
+    /// A guard that is constant-false never runs its body, so the body behind it is not a check.
+    #[test]
+    fn a_dead_guard_is_not_a_check() {
+        let dead_if: syn::Expr = syn::parse_quote!(if false {
+            assert!(1 == 2);
+        });
+        let live_if: syn::Expr = syn::parse_quote!(if limit < 4 {
+            assert!(limit == 3);
+        });
+        let dead_while: syn::Expr = syn::parse_quote!(while false {
+            assert!(1 == 2);
+        });
+        assert!(!expression_has_check(&dead_if));
+        assert!(expression_has_check(&live_if));
+        assert!(!expression_has_check(&dead_while));
+
+        let empty_range: syn::Expr = syn::parse_quote!(0..0);
+        let inclusive_range: syn::Expr = syn::parse_quote!(0..=0);
+        let empty_array: syn::Expr = syn::parse_quote!([]);
+        assert!(is_empty_iteration(&empty_range));
+        assert!(!is_empty_iteration(&inclusive_range));
+        assert!(is_empty_iteration(&empty_array));
+    }
+
+    /// The two ends of the structural rule: a call is a check, and a literal, a vacuous assertion, or a dead guard
+    /// is not.
+    #[test]
+    fn a_call_is_a_check_and_a_literal_is_not() {
+        let called: syn::Expr = syn::parse_quote!(foo());
+        let bound: syn::Expr = syn::parse_quote!(let _ = foo());
+        let literal: syn::Expr = syn::parse_quote!(1);
+        let unit: syn::Expr = syn::parse_quote!(());
+        let vacuous: syn::Expr = syn::parse_quote!(assert!(true));
+        let real: syn::Expr = syn::parse_quote!(assert!(1 == 2));
+        assert!(expression_has_check(&called));
+        assert!(expression_has_check(&bound));
+        assert!(!expression_has_check(&literal));
+        assert!(!expression_has_check(&unit));
+        assert!(!expression_has_check(&vacuous));
+        assert!(expression_has_check(&real));
     }
 }

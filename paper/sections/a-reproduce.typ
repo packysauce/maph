@@ -6,8 +6,10 @@
 
 = Reproducing every number
 
-Every measurement in this report is produced by one of four commands. None of
-them needs the network.
+Every measurement in this report is produced by one of four commands. Three of
+them run offline. The fourth, `carry verify`, runs the Lean gate, and on a fresh
+checkout that gate needs one networked step: `cd lean && lake update` fetches
+the pinned toolchain and Mathlib.
 
 #figure(
   grid(
@@ -17,11 +19,17 @@ them needs the network.
       ([`carry report`], [the registries, rendered to `docs/report.html`]),
       ([`carry claims`], [the claim registry, walked through the linker]),
       ([`carry fuzz`], [every mirror, compared with `fuzz/report.json`]),
-      ([`carry verify`], [all eight gates, with a table at the end]),
+      ([`carry verify`], [all eleven gates, with a table at the end]),
     ),
   ),
   caption: [The four verbs whose output this report reads.],
 ) <tab:verbs>
+
+The Lean gate is the exception inside `carry verify`: `carry lean` writes
+`lean/sources/Generated.lean` and asks `lake` to accept it against Mathlib.
+Mathlib is not vendored, so the first run needs `cd lean && lake update`, which
+fetches the pinned toolchain and Mathlib into the gitignored `lean/.lake/`.
+After that the gate is offline.
 
 The paper itself is three steps:
 
@@ -53,5 +61,5 @@ instead.
 ) <tab:derived>
 
 The bibliography has one check of its own: `make refs` resolves every DOI and
-reports anything that no longer answers. It is the only target that touches the
+reports anything that no longer answers. It is the only `make` target that touches the
 network, and it never runs as part of `make`.

@@ -10,8 +10,10 @@
 //!
 //! Both are theorems about *every* coprime pair, and neither is proved here -- they are **checked** for every coprime
 //! pair up to twelve, which is thirty-four pairs, by two independent methods: a closed formula on one side, and an
-//! enumeration of what is actually payable on the other. The honest sentence is the one `matrix` uses: *universal in
-//! the statement, checked at every pair up to twelve.*
+//! enumeration of what is actually payable on the other. The enumeration stops at `a * b` because
+//! [`a_payable_amount_is_payable_one_product_later`] checks the window complete: a payable amount stays payable one
+//! product later, so an unpayable amount above the ceiling has an unpayable one below it. The honest sentence is the
+//! one `matrix` uses: *universal in the statement, checked at every pair up to twelve.*
 //!
 //! # Why the formula is true, in one paragraph
 //!
@@ -52,9 +54,11 @@ pub const fn largest_unpayable(a: usize, b: usize) -> Option<usize> {
     if !coprime(a, b) {
         return None;
     }
-    // nothing above `a * b` can be the answer: the two-coin theorem says the gap is below it, and this bound is what
-    // makes the search finite. The claim below is that the search finds the formula's answer, so a wrong bound shows
-    // up as a failure rather than as a wrong number.
+    // the ceiling is not an assumption of the theorem this function checks: the padding claim
+    // `a_payable_amount_is_payable_one_product_later` says a payable amount stays payable one product later, so an
+    // unpayable amount above `a * b` has an unpayable one `a * b` below it and nothing above the ceiling can be the
+    // largest. The claim below is that the search finds the formula's answer, so a wrong formula shows up as a
+    // failure rather than as a wrong number.
     let ceiling = a * b;
     let mut candidate = None;
     let mut n = 0usize;
@@ -73,6 +77,9 @@ pub const fn largest_unpayable(a: usize, b: usize) -> Option<usize> {
 /// a common factor pays only multiples of it, so it has **infinitely many** unpayable amounts and
 /// no largest one; `ab - a - b` is a positive number there and means nothing. This returns `0`
 /// for those pairs rather than a number that would read as a count.
+///
+/// The window is the whole population, not a sample: `a_payable_amount_is_payable_one_product_later`
+/// checks that every unpayable amount above `a * b` has an unpayable one below it.
 pub const fn count_unpayable(a: usize, b: usize) -> usize {
     if a <= 1 || b <= 1 || !coprime(a, b) {
         return 0;
@@ -226,6 +233,35 @@ impl TheGapIsTheProductLessTheSum {
             a += 1;
         }
         pairs
+    }
+}
+
+// A payable amount stays payable one product later, which is what makes the `a * b` ceiling a search rather than an
+// assumption. `n = x a + y b` picks up `b` more copies of `a` at `n + a b`, so the implication is arithmetic; the
+// contrapositive is the direction the search uses: an unpayable amount above `a * b` has an unpayable one `a * b`
+// below it, so the largest gap is never above the ceiling. Checked for every coprime pair, `n` below `a * b`.
+#[maph(subject = crate::subject::Numbers)]
+fn a_payable_amount_is_payable_one_product_later() {
+    let mut a = 2usize;
+    while a <= CHECKED_TO {
+        let mut b = a + 1;
+        while b <= CHECKED_TO {
+            if coprime(a, b) {
+                let step = a * b;
+                let mut n = 0usize;
+                while n < step {
+                    if payable(a, b, n) {
+                        assert!(
+                            payable(a, b, n + step),
+                            "a payable amount stopped being payable one product later"
+                        );
+                    }
+                    n += 1;
+                }
+            }
+            b += 1;
+        }
+        a += 1;
     }
 }
 

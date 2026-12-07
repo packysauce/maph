@@ -1,8 +1,9 @@
 //! The lemniscate sine, and the two foci whose distances multiply.
 
 use maph::lemniscate::{
-    Frac, InertPrimesDivideTheDerivatives, TheProductOfDistancesIsAHalf, coefficient,
-    derivative_at_zero, distance_product_squared, on_the_curve, point_at,
+    Frac, InertPrimesDivideTheDerivatives, TheProductOfDistancesIsAHalf,
+    TheSquaredDistanceProductIsAQuarter, coefficient, derivative_at_zero, distance_product_squared,
+    on_the_curve, point_at, the_squared_distance_product_is_a_quarter,
 };
 
 const HURWITZ: InertPrimesDivideTheDerivatives<21> =
@@ -74,7 +75,65 @@ fn the_lemniscate_is_the_cassini_oval_through_its_own_midpoint() {
 /// The three double covers in the crate, told apart by their branch locus.
 #[test]
 fn the_lemniscate_is_the_torus_double_cover() {
-    let _ = maph::lemniscate::TheLemniscateSineCoversTheSphereTwice::witness();
+    let _ = maph::lemniscate::TheBranchAccountingForSLBalances::witness();
+}
+
+/// The Cassini law is a predicate over the rational parameter, so it runs over the parametrisation and not just at
+/// four points -- and the wrong-axis slip dies inside the same window.
+#[test]
+fn the_cassini_predicate_holds_over_the_parameter_window_and_its_fault_dies() {
+    let (_, sound) = TheSquaredDistanceProductIsAQuarter::VARIANTS[0];
+    let (label, fault) = TheSquaredDistanceProductIsAQuarter::VARIANTS[1];
+    let mut killed = 0usize;
+    let mut points = 0usize;
+    for numerator in 0usize..=32 {
+        for denominator in 0usize..=32 {
+            assert!(
+                sound(numerator, denominator),
+                "the squared distances did not multiply to a quarter at {numerator}/{denominator}"
+            );
+            // the parametrisation really left the curve, and there the product is exact
+            let parameter = Frac::new(numerator as i128, (denominator % 256) as i128 + 1);
+            let (x, y) = point_at(parameter);
+            assert!(on_the_curve(x, y), "v = {numerator}/{denominator}");
+            assert_eq!(
+                distance_product_squared(x, y),
+                Frac::new(1, 4),
+                "v = {numerator}/{denominator}"
+            );
+            points += 1;
+            if sound(numerator, denominator) && !fault(numerator, denominator) {
+                killed += 1;
+            }
+        }
+    }
+    assert!(
+        points > 4,
+        "the window is no bigger than the four points it replaced"
+    );
+    assert!(killed > 0, "the fault `{label}` survived the window");
+    // and the predicate is the statement, not a wrapper around a doctest value
+    assert!(the_squared_distance_product_is_a_quarter(1, 2));
+}
+
+/// The accounting's count is forced: three double points leave the torus short and five overshoot, and the power map
+/// on the sphere gives a different Euler characteristic rather than an identity.
+#[test]
+fn the_branch_accounting_is_forced_and_the_power_map_differs() {
+    use maph::cone::{defect, ramification_of_power_map};
+    use maph::lemniscate::TheBranchAccountingForSLBalances;
+
+    // degree two, sphere to torus: the defect has to be `2 * 2 - 0`
+    let required = 4usize;
+    assert_eq!(
+        defect(&TheBranchAccountingForSLBalances::BRANCH_INDICES),
+        required
+    );
+    assert_ne!(defect(&[2usize, 2, 2]), required);
+    assert_ne!(defect(&[2usize, 2, 2, 2, 2]), required);
+
+    let over_power_map = defect(&ramification_of_power_map(2));
+    assert_ne!(2 * 2 - over_power_map as isize, 0);
 }
 
 #[test]

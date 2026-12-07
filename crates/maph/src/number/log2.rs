@@ -31,8 +31,9 @@
 //! value.
 //!
 //! What it does not give is a real number. `log2(pi/4)` is not dyadic and never will be;
-//! what the bracket gives is `log2(pi/4) < 0`, which happens to be exactly the inequality
-//! the Dirichlet argument needs — see [`BelowOne`].
+//! what the bracket gives is a whole-number trap around an integer's logarithm, and
+//! [`BelowOne`] checks the hypothesis — a fraction below one — whose logarithm monotonicity
+//! puts at most zero. That is exactly the inequality the Dirichlet argument needs.
 
 use crate::binary::bit_length;
 use maph_macros::maph;
@@ -223,20 +224,24 @@ impl<const K: usize> LogsInvert<K> {
     }
 }
 
-/// The claim that a logarithm of something below one is at most zero.
+/// The claim that `NUMERATOR/DENOMINATOR` is **strictly between zero and one** — the
+/// hypothesis, not the logarithm.
 ///
-/// `NUM/DEN < 1` means `log2(NUM/DEN) <= 0`. This is the ruling that the Dirichlet
-/// argument actually needs: the non-principal character's logarithm is **bounded above**,
-/// and a quantity bounded above cannot be the one that diverges. The divergence all comes
-/// from the principal character, whose logarithm is unbounded.
+/// `NUM/DEN < 1` is arithmetic, and it is what this type checks. The step from there to
+/// `log2(NUM/DEN) < 0` is monotonicity of the logarithm, which is a rule: [`BelowOne::rule`]
+/// states it and [`BelowOne::upper_bound`] returns the bound the rule supplies. Nothing here
+/// evaluates a logarithm — `log2(3/4)` is not a number this crate can hold. The cited form of
+/// that step is `progression::LogIsIncreasing`, which carries the defining integral as its
+/// source.
 ///
-/// That is what the base-two decomposition buys. `log2(pi/4)` is not a number this crate
-/// can hold, but `log2(pi/4) < 0` is an inequality it can state and check.
+/// That is the ruling the Dirichlet argument needs: the non-principal character's logarithm is
+/// **bounded above**, so a quantity bounded above cannot be the one that diverges. The
+/// divergence comes from the principal character, whose logarithm is unbounded.
 ///
 /// ```
 /// use maph::log2::BelowOne;
 ///
-/// // three quarters is below one, so its logarithm is negative
+/// // three quarters is below one, so monotonicity puts its logarithm below zero
 /// let _ = BelowOne::<3, 4>::witness();
 /// // and a half is too
 /// let _ = BelowOne::<1, 2>::witness();
@@ -244,7 +249,7 @@ impl<const K: usize> LogsInvert<K> {
 ///
 /// ```compile_fail
 /// use maph::log2::BelowOne;
-/// // five quarters is above one, so its logarithm is positive
+/// // five quarters is above one, so the hypothesis fails
 /// const ABOVE: BelowOne<5, 4> = BelowOne::<5, 4>::witness();
 /// ```
 #[maph(subject = crate::subject::Analysis)]
@@ -260,13 +265,18 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOM
         );
         assert!(
             NUMERATOR < DENOMINATOR,
-            "this value is above one, so its logarithm is above zero"
+            "this value is above one, so the hypothesis fails"
         );
         Self
     }
 
-    /// The bound on the logarithm: an upper bound of zero, which is the whole point.
+    /// The logarithmic bound the rule supplies: zero, loose but universal.
+    ///
+    /// This is not a computed value. The checked part is the hypothesis, and the bound is
+    /// monotonicity's; the call to [`BelowOne::witness`] is what stops the bound from being
+    /// handed out for a fraction that never passed it.
     pub const fn upper_bound() -> (bool, usize, usize) {
+        Self::witness();
         (false, 0, 1)
     }
 
@@ -282,31 +292,39 @@ impl<const NUMERATOR: usize, const DENOMINATOR: usize> BelowOne<NUMERATOR, DENOM
 
 /// The claim that a term **bounded above** cannot be the one that supplies a total.
 ///
-/// This is the sentence the Dirichlet argument actually needs, and it is arithmetic:
-/// if one summand is at most `BOUND` and the sum is above `TOTAL`, then the other
-/// summand alone is above `TOTAL - BOUND`.
+/// The inputs are the total, the bound on the bounded term, and the free term itself. If the
+/// free term plus the bound clears the total, then the free term alone is above
+/// `TOTAL - BOUND`. All three numbers are inputs, so the conclusion is about a term the gate
+/// has actually seen.
 ///
-/// With [`BelowOne`] supplying the bound at zero, the step reads: *the non-principal
-/// character's logarithm contributes nothing above zero, so everything above zero comes
-/// from the principal one — which is therefore the factor that diverges.*
+/// With [`BelowOne`] supplying the bound at zero, the arrangement reads: *the bounded
+/// contributor can supply at most zero, so anything the total demands above zero has to come
+/// from the free term — which is therefore the factor that diverges.*
 ///
-/// The gate refuses a total that does not exceed the bound, because then the conclusion
-/// says nothing: a bounded term can explain a small total, and that is exactly the case
-/// the argument has to exclude.
+/// The gate refuses a total that does not exceed the bound — then the lower bound is not
+/// positive and the conclusion says nothing — and a free term that does not clear the total
+/// together with the bound.
 ///
 /// ```
 /// use maph::log2::FreeTermMust;
 ///
-/// // the sum passes one, and one term is at most a quarter, so the other passes
-/// // three quarters on its own
-/// let _ = FreeTermMust::<1, 1, 1, 4>::witness();
-/// assert_eq!(FreeTermMust::<1, 1, 1, 4>::lower_bound(), (3, 4));
+/// // a total of one, a term capped at a quarter, and a free term of one:
+/// // 1 + 1/4 > 1, so the free term alone is above three quarters
+/// let _ = FreeTermMust::<1, 1, 1, 4, 1, 1>::witness();
+/// assert_eq!(FreeTermMust::<1, 1, 1, 4, 1, 1>::lower_bound(), (3, 4));
 /// ```
 ///
 /// ```compile_fail
 /// use maph::log2::FreeTermMust;
 /// // a total of a half does not exceed a bound of three quarters, so nothing follows
-/// const NOTHING_FOLLOWS: FreeTermMust<1, 2, 3, 4> = FreeTermMust::<1, 2, 3, 4>::witness();
+/// const NOTHING_FOLLOWS: FreeTermMust<1, 2, 3, 4, 1, 1> =
+///     FreeTermMust::<1, 2, 3, 4, 1, 1>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use maph::log2::FreeTermMust;
+/// // a free term of a half with a bound of a quarter is short of a total of one
+/// const SHORT: FreeTermMust<1, 1, 1, 4, 1, 2> = FreeTermMust::<1, 1, 1, 4, 1, 2>::witness();
 /// ```
 #[maph(subject = crate::subject::Analysis)]
 pub struct FreeTermMust<
@@ -314,20 +332,34 @@ pub struct FreeTermMust<
     const TOTAL_D: usize,
     const BOUND_N: usize,
     const BOUND_D: usize,
+    const FREE_N: usize,
+    const FREE_D: usize,
 >;
 
-impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOUND_D: usize>
-    FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D>
+impl<
+    const TOTAL_N: usize,
+    const TOTAL_D: usize,
+    const BOUND_N: usize,
+    const BOUND_D: usize,
+    const FREE_N: usize,
+    const FREE_D: usize,
+> FreeTermMust<TOTAL_N, TOTAL_D, BOUND_N, BOUND_D, FREE_N, FREE_D>
 {
-    /// Hand over the total and the bound, or refuse.
+    /// Hand over the total, the bound and the free term, or refuse.
     pub const fn witness() -> Self {
         assert!(
-            TOTAL_D != 0 && BOUND_D != 0,
+            TOTAL_D != 0 && BOUND_D != 0 && FREE_D != 0,
             "a fraction needs a denominator"
         );
         assert!(
             TOTAL_N * BOUND_D > BOUND_N * TOTAL_D,
             "the total does not exceed the bound, so the free term is unconstrained"
+        );
+        // free + bound > total, cross-multiplied against positive denominators:
+        // (FREE_N/BOUND_D + BOUND_N/FREE_D) / (FREE_D*BOUND_D) > TOTAL_N / TOTAL_D.
+        assert!(
+            (FREE_N * BOUND_D + BOUND_N * FREE_D) * TOTAL_D > TOTAL_N * FREE_D * BOUND_D,
+            "the free term does not clear the total with the bound, so nothing follows"
         );
         Self
     }
@@ -337,9 +369,10 @@ impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOU
     /// ```
     /// use maph::log2::FreeTermMust;
     ///
-    /// assert_eq!(FreeTermMust::<1, 1, 0, 1>::lower_bound(), (1, 1));
+    /// assert_eq!(FreeTermMust::<1, 1, 0, 1, 2, 1>::lower_bound(), (1, 1));
     /// ```
     pub const fn lower_bound() -> (usize, usize) {
+        Self::witness();
         // (TOTAL_N/TOTAL_D) - (BOUND_N/BOUND_D), over a common denominator.
         let numerator = TOTAL_N * BOUND_D - BOUND_N * TOTAL_D;
         let denominator = TOTAL_D * BOUND_D;
@@ -354,8 +387,8 @@ impl<const TOTAL_N: usize, const TOTAL_D: usize, const BOUND_N: usize, const BOU
     /// What the step rests on.
     pub const fn rule() -> crate::symbol::Rule {
         crate::symbol::Rule {
-            says: "a sum above a bound forces its unbounded term above the bound minus the other",
-            status: "arithmetic: if a + b > t and a <= u then b > t - u",
+            says: "a free term that clears a total with a bounded term is itself above the total minus the bound",
+            status: "arithmetic: if a <= u and a + b > t then b > t - u",
             claim: "",
         }
     }

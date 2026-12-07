@@ -114,12 +114,43 @@ fn the_transform_and_its_inverse_return_n_times_the_input() {
 
 #[test]
 fn the_trace_is_the_quadratic_gauss_sum_and_splits_by_parity() {
-    // odd order: the squared modulus is the order
-    assert_eq!(dft_trace::<Root<3>>().squared_modulus(), Some(3));
-    assert_eq!(dft_trace::<Root<5>>().squared_modulus(), Some(5));
-    // divisible by four: twice the order, which is where the extra sqrt(2) comes from
-    assert_eq!(dft_trace::<Root<4>>().squared_modulus(), Some(8));
-    assert_eq!(dft_trace::<Root<8>>().squared_modulus(), Some(16));
+    // The parity law at every order from three to sixteen, against the value the law computes from the order --
+    // not a literal typed beside the sweep. `Root<Q>` is a field for any `Q`, so the window is every one of them.
+    macro_rules! agrees {
+        ($order:literal) => {{
+            let want = TheTraceOfTheDFTIsAGaussSum::expected_squared_modulus($order);
+            assert_eq!(
+                dft_trace::<Root<$order>>().squared_modulus(),
+                Some(want),
+                "order {}",
+                $order
+            );
+        }};
+    }
+    agrees!(3);
+    agrees!(4);
+    agrees!(5);
+    agrees!(6);
+    agrees!(7);
+    agrees!(8);
+    agrees!(9);
+    agrees!(10);
+    agrees!(11);
+    agrees!(12);
+    agrees!(13);
+    agrees!(14);
+    agrees!(15);
+    agrees!(16);
+
+    // the three cases, named: five is odd, four is divisible by four, six is two mod four
+    assert_eq!(TheTraceOfTheDFTIsAGaussSum::expected_squared_modulus(5), 5);
+    assert_eq!(TheTraceOfTheDFTIsAGaussSum::expected_squared_modulus(4), 8);
+    assert_eq!(TheTraceOfTheDFTIsAGaussSum::expected_squared_modulus(6), 0);
+
+    // the negative control: a wrong value is refused, so the check is one that can fail
+    assert!(TheTraceOfTheDFTIsAGaussSum::trace_modulus_is::<Root<4>>(8));
+    assert!(!TheTraceOfTheDFTIsAGaussSum::trace_modulus_is::<Root<4>>(4));
+    assert!(!TheTraceOfTheDFTIsAGaussSum::trace_modulus_is::<Root<6>>(6));
 }
 
 #[test]

@@ -59,11 +59,13 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         Verb::Flow {
             goal,
             graph,
+            schedule,
             html,
             html_file,
         } => flow(
             goal.as_ref(),
             graph.as_ref(),
+            schedule,
             match (json, html, html_file) {
                 (true, _, _) => Format::Json,
                 (_, true, _) => Format::Html,

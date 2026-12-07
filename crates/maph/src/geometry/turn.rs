@@ -226,6 +226,8 @@ pub const fn the_quarter_turns_are_exact() -> TheQuarterTurnsAreExactAt {
 // A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
 //
 // Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
+// This is geometry and only geometry: it does not prove the functional equation of an L-function, whose analytic
+// content is Gamma's reflection formula, `Gamma(s) Gamma(1 - s) = pi / sin(pi s)`.
 #[maph(
     tex = r"\sin(t + \tfrac12) = -\sin(t)",
     typst = "sin(t + 1/2) = -sin(t)",

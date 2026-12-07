@@ -6,7 +6,7 @@ copy had drifted -- eight verbs missing, four it still offered. `carry schema` r
 catalog. The three you will type most:
 
 ```sh
-cargo run -p maph -- verify     # all eight gates, with a table at the end
+cargo run -p maph -- verify     # all eleven gates, with a table at the end
 cargo run -p maph -- report     # write docs/report.html from the registries
 cargo test                            # the harness's own tests
 

@@ -407,7 +407,7 @@ them added a feature.
     repository arrived at by accident is a compiler back end: *HIR* is the claims as Rust
     types (generic, no syntax, checked by the compiler); *MIR* is the recorded algebra
     (`expr::Term` / `expr::Formula`, built with the ordinary operators, every operation a
-    node); the back end is one visitor that knows the words `theorem` and `:=`. Each stage
+    node); the back end is one visitor that knows the words `theorem`, `axiom` and `:=`. Each stage
     drops what the one above had, which is the point — and the payoff is that a statement
     cannot drift from its emission, because there is only one place it exists.
 
@@ -415,9 +415,10 @@ them added a feature.
     with. That is what `LEAN_STEPS` was, and deleting it was cheaper than keeping it honest.
 
     The middle stage now covers `+ * - % ^ < ≤ > = ∧ → ∀` and predicate application, so all
-    twelve leaves of the Dirichlet argument record their statement instead of spelling it.
-    What is left in the back end is syntax and nothing else: `Emitter` is the only code in
-    the repository that knows the words `theorem` and `:=`.
+    thirteen leaves of the Dirichlet argument record their statement instead of spelling it —
+    the eleven theorems and the two cited steps, which render as axioms. What is left in the
+    back end is syntax and nothing else: `Emitter` is the only code in the repository that
+    knows the words `theorem`, `axiom` and `:=`.
 
 22. **The same number can be two different objects, and the representation has to say which.**
     *Packy's distinction: `-1` the value and `-1` the answer-is-on-another-plane are different
@@ -2459,3 +2460,37 @@ that happens to follow one.
      explicit formula. The improvement is narrow and real: the gap between "a sharp error" and "pinned zeros" was
      two things, one analytic (cited) and one arithmetic (now checked). #40 counted the openings as blocks; the
      rate is the one that splits.
+
+185. **`carry flow` is the fixed point of the slime mold, not the slime mold.** The prior art names each half:
+     Tero, Kobayashi and Nakagaki (2007) model the tubes with Darcy flow plus `dD/dt = f(|Q|) - D`, and
+     Bonifaci, Mehlhorn and Varma (2012) prove that the adaptation converges to the shortest source-sink path.
+     `flow::ride` is the *hydraulic* half -- the instantaneous push -- and `heaviest_startable` is one
+     hand-applied step of the adaptation. No tube grows, no dead tube stays dead: the built set is maintained by
+     hand and `dead_tubes` is reported, never pruned. The first move is therefore cheap and unglamorous (let the
+     loop run), the second is the one the crate already names as its blind spot (weight the tubes), and only the
+     third inherits a theorem -- which also means it is the one that has to leave `const`. All three, with their
+     costs, are in [`slime-mold-lineage.md`](slime-mold-lineage.md).
+
+     The identity that makes the uniform weighting honest is worth typing rather than repeating: each unit of
+     demand picks one of its needs uniformly, so `load(v) / DEMAND` is the probability that a random walk from the
+     goal visits `v` before a built node absorbs it. That is Kemeny-Snell occupancy, and through Doyle-Snell it is
+     an electrical flux with every conductance one. Uniform weighting is then not a caveat about the number -- it
+     *is* the walk. A load says "this share of a random proof attempt passes here", which is why the ranking is a
+     fact about shape, and why a supplied weight would be a different theorem rather than a tweak.
+
+186. **The weight is a trait method and the loop is a function.** Two of the three moves in the lineage doc are
+     code. `Flow::conductance(at) -> u32` defaults to one, so every existing impl and every equal-weight graph
+     kept its numbers; `shares` is the one split, and `masked` calls `portion`, so the compile-time path and the
+     runtime path are the same arithmetic rather than two implementations that look alike. `schedule` is the
+     adaptation: build the most-loaded startable node, record the tubes that stop carrying, relax again.
+
+     Two things kept it from being decoration. The remainder is below the **number of tubes**, not below the
+     total weight, because each floor loses less than one unit -- so a weighted split has exactly the drift the
+     uniform one had, and `a_split_returns_the_ask` sweeps every residue under coprime weights. And the plan's
+     first pick is compared to `heaviest_startable` in a test, because a `Refused` tool carrying demand is the
+     day the two rules would disagree.
+
+     The surprising part is a direction: **building a dependent can kill its own prerequisites for that goal.**
+     `carry flow <goal> --schedule` prints it as a column -- once a node absorbs, the tubes that were only
+     feeding it stop carrying, and the plan says which. That is the prediction the snapshot could not make, and
+     it is checkable the next time the flags move, which is the only reason to print it.

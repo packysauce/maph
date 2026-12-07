@@ -18,7 +18,7 @@ else to stdout. The verbs with a JSON branch are `claims`, `index`, `context`, `
 | verb | what it answers |
 | --- | --- |
 | `toolbox` | every tool, `whole`/`part`/`none`, its prerequisites, and **what finishing one brings in a chain** |
-| `flow <goal>` | the slime mold: push one unit of demand at a goal, see which tubes carry it. `flow` with no goal lists the goals |
+| `flow <goal>` | the slime mold: push one unit of demand at a goal, see which tubes carry it. `flow` with no goal lists the goals; `--schedule` prints the build order the adaptation wants |
 | `ledger` | every receipt and what it stands on |
 | `deps [name]` | the claim graph, walked through the linker; **errors on a dangling edge** |
 | `rules` | which rules are checked by a claim and which are still prose |

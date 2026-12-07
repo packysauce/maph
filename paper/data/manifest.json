@@ -1,9 +1,9 @@
 {
   "files": [
     {
-      "bytes": 36281,
+      "bytes": 61253,
       "path": "data/facts.json",
-      "sha256": "b4a4d95b9e694dc2d27e4258b21e3d25f3b8722957b3e928ede95826ccc414ac"
+      "sha256": "21d190a4ea4b38156c062f0cd4ae99b176850adb667818941bd35ede66cb2090"
     },
     {
       "bytes": 91,
@@ -36,14 +36,14 @@
       "sha256": "a9c47d37d7af861631aa9da74be836f645568adde3a7e050b54abf7e08eae14c"
     },
     {
-      "bytes": 717,
+      "bytes": 1482,
       "path": "data/listings/turn_exact.txt",
-      "sha256": "3d694060b6d8aecf9446790b7f29da9d0a5f11257277dd21768b5be6e1fa4f37"
+      "sha256": "e6153969c19f1c4feaa5bdda41240a121f7a7a55f4723e5b70c0f3b3d3a63c4d"
     },
     {
-      "bytes": 2656,
+      "bytes": 2651,
       "path": "figures/refusals.svg",
-      "sha256": "4c598fdf4f57937297498c1a5f6dd20e598edfffba44dd088c35c692b994b8cf"
+      "sha256": "320f59ea039a7e450dedcc1d44a77af045c1c226f56649649d52189ee173ba1b"
     },
     {
       "bytes": 2879,

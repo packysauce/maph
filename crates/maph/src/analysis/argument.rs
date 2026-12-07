@@ -1,9 +1,10 @@
 //! The Dirichlet argument as a **Rust tree**, and nothing else.
 //!
-//! Every step is a leaf: a type whose entire content is a statement and the term that proves
-//! it. The tree is a plain struct deriving [`Lean`](maph_macros::Lean), so the shape
-//! comes from the fields and each leaf writes itself. No table maps steps to Lean text, and
-//! no Lean is written anywhere else in the repository.
+//! Every step is a leaf: a type whose content is a statement and, for a checked step, the term
+//! that proves it. The cited steps have no term and render as axioms with their sources, so the
+//! kernel is told what is assumed. The tree is a plain struct deriving
+//! [`Lean`](maph_macros::Lean), so the shape comes from the fields and each leaf writes itself.
+//! No table maps steps to Lean text, and no Lean is written anywhere else in the repository.
 //!
 //! # The shape of a leaf
 //!
@@ -28,7 +29,7 @@
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
 use crate::expr::{Formula, Rel, Term};
-use crate::leaf_recorded;
+use crate::{axiom_recorded, leaf_recorded};
 
 leaf_recorded!(
     /// The character's value at every residue is a sign — the index stays inside four.
@@ -96,22 +97,23 @@ leaf_recorded!(
     "by decide"
 );
 
-leaf_recorded!(
-    /// A value below one has a logarithm at most zero: below one, at any scale.
-    pub ValueBelowOne,
+axiom_recorded!(
+    /// A fraction below one has a logarithm at most zero, by the monotonicity of `log`.
+    ///
+    /// The arithmetic content is the hypothesis, `n < d`; the step from there to the logarithm
+    /// is monotonicity, from `log`'s defining integral. The row is cited, so the leaf is an
+    /// axiom rather than a theorem, and Lean core has no logarithm: `LogBelowOne` names the
+    /// bound the axiom supplies.
+    pub LogIsIncreasing,
     Formula::forall(
         "n",
         Formula::forall(
             "d",
-            Formula::rel(Rel::Lt(Term::var("n"), Term::var("d"))).implies(
-                Formula::rel(Rel::Lt(
-                    Term::var("n") * Term::lit(1),
-                    Term::var("d") * Term::lit(1)
-                ))
-            )
+            Formula::rel(Rel::Lt(Term::var("n"), Term::var("d")))
+                .implies(Formula::pred2("LogBelowOne", Term::var("n"), Term::var("d")))
         )
     ),
-    "fun n d h => by omega"
+    <crate::progression::LogIsIncreasing as crate::progression::Citation>::SOURCE
 );
 
 leaf_recorded!(
@@ -210,10 +212,26 @@ leaf_recorded!(
     "fun n => Nat.succ_le_succ (Nat.zero_le n)"
 );
 
-/// The whole argument: twelve leaves, in the order they run.
+axiom_recorded!(
+    /// The reciprocals of the primes in each class modulo four diverge.
+    ///
+    /// This is the step the argument turns on, and it is not proved here: the statement is
+    /// Euler's for `q = 4` and Dirichlet's in general. The leaf renders as a Lean axiom with
+    /// the source in the comment above it, so `#print axioms` names the assumption instead of
+    /// letting it pass as arithmetic.
+    pub ReciprocalPrimesDiverge,
+    Formula::pred("ReciprocalSumDiverges", Term::lit(1)).and(Formula::pred(
+        "ReciprocalSumDiverges",
+        Term::lit(3)
+    )),
+    <crate::progression::ReciprocalPrimesDiverge as crate::progression::Citation>::SOURCE
+);
+
+/// The whole argument: thirteen leaves, in the order they run.
 ///
-/// The struct *is* the proof tree. Derived, so the visitor sees these fields in this order
-/// and nothing has to be kept in step by hand.
+/// Eleven are theorems this crate proves; the two cited steps — log's monotonicity and the
+/// divergence — render as axioms with their sources. The struct *is* the proof tree. Derived,
+/// so the visitor sees these fields in this order and nothing has to be kept in step by hand.
 #[derive(maph_macros::Lean)]
 pub struct DirichletArgument {
     pub values: CharacterValues,
@@ -221,13 +239,14 @@ pub struct DirichletArgument {
     pub pairs_shrink: PairsShrink,
     pub partial_sums: PartialSumsClearOfZero,
     pub prime_in_class: PrimeInClassThree,
-    pub value_below_one: ValueBelowOne,
+    pub log_is_increasing: LogIsIncreasing,
     pub bounded_term: BoundedTermCannotCarry,
     pub finite_class: FiniteClassIsBounded,
     pub log_regroups: LogOfEulerProductRegroups,
     pub zeta_blocks: ZetaPoleBlocksEachHalf,
     pub bracket_excludes: NonzeroBracketExcludesZero,
     pub squeeze: SqueezeStaysPositive,
+    pub divergence: ReciprocalPrimesDiverge,
 }
 
 impl DirichletArgument {
@@ -239,13 +258,14 @@ impl DirichletArgument {
             pairs_shrink: PairsShrink,
             partial_sums: PartialSumsClearOfZero,
             prime_in_class: PrimeInClassThree,
-            value_below_one: ValueBelowOne,
+            log_is_increasing: LogIsIncreasing,
             bounded_term: BoundedTermCannotCarry,
             finite_class: FiniteClassIsBounded,
             log_regroups: LogOfEulerProductRegroups,
             zeta_blocks: ZetaPoleBlocksEachHalf,
             bracket_excludes: NonzeroBracketExcludesZero,
             squeeze: SqueezeStaysPositive,
+            divergence: ReciprocalPrimesDiverge,
         }
     }
 }

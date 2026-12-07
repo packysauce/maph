@@ -1,9 +1,21 @@
-// The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
-#[maph]
-fn the_quarter_turns_are_exact() {
+pub const fn the_quarter_turns_are_exact() -> TheQuarterTurnsAreExactAt {
+    // construct the four, so that the claim is about these nodes at these turns
+    let _ = (sine(Ratio::<0, 1>::new()), cosine(Ratio::<0, 1>::new()));
+    let _ = (sine(Ratio::<1, 4>::new()), cosine(Ratio::<1, 4>::new()));
+    let _ = (sine(Ratio::<1, 2>::new()), cosine(Ratio::<1, 2>::new()));
+    let _ = (sine(Ratio::<3, 4>::new()), cosine(Ratio::<3, 4>::new()));
+    // then read each value back through the node's own `exact`, never the table behind it
+    let pairs = [
+        (CosineAt::<0, 1>::exact(), SineAt::<0, 1>::exact()),
+        (CosineAt::<1, 4>::exact(), SineAt::<1, 4>::exact()),
+        (CosineAt::<1, 2>::exact(), SineAt::<1, 2>::exact()),
+        (CosineAt::<3, 4>::exact(), SineAt::<3, 4>::exact()),
+    ];
     let mut index = 0usize;
-    while index < QUARTER_TURNS.len() {
-        let (cosine, sine) = QUARTER_TURNS[index];
+    while index < pairs.len() {
+        let (cosine, sine) = pairs[index];
+        let cosine = quarter_value(cosine);
+        let sine = quarter_value(sine);
         // an integer pair, and on the circle: the relation is exact, not approximate
         assert!(
             cosine * cosine + sine * sine == 1,
@@ -16,4 +28,5 @@ fn the_quarter_turns_are_exact() {
         );
         index += 1;
     }
+    TheQuarterTurnsAreExactAt(PhantomData)
 }

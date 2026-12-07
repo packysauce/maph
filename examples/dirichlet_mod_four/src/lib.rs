@@ -251,7 +251,7 @@ mod tests {
         assert_eq!(graph.len(), 14);
         assert_eq!(graph.edge_count(), 18);
         assert_eq!(graph.count(Kind::Claim), 2);
-        // nothing is cited: the four former citations are reductions to arithmetic
+        // the ledger is the wider argument: three cited nodes, nine checked ones
         assert_eq!(graph.count(Kind::Cited), 3);
         assert_eq!(graph.count(Kind::Checked), 9);
         assert_eq!(graph.count(Kind::Blank), 0, "nothing is left unnamed");
@@ -287,9 +287,8 @@ mod tests {
         assert!(BLANKS.is_empty(), "the argument is assembled");
         let (checked, cited, unnamed) = maph::progression::counts();
         assert_eq!(unnamed, 0, "a step with no supplier");
-        // nothing is cited any more: each former citation was unfolded into arithmetic
-        // plus one of the two principles
-        assert_eq!((checked, cited), (12, 0));
-        let _ = maph::progression::AssemblyIsComplete::<12>::witness();
+        // two rows are cited: log's monotonicity and the divergence, from Euler and Dirichlet
+        assert_eq!((checked, cited), (11, 2));
+        let _ = maph::progression::TableIsWellFormed::<13>::witness();
     }
 }

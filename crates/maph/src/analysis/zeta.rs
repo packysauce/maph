@@ -128,8 +128,9 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
     ),
     rule(
         "zeta is symmetric under s -> 1 - s, the functional equation",
-        "Riemann (1859); the completed function is invariant under the reflection",
-        "the_half_turn_is_a_reflection"
+        "Riemann (1859); not checked here -- no claim in this crate proves the equation. `the_functional_equation_holds` \
+         defines its shape, and `the_functional_equation_squared_is_the_identity` checks the consequences: applying it \
+         twice returns, and the root number squares to one. A quarter-turn trig identity is geometry, not this."
     )
 )]
 pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
@@ -142,7 +143,8 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     let _ = the_squares_stay_under_two();
     let _ = crate::euler::the_product_collects_each_number_once();
     let _ = crate::euler::the_local_factor_telescopes();
-    // the functional equation is the half turn
+    // the reflection `s -> 1 - s` is the rotor's half turn: that is the coordinate identity, and it is geometry, not
+    // a proof of the functional equation -- the analytic content is `gamma::the_reflection_formula`
     let _ = crate::turn::the_half_turn_is_a_reflection();
     ZetaAt(PhantomData)
 }

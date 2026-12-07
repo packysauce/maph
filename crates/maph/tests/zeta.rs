@@ -46,16 +46,30 @@ fn the_node_prints_as_the_function() {
 fn the_rules_are_the_ones_that_define_it() {
     // five: series, Euler product, local factor, the pole, the functional equation
     assert_eq!(Zeta::RULES.len(), 5);
-    // the definitions are checked by claims; the pole is prose, and that is a fact worth asserting
+    // two are prose and that is a fact worth asserting: the pole, which is not checked, and the functional
+    // equation, which no claim in this crate proves -- a rule that named one would read as checked
     let prose: Vec<&str> = Zeta::RULES
         .iter()
         .filter(|rule| rule.claim.is_empty())
         .map(|rule| rule.says)
         .collect();
-    assert_eq!(prose.len(), 1, "the prose count moved: {prose:?}");
+    assert_eq!(prose.len(), 2, "the prose count moved: {prose:?}");
     assert!(
-        prose[0].contains("pole"),
-        "the prose rule is not the pole: {prose:?}"
+        prose.iter().any(|says| says.contains("pole")),
+        "the pole is no longer prose: {prose:?}"
+    );
+    assert!(
+        prose
+            .iter()
+            .any(|says| says.contains("functional equation")),
+        "the functional equation is no longer prose: {prose:?}"
+    );
+    // and nothing credits the quarter-turn identity for it: that identity is geometry, not the equation
+    assert!(
+        Zeta::RULES
+            .iter()
+            .all(|rule| rule.claim != "the_half_turn_is_a_reflection"),
+        "a rule still credits the trig identity for the functional equation"
     );
 }
 

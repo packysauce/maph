@@ -8,7 +8,7 @@
 
 use serde_json::{Value, json};
 
-use crate::registry::{ClaimSpec, inventory};
+use crate::registry::{ClaimKind, ClaimSpec, claim_census, inventory, verdict_names};
 
 /// One citation, or `null`.
 fn citation(citation: Option<&crate::citation::Citation>) -> Value {
@@ -71,16 +71,30 @@ pub fn claims(matching: Option<&str>) -> Value {
     let mut modules: Vec<&str> = registered.iter().map(|claim| claim.module).collect();
     modules.sort_unstable();
     modules.dedup();
-    let vocabulary = registered.iter().filter(|claim| !claim.is_claim).count();
+    // The same census `carry claims` prints and `carry report` draws: a generic claim is not a witness the harness
+    // can evaluate, so `checked` is the callable population and the other three are published beside it. Counting
+    // `registered - vocabulary` here is what made the MCP resource say 216 where the verb said 100.
+    let census = claim_census();
+    let verdicts = verdict_names();
 
     json!({
         "count": registered.len(),
         "matched": chosen.len(),
         "modules": modules.len(),
         "with_sentence": registered.iter().filter(|claim| claim.says.is_some()).count(),
-        "checked": registered.len() - vocabulary,
-        "vocabulary": vocabulary,
-        "claims": chosen.iter().map(|claim| claim_value(claim)).collect::<Vec<_>>(),
+        "checked": census.callable,
+        "callable": census.callable,
+        "generic": census.generic,
+        "verdict": census.verdict,
+        "vocabulary": census.vocabulary,
+        "claims": chosen
+            .iter()
+            .map(|claim| {
+                let mut value = claim_value(claim);
+                value["kind"] = json!(ClaimKind::of(claim, &verdicts).key());
+                value
+            })
+            .collect::<Vec<_>>(),
     })
 }
 
