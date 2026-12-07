@@ -12,7 +12,8 @@
     The structural ones are types, proved by a value of that type. This report
     describes a checker built on that pair, in which
     #facts.stats.claims_checked of #facts.stats.claims_registered registered
-    claims are checks and the rest are vocabulary, while #facts.refusals.total
+    claims are callable checks; the rest are generic, verdict mirrors, or
+    vocabulary, while #facts.refusals.total
     programs exist for the sole purpose of not building.
     I describe the mechanism, the discipline that keeps a green build from being
     mistaken for evidence, and the vocabulary for the parts of an argument the

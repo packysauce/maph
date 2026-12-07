@@ -46,9 +46,11 @@ Everything in this section is produced by the artefact or by the scripts in
 The registry also distinguishes a check from vocabulary. Some types carry `#[math]`
 because they are models with operations rather than statements, and the registry
 now marks them. The page reads the split too: #facts.stats.claims_checked are
-checked and #facts.stats.vocabulary_not_checks are vocabulary. The difference is
-not a rounding error; it is the population a reader should keep in mind whenever
-this paper says "claims".
+callable checks, #facts.stats.generic_claims are generic (checked only where
+instantiated), #facts.stats.verdict_mirrors are verdict mirrors, and
+#facts.stats.vocabulary_not_checks are vocabulary. The difference is not a
+rounding error; it is the population a reader should keep in mind whenever this
+paper says "claims".
 
 == The analytic toolbox
 

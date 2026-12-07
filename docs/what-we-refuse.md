@@ -6,14 +6,16 @@ either hands something over or **panics**, and every type is one that a wrong in
 
 Counted, not estimated:
 
-- **101** `compile_fail` doctests — programs that must *not* build.
-- **216** claims (226 registered; 10 vocabulary), **100** of them callable by the generated harness and 116
-  needing parameters. Each is a `const fn` witness that hands a value over or panics: the runtime half, which
-  const evaluation turns into a build error wherever a claim is used in a `const` context.
-- **44** of the crate's **144** source files carry at least one `compile_fail` doctest.
+- **111** `compile_fail` doctests — programs that must *not* build.
+- **233** registered claims: **100** callable by the generated harness, **116** generic (checked only where
+  their author instantiates them), **12** verdict mirrors, and **5** vocabulary. Each callable or generic claim
+  is a `const fn` witness that hands a value over or panics: the runtime half, which const evaluation turns
+  into a build error wherever a claim is used in a `const` context.
+- **45** of the crate's **144** source files carry at least one `compile_fail` doctest.
 
 None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
-`paper/data/facts.json`), the 226/10 split from `carry claims`, and the 100/116 split from the generated harness
+`paper/data/facts.json`), the 233 registered / 100 callable / 116 generic / 12 verdict / 5 vocabulary split from
+`carry claims`, and the 100/116 split from the generated harness
 (`cargo test -p maph --test generated_harness -- --nocapture`).
 
 #️⃣ the four shapes of a refusal
@@ -64,7 +66,7 @@ A proof is the exhaustion of the holes.
 Two things the reverse picture gets right that the original gets wrong:
 
 - **no sampling.** A refusal is not a case that happened to fail; it is a demand on the compiler for
-  every instance of a family. `compile_fail` covers the whole family at once, which is why 101 of them
+  every instance of a family. `compile_fail` covers the whole family at once, which is why 111 of them
   outnumber any table of examples.
 - **each hole has a name.** "This does not build, and here is the sentence saying why" is a fact about
   the language, not about a run. Survivorship reasoning cannot be checked; a refusal can.

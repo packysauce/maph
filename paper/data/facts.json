@@ -331,18 +331,43 @@
         "takes": ""
       },
       {
+        "function": "the_half_rate_window_above",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_half_rate_window",
         "rests_on": [
+          "the_solution_set_has_the_size_the_rate_names",
           "a_half_rate_leaves_only_the_line"
         ],
         "returns": "()",
         "takes": ""
       },
       {
+        "function": "the_solution_set_has_the_size_the_rate_names",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "numerator, denominator"
+      },
+      {
         "function": "a_half_rate_leaves_only_the_line",
         "rests_on": [],
         "returns": "bool",
         "takes": "numerator, denominator"
+      },
+      {
+        "function": "the_two_bounds_meet_on_the_line",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "rn, rd, en, ed"
+      },
+      {
+        "function": "a_half_margin_leaves_a_square_root",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "mn, md"
       },
       {
         "function": "the_two_fraction_spellings_agree_above",
@@ -352,6 +377,12 @@
       },
       {
         "function": "the_two_fraction_spellings_agree",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "a_split_returns_the_ask",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -375,10 +406,36 @@
         "takes": ""
       },
       {
+        "function": "a_payable_amount_is_payable_one_product_later",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_two_minuses_are_different",
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "hadamard_holds",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "a, b, c, d, signs"
+      },
+      {
+        "function": "an_integer_volume_is_at_least_one",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "a, b, c, d, signs"
+      },
+      {
+        "function": "logarithm",
+        "rests_on": [
+          "exponential"
+        ],
+        "returns": "LogarithmAt<N, D>",
+        "takes": "x"
       },
       {
         "function": "the_squeeze_holds",
@@ -737,14 +794,6 @@
         "takes": ""
       },
       {
-        "function": "logarithm",
-        "rests_on": [
-          "exponential"
-        ],
-        "returns": "LogarithmAt<N, D>",
-        "takes": "x"
-      },
-      {
         "function": "the_frequency_is_a_monomial",
         "rests_on": [],
         "returns": "()",
@@ -769,15 +818,6 @@
         "takes": ""
       },
       {
-        "function": "wobble",
-        "rests_on": [
-          "zero_count",
-          "a_second_moment_bounds_a_count"
-        ],
-        "returns": "WobbleAt<P, Q>",
-        "takes": "t"
-      },
-      {
         "function": "the_winding_number_counts_the_zeros",
         "rests_on": [],
         "returns": "()",
@@ -788,6 +828,12 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "the_squared_distance_product_is_a_quarter",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "numerator, denominator"
       },
       {
         "function": "the_fractions_distribute",
@@ -820,6 +866,15 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "zero_count",
+        "rests_on": [
+          "a_second_moment_bounds_a_count",
+          "wobble"
+        ],
+        "returns": "ZeroCountAt<P, Q>",
+        "takes": "t"
       },
       {
         "function": "cosine",
@@ -1140,30 +1195,19 @@
         "takes": ""
       },
       {
-        "function": "zero_count",
-        "rests_on": [
-          "a_second_moment_bounds_a_count",
-          "wobble"
-        ],
-        "returns": "ZeroCountAt<P, Q>",
-        "takes": "t"
-      },
-      {
         "function": "the_renderer_cannot_change_the_verdict",
         "rests_on": [],
         "returns": "()",
         "takes": ""
       },
       {
-        "function": "exponential",
+        "function": "wobble",
         "rests_on": [
-          "the_quarter_turns_are_exact",
-          "the_half_turn_is_a_reflection",
-          "cosine",
-          "sine"
+          "zero_count",
+          "a_second_moment_bounds_a_count"
         ],
-        "returns": "ExponentialAt<N, D>",
-        "takes": "turn"
+        "returns": "WobbleAt<P, Q>",
+        "takes": "t"
       },
       {
         "function": "divisibility_is_reflexive",
@@ -1220,6 +1264,12 @@
         "takes": ""
       },
       {
+        "function": "every_amount_from_two_is_payable",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "up_to"
+      },
+      {
         "function": "the_norm_is_multiplicative",
         "rests_on": [],
         "returns": "()",
@@ -1274,13 +1324,24 @@
         "takes": ""
       },
       {
+        "function": "exponential",
+        "rests_on": [
+          "the_quarter_turns_are_exact",
+          "the_half_turn_is_a_reflection",
+          "cosine",
+          "sine"
+        ],
+        "returns": "ExponentialAt<N, D>",
+        "takes": "turn"
+      },
+      {
         "function": "the_periodisation_samples_the_spectrum",
         "rests_on": [],
         "returns": "()",
         "takes": ""
       }
     ],
-    "total": 154
+    "total": 164
   },
   "fuzz": [
     {
@@ -1375,14 +1436,34 @@
   ],
   "mirrors": [
     {
+      "claim": "a_half_margin_leaves_a_square_root",
+      "faults": 1,
+      "labels": "a reduced margin only"
+    },
+    {
       "claim": "a_half_rate_leaves_only_the_line",
       "faults": 1,
       "labels": "the lower bound alone"
     },
     {
+      "claim": "an_integer_volume_is_at_least_one",
+      "faults": 1,
+      "labels": "the determinant rather than its square"
+    },
+    {
       "claim": "divisibility_is_reflexive",
       "faults": 1,
       "labels": "only for positives"
+    },
+    {
+      "claim": "every_amount_from_two_is_payable",
+      "faults": 1,
+      "labels": "the descent by threes"
+    },
+    {
+      "claim": "hadamard_holds",
+      "faults": 1,
+      "labels": "the bound from one row"
     },
     {
       "claim": "is_prime",
@@ -1398,16 +1479,31 @@
       "claim": "the_half_turn_fixes_exactly_the_critical_line",
       "faults": 1,
       "labels": "every point at or below the half is fixed"
+    },
+    {
+      "claim": "the_solution_set_has_the_size_the_rate_names",
+      "faults": 1,
+      "labels": "the mirror bound left out"
+    },
+    {
+      "claim": "the_squared_distance_product_is_a_quarter",
+      "faults": 1,
+      "labels": "the foci read against y instead of x"
+    },
+    {
+      "claim": "the_two_bounds_meet_on_the_line",
+      "faults": 1,
+      "labels": "the strict zero bound"
     }
   ],
   "modules": {
     "files": 144,
-    "lines": 54785
+    "lines": 56736
   },
   "quick_hits": [
     {
       "check": "claims say what they are",
-      "now": "226",
+      "now": "233",
       "state": "ok",
       "target": "281 of 281"
     },
@@ -1437,19 +1533,19 @@
     },
     {
       "check": "claims a second kernel has seen",
-      "now": "4 of 226",
+      "now": "4 of 233",
       "state": "gap",
       "target": "more than 4"
     },
     {
       "check": "claims and statements that name a source",
-      "now": "8 of 346",
+      "now": "8 of 356",
       "state": "ok",
       "target": "5 at least"
     },
     {
       "check": "claims with a damaged twin to fuzz",
-      "now": "5 of 226",
+      "now": "12 of 233",
       "state": "ok",
       "target": "more than 2"
     }
@@ -1459,6 +1555,10 @@
       {
         "count": 16,
         "module": "number/binary"
+      },
+      {
+        "count": 9,
+        "module": "logic/registry"
       },
       {
         "count": 8,
@@ -1481,6 +1581,10 @@
         "module": "analysis/interval"
       },
       {
+        "count": 4,
+        "module": "number/log2"
+      },
+      {
         "count": 3,
         "module": "analysis/region"
       },
@@ -1491,10 +1595,6 @@
       {
         "count": 3,
         "module": "logic/claims"
-      },
-      {
-        "count": 3,
-        "module": "number/log2"
       },
       {
         "count": 3,
@@ -1633,8 +1733,8 @@
         "module": "structure/units"
       }
     ],
-    "modules_with_refusals": 44,
-    "total": 101
+    "modules_with_refusals": 45,
+    "total": 111
   },
   "routes": [
     {
@@ -1647,21 +1747,23 @@
     }
   ],
   "stats": {
-    "claims_checked": 216,
+    "claims_checked": 100,
     "claims_reaching_lean": 4,
-    "claims_registered": 226,
+    "claims_registered": 233,
     "composed_types": 4,
-    "mirrors_under_fuzzer": 5,
+    "generic_claims": 116,
+    "mirrors_under_fuzzer": 2,
     "refused_on_purpose": 6,
     "silent_holes": 0,
     "types_in_graph": 37,
     "unit_products": 66,
     "unnamed_gaps": 2,
-    "vocabulary_not_checks": 10
+    "verdict_mirrors": 12,
+    "vocabulary_not_checks": 5
   },
   "subjects": [
     {
-      "claims": 56,
+      "claims": 57,
       "modules": 14,
       "subject": "Number theory"
     },
@@ -1671,19 +1773,19 @@
       "subject": "Analysis"
     },
     {
-      "claims": 38,
+      "claims": 40,
       "modules": 15,
       "subject": "Algebra"
+    },
+    {
+      "claims": 32,
+      "modules": 11,
+      "subject": "Numbers"
     },
     {
       "claims": 29,
       "modules": 7,
       "subject": "Geometry"
-    },
-    {
-      "claims": 28,
-      "modules": 11,
-      "subject": "Numbers"
     },
     {
       "claims": 17,

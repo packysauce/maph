@@ -160,6 +160,14 @@ pub fn render_report(rows: &[Row]) -> String {
     // function-shaped check with a fuzz twin, and **vocabulary** is a name, not a check. Counting
     // `registered - vocabulary` as "checked" is what made this page say 216 where the verb said 100.
     let census = maph::registry::claim_census();
+    // How many mirrors the committed report actually ran, as against how many are registered. The
+    // predicate-first claims add fuzz specs; until a test prints their `@@FUZZ@@` lines, the report is the
+    // evidence and the registered count is the ceiling. The figure below is the evidence, not the ceiling.
+    let reported = maph::fuzz::Report::load(std::path::Path::new("fuzz/report.json"))
+        .ok()
+        .flatten()
+        .map(|report| report.claims.len())
+        .unwrap_or(0);
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
@@ -182,8 +190,12 @@ pub fn render_report(rows: &[Row]) -> String {
             label: "vocabulary, not checks",
         },
         Figure {
-            value: fuzzable().to_string(),
+            value: reported.to_string(),
             label: "mirrors under the fuzzer",
+        },
+        Figure {
+            value: fuzzable().to_string(),
+            label: "mirrors registered",
         },
         Figure {
             value: maph::registry::products().count().to_string(),

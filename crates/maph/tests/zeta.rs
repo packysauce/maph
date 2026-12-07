@@ -59,7 +59,9 @@ fn the_rules_are_the_ones_that_define_it() {
         "the pole is no longer prose: {prose:?}"
     );
     assert!(
-        prose.iter().any(|says| says.contains("functional equation")),
+        prose
+            .iter()
+            .any(|says| says.contains("functional equation")),
         "the functional equation is no longer prose: {prose:?}"
     );
     // and nothing credits the quarter-turn identity for it: that identity is geometry, not the equation
