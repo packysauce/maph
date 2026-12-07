@@ -413,7 +413,12 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
 #[maph(
     subject = crate::subject::NumberTheory,
     tex = r"\pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
-    definition = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)"
+    definition = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
+    rule(
+        "Gamma(1/2) = the square root of pi",
+        "the factor's own value at s = 0, a = 1: pi^(-1/2) times Gamma(1/2), which is the one place both pieces are known",
+        "GammaAtHalf"
+    )
 )]
 pub const fn archimedean_factor<const RN: usize, const RD: usize>() -> ArchimedeanFactorAt<RN, RD> {
     ArchimedeanFactorAt(PhantomData)
