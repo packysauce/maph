@@ -132,7 +132,7 @@ pub fn first_disagreement(to: usize) -> Option<(usize, usize, usize)> {
 /// The cost is a number, not a feeling: [`first_disagreement`] performs one payability test per amount below `a * b`
 /// for each pair, so this count times the average `a * b` is the work. That is the quantity the `not-yet` entry asks
 /// a claim to declare.
-pub fn pairs_below(to: usize) -> usize {
+pub const fn pairs_below(to: usize) -> usize {
     let mut a = 2usize;
     let mut pairs = 0usize;
     while a <= to {

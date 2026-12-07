@@ -27,7 +27,7 @@ pub fn divisibility_is_reflexive(value: usize) -> bool {
 }
 
 /// The same statement, damaged: it refuses zero.
-fn only_for_positives(value: usize) -> bool {
+const fn only_for_positives(value: usize) -> bool {
     value > 1 && value % value == 0
 }
 

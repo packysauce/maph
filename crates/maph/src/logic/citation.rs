@@ -77,7 +77,7 @@ impl Citation {
     ///
     /// `venue` is excluded on purpose: plenty of results are attributed to a person with no publication behind them,
     /// and demanding a journal would invite a fancier lie.
-    pub fn missing(&self) -> Option<&'static str> {
+    pub const fn missing(&self) -> Option<&'static str> {
         if self.authors.is_empty() {
             return Some("authors");
         }

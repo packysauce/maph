@@ -31,7 +31,7 @@ where
 ///
 /// odd_square_leaves_one::<number!(4)>();
 /// ```
-pub fn odd_square_leaves_one<N: EightDividesOddSquareMinusOne>() -> &'static str {
+pub const fn odd_square_leaves_one<N: EightDividesOddSquareMinusOne>() -> &'static str {
     "n² − 1 is a multiple of eight"
 }
 

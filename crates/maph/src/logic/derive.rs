@@ -155,7 +155,7 @@ pub struct Proved<C: Claim> {
     claim: PhantomData<C>,
 }
 
-fn step<C: Claim>(rule: Rule, concludes: Stmt, from: Vec<Derivation>) -> Proved<C> {
+const fn step<C: Claim>(rule: Rule, concludes: Stmt, from: Vec<Derivation>) -> Proved<C> {
     Proved {
         derivation: Derivation {
             rule,

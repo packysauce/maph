@@ -59,7 +59,7 @@ pub struct Draft<'a> {
 
 impl Shape {
     /// What the shape is called in help text and JSON.
-    pub fn key(&self) -> &'static str {
+    pub const fn key(&self) -> &'static str {
         match self {
             Shape::Claim { .. } => "claim",
             Shape::Statement { .. } => "statement",
@@ -81,7 +81,7 @@ impl Shape {
     }
 
     /// The subject `skeleton()` writes when nobody chose one: the module a fresh item of this shape lands in.
-    pub fn default_subject(&self) -> &'static str {
+    pub const fn default_subject(&self) -> &'static str {
         match self {
             Shape::Claim { .. } => "Algebra",
             Shape::Verdict { .. } | Shape::Node { .. } => "Numbers",
@@ -164,7 +164,7 @@ impl Shape {
     }
 
     /// What the macro emits for it, in one sentence -- the same sentence `carry shapes` prints.
-    pub fn emission(&self) -> &'static str {
+    pub const fn emission(&self) -> &'static str {
         match self {
             Shape::Claim { .. } => "a registry claim, the citation slot, and the Lean mirror",
             Shape::Statement { .. } => {

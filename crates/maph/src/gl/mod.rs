@@ -138,7 +138,7 @@ pub fn sqrt(x: f32) -> f32 {
 }
 
 /// GLSL `abs`.
-pub fn abs(x: f32) -> f32 {
+pub const fn abs(x: f32) -> f32 {
     x.abs()
 }
 
@@ -168,7 +168,7 @@ pub fn atan(y: f32, x: f32) -> f32 {
 }
 
 /// GLSL `floor`.
-pub fn floor(x: f32) -> f32 {
+pub const fn floor(x: f32) -> f32 {
     x.floor()
 }
 

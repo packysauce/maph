@@ -740,7 +740,7 @@ struct Carried {
     needs: Vec<usize>,
 }
 
-fn state_word(have: maph::toolbox::Have) -> &'static str {
+const fn state_word(have: maph::toolbox::Have) -> &'static str {
     use maph::toolbox::Have;
     match have {
         Have::Whole => "whole",

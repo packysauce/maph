@@ -25,7 +25,7 @@ fn plus(a: Nat, b: Nat) -> Nat {
 }
 
 /// `a = b`.
-fn same(left: Nat, right: Nat) -> Shape {
+const fn same(left: Nat, right: Nat) -> Shape {
     Shape::Same(left, right)
 }
 

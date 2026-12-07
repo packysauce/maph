@@ -27,7 +27,7 @@ pub enum Route {
 }
 
 impl Route {
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Route::Typing => "typing",
             Route::Numbers => "numbers",
@@ -36,7 +36,7 @@ impl Route {
     }
 }
 
-fn explain(route: Route) -> &'static str {
+const fn explain(route: Route) -> &'static str {
     match route {
         Route::Typing => "the typechecker, as a value of a type",
         Route::Numbers => "the compiler's own arithmetic, at compile time",
