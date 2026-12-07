@@ -548,8 +548,61 @@ pub const fn distance_product_squared(x: Frac, y: Frac) -> Frac {
     ring.mul(&ring).sub(&Frac::new(2, 1).mul(&x).mul(&x))
 }
 
+/// **The product of the squared distances is a quarter at every rational point of the curve — and the predicate
+/// checks it on a family of them, not on four.**
+///
+/// The point is read from the curve's rational parametrisation, so the implication is not circular: `point_at` and
+/// `on_the_curve` are different expressions, and the predicate checks that the parametrisation lands on
+/// `(x^2 + y^2)^2 = x^2 - y^2` **and** that there `(x^2 + y^2 + 1/2)^2 - 2 x^2 = 1/4`. The first is an exercise in
+/// expanding `v(1 + v^2)/(1 + v^4)`; the second is the Cassini law, with the square roots never taken.
+///
+/// The generated fuzz spec hands the predicate one word per argument, so the two words name every rational
+/// parameter `p/q` with `0 <= p < 256` and `1 <= q <= 256`; the type-level witness runs the named parameters and a
+/// window around them through the same predicate.
+///
+/// ```
+/// use maph::lemniscate::{the_squared_distance_product_is_a_quarter, TheProductOfDistancesIsAHalf};
+///
+/// let _ = TheProductOfDistancesIsAHalf::<4>::witness();
+/// // the tip, v = 1, and a point with no square roots in it, v = 1/2
+/// assert!(the_squared_distance_product_is_a_quarter(1, 1));
+/// assert!(the_squared_distance_product_is_a_quarter(1, 2));
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    fault(
+        "the foci read against y instead of x",
+        the_foci_on_the_wrong_axis
+    )
+)]
+pub const fn the_squared_distance_product_is_a_quarter(
+    numerator: usize,
+    denominator: usize,
+) -> bool {
+    // the two words name a parameter in the window the corpus draws: `p/q` with `p < 256` and `q <= 256`
+    let parameter = Frac::new((numerator % 256) as i128, (denominator % 256) as i128 + 1);
+    let (x, y) = point_at(parameter);
+    // the parametrisation lands on the curve ...
+    on_the_curve(x, y)
+        // ... and there the squared distances multiply to a quarter, so the distances to a half
+        && distance_product_squared(x, y).same(&Frac::new(1, 4))
+}
+
+/// The damaged sibling: the same product with the foci read against `y` instead of `x` -- a slip that survives only
+/// at the midpoint, `v = 0`, where both entries vanish.
+pub const fn the_foci_on_the_wrong_axis(numerator: usize, denominator: usize) -> bool {
+    let parameter = Frac::new((numerator % 256) as i128, (denominator % 256) as i128 + 1);
+    let (x, y) = point_at(parameter);
+    let square_sum = x.mul(&x).add(&y.mul(&y));
+    let ring = square_sum.add(&Frac::new(1, 2));
+    let wrong = ring.mul(&ring).sub(&Frac::new(2, 1).mul(&y).mul(&y));
+    on_the_curve(x, y) && wrong.same(&Frac::new(1, 4))
+}
+
 /// The claim that the lemniscate is a **Cassini oval**: the *product* of the distances to its two
-/// foci is a half, for every point of it.
+/// foci is a half, checked through the rational parametrisation at every parameter in the predicate's window
+/// (`p/q` with `p < 256` and `q <= 256`) and on a `17 * 16` window of the same family by the witness. The rational
+/// parametrisation covers every rational point of the curve; the *window* is what is run, not every parameter.
 ///
 /// This is the answer to "is it just two circles?". It is two distances, but combined by
 /// **multiplication**, not by addition:
@@ -563,6 +616,10 @@ pub const fn distance_product_squared(x: Frac, y: Frac) -> Frac {
 /// midpoint between them -- which is what makes it a figure eight rather than a pair of ovals. Every
 /// check here is exact integer arithmetic: the points are rational, and the squares of the distances
 /// multiply to `1/4`, so the square roots never have to exist.
+///
+/// The mathematics lives in [`the_squared_distance_product_is_a_quarter`], which takes any rational parameter rather
+/// than four points of it; this type is its face at the named parameters, and its witness adds a `17 * 16` window of
+/// the same family.
 ///
 /// ```
 /// use maph::lemniscate::{point_at, Frac, TheProductOfDistancesIsAHalf};
@@ -597,12 +654,32 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
             let (numerator, denominator) = Self::PARAMETERS[index];
             let (x, y) = point_at(Frac::new(numerator, denominator));
             assert!(on_the_curve(x, y), "the parametrisation left the curve");
+            assert!(
+                the_squared_distance_product_is_a_quarter(numerator as usize, denominator as usize),
+                "the squared distances did not multiply to a quarter"
+            );
             let (product_numerator, product_denominator) = Self::product_at(x, y);
             assert!(
                 product_numerator * 4 == product_denominator,
                 "the squared distances did not multiply to a quarter"
             );
             index += 1;
+        }
+        // and the window: every rational parameter `p/q` with `p <= 16` and `q <= 16`, which is 272 points
+        let mut denominator = 1i128;
+        while denominator <= 16 {
+            let mut numerator = 0i128;
+            while numerator <= 16 {
+                assert!(
+                    the_squared_distance_product_is_a_quarter(
+                        numerator as usize,
+                        denominator as usize
+                    ),
+                    "the squared distances did not multiply to a quarter in the window"
+                );
+                numerator += 1;
+            }
+            denominator += 1;
         }
         Self
     }
@@ -612,26 +689,30 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
 // The lemniscate sine is a double cover, and the torus is what makes it one
 // ---------------------------------------------------------------------------
 
-/// `sl` is a **2:1 branched cover** of the sphere by a torus, with four branch points.
+/// **The branch accounting for `sl`'s four declared half periods balances, and the count is forced.**
 ///
-/// This is the third double cover in the crate, and the three are told apart by their branch locus:
+/// The mathematical statement -- `sl` is a 2:1 branched cover of the sphere by a torus, with four branch points at
+/// the half periods -- is cited. What is **declared** here is the branch locus itself: `BRANCH_INDICES` is four
+/// indices of 2, one per half period. `sl`'s construction in this module is its Taylor series, which does not reach
+/// `w/2`, so the half periods are a declaration the arithmetic is consistent with and not a computed branch locus.
+///
+/// What is checked, from that declaration and from the topology alone:
+///
+/// ```text
+///   torus over sphere at degree two   chi = 2*2 - defect   forces the defect to be four
+///   an all-double locus               three points leave it short, five overshoot
+///   the power map on the sphere       two points, a different Euler characteristic
+/// ```
+///
+/// so four is the only all-double locus that balances, and it is not the power map's two. This is the third double
+/// cover in the crate, and the three are told apart by their branch locus:
 ///
 /// ```text
 ///   cover                          domain      branch points     Riemann-Hurwitz
 ///   cover::DoubleCover             circle      none (unramified) 0 = 2*0 - 0
 ///   cone: z -> z^2 on the sphere   sphere      2  (0 and inf)     2 = 2*2 - 2
-///   sl: the lemniscate sine        torus       4  (half periods)  0 = 2*2 - 4
+///   sl: the lemniscate sine        torus       4  (declared)      0 = 2*2 - 4
 /// ```
-///
-/// The reason `sl` has **four** is that it descends through a period lattice rather than living on the sphere: it is
-/// doubly periodic with periods `2w` and `2iw`, so the domain is the quotient, and `sl(-z) = -sl(z)` is what makes the
-/// map two-to-one. The branch points sit where the two sheets meet: `sl = 0`, `sl = 1`, `sl = i` and `sl = infinity`,
-/// at half periods -- and their count is exactly what the torus's Euler characteristic demands.
-///
-/// The check is an accounting: the defect is **summed over the four points**, and the two sides of
-/// `chi(torus) = 2 * chi(sphere) - defect` are computed from different data. The power map's two points are computed
-/// the same way and must give a *different* answer, which is what makes this a comparison of two covers rather than
-/// one identity.
 #[maph(subject = crate::subject::NumberTheory)]
 pub struct TheLemniscateSineCoversTheSphereTwice;
 
@@ -646,11 +727,27 @@ impl TheLemniscateSineCoversTheSphereTwice {
         let chi_sphere: isize = 2;
         let degree: isize = 2;
 
+        // the defect the Euler characteristic forces: `chi(torus) = degree * chi(sphere) - defect`
+        let required = degree * chi_sphere - chi_torus;
+
         let over_sl = crate::cone::defect(&Self::BRANCH_INDICES);
         assert_eq_iz(
             chi_torus,
             degree * chi_sphere - over_sl as isize,
             "the lemniscate sine does not satisfy Riemann-Hurwitz",
+        );
+
+        // and the count is forced: a three-point and a five-point all-double locus both miss the accounting, so the
+        // declaration's four is the only number of double points that balances
+        let over_three = crate::cone::defect(&[2usize, 2, 2]);
+        let over_five = crate::cone::defect(&[2usize, 2, 2, 2, 2]);
+        assert!(
+            over_three as isize != required,
+            "three double points would balance the torus, so the count is not forced"
+        );
+        assert!(
+            over_five as isize != required,
+            "five double points would balance the torus, so the count is not forced"
         );
 
         // and it is not the power map: two branch points, sphere domain, different Euler characteristic

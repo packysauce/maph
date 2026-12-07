@@ -1,6 +1,9 @@
 //! Frobenius for two and three: the induction, the step, and the gap.
 
-use maph::coins::{AddATwo, EveryAmountAbove, FrobeniusNumber, GAP, Payable, change, worth};
+use maph::coins::{
+    AddATwo, EveryAmountAbove, EveryAmountFromTwoIsPayable, FrobeniusNumber, GAP, Payable, change,
+    every_amount_from_two_is_payable, worth,
+};
 
 #[test]
 fn every_amount_from_two_is_payable_by_induction() {
@@ -42,6 +45,32 @@ fn every_amount_from_two_is_payable_by_induction() {
     assert_eq!(EveryAmountAbove::<1000>::checked(), 999);
     let _ = EveryAmountAbove::<1000>::witness();
     let _ = EveryAmountAbove::<10_000>::witness();
+}
+
+/// The induction is a predicate over amounts, so it can be asked about any of them: every amount up to a byte's
+/// bound pays, the two amounts below two do not, and the threes-descent dies where its base is missing.
+#[test]
+fn the_payability_predicate_holds_at_every_amount_and_its_fault_dies() {
+    let (_, sound) = EveryAmountFromTwoIsPayable::VARIANTS[0];
+    let (label, fault) = EveryAmountFromTwoIsPayable::VARIANTS[1];
+
+    for bound in 0usize..=255 {
+        assert!(sound(bound), "the induction failed at a bound of {bound}");
+        assert!(every_amount_from_two_is_payable(bound));
+    }
+    // below two there is nothing to carry, and the gap is what the predicate checks there
+    assert!(every_amount_from_two_is_payable(0));
+    assert!(every_amount_from_two_is_payable(1));
+    assert!(!FrobeniusNumber::payable(0));
+    assert!(!FrobeniusNumber::payable(1));
+
+    let mut killed = 0usize;
+    for bound in 0usize..=64 {
+        if sound(bound) && !fault(bound) {
+            killed += 1;
+        }
+    }
+    assert!(killed > 0, "the fault `{label}` survived the window");
 }
 
 #[test]

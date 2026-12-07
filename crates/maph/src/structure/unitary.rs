@@ -46,11 +46,12 @@
 //! ```text
 //!   N odd            |trace|^2  =  N
 //!   N divisible by 4            =  2N
+//!   N = 2 mod 4                 =  0
 //! ```
 //!
-//! Checked for the crate's four fields: `3, 5, 8, 16`. That is why the fourth and eighth roots of unity carry a
-//! `sqrt(2)` that the third and fifth do not, and it is the same kind of statement as `|tau|^2 = q` -- a
-//! cyclotomic integer's modulus coming out whole.
+//! Checked at every order from `3` to `16`, against the value the law computes from the order. That is why the
+//! fourth and eighth roots of unity carry a `sqrt(2)` that the third and fifth do not, and it is the same kind of
+//! statement as `|tau|^2 = q` -- a cyclotomic integer's modulus coming out whole.
 //!
 //! [`crate::spectrum`]: ../maph/spectrum/index.html
 
@@ -465,19 +466,24 @@ impl TheRoundTripIsTheOrthogonalitySum {
     }
 }
 
-/// The **trace** of the DFT matrix is a quadratic Gauss sum, and its squared modulus is `N` or `2N`.
+/// The **trace** of the DFT matrix is a quadratic Gauss sum, and its squared modulus follows the parity law — checked
+/// at **every order from 3 to 16**.
 ///
 /// The diagonal entries of `F` are `zeta^(j^2)`, so the trace is `sum over j of zeta^(j^2)` -- the classical
 /// quadratic Gauss sum, which is a *different* sum from [`crate::gauss`]'s `tau` (that one weights by a
-/// character; this one squares the index). Its squared modulus is the same kind of fact:
+/// character; this one squares the index). Its squared modulus is the same kind of fact, and the law has three cases:
 ///
 /// ```text
 ///   N odd         |sum of zeta^(j^2)|^2  =  N
 ///   N divisible by 4                      =  2N
+///   N = 2 mod 4                           =  0
 /// ```
 ///
-/// which is why the fourth and eighth roots of unity carry a `sqrt(2)` that the third and fifth do not. Checked
-/// by computing the sum in the cyclotomic integers and taking a squared modulus, which is a whole number.
+/// which is why the fourth and eighth roots of unity carry a `sqrt(2)` that the third and fifth do not. The expected
+/// value is **computed from the order** (`expected_squared_modulus`), not typed beside it, and the sweep walks every
+/// order this crate can build from three to sixteen -- not the four the rest of the module happens to use. The window
+/// is the sweep: the law's three cases are classical, and what is checked here is each of them at the orders the
+/// crate carries.
 ///
 /// ```
 /// use maph::unitary::TheTraceOfTheDFTIsAGaussSum;
@@ -499,32 +505,80 @@ pub const fn dft_trace<F: crate::gauss::CyclotomicField>() -> crate::gauss::Elem
 }
 
 impl TheTraceOfTheDFTIsAGaussSum {
-    /// The squared modulus of the trace, or a refusal if it was not a whole number.
+    /// The squared modulus the quadratic Gauss sum law predicts at `order`: `N` for odd, `2N` for `4 | N`, `0` for
+    /// `N = 2 mod 4`.
     ///
-    /// Returns the value it checked, so the caller can compare **two computed moduli** rather than two literals.
-    const fn expect<F: crate::gauss::CyclotomicField + Copy>(want: i64) -> i64 {
+    /// Computing the expectation from the order is what keeps the sweep from agreeing with a typed-in table: the two
+    /// cannot drift, and an order added to the sweep is checked against the law rather than against a literal.
+    pub const fn expected_squared_modulus(order: usize) -> i64 {
+        if order % 2 == 1 {
+            order as i64
+        } else if order % 4 == 0 {
+            2 * order as i64
+        } else {
+            0
+        }
+    }
+
+    /// The squared modulus of the trace, or a refusal if it was not a whole number.
+    const fn modulus<F: crate::gauss::CyclotomicField + Copy>() -> i64 {
         match dft_trace::<F>().squared_modulus() {
-            Some(value) => {
-                assert!(value == want, "the trace had the wrong squared modulus");
-                value
-            }
+            Some(value) => value,
             None => panic!("the trace's squared modulus was not a whole number"),
         }
     }
 
+    /// Check one order against the law.
+    const fn check<F: crate::gauss::CyclotomicField + Copy>() {
+        let want = Self::expected_squared_modulus(F::ORDER);
+        assert!(
+            Self::modulus::<F>() == want,
+            "the trace had the wrong squared modulus"
+        );
+    }
+
+    /// Does the trace have this squared modulus? The negative control: `false` wherever a wrong value is named.
+    pub const fn trace_modulus_is<F: crate::gauss::CyclotomicField + Copy>(want: i64) -> bool {
+        Self::modulus::<F>() == want
+    }
+
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        // odd order: the squared modulus is the order itself
-        let odd = Self::expect::<crate::gauss::Root<3>>(3);
-        Self::expect::<crate::gauss::Root<5>>(5);
-        // divisible by four: twice the order, which is where the extra sqrt(2) comes from
-        let divisible_by_four = Self::expect::<crate::gauss::Root<4>>(8);
-        Self::expect::<crate::gauss::Root<8>>(16);
-        // The two cases are genuinely different, so this is not one constant wearing two names. The comparison is
-        // between the two **computed** moduli: comparing the literals 3 and 8 could never fail.
+        // every order from three to sixteen: the three cases of the law are all represented, and each is checked
+        // against the value computed from its own order
+        let mut order = 3usize;
+        while order <= 16 {
+            match order {
+                3 => Self::check::<crate::gauss::Root<3>>(),
+                4 => Self::check::<crate::gauss::Root<4>>(),
+                5 => Self::check::<crate::gauss::Root<5>>(),
+                6 => Self::check::<crate::gauss::Root<6>>(),
+                7 => Self::check::<crate::gauss::Root<7>>(),
+                8 => Self::check::<crate::gauss::Root<8>>(),
+                9 => Self::check::<crate::gauss::Root<9>>(),
+                10 => Self::check::<crate::gauss::Root<10>>(),
+                11 => Self::check::<crate::gauss::Root<11>>(),
+                12 => Self::check::<crate::gauss::Root<12>>(),
+                13 => Self::check::<crate::gauss::Root<13>>(),
+                14 => Self::check::<crate::gauss::Root<14>>(),
+                15 => Self::check::<crate::gauss::Root<15>>(),
+                16 => Self::check::<crate::gauss::Root<16>>(),
+                _ => panic!("the sweep left the window it advertises"),
+            }
+            order += 1;
+        }
+        // The cases are genuinely different, so this is not one constant wearing three names. The comparison is
+        // between two **computed** moduli: comparing literals could never fail.
+        let odd = Self::modulus::<crate::gauss::Root<3>>();
+        let divisible_by_four = Self::modulus::<crate::gauss::Root<4>>();
         assert!(
             odd != divisible_by_four,
             "the odd and even cases gave the same modulus"
+        );
+        // and `Root<6>` is neither: twice nothing, which is the third case
+        assert!(
+            Self::modulus::<crate::gauss::Root<6>>() == 0,
+            "an order congruent to two mod four did not vanish"
         );
         Self
     }

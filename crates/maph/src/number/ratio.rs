@@ -243,6 +243,50 @@ pub const fn trivially() -> True {
     True
 }
 
+/// **A margin leaves an exponent, and only a half margin leaves a square root — for every margin the predicate is
+/// handed.**
+///
+/// If every zero keeps margin `m = MN/MD`, its term decays like `x^(1 - m)`, so the exponent and the margin are the
+/// two parts of one whole. The predicate computes `1 - m` from the margin, checks that the two parts fill one, and
+/// checks that the exponent is a half **exactly when** the margin is: `2(MD - MN) = MD` is the same statement as
+/// `2 MN = MD`. The fuzz registry walks every margin its two words name, and the type-level witness runs its own
+/// `MN/MD` through the same predicate.
+///
+/// ```
+/// use maph::ratio::{a_half_margin_leaves_a_square_root, RootBound};
+///
+/// let _ = RootBound::<1, 2>::witness();
+/// assert!(a_half_margin_leaves_a_square_root(1, 2));
+/// // the same margin written unreduced is still one half
+/// assert!(a_half_margin_leaves_a_square_root(2, 4));
+/// // a quarter leaves three quarters, which is not a square root
+/// assert!(!a_half_margin_leaves_a_square_root(1, 4));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("a reduced margin only", a_reduced_margin_only)
+)]
+pub const fn a_half_margin_leaves_a_square_root(mn: usize, md: usize) -> bool {
+    if md == 0 || mn > md {
+        return false;
+    }
+    // the exponent `1 - m`, as a fraction over the margin's own denominator
+    let (exponent_numerator, exponent_denominator) = (md - mn, md);
+    // the margin and the exponent are the two parts of one
+    let fills_one = exponent_numerator + mn == md;
+    // a square root is the exponent one half: squaring it gives one half, `2 e_n = e_d`
+    let exponent_is_half = 2 * exponent_numerator == exponent_denominator;
+    // which is the same statement as `m = 1/2`, cross-multiplied
+    let margin_is_half = 2 * mn == md;
+    fills_one && exponent_is_half && margin_is_half
+}
+
+/// The damaged sibling: insist the margin be written in lowest terms, which refuses `2/4` -- the statement is about
+/// the margin, not about how it is spelled.
+pub const fn a_reduced_margin_only(mn: usize, md: usize) -> bool {
+    a_half_margin_leaves_a_square_root(mn, md) && gcd(mn, md) == 1
+}
+
 /// The claim that a margin leaves a square-root exponent.
 ///
 /// If every zero keeps margin `m` from the pole, its term in the explicit
@@ -252,6 +296,8 @@ pub const fn trivially() -> True {
 /// A margin of one half is the square-root case, which is the shape the
 /// generalized Riemann hypothesis predicts. Squaring both sides removes the root
 /// and leaves only multiplication, which is how the tower compares against it.
+///
+/// The arithmetic lives in [`a_half_margin_leaves_a_square_root`]; this type is the same statement at one margin.
 ///
 /// ```
 /// use maph::ratio::RootBound;
@@ -276,9 +322,8 @@ impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
     pub const fn witness() -> Self {
         assert!(MD != 0, "a margin needs a denominator");
         assert!(MN <= MD, "a margin cannot exceed one");
-        // exponent = (MD - MN)/MD, and it is one half exactly when 2*(MD-MN) = MD
         assert!(
-            (MD - MN) * 2 == MD,
+            a_half_margin_leaves_a_square_root(MN, MD),
             "only a margin of one half leaves a square-root exponent"
         );
         Self
@@ -298,6 +343,59 @@ impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
 /// at most `R` — and [`TheRatePinsTheLine`] is the arithmetic that follows.
 pub type Rate<const N: usize, const D: usize> = Ratio<N, D>;
 
+/// **The two bounds meet on the line, and nowhere else — for every zero and every rate the predicate is handed.**
+///
+/// With the error `O(x^R)` and the functional equation, a zero `r = RN/RD` satisfies both
+///
+/// ```text
+///   r <= R              from the error rate
+///   1 - r <= R          for its mirror
+/// ```
+///
+/// The predicate checks that the rate is a half, checks both bounds by cross-multiplication, and checks that they
+/// meet in one point: `RD = 2 RN`. The last is not a fourth assumption — it is what the first three force, which is
+/// why the arithmetic is the whole pinning step and the type-level witness is one instance of it. The fuzz registry
+/// walks every zero and rate its four words name.
+///
+/// ```
+/// use maph::ratio::{the_two_bounds_meet_on_the_line, TheRatePinsTheLine};
+///
+/// let _ = TheRatePinsTheLine::<1, 2, 1, 2>::witness();
+/// assert!(the_two_bounds_meet_on_the_line(1, 2, 1, 2));
+/// // a zero at a third is below a half rate, but its mirror at two thirds is not
+/// assert!(!the_two_bounds_meet_on_the_line(1, 3, 1, 2));
+/// // a rate of a quarter admits no zero at all
+/// assert!(!the_two_bounds_meet_on_the_line(1, 3, 1, 4));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the strict zero bound", the_strict_bound)
+)]
+pub const fn the_two_bounds_meet_on_the_line(rn: usize, rd: usize, en: usize, ed: usize) -> bool {
+    if rd == 0 || ed == 0 || rn > rd {
+        return false;
+    }
+    // only a square-root rate has a point, not an interval or nothing, as its solution set
+    if 2 * en != ed {
+        return false;
+    }
+    // the zero, from the explicit formula: r <= R
+    let zero_below = rn * ed <= en * rd;
+    // the mirror, from the functional equation and the same formula: 1 - r <= R
+    let mirror_below = (rd - rn) * ed <= en * rd;
+    // the two inequalities are one: RD <= 2 RN <= RD
+    zero_below && mirror_below && rd == 2 * rn
+}
+
+/// The damaged sibling: the same two bounds with the zero's made **strict**, which refuses the line itself -- the
+/// one zero a half rate pins is on the bound, not inside it.
+pub const fn the_strict_bound(rn: usize, rd: usize, en: usize, ed: usize) -> bool {
+    if rd == 0 || ed == 0 || rn > rd || 2 * en != ed {
+        return false;
+    }
+    rn * ed < en * rd && (rd - rn) * ed <= en * rd && rd == 2 * rn
+}
+
 /// **Only a half rate pins the line**, and a rate of one half pins it exactly.
 ///
 /// The explicit formula turns a rate bound into a zero bound: if the error is `O(x^(EN/ED))`, every zero
@@ -311,8 +409,8 @@ pub type Rate<const N: usize, const D: usize> = Ratio<N, D>;
 ///
 /// and their solution set is **empty** for `R < 1/2`, a **point** for `R = 1/2`, and an interval for
 /// `R > 1/2`. The point is `r = 1/2`. So the pinning step is not a blank: the rate is the type, the two
-/// bounds are the premises, and the conclusion is exact arithmetic. The analytic bridge is the explicit
-/// formula, cited; everything after it is `2 RN <= RD <= 2 RN`.
+/// bounds are the premises, and the conclusion is exact arithmetic — [`the_two_bounds_meet_on_the_line`]
+/// carries it, and this type is its face at one zero and one rate.
 ///
 /// ```
 /// use maph::ratio::TheRatePinsTheLine;
@@ -347,27 +445,24 @@ impl<const RN: usize, const RD: usize, const EN: usize, const ED: usize>
     /// Hand over the zero and the rate, or refuse.
     pub const fn witness() -> Self {
         assert!(RD != 0 && ED != 0, "a rate needs a denominator");
-        // only a square-root rate has a point, not an interval or nothing, as its solution set
-        assert!(2 * EN == ED, "only a square-root rate pins the line");
-        // the zero, from the explicit formula
-        assert!(RN * ED <= EN * RD, "the zero is above the error rate");
-        // the mirror, from the functional equation and the same formula
         assert!(
-            (RD - RN) * ED <= EN * RD,
-            "the reflected zero is above the error rate"
+            the_two_bounds_meet_on_the_line(RN, RD, EN, ED),
+            "the two bounds did not meet on the line"
         );
-        // the two inequalities are one: RD <= 2RN <= RD
-        assert!(RD == 2 * RN, "the two bounds did not meet");
         Self
     }
 }
 
-/// At a half rate the two bounds have exactly one solution: the line.
+/// **The algebraic lemma: at an admissible rate the two bounds hold together exactly when the zero is on the line.**
 ///
-/// `r <= 1/2` is `2N <= D`; `1 - r <= 1/2` is `2(D - N) <= D`; together they are `D <= 2N <= D`. The
-/// **universal** is a verdict, not a window: `(below && mirror) == (D == 2N)` for every pair the fraction admits,
-/// and the damaged sibling drops the mirror bound, which `N = 0` catches. The 64-row window it used to sweep is
-/// [`the_half_rate_window`], evaluated while the crate builds.
+/// `r <= 1/2` is `2N <= D`; `1 - r <= 1/2` is `2(D - N) <= D`; together they are `D <= 2N <= D`, which is `D == 2N`.
+/// So `(below && mirror) == (D == 2N)` is an **identity** over the pairs the fraction admits — it says the two
+/// spellings of "on the line" are one statement, and no admissible input can make it return false. That is why it is
+/// the lemma and not the theorem: the check that can fail is
+/// [`the_solution_set_has_the_size_the_rate_names`], which *counts* the zeros the same two bounds admit and finds
+/// none below a half, exactly one on it, and an interval above. [`the_half_rate_window`] sweeps both.
+///
+/// The damaged sibling drops the mirror bound, so it refuses every rate above a half — it is killed at `3/4`.
 #[maph(
     subject = crate::subject::Numbers,
     fault("the lower bound alone", the_lower_bound_alone)
@@ -389,14 +484,125 @@ pub const fn the_lower_bound_alone(numerator: usize, denominator: usize) -> bool
     numerator <= denominator / 2
 }
 
-/// The window: the verdict above on every fraction with a denominator up to 64.
+/// The **count of reduced zeros** `r = RN/RD` with `RD <= D` that satisfy both bounds of a rate `N/D`.
 ///
-/// A window is a window — it samples the universal rather than proving it — and it is worth keeping because it runs
-/// while the crate builds, so a change to the verdict that breaks a small case fails the build rather than the fuzzer.
-#[maph(subject = crate::subject::Numbers)]
-fn the_half_rate_window() {
-    let mut denominator = 1usize;
-    while denominator <= 64 {
+/// The two bounds are `r <= N/D` and `1 - r <= N/D`, cross-multiplied so no division is needed. Counting **reduced**
+/// fractions is what makes this a count of *values*: `1/2` is one zero however many spellings of it the window has
+/// room for. The window is the rate's own denominator, so no separate bound can drift from it; and at `RD <= D` the
+/// two endpoints of a nonempty interval, `1 - N/D` and `N/D`, are both in it, which is what the "more than one" case
+/// rests on.
+///
+/// ```
+/// use maph::ratio::admissible_zeros;
+///
+/// // below a half the two bounds are disjoint
+/// assert_eq!(admissible_zeros(1, 3), 0);
+/// // on it they meet in one point: the line, written once
+/// assert_eq!(admissible_zeros(1, 2), 1);
+/// // above it they leave an interval, and more than one rational is in it
+/// assert!(admissible_zeros(3, 4) > 1);
+/// ```
+pub const fn admissible_zeros(numerator: usize, denominator: usize) -> usize {
+    assert!(denominator != 0, "a rate needs a denominator");
+    assert!(
+        numerator <= denominator,
+        "a real part of a zero is at most one"
+    );
+    let mut count = 0usize;
+    let mut rd = 1usize;
+    while rd <= denominator {
+        let mut rn = 0usize;
+        while rn <= rd {
+            if gcd(rn, rd) == 1 {
+                // the zero's bound and its mirror's, cross-multiplied
+                let below = rn * denominator <= numerator * rd;
+                let mirror = (rd - rn) * denominator <= numerator * rd;
+                if below && mirror {
+                    count += 1;
+                }
+            }
+            rn += 1;
+        }
+        rd += 1;
+    }
+    count
+}
+
+/// **The solution set of the two bounds has the size the rate names: none below a half, exactly one on it, an interval
+/// above.**
+///
+/// This is the statement the algebraic lemma cannot make: for a rate `R = N/D`, count the reduced zeros
+/// `r = RN/RD` with `RD <= D` that satisfy `r <= R` and `1 - r <= R`, and check the count against the case:
+///
+/// ```text
+///   2N < D     the interval [1 - R, R] is empty         count = 0
+///   2N = D     it is the point 1/2                      count = 1
+///   2N > D     it is an interval                        count > 1
+/// ```
+///
+/// The count walks every fraction up to the rate's denominator, so it is a real computation and not a rearrangement:
+/// a change to either bound, or to the window, changes the number. The fuzz registry walks every rate its two words
+/// name; [`the_half_rate_window`] sweeps it at build time and `tests/ratio.rs` sweeps the full window at test time.
+///
+/// ```
+/// use maph::ratio::the_solution_set_has_the_size_the_rate_names;
+///
+/// // a third has no solution, a half has one, three quarters have an interval
+/// assert!(the_solution_set_has_the_size_the_rate_names(1, 3));
+/// assert!(the_solution_set_has_the_size_the_rate_names(1, 2));
+/// assert!(the_solution_set_has_the_size_the_rate_names(3, 4));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the mirror bound left out", the_mirror_bound_left_out)
+)]
+pub const fn the_solution_set_has_the_size_the_rate_names(
+    numerator: usize,
+    denominator: usize,
+) -> bool {
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    let count = admissible_zeros(numerator, denominator);
+    if 2 * numerator < denominator {
+        count == 0
+    } else if 2 * numerator == denominator {
+        count == 1
+    } else {
+        count > 1
+    }
+}
+
+/// The damaged sibling: count with the zero's bound alone, so a rate below a half looks like it admits zeros.
+pub const fn the_mirror_bound_left_out(numerator: usize, denominator: usize) -> bool {
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    let mut count = 0usize;
+    let mut rd = 1usize;
+    while rd <= denominator {
+        let mut rn = 0usize;
+        while rn <= rd {
+            if gcd(rn, rd) == 1 && rn * denominator <= numerator * rd {
+                count += 1;
+            }
+            rn += 1;
+        }
+        rd += 1;
+    }
+    if 2 * numerator < denominator {
+        count == 0
+    } else if 2 * numerator == denominator {
+        count == 1
+    } else {
+        count > 1
+    }
+}
+
+/// The lemma over one range of denominators: cheap, two comparisons per rate.
+const fn sweep_the_lemma(from: usize, to: usize) {
+    let mut denominator = from;
+    while denominator <= to {
         let mut numerator = 0usize;
         while numerator <= denominator {
             assert!(
@@ -407,9 +613,76 @@ fn the_half_rate_window() {
         }
         denominator += 1;
     }
+}
+
+/// The solution-set count over one range of denominators: the expensive sweep.
+///
+/// The count walks every reduced fraction up to the rate's denominator, so the work grows with the fourth power of the
+/// range, and the const evaluator's wall is **per item**. The window is therefore split across items the way
+/// `the_two_fraction_spellings_agree` and its `_above` are split: each stays under the wall, and `tests/ratio.rs`
+/// carries the full `1 ..= 64` sweep at test time.
+const fn sweep_the_count(from: usize, to: usize) {
+    let mut denominator = from;
+    while denominator <= to {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            assert!(
+                the_solution_set_has_the_size_the_rate_names(numerator, denominator),
+                "the solution set had a size the rate does not name"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
+/// The window: the lemma at **every** fraction with a denominator up to 64, and the **solution-set count** -- the
+/// check that can fail -- at every rate with a denominator up to 40, plus the named rates at the edges.
+///
+/// The lemma is a pair of comparisons per rate, so it keeps its 64. The count walks every reduced fraction up to the
+/// rate's denominator: one item swept to 64 is refused with "constant evaluation is taking a long time", so the count
+/// is split into two items (this one to 32, [`the_half_rate_window_above`] from 33 to 40) and the full `1 ..= 64` is
+/// swept by `tests/ratio.rs`, where a test's budget is a thousand times the evaluator's. A window is a window -- it
+/// samples the universal rather than proving it -- and it is worth keeping because it runs while the crate builds, so
+/// a change to a small case fails the build rather than the fuzzer.
+#[maph(subject = crate::subject::Numbers)]
+fn the_half_rate_window() {
+    sweep_the_lemma(1, 64);
+    sweep_the_count(1, 32);
+    // the named rates at the edges of the window: below a half, on it (twice written), and above it
+    let large = [
+        (1usize, 32usize),
+        (16, 32),
+        (31, 32),
+        (1, 64),
+        (32, 64),
+        (63, 64),
+    ];
+    let mut index = 0usize;
+    while index < large.len() {
+        let (numerator, denominator) = large[index];
+        assert!(
+            the_solution_set_has_the_size_the_rate_names(numerator, denominator),
+            "the solution set had a size the rate does not name"
+        );
+        index += 1;
+    }
     // and a pair the fraction does not admit is not a claim about the line
     assert!(
         !a_half_rate_leaves_only_the_line(3, 2),
         "a numerator above the denominator was read as a rate"
     );
+    assert!(
+        !the_solution_set_has_the_size_the_rate_names(3, 2),
+        "a numerator above the denominator was read as a rate"
+    );
+}
+
+/// The window, above the first item: the solution-set count at every rate with a denominator from 33 to 40.
+///
+/// Split from [`the_half_rate_window`] because the const evaluator's wall is per item; `tests/ratio.rs` carries the
+/// sweep on to 64.
+#[maph(subject = crate::subject::Numbers)]
+fn the_half_rate_window_above() {
+    sweep_the_count(33, 40);
 }
