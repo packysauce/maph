@@ -40,10 +40,12 @@
 //! vector and the dimension is lost at the boundary, which is [`crate::handoff`]'s lossy currency arriving again.
 //! [`TheUiVocabularyStopsAtAcceleration`] is that boundary made explicit.
 
+#[cfg(feature = "registry")]
+use crate::units::DIMENSIONLESS;
 pub use crate::units::{
     Acceleration, Area, Dimensionless, Metres, PerSecond, Radian, Seconds, Velocity,
 };
-use crate::units::{DIMENSIONLESS, Dim, Multiply, Unit, invert, multiply, same};
+use crate::units::{Dim, Multiply, Unit, invert, multiply, same};
 use maph_macros::{Refs, maph};
 
 /// A jerk: the rate of change of acceleration.
@@ -888,24 +890,24 @@ pub const CUBIC_METRES: Dim = Dim {
 ///
 /// `MARKERS` used to be a fifteen-row table and this searched it. A unit that exists is one that wrote
 /// `impl Unit for X`, and `#[maph]` files each of those with its `<X as Unit>::DIM`, so the census *is* the list.
-#[cfg(feature = "std")]
+#[cfg(feature = "registry")]
 pub fn marker(name: &str) -> Option<Dim> {
     crate::registry::markers()
         .find(|marker| same_name(marker.name, name))
         .map(|marker| marker.dim)
 }
 
-/// The dim of a marker by name, for the `no_std` build, where there is no linker table to search.
+/// The dim of a marker by name, for the builds with no registry, where there is no linker table to search.
 ///
-/// The core build has no `inventory`, so it keeps the arithmetic and drops the census: `holes()` and the report are
-/// `std`-only for exactly this reason, and saying so here is better than a second copy of the markers.
-#[cfg(not(feature = "std"))]
+/// A build without `registry` has no `inventory`, so it keeps the arithmetic and drops the census: `holes()` and the
+/// report are `registry`-only for exactly this reason, and saying so here is better than a second copy of the markers.
+#[cfg(not(feature = "registry"))]
 pub const fn marker(_name: &str) -> Option<Dim> {
     None
 }
 
 /// The markers this crate names, when the linker can be asked.
-#[cfg(feature = "std")]
+#[cfg(feature = "registry")]
 pub fn markers() -> Vec<(&'static str, Dim)> {
     let mut found: Vec<(&'static str, Dim)> = crate::registry::markers()
         .map(|marker| (marker.name, marker.dim))
@@ -919,7 +921,7 @@ pub fn markers() -> Vec<(&'static str, Dim)> {
 /// It used to be a six-row const beside a seventy-row const, and both described products that the impls already
 /// stated. A refusal is now a flag on the impl that refuses -- `#[maph(refused)]` -- so the judgement lives with the
 /// product instead of in a second list that can disagree with it.
-#[cfg(feature = "std")]
+#[cfg(feature = "registry")]
 pub fn refusals() -> Vec<(&'static str, &'static str, &'static str)> {
     let mut found: Vec<(&'static str, &'static str, &'static str)> = crate::registry::products()
         .filter(|product| product.refused)
@@ -930,6 +932,7 @@ pub fn refusals() -> Vec<(&'static str, &'static str, &'static str)> {
 }
 
 /// Name equality, because `==` on `&str` is not const.
+#[cfg(feature = "registry")]
 const fn same_name(left: &str, right: &str) -> bool {
     let left = left.as_bytes();
     let right = right.as_bytes();
@@ -959,7 +962,7 @@ pub struct Collision {
 }
 
 /// Pairs of distinct markers whose exponent vectors agree.
-#[cfg(feature = "std")]
+#[cfg(feature = "registry")]
 pub fn collisions() -> Vec<Collision> {
     let names = markers();
     let mut found = Vec::new();
@@ -989,7 +992,7 @@ pub struct Hole {
 /// This is the cheap half of the idea -- it needs no type-level machinery, because the arithmetic is already total.
 /// The expensive half (a pair that *should* be a unit but is not named yet) needs a human to look at the list and
 /// decide, which is why the list is short enough to read.
-#[cfg(feature = "std")]
+#[cfg(feature = "registry")]
 pub fn holes() -> Vec<Hole> {
     let names = markers();
     let mut found = Vec::new();

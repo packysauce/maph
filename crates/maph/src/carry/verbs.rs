@@ -828,6 +828,8 @@ pub fn write() -> Result<(), String> {
 /// - the formatting is the project's, not one machine's;
 /// - the core builds with `core` only, so nothing behind `std` has leaked into the
 ///   part that decides whether a claim holds;
+/// - and again with `std` and no `registry`: `registry = ["std", ..]` is an implication, not an
+///   equivalence, so `std && !registry` is a build somebody can ask for and it has to compile;
 /// - the whole suite passes;
 /// - the generated table and picture still match `docs/toolbox.tsv`;
 /// - the pipeline runs end to end, including breaking every example on purpose;
@@ -836,12 +838,26 @@ pub fn write() -> Result<(), String> {
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 pub fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 9] = [
+    let steps: [(&str, &str, Vec<&str>); 10] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
             "cargo",
             vec!["build", "-p", "maph", "--no-default-features"],
+        ),
+        (
+            // `registry` implies `std`, not the other way round, so every subset has to compile on its
+            // own: this is the one where `std` is on and the linker table is not.
+            "core + std",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "maph",
+                "--no-default-features",
+                "--features",
+                "std",
+            ],
         ),
         (
             "suite",
