@@ -589,8 +589,8 @@ where
     LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
     CompletedLAt<RN, RD, IN, ID>: crate::defined::Defined,
 {
-    // the functional equation **is** a reflection at `s -> 1 - s`, and the reflection is the half turn the crate
-    // already has: the call says so where a rule would only say it in prose
+    // the reflection at `s -> 1 - s` reverses Gamma's argument, and `the_reflection_formula` is the analytic half:
+    // Gamma(s) Gamma(1 - s) = pi / sin(pi s). A quarter-turn table is geometry; it is not this equation.
     let _ = crate::gamma::the_reflection_formula::<1, 1>();
     // and the epsilon it multiplies by: the mod-four root number, the one the crate's own character uses
     let _ = root_number::<4>();
@@ -639,15 +639,6 @@ fn the_functional_equation_squared_is_the_identity() {
     );
 }
 
-/// At the centre the archimedean factor's exponents cancel: `pi^(-1/2)` against `Gamma(1/2) = pi^(1/2)`.
-///
-/// `Gamma(1/2) = sqrt(pi)` is `GammaAtHalf`, so its `pi` exponent is `+1/2`. The archimedean factor supplies
-/// `pi^(-(s+a)/2)`, which at `s = 0, a = 1` is `-1/2`. In exact fractions the two sum to zero, which is what leaves
-/// the completed function at the centre without a `pi` factor -- and this is the only point where the two pieces can
-/// be checked against each other at all, because it is the only point where both exponents are known.
-///
-/// The refusal fires in both directions: a sum that is not zero at the centre, and a sum that *is* zero one step off
-/// it, where the factor's exponent is `-1`.
 /// The two numbers the archimedean factor is made of: the exponent `pi` carries, and the argument `Gamma` takes.
 ///
 /// `Gamma_R(s + a) = pi^(-(s+a)/2) Gamma((s+a)/2)`, so both are `(s + a)/2` — the first negated. Handing back the pair
@@ -662,12 +653,16 @@ pub const fn archimedean_terms(s: Frac, a: Frac) -> (Frac, Frac) {
 /// `Gamma_R(s + a) = pi^(-(s+a)/2) Gamma((s+a)/2)`. The same `(s + a)/2` is the exponent of `pi` and the argument of
 /// `Gamma`, one negated. That is the whole structure of the factor, and it is why the two pieces can cancel at all.
 ///
-/// The reflection `s -> 1 - s` sends `(s+a)/2` to `(1-s+a)/2`, and the two sum to `(1 + 2a)/2` -- a constant, so the
-/// *product* of the factor at `s` and at `1-s` has a fixed size whatever `s` is. That is the arithmetic the functional
-/// equation's reflection rests on, and it is exact.
+/// The reflection `s -> 1 - s` sends `(s+a)/2` to `(1-s+a)/2`, and the two arguments sum to `(1 + 2a)/2` -- a
+/// constant that does not move with `s`; the exponents, being their negations, sum to its negation. That sum is the
+/// whole of what the reflection fixes.
 ///
-/// Every line can fail: an argument that is not half the sum, an exponent that is not its negation, or a mirror whose
-/// sum moves with `s`.
+/// It does **not** fix the product. `(1 + 2a)/2` is the same at `s = 1/2` and at `s = 7/4`, but the arguments are
+/// `(3/4, 3/4)` in the first case and `(11/8, 1/8)` in the second, and their products are `9/16` and `11/64`: the
+/// constant sum is a fact about the arguments, and it cannot be read as a fixed size of the factor.
+///
+/// Every line can fail: an argument that is not half the sum, an exponent that is not its negation, a mirror whose
+/// sum moves with `s`, or a product that did not move.
 #[maph(subject = crate::subject::NumberTheory)]
 fn the_archimedean_factor_is_one_argument_twice() {
     // the factor at s = 1/2 with a = 1: Gamma's argument is 3/4 and pi's exponent is its negation
@@ -701,6 +696,22 @@ fn the_archimedean_factor_is_one_argument_twice() {
         off.1.add(&off_mirror.1).same(&Frac::new(3, 2)),
         "the mirrored arguments summed to something that moved with s"
     );
+    // and the constant sum is not a constant product: the same 3/2 at both points, but the arguments multiply to
+    // 9/16 at the centre and to 11/64 one step off it
+    let centre_product = argument.mul(&argument);
+    let off_product = off.1.mul(&off_mirror.1);
+    assert!(
+        centre_product.same(&Frac::new(9, 16)),
+        "the arguments at the centre did not multiply to (3/4)^2"
+    );
+    assert!(
+        off_product.same(&Frac::new(11, 64)),
+        "the arguments at s = 7/4 did not multiply to (11/8)(1/8)"
+    );
+    assert!(
+        !centre_product.same(&off_product),
+        "the arguments' product did not move, so a constant sum was read as a constant product"
+    );
 }
 
 /// The exponent `pi` carries in the archimedean factor: `-(s + a)/2`, in exact fractions.
@@ -712,6 +723,15 @@ pub const fn factor_exponent(s: Frac, a: Frac) -> Frac {
     archimedean_terms(s, a).0
 }
 
+/// At the centre the archimedean factor's exponents cancel: `pi^(-1/2)` against `Gamma(1/2) = pi^(1/2)`.
+///
+/// `Gamma(1/2) = sqrt(pi)` is `GammaAtHalf`, so its `pi` exponent is `+1/2`. The archimedean factor supplies
+/// `pi^(-(s+a)/2)`, which at `s = 0, a = 1` is `-1/2`. In exact fractions the two sum to zero, which is what leaves
+/// the completed function at the centre without a `pi` factor -- and this is the only point where the two pieces can
+/// be checked against each other at all, because it is the only point where both exponents are known.
+///
+/// The refusal fires in both directions: a sum that is not zero at the centre, and a sum that *is* zero one step off
+/// it, where the factor's exponent is `-1`.
 #[maph(subject = crate::subject::NumberTheory)]
 fn the_exponents_at_the_half_cancel() {
     // the factor's pi exponent at `s = 0, a = 1`, from the formula rather than from a literal

@@ -1,6 +1,8 @@
 //! The theorem at runtime, over a domain the compiler cannot afford.
 
-use maph::sylvester::{TheGapIsTheProductLessTheSum, first_disagreement, pairs_below};
+use maph::sylvester::{
+    TheGapIsTheProductLessTheSum, coprime, first_disagreement, pairs_below, payable,
+};
 
 /// The compile-time claim covers every coprime pair to twelve; this covers every pair to forty, at runtime.
 ///
@@ -21,4 +23,29 @@ fn the_sweep_agrees_far_past_what_the_build_can_pay() {
     );
     // and the two claims are still doing their work at compile time
     let _ = TheGapIsTheProductLessTheSum::witness();
+}
+
+/// The search ceiling is justified over the runtime sweep's own domain: a payable amount stays payable one product
+/// later, so an unpayable amount above `a * b` has an unpayable one below it and the largest gap is inside the window.
+///
+/// This is the runtime counterpart of `a_payable_amount_is_payable_one_product_later`, which the build runs to twelve;
+/// without it, `first_disagreement(40)` would be trusting the theorem it is checking.
+#[test]
+fn the_search_ceiling_holds_past_what_the_build_can_pay() {
+    for a in 2..=40usize {
+        for b in (a + 1)..=40usize {
+            if !coprime(a, b) {
+                continue;
+            }
+            let step = a * b;
+            for n in 0..step {
+                if payable(a, b, n) {
+                    assert!(
+                        payable(a, b, n + step),
+                        "a payable amount stopped being payable one product later at a = {a}, b = {b}, n = {n}"
+                    );
+                }
+            }
+        }
+    }
 }
