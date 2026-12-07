@@ -530,6 +530,16 @@ where
         }
         self.done = true;
         for span in std::mem::take(&mut self.frontier) {
+            // A width-1 span is settled by the survey alone: both ends were sampled, so it either
+            // separates (a boundary at `hi`) or there is nothing to say. Filing these as
+            // `unproven` claimed ignorance about levels that had been read, which is how a
+            // budget-exact sweep of 32 levels reported `unproven (0, 20)`.
+            if span.width() <= 1 {
+                if span.separating() {
+                    self.boundaries.insert(span.hi);
+                }
+                continue;
+            }
             if span.separating() {
                 self.unresolved.push(span);
             } else {
@@ -902,5 +912,27 @@ mod tests {
         levels.sort_unstable();
         levels.dedup();
         assert_eq!(before, levels.len(), "a level is not sampled twice");
+    }
+    /// A budget that pays for the survey exactly must not leave the survey's own spans
+    /// "unproven": every level was read, so every level is settled.
+    #[test]
+    fn a_budget_exact_sweep_is_exact() {
+        let mut table = Sparse(vec![7, 8, 21]);
+        let report = run_with(&mut table, 0, 31, 32, 1);
+        assert!(
+            report.exact(),
+            "read every level but reported {:?} unresolved and {:?} unproven",
+            report.unresolved,
+            report.unproven
+        );
+        let mut live: Vec<u32> = report
+            .seen
+            .iter()
+            .filter(|(_, b)| *b)
+            .map(|(l, _)| *l)
+            .collect();
+        live.sort_unstable();
+        live.dedup();
+        assert_eq!(live, vec![7, 8, 21]);
     }
 }
