@@ -41,28 +41,28 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <section class="figures">
 <div class="stat"><span class="n">225</span><span class="l">claims checked</span></div>
 <div class="stat"><span class="n">4</span><span class="l">claims reaching Lean</span></div>
-<div class="stat"><span class="n">233</span><span class="l">claims registered</span></div>
+<div class="stat"><span class="n">234</span><span class="l">claims registered</span></div>
 <div class="stat"><span class="n">4</span><span class="l">composed types</span></div>
-<div class="stat"><span class="n">3</span><span class="l">mirrors under the fuzzer</span></div>
+<div class="stat"><span class="n">4</span><span class="l">mirrors under the fuzzer</span></div>
 <div class="stat"><span class="n">6</span><span class="l">refused on purpose</span></div>
 <div class="stat"><span class="n">0</span><span class="l">silent holes</span></div>
 <div class="stat"><span class="n">37</span><span class="l">types in the graph</span></div>
 <div class="stat"><span class="n">66</span><span class="l">unit products implemented</span></div>
 <div class="stat"><span class="n">2</span><span class="l">unnamed gaps</span></div>
-<div class="stat"><span class="n">8</span><span class="l">vocabulary, not checks</span></div>
+<div class="stat"><span class="n">9</span><span class="l">vocabulary, not checks</span></div>
 </section>
 <h2>Quick hits</h2>
 <div class="panel"><table>
 <thead><tr><th scope="col">check</th><th scope="col">target</th><th scope="col">now</th><th scope="col">state</th></tr></thead>
 <tbody>
-<tr><td>claims say what they are</td><td>281 of 281</td><td>233</td><td class="ok">ok</td></tr>
+<tr><td>claims say what they are</td><td>281 of 281</td><td>234</td><td class="ok">ok</td></tr>
 <tr><td>fields say what they are</td><td>all</td><td>19 of 19</td><td class="ok">ok</td></tr>
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 233</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 329</td><td class="ok">ok</td></tr>
-<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>3 of 233</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 234</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 330</td><td class="ok">ok</td></tr>
+<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>4 of 234</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
 <h2>Burndown</h2>
@@ -258,7 +258,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">subject</th><th scope="col">claims</th><th scope="col">modules</th></tr></thead>
 <tbody>
-<tr><td>Number theory</td><td>56</td><td>13</td></tr>
+<tr><td>Number theory</td><td>57</td><td>14</td></tr>
 <tr><td>Analysis</td><td>49</td><td>17</td></tr>
 <tr><td>Algebra</td><td>46</td><td>16</td></tr>
 <tr><td>Geometry</td><td>29</td><td>7</td></tr>
@@ -285,6 +285,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>a_half_rate_leaves_only_the_line</td><td>1</td><td>the lower bound alone</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>1</td><td>only for positives</td></tr>
 <tr><td>ratio_plus_one</td><td>1</td><td>add one to the top</td></tr>
+<tr><td>the_half_turn_fixes_exactly_the_critical_line</td><td>1</td><td>every point at or below the half is fixed</td></tr>
 </tbody>
 </table></div>
 <h2>The toolbox</h2>
@@ -373,13 +374,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tbody>
 <tr><td>the_period_needs_rules_not_a_value</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_unknown_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
 <tr><td>the_two_canons_are_one_rule</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_twist_is_completely_multiplicative</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_four_are_instances</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_half_rate_window</td><td></td><td>()</td><td>a_half_rate_leaves_only_the_line</td></tr>
 <tr><td>a_half_rate_leaves_only_the_line</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
-<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>
 <tr><td>the_instance_index_wraps_at_both_ends</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_edges_of_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_unpayable_count_is_half_the_product</td><td></td><td>()</td><td>-</td></tr>
@@ -402,9 +401,9 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm, TheEulerProductIsTheDirichletSeries, LeibnizAtOne</td></tr>
 <tr><td>the_root_number_of_an_odd_character_is_a_quarter_turn</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
 <tr><td>factorial_of</td><td></td><td>FactorialOfAt&lt;N&gt;</td><td>TheFactorialChopsOneFactor, TheEmptyProductIsOne</td></tr>
-<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>zeta</td></tr>
+<tr><td>the_half_turn_fixes_exactly_the_critical_line</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
+<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, the_half_turn_fixes_exactly_the_critical_line</td></tr>
 <tr><td>the_series_converges_only_past_one</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_squares_stay_under_two</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>zeta</td><td>s</td><td>ZetaAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_squares_stay_under_two, the_product_collects_each_number_once, the_local_factor_telescopes, the_half_turn_is_a_reflection</td></tr>
@@ -421,7 +420,9 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_frequency_is_a_monomial</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>
 <tr><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_sequence_is_odd_exactly_at_even_indices</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_lead_is_not_lost_in_the_window</td><td></td><td>()</td><td>-</td></tr>
@@ -437,12 +438,12 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_seesaw_is_a_constant_ratio</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>a_second_moment_bounds_a_count</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>cosine, sine, ExpTurn, UnitModulus, the_quarter_turns_are_exact, the_half_turn_is_a_reflection</td></tr>
 <tr><td>the_arguments_are_priced_differently</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_character_telescopes_like_the_zeta</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
 <tr><td>su3_has_eight_real_dimensions</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_generators_of_the_matrix_group_are_unitary_and_special</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_numbers_come_from_n</td><td></td><td>()</td><td>-</td></tr>
@@ -465,7 +466,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_pole_is_the_only_point_at_infinity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_table_agrees_with_the_exponents</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td></tr>
@@ -486,9 +486,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_graph_has_no_goal_of_its_own</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_frontier_is_what_has_nothing_missing</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_handoff_carries_structure_and_spends_values</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>cosine, sine, ExpTurn, UnitModulus, the_quarter_turns_are_exact, the_half_turn_is_a_reflection</td></tr>
 <tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>
 </tbody>
 </table></div>
