@@ -9,7 +9,7 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 232 claims registered         `carry claims`
   4 claims reach Lean          the sheet's own top-level claims
  12 checked + 1 cited          the argument sheet (the cited row is the reciprocal primes' divergence)
- 31 theorem declarations       `carry prove --list`, in lean/sources/Generated.lean
+ 32 theorem declarations       `carry prove --list`, in lean/sources/Generated.lean
   0                     —      Lean impls for the claim algebra (True, False, And, Or, ForAll, Exists, Witnessed)
 ```
 

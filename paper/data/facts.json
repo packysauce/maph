@@ -299,6 +299,15 @@
         "takes": ""
       },
       {
+        "function": "wobble",
+        "rests_on": [
+          "zero_count",
+          "a_second_moment_bounds_a_count"
+        ],
+        "returns": "WobbleAt<P, Q>",
+        "takes": "t"
+      },
+      {
         "function": "the_period_needs_rules_not_a_value",
         "rests_on": [],
         "returns": "()",
@@ -418,24 +427,16 @@
         "takes": ""
       },
       {
-        "function": "hadamard_holds",
-        "rests_on": [],
-        "returns": "bool",
-        "takes": "a, b, c, d, signs"
-      },
-      {
         "function": "an_integer_volume_is_at_least_one",
         "rests_on": [],
         "returns": "bool",
         "takes": "a, b, c, d, signs"
       },
       {
-        "function": "logarithm",
-        "rests_on": [
-          "exponential"
-        ],
-        "returns": "LogarithmAt<N, D>",
-        "takes": "x"
+        "function": "hadamard_holds",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "a, b, c, d, signs"
       },
       {
         "function": "the_squeeze_holds",
@@ -480,6 +481,17 @@
         "takes": ""
       },
       {
+        "function": "exponential",
+        "rests_on": [
+          "the_quarter_turns_are_exact",
+          "the_half_turn_is_a_reflection",
+          "cosine",
+          "sine"
+        ],
+        "returns": "ExponentialAt<N, D>",
+        "takes": "turn"
+      },
+      {
         "function": "multiplication_by_a_power_of_two_is_exact",
         "rests_on": [],
         "returns": "()",
@@ -511,6 +523,12 @@
       },
       {
         "function": "the_real_part_of_a_log_is_the_log_of_a_modulus",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_recurrence_needs_two_steps_of_the_exponent",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -600,14 +618,6 @@
         "takes": ""
       },
       {
-        "function": "the_root_number_is_a_root_of_unity",
-        "rests_on": [
-          "root_number"
-        ],
-        "returns": "()",
-        "takes": ""
-      },
-      {
         "function": "unit",
         "rests_on": [],
         "returns": "Series",
@@ -649,8 +659,10 @@
         "takes": ""
       },
       {
-        "function": "the_recurrence_needs_two_steps_of_the_exponent",
-        "rests_on": [],
+        "function": "the_root_number_is_a_root_of_unity",
+        "rests_on": [
+          "root_number"
+        ],
         "returns": "()",
         "takes": ""
       },
@@ -794,6 +806,14 @@
         "takes": ""
       },
       {
+        "function": "logarithm",
+        "rests_on": [
+          "exponential"
+        ],
+        "returns": "LogarithmAt<N, D>",
+        "takes": "x"
+      },
+      {
         "function": "the_frequency_is_a_monomial",
         "rests_on": [],
         "returns": "()",
@@ -866,15 +886,6 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
-      },
-      {
-        "function": "zero_count",
-        "rests_on": [
-          "a_second_moment_bounds_a_count",
-          "wobble"
-        ],
-        "returns": "ZeroCountAt<P, Q>",
-        "takes": "t"
       },
       {
         "function": "cosine",
@@ -992,6 +1003,15 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "zero_count",
+        "rests_on": [
+          "a_second_moment_bounds_a_count",
+          "wobble"
+        ],
+        "returns": "ZeroCountAt<P, Q>",
+        "takes": "t"
       },
       {
         "function": "gamma",
@@ -1201,25 +1221,16 @@
         "takes": ""
       },
       {
-        "function": "wobble",
-        "rests_on": [
-          "zero_count",
-          "a_second_moment_bounds_a_count"
-        ],
-        "returns": "WobbleAt<P, Q>",
-        "takes": "t"
+        "function": "ratio_plus_one",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "top, bottom"
       },
       {
         "function": "divisibility_is_reflexive",
         "rests_on": [],
         "returns": "bool",
         "takes": "value"
-      },
-      {
-        "function": "ratio_plus_one",
-        "rests_on": [],
-        "returns": "bool",
-        "takes": "top, bottom"
       },
       {
         "function": "the_ui_vocabulary_stops_at_acceleration",
@@ -1322,17 +1333,6 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
-      },
-      {
-        "function": "exponential",
-        "rests_on": [
-          "the_quarter_turns_are_exact",
-          "the_half_turn_is_a_reflection",
-          "cosine",
-          "sine"
-        ],
-        "returns": "ExponentialAt<N, D>",
-        "takes": "turn"
       },
       {
         "function": "the_periodisation_samples_the_spectrum",
@@ -1466,11 +1466,6 @@
       "labels": "the bound from one row"
     },
     {
-      "claim": "is_prime",
-      "faults": 0,
-      "labels": ""
-    },
-    {
       "claim": "ratio_plus_one",
       "faults": 1,
       "labels": "add one to the top"
@@ -1498,12 +1493,12 @@
   ],
   "modules": {
     "files": 144,
-    "lines": 56736
+    "lines": 56862
   },
   "quick_hits": [
     {
       "check": "claims say what they are",
-      "now": "233",
+      "now": "232",
       "state": "ok",
       "target": "281 of 281"
     },
@@ -1533,19 +1528,19 @@
     },
     {
       "check": "claims a second kernel has seen",
-      "now": "4 of 233",
+      "now": "4 of 232",
       "state": "gap",
       "target": "more than 4"
     },
     {
       "check": "claims and statements that name a source",
-      "now": "8 of 356",
+      "now": "8 of 355",
       "state": "ok",
       "target": "5 at least"
     },
     {
       "check": "claims with a damaged twin to fuzz",
-      "now": "12 of 233",
+      "now": "11 of 232",
       "state": "ok",
       "target": "more than 2"
     }
@@ -1749,16 +1744,16 @@
   "stats": {
     "claims_checked": 100,
     "claims_reaching_lean": 4,
-    "claims_registered": 233,
+    "claims_registered": 232,
     "composed_types": 4,
     "generic_claims": 116,
-    "mirrors_under_fuzzer": 2,
+    "mirrors_registered": 11,
     "refused_on_purpose": 6,
     "silent_holes": 0,
     "types_in_graph": 37,
     "unit_products": 66,
     "unnamed_gaps": 2,
-    "verdict_mirrors": 12,
+    "verdict_mirrors": 11,
     "vocabulary_not_checks": 5
   },
   "subjects": [
@@ -1778,8 +1773,8 @@
       "subject": "Algebra"
     },
     {
-      "claims": 32,
-      "modules": 11,
+      "claims": 31,
+      "modules": 10,
       "subject": "Numbers"
     },
     {

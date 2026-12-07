@@ -31,7 +31,7 @@ STAT_KEYS = {
     "claims reaching Lean": "claims_reaching_lean",
     "claims registered": "claims_registered",
     "composed types": "composed_types",
-    "mirrors under the fuzzer": "mirrors_under_fuzzer",
+    "mirrors registered": "mirrors_registered",
     "refused on purpose": "refused_on_purpose",
     "silent holes": "silent_holes",
     "types in the graph": "types_in_graph",
@@ -125,7 +125,13 @@ class Report(HTMLParser):
             label = " ".join(self._stat["l"].split())
             number = "".join(self._stat["n"].split())
             if label and number:
-                self.stats[label] = int(number)
+                try:
+                    self.stats[label] = int(number)
+                except ValueError:
+                    # Some figures are sentences, not counts: "0 of 11 crate mirrors",
+                    # "2: HasPrimeBetween, ...". Keep the text; the paper reads the
+                    # numeric keys by name and ignores the rest.
+                    self.stats[label] = number
             self._stat = None
             self._field = None
         elif tag == "td" and self._cell is not None:
