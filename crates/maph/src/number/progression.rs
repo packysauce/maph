@@ -502,7 +502,9 @@ impl Citation for BoundedAtOne {
 /// The alternating odd series sums to a quarter of a turn.
 pub struct SeriesValue;
 impl Citation for SeriesValue {
-    const SAYS: &'static str = "the alternating odd series sums to pi/4";
+    // The same sentence the rule states, read from the rule rather than retyped: the citation and the rule used to be
+    // two literals that could drift apart with nothing to notice.
+    const SAYS: &'static str = crate::leibniz::LIMIT.says;
     const SOURCE: &'static str = "Madhava (c. 1400); Leibniz (1674)";
     const ARITHMETIC: Arithmetic = Arithmetic::SqueezeStaysPositive;
 }
