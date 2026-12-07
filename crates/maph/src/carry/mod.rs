@@ -224,6 +224,9 @@ pub enum Verb {
         /// print one shader node and its dependencies instead of the page block
         #[arg(long)]
         node: Option<String>,
+        /// print the shader table and every function without a body
+        #[arg(long)]
+        report: bool,
     },
     /// the algebra/operator table, and its trait witnesses
     Algebra {
