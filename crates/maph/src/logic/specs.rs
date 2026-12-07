@@ -151,6 +151,28 @@ macro_rules! __fuzz_spec {
     };
 }
 
+/// Emit these tokens only when the tactic crate is on.
+///
+/// `#[maph]` expands in the **caller's** crate, so a `#[cfg(feature = "fuzz")]` written by the macro tests the caller's
+/// features, not this crate's. This is the passthrough half of [`__fuzz_spec`]: the tokens are accepted either way and
+/// re-emitted unchanged when `fuzz` is on, which keeps every identifier in them -- including a parameter named `case` --
+/// in one hygiene context.
+#[cfg(feature = "fuzz")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __if_fuzz {
+    ($($tokens:tt)*) => {
+        $($tokens)*
+    };
+}
+
+#[cfg(not(feature = "fuzz"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __if_fuzz {
+    ($($tokens:tt)*) => {};
+}
+
 #[cfg(not(feature = "registry"))]
 #[doc(hidden)]
 #[macro_export]

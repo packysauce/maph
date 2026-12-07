@@ -337,12 +337,32 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let paths: Vec<&syn::Path> = paths.iter().collect();
     let claimed = match &args.name {
         Some(name) => quote!(#name),
-        None => quote!(::core::stringify!(#holder)),
+        // The **function's** name, not the holder's: the holder is the implementation detail that carries `VARIANTS`,
+        // and `carry claims <the name you wrote>` is the question this answers.
+        None => quote!(::core::stringify!(#name)),
     };
     let says = match (&args.says, sentence_of(&function.attrs)) {
         (Some(says), _) => quote!(::core::option::Option::Some(#says)),
         (None, Some(sentence)) => quote!(::core::option::Option::Some(#sentence)),
         (None, None) => quote!(::core::option::Option::None),
+    };
+    // The two slots a claim type has and a verdict used to drop: the subject and the citation. A verdict is a check, so
+    // it belongs in the same tables, and `every_claim_has_a_subject` asks it for the mark exactly as it does a type.
+    let subject = match &args.subject {
+        Some(marker) => quote!(::core::option::Option::Some(
+            <#marker as ::maph::subject::Subject>::NAME
+        )),
+        None => quote!(::core::option::Option::None),
+    };
+    let citation = match &args.cite {
+        Some(cite) => {
+            let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+            let venue = cite.venue.clone().unwrap_or_default();
+            quote!(::core::option::Option::Some(
+                &::maph::citation::Citation::new(#authors, #year, #title, #venue)
+            ))
+        }
+        None => quote!(::core::option::Option::None),
     };
 
     quote! {
@@ -375,10 +395,26 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
         }
 
-        // **No `Claim` impls, and no `ClaimSpec`.** A claim is a proposition, and a function is its callable twin --
-        // the crate's own doctrine is that "a claim here is a type, and a type cannot be called". Emitting the claim
-        // impls from a `fn` would have made a mirror a claim, and it would also have made `#[maph]` unusable outside
-        // this crate, because `claims::sealed` is `pub(crate)` on purpose.
+        // **No `Claim` impls.** A claim is a proposition, and a function is its callable twin -- the crate's own doctrine
+        // is that "a claim here is a type, and a type cannot be called". Emitting the claim impls from a `fn` would have
+        // made a mirror a claim, and it would also have made `#[maph]` unusable outside this crate, because
+        // `claims::sealed` is `pub(crate)` on purpose.
+        //
+        // The **registry row** is a different matter: a verdict is a check, and `carry claims`, `carry index` and the
+        // report are where checks are found. `is_claim: false` is what says "twin, not proposition", and
+        // `ClaimGraph::from_registry` filters on it, so the graph keeps its propositions and the tables see the twin.
+        ::maph::__claim_spec!(
+            <#holder>::MATH_NAME,
+            <#holder>::MATH_SAYS,
+            ::core::module_path!(),
+            ::core::option::Option::None,
+            #subject,
+            #citation,
+            &[],
+            false,
+            ::core::option::Option::None
+        );
+
         // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
         // statement, and panics on a violation -- a panic IS the finding, which is what a fuzz target wants.
         //
@@ -401,27 +437,29 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             }
         );
 
-        // Not behind `#[cfg(feature = "fuzz")]`: that cfg is evaluated in the **user's** crate, which does not have
-        // this crate's feature, so it read as false everywhere except inside `maph` itself. A `fn` form only
-        // exists to be called, so the tactic impls come with it unconditionally.
-        impl ::maph_tactic::Mirror for #holder {
-            fn answer(&self, case: &::maph_tactic::Case) -> ::maph_tactic::Answer {
-                let (_, variant) = Self::VARIANTS[self.variant];
-                let mut next = 0usize;
-                ::maph_tactic::answer_of(variant(#(#pulls),*))
+        // The tactic impls ride in a passthrough macro for the same reason the fuzz spec does: a `#[cfg]` written here
+        // is evaluated in the *caller's* crate. With `fuzz` off they expand to nothing, so a verdict is a plain
+        // function with its `VARIANTS` and no `maph-tactic` dependency; with `fuzz` on it gains `Mirror` and `Mutation`.
+        ::maph::__if_fuzz! {
+            impl ::maph_tactic::Mirror for #holder {
+                fn answer(&self, case: &::maph_tactic::Case) -> ::maph_tactic::Answer {
+                    let (_, variant) = Self::VARIANTS[self.variant];
+                    let mut next = 0usize;
+                    ::maph_tactic::answer_of(variant(#(#pulls),*))
+                }
             }
-        }
 
-        impl ::maph_tactic::Mutation for #holder {
-            fn siblings(&self) -> ::std::vec::Vec<::maph_tactic::Sibling<Self>> {
-                (1..Self::VARIANTS.len())
-                    .map(|index| {
-                        ::maph_tactic::Sibling::new(
-                            Self::VARIANTS[index].0,
-                            Self { variant: index },
-                        )
-                    })
-                    .collect()
+            impl ::maph_tactic::Mutation for #holder {
+                fn siblings(&self) -> ::std::vec::Vec<::maph_tactic::Sibling<Self>> {
+                    (1..Self::VARIANTS.len())
+                        .map(|index| {
+                            ::maph_tactic::Sibling::new(
+                                Self::VARIANTS[index].0,
+                                Self { variant: index },
+                            )
+                        })
+                        .collect()
+                }
             }
         }
     }
