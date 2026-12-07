@@ -1341,6 +1341,7 @@ impl<N: Shape> Shape for TwicePlusOne<N> {
 ///
 /// assert_eq!(count::<number!(255)>(), 255);
 /// ```
+#[maph(plain = true, subject = crate::subject::Numbers)]
 pub const fn count<S: Shape>() -> usize {
     S::COUNT
 }

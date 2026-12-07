@@ -134,3 +134,28 @@ where
     let _ = crate::binary::factorial_of::<N>();
     TheRecurrenceShiftsGammaAt(PhantomData)
 }
+
+/// The tower does the shift arithmetic that `{N + D}` cannot.
+///
+/// `Gamma(s + 1)` needs `N + D` in a type position, and `{N + D}` there is `E0658` -- which is why there is no
+/// `GammaAt<{N + D}, D>` in this file. The tower is the route around it: `Plus` is a type operator the compiler
+/// resolves, `count` reads the result back as a `usize`, and both run while the crate builds. This is the arithmetic
+/// a tower-parameterised `GammaAt` would use to express the shift; what it is not is a shift of *this* `GammaAt`,
+/// whose parameters are `usize` consts.
+///
+/// ```
+/// use maph::gamma::the_tower_computes_the_shift;
+///
+/// the_tower_computes_the_shift();
+/// ```
+#[maph(subject = crate::subject::Numbers)]
+fn the_tower_computes_the_shift() {
+    use crate::binary::{Plus, count, number};
+    // one step of the recurrence, at four points, computed by the tower rather than by `+`
+    assert!(count::<<number!(2) as Plus<number!(1)>>::Output>() == 3);
+    assert!(count::<<number!(17) as Plus<number!(5)>>::Output>() == 22);
+    assert!(count::<<number!(0) as Plus<number!(1)>>::Output>() == 1);
+    assert!(count::<<number!(60) as Plus<number!(4)>>::Output>() == 64);
+    // and the same numbers read through `Shape`, so the value comes from the type and not from a literal
+    assert!(count::<number!(64)>() == 60 + 4);
+}
