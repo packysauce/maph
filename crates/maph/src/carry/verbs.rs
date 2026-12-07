@@ -42,6 +42,11 @@ pub fn rules(json: bool) -> Result<(), String> {
     }
     // the function nodes: a function has no `impl`, so its rules live on the generated type
     for spec in maph::registry::functions() {
+        // a check registered as a node declares no rules of its own; it is a sentence, not a symbol, and printing
+        // "0 rule(s)" for every one of them buries the functions this verb is about
+        if spec.rules.is_empty() {
+            continue;
+        }
         println!("{} (function): {} rule(s)", spec.name, spec.rules.len());
         for rule in spec.rules {
             if rule.claim.is_empty() {
@@ -128,6 +133,14 @@ pub fn function(
                     .find(|other| maph::registry::application_name(other.name) == **bound)
                 {
                     println!("  {} -.-> {}", spec.name, target.name);
+                }
+            }
+            // A rule names the claim that checks it. When that claim is itself a node -- which every `fn the_`
+            // statement now is -- the edge can be drawn, so a symbol and the checks that vouch for it are one
+            // picture instead of two lists that a reader has to join by hand.
+            for rule in spec.rules {
+                if !rule.claim.is_empty() && specs.iter().any(|other| other.name == rule.claim) {
+                    println!("  {} -.-> {}", spec.name, rule.claim);
                 }
             }
         }

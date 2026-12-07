@@ -8,10 +8,11 @@
 use maph::registry::{ClaimSpec, FunctionSpec, SentenceSpec, functions, inventory};
 
 fn registered() -> Vec<&'static str> {
-    // a rule may name a claim type or a `sentence!`, and both are checks
+    // a rule may name a claim type, a `sentence!`, or a function node: all three are checks
     let claims = inventory::iter::<ClaimSpec>().map(|claim: &ClaimSpec| claim.name);
     let sentences = inventory::iter::<SentenceSpec>().map(|sentence| sentence.name);
-    claims.chain(sentences).collect()
+    let functions = functions().map(|spec| spec.name);
+    claims.chain(sentences).chain(functions).collect()
 }
 
 /// `l_series` -> `LSeriesAt`, the way `#[maph]` derives it.
@@ -115,6 +116,12 @@ fn every_node_reports_a_shape() {
             "`{}` has no return type",
             spec.name
         );
+        // A statement is a node too, but it is a **check**, not a symbol: it takes nothing and returns `()`, so there
+        // is no application for it to return and no equation for it to print. Its meaning is its sentence, which the
+        // `says` slot carries; a check that wrote none is honest about that. The contract below is for real nodes.
+        if spec.returns == "()" {
+            continue;
+        }
         // the contract: a function returns its own application, `Pascal(name)At`
         let head = spec.returns.split('<').next().unwrap_or("").trim();
         assert_eq!(
