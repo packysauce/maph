@@ -8,7 +8,7 @@ use carry::Cli;
 use carry::Verb;
 use carry::codegen::{codegen, codegen_is_current, units};
 use carry::contribute::new;
-use carry::probe::prove;
+use carry::prove::prove;
 use carry::report::{Format, flow, report};
 use carry::reporting::toolbox_graph;
 use carry::schema::schema;

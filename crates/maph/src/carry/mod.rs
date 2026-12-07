@@ -33,7 +33,7 @@ pub mod bounds;
 pub mod codegen;
 pub mod contribute;
 pub mod pieces;
-pub mod probe;
+pub mod prove;
 pub mod report;
 pub mod reporting;
 pub mod schema;
