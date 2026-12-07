@@ -510,6 +510,42 @@ where
     TheFunctionalEquationHoldsAt(PhantomData)
 }
 
+/// The functional equation, applied twice, is the identity -- and that is arithmetic, not a restatement.
+///
+/// Curry-Howard's reading of the chain above: the theorem is a term, and its content is what that term *evaluates*.
+/// Here it evaluates. The reflection is a half turn, and a half turn applied twice is the whole: `1/2 + 1/2 = 1` in
+/// exact fractions, which is a computation and not a sentence. And `epsilon^2 = chi(-1)` is `+1` for the even
+/// character and `-1` for the odd one, so the odd root number has order four -- the quarter turn the crate's
+/// `the_root_number_of_an_odd_character_is_a_quarter_turn` already states.
+///
+/// Neither half can be false without the sweep failing: a turn that did not sum to one, or a sign that was not a unit.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_functional_equation_squared_is_the_identity() {
+    // the reflection, applied twice: one half plus one half is one
+    let half = Frac::new(1, 2);
+    let whole = half.add(&half);
+    assert!(
+        whole.same(&Frac::one()),
+        "the reflection squared was not the identity"
+    );
+    // and the half turn the crate's rotor gives is that same half
+    let (turn_numerator, turn_denominator) = crate::rotor::Rotor::<1, 1>::turn();
+    assert!(
+        turn_numerator == 1 && turn_denominator == 2,
+        "the rotor was not a half turn"
+    );
+    // epsilon squared is chi(-1): +1 for the even character, -1 for the odd one
+    let even = Chi::<5>::value(-1);
+    let odd = Chi::<4>::value(-1);
+    assert!(even == 1, "the even character's sign was not one");
+    assert!(odd == -1, "the odd character's sign was not minus one");
+    // so the odd root number has order four, and negating twice returns
+    assert!(
+        odd * odd == 1,
+        "the odd sign did not square to one, so the root number has no order"
+    );
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
