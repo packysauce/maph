@@ -78,6 +78,71 @@ toothless claim is a failure.
   caption: [The fuzz report as it stands: two callable mirrors, every mutant killed. The corpus is small, and saying so is part of the result.],
 ) <tab:fuzz>
 
+The rule has already caught its own violations. A review of the registry found
+witnesses nothing ever called, and checks that compared a value to itself; a witness
+nobody calls is a check that cannot fail, whatever its body says. Those were fixed
+and the registry now marks the types that are vocabulary rather than claims.
+
+That was the author auditing the author, which is the weakest form of the test.
+The next section is the stronger one.
+
+== What an outside audit found
+
+The disciplines above are the author checking the author.
+A stronger test is a reader given only a brief and the tree.
+One was: a review agent with no write access and one instruction — separate a claim
+whose witness *cannot fail* from a claim whose doc comment states more than the
+witness checks — run across the crate on 6 December against the commit this draft
+describes.
+
+It read #facts.audit.examined claims.
+#facts.audit.true were sound and the check bit.
+#facts.audit.vacuous were vacuous, wholly or in part.
+#facts.audit.overclaimed stated more in the doc than the witness checked.
+#facts.audit.stated_wrong were wrong in the statement itself.
+#facts.audit.unchecked could not be settled without analysis a compiler cannot do.
+
+#figure(
+  grid(
+    columns: (auto, 1fr),
+    head: ([verdict], [claims]),
+    rows: (
+      ([true], str(facts.audit.true)),
+      ([vacuous], str(facts.audit.vacuous)),
+      ([overclaimed], str(facts.audit.overclaimed)),
+      ([stated wrong], str(facts.audit.stated_wrong)),
+      ([unchecked], str(facts.audit.unchecked)),
+    ),
+  ),
+  caption: [An independent read of #facts.audit.examined claims. The rows sum to the total, and the collector refuses to build this table if they stop doing so.],
+) <tab:audit>
+
+Two of the findings are not style.
+The partial sum of a Dirichlet $L$-series at $s = 1$ applies the character's sign
+twice, so it computes the odd harmonic series instead of the alternating one, and
+the doctest beneath it asserts the wrong value.
+The assertion that a quadratic-cost chain stays inside a linear budget is false for
+every budget of the form $s^2 + 2s$ — three, eight, fifteen, twenty-four — and the
+only budgets ever instantiated are perfect squares, which is why the build stayed
+green.
+A third is one word: a character sum at the identity is the totient and not the
+modulus, and both the doc comment and the `law()` beside it say the wrong one.
+
+Which is the honest result, and it is the one this section was built to earn.
+A discipline that catches its author most of the time is worth having.
+A discipline that publishes its own miss rate is worth trusting, and printing the
+first half and not the second would be the exact failure this report claims to
+avoid.
+The green build had nothing to say about either computation: one is a sign and one
+is an off-by-one in a bound, and neither is a refusal, so no amount of `compile_fail`
+would have caught them.
+
+The audit's own taxonomy is worth keeping.
+*Vacuous* and *overclaimed* are different failures with different repairs: a vacuous
+claim needs its assertion changed, and an overclaimed one needs its sentence changed
+to match what the witness already proves.
+Collapsing both into "bad" is how a project fixes neither.
+
 The asymmetry is deliberate, and it is Wald's aeroplane run backwards. Wald said:
 armour the places the returning planes were hit, because the planes hit elsewhere
 did not return. This crate does not sample the planes that came back. It blows
@@ -89,12 +154,6 @@ unbounded sky. Each hole is exactly one negation, so the sky has to be described
 in families — odd $N$, dimension not in $\{1, 2, 4, 8\}$, a minus from the wrong
 place. Anything not yet describable as a family is still air.
 
-The rule has already caught its own violations. An independent review of the
-registry found claims whose witness nothing ever called, and checks that compared
-a value to itself. A witness nobody calls is a check that cannot fail, whatever
-its body says; the fix was to call every one, and the registry now marks the types
-that are vocabulary rather than claims. The audit is not a one-time event. It is
-the same question asked of the auditor.
 
 #todo[
   Report the kill rate as a number, not a table of two rows. The fuzz corpus has

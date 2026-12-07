@@ -325,6 +325,24 @@ def write_listings() -> list[dict[str, object]]:
 
 
 
+
+def audit() -> dict[str, object]:
+    """The independent audit of the claims, read from `inputs/audit.json`.
+
+    Recorded by hand from a review run against one commit. The counts are checked
+    for internal consistency: the verdicts have to account for every claim examined.
+    """
+    path = INPUTS / "audit.json"
+    if not path.exists():
+        raise SystemExit("collect: paper/inputs/audit.json is missing")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    accounted = sum(report[key] for key in ("true", "vacuous", "overclaimed", "stated_wrong", "unchecked"))
+    if accounted != report["examined"]:
+        raise SystemExit(
+            f"collect: audit verdicts sum to {accounted} against {report['examined']} examined"
+        )
+    return {**report, "share_biting": round(report["true"] / report["examined"], 3)}
+
 def case_study() -> dict[str, object]:
     """The fit-report numbers, read from `inputs/fit.json` and checked for consistency.
 
@@ -456,6 +474,7 @@ def main() -> None:
         ],
         "fuzz": fuzz,
         "case_study": case_study(),
+        "audit": audit(),
         "burndown": [
             {"state": row[0], "count": int(row[1].split()[0]), "total": int(row[1].split()[-1])}
             for row in section(parser, "Burndown")

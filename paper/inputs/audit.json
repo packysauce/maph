@@ -1,0 +1,46 @@
+{
+  "source": "an independent review agent, read-only, given a two-axis brief (vacuous vs overclaimed) and the crate",
+  "date": "2026-12-06",
+  "examined": 102,
+  "true": 55,
+  "vacuous": 26,
+  "overclaimed": 13,
+  "stated_wrong": 7,
+  "unchecked": 1,
+  "computation_bugs": [
+    {
+      "where": "analysis/lseries.rs:398",
+      "what": "the character's sign is applied twice, so the partial sum at s = 1 is the odd harmonic series rather than the alternating one",
+      "evidence": "N = 4 gives 4/3 where the true partial sum is 2/3; the doctest asserts the wrong value",
+      "caught_by": "reading the term construction; the build was green"
+    },
+    {
+      "where": "analysis/rate.rs:246",
+      "what": "the assertion allowance <= steps + 1 is false whenever the budget is s^2 + 2s",
+      "evidence": "budgets 3, 8, 15, 24 and 35 give an allowance of s + 2, and every later member of the family does too",
+      "caught_by": "evaluating the assertion outside the instantiated family; only perfect squares are ever built"
+    }
+  ],
+  "wrong_formula": {
+    "where": "structure/character.rs:598",
+    "what": "the character sum at the identity is the totient, not the modulus; the doc and law() say q while the doctest uses 2 = totient(4)"
+  },
+  "kinds": [
+    {
+      "kind": "the witness compares a value with its own definition",
+      "count": 9
+    },
+    {
+      "kind": "the assertion holds for every value of a const generic",
+      "count": 6
+    },
+    {
+      "kind": "the doc states a theorem the witness does not check",
+      "count": 13
+    },
+    {
+      "kind": "the statement is wrong",
+      "count": 7
+    }
+  ]
+}

@@ -64,8 +64,12 @@ that costs something.
 
 SU(3) is the colour group of the strong interaction @wilson1974confinement, and it
 is usually introduced as a Lie group: generators, commutators, complex matrices. Almost nothing in that presentation is checkable without analysis. The
-part that is checkable is the arithmetic around it — how many parameters the
-group has, its rank, the order of its Weyl group, and how representations add.
+part that is checkable is the arithmetic around it: how many parameters the group
+has, its rank, the order of its Weyl group, and whether two particular matrices are
+actually in the group.
+Representation dimensions are constants here, and their addition — three times
+three-bar is a singlet and an octet — is stated in the source and checked nowhere,
+which is the kind of gap a reader should expect to find in a report about checking.
 
 #listing(
   "su3_clock",
