@@ -30,23 +30,19 @@ use maph_macros::maph;
     definition_typst = "SU(3) = {U in GL_3(CC) : U^dagger U = 1, det U = 1}",
     rule(
         "the clock and the shift are in SU(3): unitary, and determinant one",
-        "both matrices built over Z[w] and the Leibniz determinant, computed rather than typed",
-        "TheClockAndShiftAreUnimodularAndUnitary"
+        "both matrices built over Z[w] and the Leibniz determinant, computed rather than typed"
     ),
     rule(
         "S C = w C S, so the algebra is not abelian",
-        "two matrix products over Z[w]; the phase has order three, which is why conjugating cycles S",
-        "TheWeylRelationOverTheRing"
+        "two matrix products over Z[w]; the phase has order three, which is why conjugating cycles S"
     ),
     rule(
         "the monomial group closes under multiplication and inverse",
-        "three permutations and three exponents reducing modulo three, so the group has order 27",
-        "TheMonomialGroupCloses"
+        "three permutations and three exponents reducing modulo three, so the group has order 27"
     ),
     rule(
         "U(n) is closed under multiplication and inverse",
-        "for the finite subgroup: 729 products, 27 inverses, and associativity over all 19,683 triples",
-        "TheMonomialGroupCloses"
+        "for the finite subgroup: 729 products, 27 inverses, and associativity over all 19,683 triples"
     ),
     rule("unitarity fixes n^2 real parameters", "an n x n complex matrix has 2n^2; U U^* = 1 imposes n^2", "su3_has_eight_real_dimensions"),
     rule(
@@ -61,6 +57,9 @@ pub const fn su3() -> Su3At {
     // `su3 -> clock_matrix, shift_matrix` instead of the node resting on nothing.
     let _ = clock_matrix();
     let _ = shift_matrix();
+    // and the dimension count that the two generators leave standing: 2n^2 real entries, less unitarity's n^2, less the
+    // determinant's one
+    let _ = su3_has_eight_real_dimensions();
     Su3At(PhantomData)
 }
 

@@ -354,19 +354,37 @@ pub fn cites(matching: Option<&str>) -> Value {
     json!({"cited": cited, "uncited": uncited})
 }
 
-/// Every rule, with the claim that checks it or the fact that none does.
+/// Every rule, with the claim that checks it — and whether that claim is actually **joined** to the function.
+///
+/// `checked` means the function calls the claim or the claim calls the function. A rule that merely *names* a
+/// registered claim is a `label`: it makes the graph look argued while nothing connects the two. `carry rules` fails
+/// on a label, and so does `every_rule_is_a_connection_and_not_only_a_label`.
 pub fn rules() -> Value {
+    let specs: Vec<_> = crate::registry::functions().collect();
+    let joined = |owner: &str, claim: &str| {
+        let calls = |name: &str, other: &str| {
+            specs
+                .iter()
+                .find(|spec| spec.name == name)
+                .map(|spec| spec.calls.contains(&other))
+                .unwrap_or(false)
+        };
+        calls(owner, claim) || calls(claim, owner)
+    };
     let mut all = Vec::new();
     let standalone: [(&str, crate::symbol::Rule); 2] = [
         ("leibniz", crate::leibniz::LIMIT),
         ("progression", crate::progression::engine()),
     ];
     for (owner, rule) in standalone {
+        // a symbol rule is a `const`, so it has no body to call from: the connection test does not apply and these
+        // are not counted as labels
         all.push(json!({
             "owner": owner,
             "says": rule.says,
             "status": rule.status,
             "claim": if rule.claim.is_empty() { Value::Null } else { Value::String(rule.claim.into()) },
+            "connected": !rule.claim.is_empty(),
         }));
     }
     for function in crate::registry::functions() {
@@ -376,11 +394,16 @@ pub fn rules() -> Value {
                 "says": rule.says,
                 "status": rule.status,
                 "claim": if rule.claim.is_empty() { Value::Null } else { Value::String(rule.claim.into()) },
+                "connected": !rule.claim.is_empty() && joined(function.name, rule.claim),
             }));
         }
     }
     let checked = all.iter().filter(|rule| rule["claim"].is_string()).count();
-    json!({"checked": checked, "prose": all.len() - checked, "rules": all})
+    let labels = all
+        .iter()
+        .filter(|rule| rule["claim"].is_string() && rule["connected"] == Value::Bool(false))
+        .count();
+    json!({"checked": checked, "prose": all.len() - checked, "labels": labels, "rules": all})
 }
 
 /// The type graph, or one type's edges.

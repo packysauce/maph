@@ -161,7 +161,14 @@ fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
         .find(|rule| rule.says.contains("factorial"))
         .expect("the factorial rule went missing");
     assert!(factorial.status.contains("checked"));
-    assert_eq!(factorial.claim, "GammaAtWhole");
+    // and it is **prose**, deliberately: `GammaAtWhole` is a `struct` claim, so it carries no `calls` and a rule naming
+    // it could only ever be a label. What checks the rule is `GammaAtWhole::<9>::from_recurrence()` above, which is a
+    // real call; a name in this slot would make the graph claim a connection that does not exist.
+    assert!(
+        factorial.claim.is_empty(),
+        "the factorial rule names `{}`, and a struct claim cannot be an edge",
+        factorial.claim
+    );
     // and the shape knows when gamma is a factorial: at the whole numbers
     assert!(maph::gamma::GammaAt::<6, 1>::is_whole());
     assert!(!maph::gamma::GammaAt::<1, 2>::is_whole());

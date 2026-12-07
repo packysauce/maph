@@ -1561,8 +1561,8 @@ pub const fn factorial_ascending(n: usize) -> usize {
     typst = "N!",
     definition = r"N! = \prod_{k=1}^N k",
     definition_typst = "N! = prod_(k=1)^N k",
-    rule("N! = N (N-1)!", "the recurrence that chops one factor off the top", "TheFactorialChopsOneFactor"),
-    rule("0! = 1", "the empty product, which is why a path has one spanning tree", "TheEmptyProductIsOne"),
+    rule("N! = N (N-1)!", "the recurrence that chops one factor off the top"),
+    rule("0! = 1", "the empty product, which is why a path has one spanning tree"),
 )]
 pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
     FactorialOfAt(core::marker::PhantomData)

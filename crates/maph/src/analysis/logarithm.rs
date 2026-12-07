@@ -32,13 +32,11 @@ use maph_macros::maph;
     definition_typst = "log(a b) = log(a) + log(b)",
     rule(
         "log(ab) = log a + log b",
-        "the defining property of a logarithm: it turns multiplication into addition",
-        "LogsAdd"
+        "the defining property of a logarithm: it turns multiplication into addition"
     ),
     rule(
         "log(1/x) = -log x",
-        "the first rule with b = 1/x, since the product is one",
-        "LogsInvert"
+        "the first rule with b = 1/x, since the product is one"
     ),
     rule(
         "log 1 = 0",

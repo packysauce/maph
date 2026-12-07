@@ -243,6 +243,9 @@ pub const fn root_number_squared(chi_at_minus_one: i64, parity: usize) -> i64 {
 // "applied twice it returns" needs. See [`root_number_squared`].
 #[maph]
 fn the_root_number_is_a_root_of_unity() {
+    // the two characters' root numbers, constructed: the claim is about these two nodes
+    let _ = root_number::<4>();
+    let _ = root_number::<5>();
     // a real character's sign at -1, and the parity it names
     let even = Chi::<5>::value(-1);
     let odd = Chi::<4>::value(-1);
@@ -423,13 +426,11 @@ fn the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it() {
     definition_typst = "L(s, chi) = product_p (1 - chi(p) p^(-s))^(-1)",
     rule(
         "the sum of chi(n)/n^s over every n is a product over every prime",
-        "Dirichlet (1837): the Euler product, applied factor by factor",
-        "TheEulerProductIsTheDirichletSeries"
+        "Dirichlet (1837): the Euler product, applied factor by factor"
     ),
     rule(
         "at s = 1 the character mod four gives pi/4",
-        "Madhava (c. 1400); Leibniz (1674) -- the alternating odd series",
-        "LeibnizAtOne"
+        "Madhava (c. 1400); Leibniz (1674) -- the alternating odd series"
     )
 )]
 pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
@@ -453,8 +454,7 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
     definition = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
     rule(
         "Gamma(1/2) = the square root of pi",
-        "the factor's own value at s = 0, a = 1: pi^(-1/2) times Gamma(1/2), which is the one place both pieces are known",
-        "GammaAtHalf"
+        "the factor's own value at s = 0, a = 1: pi^(-1/2) times Gamma(1/2), which is the one place both pieces are known"
     )
 )]
 pub const fn archimedean_factor<const RN: usize, const RD: usize>() -> ArchimedeanFactorAt<RN, RD> {
@@ -514,6 +514,9 @@ impl<const Q: usize> crate::defined::Defined for RootNumberAt<Q> {}
 /// the unit is `+1` or `-1`, and multiplying by it can move a zero but never scale it.
 #[maph(subject = crate::subject::NumberTheory)]
 fn every_value_is_a_unit_or_zero() {
+    // the node the trip is for
+    let _ = root_number::<4>();
+    let _ = root_number::<5>();
     let mut n = -64i64;
     while n <= 64 {
         let four = Chi::<4>::value(n);
@@ -887,6 +890,8 @@ pub const fn the_l_series_is_one_rotor_below_its_main_term<
 where
     LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
 {
+    // the error is one rotor below the main term, which is the rotor arithmetic the bound rests on
+    let _ = crate::error::the_error_is_one_rotor_below_the_main_term();
     TheLSeriesIsOneRotorBelowItsMainTermAt(PhantomData)
 }
 

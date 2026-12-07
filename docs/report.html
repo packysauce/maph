@@ -404,15 +404,15 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_functional_equation_squared_is_the_identity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_functional_equation_holds</td><td>s, chi</td><td>TheFunctionalEquationHoldsAt&lt;RN, RD, IN, ID&gt;</td><td>the_reflection_formula, root_number, l_series, completed_l</td></tr>
 <tr><td>completed_l</td><td>s, chi</td><td>CompletedLAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, archimedean_factor</td></tr>
-<tr><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>root_number</td></tr>
 <tr><td>root_number</td><td></td><td>RootNumberAt&lt;Q&gt;</td><td>the_root_number_is_a_root_of_unity, every_value_is_a_unit_or_zero</td></tr>
-<tr><td>archimedean_factor</td><td></td><td>ArchimedeanFactorAt&lt;RN, RD&gt;</td><td>pi, GammaAtHalf</td></tr>
-<tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm, TheEulerProductIsTheDirichletSeries, LeibnizAtOne</td></tr>
+<tr><td>archimedean_factor</td><td></td><td>ArchimedeanFactorAt&lt;RN, RD&gt;</td><td>pi</td></tr>
+<tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm</td></tr>
 <tr><td>the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>root_number</td></tr>
 <tr><td>unit</td><td></td><td>Series</td><td>-</td></tr>
 <tr><td>a_partial_sum_advances_by_the_next_term</td><td></td><td>APartialSumAdvancesByTheNextTermAt&lt;N&gt;</td><td>-</td></tr>
-<tr><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_error_is_one_rotor_below_the_main_term</td></tr>
+<tr><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>the_error_is_one_rotor_below_the_main_term, l_series</td></tr>
 <tr><td>the_rates_sign_and_the_root_numbers_sign_are_one_unit</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>a_rate_step_is_a_half_turn</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td></tr>
@@ -420,9 +420,10 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>is_prime</td><td>n</td><td>bool</td><td>-</td></tr>
 <tr><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td></tr>
 <tr><td>count</td><td></td><td>usize</td><td>-</td></tr>
-<tr><td>factorial_of</td><td></td><td>FactorialOfAt&lt;N&gt;</td><td>TheFactorialChopsOneFactor, TheEmptyProductIsOne</td></tr>
+<tr><td>factorial_of</td><td></td><td>FactorialOfAt&lt;N&gt;</td><td>-</td></tr>
+<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>the_half_turn_fixes_exactly_the_critical_line</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
-<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, the_half_turn_fixes_exactly_the_critical_line</td></tr>
+<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>the_half_turn_fixes_exactly_the_critical_line, zeta</td></tr>
 <tr><td>the_series_converges_only_past_one</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_squares_stay_under_two</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>zeta</td><td>s</td><td>ZetaAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_squares_stay_under_two, the_product_collects_each_number_once, the_local_factor_telescopes, the_half_turn_is_a_reflection</td></tr>
@@ -433,15 +434,14 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_ends_have_to_be_in_it</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_limit_is_unique</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_sum_over_the_dual_index_is_the_main_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_nth_roots_are_distinct, RootsSumToZero, the_sine_vanishes_at_whole_turns</td></tr>
-<tr><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td></tr>
+<tr><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>sine, pi</td></tr>
 <tr><td>the_nth_roots_are_distinct</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_frequency_is_a_monomial</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
-<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>cosine, sine, ExpTurn, UnitModulus, the_quarter_turns_are_exact, the_half_turn_is_a_reflection</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_fractions_distribute</td><td></td><td>()</td><td>-</td></tr>
@@ -449,29 +449,30 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_lead_is_not_lost_in_the_window</td><td></td><td>()</td><td>is_prime</td></tr>
 <tr><td>the_residues_split_evenly</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_classification_is_a_partition</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, AQuarterTurnSwapsTheCoordinates, the_quarter_turns_are_exact</td></tr>
+<tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_quarter_turns_are_exact</td></tr>
 <tr><td>the_tangent_is_zero_at_zero</td><td></td><td>TheTangentIsZeroAtZeroAt</td><td>tangent, sine, cosine</td></tr>
 <tr><td>the_half_turn_leaves_the_ratio_on_exact_turns</td><td></td><td>TheHalfTurnLeavesTheRatioOnExactTurnsAt</td><td>tangent</td></tr>
-<tr><td>the_half_turn_is_a_reflection</td><td></td><td>TheHalfTurnIsAReflectionAt</td><td>-</td></tr>
-<tr><td>the_quarter_turns_are_exact</td><td></td><td>TheQuarterTurnsAreExactAt</td><td>-</td></tr>
+<tr><td>the_half_turn_is_a_reflection</td><td></td><td>TheHalfTurnIsAReflectionAt</td><td>sine, cosine</td></tr>
+<tr><td>the_quarter_turns_are_exact</td><td></td><td>TheQuarterTurnsAreExactAt</td><td>sine, cosine</td></tr>
 <tr><td>tangent</td><td>turn</td><td>TangentAt&lt;N, D&gt;</td><td>sine, cosine, exponential, the_half_turn_leaves_the_ratio_on_exact_turns, the_tangent_is_zero_at_zero</td></tr>
-<tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, AQuarterTurnSwapsTheCoordinates, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
+<tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_seesaw_is_a_constant_ratio</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>a_second_moment_bounds_a_count</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential</td></tr>
 <tr><td>the_arguments_are_priced_differently</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_character_telescopes_like_the_zeta</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>gamma, GammaAtHalf, the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, GammaAtWhole</td></tr>
+<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, gamma</td></tr>
 <tr><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td></tr>
-<tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma, GammaAtWhole</td></tr>
-<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>
+<tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma</td></tr>
+<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi</td></tr>
 <tr><td>su3_has_eight_real_dimensions</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_generators_of_the_matrix_group_are_unitary_and_special</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_numbers_come_from_n</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>su3</td><td></td><td>Su3At</td><td>TheClockAndShiftAreUnimodularAndUnitary, TheWeylRelationOverTheRing, TheMonomialGroupCloses, su3_has_eight_real_dimensions</td></tr>
+<tr><td>su3</td><td></td><td>Su3At</td><td>su3_has_eight_real_dimensions</td></tr>
 <tr><td>the_weyl_relation_has_a_phase_of_order_three</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_clock_and_shift_matrices_are_in_s_u3</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_written_root_agrees</td><td></td><td>()</td><td>-</td></tr>
@@ -510,9 +511,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_graph_has_no_goal_of_its_own</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_frontier_is_what_has_nothing_missing</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_handoff_carries_structure_and_spends_values</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
 <tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
+<tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>

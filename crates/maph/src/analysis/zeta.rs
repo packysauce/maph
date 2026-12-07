@@ -137,6 +137,13 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 ) -> ZetaAt<RN, RD, IN, ID> {
     // zeta is the L-series of the trivial character, which is the whole of what the pair of them are
     let _ = l_series(s, crate::character::ModFour::new());
+    // and its three laws, asked by name rather than asserted in metadata: the domination, the Euler product, and the
+    // telescoping local factor are what make the series computable
+    let _ = the_squares_stay_under_two();
+    let _ = crate::euler::the_product_collects_each_number_once();
+    let _ = crate::euler::the_local_factor_telescopes();
+    // the functional equation is the half turn
+    let _ = crate::turn::the_half_turn_is_a_reflection();
     ZetaAt(PhantomData)
 }
 
@@ -281,6 +288,9 @@ where
 {
     // the line, as a type: a real part of one half
     let _ = crate::ratio::Ratio::<1, 2>::new();
+    // and the line as the rotor's fixed set, asked of the verdict rather than asserted here: the point on the line
+    // is the one the half turn leaves alone
+    let _ = the_half_turn_fixes_exactly_the_critical_line(1, 2);
     TheZerosAreOnTheCriticalLineAt(PhantomData)
 }
 

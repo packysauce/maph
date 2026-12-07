@@ -35,13 +35,11 @@ use maph_macros::maph;
     ),
     rule(
         "Gamma(n + 1) = n factorial for a whole n",
-        "the recurrence started at Gamma(1) = 1 -- checked against the tower's factorial, not assumed",
-        "GammaAtWhole"
+        "the recurrence started at Gamma(1) = 1 -- checked against the tower's factorial, not assumed"
     ),
     rule(
         "Gamma(1/2) = the square root of pi",
-        "the Gaussian integral; this is where Gamma meets pi",
-        "GammaAtHalf"
+        "the Gaussian integral; this is where Gamma meets pi"
     )
 )]
 pub const fn gamma<const N: usize, const D: usize>(s: Ratio<N, D>) -> GammaAt<N, D> {
@@ -85,8 +83,7 @@ impl<const N: usize, const D: usize> crate::defined::Defined for GammaAt<N, D> {
     definition_typst = "Gamma(s) Gamma(1 - s) = pi / sin(pi s)",
     rule(
         "Gamma(1/2) = the square root of pi",
-        "the reflection formula at s = 1/2: Gamma(1/2)^2 = pi / sin(pi/2) = pi",
-        "GammaAtHalf"
+        "the reflection formula at s = 1/2: Gamma(1/2)^2 = pi / sin(pi/2) = pi"
     ),
     rule(
         "the half turn is a reflection",
@@ -100,8 +97,7 @@ impl<const N: usize, const D: usize> crate::defined::Defined for GammaAt<N, D> {
     ),
     rule(
         "Gamma(n + 1) = n factorial for a whole n",
-        "at a whole turn the denominator vanishes and Gamma's value is the factorial's: one set of points, two nodes",
-        "GammaAtWhole"
+        "at a whole turn the denominator vanishes and Gamma's value is the factorial's: one set of points, two nodes"
     )
 )]
 pub const fn the_reflection_formula<const N: usize, const D: usize>() -> TheReflectionFormulaAt<N, D>
@@ -110,6 +106,10 @@ where
 {
     // the reflection in `s -> 1 - s` is the half turn: the same rotor whose fixed set the critical line is
     let _ = crate::rotor::Rotor::<1, 1>::turn();
+    // and the two things the formula is built from, asked for by name: the symmetry it is, and the denominator's
+    // zeros, which are the poles it must carry
+    let _ = crate::turn::the_half_turn_is_a_reflection();
+    let _ = crate::symbol::the_sine_vanishes_at_whole_turns();
     TheReflectionFormulaAt(PhantomData)
 }
 
@@ -131,8 +131,7 @@ where
     definition_typst = "Gamma(s + 1) = s Gamma(s)",
     rule(
         "Gamma(n + 1) = n factorial for a whole n",
-        "the recurrence at a whole point: the shift and the factorial are the same step",
-        "GammaAtWhole"
+        "the recurrence at a whole point: the shift and the factorial are the same step"
     )
 )]
 pub const fn the_recurrence_shifts_gamma<const N: usize, const D: usize>()

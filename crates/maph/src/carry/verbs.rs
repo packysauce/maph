@@ -26,6 +26,8 @@ pub fn rules(json: bool) -> Result<(), String> {
 
     let mut prose = 0usize;
     let mut checked = 0usize;
+    let mut labels = 0usize;
+    let specs: Vec<_> = maph::registry::functions().collect();
     for (name, rule) in standalone {
         if rule.claim.is_empty() {
             prose += 1;
@@ -41,7 +43,7 @@ pub fn rules(json: bool) -> Result<(), String> {
         }
     }
     // the function nodes: a function has no `impl`, so its rules live on the generated type
-    for spec in maph::registry::functions() {
+    for spec in &specs {
         // a check registered as a node declares no rules of its own; it is a sentence, not a symbol, and printing
         // "0 rule(s)" for every one of them buries the functions this verb is about
         if spec.rules.is_empty() {
@@ -52,20 +54,53 @@ pub fn rules(json: bool) -> Result<(), String> {
             if rule.claim.is_empty() {
                 prose += 1;
                 println!("  prose      {}", rule.says);
-            } else if maph::registry::is_checked(rule.claim) {
-                checked += 1;
-                println!("  checked    {}  [{}]", rule.says, rule.claim);
-            } else {
+            } else if !maph::registry::is_checked(rule.claim) {
                 return Err(format!(
                     "`{}` names claim `{}`, which is not registered",
                     rule.says, rule.claim
                 ));
+            } else if connected(&specs, spec.name, rule.claim) {
+                checked += 1;
+                println!("  checked    {}  [{}]", rule.says, rule.claim);
+            } else {
+                labels += 1;
+                println!(
+                    "  label      {}  [{}: no call in either direction]",
+                    rule.says, rule.claim
+                );
             }
         }
     }
 
-    println!("\n{checked} checked by a claim, {prose} still prose");
+    println!(
+        "\n{checked} checked by a claim, {prose} still prose, {labels} named but connected to nothing"
+    );
+    if labels > 0 {
+        return Err(format!(
+            "{labels} rule(s) name a claim with no call in either direction -- connect it, or drop the name and let \
+             the rule be prose"
+        ));
+    }
     Ok(())
+}
+
+/// Is the rule an **edge** — does the function call the claim, or the claim call the function?
+///
+/// The distinction this verb exists for, and the one `is_checked` cannot see: a name that resolves but connects to
+/// nothing makes the graph look argued while nothing joins the two. Measured on 2026-12-07: **45 of 47** named rules
+/// were labels.
+///
+/// A `struct` claim carries no `calls` at all, so a rule naming one can never be an edge: it is either upgraded to a
+/// `#[maph] fn` statement or demoted to prose.
+fn connected(specs: &[&maph::registry::FunctionSpec], owner: &str, claim: &str) -> bool {
+    let calls = |name: &str, other: &str| {
+        specs
+            .iter()
+            .find(|spec| spec.name == name)
+            .map(|spec| spec.calls.contains(&other))
+            .unwrap_or(false)
+    };
+    calls(owner, claim) || calls(claim, owner)
 }
 
 #[cfg(not(feature = "registry"))]
