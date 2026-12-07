@@ -26,11 +26,16 @@ paper.typ          entry: metadata, show rule, includes, bibliography
 template.typ       page, headings, theorem boxes, code, tables, TODO boxes
 refs.bib           verified entries; `make refs` re-resolves them
 sections/*.typ     one file per section, each with its job at the top
+inputs/            HAND-RECORDED source (a fit report, transcribed once)
 data/              GENERATED — do not edit
 figures/           GENERATED — do not edit
 tools/             the generators
 out/               the PDF, gitignored
 ```
+
+`inputs/` holds numbers a human read off a report and typed once, each with the
+commit and date it came from. The collector validates them (row sums, sign of a
+slack) and folds them into `facts.json`, so they are never restated by hand.
 
 `data/facts.json` is the single source of every generated value. It is produced
 by `tools/collect.py` from `docs/report.html`, `fuzz/report.json`,
@@ -51,6 +56,13 @@ by `tools/collect.py` from `docs/report.html`, `fuzz/report.json`,
 - 🎲 **Deterministic output.** Sorted keys, fixed decimals, no timestamps.
 - 📄 **A listing is a real excerpt.** Its source path is printed under it.
 - 📚 **No citation from memory.** An entry either resolves or it is not an entry.
+  `make refs` resolves every DOI through the handle API and every arXiv id through
+  the arXiv API, and it reports three things: entries that fail, entries with
+  neither identifier, and entries that resolve but are *not cited* (Typst does not
+  print those, so they are library rather than bibliography).
+  `refs.bib` carries a provenance comment on any block folded in from elsewhere;
+  the `ab/refs` entries were declared in JSON there and every identifier was
+  re-resolved before being copied here.
 - 👀 **Compile is not verify.** Render the pages and look at them.
 
 ## where to start writing

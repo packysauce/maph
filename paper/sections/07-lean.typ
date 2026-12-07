@@ -27,6 +27,13 @@ Lean and asks a kernel to accept the result. Lean never writes a proof that come
 back. That asymmetry is the design: the Rust side is primary, and Lean is a
 second opinion on what Rust emits, not a place where proofs are authored.
 
+What is being lowered is a proof, and the kernel is checking the translation rather
+than trusting the translator — which is translation validation
+@pnueli1998translation, made practical for a compiler by Necula
+@necula2000translation.
+Here the translator is `lean::Emitter` and the checker is Lean
+@demoura2021lean.
+
 A *checked* step becomes a theorem the kernel evaluates. A *cited* step becomes an
 axiom with a source named in its doc comment. The module ends with
 
@@ -45,7 +52,7 @@ it". A step with no Lean rendering is a refusal — `carry lean` fails and names
     head: ([claim], [how Lean sees it]),
     rows: facts.lean.map(entry => (entry.claim, entry.proof)),
   ),
-  caption: [Every claim that currently reaches Lean, and the shape of its proof. Four is a small number, and it is the honest one.],
+  caption: [Every claim that currently reaches Lean, and the shape of its proof. #facts.lean.len() is a small number, and it is the honest one.],
 ) <tab:lean>
 
 == Why there is no Mathlib

@@ -8,11 +8,23 @@
 
 = What makes a check evidence
 
-A green build proves that a type was filled. It does not prove that the type was
-the claim you meant. The translation could be wrong and still compile, and a
+A green build proves that a check passed. It does not prove that the check was
+the claim you meant @papadakis2018mutation. The translation could be wrong and still compile, and a
 check that cannot fail reads as reassurance rather than evidence.
 
 The crate's answer is to make every claim arrive with damage it must survive.
+Mutation analysis is the established name for that move, and it has a long
+literature @jia2010mutation @papadakis2018mutation.
+What it usually measures is a *test suite*: a program under test, and mutants of
+the program that the tests should catch.
+Here the thing being mutated is the claim, and the verdict is a build rather than
+a coverage score.
+
+The closest published work aims mutation at the oracle itself rather than at the
+code @du2026measuring, and asks how much a relation actually proves
+@metamorphic2026.
+This report makes the same move and reports the consequence in the strictest form
+available: a claim whose mutants all survive is a *failure*, not a low number.
 
 == Refusals are the load-bearing half
 

@@ -1,21 +1,19 @@
-impl TheQuarterTurnsAreExact {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut index = 0usize;
-        while index < QUARTER_TURNS.len() {
-            let (cosine, sine) = QUARTER_TURNS[index];
-            // an integer pair, and on the circle: the relation is exact, not approximate
-            assert!(
-                cosine * cosine + sine * sine == 1,
-                "a quarter turn left the unit circle"
-            );
-            // and it is a *cardinal* point: one coordinate is a unit and the other is zero
-            assert!(
-                (cosine == 0) != (sine == 0),
-                "a quarter turn is not on an axis"
-            );
-            index += 1;
-        }
-        Self
+// The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
+#[maph]
+fn the_quarter_turns_are_exact() {
+    let mut index = 0usize;
+    while index < QUARTER_TURNS.len() {
+        let (cosine, sine) = QUARTER_TURNS[index];
+        // an integer pair, and on the circle: the relation is exact, not approximate
+        assert!(
+            cosine * cosine + sine * sine == 1,
+            "a quarter turn left the unit circle"
+        );
+        // and it is a *cardinal* point: one coordinate is a unit and the other is zero
+        assert!(
+            (cosine == 0) != (sine == 0),
+            "a quarter turn is not on an axis"
+        );
+        index += 1;
     }
 }

@@ -4,15 +4,16 @@
   title: "Proofs a compiler can refuse",
   subtitle: [An experience report on checking arithmetic with Rust's type system],
   author: "packy",
-  affiliation: "ProofCarry",
+  affiliation: project,
   date: "Draft, December 2026",
   abstract: [
-    A claim is a Rust type; a receipt is a value of that type; the claim holds
-    exactly when the type can be filled. This report describes a checker built on
-    that sentence, in which #facts.stats.claims_registered claims across
-    #facts.modules.files modules are registered and the Rust compiler evaluates
-    every one that is a check, while #facts.refusals.total programs exist for the
-    sole purpose of not building.
+    A claim is a statement the compiler evaluates. Most are written as sentences:
+    one block of code, checked while building and again as a test named after it.
+    The structural ones are types, proved by a value of that type. This report
+    describes a checker built on that pair, in which
+    #facts.stats.claims_checked of #facts.stats.claims_registered registered
+    claims are checks and the rest are vocabulary, while #facts.refusals.total
+    programs exist for the sole purpose of not building.
     I describe the mechanism, the discipline that keeps a green build from being
     mistaken for evidence, and the vocabulary for the parts of an argument the
     type system cannot reach: checked, cited, and blank leaves in a ledger. The
@@ -33,6 +34,7 @@
 #include "sections/04-evidence.typ"
 #include "sections/05-where-it-stops.typ"
 #include "sections/06-two-arguments.typ"
+#include "sections/06b-another-graph.typ"
 #include "sections/07-lean.typ"
 #include "sections/08-measurements.typ"
 #include "sections/09-related-work.typ"

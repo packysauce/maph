@@ -14,11 +14,20 @@ to be enough for a larger class of claims than it looks.
 
 == Three routes
 
-A claim reaches a checker by one of three routes. The route is recorded beside
-the claim, not inferred from it: a claim with no line in `sources/claims.txt` is
-refused rather than skipped.
+A *generated* receipt reaches a checker by one of three routes, and the route is
+recorded beside the claim rather than inferred from it: a claim with no line in
+`sources/claims.txt` is refused rather than skipped.
 
-#let route_line(prefix) = facts.routes.filter(entry => entry.route.starts-with(prefix)).map(entry => entry.claim).join(", ")
+That file governs the crates `carry` writes, not the whole registry. It currently
+names #facts.routes.len() claims, against #facts.stats.claims_checked checks in
+the crate; the rest are written by hand as sentences and types. The distinction
+matters when reading the table: an empty column means no generated crate takes
+that route today, not that the route is unavailable.
+
+#let route_line(prefix) = {
+  let names = facts.routes.filter(entry => entry.route.starts-with(prefix)).map(entry => entry.claim)
+  if names.len() == 0 { [none] } else { names.join(", ") }
+}
 
 #figure(
   grid(
@@ -36,6 +45,9 @@ refused rather than skipped.
 The third route exists because of what the first two cannot say. *For every
 number* is not expressible, so the honest subset is — and the artifact says which
 one it is.
+That is the trade bounded translation validation makes: check the interesting
+cases exhaustively rather than all of them, and say where the bound was
+@alive2.
 
 == Shape decides
 
@@ -50,8 +62,8 @@ that costs something.
 
 == Two domains, and why they are integers
 
-SU(3) is usually introduced as a Lie group: generators, commutators, complex
-matrices. Almost nothing in that presentation is checkable without analysis. The
+SU(3) is the colour group of the strong interaction @wilson1974confinement, and it
+is usually introduced as a Lie group: generators, commutators, complex matrices. Almost nothing in that presentation is checkable without analysis. The
 part that is checkable is the arithmetic around it — how many parameters the
 group has, its rank, the order of its Weyl group, and how representations add.
 
@@ -61,8 +73,8 @@ group has, its rank, the order of its Weyl group, and how representations add.
   caption: [The claim about the clock and shift matrices, and the doc comment recording what it replaced.],
 ) <lst-su3>
 
-The claim is a sentence and a witness, and the witness has four assertions: the
-clock, the shift and the identity are in the group, and an odd permutation is not.
+The claim is a sentence with four assertions: the clock, the shift and the
+identity are in the group, and an odd permutation is not.
 The negative case is the one that keeps the other three honest, because a predicate
 that answered `true` for everything would fail it. The doc comment records what the
 claim replaced: nine typed constants and an assertion standing in for the Weyl
@@ -79,16 +91,18 @@ quarter turns, and the quarter turns are all a rotation needs.
 
 == What it costs
 
-The envelope is not free. A type that has to be built by the solver costs
-resolution time, and the cost grows with the claim. A primality search needs about
+The envelope is not free. A check the compiler evaluates costs build time, and the
+cost grows with the claim, whether the check is a sentence or a type. A primality
+search needs about
 $sqrt(n)$ steps; `65521` needs a recursion limit in the thousands, while `128`
 covers primes up to about a thousand. A symmetric pair of impls overlaps the
 moment both operands are the same shape, and the compiler reports `E0119` rather
 than choosing. A computed const in type position is `E0747`; an opaque type that
 keeps expanding is `E0720`.
 
-#todo[
-  Build the table nobody has built: claim size against resolution cost, with the
-  recursion limit that makes each one compile. The numbers are scattered through
-  the notes; collecting them is the first real experiment in this paper.
-]
+The limit that actually bites is not the recursion limit. Raising a sweep from 48
+pairs to 96 does not overflow a bound or exceed a step count; the compiler stops
+with "constant evaluation is taking a long time", which is a clock. @tab:knee records
+the knee, and the cost of that message: the crate cannot learn from the failure how
+much work it did, so a bound chosen by a person looks the same as one chosen by
+`cargo`.

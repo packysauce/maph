@@ -1,4 +1,4 @@
-#import "../template.typ": facts, todo
+#import "../template.typ": facts, todo, project
 
 // §1 — Introduction
 //
@@ -11,16 +11,18 @@
 Mechanised mathematics has a scale problem in both directions. A large formal
 development is now tens of millions of lines: the 2026 Lean proof of the Riemann
 hypothesis is reported at 175,187 modules and about seventeen million lines,
-checked by a kernel and read by nobody. A textbook proof is four pages and read
+checked by a kernel and read by nobody. @tab:citations names its source, because
+this report will not quote a number it cannot attribute. A textbook proof is four pages and read
 by people, but its checking is social — a referee follows the steps and either
 believes them or does not.
 
 This report is about a third position, small enough to sit between the two. I
-describe ProofCarry, a proof checker built out of the Rust type system. A claim
-is a Rust type; a receipt is a value of that type; a claim holds exactly when the
-type can be filled. A false claim is an uninhabited type, so the build fails.
-Nothing in the trusted core is outside `core`: no standard library, no allocator,
-and no dependency in the proof path.
+describe #project, a proof checker built out of the Rust compiler. A claim is a
+statement the compiler evaluates. Most are sentences: one block of code that
+fails the build when false and runs again as a test named after it. The
+structural ones are types, proved by a value of that type, and a false claim is a
+type with no value. Nothing in the trusted core is outside `core`: no standard
+library, no allocator, and no dependency in the proof path.
 
 The mathematics is not mine and is not new — Euler, Dirichlet, Gauss — and the
 nearest modern formalisation already exists in Mathlib @loeffler2025zeta. What
@@ -34,9 +36,10 @@ proof. None of those questions needs a stronger logic. They need a discipline.
   #facts.core.lines.claims lines in `claims.rs`; with the tower of whole numbers
   it stands on, #facts.core.total lines. This is not a proof assistant, and the
   point is that it does not need to be one.
-- *A measured envelope.* #facts.stats.claims_registered claims, registered at
-  link time, across #facts.modules.files modules: what stable Rust accepts, what
-  it refuses, and the workaround each refusal forces.
+- *A measured envelope.* #facts.stats.claims_checked checks among
+  #facts.stats.claims_registered registrations, across #facts.modules.files
+  modules: what stable Rust accepts, what it refuses, and the workaround each
+  refusal forces.
 - *A discipline that makes a green build mean something.* #facts.refusals.total
   programs that must not compile; damaged variants that must be killed; a control
   that must survive; and a *toothless* verdict for any claim whose damage also

@@ -136,15 +136,16 @@ one constant and rebuilding, on one machine, once per row:
     [`160`], [—], [*refused*],
     [`256`], [—], [*refused*],
   ),
-  caption: [The knee is between 48 and 96. Times are `cargo build -p proofcarry` with the sweep already cached
-    at the previous size, so the row measures the evaluated sweep and not the rest of the crate.],
+  caption: [The knee is between 48 and 96. Times are `cargo build -p maph`, measured before the crate was
+    renamed, with the sweep already cached at the previous size, so the row measures the evaluated sweep and
+    not the rest of the crate.],
 ) <tab:knee>
 
 What the compiler says at 96 is the finding:
 
 ```
 error: constant evaluation is taking a long time
-  --> crates/proofcarry/src/sylvester.rs:34:5
+  --> crates/maph/src/sylvester.rs:34:5
 ```
 
 Not a recursion limit. Not a step count. A *clock*. The const evaluator gives up on wall-clock time and reports no

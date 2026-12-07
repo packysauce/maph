@@ -3,19 +3,119 @@
     {
       "count": 8,
       "state": "whole",
-      "total": 39
+      "total": 44
     },
     {
-      "count": 22,
+      "count": 25,
       "state": "part",
-      "total": 39
+      "total": 44
     },
     {
-      "count": 9,
+      "count": 11,
       "state": "not started",
-      "total": 39
+      "total": 44
     }
   ],
+  "case_study": {
+    "congestion": [
+      {
+        "cell": "Equal65~43_Duplicate",
+        "fanout": 47,
+        "paths": 20,
+        "what": "the decision equality"
+      },
+      {
+        "cell": "_e_2384[0]~51",
+        "fanout": 6,
+        "paths": 17,
+        "what": "the priority chain's last mux"
+      },
+      {
+        "cell": "LessThan0~4",
+        "fanout": 2,
+        "paths": 14,
+        "what": "region comparison"
+      },
+      {
+        "cell": "_e_36073~4",
+        "fanout": 1,
+        "paths": 14,
+        "what": "comparison to decision glue"
+      },
+      {
+        "cell": "_e_2418[0]~0",
+        "fanout": 3,
+        "paths": 14,
+        "what": "decision input"
+      }
+    ],
+    "distinct_cells": 81,
+    "memberships": [
+      {
+        "count": 104,
+        "kind": "glue mux"
+      },
+      {
+        "count": 51,
+        "kind": "compare"
+      },
+      {
+        "count": 27,
+        "kind": "equal"
+      },
+      {
+        "count": 19,
+        "kind": "add"
+      }
+    ],
+    "provenance": {
+      "achieved_mhz": 62.03,
+      "after": "25f9cd53",
+      "clock_ns": 13.468,
+      "commit": "51be9b18",
+      "fit": "2026-12-04",
+      "report": "ap_core.paths.rpt",
+      "target_mhz": 74.25,
+      "tns_ns": -1341.6,
+      "tool": "Quartus"
+    },
+    "reported_paths": 20,
+    "routing": {
+      "data_ns": 15.72,
+      "logic_ns": 5.34,
+      "path": "the worst fetch-side path",
+      "routing_ns": 10.38
+    },
+    "sha256": "ca162b0411d3eae01cd411cdc8a25a40d04a0577baac971544f133d1089c660d",
+    "shape_rows": 21,
+    "shapes": [
+      {
+        "paths": 13,
+        "shape": "pc → compare → priority → decision → pmp",
+        "what": "fetch-side matcher",
+        "worst_ns": -2.653
+      },
+      {
+        "paths": 4,
+        "shape": "pc → compare → priority → decision → mux → pc",
+        "what": "fetch fault to next PC",
+        "worst_ns": -2.419
+      },
+      {
+        "paths": 3,
+        "shape": "raddr → add → compare → decision → pmp",
+        "what": "data-side matcher",
+        "worst_ns": -2.434
+      },
+      {
+        "paths": 1,
+        "shape": "raddr → add → compare → priority → decision → pmp",
+        "what": "data-side, extra priority level",
+        "worst_ns": -2.4
+      }
+    ],
+    "worst_carries_everything": true
+  },
   "citations": [
     {
       "authors": "Bresenham, J. E.",
@@ -39,13 +139,6 @@
       "year": "1806"
     },
     {
-      "authors": "Dirichlet, P. G. L.",
-      "claim": "TheCharacterTelescopesLikeTheZeta",
-      "title": "Beweis eines Satzes über die arithmetische Progression",
-      "venue": "Journal für die reine und angewandte Mathematik 24",
-      "year": "1837"
-    },
-    {
       "authors": "Sylvester, J. J.",
       "claim": "TheGapIsTheProductLessTheSum",
       "title": "On subinvariants, i.e. semi-invariants to binary quantics of an unlimited order",
@@ -53,128 +146,49 @@
       "year": "1882"
     },
     {
-      "authors": "Euler, L.",
-      "claim": "TheLocalFactorTelescopes",
-      "title": "Variae observationes circa series infinitas",
-      "venue": "Commentarii academiae scientiarum Petropolitanae 9",
-      "year": "1737"
-    },
-    {
       "authors": "Fermat, P. de",
       "claim": "TheSplitPrimesAreTheSumsOfTwoSquares",
       "title": "Letter to Marin Mersenne on the representation of primes by sums of two squares",
       "venue": "-",
       "year": "1640"
+    },
+    {
+      "authors": "Alpöge, L. & Claude (Anthropic)",
+      "claim": "the_order_of_quantifiers_is_the_theorem",
+      "title": "A proof of the Riemann hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions",
+      "venue": "Lean 4 development, 175187 files; readable account in Rubinstein, M., The Alpoge-Claude proof of the Riemann hypothesis explained for the Riemann zeta function",
+      "year": "2026"
+    },
+    {
+      "authors": "Alpöge, L. & Claude (Anthropic)",
+      "claim": "the_seesaw_is_a_constant_ratio",
+      "title": "A proof of the Riemann hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions",
+      "venue": "Lean 4 development, 175187 files; readable account in Rubinstein, M., The Alpoge-Claude proof of the Riemann hypothesis explained for the Riemann zeta function",
+      "year": "2026"
+    },
+    {
+      "authors": "OEIS Foundation",
+      "claim": "the_sequence_is_odd_exactly_at_even_indices",
+      "title": "A100474: smallest k such that k + a(n-1) has the first n unused prime factors",
+      "venue": "The On-Line Encyclopedia of Integer Sequences, https://oeis.org/A100474",
+      "year": "2026"
     }
   ],
   "core": {
     "files": [
-      "claims.rs",
-      "binary.rs",
-      "order.rs"
+      "logic/claims.rs",
+      "number/binary.rs",
+      "number/order.rs"
     ],
     "lines": {
-      "binary": 1883,
+      "binary": 1947,
       "claims": 418,
       "order": 78
     },
-    "total": 2379
+    "total": 2443
   },
   "functions": {
     "nodes": [
-      {
-        "function": "logarithm",
-        "rests_on": [
-          "exponential",
-          "LogsAdd",
-          "LogsInvert"
-        ],
-        "returns": "LogarithmAt<N, D>",
-        "takes": "x"
-      },
-      {
-        "function": "cosine",
-        "rests_on": [
-          "exponential",
-          "TheHalfTurnIsAReflection",
-          "AQuarterTurnSwapsTheCoordinates",
-          "TheQuarterTurnsAreExact"
-        ],
-        "returns": "CosineAt<N, D>",
-        "takes": "turn"
-      },
-      {
-        "function": "sine",
-        "rests_on": [
-          "exponential",
-          "TheHalfTurnIsAReflection",
-          "AQuarterTurnSwapsTheCoordinates",
-          "TheQuarterTurnsAreExact",
-          "TheSineVanishesAtWholeTurns"
-        ],
-        "returns": "SineAt<N, D>",
-        "takes": "turn"
-      },
-      {
-        "function": "wobble",
-        "rests_on": [
-          "zero_count",
-          "ASecondMomentBoundsACount"
-        ],
-        "returns": "WobbleAt<P, Q>",
-        "takes": "t"
-      },
-      {
-        "function": "pi",
-        "rests_on": [
-          "sine",
-          "TheNthRootsAreDistinct",
-          "RootsSumToZero",
-          "TheSineVanishesAtWholeTurns"
-        ],
-        "returns": "PiAt",
-        "takes": ""
-      },
-      {
-        "function": "su3",
-        "rests_on": [],
-        "returns": "Su3At",
-        "takes": ""
-      },
-      {
-        "function": "exponential",
-        "rests_on": [
-          "cosine",
-          "sine",
-          "ExpTurn",
-          "UnitModulus",
-          "TheQuarterTurnsAreExact",
-          "TheHalfTurnIsAReflection"
-        ],
-        "returns": "ExponentialAt<N, D>",
-        "takes": "turn"
-      },
-      {
-        "function": "zero_count",
-        "rests_on": [
-          "wobble",
-          "ASecondMomentBoundsACount"
-        ],
-        "returns": "ZeroCountAt<P, Q>",
-        "takes": "t"
-      },
-      {
-        "function": "zeta",
-        "rests_on": [
-          "l_series",
-          "TheSquaresStayUnderTwo",
-          "TheProductCollectsEachNumberOnce",
-          "TheLocalFactorTelescopes",
-          "TheHalfTurnIsAReflection"
-        ],
-        "returns": "ZetaAt<RN, RD, IN, ID>",
-        "takes": "s"
-      },
       {
         "function": "l_series",
         "rests_on": [
@@ -186,6 +200,106 @@
         "takes": "s, chi"
       },
       {
+        "function": "factorial_of",
+        "rests_on": [
+          "TheFactorialChopsOneFactor",
+          "TheEmptyProductIsOne"
+        ],
+        "returns": "FactorialOfAt<N>",
+        "takes": ""
+      },
+      {
+        "function": "zeta",
+        "rests_on": [
+          "l_series",
+          "the_squares_stay_under_two",
+          "the_product_collects_each_number_once",
+          "the_local_factor_telescopes",
+          "the_half_turn_is_a_reflection"
+        ],
+        "returns": "ZetaAt<RN, RD, IN, ID>",
+        "takes": "s"
+      },
+      {
+        "function": "pi",
+        "rests_on": [
+          "sine",
+          "the_nth_roots_are_distinct",
+          "RootsSumToZero",
+          "the_sine_vanishes_at_whole_turns"
+        ],
+        "returns": "PiAt",
+        "takes": ""
+      },
+      {
+        "function": "zero_count",
+        "rests_on": [
+          "wobble",
+          "a_second_moment_bounds_a_count"
+        ],
+        "returns": "ZeroCountAt<P, Q>",
+        "takes": "t"
+      },
+      {
+        "function": "cosine",
+        "rests_on": [
+          "exponential",
+          "the_half_turn_is_a_reflection",
+          "AQuarterTurnSwapsTheCoordinates",
+          "the_quarter_turns_are_exact"
+        ],
+        "returns": "CosineAt<N, D>",
+        "takes": "turn"
+      },
+      {
+        "function": "tangent",
+        "rests_on": [
+          "sine",
+          "cosine",
+          "exponential",
+          "the_half_turn_leaves_the_ratio_on_exact_turns",
+          "the_tangent_is_zero_at_zero"
+        ],
+        "returns": "TangentAt<N, D>",
+        "takes": "turn"
+      },
+      {
+        "function": "sine",
+        "rests_on": [
+          "exponential",
+          "the_half_turn_is_a_reflection",
+          "AQuarterTurnSwapsTheCoordinates",
+          "the_quarter_turns_are_exact",
+          "the_sine_vanishes_at_whole_turns"
+        ],
+        "returns": "SineAt<N, D>",
+        "takes": "turn"
+      },
+      {
+        "function": "su3",
+        "rests_on": [
+          "TheClockAndShiftAreUnimodularAndUnitary",
+          "TheWeylRelationOverTheRing",
+          "TheMonomialGroupCloses",
+          "su3_has_eight_real_dimensions"
+        ],
+        "returns": "Su3At",
+        "takes": ""
+      },
+      {
+        "function": "exponential",
+        "rests_on": [
+          "cosine",
+          "sine",
+          "ExpTurn",
+          "UnitModulus",
+          "the_quarter_turns_are_exact",
+          "the_half_turn_is_a_reflection"
+        ],
+        "returns": "ExponentialAt<N, D>",
+        "takes": "turn"
+      },
+      {
         "function": "gamma",
         "rests_on": [
           "pi",
@@ -194,9 +308,28 @@
         ],
         "returns": "GammaAt<N, D>",
         "takes": "s"
+      },
+      {
+        "function": "wobble",
+        "rests_on": [
+          "zero_count",
+          "a_second_moment_bounds_a_count"
+        ],
+        "returns": "WobbleAt<P, Q>",
+        "takes": "t"
+      },
+      {
+        "function": "logarithm",
+        "rests_on": [
+          "exponential",
+          "LogsAdd",
+          "LogsInvert"
+        ],
+        "returns": "LogarithmAt<N, D>",
+        "takes": "x"
       }
     ],
-    "total": 11
+    "total": 13
   },
   "fuzz": [
     {
@@ -250,21 +383,21 @@
       "end": 39,
       "name": "claims_false",
       "sha256": "b17702a212a00ab735d57d675429ba57d22c9480a6f978213c89450a308a6aae",
-      "source": "crates/proofcarry/src/claims.rs",
+      "source": "crates/maph/src/logic/claims.rs",
       "start": 37
     },
     {
       "end": 47,
       "name": "coins_change",
       "sha256": "8d43da8ec0b44ac34efd75c0436169698654052ee1d5f7af896605b3f58920cf",
-      "source": "crates/proofcarry/src/coins.rs",
+      "source": "crates/maph/src/number/coins.rs",
       "start": 34
     },
     {
       "end": 99,
       "name": "payable_impl",
       "sha256": "b451b843b8a7e86b707e135cb8ab6ee1c1900218c57d124f15e594f76e91e1f8",
-      "source": "crates/proofcarry/src/coins.rs",
+      "source": "crates/maph/src/number/coins.rs",
       "start": 75
     },
     {
@@ -275,18 +408,18 @@
       "start": 44
     },
     {
-      "end": 221,
+      "end": 304,
       "name": "su3_clock",
-      "sha256": "88444b3d10c714ee2dcab8d49c5ddc91fd5271da7d8cbf8c8cb6839d1f38f15c",
-      "source": "crates/proofcarry/src/su3.rs",
-      "start": 213
+      "sha256": "a9c47d37d7af861631aa9da74be836f645568adde3a7e050b54abf7e08eae14c",
+      "source": "crates/maph/src/structure/su3.rs",
+      "start": 273
     },
     {
-      "end": 165,
+      "end": 190,
       "name": "turn_exact",
-      "sha256": "4415acb5bdf00390d90dd3cbbc2687ea826e83e704c0c3828e2afdce6a8c1f0c",
-      "source": "crates/proofcarry/src/turn.rs",
-      "start": 145
+      "sha256": "3d694060b6d8aecf9446790b7f29da9d0a5f11257277dd21768b5be6e1fa4f37",
+      "source": "crates/maph/src/geometry/turn.rs",
+      "start": 172
     }
   ],
   "mirrors": [
@@ -302,13 +435,13 @@
     }
   ],
   "modules": {
-    "files": 120,
-    "lines": 45785
+    "files": 140,
+    "lines": 51603
   },
   "quick_hits": [
     {
       "check": "claims say what they are",
-      "now": "309",
+      "now": "230",
       "state": "ok",
       "target": "281 of 281"
     },
@@ -338,19 +471,19 @@
     },
     {
       "check": "claims a second kernel has seen",
-      "now": "4 of 309",
+      "now": "4 of 230",
       "state": "gap",
       "target": "more than 4"
     },
     {
-      "check": "claims that name a source",
-      "now": "7 of 309",
+      "check": "claims and statements that name a source",
+      "now": "8 of 330",
       "state": "ok",
       "target": "5 at least"
     },
     {
       "check": "claims with a damaged twin to fuzz",
-      "now": "2 of 309",
+      "now": "2 of 230",
       "state": "gap",
       "target": "more than 2"
     }
@@ -359,194 +492,194 @@
     "by_module": [
       {
         "count": 16,
-        "module": "binary"
+        "module": "number/binary"
       },
       {
         "count": 8,
-        "module": "symbol"
+        "module": "analysis/symbol"
       },
       {
         "count": 6,
-        "module": "character"
+        "module": "number/progression"
       },
       {
         "count": 6,
-        "module": "progression"
+        "module": "number/ratio"
+      },
+      {
+        "count": 6,
+        "module": "structure/character"
       },
       {
         "count": 4,
-        "module": "interval"
+        "module": "analysis/interval"
       },
       {
         "count": 3,
-        "module": "claims"
+        "module": "analysis/region"
       },
       {
         "count": 3,
-        "module": "complex"
+        "module": "analysis/zeta"
       },
       {
         "count": 3,
-        "module": "family"
+        "module": "logic/claims"
       },
       {
         "count": 3,
-        "module": "log2"
+        "module": "number/log2"
       },
       {
         "count": 3,
-        "module": "planes"
+        "module": "structure/complex"
       },
       {
         "count": 3,
-        "module": "ratio"
+        "module": "structure/family"
       },
       {
         "count": 3,
-        "module": "region"
-      },
-      {
-        "count": 3,
-        "module": "zeta"
+        "module": "structure/planes"
       },
       {
         "count": 2,
-        "module": "toolbox"
+        "module": "logic/typed"
       },
       {
         "count": 2,
-        "module": "typed"
+        "module": "pipeline/toolbox"
       },
       {
         "count": 1,
-        "module": "algebra"
+        "module": "analysis/circulation"
       },
       {
         "count": 1,
-        "module": "circulation"
+        "module": "analysis/eighth"
       },
       {
         "count": 1,
-        "module": "coins"
+        "module": "analysis/error"
       },
       {
         "count": 1,
-        "module": "cover"
+        "module": "analysis/euler"
       },
       {
         "count": 1,
-        "module": "derive"
+        "module": "analysis/fourier"
       },
       {
         "count": 1,
-        "module": "error"
+        "module": "analysis/leibniz"
       },
       {
         "count": 1,
-        "module": "foundation"
+        "module": "geometry/cover"
       },
       {
         "count": 1,
-        "module": "fourier"
+        "module": "geometry/gon"
       },
       {
         "count": 1,
-        "module": "gon"
+        "module": "geometry/sheaf"
       },
       {
         "count": 1,
-        "module": "kronecker"
+        "module": "logic/derive"
       },
       {
         "count": 1,
-        "module": "leibniz"
+        "module": "logic/foundation"
       },
       {
         "count": 1,
-        "module": "octonion"
+        "module": "logic/oeis"
       },
       {
         "count": 1,
-        "module": "proof"
+        "module": "logic/proof"
       },
       {
         "count": 1,
-        "module": "provenance"
+        "module": "logic/provenance"
       },
       {
         "count": 1,
-        "module": "quadratic"
+        "module": "number/coins"
       },
       {
         "count": 1,
-        "module": "quaternion"
+        "module": "number/double"
       },
       {
         "count": 1,
-        "module": "real"
+        "module": "number/fix"
       },
       {
         "count": 1,
-        "module": "render"
+        "module": "number/real"
       },
       {
         "count": 1,
-        "module": "rotor"
+        "module": "number/signed"
       },
       {
         "count": 1,
-        "module": "sheaf"
+        "module": "number/zero"
       },
       {
         "count": 1,
-        "module": "signed"
+        "module": "pipeline/render"
       },
       {
         "count": 1,
-        "module": "units"
+        "module": "structure/algebra"
       },
       {
         "count": 1,
-        "module": "zero"
+        "module": "structure/kronecker"
+      },
+      {
+        "count": 1,
+        "module": "structure/octonion"
+      },
+      {
+        "count": 1,
+        "module": "structure/quadratic"
+      },
+      {
+        "count": 1,
+        "module": "structure/quaternion"
+      },
+      {
+        "count": 1,
+        "module": "structure/rotor"
+      },
+      {
+        "count": 1,
+        "module": "structure/units"
       }
     ],
-    "modules_with_refusals": 38,
-    "total": 91
+    "modules_with_refusals": 43,
+    "total": 99
   },
   "routes": [
-    {
-      "claim": "two_plus_two",
-      "route": "numbers"
-    },
-    {
-      "claim": "one_two_three",
-      "route": "numbers"
-    },
-    {
-      "claim": "and_symm",
-      "route": "typing"
-    },
     {
       "claim": "transposes",
       "route": "bounded 16"
     },
     {
-      "claim": "classes_add",
-      "route": "numbers"
-    },
-    {
-      "claim": "phi_four",
-      "route": "numbers"
-    },
-    {
-      "claim": "four_plus_four",
-      "route": "numbers"
+      "claim": "and_symm",
+      "route": "typing"
     }
   ],
   "stats": {
-    "claims_checked": 304,
+    "claims_checked": 225,
     "claims_reaching_lean": 4,
-    "claims_registered": 309,
+    "claims_registered": 230,
     "composed_types": 4,
     "mirrors_under_fuzzer": 2,
     "refused_on_purpose": 6,
@@ -558,44 +691,44 @@
   },
   "subjects": [
     {
-      "claims": 74,
-      "modules": 18,
+      "claims": 56,
+      "modules": 13,
       "subject": "Number theory"
     },
     {
-      "claims": 66,
-      "modules": 18,
+      "claims": 49,
+      "modules": 17,
       "subject": "Analysis"
     },
     {
-      "claims": 58,
-      "modules": 18,
+      "claims": 46,
+      "modules": 16,
       "subject": "Algebra"
     },
     {
-      "claims": 38,
-      "modules": 8,
+      "claims": 29,
+      "modules": 7,
       "subject": "Geometry"
     },
     {
-      "claims": 28,
-      "modules": 6,
-      "subject": "Picture & tooling"
-    },
-    {
-      "claims": 26,
+      "claims": 24,
       "modules": 9,
       "subject": "Numbers"
     },
     {
-      "claims": 12,
-      "modules": 2,
-      "subject": "Units & physics"
+      "claims": 17,
+      "modules": 5,
+      "subject": "Picture & tooling"
     },
     {
-      "claims": 7,
+      "claims": 5,
       "modules": 4,
       "subject": "Proof machinery"
+    },
+    {
+      "claims": 4,
+      "modules": 2,
+      "subject": "Units & physics"
     }
   ],
   "toolbox": {
@@ -603,13 +736,13 @@
     "layers": [
       {
         "built": 8,
-        "half": 9,
+        "half": 8,
         "layer": 0,
         "not_started": 0
       },
       {
         "built": 0,
-        "half": 6,
+        "half": 8,
         "layer": 1,
         "not_started": 1
       },
@@ -617,31 +750,31 @@
         "built": 0,
         "half": 4,
         "layer": 2,
-        "not_started": 3
+        "not_started": 4
       },
       {
         "built": 0,
-        "half": 2,
+        "half": 3,
         "layer": 3,
         "not_started": 2
       },
       {
         "built": 0,
-        "half": 0,
+        "half": 1,
         "layer": 4,
-        "not_started": 2
+        "not_started": 1
       },
       {
         "built": 0,
         "half": 1,
         "layer": 5,
-        "not_started": 0
+        "not_started": 1
       },
       {
         "built": 0,
         "half": 0,
         "layer": 6,
-        "not_started": 1
+        "not_started": 2
       }
     ],
     "tools": [
@@ -754,130 +887,160 @@
         "tool": "landau"
       },
       {
-        "have": "whole",
-        "needs": "-",
+        "have": "none",
+        "needs": "L(s, chi), uniform conductor, residue class",
         "number": "19",
-        "tool": "lift budget"
+        "tool": "least prime in a progression"
       },
       {
         "have": "whole",
         "needs": "-",
         "number": "20",
-        "tool": "limits"
+        "tool": "lift budget"
       },
       {
         "have": "whole",
         "needs": "-",
         "number": "21",
+        "tool": "limits"
+      },
+      {
+        "have": "whole",
+        "needs": "-",
+        "number": "22",
         "tool": "linear algebra"
       },
       {
         "have": "none",
         "needs": "re log, contour integral, argument principle, limits",
-        "number": "22",
+        "number": "23",
         "tool": "littlewood"
       },
       {
         "have": "part",
         "needs": "-",
-        "number": "23",
+        "number": "24",
         "tool": "mean values"
       },
       {
         "have": "part",
         "needs": "-",
-        "number": "24",
+        "number": "25",
         "tool": "poisson"
       },
       {
         "have": "part",
+        "needs": "euler product",
+        "number": "26",
+        "tool": "prime sum"
+      },
+      {
+        "have": "part",
         "needs": "-",
-        "number": "25",
+        "number": "27",
         "tool": "prime-counting error"
+      },
+      {
+        "have": "part",
+        "needs": "euler product",
+        "number": "28",
+        "tool": "psi(x)"
       },
       {
         "have": "whole",
         "needs": "-",
-        "number": "26",
+        "number": "29",
         "tool": "re log"
       },
       {
         "have": "part",
         "needs": "kronecker and gauss",
-        "number": "27",
+        "number": "30",
+        "tool": "residue class"
+      },
+      {
+        "have": "part",
+        "needs": "kronecker and gauss",
+        "number": "31",
         "tool": "root number"
       },
       {
         "have": "part",
         "needs": "-",
-        "number": "28",
+        "number": "32",
         "tool": "second moment"
       },
       {
         "have": "part",
         "needs": "theta modularity, gram determinant",
-        "number": "29",
+        "number": "33",
         "tool": "seesaw identity"
       },
       {
         "have": "none",
         "needs": "landau, the h cancels",
-        "number": "30",
+        "number": "34",
         "tool": "the exponent is one half"
       },
       {
         "have": "part",
         "needs": "theorems A and B, theorem C",
-        "number": "31",
+        "number": "35",
         "tool": "the h cancels"
       },
       {
         "have": "none · unnamed",
         "needs": "lift budget, hecke and euler systems",
-        "number": "32",
+        "number": "36",
         "tool": "theorem C"
       },
       {
         "have": "none · unnamed",
         "needs": "seesaw identity, lift budget, second moment",
-        "number": "33",
+        "number": "37",
         "tool": "theorems A and B"
       },
       {
         "have": "none",
         "needs": "theta modularity",
-        "number": "34",
+        "number": "38",
         "tool": "theta lifts"
       },
       {
         "have": "none",
         "needs": "poisson, limits",
-        "number": "35",
+        "number": "39",
         "tool": "theta modularity"
       },
       {
         "have": "none",
         "needs": "zero density, kronecker and gauss, second moment",
-        "number": "36",
+        "number": "40",
         "tool": "twisted zero density"
       },
       {
         "have": "part",
         "needs": "L(s, chi)",
-        "number": "37",
+        "number": "41",
         "tool": "uniform conductor"
       },
       {
         "have": "part",
-        "needs": "-",
-        "number": "38",
+        "needs": "N(T)",
+        "number": "42",
         "tool": "wobble S(T)"
       },
       {
         "have": "none",
         "needs": "N(T), explicit formula",
-        "number": "39",
+        "number": "43",
         "tool": "zero density"
+      },
+      {
+        "have": "none",
+        "needs": "argument principle",
+        "number": "44",
+        "tool": "zero sum"
       }
     ]
   },
@@ -1271,6 +1434,10 @@
       "what": "which symbol rules are checked formulae and which are still prose"
     },
     {
+      "verb": "shapes",
+      "what": "the `#[maph]` shapes: what item to write for each kind of object, and what the macro emits"
+    },
+    {
       "verb": "deps",
       "what": "the claim graph: what rests on what, and which names nothing"
     },
@@ -1295,6 +1462,26 @@
       "what": "how far a goal's prerequisites carry, tube by tube"
     },
     {
+      "verb": "fences",
+      "what": "every `//` comment that calls `X::witness()`, and whether `X` still exists"
+    },
+    {
+      "verb": "schema",
+      "what": "the command tree as an MCP tool catalog: name, sentence, input schema, and whether it mutates"
+    },
+    {
+      "verb": "index",
+      "what": "the book's table of contents: one subject or module, its claims, and the gaps"
+    },
+    {
+      "verb": "context",
+      "what": "one call, the whole neighbourhood of a name: claim, edges, rules, type, route"
+    },
+    {
+      "verb": "new",
+      "what": "scaffold a contribution from `carry shapes`, in the right module, with its metadata"
+    },
+    {
       "verb": "prove",
       "what": "one claim or one idea, handed to Lean"
     },
@@ -1315,8 +1502,20 @@
       "what": "the toolbox table and its graph"
     },
     {
+      "verb": "conserved",
+      "what": "the conservation laws the crate states, and what each conserves over what"
+    },
+    {
       "verb": "ledger",
       "what": "what the receipts stand on"
+    },
+    {
+      "verb": "glsl",
+      "what": "the mathematics, as GLSL; `--write <file>` replaces the block between the markers"
+    },
+    {
+      "verb": "bounds",
+      "what": "the `where` clauses the compiler infers; `--check` gates, `--write` adds"
     },
     {
       "verb": "lean",
@@ -1324,7 +1523,7 @@
     },
     {
       "verb": "verify",
-      "what": "all eight gates"
+      "what": "all nine gates"
     },
     {
       "verb": "all",

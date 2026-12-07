@@ -1,4 +1,4 @@
-#import "../template.typ": facts, todo, grid
+#import "../template.typ": facts, todo, grid, breakable
 
 // §6 — Two arguments
 //
@@ -12,7 +12,7 @@ Small theorems show that the mechanism works. Arguments show what it is for.
 == Dirichlet, modulo four
 
 The crate carries Dirichlet's theorem in the case $q = 4$: there are infinitely
-many primes congruent to $1$ and to $3$ modulo four. Three pieces meet. A
+many primes congruent to $1$ and to $3$ modulo four @dirichlet1837. Three pieces meet. A
 character is a table with laws, and the laws are checked by residue. The Euler
 product is the counting fact underneath the analytic identity: every whole number
 has exactly one vector of prime exponents, so the product over primes assembles
@@ -34,7 +34,8 @@ is the evidence.
 The hardest test of a weak checker is a strong proof. In November 2026 a Lean
 development of the Riemann hypothesis and its generalisation to Dirichlet
 $L$-functions was released: 175,187 modules, about seventeen million lines, five
-theorems resting on Lean's three standard axioms. I asked a narrower question:
+theorems resting on Lean's three standard axioms. @tab:citations carries the
+source, and two of this crate's own claims name it. I asked a narrower question:
 how much of its *architecture* is type-shaped?
 
 The shape, it turns out, is almost entirely present here. One-sidedness is a
@@ -69,19 +70,23 @@ registry that can answer which claims rest on a nineteenth-century source.
 
 #figure(
   grid(
-    columns: (1.5fr, 1.05fr, auto, 1.65fr, 1.35fr),
-    size: 7.4pt,
+    columns: (1.25fr, 1fr, auto, 1.5fr, 1.25fr),
+    size: 7.2pt,
     head: ([claim], [author], [year], [title], [venue]),
     rows: facts.citations.map(entry => (
-      entry.claim,
+      breakable(entry.claim),
       entry.authors,
       entry.year,
       entry.title,
-      entry.venue,
+      if entry.venue in ("", "-") { [no venue] } else { entry.venue },
     )),
   ),
   caption: [Claims that name a source, read from the registry. A citation missing an author, a year or a title cannot be constructed.],
 ) <tab:citations>
+
+The next section is the one place in this report where the graph is pointed at something that is
+not maph's own mathematics, and it is worth reading as the counterweight to this one: the argument
+above is a map of a proof nobody can finish, and the machine below is a design somebody did.
 
 #todo[
   Decide how much of the 2026 development belongs in a paper that does not

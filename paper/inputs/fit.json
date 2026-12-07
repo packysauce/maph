@@ -1,0 +1,86 @@
+{
+  "_comment": "Hand-recorded from one Quartus fit report. This is an INPUT, not a generated file: the numbers were read off a report and typed here once. collect.py validates them and copies them into facts.json, so the paper never restates them by hand again.",
+  "provenance": {
+    "report": "ap_core.paths.rpt",
+    "fit": "2026-12-04",
+    "commit": "51be9b18",
+    "after": "25f9cd53",
+    "tool": "Quartus",
+    "clock_ns": 13.468,
+    "target_mhz": 74.25,
+    "achieved_mhz": 62.03,
+    "tns_ns": -1341.6
+  },
+  "shapes": [
+    {
+      "shape": "pc → compare → priority → decision → pmp",
+      "paths": 13,
+      "worst_ns": -2.653,
+      "what": "fetch-side matcher"
+    },
+    {
+      "shape": "pc → compare → priority → decision → mux → pc",
+      "paths": 4,
+      "worst_ns": -2.419,
+      "what": "fetch fault to next PC"
+    },
+    {
+      "shape": "raddr → add → compare → decision → pmp",
+      "paths": 3,
+      "worst_ns": -2.434,
+      "what": "data-side matcher"
+    },
+    {
+      "shape": "raddr → add → compare → priority → decision → pmp",
+      "paths": 1,
+      "worst_ns": -2.400,
+      "what": "data-side, extra priority level"
+    }
+  ],
+  "reported_paths": 20,
+  "congestion": [
+    {
+      "cell": "Equal65~43_Duplicate",
+      "paths": 20,
+      "fanout": 47,
+      "what": "the decision equality"
+    },
+    {
+      "cell": "_e_2384[0]~51",
+      "paths": 17,
+      "fanout": 6,
+      "what": "the priority chain's last mux"
+    },
+    {
+      "cell": "LessThan0~4",
+      "paths": 14,
+      "fanout": 2,
+      "what": "region comparison"
+    },
+    {
+      "cell": "_e_36073~4",
+      "paths": 14,
+      "fanout": 1,
+      "what": "comparison to decision glue"
+    },
+    {
+      "cell": "_e_2418[0]~0",
+      "paths": 14,
+      "fanout": 3,
+      "what": "decision input"
+    }
+  ],
+  "distinct_cells": 81,
+  "memberships": [
+    { "kind": "glue mux", "count": 104 },
+    { "kind": "compare", "count": 51 },
+    { "kind": "equal", "count": 27 },
+    { "kind": "add", "count": 19 }
+  ],
+  "routing": {
+    "path": "the worst fetch-side path",
+    "routing_ns": 10.38,
+    "logic_ns": 5.34,
+    "data_ns": 15.72
+  }
+}

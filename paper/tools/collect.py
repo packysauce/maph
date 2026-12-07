@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 PAPER = ROOT / "paper"
 DATA = PAPER / "data"
 LISTINGS = DATA / "listings"
+# Inputs are source, not output: a --paper run writes elsewhere, but the fit
+# report being read is always the one in the real tree.
+INPUTS = PAPER / "inputs"
 
 STAT_KEYS = {
     "claims checked": "claims_checked",
@@ -38,17 +41,17 @@ STAT_KEYS = {
 
 # name, file, anchor, doc lines above the anchor
 EXCERPTS = [
-    ("claims_false", "crates/proofcarry/src/claims.rs", "pub enum False", 4),
-    ("coins_change", "crates/proofcarry/src/coins.rs", "pub const fn change", 0),
-    ("payable_impl", "crates/proofcarry/src/coins.rs", "impl<const N: usize> Payable<N> {", 0),
+    ("claims_false", "crates/maph/src/logic/claims.rs", "pub enum False", 4),
+    ("coins_change", "crates/maph/src/number/coins.rs", "pub const fn change", 0),
+    ("payable_impl", "crates/maph/src/number/coins.rs", "impl<const N: usize> Payable<N> {", 0),
     (
         "bertrand_witness",
         "examples/bertrand_bounded/src/lib.rs",
         "pub const fn witness(k: usize)",
         2,
     ),
-    ("su3_clock", "crates/proofcarry/src/su3.rs", "pub struct TheClockAndShiftMatricesAreInSU3;", 8),
-    ("turn_exact", "crates/proofcarry/src/turn.rs", "impl TheQuarterTurnsAreExact {", 0),
+    ("su3_clock", "crates/maph/src/structure/su3.rs", "fn the_clock_and_shift_matrices_are_in_s_u3()", 8),
+    ("turn_exact", "crates/maph/src/geometry/turn.rs", "fn the_quarter_turns_are_exact()", 2),
 ]
 
 # Section headings in docs/report.html. A missing one is a hard failure, because
@@ -239,11 +242,16 @@ def module_totals(source: Path) -> dict[str, int]:
 
 def core_totals(source: Path) -> dict[str, object]:
     """The part you have to trust: claims, numbers, ordering."""
-    names = ["claims.rs", "binary.rs", "order.rs"]
-    lines = {
-        name.removesuffix(".rs"): len((source / name).read_text(encoding="utf-8").splitlines()) for name in names
+    names = {
+        "claims": "logic/claims.rs",
+        "binary": "number/binary.rs",
+        "order": "number/order.rs",
     }
-    return {"files": names, "lines": lines, "total": sum(lines.values())}
+    lines = {
+        name: len((source / path).read_text(encoding="utf-8").splitlines())
+        for name, path in names.items()
+    }
+    return {"files": list(names.values()), "lines": lines, "total": sum(lines.values())}
 
 
 def excerpt(lines: list[str], anchor: str, doc_lines: int) -> tuple[list[str], int, int]:
@@ -277,6 +285,12 @@ def excerpt(lines: list[str], anchor: str, doc_lines: int) -> tuple[list[str], i
                 depth -= 1
         if seen and depth <= 0:
             end = cursor
+            # A macro invocation closes with `});` on the following line; the item is
+            # not over until that semicolon.
+            if end + 1 < len(lines):
+                following = lines[end + 1].strip()
+                if following.endswith(";") and following[:1] in (")", "}"):
+                    end += 1
             break
         if not seen and lines[cursor].rstrip().endswith(";"):
             end = cursor
@@ -310,6 +324,49 @@ def write_listings() -> list[dict[str, object]]:
     return meta
 
 
+
+def case_study() -> dict[str, object]:
+    """The fit-report numbers, read from `inputs/fit.json` and checked for consistency.
+
+    Every number here was typed once, off a Quartus report. This function is what stops
+    it being typed a second time, and the checks are what stop a transcription slip from
+    becoming a claim: the shape rows are summed and compared against the count the
+    report gives, and a disagreement is reported rather than smoothed.
+    """
+    path = INPUTS / "fit.json"
+    if not path.exists():
+        raise SystemExit("collect: paper/inputs/fit.json is missing")
+    fit = json.loads(path.read_text(encoding="utf-8"))
+
+    rows = sum(shape["paths"] for shape in fit["shapes"])
+    stated = fit["reported_paths"]
+    if rows != stated:
+        print(
+            f"collect: fit.json shapes sum to {rows} against a stated {stated}; "
+            "the paper prints both rather than choosing"
+        )
+
+    provenance = fit["provenance"]
+    clock = provenance["clock_ns"]
+    for shape in fit["shapes"]:
+        if shape["worst_ns"] > 0:
+            raise SystemExit(f"collect: {shape['shape']} has positive slack, so it is not violated")
+
+    return {
+        "provenance": provenance,
+        "shapes": fit["shapes"],
+        "shape_rows": rows,
+        "reported_paths": stated,
+        "congestion": fit["congestion"],
+        "distinct_cells": fit["distinct_cells"],
+        "memberships": fit["memberships"],
+        "routing": fit["routing"],
+        "worst_carries_everything": max(
+            entry["paths"] for entry in fit["congestion"]
+        ) == stated,
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
 def main() -> None:
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--paper", default="paper", help="paper directory, relative to the repo root")
@@ -342,7 +399,7 @@ def main() -> None:
     ]
     fuzz.sort(key=lambda entry: entry["claim"])
 
-    source = ROOT / "crates" / "proofcarry" / "src"
+    source = ROOT / "crates" / "maph" / "src"
     facts = {
         "generated_by": "paper/tools/collect.py",
         "stats": stats,
@@ -398,6 +455,7 @@ def main() -> None:
             if len(row) >= 5
         ],
         "fuzz": fuzz,
+        "case_study": case_study(),
         "burndown": [
             {"state": row[0], "count": int(row[1].split()[0]), "total": int(row[1].split()[-1])}
             for row in section(parser, "Burndown")

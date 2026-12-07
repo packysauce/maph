@@ -1,9 +1,9 @@
 {
   "files": [
     {
-      "bytes": 28434,
+      "bytes": 34506,
       "path": "data/facts.json",
-      "sha256": "ea901a7d749558eb90637b979c53f2afaac1c780263c5326e90d7f73bc952ee5"
+      "sha256": "314397358af049f2b2f22863f9b4389a5df8e806b6e95a917fd37315972ee761"
     },
     {
       "bytes": 91,
@@ -31,24 +31,24 @@
       "sha256": "b451b843b8a7e86b707e135cb8ab6ee1c1900218c57d124f15e594f76e91e1f8"
     },
     {
-      "bytes": 613,
+      "bytes": 1190,
       "path": "data/listings/su3_clock.txt",
-      "sha256": "88444b3d10c714ee2dcab8d49c5ddc91fd5271da7d8cbf8c8cb6839d1f38f15c"
+      "sha256": "a9c47d37d7af861631aa9da74be836f645568adde3a7e050b54abf7e08eae14c"
     },
     {
-      "bytes": 751,
+      "bytes": 717,
       "path": "data/listings/turn_exact.txt",
-      "sha256": "4415acb5bdf00390d90dd3cbbc2687ea826e83e704c0c3828e2afdce6a8c1f0c"
+      "sha256": "3d694060b6d8aecf9446790b7f29da9d0a5f11257277dd21768b5be6e1fa4f37"
     },
     {
-      "bytes": 2560,
+      "bytes": 2656,
       "path": "figures/refusals.svg",
-      "sha256": "74ad72147b3ead68f939b6526b2f598bd40a7376609f95b8f5d11f0a08e0384e"
+      "sha256": "4c598fdf4f57937297498c1a5f6dd20e598edfffba44dd088c35c692b994b8cf"
     },
     {
-      "bytes": 2737,
+      "bytes": 2879,
       "path": "figures/toolbox-layers.svg",
-      "sha256": "02f6762cce32e06041a45502a6677f3fe23f41655cbc7c88c437c0a88bf6bba2"
+      "sha256": "057c28eda75df509077fe3b24d2df42a9d0c938acec2d851c5931693716735fc"
     },
     {
       "bytes": 22280,

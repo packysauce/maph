@@ -5,7 +5,17 @@
 
 #import "data/facts.typ": facts
 
-// Thousands separators, so a line count reads as a measurement and not a hash.
+// The project's name, in one place. The crate is `maph` and the binary is still
+// `carry`; this is the name the work goes by.
+#let project = "maph"
+
+// A registry name is one long token, so a table cell has nowhere to break it.
+// A zero-width space after each separator is a break opportunity and prints as
+// nothing, so the cell wraps and the identifier still reads as itself.
+#let breakable(name) = name.replace("_", "_\u{200B}")
+
+#let project = "maph"
+
 #let thousands(value) = {
   let digits = str(value)
   let out = ""

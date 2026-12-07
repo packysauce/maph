@@ -11,22 +11,24 @@
 <line x1="30" y1="12" x2="288" y2="12" stroke="#d5d5d5" stroke-width="0.6"/>
 <text x="26" y="14.4" text-anchor="end" font-size="7" fill="#6b6b6b">20</text>
 <rect x="37" y="82.8" width="22.85" height="47.2" fill="#3b6ea5"/>
-<rect x="37" y="29.7" width="22.85" height="53.1" fill="#c9a227"/>
+<rect x="37" y="35.6" width="22.85" height="47.2" fill="#c9a227"/>
 <text x="48.43" y="141" text-anchor="middle" font-size="7.2">0</text>
-<rect x="73.86" y="94.6" width="22.85" height="35.4" fill="#c9a227"/>
-<rect x="73.86" y="88.7" width="22.85" height="5.9" fill="#d9d9d9"/>
+<rect x="73.86" y="82.8" width="22.85" height="47.2" fill="#c9a227"/>
+<rect x="73.86" y="76.9" width="22.85" height="5.9" fill="#d9d9d9"/>
 <text x="85.29" y="141" text-anchor="middle" font-size="7.2">1</text>
 <rect x="110.72" y="106.4" width="22.85" height="23.6" fill="#c9a227"/>
-<rect x="110.72" y="88.7" width="22.85" height="17.7" fill="#d9d9d9"/>
+<rect x="110.72" y="82.8" width="22.85" height="23.6" fill="#d9d9d9"/>
 <text x="122.14" y="141" text-anchor="middle" font-size="7.2">2</text>
-<rect x="147.57" y="118.2" width="22.85" height="11.8" fill="#c9a227"/>
-<rect x="147.57" y="106.4" width="22.85" height="11.8" fill="#d9d9d9"/>
+<rect x="147.57" y="112.3" width="22.85" height="17.7" fill="#c9a227"/>
+<rect x="147.57" y="100.5" width="22.85" height="11.8" fill="#d9d9d9"/>
 <text x="159" y="141" text-anchor="middle" font-size="7.2">3</text>
-<rect x="184.43" y="118.2" width="22.85" height="11.8" fill="#d9d9d9"/>
+<rect x="184.43" y="124.1" width="22.85" height="5.9" fill="#c9a227"/>
+<rect x="184.43" y="118.2" width="22.85" height="5.9" fill="#d9d9d9"/>
 <text x="195.86" y="141" text-anchor="middle" font-size="7.2">4</text>
 <rect x="221.29" y="124.1" width="22.85" height="5.9" fill="#c9a227"/>
+<rect x="221.29" y="118.2" width="22.85" height="5.9" fill="#d9d9d9"/>
 <text x="232.71" y="141" text-anchor="middle" font-size="7.2">5</text>
-<rect x="258.15" y="124.1" width="22.85" height="5.9" fill="#d9d9d9"/>
+<rect x="258.15" y="118.2" width="22.85" height="11.8" fill="#d9d9d9"/>
 <text x="269.57" y="141" text-anchor="middle" font-size="7.2">6</text>
 <text x="159" y="168" text-anchor="middle" font-size="7.2" fill="#6b6b6b">layer (longest chain beneath a tool)</text>
 <rect x="30" y="150" width="7" height="7" fill="#3b6ea5"/>

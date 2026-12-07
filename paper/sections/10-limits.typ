@@ -9,8 +9,11 @@
 
 The weaknesses, in the order a careful reader will find them.
 
-- *One author, no users.* Every claim about readability or usefulness is
-  self-report. Nothing here has been given to a mathematician and watched.
+- *One author, no users.* Every claim about readability is self-report, and
+  nothing here has been given to a mathematician and watched. The case study in
+  §7 is the closest thing to outside evidence in the tree, and it is still the
+  author's own second project: it shows the analysis transfers, not that a
+  stranger could use it.
 - *Self-mutation.* The same person writes the claim and the damage it must
   survive, so the mutant set is not independent. Route-generated variants help;
   they do not make the oracle independent.

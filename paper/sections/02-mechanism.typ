@@ -1,4 +1,4 @@
-#import "../template.typ": facts, carried, todo, listing
+#import "../template.typ": facts, carried, todo, listing, muted
 
 // §2 — The mechanism
 //
@@ -8,25 +8,43 @@
 
 = The mechanism
 
-A *claim* is a statement that wants a proof. A *receipt* is a Rust value that
-proves one. The claim becomes a type, the proof becomes a value of that type, and
-the claim holds exactly when the type is *fillable* — when some value can be
-built that has it.
+A *claim* is a statement that wants a proof. There are two ways to write one
+here, and the difference between them is what a reader can do with the proof
+afterwards.
+
+The common one is a *sentence*: a function with no arguments and no return value,
+whose body is the proof. The `#[math]` attribute writes both halves of it — a
+`const` item the compiler evaluates while building, so a false statement fails the
+build, and a `#[test]` with the sentence's own name, so `cargo test the_eighth_turn`
+finds it. The author writes the test they wish they could write, and the compiler
+answers with the nodes that are missing.
+
+The other is a *claim type*: the statement becomes a type, the proof becomes a
+value of that type, and the claim holds exactly when the type is *fillable* —
+when some value can be built that has it. That is the propositions-as-types
+correspondence @wadler2015propositions, with a type system that was not designed
+for it. The core of the crate is written this
+way, and so is any claim a proof has to compose with or hand to another checker.
+A sentence cannot be nested inside another proof; a value can.
 
 
 #figure(
   kind: "figure",
   supplement: [Figure],
   grid(
-    columns: (1fr, auto, 1fr, auto, 1fr),
-    align: (center + horizon, center, center + horizon, center, center + horizon),
-    block(width: 100%, stroke: 0.8pt + rgb("#1d1d1d"), inset: 7pt, radius: 2pt)[a sentence],
-    text(size: 15pt)[$arrow.r$],
-    block(width: 100%, stroke: 0.8pt + rgb("#1d1d1d"), inset: 7pt, radius: 2pt)[a Rust type],
-    text(size: 15pt)[$arrow.r$],
+    columns: (auto, 1fr, auto, 1fr),
+    column-gutter: 7pt,
+    align: (right + horizon, center + horizon, center, center + horizon),
+    text(size: 8pt, fill: muted)[sentence],
+    block(width: 100%, stroke: 0.8pt + rgb("#1d1d1d"), inset: 7pt, radius: 2pt)[a block of assertions],
+    text(size: 13pt)[$arrow.r$],
+    block(width: 100%, stroke: 0.8pt + rgb("#1d1d1d"), inset: 7pt, radius: 2pt)[the build, or a named test],
+    text(size: 8pt, fill: muted)[type],
+    block(width: 100%, stroke: 0.8pt + rgb("#1d1d1d"), inset: 7pt, radius: 2pt)[a statement as a type],
+    text(size: 13pt)[$arrow.r$],
     block(width: 100%, stroke: 0.8pt + rgb("#1d1d1d"), inset: 7pt, radius: 2pt)[a value of that type],
   ),
-  caption: [The shape of a claim. The build fails when the middle box cannot be filled, which is what makes the right-hand box evidence.],
+  caption: [Two ways to write a claim. Both stop the build when the statement is false; only the lower lane makes a value another proof can use.],
 ) <fig:mechanism>
 
 `False` is the claim with no makers, so no receipt for it can exist.
@@ -36,11 +54,15 @@ built that has it.
   caption: [The claim with no makers. A program that needs a value of this type does not warn; it stops.],
 ) <lst-false>
 
-That is the whole mechanism. Everything else in the crate exists to keep it
-honest. The receipt is not a flag or a certificate that a checker inspects after
+That is the type form, and it is the one this report means when it says
+*receipt*. The receipt is not a flag or a certificate a checker inspects after
 the fact: it is a value, and the compiler's obligation to produce it is the
-check. A claim whose type has a maker is proved by holding one. A claim whose
+check. A claim whose type has a maker is proved by holding one; a claim whose
 type has no maker is refuted by the build.
+
+The sentence form is the same principle with less furniture. There is no value to
+hold and nothing to nest, so it is what most arithmetic here looks like; §3 shows
+one, and the assertion inside it is the whole proof.
 
 == One theorem, two kernels
 
@@ -97,6 +119,13 @@ and one build-time macro.
 Everything that renders, transcribes, or touches a file lives behind the `std`
 feature, because none of it decides whether a claim holds. That separation is the
 trust boundary, and it is a build boundary rather than a convention.
+
+Keeping the checker small enough to trust is an old problem with a name.
+Appel's foundational proof-carrying code asked what it takes to trust the checker
+itself rather than the producer @appel2001foundational, and the answer was a logic
+small enough to be written down.
+This report's answer is smaller than a logic: a set of types, and a compiler
+somebody else maintains.
 
 #todo[
   Define *fillable* precisely enough for a sceptical reader, and say how it
