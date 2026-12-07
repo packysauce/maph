@@ -179,7 +179,20 @@ pub fn context(name: &str) -> Value {
         missing.retain(|label| *label != "claim");
     }
 
-    let rules = rules_about(name);
+    let mut rules = rules_about(name);
+    // The rules a **function** declares. `rules_about` finds rules only when the name is the claim they name, so a
+    // node's own rules -- the edges from `l_series` to the Euler product and to Leibniz -- were invisible in `context`
+    // and visible only in `function`, which made "one call, the whole neighbourhood" false for every node.
+    if let Some(function) = function {
+        for rule in function.rules {
+            rules.push(json!({
+                "owner": function.name,
+                "claim": rule.claim,
+                "says": rule.says,
+                "status": rule.status,
+            }));
+        }
+    }
     let route = routes().get(name).cloned();
 
     json!({
