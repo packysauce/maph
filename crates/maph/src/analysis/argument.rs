@@ -98,7 +98,8 @@ leaf_recorded!(
 );
 
 leaf_recorded!(
-    /// A value below one has a logarithm at most zero: below one, at any scale.
+    /// A fraction below one is below one at any scale: the arithmetic the log-monotonicity
+    /// principle consumes. The log step itself is the `ARGUMENT` row's principle, not this leaf.
     pub ValueBelowOne,
     Formula::forall(
         "n",

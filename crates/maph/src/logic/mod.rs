@@ -21,7 +21,7 @@ pub mod expr;
 pub mod foundation;
 #[cfg(feature = "std")]
 pub mod fuzz;
-#[cfg(all(feature = "std", feature = "fuzz"))]
+#[cfg(feature = "std")]
 pub mod mathfn;
 pub mod oeis;
 #[cfg(feature = "std")]
