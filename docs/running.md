@@ -165,7 +165,10 @@ It serves two things:
 - **resources** for the addressable data: `maph://claims`, `maph://graph`, `maph://fences`, `maph://rules`,
   `maph://index`, `maph://toolbox`, and the templates `maph://claim/{name}` and `maph://index/{term}`.
 - **tools** derived from this command tree: `carry schema` reads clap, so a new verb appears as a tool with no second
-  list. `carry context <name>` is the one to reach for first — it answers "what is this node" in one call instead of
+  list. Each tool carries the current MCP metadata — `title`, `outputSchema` for the verbs that write the JSON
+  envelope, and the four behaviour hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) — from
+  one marker type per verb in [`carry/tool.rs`](../crates/maph/src/carry/tool.rs), so a verb with no policy panics in
+  the catalog instead of losing its hints. `carry context <name>` is the one to reach for first — it answers "what is this node" in one call instead of
   `claims`, `deps`, `function` and `rules`.
 
 A mutation (`write`, `check`, `verify`, `new`, …) still goes through the `carry` binary, because it is seconds long

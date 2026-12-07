@@ -38,6 +38,7 @@ pub mod report;
 pub mod reporting;
 pub mod schema;
 pub mod shapes;
+pub mod tool;
 pub mod verbs;
 
 // The command line, declared once.

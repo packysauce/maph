@@ -69,3 +69,34 @@ fn mutating_verbs_say_so() {
         }
     }
 }
+
+/// Every tool carries the metadata the MCP list needs: a title, a subject that exists, four behaviour hints, and an
+/// output schema exactly when the verb writes the JSON envelope.
+///
+/// The policy lives in `carry::tool`, one marker type per verb; this test is the gate that the marker and the wire
+/// agree, because a catalog row is what the server forwards without looking at it.
+#[test]
+fn every_tool_carries_the_tool_metadata() {
+    let catalog = catalog();
+    let tools = catalog["data"]["tools"].as_array().unwrap();
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        let title = tool["title"].as_str().unwrap_or("");
+        assert!(!title.is_empty(), "`{name}` has no title");
+        let subject = tool["subject"].as_str().unwrap_or("");
+        assert!(
+            maph::subject::ALL.contains(&subject),
+            "`{name}` has subject `{subject}`, which is not one of {:?}",
+            maph::subject::ALL
+        );
+        for hint in ["idempotent", "open_world", "mutates", "slow"] {
+            assert!(tool[hint].is_boolean(), "`{name}` has no boolean `{hint}`");
+        }
+        let json = tool["returns"] == "json";
+        assert_eq!(
+            tool["output"].is_object(),
+            json,
+            "`{name}` output schema and `returns` disagree"
+        );
+    }
+}
