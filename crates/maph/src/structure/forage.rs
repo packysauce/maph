@@ -111,8 +111,14 @@ pub trait Probe: Oracle + 'static {
     /// The name the command line and the registry print.
     const NAME: &'static str;
 
-    /// The axis this probe forages.
-    fn axis(&self) -> Axis;
+    /// The axis, fixed at compile time by the marker's const parameters.
+    const AXIS: Axis;
+
+    /// The axis this probe forages. The const default is what the marker uses; a
+    /// stateful probe may override it.
+    fn axis(&self) -> Axis {
+        Self::AXIS
+    }
 }
 
 /// The object-safe half, so `inventory` can hold one row per probe.
@@ -137,6 +143,9 @@ impl<P: Probe> DynProbe for P {
 /// needs, because the axis lives on the type's const parameters.
 pub struct ProbeSpec {
     pub name: &'static str,
+    /// The compile-time axis, kept beside the constructor so the verb can print the
+    /// bounds without running the probe.
+    pub axis: Axis,
     pub make: fn() -> Box<dyn DynProbe>,
 }
 

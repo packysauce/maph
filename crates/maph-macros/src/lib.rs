@@ -1013,21 +1013,24 @@ fn probe_marker(item: syn::ItemStruct) -> TokenStream {
 
         impl #impl_generics ::maph::structure::forage::Probe for #name #ty_generics #where_clause {
             const NAME: &'static str = ::core::stringify!(#name);
-
-            fn axis(&self) -> ::maph::structure::forage::Axis {
-                ::maph::structure::forage::Axis {
-                    lo: #lo_ident,
-                    hi: #hi_ident,
-                    budget: #budget_ident,
-                    stride: #stride_ident,
-                }
-            }
+            const AXIS: ::maph::structure::forage::Axis = ::maph::structure::forage::Axis {
+                lo: #lo_ident,
+                hi: #hi_ident,
+                budget: #budget_ident,
+                stride: #stride_ident,
+            };
         }
 
         #[cfg(feature = "registry")]
         ::maph::registry::inventory::submit! {
             ::maph::structure::forage::ProbeSpec {
                 name: ::core::stringify!(#name),
+                axis: ::maph::structure::forage::Axis {
+                    lo: #lo,
+                    hi: #hi,
+                    budget: #budget,
+                    stride: #stride,
+                },
                 make: || ::std::boxed::Box::new(#name::<#lo, #hi, #budget, #stride>),
             }
         }
