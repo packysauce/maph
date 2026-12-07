@@ -177,7 +177,6 @@ fn the_root_number_is_a_root_of_unity() {
         "the root number's square is not one"
     );
 }
-pub struct TheRootNumberIsARootOfUnity;
 
 /// Multiply by `(1 - c p^(-s))`, the inverse of the local factor.
 ///

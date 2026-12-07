@@ -1789,10 +1789,14 @@ fn tidy(printed: &str) -> String {
 
 /// Every identifier the body calls, in the order it calls them.
 ///
-/// A call is an identifier followed by a parenthesised group -- `exponential(turn)`, `zero_count(t)`,
-/// `Rate::new(x)` picks up `new`. The list is deliberately **unfiltered**: the macro cannot know which of these are
-/// declared functions, so it records what the body says and the registry keeps the ones that resolve. An edge that
-/// points at nothing is then a finding, not a typo that compiles.
+/// A call is an identifier followed by a parenthesised group -- `exponential(turn)`, `zero_count(t)`. The list is
+/// deliberately **unfiltered**: the macro cannot know which of these are declared functions, so it records what the
+/// body says and the registry keeps the ones that resolve. An edge that points at nothing is then a finding, not a
+/// typo that compiles.
+///
+/// A **method** call is not recorded. `expr.len()`, `Rate::new(..)` and `x.mul(y)` are `len`, `new` and `mul` to a
+/// token walk, and they used to fill the list: `len` had 41 callers and `new` 19, which made the raw call column
+/// look like the crate's vocabulary when it was its standard-library surface.
 fn calls_in(block: &syn::Block) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     collect_calls(block.to_token_stream(), &mut found);
@@ -1803,9 +1807,22 @@ fn calls_in(block: &syn::Block) -> Vec<String> {
 fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
     use proc_macro2::{Delimiter, TokenTree};
     let mut previous: Option<String> = None;
+    // set by a `.` and cleared by the next token: the identifier right after one is a method's name
+    let mut after_dot = false;
     for token in tokens {
         match token {
-            TokenTree::Ident(ident) => previous = Some(ident.to_string()),
+            TokenTree::Punct(punct) => {
+                after_dot = punct.as_char() == '.';
+                previous = None;
+            }
+            TokenTree::Ident(ident) => {
+                previous = if after_dot {
+                    None
+                } else {
+                    Some(ident.to_string())
+                };
+                after_dot = false;
+            }
             TokenTree::Group(group) => {
                 if group.delimiter() == Delimiter::Parenthesis
                     && let Some(called) = previous.take()
@@ -1813,9 +1830,13 @@ fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
                 {
                     found.push(called);
                 }
+                after_dot = false;
                 collect_calls(group.stream(), found);
             }
-            _ => previous = None,
+            _ => {
+                previous = None;
+                after_dot = false;
+            }
         }
     }
 }
