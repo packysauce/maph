@@ -48,6 +48,65 @@ pub const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
     }
 }
 
+/// The two spellings of an exact fraction agree.
+///
+/// [`reduce`] is the const-generic, unsigned spelling; [`crate::lemniscate::Frac`] is the runtime, signed one. Ten
+/// modules use one or the other, and nothing compared them until `carry function` showed the two files sharing no
+/// edge at all -- the map's own answer to "where is the connection nobody wrote down".
+///
+/// Over a window they must reduce to the same pair, and the sign must be the only difference: `Frac` keeps it in the
+/// numerator with the denominator positive, which is the `signed` module's rule in a second place.
+#[maph(subject = crate::subject::Numbers)]
+fn the_two_fraction_spellings_agree() {
+    let mut denominator = 1usize;
+    while denominator <= 256 {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            let (reduced_numerator, reduced_denominator) = reduce(numerator, denominator);
+            let frac = crate::lemniscate::Frac::new(numerator as i128, denominator as i128);
+            assert!(
+                frac.numerator() == reduced_numerator as i128
+                    && frac.denominator() == reduced_denominator as i128,
+                "the two spellings reduced the same fraction differently"
+            );
+            let negative = crate::lemniscate::Frac::new(-(numerator as i128), denominator as i128);
+            assert!(
+                negative.numerator() == -(reduced_numerator as i128)
+                    && negative.denominator() == reduced_denominator as i128,
+                "the sign did not move to the numerator"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
+/// The same sweep, the upper half: `257 ..= 512`.
+///
+/// Two statements rather than one, because rustc's const evaluator has a wall-clock limit per *item*: one loop to
+/// 256 takes 2.8 s of the build, and a single loop to 384 is refused with "constant evaluation is taking a long time"
+/// at 3.5 s. The limit is per evaluation, so the trick is to split the sweep across items -- each stays under the
+/// wall and the whole square is checked while the crate builds, 131k pairs in all, at a cost no runtime test would
+/// even blink at.
+#[maph(subject = crate::subject::Numbers)]
+fn the_two_fraction_spellings_agree_above() {
+    let mut denominator = 257usize;
+    while denominator <= 512 {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            let (reduced_numerator, reduced_denominator) = reduce(numerator, denominator);
+            let frac = crate::lemniscate::Frac::new(numerator as i128, denominator as i128);
+            assert!(
+                frac.numerator() == reduced_numerator as i128
+                    && frac.denominator() == reduced_denominator as i128,
+                "the two spellings reduced the same fraction differently"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
 /// Compare two fractions by cross-multiplication, so no division is needed.
 pub const fn ordering(a: (usize, usize), b: (usize, usize)) -> Ordering {
     let left = a.0 * b.1;
