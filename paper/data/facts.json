@@ -299,15 +299,6 @@
         "takes": ""
       },
       {
-        "function": "wobble",
-        "rests_on": [
-          "zero_count",
-          "a_second_moment_bounds_a_count"
-        ],
-        "returns": "WobbleAt<P, Q>",
-        "takes": "t"
-      },
-      {
         "function": "the_period_needs_rules_not_a_value",
         "rests_on": [],
         "returns": "()",
@@ -401,6 +392,15 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "wobble",
+        "rests_on": [
+          "zero_count",
+          "a_second_moment_bounds_a_count"
+        ],
+        "returns": "WobbleAt<P, Q>",
+        "takes": "t"
       },
       {
         "function": "the_edges_of_the_theorem",
@@ -777,6 +777,17 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "exponential",
+        "rests_on": [
+          "the_quarter_turns_are_exact",
+          "the_half_turn_is_a_reflection",
+          "cosine",
+          "sine"
+        ],
+        "returns": "ExponentialAt<N, D>",
+        "takes": "turn"
       },
       {
         "function": "pi",
@@ -1171,17 +1182,6 @@
         "takes": ""
       },
       {
-        "function": "exponential",
-        "rests_on": [
-          "the_quarter_turns_are_exact",
-          "the_half_turn_is_a_reflection",
-          "cosine",
-          "sine"
-        ],
-        "returns": "ExponentialAt<N, D>",
-        "takes": "turn"
-      },
-      {
         "function": "the_table_agrees_with_the_exponents",
         "rests_on": [],
         "returns": "()",
@@ -1210,15 +1210,6 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
-      },
-      {
-        "function": "zero_count",
-        "rests_on": [
-          "a_second_moment_bounds_a_count",
-          "wobble"
-        ],
-        "returns": "ZeroCountAt<P, Q>",
-        "takes": "t"
       },
       {
         "function": "ratio_plus_one",
@@ -1333,6 +1324,15 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "zero_count",
+        "rests_on": [
+          "a_second_moment_bounds_a_count",
+          "wobble"
+        ],
+        "returns": "ZeroCountAt<P, Q>",
+        "takes": "t"
       },
       {
         "function": "the_periodisation_samples_the_spectrum",
@@ -1493,7 +1493,7 @@
   ],
   "modules": {
     "files": 146,
-    "lines": 58067
+    "lines": 58275
   },
   "quick_hits": [
     {

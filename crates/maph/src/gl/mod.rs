@@ -308,13 +308,187 @@ pub fn with_dependencies(roots: &[&GlslFn]) -> String {
     out
 }
 
-/// The shader prelude: ζ and the palette helpers, every definition once, dependencies first.
+/// One node's shader: the function name it binds to, the emitted root, and the numeric contract.
+///
+/// The `node` is the [`FunctionSpec`](crate::registry::FunctionSpec) name, when the shader has one. A
+/// helper has no node; the render helpers and the quaternion kernel are helpers until a node is written
+/// for them. The `root` is the `GlslFn` the `#[glsl]` macro emitted; its dependencies are the body's
+/// calls, so the shader is the function's own body, not a hand-kept copy.
+pub struct ShaderNode {
+    /// The name `carry glsl --node` takes.
+    pub name: &'static str,
+    /// The registry function this body belongs to, when there is one.
+    pub node: Option<&'static str>,
+    /// The emitted function.
+    pub root: &'static GlslFn,
+    /// Where the numeric body is the definition.
+    pub domain: Option<&'static str>,
+    /// The approximation bound, when the body is numeric.
+    pub error: Option<&'static str>,
+}
+
+/// Every shader root, including the helpers the math nodes call.
+///
+/// This is the single list `carry glsl` roots at. The node rows are the ones the registry can question;
+/// a helper row has no `FunctionSpec`, and says so.
+pub const SHADERS: &[ShaderNode] = &[
+    ShaderNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &zeta::GLSL_ZETA,
+        domain: Some("the Dirichlet series for Re s > 1; the reflection below it"),
+        error: Some("the series is truncated and the strip is blended on the render scale"),
+    },
+    ShaderNode {
+        name: "gamma",
+        node: Some("gamma"),
+        root: &zeta::GLSL_CGAMMA,
+        domain: Some("Lanczos with the reflection branch for Re z < 0.5"),
+        error: Some("Lanczos is a float approximation"),
+    },
+    ShaderNode {
+        name: "sine",
+        node: Some("sine"),
+        root: &zeta::GLSL_CSIN,
+        domain: Some("the complex sine"),
+        error: None,
+    },
+    ShaderNode {
+        name: "exponential",
+        node: Some("exponential"),
+        root: &zeta::GLSL_CEXP,
+        domain: Some("the complex exponential"),
+        error: None,
+    },
+    ShaderNode {
+        name: "logarithm",
+        node: Some("logarithm"),
+        root: &zeta::GLSL_CLOG,
+        domain: Some("the principal branch of the complex logarithm"),
+        error: None,
+    },
+    ShaderNode {
+        name: "archimedean_factor",
+        node: Some("archimedean_factor"),
+        root: &zeta::GLSL_CHI,
+        domain: Some("the completed zeta factor chi"),
+        error: Some("composed from the float gamma"),
+    },
+    ShaderNode {
+        name: "pi",
+        node: Some("pi"),
+        root: &zeta::GLSL_PI,
+        domain: Some("a float constant"),
+        error: None,
+    },
+    ShaderNode {
+        name: "zeta_prime",
+        node: None,
+        root: &zeta::GLSL_ZETA_PRIME,
+        domain: Some("a finite difference of zeta"),
+        error: Some("the finite-difference step is 0.01 in the real direction"),
+    },
+    ShaderNode {
+        name: "quaternion",
+        node: None,
+        root: &quaternion::GLSL_QROT,
+        domain: Some("unit quaternions; q v q* is the sandwich"),
+        error: None,
+    },
+    ShaderNode {
+        name: "domain_colour",
+        node: None,
+        root: &zeta::GLSL_DOMAIN_COLOUR,
+        domain: Some("the palette, not the mathematics"),
+        error: None,
+    },
+    ShaderNode {
+        name: "rosette",
+        node: None,
+        root: &zeta::GLSL_ROSETTE,
+        domain: Some("the render helper"),
+        error: None,
+    },
+    ShaderNode {
+        name: "emission",
+        node: None,
+        root: &zeta::GLSL_EMISSION,
+        domain: Some("the render helper"),
+        error: None,
+    },
+];
+
+/// The shader prelude: every [`SHADERS`] root, each definition once, dependencies first.
+pub fn shader_roots() -> String {
+    let roots: Vec<&GlslFn> = SHADERS.iter().map(|node| node.root).collect();
+    with_dependencies(&roots)
+}
+
+/// The old name for [`shader_roots`], kept for callers that already say "prelude".
 pub fn prelude() -> String {
-    with_dependencies(&[
-        &zeta::GLSL_DOMAIN_COLOUR,
-        &zeta::GLSL_ZETA_PRIME,
-        &zeta::GLSL_ROSETTE,
-        &zeta::GLSL_EMISSION,
-        &quaternion::GLSL_QROT,
-    ])
+    shader_roots()
+}
+
+#[cfg(all(test, feature = "registry"))]
+mod shader_tests {
+    use super::*;
+
+    #[test]
+    fn a_bound_shader_names_a_registered_function() {
+        for node in SHADERS {
+            if let Some(name) = node.node {
+                assert!(
+                    crate::registry::functions().any(|function| function.name == name),
+                    "shader `{}` binds to function `{name}`, which is not registered",
+                    node.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn shader_node_names_are_unique() {
+        let mut names = Vec::new();
+        for node in SHADERS {
+            assert!(
+                !names.contains(&node.name),
+                "duplicate shader node `{}`",
+                node.name
+            );
+            names.push(node.name);
+        }
+    }
+
+    #[test]
+    fn a_function_finds_its_shader_body() {
+        for name in [
+            "zeta",
+            "gamma",
+            "sine",
+            "exponential",
+            "logarithm",
+            "archimedean_factor",
+            "pi",
+        ] {
+            let function = crate::registry::functions()
+                .find(|function| function.name == name)
+                .unwrap_or_else(|| panic!("function `{name}` is not registered"));
+            let shader = function
+                .shader()
+                .unwrap_or_else(|| panic!("function `{name}` has no shader body"));
+            assert_eq!(shader.name, name);
+        }
+    }
+
+    #[test]
+    fn every_root_has_its_definition() {
+        for node in SHADERS {
+            assert!(
+                node.root.with_dependencies().contains(node.root.name),
+                "shader `{}` did not emit `{}`",
+                node.name,
+                node.root.name
+            );
+        }
+    }
 }

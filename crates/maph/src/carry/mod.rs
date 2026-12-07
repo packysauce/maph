@@ -221,6 +221,9 @@ pub enum Verb {
         /// compare the generated block instead of writing it
         #[arg(long)]
         check: bool,
+        /// print one shader node and its dependencies instead of the page block
+        #[arg(long)]
+        node: Option<String>,
     },
     /// the algebra/operator table, and its trait witnesses
     Algebra {

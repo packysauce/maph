@@ -192,6 +192,27 @@ vec2 zeta(vec2 s) {
     return mix(reflected, zeta_series(s), w);
 }
 
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+
+vec4 qmul(vec4 a, vec4 b) {
+    return vec4(((((a.x * b.x) - (a.y * b.y)) - (a.z * b.z)) - (a.w * b.w)), ((((a.x * b.y) + (a.y * b.x)) + (a.z * b.w)) - (a.w * b.z)), ((((a.x * b.z) - (a.y * b.w)) + (a.z * b.x)) + (a.w * b.y)), ((((a.x * b.w) + (a.y * b.z)) - (a.z * b.y)) + (a.w * b.x)));
+}
+
+vec4 qconj(vec4 q) {
+    return vec4(q.x, (-q.y), (-q.z), (-q.w));
+}
+
+vec3 qrot(vec4 q, vec3 v) {
+    vec4 p = vec4(0.0, v.x, v.y, v.z);
+    vec4 r = qmul(qmul(q, p), qconj(q));
+    return vec3(r.y, r.z, r.w);
+}
+
 vec3 hsv(float h, float s, float v) {
     float i = floor((h * 6.0));
     float f = ((h * 6.0) - i);
@@ -227,13 +248,6 @@ vec3 domain_colour(vec2 s, float t) {
     return hsv(hue, 0.86, ring);
 }
 
-vec2 zeta_prime(vec2 s) {
-    float e = 0.01;
-    vec2 right = zeta(vec2((s.x + e), s.y));
-    vec2 left = zeta(vec2((s.x - e), s.y));
-    return cdiv((right - left), vec2((2.0 * e), 0.0));
-}
-
 float rosette(float order, vec2 p, vec2 centre) {
     vec2 d = (p - centre);
     float r = length(d);
@@ -246,20 +260,6 @@ float rosette(float order, vec2 p, vec2 centre) {
 float emission(float distance, float delta) {
     float x = (distance / delta);
     return exp(((-x) * x));
-}
-
-vec4 qmul(vec4 a, vec4 b) {
-    return vec4(((((a.x * b.x) - (a.y * b.y)) - (a.z * b.z)) - (a.w * b.w)), ((((a.x * b.y) + (a.y * b.x)) + (a.z * b.w)) - (a.w * b.z)), ((((a.x * b.z) - (a.y * b.w)) + (a.z * b.x)) + (a.w * b.y)), ((((a.x * b.w) + (a.y * b.z)) - (a.z * b.y)) + (a.w * b.x)));
-}
-
-vec4 qconj(vec4 q) {
-    return vec4(q.x, (-q.y), (-q.z), (-q.w));
-}
-
-vec3 qrot(vec4 q, vec3 v) {
-    vec4 p = vec4(0.0, v.x, v.y, v.z);
-    vec4 r = qmul(qmul(q, p), qconj(q));
-    return vec3(r.y, r.z, r.w);
 }
 // END GENERATED glsl
 </script>
