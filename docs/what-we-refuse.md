@@ -7,12 +7,14 @@ either hands something over or **panics**, and every type is one that a wrong in
 Counted, not estimated:
 
 - **101** `compile_fail` doctests — programs that must *not* build.
-- **216** checked claims, each a `const fn` witness that hands a value over or panics — the runtime half, which
+- **216** claims (226 registered; 10 vocabulary), **100** of them callable by the generated harness and 116
+  needing parameters. Each is a `const fn` witness that hands a value over or panics: the runtime half, which
   const evaluation turns into a build error wherever a claim is used in a `const` context.
 - **44** of the crate's **144** source files carry at least one `compile_fail` doctest.
 
-All three are read off generators rather than typed: the doctest and file counts from `paper/tools/collect.py`
-(into `paper/data/facts.json`), the checked-claim count from `carry claims`.
+None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
+`paper/data/facts.json`), the 226/10 split from `carry claims`, and the 100/116 split from the generated harness
+(`cargo test -p maph --test generated_harness -- --nocapture`).
 
 #️⃣ the four shapes of a refusal
 

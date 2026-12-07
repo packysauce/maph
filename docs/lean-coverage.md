@@ -8,7 +8,7 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 ```
 226 claims registered         `carry claims`
   4 claims reach Lean          the sheet's own top-level claims
- 12 argument steps             the argument sheet
+ 12 checked + 1 cited          the argument sheet (the cited row is the reciprocal primes' divergence)
  32 theorem declarations       `carry prove --list`, in lean/sources/Generated.lean
   0                     —      Lean impls for the claim algebra (True, False, And, Or, ForAll, Exists, Witnessed)
 ```
@@ -17,8 +17,7 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 `src/` for `impl Claim` written on one line. Sixty-three generic claims -- `impl<const N: usize> ... Claim for`
 spelled across two lines -- were never registered at all, so they were never counted, never rendered, and never
 given a sentence. They are in now. Every figure above comes from a verb, so the way to check this page is to run it.
-(216 also appears in `carry claims` output today, where it is the **checked** count — the claims with a body that
-checks — not the registered total of 226.)
+(216 is the non-vocabulary population — 226 registered minus 10 vocabulary — not the registered total.)
 
 - The `lean` gate **does** run `lake build Generated`, so a type-incorrect term fails the build. That part is real.
 - But what reaches the gate is a hand-written export plus two receipts. The claim *algebra* — the eight forms in
