@@ -90,6 +90,59 @@ pub const fn is_prime(n: usize) -> bool {
 }
 
 /// The Euler product over every prime below the bound, as coefficients.
+/// Every coefficient of the zeta Euler product is one, and the primes above `n` never touch the `n`-th one.
+///
+/// This is the *derivative* of [`the_product_collects_each_number_once`]: not "the product collects each number once"
+/// but the arithmetic that shows it, coefficient by coefficient. The product side of ζ is
+/// `∏ (1 - p^-s)^-1` with the trivial character, so `c = 1`, and multiplied out it must be the all-ones series --
+/// because every whole number has exactly one vector of prime exponents, and each one contributes exactly once.
+///
+/// The second half is locality, which is the constraint worth locking: once the primes up to `n` are in, the `n`-th
+/// coefficient is final, and multiplying by any prime above `n` leaves it alone.
+#[maph(subject = crate::subject::Numbers)]
+fn every_coefficient_of_the_zeta_product_is_one() {
+    let mut coefficients = unit();
+    let mut p = 2usize;
+    while p <= CHECKED_TO {
+        if is_prime(p) {
+            coefficients = times_local_factor(&coefficients, p, 1);
+        }
+        p += 1;
+    }
+    let mut n = 1usize;
+    while n <= CHECKED_TO {
+        assert!(
+            coefficients[n] == 1,
+            "a coefficient of the zeta product was not one"
+        );
+        n += 1;
+    }
+    // locality: the primes above `n` do not move the `n`-th coefficient
+    let mut m = 2usize;
+    while m <= 24 {
+        let mut partial = unit();
+        let mut q = 2usize;
+        while q <= m {
+            if is_prime(q) {
+                partial = times_local_factor(&partial, q, 1);
+            }
+            q += 1;
+        }
+        let mut above = m + 1;
+        while above <= CHECKED_TO {
+            if is_prime(above) {
+                let moved = times_local_factor(&partial, above, 1);
+                assert!(
+                    moved[m] == partial[m],
+                    "a prime above n moved the n-th coefficient"
+                );
+            }
+            above += 1;
+        }
+        m += 1;
+    }
+}
+
 pub fn euler_product(character: fn(i64) -> i64) -> Series {
     let mut coefficients = unit();
     let mut p = 2usize;
