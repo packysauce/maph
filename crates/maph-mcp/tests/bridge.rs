@@ -3,10 +3,10 @@
 //! This is the whole handshake against the real binary. It catches the two failures a unit test cannot: a catalog that
 //! never reaches the wire, and a resource URI that resolves to nothing.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 struct Server {
     child: std::process::Child,
@@ -37,28 +37,12 @@ impl Server {
         self.next += 1;
         let body = json!({"jsonrpc": "2.0", "id": self.next, "method": method, "params": params})
             .to_string();
-        write!(self.input, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        writeln!(self.input, "{body}").unwrap();
         self.input.flush().unwrap();
 
-        let mut length = 0usize;
-        loop {
-            let mut line = String::new();
-            self.output.read_line(&mut line).unwrap();
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                break;
-            }
-            if let Some(value) = trimmed
-                .to_ascii_lowercase()
-                .strip_prefix("content-length:")
-                .and_then(|value| value.trim().parse::<usize>().ok())
-            {
-                length = value;
-            }
-        }
-        let mut body = vec![0u8; length];
-        self.output.read_exact(&mut body).unwrap();
-        serde_json::from_slice(&body).unwrap()
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        serde_json::from_str(line.trim()).unwrap()
     }
 }
 

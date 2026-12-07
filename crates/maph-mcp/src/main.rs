@@ -116,8 +116,9 @@ fn catalog() -> Result<Vec<Value>, String> {
 }
 
 fn write_message(output: &mut impl Write, message: &Value) {
-    let body = message.to_string();
-    let _ = write!(output, "Content-Length: {}\r\n\r\n{body}", body.len());
+    // MCP stdio is one JSON object per line. (The LSP client in `analyzer`
+    // keeps its Content-Length framing; this is the server side only.)
+    let _ = writeln!(output, "{message}");
     let _ = output.flush();
 }
 
