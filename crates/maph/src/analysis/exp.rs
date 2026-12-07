@@ -41,13 +41,11 @@ use maph_macros::maph;
     ),
     rule(
         "exp(2 pi i K/N) is the K-th N-th root of unity",
-        "Euler's formula at a rational fraction of a full turn, checked by the powers closing",
-        "ExpTurn"
+        "Euler's formula at a rational fraction of a full turn, checked by the powers closing"
     ),
     rule(
         "exp(i theta) has size exactly one, whatever theta is",
-        "Euler's formula with cos^2 + sin^2 = 1, which is the circle",
-        "UnitModulus"
+        "Euler's formula with cos^2 + sin^2 = 1, which is the circle"
     ),
     rule(
         "e^(i theta) is the point theta of the way round the unit circle",
@@ -68,6 +66,9 @@ where
     SineAt<N, D>: Defined,
 {
     let _ = turn;
+    // Euler's read of the point is the circle's, and the circle is the quarter turns
+    let _ = crate::turn::the_quarter_turns_are_exact();
+    let _ = crate::turn::the_half_turn_is_a_reflection();
     ExponentialAt(PhantomData)
 }
 

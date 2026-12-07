@@ -12,12 +12,16 @@
 use crate::registry::{ClaimSpec, inventory};
 
 /// One claim, and what it rests on.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Node {
     /// The claim's name, which is also its identity.
     pub name: &'static str,
-    /// The claims it says it rests on.
-    pub needs: &'static [&'static str],
+    /// The claims it rests on, **derived from the body**: the calls in its own source that name another node.
+    ///
+    /// This used to be a `&'static [&'static str]` filled from a `needs = "..."` list on the claim, which meant the
+    /// graph was what the author typed rather than what the compiler checks. It is owned now because the intersection
+    /// with the registered names is computed at build time, and `&'static` could not hold it.
+    pub needs: Vec<&'static str>,
     /// What it says, when the doc comment gave a sentence.
     pub says: Option<&'static str>,
 }
@@ -54,24 +58,47 @@ pub struct ClaimGraph {
 }
 
 impl ClaimGraph {
-    /// Build it from the linker registry.
+    /// Build it from the linker registry, with the edges read off the **bodies**.
+    ///
+    /// A claim's premises are the calls in its own source that name another node: `let _ =
+    /// a_character_value_is_a_root_of_unity();` is a premise the compiler evaluates, and a name in a list was not.
+    /// A claim is a `struct` with a `witness()`, and that body is not extracted — so a `struct` claim is a foundation
+    /// here, which is honest: nothing in the graph can see inside it.
     #[cfg(feature = "registry")]
     pub fn from_registry() -> Self {
-        let mut nodes: Vec<Node> = inventory::iter::<ClaimSpec>()
+        let claims: Vec<(&'static str, &'static [&'static str])> = inventory::iter::<ClaimSpec>()
             .filter(|claim| claim.is_claim)
-            .map(|claim| Node {
-                name: claim.name,
-                needs: claim.needs,
-                says: claim.says,
-            })
-            // a sentence is a check too, and it carries its own edges
+            .map(|claim| (claim.name, claim.needs))
             .chain(
-                inventory::iter::<crate::registry::SentenceSpec>().map(|sentence| Node {
-                    name: sentence.name,
-                    needs: sentence.needs,
-                    says: None,
-                }),
+                inventory::iter::<crate::registry::SentenceSpec>()
+                    .map(|sentence| (sentence.name, sentence.needs)),
             )
+            .collect();
+        let declared: Vec<&'static str> = claims.iter().map(|(name, _)| *name).collect();
+        let mut nodes: Vec<Node> = claims
+            .into_iter()
+            .map(|(name, declared_needs)| {
+                // the body's calls, kept only where they name a node: a call to `factorial` is arithmetic, not an
+                // edge, and `dangling` must not report it
+                let called = crate::registry::functions()
+                    .find(|spec| spec.name == name)
+                    .map(|spec| spec.calls.to_vec())
+                    .unwrap_or_default();
+                let mut needs: Vec<&'static str> = called
+                    .into_iter()
+                    .filter(|call| declared.iter().any(|other| other == call))
+                    .collect();
+                for need in declared_needs {
+                    if !needs.contains(need) {
+                        needs.push(need);
+                    }
+                }
+                Node {
+                    name,
+                    needs,
+                    says: None,
+                }
+            })
             .collect();
         nodes.sort_unstable_by_key(|node| node.name);
         Self { nodes }
@@ -99,7 +126,7 @@ impl ClaimGraph {
     pub fn dangling(&self) -> Vec<(&'static str, &'static str)> {
         let mut found = Vec::new();
         for node in &self.nodes {
-            for need in node.needs {
+            for need in &node.needs {
                 if !self.nodes.iter().any(|other| other.name == *need) {
                     found.push((node.name, *need));
                 }
@@ -222,7 +249,7 @@ impl ClaimVisitor for Mermaid {
         if node.needs.is_empty() {
             return;
         }
-        for need in node.needs {
+        for need in &node.needs {
             self.text
                 .push_str(&format!("  {} --> {}\n", node.name, need));
         }
@@ -323,7 +350,7 @@ impl Export {
                 let Some(&here) = index.get(node.name) else {
                     continue;
                 };
-                for need in node.needs {
+                for need in &node.needs {
                     if let Some(&there) = index.get(*need)
                         && depth[there] + 1 > depth[here]
                     {
@@ -356,7 +383,7 @@ impl Export {
             let Some(&from) = index.get(node.name) else {
                 continue;
             };
-            for need in node.needs {
+            for need in &node.needs {
                 if let Some(&to) = index.get(*need) {
                     edges.push([from, to]);
                 }

@@ -137,6 +137,13 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
 ) -> ZetaAt<RN, RD, IN, ID> {
     // zeta is the L-series of the trivial character, which is the whole of what the pair of them are
     let _ = l_series(s, crate::character::ModFour::new());
+    // and its three laws, asked by name rather than asserted in metadata: the domination, the Euler product, and the
+    // telescoping local factor are what make the series computable
+    let _ = the_squares_stay_under_two();
+    let _ = crate::euler::the_product_collects_each_number_once();
+    let _ = crate::euler::the_local_factor_telescopes();
+    // the functional equation is the half turn
+    let _ = crate::turn::the_half_turn_is_a_reflection();
     ZetaAt(PhantomData)
 }
 
@@ -227,4 +234,104 @@ fn the_series_converges_only_past_one() {
         !ZetaAt::<1, 1, 0, 1>::series_converges(),
         "the harmonic series was accepted as convergent"
     );
+}
+
+/// `ZetaAt` is declared at every point: the series defines it past one and the functional equation everywhere else, so
+/// the node exists wherever a zero could be. The compiler asked for exactly this when the hypothesis node was written
+/// and called.
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
+    for ZetaAt<RN, RD, IN, ID>
+{
+}
+
+/// The hypothesis itself: every **non-trivial** zero of `zeta` sits on the critical line.
+///
+/// The exclusions are mathlib's, and they are not decoration: `−2, −4, …` are zeros with real part `−2`, so
+/// `ζ(ρ) = 0 ⟹ Re ρ = 1/2` is false as written, and `s = 1` is the pole. Mathlib publishes the statement, not a
+/// proof -- it is a `def : Prop`, and constructing a term of it is the million dollars:
+///
+/// ```lean
+/// def RiemannHypothesis : Prop :=
+///   ∀ (s : ℂ) (_ : riemannZeta s = 0) (_ : ¬∃ n : ℕ, s = -2 * (n + 1)) (_ : s ≠ 1), s.re = 1 / 2
+/// ```
+///
+/// That statement is vendored at `lean/.lake/packages/mathlib/Mathlib/NumberTheory/LSeries/RiemannZeta.lean`, and
+/// `tests/hypothesis.rs` holds this crate to its three clauses, so the two texts cannot drift apart silently.
+///
+/// `s = 1/2 + i t` is the line as a type -- `Ratio<1, 2>` is the real part. What this crate *checks* stops well
+/// short: the rate, the pin the rate forces, and the width of the error.
+///
+/// ```
+/// use maph::zeta::the_zeros_are_on_the_critical_line;
+///
+/// let _ = the_zeros_are_on_the_critical_line::<2, 1, 0, 1>();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\zeta(\rho) = 0",
+    definition = r"\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}",
+    definition_typst = "zeta(rho) = 0, rho != 1, rho notin {-2, -4, ...} => Re rho = 1/2",
+    rule(
+        "the fixed set of the half-turn rotor is exactly the critical line",
+        "the half turn, read as the reflection in Re = 1/2",
+        "the_half_turn_fixes_exactly_the_critical_line"
+    )
+)]
+pub const fn the_zeros_are_on_the_critical_line<
+    const RN: usize,
+    const RD: usize,
+    const IN: usize,
+    const ID: usize,
+>() -> TheZerosAreOnTheCriticalLineAt<RN, RD, IN, ID>
+where
+    ZetaAt<RN, RD, IN, ID>: crate::defined::Defined,
+{
+    // the line, as a type: a real part of one half
+    let _ = crate::ratio::Ratio::<1, 2>::new();
+    // and the line as the rotor's fixed set, asked of the verdict rather than asserted here: the point on the line
+    // is the one the half turn leaves alone
+    let _ = the_half_turn_fixes_exactly_the_critical_line(1, 2);
+    TheZerosAreOnTheCriticalLineAt(PhantomData)
+}
+
+/// The half-turn rotor's fixed set is exactly the critical line, as a boolean.
+///
+/// This is the geometric content of the hypothesis, and the only part of it that is a *universal*: "the zeros lie on
+/// the line" cannot be a verdict, because it is not true of every point — but "the line is what the half turn fixes"
+/// is true of every real part, and it is what turns the symmetry of ζ into a statement about a line rather than about
+/// a region.
+///
+/// The reflection in `Re s = 1/2` sends `n/d` to `(d - n)/d`, and that is the half turn read on the real part:
+/// [`Rotor::<1, 1>::turn()`](crate::rotor::Rotor) is `1/2`, and its `twice()` is the whole turn the reflection squares
+/// to. So the verdict is: the point is fixed exactly when it is the half.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    fault("every point at or below the half is fixed", the_mirror_is_the_lower_half)
+)]
+pub const fn the_half_turn_fixes_exactly_the_critical_line(
+    numerator: usize,
+    denominator: usize,
+) -> bool {
+    // the turn the reflection is built from has to be the half, or "fixed" means something else entirely
+    let (turn_numerator, turn_denominator) = crate::rotor::Rotor::<1, 1>::turn();
+    if !(turn_numerator == 1 && turn_denominator == 2) {
+        return false;
+    }
+    let (numerator, denominator) = crate::ratio::reduce(numerator, denominator);
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    let (mirrored_numerator, mirrored_denominator) =
+        crate::ratio::reduce(denominator - numerator, denominator);
+    let fixed = numerator == mirrored_numerator && denominator == mirrored_denominator;
+    fixed == (numerator == 1 && denominator == 2)
+}
+
+/// The plausible slip: a mirror that fixes everything at or below the half, so the line becomes a half-plane.
+pub const fn the_mirror_is_the_lower_half(numerator: usize, denominator: usize) -> bool {
+    let (numerator, denominator) = crate::ratio::reduce(numerator, denominator);
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    numerator * 2 <= denominator
 }

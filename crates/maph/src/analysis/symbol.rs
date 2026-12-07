@@ -59,13 +59,11 @@ pub struct Rule {
     definition_typst = "e^(2 pi i) = 1",
     rule(
         "e^(2 pi i k/n) has exactly n distinct values",
-        "Euler's formula, applied to the n-th roots of x^n - 1",
-        "the_nth_roots_are_distinct"
+        "Euler's formula, applied to the n-th roots of x^n - 1"
     ),
     rule(
         "the sum of all n of them is zero, for n > 1",
-        "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1",
-        "RootsSumToZero"
+        "the geometric sum: (1 - r^n)/(1 - r) with r^n = 1, r != 1"
     ),
     rule(
         "sin(pi k) is zero exactly when k is a whole number",
@@ -162,21 +160,32 @@ pub const fn root_same(n: usize, k: usize, m: usize, j: usize) -> bool {
 // turns the sine is `0, 1, 0, -1`, so it is zero exactly at the turns that are whole numbers of half turns.
 #[maph]
 fn the_sine_vanishes_at_whole_turns() {
-    // the quarters, in order: (cos, sin)
-    let quarters = crate::turn::QUARTER_TURNS;
+    // the four quarter turns, asked of the node; and the half turn itself, which is what `pi` names
+    let _ = sine(Ratio::<0, 1>::new());
+    let _ = sine(Ratio::<1, 4>::new());
+    let _ = sine(Ratio::<1, 2>::new());
+    let _ = sine(Ratio::<3, 4>::new());
+    let _ = pi();
+    // the quarters, in order, read back through the node
+    let quarters = [
+        crate::turn::quarter_value(crate::turn::SineAt::<0, 1>::exact()),
+        crate::turn::quarter_value(crate::turn::SineAt::<1, 4>::exact()),
+        crate::turn::quarter_value(crate::turn::SineAt::<1, 2>::exact()),
+        crate::turn::quarter_value(crate::turn::SineAt::<3, 4>::exact()),
+    ];
     let mut index = 0usize;
     while index < quarters.len() {
-        let sine = quarters[index].1;
+        let value = quarters[index];
         // a whole number of half turns means an even number of quarters
         let whole_half_turns = index % 2 == 0;
         if whole_half_turns {
             assert!(
-                sine == 0,
+                value == 0,
                 "the sine did not vanish at a whole number of half turns"
             );
         } else {
             assert!(
-                sine != 0,
+                value != 0,
                 "the sine vanished at a half-integer number of half turns"
             );
         }
@@ -661,6 +670,22 @@ impl<const N: usize> GammaAtWhole<N> {
     }
 }
 
+/// The law [`GammaAtWhole`] states, as a bound a consumer can **demand**.
+///
+/// The trait carries the number and the impl computes it: that is the arithmetic half of the shape, and it is what
+/// `ExactTurn` does at the eighth turn. What the impl buys over the struct's inherent `from_recurrence` is that another
+/// item can require it — `where GammaAtWhole<N>: WholeGammaAt` is `E0277` when no impl exists, where
+/// `needs = "GammaAtWhole"` is a string nobody checks.
+#[maph(subject = crate::subject::NumberTheory)]
+pub trait WholeGammaAt {
+    /// `Gamma(N + 1)`, from the recurrence.
+    const VALUE: usize;
+}
+
+impl<const N: usize> WholeGammaAt for GammaAtWhole<N> {
+    const VALUE: usize = GammaAtWhole::<N>::from_recurrence();
+}
+
 /// Where `Gamma` and `pi` meet: the half-integer value.
 ///
 /// `Gamma(1/2) = sqrt(pi)`, the third rule of [`Gamma::RULES`](crate::gamma::Gamma::RULES). Named here so that a
@@ -674,7 +699,7 @@ impl<const N: usize> GammaAtWhole<N> {
 /// assert!(GammaAtHalf::rule().says.contains("square root of pi"));
 /// assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
 /// ```
-#[maph(subject = crate::subject::NumberTheory, needs = "GammaAtWhole")]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct GammaAtHalf;
 
 impl GammaAtHalf {

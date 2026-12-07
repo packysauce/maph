@@ -198,6 +198,27 @@ impl<const ADDITIVE: usize> ShrinkingBeatsAdding<ADDITIVE> {
 /// assert_eq!(QuadraticCostMeetsBudget::<100>::allowance_per_step(), 10);
 /// ```
 ///
+/// The allowance is **bracketed** by the chain length, and the bracket is not `steps + 1`. With
+/// `budget = steps² + r` and `0 <= r <= 2·steps`, the allowance is `steps + floor(r / steps)`, so it lands in
+/// `[steps, steps + 2]` — and then only from two steps on is it within a factor of two:
+///
+/// ```
+/// use maph::rate::QuadraticCostMeetsBudget;
+///
+/// // eight is two squared plus four: two steps, four per step. Four is not two-plus-one.
+/// let _ = QuadraticCostMeetsBudget::<8>::witness();
+/// assert_eq!(QuadraticCostMeetsBudget::<8>::steps(), 2);
+/// assert_eq!(QuadraticCostMeetsBudget::<8>::allowance_per_step(), 4);
+///
+/// // three is one squared plus two: one step, three per step, and three is more than twice one
+/// let _ = QuadraticCostMeetsBudget::<3>::witness();
+/// assert_eq!(QuadraticCostMeetsBudget::<3>::steps(), 1);
+/// assert_eq!(QuadraticCostMeetsBudget::<3>::allowance_per_step(), 3);
+/// ```
+///
+/// The earlier witness asserted `allowance <= steps + 1`, which is false on the whole family `budget = s² + 2s`:
+/// at eight the numbers are four and three. Only perfect squares were ever instantiated, so the build never fired.
+///
 /// One more step would break the budget, which is the whole point:
 ///
 /// ```
@@ -240,12 +261,23 @@ impl<const BUDGET: usize> QuadraticCostMeetsBudget<BUDGET> {
             !Self::fits(steps + 1),
             "the chain was not as long as the budget allows"
         );
-        // the allowance is within a factor of two of the square root of the budget
+        // The allowance is bracketed by the chain length: `budget = steps^2 + r` with `0 <= r <= 2 steps`, so the
+        // allowance is `steps + floor(r / steps)` and lands in `[steps, steps + 2]`. The old assertion stopped at
+        // `steps + 1`, which is false on the family `budget = s^2 + 2s` -- at eight the chain is two long and the
+        // allowance is four -- and only perfect squares were ever instantiated, so nothing fired.
         let allowance = Self::allowance_per_step();
         assert!(
-            allowance <= steps + 1 && allowance + 1 >= steps,
-            "the per-step allowance was not the square root"
+            steps <= allowance && allowance <= steps + 2,
+            "the per-step allowance left the square-root bracket"
         );
+        // And the headline: within a factor of two. It needs two steps -- at a budget of three the chain is one step
+        // and its allowance is three, which is more than twice one, and is the best that budget can do.
+        if steps >= 2 {
+            assert!(
+                allowance <= 2 * steps,
+                "the allowance was more than twice the chain"
+            );
+        }
         Self
     }
 }

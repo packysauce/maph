@@ -48,6 +48,65 @@ pub const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
     }
 }
 
+/// The two spellings of an exact fraction agree.
+///
+/// [`reduce`] is the const-generic, unsigned spelling; [`crate::lemniscate::Frac`] is the runtime, signed one. Ten
+/// modules use one or the other, and nothing compared them until `carry function` showed the two files sharing no
+/// edge at all -- the map's own answer to "where is the connection nobody wrote down".
+///
+/// Over a window they must reduce to the same pair, and the sign must be the only difference: `Frac` keeps it in the
+/// numerator with the denominator positive, which is the `signed` module's rule in a second place.
+#[maph(subject = crate::subject::Numbers)]
+fn the_two_fraction_spellings_agree() {
+    let mut denominator = 1usize;
+    while denominator <= 256 {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            let (reduced_numerator, reduced_denominator) = reduce(numerator, denominator);
+            let frac = crate::lemniscate::Frac::new(numerator as i128, denominator as i128);
+            assert!(
+                frac.numerator() == reduced_numerator as i128
+                    && frac.denominator() == reduced_denominator as i128,
+                "the two spellings reduced the same fraction differently"
+            );
+            let negative = crate::lemniscate::Frac::new(-(numerator as i128), denominator as i128);
+            assert!(
+                negative.numerator() == -(reduced_numerator as i128)
+                    && negative.denominator() == reduced_denominator as i128,
+                "the sign did not move to the numerator"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
+/// The same sweep, the upper half: `257 ..= 512`.
+///
+/// Two statements rather than one, because rustc's const evaluator has a wall-clock limit per *item*: one loop to
+/// 256 takes 2.8 s of the build, and a single loop to 384 is refused with "constant evaluation is taking a long time"
+/// at 3.5 s. The limit is per evaluation, so the trick is to split the sweep across items -- each stays under the
+/// wall and the whole square is checked while the crate builds, 131k pairs in all, at a cost no runtime test would
+/// even blink at.
+#[maph(subject = crate::subject::Numbers)]
+fn the_two_fraction_spellings_agree_above() {
+    let mut denominator = 257usize;
+    while denominator <= 512 {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            let (reduced_numerator, reduced_denominator) = reduce(numerator, denominator);
+            let frac = crate::lemniscate::Frac::new(numerator as i128, denominator as i128);
+            assert!(
+                frac.numerator() == reduced_numerator as i128
+                    && frac.denominator() == reduced_denominator as i128,
+                "the two spellings reduced the same fraction differently"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
 /// Compare two fractions by cross-multiplication, so no division is needed.
 pub const fn ordering(a: (usize, usize), b: (usize, usize)) -> Ordering {
     let left = a.0 * b.1;
@@ -305,23 +364,52 @@ impl<const RN: usize, const RD: usize, const EN: usize, const ED: usize>
 
 /// At a half rate the two bounds have exactly one solution: the line.
 ///
-/// `r <= 1/2` is `2N <= D`; `1 - r <= 1/2` is `2(D - N) <= D`; together they are `D <= 2N <= D`. A
-/// window checks the equivalence; the type above is the compiled version, and its `compile_fail`
-/// refusals are the rates that do not pin.
+/// `r <= 1/2` is `2N <= D`; `1 - r <= 1/2` is `2(D - N) <= D`; together they are `D <= 2N <= D`. The
+/// **universal** is a verdict, not a window: `(below && mirror) == (D == 2N)` for every pair the fraction admits,
+/// and the damaged sibling drops the mirror bound, which `N = 0` catches. The 64-row window it used to sweep is
+/// [`the_half_rate_window`], evaluated while the crate builds.
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the lower bound alone", the_lower_bound_alone)
+)]
+pub const fn a_half_rate_leaves_only_the_line(numerator: usize, denominator: usize) -> bool {
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    let below = numerator <= denominator / 2;
+    let mirror = denominator - numerator <= denominator / 2;
+    (below && mirror) == (denominator == 2 * numerator)
+}
+
+/// The lower bound alone: every rate at or below a half passes, so the pair is not pinned.
+pub const fn the_lower_bound_alone(numerator: usize, denominator: usize) -> bool {
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    numerator <= denominator / 2
+}
+
+/// The window: the verdict above on every fraction with a denominator up to 64.
+///
+/// A window is a window — it samples the universal rather than proving it — and it is worth keeping because it runs
+/// while the crate builds, so a change to the verdict that breaks a small case fails the build rather than the fuzzer.
 #[maph(subject = crate::subject::Numbers)]
-fn a_half_rate_leaves_only_the_line() {
+fn the_half_rate_window() {
     let mut denominator = 1usize;
     while denominator <= 64 {
         let mut numerator = 0usize;
         while numerator <= denominator {
-            let below = 2 * numerator <= denominator;
-            let mirror = 2 * (denominator - numerator) <= denominator;
             assert!(
-                (below && mirror) == (denominator == 2 * numerator),
+                a_half_rate_leaves_only_the_line(numerator, denominator),
                 "the half-rate bounds met somewhere other than the line"
             );
             numerator += 1;
         }
         denominator += 1;
     }
+    // and a pair the fraction does not admit is not a claim about the line
+    assert!(
+        !a_half_rate_leaves_only_the_line(3, 2),
+        "a numerator above the denominator was read as a rate"
+    );
 }

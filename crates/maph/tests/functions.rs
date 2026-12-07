@@ -62,6 +62,40 @@ fn every_rule_names_a_registered_claim_or_says_it_is_prose() {
     );
 }
 
+/// A rule is a claim *about* the function, and a claim that neither the function calls nor that calls the function is
+/// a **label**: it makes the graph look argued while nothing joins the two.
+///
+/// Measured before this test existed: of 61 rules, **59** named a claim with no call in either direction. That is not
+/// a missing proof, it is a fake edge -- `FunctionSpec::edges` mixes `calls`, `bounds` and `rules` into one list, so a
+/// rule weighs the same as a call in every walk of the graph. This is the test that tells them apart.
+#[test]
+fn every_rule_is_a_connection_and_not_only_a_label() {
+    let all = declared();
+    let mut labels: Vec<String> = Vec::new();
+    for spec in &all {
+        for rule in spec.rules {
+            if rule.claim.is_empty() {
+                continue;
+            }
+            let downward = spec.calls.contains(&rule.claim);
+            let upward = all
+                .iter()
+                .find(|other| other.name == rule.claim)
+                .map(|claim| claim.calls.contains(&spec.name))
+                .unwrap_or(false);
+            if !downward && !upward {
+                labels.push(format!("{} -> {}", spec.name, rule.claim));
+            }
+        }
+    }
+    assert!(
+        labels.is_empty(),
+        "{} rule(s) name a claim with no call in either direction:\n  {}",
+        labels.len(),
+        labels.join("\n  ")
+    );
+}
+
 #[test]
 /// Every edge points at something that exists — a function via the **body**, a claim via a **rule**.
 ///
@@ -118,12 +152,20 @@ fn every_node_reports_a_shape() {
         );
         // A statement is a node too, but it is a **check**, not a symbol: it takes nothing and returns `()`, so there
         // is no application for it to return and no equation for it to print. Its meaning is its sentence, which the
-        // `says` slot carries; a check that wrote none is honest about that. The contract below is for real nodes.
-        if spec.returns == "()" {
+        // `says` slot carries; a check that wrote none is honest about that. A verdict is the same kind of thing with a
+        // value instead of nothing, so `returns` is `bool` and the contract below is for real nodes only.
+        if spec.returns == "()" || spec.returns == "bool" {
             continue;
         }
         // the contract: a function returns its own application, `Pascal(name)At`
         let head = spec.returns.split('<').next().unwrap_or("").trim();
+        // A **plain** function returns a value, not an application: it is in the graph so that calls to it are edges,
+        // and the contract below is about nodes. The cost of skipping on the return type is that a *node* which
+        // stopped returning an `At` would slip past here -- and it would be visible instead as a node that draws an
+        // edge to nothing, which the mermaid shows.
+        if !head.ends_with("At") {
+            continue;
+        }
         assert_eq!(
             head,
             application_of(spec.name),

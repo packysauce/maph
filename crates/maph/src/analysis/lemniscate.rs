@@ -169,6 +169,84 @@ impl Frac {
     pub const fn neg(&self) -> Self {
         Self::new(-self.numerator, self.denominator)
     }
+
+    /// The same quantity, as a `const fn`.
+    ///
+    /// `==` is `PartialEq`, a trait method, and const trait impls are unstable — so a `const fn` that has to compare
+    /// fractions spells the fields out. This is the `Camera` pattern: every trait-shaped operation gets an inherent
+    /// twin the compiler can evaluate, and the trait stays for ergonomics at live call sites only.
+    pub const fn same(&self, other: &Self) -> bool {
+        self.numerator == other.numerator && self.denominator == other.denominator
+    }
+}
+
+// The operators are the methods. A fraction is a value, so the arithmetic traits are the natural spelling at a call
+// site, and every one of them delegates: there is one reduction, in `new`, and these add no arithmetic.
+impl core::ops::Add for Frac {
+    type Output = Frac;
+    fn add(self, rhs: Frac) -> Frac {
+        Frac::add(&self, &rhs)
+    }
+}
+
+impl core::ops::Sub for Frac {
+    type Output = Frac;
+    fn sub(self, rhs: Frac) -> Frac {
+        Frac::sub(&self, &rhs)
+    }
+}
+
+impl core::ops::Mul for Frac {
+    type Output = Frac;
+    fn mul(self, rhs: Frac) -> Frac {
+        Frac::mul(&self, &rhs)
+    }
+}
+
+impl core::ops::Div for Frac {
+    type Output = Frac;
+    fn div(self, rhs: Frac) -> Frac {
+        Frac::div(&self, &rhs)
+    }
+}
+
+impl core::ops::Neg for Frac {
+    type Output = Frac;
+    fn neg(self) -> Frac {
+        Frac::neg(&self)
+    }
+}
+
+/// The fractions distribute, through the methods.
+///
+/// Written as a statement, so the macro generates both halves from the one body: `const _: () = the_fractions_distribute();`
+/// evaluates it while the crate builds, and the `#[test]` beside it runs the same arithmetic live.
+///
+/// The body calls `add` and `mul`, not `+` and `*`, and that is forced rather than preferred: the operator impls are
+/// trait methods, const trait impls are unstable, so `E0015` refuses `a + b` inside a `const fn`. The operators exist
+/// for call sites and `tests/lemniscate.rs` checks they delegate; the *arithmetic* is here, where the compiler
+/// evaluates it.
+#[maph(subject = crate::subject::Numbers)]
+fn the_fractions_distribute() {
+    let mut a = -6i128;
+    while a <= 6 {
+        let mut b = -6i128;
+        while b <= 6 {
+            let mut c = -6i128;
+            while c <= 6 {
+                let left = Frac::new(a, 3).add(&Frac::new(b, 5)).mul(&Frac::new(c, 7));
+                let right = Frac::new(a, 3)
+                    .mul(&Frac::new(c, 7))
+                    .add(&Frac::new(b, 5).mul(&Frac::new(c, 7)));
+                // compared with the inherent twin: `==` is `PartialEq`, a trait method, and const trait impls are
+                // unstable
+                assert!(left.same(&right), "the fractions did not distribute");
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
 }
 
 /// The number of coefficients computed: `sl` has terms only at orders `4k + 1`.
@@ -277,10 +355,7 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 /// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
 /// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
 /// ```
-#[maph(
-    subject = crate::subject::NumberTheory,
-    needs = "AnInertPrimeDividesBothParts;TheSplitPrimesAreTheSumsOfTwoSquares"
-)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
 
 impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
@@ -555,10 +630,7 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
 /// `chi(torus) = 2 * chi(sphere) - defect` are computed from different data. The power map's two points are computed
 /// the same way and must give a *different* answer, which is what makes this a comparison of two covers rather than
 /// one identity.
-#[maph(
-    subject = crate::subject::NumberTheory,
-    needs = "ThePowerMapSpendsTheBudget;TheDoubleCoverHidesTheSign"
-)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TheLemniscateSineCoversTheSphereTwice;
 
 impl TheLemniscateSineCoversTheSphereTwice {

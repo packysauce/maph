@@ -116,7 +116,7 @@ impl<const N: usize> Laplacian<N> {
     ///
     /// An edge `(u, v)` contributes the rank-one `b bᵀ` with `b[u] = 1` and `b[v] = -1`, so the
     /// whole matrix costs `O(E)` and the dense incidence is never built. The incidence is still the
-    /// certificate: [`crate::analysis::laplacian_claims::TheLaplacianIsTheIncidenceGram`] checks that
+    /// certificate: [`crate::analysis::laplacian_claims::the_laplacian_is_the_incidence_gram`] checks that
     /// this shortcut is the same matrix on the triangle.
     pub const fn of<const E: usize>(graph: &Graph<N, E>) -> Self {
         let mut matrix = [[0i64; N]; N];

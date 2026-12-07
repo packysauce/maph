@@ -1341,6 +1341,7 @@ impl<N: Shape> Shape for TwicePlusOne<N> {
 ///
 /// assert_eq!(count::<number!(255)>(), 255);
 /// ```
+#[maph(plain = true, subject = crate::subject::Numbers)]
 pub const fn count<S: Shape>() -> usize {
     S::COUNT
 }
@@ -1560,8 +1561,8 @@ pub const fn factorial_ascending(n: usize) -> usize {
     typst = "N!",
     definition = r"N! = \prod_{k=1}^N k",
     definition_typst = "N! = prod_(k=1)^N k",
-    rule("N! = N (N-1)!", "the recurrence that chops one factor off the top", "TheFactorialChopsOneFactor"),
-    rule("0! = 1", "the empty product, which is why a path has one spanning tree", "TheEmptyProductIsOne"),
+    rule("N! = N (N-1)!", "the recurrence that chops one factor off the top"),
+    rule("0! = 1", "the empty product, which is why a path has one spanning tree"),
 )]
 pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
     FactorialOfAt(core::marker::PhantomData)
@@ -1573,7 +1574,7 @@ pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
 /// `N! / (N-1)! = N` is exact division for every `N` that fits, which is what makes a falling factorial
 /// `N!/(N-k)!` cheap: cancel before multiplying, never build the big number to divide it back down. That is how
 /// a determinant over `N!` permutations can be bounded by `N^(N-1)` tree counts instead of `N!` itself.
-#[maph(subject = crate::subject::Numbers, needs = "GammaAtWhole", const_check = true)]
+#[maph(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheFactorialChopsOneFactor;
 
 impl TheFactorialChopsOneFactor {

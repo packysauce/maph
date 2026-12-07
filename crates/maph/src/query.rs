@@ -179,7 +179,20 @@ pub fn context(name: &str) -> Value {
         missing.retain(|label| *label != "claim");
     }
 
-    let rules = rules_about(name);
+    let mut rules = rules_about(name);
+    // The rules a **function** declares. `rules_about` finds rules only when the name is the claim they name, so a
+    // node's own rules -- the edges from `l_series` to the Euler product and to Leibniz -- were invisible in `context`
+    // and visible only in `function`, which made "one call, the whole neighbourhood" false for every node.
+    if let Some(function) = function {
+        for rule in function.rules {
+            rules.push(json!({
+                "owner": function.name,
+                "claim": rule.claim,
+                "says": rule.says,
+                "status": rule.status,
+            }));
+        }
+    }
     let route = routes().get(name).cloned();
 
     json!({
@@ -187,7 +200,7 @@ pub fn context(name: &str) -> Value {
         "found": found,
         "missing": missing,
         "claim": claim.map(claim_value),
-        "needs": node.map(|node| node.needs),
+        "needs": node.map(|node| &node.needs),
         "rested_on_by": graph.rested_on_by(name),
         "rules": rules,
         "function": function.map(|function| json!({
@@ -197,6 +210,8 @@ pub fn context(name: &str) -> Value {
             "module": function.module,
             "calls": function.calls,
             "bounds": function.bounds,
+            "laws": function.laws,
+            "refs": function.refs,
             "tex": function.tex,
             "typst": function.typst,
         })),
@@ -219,6 +234,13 @@ pub fn context(name: &str) -> Value {
             })).collect::<Vec<_>>(),
         })),
         "held_by": contained_by(name).iter().map(|holder| holder.name).collect::<Vec<_>>(),
+        // And the functions whose bodies name this type. A type is held by another type through a field, and by a
+        // check through its body: `the_error_is_one_rotor_below_the_main_term` is a `fn()` whose only tie to `Rotor`
+        // is the receiver of `Rotor::<1, 1>::turn()`, which is neither a call nor a bound.
+        "used_by": functions()
+            .filter(|function| function.refs.contains(&name))
+            .map(|function| function.name)
+            .collect::<Vec<_>>(),
         "made_of": parts_of(name),
         "reached_by": reaches(name),
         "route": route,
@@ -333,19 +355,37 @@ pub fn cites(matching: Option<&str>) -> Value {
     json!({"cited": cited, "uncited": uncited})
 }
 
-/// Every rule, with the claim that checks it or the fact that none does.
+/// Every rule, with the claim that checks it — and whether that claim is actually **joined** to the function.
+///
+/// `checked` means the function calls the claim or the claim calls the function. A rule that merely *names* a
+/// registered claim is a `label`: it makes the graph look argued while nothing connects the two. `carry rules` fails
+/// on a label, and so does `every_rule_is_a_connection_and_not_only_a_label`.
 pub fn rules() -> Value {
+    let specs: Vec<_> = crate::registry::functions().collect();
+    let joined = |owner: &str, claim: &str| {
+        let calls = |name: &str, other: &str| {
+            specs
+                .iter()
+                .find(|spec| spec.name == name)
+                .map(|spec| spec.calls.contains(&other))
+                .unwrap_or(false)
+        };
+        calls(owner, claim) || calls(claim, owner)
+    };
     let mut all = Vec::new();
     let standalone: [(&str, crate::symbol::Rule); 2] = [
         ("leibniz", crate::leibniz::LIMIT),
         ("progression", crate::progression::engine()),
     ];
     for (owner, rule) in standalone {
+        // a symbol rule is a `const`, so it has no body to call from: the connection test does not apply and these
+        // are not counted as labels
         all.push(json!({
             "owner": owner,
             "says": rule.says,
             "status": rule.status,
             "claim": if rule.claim.is_empty() { Value::Null } else { Value::String(rule.claim.into()) },
+            "connected": !rule.claim.is_empty(),
         }));
     }
     for function in crate::registry::functions() {
@@ -355,11 +395,16 @@ pub fn rules() -> Value {
                 "says": rule.says,
                 "status": rule.status,
                 "claim": if rule.claim.is_empty() { Value::Null } else { Value::String(rule.claim.into()) },
+                "connected": !rule.claim.is_empty() && joined(function.name, rule.claim),
             }));
         }
     }
     let checked = all.iter().filter(|rule| rule["claim"].is_string()).count();
-    json!({"checked": checked, "prose": all.len() - checked, "rules": all})
+    let labels = all
+        .iter()
+        .filter(|rule| rule["claim"].is_string() && rule["connected"] == Value::Bool(false))
+        .count();
+    json!({"checked": checked, "prose": all.len() - checked, "labels": labels, "rules": all})
 }
 
 /// The type graph, or one type's edges.
@@ -422,6 +467,8 @@ pub fn function(only: Option<&str>) -> Value {
             "subject": spec.subject,
             "calls": spec.calls,
             "bounds": spec.bounds,
+            "laws": spec.laws,
+            "refs": spec.refs,
             "tex": spec.tex,
             "typst": spec.typst,
             "definition": spec.definition,

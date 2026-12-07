@@ -43,8 +43,7 @@ use maph_macros::maph;
     ),
     rule(
         "sin(1/4 - t) = cos(t)",
-        "the complementary turn swaps the two coordinates",
-        "AQuarterTurnSwapsTheCoordinates"
+        "the complementary turn swaps the two coordinates"
     ),
     rule("sin^2(t) + cos^2(t) = 1", "the point is on the unit circle", "the_quarter_turns_are_exact"),
     rule(
@@ -78,8 +77,7 @@ where
     ),
     rule(
         "cos(1/4 - t) = sin(t)",
-        "the complementary turn swaps the two coordinates",
-        "AQuarterTurnSwapsTheCoordinates"
+        "the complementary turn swaps the two coordinates"
     ),
     rule("cos(0) = 1", "a whole turn is the identity of the rotation", "the_quarter_turns_are_exact"),
     rule(
@@ -169,7 +167,22 @@ impl<const N: usize, const D: usize> CosineAt<N, D> {
     }
 }
 
+/// The exact value at a quarter turn, refusing a turn that is not one.
+///
+/// [`SineAt::exact`] is total, because a turn may be `1/6` and have no exact value here. This is the spelling a claim
+/// uses: a claim written *about* a quarter turn that was not one should fail the build, not quietly take the `None`
+/// branch and pass.
+pub const fn quarter_value(value: Option<i64>) -> i64 {
+    match value {
+        Some(number) => number,
+        None => panic!("a claim asked for the exact value at a turn that is not a quarter one"),
+    }
+}
+
 // The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
+//
+// The pair is asked of the **nodes**, not read off `QUARTER_TURNS`: the table is what `SineAt::exact` reads, so a
+// claim that read the table too would be checking the table against itself and `quarter_index` against nothing.
 #[maph(
     tex = r"\cos^2 + \sin^2 = 1",
     typst = "cos^2 + sin^2 = 1",
@@ -178,9 +191,23 @@ impl<const N: usize, const D: usize> CosineAt<N, D> {
     definition_typst = "cos^2(k pi / 2) + sin^2(k pi / 2) = 1, k in {0, 1, 2, 3}"
 )]
 pub const fn the_quarter_turns_are_exact() -> TheQuarterTurnsAreExactAt {
+    // construct the four, so that the claim is about these nodes at these turns
+    let _ = (sine(Ratio::<0, 1>::new()), cosine(Ratio::<0, 1>::new()));
+    let _ = (sine(Ratio::<1, 4>::new()), cosine(Ratio::<1, 4>::new()));
+    let _ = (sine(Ratio::<1, 2>::new()), cosine(Ratio::<1, 2>::new()));
+    let _ = (sine(Ratio::<3, 4>::new()), cosine(Ratio::<3, 4>::new()));
+    // then read each value back through the node's own `exact`, never the table behind it
+    let pairs = [
+        (CosineAt::<0, 1>::exact(), SineAt::<0, 1>::exact()),
+        (CosineAt::<1, 4>::exact(), SineAt::<1, 4>::exact()),
+        (CosineAt::<1, 2>::exact(), SineAt::<1, 2>::exact()),
+        (CosineAt::<3, 4>::exact(), SineAt::<3, 4>::exact()),
+    ];
     let mut index = 0usize;
-    while index < QUARTER_TURNS.len() {
-        let (cosine, sine) = QUARTER_TURNS[index];
+    while index < pairs.len() {
+        let (cosine, sine) = pairs[index];
+        let cosine = quarter_value(cosine);
+        let sine = quarter_value(sine);
         // an integer pair, and on the circle: the relation is exact, not approximate
         assert!(
             cosine * cosine + sine * sine == 1,
@@ -207,13 +234,38 @@ pub const fn the_quarter_turns_are_exact() -> TheQuarterTurnsAreExactAt {
     definition_typst = "sin(t + 1/2) = -sin(t), cos(t + 1/2) = -cos(t)"
 )]
 pub const fn the_half_turn_is_a_reflection() -> TheHalfTurnIsAReflectionAt {
+    // the four quarter turns, through the nodes
+    let _ = (sine(Ratio::<0, 1>::new()), cosine(Ratio::<0, 1>::new()));
+    let _ = (sine(Ratio::<1, 4>::new()), cosine(Ratio::<1, 4>::new()));
+    let _ = (sine(Ratio::<1, 2>::new()), cosine(Ratio::<1, 2>::new()));
+    let _ = (sine(Ratio::<3, 4>::new()), cosine(Ratio::<3, 4>::new()));
+    // a quarter turn plus a half is two quarters on, so each pair is paired with the one opposite it
+    let pairs = [
+        (
+            (CosineAt::<0, 1>::exact(), SineAt::<0, 1>::exact()),
+            (CosineAt::<1, 2>::exact(), SineAt::<1, 2>::exact()),
+        ),
+        (
+            (CosineAt::<1, 4>::exact(), SineAt::<1, 4>::exact()),
+            (CosineAt::<3, 4>::exact(), SineAt::<3, 4>::exact()),
+        ),
+        (
+            (CosineAt::<1, 2>::exact(), SineAt::<1, 2>::exact()),
+            (CosineAt::<0, 1>::exact(), SineAt::<0, 1>::exact()),
+        ),
+        (
+            (CosineAt::<3, 4>::exact(), SineAt::<3, 4>::exact()),
+            (CosineAt::<1, 4>::exact(), SineAt::<1, 4>::exact()),
+        ),
+    ];
     let mut index = 0usize;
-    while index < QUARTER_TURNS.len() {
-        let (cosine, sine) = QUARTER_TURNS[index];
-        // a quarter turn later is the half-turn image of this one, and the table wraps mod four
-        let (next_cos, next_sin) = QUARTER_TURNS[(index + 2) % QUARTER_TURNS.len()];
+    while index < pairs.len() {
+        let ((cosine, sine), (half_cosine, half_sine)) = pairs[index];
+        let cosine = quarter_value(cosine);
+        let sine = quarter_value(sine);
+        // a half turn later is the reflection of the point through the centre
         assert!(
-            next_cos == -cosine && next_sin == -sine,
+            quarter_value(half_cosine) == -cosine && quarter_value(half_sine) == -sine,
             "half a turn did not negate both coordinates"
         );
         index += 1;
@@ -289,13 +341,37 @@ pub struct AQuarterTurnSwapsTheCoordinates;
 impl AQuarterTurnSwapsTheCoordinates {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
+        // the four quarter turns, through the nodes
+        let _ = (sine(Ratio::<0, 1>::new()), cosine(Ratio::<0, 1>::new()));
+        let _ = (sine(Ratio::<1, 4>::new()), cosine(Ratio::<1, 4>::new()));
+        let _ = (sine(Ratio::<1, 2>::new()), cosine(Ratio::<1, 2>::new()));
+        let _ = (sine(Ratio::<3, 4>::new()), cosine(Ratio::<3, 4>::new()));
+        // (cos, sin) at t + 1/4 is (-sin, cos) at t: a rotation, and a permutation up to sign
+        let steps = [
+            (
+                (CosineAt::<0, 1>::exact(), SineAt::<0, 1>::exact()),
+                (CosineAt::<1, 4>::exact(), SineAt::<1, 4>::exact()),
+            ),
+            (
+                (CosineAt::<1, 4>::exact(), SineAt::<1, 4>::exact()),
+                (CosineAt::<1, 2>::exact(), SineAt::<1, 2>::exact()),
+            ),
+            (
+                (CosineAt::<1, 2>::exact(), SineAt::<1, 2>::exact()),
+                (CosineAt::<3, 4>::exact(), SineAt::<3, 4>::exact()),
+            ),
+            (
+                (CosineAt::<3, 4>::exact(), SineAt::<3, 4>::exact()),
+                (CosineAt::<0, 1>::exact(), SineAt::<0, 1>::exact()),
+            ),
+        ];
         let mut index = 0usize;
-        while index < QUARTER_TURNS.len() {
-            let (cosine, sine) = QUARTER_TURNS[index];
-            let (next_cos, next_sin) = QUARTER_TURNS[(index + 1) % QUARTER_TURNS.len()];
-            // (cos, sin) at t + 1/4 is (-sin, cos) at t: a rotation, and a permutation up to sign
+        while index < steps.len() {
+            let ((cosine, sine), (next_cos, next_sin)) = steps[index];
+            let cosine = quarter_value(cosine);
+            let sine = quarter_value(sine);
             assert!(
-                next_cos == -sine && next_sin == cosine,
+                quarter_value(next_cos) == -sine && quarter_value(next_sin) == cosine,
                 "a quarter turn was not a right-angle rotation"
             );
             index += 1;
@@ -308,7 +384,7 @@ impl AQuarterTurnSwapsTheCoordinates {
 ///
 /// The count is what is checkable without a decimal: `N^2` entries, `N` of them the identity turn, and the rest
 /// coming in conjugate pairs, because a turn and its negative are reflections of one another.
-#[maph(subject = crate::subject::Algebra, needs = "RootsSumToZero", const_check = true)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct TheMagicTransformIsMadeOfTurns;
 
 impl TheMagicTransformIsMadeOfTurns {

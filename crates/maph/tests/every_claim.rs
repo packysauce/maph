@@ -12,11 +12,15 @@ fn the_turn_claims_hold() {
 }
 
 /// The L-series: the product is the series, and the character lands in the roots of unity.
+///
+/// `a_character_value_is_a_root_of_unity` is a `#[maph] fn`, so the build already ran it as `const _: () = name();`
+/// — the test is the second evaluation. The other two are `struct` claims whose arithmetic is not `const`
+/// (`euler_product` walks a convolution), so `cargo test` is the only place they run.
 #[test]
 fn the_lseries_claims_hold() {
+    maph::lseries::a_character_value_is_a_root_of_unity();
     let _ = (
         maph::lseries::TheEulerProductIsTheDirichletSeries::witness(),
-        maph::lseries::ACharacterValueIsARootOfUnity::witness(),
         maph::lseries::TheLocalFactorIsAGeometricSeries::witness(),
     );
 }

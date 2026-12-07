@@ -314,7 +314,7 @@ pub const fn orthogonality<F: crate::gauss::CyclotomicField>(m: usize) -> Option
 ///
 /// let _ = TheDFTMatrixIsUnitary::witness();
 /// ```
-#[maph(subject = crate::subject::Algebra, needs = "TheMagicTransformIsMadeOfTurns", const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheDFTMatrixIsUnitary;
 
 impl TheDFTMatrixIsUnitary {
@@ -484,7 +484,7 @@ impl TheRoundTripIsTheOrthogonalitySum {
 ///
 /// let _ = TheTraceOfTheDFTIsAGaussSum::witness();
 /// ```
-#[maph(subject = crate::subject::Algebra, needs = "the_squared_modulus_is_the_modulus", const_check = true)]
+#[maph(subject = crate::subject::Algebra, const_check = true)]
 pub struct TheTraceOfTheDFTIsAGaussSum;
 
 /// The trace of the DFT matrix: `sum over j of zeta^(j^2)`.

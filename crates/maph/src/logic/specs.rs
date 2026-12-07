@@ -81,7 +81,7 @@ macro_rules! __claim_spec {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __function_spec {
-    ($name:expr, $module:expr, $signature:expr, $args:expr, $returns:expr, $tex:expr, $typst:expr, $definition:expr, $definition_typst:expr, $subject:expr, $calls:expr, $bounds:expr, $rules:expr) => {
+    ($name:expr, $module:expr, $signature:expr, $args:expr, $returns:expr, $tex:expr, $typst:expr, $definition:expr, $definition_typst:expr, $subject:expr, $calls:expr, $bounds:expr, $laws:expr, $rules:expr, $refs:expr) => {
         $crate::registry::inventory::submit! {
             $crate::registry::FunctionSpec {
                 name: $name,
@@ -96,7 +96,9 @@ macro_rules! __function_spec {
                 subject: $subject,
                 calls: $calls,
                 bounds: $bounds,
+                laws: $laws,
                 rules: $rules,
+                refs: $refs,
             }
         }
     };

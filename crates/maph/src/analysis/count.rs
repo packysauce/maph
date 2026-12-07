@@ -60,6 +60,8 @@ where
     crate::wobble::WobbleAt<P, Q>: crate::defined::Defined,
 {
     let _ = t;
+    // a count is bounded by the second moment over the family: that bound is part of what a count is
+    let _ = crate::moment::a_second_moment_bounds_a_count();
     ZeroCountAt(PhantomData)
 }
 

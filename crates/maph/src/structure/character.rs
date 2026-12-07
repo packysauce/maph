@@ -666,7 +666,7 @@ impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
 /// let _ = ValuesAreSigns::<3>::witness();
 /// let _ = ValuesAreSigns::<1_000_001>::witness();
 /// ```
-#[maph(subject = crate::subject::NumberTheory, needs = "Reduced")]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct ValuesAreSigns<const A: usize>;
 
 impl<const A: usize> ValuesAreSigns<A> {

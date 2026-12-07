@@ -2451,7 +2451,9 @@ that happens to follow one.
      are `2N <= D` and `2(D - N) <= D`, and together they are `D <= 2N <= D`. The solution set is empty for
      `R < 1/2`, a **point** for `R = 1/2`, and an interval for `R > 1/2`. So the pinning step is not a blank:
      `ratio::TheRatePinsTheLine` refuses any rate but one half and any off-line zero, and
-     `a_half_rate_leaves_only_the_line` checks the equivalence over a window of 64.
+     `a_half_rate_leaves_only_the_line` is the equivalence as a **verdict** — `(below && mirror) == (D == 2N)` for
+     every pair — with `the_half_rate_window` sweeping 64 rows through it while the crate builds and a damaged
+     sibling that drops the mirror bound, which `N = 0` kills.
 
      What stays cited is the bridge itself — "error rate `R` implies every zero is at most `R`" — which is the
      explicit formula. The improvement is narrow and real: the gap between "a sharp error" and "pinned zeros" was
