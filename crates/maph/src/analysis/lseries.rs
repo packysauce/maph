@@ -421,6 +421,8 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
     )
 )]
 pub const fn archimedean_factor<const RN: usize, const RD: usize>() -> ArchimedeanFactorAt<RN, RD> {
+    // the factor is pi and Gamma, and pi is a node with sine under it: the call makes the naming rest on it
+    let _ = crate::symbol::pi();
     ArchimedeanFactorAt(PhantomData)
 }
 
@@ -447,7 +449,7 @@ where
     LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
     ArchimedeanFactorAt<RN, RD>: crate::defined::Defined,
 {
-    let _ = l_series(s, chi);
+    let _ = (l_series(s, chi), archimedean_factor::<RN, RD>());
     CompletedLAt(PhantomData)
 }
 
@@ -473,6 +475,9 @@ where
     LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
     CompletedLAt<RN, RD, IN, ID>: crate::defined::Defined,
 {
+    // the functional equation **is** a reflection at `s -> 1 - s`, and the reflection is the half turn the crate
+    // already has: the call says so where a rule would only say it in prose
+    let _ = crate::gamma::the_reflection_formula::<1, 1>();
     let _ = (s, chi);
     TheFunctionalEquationHoldsAt(PhantomData)
 }
