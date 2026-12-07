@@ -583,7 +583,7 @@ impl<const A: usize, const B: usize> MultiplicativeOnCircle<A, B> {
 /// assert_eq!(characters_mod_four(2), [ChiValue::Zero, ChiValue::Zero]);
 /// assert_eq!(characters_mod_four(3), [ChiValue::Unit(0, 1), ChiValue::Unit(1, 2)]);
 /// ```
-pub fn characters_mod_four(a: usize) -> [ChiValue; 2] {
+pub const fn characters_mod_four(a: usize) -> [ChiValue; 2] {
     let principal = if coprime(a, 4) {
         ChiValue::Unit(0, 1)
     } else {

@@ -571,7 +571,7 @@ pub const fn shift_matrix() -> crate::matrix::Square<Elem<Root<3>>, 3> {
 }
 
 /// A matrix with every entry multiplied by `w`.
-fn scaled_by_w(
+const fn scaled_by_w(
     matrix: &crate::matrix::Square<Elem<Root<3>>, 3>,
 ) -> crate::matrix::Square<Elem<Root<3>>, 3> {
     let w = Elem::<Root<3>>::root(1);

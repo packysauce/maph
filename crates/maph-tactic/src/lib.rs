@@ -157,7 +157,7 @@ pub struct Sibling<M> {
 
 impl<M> Sibling<M> {
     /// Name a damaged copy.
-    pub fn new(name: &'static str, mirror: M) -> Self {
+    pub const fn new(name: &'static str, mirror: M) -> Self {
         Self { name, mirror }
     }
 }
@@ -204,12 +204,12 @@ pub struct Verdict {
 
 impl Verdict {
     /// Did the claim hold everywhere it was asked to, and answer everywhere?
-    pub fn held(&self) -> bool {
+    pub const fn held(&self) -> bool {
         self.false_alarms.is_empty() && self.undecided.is_empty()
     }
 
     /// Did every damaged sibling die?
-    pub fn killed(&self) -> (usize, usize) {
+    pub const fn killed(&self) -> (usize, usize) {
         (
             self.witnesses.len(),
             self.witnesses.len() + self.survivors.len(),
@@ -304,12 +304,12 @@ pub struct Seed(u64);
 
 impl Seed {
     /// Start from a number. Any number.
-    pub fn new(seed: u64) -> Self {
+    pub const fn new(seed: u64) -> Self {
         Self(seed | 1)
     }
 
     /// The next pseudo-random number. Not `Iterator::next`: this generator has no `Item` and no end.
-    pub fn take(&mut self) -> u64 {
+    pub const fn take(&mut self) -> u64 {
         // xorshift64*: small, deterministic, good enough to spread cases out.
         let mut x = self.0;
         x ^= x >> 12;
@@ -320,7 +320,7 @@ impl Seed {
     }
 
     /// A value in `0..bound`, or 0 when the bound is 0.
-    pub fn below(&mut self, bound: u64) -> u64 {
+    pub const fn below(&mut self, bound: u64) -> u64 {
         if bound == 0 { 0 } else { self.take() % bound }
     }
 }

@@ -66,7 +66,7 @@ impl Analyzer {
         Ok(analyzer)
     }
 
-    fn next_request(&mut self) -> i64 {
+    const fn next_request(&mut self) -> i64 {
         self.next += 1;
         self.next
     }
@@ -381,7 +381,7 @@ fn path_of(uri: &str) -> String {
     out
 }
 
-fn kind_name(kind: u64) -> &'static str {
+const fn kind_name(kind: u64) -> &'static str {
     match kind {
         1 => "file",
         2 => "module",

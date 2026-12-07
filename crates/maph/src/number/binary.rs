@@ -92,7 +92,7 @@ impl<N> AboveOne for TwicePlusOne<TwicePlusOne<N>> {}
 /// fn need<N: AboveOne>() {}
 /// need::<number!(1)>();
 /// ```
-pub fn assert_above_one<N: AboveOne>() {}
+pub const fn assert_above_one<N: AboveOne>() {}
 
 /// A number that is not zero. Division by zero has no impl.
 pub trait NonZero {}
@@ -117,7 +117,7 @@ impl DivisibleByEight for Zero {}
 impl<N> DivisibleByEight for Twice<Twice<Twice<N>>> {}
 
 /// Ask the type system whether a number is divisible by four.
-pub fn assert_divisible_by_four<N: DivisibleByFour>() {}
+pub const fn assert_divisible_by_four<N: DivisibleByFour>() {}
 
 /// Numbers divisible by sixteen: four zero bits at the bottom, or zero.
 pub trait DivisibleBySixteen {}
@@ -126,7 +126,7 @@ impl DivisibleBySixteen for Zero {}
 impl<N> DivisibleBySixteen for Twice<Twice<Twice<Twice<N>>>> {}
 
 /// Ask the type system whether a number is divisible by sixteen.
-pub fn assert_divisible_by_sixteen<N: DivisibleBySixteen>() {}
+pub const fn assert_divisible_by_sixteen<N: DivisibleBySixteen>() {}
 
 /// `N` is divisible by `D` when their greatest shared divisor is `D`.
 ///
@@ -151,7 +151,7 @@ pub trait DivisibleBy<D> {}
 impl<N, D> DivisibleBy<D> for N where D: Gcd<N, Output = D> {}
 
 /// Ask the type system whether `D` divides `N`.
-pub fn assert_divisible<D, N>()
+pub const fn assert_divisible<D, N>()
 where
     N: DivisibleBy<D>,
 {
@@ -186,7 +186,7 @@ pub const fn remainder<N: Shape, D: Shape>() -> usize {
 ///
 /// assert_divisible_by_eight::<number!(12)>();
 /// ```
-pub fn assert_divisible_by_eight<N: DivisibleByEight>() {}
+pub const fn assert_divisible_by_eight<N: DivisibleByEight>() {}
 
 /// How many bits a number takes, as a type.
 ///
@@ -802,7 +802,7 @@ where
 }
 
 /// Ask the type system whether a number is prime.
-pub fn assert_prime<N: Prime>() {}
+pub const fn assert_prime<N: Prime>() {}
 
 /// Whether a value is prime, by trial division to the square root.
 ///
@@ -1467,7 +1467,7 @@ where
 {
 }
 
-pub fn assert_at_most<N: AtMost<L>, L>() {}
+pub const fn assert_at_most<N: AtMost<L>, L>() {}
 
 /// Ask the type system whether `N` is strictly below `L`.
 ///
@@ -1478,15 +1478,15 @@ pub fn assert_at_most<N: AtMost<L>, L>() {}
 ///
 /// assert_below::<number!(16), number!(16)>();
 /// ```
-pub fn assert_below<N: Below<L>, L>() {}
+pub const fn assert_below<N: Below<L>, L>() {}
 
 /// Ask the type system for an odd number.
-pub fn assert_odd<N: Odd>() -> &'static str {
+pub const fn assert_odd<N: Odd>() -> &'static str {
     "odd by shape"
 }
 
 /// Ask the type system for an even number.
-pub fn assert_even<N: Even>() -> &'static str {
+pub const fn assert_even<N: Even>() -> &'static str {
     "even by shape"
 }
 

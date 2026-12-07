@@ -64,7 +64,7 @@ impl From<Larger> for Ordering {
 ///
 /// assert_eq!(ordering_of::<Zero, TwicePlusOne<Zero>>(), Ordering::Less);
 /// ```
-pub fn ordering_of<A, B>() -> Ordering
+pub const fn ordering_of<A, B>() -> Ordering
 where
     A: Compare<B>,
     <A as Compare<B>>::Ordering: AsOrdering,

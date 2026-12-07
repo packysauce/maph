@@ -83,17 +83,17 @@ impl<const NODES: usize, const EDGES: usize> Graph<NODES, EDGES> {
     }
 
     /// How many nodes have been recorded.
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.len
     }
 
     /// Whether nothing has been recorded.
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// How many edges have been recorded.
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edge_len
     }
 

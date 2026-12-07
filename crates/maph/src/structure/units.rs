@@ -640,7 +640,7 @@ pub const fn dim<U: Unit>() -> Dim {
 /// // a mass times a length is not a unit this crate knows, so there is no impl and no call
 /// let _ = times(Kilograms, Metres);
 /// ```
-pub fn times<A, B>(left: A, right: B) -> <A as Multiply<B>>::Output
+pub const fn times<A, B>(left: A, right: B) -> <A as Multiply<B>>::Output
 where
     A: Multiply<B>,
     B: Unit,

@@ -24,7 +24,7 @@ pub struct Node {
 
 impl Node {
     /// A claim that rests on nothing: a foundation, or an undeclared gap -- the visitor cannot tell which.
-    pub fn is_foundation(&self) -> bool {
+    pub const fn is_foundation(&self) -> bool {
         self.needs.is_empty()
     }
 }
@@ -171,7 +171,7 @@ pub struct Text {
 #[cfg(feature = "std")]
 impl Text {
     /// A visitor over `graph`.
-    pub fn of(graph: ClaimGraph) -> Self {
+    pub const fn of(graph: ClaimGraph) -> Self {
         Self {
             lines: Vec::new(),
             graph,

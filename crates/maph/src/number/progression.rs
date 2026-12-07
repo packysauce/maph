@@ -211,7 +211,7 @@ pub fn reciprocal_sum_in_class(remainder: usize, up_to: usize) -> f64 {
 /// `1` for primes one above a multiple of four, `-1` for primes three above. The two
 /// classes are separated by nothing more than this sign, which is why the argument
 /// needs a character at all.
-pub fn sign_at(prime: usize) -> i64 {
+pub const fn sign_at(prime: usize) -> i64 {
     let value = ModFour::new().value(prime);
     if value.0 {
         -1

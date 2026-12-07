@@ -151,7 +151,7 @@ impl Multiply<Area> for Metres {
 /// // the ladder's fourth rung has no socket: the vocabulary stops at acceleration
 /// assert_eq!(socket_for::<Jerk>(), None);
 /// ```
-pub fn socket_for<U: Kinematic>() -> Option<&'static str> {
+pub const fn socket_for<U: Kinematic>() -> Option<&'static str> {
     U::SOCKET
 }
 
@@ -762,7 +762,7 @@ pub struct SocketSpec {
 }
 
 /// The socket spec for a kinematic quantity: both halves, always.
-pub fn socket_spec<U: Kinematic>() -> SocketSpec {
+pub const fn socket_spec<U: Kinematic>() -> SocketSpec {
     match U::SOCKET {
         Some(_) => SocketSpec {
             socket_type: "NodeSocketVector",

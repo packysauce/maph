@@ -49,7 +49,7 @@ where
 ///
 /// odd_square_is_odd::<number!(6)>();
 /// ```
-pub fn odd_square_is_odd<N: OddHasOddSquare>() -> &'static str {
+pub const fn odd_square_is_odd<N: OddHasOddSquare>() -> &'static str {
     "the square is odd"
 }
 
@@ -77,7 +77,7 @@ impl<N> NeighborsMultiplyEven for Twice<N> {}
 impl<N> NeighborsMultiplyEven for TwicePlusOne<N> {}
 
 /// Ask for the claim. Every whole number satisfies it.
-pub fn neighbors_multiply_even<N: NeighborsMultiplyEven>() -> &'static str {
+pub const fn neighbors_multiply_even<N: NeighborsMultiplyEven>() -> &'static str {
     "the product is even"
 }
 
@@ -103,7 +103,7 @@ where
 }
 
 /// Ask for the difference claim.
-pub fn neighbors_differ_by_one<N: NeighborsDifferByOne>() -> &'static str {
+pub const fn neighbors_differ_by_one<N: NeighborsDifferByOne>() -> &'static str {
     "the difference is one"
 }
 
@@ -122,7 +122,7 @@ where
 /// exponentiation rather than multiplication. It is stated per number rather
 /// than as a blanket impl: the solver cannot pick a `Power` impl for an
 /// unconstrained exponent projection, so the bound resolves at each call site.
-pub fn fits_under_next_power<N>() -> &'static str
+pub const fn fits_under_next_power<N>() -> &'static str
 where
     N: BitLength,
     number!(2): Power<<N as BitLength>::Output>,
@@ -173,7 +173,7 @@ where
 }
 
 /// Ask whether a point lies on `y = x² + 1`.
-pub fn assert_on_curve<X, Y>()
+pub const fn assert_on_curve<X, Y>()
 where
     (X, Y): OnSquarePlusOne,
 {
@@ -225,7 +225,7 @@ where
 }
 
 /// Ask whether a point lies on `y = x^32 + x^31`.
-pub fn assert_on_high_degree<X, Y>()
+pub const fn assert_on_high_degree<X, Y>()
 where
     (X, Y): OnHighDegree,
 {
@@ -293,7 +293,7 @@ where
 }
 
 /// Ask whether a point lies on `y = 1 + x + … + x^32`.
-pub fn assert_on_dense_poly<X, Y>()
+pub const fn assert_on_dense_poly<X, Y>()
 where
     (X, Y): OnDensePoly,
 {
@@ -342,7 +342,7 @@ where
 }
 
 /// Ask whether a point lies on a circle.
-pub fn assert_on_circle<X, Y, R>()
+pub const fn assert_on_circle<X, Y, R>()
 where
     (X, Y): OnCircle<R>,
 {
@@ -378,7 +378,7 @@ where
 }
 
 /// Ask whether a point lies inside a cone.
-pub fn assert_inside_cone<X, Y, K>()
+pub const fn assert_inside_cone<X, Y, K>()
 where
     (X, Y): InsideCone<K>,
 {
@@ -414,7 +414,7 @@ where
 }
 
 /// Ask whether a point lies strictly outside a cone.
-pub fn assert_outside_cone<X, Y, K>()
+pub const fn assert_outside_cone<X, Y, K>()
 where
     (X, Y): OutsideCone<K>,
 {
@@ -434,7 +434,7 @@ where
 }
 
 /// Ask for the coprime claim as a type.
-pub fn neighbors_share_only_one<N: NeighborsShareOnlyOne>() -> &'static str {
+pub const fn neighbors_share_only_one<N: NeighborsShareOnlyOne>() -> &'static str {
     "the shared divisor is one"
 }
 

@@ -66,7 +66,7 @@ impl<const K: usize, const N: usize> Rotor<K, N> {
     }
 
     /// Is this rotor a **full** turn, so that applying it does nothing?
-    pub fn is_identity() -> bool {
+    pub const fn is_identity() -> bool {
         let (numerator, denominator) = Self::turn();
         numerator % denominator == 0
     }

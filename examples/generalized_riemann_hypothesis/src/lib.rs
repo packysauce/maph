@@ -214,7 +214,7 @@ where
 }
 
 /// Ask whether the error term stays inside a growth cone.
-pub fn assert_error_in_growth_cone<X, K>()
+pub const fn assert_error_in_growth_cone<X, K>()
 where
     X: ErrorWithinGrowthCone<K>,
 {

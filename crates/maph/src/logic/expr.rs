@@ -51,12 +51,12 @@ pub enum Term {
 
 impl Term {
     /// A literal.
-    pub fn lit(n: u64) -> Self {
+    pub const fn lit(n: u64) -> Self {
         Term::Lit(n)
     }
 
     /// A variable.
-    pub fn var(name: &'static str) -> Self {
+    pub const fn var(name: &'static str) -> Self {
         Term::Var(name)
     }
 
@@ -228,7 +228,7 @@ pub enum Formula {
 
 impl Formula {
     /// A bare relation.
-    pub fn rel(rel: Rel) -> Self {
+    pub const fn rel(rel: Rel) -> Self {
         Formula::Rel(rel)
     }
 
