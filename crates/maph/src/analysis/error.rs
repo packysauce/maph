@@ -194,6 +194,29 @@ const fn the_root_has_half_the_bits() {
     }
 }
 
+/// The root is a staircase: every increment is zero or one, and the one is exactly at a square.
+///
+/// The tempting statement — "the root is concave, so its steepest step is the first" — is **false** for the floor,
+/// and the compiler refused it here: `isqrt`'s increments run `1, 0, 0, 0, 1`, so they rise again at every square.
+/// That is the honest integer reading of `d/dx x^(1/2) = 1/(2 sqrt x)`: a staircase does not blow up, it refuses to
+/// smooth — the step is at most the first one, and it lands exactly where a square is crossed.
+///
+/// The refusal can fire both ways: a jump of more than one, or a square passed without a step.
+#[maph(subject = crate::subject::Numbers)]
+fn the_root_is_a_staircase() {
+    let mut n = 0usize;
+    while n + 1 <= 4096 {
+        let step = isqrt(n + 1) - isqrt(n);
+        assert!(step <= 1, "the root jumped by more than one");
+        let at_square = isqrt(n + 1) * isqrt(n + 1) == n + 1;
+        assert!(
+            (step == 1) == at_square,
+            "a step happened away from a square, or a square was passed without one"
+        );
+        n += 1;
+    }
+}
+
 /// The claim that a square root halves a bit length, allowing `SLACK` bits of rounding.
 ///
 /// `2 * bits(sqrt(X)) <= bits(X) + SLACK`. The slack is needed because a bit length is an
