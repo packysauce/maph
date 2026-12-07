@@ -565,6 +565,13 @@ struct MathArgs {
     /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
     #[darling(default)]
     tool: Option<ToolArgs>,
+    /// Declares the type as a **forage rider** rather than a claim.
+    ///
+    /// The axis is read from the marker's const parameters, not from this attribute:
+    /// `struct Nv0073<const LO: u32 = 0x730000, const HI: u32 = 0x7317ff, const BUDGET: u64 = 4096, const STRIDE: u32 = 32>;`
+    /// emits `impl Probe` and one `ProbeSpec` row so `carry forage nv0073` can construct and run it.
+    #[darling(default)]
+    probe: darling::util::Flag,
     /// The claim's **Lean statement**, and the proof term that discharges it.
     #[darling(default)]
     lean: Option<LeanArgs>,
@@ -946,6 +953,88 @@ fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
     Some(plain.trim().to_string())
 }
 
+/// A forage rider: a unit marker whose const parameters are the axis.
+///
+/// The four names are the contract, and the compiler checks them: `LO`, `HI`, `BUDGET`,
+/// `STRIDE`. Keeping them const parameters rather than attribute arguments means the
+/// values are part of the type, printable by `carry function`, and one row can be
+/// registered without a second transcription.
+fn probe_marker(item: syn::ItemStruct) -> TokenStream {
+    let name = &item.ident;
+    if !matches!(item.fields, syn::Fields::Unit) {
+        return syn::Error::new_spanned(
+            &item.fields,
+            "a probe marker is a unit struct: its axis is its const parameters, not its fields",
+        )
+        .to_compile_error()
+        .into();
+    }
+
+    let mut lo = None;
+    let mut hi = None;
+    let mut budget = None;
+    let mut stride = None;
+    for param in &item.generics.params {
+        let syn::GenericParam::Const(konst) = param else {
+            continue;
+        };
+        match konst.ident.to_string().as_str() {
+            "LO" => lo = konst.default.clone().map(|(_, value)| value),
+            "HI" => hi = konst.default.clone().map(|(_, value)| value),
+            "BUDGET" => budget = konst.default.clone().map(|(_, value)| value),
+            "STRIDE" => stride = konst.default.clone().map(|(_, value)| value),
+            _ => {}
+        }
+    }
+    let (Some(lo), Some(hi), Some(budget), Some(stride)) = (lo, hi, budget, stride) else {
+        return syn::Error::new_spanned(
+            &item.generics,
+            "a probe needs `const LO: u32`, `const HI: u32`, `const BUDGET: u64` and \
+             `const STRIDE: u32`, each with a default so the registry can construct it",
+        )
+        .to_compile_error()
+        .into();
+    };
+
+    let mut generics = item.generics.clone();
+    let (_, ty_generics, _) = item.generics.split_for_impl();
+    generics
+        .make_where_clause()
+        .predicates
+        .push(parse_quote!(#name #ty_generics: ::maph::structure::forage::Oracle));
+    let (impl_generics, _, where_clause) = generics.split_for_impl();
+    let lo_ident = syn::Ident::new("LO", name.span());
+    let hi_ident = syn::Ident::new("HI", name.span());
+    let budget_ident = syn::Ident::new("BUDGET", name.span());
+    let stride_ident = syn::Ident::new("STRIDE", name.span());
+
+    quote! {
+        #item
+
+        impl #impl_generics ::maph::structure::forage::Probe for #name #ty_generics #where_clause {
+            const NAME: &'static str = ::core::stringify!(#name);
+
+            fn axis(&self) -> ::maph::structure::forage::Axis {
+                ::maph::structure::forage::Axis {
+                    lo: #lo_ident,
+                    hi: #hi_ident,
+                    budget: #budget_ident,
+                    stride: #stride_ident,
+                }
+            }
+        }
+
+        #[cfg(feature = "registry")]
+        ::maph::registry::inventory::submit! {
+            ::maph::structure::forage::ProbeSpec {
+                name: ::core::stringify!(#name),
+                make: || ::std::boxed::Box::new(#name::<#lo, #hi, #budget, #stride>),
+            }
+        }
+    }
+    .into()
+}
+
 #[proc_macro_attribute]
 pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
     let args = match darling::ast::NestedMeta::parse_meta_list(attributes.into())
@@ -961,6 +1050,18 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         // not an item at all: hand the original through so the error points at the real problem
         Err(_) => return item,
     };
+
+    if args.probe.is_present() {
+        return match parsed {
+            syn::Item::Struct(item) => probe_marker(item),
+            other => syn::Error::new_spanned(
+                other,
+                "`probe` belongs on a unit struct whose const parameters are LO, HI, BUDGET, STRIDE",
+            )
+            .to_compile_error()
+            .into(),
+        };
+    }
 
     let (name, generics, attrs) = match &parsed {
         syn::Item::Struct(item) => (
@@ -1636,10 +1737,6 @@ fn mentions(tokens: proc_macro2::TokenStream, names: &[&str]) -> bool {
         _ => false,
     })
 }
-
-/// A `#[maph(...)]` declaration, parsed.
-///
-/// Only the two renderings and the edges are here. Everything else -- name, arguments, return type, arity -- comes
 
 /// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[maph]`.
 ///

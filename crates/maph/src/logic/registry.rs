@@ -425,12 +425,12 @@ impl FunctionSpec {
     /// in the evaluation; a bound does not, so it is an edge in the *definition* and the cycle
     /// `exponential -> cosine -> exponential` is harmless precisely because only one direction is a call.
     pub fn called<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
-        resolve(&self.calls, declared)
+        resolve(self.calls, declared)
     }
 
     /// The functions whose **application** this one requires, as a `where` bound. Declared, not executed.
     pub fn bound<'a>(&'a self, declared: &[&'a FunctionSpec]) -> Vec<&'a str> {
-        resolve(&self.bounds, declared)
+        resolve(self.bounds, declared)
     }
 
     /// What this function rests on: the functions it calls or binds, and the claims its rules name.
