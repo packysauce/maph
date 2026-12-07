@@ -66,11 +66,16 @@ pub fn sentences() -> impl Iterator<Item = &'static SentenceSpec> {
     inventory::iter::<SentenceSpec>()
 }
 
-/// Is `name` a registered claim or a registered sentence?
+/// Is `name` a registered claim, a registered sentence, or a registered function node?
+///
+/// A lemma may be written in any of the three shapes, and a rule that names it has to find it in whichever one the
+/// author chose. A node is a check when its body asserts and the build evaluates it; the zero-parameter nodes emit
+/// `const _: () = name();`, which is what makes that true.
 #[cfg(feature = "registry")]
 pub fn is_checked(name: &str) -> bool {
     inventory::iter::<ClaimSpec>().any(|claim| claim.name == name)
         || inventory::iter::<SentenceSpec>().any(|sentence| sentence.name == name)
+        || inventory::iter::<FunctionSpec>().any(|function| function.name == name)
 }
 
 pub struct ClaimSpec {

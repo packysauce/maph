@@ -170,8 +170,14 @@ impl<const N: usize, const D: usize> CosineAt<N, D> {
 }
 
 // The four cardinal points of the circle are whole-number pairs, and the Pythagorean relation holds on each.
-#[maph]
-fn the_quarter_turns_are_exact() {
+#[maph(
+    tex = r"\cos^2 + \sin^2 = 1",
+    typst = "cos^2 + sin^2 = 1",
+    subject = crate::subject::Geometry,
+    definition = r"\cos^2(k\pi/2) + \sin^2(k\pi/2) = 1,\quad k \in \{0,1,2,3\}",
+    definition_typst = "cos^2(k pi / 2) + sin^2(k pi / 2) = 1, k in {0, 1, 2, 3}"
+)]
+pub const fn the_quarter_turns_are_exact() -> TheQuarterTurnsAreExactAt {
     let mut index = 0usize;
     while index < QUARTER_TURNS.len() {
         let (cosine, sine) = QUARTER_TURNS[index];
@@ -187,13 +193,20 @@ fn the_quarter_turns_are_exact() {
         );
         index += 1;
     }
+    TheQuarterTurnsAreExactAt(PhantomData)
 }
 
 // A half turn negates both coordinates, which is `sin(t + 1/2) = -sin(t)` and `cos(t + 1/2) = -cos(t)`.
 //
 // Checked on the quarters, because that is where the values are whole — and the rule is what carries it elsewhere.
-#[maph]
-fn the_half_turn_is_a_reflection() {
+#[maph(
+    tex = r"\sin(t + \tfrac12) = -\sin(t)",
+    typst = "sin(t + 1/2) = -sin(t)",
+    subject = crate::subject::Geometry,
+    definition = r"\sin(t + \tfrac12) = -\sin(t),\quad \cos(t + \tfrac12) = -\cos(t)",
+    definition_typst = "sin(t + 1/2) = -sin(t), cos(t + 1/2) = -cos(t)"
+)]
+pub const fn the_half_turn_is_a_reflection() -> TheHalfTurnIsAReflectionAt {
     let mut index = 0usize;
     while index < QUARTER_TURNS.len() {
         let (cosine, sine) = QUARTER_TURNS[index];
@@ -205,12 +218,20 @@ fn the_half_turn_is_a_reflection() {
         );
         index += 1;
     }
+    TheHalfTurnIsAReflectionAt(PhantomData)
 }
 
 // On the exact quarter turns, a half turn negates both coordinates, so their ratio is unchanged. The rule is the
 // universal statement; this window is the check.
-#[maph]
-fn the_half_turn_leaves_the_ratio_on_exact_turns() {
+#[maph(
+    tex = r"\tan(t + \tfrac12) = \tan(t)",
+    typst = "tan(t + 1/2) = tan(t)",
+    subject = crate::subject::Geometry,
+    definition = r"\tan(t + \tfrac12) = \tan(t)\ \text{where defined}",
+    definition_typst = "tan(t + 1/2) = tan(t), where defined"
+)]
+pub const fn the_half_turn_leaves_the_ratio_on_exact_turns()
+-> TheHalfTurnLeavesTheRatioOnExactTurnsAt {
     let _ = tangent(Ratio::<0, 1>::new());
     let _ = tangent(Ratio::<1, 4>::new());
     let _ = tangent(Ratio::<1, 2>::new());
@@ -231,11 +252,18 @@ fn the_half_turn_leaves_the_ratio_on_exact_turns() {
         }
         index += 1;
     }
+    TheHalfTurnLeavesTheRatioOnExactTurnsAt(PhantomData)
 }
 
 // At zero, public sine and cosine are 0 and 1, so their ratio is zero.
-#[maph]
-fn the_tangent_is_zero_at_zero() {
+#[maph(
+    tex = r"\tan(0) = 0",
+    typst = "tan(0) = 0",
+    subject = crate::subject::Geometry,
+    definition = r"\tan(0) = 0",
+    definition_typst = "tan(0) = 0"
+)]
+pub const fn the_tangent_is_zero_at_zero() -> TheTangentIsZeroAtZeroAt {
     let turn = Ratio::<0, 1>::new();
     let _ = tangent(turn);
     let _ = sine(turn);
@@ -248,6 +276,7 @@ fn the_tangent_is_zero_at_zero() {
         }
         _ => panic!("zero turn had no exact coordinates"),
     }
+    TheTangentIsZeroAtZeroAt(PhantomData)
 }
 
 /// A quarter turn **swaps** the pair, which is `sin(1/4 - t) = cos(t)` with the sign the turn demands.

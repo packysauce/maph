@@ -86,7 +86,7 @@ graph LR
 | you write | you also get | ask with |
 | --- | --- | --- |
 | `#[maph] fn f(x) -> At` | a function node: signature, `rests on`, rules with claims | `carry function f` |
-| `#[maph] fn name()` | a build-time `const`, a `#[test]`, a registry row, a citation slot, a Lean mirror | `carry claims`, `carry lean` |
+| `#[maph] fn name()` | a build-time `const`, a `#[test]`, a registry row, a citation slot, a Lean mirror, and a node with `returns ()` in the function graph | `carry claims`, `carry lean`, `carry function name` |
 | `#[maph] struct` / `enum` | a claim as a type, the `Claim` impls | `carry nodes` |
 | `#[maph] impl Multiply` | a product edge | `carry units` |
 | `#[maph(tool(...))]` | a toolbox row and its load graph | `carry toolbox`, `carry flow <goal>` |
@@ -97,7 +97,7 @@ graph LR
 ## What working here teaches
 
 - **The claim is the specification.** Write it first; the compile errors are the work list.
-- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement, `struct` claim, `impl` edge, `tool` marker.
+- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement (also a `()` node), `struct` claim, `impl` edge, `tool` marker.
 - **A blank is a type.** The rate is the worked case: `r <= 1/2` and `1 - r <= 1/2` are `2N <= D <= 2N`.
 - **The CLI is the first probe.** `toolbox` and `flow` for the argument; `deps`/`rules` for the string edges.
 - **A graph from elsewhere is still a graph.** `--graph` takes the shape the toolbox has, so a timing

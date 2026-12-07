@@ -24,7 +24,8 @@
 pub enum Shape {
     /// A proposition carried as a type: `pub struct Name;` plus a `const fn witness()`.
     Claim { name: String },
-    /// A statement written as arithmetic: `const fn name() { ... }`, evaluated while the crate builds.
+    /// A statement written as arithmetic: `const fn name() { ... }`, evaluated while the crate builds, and
+    /// registered as a node with `returns ()` so the check shows up in the function graph too.
     Statement { name: String },
     /// A claim about values: `const fn name(args) -> bool`.
     Verdict { name: String, args: String },
@@ -166,7 +167,9 @@ impl Shape {
     pub fn emission(&self) -> &'static str {
         match self {
             Shape::Claim { .. } => "a registry claim, the citation slot, and the Lean mirror",
-            Shape::Statement { .. } => "const _: () = name(); plus #[test] plus the registry entry",
+            Shape::Statement { .. } => {
+                "const _: () = name(); plus #[test], the sentence entry, and a node with returns ()"
+            }
             Shape::Verdict { .. } => "a claim with its damaged siblings, checked at compile time",
             Shape::Node { .. } => {
                 "a registry node: signature, tex, rules, and the At-type beside it"
