@@ -92,6 +92,16 @@ impl<const N: usize, const D: usize> crate::defined::Defined for GammaAt<N, D> {
         "the half turn is a reflection",
         "the reflection s -> 1 - s is the half turn, so Gamma's symmetry is the rotor's, not a second kind of mirror",
         "the_half_turn_is_a_reflection"
+    ),
+    rule(
+        "the sine vanishes at whole turns",
+        "the denominator sin(pi s): its zeros are Gamma's poles, so the formula carries its own domain",
+        "the_sine_vanishes_at_whole_turns"
+    ),
+    rule(
+        "Gamma(n + 1) = n factorial for a whole n",
+        "at a whole turn the denominator vanishes and Gamma's value is the factorial's: one set of points, two nodes",
+        "GammaAtWhole"
     )
 )]
 pub const fn the_reflection_formula<const N: usize, const D: usize>() -> TheReflectionFormulaAt<N, D>

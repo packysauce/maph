@@ -61,7 +61,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
 <tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 235</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 341</td><td class="ok">ok</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 342</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>5 of 235</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -399,20 +399,21 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>addition_at_one_scale_is_exact</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_modulus_forgets_the_phase</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_real_part_of_a_log_is_the_log_of_a_modulus</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_partial_sum_advances_by_the_next_term</td><td></td><td>APartialSumAdvancesByTheNextTermAt&lt;N&gt;</td><td>-</td></tr>
-<tr><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_error_is_one_rotor_below_the_main_term</td></tr>
-<tr><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_recurrence_needs_two_steps_of_the_exponent</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_exponents_at_the_half_cancel</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_functional_equation_squared_is_the_identity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_functional_equation_holds</td><td>s, chi</td><td>TheFunctionalEquationHoldsAt&lt;RN, RD, IN, ID&gt;</td><td>the_reflection_formula, root_number, l_series, completed_l</td></tr>
 <tr><td>completed_l</td><td>s, chi</td><td>CompletedLAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, archimedean_factor</td></tr>
-<tr><td>root_number</td><td></td><td>RootNumberAt&lt;Q&gt;</td><td>the_root_number_is_a_root_of_unity</td></tr>
+<tr><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>root_number</td><td></td><td>RootNumberAt&lt;Q&gt;</td><td>the_root_number_is_a_root_of_unity, every_value_is_a_unit_or_zero</td></tr>
 <tr><td>archimedean_factor</td><td></td><td>ArchimedeanFactorAt&lt;RN, RD&gt;</td><td>pi, GammaAtHalf</td></tr>
 <tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm, TheEulerProductIsTheDirichletSeries, LeibnizAtOne</td></tr>
 <tr><td>the_root_number_of_an_odd_character_is_a_quarter_turn</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>unit</td><td></td><td>Series</td><td>-</td></tr>
+<tr><td>a_partial_sum_advances_by_the_next_term</td><td></td><td>APartialSumAdvancesByTheNextTermAt&lt;N&gt;</td><td>-</td></tr>
+<tr><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_error_is_one_rotor_below_the_main_term</td></tr>
+<tr><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td></tr>
 <tr><td>is_prime</td><td>n</td><td>bool</td><td>-</td></tr>
 <tr><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td></tr>
@@ -461,7 +462,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>gamma, GammaAtHalf, the_half_turn_is_a_reflection</td></tr>
+<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>gamma, GammaAtHalf, the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, GammaAtWhole</td></tr>
 <tr><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td></tr>
 <tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma, GammaAtWhole</td></tr>
 <tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>

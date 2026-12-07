@@ -449,6 +449,11 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
         "the root number is a root of unity",
         "tau^2 = chi(-1) q from Gauss, divided by q: the square is the sign",
         "the_root_number_is_a_root_of_unity"
+    ),
+    rule(
+        "every character value is a root of unity",
+        "the trip through the values: chi(n)^2 is one wherever it does not vanish, and chi(-1) is the unit epsilon squares to",
+        "every_value_is_a_unit_or_zero"
     )
 )]
 pub const fn root_number<const Q: usize>() -> RootNumberAt<Q> {
@@ -458,6 +463,43 @@ pub const fn root_number<const Q: usize>() -> RootNumberAt<Q> {
 }
 
 impl<const Q: usize> crate::defined::Defined for RootNumberAt<Q> {}
+
+/// A trip through the roots of unity: every value is zero or a unit, and the value at `-1` is the one `epsilon`
+/// squares to.
+///
+/// `ACharacterValueIsARootOfUnity` states it as a claim; this walks a window of `n` for both characters the crate
+/// carries and checks the two things the root number depends on -- a nonzero value squares to one, and `chi(-1)` is
+/// exactly the sign that survives the square. That is where "a root of unity has modulus one" stops being a sentence:
+/// the unit is `+1` or `-1`, and multiplying by it can move a zero but never scale it.
+#[maph(subject = crate::subject::NumberTheory)]
+fn every_value_is_a_unit_or_zero() {
+    let mut n = -64i64;
+    while n <= 64 {
+        let four = Chi::<4>::value(n);
+        let five = Chi::<5>::value(n);
+        assert!(
+            four * four == 1 || four == 0,
+            "chi_4 took a value that is neither a unit nor zero"
+        );
+        assert!(
+            five * five == 1 || five == 0,
+            "chi_5 took a value that is neither a unit nor zero"
+        );
+        n += 1;
+    }
+    // the root number's square is the value at -1, and that value is a unit
+    let even = Chi::<5>::value(-1);
+    let odd = Chi::<4>::value(-1);
+    assert!(
+        even * even == 1 && odd * odd == 1,
+        "the sign epsilon squares to was not a unit"
+    );
+    // and the two parities differ, or the trip proves nothing about the square
+    assert!(
+        even != odd,
+        "the two characters have the same parity, so the square has nothing to distinguish"
+    );
+}
 
 /// The completed L-function: `Lambda(s, chi) = pi^(-(s+a)/2) Gamma((s+a)/2) L(s, chi)`, with `a` the parity.
 ///
