@@ -95,3 +95,33 @@ Two report bugs were fixed on the way in:
 
 `Report::unverified()` is the honest size of the ignorance: the widths of
 `unresolved` plus `unproven`.
+
+## The const boundary
+
+The walker is deliberately not `const fn`. The compile-time half is the beano:
+`boundaries_of`, `spread`, and `survey_boundaries` are `const fn` over `u64`
+masks. The adaptive walk owns `Vec`/`BTreeSet` and calls a runtime `Visitor`, so
+it stays runtime.
+
+A generic `const fn forage<..., V: Oracle>()` was written to see where stable
+1.100.1 refuses it. It fails at the trait boundary, not the algorithm:
+
+```
+E0015: cannot call non-const method <V as Oracle>::observe
+       note: const traits are not yet supported on stable Rust
+E0015: cannot call non-const operator  self.at_lo != self.at_hi
+E0658: cannot call conditionally-const method <u32 as Ord>::max
+```
+
+A concrete version — `const fn observe(level) -> u32`, numeric behaviour,
+`const LO/HI/BUDGET/STRIDE` and fixed `[Option<...>; BUDGET]` arrays with inline
+`const { None }` — compiles and passes on stable, including the bisection. The
+blockers for the generic form are const traits, const comparisons for arbitrary
+`B`, and (if the array length is `HI - LO + 1`) generic const expressions. A
+separate `const CAP` parameter avoids the last one.
+
+Nightly 1.102 supports `pub const trait` plus `O: const Oracle` behind
+`const_trait_impl`, and 1.100.1 backported a fix to the unstable const
+`Iterator`; none of that is stable. The boundary is therefore: **concrete,
+numeric, fixed-capacity probes can be const; the generic `Probe`/`Forager`
+interface stays runtime.**
