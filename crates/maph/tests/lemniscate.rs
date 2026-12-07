@@ -76,3 +76,20 @@ fn the_lemniscate_is_the_cassini_oval_through_its_own_midpoint() {
 fn the_lemniscate_is_the_torus_double_cover() {
     let _ = maph::lemniscate::TheLemniscateSineCoversTheSphereTwice::witness();
 }
+
+#[test]
+fn the_operators_are_the_methods() {
+    use maph::lemniscate::Frac;
+
+    // the operators are the live spelling and the methods are the const one; this is the half that checks the
+    // delegation, because the const half cannot call an operator at all
+    let a = Frac::new(-3, 4);
+    let b = Frac::new(5, 6);
+    assert!((a + b).same(&a.add(&b)));
+    assert!((a - b).same(&a.sub(&b)));
+    assert!((a * b).same(&a.mul(&b)));
+    assert!((a / b).same(&a.div(&b)));
+    assert!((-a).same(&a.neg()));
+    assert!((a + b).same(&(b + a)), "addition did not commute");
+    assert!((a * b).same(&(b * a)), "multiplication did not commute");
+}
