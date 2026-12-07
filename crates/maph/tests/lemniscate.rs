@@ -75,7 +75,7 @@ fn the_lemniscate_is_the_cassini_oval_through_its_own_midpoint() {
 /// The three double covers in the crate, told apart by their branch locus.
 #[test]
 fn the_lemniscate_is_the_torus_double_cover() {
-    let _ = maph::lemniscate::TheLemniscateSineCoversTheSphereTwice::witness();
+    let _ = maph::lemniscate::TheBranchAccountingForSLBalances::witness();
 }
 
 /// The Cassini law is a predicate over the rational parameter, so it runs over the parametrisation and not just at
@@ -121,12 +121,12 @@ fn the_cassini_predicate_holds_over_the_parameter_window_and_its_fault_dies() {
 #[test]
 fn the_branch_accounting_is_forced_and_the_power_map_differs() {
     use maph::cone::{defect, ramification_of_power_map};
-    use maph::lemniscate::TheLemniscateSineCoversTheSphereTwice;
+    use maph::lemniscate::TheBranchAccountingForSLBalances;
 
     // degree two, sphere to torus: the defect has to be `2 * 2 - 0`
     let required = 4usize;
     assert_eq!(
-        defect(&TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES),
+        defect(&TheBranchAccountingForSLBalances::BRANCH_INDICES),
         required
     );
     assert_ne!(defect(&[2usize, 2, 2]), required);

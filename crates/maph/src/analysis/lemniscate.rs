@@ -714,9 +714,9 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
 ///   sl: the lemniscate sine        torus       4  (declared)      0 = 2*2 - 4
 /// ```
 #[maph(subject = crate::subject::NumberTheory)]
-pub struct TheLemniscateSineCoversTheSphereTwice;
+pub struct TheBranchAccountingForSLBalances;
 
-impl TheLemniscateSineCoversTheSphereTwice {
+impl TheBranchAccountingForSLBalances {
     /// The branch points of `sl`: four half periods, each meeting the second sheet once.
     pub const BRANCH_INDICES: [usize; 4] = [2, 2, 2, 2];
 
@@ -783,7 +783,7 @@ const fn assert_eq_iz(left: isize, right: isize, message: &'static str) {
 // four and not two, and the square is why the curve has complex multiplication by the Gaussian integers.
 #[maph]
 fn the_four_branch_points_are_the_corners_of_the_square() {
-    let corners = TheLemniscateSineCoversTheSphereTwice::BRANCH_INDICES;
+    let corners = TheBranchAccountingForSLBalances::BRANCH_INDICES;
     // a square has four corners, and each is a point where the two sheets meet once
     assert!(corners.len() == 4, "the fundamental domain is not a square");
     let mut index = 0usize;
