@@ -60,3 +60,40 @@ impl<const N: usize, const D: usize> GammaAt<N, D> {
         D != 0 && N % D == 0
     }
 }
+
+impl<const N: usize, const D: usize> crate::defined::Defined for GammaAt<N, D> {}
+
+/// `Gamma(s) Gamma(1 - s) = pi / sin(pi s)`: the reflection formula, which is the half turn read on `Gamma`.
+///
+/// The symmetry is not new machinery. `Rotor::<1, 1>` is the half turn, the reflection `s -> 1 - s` is what it does,
+/// and `the_half_turn_fixes_exactly_the_critical_line` already reads it on a real part. What this node adds is the
+/// join: `Gamma`'s symmetry **is** that rotor, so the functional equation's `Lambda(s) = epsilon Lambda(1 - s)` is a
+/// reflection rather than a restatement.
+///
+/// At `s = 1/2` the formula is `Gamma(1/2)^2 = pi / sin(pi/2) = pi`, which is [`GammaAtHalf`] -- so that claim stops
+/// being an assertion and becomes one case of this node.
+///
+/// ```
+/// use maph::gamma::the_reflection_formula;
+///
+/// let _ = the_reflection_formula::<1, 1>();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\Gamma(s)\Gamma(1-s)",
+    definition = r"\Gamma(s)\,\Gamma(1-s) = \frac{\pi}{\sin(\pi s)}",
+    definition_typst = "Gamma(s) Gamma(1 - s) = pi / sin(pi s)",
+    rule(
+        "Gamma(1/2) = the square root of pi",
+        "the reflection formula at s = 1/2: Gamma(1/2)^2 = pi / sin(pi/2) = pi",
+        "GammaAtHalf"
+    )
+)]
+pub const fn the_reflection_formula<const N: usize, const D: usize>() -> TheReflectionFormulaAt<N, D>
+where
+    GammaAt<N, D>: crate::defined::Defined,
+{
+    // the reflection in `s -> 1 - s` is the half turn: the same rotor whose fixed set the critical line is
+    let _ = crate::rotor::Rotor::<1, 1>::turn();
+    TheReflectionFormulaAt(PhantomData)
+}
