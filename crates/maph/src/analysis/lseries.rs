@@ -614,6 +614,47 @@ fn the_recurrence_needs_two_steps_of_the_exponent() {
     assert!(!up.same(&Frac::one()), "one step was already whole");
 }
 
+/// The mirror keeps the centre and flips the offset, everywhere.
+///
+/// The three claims before this one live at the centre or on the step; this one is the general statement they are
+/// cases of. Write `s = 1/2 + d`; the reflection sends it to `1/2 - d`. Over a window of exact fractions:
+///
+/// * `1 - (1/2 + d) = 1/2 - d` -- the offset changes sign and nothing else moves;
+/// * `1 - (1 - s) = s` -- applied twice it returns, which is the involution the functional equation needs;
+/// * a point is fixed **exactly** at `d = 0` -- so the line is the whole fixed set, in exact arithmetic.
+///
+/// Every line can fail: an offset that did not flip, a mirror that was not an involution, or a fixed point away from
+/// the centre.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_mirror_flips_the_offset() {
+    let centre = Frac::new(1, 2);
+    let zero = Frac::zero();
+    let mut denominator = 1i128;
+    while denominator <= 32 {
+        let mut numerator = -2 * denominator;
+        while numerator <= 2 * denominator {
+            let offset = Frac::new(numerator, denominator);
+            let point = centre.add(&offset);
+            let mirror = Frac::one().sub(&point);
+            // the offset changes sign, and the centre does not move
+            assert!(
+                mirror.same(&centre.sub(&offset)),
+                "the mirror did not flip the offset"
+            );
+            // applied twice it returns
+            let twice = Frac::one().sub(&mirror);
+            assert!(twice.same(&point), "the mirror was not an involution");
+            // and a point is fixed exactly at the centre
+            assert!(
+                mirror.same(&point) == offset.same(&zero),
+                "a point off the centre was fixed, or the centre moved"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
