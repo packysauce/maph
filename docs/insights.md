@@ -2459,3 +2459,20 @@ that happens to follow one.
      explicit formula. The improvement is narrow and real: the gap between "a sharp error" and "pinned zeros" was
      two things, one analytic (cited) and one arithmetic (now checked). #40 counted the openings as blocks; the
      rate is the one that splits.
+
+185. **`carry flow` is the fixed point of the slime mold, not the slime mold.** The prior art names each half:
+     Tero, Kobayashi and Nakagaki (2007) model the tubes with Darcy flow plus `dD/dt = f(|Q|) - D`, and
+     Bonifaci, Mehlhorn and Varma (2012) prove that the adaptation converges to the shortest source-sink path.
+     `flow::ride` is the *hydraulic* half -- the instantaneous push -- and `heaviest_startable` is one
+     hand-applied step of the adaptation. No tube grows, no dead tube stays dead: the built set is maintained by
+     hand and `dead_tubes` is reported, never pruned. The first move is therefore cheap and unglamorous (let the
+     loop run), the second is the one the crate already names as its blind spot (weight the tubes), and only the
+     third inherits a theorem -- which also means it is the one that has to leave `const`. All three, with their
+     costs, are in [`slime-mold-lineage.md`](slime-mold-lineage.md).
+
+     The identity that makes the uniform weighting honest is worth typing rather than repeating: each unit of
+     demand picks one of its needs uniformly, so `load(v) / DEMAND` is the probability that a random walk from the
+     goal visits `v` before a built node absorbs it. That is Kemeny-Snell occupancy, and through Doyle-Snell it is
+     an electrical flux with every conductance one. Uniform weighting is then not a caveat about the number -- it
+     *is* the walk. A load says "this share of a random proof attempt passes here", which is why the ranking is a
+     fact about shape, and why a supplied weight would be a different theorem rather than a tweak.

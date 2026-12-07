@@ -560,7 +560,9 @@ only as the narrower, true statement that there is no *value* in the crate.
 The toolbox is the same shape, so the same computation applies: **push one unit of demand at a goal and
 read the flow.** A `whole` tool absorbs what reaches it; one that is not splits its demand among the tools
 it needs; a tube carrying zero is a dependency **this** goal does not use -- another goal may rest on it, which
-is why the dead list is per goal and never a verdict on the tool. `carry flow` prints it.
+is why the dead list is per goal and never a verdict on the tool. `carry flow` prints it. What the organism
+actually does, what the model says, and what the adaptation half would cost are in
+[slime-mold-lineage](slime-mold-lineage.md).
 
 Asking for **Landau's dichotomy**, in thousandths of one unit:
 

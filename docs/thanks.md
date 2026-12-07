@@ -60,6 +60,9 @@ the parts nobody made exact.
 | **Gentili**, **Stoppato**, **Struppa**, **Ghiloni**, **Perotti** | slice regularity, and the zero sets it produces | `literature` |
 | **Voight** | what a zeta of a quaternion algebra actually is | `literature` |
 | **Kaplansky**, **Westbury** | what a composition algebra can be, and that the list of dimensions stops | `octonion::NormedDivisionAlgebra` |
+| **Nakagaki**, **Tero**, **Kobayashi**, **Bonifaci**, **Mehlhorn**, **Varma** | the slime mold as a network solver, the ODE that models it, and the proof that its mass reaches the shortest path | `flow`, `slime-mold-lineage` |
+| **Reid**, **Jones**, **Vallverdú** et al. | the externalized memory and the two-armed bandit -- the two cognition results the flow is read through | `slime-mold-lineage` |
+| **Kemeny**, **Snell**, **Doyle** | the random-walk reading of the flow -- occupancy, absorption, and the network dictionary | `flow`, `slime-mold-lineage` |
 
 ## 🔬 the 2026 proof, and everyone who checked it
 

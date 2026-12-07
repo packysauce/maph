@@ -1,7 +1,9 @@
 # The slime mold as a driver-flow tracer
 
 A worked case for [`structure::flow`](../crates/maph/src/structure/flow.rs): the same
-demand push the toolbox uses, pointed at a live driver bug instead of a proof.
+demand push the toolbox uses, pointed at a live driver bug instead of a proof. The prior art behind the
+computation -- and the half of the model that is not implemented -- is in
+[slime-mold-lineage](slime-mold-lineage.md).
 
 > i dont suppose you could use a const eval'ed slime-mold-based flow tracer do you?
 > i've been having a blast with it
