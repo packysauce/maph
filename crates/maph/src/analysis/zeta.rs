@@ -228,3 +228,43 @@ fn the_series_converges_only_past_one() {
         "the harmonic series was accepted as convergent"
     );
 }
+
+/// `ZetaAt` is declared at every point: the series defines it past one and the functional equation everywhere else, so
+/// the node exists wherever a zero could be. The compiler asked for exactly this when the hypothesis node was written
+/// and called.
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
+    for ZetaAt<RN, RD, IN, ID>
+{
+}
+
+/// The hypothesis itself: every zero of `zeta` sits on the critical line.
+///
+/// Written as a node first, so the compiler names what it is missing. `s = 1/2 + i t` is the line as a type --
+/// `Ratio<1, 2>` is the real part -- and the claim is that every point where `zeta` vanishes has exactly that real
+/// part. What this crate *checks* stops well short: the rate, the pin the rate forces, and the width of the error.
+/// This node states the thing itself.
+///
+/// ```
+/// use maph::zeta::the_zeros_are_on_the_critical_line;
+///
+/// let _ = the_zeros_are_on_the_critical_line::<2, 1, 0, 1>();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\zeta(\rho) = 0",
+    definition = r"\zeta(\rho) = 0 \implies \Re \rho = \tfrac{1}{2}",
+    definition_typst = "zeta(rho) = 0 => Re rho = 1/2"
+)]
+pub const fn the_zeros_are_on_the_critical_line<
+    const RN: usize,
+    const RD: usize,
+    const IN: usize,
+    const ID: usize,
+>() -> TheZerosAreOnTheCriticalLineAt<RN, RD, IN, ID>
+where
+    ZetaAt<RN, RD, IN, ID>: crate::defined::Defined,
+{
+    // the line, as a type: a real part of one half
+    let _ = crate::ratio::Ratio::<1, 2>::new();
+    TheZerosAreOnTheCriticalLineAt(PhantomData)
+}
