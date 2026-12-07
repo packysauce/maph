@@ -168,7 +168,7 @@ impl Shape {
         match self {
             Shape::Claim { .. } => "a registry claim, the citation slot, and the Lean mirror",
             Shape::Statement { .. } => {
-                "const _: () = name(); plus #[test], the sentence entry, and a node with returns ()"
+                "const _: () = name(); plus #[test], the sentence entry, and a node with returns () -- an empty body is refused"
             }
             Shape::Verdict { .. } => {
                 "a claim row (is_claim: false), its damaged siblings, and the fuzz twin when `fuzz` is on"

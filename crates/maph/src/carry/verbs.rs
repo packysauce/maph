@@ -533,40 +533,54 @@ pub fn cites(_matching: Option<&str>, _json: bool) -> Result<(), String> {
 /// What that costs is worth saying plainly: **a claim with no attribute is silent**, where the scan would have
 /// named it. Presence is a `submit!`; absence is a count that came out smaller than it should have -- which is why
 /// the number is printed rather than assumed.
+///
+/// The report separates the four populations the registry can actually tell apart, because "registered" and
+/// "checked" are not the same number: a **callable** claim has a witness with no parameters, and the generated
+/// harness evaluates it; a **generic** claim needs parameters, so it is checked only where an author instantiates
+/// it, which the linker cannot observe; a **verdict** is a `fn(args) -> bool` mirror, a check with a fuzz twin that
+/// is registered as a claim row but not a `Claim` type; a **vocabulary** row is a name for an operation, not a check.
 #[cfg(feature = "registry")]
 pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
+    use maph::registry::{ClaimSpec, inventory};
+    let mut registered: Vec<&ClaimSpec> = inventory::iter::<ClaimSpec>().collect();
+    if registered.is_empty() {
+        return Err("the claim registry is empty".to_string());
+    }
+    registered.sort_unstable_by_key(|spec| spec.name);
+    let census = claim_census();
+    let verdicts = verdict_names();
+
     if json {
+        // The JSON view is `query::claims`, the same value the MCP resource serves, so there is no second table
+        // here to drift: the census fields and the per-claim `kind` are built there, from the registry's own
+        // `claim_census`.
         println!(
             "{}",
             envelope("claims", true, maph::query::claims(matching), None)
         );
         return Ok(());
     }
-    use maph::registry::{ClaimSpec, inventory};
-    let mut registered: Vec<(&str, Option<&str>, &str)> = inventory::iter::<ClaimSpec>()
-        .map(|spec| (spec.name, spec.says, spec.module))
-        .collect();
-    if registered.is_empty() {
-        return Err("the claim registry is empty".to_string());
-    }
-    registered.sort_unstable();
 
     // Naming a phrase lists the claims instead of counting them. The sentences are the ones the attribute lifted
     // off each doc comment, so this is the crate describing itself in its own words rather than in mine.
     if let Some(matching) = matching {
         let needle = matching.to_lowercase();
-        let hits: Vec<_> = registered
+        let hits: Vec<&ClaimSpec> = registered
             .iter()
-            .filter(|(name, says, module)| {
-                name.to_lowercase().contains(&needle)
-                    || module.to_lowercase().contains(&needle)
-                    || says.is_some_and(|sentence| sentence.to_lowercase().contains(&needle))
+            .copied()
+            .filter(|spec| {
+                spec.name.to_lowercase().contains(&needle)
+                    || spec.module.to_lowercase().contains(&needle)
+                    || spec
+                        .says
+                        .is_some_and(|sentence| sentence.to_lowercase().contains(&needle))
             })
             .collect();
-        for (name, says, module) in &hits {
-            println!("{name}");
-            println!("    {}", says.unwrap_or("(no sentence)"));
-            println!("    {module}");
+        for spec in &hits {
+            println!("{}", spec.name);
+            println!("    {}", spec.says.unwrap_or("(no sentence)"));
+            println!("    {}", spec.module);
+            println!("    {}", ClaimKind::of(spec, &verdicts).sentence());
         }
         println!(
             "\n{} of {} claim(s) mention `{matching}`",
@@ -576,29 +590,32 @@ pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
         return Ok(());
     }
 
-    let speaking = registered
-        .iter()
-        .filter(|(_, says, _)| says.is_some())
-        .count();
-    let mut modules: Vec<&str> = registered.iter().map(|(_, _, module)| *module).collect();
+    let speaking = registered.iter().filter(|spec| spec.says.is_some()).count();
+    let mut modules: Vec<&str> = registered.iter().map(|spec| spec.module).collect();
     modules.sort_unstable();
     modules.dedup();
-    let models = inventory::iter::<maph::registry::ClaimSpec>()
-        .filter(|claim| !claim.is_claim)
-        .count();
     println!(
-        "claims: {} registered across {} module(s), {speaking} with a sentence, {} checked and {models} vocabulary",
+        "claims: {} registered across {} module(s), {speaking} with a sentence, {} checked (callable), {} generic, {} verdict, {} vocabulary",
         registered.len(),
         modules.len(),
-        registered.len() - models
+        census.callable,
+        census.generic,
+        census.verdict,
+        census.vocabulary
+    );
+    // The sentence the counts owe the reader: a generic claim is not a check the build ran, and the registry cannot
+    // see whether anybody instantiated one. Saying that here is what keeps the numbers from reading as a lie.
+    println!(
+        "  a generic claim is checked only where its author instantiates it: any never-instantiated witness is in \
+         that number, and the linker cannot say which -- an instantiation is a call site, not a submission"
     );
 
     // The count is a check now, not a curiosity: the attribute takes the sentence from the claim's own doc comment,
     // so a registered claim with none means somebody bypassed it.
     let mute: Vec<&str> = registered
         .iter()
-        .filter(|(_, says, _)| says.is_none())
-        .map(|(name, _, _)| *name)
+        .filter(|spec| spec.says.is_none())
+        .map(|spec| spec.name)
         .collect();
     if !mute.is_empty() {
         return Err(format!(
@@ -608,6 +625,69 @@ pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// The census is the library's, not the verb's: `carry claims`, `carry report` and the JSON view all read
+/// [`maph::registry::claim_census`], so the three cannot publish different numbers. The re-export keeps the
+/// pre-existing `crate::carry::verbs::claim_census` path working.
+#[cfg(feature = "registry")]
+pub use maph::registry::{ClaimKind, claim_census, verdict_names};
+
+#[cfg(all(test, feature = "registry"))]
+mod claim_report {
+    use super::*;
+    use maph::registry::{ClaimSpec, inventory};
+
+    /// The report's four numbers are the registry's own population, with no row counted twice or dropped.
+    #[test]
+    fn the_census_partitions_the_registry() {
+        let census = claim_census();
+        let total = inventory::iter::<ClaimSpec>().count();
+        assert_eq!(
+            census.callable + census.generic + census.verdict + census.vocabulary,
+            total,
+            "the four populations do not add up to the registry"
+        );
+        assert!(
+            census.callable > 0,
+            "no claim is callable, so `generated_harness` has nothing to evaluate"
+        );
+        assert!(
+            census.verdict > 0,
+            "no verdict mirror was found; the join between the claim rows and the `-> bool` function nodes broke"
+        );
+    }
+
+    /// `evaluate` is the harness's call, so it belongs only to a `Claim` type: a verdict or a model is not one.
+    #[test]
+    fn only_claims_are_callable() {
+        for spec in inventory::iter::<ClaimSpec>() {
+            if spec.evaluate.is_some() {
+                assert!(
+                    spec.is_claim,
+                    "`{}` is not a `Claim` type, yet it carries a witness to call",
+                    spec.name
+                );
+            }
+        }
+    }
+
+    /// A verdict is a check: the `-> bool` rows are in the verdict bucket, not in the vocabulary one.
+    #[test]
+    fn a_verdict_is_not_vocabulary() {
+        let verdicts = verdict_names();
+        let census = claim_census();
+        let verdict_rows = inventory::iter::<ClaimSpec>()
+            .filter(|spec| !spec.is_claim && verdicts.contains(spec.name))
+            .count();
+        assert_eq!(census.verdict, verdict_rows);
+        assert!(
+            census.vocabulary + census.verdict
+                == inventory::iter::<ClaimSpec>()
+                    .filter(|spec| !spec.is_claim)
+                    .count()
+        );
+    }
 }
 
 /// Without the registry there is nothing to walk, and saying so is the point: a feature that is off cannot fail.
