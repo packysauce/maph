@@ -731,6 +731,51 @@ fn a_rate_step_is_a_half_turn() {
     );
 }
 
+/// The rate's sign and the root number's sign are one unit: a reversal *is* the odd character's sign.
+///
+/// The directionality half of the same idea. Reversing the rate twice returns, the rotor's two half turns are the
+/// whole turn, and `chi(-1)` is `-1` for the odd character and `+1` for the even one -- so a reversal times the odd
+/// sign is the forward unit, while the even sign changes nothing. `epsilon^2 = chi(-1)` therefore says the root
+/// number's square *is* that reversal, which is why the functional equation sends `s` to `1 - s` rather than to
+/// itself.
+///
+/// Every line can fail: a rate that does not reverse, a reversal that does not undo, a character sign that is not a
+/// unit, or a composition that lands anywhere but the forward direction.
+#[maph(subject = crate::subject::Analysis)]
+fn the_rates_sign_and_the_root_numbers_sign_are_one_unit() {
+    // the direction the rate runs, as a signed fraction: flipping it twice returns
+    let forward = Frac::new(1, 2);
+    let backward = forward.neg();
+    assert!(backward.same(&Frac::new(-1, 2)), "the rate did not reverse");
+    assert!(
+        backward.neg().same(&forward),
+        "reversing the rate twice did not return"
+    );
+    // the rotor's sign is the same involution: two half turns are the whole
+    let (twice_numerator, twice_denominator) = crate::rotor::Rotor::<1, 1>::twice();
+    assert!(
+        twice_numerator == 1 && twice_denominator == 1,
+        "two half turns were not the whole turn"
+    );
+    // and the character's sign is a unit of the same group
+    let odd = Chi::<4>::value(-1);
+    let even = Chi::<5>::value(-1);
+    assert!(
+        odd * odd == 1 && even * even == 1,
+        "a character sign was not a unit"
+    );
+    // a reversal times the odd sign is the forward unit; the even sign changes nothing
+    let reversal = Frac::new(-1, 1);
+    assert!(
+        reversal.mul(&Frac::new(odd as i128, 1)).same(&Frac::one()),
+        "a reversal times the odd sign was not the forward direction"
+    );
+    assert!(
+        reversal.mul(&Frac::new(even as i128, 1)).same(&reversal),
+        "the even sign moved the direction"
+    );
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
