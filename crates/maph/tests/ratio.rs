@@ -58,6 +58,41 @@ fn the_margin_decides_the_exponent() {
     is_a_claim::<RootBound<1, 2>>();
 }
 
+/// The margin's statement is a predicate, so it can be asked about every margin: exactly the halves pass, and the
+/// "a reduced margin only" slip dies at `2/4`, which is a half written unreduced.
+#[test]
+fn the_margin_predicate_holds_at_a_half_and_its_fault_dies() {
+    use maph::ratio::{AHalfMarginLeavesASquareRoot, a_half_margin_leaves_a_square_root};
+
+    // one half, however it is written
+    assert!(a_half_margin_leaves_a_square_root(1, 2));
+    assert!(a_half_margin_leaves_a_square_root(2, 4));
+    assert!(a_half_margin_leaves_a_square_root(4, 8));
+    // and nothing else: a quarter, a whole and two thirds all leave another exponent
+    assert!(!a_half_margin_leaves_a_square_root(1, 4));
+    assert!(!a_half_margin_leaves_a_square_root(1, 1));
+    assert!(!a_half_margin_leaves_a_square_root(2, 3));
+
+    let (_, sound) = AHalfMarginLeavesASquareRoot::VARIANTS[0];
+    let (label, fault) = AHalfMarginLeavesASquareRoot::VARIANTS[1];
+    let mut killed = 0usize;
+    for denominator in 1usize..=32 {
+        for numerator in 0usize..=denominator {
+            // the middle case is the first entry: every admissible margin is accepted only when it is a half
+            if sound(numerator, denominator) {
+                assert!(
+                    2 * numerator == denominator,
+                    "margin {numerator}/{denominator}"
+                );
+            }
+            if sound(numerator, denominator) && !fault(numerator, denominator) {
+                killed += 1;
+            }
+        }
+    }
+    assert!(killed > 0, "the fault `{label}` survived the window");
+}
+
 #[test]
 fn a_half_rate_pins_the_line() {
     use maph::ratio::{Rate, TheRatePinsTheLine};
@@ -70,4 +105,39 @@ fn a_half_rate_pins_the_line() {
     assert_eq!(line.complement(), (1, 2), "one half is its own complement");
     assert!(!line.at_most(1, 3), "one half is not at most one third");
     assert!(line.at_most(2, 3));
+}
+
+/// The pinning step is a predicate over a zero and a rate, so every case can be asked: the line is the only zero a
+/// half rate admits, and the strict-inequality slip is killed at the line itself.
+#[test]
+fn the_two_bounds_meet_only_on_the_line_and_the_one_sided_fault_dies() {
+    use maph::ratio::{TheTwoBoundsMeetOnTheLine, the_two_bounds_meet_on_the_line};
+
+    assert!(the_two_bounds_meet_on_the_line(1, 2, 1, 2));
+    // a zero off the line has a mirror above the rate
+    assert!(!the_two_bounds_meet_on_the_line(1, 3, 1, 2));
+    assert!(!the_two_bounds_meet_on_the_line(2, 3, 1, 2));
+    // a rate below a half admits nothing, and a rate above it leaves an interval
+    assert!(!the_two_bounds_meet_on_the_line(1, 4, 1, 4));
+    assert!(!the_two_bounds_meet_on_the_line(1, 2, 3, 4));
+
+    let (_, sound) = TheTwoBoundsMeetOnTheLine::VARIANTS[0];
+    let (label, fault) = TheTwoBoundsMeetOnTheLine::VARIANTS[1];
+    let mut killed = 0usize;
+    for rn in 0usize..=8 {
+        for rd in 1usize..=8 {
+            for en in 0usize..=8 {
+                for ed in 1usize..=8 {
+                    // wherever the statement holds, the zero really is on the line
+                    if sound(rn, rd, en, ed) {
+                        assert!(2 * rn == rd && 2 * en == ed, "the rate pinned {rn}/{rd}");
+                    }
+                    if sound(rn, rd, en, ed) && !fault(rn, rd, en, ed) {
+                        killed += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(killed > 0, "the fault `{label}` survived the window");
 }

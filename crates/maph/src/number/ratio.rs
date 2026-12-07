@@ -243,6 +243,50 @@ pub const fn trivially() -> True {
     True
 }
 
+/// **A margin leaves an exponent, and only a half margin leaves a square root — for every margin the predicate is
+/// handed.**
+///
+/// If every zero keeps margin `m = MN/MD`, its term decays like `x^(1 - m)`, so the exponent and the margin are the
+/// two parts of one whole. The predicate computes `1 - m` from the margin, checks that the two parts fill one, and
+/// checks that the exponent is a half **exactly when** the margin is: `2(MD - MN) = MD` is the same statement as
+/// `2 MN = MD`. The fuzz registry walks every margin its two words name, and the type-level witness runs its own
+/// `MN/MD` through the same predicate.
+///
+/// ```
+/// use maph::ratio::{a_half_margin_leaves_a_square_root, RootBound};
+///
+/// let _ = RootBound::<1, 2>::witness();
+/// assert!(a_half_margin_leaves_a_square_root(1, 2));
+/// // the same margin written unreduced is still one half
+/// assert!(a_half_margin_leaves_a_square_root(2, 4));
+/// // a quarter leaves three quarters, which is not a square root
+/// assert!(!a_half_margin_leaves_a_square_root(1, 4));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("a reduced margin only", a_reduced_margin_only)
+)]
+pub const fn a_half_margin_leaves_a_square_root(mn: usize, md: usize) -> bool {
+    if md == 0 || mn > md {
+        return false;
+    }
+    // the exponent `1 - m`, as a fraction over the margin's own denominator
+    let (exponent_numerator, exponent_denominator) = (md - mn, md);
+    // the margin and the exponent are the two parts of one
+    let fills_one = exponent_numerator + mn == md;
+    // a square root is the exponent one half: squaring it gives one half, `2 e_n = e_d`
+    let exponent_is_half = 2 * exponent_numerator == exponent_denominator;
+    // which is the same statement as `m = 1/2`, cross-multiplied
+    let margin_is_half = 2 * mn == md;
+    fills_one && exponent_is_half && margin_is_half
+}
+
+/// The damaged sibling: insist the margin be written in lowest terms, which refuses `2/4` -- the statement is about
+/// the margin, not about how it is spelled.
+pub const fn a_reduced_margin_only(mn: usize, md: usize) -> bool {
+    a_half_margin_leaves_a_square_root(mn, md) && gcd(mn, md) == 1
+}
+
 /// The claim that a margin leaves a square-root exponent.
 ///
 /// If every zero keeps margin `m` from the pole, its term in the explicit
@@ -252,6 +296,8 @@ pub const fn trivially() -> True {
 /// A margin of one half is the square-root case, which is the shape the
 /// generalized Riemann hypothesis predicts. Squaring both sides removes the root
 /// and leaves only multiplication, which is how the tower compares against it.
+///
+/// The arithmetic lives in [`a_half_margin_leaves_a_square_root`]; this type is the same statement at one margin.
 ///
 /// ```
 /// use maph::ratio::RootBound;
@@ -276,9 +322,8 @@ impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
     pub const fn witness() -> Self {
         assert!(MD != 0, "a margin needs a denominator");
         assert!(MN <= MD, "a margin cannot exceed one");
-        // exponent = (MD - MN)/MD, and it is one half exactly when 2*(MD-MN) = MD
         assert!(
-            (MD - MN) * 2 == MD,
+            a_half_margin_leaves_a_square_root(MN, MD),
             "only a margin of one half leaves a square-root exponent"
         );
         Self
@@ -298,6 +343,59 @@ impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
 /// at most `R` — and [`TheRatePinsTheLine`] is the arithmetic that follows.
 pub type Rate<const N: usize, const D: usize> = Ratio<N, D>;
 
+/// **The two bounds meet on the line, and nowhere else — for every zero and every rate the predicate is handed.**
+///
+/// With the error `O(x^R)` and the functional equation, a zero `r = RN/RD` satisfies both
+///
+/// ```text
+///   r <= R              from the error rate
+///   1 - r <= R          for its mirror
+/// ```
+///
+/// The predicate checks that the rate is a half, checks both bounds by cross-multiplication, and checks that they
+/// meet in one point: `RD = 2 RN`. The last is not a fourth assumption — it is what the first three force, which is
+/// why the arithmetic is the whole pinning step and the type-level witness is one instance of it. The fuzz registry
+/// walks every zero and rate its four words name.
+///
+/// ```
+/// use maph::ratio::{the_two_bounds_meet_on_the_line, TheRatePinsTheLine};
+///
+/// let _ = TheRatePinsTheLine::<1, 2, 1, 2>::witness();
+/// assert!(the_two_bounds_meet_on_the_line(1, 2, 1, 2));
+/// // a zero at a third is below a half rate, but its mirror at two thirds is not
+/// assert!(!the_two_bounds_meet_on_the_line(1, 3, 1, 2));
+/// // a rate of a quarter admits no zero at all
+/// assert!(!the_two_bounds_meet_on_the_line(1, 3, 1, 4));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the strict zero bound", the_strict_bound)
+)]
+pub const fn the_two_bounds_meet_on_the_line(rn: usize, rd: usize, en: usize, ed: usize) -> bool {
+    if rd == 0 || ed == 0 || rn > rd {
+        return false;
+    }
+    // only a square-root rate has a point, not an interval or nothing, as its solution set
+    if 2 * en != ed {
+        return false;
+    }
+    // the zero, from the explicit formula: r <= R
+    let zero_below = rn * ed <= en * rd;
+    // the mirror, from the functional equation and the same formula: 1 - r <= R
+    let mirror_below = (rd - rn) * ed <= en * rd;
+    // the two inequalities are one: RD <= 2 RN <= RD
+    zero_below && mirror_below && rd == 2 * rn
+}
+
+/// The damaged sibling: the same two bounds with the zero's made **strict**, which refuses the line itself -- the
+/// one zero a half rate pins is on the bound, not inside it.
+pub const fn the_strict_bound(rn: usize, rd: usize, en: usize, ed: usize) -> bool {
+    if rd == 0 || ed == 0 || rn > rd || 2 * en != ed {
+        return false;
+    }
+    rn * ed < en * rd && (rd - rn) * ed <= en * rd && rd == 2 * rn
+}
+
 /// **Only a half rate pins the line**, and a rate of one half pins it exactly.
 ///
 /// The explicit formula turns a rate bound into a zero bound: if the error is `O(x^(EN/ED))`, every zero
@@ -311,8 +409,8 @@ pub type Rate<const N: usize, const D: usize> = Ratio<N, D>;
 ///
 /// and their solution set is **empty** for `R < 1/2`, a **point** for `R = 1/2`, and an interval for
 /// `R > 1/2`. The point is `r = 1/2`. So the pinning step is not a blank: the rate is the type, the two
-/// bounds are the premises, and the conclusion is exact arithmetic. The analytic bridge is the explicit
-/// formula, cited; everything after it is `2 RN <= RD <= 2 RN`.
+/// bounds are the premises, and the conclusion is exact arithmetic — [`the_two_bounds_meet_on_the_line`]
+/// carries it, and this type is its face at one zero and one rate.
 ///
 /// ```
 /// use maph::ratio::TheRatePinsTheLine;
@@ -347,17 +445,10 @@ impl<const RN: usize, const RD: usize, const EN: usize, const ED: usize>
     /// Hand over the zero and the rate, or refuse.
     pub const fn witness() -> Self {
         assert!(RD != 0 && ED != 0, "a rate needs a denominator");
-        // only a square-root rate has a point, not an interval or nothing, as its solution set
-        assert!(2 * EN == ED, "only a square-root rate pins the line");
-        // the zero, from the explicit formula
-        assert!(RN * ED <= EN * RD, "the zero is above the error rate");
-        // the mirror, from the functional equation and the same formula
         assert!(
-            (RD - RN) * ED <= EN * RD,
-            "the reflected zero is above the error rate"
+            the_two_bounds_meet_on_the_line(RN, RD, EN, ED),
+            "the two bounds did not meet on the line"
         );
-        // the two inequalities are one: RD <= 2RN <= RD
-        assert!(RD == 2 * RN, "the two bounds did not meet");
         Self
     }
 }

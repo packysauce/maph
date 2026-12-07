@@ -136,11 +136,102 @@ impl<const TWOS: usize, const THREES: usize> AddATwo<TWOS, THREES> {
     }
 }
 
+/// **The induction, as a function: every amount from two up to `up_to` pays, by `change`'s own recursion.**
+///
+/// Two and three are the base cases. Above them the step is fixed: the change at `n` is exactly one more two than the
+/// change at `n - 2`, with the same threes, and its worth is `n`. `change` has no other branch, so a `Some` at `n` is
+/// a chain of those steps down to a base case -- and this predicate walks the chain **up**, carrying the hypothesis
+/// in the two previous changes instead of re-deriving it. That is why it is the induction and not a sweep that
+/// happens to add up: the recipe itself is checked at every amount. Below two nothing pays, and the predicate says so
+/// rather than passing vacuously.
+///
+/// The generated fuzz spec hands it one word, so the corpus walks every amount a byte can name; and
+/// [`EveryAmountAbove<UP_TO>`] is this predicate evaluated at a bound.
+///
+/// ```
+/// use maph::coins::{every_amount_from_two_is_payable, EveryAmountAbove, FrobeniusNumber};
+///
+/// let _ = EveryAmountAbove::<1000>::witness();
+/// // the induction holds at a bound, and the gap is the one amount the base case excludes
+/// assert!(every_amount_from_two_is_payable(11));
+/// assert!(!FrobeniusNumber::payable(1));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the descent by threes", the_descent_by_threes)
+)]
+pub const fn every_amount_from_two_is_payable(up_to: usize) -> bool {
+    if up_to < 2 {
+        // nothing is claimed below two, and the gap is checked rather than assumed
+        return change(up_to).is_none();
+    }
+    let mut previous: Option<(usize, usize)> = None;
+    let mut two_below: Option<(usize, usize)> = None;
+    let mut n = 2usize;
+    while n <= up_to {
+        let current = match change(n) {
+            Some(coins) => coins,
+            None => return false,
+        };
+        // the coins are worth the amount they claim
+        if worth(current.0, current.1) != n {
+            return false;
+        }
+        if n > 3 {
+            // the step: one more two than the amount two below, and no other coin changed
+            let hypothesis = match two_below {
+                Some(coins) => coins,
+                None => return false,
+            };
+            if current.0 != hypothesis.0 + 1 || current.1 != hypothesis.1 {
+                return false;
+            }
+        }
+        two_below = previous;
+        previous = Some(current);
+        n += 1;
+    }
+    true
+}
+
+/// The damaged sibling: descend by threes instead of twos, which breaks at four -- the amount three below it is the gap.
+pub const fn the_descent_by_threes(up_to: usize) -> bool {
+    if up_to < 2 {
+        return change(up_to).is_none();
+    }
+    let mut previous: Option<(usize, usize)> = None;
+    let mut three_below: Option<(usize, usize)> = None;
+    let mut n = 2usize;
+    while n <= up_to {
+        let current = match change(n) {
+            Some(coins) => coins,
+            None => return false,
+        };
+        if worth(current.0, current.1) != n {
+            return false;
+        }
+        if n > 3 {
+            let hypothesis = match three_below {
+                Some(coins) => coins,
+                None => return false,
+            };
+            if current.1 != hypothesis.1 + 1 || current.0 != hypothesis.0 {
+                return false;
+            }
+        }
+        three_below = previous;
+        previous = Some(current);
+        n += 1;
+    }
+    true
+}
+
 /// The claim that every amount from two up to `UP_TO` is payable.
 ///
-/// The loop is the induction written out: start at two, add a two, keep going. `UP_TO` is
-/// arbitrary, so this holds at every bound anyone names — and the step that carries it is
-/// [`AddATwo`], which is universal.
+/// The induction is [`every_amount_from_two_is_payable`], run out to the bound: the base cases at two and three, the
+/// worth of the change at every amount, and the step -- one more two than the amount two below -- at every amount in
+/// between. `UP_TO` is arbitrary, so the same witness holds at every bound anyone names; what a bound cannot reach is
+/// the induction principle, which is arithmetic about `n` and not a `const fn`.
 ///
 /// ```
 /// use maph::coins::EveryAmountAbove;
@@ -155,16 +246,10 @@ impl<const UP_TO: usize> EveryAmountAbove<UP_TO> {
     /// Hand over the bound, or refuse.
     pub const fn witness() -> Self {
         assert!(UP_TO >= 2, "the theorem starts at two");
-        let mut n = 2usize;
-        while n <= UP_TO {
-            match change(n) {
-                Some((twos, threes)) => {
-                    assert!(worth(twos, threes) == n, "a change did not add up");
-                }
-                None => panic!("an amount of two or more could not be paid"),
-            }
-            n += 1;
-        }
+        assert!(
+            every_amount_from_two_is_payable(UP_TO),
+            "an amount up to the bound did not pay by the induction"
+        );
         Self
     }
 
@@ -213,11 +298,15 @@ impl FrobeniusNumber {
 /// The Frobenius number of `{2, 3}`: the largest amount that cannot be paid.
 pub const GAP: usize = 1;
 
-/// The theorem, as a type. This one *is* proved here — see [`EveryAmountAbove`] for the
-/// induction and [`AddATwo`] for the step that carries it.
+/// The theorem, as a type. The induction is **checked to every bound anyone names**:
+/// [`every_amount_from_two_is_payable`] verifies the base cases and the step -- one more two than the amount two
+/// below -- at every amount it is handed, the fuzz registry walks it over arbitrary amounts, and
+/// [`EveryAmountAbove<UP_TO>`] composes it from two to the bound. What is not machine-checked is the induction
+/// principle: "descending by two from `n >= 2` reaches two or three" is arithmetic about `n`, not a computation this
+/// crate can run.
 ///
 /// "Proved here" is a **claim about this crate**, not a check: there is no `is_proved()` returning `true`, because
-/// a method whose body is the literal `true` is decoration and asserting it proves nothing. What makes it true is
-/// that the two claims above are evaluated by the compiler.
+/// a method whose body is the literal `true` is decoration and asserting it proves nothing. What the sentence rests
+/// on is the two checked claims above, and on `change` having no branch but its base cases and its step.
 #[maph(subject = crate::subject::Numbers, model = true)]
 pub struct Frobenius;
