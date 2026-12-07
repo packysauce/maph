@@ -335,6 +335,14 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         }
     }
     let paths: Vec<&syn::Path> = paths.iter().collect();
+    // `carry claims` counts a verdict by its damaged siblings, and that row has to exist without the fuzzer too:
+    // `FuzzSpec` is behind the `fuzz` feature, `FaultSpec` is not. A boolean claim with no faults registers no row
+    // here, so it is not counted as a verdict.
+    let fault_spec = if args.faults.is_empty() {
+        quote!()
+    } else {
+        quote!(::maph::__fault_spec!(<#holder>::MATH_NAME);)
+    };
     let claimed = match &args.name {
         Some(name) => quote!(#name),
         // The **function's** name, not the holder's: the holder is the implementation detail that carries `VARIANTS`,
@@ -441,6 +449,8 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             false,
             ::core::option::Option::None
         );
+
+        #fault_spec
 
         // The **function-graph** half. A verdict is a check, and the derived edges are made of checks: two checks that
         // call the same vocabulary meet at it. `returns = "bool"` is honest -- a verdict hands back a value, not one of
@@ -1527,6 +1537,12 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         syn::Item::Fn(function) if takes_nothing_and_returns_nothing(function) => {
             return statement_test(&args, function.clone());
         }
+        // `plain` wins over the verdict reading: a bool-returning helper is a function in the graph, not a claim with
+        // a fuzzer target. Without this arm `plain = true` on `fn is_prime(..) -> bool` was silently ignored, and the
+        // predicate registered as a verdict with an empty fault list.
+        syn::Item::Fn(function) if args.plain.is_some_and(|plain| plain) => {
+            return plain_function(&args, function.clone());
+        }
         // Two shapes take arguments, and the **return type** is the discriminator: a verdict is a claim, its own
         // application is a node. Naming a rendering or a rule forces the node reading, so a mistyped `-> bool` on a
         // function with `tex` is an error instead of a claim that silently drops its LaTeX.
@@ -1534,9 +1550,6 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             return function_claim(&args, function.clone());
         }
         syn::Item::Fn(function) => {
-            if args.plain.is_some_and(|plain| plain) {
-                return plain_function(&args, function.clone());
-            }
             return function_node(&args, function.clone());
         }
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),

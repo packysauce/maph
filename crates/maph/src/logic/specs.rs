@@ -77,6 +77,21 @@ macro_rules! __claim_spec {
     };
 }
 
+/// A function claim with at least one damaged sibling.
+///
+/// This row exists whether or not the `fuzz` feature is on, and that is the point: `carry claims` must give the same
+/// verdict count in both builds. With `fuzz` on it is the same population as the `FuzzSpec` rows.
+#[cfg(feature = "registry")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fault_spec {
+    ($name:expr) => {
+        $crate::registry::inventory::submit! {
+            $crate::registry::FaultSpec { name: $name }
+        }
+    };
+}
+
 #[cfg(feature = "registry")]
 #[doc(hidden)]
 #[macro_export]
@@ -179,6 +194,13 @@ macro_rules! __if_fuzz {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __claim_spec {
+    ($($tokens:tt)*) => {};
+}
+
+#[cfg(not(feature = "registry"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fault_spec {
     ($($tokens:tt)*) => {};
 }
 

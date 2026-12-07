@@ -537,8 +537,11 @@ pub fn cites(_matching: Option<&str>, _json: bool) -> Result<(), String> {
 /// The report separates the four populations the registry can actually tell apart, because "registered" and
 /// "checked" are not the same number: a **callable** claim has a witness with no parameters, and the generated
 /// harness evaluates it; a **generic** claim needs parameters, so it is checked only where an author instantiates
-/// it, which the linker cannot observe; a **verdict** is a `fn(args) -> bool` mirror, a check with a fuzz twin that
-/// is registered as a claim row but not a `Claim` type; a **vocabulary** row is a name for an operation, not a check.
+/// it, which the linker cannot observe; a **verdict** is a `fn(args) -> bool` mirror with at least one `fault(..)`,
+/// a check with a fuzz target registered as a claim row but not a `Claim` type (the criterion is the fault, not the
+/// return type, so a plain bool-returning helper is not counted); a **vocabulary** row is a name for an operation,
+/// not a check. The verdict count is the same with or without `--features fuzz`, because the fault rows are always
+/// registered.
 #[cfg(feature = "registry")]
 pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
     use maph::registry::{ClaimSpec, inventory};
@@ -654,7 +657,7 @@ mod claim_report {
         );
         assert!(
             census.verdict > 0,
-            "no verdict mirror was found; the join between the claim rows and the `-> bool` function nodes broke"
+            "no verdict (a boolean claim with a fault) was found"
         );
     }
 

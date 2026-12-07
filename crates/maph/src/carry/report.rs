@@ -39,6 +39,47 @@ pub struct Table {
     body: Vec<Vec<String>>,
 }
 
+/// The committed fuzz report, split against the crate's own mirrors.
+///
+/// `fuzz/report.json` is produced by the example targets in `fuzz/`, whose names (`HasPrimeBetween`, ...) are not
+/// crate claims. Reading its size beside the registered mirror count as "2 under the fuzzer, 12 registered" is a
+/// coverage claim that does not exist; the two populations are disjoint, and this type says so by counting them
+/// separately instead of subtracting one from the other.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MirrorShare {
+    /// Crate `FuzzSpec` names.
+    pub registered: usize,
+    /// Names in the committed report that are also crate mirrors.
+    pub crate_mirrors_reported: usize,
+    /// Names in the committed report that are not crate mirrors: the example targets, in name order.
+    pub example_mirrors: Vec<String>,
+}
+
+/// Split the committed report into crate mirrors and example mirrors.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
+pub fn mirrors_in_report(path: &std::path::Path) -> MirrorShare {
+    let crate_names: std::collections::HashSet<&str> =
+        maph::registry::inventory::iter::<maph::registry::FuzzSpec>()
+            .map(|spec| spec.name)
+            .collect();
+    let mut share = MirrorShare {
+        registered: crate_names.len(),
+        ..MirrorShare::default()
+    };
+    let Some(report) = maph::fuzz::Report::load(path).ok().flatten() else {
+        return share;
+    };
+    for name in report.claims.keys() {
+        if crate_names.contains(name.as_str()) {
+            share.crate_mirrors_reported += 1;
+        } else {
+            share.example_mirrors.push(name.clone());
+        }
+    }
+    share
+}
+
 /// The whole page, from live data.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 pub fn render_report(rows: &[Row]) -> String {
@@ -157,17 +198,22 @@ pub fn render_report(rows: &[Row]) -> String {
 
     // The same split `carry claims` prints, from the same counter: a **callable** claim is a witness the generated
     // harness evaluates, a **generic** one is checked only where an author instantiates it, a **verdict** is a
-    // function-shaped check with a fuzz twin, and **vocabulary** is a name, not a check. Counting
+    // function-shaped check with a fuzz target, and **vocabulary** is a name, not a check. Counting
     // `registered - vocabulary` as "checked" is what made this page say 216 where the verb said 100.
     let census = maph::registry::claim_census();
-    // How many mirrors the committed report actually ran, as against how many are registered. The
-    // predicate-first claims add fuzz specs; until a test prints their `@@FUZZ@@` lines, the report is the
-    // evidence and the registered count is the ceiling. The figure below is the evidence, not the ceiling.
-    let reported = maph::fuzz::Report::load(std::path::Path::new("fuzz/report.json"))
-        .ok()
-        .flatten()
-        .map(|report| report.claims.len())
-        .unwrap_or(0);
+    // The committed report and the crate's mirrors are two different populations. `fuzz/report.json` was produced by
+    // the example targets in `fuzz/`, whose names are not crate claims; printing its size beside the registered count
+    // reads as 2-of-12 coverage that does not exist. Report the intersection and the examples separately.
+    let mirrors = mirrors_in_report(std::path::Path::new("fuzz/report.json"));
+    let examples = if mirrors.example_mirrors.is_empty() {
+        "0".to_string()
+    } else {
+        format!(
+            "{}: {}",
+            mirrors.example_mirrors.len(),
+            mirrors.example_mirrors.join(", ")
+        )
+    };
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
@@ -190,8 +236,15 @@ pub fn render_report(rows: &[Row]) -> String {
             label: "vocabulary, not checks",
         },
         Figure {
-            value: reported.to_string(),
-            label: "mirrors under the fuzzer",
+            value: format!(
+                "{} of {}",
+                mirrors.crate_mirrors_reported, mirrors.registered
+            ),
+            label: "crate mirrors in the committed report",
+        },
+        Figure {
+            value: examples,
+            label: "example mirrors in the committed report",
         },
         Figure {
             value: fuzzable().to_string(),
@@ -1331,4 +1384,48 @@ fn escape_html(text: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
+}
+
+#[cfg(all(test, feature = "fuzz"))]
+mod mirrors {
+    use super::*;
+
+    /// The committed report is the example targets, not coverage of the crate's mirrors.
+    ///
+    /// The two figures this replaces were adjacent ("2 under the fuzzer", "12 registered"), which reads as 2 of 12
+    /// coverage. The split asserts membership instead: every committed name is either a crate mirror or an example,
+    /// and the examples in this file are the two `fuzz/` targets.
+    #[test]
+    fn the_committed_report_counts_examples_separately_from_crate_mirrors() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/report.json");
+        let report = maph::fuzz::Report::load(&path)
+            .expect("the committed report parses")
+            .expect("the committed report exists");
+        let crate_names: std::collections::HashSet<&str> =
+            maph::registry::inventory::iter::<maph::registry::FuzzSpec>()
+                .map(|spec| spec.name)
+                .collect();
+        let share = mirrors_in_report(&path);
+        assert_eq!(share.registered, crate_names.len());
+        assert_eq!(
+            share.crate_mirrors_reported + share.example_mirrors.len(),
+            report.claims.len(),
+            "every committed entry is counted exactly once"
+        );
+        for name in &share.example_mirrors {
+            assert!(
+                !crate_names.contains(name.as_str()),
+                "`{name}` is a crate mirror, not an example"
+            );
+        }
+        // the specific file: two example targets, and none of them is a crate mirror
+        assert_eq!(share.crate_mirrors_reported, 0);
+        assert!(share.example_mirrors.iter().any(|n| n == "HasPrimeBetween"));
+        assert!(
+            share
+                .example_mirrors
+                .iter()
+                .any(|n| n == "has_prime_between (attribute)")
+        );
+    }
 }
