@@ -45,6 +45,7 @@ pub const CHECKED_TO: usize = 60;
 pub type Series = [i64; CHECKED_TO + 1];
 
 /// The series with a single `1` at `n = 1`: the multiplicative identity, and the empty Euler product.
+#[maph(plain = true, subject = crate::subject::Numbers)]
 pub const fn unit() -> Series {
     let mut coefficients = [0i64; CHECKED_TO + 1];
     coefficients[1] = 1;
@@ -55,6 +56,7 @@ pub const fn unit() -> Series {
 ///
 /// The convolution is the whole of the Euler product: multiplying by a local factor adds every power of that prime
 /// with the character's value raised to the same power.
+#[maph(plain = true, subject = crate::subject::Numbers)]
 pub const fn times_local_factor(coefficients: &Series, p: usize, c: i64) -> Series {
     let mut out = [0i64; CHECKED_TO + 1];
     let mut n = 0usize;
@@ -75,6 +77,7 @@ pub const fn times_local_factor(coefficients: &Series, p: usize, c: i64) -> Seri
 }
 
 /// Is `n` prime? Trial division to the square root, which is enough for the bound here.
+#[maph(plain = true, subject = crate::subject::Numbers)]
 pub const fn is_prime(n: usize) -> bool {
     if n < 2 {
         return false;

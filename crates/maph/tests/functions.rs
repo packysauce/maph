@@ -125,6 +125,13 @@ fn every_node_reports_a_shape() {
         }
         // the contract: a function returns its own application, `Pascal(name)At`
         let head = spec.returns.split('<').next().unwrap_or("").trim();
+        // A **plain** function returns a value, not an application: it is in the graph so that calls to it are edges,
+        // and the contract below is about nodes. The cost of skipping on the return type is that a *node* which
+        // stopped returning an `At` would slip past here -- and it would be visible instead as a node that draws an
+        // edge to nothing, which the mermaid shows.
+        if !head.ends_with("At") {
+            continue;
+        }
         assert_eq!(
             head,
             application_of(spec.name),

@@ -676,6 +676,11 @@ fn returns_a_verdict(function: &syn::ItemFn) -> bool {
 /// loudly rather than be silently ignored.
 #[derive(darling::FromMeta)]
 struct MathArgs {
+    /// A **plain function** gets a registry row and no shape of its own: `#[maph(plain = true)]` on an ordinary
+    /// `const fn` puts it in the function graph, so calls to it are edges, without inventing an `At` type it does not
+    /// return.
+    #[darling(default)]
+    plain: Option<bool>,
     /// A **conservation law** stated by this claim: `conserved(quantity = "...", over = "...", equals = "...")`.
     #[darling(default)]
     conserved: Option<ConservedArgs>,
@@ -1218,7 +1223,12 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         syn::Item::Fn(function) if returns_a_verdict(function) && !args.declares_a_node() => {
             return function_claim(&args, function.clone());
         }
-        syn::Item::Fn(function) => return function_node(&args, function.clone()),
+        syn::Item::Fn(function) => {
+            if args.plain.is_some_and(|plain| plain) {
+                return plain_function(&args, function.clone());
+            }
+            return function_node(&args, function.clone());
+        }
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
         syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
@@ -1530,6 +1540,73 @@ fn field_edges(
 ///
 /// Each refusal is a `compile_fail` doctest on the crate's own `zeta` module, so the boundary is a claim rather than
 /// an accident.
+/// A **plain function** in the graph: the item is emitted unchanged, and a registry row points at it.
+///
+/// The node form invents an `At` type because a node is a *symbol*; a function that returns a value is not one. But
+/// the graph still needs to see it, or a check that calls it has a dangling call: `every_coefficient_of_the_zeta_product_is_one`
+/// called `unit`, `is_prime` and `times_local_factor`, and all three were invisible, so the claim was a leaf.
+/// `#[maph(plain = true)]` registers the function as it is written -- real return type, real body, no wrapper.
+fn plain_function(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+    let name = &function.sig.ident;
+    let spelled = name.to_string();
+    let signature = tidy(&function.sig.to_token_stream().to_string());
+    let argument_names: Vec<String> = function
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            syn::FnArg::Typed(typed) => match &*typed.pat {
+                syn::Pat::Ident(ident) => Some(ident.ident.to_string()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    let returns = tidy(&function.sig.output.to_token_stream().to_string())
+        .trim_start_matches("->")
+        .trim()
+        .to_string();
+    let joined = argument_names.join(", ");
+    let tex = format!(r"\operatorname{{{spelled}}}({joined})");
+    let typst = format!("op(\"{spelled}\")({joined})");
+    let sentence = args
+        .says
+        .clone()
+        .or_else(|| sentence_of(&function.attrs))
+        .unwrap_or_default();
+    let subject = match &args.subject {
+        Some(marker) => quote!(::core::option::Option::Some(
+            <#marker as ::maph::subject::Subject>::NAME
+        )),
+        None => quote!(::core::option::Option::None),
+    };
+    let calls = calls_in(&function.block);
+    let refs = types_in(&function.block);
+    let bounds = bounds_in(&function.sig);
+
+    quote! {
+        #function
+
+        ::maph::__function_spec!(
+            ::core::stringify!(#name),
+            ::core::module_path!(),
+            #signature,
+            &[ #( #argument_names ),* ],
+            #returns,
+            #tex,
+            #typst,
+            #sentence,
+            #sentence,
+            #subject,
+            &[ #( #calls ),* ],
+            &[ #( #bounds ),* ],
+            &[],
+            &[ #( #refs ),* ]
+        );
+    }
+    .into()
+}
+
 fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
     let name = parsed.sig.ident.clone();
     let spelled = name.to_string();
