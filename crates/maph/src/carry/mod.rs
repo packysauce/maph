@@ -238,6 +238,7 @@ pub enum Verb {
 }
 
 /// The verbs, built from the command tree: the name and the sentence above it.
+#[cfg(any(test, feature = "fuzz"))]
 pub fn verbs() -> Vec<(String, String)> {
     use clap::CommandFactory;
     Cli::command()

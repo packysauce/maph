@@ -1,7 +1,9 @@
 //! Report.
 
-use super::*;
+#[cfg(all(feature = "registry", feature = "fuzz"))]
 use crate::carry::codegen::{Row, read_tools};
+#[cfg(feature = "fuzz")]
+use crate::carry::verbs;
 
 //
 // The status page is **generated from the registries**, not written by hand. Every number in it comes from the same
@@ -9,6 +11,7 @@ use crate::carry::codegen::{Row, read_tools};
 // command instead of a paragraph of prose.
 
 /// Where the generated report lands.
+#[cfg(all(feature = "registry", feature = "fuzz"))]
 pub const REPORT: &str = maph::REPORT_PATH_IN_DOCS;
 
 /// Escape the five characters that would otherwise end a tag or an attribute.
@@ -992,10 +995,10 @@ fn index_of(plan: &Plan, goal: Option<&String>) -> Result<usize, String> {
         _ => None,
     });
     if let Some(text) = asked {
-        if let Ok(number) = text.parse::<usize>() {
-            if number < plan.nodes.len() {
-                return Ok(number);
-            }
+        if let Ok(number) = text.parse::<usize>()
+            && number < plan.nodes.len()
+        {
+            return Ok(number);
         }
         return match plan.nodes.iter().position(|node| node.name == text) {
             Some(index) => Ok(index),
