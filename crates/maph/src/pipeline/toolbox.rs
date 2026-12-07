@@ -1294,16 +1294,16 @@ mod tests {
         }
     }
 
-    /// The two implementations agree: the mask push the compile time path uses, and the trait push
-    /// a graph read off a file uses.
-    ///
-    /// There have to be two, because a `const fn` cannot call a trait method and the runtime side
-    /// cannot know a graph's width until it has read it. This is the audit: every goal, every node,
-    /// one comparison each, and the whole toolbox in 44 lines.
-    ///
-    #[test]
-    fn the_generic_flow_is_the_const_flow() {
-        let graph: Vec<Positioned> = TOOLS
+    #[cfg(feature = "std")]
+    impl crate::structure::flow::Builds for Positioned {
+        fn build(&mut self) {
+            self.built = true;
+        }
+    }
+
+    /// The toolbox as the generic flow sees it, one projection for every test below.
+    fn positioned() -> Vec<Positioned> {
+        TOOLS
             .iter()
             .map(|tool| Positioned {
                 needs: tool
@@ -1320,7 +1320,19 @@ mod tests {
                     .collect(),
                 built: is_built(tool),
             })
-            .collect();
+            .collect()
+    }
+
+    /// The two implementations agree: the mask push the compile time path uses, and the trait push
+    /// a graph read off a file uses.
+    ///
+    /// There have to be two, because a `const fn` cannot call a trait method and the runtime side
+    /// cannot know a graph's width until it has read it. This is the audit: every goal, every node,
+    /// one comparison each, and the whole toolbox in 44 lines.
+    ///
+    #[test]
+    fn the_generic_flow_is_the_const_flow() {
+        let graph = positioned();
 
         for (index, tool) in TOOLS.iter().enumerate() {
             assert_eq!(
@@ -1335,6 +1347,26 @@ mod tests {
                 tool.number
             );
         }
+    }
+
+    /// The plan's first choice is the tube `heaviest_startable` names, so the adaptation and the
+    /// snapshot cannot disagree about what to build next. This is the test that would fail the day a
+    /// `Refused` tool carries demand: the plan would try to build it and the snapshot would not.
+    #[cfg(feature = "std")]
+    #[test]
+    fn the_plan_takes_the_tube_the_flow_names() {
+        let goal = number_named("landau");
+        let mut graph = positioned();
+        let index = TOOLS
+            .iter()
+            .position(|tool| tool.number == goal)
+            .expect("landau is in the table");
+        let plan = crate::structure::flow::schedule(&mut graph, index, DEMAND);
+        assert_eq!(
+            TOOLS[plan[0].built].number,
+            heaviest_startable(goal).expect("landau has a startable tube"),
+            "the plan and the snapshot chose different tubes"
+        );
     }
 
     /// `load_for` stays a `const fn`, which is the whole reason the mask path exists: `dead_tubes`

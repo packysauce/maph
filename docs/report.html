@@ -61,7 +61,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
 <tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 226</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 346</td><td class="ok">ok</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 347</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>5 of 226</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -390,6 +390,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>a_half_rate_leaves_only_the_line</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
 <tr><td>the_two_fraction_spellings_agree_above</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_two_fraction_spellings_agree</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>a_split_returns_the_ask</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_instance_index_wraps_at_both_ends</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_edges_of_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_unpayable_count_is_half_the_product</td><td></td><td>()</td><td>-</td></tr>
@@ -448,10 +449,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_nth_roots_are_distinct</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential</td></tr>
 <tr><td>the_frequency_is_a_monomial</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
+<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_fractions_distribute</td><td></td><td>()</td><td>-</td></tr>
@@ -505,9 +507,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_adjugate_identity_is_a_ring_identity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
 <tr><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td></tr>
 <tr><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
@@ -526,6 +526,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>
 </tbody>
 </table></div>

@@ -562,7 +562,8 @@ read the flow.** A `whole` tool absorbs what reaches it; one that is not splits 
 it needs; a tube carrying zero is a dependency **this** goal does not use -- another goal may rest on it, which
 is why the dead list is per goal and never a verdict on the tool. `carry flow` prints it. What the organism
 actually does, what the model says, and what the adaptation half would cost are in
-[slime-mold-lineage](slime-mold-lineage.md).
+[slime-mold-lineage](slime-mold-lineage.md); `carry flow <goal> --schedule` prints the order the
+adaptation would build in, and what each build makes unnecessary.
 
 Asking for **Landau's dichotomy**, in thousandths of one unit:
 

@@ -2476,3 +2476,20 @@ that happens to follow one.
      an electrical flux with every conductance one. Uniform weighting is then not a caveat about the number -- it
      *is* the walk. A load says "this share of a random proof attempt passes here", which is why the ranking is a
      fact about shape, and why a supplied weight would be a different theorem rather than a tweak.
+
+186. **The weight is a trait method and the loop is a function.** Two of the three moves in the lineage doc are
+     code. `Flow::conductance(at) -> u32` defaults to one, so every existing impl and every equal-weight graph
+     kept its numbers; `shares` is the one split, and `masked` calls `portion`, so the compile-time path and the
+     runtime path are the same arithmetic rather than two implementations that look alike. `schedule` is the
+     adaptation: build the most-loaded startable node, record the tubes that stop carrying, relax again.
+
+     Two things kept it from being decoration. The remainder is below the **number of tubes**, not below the
+     total weight, because each floor loses less than one unit -- so a weighted split has exactly the drift the
+     uniform one had, and `a_split_returns_the_ask` sweeps every residue under coprime weights. And the plan's
+     first pick is compared to `heaviest_startable` in a test, because a `Refused` tool carrying demand is the
+     day the two rules would disagree.
+
+     The surprising part is a direction: **building a dependent can kill its own prerequisites for that goal.**
+     `carry flow <goal> --schedule` prints it as a column -- once a node absorbs, the tubes that were only
+     feeding it stop carrying, and the plan says which. That is the prediction the snapshot could not make, and
+     it is checkable the next time the flags move, which is the only reason to print it.

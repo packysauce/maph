@@ -3,7 +3,7 @@
 The trick: **push an ask through a network and let the tubes that carry nothing die.** `Physarum
 polycephalum` does it with protoplasm; `carry flow` does it with integers. This file is the prior art for
 that move -- what the biology shows, what the model says, what is proved, and which half of the
-computation is still missing here.
+computation is implemented here now.
 
 None of the computation is ours. It is twenty-five years old in the literature and considerably older in the
 mathematics. What is ours is the mapping at the end, and the three moves still open.
@@ -47,10 +47,13 @@ Markov chain (**Kemeny, Snell**, *Finite Markov Chains*, 1960); through the walk
 (**Doyle, Snell**, *Random Walks and Electric Networks*, 1984) the same numbers are the expected traversals
 of a network whose every conductance is one. It holds on every graph `ride` accepts, built goal included.
 
-That comparison is the whole gap. Physarum's tubes carry flux weighted by `D/L`; ours all carry weight 1.
-The implementation divides in `u64`, so each split rounds down and the remainder goes to the lowest-numbered
-need: the rational identity is exact, the integer version is within one unit per level and conserves the
-mass exactly.
+That comparison is the whole gap, and it has been narrowed. Physarum's tubes carry flux weighted by `D/L`;
+`carry flow` carries `Flow::conductance`, one by default. The default is the unweighted walk above; a
+weighted graph is the same arithmetic with the shares it implies.
+
+The implementation divides in `u64`, so each split rounds down and the remainder goes to the heaviest tube --
+the lowest-numbered need when the weights are equal. The rational identity is exact; the integer version is
+within one unit per level and conserves the mass exactly, weighted or not.
 
 It also fixes how a load should be read. A load is **the share of a random proof attempt's effort**, not a
 statement that the tool matters more. The crate already says the consequence in
@@ -99,35 +102,29 @@ is still ours.
 
 | in Physarum | in `carry flow` | status |
 |---|---|---|
-| tube conductance `D/L` | every edge weight 1 | **missing** -- stated by the sentence `the_flow_is_uniformly_weighted`, and the crate says nothing can check a supplied weight |
-| Darcy flux `Q_ij` | the share `load(u)/deg(u)` on each edge | implemented, unweighted |
-| Kirchhoff conservation | `TheFlowIsConserved` | checked |
-| `dD/dt = f(\|Q\|) - D` | `heaviest_startable` | **one step, applied by hand** |
-| zero-flux tubes die | `dead_tubes` | **reported, never acted on** |
+| tube conductance `D/L` | `Flow::conductance`, one unless the graph says otherwise | **implemented**; `--graph` takes a `weights` list, one per need |
+| Darcy flux `Q_ij` | the share `portion(load, conductance, total)` per edge | implemented |
+| Kirchhoff conservation | `TheFlowIsConserved`, and `a_split_returns_the_ask` for the weighted split | checked |
+| `dD/dt = f(\|Q\|) - D` | `schedule`: build the most-loaded startable node, again and again | **discrete**; the diameters stay booleans |
+| zero-flux tubes die | `schedule` records the tubes each build kills; `dead_tubes` reports a snapshot | **both** |
 | pressure field `p_i` | not computed | not needed: the graph is directed, so there is nothing to solve |
 | the network is the memory | `needs` plus the `built` flags | implemented |
 | the mold settles | `ride` / `masked` | checked; a cycle that carries demand is refused, because a uniform walk around it never terminates |
 
-The first three rows are the computation. The fourth and fifth are the adaptation -- the half that is not
-here. The refusal in the last row is not an implementation limit but a property of the model: the extra
-mass circulates, so the loads grow without bound. Physarum does not have that problem because its flux is
-set by the pressure field, not by a walk.
+The first three rows are the computation. The fourth and fifth are the adaptation: `schedule` has the
+prune, and the growth is a build rather than a diameter. The refusal in the last row is not an
+implementation limit but a property of the model: the extra mass circulates, so the loads grow without
+bound. Physarum does not have that problem because its flux is set by the pressure field, not by a walk.
 
-## 🪜 the three moves left
+## 🪜 the two that landed, and the one that is still a build
 
 Ordered by cost, not by ambition.
 
-### 1. let the loop run
+### 1. the loop runs — `carry flow --schedule`
 
-`carry flow` is a snapshot: built set in, loads out. The mold is a process: relax, adapt, prune, relax. The
-loop needs no new mathematics:
-
-```text
-while the goal is not whole and the frontier is not empty:
-    loads   <- ride(built, goal)
-    build   <- heaviest_startable(loads)
-    record the tubes that died when `build` landed
-```
+`flow` is still a snapshot: built set in, loads out. `schedule` is the process: relax, build the most-loaded
+startable node, record the tubes that stopped carrying, relax again. `carry flow <goal> --schedule` prints
+the order the toolbox wants; `--graph plan.json --schedule` does the same for any graph.
 
 What a snapshot cannot give, and this can: a **build order**, and a **prediction of obsolescence** --
 "finishing this makes these tubes unnecessary for this goal". The prediction is checkable the next time the
@@ -135,28 +132,32 @@ flags move, which is the only reason to emit it.
 
 What it is not: novel. Greedy most-loaded-first is a best-first search with a flow-shaped heuristic, and
 critical-path scheduling has done the same thing with a different state variable since the 1950s. The
-mold's contribution is the state variable, not the order.
+mold's contribution is the state variable, not the order. The plan's first pick is the tube
+`heaviest_startable` names, and a test compares them, so the snapshot and the adaptation cannot drift.
 
-### 2. weight the tubes
+### 2. the tubes are weighted — `Flow::conductance`
 
-The equal split is the crate's own named blind spot. Physarum's split is proportional to `D/L`, and that is
-exactly what the convergence theorem is about. A `Flow::conductance(&self, need: usize) -> Q` returning a
-rational would make the flow a **weighted random walk**, and `the_flow_is_uniformly_weighted` would become a
-theorem about the default instead of a caveat.
+`Flow::conductance(at) -> u32` defaults to one, which is the uniform flow. A graph that knows better returns
+something else, and the split is proportional -- `arriving * conductance / total` -- with the remainder on
+the heaviest tube, ties to the lowest need index. With equal conductances that is exactly the old rule,
+which is why `masked` is still the compile-time special case and `the_generic_flow_is_the_const_flow` still
+holds. `carry flow --graph` reads a `weights` list, one per need.
 
-The cost is real: the arithmetic leaves `u64` for `Frac`, and a `const fn` over a weighted graph is more
-than the toolchain will do. `const-limits` has the measured table.
+The arithmetic stays in `u64`: `DEMAND` is `1 << 20` and a conductance is `u32`, so the product cannot
+overflow. The remainder is below the **number of tubes**, not below the total weight, because each floor
+loses less than one unit -- so the integer drift is still one unit per level, weighted or not.
 
-### 3. implement the adaptation
+### 3. the adaptation itself is still a build, not a diameter
 
-`dD/dt = f(|Q|) - D`, iterated. This is the only move that inherits a **theorem**: at a fixed point the
-surviving network is a shortest path (Bonifaci et al.), and the flux is a minimum-cost flow of value one
-over the shortest paths. It also handles cycles, which the uniform walk cannot.
+`dD/dt = f(|Q|) - D`, iterated on real-valued diameters, is the only move that inherits a **theorem**: at a
+fixed point the surviving network is a shortest path (Bonifaci et al.), and the flux is a minimum-cost flow
+of value one over the shortest paths. `schedule` is the discrete version -- a tube either carries its share
+or its node is built -- which is enough for a scheduler and is not the theorem. Raising a conductance from
+the flow, instead of flipping a boolean, would need `Frac` or a float and a damping parameter, and it is the
+one that has to leave `const`.
 
-It is runtime-only, it needs a damping parameter, and the fixed point is a stronger object than a scheduler
-needs. The honest use is **not** "find the shortest proof" -- there is no such thing in an AND-graph -- but
-"let the weights learn which intermediate tools actually carried", which is a memory the graph does not
-have.
+The honest use is **not** "find the shortest proof" -- there is no such thing in an AND-graph -- but "let
+the weights learn which intermediate tools actually carried", which is a memory the graph does not have.
 
 ## ⚠️ what this does not license
 
