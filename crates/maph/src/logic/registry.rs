@@ -26,20 +26,83 @@
 
 pub use inventory;
 
-/// One claim, as the linker holds it.
-///
-/// The same idea as the type registry, one layer down. A claim used to be found by grepping the source for its
-/// `impl Claim` line, which works only on code a human wrote -- and `#[maph]` expands that impl, so the scan sees
-/// the attribute and never the impl. So the claim **says so** instead, and the CLI walks whatever was linked.
-///
-/// What that costs, plainly: presence is a `submit!` and **absence is silence**. A claim with no attribute is
-/// simply not counted, where the scan would have named it -- which is why the verb prints the count rather than
-/// asserting a total.
 /// A **sentence** that is not a claim type: a check written as a `const` item plus a test.
 ///
 /// The migration off `struct TheBlahDoesABlah` moved seventy-five checks into [`crate::sentence!`], and a rule that
 /// names one of them has to be able to find it. Registering the name keeps `carry` able to say what vouches for a
 /// formula without a claim type existing to be that name.
+///
+/// # The body is the proof
+///
+/// A `#[maph] fn` statement is `const _: () = name();` plus a test, so a body that cannot refuse is a check that
+/// checks nothing. Each of these is refused when the item expands:
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_empty_statement() {}
+///
+/// fn main() {}
+/// ```
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_vacuous_assertion() {
+///     assert!(true);
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_literal_binding() {
+///     let _ = 1;
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_dead_branch() {
+///     if false {}
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_empty_return() {
+///     return;
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// A body whose only statement is a call is enough, because the callee may assert; so is a loop or a `match` that
+/// carries one:
+///
+/// ```
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_borrowed_statement() {
+///     let _ = maph::symbol::GammaAtHalf::witness();
+/// }
+///
+/// fn main() {}
+/// ```
 #[cfg(feature = "registry")]
 pub struct SentenceSpec {
     /// The sentence, as the `const` item's identifier.
@@ -78,6 +141,38 @@ pub fn is_checked(name: &str) -> bool {
         || inventory::iter::<FunctionSpec>().any(|function| function.name == name)
 }
 
+/// One claim, as the linker holds it.
+///
+/// The same idea as the type registry, one layer down. A claim used to be found by grepping the source for its
+/// `impl Claim` line, which works only on code a human wrote -- and `#[maph]` expands that impl, so the scan sees
+/// the attribute and never the impl. So the claim **says so** instead, and the CLI walks whatever was linked.
+///
+/// What that costs, plainly: presence is a `submit!` and **absence is silence**. A claim with no attribute is
+/// simply not counted, where the scan would have named it -- which is why the verb prints the count rather than
+/// asserting a total.
+///
+/// # What `is_claim` and `evaluate` mean together
+///
+/// A row with `is_claim` but no `evaluate` is a **generic** claim: its witness needs parameters, so no harness can
+/// call it, and nothing here records whether an author ever instantiated it -- an instantiation is a call site, not
+/// a submission. So `carry claims` counts `checked` as the **callable** population and prints the generic one
+/// beside it, rather than counting every `is_claim` row as a check that ran.
+///
+/// A false non-generic claim marked `const_check` fails **the build**, not a test:
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph(const_check = true)]
+/// pub struct OneAndOneAreThree;
+///
+/// impl OneAndOneAreThree {
+///     pub const fn witness() -> Self {
+///         assert!(1 + 1 == 3, "deliberately false");
+///         Self
+///     }
+/// }
+/// ```
 pub struct ClaimSpec {
     /// The claim's name, as `#[maph]` was told it.
     pub name: &'static str,

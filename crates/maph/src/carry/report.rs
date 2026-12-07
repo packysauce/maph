@@ -155,26 +155,30 @@ pub fn render_report(rows: &[Row]) -> String {
         ("refused on purpose".to_string(), refused, rows.len()),
     ];
 
-    // the split `carry claims` prints: a model is vocabulary, not a check
-    let vocabulary_count = || {
-        maph::registry::inventory::iter::<maph::registry::ClaimSpec>()
-            .filter(|claim| !claim.is_claim)
-            .count()
-    };
+    // The same split `carry claims` prints, from the same counter: a **callable** claim is a witness the generated
+    // harness evaluates, a **generic** one is checked only where an author instantiates it, a **verdict** is a
+    // function-shaped check with a fuzz twin, and **vocabulary** is a name, not a check. Counting
+    // `registered - vocabulary` as "checked" is what made this page say 216 where the verb said 100.
+    let census = crate::carry::verbs::claim_census();
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
             label: "claims registered",
         },
-        // The split `carry claims` prints and this page did not: a claim is *checked* when it has a witness, and
-        // *vocabulary* when it is a name for an operation. The paper needed the two numbers separately, which is how
-        // the omission was found.
         Figure {
-            value: claim_count().saturating_sub(vocabulary_count()).to_string(),
-            label: "claims checked",
+            value: census.callable.to_string(),
+            label: "claims checked (callable)",
         },
         Figure {
-            value: vocabulary_count().to_string(),
+            value: census.generic.to_string(),
+            label: "generic, checked where instantiated",
+        },
+        Figure {
+            value: census.verdict.to_string(),
+            label: "verdict mirrors (function claims)",
+        },
+        Figure {
+            value: census.vocabulary.to_string(),
             label: "vocabulary, not checks",
         },
         Figure {
