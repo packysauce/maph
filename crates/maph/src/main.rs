@@ -111,7 +111,12 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         Verb::Shapes { shape, skeleton } => shapes(shape.as_deref(), skeleton, json),
         Verb::Conserved => conserved(),
         Verb::Ledger => ledger_only(),
-        Verb::Glsl { write, check, node } => glsl(write.as_deref(), check, node.as_deref()),
+        Verb::Glsl {
+            write,
+            check,
+            node,
+            report,
+        } => glsl(write.as_deref(), check, node.as_deref(), report),
         Verb::Algebra { check } => algebra(check),
         Verb::Bounds { name, write, check } => bounds(name.as_deref(), write, check),
         Verb::Lean => lean(),

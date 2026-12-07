@@ -1610,7 +1610,69 @@ pub fn algebra(check: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn glsl(write: Option<&str>, check: bool, node: Option<&str>) -> Result<(), String> {
+pub fn glsl(
+    write: Option<&str>,
+    check: bool,
+    node: Option<&str>,
+    report: bool,
+) -> Result<(), String> {
+    if report {
+        if write.is_some() || check || node.is_some() {
+            return Err(
+                "--report is read-only; do not combine it with --write, --check or --node"
+                    .to_string(),
+            );
+        }
+        #[cfg(feature = "registry")]
+        {
+            let functions: Vec<_> = maph::registry::functions().collect();
+            let bound: Vec<_> = functions
+                .iter()
+                .filter_map(|function| function.shader().map(|shader| (function.name, shader)))
+                .collect();
+            let helpers = maph::gl::SHADERS
+                .iter()
+                .filter(|shader| shader.node.is_none())
+                .count();
+            println!(
+                "shader nodes: {} ({} bound to a function, {helpers} helper(s))",
+                maph::gl::SHADERS.len(),
+                bound.len()
+            );
+            println!();
+            println!(
+                "{:<22} {:<10} {:<20} domain / error",
+                "node", "shader", "function"
+            );
+            for shader in maph::gl::SHADERS {
+                println!(
+                    "{:<22} {:<10} {:<20} {} / {}",
+                    shader.name,
+                    shader.root.name,
+                    shader.node.unwrap_or("-"),
+                    shader.domain.unwrap_or("-"),
+                    shader.error.unwrap_or("-"),
+                );
+            }
+            println!();
+            println!(
+                "functions with a shader: {} of {}",
+                bound.len(),
+                functions.len()
+            );
+            println!("functions without one:");
+            for function in &functions {
+                if function.shader().is_none() {
+                    println!("  {}", function.name);
+                }
+            }
+            return Ok(());
+        }
+        #[cfg(not(feature = "registry"))]
+        {
+            return Err("--report needs the registry feature".to_string());
+        }
+    }
     if let Some(name) = node {
         if write.is_some() || check {
             return Err(
