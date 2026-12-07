@@ -433,6 +433,32 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
 {
 }
 
+/// The root number: `epsilon(chi) = tau(chi) / sqrt(q)`, and `epsilon(chi)^2 = chi(-1)`.
+///
+/// The value the functional equation multiplies by, and the reason that equation is a *reflection* rather than a
+/// scaling: a root of unity has modulus one, so `Lambda(1 - s)` and `Lambda(s)` are the same size and a zero can only
+/// be moved, never amplified.
+///
+/// This is ε from the statement of [`the_functional_equation_holds`], which until now had no node to call.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\varepsilon(\chi)",
+    definition = r"\varepsilon(\chi) = \frac{\tau(\chi)}{\sqrt{q}}, \qquad \varepsilon(\chi)^2 = \chi(-1)",
+    definition_typst = "epsilon(chi) = tau(chi) / sqrt(q),  epsilon(chi)^2 = chi(-1)",
+    rule(
+        "the root number is a root of unity",
+        "tau^2 = chi(-1) q from Gauss, divided by q: the square is the sign",
+        "the_root_number_is_a_root_of_unity"
+    )
+)]
+pub const fn root_number<const Q: usize>() -> RootNumberAt<Q> {
+    // the sign the root number squares to: chi(-1) is +1 or -1 for a real character
+    let _ = Chi::<Q>::value(-1);
+    RootNumberAt(PhantomData)
+}
+
+impl<const Q: usize> crate::defined::Defined for RootNumberAt<Q> {}
+
 /// The completed L-function: `Lambda(s, chi) = pi^(-(s+a)/2) Gamma((s+a)/2) L(s, chi)`, with `a` the parity.
 ///
 /// The second thing the chase asked for. It names the archimedean factor and assumes it exists.
@@ -478,6 +504,8 @@ where
     // the functional equation **is** a reflection at `s -> 1 - s`, and the reflection is the half turn the crate
     // already has: the call says so where a rule would only say it in prose
     let _ = crate::gamma::the_reflection_formula::<1, 1>();
+    // and the epsilon it multiplies by: the mod-four root number, the one the crate's own character uses
+    let _ = root_number::<4>();
     let _ = (s, chi);
     TheFunctionalEquationHoldsAt(PhantomData)
 }
