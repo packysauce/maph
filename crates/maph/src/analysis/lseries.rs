@@ -453,13 +453,16 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
     tex = r"\pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
     definition = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
     rule(
-        "Gamma(1/2) = the square root of pi",
-        "the factor's own value at s = 0, a = 1: pi^(-1/2) times Gamma(1/2), which is the one place both pieces are known"
+        "the exponent and the argument are the same number, with opposite signs",
+        "Gamma_R(s + a) = pi^(-(s+a)/2) Gamma((s+a)/2): one argument, used twice",
+        "the_archimedean_factor_is_one_argument_twice"
     )
 )]
 pub const fn archimedean_factor<const RN: usize, const RD: usize>() -> ArchimedeanFactorAt<RN, RD> {
     // the factor is pi and Gamma, and pi is a node with sine under it: the call makes the naming rest on it
     let _ = crate::symbol::pi();
+    // and the arithmetic that defines it: one argument, an exponent and a Gamma, with opposite signs
+    let _ = the_archimedean_factor_is_one_argument_twice();
     ArchimedeanFactorAt(PhantomData)
 }
 
@@ -646,13 +649,68 @@ fn the_functional_equation_squared_is_the_identity() {
 ///
 /// The refusal fires in both directions: a sum that is not zero at the centre, and a sum that *is* zero one step off
 /// it, where the factor's exponent is `-1`.
+/// The two numbers the archimedean factor is made of: the exponent `pi` carries, and the argument `Gamma` takes.
+///
+/// `Gamma_R(s + a) = pi^(-(s+a)/2) Gamma((s+a)/2)`, so both are `(s + a)/2` — the first negated. Handing back the pair
+/// is what makes the factor arithmetic instead of a name: a caller that holds the pair holds the factor.
+pub const fn archimedean_terms(s: Frac, a: Frac) -> (Frac, Frac) {
+    let argument = s.add(&a).mul(&Frac::new(1, 2));
+    (argument.neg(), argument)
+}
+
+/// The archimedean factor is **one argument, used twice** with opposite signs -- and the reflection fixes the sum.
+///
+/// `Gamma_R(s + a) = pi^(-(s+a)/2) Gamma((s+a)/2)`. The same `(s + a)/2` is the exponent of `pi` and the argument of
+/// `Gamma`, one negated. That is the whole structure of the factor, and it is why the two pieces can cancel at all.
+///
+/// The reflection `s -> 1 - s` sends `(s+a)/2` to `(1-s+a)/2`, and the two sum to `(1 + 2a)/2` -- a constant, so the
+/// *product* of the factor at `s` and at `1-s` has a fixed size whatever `s` is. That is the arithmetic the functional
+/// equation's reflection rests on, and it is exact.
+///
+/// Every line can fail: an argument that is not half the sum, an exponent that is not its negation, or a mirror whose
+/// sum moves with `s`.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_archimedean_factor_is_one_argument_twice() {
+    // the factor at s = 1/2 with a = 1: Gamma's argument is 3/4 and pi's exponent is its negation
+    let (exponent, argument) = archimedean_terms(Frac::new(1, 2), Frac::one());
+    assert!(
+        argument.same(&Frac::new(3, 4)),
+        "the factor's Gamma argument was not half of s + a"
+    );
+    assert!(
+        exponent.same(&Frac::new(-3, 4)),
+        "the factor's pi exponent was not the negation of the argument"
+    );
+    assert!(
+        exponent.neg().same(&argument),
+        "the exponent and the argument were not the same number twice"
+    );
+    // the mirror: the arguments add to (1 + 2a)/2, which does not move with s
+    let mirror = archimedean_terms(Frac::one().sub(&Frac::new(1, 2)), Frac::one());
+    assert!(
+        argument.add(&mirror.1).same(&Frac::new(3, 2)),
+        "the mirrored arguments did not sum to (1 + 2a)/2"
+    );
+    assert!(
+        exponent.add(&mirror.0).same(&Frac::new(-3, 2)),
+        "the mirrored exponents did not sum to the negation of (1 + 2a)/2"
+    );
+    // and one step away from the centre, the sum is the same constant: the mirror is an involution on the argument
+    let off = archimedean_terms(Frac::new(7, 4), Frac::one());
+    let off_mirror = archimedean_terms(Frac::one().sub(&Frac::new(7, 4)), Frac::one());
+    assert!(
+        off.1.add(&off_mirror.1).same(&Frac::new(3, 2)),
+        "the mirrored arguments summed to something that moved with s"
+    );
+}
+
 /// The exponent `pi` carries in the archimedean factor: `-(s + a)/2`, in exact fractions.
 ///
 /// The one place the factor's formula is written as arithmetic, so the claims about it can **call** it instead of
 /// repeating its numbers. That is the weak link this closes: `the_exponents_at_the_half_cancel` used to hard-code
 /// `-1/2`, so a change to the factor's exponent would have left every claim green.
 pub const fn factor_exponent(s: Frac, a: Frac) -> Frac {
-    s.add(&a).mul(&Frac::new(-1, 2))
+    archimedean_terms(s, a).0
 }
 
 #[maph(subject = crate::subject::NumberTheory)]
