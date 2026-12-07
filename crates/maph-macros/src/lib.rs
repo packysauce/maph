@@ -684,14 +684,8 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
         .to_compile_error()
         .into();
     }
-    let needs: Vec<String> = args
-        .needs
-        .clone()
-        .unwrap_or_default()
-        .split(';')
-        .map(|need| need.trim().to_string())
-        .filter(|need| !need.is_empty())
-        .collect();
+    // a law declares no premise list, for the same reason a claim does not: the premise is a call or a bound
+    let needs: Vec<String> = Vec::new();
     let citation = match &args.cite {
         Some(cite) => {
             let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
@@ -807,12 +801,6 @@ struct MathArgs {
     /// say out loud that the proof is in the impl.
     #[darling(default)]
     marker: bool,
-    /// Other **claims** this one rests on, by name, separated by semicolons.
-    ///
-    /// The same shape a tool uses for its prerequisites: a claim that names what it stands on lets the graph be drawn
-    /// and lets a dangling name be a finding rather than a dead link in prose.
-    #[darling(default)]
-    needs: Option<String>,
     /// What the claim is about, as a **marker type** (`subject = Physics`).
     ///
     /// A type rather than a string, so a wrong subject is a compile error and `Metadata<Domain = Physics>` is a bound
@@ -1453,15 +1441,10 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
     } else {
         quote!(::core::option::Option::None)
     };
-    let needs: Vec<String> = match &args.needs {
-        Some(list) => list
-            .split(';')
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .map(str::to_string)
-            .collect(),
-        None => Vec::new(),
-    };
+    // A claim declares no premise list. A premise is a **call** in the body — a `#[maph] fn` whose body names the
+    // claim it rests on — or a **`where` bound** on a law trait, both of which the compiler refuses to skip. A string
+    // here used to make `carry deps` draw an edge nothing checked, which is the one thing this field must not do.
+    let needs: Vec<String> = Vec::new();
     let needs: Vec<&String> = needs.iter().collect();
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 

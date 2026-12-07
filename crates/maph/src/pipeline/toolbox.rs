@@ -296,7 +296,7 @@ impl<const NODES: usize> AToolboxIsQuadraticInItsDeclarations<NODES> {
 /// // the same fact twice is E0119, so the pile cannot hold a duplicate observation
 /// impl ConvertsInto<Signed> for Whole {}
 /// ```
-#[maph(subject = crate::subject::Picture, needs = "TheChainClosesToEveryPair", const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct PresenceIsFreeAndAbsenceCostsATest;
 
 impl PresenceIsFreeAndAbsenceCostsATest {
@@ -913,7 +913,7 @@ pub const fn heaviest_startable(goal: usize) -> Option<usize> {
 /// // and the L-function's whole unit is split between Euler and Kronecker
 /// assert_eq!(load_of(landau, number_named("euler product")), DEMAND / 2);
 /// ```
-#[maph(subject = crate::subject::Picture, needs = "TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true, conserved(quantity = "demand", over = "a walk down the tubes", equals = "DEMAND at the goal"))]
+#[maph(subject = crate::subject::Picture, const_check = true, conserved(quantity = "demand", over = "a walk down the tubes", equals = "DEMAND at the goal"))]
 pub struct TheFlowIsConserved;
 
 impl TheFlowIsConserved {
@@ -981,7 +981,7 @@ impl TheFlowIsConserved {
 ///
 /// let _ = TheCongestionMovedToTheL::witness();
 /// ```
-#[maph(subject = crate::subject::Picture, needs = "Euler;TheTwoErrorTermsAreJoinedOnlyByANode", const_check = true)]
+#[maph(subject = crate::subject::Picture, const_check = true)]
 pub struct TheCongestionMovedToTheL;
 
 impl TheCongestionMovedToTheL {

@@ -200,7 +200,7 @@ pub fn context(name: &str) -> Value {
         "found": found,
         "missing": missing,
         "claim": claim.map(claim_value),
-        "needs": node.map(|node| node.needs),
+        "needs": node.map(|node| &node.needs),
         "rested_on_by": graph.rested_on_by(name),
         "rules": rules,
         "function": function.map(|function| json!({

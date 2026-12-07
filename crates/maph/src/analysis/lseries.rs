@@ -174,15 +174,21 @@ pub fn dirichlet_series(character: fn(i64) -> i64) -> Series {
 /// This is the shape of an L-function, and the whole reason `L(s, chi)` can be computed from primes at all. Checked
 /// for the characters mod four and mod five, every coefficient below sixty: two independent constructions, one
 /// convolving local factors and the other reading the character, required to agree everywhere.
-#[maph(
-    subject = crate::subject::NumberTheory,
-    needs = "ACharacterValueIsARootOfUnity"
-)]
+///
+/// Every local factor is `1/(1 - r)` with `r` a character value, so the values being units is the premise the whole
+/// product rests on — and the body **calls** that claim rather than naming it.
+///
+/// A `struct` claim rather than a `#[maph] fn` statement, and that is a fact about the arithmetic: `euler_product` and
+/// `dirichlet_series` are not `const`, and a statement's body is evaluated as `const _: () = name();`. The call below
+/// is the dependency either way; what is lost is `carry`'s ability to see it, because a `struct` claim carries no
+/// `calls`.
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TheEulerProductIsTheDirichletSeries;
 
 impl TheEulerProductIsTheDirichletSeries {
     /// Hand over the claim, or refuse.
     pub fn witness() -> Self {
+        let _ = a_character_value_is_a_root_of_unity();
         let characters: [fn(i64) -> i64; 2] = [Chi::<4>::value, Chi::<5>::value];
         let mut which = 0usize;
         while which < characters.len() {
@@ -297,15 +303,14 @@ pub const fn times_euler_factor_inverse(coefficients: &Series, p: usize, c: i64)
 /// [`crate::symbol::Pi`] carries "the geometric sum" as a rule; this is that rule applied where an L-function needs
 /// it. Multiplying by the factor and then by its inverse returns the unit series coefficient for coefficient, for
 /// every character value below the bound -- which is what "the factor is `1/(1 - r)`" means as arithmetic.
-#[maph(
-    subject = crate::subject::NumberTheory,
-    needs = "ACharacterValueIsARootOfUnity"
-)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TheLocalFactorIsAGeometricSeries;
 
 impl TheLocalFactorIsAGeometricSeries {
     /// Hand over the claim, or refuse.
     pub fn witness() -> Self {
+        // the ratio of the series is a character value, so the value being a unit is what makes it converge
+        let _ = a_character_value_is_a_root_of_unity();
         let characters: [fn(i64) -> i64; 2] = [Chi::<4>::value, Chi::<5>::value];
         let mut which = 0usize;
         while which < characters.len() {
@@ -334,37 +339,31 @@ impl TheLocalFactorIsAGeometricSeries {
 /// of unity, so every value has modulus one -- and for the real quadratic characters that means `+-1`, which is the
 /// **second** root of unity. [`crate::symbol::RootOfUnity`] names the general object; this says a character lands in
 /// it.
-#[maph(subject = crate::subject::NumberTheory, const_check = true)]
-pub struct ACharacterValueIsARootOfUnity;
-
-impl ACharacterValueIsARootOfUnity {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // a `const fn` cannot call through a function pointer, so the two characters are named rather than looped
-        let mut n = 1usize;
-        while n <= CHECKED_TO {
-            let mut which = 0usize;
-            while which < 2 {
-                let value = if which == 0 {
-                    Chi::<4>::value(n as i64)
-                } else {
-                    Chi::<5>::value(n as i64)
-                };
-                assert!(
-                    value * value == 0 || value * value == 1,
-                    "a character value is not a root of unity, or zero"
-                );
-                // and its fourth power is one wherever it is not zero: the order divides two
-                let fourth = value * value * value * value;
-                assert!(
-                    fourth == 0 || fourth == 1,
-                    "a character value's fourth power is not one"
-                );
-                which += 1;
-            }
-            n += 1;
+#[maph(subject = crate::subject::NumberTheory)]
+fn a_character_value_is_a_root_of_unity() {
+    // a `const fn` cannot call through a function pointer, so the two characters are named rather than looped
+    let mut n = 1usize;
+    while n <= CHECKED_TO {
+        let mut which = 0usize;
+        while which < 2 {
+            let value = if which == 0 {
+                Chi::<4>::value(n as i64)
+            } else {
+                Chi::<5>::value(n as i64)
+            };
+            assert!(
+                value * value == 0 || value * value == 1,
+                "a character value is not a root of unity, or zero"
+            );
+            // and its fourth power is one wherever it is not zero: the order divides two
+            let fourth = value * value * value * value;
+            assert!(
+                fourth == 0 || fourth == 1,
+                "a character value's fourth power is not one"
+            );
+            which += 1;
         }
-        Self
+        n += 1;
     }
 }
 

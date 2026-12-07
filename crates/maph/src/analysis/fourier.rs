@@ -143,7 +143,7 @@ impl<const N: usize> FourierSquaresToReflection<N> {
 /// // and an odd count has no halfway point to fix
 /// assert_eq!(MiddleIsFixed::<10>::middle(), 5);
 /// ```
-#[maph(subject = crate::subject::Algebra, needs = "FourierSquaresToReflection")]
+#[maph(subject = crate::subject::Algebra)]
 pub struct MiddleIsFixed<const N: usize>;
 
 impl<const N: usize> MiddleIsFixed<N> {

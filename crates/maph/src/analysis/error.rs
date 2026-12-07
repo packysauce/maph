@@ -238,7 +238,7 @@ fn the_root_is_a_staircase() {
 /// // sixteen needs one bit of rounding and is refused no slack at all
 /// const TOO_TIGHT: HalfTheBitsWithin<16, 0> = HalfTheBitsWithin::<16, 0>::witness();
 /// ```
-#[maph(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
+#[maph(subject = crate::subject::Numbers)]
 pub struct HalfTheBitsWithin<const X: usize, const SLACK: usize>;
 
 impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
@@ -282,7 +282,7 @@ impl<const X: usize, const SLACK: usize> HalfTheBitsWithin<X, SLACK> {
 /// let _ = HalvingHolds::<64>::witness();
 /// assert_eq!(HalvingHolds::<64>::checked(), 64);
 /// ```
-#[maph(subject = crate::subject::Numbers, needs = "the_root_has_half_the_bits")]
+#[maph(subject = crate::subject::Numbers)]
 pub struct HalvingHolds<const UP_TO: usize>;
 
 impl<const UP_TO: usize> HalvingHolds<UP_TO> {

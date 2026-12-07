@@ -310,7 +310,6 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
         };
     }
     use maph::claimgraph::{ClaimGraph, Mermaid, Text, Walk};
-    use maph::registry::{ClaimSpec, inventory};
 
     let graph = ClaimGraph::from_registry();
 
@@ -368,8 +367,12 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
 
     let mut visitor = Text::of(graph.clone());
     graph.walk(&mut visitor);
-    let named = inventory::iter::<ClaimSpec>()
-        .filter(|claim| !claim.needs.is_empty())
+    // counted off the **graph**, which is derived from the bodies: counting the registry's `needs` field here said 0
+    // while the graph had 7 edges, because the field is retired and the calls are where the dependencies are
+    let named = graph
+        .nodes()
+        .iter()
+        .filter(|node| !node.needs.is_empty())
         .count();
     println!(
         "claims: {} · with dependencies: {named} · foundations: {} · edges: {}",

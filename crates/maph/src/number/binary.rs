@@ -1574,7 +1574,7 @@ pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
 /// `N! / (N-1)! = N` is exact division for every `N` that fits, which is what makes a falling factorial
 /// `N!/(N-k)!` cheap: cancel before multiplying, never build the big number to divide it back down. That is how
 /// a determinant over `N!` permutations can be bounded by `N^(N-1)` tree counts instead of `N!` itself.
-#[maph(subject = crate::subject::Numbers, needs = "GammaAtWhole", const_check = true)]
+#[maph(subject = crate::subject::Numbers, const_check = true)]
 pub struct TheFactorialChopsOneFactor;
 
 impl TheFactorialChopsOneFactor {

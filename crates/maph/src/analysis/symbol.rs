@@ -699,7 +699,7 @@ impl<const N: usize> WholeGammaAt for GammaAtWhole<N> {
 /// assert!(GammaAtHalf::rule().says.contains("square root of pi"));
 /// assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
 /// ```
-#[maph(subject = crate::subject::NumberTheory, needs = "GammaAtWhole")]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct GammaAtHalf;
 
 impl GammaAtHalf {

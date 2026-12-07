@@ -128,7 +128,7 @@ impl<const POWER: usize> WindsNTimes<POWER> {
 /// let _ = WindingsAdd::<1, 2>::witness();
 /// assert_eq!(WindingsAdd::<1, 2>::total(), 3);
 /// ```
-#[maph(subject = crate::subject::Geometry, needs = "WindsNTimes")]
+#[maph(subject = crate::subject::Geometry)]
 pub struct WindingsAdd<const LEFT: usize, const RIGHT: usize>;
 
 impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
@@ -163,7 +163,7 @@ impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
 /// let _ = CirculationFreeHoldsNoZeros::witness();
 /// assert_eq!(CirculationFreeHoldsNoZeros::zeros_inside(), 0);
 /// ```
-#[maph(subject = crate::subject::Geometry, needs = "Branch", const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct CirculationFreeHoldsNoZeros;
 
 impl CirculationFreeHoldsNoZeros {
@@ -206,7 +206,7 @@ impl CirculationFreeHoldsNoZeros {
 /// let _ = HornIsCirculationFree::<2>::witness();
 /// assert_eq!(HornIsCirculationFree::<2>::turns(), 0);
 /// ```
-#[maph(subject = crate::subject::Geometry, needs = "CirculationFreeHoldsNoZeros;OutsideHorn")]
+#[maph(subject = crate::subject::Geometry)]
 pub struct HornIsCirculationFree<const ROOM: usize>;
 
 impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
@@ -242,7 +242,7 @@ impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
 /// // and two zeros on the line count the same two
 /// assert_eq!(TwinPairCountsTwo::around_both(), TwinPairCountsTwo::two_on_the_line());
 /// ```
-#[maph(subject = crate::subject::Geometry, needs = "WindsNTimes", const_check = true)]
+#[maph(subject = crate::subject::Geometry, const_check = true)]
 pub struct TwinPairCountsTwo;
 
 impl TwinPairCountsTwo {
@@ -319,7 +319,7 @@ impl TwinPairCountsTwo {
 /// assert!(CountSplitsIntoMirrorAndWobble::<20, 1>::certified_when::<2>());
 /// assert!(!CountSplitsIntoMirrorAndWobble::<20, 5>::certified_when::<2>());
 /// ```
-#[maph(subject = crate::subject::Geometry, needs = "WindingsAdd")]
+#[maph(subject = crate::subject::Geometry)]
 pub struct CountSplitsIntoMirrorAndWobble<const AVERAGE: usize, const WOBBLE: usize>;
 
 impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE> {
@@ -369,7 +369,7 @@ impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<A
 /// assert_eq!(AZeroIsACone::<2>::wreaths(), 2);
 /// assert!(AZeroIsACone::<1>::doubling_doubles_the_height());
 /// ```
-#[maph(subject = crate::subject::Geometry, needs = "WindsNTimes")]
+#[maph(subject = crate::subject::Geometry)]
 pub struct AZeroIsACone<const ORDER: usize>;
 
 impl<const ORDER: usize> AZeroIsACone<ORDER> {

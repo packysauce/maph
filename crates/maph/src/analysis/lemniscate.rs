@@ -355,10 +355,7 @@ pub const fn derivative_at_zero(order: usize) -> i128 {
 /// assert!(InertPrimesDivideTheDerivatives::<21>::inert_primes_divide(9));
 /// assert!(InertPrimesDivideTheDerivatives::<21>::split_primes_may_fail(9));
 /// ```
-#[maph(
-    subject = crate::subject::NumberTheory,
-    needs = "AnInertPrimeDividesBothParts;TheSplitPrimesAreTheSumsOfTwoSquares"
-)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct InertPrimesDivideTheDerivatives<const MAX_ORDER: usize>;
 
 impl<const MAX_ORDER: usize> InertPrimesDivideTheDerivatives<MAX_ORDER> {
@@ -633,10 +630,7 @@ impl<const POINTS: usize> TheProductOfDistancesIsAHalf<POINTS> {
 /// `chi(torus) = 2 * chi(sphere) - defect` are computed from different data. The power map's two points are computed
 /// the same way and must give a *different* answer, which is what makes this a comparison of two covers rather than
 /// one identity.
-#[maph(
-    subject = crate::subject::NumberTheory,
-    needs = "ThePowerMapSpendsTheBudget;TheDoubleCoverHidesTheSign"
-)]
+#[maph(subject = crate::subject::NumberTheory)]
 pub struct TheLemniscateSineCoversTheSphereTwice;
 
 impl TheLemniscateSineCoversTheSphereTwice {

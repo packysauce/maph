@@ -384,7 +384,7 @@ impl AQuarterTurnSwapsTheCoordinates {
 ///
 /// The count is what is checkable without a decimal: `N^2` entries, `N` of them the identity turn, and the rest
 /// coming in conjugate pairs, because a turn and its negative are reflections of one another.
-#[maph(subject = crate::subject::Algebra, needs = "RootsSumToZero", const_check = true)]
+#[maph(subject = crate::subject::Algebra)]
 pub struct TheMagicTransformIsMadeOfTurns;
 
 impl TheMagicTransformIsMadeOfTurns {

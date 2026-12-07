@@ -314,7 +314,7 @@ impl TheProductRule {
 /// let _ = TheChainRule::witness();
 /// assert!(TheChainRule::holds());
 /// ```
-#[maph(subject = crate::subject::Analysis, needs = "TheProductRule", const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct TheChainRule;
 
 impl TheChainRule {
@@ -427,7 +427,7 @@ impl IntegrationLosesTheConstant {
 /// let _ = IntegrationByParts::witness();
 /// assert!(IntegrationByParts::the_split_agrees());
 /// ```
-#[maph(subject = crate::subject::Analysis, needs = "TheProductRule", const_check = true)]
+#[maph(subject = crate::subject::Analysis, const_check = true)]
 pub struct IntegrationByParts;
 
 impl IntegrationByParts {
