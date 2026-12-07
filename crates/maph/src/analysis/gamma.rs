@@ -97,3 +97,35 @@ where
     let _ = crate::rotor::Rotor::<1, 1>::turn();
     TheReflectionFormulaAt(PhantomData)
 }
+
+/// `Gamma(s + 1) = s Gamma(s)`: the recurrence, at a point rather than at whole numbers.
+///
+/// [`GammaAtWhole`] discharges the integer case against the tower's `factorial`; this node is the *shift* itself, and
+/// the shift is the only thing that moves a value off the integers and the half. The archimedean factor asks for
+/// `Gamma((s + a) / 2)`, which no whole-number rule reaches.
+///
+/// ```
+/// use maph::gamma::the_recurrence_shifts_gamma;
+///
+/// let _ = the_recurrence_shifts_gamma::<2, 1>();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\Gamma(s+1)",
+    definition = r"\Gamma(s+1) = s\,\Gamma(s)",
+    definition_typst = "Gamma(s + 1) = s Gamma(s)",
+    rule(
+        "Gamma(n + 1) = n factorial for a whole n",
+        "the recurrence at a whole point: the shift and the factorial are the same step",
+        "GammaAtWhole"
+    )
+)]
+pub const fn the_recurrence_shifts_gamma<const N: usize, const D: usize>()
+-> TheRecurrenceShiftsGammaAt<N, D>
+where
+    GammaAt<N, D>: crate::defined::Defined,
+{
+    // at a whole point the shift and the factorial are the same step
+    let _ = crate::binary::factorial_of::<N>();
+    TheRecurrenceShiftsGammaAt(PhantomData)
+}

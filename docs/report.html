@@ -417,13 +417,13 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_series_converges_only_past_one</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_squares_stay_under_two</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>zeta</td><td>s</td><td>ZetaAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_squares_stay_under_two, the_product_collects_each_number_once, the_local_factor_telescopes, the_half_turn_is_a_reflection</td></tr>
+<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
 <tr><td>the_three_answers_are_told_apart_by_two_ranks</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_adjugate_is_the_inverse_times_the_determinant</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_determinant_is_multiplicative</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_frac_order_is_the_signed_order</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_ends_have_to_be_in_it</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_limit_is_unique</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, LogsAdd, LogsInvert</td></tr>
 <tr><td>the_sum_over_the_dual_index_is_the_main_term</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_nth_roots_are_distinct, RootsSumToZero, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>-</td></tr>
@@ -432,6 +432,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_fractions_distribute</td><td></td><td>()</td><td>-</td></tr>
@@ -449,7 +450,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_seesaw_is_a_constant_ratio</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>a_second_moment_bounds_a_count</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_arguments_are_priced_differently</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_character_telescopes_like_the_zeta</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td></tr>
@@ -477,12 +477,15 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_pole_is_the_only_point_at_infinity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>gamma, GammaAtHalf</td></tr>
+<tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma, GammaAtWhole</td></tr>
+<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>
 <tr><td>the_table_agrees_with_the_exponents</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_adjugate_identity_is_a_ring_identity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>cosine, sine, ExpTurn, UnitModulus, the_quarter_turns_are_exact, the_half_turn_is_a_reflection</td></tr>
+<tr><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
 <tr><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td></tr>
 <tr><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
@@ -490,8 +493,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_ladder_is_the_multiplication_table</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_kilogram_is_finally_used</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_subtype_enum_also_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>gamma, GammaAtHalf</td></tr>
-<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi, GammaAtWhole, GammaAtHalf</td></tr>
 <tr><td>the_square_is_the_parity_times_the_modulus</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_squared_modulus_is_the_modulus</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_norm_is_multiplicative</td><td></td><td>()</td><td>-</td></tr>
@@ -500,10 +501,10 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_graph_has_no_goal_of_its_own</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_frontier_is_what_has_nothing_missing</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_handoff_carries_structure_and_spends_values</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>wobble, a_second_moment_bounds_a_count</td></tr>
 <tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>
 </tbody>
 </table></div>

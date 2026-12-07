@@ -1892,33 +1892,76 @@ fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
     let mut previous: Option<String> = None;
     // set by a `.` and cleared by the next token: the identifier right after one is a method's name
     let mut after_dot = false;
+    // the last path segment named, used only when a `::` run intervened before the paren: `factorial_of::<N>()` is
+    // a call to `factorial_of`, and the `>` before the paren used to erase the name. Without the `::` guard the
+    // fallback invented callees -- `#[glsl]` builds its `GLSL_*` dependency names from this list and started asking
+    // for `GLSL_D`, a name that was never called.
+    let mut path_segment: Option<String> = None;
+    let mut saw_path = false;
+    let mut colons = 0u8;
+    // inside a turbofish the idents are *arguments* (`factorial_of::<N>`), not new path segments, so they must not
+    // overwrite the name the call belongs to
+    let mut angle_depth = 0u8;
     for token in tokens {
         match token {
             TokenTree::Punct(punct) => {
                 after_dot = punct.as_char() == '.';
+                match punct.as_char() {
+                    ':' => {
+                        colons += 1;
+                        if colons >= 2 && angle_depth == 0 {
+                            saw_path = true;
+                        }
+                    }
+                    '<' => {
+                        colons = 0;
+                        if saw_path {
+                            angle_depth += 1;
+                        }
+                    }
+                    '>' => {
+                        colons = 0;
+                        if angle_depth > 0 {
+                            angle_depth -= 1;
+                        }
+                    }
+                    _ => colons = 0,
+                }
                 previous = None;
             }
             TokenTree::Ident(ident) => {
-                previous = if after_dot {
-                    None
-                } else {
-                    Some(ident.to_string())
-                };
+                if angle_depth == 0 {
+                    let spelled = ident.to_string();
+                    previous = if after_dot {
+                        None
+                    } else {
+                        Some(spelled.clone())
+                    };
+                    path_segment = if after_dot { None } else { Some(spelled) };
+                    saw_path = false;
+                    colons = 0;
+                }
                 after_dot = false;
             }
             TokenTree::Group(group) => {
                 if group.delimiter() == Delimiter::Parenthesis
-                    && let Some(called) = previous.take()
+                    && let Some(called) = previous
+                        .take()
+                        .or_else(|| if saw_path { path_segment.clone() } else { None })
                     && !found.contains(&called)
                 {
                     found.push(called);
                 }
                 after_dot = false;
+                saw_path = false;
+                colons = 0;
+                angle_depth = 0;
                 collect_calls(group.stream(), found);
             }
             _ => {
                 previous = None;
                 after_dot = false;
+                colons = 0;
             }
         }
     }
