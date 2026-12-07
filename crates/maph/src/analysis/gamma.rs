@@ -87,6 +87,11 @@ impl<const N: usize, const D: usize> crate::defined::Defined for GammaAt<N, D> {
         "Gamma(1/2) = the square root of pi",
         "the reflection formula at s = 1/2: Gamma(1/2)^2 = pi / sin(pi/2) = pi",
         "GammaAtHalf"
+    ),
+    rule(
+        "the half turn is a reflection",
+        "the reflection s -> 1 - s is the half turn, so Gamma's symmetry is the rotor's, not a second kind of mirror",
+        "the_half_turn_is_a_reflection"
     )
 )]
 pub const fn the_reflection_formula<const N: usize, const D: usize>() -> TheReflectionFormulaAt<N, D>
