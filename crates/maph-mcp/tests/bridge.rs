@@ -77,6 +77,37 @@ fn the_handshake_lists_calls_and_reads() {
         );
     }
 
+    // The list carries the current tool metadata: a title, the four behaviour hints, and an output schema where the
+    // verb writes the JSON envelope.
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        assert!(
+            !tool["title"].as_str().unwrap_or("").is_empty(),
+            "`{name}` reached the wire without a title"
+        );
+        for hint in [
+            "readOnlyHint",
+            "destructiveHint",
+            "idempotentHint",
+            "openWorldHint",
+        ] {
+            assert!(
+                tool["annotations"][hint].is_boolean(),
+                "`{name}` is missing `{hint}`"
+            );
+        }
+    }
+    let claims = tools.iter().find(|tool| tool["name"] == "claims").unwrap();
+    assert!(
+        claims["outputSchema"].is_object(),
+        "`claims` writes the envelope, so it has an output schema"
+    );
+    let units = tools.iter().find(|tool| tool["name"] == "units").unwrap();
+    assert!(
+        units.get("outputSchema").is_none(),
+        "`units` prints a table, so it has no output schema"
+    );
+
     let called = server.call(
         "tools/call",
         json!({"name": "claims", "arguments": {"phrase": "winding"}}),

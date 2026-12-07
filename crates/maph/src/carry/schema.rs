@@ -1,44 +1,29 @@
 //! The command tree as an MCP tool catalog.
 //!
 //! Derived, not typed: a new verb appears in the catalog because it appears in the clap tree, so there is no second
-//! list to keep in step with `--help`. The three judgements clap cannot supply -- does it mutate the tree, is it slow,
-//! and does it return data -- are a `match` that panics on an unknown verb, and [`super::shapes`]' own drift test is
-//! the model: a hand-typed judgement is allowed when something checks it.
+//! list to keep in step with `--help`. What clap cannot supply -- whether a verb mutates, is slow, is idempotent,
+//! leaves the repository, and what it is about -- is a marker type per verb in [`super::tool`], so a verb with no
+//! policy is a panic here rather than a tool that quietly lost its hints.
 
 use super::Cli;
+use super::tool::{self, Returns};
 
 /// Arguments that select a *rendering* rather than change the question. A tool always wants the data.
 const RENDER_FLAGS: [&str; 6] = ["json", "html", "html_file", "tex", "typst", "mermaid"];
 
-/// What clap cannot tell us: `(returns, mutates, slow)`.
-///
-/// `returns` is the wire the verb actually writes: `json` for the ones with an envelope branch, `text` for the ones
-/// that still print a table. It is not a wish — the server's fallback reads this to decide what it receives.
-fn policy(name: &str) -> (&'static str, bool, bool) {
-    match name {
-        "claims" | "rules" | "shapes" | "deps" | "cites" | "flow" | "fences" | "index"
-        | "context" | "function" | "nodes" => ("json", false, false),
-        // conserved prints a padded table and has no --json branch yet, so the catalog says `text`:
-        // `returns` is what the verb writes, not what it should write.
-        "conserved" => ("text", false, false),
-        "toolbox" | "units" | "ledger" | "forage" => ("text", false, false),
-        // `--check` reads and `--write` mutates; the catalog cannot split a flag, so it says the
-        // stronger of the two and the `mutating_verbs_say_so` test can hold it to that. `glsl` was
-        // missing a policy from the rebase (it landed on the shader branch, the catalog on main).
-        "bounds" | "glsl" => ("text", true, false),
-        "report" => ("text", true, false),
-        "verify" => ("text", false, true),
-        "write" | "transcribe" | "breakit" | "check" | "codegen" | "codegen_check" | "all"
-        | "fuzz" | "prove" | "lean" | "new" => (
-            "text",
-            name != "codegen_check",
-            matches!(
-                name,
-                "breakit" | "check" | "all" | "fuzz" | "prove" | "lean"
-            ),
-        ),
-        other => unreachable!("verb `{other}` has no catalog policy"),
-    }
+/// The envelope a `json` verb writes: `{"verb", "ok", "data"}`, and `error` when one was raised.
+fn envelope_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "object",
+        "properties": {
+            "verb": {"type": "string"},
+            "ok": {"type": "boolean"},
+            "data": {},
+            "error": {"type": "string"},
+        },
+        "required": ["verb", "ok", "data"],
+        "additionalProperties": false,
+    })
 }
 
 /// The whole catalog, as one JSON object.
@@ -53,6 +38,9 @@ pub fn catalog() -> serde_json::Value {
             continue;
         }
         let about = sub.get_about().map(ToString::to_string).unwrap_or_default();
+        let facts = tool::find(&name).unwrap_or_else(|| {
+            panic!("verb `{name}` has no tool metadata; add a row to `carry::tool`")
+        });
         let mut properties = serde_json::Map::new();
         let mut required = Vec::new();
 
@@ -94,18 +82,26 @@ pub fn catalog() -> serde_json::Value {
             properties.insert(key, schema);
         }
 
-        let (returns, mutates, slow) = policy(&name);
         tools.push(serde_json::json!({
             "name": name,
+            "title": facts.title,
+            "subject": facts.subject,
             "about": about,
             "input": {
                 "type": "object",
                 "properties": properties,
                 "required": required,
             },
-            "returns": returns,
-            "mutates": mutates,
-            "slow": slow,
+            "returns": facts.returns.as_str(),
+            "mutates": facts.mutates,
+            "slow": facts.slow,
+            "idempotent": facts.idempotent,
+            "open_world": facts.open_world,
+            "output": if facts.returns == Returns::Json {
+                envelope_schema()
+            } else {
+                serde_json::Value::Null
+            },
         }));
     }
 

@@ -477,6 +477,34 @@ fn read_resource(uri: &str, analyzer: &mut Option<Analyzer>) -> Result<Value, St
     }))
 }
 
+/// One of the rust-analyzer tools, in the shape the catalog rows have.
+///
+/// They are not `carry` verbs, so they have no marker type in `carry::tool`; the facts are written here. All are reads
+/// that start the analyzer on first use, and they answer with their own object rather than the `carry` envelope, so
+/// they carry no output schema.
+fn rust_tool_row(
+    name: &str,
+    title: &str,
+    about: &str,
+    properties: Value,
+    required: Vec<&str>,
+    slow: bool,
+) -> Value {
+    json!({
+        "name": name,
+        "title": title,
+        "subject": <maph::subject::Picture as maph::subject::Subject>::NAME,
+        "about": about,
+        "input": {"type": "object", "properties": properties, "required": required},
+        "returns": "json",
+        "output": Value::Null,
+        "mutates": false,
+        "slow": slow,
+        "idempotent": true,
+        "open_world": false,
+    })
+}
+
 fn main() {
     let mut tools = match catalog() {
         Ok(tools) => tools,
@@ -486,24 +514,21 @@ fn main() {
         }
     };
     // rust-analyzer is not a `carry` verb, so these ride beside the derived catalog rather than in a second list of
-    // the other 27. The description is the contract; the schema is what the tool accepts.
-    tools.push(json!({
-        "name": "rust_diagnostics",
-        "about": "rust-analyzer diagnostics with file:line, including code behind a switched-off #[cfg]",
-        "input": {
-            "type": "object",
-            "properties": {
-                "severity": {"type": "string", "description": "error, warning, or weak"},
-            },
-            "required": [],
-        },
-        "returns": "json",
-        "mutates": false,
-        "slow": true,
-    }));
-    for (name, about, properties, required) in [
+    // the other 30. The description is the contract; the schema is what the tool accepts.
+    tools.push(rust_tool_row(
+        "rust_diagnostics",
+        "Rust diagnostics",
+        "rust-analyzer diagnostics with file:line, including code behind a switched-off #[cfg]",
+        json!({
+            "severity": {"type": "string", "description": "error, warning, or weak"},
+        }),
+        Vec::<&str>::new(),
+        true,
+    ));
+    for (name, title, about, properties, required) in [
         (
             "rust_symbols",
+            "Rust symbols",
             "rust-analyzer symbols by name, with file:line, from the loaded crate graph",
             json!({
                 "query": {"type": "string", "description": "text to match against symbol names"},
@@ -513,31 +538,34 @@ fn main() {
         ),
         (
             "rust_references",
+            "Rust references",
             "every location that references a symbol, with the source line, from textDocument/references",
             json!({"name": {"type": "string", "description": "the symbol's name, exactly as declared"}}),
             vec!["name"],
         ),
         (
             "rust_definition",
+            "Rust definition",
             "where a symbol is declared, with file:line",
             json!({"name": {"type": "string", "description": "the symbol's name, exactly as declared"}}),
             vec!["name"],
         ),
         (
             "rust_hover",
+            "Rust hover",
             "a symbol's signature and docs, from textDocument/hover",
             json!({"name": {"type": "string", "description": "the symbol's name, exactly as declared"}}),
             vec!["name"],
         ),
     ] {
-        tools.push(json!({
-            "name": name,
-            "about": about,
-            "input": {"type": "object", "properties": properties, "required": required},
-            "returns": "json",
-            "mutates": false,
-            "slow": name != "rust_symbols",
-        }));
+        tools.push(rust_tool_row(
+            name,
+            title,
+            about,
+            properties,
+            required,
+            name != "rust_symbols",
+        ));
     }
 
     // The LSP-backed tools (symbols, references, definition, hover) start rust-analyzer on first use; the process
@@ -613,19 +641,31 @@ fn main() {
     }
 }
 
-/// The catalog rows as MCP tools: `about` becomes the description, `input` the schema.
+/// The catalog rows as MCP tools: `about` becomes the description, `input` the schema, and the policy row supplies
+/// the title, the four behaviour hints, and the output schema when the verb writes the JSON envelope.
 fn tools_view(tools: &[Value]) -> Vec<Value> {
     tools
         .iter()
         .map(|tool| {
-            json!({
+            let mut view = json!({
                 "name": tool["name"],
+                "title": tool["title"],
                 "description": tool["about"],
                 "inputSchema": tool["input"],
                 "annotations": {
                     "readOnlyHint": tool["mutates"] == false,
+                    "destructiveHint": tool["mutates"] == true,
+                    "idempotentHint": tool["idempotent"],
+                    "openWorldHint": tool["open_world"],
                 },
-            })
+                "_meta": {"maph/subject": tool["subject"]},
+            });
+            // Optional, and when present it has to be an object: a `text` verb has no output schema, so the key is
+            // absent rather than null.
+            if tool["output"].is_object() {
+                view["outputSchema"] = tool["output"].clone();
+            }
+            view
         })
         .collect()
 }
