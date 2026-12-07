@@ -20,13 +20,17 @@ lean/sources/Generated.lean
 
 # --- Blender -------------------------------------------------------------------
 # The scene is rebuilt from `build_sheet.py` in seconds, so no `.blend` is worth carrying.
-blender/*.blend
-blender/*.blend1
-blender/*.blend2
+#
+# `**` rather than `*`: the rules below were written for files sitting directly in `blender/`, so a session that rendered
+# into `blender/renders/` walked straight past them and committed 10 MB of `.blend` and `.png` -- which is what
+# `agents/blender-extension-enhancements` was, and the only thing on it.
+blender/**/*.blend
+blender/**/*.blend1
+blender/**/*.blend2
 # Render output: a picture is checked in only when the picture is the point, and never here.
-blender/*.png
-blender/*.exr
-blender/*.mp4
+blender/**/*.png
+blender/**/*.exr
+blender/**/*.mp4
 # Baked and downloaded textures.
 blender/textures/
 
