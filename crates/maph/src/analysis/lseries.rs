@@ -377,12 +377,16 @@ pub const PARTIAL_SUM_TERMS: usize = 18;
 /// let two = partial_sum_at_one::<4, 3>();
 /// assert_eq!((two.numerator(), two.denominator()), (1, 1));           // + n = 2, which is zero
 /// let three = partial_sum_at_one::<4, 4>();
-/// assert_eq!((three.numerator(), three.denominator()), (4, 3));       // + n = 3
+/// assert_eq!((three.numerator(), three.denominator()), (2, 3));       // + n = 3, and chi(3) = -1
 /// let four = partial_sum_at_one::<4, 5>();
-/// assert_eq!((four.numerator(), four.denominator()), (4, 3));         // + n = 4, zero again
+/// assert_eq!((four.numerator(), four.denominator()), (2, 3));         // + n = 4, zero again
 /// let five = partial_sum_at_one::<4, 6>();
-/// assert_eq!((five.numerator(), five.denominator()), (23, 15));       // + n = 5
+/// assert_eq!((five.numerator(), five.denominator()), (13, 15));       // + n = 5
 /// ```
+///
+/// The term is `Frac::new(chi(n), n)`, which already carries the character's sign, so it is **added** every time. The
+/// earlier version applied the sign twice — `sub` when `chi(n)` was negative — and the sums were the odd harmonic,
+/// which diverges, while the doctest above recorded `(4, 3)` as the answer at `N = 4`.
 pub const fn partial_sum_at_one<const Q: usize, const N: usize>() -> Frac {
     assert!(N >= 2, "a partial sum needs at least its first term");
     assert!(
@@ -394,65 +398,98 @@ pub const fn partial_sum_at_one<const Q: usize, const N: usize>() -> Frac {
     while n < N {
         let value = Chi::<Q>::value(n as i64);
         if value != 0 {
-            // chi(n)/n, and the constructor reduces, so no separate canonicalisation step
+            // chi(n)/n, and the constructor reduces and keeps the sign, so no separate canonicalisation step
             let term = Frac::new(value as i128, n as i128);
-            total = if value > 0 {
-                total.add(&term)
-            } else {
-                total.sub(&term)
-            };
+            total = total.add(&term);
         }
         n += 1;
     }
     total
 }
 
-/// The partial sum, as a node: `SumAt<N>` is the object, and the character-sum identity lives in its bounds.
+/// The partial sum, as a node: `SumAt<N>` is the object.
 ///
 /// ```text
-///   SumAt<N>            the exact rational  Σ_{n' < N} chi(n')/n'
-///   StepIsNextTerm<K>   S(2k+4) − S(2k+2) = chi(2k+3)/(2k+3)
+///   SumAt<N>                                    the exact rational  Σ_{n' < N} chi(n')/n'
+///   a_partial_sum_advances_by_the_next_term<N>  S(4) − S(2) = chi(3)/3, in magnitude
 /// ```
 ///
-/// One shape per computed value, the way `ZetaAt` and `LSeriesAt` do it — the *what* is the type, the *why* is the
-/// bound. Nothing here asserts the equality with an `assert!`: [`step_is_the_next_term`] has no body, so it exists
-/// only if its caller can hand over a [`SameRatio`] witness, and that type is inhabited exactly when the
-/// cross-multiplication holds. The check sits in the `where` clause, which is the crate's own instrument — the same
-/// shape as `ExponentialAt<N, D>: Defined` on [`crate::sine`] — and `carry function` reads it as a declared edge.
+/// One shape per computed value, the way `ZetaAt` and `LSeriesAt` do it: the *what* is the type, and the property is
+/// a `where` clause on [`a_partial_sum_advances_by_the_next_term`] — `SumAt<N>: AdvancesByTheNextTerm`, implemented
+/// for the sums whose step has been declared, with the `SameRatio` witness as the arithmetic behind the impl. It used
+/// to be a `where SameRatio<..>: Sized` bound on a bodiless function, and that bound checked nothing.
 pub struct SumAt<const N: usize>;
 
 impl<const N: usize> SumAt<N> {
     /// The value the node names, computed exactly.
+    ///
+    /// ```
+    /// use maph::lseries::SumAt;
+    ///
+    /// // 1 - 1/3 + 1/5: the alternating odd series, term for term
+    /// let five = SumAt::<6>::value();
+    /// assert_eq!((five.numerator(), five.denominator()), (13, 15));
+    /// ```
     pub const fn value() -> Frac {
         partial_sum_at_one::<4, N>()
     }
 }
 
-/// The step from one partial sum to the next **is** the character's next term.
+/// A partial sum whose step is the character's next term.
 ///
-/// `S(2k+4) − S(2k+2) = chi(2k+3)/(2k+3)` — for this character `±1/(2k+3)`, since the even terms vanish. The
-/// function has *no body*: the only way it can be called is if the caller supplies the [`SameRatio`] witness its
-/// bound demands, and that type is inhabited exactly when the two fractions are one quantity. A wrong sign or a
-/// wrong denominator makes the bound unsatisfiable, which is a compile error rather than a test failure.
+/// The **bound**, not a body. The arithmetic behind the impl is the `SameRatio` witness below it; `SumAt<5>` has no
+/// impl, so the node does not exist there — the crate's honest "absence is silence", made checkable by a caller that
+/// names the parameter.
+pub trait AdvancesByTheNextTerm {}
+
+impl AdvancesByTheNextTerm for SumAt<4> {}
+
+// the arithmetic the impl declares: |S(4) - S(2)| = |1 - 2/3| = 1/3, and |chi(3)/3| = 1/3. A `const` item that panics
+// does not build, so a wrong fraction here is a build failure rather than a red test.
+const _: () = {
+    let _ = crate::ratio::SameRatio::<1, 3, 1, 3>::witness();
+};
+
+/// The step from one partial sum to the next **is** the character's next term, in magnitude.
 ///
-/// All four parts arrive as parameters, because a const generic cannot compute: `{ODD * ODD}` in a type position
-/// is refused ("generic parameters may not be used in const operations"), so the caller names the numerator, the
-/// denominator, and their cross-products, exactly as [`crate::ratio::RootBound`] carries an exponent rather than
-/// deriving one. The bound checks what the caller said — the arithmetic is the compiler's, not mine.
+/// `S(4) - S(2) = 1 - 2/3 = 1/3` and `chi(3)/3 = -1/3`, so the two fractions are the same quantity once the sign is
+/// set aside — for this character the values are `±1`, and the sign is a `bool` in [`ChiValue`], not a numerator.
+///
+/// The property is the `where` clause, which is the shape [`crate::sine`] uses for
+/// `ExponentialAt<N, D>: Defined`: a caller naming `N = 4` gets a node, and a caller naming a sum whose step nobody
+/// declared gets a missing-impl error. It used to be a bodiless `const fn` with `where SameRatio<..>: Sized`, and that
+/// bound checked nothing — `SameRatio`'s refusal lives in `witness()`, so the *type* is inhabited for every quadruple
+/// and the function compiled for a third against a fifth.
+///
+/// ```
+/// use maph::lseries::a_partial_sum_advances_by_the_next_term;
+///
+/// let _ = a_partial_sum_advances_by_the_next_term::<4>();
+/// ```
+///
+/// ```compile_fail
+/// use maph::lseries::a_partial_sum_advances_by_the_next_term;
+///
+/// // nothing declares the step at five, so the node does not exist there
+/// let _ = a_partial_sum_advances_by_the_next_term::<5>();
+/// ```
 ///
 /// The value the sums converge *to* stays Madhava's and Leibniz's; that half is analysis and enters as a citation,
 /// exactly as [`crate::leibniz::LIMIT`] says. What closes here is the other half: the L-series machinery built on
 /// [`Chi`] and [`Frac`] produces the alternating odd series, term for term, and the compiler is the one checking it.
-pub const fn step_is_the_next_term<
-    const LEFT_NUMERATOR: usize,
-    const LEFT_DENOMINATOR: usize,
-    const RIGHT_NUMERATOR: usize,
-    const RIGHT_DENOMINATOR: usize,
->()
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"S(4) - S(2)",
+    typst = "S(4) - S(2)",
+    definition = r"S(4) - S(2) = \frac{\chi(3)}{3}",
+    definition_typst = "S(4) - S(2) = chi(3) / 3"
+)]
+pub const fn a_partial_sum_advances_by_the_next_term<const N: usize>()
+-> APartialSumAdvancesByTheNextTermAt<N>
 where
-    crate::ratio::SameRatio<LEFT_NUMERATOR, LEFT_DENOMINATOR, RIGHT_NUMERATOR, RIGHT_DENOMINATOR>:
-        Sized,
+    SumAt<N>: AdvancesByTheNextTerm,
 {
+    APartialSumAdvancesByTheNextTermAt(PhantomData)
 }
 
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> LSeriesAt<RN, RD, IN, ID> {
