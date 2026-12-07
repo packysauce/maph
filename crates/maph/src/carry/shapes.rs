@@ -170,7 +170,9 @@ impl Shape {
             Shape::Statement { .. } => {
                 "const _: () = name(); plus #[test], the sentence entry, and a node with returns ()"
             }
-            Shape::Verdict { .. } => "a claim with its damaged siblings, checked at compile time",
+            Shape::Verdict { .. } => {
+                "a claim row (is_claim: false), its damaged siblings, and the fuzz twin when `fuzz` is on"
+            }
             Shape::Node { .. } => {
                 "a registry node: signature, tex, rules, and the At-type beside it"
             }

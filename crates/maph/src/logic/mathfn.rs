@@ -21,7 +21,7 @@ use maph_macros::maph;
 ///
 /// The fault is the plausible slip: forgetting the zero case, where `0` divides `0` only because the definition
 /// says so and the division does not exist.
-#[maph(fault("only for positives", only_for_positives))]
+#[maph(subject = crate::subject::Numbers, fault("only for positives", only_for_positives))]
 pub fn divisibility_is_reflexive(value: usize) -> bool {
     value % value.max(1) == 0
 }
@@ -48,7 +48,7 @@ const fn only_for_positives(value: usize) -> bool {
 /// let (_, fault) = RatioPlusOne::VARIANTS[1];
 /// assert!(!fault(3, 4));
 /// ```
-#[maph(fault("add one to the top", one_to_the_top))]
+#[maph(subject = crate::subject::Numbers, fault("add one to the top", one_to_the_top))]
 pub fn ratio_plus_one(top: usize, bottom: usize) -> bool {
     use crate::lemniscate::Frac;
     let bottom = (bottom % 20 + 1) as i128;
