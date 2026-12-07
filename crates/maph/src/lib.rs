@@ -85,6 +85,8 @@ pub mod geometry;
 pub mod gl;
 pub mod logic;
 pub mod number;
+#[cfg(feature = "std")]
+pub mod operators;
 pub mod pipeline;
 pub mod structure;
 

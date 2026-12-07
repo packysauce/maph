@@ -222,6 +222,12 @@ pub enum Verb {
         #[arg(long)]
         check: bool,
     },
+    /// the algebra/operator table, and its trait witnesses
+    Algebra {
+        /// run every `OpSpec` witness; fail if a declared pair has no impl
+        #[arg(long)]
+        check: bool,
+    },
     /// the `where` clauses the compiler infers; `--check` gates, `--write` adds
     Bounds {
         /// one node's `fn` name

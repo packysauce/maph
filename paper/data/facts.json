@@ -457,6 +457,14 @@
         "takes": ""
       },
       {
+        "function": "logarithm",
+        "rests_on": [
+          "exponential"
+        ],
+        "returns": "LogarithmAt<N, D>",
+        "takes": "x"
+      },
+      {
         "function": "the_constant_is_the_one_thing_a_curve_cannot_show",
         "rests_on": [],
         "returns": "()",
@@ -479,17 +487,6 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
-      },
-      {
-        "function": "exponential",
-        "rests_on": [
-          "the_quarter_turns_are_exact",
-          "the_half_turn_is_a_reflection",
-          "cosine",
-          "sine"
-        ],
-        "returns": "ExponentialAt<N, D>",
-        "takes": "turn"
       },
       {
         "function": "multiplication_by_a_power_of_two_is_exact",
@@ -806,14 +803,6 @@
         "takes": ""
       },
       {
-        "function": "logarithm",
-        "rests_on": [
-          "exponential"
-        ],
-        "returns": "LogarithmAt<N, D>",
-        "takes": "x"
-      },
-      {
         "function": "the_frequency_is_a_monomial",
         "rests_on": [],
         "returns": "()",
@@ -1005,15 +994,6 @@
         "takes": ""
       },
       {
-        "function": "zero_count",
-        "rests_on": [
-          "a_second_moment_bounds_a_count",
-          "wobble"
-        ],
-        "returns": "ZeroCountAt<P, Q>",
-        "takes": "t"
-      },
-      {
         "function": "gamma",
         "rests_on": [
           "pi"
@@ -1191,6 +1171,17 @@
         "takes": ""
       },
       {
+        "function": "exponential",
+        "rests_on": [
+          "the_quarter_turns_are_exact",
+          "the_half_turn_is_a_reflection",
+          "cosine",
+          "sine"
+        ],
+        "returns": "ExponentialAt<N, D>",
+        "takes": "turn"
+      },
+      {
         "function": "the_table_agrees_with_the_exponents",
         "rests_on": [],
         "returns": "()",
@@ -1219,6 +1210,15 @@
         "rests_on": [],
         "returns": "()",
         "takes": ""
+      },
+      {
+        "function": "zero_count",
+        "rests_on": [
+          "a_second_moment_bounds_a_count",
+          "wobble"
+        ],
+        "returns": "ZeroCountAt<P, Q>",
+        "takes": "t"
       },
       {
         "function": "ratio_plus_one",
@@ -1492,8 +1492,8 @@
     }
   ],
   "modules": {
-    "files": 144,
-    "lines": 56862
+    "files": 146,
+    "lines": 58067
   },
   "quick_hits": [
     {
@@ -2583,6 +2583,10 @@
     {
       "verb": "glsl",
       "what": "the mathematics, as GLSL; `--write <file>` replaces the block between the markers"
+    },
+    {
+      "verb": "algebra",
+      "what": "the algebra/operator table, and its trait witnesses"
     },
     {
       "verb": "bounds",

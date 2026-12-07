@@ -1561,6 +1561,55 @@ pub const GLSL_END: &str = "// END GENERATED glsl";
 ///
 /// The source is `maph::gl::prelude()`: the functions in [`maph::gl::zeta`], rendered by the `#[glsl]` attribute and
 /// ordered by their calls. Nothing here decides what the shader says.
+/// `carry algebra`: the declared algebras and operations, and the trait witnesses that enforce them.
+pub fn algebra(check: bool) -> Result<(), String> {
+    use maph::operators::{ALGEBRAS, OPS};
+
+    if check {
+        for operation in OPS {
+            (operation.witness)();
+        }
+        println!("algebra: {} op(s), every witness passed", OPS.len());
+        return Ok(());
+    }
+
+    println!("algebras: {}", ALGEBRAS.len());
+    println!();
+    println!("{:<12} {:<6} representations", "algebra", "dim");
+    for algebra in ALGEBRAS {
+        let dimension = algebra
+            .dimension
+            .map(|dimension| dimension.to_string())
+            .unwrap_or_else(|| "-".to_string());
+        println!(
+            "{:<12} {:<6} {}",
+            algebra.name,
+            dimension,
+            algebra.representations.join(", ")
+        );
+    }
+
+    println!();
+    println!("ops: {}", OPS.len());
+    println!();
+    println!(
+        "{:<12} {:<14} {:<34} {:<20} glsl / blender",
+        "algebra", "op", "inputs", "output"
+    );
+    for operation in OPS {
+        println!(
+            "{:<12} {:<14} {:<34} {:<20} {} / {}",
+            operation.algebra,
+            operation.name,
+            operation.inputs.join(", "),
+            operation.output,
+            operation.glsl.unwrap_or("-"),
+            operation.blender.unwrap_or("-"),
+        );
+    }
+    Ok(())
+}
+
 pub fn glsl(write: Option<&str>, check: bool) -> Result<(), String> {
     let source = maph::gl::prelude();
     let Some(path) = write else {

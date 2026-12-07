@@ -112,6 +112,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         Verb::Conserved => conserved(),
         Verb::Ledger => ledger_only(),
         Verb::Glsl { write, check } => glsl(write.as_deref(), check),
+        Verb::Algebra { check } => algebra(check),
         Verb::Bounds { name, write, check } => bounds(name.as_deref(), write, check),
         Verb::Lean => lean(),
         Verb::Verify => verify(),

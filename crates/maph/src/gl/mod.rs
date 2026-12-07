@@ -21,6 +21,7 @@ use core::ops::{Add, Div, Mul, Neg, Sub};
 
 pub use maph_macros::glsl;
 
+pub mod quaternion;
 pub mod zeta;
 
 /// A two-vector, spelled `vec2` in GLSL.
@@ -43,6 +44,19 @@ pub struct V3 {
     pub z: f32,
 }
 
+/// A four-vector: a quaternion's scalar and vector parts, spelled `vec4` in GLSL.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct V4 {
+    /// The scalar part.
+    pub x: f32,
+    /// The `i` coefficient.
+    pub y: f32,
+    /// The `j` coefficient.
+    pub z: f32,
+    /// The `k` coefficient.
+    pub w: f32,
+}
+
 /// Construct a `V2`.
 pub const fn vec2(x: f32, y: f32) -> V2 {
     V2 { x, y }
@@ -51,6 +65,11 @@ pub const fn vec2(x: f32, y: f32) -> V2 {
 /// Construct a `V3`.
 pub const fn vec3(x: f32, y: f32, z: f32) -> V3 {
     V3 { x, y, z }
+}
+
+/// Construct a `V4`.
+pub const fn vec4(x: f32, y: f32, z: f32, w: f32) -> V4 {
+    V4 { x, y, z, w }
 }
 
 macro_rules! componentwise {
@@ -108,6 +127,7 @@ macro_rules! componentwise {
 
 componentwise!(V2 { x, y });
 componentwise!(V3 { x, y, z });
+componentwise!(V4 { x, y, z, w });
 
 impl Mul<V2> for f32 {
     type Output = V2;
@@ -126,6 +146,18 @@ impl Mul<V3> for f32 {
             x: self * vector.x,
             y: self * vector.y,
             z: self * vector.z,
+        }
+    }
+}
+
+impl Mul<V4> for f32 {
+    type Output = V4;
+    fn mul(self, vector: V4) -> V4 {
+        V4 {
+            x: self * vector.x,
+            y: self * vector.y,
+            z: self * vector.z,
+            w: self * vector.w,
         }
     }
 }
@@ -283,5 +315,6 @@ pub fn prelude() -> String {
         &zeta::GLSL_ZETA_PRIME,
         &zeta::GLSL_ROSETTE,
         &zeta::GLSL_EMISSION,
+        &quaternion::GLSL_QROT,
     ])
 }

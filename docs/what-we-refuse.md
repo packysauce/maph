@@ -11,7 +11,7 @@ Counted, not estimated:
   their author instantiates them), **11** verdict mirrors, and **5** vocabulary. Each callable or generic claim
   is a `const fn` witness that hands a value over or panics: the runtime half, which const evaluation turns
   into a build error wherever a claim is used in a `const` context.
-- **45** of the crate's **144** source files carry at least one `compile_fail` doctest.
+- **45** of the crate's **146** source files carry at least one `compile_fail` doctest.
 
 None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
 `paper/data/facts.json`), the 232 registered / 100 callable / 116 generic / 11 verdict / 5 vocabulary split from

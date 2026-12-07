@@ -135,6 +135,7 @@ tools! {
     Conserved => "conserved", "Conservation laws", UnitsPhysics, Text, false, false, true, false;
     Ledger => "ledger", "Ledger", Proofs, Text, false, false, true, false;
     Glsl => "glsl", "GLSL", Picture, Text, true, false, true, false;
+    Algebra => "algebra", "Algebras", Picture, Text, false, false, true, false;
     Bounds => "bounds", "Bounds", Proofs, Text, true, false, true, false;
     Lean => "lean", "Lean", Proofs, Text, true, true, true, true;
     Verify => "verify", "Verify", Proofs, Text, false, true, true, true;

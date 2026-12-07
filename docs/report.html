@@ -238,6 +238,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>conserved</td><td>the conservation laws the crate states, and what each conserves over what</td></tr>
 <tr><td>ledger</td><td>what the receipts stand on</td></tr>
 <tr><td>glsl</td><td>the mathematics, as GLSL; `--write &lt;file&gt;` replaces the block between the markers</td></tr>
+<tr><td>algebra</td><td>the algebra/operator table, and its trait witnesses</td></tr>
 <tr><td>bounds</td><td>the `where` clauses the compiler infers; `--check` gates, `--write` adds</td></tr>
 <tr><td>lean</td><td>the tree, as a Lean module</td></tr>
 <tr><td>verify</td><td>all eleven gates</td></tr>
@@ -416,11 +417,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_squeeze_holds</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_reciprocal_beats_every_epsilon</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_constant_sequence_converges</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential</td></tr>
 <tr><td>the_constant_is_the_one_thing_a_curve_cannot_show</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_four_curves_are_channels_not_rungs</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_curve_widget_refuses_a_relation</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_topology_chooses_the_widget</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>multiplication_by_a_power_of_two_is_exact</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>a_third_is_never_representable</td><td></td><td>()</td><td>-</td></tr>
@@ -466,7 +467,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>sine, pi</td></tr>
 <tr><td>the_nth_roots_are_distinct</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential</td></tr>
 <tr><td>the_frequency_is_a_monomial</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td></tr>
@@ -494,7 +494,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi</td></tr>
 <tr><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td></tr>
 <tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma</td></tr>
@@ -522,11 +521,13 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_pole_is_the_only_point_at_infinity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>the_table_agrees_with_the_exponents</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_adjugate_identity_is_a_ring_identity</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
 <tr><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
