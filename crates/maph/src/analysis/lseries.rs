@@ -406,6 +406,72 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
 
 /// `LSeriesAt` exists at every point: the series is a formal object and the rate is what decides whether it is the
 /// definition in force.
+/// The archimedean factor: `Gamma_R(s + a) = pi^(-(s+a)/2) Gamma((s+a)/2)`.
+///
+/// The third thing the chase asked for, and the last: with it the chain `L -> Lambda -> the functional equation` is
+/// written, each piece naming the one below it.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
+    definition = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)"
+)]
+pub const fn archimedean_factor<const RN: usize, const RD: usize>() -> ArchimedeanFactorAt<RN, RD> {
+    ArchimedeanFactorAt(PhantomData)
+}
+
+impl<const RN: usize, const RD: usize> crate::defined::Defined for ArchimedeanFactorAt<RN, RD> {}
+
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
+    for CompletedLAt<RN, RD, IN, ID>
+{
+}
+
+/// The completed L-function: `Lambda(s, chi) = pi^(-(s+a)/2) Gamma((s+a)/2) L(s, chi)`, with `a` the parity.
+///
+/// The second thing the chase asked for. It names the archimedean factor and assumes it exists.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\Lambda(s,\chi)",
+    definition = r"\Lambda(s,\chi) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right) L(s,\chi)"
+)]
+pub const fn completed_l<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
+    s: Complex<RN, RD, IN, ID>,
+    chi: ModFour,
+) -> CompletedLAt<RN, RD, IN, ID>
+where
+    LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
+    ArchimedeanFactorAt<RN, RD>: crate::defined::Defined,
+{
+    let _ = l_series(s, chi);
+    CompletedLAt(PhantomData)
+}
+
+/// The functional equation, barest form: `Lambda(s, chi) = epsilon * Lambda(1 - s, bar chi)`.
+///
+/// Written at the end and chased backwards: this node names the completed function and assumes it exists, and the
+/// compiler is asked to say what that costs.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\Lambda(s,\chi) = \varepsilon\,\Lambda(1-s,\bar\chi)",
+    definition = r"\Lambda(s,\chi) = \varepsilon(\chi)\,\Lambda(1-s,\bar\chi)"
+)]
+pub const fn the_functional_equation_holds<
+    const RN: usize,
+    const RD: usize,
+    const IN: usize,
+    const ID: usize,
+>(
+    s: Complex<RN, RD, IN, ID>,
+    chi: ModFour,
+) -> TheFunctionalEquationHoldsAt<RN, RD, IN, ID>
+where
+    LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
+    CompletedLAt<RN, RD, IN, ID>: crate::defined::Defined,
+{
+    let _ = (s, chi);
+    TheFunctionalEquationHoldsAt(PhantomData)
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
