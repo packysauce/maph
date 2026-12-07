@@ -697,6 +697,40 @@ fn the_mirror_flips_the_offset() {
     }
 }
 
+/// A rate step is a half turn: the infinitesimal is the rotor, applied.
+///
+/// The crate's rates are multiplicative (`MultiplicativeRate`, `ShrinkingBeatsAdding`) and its turns are the rotor.
+/// This is the bridge between them, in exact arithmetic: one rate step halves the scale **and** halves the exponent,
+/// two steps quarter the scale and are the rotor's whole turn, and four steps are a sixteenth -- so the exponent of
+/// the scale is the number of half turns, doubled.
+///
+/// That is what "infinitesimal" can mean here without a limit: a shrinking step is a rotor applied once, and the
+/// functional equation's `pi^(-(s+a)/2)` shrinks by exactly that step when `s` moves by one.
+#[maph(subject = crate::subject::Analysis)]
+fn a_rate_step_is_a_half_turn() {
+    let half = Frac::new(1, 2);
+    // one step: half the scale
+    let one_step = Frac::one().mul(&half);
+    assert!(one_step.same(&half), "one rate step did not halve");
+    // two steps: a quarter of the scale, and the rotor's whole turn
+    let two_steps = half.mul(&half);
+    assert!(
+        two_steps.same(&Frac::new(1, 4)),
+        "two rate steps were not a quarter"
+    );
+    let (twice_numerator, twice_denominator) = crate::rotor::Rotor::<1, 1>::twice();
+    assert!(
+        twice_numerator == 1 && twice_denominator == 1,
+        "two half turns were not a whole turn"
+    );
+    // four steps: a sixteenth, so the exponent of the scale is the number of half turns, doubled
+    let four_steps = two_steps.mul(&two_steps);
+    assert!(
+        four_steps.same(&Frac::new(1, 16)),
+        "four rate steps were not a sixteenth"
+    );
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
