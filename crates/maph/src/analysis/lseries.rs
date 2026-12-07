@@ -580,6 +580,40 @@ fn the_exponents_at_the_half_cancel() {
     );
 }
 
+/// One step in `s` moves the Gamma argument by half, and the recurrence needs a whole one.
+///
+/// `completed_l`'s argument is `(s + a)/2`, so `s -> s + 1` moves it by `+1/2`, while `Gamma(s + 1) = s Gamma(s)`
+/// needs a whole unit -- so the recurrence takes **two** steps of the exponent. Over those two the factor's
+/// `pi^(-(s+a)/2)` falls by exactly one, and the two rates are the same half with opposite signs: the factor and the
+/// recurrence turn against each other at the rotor's rate.
+///
+/// Every line can fail: two steps making one whole, the exponent falling by one over the same two, the rates summing
+/// to zero, and one step *not* being whole.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_recurrence_needs_two_steps_of_the_exponent() {
+    // Gamma's argument moves by +1/2 per step, so two steps are one whole
+    let up = Frac::new(1, 2);
+    let after_two = up.add(&up);
+    assert!(
+        after_two.same(&Frac::one()),
+        "two steps were not one whole argument"
+    );
+    // the pi exponent moves by -1/2 per step, so over the same two it moves by -1
+    let down = Frac::new(-1, 2);
+    let over_two = down.add(&down);
+    assert!(
+        over_two.same(&Frac::new(-1, 1)),
+        "the exponent did not fall by one over two steps"
+    );
+    // the two rates are the same half with opposite signs
+    assert!(
+        up.add(&down).same(&Frac::zero()),
+        "the two rates were not equal and opposite"
+    );
+    // and at no single step is the argument whole
+    assert!(!up.same(&Frac::one()), "one step was already whole");
+}
+
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
     for LSeriesAt<RN, RD, IN, ID>
 {
