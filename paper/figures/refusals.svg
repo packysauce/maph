@@ -6,13 +6,13 @@
 <text x="91" y="32.9" text-anchor="end" font-size="7.4">analysis/symbol</text>
 <rect x="96" y="26" width="94" height="8" fill="#3b6ea5"/>
 <text x="194" y="32.9" font-size="7.2" fill="#6b6b6b">8</text>
-<text x="91" y="47.9" text-anchor="end" font-size="7.4">number/progression</text>
-<rect x="96" y="41" width="70.5" height="8" fill="#3b6ea5"/>
-<text x="170.5" y="47.9" font-size="7.2" fill="#6b6b6b">6</text>
-<text x="91" y="62.9" text-anchor="end" font-size="7.4">number/ratio</text>
+<text x="91" y="47.9" text-anchor="end" font-size="7.4">structure/character</text>
+<rect x="96" y="41" width="82.25" height="8" fill="#3b6ea5"/>
+<text x="182.25" y="47.9" font-size="7.2" fill="#6b6b6b">7</text>
+<text x="91" y="62.9" text-anchor="end" font-size="7.4">number/progression</text>
 <rect x="96" y="56" width="70.5" height="8" fill="#3b6ea5"/>
 <text x="170.5" y="62.9" font-size="7.2" fill="#6b6b6b">6</text>
-<text x="91" y="77.9" text-anchor="end" font-size="7.4">structure/character</text>
+<text x="91" y="77.9" text-anchor="end" font-size="7.4">number/ratio</text>
 <rect x="96" y="71" width="70.5" height="8" fill="#3b6ea5"/>
 <text x="170.5" y="77.9" font-size="7.2" fill="#6b6b6b">6</text>
 <text x="91" y="92.9" text-anchor="end" font-size="7.4">analysis/interval</text>

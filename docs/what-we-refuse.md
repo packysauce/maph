@@ -6,10 +6,13 @@ either hands something over or **panics**, and every type is one that a wrong in
 
 Counted, not estimated:
 
-- **75** `compile_fail` doctests — programs that must *not* build.
-- **138** refusal messages inside `const fn` witnesses — the runtime half, which const evaluation
-  turns into build errors wherever a claim is used in a `const` context.
-- **46** modules, all but a handful carrying at least one.
+- **101** `compile_fail` doctests — programs that must *not* build.
+- **216** checked claims, each a `const fn` witness that hands a value over or panics — the runtime half, which
+  const evaluation turns into a build error wherever a claim is used in a `const` context.
+- **44** of the crate's **144** source files carry at least one `compile_fail` doctest.
+
+All three are read off generators rather than typed: the doctest and file counts from `paper/tools/collect.py`
+(into `paper/data/facts.json`), the checked-claim count from `carry claims`.
 
 #️⃣ the four shapes of a refusal
 
@@ -59,7 +62,7 @@ A proof is the exhaustion of the holes.
 Two things the reverse picture gets right that the original gets wrong:
 
 - **no sampling.** A refusal is not a case that happened to fail; it is a demand on the compiler for
-  every instance of a family. `compile_fail` covers the whole family at once, which is why 75 of them
+  every instance of a family. `compile_fail` covers the whole family at once, which is why 101 of them
   outnumber any table of examples.
 - **each hole has a name.** "This does not build, and here is the sentence saying why" is a fact about
   the language, not about a run. Survivorship reasoning cannot be checked; a refusal can.

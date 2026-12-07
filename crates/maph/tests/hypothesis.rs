@@ -1,9 +1,10 @@
 //! The statement of the hypothesis is mathlib's, and this test is the tie.
 //!
-//! Mathlib publishes `RiemannHypothesis` as a `def : Prop` -- the statement without the proof -- and it is vendored
-//! with the Lean project at `lean/.lake/packages/mathlib`. Reading it here costs nothing (no Mathlib build) and fails
-//! the moment the statement moves, is renamed, or loses one of its three clauses. The crate's own text is read out of
-//! the registry and held to the same clauses, so the two cannot drift apart silently.
+//! Mathlib publishes `RiemannHypothesis` as a `def : Prop` -- the statement without the proof -- and `lake update`
+//! fetches it into `lean/.lake/packages/mathlib` (gitignored; the first fetch needs the network). Reading it here
+//! costs nothing (no Mathlib build) and fails the moment the statement moves, is renamed, or loses one of its three
+//! clauses. The crate's own text is read out of the registry and held to the same clauses, so the two cannot drift
+//! apart silently.
 
 use maph::registry::functions;
 
@@ -16,7 +17,10 @@ const STATEMENT: &str = concat!(
 #[test]
 fn the_hypothesis_is_the_statement_mathlib_publishes() {
     let source = std::fs::read_to_string(STATEMENT).unwrap_or_else(|why| {
-        panic!("{STATEMENT}: {why}; the vendored mathlib is the source of the statement")
+        panic!(
+            "{STATEMENT}: {why}\n\
+             Mathlib is not vendored: fetch it once with `cd lean && lake update` (that first step needs the network)"
+        )
     });
     let at = source
         .find("def RiemannHypothesis : Prop :=")
