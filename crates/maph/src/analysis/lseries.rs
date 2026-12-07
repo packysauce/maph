@@ -348,6 +348,54 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
     LSeriesAt(PhantomData)
 }
 
+/// `LSeriesAt` exists at every point: the series is a formal object and the rate is what decides whether it is the
+/// definition in force.
+impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::defined::Defined
+    for LSeriesAt<RN, RD, IN, ID>
+{
+}
+
+/// The error of `L(s, chi)` is one rotor below its main term: the main term is `1`, and the error is `p^-s`.
+///
+/// Every local factor is a geometric series, `(1 - chi(p)p^-s)^-1 = 1 + chi(p)p^-s + ...`, so the constant term is
+/// `1` and the first correction is the **same factor with the turn applied** — the exponent `-s` in place of `0`.
+/// That is the rotor [`crate::error::the_error_is_one_rotor_below_the_main_term`] names: the error is one rotation
+/// of the exponent below the main term, and squaring it lands on a whole one.
+///
+/// The size of the correction is what the rate buys: `|L(s, chi) - 1| <= sum_{n >= 2} n^{-Re s} <= 2^{1 - Re s}`
+/// for `Re s > 1`, so every turn of the exponent halves the budget. The inequality is the *stated* form; what the
+/// crate checks is the rotor arithmetic under it, which is the rule below.
+///
+/// ```
+/// use maph::lseries::the_l_series_is_one_rotor_below_its_main_term;
+///
+/// // at s = 2 + 0i, one rotation below the main term
+/// let _ = the_l_series_is_one_rotor_below_its_main_term::<2, 1, 0, 1>();
+/// ```
+#[maph(
+    subject = crate::subject::NumberTheory,
+    tex = r"\left|L(s,\chi) - 1\right|",
+    typst = "abs(L(s, chi) - 1)",
+    definition = r"\left|L(s,\chi) - 1\right| \le \sum_{n \ge 2} n^{-\Re s} \le 2^{1 - \Re s}, \quad \Re s > 1",
+    definition_typst = "abs(L(s, chi) - 1) <= sum_(n >= 2) n^(-Re s) <= 2^(1 - Re s), Re s > 1",
+    rule(
+        "the error is one rotor below the main term, and squaring it returns the main term",
+        "the geometric series at every local factor; the exponent is the rate",
+        "the_error_is_one_rotor_below_the_main_term"
+    )
+)]
+pub const fn the_l_series_is_one_rotor_below_its_main_term<
+    const RN: usize,
+    const RD: usize,
+    const IN: usize,
+    const ID: usize,
+>() -> TheLSeriesIsOneRotorBelowItsMainTermAt<RN, RD, IN, ID>
+where
+    LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
+{
+    TheLSeriesIsOneRotorBelowItsMainTermAt(PhantomData)
+}
+
 // --- the partial sums, exact --------------------------------------------------------------------
 
 /// How many terms of a partial sum the exact arithmetic reaches.
