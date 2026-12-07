@@ -1610,8 +1610,26 @@ pub fn algebra(check: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn glsl(write: Option<&str>, check: bool) -> Result<(), String> {
-    let source = maph::gl::prelude();
+pub fn glsl(write: Option<&str>, check: bool, node: Option<&str>) -> Result<(), String> {
+    if let Some(name) = node {
+        if write.is_some() || check {
+            return Err(
+                "--node prints one shader node; it cannot be combined with --write or --check"
+                    .to_string(),
+            );
+        }
+        let Some(node) = maph::gl::SHADERS.iter().find(|node| node.name == name) else {
+            let available = maph::gl::SHADERS
+                .iter()
+                .map(|node| node.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!("no shader node `{name}`; available: {available}"));
+        };
+        print!("{}", node.root.with_dependencies());
+        return Ok(());
+    }
+    let source = maph::gl::shader_roots();
     let Some(path) = write else {
         if check {
             // Every page that carries a marker, so a page added later is covered without a list to edit. The one
