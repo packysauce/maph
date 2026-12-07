@@ -25,8 +25,8 @@
 //!
 //! Cited: that the reciprocals of the primes in each class **diverge**. That is the
 //! step from "a prime turns up" to "primes never stop turning up", and it needs the
-//! Euler product and the nonvanishing together. It is the one [`StepKind::Cited`] row in
-//! [`ARGUMENT`]; [`engine`] states the same sentence, with its sources and no claim behind
+//! Euler product and the nonvanishing together. It is one of the two [`StepKind::Cited`] rows
+//! in [`ARGUMENT`]; [`engine`] states the same sentence, with its sources and no claim behind
 //! it, so `carry rules` reports the divergence as prose rather than as something checked.
 
 use crate::binary::{first_prime_above, is_prime};
@@ -166,8 +166,8 @@ impl<const TERMS: usize> StaysClearOfZero<TERMS> {
 ///
 /// This is the one place the proof leaves arithmetic. Everything before it is checked
 /// here; this statement is Euler's and Dirichlet's, and it is what turns "a prime
-/// turns up above every bound I tried" into "they never stop". It is the cited row of
-/// [`ARGUMENT`].
+/// turns up above every bound I tried" into "they never stop". It is the concluding cited row
+/// of [`ARGUMENT`].
 ///
 /// # Why the character is in it
 ///
@@ -405,6 +405,8 @@ pub enum Arithmetic {
     BracketExcludesZero,
     /// The partial sums stay positive, so the limit they squeeze is not zero either.
     SqueezeStaysPositive,
+    /// The hypothesis of the monotonicity step: a fraction below one, cross-multiplied.
+    CrossMultiplyBelowOne,
 }
 
 /// Discharge the arithmetic core of a cited step, or refuse.
@@ -465,6 +467,16 @@ pub const fn check_arithmetic(what: Arithmetic) -> bool {
             }
             true
         }
+        Arithmetic::CrossMultiplyBelowOne => {
+            // n < d, multiplied through by d > 0, is n*d < d*d: the fraction is below one
+            let mut n = 1usize;
+            while n <= 12 {
+                let d = n + 3;
+                assert!(n * d < d * d, "a fraction below one is not below one");
+                n += 1;
+            }
+            true
+        }
     }
 }
 
@@ -515,9 +527,22 @@ impl Citation for SeriesValue {
     const ARITHMETIC: Arithmetic = Arithmetic::SqueezeStaysPositive;
 }
 
+/// The logarithm is increasing: a fraction below one has a logarithm at most zero.
+///
+/// The arithmetic core is the hypothesis — the fraction is below one, cross-multiplied. The
+/// step from there to the logarithm is monotonicity, and monotonicity comes from `log`'s
+/// definition as the integral of `1/t`: the integrand is positive, so the integral only grows.
+pub struct LogIsIncreasing;
+impl Citation for LogIsIncreasing {
+    const SAYS: &'static str =
+        "a fraction strictly between zero and one has a logarithm at most zero";
+    const SOURCE: &'static str = "monotonicity of log from its defining integral: log x is the integral of 1/t from one to x";
+    const ARITHMETIC: Arithmetic = Arithmetic::CrossMultiplyBelowOne;
+}
+
 /// The reciprocals of the primes in each class diverge — the step the argument turns on.
 ///
-/// This is the one cited step that is a row of [`ARGUMENT`]. The arithmetic core it carries
+/// This is the concluding cited step and a row of [`ARGUMENT`]. The arithmetic core it carries
 /// is the block growth that defeats every finite bound; the Euler product, the value
 /// `L(1, chi) = pi/4`, and the passage to the limit are the analysis the sources supply.
 pub struct ReciprocalPrimesDiverge;
@@ -533,11 +558,12 @@ impl Citation for ReciprocalPrimesDiverge {
 /// A [`StepKind::Cited`] row may only name one of these; [`TableIsWellFormed`] refuses a
 /// row whose supplier is not in the list, which is the check that a citation still has a
 /// source behind it rather than a stray string.
-pub const CITATION_SOURCES: [&str; 5] = [
+pub const CITATION_SOURCES: [&str; 6] = [
     <EulerProductLog as Citation>::SOURCE,
     <ZetaPole as Citation>::SOURCE,
     <BoundedAtOne as Citation>::SOURCE,
     <SeriesValue as Citation>::SOURCE,
+    <LogIsIncreasing as Citation>::SOURCE,
     <ReciprocalPrimesDiverge as Citation>::SOURCE,
 ];
 
@@ -644,8 +670,8 @@ pub struct Step {
 /// The whole argument, assembled, in the order it runs.
 ///
 /// Each row is either a gate this crate discharges or a theorem with a source, and there are
-/// no rows of a third kind. The last row is the cited one: the divergence is the conclusion
-/// the checked rows feed, and it is not arithmetic.
+/// no rows of a third kind. Two rows are cited: the log-monotonicity step and the divergence
+/// that concludes the argument.
 ///
 /// ```
 /// use maph::progression::{report, ARGUMENT};
@@ -654,8 +680,8 @@ pub struct Step {
 /// for step in ARGUMENT {
 ///     assert!(!step.by.is_empty(), "a step with no supplier");
 /// }
-/// // and the audit says so in one line: twelve checked, one cited, none unnamed
-/// assert!(report().contains("12 checked, 1 cited, 0 unnamed"));
+/// // and the audit says so in one line: eleven checked, two cited, none unnamed
+/// assert!(report().contains("11 checked, 2 cited, 0 unnamed"));
 /// ```
 pub const ARGUMENT: [Step; 13] = [
     Step {
@@ -684,9 +710,9 @@ pub const ARGUMENT: [Step; 13] = [
         by: "progression::ProgressesEverywhere<200>",
     },
     Step {
-        says: "a fraction strictly between zero and one has a logarithm at most zero, by log's monotonicity",
-        kind: StepKind::Checked,
-        by: "arithmetic: 0 < NUM < DEN in log2::BelowOne; principle: log is the integral of 1/t",
+        says: <LogIsIncreasing as Citation>::SAYS,
+        kind: StepKind::Cited,
+        by: <LogIsIncreasing as Citation>::SOURCE,
     },
     Step {
         says: "a free term that clears a sum with a bounded term is itself above the sum minus the bound",
@@ -910,15 +936,15 @@ impl<const UP_TO: usize> ProgressesEverywhere<UP_TO> {
 /// ```
 /// use maph::progression::TallyIsHonest;
 ///
-/// // twelve checked, one cited: the divergence
-/// let _ = TallyIsHonest::<12, 1>::witness();
-/// assert_eq!(TallyIsHonest::<12, 1>::citations(), 1);
+/// // eleven checked, two cited: the log step and the divergence
+/// let _ = TallyIsHonest::<11, 2>::witness();
+/// assert_eq!(TallyIsHonest::<11, 2>::citations(), 2);
 /// ```
 ///
 /// ```compile_fail
 /// use maph::progression::TallyIsHonest;
-/// // twelve checked leaves one cited, not zero
-/// const WRONG: TallyIsHonest<12, 0> = TallyIsHonest::<12, 0>::witness();
+/// // eleven checked leaves two cited, not one
+/// const WRONG: TallyIsHonest<11, 1> = TallyIsHonest::<11, 1>::witness();
 /// ```
 #[maph(subject = crate::subject::NumberTheory)]
 pub struct TallyIsHonest<const CHECKED: usize, const CITED: usize>;

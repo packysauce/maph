@@ -24,14 +24,14 @@ between them is the faith the project keeps.
 
 ## 🧾 the worked tally
 
-`progression::ARGUMENT` is the case where the difference is countable. Twelve of its
-thirteen rows are checked here; the thirteenth — the divergence of the reciprocals of the
-primes in each class — is **cited**, to Euler for `q = 4` and Dirichlet in general. The four
-rows before it are reductions: an arithmetic core this crate runs, plus one of the two
-principles in `foundation`.
+`progression::ARGUMENT` is the case where the difference is countable. Eleven of its
+thirteen rows are checked here; two are **cited** — log's monotonicity, from its defining
+integral, and the divergence of the reciprocals of the primes in each class (Euler for `q = 4`,
+Dirichlet in general). The four rows before the divergence are reductions: an arithmetic core
+this crate runs, plus one of the two principles in `foundation`.
 
 `TableIsWellFormed<13>` checks what a table can check: the length, one sentence per row, one
-supplier per row, and a cited supplier that is a registered source. `TallyIsHonest<12, 1>`
+supplier per row, and a cited supplier that is a registered source. `TallyIsHonest<11, 2>`
 checks the count the prose states. Neither checks that a row follows from the one above it;
 that stays the claim a reader is asked to judge, which is the sentence above.
 

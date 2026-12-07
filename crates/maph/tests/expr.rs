@@ -84,7 +84,7 @@ fn the_recorded_leaves_say_exactly_what_their_trees_say() {
     SqueezeStaysPositive.render(&mut squeeze);
     assert_eq!(squeeze.0[0], "∀ n : Nat, 0 < (n + 1)");
 
-    // and the whole argument renders thirteen statements: twelve checked and one cited
+    // and the whole argument renders thirteen statements: eleven checked and two cited
     let mut all = Statements(Vec::new());
     DirichletArgument::new().render(&mut all);
     assert_eq!(all.0.len(), 13);

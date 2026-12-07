@@ -125,10 +125,14 @@ impl<const K: usize> ShrinkingPair<K> {
 /// nothing in the tower can: identifying it as `pi/4` is a fact about a series, and
 /// series belong to analysis. It enters here the only way analysis ever enters —
 /// as a named rule with a source.
+///
+/// The claim is empty on purpose. [`LeibnizAtOne`] checks the coefficient identity
+/// underneath the series, not the value `pi/4`, so naming it here made `carry rules` report
+/// the limit as checked.
 pub const LIMIT: Rule = Rule {
     says: "the alternating odd series sums to pi/4",
     status: "Madhava of Sangamagrama (c. 1400); Leibniz (1674)",
-    claim: "LeibnizAtOne",
+    claim: "",
 };
 
 /// The sum, named: `L(1, chi_4) = pi/4` -- and the identity that makes the name true is checked.

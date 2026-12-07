@@ -44,7 +44,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "the trivial zeros sit two apart" | `trivial_zeros_are_the_cover(k)` — the factor two *is* the cover | the compiler |
 | "log2 of 2^K is K" | `ExactLog<K>`, `LogsAdd<K, J>`, `LogsInvert<K>` | the compiler, by exponent arithmetic |
 | "log2 n is between two whole numbers" | `LogBracket<n>` — `2^(b-1) <= n < 2^b` | the compiler, for every n |
-| "a value below one has a log at most zero" | `BelowOne<num, den>` | the compiler, plus monotonicity |
+| "a value below one has a log at most zero" | `BelowOne<num, den>` checks the fraction; `progression::LogIsIncreasing` cites the monotonicity | the compiler for the fraction, the defining integral for the log |
 | "this step is cited, and here is who by" | `Cited<C>` with `Citation` on the type | the compiler, refusing an empty source |
 | "this is what we need from the reals" | `real::DEMANDS`, `AnsweredBy<row, supplier>` | the compiler, per row |
 | "pi is half a period" | `Pi::IS_HALF_A_PERIOD`, `HalfTurn<n>`, `TwoTorsion<n>` | the compiler, on every even circle |
@@ -269,7 +269,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "Lean re-checks the character laws against our tables" | `export::gauss_lean()` — generated, `by decide` | Lean's kernel, on the emitted data |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
-| "the table is well-formed, and its tally is the one stated" | `progression::TableIsWellFormed<13>`, `TallyIsHonest<12, 1>`, `foundation::NeedsExactly<2>` | the compiler, per row |
+| "the table is well-formed, and its tally is the one stated" | `progression::TableIsWellFormed<13>`, `TallyIsHonest<11, 2>`, `foundation::NeedsExactly<2>` | the compiler, per row |
 | "a prime that is 3 mod 4 sits above every bound we tried" | `Progresses<N, 3>` — found by search | the compiler, at each bound |
 | "the character's series never nears zero" | `StaysClearOfZero<terms>` | the compiler, in exact fractions |
 | "primes in each class never stop" | `progression::engine()` — the cited step | Euler and Dirichlet |

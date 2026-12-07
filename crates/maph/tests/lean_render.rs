@@ -143,31 +143,47 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         )
     );
     assert!(module.contains("∀ count : Nat, count ≤ (2 * count)"));
-    assert!(module.contains("∀ n : Nat, ∀ d : Nat, (n < d → (n * 1) < (d * 1))"));
     assert!(module.contains("∀ a : Nat, (a % 4) < 4"));
 
-    // the twelve checked rows are theorems; the cited divergence is an axiom carrying its
-    // source, and it is never printed as a theorem
+    // the eleven checked rows are theorems; the two cited steps are axioms carrying their
+    // sources, and neither is ever printed as a theorem
+    assert!(
+        module.contains("axiom LogIsIncreasing : ∀ n : Nat, ∀ d : Nat, (n < d → LogBelowOne n d)"),
+        "the log-monotonicity row is not an axiom in the module"
+    );
     assert!(
         module.contains(
             "axiom ReciprocalPrimesDiverge : (ReciprocalSumDiverges 1 ∧ ReciprocalSumDiverges 3)"
         ),
-        "the cited row is not an axiom in the module"
+        "the divergence row is not an axiom in the module"
+    );
+    assert!(
+        module.contains("-- cited: monotonicity of log from its defining integral"),
+        "the log axiom lost its source"
     );
     assert!(
         module.contains("-- cited: Euler (1737)"),
-        "the axiom lost its source"
+        "the divergence axiom lost its source"
     );
     assert!(
         module.contains("def ReciprocalSumDiverges (r : Nat) : Prop :="),
-        "the axiom's statement has no definition behind it"
+        "the divergence has no definition behind it"
+    );
+    assert!(
+        module.contains("axiom LogBelowOne : Nat → Nat → Prop"),
+        "the log predicate is not declared"
     );
     assert!(
         module.contains("SqueezeStaysPositive, ReciprocalPrimesDiverge⟩"),
-        "the conclusion does not rest on the cited axiom"
+        "the conclusion does not rest on the cited divergence"
     );
     assert!(
-        !module.contains("theorem ReciprocalPrimesDiverge"),
+        module.contains("LogIsIncreasing, BoundedTermCannotCarry"),
+        "the conclusion does not rest on the cited log step"
+    );
+    assert!(
+        !module.contains("theorem ReciprocalPrimesDiverge")
+            && !module.contains("theorem LogIsIncreasing"),
         "a citation was printed as a theorem"
     );
     assert!(
@@ -182,7 +198,6 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         "PairsShrink",
         "PartialSumsClearOfZero",
         "PrimeInClassThree",
-        "ValueBelowOne",
         "BoundedTermCannotCarry",
         "FiniteClassIsBounded",
         "LogOfEulerProductRegroups",
@@ -206,16 +221,24 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
 fn the_module_asserts_nothing_it_has_not_proved() {
     let module = maph::export::lean_module().expect("the argument renders");
 
-    // exactly one axiom of ours, and it is the cited divergence: the kernel's audit names it
-    // alongside the three standard axioms rather than letting it pass as arithmetic
+    // exactly two axioms of ours, and they are the two cited steps: the kernel's audit names
+    // them alongside the three standard axioms rather than letting them pass as arithmetic
     assert_eq!(
         module.matches("\naxiom ").count(),
-        1,
-        "exactly the cited divergence is an axiom"
+        3,
+        "LogBelowOne names the log bound; the two cited steps are axioms"
+    );
+    assert!(
+        module.contains("\naxiom LogBelowOne : Nat → Nat → Prop"),
+        "the log predicate is missing"
+    );
+    assert!(
+        module.contains("\naxiom LogIsIncreasing :"),
+        "the log-monotonicity step is not an axiom"
     );
     assert!(
         module.contains("\naxiom ReciprocalPrimesDiverge :"),
-        "the one axiom is not the divergence"
+        "the divergence is not an axiom"
     );
     assert!(module.contains(
         "∀ bounded : Nat, ∀ free : Nat, ∀ total : Nat, ((bounded + free) > total → (bounded ≤ total → free > (total - bounded)))"

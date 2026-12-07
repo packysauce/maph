@@ -230,7 +230,9 @@ impl<const K: usize> LogsInvert<K> {
 /// `NUM/DEN < 1` is arithmetic, and it is what this type checks. The step from there to
 /// `log2(NUM/DEN) < 0` is monotonicity of the logarithm, which is a rule: [`BelowOne::rule`]
 /// states it and [`BelowOne::upper_bound`] returns the bound the rule supplies. Nothing here
-/// evaluates a logarithm — `log2(3/4)` is not a number this crate can hold.
+/// evaluates a logarithm — `log2(3/4)` is not a number this crate can hold. The cited form of
+/// that step is `progression::LogIsIncreasing`, which carries the defining integral as its
+/// source.
 ///
 /// That is the ruling the Dirichlet argument needs: the non-principal character's logarithm is
 /// **bounded above**, so a quantity bounded above cannot be the one that diverges. The
