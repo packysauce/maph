@@ -261,7 +261,7 @@ impl<B: PartialEq> Span<B> {
         self.at_lo != self.at_hi
     }
 
-    pub fn width(&self) -> u32 {
+    pub const fn width(&self) -> u32 {
         self.hi - self.lo
     }
 }
@@ -294,7 +294,7 @@ impl<B: Clone + Ord> Report<B> {
     }
 
     /// Nothing was left open and nothing was left quiet: the axis is fully described.
-    pub fn exact(&self) -> bool {
+    pub const fn exact(&self) -> bool {
         self.unresolved.is_empty() && self.unproven.is_empty()
     }
 }
