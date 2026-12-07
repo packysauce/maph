@@ -141,3 +141,48 @@ fn the_two_bounds_meet_only_on_the_line_and_the_one_sided_fault_dies() {
     }
     assert!(killed > 0, "the fault `{label}` survived the window");
 }
+
+/// The solution set, not the algebraic identity: none below a half, exactly the line on it, an interval above — over
+/// the **full** window (`1 ..= 64`, the lemma's own bound), with the count itself compared against the case.
+#[test]
+fn the_solution_set_has_the_size_the_rate_names_over_the_full_window() {
+    use maph::ratio::{
+        TheSolutionSetHasTheSizeTheRateNames, admissible_zeros,
+        the_solution_set_has_the_size_the_rate_names,
+    };
+
+    for denominator in 1usize..=64 {
+        for numerator in 0..=denominator {
+            assert!(
+                the_solution_set_has_the_size_the_rate_names(numerator, denominator),
+                "the solution set of {numerator}/{denominator} did not have the size the rate names"
+            );
+            let count = admissible_zeros(numerator, denominator);
+            if 2 * numerator < denominator {
+                assert_eq!(count, 0, "{numerator}/{denominator} is below a half");
+            } else if 2 * numerator == denominator {
+                assert_eq!(count, 1, "{numerator}/{denominator} is the line");
+            } else {
+                assert!(count > 1, "{numerator}/{denominator} leaves an interval");
+            }
+        }
+    }
+
+    // the line is **one** value however many spellings the window has room for: this is why the count is over
+    // reduced fractions and not over pairs
+    assert_eq!(admissible_zeros(2, 4), 1);
+    assert_eq!(admissible_zeros(32, 64), 1);
+
+    // and the damaged sibling, with the mirror bound left out, dies below a half
+    let (_, sound) = TheSolutionSetHasTheSizeTheRateNames::VARIANTS[0];
+    let (label, fault) = TheSolutionSetHasTheSizeTheRateNames::VARIANTS[1];
+    let mut killed = 0usize;
+    for denominator in 1usize..=32 {
+        for numerator in 0..=denominator {
+            if sound(numerator, denominator) && !fault(numerator, denominator) {
+                killed += 1;
+            }
+        }
+    }
+    assert!(killed > 0, "the fault `{label}` survived the window");
+}

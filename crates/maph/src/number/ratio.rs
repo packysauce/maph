@@ -453,12 +453,16 @@ impl<const RN: usize, const RD: usize, const EN: usize, const ED: usize>
     }
 }
 
-/// At a half rate the two bounds have exactly one solution: the line.
+/// **The algebraic lemma: at an admissible rate the two bounds hold together exactly when the zero is on the line.**
 ///
-/// `r <= 1/2` is `2N <= D`; `1 - r <= 1/2` is `2(D - N) <= D`; together they are `D <= 2N <= D`. The
-/// **universal** is a verdict, not a window: `(below && mirror) == (D == 2N)` for every pair the fraction admits,
-/// and the damaged sibling drops the mirror bound, which `N = 0` catches. The 64-row window it used to sweep is
-/// [`the_half_rate_window`], evaluated while the crate builds.
+/// `r <= 1/2` is `2N <= D`; `1 - r <= 1/2` is `2(D - N) <= D`; together they are `D <= 2N <= D`, which is `D == 2N`.
+/// So `(below && mirror) == (D == 2N)` is an **identity** over the pairs the fraction admits — it says the two
+/// spellings of "on the line" are one statement, and no admissible input can make it return false. That is why it is
+/// the lemma and not the theorem: the check that can fail is
+/// [`the_solution_set_has_the_size_the_rate_names`], which *counts* the zeros the same two bounds admit and finds
+/// none below a half, exactly one on it, and an interval above. [`the_half_rate_window`] sweeps both.
+///
+/// The damaged sibling drops the mirror bound, so it refuses every rate above a half — it is killed at `3/4`.
 #[maph(
     subject = crate::subject::Numbers,
     fault("the lower bound alone", the_lower_bound_alone)
@@ -480,14 +484,125 @@ pub const fn the_lower_bound_alone(numerator: usize, denominator: usize) -> bool
     numerator <= denominator / 2
 }
 
-/// The window: the verdict above on every fraction with a denominator up to 64.
+/// The **count of reduced zeros** `r = RN/RD` with `RD <= D` that satisfy both bounds of a rate `N/D`.
 ///
-/// A window is a window — it samples the universal rather than proving it — and it is worth keeping because it runs
-/// while the crate builds, so a change to the verdict that breaks a small case fails the build rather than the fuzzer.
-#[maph(subject = crate::subject::Numbers)]
-fn the_half_rate_window() {
-    let mut denominator = 1usize;
-    while denominator <= 64 {
+/// The two bounds are `r <= N/D` and `1 - r <= N/D`, cross-multiplied so no division is needed. Counting **reduced**
+/// fractions is what makes this a count of *values*: `1/2` is one zero however many spellings of it the window has
+/// room for. The window is the rate's own denominator, so no separate bound can drift from it; and at `RD <= D` the
+/// two endpoints of a nonempty interval, `1 - N/D` and `N/D`, are both in it, which is what the "more than one" case
+/// rests on.
+///
+/// ```
+/// use maph::ratio::admissible_zeros;
+///
+/// // below a half the two bounds are disjoint
+/// assert_eq!(admissible_zeros(1, 3), 0);
+/// // on it they meet in one point: the line, written once
+/// assert_eq!(admissible_zeros(1, 2), 1);
+/// // above it they leave an interval, and more than one rational is in it
+/// assert!(admissible_zeros(3, 4) > 1);
+/// ```
+pub const fn admissible_zeros(numerator: usize, denominator: usize) -> usize {
+    assert!(denominator != 0, "a rate needs a denominator");
+    assert!(
+        numerator <= denominator,
+        "a real part of a zero is at most one"
+    );
+    let mut count = 0usize;
+    let mut rd = 1usize;
+    while rd <= denominator {
+        let mut rn = 0usize;
+        while rn <= rd {
+            if gcd(rn, rd) == 1 {
+                // the zero's bound and its mirror's, cross-multiplied
+                let below = rn * denominator <= numerator * rd;
+                let mirror = (rd - rn) * denominator <= numerator * rd;
+                if below && mirror {
+                    count += 1;
+                }
+            }
+            rn += 1;
+        }
+        rd += 1;
+    }
+    count
+}
+
+/// **The solution set of the two bounds has the size the rate names: none below a half, exactly one on it, an interval
+/// above.**
+///
+/// This is the statement the algebraic lemma cannot make: for a rate `R = N/D`, count the reduced zeros
+/// `r = RN/RD` with `RD <= D` that satisfy `r <= R` and `1 - r <= R`, and check the count against the case:
+///
+/// ```text
+///   2N < D     the interval [1 - R, R] is empty         count = 0
+///   2N = D     it is the point 1/2                      count = 1
+///   2N > D     it is an interval                        count > 1
+/// ```
+///
+/// The count walks every fraction up to the rate's denominator, so it is a real computation and not a rearrangement:
+/// a change to either bound, or to the window, changes the number. The fuzz registry walks every rate its two words
+/// name; [`the_half_rate_window`] sweeps it at build time and `tests/ratio.rs` sweeps the full window at test time.
+///
+/// ```
+/// use maph::ratio::the_solution_set_has_the_size_the_rate_names;
+///
+/// // a third has no solution, a half has one, three quarters have an interval
+/// assert!(the_solution_set_has_the_size_the_rate_names(1, 3));
+/// assert!(the_solution_set_has_the_size_the_rate_names(1, 2));
+/// assert!(the_solution_set_has_the_size_the_rate_names(3, 4));
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the mirror bound left out", the_mirror_bound_left_out)
+)]
+pub const fn the_solution_set_has_the_size_the_rate_names(
+    numerator: usize,
+    denominator: usize,
+) -> bool {
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    let count = admissible_zeros(numerator, denominator);
+    if 2 * numerator < denominator {
+        count == 0
+    } else if 2 * numerator == denominator {
+        count == 1
+    } else {
+        count > 1
+    }
+}
+
+/// The damaged sibling: count with the zero's bound alone, so a rate below a half looks like it admits zeros.
+pub const fn the_mirror_bound_left_out(numerator: usize, denominator: usize) -> bool {
+    if denominator == 0 || numerator > denominator {
+        return false;
+    }
+    let mut count = 0usize;
+    let mut rd = 1usize;
+    while rd <= denominator {
+        let mut rn = 0usize;
+        while rn <= rd {
+            if gcd(rn, rd) == 1 && rn * denominator <= numerator * rd {
+                count += 1;
+            }
+            rn += 1;
+        }
+        rd += 1;
+    }
+    if 2 * numerator < denominator {
+        count == 0
+    } else if 2 * numerator == denominator {
+        count == 1
+    } else {
+        count > 1
+    }
+}
+
+/// The lemma over one range of denominators: cheap, two comparisons per rate.
+const fn sweep_the_lemma(from: usize, to: usize) {
+    let mut denominator = from;
+    while denominator <= to {
         let mut numerator = 0usize;
         while numerator <= denominator {
             assert!(
@@ -498,9 +613,76 @@ fn the_half_rate_window() {
         }
         denominator += 1;
     }
+}
+
+/// The solution-set count over one range of denominators: the expensive sweep.
+///
+/// The count walks every reduced fraction up to the rate's denominator, so the work grows with the fourth power of the
+/// range, and the const evaluator's wall is **per item**. The window is therefore split across items the way
+/// `the_two_fraction_spellings_agree` and its `_above` are split: each stays under the wall, and `tests/ratio.rs`
+/// carries the full `1 ..= 64` sweep at test time.
+const fn sweep_the_count(from: usize, to: usize) {
+    let mut denominator = from;
+    while denominator <= to {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            assert!(
+                the_solution_set_has_the_size_the_rate_names(numerator, denominator),
+                "the solution set had a size the rate does not name"
+            );
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+}
+
+/// The window: the lemma at **every** fraction with a denominator up to 64, and the **solution-set count** -- the
+/// check that can fail -- at every rate with a denominator up to 40, plus the named rates at the edges.
+///
+/// The lemma is a pair of comparisons per rate, so it keeps its 64. The count walks every reduced fraction up to the
+/// rate's denominator: one item swept to 64 is refused with "constant evaluation is taking a long time", so the count
+/// is split into two items (this one to 32, [`the_half_rate_window_above`] from 33 to 40) and the full `1 ..= 64` is
+/// swept by `tests/ratio.rs`, where a test's budget is a thousand times the evaluator's. A window is a window -- it
+/// samples the universal rather than proving it -- and it is worth keeping because it runs while the crate builds, so
+/// a change to a small case fails the build rather than the fuzzer.
+#[maph(subject = crate::subject::Numbers)]
+fn the_half_rate_window() {
+    sweep_the_lemma(1, 64);
+    sweep_the_count(1, 32);
+    // the named rates at the edges of the window: below a half, on it (twice written), and above it
+    let large = [
+        (1usize, 32usize),
+        (16, 32),
+        (31, 32),
+        (1, 64),
+        (32, 64),
+        (63, 64),
+    ];
+    let mut index = 0usize;
+    while index < large.len() {
+        let (numerator, denominator) = large[index];
+        assert!(
+            the_solution_set_has_the_size_the_rate_names(numerator, denominator),
+            "the solution set had a size the rate does not name"
+        );
+        index += 1;
+    }
     // and a pair the fraction does not admit is not a claim about the line
     assert!(
         !a_half_rate_leaves_only_the_line(3, 2),
         "a numerator above the denominator was read as a rate"
     );
+    assert!(
+        !the_solution_set_has_the_size_the_rate_names(3, 2),
+        "a numerator above the denominator was read as a rate"
+    );
+}
+
+/// The window, above the first item: the solution-set count at every rate with a denominator from 33 to 40.
+///
+/// Split from [`the_half_rate_window`] because the const evaluator's wall is per item; `tests/ratio.rs` carries the
+/// sweep on to 64.
+#[maph(subject = crate::subject::Numbers)]
+fn the_half_rate_window_above() {
+    sweep_the_count(33, 40);
 }
