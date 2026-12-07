@@ -21,6 +21,7 @@ use core::ops::{Add, Div, Mul, Neg, Sub};
 
 pub use maph_macros::glsl;
 
+pub mod arithmetic;
 pub mod quaternion;
 pub mod zeta;
 
@@ -382,6 +383,13 @@ pub const SHADERS: &[ShaderNode] = &[
         error: None,
     },
     ShaderNode {
+        name: "is_prime",
+        node: Some("is_prime"),
+        root: &arithmetic::GLSL_IS_PRIME,
+        domain: Some("trial division over the 32-bit int range"),
+        error: None,
+    },
+    ShaderNode {
         name: "zeta_prime",
         node: None,
         root: &zeta::GLSL_ZETA_PRIME,
@@ -469,6 +477,7 @@ mod shader_tests {
             "logarithm",
             "archimedean_factor",
             "pi",
+            "is_prime",
         ] {
             let function = crate::registry::functions()
                 .find(|function| function.name == name)

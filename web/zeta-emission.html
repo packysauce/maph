@@ -192,6 +192,20 @@ vec2 zeta(vec2 s) {
     return mix(reflected, zeta_series(s), w);
 }
 
+bool is_prime(int n) {
+    if ((n < 2)) {
+        return false;
+    }
+    int divisor = 2;
+    while (((divisor * divisor) <= n)) {
+        if (((n % divisor) == 0)) {
+            return false;
+        }
+        divisor = (divisor + 1);
+    }
+    return true;
+}
+
 vec2 zeta_prime(vec2 s) {
     float e = 0.01;
     vec2 right = zeta(vec2((s.x + e), s.y));
