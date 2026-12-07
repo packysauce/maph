@@ -12,7 +12,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 /// A running `rust-analyzer`, already initialized and ready for queries.
 pub struct Analyzer {
@@ -246,9 +246,12 @@ impl Drop for Analyzer {
     }
 }
 
-/// One `Content-Length` framed message.
+/// One framed message.
+///
+/// rust-analyzer (LSP) speaks `Content-Length` headers; MCP stdio speaks one JSON
+/// object per line. The server serves both from the same reader, so detect the
+/// frame instead of assuming one dialect.
 pub fn read_frame(input: &mut impl BufRead) -> Option<Value> {
-    let mut length = None;
     loop {
         let mut line = String::new();
         if input.read_line(&mut line).ok()? == 0 {
@@ -256,19 +259,60 @@ pub fn read_frame(input: &mut impl BufRead) -> Option<Value> {
         }
         let trimmed = line.trim();
         if trimmed.is_empty() {
-            break;
+            continue;
         }
         if let Some(value) = trimmed
             .to_ascii_lowercase()
             .strip_prefix("content-length:")
             .and_then(|value| value.trim().parse::<usize>().ok())
         {
-            length = Some(value);
+            // Consume any remaining headers up to the blank line that ends them.
+            loop {
+                let mut header = String::new();
+                if input.read_line(&mut header).ok()? == 0 {
+                    return None;
+                }
+                if header.trim().is_empty() {
+                    break;
+                }
+            }
+            let mut body = vec![0u8; value];
+            std::io::Read::read_exact(input, &mut body).ok()?;
+            return serde_json::from_slice(&body).ok();
+        }
+        if trimmed.starts_with('{') {
+            return serde_json::from_str(trimmed).ok();
         }
     }
-    let mut body = vec![0u8; length?];
-    std::io::Read::read_exact(input, &mut body).ok()?;
-    serde_json::from_slice(&body).ok()
+}
+
+#[cfg(test)]
+mod framing_tests {
+    use super::read_frame;
+    use std::io::Cursor;
+
+    #[test]
+    fn reads_a_newline_delimited_message() {
+        let mut input = Cursor::new(b"{\"jsonrpc\":\"2.0\",\"id\":1}\n");
+        let message = read_frame(&mut input).expect("one message");
+        assert_eq!(message["id"], 1);
+    }
+
+    #[test]
+    fn reads_a_content_length_message() {
+        let body = b"{\"jsonrpc\":\"2.0\",\"id\":2}";
+        let frame = format!("Content-Length: {}\r\n\r\n", body.len());
+        let mut input = Cursor::new([frame.as_bytes(), body].concat());
+        let message = read_frame(&mut input).expect("one message");
+        assert_eq!(message["id"], 2);
+    }
+
+    #[test]
+    fn skips_blank_lines_between_messages() {
+        let mut input = Cursor::new(b"\n\n{\"jsonrpc\":\"2.0\",\"id\":3}\n");
+        let message = read_frame(&mut input).expect("one message");
+        assert_eq!(message["id"], 3);
+    }
 }
 
 fn locations(found: &Value) -> Vec<Value> {
