@@ -16,6 +16,10 @@ impl LeanVisitor for Statements {
         self.0.push(statement.to_string());
         statement.to_string()
     }
+    fn axiom(&mut self, _name: &str, statement: &str, _source: &str) -> String {
+        self.0.push(statement.to_string());
+        statement.to_string()
+    }
     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
         children.join("\n")
     }
@@ -65,7 +69,7 @@ fn a_formula_records_its_binders_and_relations() {
 }
 
 #[test]
-fn the_three_recorded_leaves_say_exactly_what_their_trees_say() {
+fn the_recorded_leaves_say_exactly_what_their_trees_say() {
     use maph::argument::{DirichletArgument, PairsShrink, SqueezeStaysPositive};
 
     // each leaf renders from its own formula, so the text is derived, not typed
@@ -80,10 +84,15 @@ fn the_three_recorded_leaves_say_exactly_what_their_trees_say() {
     SqueezeStaysPositive.render(&mut squeeze);
     assert_eq!(squeeze.0[0], "∀ n : Nat, 0 < (n + 1)");
 
-    // and the whole argument renders twelve statements, none of them empty
+    // and the whole argument renders thirteen statements: twelve checked and one cited
     let mut all = Statements(Vec::new());
     DirichletArgument::new().render(&mut all);
-    assert_eq!(all.0.len(), 12);
+    assert_eq!(all.0.len(), 13);
+    assert!(
+        all.0
+            .contains(&"(ReciprocalSumDiverges 1 ∧ ReciprocalSumDiverges 3)".to_string()),
+        "the cited divergence is not among the statements"
+    );
     for statement in &all.0 {
         assert!(!statement.is_empty(), "a leaf rendered nothing");
     }

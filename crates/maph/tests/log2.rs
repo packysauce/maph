@@ -65,13 +65,15 @@ fn the_laws_are_exponent_arithmetic_not_logarithm_rules() {
 }
 
 #[test]
-fn below_one_is_the_bound_the_dirichlet_argument_needs() {
-    // a value below one has a logarithm at most zero
+fn below_one_checks_the_hypothesis_and_the_rule_supplies_the_bound() {
+    // what is checked is the fraction: strictly between zero and one
     assert_eq!(BelowOne::<3, 4>::upper_bound(), (false, 0, 1));
     assert_eq!(BelowOne::<1, 2>::upper_bound(), (false, 0, 1));
     let _ = BelowOne::<3, 4>::witness();
     let _ = BelowOne::<1, 1_000_000>::witness();
+    // and log's monotonicity is the rule, not a computation in the claim
     assert!(BelowOne::<1, 2>::rule().says.contains("increasing"));
+    assert!(BelowOne::<1, 2>::rule().claim.is_empty());
 
     // and the crate says plainly what the whole fragment reaches
     assert!(VERDICT.contains("never a real number"));
@@ -80,21 +82,42 @@ fn below_one_is_the_bound_the_dirichlet_argument_needs() {
 #[test]
 fn a_bounded_term_cannot_carry_a_divergent_sum() {
     use maph::log2::FreeTermMust;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
 
-    // the sum passes the threshold, one term is capped, so the other must carry it
-    let _ = FreeTermMust::<1, 1, 0, 1>::witness();
-    let _ = FreeTermMust::<1, 1, 1, 4>::witness();
-    let _ = FreeTermMust::<7, 4, 1, 2>::witness();
-    assert_eq!(FreeTermMust::<1, 1, 1, 4>::lower_bound(), (3, 4));
-    assert_eq!(FreeTermMust::<7, 4, 1, 2>::lower_bound(), (5, 4));
+    fn refuses(body: impl FnOnce()) -> bool {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let answer = catch_unwind(AssertUnwindSafe(body)).is_err();
+        std::panic::set_hook(previous);
+        answer
+    }
+
+    // the sum passes the threshold, one term is capped, and the free term is an input
+    let _ = FreeTermMust::<1, 1, 0, 1, 2, 1>::witness();
+    let _ = FreeTermMust::<1, 1, 1, 4, 1, 1>::witness();
+    let _ = FreeTermMust::<7, 4, 1, 2, 2, 1>::witness();
+    assert_eq!(FreeTermMust::<1, 1, 1, 4, 1, 1>::lower_bound(), (3, 4));
+    assert_eq!(FreeTermMust::<7, 4, 1, 2, 2, 1>::lower_bound(), (5, 4));
 
     // the bound is exact: total minus cap, over a common denominator
-    assert_eq!(FreeTermMust::<3, 2, 1, 2>::lower_bound(), (1, 1));
-    assert_eq!(FreeTermMust::<2, 1, 1, 8>::lower_bound(), (15, 8));
+    assert_eq!(FreeTermMust::<3, 2, 1, 2, 2, 1>::lower_bound(), (1, 1));
+    assert_eq!(FreeTermMust::<2, 1, 1, 8, 2, 1>::lower_bound(), (15, 8));
+
+    // the free term is checked: one that does not clear the total with the bound is refused
+    assert!(!refuses(|| {
+        FreeTermMust::<1, 1, 1, 4, 1, 1>::witness();
+    }));
+    assert!(refuses(|| {
+        FreeTermMust::<1, 1, 1, 4, 1, 2>::witness();
+    }));
+    // and so is a total that does not exceed the bound
+    assert!(refuses(|| {
+        FreeTermMust::<1, 2, 3, 4, 1, 1>::witness();
+    }));
 
     // the contract the step rests on is a rule with a source, like every other
     assert!(
-        FreeTermMust::<1, 1, 0, 1>::rule()
+        FreeTermMust::<1, 1, 0, 1, 2, 1>::rule()
             .status
             .contains("arithmetic")
     );

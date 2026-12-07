@@ -52,7 +52,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "no rule approximates the constant" | `PiIsStillSymbolic<3>` — scans for a decimal | the compiler |
 | "this bracket is the sum of those two" | `BracketSum<…>` — you state it, it checks the ends | the compiler |
 | "widths add, so nothing sharpens" | `WidthsAdd<w, v>` | the compiler, in rationals |
-| "a bounded term cannot carry a divergent sum" | `FreeTermMust<total, bound>` | the compiler, by exact subtraction |
+| "a bounded term cannot carry a divergent sum" | `FreeTermMust<total, bound, free>` | the compiler, by exact subtraction |
 | "this region has no zeros in it" | `ZeroFree<margin, height>` — state it, it gates | the compiler, until the margin outgrows the height |
 | "make me the widest margin at this height" | `margin_at(height)` — a generator, not a guess | the compiler |
 | "3 + 4cos + cos2 is a square" | `IsASquare`, `PositiveAt<cosine>` | the compiler, in coefficients |
@@ -269,7 +269,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "Lean re-checks the character laws against our tables" | `export::gauss_lean()` — generated, `by decide` | Lean's kernel, on the emitted data |
 | "one zero, a whole sphere of them" | `quaternion::ZerosArriveInSpheres<directions>` | the compiler, exactly |
 | "this branch can be glued" | `sheaf::Branch<turns>` — refuses a winding | the compiler |
-| "the argument rests on nothing but these two" | `foundation::NeedsExactly<2>`, `NoCitations<12>` | the compiler, per step |
+| "the table is well-formed, and its tally is the one stated" | `progression::TableIsWellFormed<13>`, `TallyIsHonest<12, 1>`, `foundation::NeedsExactly<2>` | the compiler, per row |
 | "a prime that is 3 mod 4 sits above every bound we tried" | `Progresses<N, 3>` — found by search | the compiler, at each bound |
 | "the character's series never nears zero" | `StaysClearOfZero<terms>` | the compiler, in exact fractions |
 | "primes in each class never stop" | `progression::engine()` — the cited step | Euler and Dirichlet |

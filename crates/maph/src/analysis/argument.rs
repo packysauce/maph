@@ -1,9 +1,10 @@
 //! The Dirichlet argument as a **Rust tree**, and nothing else.
 //!
-//! Every step is a leaf: a type whose entire content is a statement and the term that proves
-//! it. The tree is a plain struct deriving [`Lean`](maph_macros::Lean), so the shape
-//! comes from the fields and each leaf writes itself. No table maps steps to Lean text, and
-//! no Lean is written anywhere else in the repository.
+//! Every step is a leaf: a type whose content is a statement and, for a checked step, the term
+//! that proves it. The cited step has no term and renders as an axiom with its source, so the
+//! kernel is told what is assumed. The tree is a plain struct deriving
+//! [`Lean`](maph_macros::Lean), so the shape comes from the fields and each leaf writes itself.
+//! No table maps steps to Lean text, and no Lean is written anywhere else in the repository.
 //!
 //! # The shape of a leaf
 //!
@@ -28,7 +29,7 @@
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
 use crate::expr::{Formula, Rel, Term};
-use crate::leaf_recorded;
+use crate::{axiom_recorded, leaf_recorded};
 
 leaf_recorded!(
     /// The character's value at every residue is a sign — the index stays inside four.
@@ -210,10 +211,26 @@ leaf_recorded!(
     "fun n => Nat.succ_le_succ (Nat.zero_le n)"
 );
 
-/// The whole argument: twelve leaves, in the order they run.
+axiom_recorded!(
+    /// The reciprocals of the primes in each class modulo four diverge.
+    ///
+    /// This is the step the argument turns on, and it is not proved here: the statement is
+    /// Euler's for `q = 4` and Dirichlet's in general. The leaf renders as a Lean axiom with
+    /// the source in the comment above it, so `#print axioms` names the assumption instead of
+    /// letting it pass as arithmetic.
+    pub ReciprocalPrimesDiverge,
+    Formula::pred("ReciprocalSumDiverges", Term::lit(1)).and(Formula::pred(
+        "ReciprocalSumDiverges",
+        Term::lit(3)
+    )),
+    <crate::progression::ReciprocalPrimesDiverge as crate::progression::Citation>::SOURCE
+);
+
+/// The whole argument: thirteen leaves, in the order they run.
 ///
-/// The struct *is* the proof tree. Derived, so the visitor sees these fields in this order
-/// and nothing has to be kept in step by hand.
+/// Twelve are theorems this crate proves; the last is the cited divergence and renders as an
+/// axiom. The struct *is* the proof tree. Derived, so the visitor sees these fields in this
+/// order and nothing has to be kept in step by hand.
 #[derive(maph_macros::Lean)]
 pub struct DirichletArgument {
     pub values: CharacterValues,
@@ -228,6 +245,7 @@ pub struct DirichletArgument {
     pub zeta_blocks: ZetaPoleBlocksEachHalf,
     pub bracket_excludes: NonzeroBracketExcludesZero,
     pub squeeze: SqueezeStaysPositive,
+    pub divergence: ReciprocalPrimesDiverge,
 }
 
 impl DirichletArgument {
@@ -246,6 +264,7 @@ impl DirichletArgument {
             zeta_blocks: ZetaPoleBlocksEachHalf,
             bracket_excludes: NonzeroBracketExcludesZero,
             squeeze: SqueezeStaysPositive,
+            divergence: ReciprocalPrimesDiverge,
         }
     }
 }

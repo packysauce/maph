@@ -146,18 +146,36 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
     assert!(module.contains("∀ n : Nat, ∀ d : Nat, (n < d → (n * 1) < (d * 1))"));
     assert!(module.contains("∀ a : Nat, (a % 4) < 4"));
 
-    // nothing is cited any more: every step is arithmetic or a reduction, and no axiom of
-    // ours appears
+    // the twelve checked rows are theorems; the cited divergence is an axiom carrying its
+    // source, and it is never printed as a theorem
     assert!(
-        !module.contains("\naxiom "),
-        "an assumption was printed as an axiom declaration"
+        module.contains(
+            "axiom ReciprocalPrimesDiverge : (ReciprocalSumDiverges 1 ∧ ReciprocalSumDiverges 3)"
+        ),
+        "the cited row is not an axiom in the module"
+    );
+    assert!(
+        module.contains("-- cited: Euler (1737)"),
+        "the axiom lost its source"
+    );
+    assert!(
+        module.contains("def ReciprocalSumDiverges (r : Nat) : Prop :="),
+        "the axiom's statement has no definition behind it"
+    );
+    assert!(
+        module.contains("SqueezeStaysPositive, ReciprocalPrimesDiverge⟩"),
+        "the conclusion does not rest on the cited axiom"
+    );
+    assert!(
+        !module.contains("theorem ReciprocalPrimesDiverge"),
+        "a citation was printed as a theorem"
     );
     assert!(
         !module.contains("cited, not translated"),
         "a citation survived the reduction"
     );
 
-    // every leaf in the derived tree reached the file, under its own name
+    // every checked leaf in the derived tree reached the file, under its own name
     for name in [
         "CharacterValues",
         "CharactersOrthogonal",
@@ -188,8 +206,17 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
 fn the_module_asserts_nothing_it_has_not_proved() {
     let module = maph::export::lean_module().expect("the argument renders");
 
-    // no axioms of ours, so the kernel's audit can only report its own standard ones
-    assert!(!module.contains("\naxiom "), "no declaration of ours");
+    // exactly one axiom of ours, and it is the cited divergence: the kernel's audit names it
+    // alongside the three standard axioms rather than letting it pass as arithmetic
+    assert_eq!(
+        module.matches("\naxiom ").count(),
+        1,
+        "exactly the cited divergence is an axiom"
+    );
+    assert!(
+        module.contains("\naxiom ReciprocalPrimesDiverge :"),
+        "the one axiom is not the divergence"
+    );
     assert!(module.contains(
         "∀ bounded : Nat, ∀ free : Nat, ∀ total : Nat, ((bounded + free) > total → (bounded ≤ total → free > (total - bounded)))"
     ));

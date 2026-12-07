@@ -1,12 +1,13 @@
 use dirichlet_mod_four::{ARGUMENT, SOURCE, SOURCE_CHECK, STATEMENT, argument_ledger, tree};
 use maph::character::characters_mod_four;
 use maph::ledger::Kind;
-use maph::progression::AssemblyIsComplete;
+use maph::progression::TableIsWellFormed;
 use maph::progression::{Progresses, StaysClearOfZero, reciprocal_sum_in_class};
 
 fn main() {
-    // the argument is complete: every step has a supplier
-    let _ = AssemblyIsComplete::<12>::witness();
+    // the argument is assembled: every row has a sentence and a supplier, and the count is
+    // the table's own
+    let _ = TableIsWellFormed::<13>::witness();
 
     println!("Dirichlet, modulus four");
     println!("{STATEMENT}.\n");

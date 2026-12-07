@@ -407,7 +407,7 @@ them added a feature.
     repository arrived at by accident is a compiler back end: *HIR* is the claims as Rust
     types (generic, no syntax, checked by the compiler); *MIR* is the recorded algebra
     (`expr::Term` / `expr::Formula`, built with the ordinary operators, every operation a
-    node); the back end is one visitor that knows the words `theorem` and `:=`. Each stage
+    node); the back end is one visitor that knows the words `theorem`, `axiom` and `:=`. Each stage
     drops what the one above had, which is the point — and the payoff is that a statement
     cannot drift from its emission, because there is only one place it exists.
 
@@ -415,9 +415,10 @@ them added a feature.
     with. That is what `LEAN_STEPS` was, and deleting it was cheaper than keeping it honest.
 
     The middle stage now covers `+ * - % ^ < ≤ > = ∧ → ∀` and predicate application, so all
-    twelve leaves of the Dirichlet argument record their statement instead of spelling it.
-    What is left in the back end is syntax and nothing else: `Emitter` is the only code in
-    the repository that knows the words `theorem` and `:=`.
+    thirteen leaves of the Dirichlet argument record their statement instead of spelling it —
+    the twelve theorems and the cited one, which renders as an axiom. What is left in the back
+    end is syntax and nothing else: `Emitter` is the only code in the repository that knows the
+    words `theorem`, `axiom` and `:=`.
 
 22. **The same number can be two different objects, and the representation has to say which.**
     *Packy's distinction: `-1` the value and `-1` the answer-is-on-another-plane are different

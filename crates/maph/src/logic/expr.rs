@@ -218,6 +218,8 @@ impl Rel {
 pub enum Formula {
     /// One relation.
     Rel(Rel),
+    /// A predicate applied to a term, as a proposition: `ReciprocalSumDiverges 1`.
+    Pred(&'static str, Box<Term>),
     /// Both at once.
     And(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
@@ -230,6 +232,11 @@ impl Formula {
     /// A bare relation.
     pub const fn rel(rel: Rel) -> Self {
         Formula::Rel(rel)
+    }
+
+    /// A predicate's application, used as a proposition.
+    pub fn pred(name: &'static str, argument: Term) -> Self {
+        Formula::Pred(name, Box::new(argument))
     }
 
     /// If this, then that.
@@ -251,6 +258,7 @@ impl Formula {
     pub fn lean(&self) -> String {
         match self {
             Formula::Rel(rel) => rel.lean(),
+            Formula::Pred(name, argument) => format!("{name} {}", argument.lean()),
             Formula::And(left, right) => format!("({} ∧ {})", left.lean(), right.lean()),
             Formula::Forall(var, body) => format!("∀ {var} : Nat, {}", body.lean()),
             Formula::Implies(antecedent, consequent) => {
@@ -263,6 +271,7 @@ impl Formula {
     pub fn bound(&self) -> Vec<&'static str> {
         match self {
             Formula::Rel(_) => Vec::new(),
+            Formula::Pred(_, argument) => argument.vars(),
             Formula::And(left, right) => {
                 let mut out = left.bound();
                 out.extend(right.bound());

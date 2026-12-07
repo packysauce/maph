@@ -16,10 +16,13 @@
 //! ```
 //!
 //! Neither is a theorem about integers, and no amount of unfolding turns either into one.
-//! So the argument does not reach zero assumptions; it reaches **two**, and it reaches them
-//! honestly. What it does reach is zero appeals to *named theorems*: Euler, Dirichlet,
-//! Madhava and Leibniz no longer appear as steps, because each of their results has been
-//! broken into the arithmetic it was hiding and the principle it was standing on.
+//! So the argument does not reach zero assumptions; it reaches **two** in the rows it checks,
+//! and it reaches them honestly. Those rows make zero appeals to *named theorems*: Euler,
+//! Madhava and Leibniz no longer appear as the suppliers of a checked step, because each of
+//! their results was broken into the arithmetic it was hiding and the principle it was
+//! standing on. The one remaining citation is the conclusion itself — the divergence of the
+//! reciprocals of the primes — and it is a cited row of `progression::ARGUMENT`, not a
+//! reduction.
 //!
 //! # The difference that matters
 //!
@@ -64,12 +67,13 @@ impl Principle {
 /// Both principles, in the order the argument uses them.
 pub const PRINCIPLES: [Principle; 2] = [Principle::Completeness, Principle::LogIsAnIntegral];
 
-/// The claim that these two are **all** that is left.
+/// The claim that the foundation table names exactly `COUNT` principles.
 ///
-/// A gate rather than a remark: you state how many principles the argument needs, and the
-/// table is walked. Fewer than two is refused, because both are used; more than two is
-/// refused, because the point of unfolding the citations was to stop at the bottom rather
-/// than to stop at a convenient ledge.
+/// You state how many rows the bottom of the stack has, and every row is walked for a name and
+/// a statement. It is a count of the table, not a statement about the argument: it does not
+/// check that the argument *uses* these principles, and it does not check that they are
+/// sufficient. Fewer than two is refused because the table has two rows; more than two is
+/// refused for the same reason.
 ///
 /// ```
 /// use maph::foundation::{NeedsExactly, PRINCIPLES};
@@ -80,7 +84,7 @@ pub const PRINCIPLES: [Principle; 2] = [Principle::Completeness, Principle::LogI
 ///
 /// ```compile_fail
 /// use maph::foundation::NeedsExactly;
-/// // there are two principles, not one: completeness does not define the logarithm
+/// // the table names two principles, not one
 /// const ONE: NeedsExactly<1> = NeedsExactly::<1>::witness();
 /// ```
 #[maph(subject = crate::subject::Proofs)]

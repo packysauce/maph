@@ -194,31 +194,49 @@ fn a_finite_class_cannot_carry_a_divergence() {
 }
 
 #[test]
-fn the_four_citations_became_reductions() {
+fn four_citations_became_reductions_and_the_divergence_is_cited() {
     use maph::foundation::PRINCIPLES;
-    use maph::progression::{ARGUMENT, NoCitations, StepKind};
+    use maph::progression::{ARGUMENT, StepKind, TableIsWellFormed, TallyIsHonest};
 
-    // nothing in the table is cited: each former citation was unfolded
-    assert!(
-        ARGUMENT.iter().all(|s| s.kind == StepKind::Checked),
-        "a step is still cited by name"
-    );
-    let _ = NoCitations::<12>::witness();
-    assert_eq!(NoCitations::<12>::citations(), 0);
+    // the four former citations are reductions: an arithmetic core and a named principle each
+    for arithmetic in [
+        "RegroupProduct",
+        "HarmonicBlocks",
+        "BracketExcludesZero",
+        "SqueezeStaysPositive",
+    ] {
+        assert!(
+            ARGUMENT
+                .iter()
+                .any(|step| step.by.contains(arithmetic) && step.by.contains("principle:")),
+            "{arithmetic} is not a reduction with a named principle"
+        );
+    }
 
-    // and the reductions bottom out at two principles, not zero
-    assert_eq!(PRINCIPLES.len(), 2);
-    assert_eq!(NoCitations::<12>::principles(), 2);
-
-    // each reduction names both halves: the arithmetic and the principle it rests on
-    let reductions = ARGUMENT
+    // and the conclusion those reductions feed is cited by name: exactly one row
+    let cited: Vec<_> = ARGUMENT
         .iter()
-        .filter(|s| s.by.contains("principle:"))
-        .count();
-    assert_eq!(
-        reductions, 4,
-        "the four former citations are the reductions"
+        .filter(|step| step.kind == StepKind::Cited)
+        .collect();
+    assert_eq!(cited.len(), 1, "exactly the divergence is cited");
+    assert!(
+        cited[0].says.contains("reciprocals"),
+        "the cited row is not the divergence: {}",
+        cited[0].says
     );
+    assert!(
+        cited[0].by.contains("Euler") && cited[0].by.contains("Dirichlet"),
+        "the divergence lost its sources: {}",
+        cited[0].by
+    );
+
+    // the tally the prose states is the table's own, and the reductions bottom out at two
+    let _ = TableIsWellFormed::<13>::witness();
+    let _ = TallyIsHonest::<12, 1>::witness();
+    assert_eq!(TallyIsHonest::<12, 1>::checked(), 12);
+    assert_eq!(TallyIsHonest::<12, 1>::citations(), 1);
+    assert_eq!(PRINCIPLES.len(), 2);
+    assert_eq!(TallyIsHonest::<12, 1>::principles(), 2);
 }
 
 #[test]
@@ -253,11 +271,11 @@ fn the_steps_are_universal_not_sampled() {
 #[test]
 fn every_citation_carries_an_arithmetic_core_that_is_checked() {
     use maph::progression::{
-        Arithmetic, BoundedAtOne, Citation, Cited, EulerProductLog, SeriesValue, ZetaPole,
-        check_arithmetic,
+        Arithmetic, BoundedAtOne, Citation, Cited, EulerProductLog, ReciprocalPrimesDiverge,
+        SeriesValue, ZetaPole, check_arithmetic,
     };
 
-    // each of the four has a core, and the gate discharges it
+    // each of the five has a core, and the gate discharges it
     assert_eq!(
         <EulerProductLog as Citation>::ARITHMETIC,
         Arithmetic::RegroupProduct
@@ -274,6 +292,10 @@ fn every_citation_carries_an_arithmetic_core_that_is_checked() {
         <SeriesValue as Citation>::ARITHMETIC,
         Arithmetic::SqueezeStaysPositive
     );
+    assert_eq!(
+        <ReciprocalPrimesDiverge as Citation>::ARITHMETIC,
+        Arithmetic::HarmonicBlocks
+    );
 
     // the cores are arithmetic, not labels: each one evaluates
     for what in [
@@ -287,5 +309,10 @@ fn every_citation_carries_an_arithmetic_core_that_is_checked() {
 
     // and the citation gate runs its core as part of accepting the step
     let _ = Cited::<EulerProductLog>::witness();
+    let _ = Cited::<ReciprocalPrimesDiverge>::witness();
     assert_eq!(Cited::<ZetaPole>::arithmetic(), Arithmetic::HarmonicBlocks);
+    assert!(
+        <ReciprocalPrimesDiverge as Citation>::SOURCE.contains("Euler"),
+        "the divergence must name its author"
+    );
 }
