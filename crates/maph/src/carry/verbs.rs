@@ -851,7 +851,7 @@ pub fn write() -> Result<(), String> {
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 pub fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 10] = [
+    let steps: [(&str, &str, Vec<&str>); 11] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -972,6 +972,26 @@ pub fn verify() -> Result<(), String> {
                 "registry",
                 "--",
                 "bounds",
+                "--check",
+            ],
+        ),
+        (
+            // The shaders in `web/` are a second rendering of `gl::prelude()`. They were written by
+            // `carry glsl --write` but nothing checked them, so a change to the maths left the pictures
+            // describing the old function. The population is the markers, not a list of pages.
+            "glsl",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "maph",
+                "--bin",
+                "carry",
+                "--features",
+                "registry",
+                "--",
+                "glsl",
                 "--check",
             ],
         ),
@@ -1400,7 +1420,10 @@ pub fn glsl(write: Option<&str>, check: bool) -> Result<(), String> {
     let source = maph::gl::prelude();
     let Some(path) = write else {
         if check {
-            return Err("`--check` needs a file: pass `--write <path> --check`".into());
+            // Every page that carries a marker, so a page added later is covered without a list to edit. The one
+            // generated page used to be checked only when somebody remembered to name it, which is the same as not
+            // being checked at all.
+            return check_pages(&source);
         }
         print!("{source}");
         return Ok(());
@@ -1448,6 +1471,51 @@ fn compare_block(path: &str, source: &str) -> Result<(), String> {
             "{path}: the generated GLSL block is stale; run `cargo run --bin carry -- glsl --write {path}`"
         ))
     }
+}
+
+/// Check every page under `web/` that carries a marker, in name order.
+///
+/// The population is the markers, not a list: a page with no marker is not a shader page, and a page with one is
+/// checked whether or not anybody remembered it here.
+fn check_pages(source: &str) -> Result<(), String> {
+    let mut checked = 0usize;
+    let mut stale: Vec<String> = Vec::new();
+    let mut entries: Vec<std::path::PathBuf> = std::fs::read_dir("web")
+        .map_err(|why| format!("web/: {why}"))?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "html")
+        })
+        .collect();
+    entries.sort();
+    for path in entries {
+        let text =
+            std::fs::read_to_string(&path).map_err(|why| format!("{}: {why}", path.display()))?;
+        if !text.contains(GLSL_BEGIN) {
+            continue;
+        }
+        checked += 1;
+        let shown = path.display().to_string();
+        // a stale page is a finding, not a stop: the reader wants the whole list
+        if let Err(why) = compare_block(&shown, source) {
+            stale.push(why);
+        }
+    }
+    if checked == 0 {
+        return Err(format!(
+            "no page under web/ carries `{GLSL_BEGIN}`, so this checked nothing"
+        ));
+    }
+    if stale.is_empty() {
+        println!("{checked} page(s) carry the generated block, all current");
+        return Ok(());
+    }
+    for why in &stale {
+        eprintln!("{why}");
+    }
+    Err(format!("{} page(s) are stale", stale.len()))
 }
 
 /// The `where` clauses the compiler infers: `--check` gates, `--write` adds.

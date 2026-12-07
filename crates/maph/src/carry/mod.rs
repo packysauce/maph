@@ -232,7 +232,7 @@ pub enum Verb {
     },
     /// the tree, as a Lean module
     Lean,
-    /// all nine gates
+    /// all eleven gates
     Verify,
     /// write, check, claims, nodes
     All,
