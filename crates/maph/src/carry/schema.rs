@@ -18,6 +18,9 @@ fn policy(name: &str) -> (&'static str, bool, bool) {
     match name {
         "claims" | "rules" | "shapes" | "deps" | "cites" | "flow" | "fences" | "index"
         | "context" | "function" | "nodes" => ("json", false, false),
+        // conserved prints a padded table and has no --json branch yet, so the catalog says `text`:
+        // `returns` is what the verb writes, not what it should write.
+        "conserved" => ("text", false, false),
         "toolbox" | "units" | "ledger" => ("text", false, false),
         // `--check` reads and `--write` mutates; the catalog cannot split a flag, so it says the
         // stronger of the two and the `mutating_verbs_say_so` test can hold it to that. `glsl` was
