@@ -459,6 +459,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             &[ #( #calls ),* ],
             &[],
             &[],
+            &[],
             &[ #( #refs ),* ]
         );
 
@@ -643,8 +644,78 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             &[ #( #calls ),* ],
             &[],
             &[],
+            &[],
             &[ #( #refs ),* ]
         );
+    }
+    .into()
+}
+
+/// `#[maph]` on a **trait**: a law, registered so a rule can name it and a `where` bound can be an edge.
+///
+/// The shape has two items and the macro sees one at a time. The **trait** is the law; the **impl** is the declaration
+/// that a particular type satisfies it; and the arithmetic lives in the impl's associated consts, computed by `const
+/// fn`s. So this registers the law and nothing else — it cannot invent a `witness`, because a trait has no single
+/// instance to check.
+///
+/// A trait with no associated item is a **marker**: it names a property and carries no number, and its impls are the
+/// arithmetic. That is allowed but it has to say `marker = true`, because a bodiless trait on its own asserts nothing.
+/// The bound is still worth having — `where GammaAtWhole<N>: WholeGammaAt` is `E0277` when the impl is missing, which
+/// no string in a `needs` list can give you — but the proof is in the impl and the source should say so.
+fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
+    let name = item.ident.clone();
+    let carries_arithmetic = !item.items.is_empty();
+    if !carries_arithmetic && !args.marker {
+        return syn::Error::new_spanned(
+            &item,
+            "a trait with no associated item is a **marker** and asserts nothing on its own: write \
+             `#[maph(marker = true)]` to declare that the impls carry the arithmetic, or give the trait the const \
+             that is the law",
+        )
+        .to_compile_error()
+        .into();
+    }
+    if carries_arithmetic && args.marker {
+        return syn::Error::new_spanned(
+            &item,
+            "`marker = true` on a trait that carries associated items: a marker names a property and holds no number, \
+             so this one is a law and the flag would hide its arithmetic from every reader",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let needs: Vec<String> = args
+        .needs
+        .clone()
+        .unwrap_or_default()
+        .split(';')
+        .map(|need| need.trim().to_string())
+        .filter(|need| !need.is_empty())
+        .collect();
+    let citation = match &args.cite {
+        Some(cite) => {
+            let (authors, year, title) = (&cite.authors, &cite.year, &cite.title);
+            let venue = cite.venue.clone().unwrap_or_default();
+            quote!(::core::option::Option::Some(
+                &::maph::citation::Citation::new(#authors, #year, #title, #venue)
+            ))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    quote! {
+        #item
+
+        // The law's row. Registered as a sentence: it has a name, a module and the premises it stands on, and no
+        // witness of its own -- which is exactly what a sentence is.
+        #[cfg(feature = "registry")]
+        ::maph::registry::inventory::submit! {
+            ::maph::registry::SentenceSpec {
+                name: ::core::stringify!(#name),
+                module: ::core::module_path!(),
+                needs: &[ #( #needs ),* ],
+                citation: #citation,
+            }
+        }
     }
     .into()
 }
@@ -728,6 +799,14 @@ struct MathArgs {
     /// presentation. Marking it a model makes `carry claims` able to count the difference.
     #[darling(default)]
     model: bool,
+    /// This trait is a **marker**: it names a property and carries no associated item, so its impls are the arithmetic.
+    ///
+    /// Required on a bodiless trait and refused on one with items, because the two are different objects and the crate's
+    /// rule is that a check which cannot fail is decoration. A marker bound is still worth having — `where
+    /// GammaAtWhole<N>: WholeGammaAt` is `E0277` when the impl is missing, which no string can give you — but it must
+    /// say out loud that the proof is in the impl.
+    #[darling(default)]
+    marker: bool,
     /// Other **claims** this one rests on, by name, separated by semicolons.
     ///
     /// The same shape a tool uses for its prerequisites: a claim that names what it stands on lets the graph be drawn
@@ -1230,6 +1309,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             return function_node(&args, function.clone());
         }
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
+        syn::Item::Trait(item_trait) => return trait_law(&args, item_trait.clone()),
         syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
             return syn::Error::new_spanned(
@@ -1562,10 +1642,17 @@ fn plain_function(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             _ => None,
         })
         .collect();
-    let returns = tidy(&function.sig.output.to_token_stream().to_string())
+    let declared = tidy(&function.sig.output.to_token_stream().to_string())
         .trim_start_matches("->")
         .trim()
         .to_string();
+    // a `plain` function with no `->` returns `()`: the shape is a fact about the signature, and an empty string made
+    // `every_node_reports_a_shape` read a check with nothing to check as a node with no shape
+    let returns = if declared.is_empty() {
+        "()".to_string()
+    } else {
+        declared
+    };
     let joined = argument_names.join(", ");
     let tex = format!(r"\operatorname{{{spelled}}}({joined})");
     let typst = format!("op(\"{spelled}\")({joined})");
@@ -1583,6 +1670,7 @@ fn plain_function(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let calls = calls_in(&function.block);
     let refs = types_in(&function.block);
     let bounds = bounds_in(&function.sig);
+    let laws = laws_in(&function.sig);
 
     quote! {
         #function
@@ -1600,6 +1688,7 @@ fn plain_function(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             #subject,
             &[ #( #calls ),* ],
             &[ #( #bounds ),* ],
+            &[ #( #laws ),* ],
             &[],
             &[ #( #refs ),* ]
         );
@@ -1737,6 +1826,7 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         .filter(|called| called != &node_at_name && called != "PhantomData")
         .collect();
     let bounds = bounds_in(&parsed.sig);
+    let laws = laws_in(&parsed.sig);
     let refs = types_in(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
@@ -1821,6 +1911,7 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
             #subject,
             &[ #( #calls ),* ],
             &[ #( #bounds ),* ],
+            &[ #( #laws ),* ],
             &#node::RULES,
             &[ #( #refs ),* ]
         );
@@ -2011,17 +2102,78 @@ fn types_in(block: &syn::Block) -> Vec<String> {
 ///
 /// A transcendental is defined by a **bound** rather than a call, so `where ExponentialAt<N, D>: Defined` is the edge
 /// that a call used to be. The names are recorded as written; the registry matches them to declared functions.
+/// The **node types** a signature's `where` clause bounds: the left-hand side of each predicate.
+///
+/// Read from the predicate rather than scanned for idents ending in `At`. The suffix was a heuristic that held while
+/// every trait in the crate was called `Defined`: adding `WholeGammaAt` — a *law* whose name ends in `At` because it is
+/// a law about `GammaAt` — made the scan record the trait and miss the type it bounds.
 fn bounds_in(sig: &syn::Signature) -> Vec<String> {
-    use proc_macro2::TokenTree;
     let mut found: Vec<String> = Vec::new();
-    if let Some(clause) = &sig.generics.where_clause {
-        for token in clause.to_token_stream() {
-            if let TokenTree::Ident(ident) = token {
-                let spelled = ident.to_string();
-                if spelled.ends_with("At") && !found.contains(&spelled) {
-                    found.push(spelled);
-                }
+    let parameters: Vec<String> = sig
+        .generics
+        .params
+        .iter()
+        .filter_map(|parameter| match parameter {
+            syn::GenericParam::Type(typed) => Some(typed.ident.to_string()),
+            syn::GenericParam::Const(constant) => Some(constant.ident.to_string()),
+            syn::GenericParam::Lifetime(_) => None,
+        })
+        .collect();
+    let Some(clause) = &sig.generics.where_clause else {
+        return found;
+    };
+    for predicate in &clause.predicates {
+        let syn::WherePredicate::Type(predicate) = predicate else {
+            continue;
+        };
+        // the **last** segment of the path: `GammaAt<N, D>` heads at `GammaAt`, and the fully qualified
+        // `crate::exp::ExponentialAt<N, D>` heads at `ExponentialAt`, not at `crate`
+        let syn::Type::Path(path) = &predicate.bounded_ty else {
+            continue;
+        };
+        let Some(segment) = path.path.segments.last() else {
+            continue;
+        };
+        let spelled = segment.ident.to_string();
+        // a bare type parameter is not a node, it is the slot a node fills
+        if parameters.contains(&spelled) || found.contains(&spelled) {
+            continue;
+        }
+        found.push(spelled);
+    }
+    found
+}
+
+/// The **laws** a signature demands: the trait of each `where` bound, by its last path segment.
+///
+/// `bounds_in` keeps the bounded node — the idents ending in `At`. This keeps the other half of the same predicate:
+/// `where GammaAtWhole<N>: WholeGammaAt` names a law, and a law is the premise the compiler refuses to skip. A law
+/// names a *property*, never an application, so it can never end in `At` and was collected as nothing.
+///
+/// `Defined` is skipped on purpose. Its blanket impl matches every node, so a bound on it says the node exists and
+/// nothing about the premise -- the same "wiring, not entailment" its own documentation states, and the reason a
+/// `where X: Defined` must not become a graph edge.
+fn laws_in(sig: &syn::Signature) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let Some(clause) = &sig.generics.where_clause else {
+        return found;
+    };
+    for predicate in &clause.predicates {
+        let syn::WherePredicate::Type(predicate) = predicate else {
+            continue;
+        };
+        for bound in &predicate.bounds {
+            let syn::TypeParamBound::Trait(bound) = bound else {
+                continue;
+            };
+            let Some(segment) = bound.path.segments.last() else {
+                continue;
+            };
+            let spelled = segment.ident.to_string();
+            if spelled == "Defined" || found.contains(&spelled) {
+                continue;
             }
+            found.push(spelled);
         }
     }
     found
@@ -2256,6 +2408,23 @@ mod tests {
         };
         let bounded = sig("fn f<const N: usize>() -> X where YAt<N>: Defined { }");
         assert_eq!(bounds_in(&bounded), vec!["YAt".to_string()]);
+        // and a **law** is the other half of the same predicate: the trait, not the type it bounds
+        let lawful = sig("fn f<const N: usize>() -> X where YAt<N>: SomeLaw, ZAt: Defined { }");
+        assert_eq!(
+            bounds_in(&lawful),
+            vec!["YAt".to_string(), "ZAt".to_string()]
+        );
+        assert_eq!(laws_in(&lawful), vec!["SomeLaw".to_string()]);
+        // `Defined` is wiring -- its blanket impl matches every node -- so a bound on it is not a law
+        let wired = sig("fn f() -> X where YAt: Defined { }");
+        assert!(laws_in(&wired).is_empty());
+        // a fully qualified bounded type heads at its last segment, not at `crate`
+        let qualified = sig("fn f() -> X where crate::exp::YAt<N, D>: crate::defined::Defined { }");
+        assert_eq!(bounds_in(&qualified), vec!["YAt".to_string()]);
+        // and a bare type parameter is the slot a node fills, not a node
+        let generic = sig("fn f<T>() -> X where T: SomeLaw { }");
+        assert!(bounds_in(&generic).is_empty());
+        assert_eq!(laws_in(&generic), vec!["SomeLaw".to_string()]);
         assert!(calls_in(&block("fn f() -> u8 { 1 }")).is_empty());
         // a call in the body is collected, and the callee's name is what is recorded
         assert!(calls_in(&block("fn f() -> u8 { g() }")).contains(&"g".to_string()));

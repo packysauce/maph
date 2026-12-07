@@ -670,6 +670,22 @@ impl<const N: usize> GammaAtWhole<N> {
     }
 }
 
+/// The law [`GammaAtWhole`] states, as a bound a consumer can **demand**.
+///
+/// The trait carries the number and the impl computes it: that is the arithmetic half of the shape, and it is what
+/// `ExactTurn` does at the eighth turn. What the impl buys over the struct's inherent `from_recurrence` is that another
+/// item can require it — `where GammaAtWhole<N>: WholeGammaAt` is `E0277` when no impl exists, where
+/// `needs = "GammaAtWhole"` is a string nobody checks.
+#[maph(subject = crate::subject::NumberTheory)]
+pub trait WholeGammaAt {
+    /// `Gamma(N + 1)`, from the recurrence.
+    const VALUE: usize;
+}
+
+impl<const N: usize> WholeGammaAt for GammaAtWhole<N> {
+    const VALUE: usize = GammaAtWhole::<N>::from_recurrence();
+}
+
 /// Where `Gamma` and `pi` meet: the half-integer value.
 ///
 /// `Gamma(1/2) = sqrt(pi)`, the third rule of [`Gamma::RULES`](crate::gamma::Gamma::RULES). Named here so that a

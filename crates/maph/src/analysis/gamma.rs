@@ -61,6 +61,28 @@ impl<const N: usize, const D: usize> GammaAt<N, D> {
 
 impl<const N: usize, const D: usize> crate::defined::Defined for GammaAt<N, D> {}
 
+/// The recurrence and the factorial agree at a whole point, and the dependency is a **bound**.
+///
+/// `where GammaAtWhole<N>: WholeGammaAt` is the premise: the compiler refuses the call when no impl exists, which is
+/// what the string `needs = "GammaAtWhole"` could never do. The arithmetic is the trait's `VALUE` against the tower's
+/// `factorial`, so a wrong `from_recurrence` fails here as well as at the claim's own witness.
+///
+/// Generic, because a sentence about *every* `N` is a `const fn` and its instance is a `const _`. `6` is the window
+/// that reaches both loops of the tower's factorial.
+#[maph(plain = true, subject = crate::subject::NumberTheory)]
+pub const fn the_whole_point_gamma_is_the_factorial<const N: usize>()
+where
+    crate::symbol::GammaAtWhole<N>: crate::symbol::WholeGammaAt,
+{
+    assert!(
+        <crate::symbol::GammaAtWhole<N> as crate::symbol::WholeGammaAt>::VALUE
+            == crate::binary::factorial(N),
+        "the recurrence and the factorial disagree at a whole point"
+    );
+}
+
+const _: () = the_whole_point_gamma_is_the_factorial::<6>();
+
 /// `Gamma(s) Gamma(1 - s) = pi / sin(pi s)`: the reflection formula, which is the half turn read on `Gamma`.
 ///
 /// The symmetry is not new machinery. `Rotor::<1, 1>` is the half turn, the reflection `s -> 1 - s` is what it does,

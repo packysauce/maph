@@ -419,6 +419,15 @@ pub struct FunctionSpec {
     /// Separate from `calls` because a bound is checked, not executed: it says the node exists at these parameters,
     /// and it is an edge in the graph, but calling this function does not call that one.
     pub bounds: &'static [&'static str],
+    /// Every **law** named in the signature's `where` clause: the trait half of each bound.
+    ///
+    /// `bounds` keeps the bounded node (`GammaAt`); this keeps the trait (`WholeGammaAt`). Both are edges, and until
+    /// this field existed the trait half was recorded as nothing at all: `bounds_in` collected only idents ending in
+    /// `At`, and a law names a property, never an application, so `where T: ExactTurn` vanished.
+    ///
+    /// `Defined` is excluded. Its blanket impl matches every node, so a bound on it says the node exists and nothing
+    /// about the premise — wiring, not entailment, which is what its own documentation says.
+    pub laws: &'static [&'static str],
     /// The rules that define it, in the order they were written.
     pub rules: &'static [crate::symbol::Rule],
     /// The **types** the body names, as a path root: `Rotor` in `Rotor::<1, 1>::turn()`.
@@ -455,6 +464,7 @@ impl FunctionSpec {
             .called(declared)
             .into_iter()
             .chain(self.bound(declared))
+            .chain(self.laws.iter().copied())
         {
             if !edges.contains(&name) {
                 edges.push(name);

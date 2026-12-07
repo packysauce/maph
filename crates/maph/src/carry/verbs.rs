@@ -1404,6 +1404,12 @@ pub fn context(name: &str, json: bool) -> Result<(), String> {
         );
         println!("  calls     {}", names(&function["calls"]));
         println!("  binds     {}", names(&function["bounds"]));
+        if function["laws"]
+            .as_array()
+            .is_some_and(|laws| !laws.is_empty())
+        {
+            println!("  laws      {}", names(&function["laws"]));
+        }
         if function["refs"]
             .as_array()
             .is_some_and(|refs| !refs.is_empty())
