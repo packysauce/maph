@@ -46,7 +46,9 @@
 //! - the Taylor coefficients are rational, so "divisible by `p`" makes sense;
 //! - and **half the primes divide them**. Hurwitz, 1899: for every prime `p ≡ 3 (mod 4)` and every
 //!   order `n >= p`, the `n`-th derivative of `sl` at zero is divisible by `p`. Primes `1 mod 4`
-//!   need not divide, and do not.
+//!   need not divide: the sweep here finds a split prime that fails at a young enough order, which
+//!   is the asymmetry in one observation. The universal "no split prime ever divides" is Hurwitz's
+//!   to state, and is not checked here.
 //!
 //! That is the phenomenon the 2026 argument uses at scale: at a prime inert in the CM field,
 //! Frobenius *is* conjugation, the reduction is supersingular, and the derivatives are forced

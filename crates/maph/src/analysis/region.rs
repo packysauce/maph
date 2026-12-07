@@ -237,9 +237,10 @@ impl<const MARGIN_N: usize, const MARGIN_D: usize, const HEIGHT: usize>
 /// guessed at.
 ///
 /// The margin shrinks as the height grows, and that is not a defect of the encoding:
-/// it is the classical statement. At a million the argument reaches about a two-
-/// hundredth; at a trillion, about a hundredth of that. GRH is the claim that the same
-/// number works at a half forever, which is why [`ZeroFree`] refuses it.
+/// it is the classical statement. A million needs twenty bits, so the margin is
+/// `1/100`; a trillion needs forty, so it is `1/200`. The rate is logarithmic, which is
+/// why no height makes it a constant, and GRH is the claim that one constant works
+/// everywhere at a half -- which is why [`ZeroFree`] refuses it.
 ///
 /// ```
 /// use maph::region::margin_at;

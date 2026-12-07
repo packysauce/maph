@@ -9,7 +9,7 @@
 //! ```
 //!
 //! Both are theorems about *every* coprime pair, and neither is proved here -- they are **checked** for every coprime
-//! pair up to twelve, which is thirty pairs, by two independent methods: a closed formula on one side, and an
+//! pair up to twelve, which is thirty-four pairs, by two independent methods: a closed formula on one side, and an
 //! enumeration of what is actually payable on the other. The honest sentence is the one `matrix` uses: *universal in
 //! the statement, checked at every pair up to twelve.*
 //!
@@ -67,7 +67,12 @@ pub const fn largest_unpayable(a: usize, b: usize) -> Option<usize> {
     candidate
 }
 
-/// How many amounts below `a * b` are unpayable.
+/// How many amounts below `a * b` are unpayable, for a pair the theorem covers.
+///
+/// The theorem is about two coprime coins above one, and only that case is counted. A pair with
+/// a common factor pays only multiples of it, so it has **infinitely many** unpayable amounts and
+/// no largest one; `ab - a - b` is a positive number there and means nothing. This returns `0`
+/// for those pairs rather than a number that would read as a count.
 pub const fn count_unpayable(a: usize, b: usize) -> usize {
     if a <= 1 || b <= 1 || !coprime(a, b) {
         return 0;
@@ -154,12 +159,12 @@ pub const CHECKED_TO: usize = 12;
 /// The largest unpayable amount is `ab - a - b`, for every coprime pair checked.
 ///
 /// Sylvester, 1882 -- and the sweep is the check: the formula on one side, an enumeration of what is actually payable
-/// on the other, over thirty pairs.
+/// on the other, over thirty-four pairs.
 ///
 /// ```
 /// use maph::sylvester::{count_unpayable, largest_unpayable, payable};
 ///
-/// // six and ten cannot pay one, three, five, seven, nine: six amounts, and nine is the largest
+/// // three and five cannot pay one, two, four or seven: four amounts, and seven is the largest
 /// assert_eq!(largest_unpayable(3, 5), Some(7));
 /// assert!(!payable(3, 5, 7) && payable(3, 5, 8));
 /// assert_eq!(count_unpayable(3, 5), 4); // 1, 2, 4 and 7

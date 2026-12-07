@@ -401,11 +401,13 @@ impl<F: CyclotomicField<CEIL>, const CEIL: usize> Elem<F, CEIL> {
         }
     }
 
-    /// The squared modulus, `z` times its conjugate -- a **whole number**, because a root of unity has
-    /// length one and its conjugates are its inverses.
+    /// The squared modulus, `z` times its conjugate, when that product is rational.
     ///
-    /// `None` when the product is not rational, which for a cyclotomic integer should not happen; returning
-    /// an `Option` rather than an `i64` keeps the function honest about what it has checked.
+    /// A single root of unity has length one and its conjugate is its inverse, so its product is `1`.
+    /// A **sum** of roots need not be so obliging: `z * conj(z)` is an algebraic integer, and it is
+    /// rational only for special `z` -- `zeta + zeta^2` in `Q(zeta_5)` gives `1 - zeta - zeta^2`,
+    /// which is not. So the function returns `Option` rather than `i64`, and the `Option` is the
+    /// honest part of it: `None` is a real answer here, not a should-never-happen.
     ///
     /// ```
     /// use maph::gauss::{Elem, Root};

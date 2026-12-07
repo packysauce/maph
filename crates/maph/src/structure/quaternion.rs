@@ -29,8 +29,10 @@
 //! as using `pi` as a number.
 //!
 //! The two flips are independent -- squaring a plane's unit flips `Plane`, negating a point flips
-//! `Line`, and doing both flips back to positive. That is the Klein four-group, and it is the
-//! entire sign structure of the quaternions: `1, i, j, k` multiply like `Z/2 x Z/2`.
+//! `Line`, and doing both flips back to positive. The two flips are a Klein four-group, and that
+//! is the whole sign structure: what multiplies like `Z/2 x Z/2` is the pair of *signs*, not the
+//! basis. `{1, i, j, k}` is not closed (`i * i = -1`); the eight units are the quaternion group,
+//! which is not abelian.
 //!
 //! # The one licensed bridge
 //!

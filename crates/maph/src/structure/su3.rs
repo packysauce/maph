@@ -38,7 +38,7 @@ use maph_macros::maph;
     ),
     rule(
         "the monomial group closes under multiplication and inverse",
-        "three permutations and three exponents reducing modulo three, so the group has order 27"
+        "three even permutations, each with nine phase triples summing to zero mod three, so order 27"
     ),
     rule(
         "U(n) is closed under multiplication and inverse",

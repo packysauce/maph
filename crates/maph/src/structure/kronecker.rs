@@ -196,9 +196,13 @@ fn the_twist_is_completely_multiplicative() {
 
 /// Across coprime `d`, the symbols multiply: `chi_{d1} chi_{d2} = chi_{d1 d2}`.
 ///
-/// This is quadratic reciprocity, stated as a product of characters rather than as a symbol of symbols, and
-/// it is what lets a class of `d` be *counted* instead of enumerated. Checked for the coprime pairs in the
-/// window -- a proof for those pairs, and a citation for the rest.
+/// Multiplicativity in the *numerator* is definitional -- the symbol is built to have it -- so what the
+/// sweep checks is that the implementation kept it, not that a theorem holds.
+///
+/// It is **not** quadratic reciprocity. Reciprocity relates `chi_{d1}(d2)` to `chi_{d2}(d1)` across two
+/// moduli; this says nothing about that. What multiplicativity does buy is what the sentence below claims:
+/// a class of `d` can be *counted* rather than enumerated. Checked for the coprime pairs in the window, and
+/// a citation for the rest.
 ///
 /// ```
 /// use maph::kronecker::CoprimeModuliMultiply;

@@ -595,8 +595,12 @@ pub const fn characters_mod_four(a: usize) -> [ChiValue; 2] {
 /// The claim that the characters mod four add up to `TOTAL` at `A`.
 ///
 /// ```text
-/// sum over every character chi of q of  chi(a)  =  q  if a = 1 mod q, else 0
+/// sum over every character chi of q of  chi(a)  =  phi(q)  if a = 1 mod q, else 0
 /// ```
+///
+/// Note `phi(q)` and not `q`: the characters are functions on the *reduced* residues, so the
+/// total at the identity counts them. For `q = 4` that is `2`, and passing the modulus instead
+/// is refused by the gate below.
 ///
 /// Row orthogonality of the character table, and the engine behind every "sum over
 /// chi" in the theory — including the one that isolates a residue class in a Dirichlet
@@ -627,6 +631,13 @@ pub const fn characters_mod_four(a: usize) -> [ChiValue; 2] {
 /// // the characters cancel at 3, so the total is not two
 /// const WRONG: Orthogonal<3, 2> = Orthogonal::<3, 2>::witness();
 /// ```
+///
+/// ```compile_fail
+/// use maph::character::Orthogonal;
+/// // the total at the identity is phi(4) = 2, not the modulus: passing q is the exact
+/// // confusion the formula used to invite, and it is refused
+/// const MODULUS: Orthogonal<1, 4> = Orthogonal::<1, 4>::witness();
+/// ```
 #[maph(subject = crate::subject::NumberTheory)]
 pub struct Orthogonal<const A: usize, const TOTAL: usize>;
 
@@ -648,7 +659,7 @@ impl<const A: usize, const TOTAL: usize> Orthogonal<A, TOTAL> {
 
     /// The law the total obeys, for the record.
     pub const fn law() -> &'static str {
-        "the characters mod q sum to q at the identity residue, and to zero elsewhere"
+        "the characters mod q sum to phi(q) at the identity residue, and to zero elsewhere"
     }
 }
 
