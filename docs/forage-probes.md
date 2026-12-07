@@ -51,6 +51,18 @@ cargo run --features probes --bin carry -- forage       # list the linked probes
 cargo run --features probes --bin carry -- forage Nv0073
 ```
 
+The walker is an `Iterator`. `Forager::new(&mut oracle, axis)` yields
+`(level, behaviour)` one probe at a time, so `take`, `zip`, `fold`, `by_ref`, and
+`FusedIterator` all behave; `into_report()` consumes the rest and returns the
+`Report`. `run_with` is the non-stepping convenience that constructs one and
+collects it.
+
+```rust
+let mut walker = Forager::new(&mut oracle, Axis { lo, hi, budget, stride });
+for (level, behaviour) in walker.by_ref().take(8) { /* watch it move */ }
+let report = walker.into_report();
+```
+
 The first real rider is the GA10x GSP NV0073 dispatch table (230 entries, generated
 from `RM-CORE.elf`). It is behind `probes` because it is protocol data, not
 mathematics. The report says what it proved and what it did not:
