@@ -24,6 +24,9 @@ std = ["dep:serde", "dep:serde_json"]# Link-time registration of the claims, the
 # It used to require the `schema` feature, because the node suite carried a JSON Schema per type; the type
 # graph reads Rust field types now (`#[derive(Refs)]`), which needs no dependency at all, so schemars is gone.
 registry = ["std", "dep:inventory"]
+# The first forage riders: the NV0073 GSP control table. Off by default because it is
+# protocol data, not mathematics; `carry forage` only sees what is linked in.
+probes = ["std", "registry"]
 # A claim written as a function, fuzzed through the tactic crate's Mirror and Mutation traits. Off by default
 # because those impls are only useful to something that runs the fuzzer.
 #

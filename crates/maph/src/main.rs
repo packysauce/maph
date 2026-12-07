@@ -71,6 +71,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
                 _ => Format::Text,
             },
         ),
+        Verb::Forage { name } => forage(name.as_deref()),
         Verb::Fences => fences(json),
         Verb::Schema => schema(),
         Verb::Index { term } => index(term.as_deref(), json),
@@ -117,6 +118,36 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             check()?;
             claims(None, false)?;
             node_suite()
+        }
+    }
+}
+
+/// `carry forage`: list the registered riders, or run one.
+fn forage(name: Option<&str>) -> Result<(), String> {
+    #[cfg(not(feature = "registry"))]
+    {
+        let _ = name;
+        Err("forage needs the `registry` feature".to_string())
+    }
+    #[cfg(feature = "registry")]
+    {
+        match name {
+            None => {
+                let names = maph::structure::forage::registered_names();
+                if names.is_empty() {
+                    println!("no probes are linked into this binary");
+                } else {
+                    println!("{} probe(s):", names.len());
+                    for name in names {
+                        println!("  {name}");
+                    }
+                }
+                Ok(())
+            }
+            Some(name) => {
+                print!("{}", maph::structure::forage::run_registered(name)?);
+                Ok(())
+            }
         }
     }
 }

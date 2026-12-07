@@ -128,6 +128,11 @@ pub enum Verb {
         #[arg(long)]
         html_file: bool,
     },
+    /// which levels of a registered probe change behaviour
+    Forage {
+        /// the probe to run; omit to list the registered probes
+        name: Option<String>,
+    },
     /// every `//` comment that calls `X::witness()`, and whether `X` still exists
     Fences,
     /// the command tree as an MCP tool catalog: name, sentence, input schema, and whether it mutates

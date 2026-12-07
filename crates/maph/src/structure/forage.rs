@@ -74,6 +74,141 @@ pub trait Oracle {
     fn observe(&mut self, level: u32) -> Self::Behaviour;
 }
 
+/// The interval and budget a probe carries, read off the marker's const parameters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Axis {
+    pub lo: u32,
+    pub hi: u32,
+    pub budget: u64,
+    pub stride: u32,
+}
+
+/// A named [`Oracle`] that carries its own axis, so the CLI and the registry can run it
+/// without being handed the numbers.
+///
+/// This is the rider the registry holds: `Nv0073<LO, HI, BUDGET, STRIDE>` is a type, not a
+/// table of values, and `#[maph(probe)]` writes this impl from its const parameters.
+pub trait Probe: Oracle + 'static {
+    /// The name the command line and the registry print.
+    const NAME: &'static str;
+
+    /// The axis this probe forages.
+    fn axis(&self) -> Axis;
+}
+
+/// The object-safe half, so `inventory` can hold one row per probe.
+pub trait DynProbe {
+    fn name(&self) -> &'static str;
+    fn run(&mut self) -> String;
+}
+
+impl<P: Probe> DynProbe for P {
+    fn name(&self) -> &'static str {
+        P::NAME
+    }
+
+    fn run(&mut self) -> String {
+        let axis = self.axis();
+        let report = run_with(self, axis.lo, axis.hi, axis.budget, axis.stride);
+        format_report(P::NAME, axis, &report)
+    }
+}
+
+/// One link-time row: a name and a constructor. The constructor is the only thing the CLI
+/// needs, because the axis lives on the type's const parameters.
+pub struct ProbeSpec {
+    pub name: &'static str,
+    pub make: fn() -> Box<dyn DynProbe>,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(ProbeSpec);
+
+/// Every probe linked into the binary, in link order.
+#[cfg(feature = "registry")]
+pub fn probes() -> impl Iterator<Item = &'static ProbeSpec> {
+    inventory::iter::<ProbeSpec>()
+}
+
+/// The registered names, for the verb's "which probe?" refusal.
+#[cfg(feature = "registry")]
+pub fn registered_names() -> Vec<&'static str> {
+    probes().map(|probe| probe.name).collect()
+}
+
+/// Run one registered probe by name.
+#[cfg(feature = "registry")]
+pub fn run_registered(name: &str) -> Result<String, String> {
+    let Some(spec) = probes().find(|probe| probe.name == name) else {
+        let names = registered_names();
+        return Err(if names.is_empty() {
+            format!("no probe called `{name}`; no probes are linked into this binary")
+        } else {
+            format!(
+                "no probe called `{name}`; one of:\n  {}",
+                names.join("\n  ")
+            )
+        });
+    };
+    let mut probe = (spec.make)();
+    Ok(probe.run())
+}
+
+/// The text report. `Behaviour` is deliberately not printed: it is the caller's data, and
+/// the boundaries and the honest ignorance are what the verb is for.
+fn format_report<B: Clone + Ord>(name: &str, axis: Axis, report: &Report<B>) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "probe {name}: 0x{:x}..=0x{:x} budget {} stride {}\n",
+        axis.lo, axis.hi, axis.budget, axis.stride
+    ));
+    out.push_str(&format!("probes {}\n", report.probes));
+    write_boundary_ranges(&mut out, &report.boundaries);
+    write_spans(&mut out, "unresolved", &report.unresolved);
+    write_spans(&mut out, "unproven", &report.unproven);
+    out.push_str(&format!("unverified {}\n", report.unverified()));
+    out
+}
+
+/// Boundaries as runs: a command table's adjacent levels are one band, and 215 numbers on
+/// one line is not a report.
+fn write_boundary_ranges(out: &mut String, boundaries: &[u32]) {
+    let mut ranges: Vec<(u32, u32)> = Vec::new();
+    for &level in boundaries {
+        match ranges.last_mut() {
+            Some((_, hi)) if level == hi.saturating_add(1) => *hi = level,
+            _ => ranges.push((level, level)),
+        }
+    }
+    out.push_str(&format!(
+        "boundaries {} ({} range(s))",
+        boundaries.len(),
+        ranges.len()
+    ));
+    for (lo, hi) in ranges.iter().take(12) {
+        if lo == hi {
+            out.push_str(&format!(" 0x{lo:x}"));
+        } else {
+            out.push_str(&format!(" 0x{lo:x}..=0x{hi:x}"));
+        }
+    }
+    if ranges.len() > 12 {
+        out.push_str(" …");
+    }
+    out.push('\n');
+}
+
+fn write_spans<B: PartialEq>(out: &mut String, label: &str, spans: &[Span<B>]) {
+    out.push_str(&format!("{label} {}", spans.len()));
+    for span in spans.iter().take(8) {
+        out.push_str(&format!(" 0x{:x}..=0x{:x}", span.lo, span.hi));
+    }
+    if spans.len() > 8 {
+        out.push_str(" …");
+    }
+    out.push('\n');
+}
+
 /// Two levels and what each of them did.
 ///
 /// The index-space cousin of [`crate::analysis::interval::Bracket`], and deliberately not sharing
@@ -112,9 +247,9 @@ pub struct Report<B> {
     /// *end* of an axis as a boundary too, which is why this is a value and not a pair.
     pub boundaries: Vec<u32>,
     /// Spans the budget left open. Each **contains** a boundary; none of them is empty.
-    pub unresolved: Vec<(u32, u32)>,
+    pub unresolved: Vec<Span<B>>,
     /// Intervals sampled identically throughout, with no proof that they are uniform.
-    pub unproven: Vec<(u32, u32)>,
+    pub unproven: Vec<Span<B>>,
     /// How many times the oracle was asked.
     pub probes: u64,
 }
@@ -123,8 +258,8 @@ impl<B: Clone + Ord> Report<B> {
     /// Every level lies in exactly one of these three answers: seen, proven a boundary, or not
     /// established. `unverified` counts the last two, which is the honest size of the ignorance.
     pub fn unverified(&self) -> u64 {
-        let inside: u64 = self.unresolved.iter().map(|&(a, b)| (b - a) as u64).sum();
-        let quiet: u64 = self.unproven.iter().map(|&(a, b)| (b - a) as u64).sum();
+        let inside: u64 = self.unresolved.iter().map(|span| span.width() as u64).sum();
+        let quiet: u64 = self.unproven.iter().map(|span| span.width() as u64).sum();
         inside + quiet
     }
 
@@ -134,13 +269,18 @@ impl<B: Clone + Ord> Report<B> {
     }
 }
 
-fn merge(mut spans: Vec<(u32, u32)>) -> Vec<(u32, u32)> {
-    spans.sort_unstable();
-    let mut out: Vec<(u32, u32)> = Vec::with_capacity(spans.len());
-    for (lo, hi) in spans {
+/// Join touching spans, but never across a behaviour change: a known boundary at the
+/// join means the two intervals are not one quiet interval.
+fn merge_spans<B: Clone + PartialEq>(mut spans: Vec<Span<B>>) -> Vec<Span<B>> {
+    spans.sort_by_key(|span| span.lo);
+    let mut out: Vec<Span<B>> = Vec::with_capacity(spans.len());
+    for span in spans {
         match out.last_mut() {
-            Some(last) if lo <= last.1.saturating_add(1) => last.1 = last.1.max(hi),
-            _ => out.push((lo, hi)),
+            Some(last) if span.lo <= last.hi.saturating_add(1) && last.at_hi == span.at_lo => {
+                last.hi = span.hi;
+                last.at_hi = span.at_hi;
+            }
+            _ => out.push(span),
         }
     }
     out
@@ -179,10 +319,10 @@ pub fn run_with<O: Oracle>(
 
     let mut seen: Vec<(u32, O::Behaviour)> = Vec::new();
     let mut probes: u64 = 0;
-    let mut sample = |oracle: &mut O,
-                      level: u32,
-                      seen: &mut Vec<(u32, O::Behaviour)>,
-                      probes: &mut u64|
+    let sample = |oracle: &mut O,
+                  level: u32,
+                  seen: &mut Vec<(u32, O::Behaviour)>,
+                  probes: &mut u64|
      -> O::Behaviour {
         let b = oracle.observe(level);
         *probes += 1;
@@ -224,8 +364,8 @@ pub fn run_with<O: Oracle>(
 
     // ---- phase 2: bisect, separating brackets first ----
     let mut boundaries: BTreeSet<u32> = BTreeSet::new();
-    let mut unresolved: Vec<(u32, u32)> = Vec::new();
-    let mut unproven: Vec<(u32, u32)> = Vec::new();
+    let mut unresolved: Vec<Span<O::Behaviour>> = Vec::new();
+    let mut unproven: Vec<Span<O::Behaviour>> = Vec::new();
 
     while probes < budget {
         // a separating bracket owes a boundary; a quiet one only owes a look
@@ -254,9 +394,14 @@ pub fn run_with<O: Oracle>(
         let eq_hi = at_mid == b.at_hi;
 
         if eq_lo && eq_hi {
-            unproven.push((b.lo, b.hi));
+            unproven.push(b);
         } else if eq_lo {
-            unproven.push((b.lo, mid));
+            unproven.push(Span {
+                lo: b.lo,
+                hi: mid,
+                at_lo: b.at_lo.clone(),
+                at_hi: at_mid.clone(),
+            });
             frontier.push(Span {
                 lo: mid,
                 hi: b.hi,
@@ -264,7 +409,12 @@ pub fn run_with<O: Oracle>(
                 at_hi: b.at_hi,
             });
         } else if eq_hi {
-            unproven.push((mid, b.hi));
+            unproven.push(Span {
+                lo: mid,
+                hi: b.hi,
+                at_lo: at_mid.clone(),
+                at_hi: b.at_hi.clone(),
+            });
             frontier.push(Span {
                 lo: b.lo,
                 hi: mid,
@@ -272,8 +422,10 @@ pub fn run_with<O: Oracle>(
                 at_hi: at_mid,
             });
         } else {
-            unproven.push((b.lo, mid));
-            unproven.push((mid, b.hi));
+            // Three distinct behaviours: both halves have differing endpoints, so both
+            // owe a boundary and neither is a quiet interval. Pushing them to `unproven`
+            // here made the report claim ignorance about spans it was still resolving,
+            // and a boundary later found inside one of them contradicted the claim.
             frontier.push(Span {
                 lo: b.lo,
                 hi: mid,
@@ -292,22 +444,20 @@ pub fn run_with<O: Oracle>(
     // whatever the budget did not reach keeps its meaning: known to contain, or simply unproven
     for b in frontier {
         if b.separating() {
-            unresolved.push((b.lo, b.hi));
+            unresolved.push(b);
         } else {
-            unproven.push((b.lo, b.hi));
+            unproven.push(b);
         }
     }
 
-    // No pruning. A span recorded as unproven keeps its meaning even when a boundary is located
-    // next door: its endpoints were sampled and its interior was not, and a boundary elsewhere in
-    // the range does not make the interior known. Dropping those spans would lose the levels they
-    // cover, which is the failure this test exists to catch.
-    let unproven = merge(unproven);
+    // Join touching spans, but never across a behaviour change: the join carries the
+    // endpoints, and a known boundary there means the two spans are not one interval.
+    let unproven = merge_spans(unproven);
 
     Report {
         seen,
         boundaries: boundaries.into_iter().collect(),
-        unresolved: merge(unresolved),
+        unresolved: merge_spans(unresolved),
         unproven,
         probes,
     }
@@ -443,11 +593,11 @@ mod tests {
                 || report
                     .unproven
                     .iter()
-                    .any(|&(a, b)| level >= a && level <= b)
+                    .any(|span| level >= span.lo && level <= span.hi)
                 || report
                     .unresolved
                     .iter()
-                    .any(|&(a, b)| level >= a && level <= b);
+                    .any(|span| level >= span.lo && level <= span.hi);
             if !hit {
                 return false;
             }
@@ -506,6 +656,40 @@ mod tests {
             !report.unproven.is_empty() || !report.unresolved.is_empty(),
             "ignorance is recorded, not omitted"
         );
+    }
+
+    /// Three distinct behaviours: the midpoint differs from both ends, so both halves
+    /// are separating. They must be explored, not recorded as quiet intervals.
+    struct ThreeBands;
+
+    impl Oracle for ThreeBands {
+        type Behaviour = u8;
+
+        fn observe(&mut self, level: u32) -> u8 {
+            if level < 10 {
+                0
+            } else if level < 20 {
+                1
+            } else {
+                2
+            }
+        }
+    }
+
+    #[test]
+    fn a_boundary_is_not_also_left_unproven() {
+        let mut oracle = ThreeBands;
+        let report = run_with(&mut oracle, 0, 63, 64, 8);
+        for span in &report.unproven {
+            for boundary in &report.boundaries {
+                assert!(
+                    !(*boundary > span.lo && *boundary < span.hi),
+                    "boundary {boundary} is also inside unproven {}..={}",
+                    span.lo,
+                    span.hi
+                );
+            }
+        }
     }
 
     #[test]
