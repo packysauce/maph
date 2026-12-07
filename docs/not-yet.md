@@ -404,13 +404,13 @@ the seam. Everything up to the seam is checked: the character's values, the
 orthogonality, the series shrinking, every partial sum staying above a half, and a
 prime of each odd class turning up above every bound the sweep tries.
 
-**The blank is assembled, and the seams are named.** `progression::ARGUMENT` is the argument
-step by step: eleven rows this crate checks, two cited, none unnamed. The four theorems that
+**The blank is assembled, and the seam is named.** `progression::ARGUMENT` is the argument
+step by step: twelve rows this crate checks, one cited, none unnamed. The four theorems that
 used to sit in the checked rows were broken into the arithmetic they were hiding and the
 principle they were resting on, so `Euler`, `Madhava` and `Leibniz` no longer supply a checked
-step. One citation is log's monotonicity, from its defining integral, which turns "below one"
-into "logarithm at most zero"; the other is the conclusion itself — the divergence of the
-reciprocals of the primes in each class — and it names Euler and Dirichlet.
+step. The one citation is the conclusion itself — the divergence of the reciprocals of the
+primes in each class — and it names Euler and Dirichlet, because that is where the analysis
+is.
 
 What they became is in `foundation`: **two principles**, which are the bottom of the stack.
 
@@ -419,10 +419,11 @@ What they became is in `foundation`: **two principles**, which are the bottom of
   log is the integral of 1/t                continuous, increasing, unbounded
 ```
 
-Those are not theorems about integers and no amount of unfolding makes them so, so the
-checked rows reach two assumptions rather than zero. The two cited rows are the other kind
-of seam: they name where the content lives — the defining integral for monotonicity, Euler
-and Dirichlet for the divergence — instead of pretending it was discharged here.
+Those are not theorems about integers and no amount of unfolding makes them so. So the
+argument reaches two assumptions rather than zero — but it reaches them honestly, and the
+difference matters: a citation is an appeal to authority that hides where the content is,
+while a principle is a statement about the objects in the open, where a reader can disagree
+with it.
 
 The step across is the last row of `ARGUMENT`: the reciprocals of the primes in each class
 diverge. `engine()` states the same sentence as a rule with its sources and no claim behind
@@ -448,8 +449,8 @@ That blank has now been taken apart, and the pieces are not the same size:
   gives 0.0392, where the true sum is 1.026). The cap is the class density; the truth
   grows like `log log x`. So no amount of sweeping closes this, which is exactly why the
   blank is a blank.
-The cited conclusion is exactly that step: it needs `L(1, chi) != 0`, and for `q = 4` we have
-the number — `pi/4` — but we do not have the logarithm that turns a nonzero value into a
+The cited row is exactly that step: it needs `L(1, chi) != 0`, and for `q = 4` we have the
+number — `pi/4` — but we do not have the logarithm that turns a nonzero value into a
 diverging sum. Nothing in `symbol::Log`'s rules gets from one to the other; that wants the
 Euler product taken as a limit, which is analysis.
 

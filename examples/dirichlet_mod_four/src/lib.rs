@@ -287,8 +287,8 @@ mod tests {
         assert!(BLANKS.is_empty(), "the argument is assembled");
         let (checked, cited, unnamed) = maph::progression::counts();
         assert_eq!(unnamed, 0, "a step with no supplier");
-        // two rows are cited: log's monotonicity and the divergence, from Euler and Dirichlet
-        assert_eq!((checked, cited), (11, 2));
+        // one row is cited: the divergence, from Euler and Dirichlet
+        assert_eq!((checked, cited), (12, 1));
         let _ = maph::progression::TableIsWellFormed::<13>::witness();
     }
 }

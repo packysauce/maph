@@ -416,9 +416,9 @@ them added a feature.
 
     The middle stage now covers `+ * - % ^ < ≤ > = ∧ → ∀` and predicate application, so all
     thirteen leaves of the Dirichlet argument record their statement instead of spelling it —
-    the eleven theorems and the two cited steps, which render as axioms. What is left in the
-    back end is syntax and nothing else: `Emitter` is the only code in the repository that
-    knows the words `theorem`, `axiom` and `:=`.
+    the twelve theorems and the cited one, which renders as an axiom. What is left in the back
+    end is syntax and nothing else: `Emitter` is the only code in the repository that knows the
+    words `theorem`, `axiom` and `:=`.
 
 22. **The same number can be two different objects, and the representation has to say which.**
     *Packy's distinction: `-1` the value and `-1` the answer-is-on-another-plane are different
