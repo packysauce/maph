@@ -696,6 +696,18 @@ pub fn nodes(only: Option<&str>, json: bool) -> Result<(), String> {
                 holders.join(", ")
             }
         );
+        // A type is composed by fields and *used* by bodies. `carry nodes` is the type graph, so this is the one line
+        // where a receiver-only tie (`Rotor` in `Rotor::<1, 1>::turn()`) becomes visible from the type's side.
+        let used = maph::query::context(name)["used_by"].clone();
+        let used: Vec<String> = used
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|name| name.as_str().map(str::to_string))
+            .collect();
+        if !used.is_empty() {
+            println!("  used by:        {}", used.join(", "));
+        }
 
         let above = reaches(name);
         println!(
@@ -1357,6 +1369,12 @@ pub fn context(name: &str, json: bool) -> Result<(), String> {
         );
         println!("  calls     {}", names(&function["calls"]));
         println!("  binds     {}", names(&function["bounds"]));
+        if function["refs"]
+            .as_array()
+            .is_some_and(|refs| !refs.is_empty())
+        {
+            println!("  uses      {}", names(&function["refs"]));
+        }
     }
     if let Some(tool) = value["tool"].as_object() {
         println!("  have      {}", tool["have"].as_str().unwrap_or(""));

@@ -421,6 +421,12 @@ pub struct FunctionSpec {
     pub bounds: &'static [&'static str],
     /// The rules that define it, in the order they were written.
     pub rules: &'static [crate::symbol::Rule],
+    /// The **types** the body names, as a path root: `Rotor` in `Rotor::<1, 1>::turn()`.
+    ///
+    /// Neither a call nor a bound. `turn` is a method, so it is not an edge to a function, and the receiver is not in
+    /// the `where` clause, so it is not a bound either — but it is the type the statement is *about*, and without it
+    /// `the_error_is_one_rotor_below_the_main_term` had no edge to `Rotor` at all.
+    pub refs: &'static [&'static str],
 }
 
 impl FunctionSpec {

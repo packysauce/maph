@@ -210,6 +210,7 @@ pub fn context(name: &str) -> Value {
             "module": function.module,
             "calls": function.calls,
             "bounds": function.bounds,
+            "refs": function.refs,
             "tex": function.tex,
             "typst": function.typst,
         })),
@@ -232,6 +233,13 @@ pub fn context(name: &str) -> Value {
             })).collect::<Vec<_>>(),
         })),
         "held_by": contained_by(name).iter().map(|holder| holder.name).collect::<Vec<_>>(),
+        // And the functions whose bodies name this type. A type is held by another type through a field, and by a
+        // check through its body: `the_error_is_one_rotor_below_the_main_term` is a `fn()` whose only tie to `Rotor`
+        // is the receiver of `Rotor::<1, 1>::turn()`, which is neither a call nor a bound.
+        "used_by": functions()
+            .filter(|function| function.refs.contains(&name))
+            .map(|function| function.name)
+            .collect::<Vec<_>>(),
         "made_of": parts_of(name),
         "reached_by": reaches(name),
         "route": route,
@@ -435,6 +443,7 @@ pub fn function(only: Option<&str>) -> Value {
             "subject": spec.subject,
             "calls": spec.calls,
             "bounds": spec.bounds,
+            "refs": spec.refs,
             "tex": spec.tex,
             "typst": spec.typst,
             "definition": spec.definition,

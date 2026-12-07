@@ -390,6 +390,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         .or_else(|| sentence_of(&function.attrs))
         .unwrap_or_default();
     let calls = calls_in(&function.block);
+    let refs = types_in(&function.block);
 
     quote! {
         #function
@@ -457,7 +458,8 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             #subject,
             &[ #( #calls ),* ],
             &[],
-            &[]
+            &[],
+            &[ #( #refs ),* ]
         );
 
         // The fuzz registry: what the generated target walks. The runner builds a case from the tape, runs the
@@ -574,6 +576,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let tex = format!(r"\operatorname{{{spelled}}}()");
     let typst = format!("op(\"{spelled}\")()");
     let calls = calls_in(body);
+    let refs = types_in(body);
     let subject = match &args.subject {
         Some(marker) => quote!(::core::option::Option::Some(
             <#marker as ::maph::subject::Subject>::NAME
@@ -639,7 +642,8 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             #subject,
             &[ #( #calls ),* ],
             &[],
-            &[]
+            &[],
+            &[ #( #refs ),* ]
         );
     }
     .into()
@@ -1656,6 +1660,7 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         .filter(|called| called != &node_at_name && called != "PhantomData")
         .collect();
     let bounds = bounds_in(&parsed.sig);
+    let refs = types_in(&parsed.block);
     let says: Vec<&String> = args.rules.iter().map(|rule| &rule.says).collect();
     let status: Vec<&String> = args.rules.iter().map(|rule| &rule.status).collect();
     let claim_names: Vec<String> = args
@@ -1739,7 +1744,8 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
             #subject,
             &[ #( #calls ),* ],
             &[ #( #bounds ),* ],
-            &#node::RULES
+            &#node::RULES,
+            &[ #( #refs ),* ]
         );
     }
     .into()
@@ -1839,6 +1845,46 @@ fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
             }
         }
     }
+}
+
+/// The types a body names as a **path root**: `Rotor` in `Rotor::<1, 1>::turn()`, `Ratio` in `Ratio::<1, 1>::new()`.
+///
+/// Neither a call nor a bound. `turn` is a method, so it is not a call to a declared function, and `Rotor` is not in a
+/// `where` clause, so it is not a bound -- but it is the type the statement is *about*, and without it the statement
+/// `the_error_is_one_rotor_below_the_main_term` had no edge to `Rotor` anywhere in the graph.
+///
+/// An uppercase identifier followed by `::`. A lowercase root is a module (`crate`, `core`, `std`), and a type written
+/// through a module path still ends in its own uppercase segment, so the rule finds it either way.
+fn types_in(block: &syn::Block) -> Vec<String> {
+    use proc_macro2::{Delimiter, TokenTree};
+
+    fn walk(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
+        let all: Vec<TokenTree> = tokens.into_iter().collect();
+        for (index, token) in all.iter().enumerate() {
+            if let TokenTree::Group(group) = token {
+                if group.delimiter() != Delimiter::Bracket {
+                    walk(group.stream(), found);
+                }
+                continue;
+            }
+            let TokenTree::Ident(ident) = token else {
+                continue;
+            };
+            let spelled = ident.to_string();
+            let uppercase = spelled.chars().next().is_some_and(char::is_uppercase);
+            let after_dot = index > 0
+                && matches!(&all[index - 1], TokenTree::Punct(punct) if punct.as_char() == '.');
+            let path = matches!(all.get(index + 1), Some(TokenTree::Punct(punct)) if punct.as_char() == ':')
+                && matches!(all.get(index + 2), Some(TokenTree::Punct(punct)) if punct.as_char() == ':');
+            if uppercase && path && !after_dot && !found.contains(&spelled) {
+                found.push(spelled);
+            }
+        }
+    }
+
+    let mut found: Vec<String> = Vec::new();
+    walk(block.to_token_stream(), &mut found);
+    found
 }
 
 /// Every node type named in the signature's `where` clause.
