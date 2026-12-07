@@ -316,6 +316,268 @@ fn merge_spans<B: Clone + PartialEq>(mut spans: Vec<Span<B>>) -> Vec<Span<B>> {
     out
 }
 
+/// The walker, as an `Iterator`: each `next()` takes one probe and returns the level
+/// and what the visitor said there. The search adapts internally, so `take`, `zip`,
+/// `fold`, and `by_ref` all work on it; `into_report` consumes the rest and returns the
+/// boundaries and the honest ignorance.
+///
+/// ```
+/// use maph::forage::{Axis, Forager, Oracle};
+///
+/// struct Band;
+/// impl Oracle for Band {
+///     type Behaviour = bool;
+///     fn observe(&mut self, level: u32) -> bool { (16..20).contains(&level) }
+/// }
+///
+/// let mut oracle = Band;
+/// let mut walker = Forager::new(&mut oracle, Axis { lo: 0, hi: 63, budget: 40, stride: 4 });
+/// let first = walker.next().expect("the survey starts at lo");
+/// assert_eq!(first.0, 0);
+/// let report = walker.into_report();
+/// assert_eq!(report.boundaries, vec![16, 20]);
+/// ```
+pub struct Forager<'a, V: Visitor<Item = u32>> {
+    visitor: &'a mut V,
+    survey: Vec<u32>,
+    survey_at: usize,
+    budget: u64,
+    probes: u64,
+    sampled: Vec<(u32, V::Output)>,
+    frontier: Vec<Span<V::Output>>,
+    survey_done: bool,
+    boundaries: BTreeSet<u32>,
+    unresolved: Vec<Span<V::Output>>,
+    unproven: Vec<Span<V::Output>>,
+    seen: Vec<(u32, V::Output)>,
+    done: bool,
+}
+
+impl<'a, V: Visitor<Item = u32>> Forager<'a, V>
+where
+    V::Output: Clone + Ord,
+{
+    /// Start a walk over `axis`. The stride is raised when the budget cannot afford it:
+    /// at most half the budget goes on the survey, so the other half is always available
+    /// to resolve what the survey found.
+    pub fn new(visitor: &'a mut V, axis: Axis) -> Self {
+        assert!(axis.lo <= axis.hi, "an axis that ends before it starts");
+        assert!(
+            axis.budget > 0,
+            "a forage with no probes cannot establish anything"
+        );
+        let span = axis.hi - axis.lo + 1;
+        let survey_budget = (axis.budget / 2).max(1);
+        let affordable = (survey_budget as u32).max(1);
+        let stride = axis
+            .stride
+            .max(1)
+            .max(span.div_ceil(affordable).saturating_sub(1).max(1));
+
+        let mut survey = Vec::new();
+        let mut at = axis.lo;
+        while at < axis.hi {
+            survey.push(at);
+            at = at.saturating_add(stride);
+        }
+        if survey.last().copied() != Some(axis.hi) {
+            survey.push(axis.hi);
+        }
+
+        Self {
+            visitor,
+            survey,
+            survey_at: 0,
+            budget: axis.budget,
+            probes: 0,
+            sampled: Vec::new(),
+            frontier: Vec::new(),
+            survey_done: false,
+            boundaries: BTreeSet::new(),
+            unresolved: Vec::new(),
+            unproven: Vec::new(),
+            seen: Vec::new(),
+            done: false,
+        }
+    }
+
+    /// One probe: ask the visitor and record the answer in both the probe log and the
+    /// behaviour the bisection needs.
+    fn observe(&mut self, level: u32) -> V::Output {
+        let behaviour = self.visitor.visit(level);
+        self.probes += 1;
+        self.seen.push((level, behaviour.clone()));
+        behaviour
+    }
+
+    /// The survey is over; turn its samples into the brackets the bisection walks.
+    fn start_bisection(&mut self) {
+        self.survey_done = true;
+        self.frontier = self
+            .sampled
+            .windows(2)
+            .map(|pair| Span {
+                lo: pair[0].0,
+                hi: pair[1].0,
+                at_lo: pair[0].1.clone(),
+                at_hi: pair[1].1.clone(),
+            })
+            .collect();
+    }
+
+    /// One step of the walk. `Iterator::next` is the public form; this is the inherent
+    /// one so the iterator wrapper does not recurse.
+    fn step(&mut self) -> Option<(u32, V::Output)> {
+        if self.done {
+            return None;
+        }
+        if self.survey_at < self.survey.len() && self.probes < self.budget {
+            let level = self.survey[self.survey_at];
+            self.survey_at += 1;
+            let behaviour = self.observe(level);
+            self.sampled.push((level, behaviour.clone()));
+            return Some((level, behaviour));
+        }
+        if !self.survey_done {
+            self.start_bisection();
+        }
+        while self.probes < self.budget {
+            let pick = {
+                let separating = self
+                    .frontier
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, span)| span.separating())
+                    .max_by_key(|(_, span)| span.width());
+                let any = self
+                    .frontier
+                    .iter()
+                    .enumerate()
+                    .max_by_key(|(_, span)| span.width());
+                separating.or(any).map(|(index, _)| index)
+            };
+            let Some(index) = pick else {
+                self.finalize();
+                return None;
+            };
+            let span = self.frontier.swap_remove(index);
+            if span.width() <= 1 {
+                if span.separating() {
+                    self.boundaries.insert(span.hi);
+                }
+                continue;
+            }
+            let mid = span.lo + (span.hi - span.lo) / 2;
+            let at_mid = self.observe(mid);
+            let returned = at_mid.clone();
+            let eq_lo = at_mid == span.at_lo;
+            let eq_hi = at_mid == span.at_hi;
+            if eq_lo && eq_hi {
+                self.unproven.push(span);
+            } else if eq_lo {
+                self.unproven.push(Span {
+                    lo: span.lo,
+                    hi: mid,
+                    at_lo: span.at_lo.clone(),
+                    at_hi: at_mid.clone(),
+                });
+                self.frontier.push(Span {
+                    lo: mid,
+                    hi: span.hi,
+                    at_lo: at_mid,
+                    at_hi: span.at_hi,
+                });
+            } else if eq_hi {
+                self.unproven.push(Span {
+                    lo: mid,
+                    hi: span.hi,
+                    at_lo: at_mid.clone(),
+                    at_hi: span.at_hi.clone(),
+                });
+                self.frontier.push(Span {
+                    lo: span.lo,
+                    hi: mid,
+                    at_lo: span.at_lo,
+                    at_hi: at_mid,
+                });
+            } else {
+                // Three distinct behaviours: both halves have differing endpoints, so both
+                // owe a boundary and neither is a quiet interval.
+                self.frontier.push(Span {
+                    lo: span.lo,
+                    hi: mid,
+                    at_lo: span.at_lo,
+                    at_hi: at_mid.clone(),
+                });
+                self.frontier.push(Span {
+                    lo: mid,
+                    hi: span.hi,
+                    at_lo: at_mid,
+                    at_hi: span.at_hi,
+                });
+            }
+            return Some((mid, returned));
+        }
+        self.finalize();
+        None
+    }
+
+    /// Classify what the budget did not resolve. Idempotent: `into_report` may call it
+    /// after the iterator has already done so.
+    fn finalize(&mut self) {
+        if self.done {
+            return;
+        }
+        self.done = true;
+        for span in std::mem::take(&mut self.frontier) {
+            if span.separating() {
+                self.unresolved.push(span);
+            } else {
+                self.unproven.push(span);
+            }
+        }
+        self.unresolved = merge_spans(std::mem::take(&mut self.unresolved));
+        self.unproven = merge_spans(std::mem::take(&mut self.unproven));
+    }
+
+    /// Consume the walk and return what it established.
+    pub fn into_report(mut self) -> Report<V::Output> {
+        while self.next().is_some() {}
+        self.finalize();
+        Report {
+            seen: self.seen,
+            boundaries: self.boundaries.into_iter().collect(),
+            unresolved: self.unresolved,
+            unproven: self.unproven,
+            probes: self.probes,
+        }
+    }
+}
+
+impl<'a, V: Visitor<Item = u32>> Iterator for Forager<'a, V>
+where
+    V::Output: Clone + Ord,
+{
+    type Item = (u32, V::Output);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.step()
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        if self.done {
+            return (0, Some(0));
+        }
+        let remaining = self.budget.saturating_sub(self.probes);
+        (0, Some(usize::try_from(remaining).unwrap_or(usize::MAX)))
+    }
+}
+
+impl<'a, V: Visitor<Item = u32>> core::iter::FusedIterator for Forager<'a, V> where
+    V::Output: Clone + Ord
+{
+}
+
 /// Forage a whole axis with a stride of one — only sensible when the axis is small or known to be
 /// dense. [`run_with`] is the version that surveys.
 pub fn run<V: Visitor<Item = u32>>(
@@ -332,8 +594,8 @@ where
 
 /// Forage `lo..=hi`, spending at most `budget` probes, surveying at `stride` before bisecting.
 ///
-/// The stride is raised when the budget cannot afford it: at most half the budget goes on the
-/// survey, so the other half is always available to resolve what the survey found.
+/// This is the non-stepping form of [`Forager`]: it constructs one, consumes it, and
+/// returns the report.
 pub fn run_with<V: Visitor<Item = u32>>(
     visitor: &mut V,
     lo: u32,
@@ -344,164 +606,16 @@ pub fn run_with<V: Visitor<Item = u32>>(
 where
     V::Output: Clone + Ord,
 {
-    assert!(lo <= hi, "an axis that ends before it starts");
-    assert!(
-        budget > 0,
-        "a forage with no probes cannot establish anything"
-    );
-
-    let span = hi - lo + 1;
-    let survey_budget = (budget / 2).max(1);
-    // never ask for more samples than the survey can pay for, and never fewer than the axis needs
-    let affordable = (survey_budget as u32).max(1);
-    let stride = stride
-        .max(1)
-        .max(span.div_ceil(affordable).saturating_sub(1).max(1));
-
-    let mut seen: Vec<(u32, V::Output)> = Vec::new();
-    let mut probes: u64 = 0;
-    let sample = |visitor: &mut V,
-                  level: u32,
-                  seen: &mut Vec<(u32, V::Output)>,
-                  probes: &mut u64|
-     -> V::Output {
-        let b = visitor.visit(level);
-        *probes += 1;
-        seen.push((level, b.clone()));
-        b
-    };
-
-    // ---- phase 1: the survey ----
-    let mut levels: Vec<u32> = Vec::new();
-    let mut at = lo;
-    while at < hi && probes < budget {
-        levels.push(at);
-        at = at.saturating_add(stride);
-    }
-    if levels.last().copied() != Some(hi) {
-        levels.push(hi);
-    }
-
-    let mut sampled: Vec<(u32, V::Output)> = Vec::new();
-    for level in levels {
-        if probes >= budget {
-            break;
-        }
-        let b = sample(visitor, level, &mut seen, &mut probes);
-        sampled.push((level, b));
-    }
-
-    // ---- the brackets the survey left ----
-    let mut frontier: Vec<Span<V::Output>> = Vec::new();
-    for pair in sampled.windows(2) {
-        let (a, b) = (&pair[0], &pair[1]);
-        frontier.push(Span {
-            lo: a.0,
-            hi: b.0,
-            at_lo: a.1.clone(),
-            at_hi: b.1.clone(),
-        });
-    }
-
-    // ---- phase 2: bisect, separating brackets first ----
-    let mut boundaries: BTreeSet<u32> = BTreeSet::new();
-    let mut unresolved: Vec<Span<V::Output>> = Vec::new();
-    let mut unproven: Vec<Span<V::Output>> = Vec::new();
-
-    while probes < budget {
-        // a separating bracket owes a boundary; a quiet one only owes a look
-        let pick = frontier
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b.separating())
-            .max_by_key(|(_, b)| b.width())
-            .or_else(|| frontier.iter().enumerate().max_by_key(|(_, b)| b.width()))
-            .map(|(i, _)| i);
-        let Some(index) = pick else { break };
-        let b = frontier.swap_remove(index);
-
-        if b.width() <= 1 {
-            // adjacent and both sampled: fully described either way
-            if b.separating() {
-                boundaries.insert(b.hi);
-            }
-            continue;
-        }
-
-        let mid = b.lo + (b.hi - b.lo) / 2;
-        let at_mid = sample(visitor, mid, &mut seen, &mut probes);
-
-        let eq_lo = at_mid == b.at_lo;
-        let eq_hi = at_mid == b.at_hi;
-
-        if eq_lo && eq_hi {
-            unproven.push(b);
-        } else if eq_lo {
-            unproven.push(Span {
-                lo: b.lo,
-                hi: mid,
-                at_lo: b.at_lo.clone(),
-                at_hi: at_mid.clone(),
-            });
-            frontier.push(Span {
-                lo: mid,
-                hi: b.hi,
-                at_lo: at_mid,
-                at_hi: b.at_hi,
-            });
-        } else if eq_hi {
-            unproven.push(Span {
-                lo: mid,
-                hi: b.hi,
-                at_lo: at_mid.clone(),
-                at_hi: b.at_hi.clone(),
-            });
-            frontier.push(Span {
-                lo: b.lo,
-                hi: mid,
-                at_lo: b.at_lo,
-                at_hi: at_mid,
-            });
-        } else {
-            // Three distinct behaviours: both halves have differing endpoints, so both
-            // owe a boundary and neither is a quiet interval. Pushing them to `unproven`
-            // here made the report claim ignorance about spans it was still resolving,
-            // and a boundary later found inside one of them contradicted the claim.
-            frontier.push(Span {
-                lo: b.lo,
-                hi: mid,
-                at_lo: b.at_lo,
-                at_hi: at_mid.clone(),
-            });
-            frontier.push(Span {
-                lo: mid,
-                hi: b.hi,
-                at_lo: at_mid,
-                at_hi: b.at_hi,
-            });
-        }
-    }
-
-    // whatever the budget did not reach keeps its meaning: known to contain, or simply unproven
-    for b in frontier {
-        if b.separating() {
-            unresolved.push(b);
-        } else {
-            unproven.push(b);
-        }
-    }
-
-    // Join touching spans, but never across a behaviour change: the join carries the
-    // endpoints, and a known boundary there means the two spans are not one interval.
-    let unproven = merge_spans(unproven);
-
-    Report {
-        seen,
-        boundaries: boundaries.into_iter().collect(),
-        unresolved: merge_spans(unresolved),
-        unproven,
-        probes,
-    }
+    Forager::new(
+        visitor,
+        Axis {
+            lo,
+            hi,
+            budget,
+            stride,
+        },
+    )
+    .into_report()
 }
 
 // ---------------------------------------------------------------------------
@@ -661,6 +775,32 @@ mod tests {
         );
         assert!(report.probes <= 40);
         assert!(covered(&report, 0, 63));
+    }
+
+    #[test]
+    fn the_forager_is_an_iterator_you_can_step() {
+        let mut oracle = Band {
+            lo: 16,
+            hi: 20,
+            asked: 0,
+        };
+        let mut walker = Forager::new(
+            &mut oracle,
+            Axis {
+                lo: 0,
+                hi: 63,
+                budget: 40,
+                stride: 4,
+            },
+        );
+        assert_eq!(walker.size_hint(), (0, Some(40)));
+        assert_eq!(walker.next().expect("the survey starts at lo").0, 0);
+        assert_eq!(walker.size_hint(), (0, Some(39)));
+        let taken: Vec<_> = walker.by_ref().take(2).collect();
+        assert_eq!(taken.len(), 2, "by_ref leaves the walker usable");
+        let report = walker.into_report();
+        assert!(report.probes >= 3);
+        assert_eq!(report.boundaries, vec![16, 20]);
     }
 
     #[test]
