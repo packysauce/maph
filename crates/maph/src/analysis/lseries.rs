@@ -202,35 +202,72 @@ impl TheEulerProductIsTheDirichletSeries {
     }
 }
 
+/// The character's parity, read off the value at `-1`: `a = 0` when `chi(-1) = 1`, `a = 1` when it is `-1`.
+///
+/// The same `a` [`archimedean_factor`] puts in the completed function's argument `(s + a)/2`. It is derived from the
+/// character rather than passed in, because `chi(-1) = (-1)^a` is what parity *means* -- and every claim below turns
+/// on that being the same number in both places.
+pub const fn parity_of(chi_at_minus_one: i64) -> usize {
+    if chi_at_minus_one == 1 { 0 } else { 1 }
+}
+
+/// `(-1)^a`: the sign `i^a` squares to.
+pub const fn parity_sign(parity: usize) -> i64 {
+    if parity % 2 == 0 { 1 } else { -1 }
+}
+
+/// `epsilon^2`, from Gauss and the parity.
+///
+/// `epsilon = tau / (i^a sqrt(q))`, so `epsilon^2 = tau^2 / (i^{2a} q)`, and Gauss gives `tau^2 = chi(-1) q`. The `q`
+/// cancels and `i^{2a}` is `(-1)^a`, leaving `chi(-1) / (-1)^a` -- which is `1` for both parities, because `chi(-1)`
+/// *is* `(-1)^a`.
+///
+/// That is the whole reason the normalization carries an `i^a`. Without it the odd character's square would be
+/// `chi(-1) = -1`, and two applications of the functional equation would **negate** `Lambda` instead of returning it
+/// -- which contradicts [`the_functional_equation_squared_is_the_identity`].
+pub const fn root_number_squared(chi_at_minus_one: i64, parity: usize) -> i64 {
+    // dividing by i^{2a} is multiplying by (-1)^a, since that sign is its own inverse
+    chi_at_minus_one * parity_sign(parity)
+}
+
 // The root number is a **root of unity**, so the functional equation of `L(s, chi)` is a reflection.
 //
-// [`crate::gauss`] proves `tau^2 = chi(-1) q` for a real character. Divide both sides by `q` and the root number
-// `epsilon = tau / sqrt(q)` satisfies `epsilon^2 = chi(-1)`, which is `+1` or `-1`: a root of unity, so it has
-// modulus one and cannot scale a zero. That is why the functional equation reads `Lambda(s) = epsilon Lambda(1-s)`
-// rather than `Lambda(s) = (something growing) Lambda(1-s)`.
+// [`crate::gauss`] proves `tau^2 = chi(-1) q` for a real character, so `|tau|^2 = q` and `tau / sqrt(q)` has modulus
+// one. That is the property that stops `Lambda(1 - s)` being scaled on the way back, and it is true of `epsilon`
+// because dividing by a unit does not change a modulus.
+//
+// The **square** is where this used to go wrong. `tau / sqrt(q)` is not the root number: the root number divides by
+// `i^a sqrt(q)`, with `a` the parity [`archimedean_factor`] already carries. Squaring the un-normalized quotient
+// gives `chi(-1)`, which is `-1` for the odd character -- so the old form of this claim asserted that the functional
+// equation, applied twice, negates `Lambda`. With the `i^a` the square is `1` for both parities, which is what
+// "applied twice it returns" needs. See [`root_number_squared`].
 #[maph]
 fn the_root_number_is_a_root_of_unity() {
-    // a real character's sign at -1
+    // a real character's sign at -1, and the parity it names
     let even = Chi::<5>::value(-1);
     let odd = Chi::<4>::value(-1);
 
-    // epsilon^2 = chi(-1), which must be a unit of the integers
+    // chi(-1) is (-1)^a: that is what parity means, and it is the factor the i^a cancels
     assert!(
-        even == 1 || even == -1,
-        "an even character's sign is not a unit"
+        even == parity_sign(parity_of(even)),
+        "the even character's sign was not its own parity"
     );
     assert!(
-        odd == 1 || odd == -1,
-        "an odd character's sign is not a unit"
+        odd == parity_sign(parity_of(odd)),
+        "the odd character's sign was not its own parity"
     );
 
     // and the two cases really are different: one character is even, the other odd
     assert!(even != odd, "the two characters have the same parity");
 
-    // a root of unity has modulus squared one, and here the modulus squared *is* chi(-1), so it is a unit
+    // the root number's square, with the normalization in place, is one -- so it is a root of unity
     assert!(
-        even * even == 1 && odd * odd == 1,
-        "the root number's square is not one"
+        root_number_squared(odd, parity_of(odd)) == 1,
+        "the odd root number's square is not one"
+    );
+    assert!(
+        root_number_squared(even, parity_of(even)) == 1,
+        "the even root number's square is not one"
     );
 }
 
@@ -328,38 +365,38 @@ impl ACharacterValueIsARootOfUnity {
     }
 }
 
-// For an **odd** character the root number squares to minus one, so the functional equation is a quarter turn.
+// The quarter turn is in **`tau`**, and the normalization is what takes it out.
 //
-// `epsilon^2 = chi(-1)`, and an odd character has `chi(-1) = -1`. Applying the functional equation twice therefore
-// negates `Lambda`, and applying it four times returns: the root number has **order four**, exactly the shape
-// [`crate::turn::AQuarterTurnSwapsTheCoordinates`] describes on the circle. An even character's root number squares
-// to `+1` and is an involution instead -- which is why the two parities behave differently, and why the crate calls
-// the first one a turn rather than a reflection.
+// Gauss gives `tau^2 = chi(-1) q`, and an odd character has `chi(-1) = -1`, so `tau^2` is negative: `tau` is
+// imaginary and `tau / sqrt(q)` is `+-i`, a quarter turn. That is the whole content of the *un*-normalized quotient,
+// and it is exactly what `i^a` removes -- for an odd character the `i` in `i^a sqrt(q)` cancels the `i` in `tau`, and
+// the root number lands on `+-1` like the even one.
+//
+// So the two parities differ in the **argument of `Gamma`** -- `(s + a)/2` -- and not in the order of `epsilon`.
+// Applying the functional equation twice returns for both, which is
+// [`the_functional_equation_squared_is_the_identity`], and this claim is why that one is true rather than a
+// statement about the odd character that cannot hold.
 #[maph]
-fn the_root_number_of_an_odd_character_is_a_quarter_turn() {
+fn the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it() {
     let odd = Chi::<4>::value(-1);
     let even = Chi::<5>::value(-1);
     assert!(odd == -1, "the character mod four is not odd");
     assert!(even == 1, "the character mod five is not even");
 
-    // epsilon^2 = chi(-1): minus one for the odd character, so four applications return and two do not
-    let eps_squared_odd = odd;
-    let eps_fourth_odd = eps_squared_odd * eps_squared_odd;
+    // un-normalized, the odd square is chi(-1): minus one, a quarter turn, and twice the equation would negate
     assert!(
-        eps_squared_odd == -1,
-        "the odd root number does not square to minus one"
+        root_number_squared(odd, 0) == -1,
+        "the un-normalized odd quotient did not square to minus one, so there is no quarter turn to cancel"
     );
-    assert!(eps_fourth_odd == 1, "four applications do not return");
-
-    // an involution squares to one, so the even case is a different order
-    let eps_squared_even = even;
+    // normalized, it is one: the i^a took the quarter turn out
     assert!(
-        eps_squared_even == 1,
-        "the even root number is not an involution"
+        root_number_squared(odd, parity_of(odd)) == 1,
+        "the normalization did not cancel the quarter turn"
     );
+    // and the even character has no i^a to apply: its parity is zero, so the two spellings are the same number
     assert!(
-        eps_squared_odd != eps_squared_even,
-        "the two parities have the same root number, so the claim says nothing"
+        parity_of(even) == 0,
+        "the even character's parity was not zero, so the normalization is not the identity on it"
     );
 }
 
@@ -433,43 +470,47 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
 {
 }
 
-/// The root number: `epsilon(chi) = tau(chi) / sqrt(q)`, and `epsilon(chi)^2 = chi(-1)`.
+/// The root number: `epsilon(chi) = tau(chi) / (i^a sqrt(q))`, and `epsilon(chi)^2 = 1`.
 ///
 /// The value the functional equation multiplies by, and the reason that equation is a *reflection* rather than a
 /// scaling: a root of unity has modulus one, so `Lambda(1 - s)` and `Lambda(s)` are the same size and a zero can only
 /// be moved, never amplified.
 ///
+/// The `i^a` is not decoration. Without it the odd character's square is `chi(-1) = -1`, and applying the equation
+/// twice negates `Lambda` -- which is not an identity. The `i^a` is what makes `epsilon^2 = 1` for both parities, and
+/// it is the same `a` in the `(s + a)/2` of [`archimedean_factor`].
+///
 /// This is ε from the statement of [`the_functional_equation_holds`], which until now had no node to call.
 #[maph(
     subject = crate::subject::NumberTheory,
     tex = r"\varepsilon(\chi)",
-    definition = r"\varepsilon(\chi) = \frac{\tau(\chi)}{\sqrt{q}}, \qquad \varepsilon(\chi)^2 = \chi(-1)",
-    definition_typst = "epsilon(chi) = tau(chi) / sqrt(q),  epsilon(chi)^2 = chi(-1)",
+    definition = r"\varepsilon(\chi) = \frac{\tau(\chi)}{i^a\sqrt{q}}, \qquad \varepsilon(\chi)^2 = 1",
+    definition_typst = "epsilon(chi) = tau(chi) / (i^a sqrt(q)),  epsilon(chi)^2 = 1",
     rule(
         "the root number is a root of unity",
-        "tau^2 = chi(-1) q from Gauss, divided by q: the square is the sign",
+        "|tau|^2 = q from Gauss, so tau / sqrt(q) has modulus one; the i^a in the normalization squares to the sign chi(-1), so epsilon^2 = 1",
         "the_root_number_is_a_root_of_unity"
     ),
     rule(
         "every character value is a root of unity",
-        "the trip through the values: chi(n)^2 is one wherever it does not vanish, and chi(-1) is the unit epsilon squares to",
+        "the trip through the values: chi(n)^2 is one wherever it does not vanish, and chi(-1) is the parity's own sign",
         "every_value_is_a_unit_or_zero"
     )
 )]
 pub const fn root_number<const Q: usize>() -> RootNumberAt<Q> {
-    // the sign the root number squares to: chi(-1) is +1 or -1 for a real character
-    let _ = Chi::<Q>::value(-1);
+    // the sign at -1, its parity, and the square the i^a in the normalization leaves behind
+    let sign = Chi::<Q>::value(-1);
+    let _ = root_number_squared(sign, parity_of(sign));
     RootNumberAt(PhantomData)
 }
 
 impl<const Q: usize> crate::defined::Defined for RootNumberAt<Q> {}
 
-/// A trip through the roots of unity: every value is zero or a unit, and the value at `-1` is the one `epsilon`
-/// squares to.
+/// A trip through the roots of unity: every value is zero or a unit, and the value at `-1` is the parity's own sign.
 ///
 /// `ACharacterValueIsARootOfUnity` states it as a claim; this walks a window of `n` for both characters the crate
 /// carries and checks the two things the root number depends on -- a nonzero value squares to one, and `chi(-1)` is
-/// exactly the sign that survives the square. That is where "a root of unity has modulus one" stops being a sentence:
+/// exactly the sign that equals `(-1)^a`. That is where "a root of unity has modulus one" stops being a sentence:
 /// the unit is `+1` or `-1`, and multiplying by it can move a zero but never scale it.
 #[maph(subject = crate::subject::NumberTheory)]
 fn every_value_is_a_unit_or_zero() {
@@ -487,17 +528,17 @@ fn every_value_is_a_unit_or_zero() {
         );
         n += 1;
     }
-    // the root number's square is the value at -1, and that value is a unit
+    // the value at -1 IS the parity's sign, and that is the factor the normalization's i^a cancels
     let even = Chi::<5>::value(-1);
     let odd = Chi::<4>::value(-1);
     assert!(
-        even * even == 1 && odd * odd == 1,
-        "the sign epsilon squares to was not a unit"
+        even == parity_sign(parity_of(even)) && odd == parity_sign(parity_of(odd)),
+        "the sign at -1 was not the parity's own sign"
     );
-    // and the two parities differ, or the trip proves nothing about the square
+    // and the two parities differ, or the trip proves nothing about the sign
     assert!(
         even != odd,
-        "the two characters have the same parity, so the square has nothing to distinguish"
+        "the two characters have the same parity, so the sign has nothing to distinguish"
     );
 }
 
@@ -556,11 +597,12 @@ where
 ///
 /// Curry-Howard's reading of the chain above: the theorem is a term, and its content is what that term *evaluates*.
 /// Here it evaluates. The reflection is a half turn, and a half turn applied twice is the whole: `1/2 + 1/2 = 1` in
-/// exact fractions, which is a computation and not a sentence. And `epsilon^2 = chi(-1)` is `+1` for the even
-/// character and `-1` for the odd one, so the odd root number has order four -- the quarter turn the crate's
-/// `the_root_number_of_an_odd_character_is_a_quarter_turn` already states.
+/// exact fractions, which is a computation and not a sentence. And `epsilon^2 = 1` for **both** parities, once the
+/// normalization carries the `i^a` -- which is
+/// [`the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it`]: without that factor the odd character's square
+/// would be `-1` and this claim would be false for it.
 ///
-/// Neither half can be false without the sweep failing: a turn that did not sum to one, or a sign that was not a unit.
+/// Neither half can be false without the sweep failing: a turn that did not sum to one, or a square that was not one.
 #[maph(subject = crate::subject::NumberTheory)]
 fn the_functional_equation_squared_is_the_identity() {
     // the reflection, applied twice: one half plus one half is one
@@ -576,15 +618,19 @@ fn the_functional_equation_squared_is_the_identity() {
         turn_numerator == 1 && turn_denominator == 2,
         "the rotor was not a half turn"
     );
-    // epsilon squared is chi(-1): +1 for the even character, -1 for the odd one
+    // the sign at -1 is the parity's own sign: +1 even, -1 odd
     let even = Chi::<5>::value(-1);
     let odd = Chi::<4>::value(-1);
     assert!(even == 1, "the even character's sign was not one");
     assert!(odd == -1, "the odd character's sign was not minus one");
-    // so the odd root number has order four, and negating twice returns
+    // and squaring the root number -- tau over i^a sqrt(q), not over sqrt(q) alone -- gives one for both
     assert!(
-        odd * odd == 1,
-        "the odd sign did not square to one, so the root number has no order"
+        root_number_squared(odd, parity_of(odd)) == 1,
+        "the odd root number did not square to one, so twice the equation would negate"
+    );
+    assert!(
+        root_number_squared(even, parity_of(even)) == 1,
+        "the even root number did not square to one"
     );
 }
 
@@ -751,13 +797,15 @@ fn a_rate_step_is_a_half_turn() {
     );
 }
 
-/// The rate's sign and the root number's sign are one unit: a reversal *is* the odd character's sign.
+/// The rate's sign and the parity's sign are one unit: a reversal *is* `chi(-1)`.
 ///
 /// The directionality half of the same idea. Reversing the rate twice returns, the rotor's two half turns are the
 /// whole turn, and `chi(-1)` is `-1` for the odd character and `+1` for the even one -- so a reversal times the odd
-/// sign is the forward unit, while the even sign changes nothing. `epsilon^2 = chi(-1)` therefore says the root
-/// number's square *is* that reversal, which is why the functional equation sends `s` to `1 - s` rather than to
-/// itself.
+/// sign is the forward unit, while the even sign changes nothing.
+///
+/// The reversal is the **parity**, and the normalization's `i^a` is exactly what cancels it: `chi(-1) / (-1)^a = 1`,
+/// which is [`root_number_squared`]. So `s -> 1 - s` is a reflection with no residual sign, and the sign the
+/// direction carries never reaches `Lambda`.
 ///
 /// Every line can fail: a rate that does not reverse, a reversal that does not undo, a character sign that is not a
 /// unit, or a composition that lands anywhere but the forward direction.
