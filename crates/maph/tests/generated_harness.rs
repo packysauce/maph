@@ -101,3 +101,39 @@ fn the_populations_are_four() {
     );
     println!("{callable} callable, {generic} generic, {verdict} verdict, {vocabulary} vocabulary");
 }
+
+/// The JSON view and the verb publish one census.
+///
+/// `carry claims` prints a table and the MCP resource serves JSON, but both read
+/// [`maph::registry::claim_census`]; a second `checked` count is how the two came to say 100 and 216.
+#[test]
+fn the_json_view_publishes_the_census() {
+    let census = maph::registry::claim_census();
+    let view = maph::query::claims(None);
+    assert_eq!(view["checked"].as_u64(), Some(census.callable as u64));
+    assert_eq!(view["callable"].as_u64(), Some(census.callable as u64));
+    assert_eq!(view["generic"].as_u64(), Some(census.generic as u64));
+    assert_eq!(view["verdict"].as_u64(), Some(census.verdict as u64));
+    assert_eq!(view["vocabulary"].as_u64(), Some(census.vocabulary as u64));
+    assert_eq!(
+        view["count"].as_u64().unwrap(),
+        (census.callable + census.generic + census.verdict + census.vocabulary) as u64,
+        "the census buckets and the registry total disagree"
+    );
+    for claim in view["claims"].as_array().expect("claims is an array") {
+        assert_eq!(
+            claim["kind"].as_str(),
+            Some(
+                maph::registry::ClaimKind::of(
+                    maph::registry::inventory::iter::<maph::registry::ClaimSpec>()
+                        .find(|spec| spec.name == claim["name"].as_str().unwrap_or_default())
+                        .expect("a claim in the view is in the registry"),
+                    &maph::registry::verdict_names(),
+                )
+                .key()
+            ),
+            "`{}` disagrees with the census",
+            claim["name"]
+        );
+    }
+}

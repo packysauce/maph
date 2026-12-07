@@ -90,8 +90,52 @@ pub use inventory;
 /// fn main() {}
 /// ```
 ///
+/// A guard that is constant-false never runs its body, so an assertion behind one is not a check either:
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_unreachable_assertion() {
+///     if false {
+///         assert!(1 == 2);
+///     }
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_never_entered_loop() {
+///     while false {
+///         assert!(1 == 2);
+///     }
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// ```compile_fail
+/// use maph_macros::maph;
+///
+/// #[maph]
+/// fn the_empty_sweep() {
+///     for _ in 0..0 {
+///         assert!(1 == 2);
+///     }
+/// }
+///
+/// fn main() {}
+/// ```
+///
+/// A `for` loop is not `const` on this toolchain at all, so the last fixture is refused twice over; the empty-range
+/// rule is what keeps the detector honest if that changes.
+///
 /// A body whose only statement is a call is enough, because the callee may assert; so is a loop or a `match` that
-/// carries one:
+/// carries one, and a guard that is a real comparison is not constant-false:
 ///
 /// ```
 /// use maph_macros::maph;
@@ -99,6 +143,14 @@ pub use inventory;
 /// #[maph]
 /// fn the_borrowed_statement() {
 ///     let _ = maph::symbol::GammaAtHalf::witness();
+/// }
+///
+/// #[maph]
+/// fn the_guarded_statement() {
+///     let limit = 3usize;
+///     if limit < 4 {
+///         assert!(limit == 3);
+///     }
 /// }
 ///
 /// fn main() {}
@@ -208,6 +260,103 @@ pub struct ClaimSpec {
 }
 
 inventory::collect!(ClaimSpec);
+
+/// Which of the registry's facts a row falls in.
+///
+/// `is_claim` says whether the row is a `Claim` type; `evaluate` says whether the witness takes no parameters, which
+/// is the same question as whether the generated harness can call it. A row that is not a `Claim` type is still a
+/// check when it is a **verdict mirror**: `#[maph] fn name(args) -> bool` registers with `is_claim: false` and a
+/// [`FunctionSpec`] returning `bool`, and its damaged siblings are fuzzed. Only a row with neither is vocabulary.
+///
+/// Nothing in the registry records an **instantiation** -- `X::<3>::witness()` is a call site, not a submission --
+/// so a generic claim cannot be counted as checked, only as a claim whose instantiation nobody can see from here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClaimKind {
+    /// A `Claim` with a witness that takes no parameters. `evaluate` is `Some`, so `generated_harness` calls it.
+    Callable,
+    /// A `Claim` whose witness needs parameters: evaluated only where an author writes one, which is invisible here.
+    Generic,
+    /// A `fn(args) -> bool` claim mirror: a check with a fuzz twin, registered as a claim row but not a `Claim` type.
+    Verdict,
+    /// A registered name that is not a check: a model, a symbol the crate declined to prove.
+    Vocabulary,
+}
+
+/// The names of the verdict mirrors, read off the function graph.
+///
+/// A verdict registers `returns = "bool"` on its [`FunctionSpec`], which is the one fact that separates it from a
+/// model: both have `is_claim: false` and no `evaluate`, and only the verdict is a check.
+pub fn verdict_names() -> std::collections::HashSet<&'static str> {
+    functions()
+        .filter(|function| function.returns == "bool")
+        .map(|function| function.name)
+        .collect()
+}
+
+impl ClaimKind {
+    /// The bucket one registered row falls in.
+    pub fn of(spec: &ClaimSpec, verdicts: &std::collections::HashSet<&str>) -> Self {
+        if spec.is_claim {
+            if spec.evaluate.is_some() {
+                ClaimKind::Callable
+            } else {
+                ClaimKind::Generic
+            }
+        } else if verdicts.contains(spec.name) {
+            ClaimKind::Verdict
+        } else {
+            ClaimKind::Vocabulary
+        }
+    }
+
+    /// The spelling the JSON uses.
+    pub const fn key(self) -> &'static str {
+        match self {
+            ClaimKind::Callable => "callable",
+            ClaimKind::Generic => "generic",
+            ClaimKind::Verdict => "verdict",
+            ClaimKind::Vocabulary => "vocabulary",
+        }
+    }
+
+    /// What `carry claims <phrase>` prints beside the claim.
+    pub const fn sentence(self) -> &'static str {
+        match self {
+            ClaimKind::Callable => "callable -- the generated harness evaluates it",
+            ClaimKind::Generic => {
+                "generic -- evaluated only where an author instantiates it; the linker cannot see that"
+            }
+            ClaimKind::Verdict => {
+                "verdict -- a function-shaped check with a fuzz twin, registered as a claim row"
+            }
+            ClaimKind::Vocabulary => "vocabulary -- a name, not a check",
+        }
+    }
+}
+
+/// The four populations, counted once so the verb, the report and the JSON cannot disagree.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClaimCensus {
+    pub callable: usize,
+    pub generic: usize,
+    pub verdict: usize,
+    pub vocabulary: usize,
+}
+
+/// Count the registry by [`ClaimKind`].
+pub fn claim_census() -> ClaimCensus {
+    let verdicts = verdict_names();
+    let mut census = ClaimCensus::default();
+    for spec in inventory::iter::<ClaimSpec>() {
+        match ClaimKind::of(spec, &verdicts) {
+            ClaimKind::Callable => census.callable += 1,
+            ClaimKind::Generic => census.generic += 1,
+            ClaimKind::Verdict => census.verdict += 1,
+            ClaimKind::Vocabulary => census.vocabulary += 1,
+        }
+    }
+    census
+}
 
 /// One tool of the analytic toolbox, as the marker type that declares it.
 ///

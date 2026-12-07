@@ -551,24 +551,13 @@ pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
     let verdicts = verdict_names();
 
     if json {
-        let mut data = maph::query::claims(matching);
-        // `query::claims` counts `registered - vocabulary` as "checked", which is the lie this verb exists to
-        // correct: a generic claim is registered and is not a witness the harness can evaluate. Here `checked` is
-        // narrowed to the callable population, and the other buckets are published beside it.
-        data["checked"] = serde_json::json!(census.callable);
-        data["callable"] = serde_json::json!(census.callable);
-        data["generic"] = serde_json::json!(census.generic);
-        data["verdict"] = serde_json::json!(census.verdict);
-        data["vocabulary"] = serde_json::json!(census.vocabulary);
-        if let Some(claims) = data["claims"].as_array_mut() {
-            for claim in claims {
-                let name = claim["name"].as_str().unwrap_or_default();
-                if let Some(spec) = registered.iter().find(|spec| spec.name == name) {
-                    claim["kind"] = serde_json::json!(ClaimKind::of(spec, &verdicts).key());
-                }
-            }
-        }
-        println!("{}", envelope("claims", true, data, None));
+        // The JSON view is `query::claims`, the same value the MCP resource serves, so there is no second table
+        // here to drift: the census fields and the per-claim `kind` are built there, from the registry's own
+        // `claim_census`.
+        println!(
+            "{}",
+            envelope("claims", true, maph::query::claims(matching), None)
+        );
         return Ok(());
     }
 
@@ -638,111 +627,11 @@ pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Which of the registry's facts a row falls in.
-///
-/// `is_claim` says whether the row is a `Claim` type; `evaluate` says whether the witness takes no parameters, which
-/// is the same question as whether the generated harness can call it. A row that is not a `Claim` type is still a
-/// check when it is a **verdict mirror**: `#[maph] fn name(args) -> bool` registers with `is_claim: false` and a
-/// `FunctionSpec` returning `bool`, and its damaged siblings are fuzzed. Only a row with neither is vocabulary.
-///
-/// Nothing in the registry records an **instantiation** -- `X::<3>::witness()` is a call site, not a submission --
-/// so a generic claim cannot be counted as checked, only as a claim whose instantiation nobody can see from here.
+/// The census is the library's, not the verb's: `carry claims`, `carry report` and the JSON view all read
+/// [`maph::registry::claim_census`], so the three cannot publish different numbers. The re-export keeps the
+/// pre-existing `crate::carry::verbs::claim_census` path working.
 #[cfg(feature = "registry")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClaimKind {
-    /// A `Claim` with a witness that takes no parameters. `evaluate` is `Some`, so `generated_harness` calls it.
-    Callable,
-    /// A `Claim` whose witness needs parameters: evaluated only where an author writes one, which is not visible here.
-    Generic,
-    /// A `fn(args) -> bool` claim mirror: a check with a fuzz twin, registered as a claim row but not a `Claim` type.
-    Verdict,
-    /// A registered name that is not a check: a model, a symbol the crate declined to prove.
-    Vocabulary,
-}
-
-/// The names of the verdict mirrors, read off the function graph.
-///
-/// A verdict registers `returns = "bool"` on its `FunctionSpec`, which is the one fact that separates it from a
-/// model: both have `is_claim: false` and no `evaluate`, and only the verdict is a check.
-#[cfg(feature = "registry")]
-pub fn verdict_names() -> std::collections::HashSet<&'static str> {
-    maph::registry::functions()
-        .filter(|function| function.returns == "bool")
-        .map(|function| function.name)
-        .collect()
-}
-
-#[cfg(feature = "registry")]
-impl ClaimKind {
-    /// The bucket one registered row falls in.
-    pub fn of(
-        spec: &maph::registry::ClaimSpec,
-        verdicts: &std::collections::HashSet<&str>,
-    ) -> Self {
-        if spec.is_claim {
-            if spec.evaluate.is_some() {
-                ClaimKind::Callable
-            } else {
-                ClaimKind::Generic
-            }
-        } else if verdicts.contains(spec.name) {
-            ClaimKind::Verdict
-        } else {
-            ClaimKind::Vocabulary
-        }
-    }
-
-    /// The spelling the JSON uses.
-    pub const fn key(self) -> &'static str {
-        match self {
-            ClaimKind::Callable => "callable",
-            ClaimKind::Generic => "generic",
-            ClaimKind::Verdict => "verdict",
-            ClaimKind::Vocabulary => "vocabulary",
-        }
-    }
-
-    /// What the phrase listing prints beside the claim.
-    pub const fn sentence(self) -> &'static str {
-        match self {
-            ClaimKind::Callable => "callable -- the generated harness evaluates it",
-            ClaimKind::Generic => {
-                "generic -- evaluated only where an author instantiates it; the linker cannot see that"
-            }
-            ClaimKind::Verdict => {
-                "verdict -- a function-shaped check with a fuzz twin, registered as a claim row"
-            }
-            ClaimKind::Vocabulary => "vocabulary -- a name, not a check",
-        }
-    }
-}
-
-/// The four populations, counted once so the text report and the JSON cannot disagree.
-#[cfg(feature = "registry")]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ClaimCensus {
-    pub callable: usize,
-    pub generic: usize,
-    pub verdict: usize,
-    pub vocabulary: usize,
-}
-
-/// Count the registry by [`ClaimKind`].
-#[cfg(feature = "registry")]
-pub fn claim_census() -> ClaimCensus {
-    use maph::registry::{ClaimSpec, inventory};
-    let verdicts = verdict_names();
-    let mut census = ClaimCensus::default();
-    for spec in inventory::iter::<ClaimSpec>() {
-        match ClaimKind::of(spec, &verdicts) {
-            ClaimKind::Callable => census.callable += 1,
-            ClaimKind::Generic => census.generic += 1,
-            ClaimKind::Verdict => census.verdict += 1,
-            ClaimKind::Vocabulary => census.vocabulary += 1,
-        }
-    }
-    census
-}
+pub use maph::registry::{ClaimKind, claim_census, verdict_names};
 
 #[cfg(all(test, feature = "registry"))]
 mod claim_report {

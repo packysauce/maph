@@ -159,7 +159,7 @@ pub fn render_report(rows: &[Row]) -> String {
     // harness evaluates, a **generic** one is checked only where an author instantiates it, a **verdict** is a
     // function-shaped check with a fuzz twin, and **vocabulary** is a name, not a check. Counting
     // `registered - vocabulary` as "checked" is what made this page say 216 where the verb said 100.
-    let census = crate::carry::verbs::claim_census();
+    let census = maph::registry::claim_census();
     let mut figures = vec![
         Figure {
             value: claim_count().to_string(),
