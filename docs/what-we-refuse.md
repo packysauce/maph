@@ -7,15 +7,16 @@ either hands something over or **panics**, and every type is one that a wrong in
 Counted, not estimated:
 
 - **111** `compile_fail` doctests — programs that must *not* build.
-- **233** registered claims: **100** callable by the generated harness, **116** generic (checked only where
-  their author instantiates them), **12** verdict mirrors, and **5** vocabulary. Each callable or generic claim
+- **232** registered claims: **100** callable by the generated harness, **116** generic (checked only where
+  their author instantiates them), **11** verdict mirrors, and **5** vocabulary. Each callable or generic claim
   is a `const fn` witness that hands a value over or panics: the runtime half, which const evaluation turns
   into a build error wherever a claim is used in a `const` context.
 - **45** of the crate's **144** source files carry at least one `compile_fail` doctest.
 
 None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
-`paper/data/facts.json`), the 233 registered / 100 callable / 116 generic / 12 verdict / 5 vocabulary split from
-`carry claims`, and the 100/116 split from the generated harness
+`paper/data/facts.json`), the 232 registered / 100 callable / 116 generic / 11 verdict / 5 vocabulary split from
+`cargo run -p maph --bin carry -- claims` (the census is feature-independent; `--all-features` changes only the fuzz
+targets), and the 100/116 split from the generated harness
 (`cargo test -p maph --test generated_harness -- --nocapture`).
 
 #️⃣ the four shapes of a refusal

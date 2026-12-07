@@ -265,8 +265,9 @@ inventory::collect!(ClaimSpec);
 ///
 /// `is_claim` says whether the row is a `Claim` type; `evaluate` says whether the witness takes no parameters, which
 /// is the same question as whether the generated harness can call it. A row that is not a `Claim` type is still a
-/// check when it is a **verdict mirror**: `#[maph] fn name(args) -> bool` registers with `is_claim: false` and a
-/// [`FunctionSpec`] returning `bool`, and its damaged siblings are fuzzed. Only a row with neither is vocabulary.
+/// check when it is a **verdict mirror**: `#[maph] fn name(args) -> bool` with at least one `fault(..)` registers with
+/// `is_claim: false` and a [`FaultSpec`], and its damaged siblings are fuzzed. A bool-returning function with no
+/// faults is a plain function, not a verdict, and a row with neither is vocabulary.
 ///
 /// Nothing in the registry records an **instantiation** -- `X::<3>::witness()` is a call site, not a submission --
 /// so a generic claim cannot be counted as checked, only as a claim whose instantiation nobody can see from here.
@@ -276,21 +277,35 @@ pub enum ClaimKind {
     Callable,
     /// A `Claim` whose witness needs parameters: evaluated only where an author writes one, which is invisible here.
     Generic,
-    /// A `fn(args) -> bool` claim mirror: a check with a fuzz twin, registered as a claim row but not a `Claim` type.
+    /// A `fn(args) -> bool` claim with damaged siblings: a check with a fuzz target, registered as a claim row but not
+    /// a `Claim` type.
     Verdict,
     /// A registered name that is not a check: a model, a symbol the crate declined to prove.
     Vocabulary,
 }
 
-/// The names of the verdict mirrors, read off the function graph.
+/// The names of the **verdict** rows, read off the fault registry.
 ///
-/// A verdict registers `returns = "bool"` on its [`FunctionSpec`], which is the one fact that separates it from a
-/// model: both have `is_claim: false` and no `evaluate`, and only the verdict is a check.
+/// A verdict is a `#[maph] fn(args) -> bool` with at least one `fault(..)`: a callable check with damaged siblings
+/// for the fuzzer to run. A bool-returning function with no faults is not one -- `is_prime` is a plain function, and
+/// sorting it into the verdicts is what made this count say 12 where 11 mirrors exist.
+///
+/// The fault rows are emitted whether or not `fuzz` is on, so the two builds agree. Under the fuzzer the target
+/// registry is the criterion instead, and the `the_fault_rows_match_the_fuzz_targets` test keeps the two in step.
 pub fn verdict_names() -> std::collections::HashSet<&'static str> {
-    functions()
-        .filter(|function| function.returns == "bool")
-        .map(|function| function.name)
-        .collect()
+    #[cfg(feature = "fuzz")]
+    {
+        inventory::iter::<FuzzSpec>()
+            .filter(|spec| !spec.faults.is_empty())
+            .map(|spec| spec.name)
+            .collect()
+    }
+    #[cfg(not(feature = "fuzz"))]
+    {
+        inventory::iter::<FaultSpec>()
+            .map(|spec| spec.name)
+            .collect()
+    }
 }
 
 impl ClaimKind {
@@ -543,6 +558,18 @@ pub struct FuzzSpec {
 
 #[cfg(feature = "fuzz")]
 inventory::collect!(FuzzSpec);
+
+/// A function-shaped claim with at least one **damaged sibling**.
+///
+/// `#[maph] fn name(args) -> bool` with a `fault(..)` is a verdict: a check whose mutations the fuzzer can run. The
+/// row is emitted whether or not `fuzz` is on, so `carry claims` does not change its verdict count with the feature
+/// set; under `fuzz` it names exactly the [`FuzzSpec`] rows whose fault list is non-empty.
+pub struct FaultSpec {
+    /// The claim's name, as the function is spelled.
+    pub name: &'static str,
+}
+
+inventory::collect!(FaultSpec);
 
 /// One multiplication the crate **actually implements**, emitted by `#[maph]` on the impl itself.
 ///
@@ -817,4 +844,25 @@ pub fn claim_names() -> Vec<(&'static str, &'static str)> {
         .collect();
     names.sort_unstable();
     names
+}
+
+#[cfg(all(test, feature = "fuzz"))]
+mod fault_rows {
+    use super::*;
+
+    /// The feature-independent fault rows and the fuzzer's own targets name the same population.
+    ///
+    /// `carry claims` reads [`FaultSpec`] without the fuzzer and [`FuzzSpec`] with it, so the two must not drift; a
+    /// `fault(..)` that fails to register one of them would make the verdict count depend on the feature set again.
+    #[test]
+    fn the_fault_rows_match_the_fuzz_targets() {
+        let rows: std::collections::HashSet<&str> = inventory::iter::<FaultSpec>()
+            .map(|spec| spec.name)
+            .collect();
+        let targets: std::collections::HashSet<&str> = inventory::iter::<FuzzSpec>()
+            .filter(|spec| !spec.faults.is_empty())
+            .map(|spec| spec.name)
+            .collect();
+        assert_eq!(rows, targets);
+    }
 }

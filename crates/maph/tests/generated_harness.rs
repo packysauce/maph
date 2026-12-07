@@ -48,18 +48,16 @@ fn every_callable_claim_holds() {
 /// The four populations are exhaustive, a callable row is a `Claim`, and a verdict is not vocabulary.
 ///
 /// `carry claims` reports `callable`, `generic`, `verdict` and `vocabulary` as four numbers that add up to the
-/// registry; this is the invariant behind that report. The arm that can fail is `false` with `evaluate`: `evaluate`
-/// is a witness the harness calls, so a row that is not a `Claim` type must not carry one. A verdict mirror
-/// (`fn(args) -> bool`) is a check, and the `-> bool` function node is what says so; a model has no such node and is
-/// the only vocabulary. The generic bucket is where "never instantiated" lives, and the registry can name the
-/// bucket, not whether anybody filled it.
+/// registry; this is the invariant behind that report, and it reads the same [`maph::registry::verdict_names`] the
+/// verb does. The arm that can fail is `false` with `evaluate`: `evaluate` is a witness the harness calls, so a row
+/// that is not a `Claim` type must not carry one. A verdict mirror is a `fn(args) -> bool` with a `fault(..)` -- a
+/// damaged sibling to fuzz -- so a plain bool-returning helper is not one. A model has no fault row and is the only
+/// vocabulary. The generic bucket is where "never instantiated" lives, and the registry can name the bucket, not
+/// whether anybody filled it.
 #[test]
 fn the_populations_are_four() {
     use maph::registry::{ClaimSpec, inventory};
-    let verdicts: std::collections::HashSet<&str> = maph::registry::functions()
-        .filter(|function| function.returns == "bool")
-        .map(|function| function.name)
-        .collect();
+    let verdicts = maph::registry::verdict_names();
     let mut callable = 0usize;
     let mut generic = 0usize;
     let mut verdict = 0usize;
@@ -97,7 +95,18 @@ fn the_populations_are_four() {
     );
     assert!(
         verdict > 0,
-        "no verdict mirror was found; the join between the claim rows and the `-> bool` function nodes broke"
+        "no verdict (a boolean claim with a fault) was found; the fault registry or its join to the claim rows broke"
+    );
+    let census = maph::registry::claim_census();
+    assert_eq!(
+        (callable, generic, verdict, vocabulary),
+        (
+            census.callable,
+            census.generic,
+            census.verdict,
+            census.vocabulary
+        ),
+        "the hand-count and `claim_census` disagree"
     );
     println!("{callable} callable, {generic} generic, {verdict} verdict, {vocabulary} vocabulary");
 }
