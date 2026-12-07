@@ -1,4 +1,4 @@
-//! Probe.
+//! Prove.
 
 use super::*;
 

@@ -1019,19 +1019,22 @@ fn probe_marker(item: syn::ItemStruct) -> TokenStream {
                 budget: #budget_ident,
                 stride: #stride_ident,
             };
+
+            const CHECK: () = {
+                assert!(#lo_ident <= #hi_ident, "a probe axis ends before it starts");
+                assert!(#budget_ident > 0, "a probe needs at least one probe");
+                assert!(#stride_ident > 0, "a probe stride must be positive");
+            };
         }
 
         #[cfg(feature = "registry")]
         ::maph::registry::inventory::submit! {
             ::maph::structure::forage::ProbeSpec {
                 name: ::core::stringify!(#name),
-                axis: ::maph::structure::forage::Axis {
-                    lo: #lo,
-                    hi: #hi,
-                    budget: #budget,
-                    stride: #stride,
+                make: || {
+                    <#name<#lo, #hi, #budget, #stride> as ::maph::structure::forage::Probe>::CHECK;
+                    ::std::boxed::Box::new(#name::<#lo, #hi, #budget, #stride>)
                 },
-                make: || ::std::boxed::Box::new(#name::<#lo, #hi, #budget, #stride>),
             }
         }
     }

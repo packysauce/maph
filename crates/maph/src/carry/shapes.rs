@@ -155,7 +155,7 @@ impl Shape {
             Shape::Probe { name } => {
                 let body = draft.body.unwrap_or("unimplemented!(\"the oracle\")");
                 format!(
-                    "{}\npub struct {name}<\n    const LO: u32 = 0,\n    const HI: u32 = 0,\n    const BUDGET: u64 = 0,\n    const STRIDE: u32 = 1,\n>;\n\nimpl<const LO: u32, const HI: u32, const BUDGET: u64, const STRIDE: u32>\n    ::maph::structure::forage::Oracle for {name}<LO, HI, BUDGET, STRIDE>\n{{\n    type Behaviour = u32;\n\n    fn observe(&mut self, level: u32) -> Self::Behaviour {{\n        let _ = level;\n        {body}\n    }}\n}}",
+                    "{}\npub struct {name}<\n    const LO: u32 = 0,\n    const HI: u32 = 0,\n    const BUDGET: u64 = 1,\n    const STRIDE: u32 = 1,\n>;\n\nimpl<const LO: u32, const HI: u32, const BUDGET: u64, const STRIDE: u32>\n    ::maph::structure::forage::Oracle for {name}<LO, HI, BUDGET, STRIDE>\n{{\n    type Behaviour = u32;\n\n    fn observe(&mut self, level: u32) -> Self::Behaviour {{\n        let _ = level;\n        {body}\n    }}\n}}",
                     flag("probe")
                 )
             }

@@ -75,9 +75,9 @@ pub trait Oracle {
 }
 
 /// The gesture `Oracle` and [`ClaimVisitor`](crate::claimgraph::ClaimVisitor) share: one
-/// item in, one observation out. The graph visitor adds `finish` and knows its order; the
-/// forage walker chooses the next level from the answers, which is why the two are cousins
-/// and not one trait.
+/// item in, one observation out. The graph visitor adds `finish` and knows its order;
+/// [`run_with`] walks any `Visitor<Item = u32>` and chooses the next level from the answers,
+/// which is why the two are cousins and not one trait.
 pub trait Visitor {
     type Item;
     type Output;
@@ -114,6 +114,10 @@ pub trait Probe: Oracle + 'static {
     /// The axis, fixed at compile time by the marker's const parameters.
     const AXIS: Axis;
 
+    /// A compile-time check the macro fills from the same parameters. It is a trait
+    /// item rather than a free `const` so every instantiation can check its own axis.
+    const CHECK: () = ();
+
     /// The axis this probe forages. The const default is what the marker uses; a
     /// stateful probe may override it.
     fn axis(&self) -> Axis {
@@ -133,6 +137,7 @@ impl<P: Probe> DynProbe for P {
     }
 
     fn run(&mut self) -> String {
+        let _: () = P::CHECK;
         let axis = self.axis();
         let report = run_with(self, axis.lo, axis.hi, axis.budget, axis.stride);
         format_report(P::NAME, axis, &report)
@@ -143,9 +148,6 @@ impl<P: Probe> DynProbe for P {
 /// needs, because the axis lives on the type's const parameters.
 pub struct ProbeSpec {
     pub name: &'static str,
-    /// The compile-time axis, kept beside the constructor so the verb can print the
-    /// bounds without running the probe.
-    pub axis: Axis,
     pub make: fn() -> Box<dyn DynProbe>,
 }
 
@@ -316,21 +318,32 @@ fn merge_spans<B: Clone + PartialEq>(mut spans: Vec<Span<B>>) -> Vec<Span<B>> {
 
 /// Forage a whole axis with a stride of one — only sensible when the axis is small or known to be
 /// dense. [`run_with`] is the version that surveys.
-pub fn run<O: Oracle>(oracle: &mut O, lo: u32, hi: u32, budget: u64) -> Report<O::Behaviour> {
-    run_with(oracle, lo, hi, budget, 1)
+pub fn run<V: Visitor<Item = u32>>(
+    visitor: &mut V,
+    lo: u32,
+    hi: u32,
+    budget: u64,
+) -> Report<V::Output>
+where
+    V::Output: Clone + Ord,
+{
+    run_with(visitor, lo, hi, budget, 1)
 }
 
 /// Forage `lo..=hi`, spending at most `budget` probes, surveying at `stride` before bisecting.
 ///
 /// The stride is raised when the budget cannot afford it: at most half the budget goes on the
 /// survey, so the other half is always available to resolve what the survey found.
-pub fn run_with<O: Oracle>(
-    oracle: &mut O,
+pub fn run_with<V: Visitor<Item = u32>>(
+    visitor: &mut V,
     lo: u32,
     hi: u32,
     budget: u64,
     stride: u32,
-) -> Report<O::Behaviour> {
+) -> Report<V::Output>
+where
+    V::Output: Clone + Ord,
+{
     assert!(lo <= hi, "an axis that ends before it starts");
     assert!(
         budget > 0,
@@ -345,14 +358,14 @@ pub fn run_with<O: Oracle>(
         .max(1)
         .max(span.div_ceil(affordable).saturating_sub(1).max(1));
 
-    let mut seen: Vec<(u32, O::Behaviour)> = Vec::new();
+    let mut seen: Vec<(u32, V::Output)> = Vec::new();
     let mut probes: u64 = 0;
-    let sample = |oracle: &mut O,
+    let sample = |visitor: &mut V,
                   level: u32,
-                  seen: &mut Vec<(u32, O::Behaviour)>,
+                  seen: &mut Vec<(u32, V::Output)>,
                   probes: &mut u64|
-     -> O::Behaviour {
-        let b = oracle.observe(level);
+     -> V::Output {
+        let b = visitor.visit(level);
         *probes += 1;
         seen.push((level, b.clone()));
         b
@@ -369,17 +382,17 @@ pub fn run_with<O: Oracle>(
         levels.push(hi);
     }
 
-    let mut sampled: Vec<(u32, O::Behaviour)> = Vec::new();
+    let mut sampled: Vec<(u32, V::Output)> = Vec::new();
     for level in levels {
         if probes >= budget {
             break;
         }
-        let b = sample(oracle, level, &mut seen, &mut probes);
+        let b = sample(visitor, level, &mut seen, &mut probes);
         sampled.push((level, b));
     }
 
     // ---- the brackets the survey left ----
-    let mut frontier: Vec<Span<O::Behaviour>> = Vec::new();
+    let mut frontier: Vec<Span<V::Output>> = Vec::new();
     for pair in sampled.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
         frontier.push(Span {
@@ -392,8 +405,8 @@ pub fn run_with<O: Oracle>(
 
     // ---- phase 2: bisect, separating brackets first ----
     let mut boundaries: BTreeSet<u32> = BTreeSet::new();
-    let mut unresolved: Vec<Span<O::Behaviour>> = Vec::new();
-    let mut unproven: Vec<Span<O::Behaviour>> = Vec::new();
+    let mut unresolved: Vec<Span<V::Output>> = Vec::new();
+    let mut unproven: Vec<Span<V::Output>> = Vec::new();
 
     while probes < budget {
         // a separating bracket owes a boundary; a quiet one only owes a look
@@ -416,7 +429,7 @@ pub fn run_with<O: Oracle>(
         }
 
         let mid = b.lo + (b.hi - b.lo) / 2;
-        let at_mid = sample(oracle, mid, &mut seen, &mut probes);
+        let at_mid = sample(visitor, mid, &mut seen, &mut probes);
 
         let eq_lo = at_mid == b.at_lo;
         let eq_hi = at_mid == b.at_hi;
