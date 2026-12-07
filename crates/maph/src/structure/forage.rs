@@ -74,6 +74,25 @@ pub trait Oracle {
     fn observe(&mut self, level: u32) -> Self::Behaviour;
 }
 
+/// The gesture `Oracle` and [`ClaimVisitor`](crate::claimgraph::ClaimVisitor) share: one
+/// item in, one observation out. The graph visitor adds `finish` and knows its order; the
+/// forage walker chooses the next level from the answers, which is why the two are cousins
+/// and not one trait.
+pub trait Visitor {
+    type Item;
+    type Output;
+    fn visit(&mut self, item: Self::Item) -> Self::Output;
+}
+
+impl<O: Oracle> Visitor for O {
+    type Item = u32;
+    type Output = O::Behaviour;
+
+    fn visit(&mut self, item: u32) -> Self::Output {
+        self.observe(item)
+    }
+}
+
 /// The interval and budget a probe carries, read off the marker's const parameters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Axis {

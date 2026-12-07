@@ -125,6 +125,9 @@ fn with_name(shape: &Shape, name: &str) -> Shape {
             right: right.clone(),
             output: output.clone(),
         },
+        Shape::Probe { .. } => Shape::Probe {
+            name: name.to_string(),
+        },
     }
 }
 
@@ -200,6 +203,12 @@ pub fn new(
     if matches!(template, Shape::Product { .. }) {
         return Err(
             "a product needs two sides and an output; `carry shapes product --skeleton` prints it"
+                .to_string(),
+        );
+    }
+    if matches!(template, Shape::Probe { .. }) {
+        return Err(
+            "a probe's axis is its const parameters and its oracle is a body; `carry shapes probe --skeleton` prints both"
                 .to_string(),
         );
     }

@@ -42,6 +42,9 @@ pub enum Shape {
     },
     /// A named unit: `impl Unit for Marker { const DIM = ...; }`, which is how 15 markers exist with no table.
     Marker { name: String },
+    /// A forage rider: a unit struct whose const parameters `LO`, `HI`, `BUDGET`, `STRIDE`
+    /// are the axis, plus the `Oracle` impl that answers at each level.
+    Probe { name: String },
 }
 
 /// What `carry new` fills in: the subject, and the body when the author already has one.
@@ -63,6 +66,7 @@ impl Shape {
             Shape::Node { .. } => "node",
             Shape::Product { .. } => "product",
             Shape::Marker { .. } => "marker",
+            Shape::Probe { .. } => "probe",
         }
     }
 
@@ -80,7 +84,10 @@ impl Shape {
         match self {
             Shape::Claim { .. } => "Algebra",
             Shape::Verdict { .. } | Shape::Node { .. } => "Numbers",
-            Shape::Statement { .. } | Shape::Product { .. } | Shape::Marker { .. } => "",
+            Shape::Statement { .. }
+            | Shape::Product { .. }
+            | Shape::Marker { .. }
+            | Shape::Probe { .. } => "",
         }
     }
 
@@ -95,6 +102,13 @@ impl Shape {
                 format!("#[maph(subject = crate::subject::{subject})]")
             } else {
                 format!("#[maph(subject = crate::subject::{subject}, {extra})]")
+            }
+        };
+        let flag = |name: &str| -> String {
+            if subject.is_empty() {
+                format!("#[maph({name})]")
+            } else {
+                format!("#[maph(subject = crate::subject::{subject}, {name})]")
             }
         };
         match self {
@@ -138,6 +152,13 @@ impl Shape {
             Shape::Marker { name } => format!(
                 "#[maph]\nimpl Unit for {name} {{\n    const DIM: Dim = Dim {{ length: 0, time: 0, mass: 0 }};\n    const ONE: Self = {name};\n}}"
             ),
+            Shape::Probe { name } => {
+                let body = draft.body.unwrap_or("unimplemented!(\"the oracle\")");
+                format!(
+                    "{}\npub struct {name}<\n    const LO: u32 = 0,\n    const HI: u32 = 0,\n    const BUDGET: u64 = 0,\n    const STRIDE: u32 = 1,\n>;\n\nimpl<const LO: u32, const HI: u32, const BUDGET: u64, const STRIDE: u32>\n    ::maph::structure::forage::Oracle for {name}<LO, HI, BUDGET, STRIDE>\n{{\n    type Behaviour = u32;\n\n    fn observe(&mut self, level: u32) -> Self::Behaviour {{\n        let _ = level;\n        {body}\n    }}\n}}",
+                    flag("probe")
+                )
+            }
         }
     }
 
@@ -153,6 +174,9 @@ impl Shape {
             Shape::Product { .. } => "an edge in the product graph, filed as a ProductSpec",
             Shape::Marker { .. } => {
                 "a marker registration, which is why MARKERS stopped being a table"
+            }
+            Shape::Probe { .. } => {
+                "a Probe impl and one link-time row; `carry forage <name>` runs it"
             }
         }
     }
@@ -205,6 +229,9 @@ pub fn all() -> Vec<Shape> {
         },
         Shape::Marker {
             name: "Jerk".into(),
+        },
+        Shape::Probe {
+            name: "TheExampleProbe".into(),
         },
     ]
 }
@@ -269,7 +296,7 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
         }
         return Ok(());
     }
-    println!("{:<10} {}", "shape", "what the macro emits");
+    println!("{:<10} what the macro emits", "shape");
     for shape in &chosen {
         println!("{:<10} {}", shape.key(), shape.emission());
     }
@@ -279,9 +306,6 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
     );
     Ok(())
 }
-
-/// A JSON string literal, because this module has no serde dependency and hand-rolling escapes is worse than
-/// the two lines that do it correctly.
 
 #[cfg(test)]
 mod checks {
@@ -306,7 +330,15 @@ mod checks {
         let keys: Vec<&str> = all().iter().map(Shape::key).collect();
         assert_eq!(
             keys,
-            vec!["claim", "statement", "verdict", "node", "product", "marker"]
+            vec![
+                "claim",
+                "statement",
+                "verdict",
+                "node",
+                "product",
+                "marker",
+                "probe"
+            ]
         );
     }
 
