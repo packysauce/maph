@@ -7,6 +7,10 @@ use maph::rate::{
 
 const HALVING_WINS: ShrinkingBeatsAdding<1> = ShrinkingBeatsAdding::<1>::witness();
 const TRADE: QuadraticCostMeetsBudget<100> = QuadraticCostMeetsBudget::<100>::witness();
+// The witness **is** the claim, so a non-square budget has to build: these two are the cases the old
+// `allowance <= steps + 1` panicked on, and a `const` item that panics does not compile.
+const TIGHT: QuadraticCostMeetsBudget<8> = QuadraticCostMeetsBudget::<8>::witness();
+const ONE_STEP: QuadraticCostMeetsBudget<3> = QuadraticCostMeetsBudget::<3>::witness();
 const FLOOR: CompressionFloor<40_000, 20> = CompressionFloor::<40_000, 20>::witness();
 
 #[test]
@@ -57,18 +61,16 @@ fn a_quadratic_cost_against_a_linear_budget_leaves_a_square_root() {
     );
     assert!(!QuadraticCostMeetsBudget::<1_000_000>::fits(1001));
 
-    // the allowance tracks the square root across a range of budgets
-    for budget in [4usize, 9, 16, 25, 10_000, 65_536] {
-        let steps = match budget {
-            4 => QuadraticCostMeetsBudget::<4>::steps(),
-            9 => QuadraticCostMeetsBudget::<9>::steps(),
-            16 => QuadraticCostMeetsBudget::<16>::steps(),
-            25 => QuadraticCostMeetsBudget::<25>::steps(),
-            10_000 => QuadraticCostMeetsBudget::<10_000>::steps(),
-            _ => QuadraticCostMeetsBudget::<65_536>::steps(),
-        };
-        assert!(steps * steps <= budget);
-    }
+    // The bracket, at the budgets that are **not** squares — which is where `steps + 1` was false. `r` is the
+    // remainder over the largest square, and the allowance is `steps + floor(r / steps)`.
+    assert_eq!(QuadraticCostMeetsBudget::<3>::allowance_per_step(), 3); // 1 + 2/1
+    assert_eq!(QuadraticCostMeetsBudget::<8>::allowance_per_step(), 4); // 2 + 4/2
+    assert_eq!(QuadraticCostMeetsBudget::<15>::allowance_per_step(), 5); // 3 + 6/3
+    assert_eq!(QuadraticCostMeetsBudget::<24>::allowance_per_step(), 6); // 4 + 8/4
+    assert_eq!(QuadraticCostMeetsBudget::<35>::allowance_per_step(), 7); // 5 + 10/5
+    // and the const witnesses above really were built — a budget of eight and a budget of three are the cases the
+    // old bracket panicked on, and a panicking `const` item does not compile
+    let _ = (TRADE, TIGHT, ONE_STEP);
 }
 
 #[test]
