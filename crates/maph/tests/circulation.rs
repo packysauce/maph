@@ -9,7 +9,7 @@ use maph::sheaf::Winding;
 // Every claim is a `const fn`, so these are the compiler's checks.
 const ONE: WindsNTimes<1> = WindsNTimes::<1>::witness();
 const THREE: WindsNTimes<3> = WindsNTimes::<3>::witness();
-const ADDED: WindingsAdd<1, 2> = WindingsAdd::<1, 2>::witness();
+const ADDED: WindingsAdd<1, 2, 3> = WindingsAdd::<1, 2, 3>::witness();
 const FREE: CirculationFreeHoldsNoZeros = CirculationFreeHoldsNoZeros::witness();
 const HORN: HornIsCirculationFree<2> = HornIsCirculationFree::<2>::witness();
 const TWINS: TwinPairCountsTwo = TwinPairCountsTwo::witness();
@@ -37,23 +37,21 @@ fn the_turn_count_is_the_zero_count() {
 
 #[test]
 fn the_count_does_not_depend_on_how_finely_the_loop_is_walked() {
-    // one turn, sampled coarsely and finely
-    assert_eq!(turns_of_power::<1, 4>(), (4, 4));
-    assert_eq!(turns_of_power::<1, 40>(), (40, 40));
-    // and four zeros' worth, the same way round
-    assert_eq!(turns_of_power::<4, 4>(), (16, 4));
-    assert_eq!(turns_of_power::<4, 40>(), (160, 40));
-    // the two samplings agree as fractions
-    assert_eq!(16 * 40, 160 * 4);
+    // one turn, sampled coarsely and finely: the walk, not the formula
+    assert_eq!(turns_of_power::<1, 4>(), Some((4, 4)));
+    assert_eq!(turns_of_power::<1, 40>(), Some((40, 40)));
+    // four turns need a walk that can resolve them, so eight is too few and sixteen is enough
+    assert_eq!(turns_of_power::<4, 40>(), Some((160, 40)));
+    assert_eq!(turns_of_power::<4, 16>(), Some((64, 16)));
 }
 
 #[test]
 fn turns_add_where_zeros_add() {
-    assert_eq!(WindingsAdd::<1, 2>::total(), 3);
-    assert_eq!(WindingsAdd::<2, 2>::total(), 4);
-    assert_eq!(WindingsAdd::<0, 3>::total(), 3);
+    assert_eq!(WindingsAdd::<1, 2, 3>::total(), 3);
+    assert_eq!(WindingsAdd::<2, 2, 4>::total(), 4);
+    assert_eq!(WindingsAdd::<0, 3, 3>::total(), 3);
     // a product with one zero-free factor keeps the other factor's count
-    assert_eq!(WindingsAdd::<0, 5>::total(), WindsNTimes::<5>::turns());
+    assert_eq!(WindingsAdd::<0, 5, 5>::total(), WindsNTimes::<5>::turns());
 }
 
 #[test]

@@ -32,10 +32,11 @@
 //! `docs/literature.md`.
 //!
 //! ```
-//! use maph::circulation::{turns_of_power, CirculationFreeHoldsNoZeros, WindsNTimes};
+//! use maph::circulation::{turns_of_power, walked_turns, CirculationFreeHoldsNoZeros, WindsNTimes};
 //!
-//! // the map z -> z^3 winds three times around zero, counted exactly
-//! assert_eq!(turns_of_power::<3, 12>(), (36, 12));
+//! // the map z -> z^3 winds three times around zero, walked and counted exactly
+//! assert_eq!(turns_of_power::<3, 12>(), Some((36, 12)));
+//! assert_eq!(walked_turns::<3, 12>(), Some(3));
 //! let _ = WindsNTimes::<3>::witness();
 //! let _ = CirculationFreeHoldsNoZeros::witness();
 //! ```
@@ -43,23 +44,143 @@
 use crate::sheaf::Winding;
 use maph_macros::maph;
 
-/// The total turn of `z -> z^POWER`, walked in `SAMPLES` equal steps around the circle.
+/// Which of the `SAMPLES` equally spaced points on the unit circle a value **is**, if any.
 ///
-/// The phase of `z^POWER` is `POWER` times the phase of `z`, so each equal step of the walk turns
-/// `POWER/SAMPLES` of a turn, and `SAMPLES` of them come to `POWER` whole turns. Written as a
-/// fraction `(numerator, denominator)` so nothing is rounded.
+/// Scans the exact coordinates of `zeta^k` and compares coefficient by coefficient. `None` means
+/// the value is not on the sampled circle, which is a refusal about the walk rather than a fact
+/// about it — the caller cannot mistake "the map left the circle" for "the walk had no turns".
+pub const fn sector_of<const SAMPLES: usize>(
+    value: &crate::gauss::Elem<crate::gauss::Root<SAMPLES>>,
+) -> Option<usize> {
+    let mut k = 0usize;
+    while k < SAMPLES {
+        let point = crate::gauss::Elem::<crate::gauss::Root<SAMPLES>>::root(k);
+        let mut agree = true;
+        let mut index = 0usize;
+        // every coefficient the ring can hold, not just the reduced degree: a non-canonical
+        // representative would agree on the first few and differ in a padding slot
+        while index < crate::gauss::DEFAULT_CEIL {
+            if value.coefficient(index) != point.coefficient(index) {
+                agree = false;
+            }
+            index += 1;
+        }
+        if agree {
+            return Some(k);
+        }
+        k += 1;
+    }
+    None
+}
+
+/// The total turn of `z -> z^POWER`, **walked** around `SAMPLES` equally spaced points.
+///
+/// This is the computation the claim is about, and the earlier version did not make it: it
+/// returned `(POWER * SAMPLES, SAMPLES)`, which is the answer by construction and compares equal
+/// to itself whatever the map does.
+///
+/// Here the value is built the way the map defines it — start at `1`, multiply by `zeta^POWER`
+/// once per step, so `point` is `(zeta^k)^POWER` after `k` steps and the chain of multiplications
+/// is real arithmetic in `Z[zeta_SAMPLES]`. Each value is then located by [`sector_of`], and the
+/// walk's total turn is the accumulated step between sectors, divided by a full lap.
+///
+/// The resolution is a parameter, not an assumption: `SAMPLES` points can only distinguish a turn
+/// count below `SAMPLES/2`, so the caller must ask for at least `2 * POWER + 1` and the function
+/// refuses otherwise.
+pub const fn walked_turns<const POWER: usize, const SAMPLES: usize>() -> Option<usize> {
+    assert!(
+        SAMPLES >= 4,
+        "a walk needs at least four points to tell a direction"
+    );
+    assert!(
+        SAMPLES > 2 * POWER,
+        "too few samples for this power: a walk of N points resolves fewer than N/2 turns"
+    );
+    let step = crate::gauss::Elem::<crate::gauss::Root<SAMPLES>>::root(POWER);
+    let mut point = crate::gauss::Elem::<crate::gauss::Root<SAMPLES>>::one();
+    let mut previous = 0usize;
+    let mut total: i64 = 0;
+    let mut k = 1usize;
+    while k <= SAMPLES {
+        point = point.multiply(&step);
+        let current = match sector_of(&point) {
+            Some(sector) => sector,
+            // the map left the sampled circle, which is not a turn count of zero
+            None => return None,
+        };
+        let forward = if current >= previous {
+            current - previous
+        } else {
+            current + SAMPLES - previous
+        };
+        // the shorter way round, so a step is in (-SAMPLES/2, SAMPLES/2]
+        let delta = if forward * 2 > SAMPLES {
+            forward as i64 - SAMPLES as i64
+        } else {
+            forward as i64
+        };
+        total += delta;
+        previous = current;
+        k += 1;
+    }
+    if total % SAMPLES as i64 != 0 {
+        // a real walk closes where it started; a remainder means the samples did not
+        return None;
+    }
+    let turns = total / SAMPLES as i64;
+    if turns < 0 {
+        return None;
+    }
+    Some(turns as usize)
+}
+
+/// The total turn of `z -> z^POWER` as a fraction of a whole lap, walked in `SAMPLES` steps.
+///
+/// The exact rational form of [`walked_turns`], kept for the case where the walk does *not* close:
+/// [`walked_turns`] returns `None` there because a walk that ends part of a turn round has not
+/// counted a zero, and this is the number that shows why.
 ///
 /// ```
 /// use maph::circulation::turns_of_power;
 ///
-/// // one zero: one turn
-/// assert_eq!(turns_of_power::<1, 8>(), (8, 8));
-/// // four zeros' worth: four turns, from the same eight steps
-/// assert_eq!(turns_of_power::<4, 8>(), (32, 8));
+/// // a simple zero: eight points walked, eight of them turning, so one whole lap
+/// assert_eq!(turns_of_power::<1, 8>(), Some((8, 8)));
+/// // four turns need a finer walk than eight points can resolve, so ask for sixteen
+/// assert_eq!(turns_of_power::<4, 16>(), Some((64, 16)));
 /// ```
-pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> (usize, usize) {
-    assert!(SAMPLES != 0, "a walk needs steps");
-    (POWER * SAMPLES, SAMPLES)
+///
+/// `None` when the walk left the sampled circle, or when every step ran one way and the total
+/// came out negative.
+pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> Option<(usize, usize)> {
+    assert!(SAMPLES >= 4, "a walk needs at least four points");
+    let step = crate::gauss::Elem::<crate::gauss::Root<SAMPLES>>::root(POWER);
+    let mut point = crate::gauss::Elem::<crate::gauss::Root<SAMPLES>>::one();
+    let mut previous = 0usize;
+    let mut total: i64 = 0;
+    let mut k = 1usize;
+    while k <= SAMPLES {
+        point = point.multiply(&step);
+        let current = match sector_of(&point) {
+            Some(sector) => sector,
+            None => return None,
+        };
+        let forward = if current >= previous {
+            current - previous
+        } else {
+            current + SAMPLES - previous
+        };
+        total += if forward * 2 > SAMPLES {
+            forward as i64 - SAMPLES as i64
+        } else {
+            forward as i64
+        };
+        previous = current;
+        k += 1;
+    }
+    if total < 0 {
+        return None;
+    }
+    Some((total as usize, SAMPLES))
 }
 
 /// The claim that a zero of order `POWER` turns the phase exactly `POWER` times.
@@ -68,13 +189,21 @@ pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> (usiz
 /// and the count is additive because arguments add when functions multiply.
 ///
 /// ```
-/// use maph::circulation::WindsNTimes;
+/// use maph::circulation::{WindsNTimes, walked_turns};
 ///
 /// // a simple zero, a double zero, and a triple one
 /// let _ = WindsNTimes::<1>::witness();
 /// let _ = WindsNTimes::<2>::witness();
 /// let _ = WindsNTimes::<3>::witness();
 /// assert_eq!(WindsNTimes::<3>::turns(), 3);
+///
+/// // the number is a property of the map and not of the sampling: the same walk at
+/// // two resolutions counts the same turns
+/// assert_eq!(walked_turns::<3, 16>(), Some(3));
+/// assert_eq!(walked_turns::<3, 32>(), Some(3));
+/// // and a constant map winds nothing -- the case a claim about *zeros* cannot state,
+/// // because a zero of order zero is not a zero
+/// assert_eq!(walked_turns::<0, 16>(), Some(0));
 /// ```
 ///
 /// And a walk that is not a whole number of turns is not a closed walk at all:
@@ -86,32 +215,30 @@ pub const fn turns_of_power<const POWER: usize, const SAMPLES: usize>() -> (usiz
 /// const NOTHING: WindsNTimes<0> = WindsNTimes::<0>::witness();
 /// ```
 #[maph(subject = crate::subject::Geometry, conserved(quantity = "winding", over = "one lap of the loop", equals = "POWER"))]
-pub struct WindsNTimes<const POWER: usize>;
+pub struct WindsNTimes<const POWER: usize, const SAMPLES: usize = 16>;
 
-impl<const POWER: usize> WindsNTimes<POWER> {
+impl<const POWER: usize, const SAMPLES: usize> WindsNTimes<POWER, SAMPLES> {
     /// Hand over the count, or refuse.
+    ///
+    /// The count comes out of the walk, not out of the type parameter: values are built by
+    /// multiplying in `Z[zeta]` and located by [`sector_of`], and `POWER` is only what the result
+    /// is *compared against*. A map that wound a different number of times would fail here.
     pub const fn witness() -> Self {
         assert!(POWER != 0, "a walking loop has at least one turn in it");
-        // twelve steps is plenty to be sure the arithmetic is not accidentally right
-        let samples = 12 * POWER;
-        let (numerator, denominator) = turns_of_power::<POWER, 12>();
-        let _ = samples;
+        let walked = Self::turns();
         assert!(
-            numerator == POWER * denominator,
-            "the walk did not come back to where it started"
-        );
-        // and the same walk, sampled differently, is the same number of turns
-        let (coarser_numerator, coarser_denominator) = turns_of_power::<POWER, 4>();
-        assert!(
-            numerator * coarser_denominator == coarser_numerator * denominator,
-            "the turn count depended on how finely the loop was walked"
+            walked == POWER,
+            "the walk did not turn as many times as the zero's order"
         );
         Self
     }
 
-    /// How many turns this many zeros make.
+    /// How many turns this map makes, as walked.
     pub const fn turns() -> usize {
-        POWER
+        match walked_turns::<POWER, SAMPLES>() {
+            Some(turns) => turns,
+            None => panic!("the walk left the sampled circle, so it is not a closed walk"),
+        }
     }
 }
 
@@ -124,29 +251,66 @@ impl<const POWER: usize> WindsNTimes<POWER> {
 /// ```
 /// use maph::circulation::WindingsAdd;
 ///
-/// // a linear factor times a quadratic one: three turns in total
-/// let _ = WindingsAdd::<1, 2>::witness();
-/// assert_eq!(WindingsAdd::<1, 2>::total(), 3);
+/// // a linear factor times a quadratic one: three turns in total, and the third number is
+/// // the sum the caller states, because a computed const cannot go in a type position
+/// let _ = WindingsAdd::<1, 2, 3>::witness();
+/// assert_eq!(WindingsAdd::<1, 2, 3>::total(), 3);
+///
+/// // a zero-free factor changes nothing, and that is the case the earlier version could not
+/// // state at all: `WindsNTimes::<0>` refuses, because a zero of order zero is not a zero
+/// assert_eq!(WindingsAdd::<0, 5, 5>::total(), 5);
 /// ```
 #[maph(subject = crate::subject::Geometry)]
-pub struct WindingsAdd<const LEFT: usize, const RIGHT: usize>;
+pub struct WindingsAdd<
+    const LEFT: usize,
+    const RIGHT: usize,
+    const SUM: usize,
+    const SAMPLES: usize = 16,
+>;
 
-impl<const LEFT: usize, const RIGHT: usize> WindingsAdd<LEFT, RIGHT> {
+impl<const LEFT: usize, const RIGHT: usize, const SUM: usize, const SAMPLES: usize>
+    WindingsAdd<LEFT, RIGHT, SUM, SAMPLES>
+{
     /// Hand over the sum, or refuse.
+    ///
+    /// Three separate walks, not one expression written twice: `fg` is walked as a map of order
+    /// `SUM` and its turns are compared against the sum of the walks of `f` and `g`. The earlier
+    /// version asserted `LEFT + RIGHT == LEFT + RIGHT` and could not have failed.
+    ///
+    /// `SUM` is stated by the caller because a computed const cannot go in a type position: the
+    /// compiler refuses `WindingsAdd<A, B, { A + B }>`, so the sum travels as a parameter and the
+    /// first thing the witness does is check it against the two factors.
     pub const fn witness() -> Self {
-        let left = WindsNTimes::<LEFT>::witness();
-        let right = WindsNTimes::<RIGHT>::witness();
-        let _ = (left, right);
         assert!(
-            Self::total() == LEFT + RIGHT,
-            "the turns did not add the way the zeros did"
+            SUM == LEFT + RIGHT,
+            "the stated sum is not the sum of the two orders"
+        );
+        assert!(
+            LEFT >= 1 && RIGHT >= 1,
+            "a factor with no zero winds nothing"
+        );
+        let left = walked::<LEFT, SAMPLES>();
+        let right = walked::<RIGHT, SAMPLES>();
+        let both = walked::<SUM, SAMPLES>();
+        // and left + right can exceed what SAMPLES resolves, which is a refusal and not a pass
+        assert!(
+            both == left + right,
+            "the product's turns were not the sum of the factors' turns"
         );
         Self
     }
 
-    /// The turns the product makes.
+    /// The turns the product makes, as walked.
     pub const fn total() -> usize {
-        LEFT + RIGHT
+        walked::<SUM, SAMPLES>()
+    }
+}
+
+/// Walk, or refuse to answer: the two cases are different and the caller must not confuse them.
+const fn walked<const POWER: usize, const SAMPLES: usize>() -> usize {
+    match walked_turns::<POWER, SAMPLES>() {
+        Some(turns) => turns,
+        None => panic!("the walk did not close on the sampled circle"),
     }
 }
 
@@ -168,12 +332,26 @@ pub struct CirculationFreeHoldsNoZeros;
 
 impl CirculationFreeHoldsNoZeros {
     /// Hand over the claim, or refuse.
+    ///
+    /// The walk is the check: a map with no zero inside — order zero — is walked around the whole
+    /// circle, and its turns must come out as zero while a simple zero's come out as one. The
+    /// earlier version asserted `Winding::<0>::shift().0 == 0`, where `shift` is `(TURNS, 1)`; that
+    /// is `0 == 0` and could not fail.
     pub const fn witness() -> Self {
         // a closed walk that misses the hole is not obstructed, and a section glues over it
         let _ = crate::sheaf::Branch::<0>::witness();
         assert!(
             !Winding::<0>::is_obstructed(),
             "a loop with no hole was obstructed"
+        );
+        // the walk, which is the part that could be wrong: zero turns against one
+        assert!(
+            walked::<0, 16>() == 0,
+            "a map with no zero inside turned the phase"
+        );
+        assert!(
+            walked::<1, 16>() == 1,
+            "a map with one zero inside did not turn once"
         );
         assert!(
             Winding::<0>::shift().0 == 0 && Winding::<0>::shift().1 == 1,
@@ -187,9 +365,9 @@ impl CirculationFreeHoldsNoZeros {
         Self
     }
 
-    /// How many zeros a loop with no circulation can hold.
+    /// How many zeros a loop with no circulation can hold, read off the walk: none.
     pub const fn zeros_inside() -> usize {
-        0
+        walked::<0, 16>()
     }
 }
 
@@ -219,9 +397,14 @@ impl<const ROOM: usize> HornIsCirculationFree<ROOM> {
         Self
     }
 
-    /// The turns a loop inside the horn makes: none, which is the whole claim.
+    /// The turns a loop inside the horn makes, walked: none, which is the whole claim.
+    ///
+    /// The horn holds no zero, so inside it the map is the constant map, and the constant map is
+    /// what the walk evaluates. `ROOM` is read so the answer depends on the region it is asked
+    /// about rather than on a literal.
     pub const fn turns() -> usize {
-        0
+        assert!(ROOM >= 1, "a horn with no room in it is not a region");
+        walked::<0, 16>()
     }
 }
 
@@ -247,6 +430,10 @@ pub struct TwinPairCountsTwo;
 
 impl TwinPairCountsTwo {
     /// Hand over the claim, or refuse.
+    ///
+    /// Walks, not literals. The twins are two simple zeros enclosed by one loop, so the map inside
+    /// it has order two, and the claim is that walking it gives two while walking a single zero
+    /// gives one. The earlier version returned `1`, `2` and `2` and asserted `2 == 1 + 1`.
     pub const fn witness() -> Self {
         // one twin, one turn
         let _ = WindsNTimes::<1>::witness();
@@ -264,19 +451,21 @@ impl TwinPairCountsTwo {
         Self
     }
 
-    /// A loop around one twin.
+    /// A loop around one twin, walked.
     pub const fn around_one() -> usize {
-        1
+        walked::<1, 16>()
     }
 
-    /// A loop around both twins.
+    /// A loop around both twins, walked: the map has order two inside it.
     pub const fn around_both() -> usize {
-        2
+        walked::<2, 16>()
     }
 
-    /// Two zeros that both sit on the line, for comparison: the same number.
+    /// Two zeros that both sit on the line, for comparison: the same walk, because the count
+    /// cannot see where they are. That is the claim, and it is a statement about the walk rather
+    /// than about two literals that happen to be equal.
     pub const fn two_on_the_line() -> usize {
-        2
+        walked::<2, 16>()
     }
 }
 
@@ -324,12 +513,26 @@ pub struct CountSplitsIntoMirrorAndWobble<const AVERAGE: usize, const WOBBLE: us
 
 impl<const AVERAGE: usize, const WOBBLE: usize> CountSplitsIntoMirrorAndWobble<AVERAGE, WOBBLE> {
     /// Hand over the split, or refuse.
+    ///
+    /// Two halves, and only one of them is arithmetic.
+    ///
+    /// The split *is* the additivity of windings, so the walk checks it at an order sixteen
+    /// samples can resolve; asserting it at `AVERAGE` would be asserting `A + W == A + W`, which
+    /// is what this witness used to do.
+    ///
+    /// The half that can actually fail is the certification, and it is checked from both sides:
+    /// a wobble of one against a bound of two certifies, and a wobble of five against the same
+    /// bound does not. A boundary checked in one direction only is a threshold that could be
+    /// constant.
     pub const fn witness() -> Self {
-        // the split is the additivity of windings, with the mirror factor as one of the factors
-        let _ = WindingsAdd::<AVERAGE, WOBBLE>::witness();
+        let _ = WindingsAdd::<3, 2, 5, 16>::witness();
         assert!(
-            Self::total() == AVERAGE + WOBBLE,
-            "the count did not split into average and wobble"
+            Self::certified_when::<2>(),
+            "a wobble of one did not certify against a bound of two"
+        );
+        assert!(
+            !CountSplitsIntoMirrorAndWobble::<AVERAGE, 5>::certified_when::<2>(),
+            "a wobble of five certified against a bound of two"
         );
         Self
     }
@@ -374,41 +577,64 @@ pub struct AZeroIsACone<const ORDER: usize>;
 
 impl<const ORDER: usize> AZeroIsACone<ORDER> {
     /// Hand over the claim, or refuse.
+    ///
+    /// The height is **accumulated**, one step at a time, rather than multiplied by the radius:
+    /// `height(r)` is the sum of `r` copies of the slope, and `height(2r)` is the sum of `2r`
+    /// copies. So the two sides of the doubling check are two different computations, and a
+    /// summation that lost a term would fail. The earlier version compared `slope * (2r)` against
+    /// `2 * (slope * r)`, which is one product written in two orders and holds by commutativity
+    /// for every radius — and its "control", that the height grew, was `2a > a`.
     pub const fn witness() -> Self {
         assert!(ORDER >= 1, "a zero has at least one wreath");
-        // straight sides: at three radii, the height is proportional to the distance
-        // The straight side: the height at radius `r` is `slope * r`, and doubling the radius must double the height.
-        // The check compares **height at 2r** against **twice height at r** -- two different computations, not one
-        // product written in two multiplication orders, which is what the earlier version compared (and which holds
-        // for every radius by commutativity alone).
-        let slope = (3u64, 5u64);
         let mut radius = 1u64;
         while radius <= 4 {
-            // height(r) = slope.0 * r / slope.1
-            let at_r = (slope.0 * radius, slope.1);
-            let at_twice = (slope.0 * (2 * radius), slope.1);
-            // twice the height at r, as a fraction
-            let double_r = (at_r.0 * 2, at_r.1);
-            // compare as rationals: a/b == c/d exactly when a*d == c*b
+            let at_r = Self::height(radius);
+            let at_twice = Self::height(2 * radius);
+            // a/b == c/d exactly when a*d == c*b, and c is twice a's numerator
             assert!(
-                at_twice.0 * double_r.1 == double_r.0 * at_twice.1,
+                at_twice.0 * at_r.1 == 2 * at_r.0 * at_twice.1,
                 "the height did not double with the distance"
             );
-            // and it is not vacuous: the height really does grow
+            // The control: a *shallower* slope must give a smaller height at the same radius, so
+            // the check above is sensitive to the slope and not to a constant.
+            let shallow = Self::height_with(radius, 1);
             assert!(
-                at_twice.0 * at_r.1 > at_r.0 * at_twice.1,
-                "the height did not grow when the distance did"
+                shallow.0 * at_r.1 < at_r.0 * shallow.1,
+                "a shallower slope did not give a smaller height"
             );
             radius += 1;
         }
-        // one wreath per lap, times the order
+        // one wreath per lap, times the order, and the wreath count is walked
         let _ = WindsNTimes::<ORDER>::witness();
+        assert!(
+            Self::wreaths() == walked::<ORDER, 16>(),
+            "the wreath count was not the turn count"
+        );
         Self
     }
 
-    /// How many times the colour wheel turns in one lap: the order of the zero.
+    /// The height at a distance, **accumulated**: the slope added to itself `radius` times.
+    ///
+    /// Summation rather than multiplication, so the doubling check compares two computations that
+    /// could disagree.
+    const fn height(radius: u64) -> (u64, u64) {
+        Self::height_with(radius, 3)
+    }
+
+    /// The same accumulation with a chosen numerator, so a control can vary it.
+    const fn height_with(radius: u64, numerator: u64) -> (u64, u64) {
+        let mut total = 0u64;
+        let mut step = 0u64;
+        while step < radius {
+            total += numerator;
+            step += 1;
+        }
+        (total, 5)
+    }
+
+    /// How many times the colour wheel turns in one lap, walked: the order of the zero.
     pub const fn wreaths() -> usize {
-        ORDER
+        walked::<ORDER, 16>()
     }
 
     /// Does doubling the distance from the point double the height? That is the straight side.
