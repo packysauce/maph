@@ -237,12 +237,22 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
 {
 }
 
-/// The hypothesis itself: every zero of `zeta` sits on the critical line.
+/// The hypothesis itself: every **non-trivial** zero of `zeta` sits on the critical line.
 ///
-/// Written as a node first, so the compiler names what it is missing. `s = 1/2 + i t` is the line as a type --
-/// `Ratio<1, 2>` is the real part -- and the claim is that every point where `zeta` vanishes has exactly that real
-/// part. What this crate *checks* stops well short: the rate, the pin the rate forces, and the width of the error.
-/// This node states the thing itself.
+/// The exclusions are mathlib's, and they are not decoration: `−2, −4, …` are zeros with real part `−2`, so
+/// `ζ(ρ) = 0 ⟹ Re ρ = 1/2` is false as written, and `s = 1` is the pole. Mathlib publishes the statement, not a
+/// proof -- it is a `def : Prop`, and constructing a term of it is the million dollars:
+///
+/// ```lean
+/// def RiemannHypothesis : Prop :=
+///   ∀ (s : ℂ) (_ : riemannZeta s = 0) (_ : ¬∃ n : ℕ, s = -2 * (n + 1)) (_ : s ≠ 1), s.re = 1 / 2
+/// ```
+///
+/// That statement is vendored at `lean/.lake/packages/mathlib/Mathlib/NumberTheory/LSeries/RiemannZeta.lean`, and
+/// `tests/hypothesis.rs` holds this crate to its three clauses, so the two texts cannot drift apart silently.
+///
+/// `s = 1/2 + i t` is the line as a type -- `Ratio<1, 2>` is the real part. What this crate *checks* stops well
+/// short: the rate, the pin the rate forces, and the width of the error.
 ///
 /// ```
 /// use maph::zeta::the_zeros_are_on_the_critical_line;
@@ -252,8 +262,8 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
 #[maph(
     subject = crate::subject::NumberTheory,
     tex = r"\zeta(\rho) = 0",
-    definition = r"\zeta(\rho) = 0 \implies \Re \rho = \tfrac{1}{2}",
-    definition_typst = "zeta(rho) = 0 => Re rho = 1/2",
+    definition = r"\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}",
+    definition_typst = "zeta(rho) = 0, rho != 1, rho notin {-2, -4, ...} => Re rho = 1/2",
     rule(
         "the fixed set of the half-turn rotor is exactly the critical line",
         "the half turn, read as the reflection in Re = 1/2",
