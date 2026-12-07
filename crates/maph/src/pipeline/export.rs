@@ -211,23 +211,18 @@ pub const FOUND: [usize; 4] = {
 
 /// The argument as one Lean module, or the names of the steps that could not be written.
 ///
-/// Refuses a checked step with no rendering, and a cited step carrying a proof term. Those
-/// are the only two ways this file could claim more than it has.
+/// Refuses a tree whose leaf count does not match the argument's rows: one leaf per row, and
+/// a row per leaf. Whether a leaf is a theorem or an axiom comes from its own type —
+/// [`crate::leaf_recorded!`] writes a theorem and [`crate::axiom_recorded!`] writes an axiom —
+/// so the count is the only wiring that could drift.
 pub fn lean_module() -> Result<String, Vec<String>> {
-    use crate::progression::{ARGUMENT, StepKind};
+    use crate::progression::ARGUMENT;
 
-    // A cited step is a step we did not prove, so it must not reach the kernel at all. The
-    // leaves are the kernel's input now; this is the check that none of them came from a
-    // citation.
-    let mut refused = Vec::new();
-    for (i, step) in ARGUMENT.iter().enumerate() {
-        if step.kind == StepKind::Cited {
-            refused.push(format!("step {}: cited, so it cannot be a leaf", i + 1));
-        }
-    }
+    // One leaf per row, cited rows included: the cited leaf is an axiom, not a filter.
     let mut counter = crate::lean::LeafCount::default();
     crate::argument::DirichletArgument::new().render(&mut counter);
     let leaves = counter.count;
+    let mut refused = Vec::new();
     if leaves != ARGUMENT.len() {
         refused.push(format!(
             "the tree has {leaves} leaves and the argument has {} steps",
@@ -246,7 +241,10 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- type system; this file is one-way output, checked by Lean as a second\n");
     out.push_str("-- opinion. No Lean source is committed anywhere in that repository.\n--\n");
     out.push_str("-- Read it as two documents. First the statement, which is not proved here.\n");
-    out.push_str("-- Then the arithmetic, which is.\n\n");
+    out.push_str("-- Then the arithmetic, which is — eleven theorems. The two citations are\n");
+    out.push_str(
+        "-- `axiom`s, and `#print axioms` names them rather than hiding them among the proofs.\n\n",
+    );
     out.push_str("namespace ProofCarry.Dirichlet\n\n");
 
     // Lean's own primality search, so nothing below takes the tower's word for it.
@@ -266,6 +264,17 @@ pub fn lean_module() -> Result<String, Vec<String>> {
         "/-- Dirichlet, for one class: every bound has a prime above it in that class. -/\n",
     );
     out.push_str("def InfinitelyManyInClass (r : Nat) : Prop := ∀ N, ∃ p, N < p ∧ InClass r p\n\n");
+    out.push_str("/-- The reciprocal sum over the primes of a class, at a finite bound. -/\n");
+    out.push_str("def reciprocalSumInClass (r N : Nat) : Rat :=\n");
+    out.push_str("  ((List.range (N + 1)).filter (fun p => isPrime p && p % 4 == r)).foldl\n");
+    out.push_str("    (fun (acc : Rat) (p : Nat) => acc + (1 : Rat) / (p : Rat)) 0\n\n");
+    out.push_str("/-- A class's reciprocal sum diverges: it passes every rational bound. -/\n");
+    out.push_str("def ReciprocalSumDiverges (r : Nat) : Prop :=\n");
+    out.push_str("  ∀ b : Rat, ∃ N : Nat, b < reciprocalSumInClass r N\n\n");
+    out.push_str("/-- `LogBelowOne n d` names the bound `log2 (n / d) ≤ 0`. Lean core has no\n");
+    out.push_str("-- logarithm, so the predicate is named here and the axiom below is where the\n");
+    out.push_str("-- defining-integral monotonicity enters. -/\n");
+    out.push_str("axiom LogBelowOne : Nat → Nat → Prop\n\n");
     out.push_str("/-- The theorem, modulus four. **Not proved in this file.** -/\n");
     out.push_str(
         "def dirichlet_mod_four : Prop := InfinitelyManyInClass 1 ∧ InfinitelyManyInClass 3\n\n",
@@ -292,9 +301,12 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     }
     out.push('\n');
 
-    // One real conjunction, built from the same walk that wrote the theorems above — so it
-    // cannot name a theorem the file does not contain.
-    out.push_str("/-- Every arithmetic step, as a single statement. -/\n");
+    // One real conjunction, built from the same walk that wrote the declarations above — so it
+    // cannot name a theorem the file does not contain. The cited step is a conjunct too: the
+    // audit below has to see the assumption, not just the arithmetic.
+    out.push_str(
+        "/-- Every step of the argument, as a single statement — the cited one included. -/\n",
+    );
     out.push_str("theorem arithmetic_behind_the_argument :\n    ");
     let mut conjunction = String::new();
     for (i, (_, statement)) in emitter.leaves.iter().enumerate() {

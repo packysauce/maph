@@ -22,6 +22,19 @@ that a premise was handed over; it does not check that the conclusion follows.
 The status is the human claim, the audit is the evidence, and the difference
 between them is the faith the project keeps.
 
+## 🧾 the worked tally
+
+`progression::ARGUMENT` is the case where the difference is countable. Eleven of its
+thirteen rows are checked here; two are **cited** — log's monotonicity, from its defining
+integral, and the divergence of the reciprocals of the primes in each class (Euler for `q = 4`,
+Dirichlet in general). The four rows before the divergence are reductions: an arithmetic core
+this crate runs, plus one of the two principles in `foundation`.
+
+`TableIsWellFormed<13>` checks what a table can check: the length, one sentence per row, one
+supplier per row, and a cited supplier that is a registered source. `TallyIsHonest<11, 2>`
+checks the count the prose states. Neither checks that a row follows from the one above it;
+that stays the claim a reader is asked to judge, which is the sentence above.
+
 A typed chain cannot share a node — each nesting is a new type — so an argument
 with a shared premise is a DAG in a ledger instead: a mutable context with
 `node(kind, label)` and `depends_on(node, premise)`, built in a `const fn`, where

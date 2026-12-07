@@ -57,6 +57,8 @@ pub trait LeanVisitor {
     type Output;
     /// A leaf that knows its own statement and its own proof term.
     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Self::Output;
+    /// A leaf taken on a source's authority: no proof term, and it must render as an axiom.
+    fn axiom(&mut self, name: &str, statement: &str, source: &str) -> Self::Output;
     /// A node, with its children already visited.
     fn node(&mut self, name: &str, children: Vec<Self::Output>) -> Self::Output;
 }
@@ -84,22 +86,25 @@ impl LeanVisitor for LeafCount {
     fn leaf(&mut self, _name: &str, _statement: &str, _proof: &str) -> () {
         self.count += 1;
     }
+    fn axiom(&mut self, _name: &str, _statement: &str, _source: &str) -> () {
+        self.count += 1;
+    }
     fn node(&mut self, _name: &str, _children: Vec<()>) -> () {}
 }
 
-/// The visitor that writes Lean source: each leaf becomes a theorem, and a node becomes its
-/// children's text in order.
+/// The visitor that writes Lean source: a proved leaf becomes a theorem, a cited one becomes
+/// an axiom, and a node becomes its children's text in order.
 ///
-/// This is the only place in the crate that knows the words `theorem` and `:=`. Everything
-/// that decides *what* is proved lives in the leaves.
+/// This is the only place in the crate that knows the words `theorem`, `axiom` and `:=`.
+/// Everything that decides *what* is proved lives in the leaves.
 #[derive(Default)]
 pub struct Emitter {
-    /// Where the theorems accumulate.
+    /// Where the declarations accumulate.
     pub text: String,
     /// The leaves, in the order the tree lists them: name and statement.
     ///
     /// Collected during the same walk that writes the text, so the conclusion built from
-    /// these cannot name a theorem the file does not contain.
+    /// these cannot name a declaration the file does not contain.
     pub leaves: Vec<(String, String)>,
 }
 
@@ -108,6 +113,11 @@ impl LeanVisitor for Emitter {
     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> () {
         self.text
             .push_str(&format!("theorem {name} : {statement} := {proof}\n"));
+        self.leaves.push((name.to_string(), statement.to_string()));
+    }
+    fn axiom(&mut self, name: &str, statement: &str, source: &str) -> () {
+        self.text
+            .push_str(&format!("-- cited: {source}\naxiom {name} : {statement}\n"));
         self.leaves.push((name.to_string(), statement.to_string()));
     }
     fn node(&mut self, _name: &str, children: Vec<()>) -> () {
@@ -143,6 +153,9 @@ impl LeanVisitor for Emitter {
 ///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
 ///         format!("theorem {name} : {statement} := {proof}")
 ///     }
+///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> String {
+///         format!("axiom {name} : {statement}")
+///     }
 ///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
 ///         children.join("\n")
 ///     }
@@ -166,6 +179,60 @@ macro_rules! leaf_recorded {
                 let full = ::core::any::type_name::<Self>();
                 let bare = full.rsplit("::").next().unwrap_or(full);
                 visitor.leaf(bare, &statement.lean(), $proof)
+            }
+        }
+    };
+}
+
+/// Define a leaf whose statement is **recorded** and whose truth is **cited**.
+///
+/// The same tree-built statement as [`leaf_recorded!`], rendered as an axiom rather than a
+/// theorem: the kernel is told what is assumed and which source it comes from, and
+/// `#print axioms` lists the assumption by name. A cited step cannot be mistaken for one this
+/// crate proved.
+///
+/// ```
+/// use maph::expr::{Formula, Term};
+/// use maph::lean::{Lean, LeanVisitor};
+///
+/// maph::axiom_recorded!(
+///     pub Diverges,
+///     Formula::pred("ReciprocalSumDiverges", Term::lit(3)),
+///     "Euler (1737)"
+/// );
+///
+/// struct Text(String);
+/// impl LeanVisitor for Text {
+///     type Output = String;
+///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
+///         format!("theorem {name} : {statement} := {proof}")
+///     }
+///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> String {
+///         format!("axiom {name} : {statement}")
+///     }
+///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+///         children.join("\n")
+///     }
+/// }
+///
+/// let mut text = Text(String::new());
+/// assert_eq!(
+///     Diverges.render(&mut text),
+///     "axiom Diverges : ReciprocalSumDiverges 3"
+/// );
+/// ```
+#[macro_export]
+macro_rules! axiom_recorded {
+    ($(#[$meta:meta])* $vis:vis $name:ident, $formula:expr, $source:expr) => {
+        $(#[$meta])*
+        $vis struct $name;
+
+        impl $crate::lean::Lean for $name {
+            fn render<V: $crate::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+                let statement: $crate::expr::Formula = $formula;
+                let full = ::core::any::type_name::<Self>();
+                let bare = full.rsplit("::").next().unwrap_or(full);
+                visitor.axiom(bare, &statement.lean(), $source)
             }
         }
     };
