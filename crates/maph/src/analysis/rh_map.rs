@@ -425,9 +425,17 @@ fn the_prime_counting_error_step() {
 }
 
 /// The wobble `S(T)`: the three rungs, with the analytic sizes cited and the order checked.
+///
+/// The rungs come down the **theta-lift chain**, not out of the argument principle: the 2026 outline buys the
+/// sizes with divisibility that grows linearly in the number `m` of lifts against a cost quadratic in `m`, which
+/// is [`the_theta_lifts`] and [`the_lift_budget_step`]. The zero count stays because the ladder is a ladder of
+/// *counting* -- `N(T)` is what the wobble is the error of -- so both edges are real and neither replaces the
+/// other. Before this edge the ladder hung off [`the_zero_count_step`] alone, which is the classical route.
 #[maph(subject = crate::subject::Analysis)]
 fn the_wobble_step() {
     wobble_bound::<20>();
+    let _ = the_theta_lifts();
+    let _ = the_lift_budget_step();
     let _ = the_zero_count_step();
 }
 
