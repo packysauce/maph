@@ -64,3 +64,6 @@ docs/flow.html
 # --- Paper build ---------------------------------------------------------------
 paper/out/
 paper/.check/
+
+# `maph site` gathers the pages here; the workflow uploads it, nothing in the repository reads it back.
+public/

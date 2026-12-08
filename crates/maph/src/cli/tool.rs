@@ -129,6 +129,7 @@ tools! {
     New => "new", "New", Proofs, Text, true, false, false, false;
     Prove => "prove", "Prove", Proofs, Text, true, true, true, true;
     Report => "report", "Report", Picture, Text, true, false, true, false;
+    Site => "site", "Site", Picture, Text, true, false, true, false;
     Function => "function", "Functions", Proofs, Json, false, false, true, false;
     Nodes => "nodes", "Types", Picture, Json, false, false, true, false;
     Toolbox => "toolbox", "Toolbox", Proofs, Text, false, false, true, false;

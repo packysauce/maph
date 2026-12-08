@@ -1,0 +1,53 @@
+// Publish the pages on every push to `main`.
+//
+// The site is not built here by hand: `maph site` gathers `web/` and `docs/report.html` into `public/` and writes the
+// index from the files themselves. Regenerating the report first means the page a visitor lands on cannot be older
+// than the commit that published it. `maph site --check` runs as one of the `maph verify` gates, so a stale index is
+// already a red build before this workflow is reached.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: the report is regenerated, not trusted
+        run: cargo run -q -p maph --bin maph --features registry,fuzz -- report
+
+      - name: gather the site
+        run: cargo run -q -p maph --bin maph --features registry -- site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

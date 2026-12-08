@@ -87,17 +87,26 @@ graph LR
 | --- | --- | --- |
 | `#[maph] fn f(x) -> At` | a function node: signature, `rests on`, rules with claims | `maph function f` |
 | `#[maph] fn name()` | a build-time `const`, a `#[test]`, a registry row, a citation slot, a Lean mirror, and a node with `returns ()` in the function graph | `maph claims`, `maph lean`, `maph function name` |
+| `#[maph(fault(…))] fn f(x) -> bool` | a **verdict**: a registry row with `is_claim: false`, its damaged siblings, and a fuzz target | `maph claims`, `maph shapes --skeleton verdict` |
+| `#[maph(plain = true)] fn f(x) -> bool` | a helper: in the function graph, not in the registry | `maph function f` |
+| `#[maph(model = true)]` | vocabulary: a row the registry keeps out of the claim count | `maph claims` |
 | `#[maph] struct` / `enum` | a claim as a type, the `Claim` impls | `maph nodes` |
 | `#[maph] impl Multiply` | a product edge | `maph units` |
+| `#[maph(marker = true)] impl Unit` | a marker registration | `maph units` |
+| `#[maph(probe)] struct` | a probe and one link-time row | `maph forage <name>` |
 | `#[maph(tool(...))]` | a toolbox row and its load graph | `maph toolbox`, `maph flow <goal>` |
 | any graph, as JSON | the same demand push over someone else's nodes | `maph flow --graph <file>` |
 | `#[glsl] fn` | a GLSL definition, call-ordered | `maph glsl` |
 | a `compile_fail` doctest | the refusal, kept as a claim | `cargo test --doc` |
 
+The list is the same table `maph shapes` prints, with the skeletons: `maph shapes --skeleton node` is the item to
+copy, and `maph new --shape claim <name>` writes it into the right module with its metadata. Prefer the verb over
+this page — a table here can drift, and the verb cannot.
+
 ## What working here teaches
 
 - **The claim is the specification.** Write it first; the compile errors are the work list.
-- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement (also a `()` node), `struct` claim, `impl` edge, `tool` marker.
+- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement (also a `()` node), `fn(x) -> bool` verdict, `struct` claim, `impl` edge, `tool` marker.
 - **A blank is a type.** The rate is the worked case: `r <= 1/2` and `1 - r <= 1/2` are `2N <= D <= 2N`.
 - **The CLI is the first probe.** `toolbox` and `flow` for the argument; `deps`/`rules` for the string edges.
 - **A graph from elsewhere is still a graph.** `--graph` takes the shape the toolbox has, so a timing
@@ -368,7 +377,7 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
   caught a tagline over 64 characters *and* one ending in punctuation; `--command
   extension build` caught a wheel path relative to the wrong directory.
 
-## A claim is a test, not a noun
+## A noun with a test is not a claim
 
 A sentence in a `struct` name (`TheEighthTurnHasAnExactCosine`) is a **noun in the vocabulary**: it shows up in
 `maph claims`, in the graph, and in the report beside real mathematics, and it means nothing. Split it:

@@ -19,7 +19,7 @@ the pinned toolchain and Mathlib.
       ([`maph report`], [the registries, rendered to `docs/report.html`]),
       ([`maph claims`], [the claim registry, walked through the linker]),
       ([`maph fuzz`], [every mirror, compared with `fuzz/report.json`]),
-      ([`maph verify`], [all eleven gates, with a table at the end]),
+      ([`maph verify`], [all twelve gates, with a table at the end]),
     ),
   ),
   caption: [The four verbs whose output this report reads.],

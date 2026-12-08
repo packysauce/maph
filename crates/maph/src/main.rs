@@ -13,6 +13,7 @@ use cli::report::{Format, flow, report};
 use cli::reporting::toolbox_graph;
 use cli::schema::schema;
 use cli::shapes::shapes;
+use cli::site::site;
 use cli::verbs::*;
 
 fn main() {
@@ -97,6 +98,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         ),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
+        Verb::Site { check } => site(check),
         Verb::Function {
             name,
             tex,

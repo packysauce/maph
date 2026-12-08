@@ -984,7 +984,7 @@ pub fn write() -> Result<(), String> {
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
 pub fn verify() -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 11] = [
+    let steps: [(&str, &str, Vec<&str>); 12] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -1088,6 +1088,25 @@ pub fn verify() -> Result<(), String> {
                 "registry,fuzz",
                 "--",
                 "report",
+                "--check",
+            ],
+        ),
+        // The site is generated from `web/`, so a page added and the index not regenerated is the same class of
+        // staleness the report gate catches -- and the index is the only page a visitor lands on first.
+        (
+            "site",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "maph",
+                "--bin",
+                "maph",
+                "--features",
+                "registry",
+                "--",
+                "site",
                 "--check",
             ],
         ),

@@ -38,6 +38,7 @@ pub mod report;
 pub mod reporting;
 pub mod schema;
 pub mod shapes;
+pub mod site;
 pub mod tool;
 pub mod verbs;
 
@@ -185,6 +186,12 @@ pub enum Verb {
         #[arg(long)]
         check: bool,
     },
+    /// gather `web/` and the report into `public/`, the directory GitHub Pages serves
+    Site {
+        /// compare the generated index instead of writing it
+        #[arg(long)]
+        check: bool,
+    },
     /// one function, printed as the function; omit the name to list them
     Function {
         /// the function's name, as its `fn` is spelled
@@ -266,7 +273,7 @@ pub enum Verb {
     },
     /// the tree, as a Lean module
     Lean,
-    /// all eleven gates
+    /// all twelve gates
     Verify,
     /// write, check, claims, nodes
     All,
