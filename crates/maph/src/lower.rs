@@ -22,9 +22,32 @@
 
 use core::fmt;
 
+use maph_macros::maph;
+
 use crate::nodegraph::{Graph, Source as Port};
 use crate::operators::OpSpec;
 use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
+
+/// Every operation the shader can spell, a node tree can spell too.
+///
+/// The two columns are filled together: 21 of 22 rows carry both a GLSL and a Blender spelling, and `wedge` carries
+/// neither. A row that filled one and not the other would make the Blender target quietly narrower than the shader
+/// target -- a dialect refusing an operation the picture could have drawn -- and this is the check that would notice.
+///
+/// The walk is a slice pattern and not a `for`, because `for` over a slice is not const and this has to be: `#[maph]`
+/// on a `fn()` emits `const _: () = name();`, so the body runs at compile time or it does not run at all. `while let
+/// [head, tail @ ..]` is the shape that lets a `const fn` walk a table.
+#[maph(subject = crate::subject::Picture)]
+const fn the_two_columns_are_filled_together() {
+    let mut rest: &[OpSpec] = crate::operators::OPS;
+    while let [head, tail @ ..] = rest {
+        assert!(
+            head.glsl.is_some() == head.blender.is_some(),
+            "an operation is spelled in one target and not the other"
+        );
+        rest = tail;
+    }
+}
 
 /// A target that the operator table can spell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
