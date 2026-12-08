@@ -48,7 +48,7 @@ impl Dialect {
     }
 
     /// The target's spelling for this operation, when the table declares one.
-    pub fn spell(self, operation: &OpSpec) -> Option<&'static str> {
+    pub const fn spell(self, operation: &OpSpec) -> Option<&'static str> {
         match self {
             Self::Glsl => operation.glsl,
             Self::Blender => operation.blender,

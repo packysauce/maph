@@ -71,12 +71,12 @@ impl BodyGraph {
     }
 
     /// How many nodes there are.
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.op.len()
     }
 
     /// Is there no node?
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.op.is_empty()
     }
 
