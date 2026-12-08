@@ -629,10 +629,15 @@ def bake_portal(path, sigma=(0.0, 1.0), t_range=(-45.0, 45.0), across=192, up=38
     line = np.exp(-((gs - (sigma[0] + sigma[1]) * 0.5) / 0.012) ** 2)[..., None] * seam
     density = np.clip(shell + line, 0.0, 1.0).astype(np.float32)
 
-    # fade the box faces, or the portal ends in a wall of fog
-    edge_i = np.clip(np.minimum(np.arange(across), across - 1 - np.arange(across)) / 6.0, 0, 1)[:, None, None]
-    edge_j = np.clip(np.minimum(np.arange(up), up - 1 - np.arange(up)) / 8.0, 0, 1)[None, :, None]
-    density *= (edge_i * edge_j).astype(np.float32)
+    # Fade the box faces, over a fifth of each axis and with a smoothstep rather than a ramp. A few voxels of
+    # linear ramp leaves a visible rectangle, and a rectangle is the one thing a doorway into somewhere should not
+    # look like: this dissolves into the room instead of ending at a wall.
+    def envelope(count, soften=0.22):
+        edge = np.minimum(np.arange(count), count - 1 - np.arange(count)) / max(1.0, count * soften)
+        edge = np.clip(edge, 0.0, 1.0)
+        return edge * edge * (3.0 - 2.0 * edge)
+
+    density *= (envelope(across)[:, None, None] * envelope(up)[None, :, None]).astype(np.float32)
     phase_grid = np.broadcast_to(hue[:, :, None], (across, up, depth)).astype(np.float32)
 
     grids = []
@@ -853,6 +858,46 @@ def portal_frame(volume, colour=(1.0, 0.72, 0.15), bar=0.055, glow=9.0, name="Po
     return frame
 
 
+def portal_from_scene(source="Field", name="Zetaverse", width=1.1, height=3.4, depth=4.0,
+                       location=(0.5, 2.6, 1.7)):
+    """A doorway made of the scene's **own** volume: clone `Field` and stand the copy up where you want it.
+
+    This is the honest way round. `build_sheet.py` already builds a volume that looks ethereal -- a Principled Volume
+    with the baked height field, the `Falloff` group and the scene's bloom -- and a VDB of the same mathematics,
+    shaded from scratch here, came out looking like a lit rectangle. The object that already works is the one to
+    reuse: same material, same light, same fog, moved.
+
+    Returns the new object, or None when the scene has no such volume.
+    """
+    import bpy
+
+    template = bpy.data.objects.get(source)
+    if template is None or template.type != "MESH":
+        return None
+    doorway = template.copy()
+    doorway.data = template.data.copy()
+    doorway.name = name
+    doorway.animation_data_clear()
+    for collection in template.users_collection:
+        collection.objects.link(doorway)
+
+    # keep the template's shape in its own axes, then scale it to the doorway's proportions
+    span = tuple(template.dimensions)
+    doorway.scale = tuple(
+        template.scale[axis] * (target / max(size, 1e-6))
+        for axis, (target, size) in enumerate(zip((width, depth, height), span))
+    )
+    doorway.location = (location[0], location[1], location[2] - height * 0.5)
+    doorway.hide_render = False
+    doorway["maph_portal"] = {
+        "width": width,
+        "height": height,
+        "thickness": depth,
+        "centre": list(location),
+    }
+    return doorway
+
+
 class MAPH_OT_portal(bpy.types.Operator):
     bl_idname = "maph.portal"
     bl_label = "maph: open the zetaverse portal"
@@ -883,10 +928,19 @@ class MAPH_OT_portal(bpy.types.Operator):
             if stale is not None:
                 _bpy.data.objects.remove(stale, do_unlink=True)
         try:
-            note = bake_portal(path, across=self.across, up=self.up) if (self.rebake or not existing) else "reused"
-            volume = portal_volume(path)
-            portal_material(volume)
-            portal_frame(volume)
+            # the scene's own volume first: it already looks right, and reproducing its material from scratch is
+            # what produced a lit rectangle the first time. The VDB is the fallback, and the export.
+            volume = portal_from_scene()
+            if volume is not None:
+                note = "the scene's own Field volume, moved"
+            else:
+                note = (
+                    bake_portal(path, across=self.across, up=self.up)
+                    if (self.rebake or not existing)
+                    else "reused"
+                )
+                volume = portal_volume(path)
+                portal_material(volume)
             portal_camera(volume, context.scene)
         except Exception as error:  # noqa: BLE001 - the reason is the useful part
             self.report({'ERROR'}, str(error))
