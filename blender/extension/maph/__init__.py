@@ -549,6 +549,12 @@ class MAPH_PT_claims(bpy.types.Panel):
         layout.separator()
         layout.operator(MAPH_OT_organise.bl_idname)
         layout.operator(MAPH_OT_demo.bl_idname)
+        layout.separator()
+        # the scene side: the claims graph is one reading of this crate, and zeta is the other
+        layout.label(text="zeta", icon='VOLUME_DATA')
+        row = layout.row(align=True)
+        row.operator(MAPH_OT_portal.bl_idname, text="Cartesian").polar = False
+        row.operator(MAPH_OT_portal.bl_idname, text="Polar").polar = True
 
 
 # ------------------------------------------------------------------ the portal
@@ -664,6 +670,81 @@ def bake_portal(path, sigma=(0.0, 1.0), t_range=(-45.0, 45.0), across=192, up=38
             float(magnitude.min()),
             float(magnitude.max()),
             terms,
+        )
+    )
+
+
+def bake_polar(path, radius=30.0, samples=448, depth=96, terms=200, width=0.22):
+    """Write zeta on the disc `s = 1/2 + r e^(i theta)`: the same field, with the origin moved.
+
+    The Cartesian bake is a window on the strip; this one is centred on `1/2`, so the coordinates become visible.
+    The critical line is the vertical diameter through the middle, the real axis the horizontal one (phase jumps
+    between 0 and pi there, and that seam is a fact about the function), and the pole at `s = 1` is a ring at
+    radius exactly `1/2`.
+
+    `radius` must exceed the first zero's height -- 14.13 -- or the disc contains no zeros at all and the picture is
+    just the oscillation near the pole. The default 30 puts a dozen of them inside it.
+
+    Resolution, measured rather than assumed: the zeros are spaced by `2 pi / log(t / 2 pi)`, about 3.2 units at
+    `t = 45`, and the step here is `2 radius / samples`. At 448 over 30 that is 0.134, so 24 samples between
+    neighbours. `arg zeta` is stored as float32 rather than as a colour, so the ramp and every view-dependent term
+    still run per sample at render time: a bake of the field costs resolution, and it must not cost colour.
+    """
+    import os
+    import sys
+
+    import numpy as np
+    import openvdb
+
+    here = _repo_blender_dir()
+    if here is None:
+        raise RuntimeError(
+            "maph: no zeta_ref.py found; set MAPH_ROOT to the repository (the float64 zeta lives there, "
+            "and this operator will not substitute a second implementation)"
+        )
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import zeta_ref
+
+    axis = np.linspace(-radius, radius, samples)
+    gx, gy = np.meshgrid(axis, axis, indexing="ij")
+    inside = (gx * gx + gy * gy) <= radius * radius
+
+    values = zeta_ref.zeta(0.5 + gx, gy, terms=terms)
+    magnitude = np.abs(np.where(inside, values, 1.0))
+    height = np.minimum(np.log1p(magnitude), 2.6) / 2.6
+    hue = (np.angle(values) / (2 * np.pi) + 0.5) % 1.0
+
+    k = np.arange(depth)[None, None, :] / (depth - 1)
+    density = np.exp(-(((k - height[..., None]) / width) ** 2)) * inside[..., None]
+    phase = np.broadcast_to(hue[:, :, None], (samples, samples, depth))
+
+    grids = []
+    for name, array, tolerance in (
+        ("density", density.astype(np.float32), 0.004),
+        ("phase", phase.astype(np.float32), 0.0005),
+    ):
+        grid = openvdb.FloatGrid()
+        grid.name = name
+        grid.background = 0.0
+        grid.copyFromArray(np.ascontiguousarray(array), tolerance=tolerance)
+        grids.append(grid)
+
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    openvdb.write(path, grids, {"creator": "maph polar"})
+    step = 2 * radius / samples
+    return (
+        "%dx%dx%d disc, %d active, %.1f MiB; step %.3f (%.0f samples between zeros), |zeta| %.3f..%.3g"
+        % (
+            samples,
+            samples,
+            depth,
+            grids[0].activeVoxelCount(),
+            os.path.getsize(path) / (1024 * 1024),
+            step,
+            (2 * np.pi / np.log(45 / (2 * np.pi))) / step,
+            float(magnitude[inside].min()),
+            float(magnitude.max()),
         )
     )
 
@@ -913,6 +994,18 @@ class MAPH_OT_portal(bpy.types.Operator):
     rebake: bpy.props.BoolProperty(  # type: ignore[valid-type]
         name="Rebake", description="Write the VDB again instead of reusing the one on disk", default=True
     )
+    polar: bpy.props.BoolProperty(  # type: ignore[valid-type]
+        name="Polar",
+        description="Centre on s = 1/2 and bake the disc r <= radius instead of the Cartesian window",
+        default=False,
+    )
+    radius: bpy.props.FloatProperty(  # type: ignore[valid-type]
+        name="Radius",
+        description="Polar reach in s-space; must beat the first zero at 14.13 to contain any zeros",
+        default=30.0,
+        min=1.0,
+        max=120.0,
+    )
 
     def execute(self, context):
         import os
@@ -920,7 +1013,7 @@ class MAPH_OT_portal(bpy.types.Operator):
         import bpy as _bpy
 
         base = _bpy.path.abspath("//") or _bpy.app.tempdir
-        path = os.path.join(base, "textures", "zeta.vdb")
+        path = os.path.join(base, "textures", "zeta_polar.vdb" if self.polar else "zeta.vdb")
         existing = os.path.exists(path)
         # Re-running the operator rebuilds the doorway rather than stacking a second one on top of it. Two
         # coincident volumes double the emission, which reads as a blown-out material and not as a second object.
@@ -929,19 +1022,33 @@ class MAPH_OT_portal(bpy.types.Operator):
             if stale is not None:
                 _bpy.data.objects.remove(stale, do_unlink=True)
         try:
-            # the scene's own volume first: it already looks right, and reproducing its material from scratch is
-            # what produced a lit rectangle the first time. The VDB is the fallback, and the export.
-            volume = portal_from_scene()
-            if volume is not None:
-                note = "the scene's own Field volume, moved"
-            else:
-                note = (
-                    bake_portal(path, across=self.across, up=self.up)
-                    if (self.rebake or not existing)
-                    else "reused"
+            if self.polar:
+                # The polar disc cannot be a clone of `Field` -- it is a different shape and a different chart --
+                # so it is always the VDB path, built by the plugin's own bake.
+                note = bake_polar(path, radius=self.radius, samples=self.up) if self.rebake else "reused"
+                volume = portal_volume(
+                    path,
+                    name="Zetaverse",
+                    width=6.0,
+                    height=6.0,
+                    thickness=1.6,
+                    location=(0.5, 5.0, 3.1),
                 )
-                volume = portal_volume(path)
                 portal_material(volume)
+            else:
+                # the scene's own volume first: it already looks right, and reproducing its material from scratch
+                # is what produced a lit rectangle the first time. The VDB is the fallback, and the export.
+                volume = portal_from_scene()
+                if volume is not None:
+                    note = "the scene's own Field volume, moved"
+                else:
+                    note = (
+                        bake_portal(path, across=self.across, up=self.up)
+                        if (self.rebake or not existing)
+                        else "reused"
+                    )
+                    volume = portal_volume(path)
+                    portal_material(volume)
             portal_camera(volume, context.scene)
         except Exception as error:  # noqa: BLE001 - the reason is the useful part
             self.report({'ERROR'}, str(error))
