@@ -10,9 +10,9 @@ pub mod citation;
 #[cfg(feature = "registry")]
 pub mod claimgraph;
 pub mod claims;
-pub mod defined;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod declaration;
+pub mod defined;
 #[cfg(feature = "std")]
 pub mod demo;
 #[cfg(feature = "std")]

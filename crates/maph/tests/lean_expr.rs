@@ -1,7 +1,7 @@
 //! The formula graph lowers to the Lean `Expr` graph without Lean syntax.
 
 use maph::formula::Graph;
-use maph::lean_expr::{to_expr, LeanExprNode};
+use maph::lean_expr::{LeanExprNode, to_expr};
 
 const REFLEXIVE: Graph<'static> = maph_macros::formula!(forall n, n = n);
 const AND: Graph<'static> = maph_macros::formula!(and(1 = 1, 2 = 2));

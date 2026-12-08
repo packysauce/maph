@@ -15,7 +15,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::registry::{inventory, ClaimSpec, DeclKind, DeclSpec, SentenceSpec};
+use crate::registry::{ClaimSpec, DeclKind, DeclSpec, SentenceSpec, inventory};
 
 /// One declaration and the declarations it needs.
 #[derive(Clone, Debug)]

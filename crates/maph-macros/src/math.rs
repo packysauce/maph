@@ -16,7 +16,7 @@ use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
-use syn::{parenthesized, Ident, LitStr, Result, Token};
+use syn::{Ident, LitStr, Result, Token, parenthesized};
 
 pub fn expand(input: TokenStream) -> TokenStream {
     match syn::parse::<Math>(input) {
