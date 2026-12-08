@@ -21,19 +21,6 @@ pub struct OnePlaquette {
     pub y: Monomial,
 }
 
-/// The group inverse, by the finite group's own multiplication table.
-const fn inverse(element: &Monomial) -> Monomial {
-    let elements = TheMonomialGroupCloses::elements();
-    let mut index = 0usize;
-    while index < elements.len() {
-        if element.mul(&elements[index]).same_as(&Monomial::identity()) {
-            return elements[index];
-        }
-        index += 1;
-    }
-    panic!("the monomial group was not closed under inverse")
-}
-
 /// Twice the real part of the trace, in integers: a fixed point with phase `k` contributes `2` at `k = 0` and `-1`
 /// for the two nontrivial cube roots.
 const fn real_trace_times_two(element: &Monomial) -> i64 {
@@ -50,8 +37,8 @@ const fn real_trace_times_two(element: &Monomial) -> i64 {
 
 /// The plaquette: `U_x U_y U_x^-1 U_y^-1`.
 const fn plaquette(lattice: &OnePlaquette) -> Monomial {
-    let x_inverse = inverse(&lattice.x);
-    let y_inverse = inverse(&lattice.y);
+    let x_inverse = lattice.x.inverse();
+    let y_inverse = lattice.y.inverse();
     lattice.x.mul(&lattice.y).mul(&x_inverse).mul(&y_inverse)
 }
 
@@ -64,7 +51,7 @@ const fn action_sixths(lattice: &OnePlaquette) -> usize {
 
 /// A gauge transformation at the single site: `U_mu -> G U_mu G^-1`.
 const fn gauge_transform(lattice: &OnePlaquette, gauge: &Monomial) -> OnePlaquette {
-    let gauge_inverse = inverse(gauge);
+    let gauge_inverse = gauge.inverse();
     OnePlaquette {
         x: gauge.mul(&lattice.x).mul(&gauge_inverse),
         y: gauge.mul(&lattice.y).mul(&gauge_inverse),
