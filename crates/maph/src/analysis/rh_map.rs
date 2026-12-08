@@ -1,0 +1,359 @@
+//! The 2026 argument as virtual nodes.
+//!
+//! Every step is a `#[maph] fn`; a call is an edge, and the compiler refuses a missing one. Nothing here proves the
+//! analytic content: the leaves are claims (checked, cited, or blank), and the two unnamed theorems are placeholders.
+//! The top is a **wiring** claim, not a proof of the hypothesis.
+//!
+//! The checkable bodies are equations, not windows: the rate identity, the cancellation inequality, the Hadamard
+//! determinant, the Markov count, the Hurwitz divisibility, the Gauss product, the finite-field explicit formula,
+//! Re log, and the winding count. The analytic inputs are cited by the claim they call.
+
+use crate::binary::bit_length;
+use crate::bound::ThreeImpossibilitiesOneLaw;
+use crate::contour::{roots_inside, winding_image, Complex};
+use crate::error::{root_bits, wobble_if_hypothesis, wobble_known, wobble_typical};
+use crate::euler::collected_once;
+use crate::explicit::{power, prime_side};
+use crate::gauss::{Gauss, Gmod};
+use crate::gram::{det_squared, hadamard_bound};
+use crate::lemniscate::derivative_at_zero;
+use crate::lemniscate::Frac;
+use crate::limit::Nest;
+use crate::linear::ASystemHasOneSolutionExactlyWhenTheObstructionVanishes;
+use crate::moment::{count_at_least, second_moment};
+use crate::period::{cancels, Period};
+use crate::poisson::DecimationAliasesTheSpectrum;
+use crate::rate::QuadraticCostMeetsBudget;
+use crate::region::{margin_at, ZeroFree};
+use crate::relog::{product_modulus, sum_of_moduli};
+use crate::seesaw::has_a_single_constant;
+use maph_macros::{maph, number};
+
+/// The conclusion node of the 2026 argument, **wired, not proved**.
+///
+/// The two unnamed theorems are handed over as premises; the analytic leaves are cited or checked. The compiler
+/// checks the rate identity and the wiring, not the entailment.
+#[maph(subject = crate::subject::Analysis)]
+pub fn the_exponent_is_one_half() {
+    // The pinning is a bound, not a node: r + e = 1 and r <= 1/2 and e <= 1/2 leave only r = 1/2.
+    let (rn, rd, en, ed) = (1usize, 2usize, 1usize, 2usize);
+    assert!(rn * ed + en * rd == rd * ed, "the rates do not sum to one");
+    assert!(2 * rn <= rd, "r is not at most one half");
+    assert!(2 * en <= ed, "1 - r is not at most one half");
+    assert!(2 * rn == rd, "the two bounds did not meet on the line");
+
+    let _ = the_h_cancels();
+    let _ = the_landau_step();
+}
+
+/// The one-sidedness upper bound and the two theorems meet; the common main term cancels.
+///
+/// The cancellation is a **bound**, not a node: if `n <= d` and `h >= 0`, then `(n - d) h <= 0`. The body checks it
+/// at the diagonal and above it, then hands over the two theorems.
+#[maph(subject = crate::subject::Analysis)]
+fn the_h_cancels() {
+    // n <= d and h >= 0  =>  (n - d) h <= 0
+    let (n, d, h) = (8i128, 10i128, 3i128);
+    assert!(n <= d, "the theorem is used only above the diagonal");
+    assert!(0 <= h, "the main term is nonnegative");
+    assert!((n - d) * h <= 0, "the h term is not nonpositive");
+    let (n, d, h) = (10i128, 10i128, 5i128);
+    assert!((n - d) * h <= 0, "the h term was not zero on the diagonal");
+
+    let _ = ThreeImpossibilitiesOneLaw::witness();
+    let _ = the_theorems_a_and_b();
+    let _ = the_theorem_c();
+}
+
+/// Landau one-sidedness: an upper bound at every `epsilon` already implies the line.
+///
+/// The region's boundary and margin are arithmetic; the step from the region to non-vanishing is cited.
+#[maph(subject = crate::subject::Analysis)]
+fn the_landau_step() {
+    let (n, d) = ZeroFree::<1, 100, 1_000_000>::boundary();
+    assert!(n < d, "the region has no width");
+    let (margin_n, margin_d) = margin_at(1_000_000);
+    assert!(
+        margin_n == 1 && margin_d == 100,
+        "the margin is not the one the region uses"
+    );
+    let _ = ZeroFree::<1, 100, 1_000_000>::witness();
+    let _ = the_l_series_step();
+    let _ = the_uniform_conductor_step();
+}
+
+/// Theorem A (short forms) and Theorem B (enough forms): the publication states these; this node is the placeholder.
+#[maph(subject = crate::subject::Analysis)]
+fn the_theorems_a_and_b() {
+    let _ = the_seesaw_identity();
+    let _ = the_lift_budget_step();
+    let _ = the_second_moment_step();
+    // the 2026 step the hand-kept table leaves as a leaf: the twist density is an input to A/B
+    let _ = the_twisted_zero_density();
+}
+
+/// Theorem C (integral forms are long): also unnamed in the publication; the node is the placeholder.
+#[maph(subject = crate::subject::Analysis)]
+fn the_theorem_c() {
+    let _ = the_lift_budget_step();
+    let _ = the_hecke_and_euler_systems();
+}
+
+/// The `L`-series as the 2026 argument uses it: the Euler product and the character layer.
+#[maph(subject = crate::subject::Analysis)]
+fn the_l_series_step() {
+    let _ = the_euler_product_step();
+    let _ = the_kronecker_and_gauss_step();
+}
+
+/// Uniformity in the conductor: `q` disappears from the answer, which is what `bound` checks.
+#[maph(subject = crate::subject::Analysis)]
+fn the_uniform_conductor_step() {
+    let _ = the_l_series_step();
+}
+
+/// The seesaw: the indefinite lift is a fixed constant times the definite lift. The chain of theta lifts is a premise,
+/// not an orphan.
+#[maph(subject = crate::subject::Analysis)]
+fn the_seesaw_identity() {
+    // for a fixed constant, every step uses the same ratio; the per-step form is the vacuous one
+    let indefinite = [6i64, 12, 18, 24, 30];
+    let definite = [2i64, 4, 6, 8, 10];
+    let fixed = has_a_single_constant(indefinite, definite);
+    assert!(fixed.is_some(), "the lifts did not share one constant");
+    let one_step = [2i64, 4, 6];
+    let other_step = [1i64, 2, 4];
+    assert!(
+        has_a_single_constant(one_step, other_step).is_none(),
+        "a per-step constant was mistaken for the fixed one"
+    );
+    let _ = the_theta_lifts();
+    let _ = the_gram_determinant_step();
+}
+
+/// Theta lifts: the indefinite chain `Y_0 -> ... -> Y_m` and the definite chain `X_0 -> ... -> X_m`.
+#[maph(subject = crate::subject::Analysis)]
+fn the_theta_lifts() {
+    let _ = the_theta_modularity_step();
+}
+
+/// Theta modularity, from Poisson duality and the limit machinery.
+#[maph(subject = crate::subject::Analysis)]
+fn the_theta_modularity_step() {
+    let _ = the_poisson_step();
+    let _ = the_limit_step();
+}
+
+/// The Gram sandwich: Hadamard above, the product formula below, and a nonzero integer at least one.
+#[maph(subject = crate::subject::Analysis)]
+fn the_gram_determinant_step() {
+    // one 2x2 instance of H = det(G) > 0, with Hadamard above and the integer floor below
+    let matrix = [[3i64, 4], [0, 5]];
+    assert!(
+        det_squared(matrix) <= hadamard_bound(matrix),
+        "the determinant escaped Hadamard's bound"
+    );
+    assert!(
+        det_squared(matrix) >= 1,
+        "a nonzero integer volume was below one"
+    );
+    let _ = the_cm_divisibility_step();
+    let _ = the_chowla_selberg_period_step();
+    let _ = the_linear_algebra_step();
+}
+
+/// Hecke values and Euler systems: the denominator bound in Theorem C.
+#[maph(subject = crate::subject::Analysis)]
+fn the_hecke_and_euler_systems() {
+    let _ = the_l_series_step();
+}
+
+// --- the classical zero-count branch, now wired in ------------------------------------------------
+
+/// The 2026 twisted zero density: for almost every prime `d`, no twist zero in the box.
+#[maph(subject = crate::subject::Analysis)]
+fn the_twisted_zero_density() {
+    let _ = the_zero_density();
+    let _ = the_kronecker_and_gauss_step();
+    let _ = the_second_moment_step();
+}
+
+/// A zero-density estimate: the explicit formula summed over zeros.
+#[maph(subject = crate::subject::Analysis)]
+fn the_zero_density() {
+    let _ = the_zero_count_step();
+    let _ = the_explicit_formula_step();
+}
+
+/// `N(T)`: the argument principle and the real part of the log.
+#[maph(subject = crate::subject::Analysis)]
+fn the_zero_count_step() {
+    let _ = the_re_log_step();
+    let _ = the_argument_principle_step();
+}
+
+/// `Re log z = log |z|`: a size, not an argument.
+#[maph(subject = crate::subject::Analysis)]
+fn the_re_log_step() {
+    let pair = [Complex::new(3, 4), Complex::new(4, 3)];
+    assert!(
+        product_modulus(&pair) == sum_of_moduli(&pair),
+        "the modulus of the product was not the product of the moduli"
+    );
+}
+
+/// The argument principle: winding number = root count, for a polynomial.
+#[maph(subject = crate::subject::Analysis)]
+fn the_argument_principle_step() {
+    let _ = the_contour_integral_step();
+}
+
+/// The contour: a square walked exactly, with the polygon-not-the-curve caveat.
+#[maph(subject = crate::subject::Analysis)]
+fn the_contour_integral_step() {
+    let roots = [Complex::new(1, 1), Complex::new(-1, 0)];
+    assert!(roots_inside(&roots, 8) == 1, "the root count moved");
+    assert!(
+        winding_image(&roots, 8, 2) == 1,
+        "the winding number did not equal the root count"
+    );
+}
+
+/// The explicit formula: the prime side and the zero side, joined by the dual index set.
+#[maph(subject = crate::subject::Analysis)]
+fn the_explicit_formula_step() {
+    assert!(
+        prime_side(2, 2) == power(2, 2),
+        "the prime side was not the main term"
+    );
+    assert!(
+        crate::explicit::irreducibles(2, 2) == crate::explicit::irreducibles_by_division(2),
+        "the two irreducible counts disagreed"
+    );
+    let _ = the_prime_counting_error_step();
+    let _ = the_wobble_step();
+    let _ = the_limit_step();
+}
+
+/// `psi(x) - x`: the root has half the bits of the range, checked as exact bit arithmetic.
+#[maph(subject = crate::subject::Analysis)]
+fn the_prime_counting_error_step() {
+    let x = 16usize;
+    assert!(
+        2 * root_bits(x) <= bit_length(x) + 1,
+        "the root did not have half the bits"
+    );
+}
+
+/// The wobble `S(T)`: the three rungs, with the analytic sizes cited and the order checked.
+#[maph(subject = crate::subject::Analysis)]
+fn the_wobble_step() {
+    let levels = 20usize;
+    assert!(
+        wobble_typical(levels) <= wobble_if_hypothesis(levels),
+        "the typical size outgrew the hypothesised bound"
+    );
+    assert!(
+        wobble_if_hypothesis(levels) <= wobble_known(levels),
+        "the hypothesised bound outgrew what is known"
+    );
+    let _ = the_zero_count_step();
+}
+
+// --- leaves: each is a real equation or a cited claim ---------------------------------------------
+
+/// The Euler product's counting fact: every whole number has one vector of prime exponents.
+#[maph(subject = crate::subject::Analysis)]
+fn the_euler_product_step() {
+    collected_once::<number!(2), number!(1), number!(0), number!(0)>();
+}
+
+/// `|tau|^2 = q` and `tau^2 = chi(-1) q`, at the character the four tables agree on.
+#[maph(subject = crate::subject::Analysis)]
+fn the_kronecker_and_gauss_step() {
+    let gauss = Gauss::<Gmod<4>>::show();
+    match gauss.squared_modulus() {
+        Some(value) => assert!(value == 4, "|tau|^2 was not the modulus"),
+        None => panic!("|tau|^2 was not a whole number"),
+    }
+    match gauss.squared() {
+        Some(value) => assert!(value == -4, "tau^2 was not the parity times the modulus"),
+        None => panic!("tau^2 was not a whole number"),
+    }
+}
+
+/// Linear gain against quadratic cost: the budget sets the largest chain.
+#[maph(subject = crate::subject::Analysis)]
+fn the_lift_budget_step() {
+    assert!(
+        QuadraticCostMeetsBudget::<100>::fits(10),
+        "ten steps did not fit"
+    );
+    assert!(
+        !QuadraticCostMeetsBudget::<100>::fits(11),
+        "eleven steps did fit"
+    );
+}
+
+/// The second moment as the bridge from an average to a count; Parseval is the same fact twice.
+#[maph(subject = crate::subject::Analysis)]
+fn the_second_moment_step() {
+    let family = [3i64, 0, 0, 0];
+    let threshold = 3i64;
+    assert!(
+        count_at_least(family, threshold) * threshold * threshold <= second_moment(family),
+        "the count escaped the second moment"
+    );
+}
+
+/// CM divisibility in the lemniscate model: inert primes divide the derivatives they are old enough to divide.
+#[maph(subject = crate::subject::Analysis)]
+fn the_cm_divisibility_step() {
+    assert!(
+        derivative_at_zero(9) % 7 == 0,
+        "the inert 7 did not divide the ninth derivative"
+    );
+    assert!(
+        derivative_at_zero(9) % 3 == 0,
+        "the inert 3 did not divide the ninth derivative"
+    );
+    assert!(
+        derivative_at_zero(5) % 5 != 0,
+        "the split 5 divided the fifth derivative"
+    );
+}
+
+/// The Chowla–Selberg period as a symbol with rules: positive, and it cancels from both sides.
+#[maph(subject = crate::subject::Analysis)]
+fn the_chowla_selberg_period_step() {
+    let omega = Period::of(-4);
+    assert!(omega.discriminant() == -4, "the symbol lost its field");
+    assert!(
+        cancels(-2, 3),
+        "a positive symbol did not preserve the inequality"
+    );
+    assert!(!cancels(3, -2), "the symbol was not positive");
+}
+
+/// Linear algebra: a system has one solution exactly when the obstruction vanishes.
+#[maph(subject = crate::subject::Analysis)]
+fn the_linear_algebra_step() {
+    let _ = ASystemHasOneSolutionExactlyWhenTheObstructionVanishes::witness();
+}
+
+/// Finite Poisson duality: periodising samples the spectrum; decimating aliases it.
+#[maph(subject = crate::subject::Analysis)]
+fn the_poisson_step() {
+    let _ = DecimationAliasesTheSpectrum::witness();
+}
+
+/// Limits as nested brackets: a limit exists and is where the intersection is.
+#[maph(subject = crate::subject::Analysis)]
+fn the_limit_step() {
+    let nest = Nest::<8>::around_one();
+    assert!(nest.is_nested(), "the family was not nested");
+    assert!(
+        nest.contains(Frac::new(1, 1)),
+        "the intersection did not contain the limit"
+    );
+}
