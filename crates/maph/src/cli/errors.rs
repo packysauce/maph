@@ -22,6 +22,9 @@ pub const PAGE: &str = "docs/error-terms.md";
 fn root() -> std::path::PathBuf {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
+/// The chart that draws the prime-count ceilings.
+pub const CHART: &str = "web/error-bound.html";
+
 /// The markers the block is spliced between.
 pub const BEGIN: &str = "<!-- BEGIN GENERATED errors -->";
 pub const END: &str = "<!-- END GENERATED errors -->";
@@ -146,26 +149,97 @@ pub fn block() -> String {
     out
 }
 
-/// Write the block into the page, or compare it.
-pub fn errors(check: bool) -> Result<(), String> {
-    let path = root().join(PAGE);
-    let page = std::fs::read_to_string(&path).map_err(|why| format!("{PAGE}: {why}"))?;
-    let wanted = block();
-    let Some(start) = page.find(BEGIN) else {
-        return Err(format!("{PAGE}: no `{BEGIN}` marker"));
-    };
-    let Some(end) = page.find(END) else {
-        return Err(format!("{PAGE}: no `{END}` marker"));
-    };
-    let spliced = format!("{}{}{}", &page[..start], wanted, &page[end + END.len()..]);
+/// The chart's three ceilings: `(label, css variable, how it grows, the margin, what it is)`.
+///
+/// These are the *prime count* bounds written as slopes, which is the only form the chart can draw: the wobble's
+/// bounds are about `T` and live in the markdown table instead. The **margin** is `1 - exponent`, which is the page's
+/// own framing ("a margin sets an exponent"), so `x` has margin 0, `x^0.9` has `1/10`, and `sqrt(x) log^2 x` has
+/// `1/2`. One number, printed in the legend and used to decide the curve, so they cannot disagree.
+const CURVES: &[(&str, &str, &str, &str, &str)] = &[
+    ("x", "weak", "x => x", "0", "the trivial bound"),
+    ("x^0.9", "horn", "x => Math.pow(x, 0.9)", "1/10", "a horn"),
+    (
+        "sqrt(x) · (log x)^2",
+        "grh",
+        "x => Math.sqrt(x) * Math.pow(Math.log(x), 2)",
+        "1/2",
+        "the GRH shape",
+    ),
+];
 
+/// The chart's curves as one `const curves = [...]` for the page to draw.
+fn curves_block() -> String {
+    let mut out = String::from("// BEGIN GENERATED curves\n");
+    out.push_str("const curves = [\n");
+    for (label, variable, body, margin, _) in CURVES {
+        let colour = match *variable {
+            "weak" => "#ffd166",
+            "horn" => "#8affb0",
+            _ => "#ff5fb0",
+        };
+        let _ = writeln!(
+            out,
+            "  {{ label: '{label}', colour: '{colour}', margin: '{margin}', f: {body} }},"
+        );
+    }
+    out.push_str("];\n// END GENERATED curves");
+    out
+}
+
+/// The legend for the same three, so the swatches and the curves are one list.
+fn legend_block() -> String {
+    let mut out = String::from("<!-- BEGIN GENERATED legend -->\n");
+    for (label, variable, _, margin, what) in CURVES {
+        let _ = writeln!(
+            out,
+            "  <span><i class=\"sw\" style=\"background:var(--{variable})\"></i><b>{label}</b> margin {margin} — {what}</span>"
+        );
+    }
+    out.push_str("<!-- END GENERATED legend -->");
+    out
+}
+
+/// One generated block in one page, written or compared.
+fn splice(path: &str, begin: &str, end: &str, wanted: &str, check: bool) -> Result<(), String> {
+    let file = root().join(path);
+    let page = std::fs::read_to_string(&file).map_err(|why| format!("{path}: {why}"))?;
+    let Some(start) = page.find(begin) else {
+        return Err(format!("{path}: no `{begin}` marker"));
+    };
+    let Some(stop) = page.find(end) else {
+        return Err(format!("{path}: no `{end}` marker"));
+    };
+    let spliced = format!("{}{}{}", &page[..start], wanted, &page[stop + end.len()..]);
     if check {
         if spliced != page {
-            return Err(format!("{PAGE} is stale: run `maph report`"));
+            return Err(format!("{path} is stale: run `maph report`"));
         }
         return Ok(());
     }
-    std::fs::write(&path, spliced).map_err(|why| format!("{PAGE}: {why}"))?;
+    std::fs::write(&file, spliced).map_err(|why| format!("{path}: {why}"))?;
+    Ok(())
+}
+
+/// Write the generated blocks, or compare them.
+///
+/// Two pages, three blocks: the markdown tables and the chart's legend and curves. Sharing the curve list is the
+/// point -- a margin written in the legend and an exponent written in the code are two facts until they are one.
+pub fn errors(check: bool) -> Result<(), String> {
+    splice(PAGE, BEGIN, END, &block(), check)?;
+    splice(
+        CHART,
+        "<!-- BEGIN GENERATED legend -->",
+        "<!-- END GENERATED legend -->",
+        &legend_block(),
+        check,
+    )?;
+    splice(
+        CHART,
+        "// BEGIN GENERATED curves",
+        "// END GENERATED curves",
+        &curves_block(),
+        check,
+    )?;
     Ok(())
 }
 
