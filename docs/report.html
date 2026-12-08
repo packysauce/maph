@@ -65,7 +65,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
 <tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 232</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 387</td><td class="ok">ok</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 394</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>11 of 232</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -398,8 +398,12 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_quarter_turns_are_exact</td><td></td><td>TheQuarterTurnsAreExactAt</td><td>sine, cosine</td></tr>
 <tr><td>tangent</td><td>turn</td><td>TangentAt&lt;N, D&gt;</td><td>sine, cosine, exponential, the_half_turn_leaves_the_ratio_on_exact_turns, the_tangent_is_zero_at_zero</td></tr>
 <tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>the_unknown_cancels</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi</td></tr>
+<tr><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td></tr>
+<tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma</td></tr>
+<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, gamma</td></tr>
+<tr><td>the_whole_point_gamma_is_the_factorial</td><td></td><td>()</td><td>WholeGammaAt</td></tr>
 <tr><td>the_modulus_forgets_the_phase</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_real_part_of_a_log_is_the_log_of_a_modulus</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_three_answers_are_told_apart_by_two_ranks</td><td></td><td>()</td><td>-</td></tr>
@@ -434,6 +438,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_squared_distance_product_is_a_quarter</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
 <tr><td>the_fractions_distribute</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_si_couplings_have_a_determinant_of_forty_two</td><td></td><td>()</td><td>si_couplings</td></tr>
+<tr><td>si_couplings</td><td>table</td><td>SiCouplingsAt&lt;N&gt;</td><td>-</td></tr>
 <tr><td>multiplication_by_a_power_of_two_is_exact</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>a_third_is_never_representable</td><td></td><td>()</td><td>-</td></tr>
@@ -467,6 +473,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td></tr>
 <tr><td>an_integer_volume_is_at_least_one</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td></tr>
 <tr><td>hadamard_holds</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td></tr>
+<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
 <tr><td>the_instance_index_wraps_at_both_ends</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_handoff_carries_structure_and_spends_values</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_sequence_is_odd_exactly_at_even_indices</td><td></td><td>()</td><td>-</td></tr>
@@ -478,6 +485,12 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_lattice_uses_the_universe_coupling</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_quark_determinant_is_derived</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_link_permutations_have_determinant_one</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_torus_skeleton_has_two_loops</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_plaquette_is_gauge_invariant</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_one_plaquette_partition_function_counts_729</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_gram_determinant_step</td><td></td><td>()</td><td>the_cm_divisibility_step, the_chowla_selberg_period_step, the_linear_algebra_step</td></tr>
 <tr><td>the_theta_modularity_step</td><td></td><td>()</td><td>the_poisson_step, the_limit_step</td></tr>
 <tr><td>the_theta_lifts</td><td></td><td>()</td><td>the_theta_modularity_step</td></tr>
@@ -512,12 +525,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_period_needs_rules_not_a_value</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_sum_over_the_dual_index_is_the_main_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential</td></tr>
 <tr><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential</td></tr>
 <tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
-<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>the_resistance_does_not_depend_on_the_ground</td><td></td><td>()</td><td>the_grounded_determinant_counts_spanning_trees</td></tr>
 <tr><td>the_grounded_determinant_counts_spanning_trees</td><td></td><td>()</td><td>grounding_one_node_removes_the_kernel</td></tr>
 <tr><td>the_exact_solve_reaches_the_four_cycle</td><td></td><td>()</td><td>the_triangle_resistance_is_two_thirds</td></tr>
@@ -537,11 +549,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_table_agrees_with_the_exponents</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi</td></tr>
-<tr><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td></tr>
-<tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma</td></tr>
-<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, gamma</td></tr>
-<tr><td>the_whole_point_gamma_is_the_factorial</td><td></td><td>()</td><td>WholeGammaAt</td></tr>
 <tr><td>a_second_moment_bounds_a_count</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_unit_round_trips_and_the_value_does_not</td><td></td><td>()</td><td>-</td></tr>
@@ -550,6 +557,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_subtype_enum_also_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_square_is_the_parity_times_the_modulus</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_squared_modulus_is_the_modulus</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, cosine, sine</td></tr>
 <tr><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td></tr>
 <tr><td>the_frac_order_is_the_signed_order</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_ends_have_to_be_in_it</td><td></td><td>()</td><td>-</td></tr>

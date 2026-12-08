@@ -7,9 +7,11 @@
 pub mod algebra;
 pub mod character;
 pub mod complex;
+pub mod couplings;
 pub mod family;
 pub mod flow;
 pub mod gauge;
+pub mod lattice_qcd;
 #[cfg(feature = "std")]
 pub mod forage;
 pub mod gauss;
