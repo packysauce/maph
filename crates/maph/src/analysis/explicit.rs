@@ -98,11 +98,7 @@ pub const fn mobius(n: usize) -> i64 {
     if remaining > 1 {
         trials += 1;
     }
-    if trials % 2 == 0 {
-        1
-    } else {
-        -1
-    }
+    if trials % 2 == 0 { 1 } else { -1 }
 }
 
 /// Monic irreducibles of degree `n` over `F_q`, by the necklace count.

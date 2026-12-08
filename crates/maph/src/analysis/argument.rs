@@ -28,7 +28,7 @@
 //! statement is linear arithmetic. Nothing here is a proof by hand, because nothing here
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
-use crate::expr::{Formula, Rel, Term, IS_PRIME, RECIPROCAL_SUM_DIVERGES};
+use crate::expr::{Formula, IS_PRIME, RECIPROCAL_SUM_DIVERGES, Rel, Term};
 use crate::{axiom_recorded, leaf_recorded};
 
 leaf_recorded!(
