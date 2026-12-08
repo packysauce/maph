@@ -248,6 +248,42 @@ def module_totals(source: Path) -> dict[str, int]:
     }
 
 
+def dialect_traits(source: Path) -> dict[str, object]:
+    """The renderer pile, counted from the traits rather than listed by hand.
+
+    A **dialect trait** is one whose body takes already-visited children and gives back an `Output` -- the
+    `children: &[Self::Output]` (or `visited: Vec<Self::Output>`) signature that makes a fold a fold. That definition
+    is the census: a trait joins the pile by having that parameter and leaves when it does not, so the number cannot
+    go stale behind a list somebody forgot. `ToNode` (returns a `Source`) and `ToShaderNode` (a const row) are
+    deliberately outside it, because they are builders and not dialects -- and so is every typestate trait that
+    happens to declare a `type Output`, which is what the first draft of this function counted.
+    """
+    pattern = re.compile(r"pub trait (\w+)\s*\{")
+    found: dict[str, str] = {}
+    for path in sorted(source.rglob("*.rs")):
+        text = path.read_text(encoding="utf-8")
+        for match in pattern.finditer(text):
+            body = text[match.end() :]
+            end = body.find("\n}")
+            if end == -1:
+                continue
+            body = body[:end]
+            if "Self::Output" in body and ("children" in body or "visited" in body):
+                found[match.group(1)] = path.relative_to(source).with_suffix("").as_posix()
+
+    impls: dict[str, int] = {name: 0 for name in found}
+    for path in sorted(source.rglob("*.rs")):
+        text = path.read_text(encoding="utf-8")
+        for name in found:
+            impls[name] += len(re.findall(rf"\b{name}\b for ", text))
+
+    rows = [
+        {"trait": name, "module": module, "impls": impls[name]}
+        for name, module in sorted(found.items(), key=lambda row: (-impls[row[0]], row[0]))
+    ]
+    return {"traits": len(rows), "impls": sum(impls.values()), "rows": rows}
+
+
 def core_totals(source: Path) -> dict[str, object]:
     """The part you have to trust: claims, numbers, ordering."""
     names = {
@@ -430,6 +466,7 @@ def main() -> None:
         "generated_by": "paper/tools/collect.py",
         "stats": stats,
         "modules": module_totals(source),
+        "dialects": dialect_traits(source),
         "core": core_totals(source),
         "refusals": refusal_counts(source),
         "units": grid_of(section(parser, "The unit algebra")),

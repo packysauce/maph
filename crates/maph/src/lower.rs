@@ -1,0 +1,283 @@
+//! The arrow the rewrite engine was missing: a [`BodyGraph`] into a port [`Graph`], one dialect at a time.
+//!
+//! The two graphs disagree about exactly one thing. A `BodyGraph` is directed and may be **cyclic**, because a
+//! rewrite rule may bring a cycle with it and the budget is what stops it; a port `Graph` numbers its nodes in
+//! evaluation order and may only link **backwards**, so a cycle cannot be spelled at all. Lowering is therefore the
+//! place where a cycle stops being a warning and becomes a refusal with a name.
+//!
+//! The second disagreement is vocabulary. A `BodyGraph` node is a `&'static OpSpec`; a target can spell some of
+//! those and not others. [`OpSpec::glsl`] and [`OpSpec::blender`] are the columns, and an operation with an empty
+//! column is refused by **both** halves -- `op` and `target` -- because either alone is not a finding a reader can
+//! act on.
+//!
+//! # What this does not decide
+//!
+//! Types. `OpSpec` carries input and output *names*, and they are not compared here: the table has exactly one
+//! nullary operation (`turn`) and nothing consumes what it produces, so a strict type check would refuse every
+//! graph that can be built today. The arrow moves shapes; whether one shape may feed another is a claim about the
+//! table, and it is not this module's.
+//!
+//! Socket names are positional (`in0`, `in1`) for the same reason: the target's own socket names are not in the
+//! table yet. The day an `OpSpec` names its sockets, this is the function that stops inventing them.
+
+use core::fmt;
+
+use crate::nodegraph::{Graph, Source};
+use crate::operators::OpSpec;
+use crate::rewrite::{BodyGraph, NodeId};
+
+/// A target that the operator table can spell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dialect {
+    /// The shader spelling: a named function per operation.
+    Glsl,
+    /// The Blender spelling: the idname or node group a node tree shows.
+    Blender,
+}
+
+impl Dialect {
+    /// Every dialect, for a check that wants to be exhaustive.
+    pub const ALL: [Self; 2] = [Self::Glsl, Self::Blender];
+
+    /// The name a refusal prints.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Glsl => "glsl",
+            Self::Blender => "blender",
+        }
+    }
+
+    /// The target's spelling for this operation, when the table declares one.
+    pub fn spell(self, operation: &OpSpec) -> Option<&'static str> {
+        match self {
+            Self::Glsl => operation.glsl,
+            Self::Blender => operation.blender,
+        }
+    }
+}
+
+/// An operation the target has no spelling for.
+///
+/// Both halves are carried on purpose: `wedge` alone is a missing row, `blender` alone is a missing target, and
+/// only the pair says which of the two has to grow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Uncovered {
+    /// The operation's name, as the table spells it.
+    pub op: &'static str,
+    /// The dialect that could not spell it.
+    pub target: &'static str,
+}
+
+impl fmt::Display for Uncovered {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{}` has no {} spelling", self.op, self.target)
+    }
+}
+
+/// Why a body graph could not become a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotLowerable {
+    /// An operation with no spelling in the target.
+    Uncovered(Uncovered),
+    /// A node on a cycle. A picture numbers its nodes in evaluation order, and a cycle has no such numbering --
+    /// so this is not a limit of effort, it is the absence of the thing the target requires.
+    Cyclic(NodeId),
+}
+
+impl From<Uncovered> for NotLowerable {
+    fn from(covered: Uncovered) -> Self {
+        Self::Uncovered(covered)
+    }
+}
+
+impl fmt::Display for NotLowerable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Uncovered(why) => write!(f, "{why}"),
+            Self::Cyclic(node) => write!(f, "node {node} closes a cycle, and no numbering exists"),
+        }
+    }
+}
+
+/// The socket name for an input, by position.
+///
+/// Positional because the table does not name its sockets yet; see the module note.
+fn socket(index: usize) -> String {
+    let mut name = String::from("in");
+    name.push_str(&index.to_string());
+    name
+}
+
+impl BodyGraph {
+    /// The reachable nodes, each after the nodes it takes, or the node that closes a cycle.
+    ///
+    /// [`BodyGraph::reachable`] is a pre-order walk, which is parent-first; a picture needs the other order, so this
+    /// is a separate traversal rather than a reverse of that one.
+    pub fn evaluation_order(&self) -> Result<Vec<NodeId>, NodeId> {
+        fn visit(
+            graph: &BodyGraph,
+            id: NodeId,
+            state: &mut [u8],
+            out: &mut Vec<NodeId>,
+        ) -> Result<(), NodeId> {
+            match state[id as usize] {
+                // on the stack: the walk came back to itself
+                1 => return Err(id),
+                2 => return Ok(()),
+                _ => {}
+            }
+            state[id as usize] = 1;
+            for input in &graph.nodes[id as usize].inputs {
+                visit(graph, *input, state, out)?;
+            }
+            state[id as usize] = 2;
+            out.push(id);
+            Ok(())
+        }
+
+        let mut state = vec![0u8; self.nodes.len()];
+        let mut out = Vec::new();
+        if !self.nodes.is_empty() {
+            visit(self, self.output, &mut state, &mut out)?;
+        }
+        Ok(out)
+    }
+
+    /// Lower into the port graph, in evaluation order, refusing the node it cannot spell.
+    ///
+    /// The inputs are placed before the node that takes them, by construction, so [`Graph::feed`] cannot refuse a
+    /// forward link here: the order *is* the proof that the picture is writable.
+    pub fn lower(&self, dialect: Dialect) -> Result<Graph, NotLowerable> {
+        let order = self.evaluation_order().map_err(NotLowerable::Cyclic)?;
+        let mut graph = Graph::default();
+        // body node -> port node, for the nodes already placed
+        let mut placed = vec![crate::rewrite::NodeId::MAX; self.nodes.len()];
+        for id in order {
+            let node = &self.nodes[id as usize];
+            let kind = dialect.spell(node.op).ok_or(Uncovered {
+                op: node.op.name,
+                target: dialect.name(),
+            })?;
+            let at = graph.push(kind);
+            placed[id as usize] = at;
+            for (index, input) in node.inputs.iter().enumerate() {
+                graph
+                    .feed(
+                        at,
+                        &socket(index),
+                        Source::Back {
+                            node: placed[*input as usize],
+                            port: 0,
+                        },
+                    )
+                    // the order was computed from these same edges, so a refusal here is a bug in the ordering
+                    .map_err(|_| NotLowerable::Cyclic(*input))?;
+            }
+        }
+        Ok(graph)
+    }
+}
+
+/// A graph built from two spellable operations, for the claims below.
+#[cfg(test)]
+fn pair() -> BodyGraph {
+    let turn = crate::operators::OPS
+        .iter()
+        .find(|op| op.name == "turn")
+        .expect("the nullary operation");
+    let compose = crate::operators::OPS
+        .iter()
+        .find(|op| op.name == "compose" && op.algebra == "Complex2")
+        .expect("the product");
+    let mut graph = BodyGraph::new();
+    let left = graph.add_node(turn, Vec::new());
+    let right = graph.add_node(turn, Vec::new());
+    graph.output = graph.add_node(compose, vec![left, right]);
+    graph
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The picture has one fewer link than it has nodes, because a port graph is a spanning tree.
+    ///
+    /// This is the property [`crate::nodegraph`] states about pictures in general, checked on a graph that came from
+    /// the rewrite side: three operations, two links, and no way to write a third.
+    #[test]
+    fn lowering_drops_the_links_that_close_a_loop() {
+        let port = pair()
+            .lower(Dialect::Blender)
+            .expect("both operations spell");
+        assert!(
+            port.links() == port.nodes().len() - 1,
+            "a lowered graph carried a loop"
+        );
+    }
+
+    /// Every link in a lowered picture points backwards, and the dialects agree on the shape they produce.
+    #[test]
+    fn a_lowered_link_never_points_forwards() {
+        let graph = pair();
+        let blender = graph
+            .lower(Dialect::Blender)
+            .expect("both operations spell");
+        let glsl = graph.lower(Dialect::Glsl).expect("both operations spell");
+        assert!(
+            blender.nodes().len() == glsl.nodes().len(),
+            "the dialects disagreed about how many nodes the graph has"
+        );
+        for (index, node) in blender.nodes().iter().enumerate() {
+            for input in &node.inputs {
+                match input.source {
+                    Source::Back { node, .. } => assert!(
+                        (node as usize) < index,
+                        "a link pointed forwards, which a picture cannot spell"
+                    ),
+                    Source::Fixed(_) => panic!("a lowered input came from a constant"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_refusal_names_both_halves() {
+        let wedge = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "wedge")
+            .expect("the operation with no spelling");
+        let mut graph = BodyGraph::new();
+        graph.output = graph.add_node(wedge, Vec::new());
+        let refused = graph.lower(Dialect::Blender).unwrap_err();
+        let NotLowerable::Uncovered(why) = refused else {
+            panic!("a missing spelling was not reported as one: {refused}");
+        };
+        assert_eq!(why.op, "wedge");
+        assert_eq!(why.target, "blender");
+        assert_eq!(why.to_string(), "`wedge` has no blender spelling");
+    }
+
+    #[test]
+    fn a_cycle_has_no_numbering() {
+        // two nodes, each taking the other
+        let compose = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "compose" && op.algebra == "Complex2")
+            .expect("the product");
+        let mut graph = BodyGraph::new();
+        graph.nodes.push(crate::rewrite::Node {
+            op: compose,
+            inputs: vec![1, 1],
+        });
+        graph.nodes.push(crate::rewrite::Node {
+            op: compose,
+            inputs: vec![0, 0],
+        });
+        graph.output = 1;
+        assert!(!graph.is_acyclic(), "the test graph is not cyclic");
+        assert!(matches!(
+            graph.lower(Dialect::Glsl),
+            Err(NotLowerable::Cyclic(_))
+        ));
+    }
+}
