@@ -110,6 +110,43 @@ impl BodyGraph {
         }
     }
 
+    /// The first edge whose type does not match, if there is one.
+    ///
+    /// A node is typed by its row: [`OpSpec::inputs`] says what each socket takes and [`OpSpec::output`] says what
+    /// the node produces. Nothing compared them until this existed, and the reason was not laziness -- without
+    /// [`Source::Fixed`] no graph over this crate's table could be closed at all, so the check refused everything.
+    ///
+    /// A boundary value is **not** checked: it has no declared type here, and which type it supplies is the caller's
+    /// statement rather than the graph's. That is the one place this function can be satisfied vacuously.
+    pub fn ill_typed(&self) -> Option<IllTyped> {
+        for (id, inputs) in self.inputs.iter().enumerate() {
+            let wants = self.op[id].inputs;
+            for (index, input) in inputs.iter().enumerate() {
+                let Source::Node(source) = input else {
+                    continue;
+                };
+                let Some(wants) = wants.get(index) else {
+                    return Some(IllTyped {
+                        at: id as NodeId,
+                        input: index,
+                        wants: "nothing: the operation has no such socket",
+                        gets: self.op[*source as usize].output,
+                    });
+                };
+                let gets = self.op[*source as usize].output;
+                if *wants != gets {
+                    return Some(IllTyped {
+                        at: id as NodeId,
+                        input: index,
+                        wants,
+                        gets,
+                    });
+                }
+            }
+        }
+        None
+    }
+
     /// Is the graph acyclic?
     pub fn is_acyclic(&self) -> bool {
         self.cycles().is_empty()
@@ -214,6 +251,29 @@ impl Dag {
     /// Consume the refinement.
     pub fn into_graph(self) -> BodyGraph {
         self.0
+    }
+}
+
+/// An edge whose type does not match the socket it feeds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IllTyped {
+    /// The node whose socket is wrong.
+    pub at: NodeId,
+    /// Which input, by position.
+    pub input: usize,
+    /// What the socket takes.
+    pub wants: &'static str,
+    /// What the source produces.
+    pub gets: &'static str,
+}
+
+impl fmt::Display for IllTyped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "node {} input {} takes `{}` and was fed `{}`",
+            self.at, self.input, self.wants, self.gets
+        )
     }
 }
 
