@@ -135,7 +135,7 @@ const fn edge<A: ConvertsInto<B>, B>() -> bool {
 ///
 /// Every `true` is a compiled edge, not a typed one: `edge::<A, B>()` refuses to build when the impl
 /// is missing, so the matrix cannot claim an edge the type system does not have. Every `false` is
-/// authored -- and that is the asymmetry [the module note](../../../crates/maph/src/toolbox.rs)
+/// authored -- and that is the asymmetry [the module note](toolbox.rs)
 /// describes, because nothing here can prove a *missing* edge is missing.
 const ADJACENT: [[bool; 4]; 4] = [
     [false, edge::<Whole, Signed>(), false, false],

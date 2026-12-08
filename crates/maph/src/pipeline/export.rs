@@ -139,7 +139,7 @@ pub fn claims() -> Vec<Claim> {
 /// The claims as one sheet, for the transcriber and the renderer.
 pub fn sheet() -> Sheet {
     Sheet {
-        source: "crates/maph/src/export.rs".to_string(),
+        source: "crates/maph/src/pipeline/export.rs".to_string(),
         format: crate::sheet::FORMAT,
         claims: claims(),
     }
