@@ -266,8 +266,12 @@ inventory::collect!(ClaimSpec);
 /// `is_claim` says whether the row is a `Claim` type; `evaluate` says whether the witness takes no parameters, which
 /// is the same question as whether the generated harness can call it. A row that is not a `Claim` type is still a
 /// check when it is a **verdict mirror**: `#[maph] fn name(args) -> bool` with at least one `fault(..)` registers with
-/// `is_claim: false` and a [`FaultSpec`], and its damaged siblings are fuzzed. A bool-returning function with no
-/// faults is a plain function, not a verdict, and a row with neither is vocabulary.
+/// `is_claim: false` and a [`FaultSpec`], and its damaged siblings are fuzzed.
+///
+/// A `bool`-returning function with **no** faults still registers as a verdict, with an empty [`FaultSpec`] — the
+/// macro's arm does not consult the fault list — and an empty fault list is a check with no way to be wrong. That is
+/// the reason `plain = true` exists: it is the only thing that stops a helper being read as a check. A row with
+/// neither a claim nor a verdict behind it is vocabulary.
 ///
 /// Nothing in the registry records an **instantiation** -- `X::<3>::witness()` is a call site, not a submission --
 /// so a generic claim cannot be counted as checked, only as a claim whose instantiation nobody can see from here.

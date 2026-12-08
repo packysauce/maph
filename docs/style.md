@@ -4,7 +4,24 @@ One page, because the point is that a person can hold it.
 
 ## 🧱 a claim
 
-A claim is a **function whose body is the statement**, plus a **noun for each way it can be wrong**.
+A claim is a **type or a zero-argument function**: the proposition, and the check that would refute it. `maph claims`
+counts them, and `is_claim` is true for both.
+
+```rust
+#[maph]
+fn the_odd_squares_are_one_mod_eight() {
+    assert!(squared_mod_eight(3) == 1);
+}
+```
+
+That is the form new work uses: the body **is** the statement, and `#[maph]` writes `const _: () = name();` under it,
+so a build that succeeds has run the proof. The author writes no struct, no `witness`, no test.
+
+### a verdict is a check, not a claim
+
+The fourth shape is a function that **takes arguments and returns `bool`**. It registers with `is_claim: false`, and
+the registry's word for it is a **verdict** — a callable twin of a proposition, fuzzed against its damaged siblings
+rather than counted as a proposition:
 
 ```rust
 #[maph(fault("only for positives", only_for_positives))]
@@ -17,7 +34,20 @@ pub fn divisibility_is_reflexive(value: usize) -> bool {
 - the label on a `fault` is a **noun**: "only for positives" is `Positive`, a type, and the sibling is the same
   rule narrowed to that domain;
 - `#[maph]` writes everything else: `MATH_NAME`, `MATH_SAYS`, `VARIANTS`, the fuzz entry, the tactic mirror, and
-  the test that sweeps the statement and kills every sibling. The author writes no struct, no `witness`, no test.
+  the test that sweeps the statement and kills every sibling.
+
+The difference matters at the boundary, and the macro decides it on the **signature**, not on intent:
+
+| you write | you get | `is_claim` |
+| --- | --- | --- |
+| `#[maph] fn name()` | a statement: `const _: () = name();`, a `#[test]`, a Lean mirror | `true` |
+| `#[maph(fault(…))] fn name(x) -> bool` | a verdict: a registry row, damaged siblings, a fuzz target | `false` |
+| `#[maph(model = true)] fn name(x) -> bool` | vocabulary: a row that is not a claim | `false` |
+| `#[maph(plain = true)] fn name(x) -> bool` | nothing: a helper the graph sees, not the registry | — |
+
+`plain = true` is the escape hatch, and it is load-bearing: a `bool`-returning helper without it registers as a
+verdict **with an empty fault list**, which is a check with no way to be wrong. `maph shapes --skeleton verdict`
+prints the shape with its `fault`, so copying the skeleton cannot land in that gap.
 
 The language calls these three things a **noun** (the claim), a **verb** (how it is checked) and a **reason** (what
 the receipt stands on); [`the-language.md`](the-language.md) is the page for that, and this section is only about
@@ -51,7 +81,9 @@ Two of the attribute flags exist **only** because that form has no body, and bot
   the **build** rather than a test run. Without it an old-form claim is checked only where something calls
   `witness()` — and a *generic* claim cannot be called by the registry walker at all, because it has no parameter to
   instantiate. A statement gets this unconditionally: the macro writes `const _: () = name();` under every
-  `#[maph] fn`, so the flag is a no-op on the new form and is deleted as each claim moves.
+  **zero-argument** `#[maph] fn`, so the flag is a no-op on the new form and is deleted as each claim moves. A
+  verdict and a node cannot carry it — they take arguments, so there is nothing for a const to call — which is why
+  "every `#[maph] fn`" would be the wrong way to say it.
 - `needs = "..."` hand-writes edges a `const fn`'s `where` bounds already state.
 
 Neither is a decision the author still makes. They are the struct form asking for what the function form cannot not

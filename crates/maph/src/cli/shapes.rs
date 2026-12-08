@@ -127,9 +127,12 @@ impl Shape {
             }
             Shape::Verdict { name, args } => {
                 let body = draft.body.unwrap_or("/* the statement as values */");
+                // The `fault` is not decoration: without one the function still registers as a verdict, with an
+                // empty fault list, which is a check that cannot fail. A skeleton that omitted it would hand the
+                // author exactly that.
                 format!(
                     "{}\npub const fn {name}({args}) -> bool {{\n    {body}\n}}",
-                    attribute("")
+                    attribute("fault(\"the domain it is not true on\", the_narrower_case)")
                 )
             }
             Shape::Node {
@@ -386,5 +389,21 @@ mod checks {
             returns: "GammaAt<N, D>".into(),
         };
         assert!(with_value.skeleton().contains("value: S"));
+    }
+
+    /// A verdict without a `fault` still registers as a verdict, with an empty fault list — a check with no way to
+    /// be wrong. The skeleton is what an author copies, so it has to carry one.
+    #[test]
+    fn the_verdict_skeleton_carries_a_fault() {
+        let verdict = Shape::Verdict {
+            name: "divisibility_is_reflexive".into(),
+            args: "value: usize".into(),
+        };
+        let text = verdict.skeleton();
+        assert!(
+            text.contains("fault("),
+            "the verdict skeleton has no fault, so a copied skeleton is a check that cannot fail"
+        );
+        assert!(text.contains("-> bool"));
     }
 }

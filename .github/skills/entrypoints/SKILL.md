@@ -39,8 +39,13 @@ fn the_odd_squares_are_one_mod_eight() {
 ```
 
 One attribute; the **shape of the item** decides the meaning — `struct` a claim, `fn()` a statement, `fn(args) ->
-bool` a claim with damaged siblings, `fn(args) -> NodeAt` a function node, `impl` a product edge. The macro writes the
-`const`, the `#[test]`, the registry entry, the citation slot and the Lean mirror.
+bool` a **verdict** (a check with damaged siblings, and `is_claim: false` in the registry), `fn(args) -> NodeAt` a
+function node, `impl` a product edge. The macro writes the `const`, the `#[test]`, the registry entry, the citation
+slot and the Lean mirror.
+
+`maph shapes` prints the same five sentences with a skeleton each, and `maph shapes --skeleton verdict` is the one
+to copy: a verdict's skeleton carries its `fault`, because a `bool` helper **without** one still registers as a
+verdict with an empty fault list — a check with no way to be wrong. `plain = true` is what opts a helper out.
 
 **When the format changes, all four entrypoints change in the same commit.** They were three separate edits when the
 format landed, and two of the three had been saying something else for months.
