@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ζ — holographic coordinates</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .panel {
+    position: fixed; left: 16px; bottom: 16px;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #cfd6e4; background: rgba(5, 6, 10, .78);
+    border: 1px solid rgba(207, 214, 228, .18);
+    border-radius: 8px; padding: 10px 12px; pointer-events: none;
+    backdrop-filter: blur(6px); max-width: 46ch;
+  }
+  .panel b { color: #fff; font-weight: 600; }
+  .hint { color: #7f8aa3; }
+  .sticky-note {
+    position: fixed; top: 22px; right: 22px; width: 330px;
+    padding: 16px 18px 16px;
+    background: linear-gradient(160deg, #fff7a8, #ffe873);
+    color: #24200f;
+    font: 600 15px/1.4 "Comic Sans MS", "Chalkboard SE", "Marker Felt", "Bradley Hand", cursive;
+    transform: rotate(-2.5deg);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, .5), inset 0 0 22px rgba(255, 255, 255, .35);
+    border-radius: 2px 14px 4px 10px;
+    pointer-events: none; z-index: 10;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  .sticky-note::before {
+    content: ""; position: absolute; top: -11px; left: 50%;
+    transform: translateX(-50%) rotate(1.5deg);
+    width: 96px; height: 22px;
+    background: rgba(255, 255, 255, .6);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+  }
+  .sticky-note small {
+    display: block; margin-top: 9px; font-weight: 400;
+    font-size: 12px; color: #6b5a1c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  #error {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: 60ch; padding: 16px 20px; display: none;
+    font: 12px/1.5 ui-monospace, Menlo, monospace; color: #ffd7d7;
+    background: rgba(60, 8, 8, .92); border: 1px solid #a33; border-radius: 8px;
+    white-space: pre-wrap; z-index: 20;
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel">
+  <b>holographic coordinates</b> · the surface is <span style="color:#ffe873">(θ, λ) = (arg ζ, log|ζ|)</span><br>
+  <span id="reading">height is the amplitude, hue is the phase, the disc under it is the argument</span><br>
+  <span class="hint">drag to turn · wheel to zoom · space stops the spin · r resets</span>
+</div>
+<div class="sticky-note">
+  the coordinate that wraps is the value's, not the argument's.
+  <small>
+    ζ is not periodic in s, so rolling Im s into a circle is a lie. arg ζ
+    is periodic — that one wraps honestly, and log|ζ| is the height that
+    goes to −∞ at every zero. so each zero is a funnel you fall into, the
+    pole is the one spike, and the winding of the colour round a loop is
+    the argument principle, counted.
+  </small>
+</div>
+<div id="error"></div>
+<script id="zeta-glsl" type="x-shader/x-fragment">
+// BEGIN GENERATED glsl (carry glsl)
+const float CRITICAL_LINE = 0.5;
+const float DOMAIN_HUE = 0.32;
+const float PI = 3.141592653589793;
+const float REFLECTION_REACH = 30.0;
+const float SERIES_BOUNDARY = 1.0;
+const float SERIES_SLOPE = 3.0;
+const float SERIES_TERMS = 48.0;
+const float SERIES_TERM_LIMIT = 200.0;
+vec2 cdiv(vec2 a, vec2 b) {
+    float d = dot(b, b);
+    return vec2(((((a.x * b.x) + (a.y * b.y))) / d), ((((a.y * b.x) - (a.x * b.y))) / d));
+}
+
+vec2 cexp(vec2 z) {
+    float e = exp(z.x);
+    return vec2((e * cos(z.y)), (e * sin(z.y)));
+}
+
+vec2 csin(vec2 z) {
+    float eb = exp(z.y);
+    float ch = (0.5 * ((eb + (1.0 / eb))));
+    float sh = (0.5 * ((eb - (1.0 / eb))));
+    return vec2((sin(z.x) * ch), (cos(z.x) * sh));
+}
+
+vec2 cmul(vec2 a, vec2 b) {
+    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
+}
+
+vec2 clog(vec2 z) {
+    return vec2(log(length(z)), atan(z.y, z.x));
+}
+
+vec2 cgamma_lanczos(vec2 z) {
+    vec2 zz = vec2((z.x - 1.0), z.y);
+    vec2 x = vec2(0.99999999999980993, 0.0);
+    x = (x + cdiv(vec2(676.5203681218851, 0.0), vec2((zz.x + 1.0), zz.y)));
+    x = (x + cdiv(vec2((-1259.1392167224028), 0.0), vec2((zz.x + 2.0), zz.y)));
+    x = (x + cdiv(vec2(771.32342877765313, 0.0), vec2((zz.x + 3.0), zz.y)));
+    x = (x + cdiv(vec2((-176.61502916214059), 0.0), vec2((zz.x + 4.0), zz.y)));
+    x = (x + cdiv(vec2(12.507343278686905, 0.0), vec2((zz.x + 5.0), zz.y)));
+    x = (x + cdiv(vec2((-0.13857109526572012), 0.0), vec2((zz.x + 6.0), zz.y)));
+    x = (x + cdiv(vec2(9.9843695780195716e-6, 0.0), vec2((zz.x + 7.0), zz.y)));
+    x = (x + cdiv(vec2(1.5056327351493116e-7, 0.0), vec2((zz.x + 8.0), zz.y)));
+    vec2 t = vec2((zz.x + 7.5), zz.y);
+    vec2 halfway = vec2((zz.x + 0.5), zz.y);
+    vec2 w = cexp((cmul(halfway, clog(t)) - t));
+    return cmul(vec2(sqrt((2.0 * PI)), 0.0), cmul(w, x));
+}
+
+vec2 cgamma(vec2 z) {
+    if ((z.x < 0.5)) {
+        vec2 s = csin(cmul(vec2(PI, 0.0), z));
+        return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2((1.0 - z.x), (-z.y)))));
+    }
+    return cgamma_lanczos(z);
+}
+
+vec2 cpowr(float base, vec2 z) {
+    return cexp(cmul(vec2(log(base), 0.0), z));
+}
+
+vec2 chi(vec2 s) {
+    vec2 one = vec2(1.0, 0.0);
+    vec2 halfway = vec2(0.5, 0.0);
+    return cmul(cpowr(PI, (s - halfway)), cdiv(cgamma((((one - s)) * 0.5)), cgamma((s * 0.5))));
+}
+
+vec2 zeta_series(vec2 s) {
+    int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
+    vec2 sum = vec2(0.0, 0.0);
+    for (int n = 1; n < 200; n++) {
+        if ((n >= terms)) {
+            break;
+        }
+        float ln = log(float(n));
+        float mag = exp(((-s.x) * ln));
+        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
+    }
+    float nf = float(terms);
+    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
+    vec2 n1ms = (nms * nf);
+    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
+    vec2 t2 = (0.5 * nms);
+    vec2 nms1 = (nms / nf);
+    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
+    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
+    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
+    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
+    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
+    return (((((sum + t1) + t2) + t3) + t4) + t5);
+}
+
+vec2 zeta(vec2 s) {
+    if ((s.x >= SERIES_BOUNDARY)) {
+        return zeta_series(s);
+    }
+    vec2 reflected = cmul(chi(s), zeta_series(vec2((1.0 - s.x), (-s.y))));
+    if ((s.x < CRITICAL_LINE)) {
+        return reflected;
+    }
+    float w = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
+    return mix(reflected, zeta_series(s), w);
+}
+
+vec3 hsv(float h, float s, float v) {
+    float i = floor((h * 6.0));
+    float f = ((h * 6.0) - i);
+    float p = (v * ((1.0 - s)));
+    float q = (v * ((1.0 - (f * s))));
+    float u = (v * ((1.0 - (((1.0 - f)) * s))));
+    int k = int(i);
+    if ((k == 0)) {
+        return vec3(v, q, p);
+    }
+    if ((k == 1)) {
+        return vec3(u, v, p);
+    }
+    if ((k == 2)) {
+        return vec3(p, v, u);
+    }
+    if ((k == 3)) {
+        return vec3(p, q, v);
+    }
+    if ((k == 4)) {
+        return vec3(u, p, v);
+    }
+    return vec3(v, p, q);
+}
+
+vec3 domain_colour(vec2 s, float t) {
+    vec2 z = zeta(s);
+    float mag = length(z);
+    float phase = atan(z.y, z.x);
+    float hue = fract(((((phase / ((2.0 * PI))) + 0.5) + (0.02 * t)) + DOMAIN_HUE));
+    float ring = (0.82 + (0.18 * cos((((2.0 * PI) * log((mag + 1.0e-12))) * 1.5))));
+    return hsv(hue, 0.86, ring);
+}
+
+float emission(float distance, float delta) {
+    float x = (distance / delta);
+    return exp(((-x) * x));
+}
+
+bool is_prime(int n) {
+    if ((n < 2)) {
+        return false;
+    }
+    int divisor = 2;
+    while (((divisor * divisor) <= n)) {
+        if (((n % divisor) == 0)) {
+            return false;
+        }
+        divisor = (divisor + 1);
+    }
+    return true;
+}
+
+vec4 qconj(vec4 q) {
+    return vec4(q.x, (-q.y), (-q.z), (-q.w));
+}
+
+vec4 qmul(vec4 a, vec4 b) {
+    return vec4(((((a.x * b.x) - (a.y * b.y)) - (a.z * b.z)) - (a.w * b.w)), ((((a.x * b.y) + (a.y * b.x)) + (a.z * b.w)) - (a.w * b.z)), ((((a.x * b.z) - (a.y * b.w)) + (a.z * b.x)) + (a.w * b.y)), ((((a.x * b.w) + (a.y * b.z)) - (a.z * b.y)) + (a.w * b.x)));
+}
+
+vec3 qrot(vec4 q, vec3 v) {
+    vec4 p = vec4(0.0, v.x, v.y, v.z);
+    vec4 r = qmul(qmul(q, p), qconj(q));
+    return vec3(r.y, r.z, r.w);
+}
+
+float rosette(float order, vec2 p, vec2 centre) {
+    vec2 d = (p - centre);
+    float r = length(d);
+    float angle = atan(d.y, d.x);
+    float spokes = (0.5 + (0.5 * cos((order * angle))));
+    float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
+    return (pow(spokes, 6.0) * ring);
+}
+
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+// END GENERATED glsl
+</script>
+<script>
+(() => {
+'use strict';
+
+const canvas = document.getElementById('view');
+const errorBox = document.getElementById('error');
+const generated = document.getElementById('zeta-glsl').textContent;
+
+function fail(message) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = message;
+}
+
+function glslConst(name) {
+  const found = new RegExp('const float ' + name + ' = ([0-9.eE+-]+);').exec(generated);
+  if (!found) throw new Error('no `const float ' + name + '` in the generated block');
+  return Number(found[1]);
+}
+
+// The rim is the crate's own budget, not a number typed here: the term ramp stops at (LIMIT - TERMS) / SLOPE, and
+// the float gamma stops being finite at REFLECTION_REACH. The smaller is what can be drawn.
+const REACH = Math.min(
+  (glslConst('SERIES_TERM_LIMIT') - glslConst('SERIES_TERMS')) / glslConst('SERIES_SLOPE'),
+  glslConst('REFLECTION_REACH'),
+);
+
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+if (!gl) {
+  fail('this page needs WebGL2');
+  return;
+}
+if (!gl.getExtension('EXT_color_buffer_float')) {
+  fail('this driver has no EXT_color_buffer_float, so the baked field cannot be stored');
+  return;
+}
+
+const VERTEX = `#version 300 es
+in vec2 aUV;
+out vec2 vUV;
+void main() { vUV = aUV; gl_Position = vec4(aUV * 2.0 - 1.0, 0.0, 1.0); }
+`;
+
+// One zeta per texel, once. x = log|zeta| clamped, y = cos(phase), z = sin(phase), w = 1 when inside the reach.
+const BAKE = `
+uniform float uReach;
+uniform float uTexels;
+out vec4 stamp;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uTexels;
+  vec2 z = (uv * 2.0 - 1.0) * uReach;
+  if (length(z) > uReach) { stamp = vec4(0.0, 0.0, 0.0, 0.0); return; }
+  vec2 s = vec2(0.5 + z.x, z.y);
+  vec2 w = zeta(s);
+  float phase = atan(w.y, w.x);
+  stamp = vec4(clamp(log(max(length(w), 1e-9)), -9.0, 9.0), cos(phase), sin(phase), 1.0);
+}
+`;
+
+const SURFACE_VERTEX = `#version 300 es
+precision highp float;
+in vec2 aUV;
+uniform sampler2D uStamp;
+uniform mat3 uTurn;
+uniform vec2 uView;      // canvas size, in device pixels
+uniform float uScale, uCx, uCy, uRelief;
+out vec2 vUV;
+out float vLambda;
+
+void main() {
+  vec4 cell = texture(uStamp, aUV);
+  vUV = aUV;
+  vLambda = cell.x;
+
+  // the plane is the argument, the height is the amplitude. tanh keeps the funnel finite: a zero is a dive, not
+  // an infinity the depth buffer has to swallow.
+  float h = tanh(cell.x / 4.0) * uRelief;
+  vec3 p = uTurn * vec3((aUV * 2.0 - 1.0) * 1.6, h);
+
+  vec2 screen = vec2(uCx + p.x * uScale, uCy - p.y * uScale);
+  gl_Position = vec4(screen.x / uView.x * 2.0 - 1.0, 1.0 - screen.y / uView.y * 2.0, p.z * 0.45, 1.0);
+}
+`;
+
+const SURFACE = `#version 300 es
+precision highp float;
+uniform sampler2D uStamp;
+uniform float uStep;     // one texel, in texture coordinates
+in vec2 vUV;
+in float vLambda;
+out vec4 frag;
+
+vec3 hsv(float h, float s, float v) {
+  vec3 k = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+  return v * mix(vec3(1.0), k, s);
+}
+
+void main() {
+  if (texture(uStamp, vUV).w < 0.5) discard;
+
+  vec4 here = texture(uStamp, vUV);
+  vec4 east = texture(uStamp, vUV + vec2(uStep, 0.0));
+  vec4 north = texture(uStamp, vUV + vec2(0.0, uStep));
+
+  // the slope of the same height field the vertex shader built, so the light agrees with the geometry
+  vec3 n = normalize(vec3(
+    -tanh(east.x / 4.0) + tanh(here.x / 4.0),
+    -tanh(north.x / 4.0) + tanh(here.x / 4.0),
+    0.55));
+
+  float phase = atan(here.z, here.y);
+  float weight = clamp(abs(here.x) / 6.0, 0.0, 1.0);
+
+  // When the phase turns by more than a texel can carry, the colour is a moiré, not a phase. Saying so beats
+  // painting it: the saturation drops to grey where the phase moves too fast to sample, so a striped band reads as
+  // "unresolved here" rather than as a pattern that is really in the function.
+  float coherence = min(dot(here.yz, east.yz), dot(here.yz, north.yz));
+  float resolved = smoothstep(0.25, 0.85, coherence);
+
+  vec3 base = hsv(fract(phase / 6.28318530718 + 0.82), mix(0.05, 0.72 + 0.16 * weight, resolved), 0.30 + 0.58 * weight);
+
+  vec3 key = normalize(vec3(-0.4, 0.5, 0.8));
+  float lit = 0.34 + 0.66 * max(dot(n, key), 0.0);
+  float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
+  frag = vec4(base * lit + vec3(0.14, 0.18, 0.28) * rim, 1.0);
+}
+`;
+
+function compile(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    fail(gl.getShaderInfoLog(shader) + '\n\n' + source);
+    throw new Error('compile failed');
+  }
+  return shader;
+}
+
+function program(vertex, fragment, withGenerated) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vertex));
+  gl.attachShader(
+    p,
+    compile(gl.FRAGMENT_SHADER, withGenerated
+      ? '#version 300 es\nprecision highp float;\n' + generated + '\n' + fragment
+      : fragment),
+  );
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    fail(gl.getProgramInfoLog(p));
+    throw new Error('link failed');
+  }
+  return p;
+}
+
+let bakeProgram, surfaceProgram;
+try {
+  bakeProgram = program(VERTEX, BAKE, true);
+  surfaceProgram = program(SURFACE_VERTEX, SURFACE, false);
+} catch {
+  return;
+}
+
+// --- the bake ----------------------------------------------------------------
+
+const TEXELS = 1024;
+
+// The stamp holds a phase as cos/sin, so interpolating it is meaningful: a bilinear tap between two texels is a
+// point on the chord of the unit circle, and the angle of that chord is between the two angles. Without float
+// linear filtering the mesh steps a texel at a time, and the steps are what a phase cliff looks like aliased.
+const linear = gl.getExtension('OES_texture_float_linear') !== null;
+
+const stamp = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, stamp);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TEXELS, TEXELS, 0, gl.RGBA, gl.FLOAT, null);
+const filter = linear ? gl.LINEAR : gl.NEAREST;
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+const stampFbo = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, stampFbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stamp, 0);
+if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+  fail('a float framebuffer is incomplete on this driver');
+  return;
+}
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+const quad = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+
+function bindQuad(p) {
+  const uv = gl.getAttribLocation(p, 'aUV');
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.enableVertexAttribArray(uv);
+  gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 0, 0);
+}
+
+// --- the mesh ----------------------------------------------------------------
+//
+// Polar, not a square grid: a square tessellated over a disc leaves a rim of staircase, and a rim that is a path
+// of steps is a scalloped edge — the crochet failure again, in geometry instead of in the increase count.
+
+const RINGS = 420;
+const SPOKES = 720;
+const verts = new Float32Array((RINGS + 1) * (SPOKES + 1) * 2);
+let at = 0;
+for (let r = 0; r <= RINGS; r++) {
+  for (let k = 0; k <= SPOKES; k++) {
+    // texture coordinates: the disc inscribes the square, so the polar disc lands inside the baked chart
+    const rho = r / RINGS;
+    const a = (2 * Math.PI * k) / SPOKES;
+    verts[at++] = 0.5 + 0.5 * rho * Math.cos(a);
+    verts[at++] = 0.5 + 0.5 * rho * Math.sin(a);
+  }
+}
+
+const indices = new Uint32Array(RINGS * SPOKES * 6);
+let index = 0;
+for (let r = 0; r < RINGS; r++) {
+  for (let k = 0; k < SPOKES; k++) {
+    const a = r * (SPOKES + 1) + k;
+    const b = a + SPOKES + 1;
+    indices[index++] = a;
+    indices[index++] = b;
+    indices[index++] = a + 1;
+    indices[index++] = a + 1;
+    indices[index++] = b;
+    indices[index++] = b + 1;
+  }
+}
+
+const meshVerts = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, meshVerts);
+gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+
+const meshIndices = gl.createBuffer();
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIndices);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+
+const surfaceAt = {
+  stamp: gl.getUniformLocation(surfaceProgram, 'uStamp'),
+  turn: gl.getUniformLocation(surfaceProgram, 'uTurn'),
+  view: gl.getUniformLocation(surfaceProgram, 'uView'),
+  step: gl.getUniformLocation(surfaceProgram, 'uStep'),
+  scale: gl.getUniformLocation(surfaceProgram, 'uScale'),
+  cx: gl.getUniformLocation(surfaceProgram, 'uCx'),
+  cy: gl.getUniformLocation(surfaceProgram, 'uCy'),
+  relief: gl.getUniformLocation(surfaceProgram, 'uRelief'),
+};
+const bakeAt = {
+  reach: gl.getUniformLocation(bakeProgram, 'uReach'),
+  texels: gl.getUniformLocation(bakeProgram, 'uTexels'),
+};
+
+// --- the camera --------------------------------------------------------------
+
+let yaw = 0.62;
+let pitch = -0.78;
+let zoom = 1;
+let spin = true;
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+let idleSince = 0;
+let relief = 0.9;
+
+function turnMatrix() {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // column-major, and the same composition the annotation layer uses: yaw about z, then pitch about x
+  const z = [cy, sy, 0, -sy, cy, 0, 0, 0, 1];
+  const x = [1, 0, 0, 0, cp, sp, 0, -sp, cp];
+  const out = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      let sum = 0;
+      for (let k = 0; k < 3; k++) sum += x[k * 3 + i] * z[j * 3 + k];
+      out[j * 3 + i] = sum;
+    }
+  }
+  return out;
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  baked = false;
+}
+addEventListener('resize', resize);
+
+let baked = false;
+
+function bake() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, stampFbo);
+  gl.viewport(0, 0, TEXELS, TEXELS);
+  gl.useProgram(bakeProgram);
+  bindQuad(bakeProgram);
+  gl.uniform1f(bakeAt.reach, REACH);
+  gl.uniform1f(bakeAt.texels, TEXELS);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  baked = true;
+}
+
+function frame(now) {
+  if (!baked) bake();
+  if (spin && !dragging && now - idleSince > 2200) yaw += 0.0026;
+
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.020, 0.024, 0.039, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+
+  const scale = Math.min(canvas.width, canvas.height) * 0.23 * zoom;
+  gl.useProgram(surfaceProgram);
+  gl.bindBuffer(gl.ARRAY_BUFFER, meshVerts);
+  const uv = gl.getAttribLocation(surfaceProgram, 'aUV');
+  gl.enableVertexAttribArray(uv);
+  gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIndices);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, stamp);
+  gl.uniform1i(surfaceAt.stamp, 0);
+  gl.uniformMatrix3fv(surfaceAt.turn, false, turnMatrix());
+  gl.uniform2f(surfaceAt.view, canvas.width, canvas.height);
+  gl.uniform1f(surfaceAt.step, 1 / TEXELS);
+  gl.uniform1f(surfaceAt.scale, scale);
+  gl.uniform1f(surfaceAt.cx, canvas.width * 0.47);
+  gl.uniform1f(surfaceAt.cy, canvas.height * 0.46);
+  gl.uniform1f(surfaceAt.relief, relief);
+
+  gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
+
+  requestAnimationFrame(frame);
+}
+
+// --- input -------------------------------------------------------------------
+
+canvas.addEventListener('pointerdown', (event) => {
+  dragging = true;
+  canvas.classList.add('dragging');
+  lastX = event.clientX;
+  lastY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!dragging) return;
+  yaw += (event.clientX - lastX) * 0.008;
+  pitch += (event.clientY - lastY) * 0.006;
+  pitch = Math.max(-1.5, Math.min(0.1, pitch));
+  lastX = event.clientX;
+  lastY = event.clientY;
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  dragging = false;
+  canvas.classList.remove('dragging');
+  idleSince = performance.now();
+  canvas.releasePointerCapture(event.pointerId);
+});
+
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  zoom = Math.max(0.5, Math.min(3, zoom * (event.deltaY > 0 ? 0.94 : 1.06)));
+}, { passive: false });
+
+addEventListener('keydown', (event) => {
+  if (event.key === ' ') {
+    spin = !spin;
+    event.preventDefault();
+  } else if (event.key === 'r' || event.key === 'R') {
+    yaw = 0.62;
+    pitch = -0.78;
+    zoom = 1;
+    spin = true;
+    relief = 0.9;
+    idleSince = performance.now();
+  } else if (event.key === '+' || event.key === '=') {
+    relief = Math.min(3, relief * 1.15);
+  } else if (event.key === '-' || event.key === '_') {
+    relief = Math.max(0.15, relief / 1.15);
+  }
+});
+
+document.getElementById('reading').textContent =
+  'held at |s \u2212 \u00bd| \u2264 ' + REACH.toFixed(0) + ', which is where the float gamma gives out';
+
+resize();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

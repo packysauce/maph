@@ -594,10 +594,7 @@ fn the_particle_borrows_its_generators_from_the_representation() {
         GluonColor::COUNT == Su3::GENERATORS,
         "the gluon did not borrow the color generators"
     );
-    assert!(
-        GluonWeak::COUNT == 0,
-        "the gluon borrowed weak generators"
-    );
+    assert!(GluonWeak::COUNT == 0, "the gluon borrowed weak generators");
 
     assert!(
         GellMann::COUNT == Su3::GENERATORS,

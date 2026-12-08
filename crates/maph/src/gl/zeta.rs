@@ -39,6 +39,31 @@ pub const CRITICAL_LINE: f32 = 0.5;
 #[glsl]
 pub const DOMAIN_HUE: f32 = 0.32;
 
+/// The term count [`zeta_series`] starts at, and the floor of the ramp in `|t|`.
+#[glsl]
+pub const SERIES_TERMS: f32 = 48.0;
+
+/// How many extra terms each unit of `|t|` buys.
+#[glsl]
+pub const SERIES_SLOPE: f32 = 3.0;
+
+/// The ceiling the `float` loop can afford. Past `|t| = (LIMIT - TERMS) / SLOPE` the count stops growing with the
+/// distance from the real axis, so the truncation stops tracking the tail. That ratio is the **budget radius**, and
+/// a page that wants to admit where its picture stops being ζ asks for it instead of typing a number.
+#[glsl]
+pub const SERIES_TERM_LIMIT: f32 = 200.0;
+
+/// Where the reflected branch stops being computable in `float`.
+///
+/// The term budget above is not the binding constraint. [`chi`] divides by `cgamma(s / 2)`, and the `float`
+/// Lanczos underflows there long before the series does: the quotient is `0 / 0`, and the answer is a `NaN`
+/// rather than a wrong number — which is the good failure, but it is still a failure. Measured on the generated
+/// block, sweeping the circle `|s - 1/2| = R` in 720 directions: `R = 30.0` is clean, `R = 30.5` is 8.9% `NaN`,
+/// and `R = 34` is 28%. The reach below is that measurement, not a guess, and a chart that wants a rim asks for
+/// the minimum of the two budgets rather than either one alone.
+#[glsl]
+pub const REFLECTION_REACH: f32 = 30.0;
+
 /// Which half of the plane the definition is in.
 ///
 /// The distinction is not a numerical convenience: [`crate::zeta::ZetaAt::series_converges`] decides it from the
@@ -161,9 +186,13 @@ pub fn cgamma(z: V2) -> V2 {
 ///
 /// The term count grows with `|t|` because the corrections are asymptotic: far from the real axis the tail is larger,
 /// so the sum has to be cut later. `200` is the ceiling the `float` loop can afford.
-#[glsl]
+#[glsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT))]
 pub fn zeta_series(s: V2) -> V2 {
-    let terms: i32 = clamp(48.0 + 3.0 * abs(s.y), 48.0, 200.0) as i32;
+    let terms: i32 = clamp(
+        SERIES_TERMS + SERIES_SLOPE * abs(s.y),
+        SERIES_TERMS,
+        SERIES_TERM_LIMIT,
+    ) as i32;
     let mut sum: V2 = vec2(0.0, 0.0);
     // GLSL ES 1.00 only allows counted `for` loops, so the ceiling is the loop bound and `terms` is the early exit.
     for n in 1..200 {

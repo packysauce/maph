@@ -5,8 +5,10 @@
 <title>ζ — the sphere</title>
 <style>
   html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
-  canvas.dragging { cursor: grabbing; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #ball { position: fixed; inset: 0; }
+  #view { position: fixed; inset: 0; cursor: grab; }
+  #view.dragging { cursor: grabbing; }
   .panel {
     position: fixed; left: 16px; bottom: 16px;
     font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -44,25 +46,255 @@
 </style>
 </head>
 <body>
+<canvas id="ball"></canvas>
 <canvas id="view"></canvas>
 <div class="panel">
   <b>the plane, rolled up</b> · Re s = 1/2 is a great circle<br>
-  <span class="hint">drag to turn · wheel to zoom · space stops the spin · r resets</span>
+  <span id="reading">ζ on the sphere, with one point removed</span><br>
+  <span id="legend"></span><br>
+  <span class="hint">drag to turn · wheel to zoom · space stops the spin · f flips the reading · r resets</span>
 </div>
 <div class="sticky-note">
-  the sphere holds the argument, not the function.
+  the function rides the sphere with one point taken out.
   <small>
-    the zeros crowd toward ∞ and never leave the line, so the circle closes
-    in a place zeta cannot live — a meromorphic function cannot have zeros
-    piling up inside its own domain.
-    that is why the pictures stay planes and the proofs live in the crates.
+    that is not a technicality. the zeros are infinite and pairwise
+    separated, so in any compactification they crowd somewhere — and the
+    only somewhere on the line is the wrap point, ∞, where zeta has an
+    essential singularity and no value at all. fill the hole and the
+    zeros have to land on a value zeta does not have.
+    what you see first, though, is smaller than that: a shader that sums
+    terms runs out of them before it runs out of sphere.
   </small>
 </div>
+<script id="zeta-glsl" type="x-shader/x-fragment">
+// BEGIN GENERATED glsl (carry glsl)
+const float CRITICAL_LINE = 0.5;
+const float DOMAIN_HUE = 0.32;
+const float PI = 3.141592653589793;
+const float REFLECTION_REACH = 30.0;
+const float SERIES_BOUNDARY = 1.0;
+const float SERIES_SLOPE = 3.0;
+const float SERIES_TERMS = 48.0;
+const float SERIES_TERM_LIMIT = 200.0;
+vec2 cdiv(vec2 a, vec2 b) {
+    float d = dot(b, b);
+    return vec2(((((a.x * b.x) + (a.y * b.y))) / d), ((((a.y * b.x) - (a.x * b.y))) / d));
+}
+
+vec2 cexp(vec2 z) {
+    float e = exp(z.x);
+    return vec2((e * cos(z.y)), (e * sin(z.y)));
+}
+
+vec2 csin(vec2 z) {
+    float eb = exp(z.y);
+    float ch = (0.5 * ((eb + (1.0 / eb))));
+    float sh = (0.5 * ((eb - (1.0 / eb))));
+    return vec2((sin(z.x) * ch), (cos(z.x) * sh));
+}
+
+vec2 cmul(vec2 a, vec2 b) {
+    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
+}
+
+vec2 clog(vec2 z) {
+    return vec2(log(length(z)), atan(z.y, z.x));
+}
+
+vec2 cgamma_lanczos(vec2 z) {
+    vec2 zz = vec2((z.x - 1.0), z.y);
+    vec2 x = vec2(0.99999999999980993, 0.0);
+    x = (x + cdiv(vec2(676.5203681218851, 0.0), vec2((zz.x + 1.0), zz.y)));
+    x = (x + cdiv(vec2((-1259.1392167224028), 0.0), vec2((zz.x + 2.0), zz.y)));
+    x = (x + cdiv(vec2(771.32342877765313, 0.0), vec2((zz.x + 3.0), zz.y)));
+    x = (x + cdiv(vec2((-176.61502916214059), 0.0), vec2((zz.x + 4.0), zz.y)));
+    x = (x + cdiv(vec2(12.507343278686905, 0.0), vec2((zz.x + 5.0), zz.y)));
+    x = (x + cdiv(vec2((-0.13857109526572012), 0.0), vec2((zz.x + 6.0), zz.y)));
+    x = (x + cdiv(vec2(9.9843695780195716e-6, 0.0), vec2((zz.x + 7.0), zz.y)));
+    x = (x + cdiv(vec2(1.5056327351493116e-7, 0.0), vec2((zz.x + 8.0), zz.y)));
+    vec2 t = vec2((zz.x + 7.5), zz.y);
+    vec2 halfway = vec2((zz.x + 0.5), zz.y);
+    vec2 w = cexp((cmul(halfway, clog(t)) - t));
+    return cmul(vec2(sqrt((2.0 * PI)), 0.0), cmul(w, x));
+}
+
+vec2 cgamma(vec2 z) {
+    if ((z.x < 0.5)) {
+        vec2 s = csin(cmul(vec2(PI, 0.0), z));
+        return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2((1.0 - z.x), (-z.y)))));
+    }
+    return cgamma_lanczos(z);
+}
+
+vec2 cpowr(float base, vec2 z) {
+    return cexp(cmul(vec2(log(base), 0.0), z));
+}
+
+vec2 chi(vec2 s) {
+    vec2 one = vec2(1.0, 0.0);
+    vec2 halfway = vec2(0.5, 0.0);
+    return cmul(cpowr(PI, (s - halfway)), cdiv(cgamma((((one - s)) * 0.5)), cgamma((s * 0.5))));
+}
+
+vec2 zeta_series(vec2 s) {
+    int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
+    vec2 sum = vec2(0.0, 0.0);
+    for (int n = 1; n < 200; n++) {
+        if ((n >= terms)) {
+            break;
+        }
+        float ln = log(float(n));
+        float mag = exp(((-s.x) * ln));
+        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
+    }
+    float nf = float(terms);
+    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
+    vec2 n1ms = (nms * nf);
+    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
+    vec2 t2 = (0.5 * nms);
+    vec2 nms1 = (nms / nf);
+    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
+    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
+    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
+    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
+    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
+    return (((((sum + t1) + t2) + t3) + t4) + t5);
+}
+
+vec2 zeta(vec2 s) {
+    if ((s.x >= SERIES_BOUNDARY)) {
+        return zeta_series(s);
+    }
+    vec2 reflected = cmul(chi(s), zeta_series(vec2((1.0 - s.x), (-s.y))));
+    if ((s.x < CRITICAL_LINE)) {
+        return reflected;
+    }
+    float w = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
+    return mix(reflected, zeta_series(s), w);
+}
+
+vec3 hsv(float h, float s, float v) {
+    float i = floor((h * 6.0));
+    float f = ((h * 6.0) - i);
+    float p = (v * ((1.0 - s)));
+    float q = (v * ((1.0 - (f * s))));
+    float u = (v * ((1.0 - (((1.0 - f)) * s))));
+    int k = int(i);
+    if ((k == 0)) {
+        return vec3(v, q, p);
+    }
+    if ((k == 1)) {
+        return vec3(u, v, p);
+    }
+    if ((k == 2)) {
+        return vec3(p, v, u);
+    }
+    if ((k == 3)) {
+        return vec3(p, q, v);
+    }
+    if ((k == 4)) {
+        return vec3(u, p, v);
+    }
+    return vec3(v, p, q);
+}
+
+vec3 domain_colour(vec2 s, float t) {
+    vec2 z = zeta(s);
+    float mag = length(z);
+    float phase = atan(z.y, z.x);
+    float hue = fract(((((phase / ((2.0 * PI))) + 0.5) + (0.02 * t)) + DOMAIN_HUE));
+    float ring = (0.82 + (0.18 * cos((((2.0 * PI) * log((mag + 1.0e-12))) * 1.5))));
+    return hsv(hue, 0.86, ring);
+}
+
+float emission(float distance, float delta) {
+    float x = (distance / delta);
+    return exp(((-x) * x));
+}
+
+bool is_prime(int n) {
+    if ((n < 2)) {
+        return false;
+    }
+    int divisor = 2;
+    while (((divisor * divisor) <= n)) {
+        if (((n % divisor) == 0)) {
+            return false;
+        }
+        divisor = (divisor + 1);
+    }
+    return true;
+}
+
+vec4 qconj(vec4 q) {
+    return vec4(q.x, (-q.y), (-q.z), (-q.w));
+}
+
+vec4 qmul(vec4 a, vec4 b) {
+    return vec4(((((a.x * b.x) - (a.y * b.y)) - (a.z * b.z)) - (a.w * b.w)), ((((a.x * b.y) + (a.y * b.x)) + (a.z * b.w)) - (a.w * b.z)), ((((a.x * b.z) - (a.y * b.w)) + (a.z * b.x)) + (a.w * b.y)), ((((a.x * b.w) + (a.y * b.z)) - (a.z * b.y)) + (a.w * b.x)));
+}
+
+vec3 qrot(vec4 q, vec3 v) {
+    vec4 p = vec4(0.0, v.x, v.y, v.z);
+    vec4 r = qmul(qmul(q, p), qconj(q));
+    return vec3(r.y, r.z, r.w);
+}
+
+float rosette(float order, vec2 p, vec2 centre) {
+    vec2 d = (p - centre);
+    float r = length(d);
+    float angle = atan(d.y, d.x);
+    float spokes = (0.5 + (0.5 * cos((order * angle))));
+    float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
+    return (pow(spokes, 6.0) * ring);
+}
+
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+// END GENERATED glsl
+</script>
 <script>
 'use strict';
 
 const canvas = document.getElementById('view');
-const ctx = canvas.getContext('2d', { alpha: false });
+const ctx = canvas.getContext('2d');
+const prelude = document.getElementById('zeta-glsl').textContent;
+
+// The budget radius is read back out of the generated GLSL, so the circle the page draws and the cutoff the
+// shader applies are the same number by construction rather than by agreement.
+function glslConst(name) {
+  const found = new RegExp('const float ' + name + ' = ([0-9.eE+-]+);').exec(prelude);
+  if (!found) throw new Error('no `const float ' + name + '` in the generated block');
+  return Number(found[1]);
+}
+const BUDGET = Math.min(
+  (glslConst('SERIES_TERM_LIMIT') - glslConst('SERIES_TERMS')) / glslConst('SERIES_SLOPE'),
+  glslConst('REFLECTION_REACH'),
+);
+
+// three readings, one camera: no field at all, the field on the Riemann sphere, the field on the disc the shader
+// can actually reach
+const READINGS = [
+  'the argument on its own: the strip, the line, and \u221e',
+  '\u03b6 on the Riemann sphere: \u221e is the north pole, so the far field crams',
+  '\u03b6 on the budget disc, laid on a hemisphere: nothing crammed, the rim is the edge',
+];
+
+const reading = document.getElementById('reading');
+const legend = document.getElementById('legend');
+
+function setMode(next) {
+  mode = next;
+  reading.textContent = READINGS[mode];
+  legend.textContent =
+    (mode === 2 ? 'rim' : 'dashed') + ': the shader\u2019s budget, |s \u2212 \u00bd| = ' + BUDGET.toFixed(1);
+  project = mode === 2 ? liftDisc : lift;
+  rebuild();
+}
 
 // The first twenty ordinates of the nontrivial zeros, all on Re s = 1/2.
 const ZEROS = [
@@ -79,22 +311,243 @@ function lift(a, b) {
   return [2 * a / d, 2 * b / d, (a * a + b * b - 1) / d];
 }
 
+// Lambert azimuthal equal-area, disc to hemisphere: cos(phi) = 1 - (rho/budget)^2. Equal area is the point — a
+// vertical projection onto the hemisphere would stretch the rim, which is the one place the page is about.
+function liftDisc(a, b) {
+  const rho = Math.hypot(a, b);
+  if (rho > BUDGET) return null;
+  const z = 1 - (rho * rho) / (BUDGET * BUDGET);
+  const ring = Math.sqrt(Math.max(0, 1 - z * z));
+  return rho < 1e-12 ? [0, 0, 1] : [(a / rho) * ring, (b / rho) * ring, z];
+}
+
+let project = lift;
+
+// Each reading walks from one end of a line to the other differently: out through the north pole for the sphere,
+// out onto the rim for the disc. Both are exact, and both stop where the chart stops.
+const REACH = {
+  1: { end: Math.PI - 1e-4, at: (phi) => Math.tan(phi / 2) },
+  2: { end: Math.PI / 2, at: (phi) => BUDGET * Math.sin(phi) },
+};
+
+function lineAt(a, steps) {
+  const reach = REACH[mode === 2 ? 2 : 1];
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const phi = -reach.end + (2 * reach.end * i) / steps;
+    const p = project(a, reach.at(phi));
+    if (p) out.push(p);
+  }
+  return out;
+}
 let yaw = 0.55;
 let pitch = -0.42;
 let zoom = 1;
 let spin = true;
+let mode = 1;
 let dragging = false;
 let lastX = 0;
 let lastY = 0;
 let idleSince = 0;
+let dpr = 1;
+let ballDpr = 1;
+
+// --- the ball ----------------------------------------------------------------
+//
+// A ray per pixel, not a mesh. A sphere stitched from triangles has a pole where the triangles converge, and a
+// sphere painted from a texture has a pole where the texels converge; both pinch, and a pinched pole is what a
+// crocheted circle does when the increases are wrong. Nothing here is stitched: the fragment knows which point of
+// the unit sphere its ray hits, exactly, and asks ζ about that point.
+
+const BALL_SCALE = 0.6; // the field is smooth; the buffer does not need a device pixel per pixel
+const ball = document.getElementById('ball');
+const gl = ball.getContext('webgl2', { antialias: true, alpha: false });
+
+const ballVertex = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+`;
+
+const ballFragment = `#version 300 es
+precision highp float;
+
+/*GENERATED*/
+
+uniform vec2 uRes;
+uniform float uScale, uCx, uCy, uYaw, uPitch;
+uniform float uMode;      // 0 = the argument alone, 1 = zeta on the sphere, 2 = zeta on the budget cap
+out vec4 facing;
+
+// The camera is the annotation layer's: yaw about z, then pitch about x, then an orthographic fling.
+mat3 turn() {
+  float cy = cos(uYaw), sy = sin(uYaw), cp = cos(uPitch), sp = sin(uPitch);
+  mat3 aboutZ = mat3(cy, sy, 0.0, -sy, cy, 0.0, 0.0, 0.0, 1.0);
+  mat3 aboutX = mat3(1.0, 0.0, 0.0, 0.0, cp, sp, 0.0, -sp, cp);
+  return aboutX * aboutZ;
+}
+
+// how far the skirt hangs below the rim, in sphere radii
+const float SKIRT = 0.42;
+
+void main() {
+  // the pixel, in the plane the sphere is seen through; one unit is one sphere radius
+  vec2 eye = vec2((gl_FragCoord.x - uCx) / uScale, (uCy - gl_FragCoord.y) / uScale);
+
+  // the model is turned into the view, so the ray is turned back into the model's frame
+  mat3 back = transpose(turn());
+  vec3 origin = back * vec3(eye, 2.0);
+  vec3 ray = back * vec3(0.0, 0.0, -1.0);
+
+  // the cap and its skirt are two exact surfaces, so both are solved for rather than marched: a sphere for the
+  // cap, a cylinder for the skirt, and the pixel takes whichever the ray reaches first.
+  float hit = 1e9;
+  vec3 normal = vec3(0.0, 0.0, 1.0);
+  bool oncap = false;
+
+  float bs = dot(origin, ray);
+  float cs = dot(origin, origin) - 1.0;
+  float ds = bs * bs - cs;
+  if (ds >= 0.0) {
+    vec3 q = origin + ray * (-bs - sqrt(ds));
+    if (uMode < 1.5 || q.z >= 0.0) { hit = -bs - sqrt(ds); normal = q; oncap = true; }
+  }
+
+  if (uMode > 1.5) {
+    float a2 = dot(ray.xy, ray.xy);
+    float b2 = dot(origin.xy, ray.xy);
+    float c2 = dot(origin.xy, origin.xy) - 1.0;
+    float dc = b2 * b2 - a2 * c2;
+    if (dc >= 0.0 && a2 > 1e-6) {
+      float root = sqrt(dc);
+      float t1 = (-b2 - root) / a2;
+      float t2 = (-b2 + root) / a2;
+      float z1 = (origin + ray * t1).z;
+      float z2 = (origin + ray * t2).z;
+      bool ok1 = t1 > 0.0 && z1 <= 0.0 && z1 >= -SKIRT;
+      bool ok2 = t2 > 0.0 && z2 <= 0.0 && z2 >= -SKIRT;
+      float t = ok1 ? t1 : (ok2 ? t2 : 1e9);
+      if (t < hit) {
+        vec3 q = origin + ray * t;
+        hit = t; normal = vec3(q.x, q.y, 0.0); oncap = false;
+      }
+    }
+  }
+
+  if (hit > 1e8) discard;
+
+  vec3 p = normalize(normal);
+  vec3 n = oncap ? p : normalize(vec3(normal.xy, 0.0));
+  vec3 seen = turn() * n;
+
+  vec3 key = normalize(vec3(-0.38, 0.52, 0.76));
+  float lit = 0.42 + 0.58 * max(dot(seen, key), 0.0);
+  float rim = pow(1.0 - max(seen.z, 0.0), 3.0);
+  vec3 bare = vec3(0.052, 0.068, 0.104) * lit + vec3(0.09, 0.13, 0.21) * rim;
+
+  // the skirt is the part of the picture the arithmetic cannot vouch for, so it is dimmer and it is not the field
+  if (!oncap) {
+    float fade = clamp(1.0 + (origin + ray * hit).z / SKIRT, 0.0, 1.0);
+    facing = vec4(bare * mix(0.35, 0.9, fade) + vec3(0.20, 0.10, 0.04) * 0.15, 1.0);
+    return;
+  }
+
+  // the shader's own reach: the term count stops buying accuracy at (LIMIT - TERMS) / SLOPE, but the reflected
+  // branch stops being *finite* earlier, where the float gamma underflows. The chart takes the smaller.
+  float budget = min((SERIES_TERM_LIMIT - SERIES_TERMS) / SERIES_SLOPE, REFLECTION_REACH);
+
+  // Two exact charts. The sphere is the whole plane with the pole at infinity, so it crams the far field into a
+  // cap. The budget chart is only what the shader can reach, and Lambert azimuthal puts that disc on the
+  // hemisphere at equal area: cos(phi) = 1 - rho^2 / budget^2, so the rim rho = budget lands on the equator.
+  vec2 z = (uMode < 1.5) ? p.xy / max(1.0 - p.z, 1e-7)
+                         : normalize(p.xy + vec2(1e-12, 0.0)) * budget * sqrt(max(1.0 - p.z, 0.0));
+  vec2 s = vec2(0.5 + z.x, z.y);
+
+  // zeta's pole: the value there is not large, it is absent
+  if (length(s - vec2(1.0, 0.0)) < 0.0045) {
+    facing = vec4(1.0, 0.95, 0.84, 1.0);
+    return;
+  }
+
+  if (uMode < 1.5 && length(z) > budget) {
+    facing = vec4(bare * 0.55, 1.0);
+    return;
+  }
+
+  vec3 field = domain_colour(s, 0.0);
+  if (any(isnan(field)) || any(isinf(field))) {
+    facing = vec4(1.0, 0.0, 1.0, 1.0); // magenta: the arithmetic fell over here
+    return;
+  }
+  facing = vec4(field * lit + vec3(0.05, 0.07, 0.12) * rim, 1.0);
+}
+`;
+
+function compile(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(shader));
+  }
+  return shader;
+}
+
+const ballProgram = gl.createProgram();
+gl.attachShader(ballProgram, compile(gl.VERTEX_SHADER, ballVertex));
+gl.attachShader(
+  ballProgram,
+  compile(gl.FRAGMENT_SHADER, ballFragment.replace('/*GENERATED*/', () => prelude)),
+);
+gl.linkProgram(ballProgram);
+if (!gl.getProgramParameter(ballProgram, gl.LINK_STATUS)) {
+  throw new Error(gl.getProgramInfoLog(ballProgram));
+}
+gl.useProgram(ballProgram);
+
+const corner = gl.getAttribLocation(ballProgram, 'aPos');
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(corner);
+gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+
+const at = (name) => gl.getUniformLocation(ballProgram, name);
+const uniforms = {
+  res: at('uRes'),
+  scale: at('uScale'),
+  cx: at('uCx'),
+  cy: at('uCy'),
+  yaw: at('uYaw'),
+  pitch: at('uPitch'),
+  mode: at('uMode'),
+};
+
+function drawBall() {
+  gl.viewport(0, 0, ball.width, ball.height);
+  gl.clearColor(0.020, 0.024, 0.039, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform2f(uniforms.res, ball.width, ball.height);
+  gl.uniform1f(uniforms.scale, scale * ballDpr);
+  gl.uniform1f(uniforms.cx, cx * ballDpr);
+  gl.uniform1f(uniforms.cy, cy0 * ballDpr);
+  gl.uniform1f(uniforms.yaw, yaw);
+  gl.uniform1f(uniforms.pitch, pitch);
+  gl.uniform1f(uniforms.mode, mode);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   canvas.style.width = innerWidth + 'px';
   canvas.style.height = innerHeight + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ballDpr = dpr * BALL_SCALE;
+  ball.width = Math.round(innerWidth * ballDpr);
+  ball.height = Math.round(innerHeight * ballDpr);
+  ball.style.width = innerWidth + 'px';
+  ball.style.height = innerHeight + 'px';
 }
 addEventListener('resize', resize);
 resize();
@@ -150,50 +603,36 @@ function text(p, label, colour, dx, dy, align) {
   const q = place(p);
   const fade = q[2] >= 0 ? 1 : 0.22;
   ctx.globalAlpha = fade;
-  ctx.fillStyle = colour;
   ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = align || 'left';
   ctx.textBaseline = 'middle';
+  // a label that sits on the field needs a floor under it
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(5, 6, 10, .82)';
+  ctx.strokeText(label, q[0] + (dx || 0), q[1] + (dy || 0));
+  ctx.fillStyle = colour;
   ctx.fillText(label, q[0] + (dx || 0), q[1] + (dy || 0));
   ctx.globalAlpha = 1;
 }
 
 // --- the geometry ------------------------------------------------------------
+//
+// Every line on the sphere is a line of the argument run through `project`, so switching the chart moves the
+// geometry with the field. Nothing is pasted twice.
 
-function greatCircle(steps) {
-  // lift(0, t) with t = tan(phi/2) traces the unit circle (y, z) = (sin phi, -cos phi).
+function latitude(phi, steps, from = -Math.PI, to = Math.PI) {
   const out = [];
   for (let i = 0; i <= steps; i++) {
-    const phi = -Math.PI + (2 * Math.PI * i) / steps;
-    out.push([0, Math.sin(phi), -Math.cos(phi)]);
-  }
-  return out;
-}
-
-function verticalLine(a, steps) {
-  // A vertical line Re s = 1/2 + a, sampled in phi so the far ends reach the pole.
-  const out = [];
-  for (let i = 0; i <= steps; i++) {
-    const phi = -Math.PI + (2 * Math.PI * i) / steps;
-    const b = Math.tan(phi / 2);
-    out.push(lift(a, b));
-  }
-  return out;
-}
-
-function latitude(phi, steps) {
-  const out = [];
-  for (let i = 0; i <= steps; i++) {
-    const theta = (2 * Math.PI * i) / steps;
+    const theta = from + ((to - from) * i) / steps;
     out.push([Math.cos(theta) * Math.sin(phi), Math.sin(theta) * Math.sin(phi), Math.cos(phi)]);
   }
   return out;
 }
 
-function meridian(theta, steps) {
+function meridian(theta, steps, from = -Math.PI, to = Math.PI) {
   const out = [];
   for (let i = 0; i <= steps; i++) {
-    const phi = -Math.PI + (2 * Math.PI * i) / steps;
+    const phi = from + ((to - from) * i) / steps;
     out.push([Math.cos(theta) * Math.sin(phi), Math.sin(theta) * Math.sin(phi), Math.cos(phi)]);
   }
   return out;
@@ -201,13 +640,31 @@ function meridian(theta, steps) {
 
 // --- the frame ---------------------------------------------------------------
 
-const CIRCLE = greatCircle(240);
-const STRIP_LEFT = verticalLine(-0.5, 400);
-const STRIP_RIGHT = verticalLine(0.5, 400);
-const GRATICULE = [];
-for (let k = 1; k < 6; k++) GRATICULE.push(latitude((Math.PI * k) / 6, 96));
-for (let k = 0; k < 6; k++) GRATICULE.push(meridian((Math.PI * k) / 6, 96));
-const EQUATOR = latitude(Math.PI / 2, 96);
+let CIRCLE = [];
+let STRIP = [];
+let GRATICULE = [];
+let EQUATOR = [];
+let RING = [];
+
+// the cap the shader's term budget leaves on the Riemann sphere: |s - 1/2| = BUDGET is z = (B^2-1)/(B^2+1)
+const BUDGET_Z = (BUDGET * BUDGET - 1) / (BUDGET * BUDGET + 1);
+
+function rebuild() {
+  CIRCLE = lineAt(0, 320);
+  STRIP = [lineAt(-0.5, 400), lineAt(0.5, 400)];
+  GRATICULE = [];
+  if (mode === 2) {
+    // a cap with a rim: only the upper half of the graticule exists, and the rim is the budget
+    for (let k = 1; k < 6; k++) GRATICULE.push(latitude((Math.PI * k) / 12, 96));
+    for (let k = 0; k < 6; k++) GRATICULE.push(meridian((Math.PI * k) / 6, 96, 0, Math.PI / 2));
+    RING = latitude(Math.PI / 2, 240);
+  } else {
+    for (let k = 1; k < 6; k++) GRATICULE.push(latitude((Math.PI * k) / 6, 96));
+    for (let k = 0; k < 6; k++) GRATICULE.push(meridian((Math.PI * k) / 6, 96));
+    RING = latitude(Math.acos(BUDGET_Z), 200);
+  }
+  EQUATOR = latitude(Math.PI / 2, 96);
+}
 
 function frame(now) {
   if (spin && !dragging && now - idleSince > 2200) yaw += 0.0032;
@@ -221,35 +678,33 @@ function draw(now) {
   cx = w * 0.42;
   cy0 = h * 0.52;
 
-  ctx.fillStyle = '#05060a';
-  ctx.fillRect(0, 0, w, h);
+  drawBall();
+  ctx.clearRect(0, 0, w, h);
 
-  // the ball, so the far side reads as behind something
-  const glow = ctx.createRadialGradient(
-    cx - scale * 0.35, cy0 - scale * 0.4, scale * 0.1,
-    cx, cy0, scale * 1.02
-  );
-  glow.addColorStop(0, '#151b2b');
-  glow.addColorStop(1, '#080a12');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy0, scale, 0, Math.PI * 2);
-  ctx.fill();
+  // the field is the subject when it is on, so the frame steps back under it
+  const near = mode ? 0.20 : 0.50;
+  const far = mode ? 0.05 : 0.10;
 
   // graticule
   ctx.strokeStyle = '#41506f';
-  for (const line of GRATICULE) stroke(line, 0.5, 0.10, 1);
+  for (const line of GRATICULE) stroke(line, near, far, 1);
 
   // the ghost equator: what the critical circle becomes after one quarter turn
   ctx.strokeStyle = '#2a4a6a';
   ctx.setLineDash([3, 6]);
-  stroke(EQUATOR, 0.55, 0.12, 1);
+  stroke(EQUATOR, near + 0.05, far, 1);
   ctx.setLineDash([]);
 
-  // the critical strip: Re s = 0 and Re s = 1, both ending at the pole
+  // the critical strip: Re s = 0 and Re s = 1, both ending where the chart ends
   ctx.strokeStyle = '#8a7a3a';
-  stroke(STRIP_LEFT, 0.7, 0.14, 1.2);
-  stroke(STRIP_RIGHT, 0.7, 0.14, 1.2);
+  stroke(STRIP[0], near + 0.2, far + 0.04, 1.2);
+  stroke(STRIP[1], near + 0.2, far + 0.04, 1.2);
+
+  // the edge of what the shader can reach: a latitude of the Riemann sphere, the rim of the cap
+  ctx.strokeStyle = '#c2703c';
+  ctx.setLineDash([2, 5]);
+  stroke(RING, 0.9, 0.12, 1.4);
+  ctx.setLineDash([]);
 
   // the critical line itself
   ctx.strokeStyle = '#ffe873';
@@ -258,39 +713,57 @@ function draw(now) {
   stroke(CIRCLE, 1, 0.16, 2.1);
   ctx.shadowBlur = 0;
 
-  // the zeros: all of them on it, and all of them inside the first few degrees below the pole
+  // the zeros: all of them on the line, and all of them inside the first few degrees below the pole
   for (const t of ZEROS) {
-    const phi = 2 * Math.atan(t);
-    dot([0, Math.sin(phi), -Math.cos(phi)], 1.9, '#ffffff');
+    const p = project(0, t);
+    if (!p) continue; // off the cap: the maths knows where this one is, the fragment shader cannot reach it
+    dot(p, 1.9, '#ffffff');
   }
 
-  // the two special points of the argument
+  // the pole: a place zeta does not have a value, as opposed to a place it has a large one
+  dot(project(0.5, 0), 3.4, '#fff3c4');
+  text(project(0.5, 0), 's = 1, a pole', '#ffe873', 12, -14, 'left');
+
+  // the special points, which are different points in the two charts
+  const north = [0, 0, 1];
   ctx.fillStyle = '#9fb0cc';
-  const north = place([0, 0, 1]);
-  ctx.globalAlpha = north[2] >= 0 ? 1 : 0.25;
+  const nq = place(north);
+  ctx.globalAlpha = nq[2] >= 0 ? 1 : 0.25;
   ctx.beginPath();
-  ctx.arc(north[0], north[1], 4, 0, Math.PI * 2);
+  ctx.arc(nq[0], nq[1], 4, 0, Math.PI * 2);
   ctx.stroke();
   ctx.globalAlpha = 1;
-  text([0, 0, 1], 's = ∞', '#cfd6e4', 12, -26, 'left');
-  text([0, 0, -1], 's = ½', '#cfd6e4', 10, 12, 'left');
-  dot([0, 0, -1], 3, '#cfd6e4');
+  text(north, mode === 2 ? 's = ½, the top of the cap' : 's = ∞', '#cfd6e4', 12, -26, 'left');
+  if (mode !== 2) {
+    text([0, 0, -1], 's = ½', '#cfd6e4', 10, 12, 'left');
+    dot([0, 0, -1], 3, '#9fb0cc');
+  }
 
   // one callout for the whole clump, since twenty labels would be one label
   const spread = 180 - (2 * Math.atan(ZEROS[0]) * 180) / Math.PI;
   ctx.strokeStyle = 'rgba(255,255,255,.30)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(north[0] + 4, north[1] + 4);
-  ctx.lineTo(north[0] + 30, north[1] + 30);
+  ctx.moveTo(nq[0] + 4, nq[1] + 4);
+  ctx.lineTo(nq[0] + 30, nq[1] + 30);
   ctx.stroke();
-  text([0, 0, 1], 'the zeros, all ' + ZEROS.length + ' of them,', '#ffffff', 34, 34, 'left');
-  text([0, 0, 1], 'inside the first ' + spread.toFixed(1) + '° of arc', '#ffffff', 34, 48, 'left');
+  text(north, 'the zeros, all ' + ZEROS.length + ' of them,', '#ffffff', 34, 34, 'left');
+  text(north, 'inside the first ' + spread.toFixed(1) + '° of arc', '#ffffff', 34, 48, 'left');
+  text(
+    north,
+    mode === 2 ? 'the rim is ' + BUDGET.toFixed(1) + ', so five are off it' : 'dashed: the shader\u2019s reach',
+    '#c2703c',
+    34,
+    62,
+    'left',
+  );
 
   // the great circle's own label, put where it is least busy
-  text([0, Math.sin(2.2), -Math.cos(2.2)], 'Re s = ½', '#ffe873', 12, 0, 'left');
-  text([0, Math.sin(-0.9), -Math.cos(-0.9)], 'one quarter turn,', '#8a7a3a', 14, -4, 'left');
-  text([0, Math.sin(-0.9), -Math.cos(-0.9)], 'and it is the equator', '#8a7a3a', 14, 12, 'left');
+  text(project(0, -4.5), 'Re s = ½', '#ffe873', 12, 0, 'left');
+  if (mode !== 2) {
+    text(project(0, -0.9), 'one quarter turn,', '#8a7a3a', 14, -4, 'left');
+    text(project(0, -0.9), 'and it is the equator', '#8a7a3a', 14, 12, 'left');
+  }
 
   // the ruler: the whole line, compressed into the last twelve degrees before the pole
   const bandW = Math.min(w - 720, 640), bandH = 48;
@@ -368,9 +841,15 @@ addEventListener('keydown', (event) => {
     pitch = -0.42;
     zoom = 1;
     spin = true;
+    idleSince = performance.now();
+  } else if (event.key === 'f' || event.key === 'F') {
+    setMode((mode + 1) % 3);
+  } else if (event.key >= '0' && event.key <= '2') {
+    setMode(Number(event.key));
   }
 });
 
+setMode(1);
 requestAnimationFrame(draw);
 </script>
 </body>

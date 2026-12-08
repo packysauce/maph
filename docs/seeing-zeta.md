@@ -1,7 +1,7 @@
 # Seeing ζ
 
-Six pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point at
-where to look and show you a counterexample, and that is all.
+Nine pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point
+at where to look and show you a counterexample, and that is all.
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
   critical line marked. Drag to pan, wheel to zoom.
@@ -19,6 +19,32 @@ where to look and show you a counterexample, and that is all.
   it travels inside a tube of radius `δ`. Hover a zero to count its order as spokes.
   Cross-eye stereo is a toggle, and the Jacobian flow texture is the local rotation and
   dilation the hue alone throws away.
+- `web/zeta-flow.html` — ζ baked once onto a 256² grid, then particles advected along the field the grid
+  holds. The expensive evaluation happens per *cell*, not per particle per frame.
+- `web/zeta-volume.html` — the domain colouring raymarched as a volume: region, threshold, step count,
+  wave and exposure, with the density and the colour both read off the same generated ζ.
+- `web/zeta-sphere.html` — the plane rolled up. Three readings on one camera: the argument alone, ζ on the
+  Riemann sphere (∞ is the north pole, so the far field crams into a cap), and ζ on the budget disc laid on
+  a hemisphere by Lambert azimuthal equal-area, with a skirt hanging off the rim. The dashed line is where
+  the shader stops being ζ, and it is asked for, not typed — see *the budget is the smaller of two*.
+- `web/zeta-hologram.html` — holographic coordinates: the surface is `(θ, λ) = (arg ζ, log|ζ|)`. Height is
+  the amplitude, hue is the phase, and the disc under it is the argument. Every zero is a funnel, the pole
+  is one spike, and the winding of the colour round a loop is the argument principle, counted.
+
+### the budget is the smaller of two
+
+The term ramp and the float gamma give out at different distances, and the page that draws a rim asks the
+crate for both rather than picking one:
+
+| budget | where it comes from | value |
+| --- | --- | --- |
+| terms | `(SERIES_TERM_LIMIT - SERIES_TERMS) / SERIES_SLOPE`: past this the count stops growing with `\|t\|` | `50.67` |
+| the gamma | `REFLECTION_REACH`: `chi` divides by `cgamma(s/2)`, which underflows in `float`, so the quotient is `0/0` | `30.0` |
+
+Measured on the generated block by sweeping the circle `|s - 1/2| = R` in 720 directions: clean at `R = 30.0`,
+8.9% `NaN` at `30.5`, 28% at `34`. So the term budget was never the binding one, and the useful rim is the
+gamma's. Both constants live in [`crates/maph/src/gl/zeta.rs`](../crates/maph/src/gl/zeta.rs), so a page that
+wants the edge reads it out of the generated GLSL with a regex instead of typing a number that can drift.
 
 ### the shader is generated, not typed
 
