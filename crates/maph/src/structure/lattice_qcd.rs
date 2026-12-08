@@ -8,7 +8,7 @@
 //! loops of the torus. The plaquette is the face holonomy on that skeleton. The matrix layer supplies the link
 //! permutation matrices and the quark determinant; the determinant is derived, not a knob.
 
-use crate::matrix::{determinant, determinant_bareiss, Matrix};
+use crate::matrix::{Matrix, determinant, determinant_bareiss};
 use crate::su3::{Monomial, TheMonomialGroupCloses};
 use maph_macros::maph;
 
@@ -159,7 +159,10 @@ fn the_plaquette_is_gauge_invariant() {
         let mut gauge_index = 0usize;
         while gauge_index < gauges.len() {
             let after = action_sixths(&gauge_transform(&links[link_index], &gauges[gauge_index]));
-            assert!(before == after, "the gauge transformation changed the action");
+            assert!(
+                before == after,
+                "the gauge transformation changed the action"
+            );
             gauge_index += 1;
         }
         link_index += 1;

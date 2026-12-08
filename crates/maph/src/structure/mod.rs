@@ -10,14 +10,14 @@ pub mod complex;
 pub mod couplings;
 pub mod family;
 pub mod flow;
-pub mod gauge;
-pub mod lattice_qcd;
 #[cfg(feature = "std")]
 pub mod forage;
+pub mod gauge;
 pub mod gauss;
 pub mod gaussian;
 pub mod kronecker;
 pub mod laplacian;
+pub mod lattice_qcd;
 pub mod linear;
 pub mod matrix;
 #[cfg(feature = "probes")]

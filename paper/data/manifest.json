@@ -1,9 +1,9 @@
 {
   "files": [
     {
-      "bytes": 61393,
+      "bytes": 70674,
       "path": "data/facts.json",
-      "sha256": "3e47ce6314cdb9f147b31c93ff0f6b09c7402d12cd5f24726f829f66e9502570"
+      "sha256": "80535c74c987b83e5be6be067b73a04fd414e0e036469d1c266a2bb6a50ac7d2"
     },
     {
       "bytes": 91,
@@ -41,9 +41,9 @@
       "sha256": "e6153969c19f1c4feaa5bdda41240a121f7a7a55f4723e5b70c0f3b3d3a63c4d"
     },
     {
-      "bytes": 2651,
+      "bytes": 2649,
       "path": "figures/refusals.svg",
-      "sha256": "320f59ea039a7e450dedcc1d44a77af045c1c226f56649649d52189ee173ba1b"
+      "sha256": "29513f38a9ae2c3c96c2bd47cb84dcae675f1c3d652c7fddfbb82c715945967f"
     },
     {
       "bytes": 2879,

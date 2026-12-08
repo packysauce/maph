@@ -27,13 +27,13 @@
 <text x="91" y="137.9" text-anchor="end" font-size="7.4">analysis/region</text>
 <rect x="96" y="131" width="35.25" height="8" fill="#3b6ea5"/>
 <text x="135.25" y="137.9" font-size="7.2" fill="#6b6b6b">3</text>
-<text x="91" y="152.9" text-anchor="end" font-size="7.4">analysis/zeta</text>
+<text x="91" y="152.9" text-anchor="end" font-size="7.4">analysis/rh_map</text>
 <rect x="96" y="146" width="35.25" height="8" fill="#3b6ea5"/>
 <text x="135.25" y="152.9" font-size="7.2" fill="#6b6b6b">3</text>
-<text x="91" y="167.9" text-anchor="end" font-size="7.4">logic/claims</text>
+<text x="91" y="167.9" text-anchor="end" font-size="7.4">analysis/zeta</text>
 <rect x="96" y="161" width="35.25" height="8" fill="#3b6ea5"/>
 <text x="135.25" y="167.9" font-size="7.2" fill="#6b6b6b">3</text>
-<text x="91" y="182.9" text-anchor="end" font-size="7.4">structure/complex</text>
+<text x="91" y="182.9" text-anchor="end" font-size="7.4">logic/claims</text>
 <rect x="96" y="176" width="35.25" height="8" fill="#3b6ea5"/>
 <text x="135.25" y="182.9" font-size="7.2" fill="#6b6b6b">3</text>
 </g></svg>

@@ -33,7 +33,7 @@ use crate::lemniscate::Frac;
 use crate::logarithm::logarithm;
 use crate::quadratic::Chi;
 use core::marker::PhantomData;
-use maph_macros::maph;
+use maph_macros::{glsl, maph};
 
 /// How far the coefficient identity is checked. A coefficient above this is `generic` and unevaluated.
 pub const CHECKED_TO: usize = 60;
@@ -78,16 +78,17 @@ pub const fn times_local_factor(coefficients: &Series, p: usize, c: i64) -> Seri
 
 /// Is `n` prime? Trial division to the square root, which is enough for the bound here.
 #[maph(plain = true, subject = crate::subject::Numbers)]
+#[glsl(node = "is_prime", domain = "trial division over the 32-bit int range")]
 pub const fn is_prime(n: usize) -> bool {
     if n < 2 {
         return false;
     }
-    let mut divisor = 2usize;
+    let mut divisor: usize = 2;
     while divisor * divisor <= n {
         if n % divisor == 0 {
             return false;
         }
-        divisor += 1;
+        divisor = divisor + 1;
     }
     true
 }

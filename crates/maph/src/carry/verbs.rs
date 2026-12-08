@@ -1705,13 +1705,11 @@ pub fn glsl(
                 .iter()
                 .filter_map(|function| function.shader().map(|shader| (function.name, shader)))
                 .collect();
-            let helpers = maph::gl::SHADERS
-                .iter()
-                .filter(|shader| shader.node.is_none())
-                .count();
+            let nodes: Vec<_> = maph::gl::shader_nodes().collect();
+            let helpers = nodes.iter().filter(|shader| shader.node.is_none()).count();
             println!(
                 "shader nodes: {} ({} bound to a function, {helpers} helper(s))",
-                maph::gl::SHADERS.len(),
+                nodes.len(),
                 bound.len()
             );
             println!();
@@ -1719,7 +1717,7 @@ pub fn glsl(
                 "{:<22} {:<10} {:<20} domain / error",
                 "node", "shader", "function"
             );
-            for shader in maph::gl::SHADERS {
+            for shader in &nodes {
                 println!(
                     "{:<22} {:<10} {:<20} {} / {}",
                     shader.name,
@@ -1755,9 +1753,8 @@ pub fn glsl(
                     .to_string(),
             );
         }
-        let Some(node) = maph::gl::SHADERS.iter().find(|node| node.name == name) else {
-            let available = maph::gl::SHADERS
-                .iter()
+        let Some(node) = maph::gl::shader_nodes().find(|node| node.name == name) else {
+            let available = maph::gl::shader_nodes()
                 .map(|node| node.name)
                 .collect::<Vec<_>>()
                 .join(", ");

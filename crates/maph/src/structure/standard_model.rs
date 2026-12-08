@@ -76,11 +76,7 @@ impl<const NEGATIVE: bool, const N: usize, const D: usize> Hypercharge
             "the hypercharge is not a whole number of sixths"
         );
         let magnitude = 6 * (N as i64) / (D as i64);
-        if NEGATIVE {
-            -magnitude
-        } else {
-            magnitude
-        }
+        if NEGATIVE { -magnitude } else { magnitude }
     };
 
     type Conjugate = Negated<Self>;

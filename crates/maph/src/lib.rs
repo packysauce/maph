@@ -83,6 +83,7 @@ pub mod analysis;
 pub mod geometry;
 #[cfg(feature = "std")]
 pub mod gl;
+pub mod ir;
 pub mod logic;
 pub mod number;
 #[cfg(feature = "std")]

@@ -109,11 +109,7 @@ const fn permutation_sign<const N: usize>(perm: [usize; N]) -> i64 {
         }
         left += 1;
     }
-    if inversions % 2 == 0 {
-        1
-    } else {
-        -1
-    }
+    if inversions % 2 == 0 { 1 } else { -1 }
 }
 
 /// The determinant by the Leibniz formula, at any size the caller names.

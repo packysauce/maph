@@ -7,7 +7,7 @@
 use core::marker::PhantomData;
 
 use crate::defined::Defined;
-use crate::matrix::{determinant_bareiss, multiply, Matrix};
+use crate::matrix::{Matrix, determinant_bareiss, multiply};
 use maph_macros::maph;
 
 /// Text equality, because `==` on `&str` is not const.
@@ -131,7 +131,12 @@ impl<const N: usize> Universe<N> {
 ///
 /// const _: () = { let _ = si_couplings::<8>(Universe::<8>::standard().table()); };
 /// ```
-#[maph(subject = crate::subject::UnitsPhysics)]
+#[maph(
+    subject = crate::subject::UnitsPhysics,
+    tex = r"\operatorname{SiCouplings}(M)",
+    typst = "SiCouplings(M)",
+    definition = r"\operatorname{SiCouplings}(M) = \det M"
+)]
 pub const fn si_couplings<const N: usize>(table: Matrix<N>) -> SiCouplingsAt<N> {
     let universe = Universe::<N>::new(table);
     // the determinant is an output; computing it is the operator's whole job
