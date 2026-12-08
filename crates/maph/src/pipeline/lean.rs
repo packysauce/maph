@@ -200,12 +200,12 @@ macro_rules! leaf_recorded {
 /// crate proved.
 ///
 /// ```
-/// use maph::expr::{Formula, Term};
+/// use maph::expr::{Formula, RECIPROCAL_SUM_DIVERGES, Term};
 /// use maph::lean::{Lean, LeanVisitor};
 ///
 /// maph::axiom_recorded!(
 ///     pub Diverges,
-///     Formula::pred("ReciprocalSumDiverges", Term::lit(3)),
+///     Formula::pred(&RECIPROCAL_SUM_DIVERGES, Term::lit(3)),
 ///     "Euler (1737)"
 /// );
 ///

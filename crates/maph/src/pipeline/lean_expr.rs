@@ -149,7 +149,11 @@ impl Builder {
             Ty::Nat => self.constant("Nat", &[]),
             Ty::Bool => self.constant("Bool", &[]),
             Ty::Prop => self.sort(0),
-            Ty::Named(name) => self.constant(name, &[]),
+            Ty::Rat => self.constant("Rat", &[]),
+            Ty::Real => self.constant("Real", &[]),
+            Ty::Complex => self.constant("Complex", &[]),
+            Ty::Type => self.sort(1),
+            Ty::Named(data) => self.constant(data.name, &[]),
             Ty::Fun(_) => {
                 return Err(Refusal::new(
                     "a function type",
@@ -176,8 +180,8 @@ fn convert(graph: &Graph<'_>, id: u32, builder: &mut Builder) -> Result<usize, R
         Kind::Sub => binary_nat(graph, node.inputs[0], node.inputs[1], builder, "Nat.sub"),
         Kind::Mod => binary_nat(graph, node.inputs[0], node.inputs[1], builder, "Nat.mod"),
         Kind::Pow => binary_nat(graph, node.inputs[0], node.inputs[1], builder, "Nat.pow"),
-        Kind::Call(name) => {
-            let function = builder.constant(name, &[]);
+        Kind::Call(data) => {
+            let function = builder.constant(data.name, &[]);
             let arguments: Vec<usize> = (0..node.arity as usize)
                 .map(|index| convert(graph, node.inputs[index], builder))
                 .collect::<Result<_, _>>()?;
@@ -211,9 +215,9 @@ fn convert(graph: &Graph<'_>, id: u32, builder: &mut Builder) -> Result<usize, R
             let consequent = convert(graph, node.inputs[1], builder)?;
             Ok(builder.forall_e("_", antecedent, consequent))
         }
-        Kind::Forall(name) => {
+        Kind::Forall { name, ty } => {
             let body = convert(graph, node.inputs[0], builder)?;
-            let ty = builder.constant("Nat", &[]);
+            let ty = builder.type_expr(*ty)?;
             Ok(builder.forall_e(name, ty, body))
         }
         Kind::True => Ok(builder.constant("True", &[])),

@@ -30,7 +30,8 @@ use crate::symbol::Rule;
 #[cfg(feature = "std")]
 use core::convert::Infallible;
 
-/// The type of a node. `Named` is the open door: the IR does not need a variant per mathematical type.
+/// The type of a node. The known types are variants; `Named` is the open door, and it carries a type handle rather
+/// than a loose string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ty {
     /// A natural number, or an expression over one.
@@ -39,11 +40,85 @@ pub enum Ty {
     Bool,
     /// A proposition.
     Prop,
-    /// A type the IR names but does not enumerate: `Real`, `Complex`, `ZetaAt<N, D>`, ...
-    Named(&'static str),
+    /// A rational number.
+    Rat,
+    /// A real number.
+    Real,
+    /// A complex number.
+    Complex,
+    /// A universe, for the types that live above the numbers.
+    Type,
+    /// A type the IR names but does not enumerate: `ZetaAt<N, D>`, a user marker, ...
+    Named(&'static TypeData),
     /// A function type, as the argument types followed by the return type.
     Fun(&'static [Ty]),
 }
+
+/// The display data for a type the IR did not name as a variant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TypeData {
+    /// The type's name.
+    pub name: &'static str,
+    /// The type as LaTeX.
+    pub tex: &'static str,
+    /// The type as Typst.
+    pub typst: &'static str,
+}
+
+impl TypeData {
+    /// A type's display data.
+    pub const fn new(name: &'static str, tex: &'static str, typst: &'static str) -> Self {
+        Self { name, tex, typst }
+    }
+}
+
+/// A marker type that names a type the IR does not know as a variant.
+pub trait TypeNode: Sync {
+    /// The type's display data.
+    const DATA: &'static TypeData;
+}
+
+/// The data a function call carries. The graph stores this handle, not the function's name as a loose string.
+#[derive(Clone, Copy)]
+pub struct FunctionData {
+    /// The name, as the `fn` is spelled.
+    pub name: &'static str,
+    /// The first sentence of the doc comment.
+    pub doc: &'static str,
+    /// The function as LaTeX.
+    pub tex: &'static str,
+    /// The function as Typst.
+    pub typst: &'static str,
+    /// The equation that defines it, as LaTeX.
+    pub definition: &'static str,
+    /// The same equation as Typst.
+    pub definition_typst: &'static str,
+    /// How many arguments it takes.
+    pub arity: usize,
+    /// The return type.
+    pub return_ty: Ty,
+    /// The immediate callees, by name.
+    pub calls: &'static [&'static str],
+    /// The rules that define it.
+    pub rules: &'static [Rule],
+}
+
+impl core::fmt::Debug for FunctionData {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_struct("FunctionData")
+            .field("name", &self.name)
+            .finish()
+    }
+}
+
+impl PartialEq for FunctionData {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+impl Eq for FunctionData {}
 
 /// One node's operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,8 +141,8 @@ pub enum Kind<'a> {
     Mod,
     /// A power.
     Pow,
-    /// A call to a maph function node, by the marker's `NAME`. The children are the arguments.
-    Call(&'a str),
+    /// A call to a maph function node, by the marker's data. The children are the arguments.
+    Call(&'static FunctionData),
     /// Equality.
     Eq,
     /// Less than.
@@ -84,8 +159,13 @@ pub enum Kind<'a> {
     Not,
     /// The first child implies the second.
     Implies,
-    /// A binder: the body is the only child, and the name is the binder's source spelling.
-    Forall(&'a str),
+    /// A binder: the body is the only child, the name is the binder's source spelling, and the type is the binder's.
+    Forall {
+        /// The binder's source spelling.
+        name: &'a str,
+        /// The binder's type.
+        ty: Ty,
+    },
     /// The boolean true.
     True,
     /// A finite list whose entries are pairwise distinct.
@@ -169,26 +249,8 @@ impl<'a> Graph<'a> {
 /// stores the `NAME`. A dialect can resolve the name to this trait and use the spelling and the immediate callees
 /// without the IR learning any function's name.
 pub trait FunctionNode: Sync {
-    /// The name, as the `fn` is spelled.
-    const NAME: &'static str;
-    /// The first sentence of the doc comment.
-    const DOC: &'static str;
-    /// The function as LaTeX.
-    const TEX: &'static str;
-    /// The function as Typst.
-    const TYPST: &'static str;
-    /// The equation that defines it, as LaTeX.
-    const DEFINITION: &'static str;
-    /// The same equation as Typst.
-    const DEFINITION_TYPST: &'static str;
-    /// How many arguments it takes.
-    const ARITY: usize;
-    /// The return type.
-    const RETURN: Ty;
-    /// The immediate callees, by name.
-    const CALLS: &'static [&'static str];
-    /// The rules that define it.
-    const RULES: &'static [Rule];
+    /// The function's data, as the graph stores it.
+    const DATA: &'static FunctionData;
 }
 
 /// A graph built at runtime, borrowing the strings and lists it was lowered from.
@@ -368,7 +430,7 @@ where
 {
     let node = &graph.nodes()[id as usize];
     let mut children = Vec::new();
-    if let Kind::Forall(name) = &node.kind {
+    if let Kind::Forall { name, .. } = &node.kind {
         scope.push(name);
         children.push(go(graph, node.inputs[0], Position::Claim, scope, writer)?);
         scope.pop();
@@ -466,13 +528,13 @@ impl GraphRenderer for Lean {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} % {})", children[0], children[1]),
             Kind::Pow => format!("({} ^ {})", children[0], children[1]),
-            Kind::Call(name) => {
+            Kind::Call(data) => {
                 if children.is_empty() {
-                    (*name).to_string()
+                    data.name.to_string()
                 } else {
                     let arguments: Vec<String> =
                         children.iter().map(|child| lean_argument(child)).collect();
-                    format!("{name} {}", arguments.join(" "))
+                    format!("{} {}", data.name, arguments.join(" "))
                 }
             }
             Kind::Eq => format!("{} = {}", children[0], children[1]),
@@ -483,7 +545,7 @@ impl GraphRenderer for Lean {
             Kind::Or => format!("({} ∨ {})", children[0], children[1]),
             Kind::Not => format!("({} → False)", children[0]),
             Kind::Implies => format!("({} → {})", children[0], children[1]),
-            Kind::Forall(name) => format!("∀ {name} : Nat, {}", children[0]),
+            Kind::Forall { name, ty } => format!("∀ {name} : {}, {}", lean_ty(*ty), children[0]),
             Kind::True => "true".to_string(),
             Kind::Nodup(values) => {
                 if values.is_empty() {
@@ -531,6 +593,66 @@ fn lean_argument(text: &str) -> String {
     }
 }
 
+/// A type's Typst spelling.
+#[cfg(feature = "std")]
+fn typst_ty(ty: Ty) -> String {
+    match ty {
+        Ty::Nat => "NN".to_string(),
+        Ty::Bool => "BB".to_string(),
+        Ty::Prop => "Prop".to_string(),
+        Ty::Rat => "QQ".to_string(),
+        Ty::Real => "RR".to_string(),
+        Ty::Complex => "CC".to_string(),
+        Ty::Type => "Type".to_string(),
+        Ty::Named(data) => {
+            if data.typst.is_empty() {
+                data.name.to_string()
+            } else {
+                data.typst.to_string()
+            }
+        }
+        Ty::Fun(_) => "Function".to_string(),
+    }
+}
+
+/// A type's TeX spelling.
+#[cfg(feature = "std")]
+fn tex_ty(ty: Ty) -> String {
+    match ty {
+        Ty::Nat => "\\mathbb{N}".to_string(),
+        Ty::Bool => "\\mathbb{B}".to_string(),
+        Ty::Prop => "\\mathrm{Prop}".to_string(),
+        Ty::Rat => "\\mathbb{Q}".to_string(),
+        Ty::Real => "\\mathbb{R}".to_string(),
+        Ty::Complex => "\\mathbb{C}".to_string(),
+        Ty::Type => "\\mathrm{Type}".to_string(),
+        Ty::Named(data) => {
+            if data.tex.is_empty() {
+                data.name.to_string()
+            } else {
+                data.tex.to_string()
+            }
+        }
+        Ty::Fun(_) => "\\mathrm{Function}".to_string(),
+    }
+}
+
+/// A type's Lean spelling.
+#[cfg(feature = "std")]
+fn lean_ty(ty: Ty) -> String {
+    match ty {
+        Ty::Nat => "Nat".to_string(),
+        Ty::Bool => "Bool".to_string(),
+        Ty::Prop => "Prop".to_string(),
+        Ty::Rat => "Rat".to_string(),
+        Ty::Real => "Real".to_string(),
+        Ty::Complex => "Complex".to_string(),
+        Ty::Type => "Type".to_string(),
+        Ty::Named(data) => data.name.to_string(),
+        Ty::Fun(_) => "Function".to_string(),
+    }
+}
+
 /// The TeX dialect.
 #[cfg(feature = "std")]
 pub struct Tex;
@@ -562,8 +684,8 @@ impl GraphRenderer for Tex {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} \\bmod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
-            Kind::Call(name) => {
-                format!("\\operatorname{{{name}}}({})", children.join(", "))
+            Kind::Call(data) => {
+                format!("\\operatorname{{{}}}({})", data.name, children.join(", "))
             }
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
@@ -573,7 +695,9 @@ impl GraphRenderer for Tex {
             Kind::Or => format!("({} \\lor {})", children[0], children[1]),
             Kind::Not => format!("\\lnot {}", children[0]),
             Kind::Implies => format!("({} \\to {})", children[0], children[1]),
-            Kind::Forall(name) => format!("\\forall {name},\\, {}", children[0]),
+            Kind::Forall { name, ty } => {
+                format!("\\forall {name} : {},\\, {}", tex_ty(*ty), children[0])
+            }
             Kind::True => "\\top".to_string(),
             Kind::Nodup(values) => {
                 let entries: Vec<String> = values.iter().map(i64::to_string).collect();
@@ -628,7 +752,7 @@ impl GraphRenderer for Typst {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} mod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
-            Kind::Call(name) => format!("op(\"{name}\")({})", children.join(", ")),
+            Kind::Call(data) => format!("op(\"{}\")({})", data.name, children.join(", ")),
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
             Kind::Le => format!("{} <= {}", children[0], children[1]),
@@ -637,7 +761,9 @@ impl GraphRenderer for Typst {
             Kind::Or => format!("({} or {})", children[0], children[1]),
             Kind::Not => format!("not {}", children[0]),
             Kind::Implies => format!("({} arrow {})", children[0], children[1]),
-            Kind::Forall(name) => format!("forall {name}, {}", children[0]),
+            Kind::Forall { name, ty } => {
+                format!("forall {name} : {}, {}", typst_ty(*ty), children[0])
+            }
             Kind::True => "true".to_string(),
             Kind::Nodup(values) => {
                 let entries: Vec<String> = values.iter().map(i64::to_string).collect();
@@ -683,10 +809,22 @@ mod tests {
 
     #[test]
     fn a_call_is_one_node_for_every_function() {
+        const IS_PRIME: FunctionData = FunctionData {
+            name: "isPrime",
+            doc: "",
+            tex: "",
+            typst: "",
+            definition: "",
+            definition_typst: "",
+            arity: 1,
+            return_ty: Ty::Bool,
+            calls: &[],
+            rules: &[],
+        };
         const IS_PRIME_SEVEN: Graph<'static> = Graph::new(
             &[
                 Node::new(Kind::Lit(7), Ty::Nat, &[]),
-                Node::new(Kind::Call("isPrime"), Ty::Bool, &[0]),
+                Node::new(Kind::Call(&IS_PRIME), Ty::Bool, &[0]),
             ],
             1,
         );

@@ -28,7 +28,7 @@
 //! statement is linear arithmetic. Nothing here is a proof by hand, because nothing here
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
-use crate::expr::{Formula, Rel, Term};
+use crate::expr::{Formula, Rel, Term, IS_PRIME, RECIPROCAL_SUM_DIVERGES};
 use crate::{axiom_recorded, leaf_recorded};
 
 leaf_recorded!(
@@ -87,7 +87,7 @@ leaf_recorded!(
     /// Lean's own primality search, so the leaf does not assert it by hand.
     pub PrimeInClassThree,
     Formula::rel(Rel::Eq(
-        Term::is("isPrime", Term::lit(7)),
+        Term::is(&IS_PRIME, Term::lit(7)),
         Term::True
     ))
     .and(Formula::rel(Rel::Eq(
@@ -220,9 +220,9 @@ axiom_recorded!(
     /// the source in the comment above it, so `#print axioms` names the assumption instead of
     /// letting it pass as arithmetic.
     pub ReciprocalPrimesDiverge,
-    Formula::pred("ReciprocalSumDiverges", Term::lit(1)).and(Formula::pred(
-        "ReciprocalSumDiverges",
-        Term::lit(3)
+    Formula::pred(&RECIPROCAL_SUM_DIVERGES, Term::lit(1)).and(Formula::pred(
+        &RECIPROCAL_SUM_DIVERGES,
+        Term::lit(3),
     )),
     <crate::progression::ReciprocalPrimesDiverge as crate::progression::Citation>::SOURCE
 );

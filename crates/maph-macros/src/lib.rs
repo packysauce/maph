@@ -2178,16 +2178,20 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         }
 
         impl ::maph::formula::FunctionNode for #node {
-            const NAME: &'static str = #node::NAME;
-            const DOC: &'static str = #doc;
-            const TEX: &'static str = #node::TEX;
-            const TYPST: &'static str = #node::TYPST;
-            const DEFINITION: &'static str = #node::DEFINITION;
-            const DEFINITION_TYPST: &'static str = #node::DEFINITION_TYPST;
-            const ARITY: usize = #node::ARITY;
-            const RETURN: ::maph::formula::Ty = ::maph::formula::Ty::Named(#returns);
-            const CALLS: &'static [&'static str] = &[ #( #calls ),* ];
-            const RULES: &'static [::maph::symbol::Rule] = & #node::RULES;
+            const DATA: &'static ::maph::formula::FunctionData = &::maph::formula::FunctionData {
+                name: #node::NAME,
+                doc: #doc,
+                tex: #node::TEX,
+                typst: #node::TYPST,
+                definition: #node::DEFINITION,
+                definition_typst: #node::DEFINITION_TYPST,
+                arity: #node::ARITY,
+                return_ty: ::maph::formula::Ty::Named(
+                    &::maph::formula::TypeData::new(#returns, #returns, #returns),
+                ),
+                calls: &[ #( #calls ),* ],
+                rules: & #node::RULES,
+            };
         }
 
         ::maph::__function_spec!(

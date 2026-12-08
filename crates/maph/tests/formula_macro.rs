@@ -1,5 +1,6 @@
 //! The `formula!` front end writes the math in the ideal format and lands it in the const IR.
 
+use maph::expr::IsPrime;
 use maph::formula::{Graph, Lean, Tex, Typst};
 
 const REFLEXIVE: Graph<'static> = maph_macros::formula!(forall n, n + 0 = n);
