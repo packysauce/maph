@@ -18,7 +18,7 @@ A *generated* receipt reaches a checker by one of three routes, and the route is
 recorded beside the claim rather than inferred from it: a claim with no line in
 `sources/claims.txt` is refused rather than skipped.
 
-That file governs the crates `carry` writes, not the whole registry. It currently
+That file governs the crates `maph` writes, not the whole registry. It currently
 names #facts.routes.len() claims, against #facts.stats.claims_checked checks in
 the crate; the rest are written by hand as sentences and types. The distinction
 matters when reading the table: an empty column means no generated crate takes

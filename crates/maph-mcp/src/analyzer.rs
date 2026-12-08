@@ -1,4 +1,4 @@
-//! A small, synchronous LSP client for one thing `carry` cannot answer: **where** a name is written.
+//! A small, synchronous LSP client for one thing `maph` cannot answer: **where** a name is written.
 //!
 //! The CLI has no machine-readable location output. `rust-analyzer search` prints matched text with no file or line,
 //! and `unresolved-references` panics on this tree. The LSP does answer, measured on 1.100.1: `workspace/symbol`
@@ -420,7 +420,7 @@ mod checks {
     /// A URI round trip is what makes a location clickable: the path in the answer has to open.
     #[test]
     fn a_uri_round_trips() {
-        let path = "/Users/packy/src/proofcarry/crates/maph/src/carry/shapes.rs";
+        let path = "/Users/packy/src/proofcarry/crates/maph/src/cli/shapes.rs";
         assert_eq!(path_of(&uri_of(path)), path);
         assert_eq!(
             path_of("file:///tmp/a%20b.rs"),

@@ -127,7 +127,7 @@ impl<const K: usize> ShrinkingPair<K> {
 /// as a named rule with a source.
 ///
 /// The claim is empty on purpose. [`LeibnizAtOne`] checks the coefficient identity
-/// underneath the series, not the value `pi/4`, so naming it here made `carry rules` report
+/// underneath the series, not the value `pi/4`, so naming it here made `maph rules` report
 /// the limit as checked.
 pub const LIMIT: Rule = Rule {
     says: "the alternating odd series sums to pi/4",

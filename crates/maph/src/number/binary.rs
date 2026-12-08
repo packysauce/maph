@@ -1553,7 +1553,7 @@ pub const fn factorial_ascending(n: usize) -> usize {
 /// The factorial node: `N!` as a thing the graph can point at, not just a call.
 ///
 /// Both twins above are vocabulary -- plain `const fn`s with no registry entry, so nothing could ask what rests
-/// on them. This is the same value filed as a node, which is what lets `carry function factorial` print its rules
+/// on them. This is the same value filed as a node, which is what lets `maph function factorial` print its rules
 /// and lets a determinant cite the permutation count instead of recomputing it.
 #[maph(
     subject = crate::subject::Numbers,

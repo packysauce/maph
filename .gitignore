@@ -15,7 +15,7 @@ crates/maph-py/target/
 # Lean's own artefacts, in case a build ever writes outside `.lake`.
 *.olean
 *.ilean
-# `carry lean` writes this; nothing in the repository reads Lean back, so it is an artefact.
+# `maph lean` writes this; nothing in the repository reads Lean back, so it is an artefact.
 lean/sources/Generated.lean
 
 # --- Blender -------------------------------------------------------------------
@@ -64,3 +64,6 @@ docs/flow.html
 # --- Paper build ---------------------------------------------------------------
 paper/out/
 paper/.check/
+
+# `maph site` gathers the pages here; the workflow uploads it, nothing in the repository reads it back.
+public/

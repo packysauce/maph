@@ -4,7 +4,7 @@
 //! columns cancel, so the Gram form holds; the Gram form holds, so the constants are in the kernel; the kernel is one
 //! dimensional, so grounding a node removes it; a grounded Laplacian is nonsingular, so the resistance is defined; and
 //! a nonsingular minor is a determinant, which Kirchhoff counts trees with. There is no premise list — the dependency
-//! is a call the compiler evaluates, and `carry deps` reads it off the body.
+//! is a call the compiler evaluates, and `maph deps` reads it off the body.
 
 use maph_macros::maph;
 

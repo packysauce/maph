@@ -4,7 +4,7 @@
 #   numbers         a claim about numbers, handed to the compiler's own arithmetic
 #   bounded N       a claim about every number, swept for every value below N
 #
-# A claim with no line here is refused, not skipped -- `carry check` refuses it by name and prints how many were
+# A claim with no line here is refused, not skipped -- `maph check` refuses it by name and prints how many were
 # carried.
 #
 # # What is not here, and why

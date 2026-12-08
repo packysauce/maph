@@ -47,7 +47,7 @@ fn every_callable_claim_holds() {
 
 /// The four populations are exhaustive, a callable row is a `Claim`, and a verdict is not vocabulary.
 ///
-/// `carry claims` reports `callable`, `generic`, `verdict` and `vocabulary` as four numbers that add up to the
+/// `maph claims` reports `callable`, `generic`, `verdict` and `vocabulary` as four numbers that add up to the
 /// registry; this is the invariant behind that report, and it reads the same [`maph::registry::verdict_names`] the
 /// verb does. The arm that can fail is `false` with `evaluate`: `evaluate` is a witness the harness calls, so a row
 /// that is not a `Claim` type must not carry one. A verdict mirror is a `fn(args) -> bool` with a `fault(..)` -- a
@@ -113,7 +113,7 @@ fn the_populations_are_four() {
 
 /// The JSON view and the verb publish one census.
 ///
-/// `carry claims` prints a table and the MCP resource serves JSON, but both read
+/// `maph claims` prints a table and the MCP resource serves JSON, but both read
 /// [`maph::registry::claim_census`]; a second `checked` count is how the two came to say 100 and 216.
 #[test]
 fn the_json_view_publishes_the_census() {

@@ -45,7 +45,7 @@ fn the_hypothesis_is_the_statement_mathlib_publishes() {
         );
     }
 
-    // and this crate's text carries the same three exclusions, so a reader of `carry function` sees the true
+    // and this crate's text carries the same three exclusions, so a reader of `maph function` sees the true
     // statement rather than the `zeta(rho) = 0 => Re rho = 1/2` that is false at every trivial zero
     let node = functions()
         .find(|function| function.name == "the_zeros_are_on_the_critical_line")

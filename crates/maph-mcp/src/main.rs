@@ -1,21 +1,21 @@
 //! The MCP server: the crate's graph, one stdio process, no shell per read.
 //!
-//! # Why the reads are here and not a `carry` call
+//! # Why the reads are here and not a `maph` call
 //!
-//! Measured: spawning the built `carry` costs 9 ms, and a data verb computes in under 10 ms. Both are fine for a
+//! Measured: spawning the built `maph` costs 9 ms, and a data verb computes in under 10 ms. Both are fine for a
 //! question, and neither is fine for a graph an agent walks. So the verbs that are pure reads of the registry are
 //! answered **in process** through [`maph::query`], and only a mutation -- already seconds long -- goes through the
-//! binary. This is the same split `carry` has between computing and rendering.
+//! binary. This is the same split `maph` has between computing and rendering.
 //!
-//! # Why the catalog is `carry schema`
+//! # Why the catalog is `maph schema`
 //!
-//! The command tree is declared once, in clap. `carry schema` turns it into tools, so a new verb appears here with no
+//! The command tree is declared once, in clap. `maph schema` turns it into tools, so a new verb appears here with no
 //! second list. The server fetches it once at startup (9 ms), and every dispatch names a verb that the catalog already
 //! contains -- [`tests`] checks the two agree.
 //!
 //! # Freshness
 //!
-//! The registry is link-time, so this process is as exact as its build. `carry` is rebuilt when a source is newer
+//! The registry is link-time, so this process is as exact as its build. `maph` is rebuilt when a source is newer
 //! before it is spawned, and every response carries the build's age when it is stale -- a labelled staleness, never a
 //! silent one. The server is started by `cargo run`, so a fresh session begins fresh.
 
@@ -30,18 +30,18 @@ use analyzer::Analyzer;
 use serde_json::{Map, Value, json};
 
 /// The binary whose catalog this server exposes.
-fn carry() -> PathBuf {
-    if let Ok(path) = std::env::var("MAPH_CARRY") {
+fn maph_bin() -> PathBuf {
+    if let Ok(path) = std::env::var("MAPH_BIN") {
         return PathBuf::from(path);
     }
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
-        .join("target/debug/carry")
+        .join("target/debug/maph")
 }
 
-/// Rebuild `carry` when a source is newer than the binary. The check is per spawn, not per read: reads never spawn.
-fn fresh_carry() -> Result<PathBuf, String> {
-    let binary = carry();
+/// Rebuild `maph` when a source is newer than the binary. The check is per spawn, not per read: reads never spawn.
+fn fresh_binary() -> Result<PathBuf, String> {
+    let binary = maph_bin();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let newest = newest_source(&root.join("crates/maph/src"))?;
     // Missing counts as stale: a fresh checkout, or a `cargo test -p maph-mcp` that built only this crate.
@@ -57,7 +57,7 @@ fn fresh_carry() -> Result<PathBuf, String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry,fuzz",
             ])
@@ -65,7 +65,7 @@ fn fresh_carry() -> Result<PathBuf, String> {
             .status()
             .map_err(|error| format!("cargo build: {error}"))?;
         if !status.success() {
-            return Err("carry did not build; run `cargo build -p maph --bin carry`".to_string());
+            return Err("maph did not build; run `cargo build -p maph --bin maph`".to_string());
         }
     }
     Ok(binary)
@@ -94,21 +94,21 @@ fn newest_source(dir: &std::path::Path) -> Result<std::time::SystemTime, String>
     Ok(newest)
 }
 
-/// The catalog, once at startup. One JSON object per verb, derived by `carry schema`.
+/// The catalog, once at startup. One JSON object per verb, derived by `maph schema`.
 fn catalog() -> Result<Vec<Value>, String> {
-    let binary = fresh_carry()?;
+    let binary = fresh_binary()?;
     let output = Command::new(binary)
         .arg("schema")
         .output()
-        .map_err(|error| format!("carry schema: {error}"))?;
+        .map_err(|error| format!("maph schema: {error}"))?;
     if !output.status.success() {
         return Err(format!(
-            "carry schema failed: {}",
+            "maph schema failed: {}",
             String::from_utf8_lossy(&output.stderr)
         ));
     }
     let envelope: Value = serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("carry schema emitted invalid JSON: {error}"))?;
+        .map_err(|error| format!("maph schema emitted invalid JSON: {error}"))?;
     Ok(envelope["data"]["tools"]
         .as_array()
         .cloned()
@@ -156,7 +156,7 @@ fn query(name: &str, args: &Map<String, Value>) -> Option<Result<Value, String>>
     Some(answer)
 }
 
-/// Translate tool arguments into `carry`'s argv for the fallback path.
+/// Translate tool arguments into `maph`'s argv for the fallback path.
 fn argv(name: &str, args: &Map<String, Value>) -> Vec<String> {
     if name == "new" {
         let mut out = Vec::new();
@@ -229,7 +229,7 @@ const JSON_VERBS: [&str; 11] = [
 
 /// Run a verb through the binary, which is rebuilt first if a source is newer than it.
 fn through_carry(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
-    let binary = fresh_carry()?;
+    let binary = fresh_binary()?;
     let mut command = Command::new(binary);
     command.arg(name);
     // A tool calling `report` wants the comparison, not a rewrite; the schema says so with a default the wire cannot
@@ -244,7 +244,7 @@ fn through_carry(name: &str, args: &Map<String, Value>) -> Result<Value, String>
     let output = command
         .current_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .output()
-        .map_err(|error| format!("carry {name}: {error}"))?;
+        .map_err(|error| format!("maph {name}: {error}"))?;
 
     if let Ok(envelope) = serde_json::from_slice::<Value>(&output.stdout)
         && envelope.get("verb").is_some()
@@ -479,8 +479,8 @@ fn read_resource(uri: &str, analyzer: &mut Option<Analyzer>) -> Result<Value, St
 
 /// One of the rust-analyzer tools, in the shape the catalog rows have.
 ///
-/// They are not `carry` verbs, so they have no marker type in `carry::tool`; the facts are written here. All are reads
-/// that start the analyzer on first use, and they answer with their own object rather than the `carry` envelope, so
+/// They are not `maph` verbs, so they have no marker type in `maph::tool`; the facts are written here. All are reads
+/// that start the analyzer on first use, and they answer with their own object rather than the `maph` envelope, so
 /// they carry no output schema.
 fn rust_tool_row(
     name: &str,
@@ -513,7 +513,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    // rust-analyzer is not a `carry` verb, so these ride beside the derived catalog rather than in a second list of
+    // rust-analyzer is not a `maph` verb, so these ride beside the derived catalog rather than in a second list of
     // the other 30. The description is the contract; the schema is what the tool accepts.
     tools.push(rust_tool_row(
         "rust_diagnostics",

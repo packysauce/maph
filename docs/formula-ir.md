@@ -114,7 +114,7 @@ The dialects now:
    `formula = ...` attribute: parse the expression with `syn`, lower it to `Kind`/`Node` at expansion time against a
    small constructor schema, and put a `'static Graph` on `FunctionSpec`. The IR is ready for that; the macro is the
    parser.
-2. **The `carry formula` verb.** It should print every dialect side by side, label each as `typed` or `derived`, and
+2. **The `maph formula` verb.** It should print every dialect side by side, label each as `typed` or `derived`, and
    `--check` that every renderable node has a spelling and every cached string matches the rendered one.
 3. **IR → IR passes.** The rewrite engine (`BodyGraph`, `Pattern`, `Rule`, `PassSpec`) is the transformation chain,
    but `BodyGraph`'s node is still `&'static OpSpec` and `Guard::holds` currently returns `true`. Before it can be the

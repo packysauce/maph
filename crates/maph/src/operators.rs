@@ -1,7 +1,7 @@
 //! The algebra surface: one trait per operation, implemented only on the pairs where it is defined.
 //!
 //! The table at the bottom ([`ALGEBRAS`], [`OPS`]) is the declaration a renderer reads; the trait impls
-//! are what the compiler enforces. `carry algebra --check` runs every `OpSpec`'s witness, so a row with
+//! are what the compiler enforces. `maph algebra --check` runs every `OpSpec`'s witness, so a row with
 //! no impl is a compile error and an impl with no row is visible as a missing line in the table.
 //!
 //! The distinction this module keeps is the one the type system can keep: a quaternion is the even

@@ -65,8 +65,8 @@ beside it. The test is where the lemmas live.
 
 ```sh
 cargo test -p maph --lib              # the const ran during the build
-cargo run --bin carry -- function sine # the signature, the rules, the claims
-cargo run --bin carry -- report        # the rendered page
+cargo run --bin maph -- function sine # the signature, the rules, the claims
+cargo run --bin maph -- report        # the rendered page
 ```
 
 That is the loop. A build that succeeds has run the proofs.
@@ -75,9 +75,9 @@ That is the loop. A build that succeeds has run the proofs.
 graph LR
   shape["#[maph] fn f(x) -> Node"] --> node["function node"]
   lemma["#[maph] fn lemma()"] --> test["const + #[test]"]
-  node --> function["carry function"]
-  node --> deps["carry deps"]
-  node --> lean["carry lean"]
+  node --> function["maph function"]
+  node --> deps["maph deps"]
+  node --> lean["maph lean"]
   node --> report["report.html"]
 ```
 
@@ -85,24 +85,33 @@ graph LR
 
 | you write | you also get | ask with |
 | --- | --- | --- |
-| `#[maph] fn f(x) -> At` | a function node: signature, `rests on`, rules with claims | `carry function f` |
-| `#[maph] fn name()` | a build-time `const`, a `#[test]`, a registry row, a citation slot, a Lean mirror, and a node with `returns ()` in the function graph | `carry claims`, `carry lean`, `carry function name` |
-| `#[maph] struct` / `enum` | a claim as a type, the `Claim` impls | `carry nodes` |
-| `#[maph] impl Multiply` | a product edge | `carry units` |
-| `#[maph(tool(...))]` | a toolbox row and its load graph | `carry toolbox`, `carry flow <goal>` |
-| any graph, as JSON | the same demand push over someone else's nodes | `carry flow --graph <file>` |
-| `#[glsl] fn` | a GLSL definition, call-ordered | `carry glsl` |
+| `#[maph] fn f(x) -> At` | a function node: signature, `rests on`, rules with claims | `maph function f` |
+| `#[maph] fn name()` | a build-time `const`, a `#[test]`, a registry row, a citation slot, a Lean mirror, and a node with `returns ()` in the function graph | `maph claims`, `maph lean`, `maph function name` |
+| `#[maph(fault(…))] fn f(x) -> bool` | a **verdict**: a registry row with `is_claim: false`, its damaged siblings, and a fuzz target | `maph claims`, `maph shapes --skeleton verdict` |
+| `#[maph(plain = true)] fn f(x) -> bool` | a helper: in the function graph, not in the registry | `maph function f` |
+| `#[maph(model = true)]` | vocabulary: a row the registry keeps out of the claim count | `maph claims` |
+| `#[maph] struct` / `enum` | a claim as a type, the `Claim` impls | `maph nodes` |
+| `#[maph] impl Multiply` | a product edge | `maph units` |
+| `#[maph(marker = true)] impl Unit` | a marker registration | `maph units` |
+| `#[maph(probe)] struct` | a probe and one link-time row | `maph forage <name>` |
+| `#[maph(tool(...))]` | a toolbox row and its load graph | `maph toolbox`, `maph flow <goal>` |
+| any graph, as JSON | the same demand push over someone else's nodes | `maph flow --graph <file>` |
+| `#[glsl] fn` | a GLSL definition, call-ordered | `maph glsl` |
 | a `compile_fail` doctest | the refusal, kept as a claim | `cargo test --doc` |
+
+The list is the same table `maph shapes` prints, with the skeletons: `maph shapes --skeleton node` is the item to
+copy, and `maph new --shape claim <name>` writes it into the right module with its metadata. Prefer the verb over
+this page — a table here can drift, and the verb cannot.
 
 ## What working here teaches
 
 - **The claim is the specification.** Write it first; the compile errors are the work list.
-- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement (also a `()` node), `struct` claim, `impl` edge, `tool` marker.
+- **The item's shape is the meaning.** `fn(x) -> At` node, `fn()` statement (also a `()` node), `fn(x) -> bool` verdict, `struct` claim, `impl` edge, `tool` marker.
 - **A blank is a type.** The rate is the worked case: `r <= 1/2` and `1 - r <= 1/2` are `2N <= D <= 2N`.
 - **The CLI is the first probe.** `toolbox` and `flow` for the argument; `deps`/`rules` for the string edges.
 - **A graph from elsewhere is still a graph.** `--graph` takes the shape the toolbox has, so a timing
   graph, a build plan or an agent's dependency list gets the same push, the same table and the same
-  `--json`. `soc map plan --fit` in the FPGA checkout writes one; `carry flow --graph` reads it.
+  `--json`. `soc map plan --fit` in the FPGA checkout writes one; `maph flow --graph` reads it.
 - **Generate, never transcribe.** The report, the Lean mirror, the toolbox table, the shader.
 - **A check that cannot fail is decoration.** A claim that cannot fail is not a claim.
 - **A window is a window.** Name the claim for the set the test checks, not the theorem you wish it were.
@@ -124,7 +133,7 @@ cannot reach is not one.
 - 🧱 the refusals: [docs/why-no-mathlib.md](docs/why-no-mathlib.md), [docs/what-we-refuse.md](docs/what-we-refuse.md)
 - 🕰️ the reasoning, in order: [docs/insights.md](docs/insights.md)
 
-Dedicated to the giants whose footsteps we follow: `carry cites` names every source, and the absences say the rest.
+Dedicated to the giants whose footsteps we follow: `maph cites` names every source, and the absences say the rest.
 
 ---
 
@@ -307,7 +316,7 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
   and `MODULE_SUBJECTS` were all transcriptions of things `impl`s and doc comments
   already said; each drifted. The test: *does the code already say this somewhere
   else?* `VERBS` was the last one, and it is gone: the clap tree is the list, and
-  `carry schema` reads it.
+  `maph schema` reads it.
 - **Discover from the item, with `inventory`.** `#[maph]` on `impl Multiply` /
   `impl Unit` files the operand and the dimension, so the registry *is* the census and
   `holes()` compares the arithmetic against it. A macro cannot enumerate impls, but it
@@ -368,10 +377,10 @@ Each line cost a session. Read them before adding a table, a macro, or a binding
   caught a tagline over 64 characters *and* one ending in punctuation; `--command
   extension build` caught a wheel path relative to the wrong directory.
 
-## A claim is a test, not a noun
+## A noun with a test is not a claim
 
 A sentence in a `struct` name (`TheEighthTurnHasAnExactCosine`) is a **noun in the vocabulary**: it shows up in
-`carry claims`, in the graph, and in the report beside real mathematics, and it means nothing. Split it:
+`maph claims`, in the graph, and in the report beside real mathematics, and it means nothing. Split it:
 
 - 🧮 **The trait and its impl are the mathematics.** `trait ExactTurn { const DOUBLED_COSINE_SQUARED: i64; }`,
   implemented for `Root<8>`, computed by a `const fn` inside the field.

@@ -79,7 +79,7 @@ macro_rules! __claim_spec {
 
 /// A function claim with at least one damaged sibling.
 ///
-/// This row exists whether or not the `fuzz` feature is on, and that is the point: `carry claims` must give the same
+/// This row exists whether or not the `fuzz` feature is on, and that is the point: `maph claims` must give the same
 /// verdict count in both builds. With `fuzz` on it is the same population as the `FuzzSpec` rows.
 #[cfg(feature = "registry")]
 #[doc(hidden)]

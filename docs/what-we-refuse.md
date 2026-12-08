@@ -15,7 +15,7 @@ Counted, not estimated:
 
 None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
 `paper/data/facts.json`), the 232 registered / 100 callable / 116 generic / 11 verdict / 5 vocabulary split from
-`cargo run -p maph --bin carry -- claims` (the census is feature-independent; `--all-features` changes only the fuzz
+`cargo run -p maph --bin maph -- claims` (the census is feature-independent; `--all-features` changes only the fuzz
 targets), and the 100/116 split from the generated harness
 (`cargo test -p maph --test generated_harness -- --nocapture`).
 
@@ -46,7 +46,7 @@ found by asking what would break:
 
 - `Witnessed<P>` kept the witness in a *value* and the property in a *type*, so it could be filled
   vacuously. Nothing refused anything, and the type looked like a proof.
-- five claims in `carry all` survived every mutation the fuzzer could apply. A claim no mutation can
+- five claims in `maph all` survived every mutation the fuzzer could apply. A claim no mutation can
   kill is decoration.
 
 So the refusals are not hygiene. They are the part that makes the positive table mean something, and

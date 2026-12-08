@@ -284,7 +284,7 @@ impl Guard {
 /// A rewrite rule: a pattern, a replacement, guards and an exact witness.
 #[derive(Clone, Copy)]
 pub struct Rule {
-    /// The name; `carry rewrite --rule` and `PassSpec::Rule`.
+    /// The name; `maph rewrite --rule` and `PassSpec::Rule`.
     pub name: &'static str,
     /// The left-hand pattern.
     pub lhs: Pattern,
@@ -296,7 +296,7 @@ pub struct Rule {
     pub claim: &'static str,
     /// A relative cost, for a later cost-directed pass.
     pub cost: i64,
-    /// The exact witness; `carry rewrite --check` runs it.
+    /// The exact witness; `maph rewrite --check` runs it.
     pub witness: fn(),
 }
 

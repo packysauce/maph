@@ -9,7 +9,7 @@ name = "maph-mcp"
 path = "src/main.rs"
 
 [dependencies]
-# The server reads the registry in process; `carry` stays the text surface and the fallback for the verbs that are
+# The server reads the registry in process; `maph` stays the text surface and the fallback for the verbs that are
 # not yet query functions.
 maph = { path = "../maph", features = ["registry", "fuzz", "cli"] }
 serde = { version = "1", features = ["derive"] }

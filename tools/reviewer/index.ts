@@ -2,7 +2,7 @@
  * An agent that audits maph's claims.
  *
  * The point of the SDK here is not conversation: it is that the crate already knows things an auditor needs, and the
- * SDK lets an agent *ask*. Three tools, each a `carry` verb that reads the link-time registry -- so the agent sees
+ * SDK lets an agent *ask*. Three tools, each a `maph` verb that reads the link-time registry -- so the agent sees
  * what the compiler registered, not what a grep can find in the source.
  */
 
@@ -10,13 +10,13 @@ import { CopilotClient, approveAll, defineTool, type SessionEvent } from "@githu
 
 const REPO = new URL("../../", import.meta.url).pathname;
 
-/** Run a `carry` verb and hand back its output. The binary is the source of truth; this never parses the source. */
-async function carry(args: string[]): Promise<string> {
+/** Run a `maph` verb and hand back its output. The binary is the source of truth; this never parses the source. */
+async function maph(args: string[]): Promise<string> {
   const { execFile } = await import("node:child_process");
   return await new Promise((resolve, reject) => {
     execFile(
       "cargo",
-      ["run", "-q", "--bin", "carry", "--features", "registry", "--", ...args],
+      ["run", "-q", "--bin", "maph", "--features", "registry", "--", ...args],
       { cwd: REPO, maxBuffer: 8 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error) reject(new Error(stderr || error.message));
@@ -36,7 +36,7 @@ const findClaims = defineTool("find_claims", {
     },
     required: ["phrase"],
   },
-  handler: async (args: { phrase: string }) => ({ output: await carry(["claims", args.phrase]) }),
+  handler: async (args: { phrase: string }) => ({ output: await maph(["claims", args.phrase]) }),
 });
 
 const claimGraph = defineTool("claim_graph", {
@@ -49,7 +49,7 @@ const claimGraph = defineTool("claim_graph", {
     },
   },
   handler: async (args: { name?: string }) => ({
-    output: await carry(args.name ? ["deps", args.name] : ["deps"]),
+    output: await maph(args.name ? ["deps", args.name] : ["deps"]),
   }),
 });
 
@@ -57,14 +57,14 @@ const symbolRules = defineTool("symbol_rules", {
   description:
     "List each symbol's rules and say whether a claim checks the formula or whether it is still prose.",
   parameters: { type: "object", properties: {} },
-  handler: async () => ({ output: await carry(["rules"]) }),
+  handler: async () => ({ output: await maph(["rules"]) }),
 });
 
 const unitHoles = defineTool("unit_holes", {
   description:
     "The unit algebra: implemented products, deliberate refusals, and any pair that composes into a named unit but has no impl.",
   parameters: { type: "object", properties: {} },
-  handler: async () => ({ output: await carry(["units"]) }),
+  handler: async () => ({ output: await maph(["units"]) }),
 });
 
 const prompt =

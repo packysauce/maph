@@ -181,7 +181,7 @@ pub fn dirichlet_series(character: fn(i64) -> i64) -> Series {
 ///
 /// A `struct` claim rather than a `#[maph] fn` statement, and that is a fact about the arithmetic: `euler_product` and
 /// `dirichlet_series` are not `const`, and a statement's body is evaluated as `const _: () = name();`. The call below
-/// is the dependency either way; what is lost is `carry`'s ability to see it, because a `struct` claim carries no
+/// is the dependency either way; what is lost is `maph`'s ability to see it, because a `struct` claim carries no
 /// `calls`.
 #[maph(subject = crate::subject::NumberTheory)]
 pub struct TheEulerProductIsTheDirichletSeries;

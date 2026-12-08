@@ -1,6 +1,6 @@
 //! The CLI verbs as **tools**: one marker type each, and the metadata the MCP tool list needs.
 //!
-//! `carry schema` derives a tool's *shape* from clap — its name, its arguments, its input schema. What clap cannot
+//! `maph schema` derives a tool's *shape* from clap — its name, its arguments, its input schema. What clap cannot
 //! supply is a judgement: does the verb write, is it slow, is it safe to repeat, does it leave the repository. Those
 //! used to be a `match` returning a tuple, which is a table of judgements with nothing checking it.
 //!
@@ -129,6 +129,7 @@ tools! {
     New => "new", "New", Proofs, Text, true, false, false, false;
     Prove => "prove", "Prove", Proofs, Text, true, true, true, true;
     Report => "report", "Report", Picture, Text, true, false, true, false;
+    Site => "site", "Site", Picture, Text, true, false, true, false;
     Function => "function", "Functions", Proofs, Json, false, false, true, false;
     Nodes => "nodes", "Types", Picture, Json, false, false, true, false;
     Toolbox => "toolbox", "Toolbox", Proofs, Text, false, false, true, false;

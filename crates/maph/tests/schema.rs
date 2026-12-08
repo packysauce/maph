@@ -1,18 +1,18 @@
 //! The catalog is the command tree, and the tree is the catalog.
 //!
-//! `carry schema` derives one MCP tool per clap verb. This test is the drift guard: every tool is an object schema, the
+//! `maph schema` derives one MCP tool per clap verb. This test is the drift guard: every tool is an object schema, the
 //! catalog does not expose itself, and the data verbs a reader relies on are present. A new verb that the derivation
 //! skips fails here rather than disappearing quietly.
 
 use std::process::Command;
 
 fn catalog() -> serde_json::Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_carry"))
+    let output = Command::new(env!("CARGO_BIN_EXE_maph"))
         .arg("schema")
         .output()
-        .expect("carry schema runs");
-    assert!(output.status.success(), "carry schema failed");
-    serde_json::from_slice(&output.stdout).expect("carry schema emits JSON")
+        .expect("maph schema runs");
+    assert!(output.status.success(), "maph schema failed");
+    serde_json::from_slice(&output.stdout).expect("maph schema emits JSON")
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn mutating_verbs_say_so() {
 /// Every tool carries the metadata the MCP list needs: a title, a subject that exists, four behaviour hints, and an
 /// output schema exactly when the verb writes the JSON envelope.
 ///
-/// The policy lives in `carry::tool`, one marker type per verb; this test is the gate that the marker and the wire
+/// The policy lives in `maph::tool`, one marker type per verb; this test is the gate that the marker and the wire
 /// agree, because a catalog row is what the server forwards without looking at it.
 #[test]
 fn every_tool_carries_the_tool_metadata() {

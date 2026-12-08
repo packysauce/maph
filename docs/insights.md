@@ -5,6 +5,10 @@ several things along the way, but the direction of travel in these notes came fr
 you, and it came in repeatable shapes. This is a record of the shapes, so the next
 project can start from them instead of rediscovering them.
 
+> **the log keeps the old name.** The command-line tool was called `carry` until December 2026, when it became
+> `maph`. Everything below is a transcript of what was run at the time, so the old spelling stays — correcting a
+> record to match a later rename is how a log stops being evidence. Read `carry <verb>` below as `maph <verb>`.
+
 ---
 
 ## 🧭 Method — how you move when you don't know the way

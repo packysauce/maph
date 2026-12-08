@@ -7,7 +7,7 @@ pub fn print_refusals(products: &transcribe::Products) {
         println!("refused: {claim} — {why}");
     }
     // A refusal is a claim in the sheet with no receipt, and a line nobody counts is a line nobody acts on. This is
-    // the same shape as `carry rules`: the gap is a number, printed every time, so it cannot grow quietly.
+    // the same shape as `maph rules`: the gap is a number, printed every time, so it cannot grow quietly.
     let carried = products
         .examples
         .iter()
@@ -229,7 +229,7 @@ pub fn toolbox_graph(goal: Option<&str>) -> Result<(), String> {
                     .join(", ");
                 println!("{label:<24} {:<6} {listed}", goals.len());
             }
-            println!("\npass a number to see that goal's flow: carry toolbox 14");
+            println!("\npass a number to see that goal's flow: maph toolbox 14");
             return Ok(());
         }
         Some(text) => text

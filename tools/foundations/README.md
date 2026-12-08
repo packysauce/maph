@@ -25,6 +25,6 @@ claims with a witness: 289
 
 ## why a source scan is allowed here
 
-`carry` refuses to grep the source, because macro output is invisible to a grep — the registry exists to replace that.
+`maph` refuses to grep the source, because macro output is invisible to a grep — the registry exists to replace that.
 This is the other direction: a **classification to be baked in**, not a runtime query. It proposes; the `needs` and
 `foundation` attributes are what the compiler and the graph then see.

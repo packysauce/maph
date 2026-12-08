@@ -172,7 +172,7 @@ fn every_edge_carries_the_path_it_is_spelled_with() {
 
 /// Every field has a sentence, because the doc comment is the only place a field's meaning is written.
 ///
-/// `carry nodes` refuses without this, but `nodes` is not one of the gates — this test is, through `suite`. The
+/// `maph nodes` refuses without this, but `nodes` is not one of the gates — this test is, through `suite`. The
 /// annotation is mandatory here for the same reason `says` is mandatory on a claim: a slot nobody explained is a
 /// shape that cannot be read.
 #[test]

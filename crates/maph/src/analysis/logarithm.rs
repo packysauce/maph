@@ -16,7 +16,7 @@
 //! Two of the five are arithmetic the crate already does: the homomorphism [`LogsAdd`](crate::log2::LogsAdd) and the
 //! inversion [`LogsInvert`](crate::log2::LogsInvert), both exact on brackets over the fats. The value at one, injectivity
 //! past one, and finiteness on the positive reals are theorems of analysis with no representation here -- they are
-//! prose, and `carry rules` counts them so the assumption stays visible.
+//! prose, and `maph rules` counts them so the assumption stays visible.
 
 use crate::exp::exponential;
 use crate::ratio::Ratio;

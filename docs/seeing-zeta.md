@@ -51,9 +51,9 @@ wants the edge reads it out of the generated GLSL with a regex instead of typing
 The ζ in `zeta-emission.html` is not a string. It is
 [`crates/maph/src/gl/zeta.rs`](../crates/maph/src/gl/zeta.rs), where each function is ordinary
 Rust annotated `#[glsl]`. The attribute walks the body and emits a GLSL definition, and
-`GlslFn::with_dependencies` puts the definitions in call order. `carry glsl` prints the prelude;
-`carry glsl --write web/zeta-emission.html` replaces the block between the markers;
-`carry glsl --write <file> --check` is the currency gate. The states are the crate's own:
+`GlslFn::with_dependencies` puts the definitions in call order. `maph glsl` prints the prelude;
+`maph glsl --write web/zeta-emission.html` replaces the block between the markers;
+`maph glsl --write <file> --check` is the currency gate. The states are the crate's own:
 `gl::zeta::state(n, d)` asks `ZetaAt::series_converges`, so the shader's
 `if (s.x >= SERIES_BOUNDARY)` and the type's `RN > RD` cannot drift.
 

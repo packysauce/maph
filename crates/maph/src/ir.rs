@@ -1,7 +1,7 @@
 //! The shader node contract: the emitted function, the node-side trait, and the inventory.
 //!
 //! `#[glsl]` emits a `GlslFn` from a Rust body. The `ShaderNode` is the node-side row: the name
-//! `carry glsl --node` takes, the `FunctionSpec` it binds to (if any), the emitted root, and the
+//! `maph glsl --node` takes, the `FunctionSpec` it binds to (if any), the emitted root, and the
 //! numeric contract. `ToShaderNode` is the trait the node implements; a generic renderer is bounded
 //! by it. The rows are collected by `inventory`, so there is no central shader list.
 
@@ -19,7 +19,7 @@ pub struct GlslFn {
 /// One node's shader row.
 #[derive(Clone, Copy, Debug)]
 pub struct ShaderNode {
-    /// The name `carry glsl --node` takes.
+    /// The name `maph glsl --node` takes.
     pub name: &'static str,
     /// The registry function this body belongs to, when there is one.
     pub node: Option<&'static str>,

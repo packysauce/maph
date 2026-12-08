@@ -51,7 +51,7 @@ pub const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 /// The two spellings of an exact fraction agree.
 ///
 /// [`reduce`] is the const-generic, unsigned spelling; [`crate::lemniscate::Frac`] is the runtime, signed one. Ten
-/// modules use one or the other, and nothing compared them until `carry function` showed the two files sharing no
+/// modules use one or the other, and nothing compared them until `maph function` showed the two files sharing no
 /// edge at all -- the map's own answer to "where is the connection nobody wrote down".
 ///
 /// Over a window they must reduce to the same pair, and the sign must be the only difference: `Frac` keeps it in the

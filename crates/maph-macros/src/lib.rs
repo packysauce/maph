@@ -335,7 +335,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         }
     }
     let paths: Vec<&syn::Path> = paths.iter().collect();
-    // `carry claims` counts a verdict by its damaged siblings, and that row has to exist without the fuzzer too:
+    // `maph claims` counts a verdict by its damaged siblings, and that row has to exist without the fuzzer too:
     // `FuzzSpec` is behind the `fuzz` feature, `FaultSpec` is not. A boolean claim with no faults registers no row
     // here, so it is not counted as a verdict.
     let fault_spec = if args.faults.is_empty() {
@@ -346,7 +346,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let claimed = match &args.name {
         Some(name) => quote!(#name),
         // The **function's** name, not the holder's: the holder is the implementation detail that carries `VARIANTS`,
-        // and `carry claims <the name you wrote>` is the question this answers.
+        // and `maph claims <the name you wrote>` is the question this answers.
         None => quote!(::core::stringify!(#name)),
     };
     let says = match (&args.says, sentence_of(&function.attrs)) {
@@ -435,7 +435,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         // made a mirror a claim, and it would also have made `#[maph]` unusable outside this crate, because
         // `claims::sealed` is `pub(crate)` on purpose.
         //
-        // The **registry row** is a different matter: a verdict is a check, and `carry claims`, `carry index` and the
+        // The **registry row** is a different matter: a verdict is a check, and `maph claims`, `maph index` and the
         // report are where checks are found. `is_claim: false` is what says "twin, not proposition", and
         // `ClaimGraph::from_registry` filters on it, so the graph keeps its propositions and the tables see the twin.
         ::maph::__claim_spec!(
@@ -529,7 +529,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 /// This is the shape a proof starts in. You write the test you wish you could write, with the types the mathematics
 /// wants, and the compiler answers with the nodes that are missing -- the same loop [`crate::zeta`] documents, where
 /// the signature and the rules are written first and the body is `todo!()` until there is something honest to put
-/// there. `carry function <name>` then prints what the node rests on, read from the body's calls and the `where`
+/// there. `maph function <name>` then prints what the node rests on, read from the body's calls and the `where`
 /// clause's bounds, so the graph is visible from the CLI as well as from the error list.
 ///
 /// The macro writes **both halves** from that one body:
@@ -537,7 +537,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 /// - `const _: () = { body };` runs it while the crate compiles, so a false statement fails the **build**;
 /// - `#[test] fn name() { body }` is the same body under the sentence's name, so `cargo test name` finds it.
 ///
-/// One body, two renderings -- the same shape as `carry flow`'s text/JSON/HTML, applied to the language itself.
+/// One body, two renderings -- the same shape as `maph flow`'s text/JSON/HTML, applied to the language itself.
 fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let name = &function.sig.ident;
     let body = &function.block;
@@ -584,7 +584,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         None => quote!(::core::option::Option::None),
     };
     // A statement is also a **node**: the function graph is the one place a check and the functions it exercises can
-    // be seen together, and a check that only exists in the claim graph is invisible in `carry function --mermaid`.
+    // be seen together, and a check that only exists in the claim graph is invisible in `maph function --mermaid`.
     // Registering it costs no source edit, which is the point -- the alternative is rewriting every `fn the_` by hand.
     //
     // It is held to different facts than a symbol: it takes nothing and returns `()`, so the node has no application
@@ -640,7 +640,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
         }
 
-        // The registry entry, so a rule can name this statement and `carry deps` can walk it. A sentence declares no
+        // The registry entry, so a rule can name this statement and `maph deps` can walk it. A sentence declares no
         // dependencies of its own: its premises are the types its body mentions, which the compiler already enforces.
         #[cfg(feature = "registry")]
         ::maph::registry::inventory::submit! {
@@ -652,7 +652,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             }
         }
 
-        // The node half: the same item in the function graph, so `carry function` shows the check beside the
+        // The node half: the same item in the function graph, so `maph function` shows the check beside the
         // functions it exercises. `returns = "()"` is honest -- a statement hands back nothing.
         ::maph::__function_spec!(
             ::core::stringify!(#name),
@@ -1016,7 +1016,7 @@ struct MathArgs {
     ///
     /// The axis is read from the marker's const parameters, not from this attribute:
     /// `struct Nv0073<const LO: u32 = 0x730000, const HI: u32 = 0x7317ff, const BUDGET: u64 = 4096, const STRIDE: u32 = 32>;`
-    /// emits `impl Probe` and one `ProbeSpec` row so `carry forage nv0073` can construct and run it.
+    /// emits `impl Probe` and one `ProbeSpec` row so `maph forage nv0073` can construct and run it.
     #[darling(default)]
     probe: darling::util::Flag,
     /// The claim's **Lean statement**, and the proof term that discharges it.
@@ -1036,14 +1036,14 @@ struct MathArgs {
     ///
     /// Why the default is not `true`: the check needs a `const fn witness`, and four claims evaluate runtime
     /// arithmetic (a convolution in `lseries`, a matrix product in `su3`). Refusing them would be an unrelated edit
-    /// to a claim's arithmetic, so the flag stays the author's statement and `carry claims` reports the population
+    /// to a claim's arithmetic, so the flag stays the author's statement and `maph claims` reports the population
     /// it covers.
     #[darling(default)]
     const_check: bool,
     /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
     ///
     /// A registered type with no witness looks exactly like a checked claim in the registry, and that is a lie of
-    /// presentation. Marking it a model makes `carry claims` able to count the difference.
+    /// presentation. Marking it a model makes `maph claims` able to count the difference.
     #[darling(default)]
     model: bool,
     /// This trait is a **marker**: it names a property and carries no associated item, so its impls are the arithmetic.
@@ -1411,7 +1411,7 @@ fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
 ///
 /// The four names are the contract, and the compiler checks them: `LO`, `HI`, `BUDGET`,
 /// `STRIDE`. Keeping them const parameters rather than attribute arguments means the
-/// values are part of the type, printable by `carry function`, and one row can be
+/// values are part of the type, printable by `maph function`, and one row can be
 /// registered without a second transcription.
 fn probe_marker(item: syn::ItemStruct) -> TokenStream {
     let name = &item.ident;
@@ -1679,7 +1679,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
     // `const_check` stays opt-in because the check is only *possible* for a `const fn witness`: four claims evaluate
     // runtime arithmetic (`lseries` walks a convolution, `su3` multiplies matrices) and cannot be evaluated in a
     // `const` item, so flipping the default on would refuse them. The registry reports the population instead; see
-    // `carry claims`.
+    // `maph claims`.
     if args.const_check && !generics.params.is_empty() {
         return syn::Error::new_spanned(
             &generics,
@@ -1714,7 +1714,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
     };
     // A claim declares no premise list. A premise is a **call** in the body — a `#[maph] fn` whose body names the
     // claim it rests on — or a **`where` bound** on a law trait, both of which the compiler refuses to skip. A string
-    // here used to make `carry deps` draw an edge nothing checked, which is the one thing this field must not do.
+    // here used to make `maph deps` draw an edge nothing checked, which is the one thing this field must not do.
     let needs: Vec<String> = Vec::new();
     let needs: Vec<&String> = needs.iter().collect();
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
@@ -1742,7 +1742,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
         }
 
-        // The registry entry, so `carry all` can count claims the compiler expanded rather than the ones a grep
+        // The registry entry, so `maph all` can count claims the compiler expanded rather than the ones a grep
         // can see. The gate lives in `__claim_spec`, not here: a `cfg` in macro output tests the *caller's* features.
         ::maph::__claim_spec!(#claimed, #says, ::core::module_path!(), #lean, #subject, #citation, &[ #( #needs ),* ], #is_claim, #evaluate);
 

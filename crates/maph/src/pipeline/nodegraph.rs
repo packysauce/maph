@@ -19,8 +19,8 @@
 //! # The graph and the schema are the same shape, and only one is worth keeping
 //!
 //! This module used to carry a second half: a JSON Schema was also a node graph, so every type was mined
-//! out of `#[schemars(extend("x-node" = "..."))]` behind a `schema` feature, and `carry nodes` printed that
-//! plus `carry` walked the definitions. It read well and it measured well. It was also **two registries for
+//! out of `#[schemars(extend("x-node" = "..."))]` behind a `schema` feature, and `maph nodes` printed that
+//! plus `maph` walked the definitions. It read well and it measured well. It was also **two registries for
 //! one question** -- `Refs` answers *"what is a real number made of"* by reading a Rust field type, and the
 //! schema answered the same thing by elaborating a type, from a crate that could not make a claim false.
 //!
@@ -33,7 +33,7 @@
 //! The correspondence is real, and it is exactly why the second copy was not needed: the shape is
 //! interesting once. [`Refs`] reads the fields the compiler already has, so a table can no more drift from
 //! the types than `$ref` could. Deleting the schema took `schemars` and a whole feature flag with it, and
-//! `carry nodes` now prints one graph instead of two that agreed.
+//! `maph nodes` now prints one graph instead of two that agreed.
 //!
 //! Because a feature that nothing builds is a check that cannot fail, the `suite` gate runs
 //! `cargo test --workspace --all-features` -- so what is left here is checked on every verify.

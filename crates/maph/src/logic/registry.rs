@@ -15,7 +15,7 @@
 //! # Three populations, deliberately separate
 //!
 //! A **claim** is a proposition with a witness; a **tool** is a technique on the map; a **type** is what something is
-//! made of. They overlap but they are not the same set, and conflating them is how `carry style` came to count things
+//! made of. They overlap but they are not the same set, and conflating them is how `maph style` came to count things
 //! that were not claims. The counts are printed rather than assumed, because presence is a `submit!` and absence is
 //! silence.
 //!
@@ -29,7 +29,7 @@ pub use inventory;
 /// A **sentence** that is not a claim type: a check written as a `const` item plus a test.
 ///
 /// The migration off `struct TheBlahDoesABlah` moved seventy-five checks into [`crate::sentence!`], and a rule that
-/// names one of them has to be able to find it. Registering the name keeps `carry` able to say what vouches for a
+/// names one of them has to be able to find it. Registering the name keeps `maph` able to say what vouches for a
 /// formula without a claim type existing to be that name.
 ///
 /// # The body is the proof
@@ -207,7 +207,7 @@ pub fn is_checked(name: &str) -> bool {
 ///
 /// A row with `is_claim` but no `evaluate` is a **generic** claim: its witness needs parameters, so no harness can
 /// call it, and nothing here records whether an author ever instantiated it -- an instantiation is a call site, not
-/// a submission. So `carry claims` counts `checked` as the **callable** population and prints the generic one
+/// a submission. So `maph claims` counts `checked` as the **callable** population and prints the generic one
 /// beside it, rather than counting every `is_claim` row as a check that ran.
 ///
 /// A false non-generic claim marked `const_check` fails **the build**, not a test:
@@ -266,8 +266,12 @@ inventory::collect!(ClaimSpec);
 /// `is_claim` says whether the row is a `Claim` type; `evaluate` says whether the witness takes no parameters, which
 /// is the same question as whether the generated harness can call it. A row that is not a `Claim` type is still a
 /// check when it is a **verdict mirror**: `#[maph] fn name(args) -> bool` with at least one `fault(..)` registers with
-/// `is_claim: false` and a [`FaultSpec`], and its damaged siblings are fuzzed. A bool-returning function with no
-/// faults is a plain function, not a verdict, and a row with neither is vocabulary.
+/// `is_claim: false` and a [`FaultSpec`], and its damaged siblings are fuzzed.
+///
+/// A `bool`-returning function with **no** faults still registers as a verdict, with an empty [`FaultSpec`] — the
+/// macro's arm does not consult the fault list — and an empty fault list is a check with no way to be wrong. That is
+/// the reason `plain = true` exists: it is the only thing that stops a helper being read as a check. A row with
+/// neither a claim nor a verdict behind it is vocabulary.
 ///
 /// Nothing in the registry records an **instantiation** -- `X::<3>::witness()` is a call site, not a submission --
 /// so a generic claim cannot be counted as checked, only as a claim whose instantiation nobody can see from here.
@@ -334,7 +338,7 @@ impl ClaimKind {
         }
     }
 
-    /// What `carry claims <phrase>` prints beside the claim.
+    /// What `maph claims <phrase>` prints beside the claim.
     pub const fn sentence(self) -> &'static str {
         match self {
             ClaimKind::Callable => "callable -- the generated harness evaluates it",
@@ -562,7 +566,7 @@ inventory::collect!(FuzzSpec);
 /// A function-shaped claim with at least one **damaged sibling**.
 ///
 /// `#[maph] fn name(args) -> bool` with a `fault(..)` is a verdict: a check whose mutations the fuzzer can run. The
-/// row is emitted whether or not `fuzz` is on, so `carry claims` does not change its verdict count with the feature
+/// row is emitted whether or not `fuzz` is on, so `maph claims` does not change its verdict count with the feature
 /// set; under `fuzz` it names exactly the [`FuzzSpec`] rows whose fault list is non-empty.
 pub struct FaultSpec {
     /// The claim's name, as the function is spelled.
@@ -831,7 +835,7 @@ pub fn fuzzable() -> usize {
     inventory::iter::<FuzzSpec>().count()
 }
 
-/// How many claims registered themselves. The same population `carry claims` walks.
+/// How many claims registered themselves. The same population `maph claims` walks.
 #[cfg(feature = "registry")]
 pub fn claim_count() -> usize {
     inventory::iter::<ClaimSpec>().count()
@@ -863,7 +867,7 @@ mod fault_rows {
 
     /// The feature-independent fault rows and the fuzzer's own targets name the same population.
     ///
-    /// `carry claims` reads [`FaultSpec`] without the fuzzer and [`FuzzSpec`] with it, so the two must not drift; a
+    /// `maph claims` reads [`FaultSpec`] without the fuzzer and [`FuzzSpec`] with it, so the two must not drift; a
     /// `fault(..)` that fails to register one of them would make the verdict count depend on the feature set again.
     #[test]
     fn the_fault_rows_match_the_fuzz_targets() {

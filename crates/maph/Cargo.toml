@@ -9,13 +9,13 @@ name = "maph"
 path = "src/lib.rs"
 
 [[bin]]
-name = "carry"
+name = "maph"
 path = "src/main.rs"
 required-features = ["cli"]
 
 [features]
 # `registry` is on by default because `#[math]` is the whole interface: a reader throwing it on a type expects the
-# type to turn up in `carry claims` and in the graph, and an opt-in that fails silently is how a tool looks broken.
+# type to turn up in `maph claims` and in the graph, and an opt-in that fails silently is how a tool looks broken.
 # `--no-default-features` is the core-only build, and the `core only` gate runs it on every verify.
 default = ["std", "registry", "cli"]
 # The meat: claims, numbers, and the ordering bridge need nothing at all.
@@ -25,7 +25,7 @@ std = ["dep:serde", "dep:serde_json"]# Link-time registration of the claims, the
 # graph reads Rust field types now (`#[derive(Refs)]`), which needs no dependency at all, so schemars is gone.
 registry = ["std", "dep:inventory"]
 # The first forage riders: the NV0073 GSP control table. Off by default because it is
-# protocol data, not mathematics; `carry forage` only sees what is linked in.
+# protocol data, not mathematics; `maph forage` only sees what is linked in.
 probes = ["std", "registry"]
 # A claim written as a function, fuzzed through the tactic crate's Mirror and Mutation traits. Off by default
 # because those impls are only useful to something that runs the fuzzer.
@@ -49,7 +49,7 @@ clap = { version = "4", features = ["derive"], optional = true }
 anyhow = { version = "1", optional = true }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
-# `carry bounds`: parse a node (`syn`), ask the compiler for the predicate it wants, write it back
+# `maph bounds`: parse a node (`syn`), ask the compiler for the predicate it wants, write it back
 # (`prettyplease`), and compare predicates by their token text (`quote`). `span-locations` is what
 # lets `syn` say which line an item starts on, so a diagnostic's line finds the `#[maph] fn`.
 syn = { version = "2", features = ["full", "printing"], optional = true }
