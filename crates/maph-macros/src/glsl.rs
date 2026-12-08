@@ -603,10 +603,15 @@ fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
 ///
 /// Shared by `#[glsl]` and by `#[maph(shader(..))]`, so a body that moves from one attribute to the other is rendered
 /// by the same code and cannot drift between them.
-pub(crate) fn fn_rows(function: &syn::ItemFn, args: &GlslArgs) -> Result<TokenStream, syn::Error> {
+pub(crate) fn fn_rows(
+    function: &syn::ItemFn,
+    args: &GlslArgs,
+    emit_item: bool,
+) -> Result<TokenStream, syn::Error> {
     fn render(
         function: &syn::ItemFn,
         args: &GlslArgs,
+        emit_item: bool,
     ) -> Result<proc_macro2::TokenStream, syn::Error> {
         let name = function.sig.ident.clone();
         let text = match definition(function, args.ceiling) {
@@ -628,8 +633,15 @@ pub(crate) fn fn_rows(function: &syn::ItemFn, args: &GlslArgs) -> Result<TokenSt
         let error_field = option_lit(args.error.clone(), name.span());
         let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
         let text = syn::LitStr::new(&text, name.span());
+        // `#[glsl]` owns the item, so it emits it. `#[maph(shader(..))]` already emitted it in the ordinary path,
+        // and emitting it twice is a duplicate definition.
+        let item = if emit_item {
+            quote! { #function }
+        } else {
+            quote! {}
+        };
         Ok(quote! {
-            #function
+            #item
 
             /// The GLSL rendering of the function above, generated from its body.
             #[allow(dead_code)]
@@ -657,7 +669,7 @@ pub(crate) fn fn_rows(function: &syn::ItemFn, args: &GlslArgs) -> Result<TokenSt
             ::maph::ir::inventory::submit! { <#marker as ::maph::ir::ToShaderNode>::NODE }
         })
     }
-    render(function, args).map(Into::into)
+    render(function, args, emit_item).map(Into::into)
 }
 
 pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
@@ -672,7 +684,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
         Err(_) => return item,
     };
     match parsed {
-        syn::Item::Fn(function) => match fn_rows(&function, &arguments) {
+        syn::Item::Fn(function) => match fn_rows(&function, &arguments, true) {
             Ok(tokens) => tokens,
             Err(error) => error.to_compile_error().into(),
         },
