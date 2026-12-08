@@ -8,24 +8,24 @@
 //! determinant, the Markov count, the Hurwitz divisibility, the Gauss product, the finite-field explicit formula,
 //! Re log, and the winding count. The analytic inputs are cited by the claim they call.
 
-use crate::binary::{bit_length, count, AtMost, Shape};
+use crate::binary::{AtMost, Shape, bit_length, count};
 use crate::bound::ThreeImpossibilitiesOneLaw;
-use crate::contour::{roots_inside, winding_image, Complex};
+use crate::contour::{Complex, roots_inside, winding_image};
 use crate::error::{root_bits, wobble_if_hypothesis, wobble_known, wobble_typical};
 use crate::euler::collected_once;
 use crate::explicit::{power, prime_side};
 use crate::gauss::{Gauss, Gmod};
 use crate::gram::{det_squared, hadamard_bound};
-use crate::lemniscate::derivative_at_zero;
 use crate::lemniscate::Frac;
+use crate::lemniscate::derivative_at_zero;
 use crate::limit::Nest;
 use crate::linear::ASystemHasOneSolutionExactlyWhenTheObstructionVanishes;
 use crate::moment::{count_at_least, second_moment};
-use crate::period::{cancels, Period};
+use crate::period::{Period, cancels};
 use crate::poisson::DecimationAliasesTheSpectrum;
 use crate::rate::QuadraticCostMeetsBudget;
 use crate::ratio::{Rate, RateType};
-use crate::region::{margin_at, ZeroFree};
+use crate::region::{ZeroFree, margin_at};
 use crate::relog::{product_modulus, sum_of_moduli};
 use crate::seesaw::has_a_single_constant;
 use maph_macros::{maph, number};
@@ -197,8 +197,8 @@ pub const fn euler_bound<const Q: i64, const N: usize>() {
 }
 
 /// The index bound of the short forms: `|T| * dim S * 2 * fa(log b)^3`.
-pub const fn index_bound<const TRANSLATES: usize, const DIMENSION: usize, const FACTOR: usize>(
-) -> usize {
+pub const fn index_bound<const TRANSLATES: usize, const DIMENSION: usize, const FACTOR: usize>()
+-> usize {
     2 * TRANSLATES * DIMENSION * FACTOR
 }
 
