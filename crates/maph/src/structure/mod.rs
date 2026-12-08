@@ -28,6 +28,7 @@ pub mod planes;
 pub mod quadratic;
 pub mod quaternion;
 pub mod rotor;
+pub mod standard_model;
 pub mod su3;
 pub mod unitary;
 pub mod units;

@@ -243,6 +243,66 @@ impl Monomial {
         true
     }
 
+    /// The group inverse, from the exponent representation.
+    ///
+    /// An element is `P D(s)`, so the inverse is `D(-s after P^-1) P^-1`: the permutation inverts, and each phase
+    /// moves with the row it came from. That is `O(3)` and not a search over the 27.
+    pub const fn inverse(&self) -> Self {
+        let mut perm = [0usize; 3];
+        let mut shift = [0usize; 3];
+        let mut row = 0usize;
+        while row < 3 {
+            let column = self.perm[row];
+            perm[column] = row;
+            shift[column] = (3 - self.shift[row] % 3) % 3;
+            row += 1;
+        }
+        Self { perm, shift }
+    }
+
+    /// The complex conjugate: the same permutation, with every phase negated.
+    ///
+    /// For a unitary matrix the **conjugate transpose** is the inverse, but the conjugate alone is the
+    /// inverse **transpose**; they are different group elements whenever the permutation is not its own
+    /// inverse. The anti-triplet transforms under the conjugate, so this is the operator that turns a quark
+    /// into an antiquark: the **3** into the **3bar**. [`crate::matrix::Conjugate`] is the same operation one
+    /// level down, on the ring; here it is the group element itself.
+    pub const fn conjugate(&self) -> Self {
+        let mut shift = [0usize; 3];
+        let mut row = 0usize;
+        while row < 3 {
+            shift[row] = (3 - self.shift[row] % 3) % 3;
+            row += 1;
+        }
+        Self {
+            perm: self.perm,
+            shift,
+        }
+    }
+
+    /// Act on a colour triplet: `(M v)_i = w^(shift[i]) v_(perm[i])`.
+    ///
+    /// The state is a vector over `Z[w]`, and the action is the monomial's own arithmetic -- no matrix is built,
+    /// and no entry is multiplied by zero.
+    pub const fn act_on_triplet(&self, state: [Elem<Root<3>>; 3]) -> [Elem<Root<3>>; 3] {
+        let mut out = [Elem::<Root<3>>::zero(); 3];
+        let mut row = 0usize;
+        while row < 3 {
+            let phase = Elem::<Root<3>>::root(self.shift[row] % 3);
+            out[row] = phase.multiply(&state[self.perm[row]]);
+            row += 1;
+        }
+        out
+    }
+
+    /// Act on the conjugate triplet: `U v -> conjugate(U) v`.
+    ///
+    /// The conjugate is the inverse **transpose**, not the inverse; that is the representation the antiquark
+    /// carries, and it is what makes the pairing `u^T v` invariant against the triplet action.
+    pub const fn act_on_antitriplet(&self, state: [Elem<Root<3>>; 3]) -> [Elem<Root<3>>; 3] {
+        self.conjugate().act_on_triplet(state)
+    }
+
     /// The **phase difference** between two elements with the same permutation: `(self, other)` differ by `w^d` in
     /// every column, or `None` when they differ by more than a phase.
     pub const fn phase_difference(&self, other: &Self) -> Option<usize> {
@@ -268,6 +328,148 @@ impl Monomial {
         difference
     }
 }
+
+/// The Hermitian norm of a colour-triplet state: `sum conjugate(v_i) * v_i`, an element of `Z[w]`.
+const fn triplet_norm_squared(state: [Elem<Root<3>>; 3]) -> Elem<Root<3>> {
+    let mut total = Elem::<Root<3>>::zero();
+    let mut index = 0usize;
+    while index < 3 {
+        total = total.add(&state[index].conjugate().multiply(&state[index]));
+        index += 1;
+    }
+    total
+}
+
+/// The invariant pairing `sum u_i * v_i` between an anti-triplet `u` and a triplet `v`.
+const fn triplet_pairing(anti: [Elem<Root<3>>; 3], triplet: [Elem<Root<3>>; 3]) -> Elem<Root<3>> {
+    let mut total = Elem::<Root<3>>::zero();
+    let mut index = 0usize;
+    while index < 3 {
+        total = total.add(&anti[index].multiply(&triplet[index]));
+        index += 1;
+    }
+    total
+}
+
+/// The monomial inverse is two-sided, and the conjugate is a different element when the permutation is not its
+/// own inverse.
+///
+/// `conjugate` negates the phases and leaves the permutation alone; `inverse` inverts both. For the clock they
+/// agree; for a permutation with nonzero phase they need not, and this check does not assume they do.
+#[maph(subject = crate::subject::Algebra)]
+fn the_monomial_inverse_is_two_sided() {
+    let elements = TheMonomialGroupCloses::elements();
+    let identity = Monomial::identity();
+
+    // The shift is a 3-cycle with no phase: its conjugate is itself, while its inverse is the other 3-cycle.
+    // Conjugate and inverse are different operators, and this is the smallest witness.
+    let shift = Monomial::shift();
+    assert!(
+        !shift.conjugate().same_as(&shift.inverse()),
+        "the shift's conjugate and inverse agreed, so the two operators are not being distinguished"
+    );
+    let mut index = 0usize;
+    while index < elements.len() {
+        let inverse = elements[index].inverse();
+        assert!(
+            elements[index].mul(&inverse).same_as(&identity),
+            "the monomial inverse did not multiply to the identity on the right"
+        );
+        assert!(
+            inverse.mul(&elements[index]).same_as(&identity),
+            "the monomial inverse did not multiply to the identity on the left"
+        );
+        assert!(
+            elements[index]
+                .conjugate()
+                .conjugate()
+                .same_as(&elements[index]),
+            "conjugating a monomial twice did not return it"
+        );
+        index += 1;
+    }
+}
+
+/// The triplet action preserves the Hermitian norm `v† v`.
+///
+/// The norm is an element of `Z[w]`, not a float; `same_elem` compares the coefficients, because `==` cannot be
+/// called from a `const fn`.
+#[maph(subject = crate::subject::Algebra)]
+fn the_triplet_action_preserves_the_norm() {
+    let elements = TheMonomialGroupCloses::elements();
+    let states = [
+        [
+            Elem::<Root<3>>::one(),
+            Elem::<Root<3>>::zero(),
+            Elem::<Root<3>>::zero(),
+        ],
+        [
+            Elem::<Root<3>>::zero(),
+            Elem::<Root<3>>::one(),
+            Elem::<Root<3>>::zero(),
+        ],
+        [
+            Elem::<Root<3>>::root(1),
+            Elem::<Root<3>>::one(),
+            Elem::<Root<3>>::zero(),
+        ],
+    ];
+    let mut element_index = 0usize;
+    while element_index < elements.len() {
+        let mut state_index = 0usize;
+        while state_index < states.len() {
+            let before = triplet_norm_squared(states[state_index]);
+            let after =
+                triplet_norm_squared(elements[element_index].act_on_triplet(states[state_index]));
+            assert!(
+                crate::matrix::same_elem(&before, &after),
+                "the triplet action changed the Hermitian norm"
+            );
+            state_index += 1;
+        }
+        element_index += 1;
+    }
+}
+
+/// The anti-triplet action is the conjugate, and the pairing with the triplet is invariant.
+///
+/// This is the **3bar** side of the same representation: `conjugate(U)` on the anti-triplet and `U` on the
+/// triplet leave `u^T v` alone. The check is the one that distinguishes the conjugate from the inverse.
+#[maph(subject = crate::subject::Algebra)]
+fn the_conjugate_pairing_is_invariant() {
+    let elements = TheMonomialGroupCloses::elements();
+    let anti = [
+        Elem::<Root<3>>::root(1),
+        Elem::<Root<3>>::one(),
+        Elem::<Root<3>>::zero(),
+    ];
+    let triplet = [
+        Elem::<Root<3>>::one(),
+        Elem::<Root<3>>::root(1),
+        Elem::<Root<3>>::zero(),
+    ];
+    let before = triplet_pairing(anti, triplet);
+    let mut index = 0usize;
+    while index < elements.len() {
+        let after = triplet_pairing(
+            elements[index].act_on_antitriplet(anti),
+            elements[index].act_on_triplet(triplet),
+        );
+        assert!(
+            crate::matrix::same_elem(&before, &after),
+            "the conjugate triplet did not pair invariantly with the triplet"
+        );
+        index += 1;
+    }
+}
+
+// The inverse, the triplet action and the conjugate pairing are evaluated while the crate builds, not only when a
+// test happens to run.
+const _: () = {
+    the_monomial_inverse_is_two_sided();
+    the_triplet_action_preserves_the_norm();
+    the_conjugate_pairing_is_invariant();
+};
 
 // The clock and shift matrices are in `SU(3)`, and their determinants are **computed**.
 //

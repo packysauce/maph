@@ -21,6 +21,7 @@
 
 use core::marker::PhantomData;
 
+use crate::algebra::{Algebra, Quaternions};
 use crate::defined::Defined;
 use crate::exp::ExponentialAt;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
@@ -38,6 +39,53 @@ pub const fn half() -> Quaternion {
 /// Conjugation by a unit quaternion: `q v conjugate(q)`.
 pub const fn act(gauge: &Quaternion, state: &Quaternion) -> Quaternion {
     gauge.mul(state).mul(&gauge.conj())
+}
+
+/// The special unitary group in two complex dimensions, as the unit quaternions.
+///
+/// `SU(2)` has three real parameters; the unit quaternions are a three-sphere, and the adjoint is the three
+/// imaginary directions. The fundamental is two complex dimensions -- four real -- and it is pseudo-real, so the
+/// **2** and the **2bar** are the same representation. That is why a Higgs doublet can give mass to both up-type
+/// and down-type quarks with the same field and its conjugate.
+pub struct Su2;
+
+impl Su2 {
+    /// Complex dimension of the defining representation.
+    pub const N: usize = 2;
+
+    /// Real parameters, **computed**: `n^2 - 1`.
+    pub const DIMENSION: usize = Su2::N * Su2::N - 1;
+
+    /// The fundamental representation: the weak doublet.
+    pub const FUNDAMENTAL: usize = Su2::N;
+
+    /// Its conjugate. For `SU(2)` this is the same representation, which is the pseudo-real fact.
+    pub const CONJUGATE: usize = Su2::N;
+
+    /// The trivial representation.
+    pub const SINGLET: usize = 1;
+
+    /// The adjoint: the `W` bosons, one per generator.
+    pub const ADJOINT: usize = Su2::DIMENSION;
+}
+
+/// `SU(2)` is the unit quaternions: the adjoint is the imaginary part, and `2 x 2 = 3 + 1`.
+#[maph(subject = crate::subject::Algebra)]
+fn the_weak_group_is_the_unit_quaternions() {
+    assert!(Su2::N == 2, "SU(2) does not act on two dimensions");
+    assert!(Su2::DIMENSION == 3, "SU(2) does not have three parameters");
+    assert!(
+        Su2::ADJOINT + 1 == <Quaternions as Algebra>::DIMENSION,
+        "the weak adjoint plus the real line is not the quaternion algebra"
+    );
+    assert!(
+        Su2::FUNDAMENTAL * Su2::FUNDAMENTAL == Su2::ADJOINT + Su2::SINGLET,
+        "2 x 2 is not 3 + 1"
+    );
+    assert!(
+        Su2::CONJUGATE == Su2::FUNDAMENTAL,
+        "SU(2) stopped being pseudo-real"
+    );
 }
 
 /// The `U(1)` vertex: a turn in, the phase's two coordinates out.
