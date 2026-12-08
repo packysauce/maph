@@ -95,6 +95,24 @@ pub struct Page {
     pub file: String,
     pub title: String,
     pub blurb: String,
+    /// A still of the page itself, when one has been captured. `web/thumbs/<stem>.<ext>`.
+    pub thumb: Option<String>,
+}
+
+/// Where the captured stills live, and the extensions a still may have.
+const THUMBS: &str = "thumbs";
+const THUMB_EXTENSIONS: [&str; 2] = ["jpg", "png"];
+
+/// The still for a page, if one was captured.
+///
+/// The population is the directory again: capture `web/thumbs/zeta-foo.jpg` and the card gets a picture, with no
+/// table to edit. A page with no still still gets a card, because a missing thumbnail is not a missing page.
+fn thumb_for(web: &std::path::Path, file: &str) -> Option<String> {
+    let stem = file.strip_suffix(".html")?;
+    THUMB_EXTENSIONS.iter().find_map(|extension| {
+        let name = format!("{stem}.{extension}");
+        web.join(THUMBS).join(&name).is_file().then_some(name)
+    })
 }
 
 fn escape(text: &str) -> String {
@@ -148,7 +166,13 @@ pub fn pages() -> Result<Vec<Page>, String> {
             .find(|(name, _)| *name == file)
             .map(|(_, blurb)| (*blurb).to_string())
             .unwrap_or_default();
-        pages.push(Page { file, title, blurb });
+        let thumb = thumb_for(&web, &file);
+        pages.push(Page {
+            file,
+            title,
+            blurb,
+            thumb,
+        });
     }
     Ok(pages)
 }
@@ -170,9 +194,15 @@ pub fn index(pages: &[Page]) -> String {
          h2 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: #7f8aa3;\n\
               margin: 3rem 0 1rem; font-weight: 600; }\n\
          .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .9rem; }\n\
-         a.card { display: block; padding: 1rem 1.1rem; border: 1px solid #1e2536; border-radius: 10px;\n\
+         a.card { display: block; padding: 0 0 .9rem; border: 1px solid #1e2536; border-radius: 10px; overflow: hidden;\n\
                   background: linear-gradient(160deg, #0d1120, #0a0d17); text-decoration: none; color: inherit; }\n\
          a.card:hover { border-color: #3c4a6b; background: linear-gradient(160deg, #131a2e, #0c1120); }\n\
+         a.card img, a.card .no-still { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover;\n\
+                      background: #05060a; border-bottom: 1px solid #1e2536; }\n\
+         /* a page with no still keeps the grid even instead of collapsing into a hole */\n\
+         a.card .no-still { background-image: repeating-linear-gradient(135deg,\n\
+                      #0a0e18 0 8px, #0c1120 8px 16px); }\n\
+         a.card .text { padding: .8rem 1rem 0; }\n\
          a.card b { color: #fff; font-weight: 600; display: block; margin-bottom: .25rem; }\n\
          a.card span { color: #8d9bb5; font-size: 14px; }\n\
          ul.book { list-style: none; padding: 0; margin: 0; }\n\
@@ -198,10 +228,18 @@ pub fn index(pages: &[Page]) -> String {
 
     out.push_str("\n<h2>the pictures</h2>\n<div class=\"grid\">\n");
     for page in pages {
+        let still = match &page.thumb {
+            Some(thumb) => format!(
+                "<img src=\"{THUMBS}/{}\" loading=\"lazy\" alt=\"\">",
+                escape(thumb)
+            ),
+            None => "<div class=\"no-still\"></div>".to_string(),
+        };
         let _ = writeln!(
             out,
-            "<a class=\"card\" href=\"{}\"><b>{}</b><span>{}</span></a>",
+            "<a class=\"card\" href=\"{}\">{}<span class=\"text\"><b>{}</b><span>{}</span></span></a>",
             escape(&page.file),
+            still,
             escape(&page.title),
             escape(&page.blurb)
         );
@@ -261,6 +299,21 @@ pub fn site(check: bool) -> Result<(), String> {
         let to = out.join(&page.file);
         std::fs::copy(&from, &to).map_err(|why| format!("{WEB}/{}: {why}", page.file))?;
     }
+    // the stills travel with the pages: a card that points at thumbs/x.jpg needs x.jpg beside it
+    let thumbs = root.join(WEB).join(THUMBS);
+    if thumbs.is_dir() {
+        let into = out.join(THUMBS);
+        std::fs::create_dir_all(&into).map_err(|why| format!("{THUMBS}/: {why}"))?;
+        let mut stills = 0usize;
+        for entry in std::fs::read_dir(&thumbs).map_err(|why| format!("{WEB}/{THUMBS}/: {why}"))? {
+            let entry = entry.map_err(|why| format!("{WEB}/{THUMBS}/: {why}"))?;
+            let name = entry.file_name();
+            std::fs::copy(entry.path(), into.join(&name))
+                .map_err(|why| format!("{WEB}/{THUMBS}/{}: {why}", name.to_string_lossy()))?;
+            stills += 1;
+        }
+        println!("{OUTPUT}/{THUMBS}/: {stills} still(s)");
+    }
     let report = root.join(REPORT);
     if report.exists() {
         let to = out.join("report.html");
@@ -296,6 +349,7 @@ mod tests {
             file: "a&b.html".into(),
             title: "<script>".into(),
             blurb: "\"quoted\"".into(),
+            thumb: None,
         }];
         let html = index(&pages);
         assert!(html.contains("a&amp;b.html"));
