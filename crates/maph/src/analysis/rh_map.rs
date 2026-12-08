@@ -8,52 +8,71 @@
 //! determinant, the Markov count, the Hurwitz divisibility, the Gauss product, the finite-field explicit formula,
 //! Re log, and the winding count. The analytic inputs are cited by the claim they call.
 
-use crate::binary::{AtMost, Shape, bit_length, count};
+use crate::binary::{bit_length, count, AtMost, Shape};
 use crate::bound::ThreeImpossibilitiesOneLaw;
-use crate::contour::{Complex, roots_inside, winding_image};
+use crate::contour::{roots_inside, winding_image, Complex};
 use crate::error::{root_bits, wobble_if_hypothesis, wobble_known, wobble_typical};
 use crate::euler::collected_once;
 use crate::explicit::{power, prime_side};
 use crate::gauss::{Gauss, Gmod};
 use crate::gram::{det_squared, hadamard_bound};
-use crate::lemniscate::Frac;
 use crate::lemniscate::derivative_at_zero;
+use crate::lemniscate::Frac;
 use crate::limit::Nest;
 use crate::linear::ASystemHasOneSolutionExactlyWhenTheObstructionVanishes;
 use crate::moment::{count_at_least, second_moment};
-use crate::period::{Period, cancels};
+use crate::period::{cancels, Period};
 use crate::poisson::DecimationAliasesTheSpectrum;
 use crate::rate::QuadraticCostMeetsBudget;
-use crate::region::{ZeroFree, margin_at};
+use crate::ratio::{Rate, RateType};
+use crate::region::{margin_at, ZeroFree};
 use crate::relog::{product_modulus, sum_of_moduli};
 use crate::seesaw::has_a_single_constant;
 use maph_macros::{maph, number};
 
 /// The rate bound: `r + e = 1`, `r <= 1/2`, `e <= 1/2` leave only `r = 1/2`.
 ///
-/// Generic in the four integers, so the bound is a statement about the rates rather than one point.
+/// The rates are the crate's `Rate` types, not four loose integers.
 ///
 /// ```
 /// use maph::analysis::rh_map::rate_bound;
+/// use maph::ratio::Rate;
 ///
 /// // the two bounds meet at one half
-/// const _: () = rate_bound::<1, 2, 1, 2>();
+/// const _: () = rate_bound::<Rate<1, 2>, Rate<1, 2>>();
 /// ```
 ///
 /// A third is not a half:
 ///
 /// ```compile_fail
 /// use maph::analysis::rh_map::rate_bound;
+/// use maph::ratio::Rate;
 ///
 /// // 1/3 + 2/3 = 1, but 1 - 1/3 is not at most 1/2
-/// const _: () = rate_bound::<1, 3, 2, 3>();
+/// const _: () = rate_bound::<Rate<1, 3>, Rate<2, 3>>();
 /// ```
-pub const fn rate_bound<const RN: usize, const RD: usize, const EN: usize, const ED: usize>() {
-    assert!(RD > 0 && ED > 0, "a rate needs a positive denominator");
-    assert!(RN * ED + EN * RD == RD * ED, "the rates do not sum to one");
-    assert!(2 * RN <= RD, "r is not at most one half");
-    assert!(2 * EN <= ED, "1 - r is not at most one half");
-    assert!(2 * RN == RD, "the two bounds did not meet on the line");
+pub const fn rate_bound<R: RateType, E: RateType>() {
+    assert!(
+        R::DENOMINATOR > 0 && E::DENOMINATOR > 0,
+        "a rate needs a positive denominator"
+    );
+    assert!(
+        R::NUMERATOR * E::DENOMINATOR + E::NUMERATOR * R::DENOMINATOR
+            == R::DENOMINATOR * E::DENOMINATOR,
+        "the rates do not sum to one"
+    );
+    assert!(
+        2 * R::NUMERATOR <= R::DENOMINATOR,
+        "r is not at most one half"
+    );
+    assert!(
+        2 * E::NUMERATOR <= E::DENOMINATOR,
+        "1 - r is not at most one half"
+    );
+    assert!(
+        2 * R::NUMERATOR == R::DENOMINATOR,
+        "the two bounds did not meet on the line"
+    );
 }
 
 /// The h-cancellation bound: if `n <= d` and `h >= 0`, then `(n - d) h <= 0`.
@@ -178,8 +197,8 @@ pub const fn euler_bound<const Q: i64, const N: usize>() {
 }
 
 /// The index bound of the short forms: `|T| * dim S * 2 * fa(log b)^3`.
-pub const fn index_bound<const TRANSLATES: usize, const DIMENSION: usize, const FACTOR: usize>()
--> usize {
+pub const fn index_bound<const TRANSLATES: usize, const DIMENSION: usize, const FACTOR: usize>(
+) -> usize {
     2 * TRANSLATES * DIMENSION * FACTOR
 }
 
@@ -205,7 +224,7 @@ pub const fn integral_forms_are_long<
 /// fill, and the integral-form inequality — the wiring, not the entailment.
 #[maph(subject = crate::subject::Analysis)]
 pub fn the_exponent_is_one_half() {
-    rate_bound::<1, 2, 1, 2>();
+    rate_bound::<Rate<1, 2>, Rate<1, 2>>();
     let _ = the_h_cancels();
     let _ = the_landau_step();
 }
