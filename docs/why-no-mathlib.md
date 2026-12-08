@@ -1,7 +1,11 @@
-# 🚫 why there is no Mathlib here
+# 🚫 why nothing here imports Mathlib
 
-Not an oversight. The dependency list in `lean/lake-manifest.json` has **zero packages**, and that is
-a design decision with a price tag — written down here so the price is visible rather than implied.
+Mathlib **is** in the build: `lean/lakefile.toml` requires `leanprover-community/mathlib` at the same pin as
+`lean-toolchain` (`v4.36.0`), and `lean/lake-manifest.json` resolves **9 packages** — `mathlib`, `plausible`,
+`LeanSearchClient`, `importGraph`, `proofwidgets` and the rest. The generated file imports `Std` and nothing
+else (`lean/sources/Generated.lean`, first line; the shim imports `Lean`), and **no line of this repository's
+proofs passes through a Mathlib lemma**. That is the claim on this page, and it is narrower than the one the
+title used to make.
 
 ## 👣 the asymmetry being exploited
 
@@ -30,6 +34,7 @@ that it led anywhere.
   lean/sources/Generated.lean   written by `maph lean`, and gitignored
   import Std                    Std and nothing else
   #print axioms                 propext, Quot.sound, Classical.choice
+  lakefile.toml                 mathlib required and pinned; not imported by the generated file
 ```
 
 **Say the true thing first: Mathlib is more trustworthy per line than this repository is.** It has been
@@ -81,6 +86,8 @@ Two things, both real.
 
 ## 🎯 so the rule
 
-Keep the dependency list empty while the goal is **checking our arithmetic independently**. The moment
-the goal becomes **proving the mathematics in Lean**, Mathlib is the first thing to add and the second
-thing to audit — in that order, and with `#print axioms` re-run on every theorem that newly touches it.
+Keep `import Std` on the generated file while the goal is **checking our arithmetic independently**. The
+dependency may sit in the build — it does, pinned, resolved, cached — but a proof that routes through a Mathlib
+lemma is a proof about Mathlib's objects, and the sentence on the tin stops being true. The moment the goal becomes
+**proving the mathematics in Lean**, the first import goes in the first line of a generated file and `#print
+axioms` is re-run on every theorem that newly touches it — in that order.
