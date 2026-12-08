@@ -18,6 +18,8 @@ pub mod derive;
 pub mod domain;
 #[cfg(feature = "std")]
 pub mod expr;
+#[cfg(feature = "std")]
+pub mod formula;
 pub mod foundation;
 #[cfg(feature = "std")]
 pub mod fuzz;

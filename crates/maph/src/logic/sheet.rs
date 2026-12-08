@@ -10,6 +10,7 @@
 use std::fmt;
 use std::path::Path;
 
+use crate::formula::{GraphBuf, GraphRenderer, Kind, Ty};
 use serde::{Deserialize, Serialize};
 
 /// Bumped whenever a reader would have to change.
@@ -135,6 +136,85 @@ impl Claim {
             }
         }
         found(&self.proof)
+    }
+}
+
+impl Nat {
+    fn lower<'a>(&'a self, builder: &mut GraphBuf<'a>) -> u32 {
+        match self {
+            Nat::Lit(value) => builder.push(Kind::Lit(*value as i128), Ty::Nat, &[]),
+            Nat::Var(name) => builder.push(Kind::Free(name.as_str()), Ty::Nat, &[]),
+            Nat::Succ(inner) => {
+                let inner = inner.lower(builder);
+                builder.push(Kind::Succ, Ty::Nat, &[inner])
+            }
+            Nat::Add(left, right) => {
+                let left = left.lower(builder);
+                let right = right.lower(builder);
+                builder.push(Kind::Add, Ty::Nat, &[left, right])
+            }
+        }
+    }
+
+    /// The number as a syntax graph.
+    pub fn to_graph(&self) -> GraphBuf<'_> {
+        let mut builder = GraphBuf::new();
+        let root = self.lower(&mut builder);
+        builder.finish(root)
+    }
+}
+
+impl Shape {
+    fn lower<'a>(&'a self, builder: &mut GraphBuf<'a>) -> u32 {
+        match self {
+            Shape::Var(name) => builder.push(Kind::Free(name.as_str()), Ty::Prop, &[]),
+            Shape::Nat(value) => value.lower(builder),
+            Shape::And(left, right) => {
+                let left = left.lower(builder);
+                let right = right.lower(builder);
+                builder.push(Kind::And, Ty::Prop, &[left, right])
+            }
+            Shape::Or(left, right) => {
+                let left = left.lower(builder);
+                let right = right.lower(builder);
+                builder.push(Kind::Or, Ty::Prop, &[left, right])
+            }
+            Shape::Refutes(inner) => {
+                let inner = inner.lower(builder);
+                builder.push(Kind::Not, Ty::Prop, &[inner])
+            }
+            Shape::Same(left, right) => {
+                let left = left.lower(builder);
+                let right = right.lower(builder);
+                builder.push(Kind::Eq, Ty::Prop, &[left, right])
+            }
+            Shape::Nodup(values) => builder.push(Kind::Nodup(values), Ty::Prop, &[]),
+            Shape::Residues {
+                values,
+                modulus,
+                allowed,
+            } => builder.push(
+                Kind::Residues {
+                    values,
+                    modulus: *modulus,
+                    allowed,
+                },
+                Ty::Prop,
+                &[],
+            ),
+        }
+    }
+
+    /// The shape as a syntax graph.
+    pub fn to_graph(&self) -> GraphBuf<'_> {
+        let mut builder = GraphBuf::new();
+        let root = self.lower(&mut builder);
+        builder.finish(root)
+    }
+
+    /// Render the shape with a graph dialect.
+    pub fn render<R: GraphRenderer>(&self, writer: &mut R) -> Result<R::Output, R::Error> {
+        self.to_graph().render(writer)
     }
 }
 
