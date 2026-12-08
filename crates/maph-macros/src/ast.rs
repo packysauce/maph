@@ -133,7 +133,11 @@ pub(crate) fn children(expression: &Expr) -> Vec<&Expr> {
     match expression {
         Expr::Binary(binary) => vec![&binary.left, &binary.right],
         Expr::Unary(unary) => vec![&unary.expr],
-        Expr::Call(call) => call.args.iter().collect(),
+        // the callee is part of the expression: `Chi::<5>::value(-1)` names `Chi`, and leaving the path out meant a
+        // type-root inside a call was invisible
+        Expr::Call(call) => std::iter::once(&*call.func)
+            .chain(call.args.iter())
+            .collect(),
         Expr::MethodCall(method) => {
             let mut out = vec![&*method.receiver];
             out.extend(method.args.iter());
@@ -333,6 +337,86 @@ impl AstGraph {
         self.nodes.len()
     }
 
+    /// The types the body names as a **path root** -- `Rotor` in `Rotor::<1, 1>::turn()`.
+    ///
+    /// Neither a call nor a bound: `turn` is a method, so it is not a call to a declared function, and `Rotor` is not
+    /// in a `where` clause, so it is not a bound. But it is the type the statement is *about*, and without it the
+    /// statement `the_error_is_one_rotor_below_the_main_term` had no edge to `Rotor` anywhere in the graph.
+    ///
+    /// An uppercase path segment followed by `::`, which in the AST is a `Path` whose segment count exceeds one. A
+    /// lowercase root is a module (`crate`, `core`, `std`), and a type written through a module path still ends in its
+    /// own uppercase segment, so the rule finds it either way.
+    pub(crate) fn types(&self) -> Vec<String> {
+        fn walk(expression: &Expr, found: &mut Vec<String>) {
+            if let Expr::Path(path) = expression
+                && path.path.segments.len() > 1
+            {
+                // any uppercase segment, not just the first: `crate::ratio::Ratio::<1, 1>::new()` roots at `Ratio`,
+                // and reading only the first segment missed it
+                for segment in &path.path.segments {
+                    let spelled = segment.ident.to_string();
+                    if spelled.chars().next().is_some_and(char::is_uppercase)
+                        && !found.contains(&spelled)
+                    {
+                        found.push(spelled);
+                    }
+                }
+            }
+            if let Expr::Macro(mac) = expression {
+                for argument in macro_arguments(&mac.mac) {
+                    walk(&argument, found);
+                }
+                return;
+            }
+            match expression {
+                Expr::Block(block) => walk_block(&block.block, found),
+                Expr::If(if_) => {
+                    walk(&if_.cond, found);
+                    walk_block(&if_.then_branch, found);
+                    if let Some((_, other)) = &if_.else_branch {
+                        walk(other, found);
+                    }
+                }
+                Expr::While(while_) => {
+                    walk(&while_.cond, found);
+                    walk_block(&while_.body, found);
+                }
+                Expr::ForLoop(for_) => {
+                    walk(&for_.expr, found);
+                    walk_block(&for_.body, found);
+                }
+                other => {
+                    for child in children(other) {
+                        walk(child, found);
+                    }
+                }
+            }
+        }
+
+        fn walk_block(block: &syn::Block, found: &mut Vec<String>) {
+            for statement in &block.stmts {
+                match statement {
+                    syn::Stmt::Expr(expression, _) => walk(expression, found),
+                    syn::Stmt::Local(local) => {
+                        if let Some(init) = &local.init {
+                            walk(&init.expr, found);
+                        }
+                    }
+                    syn::Stmt::Macro(mac) => {
+                        for argument in macro_arguments(&mac.mac) {
+                            walk(&argument, found);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        let mut found = Vec::new();
+        walk(&self.root, &mut found);
+        found
+    }
+
     /// The names the body binds, in order. A block binds what its `let` statements name; nothing else binds.
     pub(crate) fn binds(&self) -> Vec<String> {
         self.nodes
@@ -373,6 +457,15 @@ impl AstGraph {
 }
 
 impl AstGraph {
+    /// A function body as a graph: the block is the root.
+    pub(crate) fn of_block(block: &syn::Block) -> Self {
+        Self::of(&Expr::Block(syn::ExprBlock {
+            attrs: Vec::new(),
+            label: None,
+            block: block.clone(),
+        }))
+    }
+
     /// Everyone this body **calls**, in the order the token walker used to find them: callee before its arguments.
     ///
     /// The order is not incidental. `#[glsl]` builds `GLSL_*` dependency names from this list, so a different order is
@@ -444,6 +537,136 @@ impl AstGraph {
 
         let mut found = Vec::new();
         walk(&self.root, &mut found);
+        found
+    }
+}
+
+/// The token walker this graph replaced, kept **only** as the oracle.
+///
+/// It is frozen: no call site uses it, so it cannot drift toward the graph, and the corpus test below compares the
+/// two on every shader body in the repository. A reference implementation that is allowed to change agrees with
+/// whatever it was changed to agree with.
+#[cfg(test)]
+pub(crate) mod reference {
+    use quote::ToTokens;
+
+    /// Everyone a body calls, by scanning tokens for `ident (`.
+    pub(crate) fn calls_in(block: &syn::Block) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        collect_calls(block.to_token_stream(), &mut found);
+        found
+    }
+
+    /// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.
+    fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
+        use proc_macro2::{Delimiter, TokenTree};
+        let mut previous: Option<String> = None;
+        // set by a `.` and cleared by the next token: the identifier right after one is a method's name
+        let mut after_dot = false;
+        // the last path segment named, used only when a `::` run intervened before the paren: `factorial_of::<N>()` is
+        // a call to `factorial_of`, and the `>` before the paren used to erase the name. Without the `::` guard the
+        // fallback invented callees -- `#[glsl]` builds its `GLSL_*` dependency names from this list and started asking
+        // for `GLSL_D`, a name that was never called.
+        let mut path_segment: Option<String> = None;
+        let mut saw_path = false;
+        let mut colons = 0u8;
+        // inside a turbofish the idents are *arguments* (`factorial_of::<N>`), not new path segments, so they must not
+        // overwrite the name the call belongs to
+        let mut angle_depth = 0u8;
+        for token in tokens {
+            match token {
+                TokenTree::Punct(punct) => {
+                    after_dot = punct.as_char() == '.';
+                    match punct.as_char() {
+                        ':' => {
+                            colons += 1;
+                            if colons >= 2 && angle_depth == 0 {
+                                saw_path = true;
+                            }
+                        }
+                        '<' => {
+                            colons = 0;
+                            if saw_path {
+                                angle_depth += 1;
+                            }
+                        }
+                        '>' => {
+                            colons = 0;
+                            if angle_depth > 0 {
+                                angle_depth -= 1;
+                            }
+                        }
+                        _ => colons = 0,
+                    }
+                    previous = None;
+                }
+                TokenTree::Ident(ident) => {
+                    if angle_depth == 0 {
+                        let spelled = ident.to_string();
+                        previous = if after_dot {
+                            None
+                        } else {
+                            Some(spelled.clone())
+                        };
+                        path_segment = if after_dot { None } else { Some(spelled) };
+                        saw_path = false;
+                        colons = 0;
+                    }
+                    after_dot = false;
+                }
+                TokenTree::Group(group) => {
+                    if group.delimiter() == Delimiter::Parenthesis
+                        && let Some(called) = previous
+                            .take()
+                            .or_else(|| if saw_path { path_segment.clone() } else { None })
+                        && !found.contains(&called)
+                    {
+                        found.push(called);
+                    }
+                    after_dot = false;
+                    saw_path = false;
+                    colons = 0;
+                    angle_depth = 0;
+                    collect_calls(group.stream(), found);
+                }
+                _ => {
+                    previous = None;
+                    after_dot = false;
+                    colons = 0;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn types_in(block: &syn::Block) -> Vec<String> {
+        use proc_macro2::{Delimiter, TokenTree};
+
+        fn walk(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
+            let all: Vec<TokenTree> = tokens.into_iter().collect();
+            for (index, token) in all.iter().enumerate() {
+                if let TokenTree::Group(group) = token {
+                    if group.delimiter() != Delimiter::Bracket {
+                        walk(group.stream(), found);
+                    }
+                    continue;
+                }
+                let TokenTree::Ident(ident) = token else {
+                    continue;
+                };
+                let spelled = ident.to_string();
+                let uppercase = spelled.chars().next().is_some_and(char::is_uppercase);
+                let after_dot = index > 0
+                    && matches!(&all[index - 1], TokenTree::Punct(punct) if punct.as_char() == '.');
+                let path = matches!(all.get(index + 1), Some(TokenTree::Punct(punct)) if punct.as_char() == ':')
+                    && matches!(all.get(index + 2), Some(TokenTree::Punct(punct)) if punct.as_char() == ':');
+                if uppercase && path && !after_dot && !found.contains(&spelled) {
+                    found.push(spelled);
+                }
+            }
+        }
+
+        let mut found: Vec<String> = Vec::new();
+        walk(block.to_token_stream(), &mut found);
         found
     }
 }
@@ -534,13 +757,20 @@ mod tests {
                     !crate::glsl::is_builtin(name) && !crate::glsl::is_keyword(name)
                 };
                 let ours: Vec<String> = graph.called().into_iter().filter(keep).collect();
-                let theirs: Vec<String> = crate::calls_in(&function.block)
+                let theirs: Vec<String> = reference::calls_in(&function.block)
                     .into_iter()
                     .filter(keep)
                     .collect();
                 assert_eq!(
                     ours, theirs,
                     "`{}` disagrees about who it calls",
+                    function.sig.ident
+                );
+                let ours: Vec<String> = graph.types();
+                let theirs: Vec<String> = reference::types_in(&function.block);
+                assert_eq!(
+                    ours, theirs,
+                    "`{}` disagrees about which types it names",
                     function.sig.ident
                 );
                 checked += 1;
