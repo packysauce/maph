@@ -115,7 +115,7 @@ fn a_writer_sees_every_shape_once_and_in_order() {
 
 #[test]
 fn the_rust_type_names_come_from_the_compiler() {
-    use maph::claims::{bare_name_of, And, Or, SameNumber, True};
+    use maph::claims::{And, Or, SameNumber, True, bare_name_of};
 
     // Nothing is typed by hand: the name is read out of `type_name`, so a rename
     // changes the answer instead of leaving a stale string.

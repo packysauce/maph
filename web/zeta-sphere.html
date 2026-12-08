@@ -55,15 +55,19 @@
   <span class="hint">drag to turn · wheel to zoom · space stops the spin · f flips the reading · r resets</span>
 </div>
 <div class="sticky-note">
-  the function rides the sphere with one point taken out.
+  the tutu is the crochet rule.
   <small>
-    that is not a technicality. the zeros are infinite and pairwise
-    separated, so in any compactification they crowd somewhere — and the
-    only somewhere on the line is the wrap point, ∞, where zeta has an
-    essential singularity and no value at all. fill the hole and the
-    zeros have to land on a value zeta does not have.
-    what you see first, though, is smaller than that: a shader that sums
-    terms runs out of them before it runs out of sphere.
+    Daina Taimiņa's hyperbolic plane is built by increasing in a constant
+    ratio — one stitch in every twelve — and the plane comes out only if the
+    ratio is the same every row. constant ratio, constant curvature.
+    this skirt is the same rule in the other direction: its radius is
+    log|z|, so equal steps in radius are equal ratios of height. that is
+    what separates the zeros at all.
+    it does not give them room. the count grows like t log t, so the ratio
+    between neighbours falls to 1 and the rings crowd at the rim — which is
+    the same refusal the crate states: a separation caps the count, so an
+    infinite set must crowd somewhere, and the somewhere is not a place ζ
+    has a value.
   </small>
 </div>
 <script id="zeta-glsl" type="x-shader/x-fragment">
@@ -292,7 +296,6 @@ function setMode(next) {
   reading.textContent = READINGS[mode];
   legend.textContent =
     (mode === 2 ? 'rim' : 'dashed') + ': the shader\u2019s budget, |s \u2212 \u00bd| = ' + BUDGET.toFixed(1);
-  project = mode === 2 ? liftDisc : lift;
   rebuild();
 }
 
@@ -321,21 +324,20 @@ function liftDisc(a, b) {
   return rho < 1e-12 ? [0, 0, 1] : [(a / rho) * ring, (b / rho) * ring, z];
 }
 
-let project = lift;
-
-// Each reading walks from one end of a line to the other differently: out through the north pole for the sphere,
-// out onto the rim for the disc. Both are exact, and both stop where the chart stops.
-const REACH = {
-  1: { end: Math.PI - 1e-4, at: (phi) => Math.tan(phi / 2) },
-  2: { end: Math.PI / 2, at: (phi) => BUDGET * Math.sin(phi) },
-};
+// The chart, which is the only thing that changes between readings. `null` is a point the chart does not have.
+function project(a, b) {
+  if (Math.hypot(a, b) > CHART) return null;
+  return mode === 2 ? liftDisc(a, b) : chartPoint(Math.hypot(a, b), Math.atan2(b, a));
+}
 
 function lineAt(a, steps) {
-  const reach = REACH[mode === 2 ? 2 : 1];
+  // Walk the line by its own coordinate b, out to the chart's edge at both ends. Sampling in b rather than in an
+  // angle is what keeps the far field readable: on the skirt the radius is log|z|, so equal steps in b are equal
+  // steps in the parameter a reader is trying to follow.
   const out = [];
   for (let i = 0; i <= steps; i++) {
-    const phi = -reach.end + (2 * reach.end * i) / steps;
-    const p = project(a, reach.at(phi));
+    const b = -CHART + (2 * CHART * i) / steps;
+    const p = project(a, b);
     if (p) out.push(p);
   }
   return out;
@@ -615,9 +617,38 @@ function text(p, label, colour, dx, dy, align) {
   ctx.globalAlpha = 1;
 }
 
+// --- the tutu ----------------------------------------------------------------
+//
+// The sphere is a compactification, and a compactification is exactly what loses the far field: every direction in
+// the plane arrives at one point, so the zeros pile into a dot. The tutu is the alternative, and it is a chart, not
+// a decoration: past |z| = CUT the surface stops being the sphere and flares out, radius ∝ log|z|. Nothing about ζ
+// changes; what changes is that log|z| is a coordinate instead of a pinch, so the zeros separate.
+//
+// The price is conformality. Stereographic keeps angles; a log-polar flare does not. Below the cut the picture is
+// angle-true, above it the angles are decoration and only the order along a line is honest.
+
+const CUT = 12; // |z| past which the tutu takes over: the first zero is at 14.13, so every zero is on it
+const CHART = 80; // how far the tutu runs, so the last listed zero at 77.14 still has a place to land
+const FLARE = 0.85; // radius per unit of log|z|, so twenty zeros fill the skirt instead of a dot
+const SLOPE = 0.22; // how far the skirt drops per unit of radius
+
+const CUT_Z = (CUT * CUT - 1) / (CUT * CUT + 1);
+const CUT_R = 2 * CUT / (CUT * CUT + 1);
+
+// where a plane point at (rho, phi) lands: the sphere inside the cut, the skirt outside it
+function chartPoint(rho, phi) {
+  if (rho <= CUT) return lift(rho * Math.cos(phi), rho * Math.sin(phi));
+  const r = CUT_R + FLARE * Math.log(rho / CUT);
+  return [r * Math.cos(phi), r * Math.sin(phi), CUT_Z - SLOPE * (r - CUT_R)];
+}
+
+function skirtRadius(rho) {
+  return rho <= CUT ? CUT_R : CUT_R + FLARE * Math.log(rho / CUT);
+}
+
 // --- the geometry ------------------------------------------------------------
 //
-// Every line on the sphere is a line of the argument run through `project`, so switching the chart moves the
+// Every line on the surface is a line of the argument run through `project`, so switching the chart moves the
 // geometry with the field. Nothing is pasted twice.
 
 function latitude(phi, steps, from = -Math.PI, to = Math.PI) {
@@ -645,14 +676,16 @@ let STRIP = [];
 let GRATICULE = [];
 let EQUATOR = [];
 let RING = [];
+let TUTU = [];
 
 // the cap the shader's term budget leaves on the Riemann sphere: |s - 1/2| = BUDGET is z = (B^2-1)/(B^2+1)
 const BUDGET_Z = (BUDGET * BUDGET - 1) / (BUDGET * BUDGET + 1);
 
 function rebuild() {
-  CIRCLE = lineAt(0, 320);
-  STRIP = [lineAt(-0.5, 400), lineAt(0.5, 400)];
+  CIRCLE = lineAt(0, 900);
+  STRIP = [lineAt(-0.5, 700), lineAt(0.5, 700)];
   GRATICULE = [];
+  TUTU = [];
   if (mode === 2) {
     // a cap with a rim: only the upper half of the graticule exists, and the rim is the budget
     for (let k = 1; k < 6; k++) GRATICULE.push(latitude((Math.PI * k) / 12, 96));
@@ -661,9 +694,30 @@ function rebuild() {
   } else {
     for (let k = 1; k < 6; k++) GRATICULE.push(latitude((Math.PI * k) / 6, 96));
     for (let k = 0; k < 6; k++) GRATICULE.push(meridian((Math.PI * k) / 6, 96));
-    RING = latitude(Math.acos(BUDGET_Z), 200);
+    // the skirt: the cut, then equal steps in log|z| out to the chart's edge, so the rings are a log ruler
+    TUTU.push(circleAt(CUT, 260));
+    for (let k = 1; k <= 7; k++) {
+      TUTU.push(circleAt(CUT * Math.pow(CHART / CUT, k / 7), 260));
+    }
+    for (let k = 0; k < 12; k++) TUTU.push(spokeAt((Math.PI * k) / 6, 120));
+    // the reach sits on the skirt where it belongs: the shader stops at |z| = BUDGET, not at the chart's edge
+    RING = circleAt(BUDGET, 300);
   }
   EQUATOR = latitude(Math.PI / 2, 96);
+}
+
+function circleAt(rho, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) out.push(chartPoint(rho, (2 * Math.PI * i) / steps));
+  return out;
+}
+
+function spokeAt(phi, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    out.push(chartPoint(CUT + ((CHART - CUT) * i) / steps, phi));
+  }
+  return out;
 }
 
 function frame(now) {
@@ -674,9 +728,9 @@ function draw(now) {
   frame(now);
 
   const w = innerWidth, h = innerHeight;
-  scale = Math.min(w, h) * 0.30 * zoom;
-  cx = w * 0.42;
-  cy0 = h * 0.52;
+  scale = Math.min(w, h) * 0.205 * zoom;
+  cx = w * 0.40;
+  cy0 = h * 0.50;
 
   drawBall();
   ctx.clearRect(0, 0, w, h);
@@ -688,6 +742,17 @@ function draw(now) {
   // graticule
   ctx.strokeStyle = '#41506f';
   for (const line of GRATICULE) stroke(line, near, far, 1);
+
+  // the skirt, under everything: it is the far field, and the far field never occludes the near one
+  if (mode !== 2) {
+    ctx.strokeStyle = '#2f4368';
+    for (const ring of TUTU) stroke(ring, far + 0.26, 0.04, 1);
+    // the cut: where the sphere stops and the log begins
+    ctx.strokeStyle = '#c2703c';
+    ctx.setLineDash([2, 5]);
+    stroke(TUTU[0], 0.95, 0.10, 1.4);
+    ctx.setLineDash([]);
+  }
 
   // the ghost equator: what the critical circle becomes after one quarter turn
   ctx.strokeStyle = '#2a4a6a';
@@ -739,24 +804,33 @@ function draw(now) {
     dot([0, 0, -1], 3, '#9fb0cc');
   }
 
-  // one callout for the whole clump, since twenty labels would be one label
+  // one callout, and which one depends on where the zeros actually are
   const spread = 180 - (2 * Math.atan(ZEROS[0]) * 180) / Math.PI;
+  const skirtTop = project(0, ZEROS[ZEROS.length - 1]);
   ctx.strokeStyle = 'rgba(255,255,255,.30)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(nq[0] + 4, nq[1] + 4);
   ctx.lineTo(nq[0] + 30, nq[1] + 30);
   ctx.stroke();
-  text(north, 'the zeros, all ' + ZEROS.length + ' of them,', '#ffffff', 34, 34, 'left');
-  text(north, 'inside the first ' + spread.toFixed(1) + '° of arc', '#ffffff', 34, 48, 'left');
-  text(
-    north,
-    mode === 2 ? 'the rim is ' + BUDGET.toFixed(1) + ', so five are off it' : 'dashed: the shader\u2019s reach',
-    '#c2703c',
-    34,
-    62,
-    'left',
-  );
+  if (mode === 2) {
+    text(north, 'the zeros, all ' + ZEROS.length + ' of them,', '#ffffff', 34, 34, 'left');
+    text(north, 'inside the first ' + spread.toFixed(1) + '° of arc', '#ffffff', 34, 48, 'left');
+    text(north, 'the rim is ' + BUDGET.toFixed(1) + ', so five are off it', '#c2703c', 34, 62, 'left');
+  } else {
+    // the skirt is where the zeros are, so the callout says what separates them rather than what squashes them
+    text(skirtTop, 'the zeros ride the skirt', '#ffffff', 22, -18, 'left');
+    text(skirtTop, 'one ring per constant ratio of |t|', '#ffffff', 22, -4, 'left');
+    text(
+      skirtTop,
+      'between them: ' + (ZEROS[1] / ZEROS[0]).toFixed(2) + ' at first, ' +
+        (ZEROS[19] / ZEROS[18]).toFixed(3) + ' by the last',
+      '#7f8aa3',
+      22,
+      10,
+      'left',
+    );
+  }
 
   // the great circle's own label, put where it is least busy
   text(project(0, -4.5), 'Re s = ½', '#ffe873', 12, 0, 'left');
