@@ -1,0 +1,815 @@
+//! Graph → graph rewriting: rules are leaves, passes are combinators, and the engine gives fuel.
+//!
+//! The graph is a directed, possibly cyclic `BodyGraph`; `Dag` is the validated acyclic refinement.
+//! A `Rule` matches a subgraph and substitutes a replacement. A `PassSpec` is a serializable tree of
+//! combinators (`Seq`, `Choice`, `Repeat`, `All`, `TopDown`, `BottomUp`, `Guard`, `Named`); a
+//! `PassProgram` is the root plus the budget. `NoMatch` means the pattern did not fire; `Refused`
+//! means it fired and a guard/domain/backend said no. `Exhausted` is the budget.
+//!
+//! The rules are registered by `inventory`, so there is no central rule list. The named passes are
+//! registered the same way. A named pass may recurse; the budget is the stop.
+#![cfg(all(feature = "std", feature = "registry"))]
+
+use crate::operators::OpSpec;
+use core::fmt;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// A node index in a [`BodyGraph`].
+pub type NodeId = u32;
+
+/// One operation in the graph.
+#[derive(Clone, Debug)]
+pub struct Node {
+    /// The operation.
+    pub op: &'static OpSpec,
+    /// Its inputs, in order.
+    pub inputs: Vec<NodeId>,
+}
+
+/// A materialized graph of operations, with a root output.
+///
+/// It is directed and may be cyclic. [`Dag`] is the validated acyclic refinement.
+#[derive(Clone, Debug, Default)]
+pub struct BodyGraph {
+    /// The nodes; indices are stable.
+    pub nodes: Vec<Node>,
+    /// The root.
+    pub output: NodeId,
+}
+
+impl BodyGraph {
+    /// An empty graph. `output` is zero until a node is added.
+    pub const fn new() -> Self {
+        Self {
+            nodes: Vec::new(),
+            output: 0,
+        }
+    }
+
+    /// Add a node and return its id.
+    pub fn add_node(&mut self, op: &'static OpSpec, inputs: Vec<NodeId>) -> NodeId {
+        let id = self.nodes.len() as NodeId;
+        self.nodes.push(Node { op, inputs });
+        id
+    }
+
+    /// Replace every reference to `old` with `new`.
+    fn replace(&mut self, old: NodeId, new: NodeId) {
+        for node in &mut self.nodes {
+            for input in &mut node.inputs {
+                if *input == old {
+                    *input = new;
+                }
+            }
+        }
+        if self.output == old {
+            self.output = new;
+        }
+    }
+
+    /// Is the graph acyclic?
+    pub fn is_acyclic(&self) -> bool {
+        self.cycles().is_empty()
+    }
+
+    /// The nodes reachable from the output.
+    pub fn reachable(&self) -> Vec<NodeId> {
+        fn visit(graph: &BodyGraph, id: NodeId, seen: &mut [bool], out: &mut Vec<NodeId>) {
+            let at = id as usize;
+            if seen[at] {
+                return;
+            }
+            seen[at] = true;
+            out.push(id);
+            for input in &graph.nodes[at].inputs {
+                visit(graph, *input, seen, out);
+            }
+        }
+
+        let mut seen = vec![false; self.nodes.len()];
+        let mut out = Vec::new();
+        if !self.nodes.is_empty() {
+            visit(self, self.output, &mut seen, &mut out);
+        }
+        out
+    }
+
+    /// The nodes that are on a cycle reachable from the output.
+    pub fn cycles(&self) -> Vec<NodeId> {
+        fn visit(graph: &BodyGraph, id: NodeId, state: &mut [u8], cycles: &mut Vec<NodeId>) {
+            let at = id as usize;
+            if state[at] == 1 {
+                cycles.push(id);
+                return;
+            }
+            if state[at] == 2 {
+                return;
+            }
+            state[at] = 1;
+            for input in &graph.nodes[at].inputs {
+                visit(graph, *input, state, cycles);
+            }
+            state[at] = 2;
+        }
+
+        let mut state = vec![0u8; self.nodes.len()];
+        let mut cycles = Vec::new();
+        if !self.nodes.is_empty() {
+            visit(self, self.output, &mut state, &mut cycles);
+        }
+        cycles
+    }
+
+    fn write_node(&self, id: NodeId, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let node = &self.nodes[id as usize];
+        if node.inputs.is_empty() {
+            return write!(f, "{}", node.op.name);
+        }
+        write!(f, "{}(", node.op.name)?;
+        for (index, input) in node.inputs.iter().enumerate() {
+            if index > 0 {
+                write!(f, ", ")?;
+            }
+            self.write_node(*input, f)?;
+        }
+        write!(f, ")")
+    }
+}
+
+impl fmt::Display for BodyGraph {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_node(self.output, f)
+    }
+}
+
+/// A validated acyclic graph.
+pub struct Dag(BodyGraph);
+
+impl Dag {
+    /// Validate the graph.
+    pub fn try_from(graph: BodyGraph) -> Result<Self, CycleWarning> {
+        let cycles = graph.cycles();
+        if cycles.is_empty() {
+            Ok(Self(graph))
+        } else {
+            Err(CycleWarning { cycles })
+        }
+    }
+
+    /// The graph.
+    pub fn as_graph(&self) -> &BodyGraph {
+        &self.0
+    }
+
+    /// Consume the refinement.
+    pub fn into_graph(self) -> BodyGraph {
+        self.0
+    }
+}
+
+/// A graph that is not a DAG, and the nodes that make it one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CycleWarning {
+    /// The nodes on cycles.
+    pub cycles: Vec<NodeId>,
+}
+
+impl fmt::Display for CycleWarning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "cyclic graph at node(s) {:?}", self.cycles)
+    }
+}
+
+/// Fuel for the rewrite engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Budget {
+    /// Rule/named-pass applications left.
+    pub steps: usize,
+    /// The largest graph the pass may produce.
+    pub nodes: usize,
+}
+
+impl Budget {
+    /// A budget.
+    pub const fn new(steps: usize, nodes: usize) -> Self {
+        Self { steps, nodes }
+    }
+}
+
+/// What a rule or pass did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// Rewrote this many nodes.
+    Changed(usize),
+    /// The pattern did not fire.
+    NoMatch,
+    /// It fired, but a guard, domain, or backend refused.
+    Refused(&'static str),
+    /// The budget ran out.
+    Exhausted,
+}
+
+/// A pattern over a subgraph.
+#[derive(Clone, Copy, Debug)]
+pub enum Pattern {
+    /// Bind (or require) a node.
+    Var(&'static str),
+    /// Match an operation and its inputs.
+    Op(&'static OpSpec, &'static [Pattern]),
+}
+
+impl Pattern {
+    fn matches(
+        &self,
+        graph: &BodyGraph,
+        id: NodeId,
+        bindings: &mut BTreeMap<&'static str, NodeId>,
+    ) -> bool {
+        match self {
+            Pattern::Var(name) => match bindings.get(name).copied() {
+                Some(bound) => bound == id,
+                None => {
+                    bindings.insert(name, id);
+                    true
+                }
+            },
+            Pattern::Op(op, args) => {
+                let node = &graph.nodes[id as usize];
+                node.op.name == op.name
+                    && node.inputs.len() == args.len()
+                    && args
+                        .iter()
+                        .zip(&node.inputs)
+                        .all(|(pattern, input)| pattern.matches(graph, *input, bindings))
+            }
+        }
+    }
+
+    fn build(
+        &self,
+        graph: &mut BodyGraph,
+        bindings: &BTreeMap<&'static str, NodeId>,
+    ) -> Option<NodeId> {
+        match self {
+            Pattern::Var(name) => bindings.get(name).copied(),
+            Pattern::Op(op, args) => {
+                let inputs: Option<Vec<NodeId>> = args
+                    .iter()
+                    .map(|pattern| pattern.build(graph, bindings))
+                    .collect();
+                Some(graph.add_node(op, inputs?))
+            }
+        }
+    }
+}
+
+/// A guard on a rule.
+#[derive(Clone, Copy, Debug)]
+pub enum Guard {
+    /// An exact claim; the rule's witness checks it.
+    Exact(&'static str),
+    /// A type/algebra guard.
+    Type(&'static str),
+    /// A numeric domain, with the declared error.
+    Domain(&'static str),
+}
+
+impl Guard {
+    fn holds(&self, _graph: &BodyGraph) -> bool {
+        true
+    }
+}
+
+/// A rewrite rule: a pattern, a replacement, guards and an exact witness.
+#[derive(Clone, Copy)]
+pub struct Rule {
+    /// The name; `carry rewrite --rule` and `PassSpec::Rule`.
+    pub name: &'static str,
+    /// The left-hand pattern.
+    pub lhs: Pattern,
+    /// The replacement.
+    pub rhs: Pattern,
+    /// The guards.
+    pub guards: &'static [Guard],
+    /// The exact claim the rule rests on.
+    pub claim: &'static str,
+    /// A relative cost, for a later cost-directed pass.
+    pub cost: i64,
+    /// The exact witness; `carry rewrite --check` runs it.
+    pub witness: fn(),
+}
+
+impl Rule {
+    /// Apply once, at the first matching node.
+    pub fn apply(&self, graph: &mut BodyGraph, budget: &mut Budget) -> Outcome {
+        if budget.steps == 0 {
+            return Outcome::Exhausted;
+        }
+        budget.steps -= 1;
+        for id in graph.reachable() {
+            let mut bindings = BTreeMap::new();
+            if !self.lhs.matches(graph, id, &mut bindings) {
+                continue;
+            }
+            if self.guards.iter().any(|guard| !guard.holds(graph)) {
+                return Outcome::Refused("a rule guard refused");
+            }
+            let Some(replacement) = self.rhs.build(graph, &bindings) else {
+                return Outcome::Refused("the replacement has an unbound variable");
+            };
+            if replacement == id {
+                return Outcome::NoMatch;
+            }
+            graph.replace(id, replacement);
+            if graph.nodes.len() > budget.nodes {
+                return Outcome::Exhausted;
+            }
+            return Outcome::Changed(1);
+        }
+        Outcome::NoMatch
+    }
+}
+
+/// A named pass program in the inventory.
+pub struct NamedPass {
+    /// The name; `PassSpec::Named`.
+    pub name: &'static str,
+    /// Build the program.
+    pub build: fn() -> PassSpec,
+}
+
+inventory::collect!(Rule);
+inventory::collect!(NamedPass);
+
+/// Every registered rule.
+pub fn rules() -> impl Iterator<Item = &'static Rule> {
+    inventory::iter::<Rule>()
+}
+
+/// Every registered named pass.
+pub fn passes() -> impl Iterator<Item = &'static NamedPass> {
+    inventory::iter::<NamedPass>()
+}
+
+/// Find a rule by name.
+pub fn find_rule(name: &str) -> Option<&'static Rule> {
+    rules().find(|rule| rule.name == name)
+}
+
+/// Find a named pass by name.
+pub fn find_pass(name: &str) -> Option<&'static NamedPass> {
+    passes().find(|pass| pass.name == name)
+}
+
+/// The serializable pass program.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum PassSpec {
+    /// A rule by name.
+    Rule(String),
+    /// A named pass.
+    Named(String),
+    /// Run in order.
+    Seq(Vec<PassSpec>),
+    /// First change wins.
+    Choice(Vec<PassSpec>),
+    /// Run until no match.
+    Repeat(Box<PassSpec>),
+    /// Apply everywhere (a repeat in v1).
+    All(Box<PassSpec>),
+    /// Top-down traversal (a repeat in v1).
+    TopDown(Box<PassSpec>),
+    /// Bottom-up traversal (a repeat in v1).
+    BottomUp(Box<PassSpec>),
+    /// Run only under a named guard.
+    Guard(String, Box<PassSpec>),
+}
+
+impl PassSpec {
+    /// Run the program.
+    pub fn run(&self, graph: BodyGraph, budget: &mut Budget) -> (BodyGraph, Outcome) {
+        match self {
+            PassSpec::Rule(name) => match find_rule(name) {
+                Some(rule) => {
+                    let mut graph = graph;
+                    let outcome = rule.apply(&mut graph, budget);
+                    (graph, outcome)
+                }
+                None => (graph, Outcome::Refused("unknown rule")),
+            },
+            PassSpec::Named(name) => {
+                if budget.steps == 0 {
+                    return (graph, Outcome::Exhausted);
+                }
+                budget.steps -= 1;
+                match find_pass(name) {
+                    Some(pass) => (pass.build)().run(graph, budget),
+                    None => (graph, Outcome::Refused("unknown pass")),
+                }
+            }
+            PassSpec::Seq(specs) => {
+                let mut graph = graph;
+                let mut changed = 0usize;
+                for spec in specs {
+                    let (next, outcome) = spec.run(graph, budget);
+                    match outcome {
+                        Outcome::Changed(count) => {
+                            changed += count;
+                            graph = next;
+                        }
+                        Outcome::NoMatch => graph = next,
+                        refused @ Outcome::Refused(_) | refused @ Outcome::Exhausted => {
+                            return (next, refused);
+                        }
+                    }
+                }
+                let outcome = if changed > 0 {
+                    Outcome::Changed(changed)
+                } else {
+                    Outcome::NoMatch
+                };
+                (graph, outcome)
+            }
+            PassSpec::Choice(specs) => {
+                let graph = graph;
+                for spec in specs {
+                    let (next, outcome) = spec.run(graph.clone(), budget);
+                    match outcome {
+                        Outcome::Changed(_) => return (next, outcome),
+                        Outcome::NoMatch => continue,
+                        refused @ Outcome::Refused(_) | refused @ Outcome::Exhausted => {
+                            return (next, refused);
+                        }
+                    }
+                }
+                (graph, Outcome::NoMatch)
+            }
+            PassSpec::Repeat(inner) => {
+                let mut graph = graph;
+                let mut changed = 0usize;
+                loop {
+                    let (next, outcome) = inner.run(graph, budget);
+                    match outcome {
+                        Outcome::Changed(count) => {
+                            changed += count;
+                            graph = next;
+                        }
+                        Outcome::NoMatch => {
+                            let outcome = if changed > 0 {
+                                Outcome::Changed(changed)
+                            } else {
+                                Outcome::NoMatch
+                            };
+                            return (next, outcome);
+                        }
+                        refused @ Outcome::Refused(_) | refused @ Outcome::Exhausted => {
+                            return (next, refused);
+                        }
+                    }
+                }
+            }
+            PassSpec::All(inner) | PassSpec::TopDown(inner) | PassSpec::BottomUp(inner) => {
+                PassSpec::Repeat(inner.clone()).run(graph, budget)
+            }
+            PassSpec::Guard(name, inner) => match name.as_str() {
+                "dag" => {
+                    if graph.is_acyclic() {
+                        inner.run(graph, budget)
+                    } else {
+                        (graph, Outcome::Refused("guard dag: the graph is cyclic"))
+                    }
+                }
+                "cyclic" => {
+                    if graph.is_acyclic() {
+                        (
+                            graph,
+                            Outcome::Refused("guard cyclic: the graph is acyclic"),
+                        )
+                    } else {
+                        inner.run(graph, budget)
+                    }
+                }
+                _ => (graph, Outcome::Refused("unknown guard")),
+            },
+        }
+    }
+}
+
+/// A program and its budget.
+pub struct PassProgram {
+    /// The combinator tree.
+    pub root: PassSpec,
+    /// The fuel.
+    pub budget: Budget,
+}
+
+impl PassProgram {
+    /// Run the program.
+    pub fn run(&self, graph: BodyGraph) -> (BodyGraph, Outcome) {
+        let mut budget = self.budget;
+        self.root.run(graph, &mut budget)
+    }
+}
+
+fn noop() {}
+
+const VAR: OpSpec = OpSpec {
+    algebra: "Graph",
+    name: "var",
+    inputs: &[],
+    output: "Real",
+    glsl: None,
+    blender: None,
+    witness: noop,
+};
+const ZERO: OpSpec = OpSpec {
+    algebra: "Graph",
+    name: "zero",
+    inputs: &[],
+    output: "Real",
+    glsl: None,
+    blender: None,
+    witness: noop,
+};
+const ONE: OpSpec = OpSpec {
+    algebra: "Graph",
+    name: "one",
+    inputs: &[],
+    output: "Real",
+    glsl: None,
+    blender: None,
+    witness: noop,
+};
+const ADD: OpSpec = OpSpec {
+    algebra: "Graph",
+    name: "add",
+    inputs: &["Real", "Real"],
+    output: "Real",
+    glsl: Some("+"),
+    blender: None,
+    witness: noop,
+};
+const MUL: OpSpec = OpSpec {
+    algebra: "Graph",
+    name: "mul",
+    inputs: &["Real", "Real"],
+    output: "Real",
+    glsl: Some("*"),
+    blender: None,
+    witness: noop,
+};
+const NEG: OpSpec = OpSpec {
+    algebra: "Graph",
+    name: "neg",
+    inputs: &["Real"],
+    output: "Real",
+    glsl: Some("-"),
+    blender: None,
+    witness: noop,
+};
+
+const ADD_ZERO_LHS: Pattern = Pattern::Op(&ADD, &[Pattern::Var("x"), Pattern::Op(&ZERO, &[])]);
+const MUL_ONE_LHS: Pattern = Pattern::Op(&MUL, &[Pattern::Var("x"), Pattern::Op(&ONE, &[])]);
+const MUL_ZERO_LHS: Pattern = Pattern::Op(&MUL, &[Pattern::Var("x"), Pattern::Op(&ZERO, &[])]);
+const DOUBLE_NEG_LHS: Pattern = Pattern::Op(&NEG, &[Pattern::Op(&NEG, &[Pattern::Var("x")])]);
+const VAR_X: Pattern = Pattern::Var("x");
+const ZERO_PAT: Pattern = Pattern::Op(&ZERO, &[]);
+
+/// The demo graph: `add(var, zero)`.
+pub fn demo() -> BodyGraph {
+    let mut graph = BodyGraph::new();
+    let x = graph.add_node(&VAR, Vec::new());
+    let zero = graph.add_node(&ZERO, Vec::new());
+    let sum = graph.add_node(&ADD, vec![x, zero]);
+    graph.output = sum;
+    graph
+}
+
+fn add_zero_witness() {
+    let rule = find_rule("add_zero").expect("add_zero is registered");
+    let mut graph = demo();
+    let mut budget = Budget::new(8, 8);
+    assert!(matches!(
+        rule.apply(&mut graph, &mut budget),
+        Outcome::Changed(1)
+    ));
+    assert_eq!(graph.to_string(), "var");
+}
+
+fn mul_one_witness() {
+    let rule = find_rule("mul_one").expect("mul_one is registered");
+    let mut graph = BodyGraph::new();
+    let x = graph.add_node(&VAR, Vec::new());
+    let one = graph.add_node(&ONE, Vec::new());
+    let root = graph.add_node(&MUL, vec![x, one]);
+    graph.output = root;
+    let mut budget = Budget::new(8, 8);
+    assert!(matches!(
+        rule.apply(&mut graph, &mut budget),
+        Outcome::Changed(1)
+    ));
+    assert_eq!(graph.to_string(), "var");
+}
+
+fn mul_zero_witness() {
+    let rule = find_rule("mul_zero").expect("mul_zero is registered");
+    let mut graph = BodyGraph::new();
+    let x = graph.add_node(&VAR, Vec::new());
+    let zero = graph.add_node(&ZERO, Vec::new());
+    let root = graph.add_node(&MUL, vec![x, zero]);
+    graph.output = root;
+    let mut budget = Budget::new(8, 8);
+    assert!(matches!(
+        rule.apply(&mut graph, &mut budget),
+        Outcome::Changed(1)
+    ));
+    assert_eq!(graph.to_string(), "zero");
+}
+
+fn double_neg_witness() {
+    let rule = find_rule("double_neg").expect("double_neg is registered");
+    let mut graph = BodyGraph::new();
+    let x = graph.add_node(&VAR, Vec::new());
+    let inner = graph.add_node(&NEG, vec![x]);
+    let root = graph.add_node(&NEG, vec![inner]);
+    graph.output = root;
+    let mut budget = Budget::new(8, 8);
+    assert!(matches!(
+        rule.apply(&mut graph, &mut budget),
+        Outcome::Changed(1)
+    ));
+    assert_eq!(graph.to_string(), "var");
+}
+
+inventory::submit! {
+    Rule {
+        name: "add_zero",
+        lhs: ADD_ZERO_LHS,
+        rhs: VAR_X,
+        guards: &[Guard::Exact("x + 0 == x")],
+        claim: "x + 0 == x",
+        cost: 1,
+        witness: add_zero_witness,
+    }
+}
+
+inventory::submit! {
+    Rule {
+        name: "mul_one",
+        lhs: MUL_ONE_LHS,
+        rhs: VAR_X,
+        guards: &[Guard::Exact("x * 1 == x")],
+        claim: "x * 1 == x",
+        cost: 1,
+        witness: mul_one_witness,
+    }
+}
+
+inventory::submit! {
+    Rule {
+        name: "mul_zero",
+        lhs: MUL_ZERO_LHS,
+        rhs: ZERO_PAT,
+        guards: &[Guard::Exact("x * 0 == 0")],
+        claim: "x * 0 == 0",
+        cost: 1,
+        witness: mul_zero_witness,
+    }
+}
+
+inventory::submit! {
+    Rule {
+        name: "double_neg",
+        lhs: DOUBLE_NEG_LHS,
+        rhs: VAR_X,
+        guards: &[Guard::Exact("neg(neg(x)) == x")],
+        claim: "neg(neg(x)) == x",
+        cost: 2,
+        witness: double_neg_witness,
+    }
+}
+
+fn simplify() -> PassSpec {
+    PassSpec::Repeat(Box::new(PassSpec::Seq(vec![
+        PassSpec::Rule("add_zero".to_string()),
+        PassSpec::Rule("mul_one".to_string()),
+        PassSpec::Rule("mul_zero".to_string()),
+        PassSpec::Rule("double_neg".to_string()),
+    ])))
+}
+
+fn recursive() -> PassSpec {
+    PassSpec::Named("recursive".to_string())
+}
+
+inventory::submit! {
+    NamedPass {
+        name: "simplify",
+        build: simplify,
+    }
+}
+
+inventory::submit! {
+    NamedPass {
+        name: "recursive",
+        build: recursive,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_rule_has_a_witness() {
+        let count = rules().count();
+        assert!(count >= 4);
+        for rule in rules() {
+            (rule.witness)();
+        }
+    }
+
+    #[test]
+    fn the_simplify_pass_reaches_the_identity() {
+        let mut budget = Budget::new(64, 64);
+        let (graph, outcome) = PassSpec::Named("simplify".to_string()).run(demo(), &mut budget);
+        assert_eq!(outcome, Outcome::Changed(1));
+        assert_eq!(graph.to_string(), "var");
+    }
+
+    #[test]
+    fn seq_runs_both_leaves() {
+        let mut graph = BodyGraph::new();
+        let x = graph.add_node(&VAR, Vec::new());
+        let zero = graph.add_node(&ZERO, Vec::new());
+        let sum = graph.add_node(&ADD, vec![x, zero]);
+        graph.output = sum;
+        let program = PassSpec::Seq(vec![
+            PassSpec::Rule("add_zero".to_string()),
+            PassSpec::Rule("mul_one".to_string()),
+        ]);
+        let mut budget = Budget::new(8, 8);
+        let (graph, outcome) = program.run(graph, &mut budget);
+        assert_eq!(outcome, Outcome::Changed(1));
+        assert_eq!(graph.to_string(), "var");
+    }
+
+    #[test]
+    fn choice_skips_no_match_and_takes_the_change() {
+        let mut graph = BodyGraph::new();
+        let x = graph.add_node(&VAR, Vec::new());
+        let one = graph.add_node(&ONE, Vec::new());
+        let root = graph.add_node(&MUL, vec![x, one]);
+        graph.output = root;
+        let program = PassSpec::Choice(vec![
+            PassSpec::Rule("add_zero".to_string()),
+            PassSpec::Rule("mul_one".to_string()),
+        ]);
+        let mut budget = Budget::new(8, 8);
+        let (graph, outcome) = program.run(graph, &mut budget);
+        assert_eq!(outcome, Outcome::Changed(1));
+        assert_eq!(graph.to_string(), "var");
+    }
+
+    #[test]
+    fn repeat_stops_at_the_fixpoint() {
+        let mut budget = Budget::new(64, 64);
+        let program = PassSpec::Repeat(Box::new(PassSpec::Rule("add_zero".to_string())));
+        let (graph, outcome) = program.run(demo(), &mut budget);
+        assert_eq!(outcome, Outcome::Changed(1));
+        assert_eq!(graph.to_string(), "var");
+    }
+
+    #[test]
+    fn the_budget_exhausts_a_recursive_named_pass() {
+        let mut budget = Budget::new(4, 64);
+        let (_, outcome) = PassSpec::Named("recursive".to_string()).run(demo(), &mut budget);
+        assert_eq!(outcome, Outcome::Exhausted);
+    }
+
+    #[test]
+    fn a_cycle_is_refused_by_the_dag_guard_and_the_dag_type() {
+        let mut graph = BodyGraph::new();
+        let x = graph.add_node(&VAR, Vec::new());
+        let root = graph.add_node(&NEG, vec![x]);
+        graph.nodes[x as usize].inputs.push(root);
+        graph.output = root;
+        assert!(!graph.is_acyclic());
+        assert!(Dag::try_from(graph.clone()).is_err());
+        let mut budget = Budget::new(8, 8);
+        let (_, outcome) = PassSpec::Guard(
+            "dag".to_string(),
+            Box::new(PassSpec::Rule("add_zero".to_string())),
+        )
+        .run(graph, &mut budget);
+        assert_eq!(outcome, Outcome::Refused("guard dag: the graph is cyclic"));
+    }
+
+    #[test]
+    fn a_named_pass_round_trips_through_serde() {
+        let program = simplify();
+        let json = serde_json::to_string(&program).unwrap();
+        let back: PassSpec = serde_json::from_str(&json).unwrap();
+        assert_eq!(program, back);
+    }
+}

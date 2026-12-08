@@ -472,6 +472,7 @@ pub struct AlgebraSpec {
 }
 
 /// One declared operation.
+#[derive(Debug)]
 pub struct OpSpec {
     /// The algebra it belongs to.
     pub algebra: &'static str,
