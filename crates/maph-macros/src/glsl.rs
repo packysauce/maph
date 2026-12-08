@@ -83,11 +83,11 @@ const KEYWORDS: &[&str] = &[
     "as", "move", "ref", "mut", "true", "false", "self", "Self",
 ];
 
-fn is_builtin(name: &str) -> bool {
+pub(crate) fn is_builtin(name: &str) -> bool {
     BUILTINS.contains(&name)
 }
 
-fn is_keyword(name: &str) -> bool {
+pub(crate) fn is_keyword(name: &str) -> bool {
     KEYWORDS.contains(&name)
 }
 
@@ -592,7 +592,26 @@ fn definition(function: &syn::ItemFn, ceiling: Option<u32>) -> Result<String, sy
 
 /// The functions a body calls, minus builtins and control-flow words. These become `GLSL_*` dependencies.
 fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
-    crate::calls_in(&function.block)
+    // the AST graph, not a token scan: `crate::ast` proves it finds the same names in the same order on every shader
+    // body in this repository, and the five gated pages are the oracle for the emitted text
+    let body = syn::Expr::Block(syn::ExprBlock {
+        attrs: Vec::new(),
+        label: None,
+        block: (*function.block).clone(),
+    });
+    let graph = crate::ast::AstGraph::of(&body);
+    // a proc macro is the least observable thing in the crate: `MAPH_AST=1` is how you look at what it saw
+    if std::env::var_os("MAPH_AST").is_some() {
+        eprintln!(
+            "maph: {} -- {} ast node(s), {} unnamed, binds {:?}",
+            function.sig.ident,
+            graph.len(),
+            graph.unrecognised(),
+            graph.binds()
+        );
+    }
+    graph
+        .called()
         .into_iter()
         .filter(|called| !is_builtin(called) && !is_keyword(called))
         .map(|called| format_ident!("GLSL_{}", called.to_uppercase()))

@@ -19,9 +19,6 @@
 
 use syn::Expr;
 
-/// A node index in an [`AstGraph`].
-pub(crate) type ExprId = usize;
-
 /// The shape of an expression, as much of it as a rule needs to name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Shape {
@@ -87,9 +84,12 @@ pub(crate) enum UnKind {
 pub(crate) struct AstNode {
     /// What the expression is.
     pub(crate) shape: Shape,
-    /// Child indices from the root.
+    /// Child indices from the root. Read by the tests and by [`AstGraph::at`], which is what proves a node still
+    /// names the expression it was made from.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) path: Vec<usize>,
     /// How many subexpressions this node has, in the order [`children`] yields them.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) arity: usize,
     /// The names this node binds. A block binds what its `let` statements name, and an `Expr::Let` binds its pattern;
     /// nothing else binds anything.
@@ -143,11 +143,26 @@ pub(crate) fn children(expression: &Expr) -> Vec<&Expr> {
         Expr::Field(field) => vec![&field.base],
         Expr::Paren(paren) => vec![&paren.expr],
         Expr::Group(group) => vec![&group.expr],
-        // a block is not an expression child: `if`/`while`/`for` contribute their scrutinee, and the body is
-        // reached through its own statements when something models blocks
-        Expr::If(if_) => vec![&if_.cond],
-        Expr::While(while_) => vec![&while_.cond],
-        Expr::ForLoop(for_) => vec![&for_.expr],
+        // A block *is* a source of children: its statements. Leaving them out hid the whole body of an `if` from the
+        // graph, which the corpus test caught the same way it caught the assignment -- by disagreeing with the token
+        // walker about who a function calls.
+        Expr::If(if_) => std::iter::once(&*if_.cond)
+            .chain(block_exprs(&if_.then_branch))
+            .chain(
+                if_.else_branch
+                    .iter()
+                    .flat_map(|(_, other)| match &**other {
+                        Expr::Block(block) => block_exprs(&block.block),
+                        other => vec![other],
+                    }),
+            )
+            .collect(),
+        Expr::While(while_) => std::iter::once(&*while_.cond)
+            .chain(block_exprs(&while_.body))
+            .collect(),
+        Expr::ForLoop(for_) => std::iter::once(&*for_.expr)
+            .chain(block_exprs(&for_.body))
+            .collect(),
         Expr::Block(block) => block
             .block
             .stmts
@@ -155,8 +170,63 @@ pub(crate) fn children(expression: &Expr) -> Vec<&Expr> {
             .filter_map(statement_expr)
             .collect(),
         Expr::Let(let_) => vec![&let_.expr],
+        // The forms a body actually uses that are not leaves. Every one of these was found by the corpus test
+        // disagreeing with the token walker -- `x = x + cdiv(..)` hid its whole right-hand side because an assignment
+        // had no children, which is the failure this graph exists to make impossible.
+        Expr::Assign(assign) => vec![&assign.left, &assign.right],
+        Expr::Cast(cast) => vec![&cast.expr],
+        Expr::Reference(reference) => vec![&reference.expr],
+        Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+        Expr::Array(array) => array.elems.iter().collect(),
+        Expr::Try(try_) => vec![&try_.expr],
+        Expr::Return(return_) => return_.expr.iter().map(|expr| &**expr).collect(),
+        Expr::Match(match_) => std::iter::once(&*match_.expr)
+            .chain(match_.arms.iter().map(|arm| &*arm.body))
+            .collect(),
+        Expr::Range(range) => range
+            .start
+            .iter()
+            .map(|expr| &**expr)
+            .chain(range.end.iter().map(|expr| &**expr))
+            .collect(),
         _ => Vec::new(),
     }
+}
+
+/// The arguments of a macro that are expressions, by splitting the token stream on top-level commas.
+///
+/// `assert!(a == b, "why")` is `(a == b)` and `("why")`: the first parses as an expression and the second does not, so
+/// a part that will not parse is skipped rather than guessed at. A macro whose arguments are not expressions --
+/// `vec![1, 2]` is, `write!`'s format string is not -- contributes only the parts that are.
+fn macro_arguments(mac: &syn::Macro) -> Vec<Expr> {
+    use proc_macro2::{TokenStream, TokenTree};
+
+    fn split(tokens: TokenStream, parts: &mut Vec<TokenStream>) {
+        let mut current = TokenStream::new();
+        for token in tokens {
+            match &token {
+                TokenTree::Punct(punct) if punct.as_char() == ',' => {
+                    parts.push(std::mem::take(&mut current));
+                }
+                _ => current.extend(std::iter::once(token)),
+            }
+        }
+        if !current.is_empty() {
+            parts.push(current);
+        }
+    }
+
+    let mut parts = Vec::new();
+    split(mac.tokens.clone(), &mut parts);
+    parts
+        .into_iter()
+        .filter_map(|part| syn::parse2::<Expr>(part).ok())
+        .collect()
+}
+
+/// The expressions a block's statements carry, in order.
+fn block_exprs(block: &syn::Block) -> Vec<&Expr> {
+    block.stmts.iter().filter_map(statement_expr).collect()
 }
 
 /// The expression a statement carries, if it carries one.
@@ -263,6 +333,14 @@ impl AstGraph {
         self.nodes.len()
     }
 
+    /// The names the body binds, in order. A block binds what its `let` statements name; nothing else binds.
+    pub(crate) fn binds(&self) -> Vec<String> {
+        self.nodes
+            .iter()
+            .flat_map(|node| node.binds.iter().cloned())
+            .collect()
+    }
+
     /// How many nodes are shapes this graph cannot name -- each one is an expression a target must refuse rather
     /// than skip, and counting them is the point of saying so.
     pub(crate) fn unrecognised(&self) -> usize {
@@ -272,13 +350,101 @@ impl AstGraph {
             .count()
     }
 
+    /// Every node whose shape the graph cannot name, printed, so a gap is a message rather than a silence.
+    #[cfg(test)]
+    pub(crate) fn unrecognised_shapes(&self) -> Vec<String> {
+        self.nodes
+            .iter()
+            .filter(|node| node.shape == Shape::Other)
+            .filter_map(|node| self.at(&node.path))
+            .map(|expression| quote::quote!(#expression).to_string())
+            .collect()
+    }
+
     /// The expression at a path.
+    #[cfg(test)]
     pub(crate) fn at(&self, path: &[usize]) -> Option<&Expr> {
         let mut here = &self.root;
         for index in path {
             here = *children(here).get(*index)?;
         }
         Some(here)
+    }
+}
+
+impl AstGraph {
+    /// Everyone this body **calls**, in the order the token walker used to find them: callee before its arguments.
+    ///
+    /// The order is not incidental. `#[glsl]` builds `GLSL_*` dependency names from this list, so a different order is
+    /// a different emitted file, and the pages are gated against exactly that.
+    ///
+    /// A method call is not a call here, and neither is an operator: this is the set of *named functions*, which is
+    /// what a target has to have a spelling for.
+    pub(crate) fn called(&self) -> Vec<String> {
+        fn walk(expression: &Expr, found: &mut Vec<String>) {
+            if let Shape::Call(name) = shape(expression)
+                && !found.contains(&name)
+            {
+                found.push(name);
+            }
+            // A macro is opaque to the graph -- `assert!(even == parity_sign(..))` has calls inside its tokens, and no
+            // expression node can hold them. The collector can still see them by parsing the arguments, which is
+            // exactly what the token walker did; the graph keeps saying `Other`, because a target really cannot spell
+            // a macro. A *statement* macro is not an expression at all, which is the second reason this walk is over
+            // statements rather than over `children`.
+            if let Expr::Macro(mac) = expression {
+                for argument in macro_arguments(&mac.mac) {
+                    walk(&argument, found);
+                }
+                return;
+            }
+            match expression {
+                Expr::Block(block) => walk_block(&block.block, found),
+                Expr::If(if_) => {
+                    walk(&if_.cond, found);
+                    walk_block(&if_.then_branch, found);
+                    if let Some((_, other)) = &if_.else_branch {
+                        walk(other, found);
+                    }
+                }
+                Expr::While(while_) => {
+                    walk(&while_.cond, found);
+                    walk_block(&while_.body, found);
+                }
+                Expr::ForLoop(for_) => {
+                    walk(&for_.expr, found);
+                    walk_block(&for_.body, found);
+                }
+                other => {
+                    for child in children(other) {
+                        walk(child, found);
+                    }
+                }
+            }
+        }
+
+        fn walk_block(block: &syn::Block, found: &mut Vec<String>) {
+            for statement in &block.stmts {
+                match statement {
+                    syn::Stmt::Expr(expression, _) => walk(expression, found),
+                    syn::Stmt::Local(local) => {
+                        if let Some(init) = &local.init {
+                            walk(&init.expr, found);
+                        }
+                    }
+                    syn::Stmt::Macro(mac) => {
+                        for argument in macro_arguments(&mac.mac) {
+                            walk(&argument, found);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        let mut found = Vec::new();
+        walk(&self.root, &mut found);
+        found
     }
 }
 
@@ -325,6 +491,62 @@ mod tests {
                 .any(|node| node.binds.contains(&"d".to_string())),
             "the binder was not named"
         );
+    }
+
+    /// The graph and the token walker agree on every shader body in this repository.
+    ///
+    /// This is the oracle for replacing `calls_in`: the five web pages are built from those bodies, and a dependency
+    /// list that gains or loses a name changes the emitted file. The bodies are parsed out of the sources rather than
+    /// copied, so a new shader joins the corpus by existing.
+    #[test]
+    fn the_graph_finds_the_same_calls_the_token_walker_did() {
+        let sources = [
+            include_str!("../../maph/src/gl/zeta.rs"),
+            include_str!("../../maph/src/gl/quaternion.rs"),
+            include_str!("../../maph/src/analysis/lseries.rs"),
+        ];
+        let mut checked = 0usize;
+        for source in sources {
+            let file = syn::parse_file(source).expect("the source parses");
+            for item in file.items {
+                let syn::Item::Fn(function) = item else {
+                    continue;
+                };
+                let shader = function.attrs.iter().any(|attribute| {
+                    attribute
+                        .path()
+                        .segments
+                        .iter()
+                        .any(|segment| segment.ident == "glsl" || segment.ident == "maph")
+                });
+                if !shader {
+                    continue;
+                }
+                let body = Expr::Block(syn::ExprBlock {
+                    attrs: Vec::new(),
+                    label: None,
+                    block: (*function.block).clone(),
+                });
+                let graph = AstGraph::of(&body);
+                // the comparison is over the names `calls()` would keep: a builtin or a control-flow word is in
+                // neither dependency list, and the token walker sees `if` in `if (a) < b` as an identifier too
+                let keep = |name: &String| {
+                    !crate::glsl::is_builtin(name) && !crate::glsl::is_keyword(name)
+                };
+                let ours: Vec<String> = graph.called().into_iter().filter(keep).collect();
+                let theirs: Vec<String> = crate::calls_in(&function.block)
+                    .into_iter()
+                    .filter(keep)
+                    .collect();
+                assert_eq!(
+                    ours, theirs,
+                    "`{}` disagrees about who it calls",
+                    function.sig.ident
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 20, "the corpus shrank to {checked} functions");
     }
 
     #[test]
