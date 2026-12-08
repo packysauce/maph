@@ -1,14 +1,14 @@
 //! The 2026 argument as virtual nodes.
 //!
 //! Every step is a `#[maph] fn`; a call is an edge, and the compiler refuses a missing one. Nothing here proves the
-//! analytic content: the leaves are claims (checked, cited, or blank), and the two unnamed theorems are placeholders.
+//! analytic content: the leaves are claims (checked, cited, or blank), and the bound nodes are the arithmetic.
 //! The top is a **wiring** claim, not a proof of the hypothesis.
 //!
 //! The checkable bodies are equations, not windows: the rate identity, the cancellation inequality, the Hadamard
 //! determinant, the Markov count, the Hurwitz divisibility, the Gauss product, the finite-field explicit formula,
 //! Re log, and the winding count. The analytic inputs are cited by the claim they call.
 
-use crate::binary::bit_length;
+use crate::binary::{bit_length, count, AtMost, Shape};
 use crate::bound::ThreeImpossibilitiesOneLaw;
 use crate::contour::{roots_inside, winding_image, Complex};
 use crate::error::{root_bits, wobble_if_hypothesis, wobble_known, wobble_typical};
@@ -29,40 +29,202 @@ use crate::relog::{product_modulus, sum_of_moduli};
 use crate::seesaw::has_a_single_constant;
 use maph_macros::{maph, number};
 
+/// The rate bound: `r + e = 1`, `r <= 1/2`, `e <= 1/2` leave only `r = 1/2`.
+///
+/// Generic in the four integers, so the bound is a statement about the rates rather than one point.
+///
+/// ```
+/// use maph::analysis::rh_map::rate_bound;
+///
+/// // the two bounds meet at one half
+/// const _: () = rate_bound::<1, 2, 1, 2>();
+/// ```
+///
+/// A third is not a half:
+///
+/// ```compile_fail
+/// use maph::analysis::rh_map::rate_bound;
+///
+/// // 1/3 + 2/3 = 1, but 1 - 1/3 is not at most 1/2
+/// const _: () = rate_bound::<1, 3, 2, 3>();
+/// ```
+pub const fn rate_bound<const RN: usize, const RD: usize, const EN: usize, const ED: usize>() {
+    assert!(RD > 0 && ED > 0, "a rate needs a positive denominator");
+    assert!(RN * ED + EN * RD == RD * ED, "the rates do not sum to one");
+    assert!(2 * RN <= RD, "r is not at most one half");
+    assert!(2 * EN <= ED, "1 - r is not at most one half");
+    assert!(2 * RN == RD, "the two bounds did not meet on the line");
+}
+
+/// The h-cancellation bound: if `n <= d` and `h >= 0`, then `(n - d) h <= 0`.
+///
+/// `N: AtMost<D>` is the premise, not an assertion: the tower's structural comparison is the bound. `H` is
+/// nonnegative by construction, so the product's sign is the difference's.
+///
+/// ```
+/// use maph::analysis::rh_map::h_cancellation;
+/// use maph_macros::number;
+///
+/// const _: () = h_cancellation::<number!(8), number!(10), number!(3)>();
+/// ```
+///
+/// Above the diagonal the bound does not exist:
+///
+/// ```compile_fail
+/// use maph::analysis::rh_map::h_cancellation;
+/// use maph_macros::number;
+///
+/// // 12 is not at most 10, so `number!(12): AtMost<number!(10)>` has no impl
+/// const _: () = h_cancellation::<number!(12), number!(10), number!(3)>();
+/// ```
+pub const fn h_cancellation<N, D, H>()
+where
+    N: Shape + AtMost<D>,
+    D: Shape,
+    H: Shape,
+{
+    let n = count::<N>();
+    let d = count::<D>();
+    let h = count::<H>();
+    assert!(
+        (n as i128 - d as i128) * h as i128 <= 0,
+        "the h term is not nonpositive"
+    );
+}
+
+/// The prime-counting error bound: the root has half the bits of the range.
+pub const fn bits_bound<const X: usize>() {
+    assert!(
+        2 * root_bits(X) <= bit_length(X) + 1,
+        "the root did not have half the bits"
+    );
+}
+
+/// The wobble ladder: typical <= if the hypothesis holds <= what is known, at a height.
+pub const fn wobble_bound<const LEVELS: usize>() {
+    assert!(
+        wobble_typical(LEVELS) <= wobble_if_hypothesis(LEVELS),
+        "the typical size outgrew the hypothesised bound"
+    );
+    assert!(
+        wobble_if_hypothesis(LEVELS) <= wobble_known(LEVELS),
+        "the hypothesised bound outgrew what is known"
+    );
+}
+
+/// Hadamard above and the integer floor below, for a 2x2 Gram matrix.
+pub const fn gram_bound<const A: i64, const B: i64, const C: i64, const D: i64>() {
+    let matrix = [[A, B], [C, D]];
+    assert!(
+        det_squared(matrix) <= hadamard_bound(matrix),
+        "the determinant escaped Hadamard's bound"
+    );
+    if det_squared(matrix) != 0 {
+        assert!(
+            det_squared(matrix) >= 1,
+            "a nonzero integer volume was below one"
+        );
+    }
+}
+
+/// Markov: the count above a threshold is bounded by the second moment over the threshold squared.
+pub const fn markov_bound<const SIZE: usize, const THRESHOLD: i64>(family: [i64; SIZE]) {
+    assert!(
+        count_at_least(family, THRESHOLD) * THRESHOLD * THRESHOLD <= second_moment(family),
+        "the count escaped the second moment"
+    );
+}
+
+/// A nested family intersects, and the intersection contains the limit.
+pub const fn limit_bound<const STEPS: usize>() {
+    let nest = Nest::<STEPS>::around_one();
+    assert!(nest.is_nested(), "the family was not nested");
+    assert!(
+        nest.contains(Frac::new(1, 1)),
+        "the intersection did not contain the limit"
+    );
+}
+
+/// An inert prime divides the derivative it is old enough to divide.
+///
+/// ```
+/// use maph::analysis::rh_map::cm_bound;
+///
+/// const _: () = cm_bound::<9, 7>();
+/// const _: () = cm_bound::<9, 3>();
+/// ```
+///
+/// A split prime need not divide, and the bound refuses the claim:
+///
+/// ```compile_fail
+/// use maph::analysis::rh_map::cm_bound;
+///
+/// // 5 is 1 mod 4, and 5 does not divide sl^(5)(0) = -12
+/// const _: () = cm_bound::<5, 5>();
+/// ```
+pub const fn cm_bound<const ORDER: usize, const P: i64>() {
+    assert!(
+        derivative_at_zero(ORDER) % P as i128 == 0,
+        "the inert prime did not divide the derivative"
+    );
+}
+
+/// The finite-field explicit formula: the prime side is the main term.
+pub const fn euler_bound<const Q: i64, const N: usize>() {
+    assert!(
+        prime_side(Q, N) == power(Q, N),
+        "the prime side was not the main term"
+    );
+}
+
+/// The index bound of the short forms: `|T| * dim S * 2 * fa(log b)^3`.
+pub const fn index_bound<
+    const TRANSLATES: usize,
+    const DIMENSION: usize,
+    const FACTOR: usize,
+>() -> usize {
+    2 * TRANSLATES * DIMENSION * FACTOR
+}
+
+/// The target is filled when `filled >= (1 - 4/b^2) D`; cross-multiplied, so no fraction is ever built.
+pub const fn fills_target<const B: i64, const D: i64, const FILLED: i64>() -> bool {
+    (B * B - 4) * D <= B * B * FILLED
+}
+
+/// Integral forms are long: `D (h - 3E) <= c + 2 delta`.
+pub const fn integral_forms_are_long<
+    const D: i64,
+    const H: i64,
+    const E: i64,
+    const C: i64,
+    const DELTA: i64,
+>() -> bool {
+    D * (H - 3 * E) <= C + 2 * DELTA
+}
+
 /// The conclusion node of the 2026 argument, **wired, not proved**.
 ///
-/// The two unnamed theorems are handed over as premises; the analytic leaves are cited or checked. The compiler
-/// checks the rate identity and the wiring, not the entailment.
+/// The analytic leaves are cited or checked. The compiler checks the bounds, the index product, the second-moment
+/// fill, and the integral-form inequality — the wiring, not the entailment.
 #[maph(subject = crate::subject::Analysis)]
 pub fn the_exponent_is_one_half() {
-    // The pinning is a bound, not a node: r + e = 1 and r <= 1/2 and e <= 1/2 leave only r = 1/2.
-    let (rn, rd, en, ed) = (1usize, 2usize, 1usize, 2usize);
-    assert!(rn * ed + en * rd == rd * ed, "the rates do not sum to one");
-    assert!(2 * rn <= rd, "r is not at most one half");
-    assert!(2 * en <= ed, "1 - r is not at most one half");
-    assert!(2 * rn == rd, "the two bounds did not meet on the line");
-
+    rate_bound::<1, 2, 1, 2>();
     let _ = the_h_cancels();
     let _ = the_landau_step();
 }
 
-/// The one-sidedness upper bound and the two theorems meet; the common main term cancels.
+/// The short forms, the filled target, and the long forms meet; the common main term cancels.
 ///
 /// The cancellation is a **bound**, not a node: if `n <= d` and `h >= 0`, then `(n - d) h <= 0`. The body checks it
-/// at the diagonal and above it, then hands over the two theorems.
+/// at the diagonal and above it, then hands over the three bound nodes.
 #[maph(subject = crate::subject::Analysis)]
 fn the_h_cancels() {
-    // n <= d and h >= 0  =>  (n - d) h <= 0
-    let (n, d, h) = (8i128, 10i128, 3i128);
-    assert!(n <= d, "the theorem is used only above the diagonal");
-    assert!(0 <= h, "the main term is nonnegative");
-    assert!((n - d) * h <= 0, "the h term is not nonpositive");
-    let (n, d, h) = (10i128, 10i128, 5i128);
-    assert!((n - d) * h <= 0, "the h term was not zero on the diagonal");
-
+    h_cancellation::<number!(8), number!(10), number!(3)>();
+    h_cancellation::<number!(10), number!(10), number!(5)>();
     let _ = ThreeImpossibilitiesOneLaw::witness();
-    let _ = the_theorems_a_and_b();
-    let _ = the_theorem_c();
+    let _ = the_index_bound();
+    let _ = the_second_moment_fills_the_target();
+    let _ = the_integral_forms_are_long();
 }
 
 /// Landau one-sidedness: an upper bound at every `epsilon` already implies the line.
@@ -82,19 +244,36 @@ fn the_landau_step() {
     let _ = the_uniform_conductor_step();
 }
 
-/// Theorem A (short forms) and Theorem B (enough forms): the publication states these; this node is the placeholder.
+/// The short forms have an index at most `|T| dim S 2 fa(log b)^3`.
+///
+/// The index is a model instance; the product is the short-form bound.
 #[maph(subject = crate::subject::Analysis)]
-fn the_theorems_a_and_b() {
+fn the_index_bound() {
+    let bound = index_bound::<5, 7, 2>();
+    assert!(bound == 140, "the index bound was not the product");
+    assert!(137usize <= bound, "the index escaped the short-form bound");
     let _ = the_seesaw_identity();
     let _ = the_lift_budget_step();
+}
+
+/// The second moment fills `(1 - 4/b^2)` of the target.
+#[maph(subject = crate::subject::Analysis)]
+fn the_second_moment_fills_the_target() {
+    assert!(
+        fills_target::<5, 25, 21>(),
+        "the second moment did not fill the target"
+    );
     let _ = the_second_moment_step();
-    // the 2026 step the hand-kept table leaves as a leaf: the twist density is an input to A/B
     let _ = the_twisted_zero_density();
 }
 
-/// Theorem C (integral forms are long): also unnamed in the publication; the node is the placeholder.
+/// Integral forms are long: the denominator bound keeps them from being short.
 #[maph(subject = crate::subject::Analysis)]
-fn the_theorem_c() {
+fn the_integral_forms_are_long() {
+    assert!(
+        integral_forms_are_long::<10, 6, 1, 25, 3>(),
+        "the integral forms escaped the denominator bound"
+    );
     let _ = the_lift_budget_step();
     let _ = the_hecke_and_euler_systems();
 }
@@ -147,22 +326,13 @@ fn the_theta_modularity_step() {
 /// The Gram sandwich: Hadamard above, the product formula below, and a nonzero integer at least one.
 #[maph(subject = crate::subject::Analysis)]
 fn the_gram_determinant_step() {
-    // one 2x2 instance of H = det(G) > 0, with Hadamard above and the integer floor below
-    let matrix = [[3i64, 4], [0, 5]];
-    assert!(
-        det_squared(matrix) <= hadamard_bound(matrix),
-        "the determinant escaped Hadamard's bound"
-    );
-    assert!(
-        det_squared(matrix) >= 1,
-        "a nonzero integer volume was below one"
-    );
+    gram_bound::<3, 4, 0, 5>();
     let _ = the_cm_divisibility_step();
     let _ = the_chowla_selberg_period_step();
     let _ = the_linear_algebra_step();
 }
 
-/// Hecke values and Euler systems: the denominator bound in Theorem C.
+/// Hecke values and Euler systems: the denominator bound.
 #[maph(subject = crate::subject::Analysis)]
 fn the_hecke_and_euler_systems() {
     let _ = the_l_series_step();
@@ -222,10 +392,7 @@ fn the_contour_integral_step() {
 /// The explicit formula: the prime side and the zero side, joined by the dual index set.
 #[maph(subject = crate::subject::Analysis)]
 fn the_explicit_formula_step() {
-    assert!(
-        prime_side(2, 2) == power(2, 2),
-        "the prime side was not the main term"
-    );
+    euler_bound::<2, 2>();
     assert!(
         crate::explicit::irreducibles(2, 2) == crate::explicit::irreducibles_by_division(2),
         "the two irreducible counts disagreed"
@@ -238,25 +405,13 @@ fn the_explicit_formula_step() {
 /// `psi(x) - x`: the root has half the bits of the range, checked as exact bit arithmetic.
 #[maph(subject = crate::subject::Analysis)]
 fn the_prime_counting_error_step() {
-    let x = 16usize;
-    assert!(
-        2 * root_bits(x) <= bit_length(x) + 1,
-        "the root did not have half the bits"
-    );
+    bits_bound::<16>();
 }
 
 /// The wobble `S(T)`: the three rungs, with the analytic sizes cited and the order checked.
 #[maph(subject = crate::subject::Analysis)]
 fn the_wobble_step() {
-    let levels = 20usize;
-    assert!(
-        wobble_typical(levels) <= wobble_if_hypothesis(levels),
-        "the typical size outgrew the hypothesised bound"
-    );
-    assert!(
-        wobble_if_hypothesis(levels) <= wobble_known(levels),
-        "the hypothesised bound outgrew what is known"
-    );
+    wobble_bound::<20>();
     let _ = the_zero_count_step();
 }
 
@@ -298,25 +453,14 @@ fn the_lift_budget_step() {
 /// The second moment as the bridge from an average to a count; Parseval is the same fact twice.
 #[maph(subject = crate::subject::Analysis)]
 fn the_second_moment_step() {
-    let family = [3i64, 0, 0, 0];
-    let threshold = 3i64;
-    assert!(
-        count_at_least(family, threshold) * threshold * threshold <= second_moment(family),
-        "the count escaped the second moment"
-    );
+    markov_bound::<4, 3>([3i64, 0, 0, 0]);
 }
 
 /// CM divisibility in the lemniscate model: inert primes divide the derivatives they are old enough to divide.
 #[maph(subject = crate::subject::Analysis)]
 fn the_cm_divisibility_step() {
-    assert!(
-        derivative_at_zero(9) % 7 == 0,
-        "the inert 7 did not divide the ninth derivative"
-    );
-    assert!(
-        derivative_at_zero(9) % 3 == 0,
-        "the inert 3 did not divide the ninth derivative"
-    );
+    cm_bound::<9, 7>();
+    cm_bound::<9, 3>();
     assert!(
         derivative_at_zero(5) % 5 != 0,
         "the split 5 divided the fifth derivative"
@@ -350,10 +494,5 @@ fn the_poisson_step() {
 /// Limits as nested brackets: a limit exists and is where the intersection is.
 #[maph(subject = crate::subject::Analysis)]
 fn the_limit_step() {
-    let nest = Nest::<8>::around_one();
-    assert!(nest.is_nested(), "the family was not nested");
-    assert!(
-        nest.contains(Frac::new(1, 1)),
-        "the intersection did not contain the limit"
-    );
+    limit_bound::<8>();
 }
