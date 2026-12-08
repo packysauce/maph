@@ -112,13 +112,18 @@ pub fn block() -> String {
     );
     let rows = skirt_rows();
     let mut printed = 0usize;
-    for (bits, room, needed) in &rows {
+    for (bits, room, needed, factor) in &rows {
         if printed == 0 {
             out.push_str(
-                "| height, bits | room, levels | needed, levels | short by |\n|---:|---:|---:|---:|\n",
+                "| height, bits | room, levels | needed, levels | short by | the picture is short by |\n\
+                 |---:|---:|---:|---:|---:|\n",
             );
         }
-        let _ = writeln!(out, "| {bits} | {room} | {needed} | {} |", needed - room);
+        let _ = writeln!(
+            out,
+            "| {bits} | {room} | {needed} | {} | ×{factor} |",
+            needed - room
+        );
         printed += 1;
     }
     if printed == rows.len() {
@@ -132,7 +137,9 @@ pub fn block() -> String {
     }
     out.push_str(
         "The shortfall is `levels_of(levels_of(height))` -- the bit length of the bit length -- so it grows\n\
-         with the height and no bigger skirt closes it. That is\n\
+         with the height and no bigger skirt closes it. In the page's currency that same number is a *factor*:\n\
+         a column of `r` levels tells `2^r` heights apart, so being short by `s` levels means the picture must\n\
+         be `2^s` times taller (the last column). That is\n\
          [`sphere::the_skirt_is_short_by_the_levels_of_the_levels`](../crates/maph/src/geometry/sphere.rs),\n\
          a verdict with the damaged sibling `the_shortfall_never_grows`. `N(t) ~ t log t` stays cited;\n\
          what is checked is that `log t` cannot cover `log(t log t)`.\n",
@@ -174,12 +181,16 @@ const CURVES: &[(&str, &str, &str, &str, &str, &str)] = &[
     ),
 ];
 
-/// The skirt's rows: `(height in bits, room in levels, needed in levels)`, for heights the verdict accepts.
+/// The skirt's rows: `(height in bits, room in levels, needed in levels, the factor room is short by)`, for heights
+/// the verdict accepts.
 ///
-/// One function, three readers: the markdown table, the chart's series, and the test that checks the shortfall
+/// One function, four readers: the markdown table, the two chart panels, and the test that checks the shortfall
 /// grows. The markdown table and the picture therefore cannot disagree about a number -- the second copy is the
 /// failure this crate keeps paying for.
-fn skirt_rows() -> Vec<(usize, usize, usize)> {
+///
+/// The factor is the *cost*, in the only unit the page has: `room` levels resolve `2^room` heights, so being short by
+/// `s` levels means resolving `2^s` times more, or failing to tell `2^s` demanded heights apart.
+fn skirt_rows() -> Vec<(usize, usize, usize, usize)> {
     let mut rows = Vec::new();
     for bits in HEIGHTS {
         if !maph::sphere::the_skirt_is_short_by_the_levels_of_the_levels(*bits) {
@@ -189,19 +200,19 @@ fn skirt_rows() -> Vec<(usize, usize, usize)> {
         let count = height * *bits;
         let room = maph::binary::bit_length(height);
         let needed = maph::binary::bit_length(count);
-        rows.push((*bits, room, needed));
+        rows.push((*bits, room, needed, 1usize << (needed - room)));
     }
     rows
 }
 
-/// The skirt's series for the second panel, as `const skirt = [...]`.
+/// The skirt's series for the chart's second and third panels, as `const skirt = [...]`.
 fn skirt_block() -> String {
     let mut out = String::from("// BEGIN GENERATED skirt\n");
     out.push_str("const skirt = [\n");
-    for (bits, room, needed) in skirt_rows() {
+    for (bits, room, needed, factor) in skirt_rows() {
         let _ = writeln!(
             out,
-            "  {{ bits: {bits}, room: {room}, needed: {needed}, short: {} }},",
+            "  {{ bits: {bits}, room: {room}, needed: {needed}, short: {}, factor: {factor} }},",
             needed - room
         );
     }
@@ -242,10 +253,14 @@ fn legend_block() -> String {
         short.first().map(|r| r.2 - r.1).unwrap_or(0),
         short.last().map(|r| r.2 - r.1).unwrap_or(0),
     );
+    let (flo, fhi) = (
+        short.first().map(|r| r.3).unwrap_or(1),
+        short.last().map(|r| r.3).unwrap_or(1),
+    );
     let _ = writeln!(
         out,
         "  <span><i class=\"sw\" style=\"background:var(--skirt)\"></i><b>the skirt</b> \
-         {lo}–{hi} levels — what the zeros need and the chart has not got</span>"
+         {lo}–{hi} levels, ×{flo}–×{fhi} — what the zeros need and the chart has not got</span>"
     );
     out.push_str("<!-- END GENERATED legend -->");
     out
@@ -349,7 +364,7 @@ mod tests {
         // the same rows the page's second panel draws, so a disagreement between table and chart fails here
         let shortfalls: Vec<usize> = skirt_rows()
             .iter()
-            .map(|(_, room, needed)| needed - room)
+            .map(|(_, room, needed, _)| needed - room)
             .collect();
         assert!(
             shortfalls.len() >= 2,
