@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>The error bound, as a slope</title>
 <style>
-  :root { --bg:#0b0a14; --ink:#e8e6f2; --dim:#8b87a8; --main:#7fe3ff; --grh:#ff5fb0; --horn:#8affb0; --weak:#ffd166; }
+  :root { --bg:#0b0a14; --ink:#e8e6f2; --dim:#8b87a8; --main:#7fe3ff; --grh:#ff5fb0; --horn:#8affb0; --weak:#ffd166;
+          --skirt:#7fe3ff; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink);
          font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
@@ -13,6 +14,10 @@
   p.lede { margin:6px 0 0; color:var(--dim); max-width:76ch; }
   #wrap { position:relative; margin:10px 22px 18px; }
   canvas { display:block; width:100%; height:min(62vh,560px); background:#08070f; border:1px solid #211f33; }
+  #swrap { position:relative; margin:0 22px 18px; }
+  #swrap canvas { height:min(34vh,320px); }
+  h2.sub { margin:0 22px 6px; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
+  h2.sub + p.lede { margin:0 22px 8px; }
   .key { display:flex; gap:20px; flex-wrap:wrap; padding:0 22px 8px; color:var(--dim); }
   .key b { color:var(--ink); font-weight:600; }
   .sw { display:inline-block; width:22px; height:3px; vertical-align:middle; margin-right:7px; }
@@ -38,6 +43,7 @@
   <span><i class="sw" style="background:var(--weak)"></i><b>x</b> margin 0 — the trivial bound</span>
   <span><i class="sw" style="background:var(--horn)"></i><b>x^0.9</b> margin 1/10 — a horn</span>
   <span><i class="sw" style="background:var(--grh)"></i><b>sqrt(x) · (log x)^2</b> margin 1/2 — the GRH shape</span>
+  <span><i class="sw" style="background:var(--skirt)"></i><b>the skirt</b> 3–5 levels — what the zeros need and the chart has not got</span>
 <!-- END GENERATED legend -->
 </div>
 
@@ -45,6 +51,22 @@
 on a finite range, computed from a sieve. It shows the <i>shape</i> — that a margin is a slope —
 and it cannot say anything about all x, or about where the zeros are. A picture can point; it
 cannot prove.</p>
+
+<h2 class="sub">the same bound, as a distance from the room</h2>
+<p class="lede">A chart gives a point at height <code>b</code> bits a room of <code>bit_length(2^b) = b + 1</code>
+levels — one more than <code>log2</code>, because the count keeps the leading bit. So count every error term in
+levels, <code>log2 f(2^b)</code>, and subtract that same room. A ceiling that costs <i>fewer</i> levels than the
+room goes <b>below zero</b> and fits: the trivial bound sits at −1 by that bookkeeping, <code>x^0.9</code> falls at
+0.1 levels per bit, the GRH shape at 0.5. The zeros are the only demand that goes the other way — they need
+<code>levels_of(b)</code> levels more than there is, and that rising band is the skirt.</p>
+
+<div id="swrap"><canvas id="s"></canvas></div>
+
+<p class="note"><b>The skirt is the only line that goes the wrong way.</b> Every other term here asks for
+<i>less</i> room than the chart has, and gets flatter as the height grows; the zeros ask for more, and the ask
+grows. Every number in the band is printed from
+<code>sphere::the_skirt_is_short_by_the_levels_of_the_levels</code> — the panel and the table above are the
+same rows.</p>
 
 <script>
 const N = 2000000;
@@ -79,11 +101,23 @@ for (let n = 2; n <= N; n++) {
 // --- plot -------------------------------------------------------------------
 // BEGIN GENERATED curves
 const curves = [
-  { label: 'x', colour: '#ffd166', margin: '0', f: x => x },
-  { label: 'x^0.9', colour: '#8affb0', margin: '1/10', f: x => Math.pow(x, 0.9) },
-  { label: 'sqrt(x) · (log x)^2', colour: '#ff5fb0', margin: '1/2', f: x => Math.sqrt(x) * Math.pow(Math.log(x), 2) },
+  { label: 'x', colour: '#ffd166', margin: '0', f: x => x, levels: b => b },
+  { label: 'x^0.9', colour: '#8affb0', margin: '1/10', f: x => Math.pow(x, 0.9), levels: b => 0.9 * b },
+  { label: 'sqrt(x) · (log x)^2', colour: '#ff5fb0', margin: '1/2', f: x => Math.sqrt(x) * Math.pow(Math.log(x), 2), levels: b => 0.5 * b + 2 * Math.log2(Math.LN2 * b) },
 ];
 // END GENERATED curves
+
+// BEGIN GENERATED skirt
+const skirt = [
+  { bits: 8, room: 9, needed: 12, short: 3 },
+  { bits: 12, room: 13, needed: 16, short: 3 },
+  { bits: 16, room: 17, needed: 21, short: 4 },
+  { bits: 20, room: 21, needed: 25, short: 4 },
+  { bits: 24, room: 25, needed: 29, short: 4 },
+  { bits: 28, room: 29, needed: 33, short: 4 },
+  { bits: 32, room: 33, needed: 38, short: 5 },
+];
+// END GENERATED skirt
 
 function draw() {
   const dpr = window.devicePixelRatio || 1;
@@ -127,8 +161,7 @@ function draw() {
   }
 
   // the actual error
-  ctx.strokeStyle = '#e8e6f2'; ctx.lineWidth = 1.1;
-  ctx.beginPath();
+  ctx.strokeStyle = '#e8e6f2'; ctx.lineWidth = 1.1;  ctx.beginPath();
   samples.forEach((s, i) => {
     const y = Math.log10(Math.max(s.err, 1e-9));
     if (i === 0) ctx.moveTo(X(s.x), Y(y)); else ctx.lineTo(X(s.x), Y(y));
@@ -143,6 +176,98 @@ function draw() {
 
 draw();
 addEventListener('resize', draw);
+
+// --- the skirt's view: every bound as a distance from the room a chart has ---
+// A chart gives a point at height `b` bits exactly `b` levels. So subtract `b` from everything: a ceiling that
+// costs less than `b` levels goes below zero and fits; a demand for more than `b` goes above and does not. Only
+// the zeros cross. The crossed amount is `levels_of(b)`, and it grows.
+const sv = document.getElementById('s');
+const sctx = sv.getContext('2d');
+
+function drawSkirt() {
+  if (!skirt.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = sv.clientWidth, H = sv.clientHeight;
+  sv.width = W * dpr; sv.height = H * dpr;
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 64, r: 18, t: 26, b: 38 };
+  const b0 = skirt[0].bits, b1 = skirt[skirt.length - 1].bits;
+  // The room, as the crate counts it: `bit_length(2^b)` is `b + 1`, one more than `log2` because the count
+  // includes the leading bit. Every line below subtracts this same number, so the panel and the table agree.
+  const roomAt = b => b + 1;
+  const drops = curves.map(c => c.levels(b1) - roomAt(b1));
+  const y0 = Math.floor(Math.min(...drops) - 1);
+  const y1 = Math.ceil(Math.max(...skirt.map(r => r.short)) + 1);
+
+  const X = b => pad.l + (b - b0) / (b1 - b0) * (W - pad.l - pad.r);
+  const Y = v => H - pad.b - (v - y0) / (y1 - y0) * (H - pad.t - pad.b);
+
+  // grid, every 8 bits and every 2 levels
+  sctx.strokeStyle = '#1b1930'; sctx.lineWidth = 1;
+  for (let b = Math.ceil(b0 / 8) * 8; b <= b1; b += 8) {
+    sctx.beginPath(); sctx.moveTo(X(b), pad.t); sctx.lineTo(X(b), H - pad.b); sctx.stroke();
+    sctx.fillStyle = '#6f6a8e'; sctx.textAlign = 'center';
+    sctx.fillText(b + ' bits', X(b), H - pad.b + 16);
+  }
+  for (let v = y0; v <= y1; v += 2) {
+    sctx.beginPath(); sctx.moveTo(pad.l, Y(v)); sctx.lineTo(W - pad.r, Y(v)); sctx.stroke();
+    sctx.fillStyle = '#6f6a8e'; sctx.textAlign = 'right';
+    sctx.fillText((v > 0 ? '+' : '') + v, pad.l - 8, Y(v) + 4);
+  }
+
+  // the room itself: zero. Everything is measured from here.
+  sctx.strokeStyle = 'rgba(255,209,102,0.75)'; sctx.lineWidth = 1.4;
+  sctx.beginPath(); sctx.moveTo(pad.l, Y(0)); sctx.lineTo(W - pad.r, Y(0)); sctx.stroke();
+
+  // the skirt, as the area it takes beyond the room
+  sctx.beginPath();
+  sctx.moveTo(X(skirt[0].bits), Y(0));
+  for (const r of skirt) sctx.lineTo(X(r.bits), Y(r.short));
+  sctx.lineTo(X(skirt[skirt.length - 1].bits), Y(0));
+  sctx.closePath();
+  sctx.fillStyle = 'rgba(127,227,255,0.20)'; sctx.fill();
+  sctx.strokeStyle = '#7fe3ff'; sctx.lineWidth = 1.9;
+  sctx.beginPath();
+  skirt.forEach((r, i) => { const y = Y(r.short); i ? sctx.lineTo(X(r.bits), y) : sctx.moveTo(X(r.bits), y); });
+  sctx.stroke();
+
+  // the ceilings, as how far under the room they come in. `x` sits at -1 rather than 0 on purpose: its cost is
+  // exactly `log2`, and the room counts one level more.
+  for (const c of curves) {
+    sctx.strokeStyle = c.colour; sctx.lineWidth = 1.3; sctx.globalAlpha = 0.8;
+    sctx.setLineDash([4, 4]);
+    sctx.beginPath();
+    for (let i = 0; i <= 160; i++) {
+      const b = b0 + (b1 - b0) * i / 160, y = Y(c.levels(b) - roomAt(b));
+      if (i === 0) sctx.moveTo(X(b), y); else sctx.lineTo(X(b), y);
+    }
+    sctx.stroke(); sctx.setLineDash([]); sctx.globalAlpha = 1;
+  }
+
+  // every checked height, so a step is seen as the count it is
+  sctx.fillStyle = '#7fe3ff';
+  for (const r of skirt) {
+    sctx.beginPath(); sctx.arc(X(r.bits), Y(r.short), 2.6, 0, 7); sctx.fill();
+  }
+
+  // the shortfall, called out at the last height
+  const last = skirt[skirt.length - 1];
+  sctx.textAlign = 'right';
+  sctx.fillText('+' + last.short + ' levels at ' + last.bits + ' bits', X(last.bits) - 6,
+                Y(last.short) - 8);
+  sctx.textAlign = 'left';
+  sctx.fillText('the skirt', X(skirt[0].bits) + 8, Y(skirt[0].short) - 8);
+  sctx.fillStyle = '#ffd166'; sctx.textAlign = 'right';
+  sctx.fillText('the room: 0', W - pad.r - 6, Y(0) - 6);
+
+  sctx.fillStyle = '#8b87a8'; sctx.textAlign = 'left';
+  sctx.fillText('levels over (+) or under (−) the room', pad.l, 16);
+}
+
+drawSkirt();
+addEventListener('resize', drawSkirt);
 </script>
 </body>
 </html>
