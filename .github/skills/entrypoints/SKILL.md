@@ -26,6 +26,12 @@ this arrangement exists.
 
 Note for `sed -i`: it **fails on symlinks** (that cost a rename), and a byte-wise substitution needs `LC_ALL=C`.
 
+Note for **`git add`**, and this one is worse because it reports success: staging `README.md` stages the **link**,
+whose text is the target path and never changes. The prose you just edited is in
+`.github/skills/compiler-guided-proofs/SKILL.md`, and it stays uncommitted while `git status` shows a clean tree
+apart from it. A README edit is committed by naming the skill file, not the link -- and `git diff README.md` being
+empty afterwards is the confirmation, not a surprise.
+
 ## every entrypoint opens with the same four lines
 
 A reader who learns the format anywhere other than the top learns it wrong:
