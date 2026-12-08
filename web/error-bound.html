@@ -54,19 +54,22 @@ cannot prove.</p>
 
 <h2 class="sub">the same bound, as a distance from the room</h2>
 <p class="lede">A chart gives a point at height <code>b</code> bits a room of <code>bit_length(2^b) = b + 1</code>
-levels — one more than <code>log2</code>, because the count keeps the leading bit. So count every error term in
-levels, <code>log2 f(2^b)</code>, and subtract that same room. A ceiling that costs <i>fewer</i> levels than the
-room goes <b>below zero</b> and fits: the trivial bound sits at −1 by that bookkeeping, <code>x^0.9</code> falls at
-0.1 levels per bit, the GRH shape at 0.5. The zeros are the only demand that goes the other way — they need
+levels — the number of distinguishable heights a column of the picture has. Count every error term the same way,
+<code>log2 f(2^b)</code>, and subtract that room. A ceiling that costs <i>fewer</i> levels than the room goes
+<b>below zero</b> and fits: the trivial bound sits at −1 by that bookkeeping, <code>x^0.9</code> falls at exactly
+0.1 levels per bit, and the GRH shape tends to 0.5 — its slope is shallower here, about 0.14 levels per bit at 8
+bits and 0.41 at 32, steepening towards 0.5 as the <code>(log x)^2</code> stops mattering. The zeros are the only
+demand that goes the other way — they need
 <code>levels_of(b)</code> levels more than there is, and that rising band is the skirt.</p>
 
 <div id="swrap"><canvas id="s"></canvas></div>
 
 <p class="note"><b>The skirt is the only line that goes the wrong way.</b> Every other term here asks for
 <i>less</i> room than the chart has, and gets flatter as the height grows; the zeros ask for more, and the ask
-grows. Every number in the band is printed from
-<code>sphere::the_skirt_is_short_by_the_levels_of_the_levels</code> — the panel and the table above are the
-same rows.</p>
+grows — 3 levels at 8 bits, 5 at 32, and no fixed number above zero closes it for every height. Every number in
+the band is printed from
+<code>sphere::the_skirt_is_short_by_the_levels_of_the_levels</code>, the same rows the skirt table on
+<code>docs/error-terms.md</code> prints.</p>
 
 <script>
 const N = 2000000;
@@ -178,9 +181,9 @@ draw();
 addEventListener('resize', draw);
 
 // --- the skirt's view: every bound as a distance from the room a chart has ---
-// A chart gives a point at height `b` bits exactly `b` levels. So subtract `b` from everything: a ceiling that
-// costs less than `b` levels goes below zero and fits; a demand for more than `b` goes above and does not. Only
-// the zeros cross. The crossed amount is `levels_of(b)`, and it grows.
+// The room is `bit_length(2^b) = b + 1` levels, not `b`: the count keeps the leading bit. Subtract that same room
+// from everything, so a ceiling that costs fewer levels goes below zero and fits, and a demand for more goes above
+// and does not. Only the zeros cross. The crossed amount is `levels_of(b)`, and it grows.
 const sv = document.getElementById('s');
 const sctx = sv.getContext('2d');
 
