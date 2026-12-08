@@ -109,7 +109,11 @@ const fn permutation_sign<const N: usize>(perm: [usize; N]) -> i64 {
         }
         left += 1;
     }
-    if inversions % 2 == 0 { 1 } else { -1 }
+    if inversions % 2 == 0 {
+        1
+    } else {
+        -1
+    }
 }
 
 /// The determinant by the Leibniz formula, at any size the caller names.
@@ -146,6 +150,71 @@ pub const fn determinant<const N: usize>(matrix: &Matrix<N>) -> i64 {
         }
     }
     total
+}
+
+/// The determinant by **fraction-free Gaussian elimination** (Bareiss): exact in integers and `O(N^3)`.
+///
+/// The Leibniz expansion above is the independent definition at small `N`; this is the algorithm that scales. The
+/// division by the previous pivot is exact for an integer matrix, so no fraction is ever built. A zero pivot is
+/// repaired by a row swap, which flips the sign; a column with no nonzero entry below the pivot means determinant
+/// zero.
+///
+/// ```
+/// use maph::matrix::{determinant, determinant_bareiss};
+///
+/// let matrix = [[1, 2], [3, 4]];
+/// assert_eq!(determinant_bareiss(&matrix), -2);
+/// assert_eq!(determinant_bareiss(&matrix), determinant(&matrix));
+///
+/// // a zero pivot is repaired by a row swap, which flips the sign
+/// let swap = [[0, 1], [1, 0]];
+/// assert_eq!(determinant_bareiss(&swap), -1);
+/// ```
+pub const fn determinant_bareiss<const N: usize>(matrix: &Matrix<N>) -> i64 {
+    if N == 0 {
+        return 1;
+    }
+    let mut a = *matrix;
+    let mut sign = 1i64;
+    let mut previous = 1i64;
+    let mut k = 0usize;
+    while k + 1 < N {
+        if a[k][k] == 0 {
+            let mut row = k + 1;
+            let mut found = false;
+            while row < N {
+                if a[row][k] != 0 {
+                    found = true;
+                    break;
+                }
+                row += 1;
+            }
+            if !found {
+                return 0;
+            }
+            let mut column = 0usize;
+            while column < N {
+                let swap = a[k][column];
+                a[k][column] = a[row][column];
+                a[row][column] = swap;
+                column += 1;
+            }
+            sign = -sign;
+        }
+        let pivot = a[k][k];
+        let mut i = k + 1;
+        while i < N {
+            let mut j = k + 1;
+            while j < N {
+                a[i][j] = (a[i][j] * pivot - a[i][k] * a[k][j]) / previous;
+                j += 1;
+            }
+            i += 1;
+        }
+        previous = pivot;
+        k += 1;
+    }
+    sign * a[N - 1][N - 1]
 }
 
 /// The matrix product, at any size.
