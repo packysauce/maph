@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use crate::formula::{GraphRenderer, Kind, Position, Ty};
 use crate::sheet::{Claim, Nat, Proof, Refusal, Shape, Sheet};
 
 /// One way of carrying a claim.
@@ -526,98 +527,109 @@ struct RustWriter {
     route: Route,
 }
 
-impl crate::spelling::ShapeRenderer for RustWriter {
+impl GraphRenderer for RustWriter {
     type Output = String;
     type Error = Refusal;
 
-    fn atom(&mut self, name: &str) -> Result<String, Refusal> {
-        if self.route != Route::Typing {
+    fn begin(&mut self, root: Ty) -> Result<(), Refusal> {
+        if root != Ty::Prop {
             return Err(Refusal::RouteUnsupported(
-                "a claim about structure has no `numbers` route; use `typing`".into(),
+                "a bare number is a value, not a claim".into(),
             ));
         }
-        Ok(camel(name))
+        Ok(())
     }
 
-    fn number(&mut self, value: &Nat) -> Result<String, Refusal> {
-        Ok(number(value))
-    }
-
-    fn bare_number(&mut self, _value: &Nat) -> Result<String, Refusal> {
-        Err(Refusal::RouteUnsupported(
-            "a bare number is a value, not a claim".into(),
-        ))
-    }
-
-    fn equal(&mut self, left: String, right: String) -> Result<String, Refusal> {
-        if self.route != Route::Numbers {
-            return Err(Refusal::RouteUnsupported(
-                "a claim about numbers has no `typing` route; use `numbers`".into(),
-            ));
-        }
-        Ok(format!(
-            "{}<{}, {}>",
-            crate::claims::bare_name_of::<crate::claims::SameNumber<0, 0>>(),
-            left,
-            right
-        ))
-    }
-
-    fn both(&mut self, left: String, right: String) -> Result<String, Refusal> {
-        if self.route != Route::Typing {
-            return Err(Refusal::RouteUnsupported(
-                "a claim about structure has no `numbers` route; use `typing`".into(),
-            ));
-        }
-        Ok(format!(
-            "{}<{}, {}>",
-            crate::claims::bare_name_of::<
-                crate::claims::And<crate::claims::True, crate::claims::True>,
-            >(),
-            left,
-            right
-        ))
-    }
-
-    fn either(&mut self, left: String, right: String) -> Result<String, Refusal> {
-        if self.route != Route::Typing {
-            return Err(Refusal::RouteUnsupported(
-                "a claim about structure has no `numbers` route; use `typing`".into(),
-            ));
-        }
-        Ok(format!(
-            "{}<{}, {}>",
-            crate::claims::bare_name_of::<
-                crate::claims::Or<crate::claims::True, crate::claims::True>,
-            >(),
-            left,
-            right
-        ))
-    }
-
-    fn residues(
+    fn node(
         &mut self,
-        _values: &[i64],
-        _modulus: i64,
-        _allowed: &[i64],
+        kind: &Kind<'_>,
+        ty: Ty,
+        position: Position,
+        _scope: &[&str],
+        children: &[String],
     ) -> Result<String, Refusal> {
-        Err(Refusal::RouteUnsupported(
-            "a finite residue check has no receipt shape; it renders to Lean only".into(),
-        ))
-    }
-
-    fn distinct(&mut self, _values: &[i64]) -> Result<String, Refusal> {
-        // A Rust receipt for "these twelve are distinct" would have to *be* the enumeration. A generated crate is
-        // bytes; the enumeration is Lean's business, which is what `Proof::Decide` is for.
-        Err(Refusal::RouteUnsupported(
-            "a finite distinctness statement has no receipt shape; it renders to Lean only".into(),
-        ))
-    }
-
-    fn refutes(&mut self, _inner: String) -> Result<String, Refusal> {
-        Err(Refusal::RouteUnsupported(
-            "negation has no receipt shape yet; a proof of ¬P needs a type, not a trait".into(),
-        ))
+        match kind {
+            Kind::Free(name) => {
+                if ty == Ty::Prop {
+                    if self.route != Route::Typing {
+                        return Err(Refusal::RouteUnsupported(
+                            "a claim about structure has no `numbers` route; use `typing`".into(),
+                        ));
+                    }
+                    Ok(camel(name))
+                } else {
+                    match position {
+                        Position::Number => Ok(format!("{{ {} }}", camel(name))),
+                        _ => Ok(camel(name)),
+                    }
+                }
+            }
+            Kind::Lit(value) => Ok(value.to_string()),
+            Kind::Succ => match position {
+                Position::Number => Ok(format!("{{ {} + 1 }}", children[0])),
+                _ => Ok(format!("{} + 1", children[0])),
+            },
+            Kind::Add => match position {
+                Position::Number => Ok(format!("{{ {} + {} }}", children[0], children[1])),
+                _ => Ok(format!("{} + {}", children[0], children[1])),
+            },
+            Kind::Eq => {
+                if self.route != Route::Numbers {
+                    return Err(Refusal::RouteUnsupported(
+                        "a claim about numbers has no `typing` route; use `numbers`".into(),
+                    ));
+                }
+                Ok(format!(
+                    "{}<{}, {}>",
+                    crate::claims::bare_name_of::<crate::claims::SameNumber<0, 0>>(),
+                    children[0],
+                    children[1]
+                ))
+            }
+            Kind::And => {
+                if self.route != Route::Typing {
+                    return Err(Refusal::RouteUnsupported(
+                        "a claim about structure has no `numbers` route; use `typing`".into(),
+                    ));
+                }
+                Ok(format!(
+                    "{}<{}, {}>",
+                    crate::claims::bare_name_of::<
+                        crate::claims::And<crate::claims::True, crate::claims::True>,
+                    >(),
+                    children[0],
+                    children[1]
+                ))
+            }
+            Kind::Or => {
+                if self.route != Route::Typing {
+                    return Err(Refusal::RouteUnsupported(
+                        "a claim about structure has no `numbers` route; use `typing`".into(),
+                    ));
+                }
+                Ok(format!(
+                    "{}<{}, {}>",
+                    crate::claims::bare_name_of::<
+                        crate::claims::Or<crate::claims::True, crate::claims::True>,
+                    >(),
+                    children[0],
+                    children[1]
+                ))
+            }
+            Kind::Not => Err(Refusal::RouteUnsupported(
+                "negation has no receipt shape yet; a proof of ¬P needs a type, not a trait".into(),
+            )),
+            Kind::Nodup(_) => Err(Refusal::RouteUnsupported(
+                "a finite distinctness statement has no receipt shape; it renders to Lean only"
+                    .into(),
+            )),
+            Kind::Residues { .. } => Err(Refusal::RouteUnsupported(
+                "a finite residue check has no receipt shape; it renders to Lean only".into(),
+            )),
+            _ => Err(Refusal::RouteUnsupported(
+                "the shape has no Rust receipt spelling".into(),
+            )),
+        }
     }
 }
 
@@ -661,24 +673,6 @@ fn missing(maker: &str, want: usize) -> Refusal {
 }
 
 // --- numbers --------------------------------------------------------------
-
-/// A number in a const generic position. Bare literals need no braces; anything
-/// larger is an expression and does.
-fn number(n: &Nat) -> String {
-    match n {
-        Nat::Lit(k) => k.to_string(),
-        other => format!("{{ {} }}", number_expr(other)),
-    }
-}
-
-fn number_expr(n: &Nat) -> String {
-    match n {
-        Nat::Lit(k) => k.to_string(),
-        Nat::Var(v) => camel(v),
-        Nat::Succ(x) => format!("{} + 1", number_expr(x)),
-        Nat::Add(a, b) => format!("{} + {}", number_expr(a), number_expr(b)),
-    }
-}
 
 /// A number, as a tree of sums.
 fn node(n: &Nat) -> Result<String, Refusal> {

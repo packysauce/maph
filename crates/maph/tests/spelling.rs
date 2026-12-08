@@ -4,8 +4,9 @@
 //! tests pin the traversal (every shape reaches a writer rule, in the right order) and
 //! each dialect's output, so a change has to be deliberate.
 
+use maph::formula::{GraphRenderer, Kind, Position, Ty};
 use maph::sheet::{Nat, Shape};
-use maph::spelling::{Canonical, ShapeRenderer};
+use maph::spelling::Canonical;
 
 fn var(name: &str) -> Shape {
     Shape::Var(name.to_string())
@@ -45,7 +46,7 @@ fn the_lean_dialect_refuses_a_bare_number_but_writes_the_rest() {
     assert_eq!(refutes.to_lean().unwrap(), "(P → False)");
 
     let same = Shape::Same(Nat::Var("x".into()), Nat::Var("y".into()));
-    assert_eq!(same.to_lean().unwrap(), "(x = y)");
+    assert_eq!(same.to_lean().unwrap(), "x = y");
 
     // a value is not a proposition
     let refused = Shape::Nat(Nat::Lit(4)).to_lean().unwrap_err();
@@ -61,58 +62,41 @@ fn a_writer_sees_every_shape_once_and_in_order() {
         calls: Vec<String>,
     }
 
-    impl ShapeRenderer for Trace {
+    impl GraphRenderer for Trace {
         type Output = String;
         type Error = core::convert::Infallible;
 
-        fn residues(
+        fn node(
             &mut self,
-            values: &[i64],
-            modulus: i64,
-            allowed: &[i64],
+            kind: &Kind<'_>,
+            _ty: Ty,
+            _position: Position,
+            _scope: &[&str],
+            _children: &[String],
         ) -> Result<String, Self::Error> {
-            self.calls.push(format!(
-                "residues({}, {modulus}, {})",
-                values.len(),
-                allowed.len()
-            ));
-            Ok(format!("({} values mod {modulus})", values.len()))
-        }
-
-        fn distinct(&mut self, values: &[i64]) -> Result<String, Self::Error> {
-            self.calls.push(format!("distinct({})", values.len()));
-            Ok(format!("({} values)", values.len()))
-        }
-
-        fn atom(&mut self, name: &str) -> Result<String, Self::Error> {
-            self.calls.push(format!("atom({name})"));
-            Ok(name.to_string())
-        }
-        fn number(&mut self, value: &Nat) -> Result<String, Self::Error> {
-            self.calls
-                .push(format!("number({})", maph::spelling::canonical_nat(value)));
-            Ok("n".to_string())
-        }
-        fn bare_number(&mut self, value: &Nat) -> Result<String, Self::Error> {
-            self.calls
-                .push(format!("bare({})", maph::spelling::canonical_nat(value)));
-            Ok("n".to_string())
-        }
-        fn equal(&mut self, _l: String, _r: String) -> Result<String, Self::Error> {
-            self.calls.push("equal".into());
-            Ok("eq".into())
-        }
-        fn both(&mut self, _l: String, _r: String) -> Result<String, Self::Error> {
-            self.calls.push("both".into());
-            Ok("and".into())
-        }
-        fn either(&mut self, _l: String, _r: String) -> Result<String, Self::Error> {
-            self.calls.push("either".into());
-            Ok("or".into())
-        }
-        fn refutes(&mut self, _inner: String) -> Result<String, Self::Error> {
-            self.calls.push("refutes".into());
-            Ok("not".into())
+            Ok(match kind {
+                Kind::Free(name) => {
+                    self.calls.push(format!("atom({name})"));
+                    (*name).to_string()
+                }
+                Kind::Lit(value) => {
+                    self.calls.push(format!("number({value})"));
+                    "n".to_string()
+                }
+                Kind::And => {
+                    self.calls.push("both".into());
+                    "and".into()
+                }
+                Kind::Or => {
+                    self.calls.push("either".into());
+                    "or".into()
+                }
+                Kind::Not => {
+                    self.calls.push("refutes".into());
+                    "not".into()
+                }
+                _ => "other".into(),
+            })
         }
     }
 
@@ -131,7 +115,7 @@ fn a_writer_sees_every_shape_once_and_in_order() {
 
 #[test]
 fn the_rust_type_names_come_from_the_compiler() {
-    use maph::claims::{And, Or, SameNumber, True, bare_name_of};
+    use maph::claims::{bare_name_of, And, Or, SameNumber, True};
 
     // Nothing is typed by hand: the name is read out of `type_name`, so a rename
     // changes the answer instead of leaving a stale string.

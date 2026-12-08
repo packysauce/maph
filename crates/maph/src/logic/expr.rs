@@ -26,6 +26,8 @@
 use core::fmt;
 use core::ops::{Add, Mul, Rem, Sub};
 
+use crate::formula::{GraphBuf, Kind, Ty};
+
 /// A term: something with a value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Term {
@@ -75,22 +77,75 @@ impl Term {
         Term::Pred(name, Box::new(argument))
     }
 
+    /// The term as a syntax graph.
+    pub fn to_graph(&self) -> GraphBuf<'static> {
+        let mut builder = GraphBuf::new();
+        let mut scope = Vec::new();
+        let root = self.lower(&mut builder, &mut scope);
+        builder.finish(root)
+    }
+
+    fn lower<'a>(&self, builder: &mut GraphBuf<'a>, scope: &mut Vec<&'a str>) -> u32 {
+        match self {
+            Term::Lit(n) => builder.push(Kind::Lit(*n as i128), Ty::Nat, &[]),
+            Term::Var(name) => {
+                let mut index = None;
+                let mut depth = 0u32;
+                for binding in scope.iter().rev() {
+                    if *binding == *name {
+                        index = Some(depth);
+                        break;
+                    }
+                    depth += 1;
+                }
+                match index {
+                    Some(index) => builder.push(Kind::Bound(index), Ty::Nat, &[]),
+                    None => builder.push(Kind::Free(*name), Ty::Nat, &[]),
+                }
+            }
+            Term::Add(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Add, Ty::Nat, &[left, right])
+            }
+            Term::Mul(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Mul, Ty::Nat, &[left, right])
+            }
+            Term::Sub(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Sub, Ty::Nat, &[left, right])
+            }
+            Term::Mod(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Mod, Ty::Nat, &[left, right])
+            }
+            Term::Pow(base, exponent) => {
+                let base = base.lower(builder, scope);
+                let exponent = exponent.lower(builder, scope);
+                builder.push(Kind::Pow, Ty::Nat, &[base, exponent])
+            }
+            Term::Pred(name, argument) => {
+                let argument = argument.lower(builder, scope);
+                builder.push(Kind::Pred(*name), Ty::Bool, &[argument])
+            }
+            Term::True => builder.push(Kind::True, Ty::Bool, &[]),
+        }
+    }
+
     /// The term, as Lean writes it.
     ///
     /// Every binary operation is parenthesised. That is not laziness: it makes the rendered
     /// text a faithful picture of the tree, so a reader comparing two statements can see the
-    /// same structure the kernel sees.
+    /// same structure the kernel sees. The text is rendered from the graph, not from a second
+    /// `match` beside it.
     pub fn lean(&self) -> String {
-        match self {
-            Term::Lit(n) => n.to_string(),
-            Term::Var(name) => (*name).to_string(),
-            Term::Add(left, right) => format!("({} + {})", left.lean(), right.lean()),
-            Term::Mul(left, right) => format!("({} * {})", left.lean(), right.lean()),
-            Term::Sub(left, right) => format!("({} - {})", left.lean(), right.lean()),
-            Term::Mod(left, right) => format!("({} % {})", left.lean(), right.lean()),
-            Term::Pow(base, exponent) => format!("({} ^ {})", base.lean(), exponent.lean()),
-            Term::Pred(name, argument) => format!("{name} {}", argument.lean()),
-            Term::True => "true".to_string(),
+        match self.to_graph().render(&mut crate::formula::Lean::term()) {
+            Ok(text) => text,
+            Err(error) => panic!("a term is Lean-renderable: {error}"),
         }
     }
 
@@ -202,13 +257,44 @@ pub enum Rel {
 }
 
 impl Rel {
+    /// The relation as a syntax graph.
+    pub fn to_graph(&self) -> GraphBuf<'static> {
+        let mut builder = GraphBuf::new();
+        let mut scope = Vec::new();
+        let root = self.lower(&mut builder, &mut scope);
+        builder.finish(root)
+    }
+
+    fn lower<'a>(&self, builder: &mut GraphBuf<'a>, scope: &mut Vec<&'a str>) -> u32 {
+        match self {
+            Rel::Eq(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Eq, Ty::Prop, &[left, right])
+            }
+            Rel::Lt(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Lt, Ty::Prop, &[left, right])
+            }
+            Rel::Le(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Le, Ty::Prop, &[left, right])
+            }
+            Rel::Gt(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Gt, Ty::Prop, &[left, right])
+            }
+        }
+    }
+
     /// The relation, as Lean writes it.
     pub fn lean(&self) -> String {
-        match self {
-            Rel::Eq(left, right) => format!("{} = {}", left.lean(), right.lean()),
-            Rel::Lt(left, right) => format!("{} < {}", left.lean(), right.lean()),
-            Rel::Le(left, right) => format!("{} ≤ {}", left.lean(), right.lean()),
-            Rel::Gt(left, right) => format!("{} > {}", left.lean(), right.lean()),
+        match self.to_graph().render(&mut crate::formula::Lean::claim()) {
+            Ok(text) => text,
+            Err(error) => panic!("a relation is Lean-renderable: {error}"),
         }
     }
 }
@@ -254,16 +340,45 @@ impl Formula {
         Formula::Forall(var, Box::new(body))
     }
 
+    /// The statement as a syntax graph.
+    pub fn to_graph(&self) -> GraphBuf<'static> {
+        let mut builder = GraphBuf::new();
+        let mut scope = Vec::new();
+        let root = self.lower(&mut builder, &mut scope);
+        builder.finish(root)
+    }
+
+    fn lower<'a>(&self, builder: &mut GraphBuf<'a>, scope: &mut Vec<&'a str>) -> u32 {
+        match self {
+            Formula::Rel(rel) => rel.lower(builder, scope),
+            Formula::Pred(name, argument) => {
+                let argument = argument.lower(builder, scope);
+                builder.push(Kind::Pred(*name), Ty::Prop, &[argument])
+            }
+            Formula::And(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::And, Ty::Prop, &[left, right])
+            }
+            Formula::Forall(var, body) => {
+                scope.push(*var);
+                let body = body.lower(builder, scope);
+                scope.pop();
+                builder.push(Kind::Forall(*var), Ty::Prop, &[body])
+            }
+            Formula::Implies(antecedent, consequent) => {
+                let antecedent = antecedent.lower(builder, scope);
+                let consequent = consequent.lower(builder, scope);
+                builder.push(Kind::Implies, Ty::Prop, &[antecedent, consequent])
+            }
+        }
+    }
+
     /// The statement, as Lean writes it.
     pub fn lean(&self) -> String {
-        match self {
-            Formula::Rel(rel) => rel.lean(),
-            Formula::Pred(name, argument) => format!("{name} {}", argument.lean()),
-            Formula::And(left, right) => format!("({} ∧ {})", left.lean(), right.lean()),
-            Formula::Forall(var, body) => format!("∀ {var} : Nat, {}", body.lean()),
-            Formula::Implies(antecedent, consequent) => {
-                format!("({} → {})", antecedent.lean(), consequent.lean())
-            }
+        match self.to_graph().render(&mut crate::formula::Lean::claim()) {
+            Ok(text) => text,
+            Err(error) => panic!("a statement is Lean-renderable: {error}"),
         }
     }
 

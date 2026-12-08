@@ -18,8 +18,7 @@
 
 use std::fmt;
 
-use crate::sheet::{Claim, Nat, Param, Proof, Shape, Sheet};
-use crate::spelling::ShapeRenderer;
+use crate::sheet::{Claim, Param, Proof, Shape, Sheet};
 
 /// Something the written form has no Lean syntax for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +41,15 @@ impl Unrenderable {
 impl fmt::Display for Unrenderable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.what, self.why)
+    }
+}
+
+impl From<crate::formula::Refusal> for Unrenderable {
+    fn from(refusal: crate::formula::Refusal) -> Self {
+        Self {
+            what: refusal.what,
+            why: refusal.why,
+        }
     }
 }
 
@@ -248,95 +256,10 @@ pub trait ToLean {
     fn to_lean(&self) -> Result<String, Unrenderable>;
 }
 
-impl ToLean for Nat {
-    fn to_lean(&self) -> Result<String, Unrenderable> {
-        Ok(match self {
-            Nat::Lit(n) => n.to_string(),
-            Nat::Var(name) => name.clone(),
-            Nat::Succ(inner) => format!("(Nat.succ {})", inner.to_lean()?),
-            Nat::Add(left, right) => format!("({} + {})", left.to_lean()?, right.to_lean()?),
-        })
-    }
-}
-
-/// The Lean writer: a shape walks itself, and this decides what it reads as.
-pub struct LeanWriter;
-
 impl ToLean for Shape {
     fn to_lean(&self) -> Result<String, Unrenderable> {
-        self.render(&mut LeanWriter)
-    }
-}
-
-impl ShapeRenderer for LeanWriter {
-    type Output = String;
-    type Error = Unrenderable;
-
-    fn atom(&mut self, name: &str) -> Result<String, Unrenderable> {
-        Ok(name.to_string())
-    }
-
-    fn number(&mut self, value: &Nat) -> Result<String, Unrenderable> {
-        value.to_lean()
-    }
-
-    fn bare_number(&mut self, _value: &Nat) -> Result<String, Unrenderable> {
-        // A number on its own is a value, and a value is not a proposition.
-        Err(Unrenderable::new(
-            "a bare number",
-            "a bare number is a value, not a claim",
-        ))
-    }
-
-    fn equal(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
-        Ok(format!("({left} = {right})"))
-    }
-
-    fn residues(
-        &mut self,
-        values: &[i64],
-        modulus: i64,
-        allowed: &[i64],
-    ) -> Result<String, Unrenderable> {
-        if values.is_empty() || allowed.is_empty() || modulus == 0 {
-            return Err(Unrenderable::new(
-                "a degenerate residue claim",
-                "an empty list, an empty set of residues, or a zero modulus would be true for no reason",
-            ));
-        }
-        let entries: Vec<String> = values.iter().map(i64::to_string).collect();
-        let tests: Vec<String> = allowed
-            .iter()
-            .map(|residue| format!("d % {modulus} == {residue}"))
-            .collect();
-        Ok(format!(
-            "([{}] : List Int).all (fun d => {}) = true",
-            entries.join(", "),
-            tests.join(" || ")
-        ))
-    }
-
-    fn distinct(&mut self, values: &[i64]) -> Result<String, Unrenderable> {
-        if values.is_empty() {
-            return Err(Unrenderable::new(
-                "an empty list",
-                "the empty list is trivially distinct, so it would be a tautology wearing a proof",
-            ));
-        }
-        let entries: Vec<String> = values.iter().map(i64::to_string).collect();
-        Ok(format!("([{}] : List Int).Nodup", entries.join(", ")))
-    }
-
-    fn both(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
-        Ok(format!("({left} ∧ {right})"))
-    }
-
-    fn either(&mut self, left: String, right: String) -> Result<String, Unrenderable> {
-        Ok(format!("({left} ∨ {right})"))
-    }
-
-    fn refutes(&mut self, inner: String) -> Result<String, Unrenderable> {
-        Ok(format!("({inner} → False)"))
+        self.render(&mut crate::formula::Lean::claim())
+            .map_err(Unrenderable::from)
     }
 }
 
