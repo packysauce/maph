@@ -15,18 +15,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::registry::{inventory, ClaimSpec, SentenceSpec};
-
-/// What a declaration is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DeclKind {
-    /// A claim type with a witness.
-    Claim,
-    /// A `#[maph] fn` statement, or a sentence.
-    Statement,
-    /// A function node.
-    Function,
-}
+use crate::registry::{inventory, ClaimSpec, DeclKind, DeclSpec, SentenceSpec};
 
 /// One declaration and the declarations it needs.
 #[derive(Clone, Debug)]
@@ -104,6 +93,22 @@ impl DeclGraph {
                 root: false,
             });
         }
+        for declaration in inventory::iter::<DeclSpec>() {
+            by_name
+                .entry(declaration.name)
+                .and_modify(|node| {
+                    node.root |= declaration.root;
+                    if matches!(declaration.kind, DeclKind::Claim | DeclKind::Statement) {
+                        node.kind = declaration.kind;
+                    }
+                })
+                .or_insert(Decl {
+                    name: declaration.name,
+                    kind: declaration.kind,
+                    needs: Vec::new(),
+                    root: declaration.root,
+                });
+        }
 
         let declared: BTreeSet<&'static str> = by_name.keys().copied().collect();
 
@@ -145,6 +150,16 @@ impl DeclGraph {
                     && !node.needs.contains(&rule.claim)
                 {
                     node.needs.push(rule.claim);
+                }
+            }
+        }
+        for declaration in inventory::iter::<DeclSpec>() {
+            let Some(node) = by_name.get_mut(declaration.name) else {
+                continue;
+            };
+            for call in declaration.calls {
+                if declared.contains(*call) && !node.needs.contains(call) {
+                    node.needs.push(call);
                 }
             }
         }
