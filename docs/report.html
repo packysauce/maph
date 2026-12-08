@@ -65,7 +65,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
 <tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 232</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 385</td><td class="ok">ok</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 386</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>11 of 232</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -483,15 +483,14 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_hecke_and_euler_systems</td><td></td><td>()</td><td>the_l_series_step</td></tr>
 <tr><td>the_gram_determinant_step</td><td></td><td>()</td><td>the_cm_divisibility_step, the_chowla_selberg_period_step, the_linear_algebra_step</td></tr>
 <tr><td>the_theta_modularity_step</td><td></td><td>()</td><td>the_poisson_step, the_limit_step</td></tr>
 <tr><td>the_theta_lifts</td><td></td><td>()</td><td>the_theta_modularity_step</td></tr>
 <tr><td>the_seesaw_identity</td><td></td><td>()</td><td>the_theta_lifts, the_gram_determinant_step</td></tr>
 <tr><td>the_uniform_conductor_step</td><td></td><td>()</td><td>the_l_series_step</td></tr>
 <tr><td>the_l_series_step</td><td></td><td>()</td><td>the_euler_product_step, the_kronecker_and_gauss_step</td></tr>
-<tr><td>the_theorem_c</td><td></td><td>()</td><td>the_lift_budget_step, the_hecke_and_euler_systems</td></tr>
-<tr><td>the_wobble_step</td><td></td><td>()</td><td>the_zero_count_step</td></tr>
+<tr><td>the_integral_forms_are_long</td><td></td><td>()</td><td>the_lift_budget_step, the_hecke_and_euler_systems</td></tr>
+<tr><td>the_second_moment_fills_the_target</td><td></td><td>()</td><td>the_second_moment_step, the_twisted_zero_density</td></tr>
 <tr><td>the_prime_counting_error_step</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_explicit_formula_step</td><td></td><td>()</td><td>the_prime_counting_error_step, the_wobble_step, the_limit_step</td></tr>
 <tr><td>the_contour_integral_step</td><td></td><td>()</td><td>-</td></tr>
@@ -500,9 +499,10 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_zero_count_step</td><td></td><td>()</td><td>the_re_log_step, the_argument_principle_step</td></tr>
 <tr><td>the_zero_density</td><td></td><td>()</td><td>the_zero_count_step, the_explicit_formula_step</td></tr>
 <tr><td>the_twisted_zero_density</td><td></td><td>()</td><td>the_zero_density, the_kronecker_and_gauss_step, the_second_moment_step</td></tr>
-<tr><td>the_theorems_a_and_b</td><td></td><td>()</td><td>the_seesaw_identity, the_lift_budget_step, the_second_moment_step, the_twisted_zero_density</td></tr>
+<tr><td>the_hecke_and_euler_systems</td><td></td><td>()</td><td>the_l_series_step</td></tr>
+<tr><td>the_index_bound</td><td></td><td>()</td><td>the_seesaw_identity, the_lift_budget_step</td></tr>
 <tr><td>the_landau_step</td><td></td><td>()</td><td>the_l_series_step, the_uniform_conductor_step</td></tr>
-<tr><td>the_h_cancels</td><td></td><td>()</td><td>the_theorems_a_and_b, the_theorem_c</td></tr>
+<tr><td>the_h_cancels</td><td></td><td>()</td><td>the_index_bound, the_second_moment_fills_the_target, the_integral_forms_are_long</td></tr>
 <tr><td>the_limit_step</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_poisson_step</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_linear_algebra_step</td><td></td><td>()</td><td>-</td></tr>
@@ -512,6 +512,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_lift_budget_step</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_kronecker_and_gauss_step</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_euler_product_step</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_wobble_step</td><td></td><td>()</td><td>the_zero_count_step</td></tr>
 <tr><td>the_exponent_is_one_half</td><td></td><td>()</td><td>the_h_cancels, the_landau_step</td></tr>
 <tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_period_needs_rules_not_a_value</td><td></td><td>()</td><td>-</td></tr>

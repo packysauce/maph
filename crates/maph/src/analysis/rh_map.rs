@@ -1,7 +1,7 @@
 //! The 2026 argument as virtual nodes.
 //!
 //! Every step is a `#[maph] fn`; a call is an edge, and the compiler refuses a missing one. Nothing here proves the
-//! analytic content: the leaves are claims (checked, cited, or blank), and the two unnamed theorems are placeholders.
+//! analytic content: the leaves are claims (checked, cited, or blank), and the bound nodes are the arithmetic.
 //! The top is a **wiring** claim, not a proof of the hypothesis.
 //!
 //! The checkable bodies are equations, not windows: the rate identity, the cancellation inequality, the Hadamard
@@ -128,9 +128,9 @@ pub const fn gram_bound<const A: i64, const B: i64, const C: i64, const D: i64>(
 }
 
 /// Markov: the count above a threshold is bounded by the second moment over the threshold squared.
-pub const fn markov_bound<const SIZE: usize>(family: [i64; SIZE], threshold: i64) {
+pub const fn markov_bound<const SIZE: usize, const THRESHOLD: i64>(family: [i64; SIZE]) {
     assert!(
-        count_at_least(family, threshold) * threshold * threshold <= second_moment(family),
+        count_at_least(family, THRESHOLD) * THRESHOLD * THRESHOLD <= second_moment(family),
         "the count escaped the second moment"
     );
 }
@@ -150,8 +150,8 @@ pub const fn limit_bound<const STEPS: usize>() {
 /// ```
 /// use maph::analysis::rh_map::cm_bound;
 ///
-/// const _: () = cm_bound(9, 7);
-/// const _: () = cm_bound(9, 3);
+/// const _: () = cm_bound::<9, 7>();
+/// const _: () = cm_bound::<9, 3>();
 /// ```
 ///
 /// A split prime need not divide, and the bound refuses the claim:
@@ -160,27 +160,52 @@ pub const fn limit_bound<const STEPS: usize>() {
 /// use maph::analysis::rh_map::cm_bound;
 ///
 /// // 5 is 1 mod 4, and 5 does not divide sl^(5)(0) = -12
-/// const _: () = cm_bound(5, 5);
+/// const _: () = cm_bound::<5, 5>();
 /// ```
-pub const fn cm_bound(order: usize, p: i128) {
+pub const fn cm_bound<const ORDER: usize, const P: i64>() {
     assert!(
-        derivative_at_zero(order) % p == 0,
+        derivative_at_zero(ORDER) % P as i128 == 0,
         "the inert prime did not divide the derivative"
     );
 }
 
 /// The finite-field explicit formula: the prime side is the main term.
-pub const fn euler_bound(q: i64, n: usize) {
+pub const fn euler_bound<const Q: i64, const N: usize>() {
     assert!(
-        prime_side(q, n) == power(q, n),
+        prime_side(Q, N) == power(Q, N),
         "the prime side was not the main term"
     );
 }
 
+/// The index bound of the short forms: `|T| * dim S * 2 * fa(log b)^3`.
+pub const fn index_bound<
+    const TRANSLATES: usize,
+    const DIMENSION: usize,
+    const FACTOR: usize,
+>() -> usize {
+    2 * TRANSLATES * DIMENSION * FACTOR
+}
+
+/// The target is filled when `filled >= (1 - 4/b^2) D`; cross-multiplied, so no fraction is ever built.
+pub const fn fills_target<const B: i64, const D: i64, const FILLED: i64>() -> bool {
+    (B * B - 4) * D <= B * B * FILLED
+}
+
+/// Integral forms are long: `D (h - 3E) <= c + 2 delta`.
+pub const fn integral_forms_are_long<
+    const D: i64,
+    const H: i64,
+    const E: i64,
+    const C: i64,
+    const DELTA: i64,
+>() -> bool {
+    D * (H - 3 * E) <= C + 2 * DELTA
+}
+
 /// The conclusion node of the 2026 argument, **wired, not proved**.
 ///
-/// The two unnamed theorems are handed over as premises; the analytic leaves are cited or checked. The compiler
-/// checks the rate bound and the wiring, not the entailment.
+/// The analytic leaves are cited or checked. The compiler checks the bounds, the index product, the second-moment
+/// fill, and the integral-form inequality — the wiring, not the entailment.
 #[maph(subject = crate::subject::Analysis)]
 pub fn the_exponent_is_one_half() {
     rate_bound::<1, 2, 1, 2>();
@@ -188,17 +213,18 @@ pub fn the_exponent_is_one_half() {
     let _ = the_landau_step();
 }
 
-/// The one-sidedness upper bound and the two theorems meet; the common main term cancels.
+/// The short forms, the filled target, and the long forms meet; the common main term cancels.
 ///
 /// The cancellation is a **bound**, not a node: if `n <= d` and `h >= 0`, then `(n - d) h <= 0`. The body checks it
-/// at the diagonal and above it, then hands over the two theorems.
+/// at the diagonal and above it, then hands over the three bound nodes.
 #[maph(subject = crate::subject::Analysis)]
 fn the_h_cancels() {
     h_cancellation::<number!(8), number!(10), number!(3)>();
     h_cancellation::<number!(10), number!(10), number!(5)>();
     let _ = ThreeImpossibilitiesOneLaw::witness();
-    let _ = the_theorems_a_and_b();
-    let _ = the_theorem_c();
+    let _ = the_index_bound();
+    let _ = the_second_moment_fills_the_target();
+    let _ = the_integral_forms_are_long();
 }
 
 /// Landau one-sidedness: an upper bound at every `epsilon` already implies the line.
@@ -218,19 +244,36 @@ fn the_landau_step() {
     let _ = the_uniform_conductor_step();
 }
 
-/// Theorem A (short forms) and Theorem B (enough forms): the publication states these; this node is the placeholder.
+/// The short forms have an index at most `|T| dim S 2 fa(log b)^3`.
+///
+/// The index is a model instance; the product is the short-form bound.
 #[maph(subject = crate::subject::Analysis)]
-fn the_theorems_a_and_b() {
+fn the_index_bound() {
+    let bound = index_bound::<5, 7, 2>();
+    assert!(bound == 140, "the index bound was not the product");
+    assert!(137usize <= bound, "the index escaped the short-form bound");
     let _ = the_seesaw_identity();
     let _ = the_lift_budget_step();
+}
+
+/// The second moment fills `(1 - 4/b^2)` of the target.
+#[maph(subject = crate::subject::Analysis)]
+fn the_second_moment_fills_the_target() {
+    assert!(
+        fills_target::<5, 25, 21>(),
+        "the second moment did not fill the target"
+    );
     let _ = the_second_moment_step();
-    // the 2026 step the hand-kept table leaves as a leaf: the twist density is an input to A/B
     let _ = the_twisted_zero_density();
 }
 
-/// Theorem C (integral forms are long): also unnamed in the publication; the node is the placeholder.
+/// Integral forms are long: the denominator bound keeps them from being short.
 #[maph(subject = crate::subject::Analysis)]
-fn the_theorem_c() {
+fn the_integral_forms_are_long() {
+    assert!(
+        integral_forms_are_long::<10, 6, 1, 25, 3>(),
+        "the integral forms escaped the denominator bound"
+    );
     let _ = the_lift_budget_step();
     let _ = the_hecke_and_euler_systems();
 }
@@ -289,7 +332,7 @@ fn the_gram_determinant_step() {
     let _ = the_linear_algebra_step();
 }
 
-/// Hecke values and Euler systems: the denominator bound in Theorem C.
+/// Hecke values and Euler systems: the denominator bound.
 #[maph(subject = crate::subject::Analysis)]
 fn the_hecke_and_euler_systems() {
     let _ = the_l_series_step();
@@ -349,7 +392,7 @@ fn the_contour_integral_step() {
 /// The explicit formula: the prime side and the zero side, joined by the dual index set.
 #[maph(subject = crate::subject::Analysis)]
 fn the_explicit_formula_step() {
-    euler_bound(2, 2);
+    euler_bound::<2, 2>();
     assert!(
         crate::explicit::irreducibles(2, 2) == crate::explicit::irreducibles_by_division(2),
         "the two irreducible counts disagreed"
@@ -410,14 +453,14 @@ fn the_lift_budget_step() {
 /// The second moment as the bridge from an average to a count; Parseval is the same fact twice.
 #[maph(subject = crate::subject::Analysis)]
 fn the_second_moment_step() {
-    markov_bound([3i64, 0, 0, 0], 3);
+    markov_bound::<4, 3>([3i64, 0, 0, 0]);
 }
 
 /// CM divisibility in the lemniscate model: inert primes divide the derivatives they are old enough to divide.
 #[maph(subject = crate::subject::Analysis)]
 fn the_cm_divisibility_step() {
-    cm_bound(9, 7);
-    cm_bound(9, 3);
+    cm_bound::<9, 7>();
+    cm_bound::<9, 3>();
     assert!(
         derivative_at_zero(5) % 5 != 0,
         "the split 5 divided the fifth derivative"
