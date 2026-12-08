@@ -3,6 +3,10 @@ use proc_macro::TokenStream;
 use quote::{ToTokens, quote};
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
+// The AST graph: built and tested, not yet load-bearing. Wiring it in replaces the token-stream call walker,
+// which is the `#[glsl]` dependency list's source today.
+#[cfg(test)]
+mod ast;
 mod formula;
 mod glsl;
 mod math;
