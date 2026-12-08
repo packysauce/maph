@@ -52,6 +52,8 @@
   <b>the plane, rolled up</b> · Re s = 1/2 is a great circle<br>
   <span id="reading">ζ on the sphere, with one point removed</span><br>
   <span id="legend"></span><br>
+  <span class="hint">the colour is the <b>principal</b> argument; <code>S(T)</code> is the continuous one,
+    and telling the two apart is the count</span><br>
   <span class="hint">drag to turn · wheel to zoom · space stops the spin · f flips the reading · r resets</span>
 </div>
 <div class="sticky-note">
@@ -574,13 +576,22 @@ function place(p) {
 
 // --- drawing helpers ---------------------------------------------------------
 
-// A polyline drawn in segments so the far side of the sphere can go quiet.
+// A polyline drawn in segments so the far side of the surface can go quiet. The quiet has to be a ramp, not a
+// switch: a hard threshold changes the alpha of every segment that crosses the silhouette in the same frame, and
+// on a surface seen nearly edge-on that reads as a ring wobbling. Continuous depth fixes it for every line here.
+const DEPTH_BAND = 0.16;
+const smoothstep = (t) => t * t * (3 - 2 * t);
+
+function fade(depth) {
+  return smoothstep(Math.max(0, Math.min(1, (depth + DEPTH_BAND) / (2 * DEPTH_BAND))));
+}
+
 function stroke(points, near, far, width) {
   for (let i = 1; i < points.length; i++) {
     const a = place(points[i - 1]);
     const b = place(points[i]);
     const depth = (a[2] + b[2]) / 2;
-    ctx.globalAlpha = depth >= 0 ? near : far;
+    ctx.globalAlpha = far + (near - far) * fade(depth);
     ctx.lineWidth = width;
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
@@ -592,7 +603,7 @@ function stroke(points, near, far, width) {
 
 function dot(p, radius, colour) {
   const q = place(p);
-  ctx.globalAlpha = q[2] >= 0 ? 1 : 0.12;
+  ctx.globalAlpha = 0.12 + 0.88 * fade(q[2]);
   ctx.fillStyle = colour;
   ctx.beginPath();
   ctx.arc(q[0], q[1], radius, 0, Math.PI * 2);
@@ -603,8 +614,7 @@ function dot(p, radius, colour) {
 
 function text(p, label, colour, dx, dy, align) {
   const q = place(p);
-  const fade = q[2] >= 0 ? 1 : 0.22;
-  ctx.globalAlpha = fade;
+  ctx.globalAlpha = 0.22 + 0.78 * fade(q[2]);
   ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = align || 'left';
   ctx.textBaseline = 'middle';
@@ -793,7 +803,7 @@ function draw(now) {
   const north = [0, 0, 1];
   ctx.fillStyle = '#9fb0cc';
   const nq = place(north);
-  ctx.globalAlpha = nq[2] >= 0 ? 1 : 0.25;
+  ctx.globalAlpha = 0.25 + 0.75 * fade(nq[2]);
   ctx.beginPath();
   ctx.arc(nq[0], nq[1], 4, 0, Math.PI * 2);
   ctx.stroke();
