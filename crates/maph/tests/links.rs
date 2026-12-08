@@ -13,23 +13,46 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every file whose links are checked: the README and the docs, as one population with no list to maintain.
+/// Every Markdown file in the repository: the whole population, walked rather than listed, so a page added
+/// anywhere is checked without anybody remembering it.
 fn pages() -> Vec<PathBuf> {
-    let root = root();
-    let mut pages = Vec::new();
-    let readme = root.join("README.md");
-    if readme.is_file() {
-        pages.push(readme);
+    fn walk(directory: &Path, into: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if path.is_dir() {
+                // build output and vendored checkouts are not documentation
+                if name != "target" && name != ".git" && name != "node_modules" && name != ".lake" {
+                    walk(&path, into);
+                }
+            } else if path.extension().is_some_and(|ext| ext == "md") {
+                into.push(path);
+            }
+        }
     }
-    let docs = root.join("docs");
-    let mut entries: Vec<PathBuf> = std::fs::read_dir(&docs)
-        .expect("docs/")
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
-        .collect();
-    entries.sort();
-    pages.extend(entries);
+    let mut pages = Vec::new();
+    walk(&root(), &mut pages);
+    pages.sort();
     pages
+}
+
+/// Where a page's links are resolved from.
+///
+/// Normally its own directory. The one exception is a skill: `README.md` is a symlink to
+/// `.github/skills/compiler-guided-proofs/SKILL.md`, so that text is read from the root *and* from its own folder —
+/// and its links are written for the root. Both bases are tried, and a link fails only when neither has it.
+fn bases(page: &Path) -> Vec<PathBuf> {
+    let directory = page.parent().map(Path::to_path_buf).unwrap_or_default();
+    let root = root();
+    if page.starts_with(root.join(".github/skills")) {
+        vec![directory, root]
+    } else {
+        vec![directory]
+    }
 }
 
 /// The link targets on one page, skipping fenced blocks and anything that is not a file on disk.
@@ -73,14 +96,15 @@ fn every_relative_link_in_the_docs_resolves() {
     let mut dangling = Vec::new();
     for page in pages() {
         let text = std::fs::read_to_string(&page).expect("a page to read");
-        let directory = page.parent().expect("a page has a directory");
+        let from = bases(&page);
         for target in targets(&text) {
-            let path = directory.join(&target);
-            if !path.exists() {
-                dangling.push(format!(
-                    "{}: {target}",
-                    page.file_name().unwrap_or_default().to_string_lossy()
-                ));
+            if !from.iter().any(|base| base.join(&target).exists()) {
+                let shown = page
+                    .strip_prefix(root())
+                    .unwrap_or(&page)
+                    .to_string_lossy()
+                    .to_string();
+                dangling.push(format!("{shown}: {target}"));
             }
         }
     }

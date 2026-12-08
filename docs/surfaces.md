@@ -17,11 +17,11 @@ The vocabulary, and where each piece lives.
 
 | where | job |
 | --- | --- |
-| `crates/maph/src/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `SameNumber`, `Implies`, `Refutes`, and the sealed `Claim` marker |
-| `crates/maph/src/binary.rs` | whole numbers as types: parity by shape, addition, subtraction, multiplication, division, gcd, powers, bit counts, primality |
-| `crates/maph/src/sheet.rs` | the written form, and named refusals for anything it cannot carry |
-| `crates/maph/src/transcribe.rs` | written form in, example crates out; also makes the broken variants |
-| `crates/maph/src/breakit.rs` | builds the broken variants and reports what was killed |
+| `crates/maph/src/logic/claims.rs` | the one-sitting core: `False`, `True`, `And`, `Or`, `SameNumber`, `Implies`, `Refutes`, and the sealed `Claim` marker |
+| `crates/maph/src/number/binary.rs` | whole numbers as types: parity by shape, addition, subtraction, multiplication, division, gcd, powers, bit counts, primality |
+| `crates/maph/src/logic/sheet.rs` | the written form, and named refusals for anything it cannot carry |
+| `crates/maph/src/pipeline/transcribe.rs` | written form in, example crates out; also makes the broken variants |
+| `crates/maph/src/pipeline/breakit.rs` | builds the broken variants and reports what was killed |
 | `crates/maph/src/main.rs` | the `carry` command |
 | `examples/<claim>/` | one proof per crate, depending on `maph` and nothing else |
 
