@@ -22,7 +22,7 @@ fn the_odd_squares_are_one_mod_eight() {
 
 The macro writes the `const _: () = name();` that makes the compiler evaluate the body, the `#[test]`, the registry
 entry and the Lean mirror. No struct to name the sentence, no `witness()` to call, no doctest repeating the call.
-[`crates/maph/examples/the_proof_format.rs`](crates/maph/examples/the_proof_format.rs) is a runnable template with a
+[`crates/maph/examples/the_proof_format.rs`](../crates/maph/examples/the_proof_format.rs) is a runnable template with a
 finished theorem in it: `cargo run --example the_proof_format`.
 
 That boundary is the interesting part, and it turns out an SRE already has good words for
@@ -42,7 +42,7 @@ rather than guess, never let a check pass because it could not run.
 
 ## 📏 the standard it is held to
 
-The working conventions live in [docs/style.md](docs/style.md), and `carry all` checks the parts of them
+The working conventions live in [docs/style.md](style.md), and `carry all` checks the parts of them
 that a machine can see.
 
 **One person's grokkability, not the world's.** Not "is this a contribution to mathematics",
@@ -51,7 +51,7 @@ believe it*. That is a lower bar than publication and a higher one than passing 
 it decides arguments the other two bars do not:
 
 - a dependency is out if it makes the audit longer than one person can follow, however good
-  the dependency is ([why no Mathlib](docs/why-no-mathlib.md));
+  the dependency is ([why no Mathlib](why-no-mathlib.md));
 - a claim is worthless if it cannot fail, because an unfalsifiable check reads as reassurance
   rather than evidence;
 - a mistake gets written down rather than quietly fixed, because the ledger is the only part
@@ -62,7 +62,7 @@ offered: **one redneck's grokkability.**
 
 ## 🙏 and whose mathematics it is
 
-None of this arithmetic is ours. [docs/thanks.md](docs/thanks.md) names everyone the repository
+None of this arithmetic is ours. [docs/thanks.md](thanks.md) names everyone the repository
 cites, with what each one contributed to *this* code, and the list is drawn from the citations
 rather than from memory. Euler, Dirichlet and Madhava are the load-bearing walls; the 2026
 development and the people who checked it are why the last month's notes exist at all.
@@ -138,7 +138,7 @@ The aim is not to replace a proof assistant, and not to compete with one. It is 
 pseudo-DSL for writing proofs a person can follow: a claim as a type, a checker as the
 compiler, and what a receipt stands on said out loud. When the tower runs out — and for
 analysis it always does — the output is a named principle or a credited theorem, printed
-where a reader can disagree with it. [What you can say today](docs/the-language.md)
+where a reader can disagree with it. [What you can say today](the-language.md)
 is the honest grammar — including the sentences it cannot form yet.
 
 The trust boundary is a build boundary:
@@ -156,9 +156,9 @@ decide whether a claim holds.
 - 🧾 **Read a proof** — `cargo run -p two_plus_two`. Twelve lines of claim, one
   of receipt, and a `False` that will not build.
 - ⚖️ **The rule**, below — why a green build is not yet evidence.
-- 🧠 **[How this got thought of](docs/insights.md)** — the moves behind the
+- 🧠 **[How this got thought of](insights.md)** — the moves behind the
   project, quoted rather than paraphrased.
-- 🪜 **[The argument](docs/argument.md)** — how a claim you cannot prove becomes
+- 🪜 **[The argument](argument.md)** — how a claim you cannot prove becomes
   a graph of checked, cited, and blank leaves.
 
 ## 🧭 the routes
@@ -182,7 +182,7 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
 | `lean/` | toolchain pin and lakefile only; `carry lean` writes the Lean, nothing Lean is committed |
 | `lean/` | the verification corner: real Lean declarations, and the sheet they emit. Never needed to build or check |
-| `docs/` | [argument](docs/argument.md), [surfaces](docs/surfaces.md), [running it](docs/running.md), [insights](docs/insights.md), [not yet](docs/not-yet.md) |
+| `docs/` | [argument](argument.md), [surfaces](surfaces.md), [running it](running.md), [insights](insights.md), [not yet](not-yet.md) |
 | `web/`, `blender/` | a side quest — see below |
 
 ## ▶️ run it
@@ -210,10 +210,10 @@ control fails, the run is worthless rather than green.
 
 ## 🎨 side quest
 
-An art break, kept because it was fun: ζ drawn four ways in the browser and once
+An art break, kept because it was fun: ζ drawn in the browser nine ways and once
 in Blender, to look at the picture in everyone's head. It is not part of the
 checker and proves nothing.
 
-![a vaporwave landscape of the zeta function](blender/preview.png)
+There is no preview image in the tree — the pages are the picture, and they run.
 
-[How it was made](docs/seeing-zeta.md) · [the flyable scene](blender/build_sheet.py)
+[How it was made](seeing-zeta.md) · [the flyable scene](../blender/build_sheet.py)

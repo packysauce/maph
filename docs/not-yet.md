@@ -224,7 +224,7 @@ Blender's console -- the same two functions, in fuzzing mode.
   than four impls. Shrinking, persistence, and the connection to `breakit` are
   still open.
 
-  The breaker ([`breakit`](../crates/maph/src/breakit.rs)) already does the
+  The breaker ([`breakit`](../crates/maph/src/pipeline/breakit.rs)) already does the
   shape of this: it builds deliberately false variants and requires each one to
   fail. What it does not do is *find* the variants — they are written by hand, one
   case at a time.
@@ -540,13 +540,13 @@ the honest boundary.
 
 | the move | what it needs | do we have it |
 |---|---|---|
-| **one-sidedness** (Landau) | a positivity statement strong enough that a zero off the line breaks it | mostly: [`region::PositiveAt`](../crates/maph/src/region.rs), [`ZeroFree`](../crates/maph/src/region.rs), [`progression::StaysClearOfZero`](../crates/maph/src/progression.rs) |
-| **a quadratic field and its class** | the Kronecker symbol `chi_d` for prime `d` in a class modulo `Q = 18480` | **partly**: [`character::ModFour`](../crates/maph/src/character.rs) is `d = 4` only; the general `chi_d` and the class modulo `Q` are missing |
-| **forced divisibility** (CM, supersingular) | theta derivatives of a CM lattice, and `p | coefficient` at inert `p` | **no**: the divisibility *shape* is in [`character`](../crates/maph/src/character.rs) and [`binary`](../crates/maph/src/binary.rs), the objects are absent |
-| **Chebyshev's principle** | divisible by many primes + not too large => a one-sided bound | **yes**, in shape: [`progression::FiniteClassIsBounded`](../crates/maph/src/progression.rs), [`CountingCeiling`](../crates/maph/src/progression.rs) |
-| **size against divisibility** | a norm whose `j`-th monomial costs `j!`, and a period supplying `L'/L(1,chi) - gamma` | **partly**: [`binary::factorial`](../crates/maph/src/binary.rs) is the charge, [`Magnitude`](../crates/maph/src/quaternion.rs) and [`error`](../crates/maph/src/error.rs) are the sizes, the Chowla-Selberg period is absent |
-| **the Gram determinant** | Hadamard above, "a nonzero integer is at least one" below | **yes**, now: [`gram::Hadamard`](../crates/maph/src/gram.rs), [`gram::IntegerVolume`](../crates/maph/src/gram.rs) |
-| **the square-root trade** | `m` lifts, linear gain, quadratic cost, fixed budget | **yes**: [`rate::QuadraticCostMeetsBudget`](../crates/maph/src/rate.rs) |
+| **one-sidedness** (Landau) | a positivity statement strong enough that a zero off the line breaks it | mostly: [`region::PositiveAt`](../crates/maph/src/analysis/region.rs), [`ZeroFree`](../crates/maph/src/analysis/region.rs), [`progression::StaysClearOfZero`](../crates/maph/src/number/progression.rs) |
+| **a quadratic field and its class** | the Kronecker symbol `chi_d` for prime `d` in a class modulo `Q = 18480` | **partly**: [`character::ModFour`](../crates/maph/src/structure/character.rs) is `d = 4` only; the general `chi_d` and the class modulo `Q` are missing |
+| **forced divisibility** (CM, supersingular) | theta derivatives of a CM lattice, and `p | coefficient` at inert `p` | **no**: the divisibility *shape* is in [`character`](../crates/maph/src/structure/character.rs) and [`binary`](../crates/maph/src/number/binary.rs), the objects are absent |
+| **Chebyshev's principle** | divisible by many primes + not too large => a one-sided bound | **yes**, in shape: [`progression::FiniteClassIsBounded`](../crates/maph/src/number/progression.rs), [`CountingCeiling`](../crates/maph/src/number/progression.rs) |
+| **size against divisibility** | a norm whose `j`-th monomial costs `j!`, and a period supplying `L'/L(1,chi) - gamma` | **partly**: [`binary::factorial`](../crates/maph/src/number/binary.rs) is the charge, [`Magnitude`](../crates/maph/src/gl/quaternion.rs) and [`error`](../crates/maph/src/analysis/error.rs) are the sizes, the Chowla-Selberg period is absent |
+| **the Gram determinant** | Hadamard above, "a nonzero integer is at least one" below | **yes**, now: [`gram::Hadamard`](../crates/maph/src/analysis/gram.rs), [`gram::IntegerVolume`](../crates/maph/src/analysis/gram.rs) |
+| **the square-root trade** | `m` lifts, linear gain, quadratic cost, fixed budget | **yes**: [`rate::QuadraticCostMeetsBudget`](../crates/maph/src/analysis/rate.rs) |
 
 ### what would have to be built
 
@@ -562,8 +562,8 @@ crate does not have yet, rather than a tool half-built.
    type-shaped: it turns `ModFour` into the real thing, and it is what the prime sum in the proof is
    a sum over. Everything downstream (the twist, the density, the box) refers to it.
 2. **A twist-density counter.** The proof needs "almost every `d` has no twist zero in this box",
-   which is a counting statement of the same shape as [`error::WobbleLadder`](../crates/maph/src/error.rs)
-   and [`progression::Progresses`](../crates/maph/src/progression.rs): a bound that holds for
+   which is a counting statement of the same shape as [`error::WobbleLadder`](../crates/maph/src/analysis/error.rs)
+   and [`progression::Progresses`](../crates/maph/src/number/progression.rs): a bound that holds for
    all but a vanishing proportion. Expressible; the analytic input is cited.
 3. **A factorial-weighted norm.** `sum |a_j|^2 j!` over derivative coordinates, so "short" means
    something. Cheap, exact, and it would make step 5 above concrete instead of a sentence.
@@ -611,12 +611,12 @@ Lean development is the only proof.
 
 **shaped and built** -- the skeleton, roughly six of the twelve moves:
 
-- one-sidedness: [`region::ZeroFree`](../crates/maph/src/region.rs), [`PositiveAt`](../crates/maph/src/region.rs)
-- Chebyshev: [`progression::FiniteClassIsBounded`](../crates/maph/src/progression.rs)
-- a main term cancelling between two bounds: [`interval::Bracket`](../crates/maph/src/interval.rs) already has exactly that shape
-- the Gram sandwich: [`gram::Hadamard`](../crates/maph/src/gram.rs), [`IntegerVolume`](../crates/maph/src/gram.rs)
-- the square-root trade: [`rate::QuadraticCostMeetsBudget`](../crates/maph/src/rate.rs)
-- CM forcing divisibility, **in the model case only**: [`lemniscate::InertPrimesDivideTheDerivatives`](../crates/maph/src/lemniscate.rs)
+- one-sidedness: [`region::ZeroFree`](../crates/maph/src/analysis/region.rs), [`PositiveAt`](../crates/maph/src/analysis/region.rs)
+- Chebyshev: [`progression::FiniteClassIsBounded`](../crates/maph/src/number/progression.rs)
+- a main term cancelling between two bounds: [`interval::Bracket`](../crates/maph/src/analysis/interval.rs) already has exactly that shape
+- the Gram sandwich: [`gram::Hadamard`](../crates/maph/src/analysis/gram.rs), [`IntegerVolume`](../crates/maph/src/analysis/gram.rs)
+- the square-root trade: [`rate::QuadraticCostMeetsBudget`](../crates/maph/src/analysis/rate.rs)
+- CM forcing divisibility, **in the model case only**: [`lemniscate::InertPrimesDivideTheDerivatives`](../crates/maph/src/analysis/lemniscate.rs)
 
 **shaped and unbuilt** -- three items, all buildable here, none of them an open part of the proof:
 
@@ -625,7 +625,7 @@ Lean development is the only proof.
 2. a **twist-density counter**: "almost every `d` has no twist zero in the box" is a counting
    statement of the `WobbleLadder` / `Progresses` shape. Building the *counter* is arithmetic; the
    estimate it counts is item 1 on the proof's list.
-3. a **second-moment isometry**: Theorem B's shape is [`gradient::MeanSquareBoundsTheValue`](../crates/maph/src/gradient.rs).
+3. a **second-moment isometry**: Theorem B's shape is [`gradient::MeanSquareBoundsTheValue`](../crates/maph/src/analysis/gradient.rs).
    Again: the shape is honest, the content is a Poincare series.
 
 **not shaped at all** -- and these are exactly the proof's open parts:
@@ -635,7 +635,7 @@ Lean development is the only proof.
 - **theta lifts and the seesaw identity.** Automorphic integrals, chains of unitary groups.
 - **Euler systems.** The denominator bound in Theorem C.
 - **the Chowla-Selberg period as a value** (`L'/L(1, chi) - gamma`). Its *shape* could be carried the
-  way [`symbol::Pi`](../crates/maph/src/symbol.rs) carries `pi` -- a symbol with rules and no
+  way [`symbol::Pi`](../crates/maph/src/analysis/symbol.rs) carries `pi` -- a symbol with rules and no
   value -- but a symbol does not prove an identity.
 
 ### 🎯 the answer in one line
@@ -661,9 +661,9 @@ they are the difference between a claim and an extraction.
 |---|---|---|
 | the **type** | a proposition this repository can restate and refuse; finite, and the whole of what was proved | `lake comparator --paranoid` compares the five statements against a challenge file, so a proof of a *different* statement cannot pass |
 | the **axioms** | the audit says what the proof rests on, and a fourth axiom means a proof of something else | `#print axioms`; Rubinstein reports only `propext`, `Quot.sound`, `Classical.choice` |
-| the **dependency graph** | which lemma feeds which, which is the shape [`derive`](../crates/maph/src/derive.rs) already models | the kernel replay, and `nanoda` on the 1,484,729 declarations the theorems use |
+| the **dependency graph** | which lemma feeds which, which is the shape [`derive`](../crates/maph/src/logic/derive.rs) already models | the kernel replay, and `nanoda` on the 1,484,729 declarations the theorems use |
 
-[`provenance`](../crates/maph/src/provenance.rs) carries the second one as a type:
+[`provenance`](../crates/maph/src/logic/provenance.rs) carries the second one as a type:
 `DependsOnlyOnTheStandardThree<USED>` refuses a fourth axiom, so "the audit is clean" is a claim
 rather than a sentence in a README.
 

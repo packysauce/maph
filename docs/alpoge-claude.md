@@ -56,7 +56,7 @@ the outline says it in one sentence:
 **Linear gain, quadratic cost, fixed budget.** The chain cannot be longer than `sqrt(x)`, and what
 is left per step is a square root. The exponent `1/2` is the *optimum of a trade*, not an analytic
 accident -- which is also why the same `1/2` keeps turning up everywhere else in this repository
-([`error`](../crates/maph/src/error.rs), [`gradient`](../crates/maph/src/gradient.rs)).
+([`error`](../crates/maph/src/analysis/error.rs), [`gradient`](../crates/maph/src/analysis/gradient.rs)).
 The arithmetic is now a claim:
 
 ```rust
@@ -145,7 +145,7 @@ nonsense.
   rate           halving       and it took about eight halvings to get there
 ```
 
-[`rate::CompressionFloor`](../crates/maph/src/rate.rs) holds the arithmetic: repeated halving
+[`rate::CompressionFloor`](../crates/maph/src/analysis/rate.rs) holds the arithmetic: repeated halving
 stops at the floor and stays, so "one more halving" past the floor is not a smaller proof, it is a
 contradiction. What actually got smaller was the **source**; what stayed put was the thing you read to
 understand the argument -- five statements of a few lines each, and the 45-page outline written by a
