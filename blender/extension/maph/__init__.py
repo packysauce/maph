@@ -551,7 +551,351 @@ class MAPH_PT_claims(bpy.types.Panel):
         layout.operator(MAPH_OT_demo.bl_idname)
 
 
-classes = (MAPH_OT_demo, MAPH_OT_organise, MAPH_OT_draw_graph, MAPH_PT_claims)
+# ------------------------------------------------------------------ the portal
+
+# The zetaverse portal. `portal()` writes an OpenVDB and builds the doorway that holds it: a real volume object,
+# not a shader trick, so the fog has parallax and you can fly the camera through it.
+#
+# The bake is the repository's float64 zeta (`blender/zeta_ref.py`), found by walking up from this file or from
+# `MAPH_ROOT`. That is deliberate: the crate has one numeric zeta per language and adding a third here would be the
+# second transcription the whole project exists to avoid. When the repository is not on the machine the operator
+# says so by name instead of falling back to something that looks like a picture of zeta and is not one.
+
+PORTAL_GRIDS = ("density", "phase")
+
+
+def _repo_blender_dir():
+    """The directory holding `zeta_ref.py`, or None."""
+    import os
+
+    candidates = []
+    if os.environ.get("MAPH_ROOT"):
+        candidates.append(os.path.join(os.environ["MAPH_ROOT"], "blender"))
+    here = os.path.dirname(os.path.abspath(__file__))
+    # walk up looking for `blender/zeta_ref.py`, which is the repository's copy
+    walk = here
+    for _ in range(8):
+        candidates.append(walk)
+        candidates.append(os.path.join(walk, "blender"))
+        walk = os.path.dirname(walk)
+        if walk in ("/", ""):
+            break
+    for path in candidates:
+        if os.path.isfile(os.path.join(path, "zeta_ref.py")):
+            return path
+    return None
+
+
+def bake_portal(path, sigma=(0.0, 1.0), t_range=(-45.0, 45.0), across=192, up=384, depth=80,
+                terms=200, thickness=26.0, seam=0.55):
+    """Write the zetaverse to `path` as two float grids: `density` (the landscape's shell) and `phase` (its hue).
+
+    `depth` is the amplitude axis, so the relief stands at different distances from the doorway's plane -- which is
+    what makes the volume read as somewhere you could walk into rather than a photograph on a wall.
+
+    Returns the sentence it prints, with the numbers it actually reached.
+    """
+    import os
+    import sys
+
+    import numpy as np
+    import openvdb
+
+    here = _repo_blender_dir()
+    if here is None:
+        raise RuntimeError(
+            "maph: no zeta_ref.py found; set MAPH_ROOT to the repository (the float64 zeta lives there, "
+            "and this operator will not substitute a second implementation)"
+        )
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import zeta_ref
+
+    sigma_axis = np.linspace(*sigma, across)
+    t_axis = np.linspace(*t_range, up)
+    gs, gt = np.meshgrid(sigma_axis, t_axis, indexing="ij")
+
+    values = zeta_ref.zeta(gs, gt, terms=terms)
+    magnitude = np.abs(values)
+    phase = np.angle(values)
+
+    # the height field the sheet uses, so the portal and the plane agree on where the surface is
+    h = np.minimum(np.log1p(magnitude), 2.6) / 2.6
+    hue = ((phase / (2 * np.pi)) + 0.5) % 1.0
+
+    k = np.arange(depth)[None, None, :] / (depth - 1)
+    shell = np.exp(-np.abs(k - h[..., None]) * thickness)
+    # a bright seam exactly on the critical line, so the doorway has an edge inside it too
+    line = np.exp(-((gs - (sigma[0] + sigma[1]) * 0.5) / 0.012) ** 2)[..., None] * seam
+    density = np.clip(shell + line, 0.0, 1.0).astype(np.float32)
+
+    # fade the box faces, or the portal ends in a wall of fog
+    edge_i = np.clip(np.minimum(np.arange(across), across - 1 - np.arange(across)) / 6.0, 0, 1)[:, None, None]
+    edge_j = np.clip(np.minimum(np.arange(up), up - 1 - np.arange(up)) / 8.0, 0, 1)[None, :, None]
+    density *= (edge_i * edge_j).astype(np.float32)
+    phase_grid = np.broadcast_to(hue[:, :, None], (across, up, depth)).astype(np.float32)
+
+    grids = []
+    for name, array, tolerance in (
+        ("density", density, 0.004),
+        ("phase", phase_grid, 0.0005),
+    ):
+        grid = openvdb.FloatGrid()
+        grid.name = name
+        grid.background = 0.0
+        grid.copyFromArray(np.ascontiguousarray(array), tolerance=tolerance)
+        grids.append(grid)
+
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    openvdb.write(path, grids, {"creator": "maph portal"})
+    return (
+        "%dx%dx%d voxels, %d active, %.1f MiB; |zeta| %.3f..%.3f, %d terms"
+        % (
+            across,
+            up,
+            depth,
+            grids[0].activeVoxelCount(),
+            os.path.getsize(path) / (1024 * 1024),
+            float(magnitude.min()),
+            float(magnitude.max()),
+            terms,
+        )
+    )
+
+
+def portal_volume(path, name="Zetaverse", width=2.2, height=3.2, thickness=0.7, location=(0.5, 5.0, 1.6)):
+    """Import the bake and stand it up as a doorway, `location` being its **centre**.
+
+    Two things here are measured rather than guessed. A volume's dimensions are voxels x scale, so the scale is set
+    per axis from the voxel counts -- dividing by the largest dimension instead made a 160x320 grid come out half as
+    wide as asked. And a VDB's origin is its **corner**, not its middle, so the object is offset by half its world
+    size or the doorway sits entirely to one side of where it was aimed.
+    """
+    import bpy
+
+    before = set(bpy.data.objects)
+    bpy.ops.object.volume_import(filepath=path)
+    made = [o for o in bpy.data.objects if o not in before]
+    if not made:
+        raise RuntimeError("maph: the volume import made no object")
+    volume = made[0]
+    volume.name = name
+
+    voxels = tuple(volume.dimensions)          # index space: i across, j up the doorway, k into it
+    volume.scale = tuple(target / count for target, count in zip((width, height, thickness), voxels))
+    # stand it up: local +Y becomes world +Z
+    volume.rotation_euler = (1.5707963, 0.0, 0.0)
+    # centre it: the origin is a corner, so move back by half the footprint
+    volume.location = (location[0] - width * 0.5, location[1] - thickness * 0.5, location[2] - height * 0.5)
+    # Keep the numbers on the object. `bound_box` is degenerate for a VDB the depsgraph has not evaluated yet --
+    # it came back as a single point, which built a portal frame the shape of a line -- so anything that needs the
+    # doorway's extent reads this instead of asking Blender before it has looked.
+    volume["maph_portal"] = {
+        "width": width,
+        "height": height,
+        "thickness": thickness,
+        "centre": list(location),
+    }
+    return volume
+
+
+def portal_extent(volume):
+    """`(centre, width, height, thickness)` in world space, from the object's own record."""
+    import bpy as _bpy
+    from mathutils import Vector
+
+    record = dict(volume.get("maph_portal", {}))
+    if record:
+        return (Vector(record["centre"]), record["width"], record["height"], record["thickness"])
+    # a volume this operator did not make: fall back to the evaluated box, which is all there is
+    _bpy.context.view_layer.update()
+    corners = [volume.matrix_world @ Vector(corner) for corner in volume.bound_box]
+    lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
+    hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
+    centre = (lo + hi) * 0.5
+    size = hi - lo
+    return (centre, size.x, size.z, size.y)
+
+
+def portal_material(volume, emission=0.04):
+    """Phase along the ramp, masked by the bake's density, emitted straight out of the volume.
+
+    Not a Principled Volume, and the difference is the whole picture. A Principled Volume **scatters** -- with a sun
+    in the scene it turns the doorway into a white slab lit from outside, and the phase colours disappear into it.
+    An Emission shader adds light and nothing else, so what you see is the landscape's own colour, which is what the
+    bake is for.
+    """
+    import bpy
+
+    material = bpy.data.materials.new("Zetaverse")
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+
+    light = nodes.new("ShaderNodeEmission")
+    light.location = (380, 0)
+    light.inputs["Strength"].default_value = emission
+
+    density = nodes.new("ShaderNodeAttribute")
+    density.attribute_name = "density"
+    density.location = (-660, 200)
+
+    phase = nodes.new("ShaderNodeAttribute")
+    phase.attribute_name = "phase"
+    phase.location = (-660, -220)
+
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.location = (-420, -220)
+    stops = [
+        (0.00, (0.62, 0.05, 0.98)),
+        (0.18, (0.10, 0.35, 1.00)),
+        (0.36, (0.05, 0.95, 0.90)),
+        (0.54, (0.35, 1.00, 0.25)),
+        (0.72, (1.00, 0.85, 0.15)),
+        (0.88, (1.00, 0.25, 0.35)),
+        (1.00, (0.62, 0.05, 0.98)),
+    ]
+    elements = ramp.color_ramp.elements
+    while len(elements) > 1:
+        elements.remove(elements[-1])
+    elements[0].position, elements[0].color = stops[0][0], (*stops[0][1], 1.0)
+    for position, colour in stops[1:]:
+        element = elements.new(position)
+        element.color = (*colour, 1.0)
+    links.new(phase.outputs["Fac"], ramp.inputs["Fac"])
+
+    # density as a multiplier, so the shell is lit and the empty voxels are nothing at all
+    mask = nodes.new("ShaderNodeCombineColor")
+    mask.location = (-420, 200)
+    for channel in (0, 1, 2):
+        links.new(density.outputs["Fac"], mask.inputs[channel])
+
+    tint = nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.blend_type = "MULTIPLY"
+    tint.location = (-120, 0)
+    tint.inputs["Factor"].default_value = 1.0
+    links.new(ramp.outputs["Color"], tint.inputs[6])
+    links.new(mask.outputs[0], tint.inputs[7])
+    links.new(tint.outputs[2], light.inputs["Color"])
+
+    links.new(light.outputs[0], out.inputs["Volume"])
+    volume.data.materials.clear()
+    volume.data.materials.append(material)
+    return material
+
+
+def portal_camera(volume, scene, name="PortalCamera", lens=40.0, back=8.2, height=1.7):
+    """A camera looking into the doorway, centred on it: the vantage the operator leaves the scene framed from."""
+    from mathutils import Vector
+
+    centre, width, tall, _ = portal_extent(volume)
+
+    data = bpy.data.cameras.new(name)
+    data.lens = lens
+    camera = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(camera)
+    # back far enough that the whole doorway fits, with margin: half-width over tan(half the horizontal fov)
+    half_fov = 0.5 * 2.0 * __import__("math").atan(18.0 / lens)
+    distance = max(back, (width * 0.62) / __import__("math").tan(half_fov))
+    camera.location = (centre.x, centre.y - distance, height)
+    camera.rotation_euler = (Vector((centre.x, centre.y, centre.z)) - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = camera
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 540
+    return camera
+
+
+def portal_frame(volume, colour=(1.0, 0.72, 0.15), bar=0.055, glow=9.0, name="PortalFrame"):
+    """The doorway: four bars around the volume's world box, emissive, so the edge reads as an opening."""
+    import bpy
+    import bmesh
+    from mathutils import Matrix, Vector
+
+    centre, width, tall, thick = portal_extent(volume)
+    x0, x1 = centre.x - width * 0.5, centre.x + width * 0.5
+    z0, z1 = centre.z - tall * 0.5, centre.z + tall * 0.5
+    y = centre.y
+
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    pieces = [
+        ((x0 - bar, y - bar, z0 - bar), (x1 + bar, y + bar, z0 + bar)),   # sill
+        ((x0 - bar, y - bar, z1 - bar), (x1 + bar, y + bar, z1 + bar)),   # lintel
+        ((x0 - bar, y - bar, z0), (x0 + bar, y + bar, z1)),               # jambs
+        ((x1 - bar, y - bar, z0), (x1 + bar, y + bar, z1)),
+    ]
+    for low, high in pieces:
+        centre = Vector(((low[0] + high[0]) * 0.5, (low[1] + high[1]) * 0.5, (low[2] + high[2]) * 0.5))
+        size = Vector((high[0] - low[0], high[1] - low[1], high[2] - low[2]))
+        placement = Matrix.Translation(centre) @ Matrix.Diagonal(size.to_4d())
+        bmesh.ops.create_cube(bm, size=1.0, matrix=placement)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    frame = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(frame)
+
+    material = bpy.data.materials.new("PortalEdge")
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    nodes.clear()
+    emit = nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = (*colour, 1.0)
+    emit.inputs["Strength"].default_value = glow
+    out = nodes.new("ShaderNodeOutputMaterial")
+    material.node_tree.links.new(emit.outputs[0], out.inputs["Surface"])
+    mesh.materials.append(material)
+    return frame
+
+
+class MAPH_OT_portal(bpy.types.Operator):
+    bl_idname = "maph.portal"
+    bl_label = "maph: open the zetaverse portal"
+    bl_description = "Bake zeta into an OpenVDB and stand it up in world space as a doorway you can see into"
+
+    across: bpy.props.IntProperty(  # type: ignore[valid-type]
+        name="Voxels across", description="Resolution on the sigma axis", default=192, min=32, max=512
+    )
+    up: bpy.props.IntProperty(  # type: ignore[valid-type]
+        name="Voxels up", description="Resolution on the t axis", default=384, min=32, max=768
+    )
+    rebake: bpy.props.BoolProperty(  # type: ignore[valid-type]
+        name="Rebake", description="Write the VDB again instead of reusing the one on disk", default=True
+    )
+
+    def execute(self, context):
+        import os
+
+        import bpy as _bpy
+
+        base = _bpy.path.abspath("//") or _bpy.app.tempdir
+        path = os.path.join(base, "textures", "zeta.vdb")
+        existing = os.path.exists(path)
+        # Re-running the operator rebuilds the doorway rather than stacking a second one on top of it. Two
+        # coincident volumes double the emission, which reads as a blown-out material and not as a second object.
+        for name in ("Zetaverse", "PortalFrame", "PortalCamera"):
+            stale = _bpy.data.objects.get(name)
+            if stale is not None:
+                _bpy.data.objects.remove(stale, do_unlink=True)
+        try:
+            note = bake_portal(path, across=self.across, up=self.up) if (self.rebake or not existing) else "reused"
+            volume = portal_volume(path)
+            portal_material(volume)
+            portal_frame(volume)
+            portal_camera(volume, context.scene)
+        except Exception as error:  # noqa: BLE001 - the reason is the useful part
+            self.report({'ERROR'}, str(error))
+            return {'CANCELLED'}
+        self.report({'INFO'}, f"zetaverse open: {note}")
+        return {'FINISHED'}
+
+
+classes = (MAPH_OT_demo, MAPH_OT_organise, MAPH_OT_draw_graph, MAPH_OT_portal, MAPH_PT_claims)
 
 
 def register():
