@@ -8,10 +8,10 @@ description: Use when adding a claim, an arithmetic operation, or any vocabulary
 **Proofs you can read, in every format the crate knows.**
 
 The crate is a pile of public math primitives. A primitive is declared once, as a `#[maph]` function that says the
-**shape** of the transformation; its lemmas are unit tests.
+**shape** of the transformation; its lemmas are `#[maph]` items the compiler evaluates while it builds.
 
-If it compiles, it is done. The same item is a test, a registry row, a graph edge, a Lean theorem, a toolbox node, a
-rendered report, or a shader.
+If it compiles, it is done. The same item is a compile-time check, a registry row, a graph edge, a Lean theorem, a
+toolbox node, a rendered report, or a shader.
 
 ## Three steps
 
@@ -59,17 +59,20 @@ fn the_sine_vanishes_at_whole_turns() {
 ```
 
 A zero-argument `#[maph] fn` is the proof. The macro evaluates the body during the build and writes the `#[test]`
-beside it. The test is where the lemmas live.
+beside it — but **the const is the check, and the test is the weaker copy**: the const cannot be skipped, filtered by
+a test name, marked `#[ignore]`, or quietly not collected, because none of those are things the compiler offers. The
+test is there so the same body also runs under the harness.
 
 **3. Compile it, then spend it.**
 
 ```sh
-cargo test -p maph --lib              # the const ran during the build
+cargo build -p maph                   # a build that succeeds has run the proofs
 cargo run --bin maph -- function sine # the signature, the rules, the claims
-cargo run --bin maph -- report        # the rendered page
+cargo run --bin maph -- verify        # all twelve gates, with a table at the end
 ```
 
-That is the loop. A build that succeeds has run the proofs.
+That is the loop. Nothing here needs a test run to have happened: the proofs are `const` items, so compiling is
+running them.
 
 ```mermaid
 graph LR
@@ -123,7 +126,7 @@ this page — a table here can drift, and the verb cannot.
 cannot reach is not one.
 
 ```
-232 claims · 73 modules · 44 tools · 11 gates
+232 claims · 73 modules · 44 tools · 12 gates
 ```
 
 ![the critical line as light](docs/zeta-emission.jpg)
