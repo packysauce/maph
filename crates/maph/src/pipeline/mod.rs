@@ -13,6 +13,8 @@ pub mod handoff;
 #[cfg(feature = "std")]
 pub mod lean;
 #[cfg(feature = "std")]
+pub mod lean_expr;
+#[cfg(feature = "std")]
 pub mod ledger;
 #[cfg(feature = "std")]
 pub mod nodegraph;

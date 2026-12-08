@@ -176,6 +176,27 @@ The registry cannot see inside a `struct` claim's `witness()` body, so a functio
 reported as an orphan until the macro records those calls. The `#[maph] fn` statements already record their calls. That
 is the gap the declaration/proof front end closes.
 
+## The Lean `Expr` graph
+
+`pipeline/lean_expr.rs` lowers a formula graph to Lean's kernel term shape:
+
+```json
+{
+  "tag": "forall_e",
+  "name": "n",
+  "ty": 7,
+  "body": 6,
+  "binder_info": "default"
+}
+```
+
+The nodes are `const` (name and universe levels), `app`, `bvar`, `sort`, `lit` and `forall_e`. The serializer is
+explicit: `Nat.add`, `Eq`, `And`, `Or`, `Not`, and `forallE` are constants and applications, not notation. A fixed Lean
+shim can read the JSON, build `Lean.Expr` values, and call `addDecl`; the theorem content never becomes Lean source.
+
+Lean is not installed in this checkout, so the Rust side is what is tested: `tests/lean_expr.rs` checks the `forall_e`
+root, the `bvar`, and the `And`/`Eq` constants. The kernel check is a `lean --run` away once the toolchain is present.
+
 ## What remains open
 
 1. **The `math!` declaration/proof front end.** `formula!` lowers expressions; the next step is `def`/`theorem`/
@@ -186,8 +207,9 @@ is the gap the declaration/proof front end closes.
 3. **IR → IR passes.** The rewrite engine (`BodyGraph`, `Pattern`, `Rule`, `PassSpec`) is the transformation chain,
    but `BodyGraph`'s node is still `&'static OpSpec` and `Guard::holds` currently returns `true`. Before it can be the
    formula IR's pass engine, the node label needs to be general and the guards need to be real.
-4. **Lean `Expr` / `lean4export`.** The statement IR is ready; the proof terms and the fully elaborated `Expr` graph
-   are the remaining work. The Lean syntax renderer is one dialect; `Expr`/`Declaration` is another backend.
+4. **Lean `Expr` shim / `lean4export`.** `pipeline/lean_expr.rs` emits the `Expr` graph; the Lean-side `addDecl` shim
+   and the proof terms are the remaining work. Lean is not installed in this checkout, so the kernel check is pending.
+   The syntax renderer is one dialect; `Expr`/`Declaration` is another backend.
 5. **Proofs.** `sheet::Proof`, `typed`'s proof steps, and `pipeline/render.rs`'s `Step` are not lowered into this IR.
    They are proof trees, not formulas; a shared checker is a separate layer, not a spelling.
 
