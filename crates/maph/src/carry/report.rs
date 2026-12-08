@@ -128,7 +128,7 @@ pub fn render_report(rows: &[Row]) -> String {
     let hits = vec![
         Hit {
             check: "claims say what they are",
-            target: "281 of 281",
+            target: "every one",
             now: format!("{speaking}"),
             ok: speaking == claims.len(),
         },
@@ -576,8 +576,12 @@ pub fn render_report(rows: &[Row]) -> String {
 
     // The function nodes: what each one takes, what it gives back, and what it rests on -- the edges are derived from
     // the body and the `where` bounds, so this table cannot claim a dependency the source does not have.
+    //
+    // Sorted, because `functions()` is the order the **linker** collected them and that is not a fact about the
+    // repository: unsorted, `carry report --check` goes red on a tree nobody edited, and the order changes with the
+    // build. Every other table here sorts for the same reason.
     let declared: Vec<&maph::registry::FunctionSpec> = maph::registry::functions().collect();
-    let function_body: Vec<Vec<String>> = declared
+    let mut function_body: Vec<Vec<String>> = declared
         .iter()
         .map(|spec| {
             vec![
@@ -595,6 +599,7 @@ pub fn render_report(rows: &[Row]) -> String {
             ]
         })
         .collect();
+    function_body.sort();
     tables.push(Table {
         title: "The function nodes",
         head: vec!["function", "takes", "returns", "rests on"],
