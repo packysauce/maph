@@ -105,15 +105,15 @@ fn glsl_name(name: &str) -> &str {
 /// missing one is a compile error on the synthesised `GLSL_A` path, which is the gate. `node` names the
 /// `FunctionSpec`; `domain`/`error` are the numeric contract.
 #[derive(Default)]
-struct GlslArgs {
-    deps: Vec<syn::Ident>,
-    node: Option<String>,
-    domain: Option<String>,
-    error: Option<String>,
+pub(crate) struct GlslArgs {
+    pub(crate) deps: Vec<syn::Ident>,
+    pub(crate) node: Option<String>,
+    pub(crate) domain: Option<String>,
+    pub(crate) error: Option<String>,
     /// The ceiling a `while` renders as. GLSL ES 1.00 has no `while` at all, and every `for` must compare against a
     /// constant, so a Rust loop that leaves on a data-dependent test is emitted as a counted loop with an early
     /// `break`. The author decides where it stops; this is that decision.
-    ceiling: Option<u32>,
+    pub(crate) ceiling: Option<u32>,
 }
 
 impl syn::parse::Parse for GlslArgs {
@@ -599,75 +599,83 @@ fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
         .collect()
 }
 
+/// The rows one **function** emits: the rendered definition, the marker, the node row and the inventory submission.
+///
+/// Shared by `#[glsl]` and by `#[maph(shader(..))]`, so a body that moves from one attribute to the other is rendered
+/// by the same code and cannot drift between them.
+pub(crate) fn fn_rows(function: &syn::ItemFn, args: &GlslArgs) -> Result<TokenStream, syn::Error> {
+    fn render(
+        function: &syn::ItemFn,
+        args: &GlslArgs,
+    ) -> Result<proc_macro2::TokenStream, syn::Error> {
+        let name = function.sig.ident.clone();
+        let text = match definition(function, args.ceiling) {
+            Ok(text) => text,
+            Err(error) => return Err(error),
+        };
+        let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
+        let mut dependencies = calls(function);
+        for extra in &args.deps {
+            let extra = format_ident!("GLSL_{}", extra.to_string().to_uppercase());
+            if !dependencies.contains(&extra) {
+                dependencies.push(extra);
+            }
+        }
+        let node_name = args.node.clone().unwrap_or_else(|| name.to_string());
+        let name_lit = syn::LitStr::new(&node_name, name.span());
+        let node_field = option_lit(args.node.clone(), name.span());
+        let domain_field = option_lit(args.domain.clone(), name.span());
+        let error_field = option_lit(args.error.clone(), name.span());
+        let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
+        let text = syn::LitStr::new(&text, name.span());
+        Ok(quote! {
+            #function
+
+            /// The GLSL rendering of the function above, generated from its body.
+            #[allow(dead_code)]
+            pub const #constant: ::maph::ir::GlslFn = ::maph::ir::GlslFn {
+                name: ::core::stringify!(#name),
+                definition: #text,
+                dependencies: &[ #( & #dependencies ),* ],
+            };
+
+            /// The node-side shader row.
+            #[allow(dead_code)]
+            pub struct #marker;
+
+            impl ::maph::ir::ToShaderNode for #marker {
+                const NODE: ::maph::ir::ShaderNode = ::maph::ir::ShaderNode {
+                    name: #name_lit,
+                    node: #node_field,
+                    root: &#constant,
+                    domain: #domain_field,
+                    error: #error_field,
+                };
+            }
+
+            #[cfg(feature = "registry")]
+            ::maph::ir::inventory::submit! { <#marker as ::maph::ir::ToShaderNode>::NODE }
+        })
+    }
+    render(function, args).map(Into::into)
+}
+
 pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
     let arguments = match syn::parse::<GlslArgs>(arguments) {
         Ok(arguments) => arguments,
         Err(error) => return error.to_compile_error().into(),
     };
-    let GlslArgs {
-        deps,
-        node,
-        domain,
-        error,
-        ceiling,
-    } = arguments;
+    let arguments = arguments;
     let parsed = match syn::parse::<syn::Item>(item.clone()) {
         Ok(parsed) => parsed,
         // not an item at all: hand it through so the real error points at the real problem
         Err(_) => return item,
     };
     match parsed {
-        syn::Item::Fn(function) => {
-            let name = function.sig.ident.clone();
-            let text = match definition(&function, ceiling) {
-                Ok(text) => text,
-                Err(error) => return error.to_compile_error().into(),
-            };
-            let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
-            let mut dependencies = calls(&function);
-            for extra in deps {
-                let extra = format_ident!("GLSL_{}", extra.to_string().to_uppercase());
-                if !dependencies.contains(&extra) {
-                    dependencies.push(extra);
-                }
-            }
-            let node_name = node.clone().unwrap_or_else(|| name.to_string());
-            let name_lit = syn::LitStr::new(&node_name, name.span());
-            let node_field = option_lit(node, name.span());
-            let domain_field = option_lit(domain, name.span());
-            let error_field = option_lit(error, name.span());
-            let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
-            let text = syn::LitStr::new(&text, name.span());
-            quote! {
-                #function
-
-                /// The GLSL rendering of the function above, generated from its body.
-                #[allow(dead_code)]
-                pub const #constant: ::maph::ir::GlslFn = ::maph::ir::GlslFn {
-                    name: ::core::stringify!(#name),
-                    definition: #text,
-                    dependencies: &[ #( & #dependencies ),* ],
-                };
-
-                /// The node-side shader row.
-                #[allow(dead_code)]
-                pub struct #marker;
-
-                impl ::maph::ir::ToShaderNode for #marker {
-                    const NODE: ::maph::ir::ShaderNode = ::maph::ir::ShaderNode {
-                        name: #name_lit,
-                        node: #node_field,
-                        root: &#constant,
-                        domain: #domain_field,
-                        error: #error_field,
-                    };
-                }
-
-                #[cfg(feature = "registry")]
-                ::maph::ir::inventory::submit! { <#marker as ::maph::ir::ToShaderNode>::NODE }
-            }
-            .into()
-        }
+        syn::Item::Fn(function) => match fn_rows(&function, &arguments) {
+            Ok(tokens) => tokens,
+            Err(error) => error.to_compile_error().into(),
+        },
         syn::Item::Const(item_const) => {
             let name = item_const.ident.clone();
             let ty = match glsl_ty(&item_const.ty) {
@@ -687,11 +695,11 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
                 Err(error) => return error.to_compile_error().into(),
             };
             let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
-            let node_name = node.clone().unwrap_or_else(|| name.to_string());
+            let node_name = arguments.node.clone().unwrap_or_else(|| name.to_string());
             let name_lit = syn::LitStr::new(&node_name, name.span());
-            let node_field = option_lit(node, name.span());
-            let domain_field = option_lit(domain, name.span());
-            let error_field = option_lit(error, name.span());
+            let node_field = option_lit(arguments.node.clone(), name.span());
+            let domain_field = option_lit(arguments.domain.clone(), name.span());
+            let error_field = option_lit(arguments.error.clone(), name.span());
             let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
             let text = syn::LitStr::new(&format!("const {ty} {name} = {value};"), name.span());
             quote! {
