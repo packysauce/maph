@@ -995,9 +995,12 @@ fn is_literal(expression: &syn::Expr) -> bool {
 /// The other `fn` with arguments is a **node** — shape in, shape out — and the return type is what tells them apart.
 /// A node returns its own application (`ZetaAt`), a claim returns the verdict.
 fn returns_a_verdict(function: &syn::ItemFn) -> bool {
+    // a path named `bool`, not the string "bool": the token form would also have matched `fn bool()`, a type named
+    // `bool` in some other namespace, and `&mut bool` written with spaces that `to_string` happened to normalise
     matches!(
         &function.sig.output,
-        syn::ReturnType::Type(_, ty) if ty.to_token_stream().to_string() == "bool"
+        syn::ReturnType::Type(_, ty)
+            if matches!(&**ty, syn::Type::Path(path) if path.path.is_ident("bool"))
     )
 }
 
@@ -2055,8 +2058,9 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         .into();
     }
     if !parameters.is_empty()
+        && let syn::ReturnType::Type(_, ty) = &parsed.sig.output
         && !mentions(
-            parsed.sig.output.to_token_stream(),
+            ty,
             &parameters.iter().map(String::as_str).collect::<Vec<_>>(),
         )
     {
@@ -2090,7 +2094,7 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
     // And the function returns its own application, so the node and the value cannot drift apart.
     let node_at_name = format!("{}At", pascal_case(&spelled));
     let returned = match &parsed.sig.output {
-        syn::ReturnType::Type(_, ty) => head_ident(ty.to_token_stream()),
+        syn::ReturnType::Type(_, ty) => head_ident(ty),
         syn::ReturnType::Default => None,
     };
     if returned.as_deref() != Some(node_at_name.as_str()) {
@@ -2436,28 +2440,49 @@ fn pascal_case(spelled: &str) -> String {
     out
 }
 
-/// The first identifier in a token stream: the head of a type path.
+/// The head of a return type: the first segment of its path.
 ///
 /// `SineAt<N, D>` heads at `SineAt`; `Result<SineAt<N, D>, E>` heads at `Result`, which is the answer the return-type
 /// check wants, because a wrapped node is not the node.
-fn head_ident(tokens: proc_macro2::TokenStream) -> Option<String> {
-    tokens.into_iter().find_map(|token| match token {
-        proc_macro2::TokenTree::Ident(ident) => Some(ident.to_string()),
+///
+/// A type and not a token stream: reading the tokens meant taking the first identifier anywhere, so `&'a SineAt` or
+/// `Box<dyn Fn() -> SineAt>` would have headed at whatever came first syntactically rather than at the type.
+fn head_ident(ty: &syn::Type) -> Option<String> {
+    match ty {
+        syn::Type::Path(path) => path
+            .path
+            .segments
+            .first()
+            .map(|segment| segment.ident.to_string()),
+        syn::Type::Reference(reference) => head_ident(&reference.elem),
+        syn::Type::Group(group) => head_ident(&group.elem),
+        syn::Type::Paren(paren) => head_ident(&paren.elem),
         _ => None,
-    })
+    }
 }
 
-/// Does this token stream hold one of these identifiers, anywhere inside?
+/// Does this type hold one of these names anywhere inside?
 ///
-/// The shape check is "the return type mentions a parameter", and a `TokenStream` is enough to answer it: a type is
-/// identifiers and punctuation, and `Group`s nest it. No visitor, no type checking -- the question is whether the
-/// author wrote the parameter down, not whether it type-checks.
-fn mentions(tokens: proc_macro2::TokenStream, names: &[&str]) -> bool {
-    tokens.into_iter().any(|token| match token {
-        proc_macro2::TokenTree::Ident(ident) => names.contains(&ident.to_string().as_str()),
-        proc_macro2::TokenTree::Group(group) => mentions(group.stream(), names),
-        _ => false,
-    })
+/// The shape check is "the return type mentions a parameter", and the question is whether the author wrote the
+/// parameter down, not whether it type-checks -- so this is a **syntax** walk, over `syn::visit::Visit`, which is the
+/// AST as a visitor rather than a token stream read for identifiers.
+fn mentions(ty: &syn::Type, names: &[&str]) -> bool {
+    struct Found<'a> {
+        names: &'a [&'a str],
+        seen: bool,
+    }
+
+    impl syn::visit::Visit<'_> for Found<'_> {
+        fn visit_ident(&mut self, ident: &syn::Ident) {
+            if self.names.contains(&ident.to_string().as_str()) {
+                self.seen = true;
+            }
+        }
+    }
+
+    let mut found = Found { names, seen: false };
+    syn::visit::Visit::visit_type(&mut found, ty);
+    found.seen
 }
 
 /// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[maph]`.

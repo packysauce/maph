@@ -8,7 +8,9 @@ publish = false
 proc-macro = true
 
 [dependencies]
-syn = { version = "3", features = ["full"] }
+# `visit` is the AST walk over a **type**: the shape check asks "does the return type mention a parameter",
+# and a visitor answers it over the syntax tree instead of over a token stream.
+syn = { version = "3", features = ["full", "visit"] }
 quote = "1"
 proc-macro2 = "1"
 # Attribute parsing. `FromMeta` is the entry point for attribute macros -- `FromDeriveInput` is derive-only,
