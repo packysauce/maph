@@ -110,6 +110,10 @@ struct GlslArgs {
     node: Option<String>,
     domain: Option<String>,
     error: Option<String>,
+    /// The ceiling a `while` renders as. GLSL ES 1.00 has no `while` at all, and every `for` must compare against a
+    /// constant, so a Rust loop that leaves on a data-dependent test is emitted as a counted loop with an early
+    /// `break`. The author decides where it stops; this is that decision.
+    ceiling: Option<u32>,
 }
 
 impl syn::parse::Parse for GlslArgs {
@@ -136,11 +140,16 @@ impl syn::parse::Parse for GlslArgs {
                         _ => args.error = Some(value.value()),
                     }
                 }
+                "ceil" => {
+                    input.parse::<syn::Token![=]>()?;
+                    let value: syn::LitInt = input.parse()?;
+                    args.ceiling = Some(value.base10_parse()?);
+                }
                 other => {
                     return Err(syn::Error::new(
                         keyword.span(),
                         format!(
-                            "`#[glsl]` takes `deps(A, B)`, `node = \"...\"`, `domain = \"...\"` or `error = \"...\"`, not `{other}`"
+                            "`#[glsl]` takes `deps(A, B)`, `node = \"...\"`, `domain = \"...\"`, `error = \"...\"` or `ceil = N`, not `{other}`"
                         ),
                     ));
                 }
@@ -262,6 +271,9 @@ fn glsl_literal(lit: &syn::Lit) -> Result<String, syn::Error> {
 struct Body {
     indent: usize,
     out: String,
+    /// The ceiling a `while` is rendered with, and a counter so nested loops do not share a name.
+    ceiling: u32,
+    loops: usize,
 }
 
 impl Body {
@@ -334,15 +346,7 @@ impl Body {
     ) -> Result<(), syn::Error> {
         match expression {
             syn::Expr::If(it) => self.if_statement(it),
-            syn::Expr::While(it) => {
-                let condition = self.expression(&it.cond)?;
-                self.line(&format!("while ({condition}) {{"));
-                self.indent += 1;
-                self.block(&it.body)?;
-                self.indent -= 1;
-                self.line("}");
-                Ok(())
-            }
+            syn::Expr::While(it) => self.while_statement(it),
             syn::Expr::ForLoop(it) => self.for_statement(it),
             syn::Expr::Assign(it) => {
                 let left = self.expression(&it.left)?;
@@ -451,6 +455,32 @@ impl Body {
         Ok(())
     }
 
+    /// A Rust `while` as a counted GLSL loop with an early exit.
+    ///
+    /// The arithmetic is unchanged: the emitted loop tries the same test at the top of each pass and leaves on it.
+    /// What changes is that GLSL ES 1.00 can compile it -- a `while` there is not merely discouraged but absent from
+    /// the language, and a `for` whose condition is not a constant expression is refused as well. So the count is a
+    /// constant the author names (`loop = N`), and the data-dependent exit is a `break` inside it.
+    ///
+    /// Rust keeps the `while` because the alternative is worse: a `for` over a `Range` is not `const`, so writing it
+    /// that way would take a claim out of the compiler's hands and into a test run.
+    fn while_statement(&mut self, it: &syn::ExprWhile) -> Result<(), syn::Error> {
+        let index = self.loops;
+        self.loops += 1;
+        let counter = format!("_loop{index}");
+        let ceiling = self.ceiling;
+        let condition = self.expression(&it.cond)?;
+        self.line(&format!(
+            "for (int {counter} = 0; {counter} < {ceiling}; {counter}++) {{"
+        ));
+        self.indent += 1;
+        self.line(&format!("if (!{condition}) {{ break; }}"));
+        self.block(&it.body)?;
+        self.indent -= 1;
+        self.line("}");
+        Ok(())
+    }
+
     fn expression(&mut self, expression: &syn::Expr) -> Result<String, syn::Error> {
         Ok(match expression {
             syn::Expr::Lit(lit) => glsl_literal(&lit.lit)?,
@@ -514,7 +544,7 @@ impl Body {
     }
 }
 
-fn definition(function: &syn::ItemFn) -> Result<String, syn::Error> {
+fn definition(function: &syn::ItemFn, ceiling: Option<u32>) -> Result<String, syn::Error> {
     if !function.sig.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(
             &function.sig.generics,
@@ -549,6 +579,8 @@ fn definition(function: &syn::ItemFn) -> Result<String, syn::Error> {
     let mut body = Body {
         indent: 1,
         out: String::new(),
+        ceiling: ceiling.unwrap_or(1024),
+        loops: 0,
     };
     body.block(&function.block)?;
     Ok(format!(
@@ -577,6 +609,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
         node,
         domain,
         error,
+        ceiling,
     } = arguments;
     let parsed = match syn::parse::<syn::Item>(item.clone()) {
         Ok(parsed) => parsed,
@@ -586,7 +619,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
     match parsed {
         syn::Item::Fn(function) => {
             let name = function.sig.ident.clone();
-            let text = match definition(&function) {
+            let text = match definition(&function, ceiling) {
                 Ok(text) => text,
                 Err(error) => return error.to_compile_error().into(),
             };

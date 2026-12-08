@@ -77,6 +77,7 @@
 const float CRITICAL_LINE = 0.5;
 const float DOMAIN_HUE = 0.32;
 const float PI = 3.141592653589793;
+const int PRIME_TRIAL_LIMIT = 1024;
 const float REFLECTION_REACH = 30.0;
 const float SERIES_BOUNDARY = 1.0;
 const float SERIES_SLOPE = 3.0;
@@ -223,8 +224,12 @@ bool is_prime(int n) {
         return false;
     }
     int divisor = 2;
-    while (((divisor * divisor) <= n)) {
-        if (((n % divisor) == 0)) {
+    for (int _loop0 = 0; _loop0 < 1024; _loop0++) {
+        if (!(divisor < PRIME_TRIAL_LIMIT)) { break; }
+        if (((divisor * divisor) > n)) {
+            break;
+        }
+        if (((((n / divisor)) * divisor) == n)) {
             return false;
         }
         divisor = (divisor + 1);

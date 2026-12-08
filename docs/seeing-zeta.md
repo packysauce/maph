@@ -27,6 +27,10 @@ at where to look and show you a counterexample, and that is all.
   Riemann sphere (∞ is the north pole, so the far field crams into a cap), and ζ on the budget disc laid on
   a hemisphere by Lambert azimuthal equal-area, with a skirt hanging off the rim. The dashed line is where
   the shader stops being ζ, and it is asked for, not typed — see *the budget is the smaller of two*.
+  The skirt has its own refusal, and it is arithmetic rather than a sentence:
+  [`sphere::the_skirt_is_short_by_the_levels_of_the_levels`](../crates/maph/src/geometry/sphere.rs) computes the
+  room a `log t` chart gives against the room `t log t` zeros need, and the gap between them is `levels_of(levels)`
+  — the bit length of the bit length, which grows, so a bigger skirt never closes it.
 - `web/zeta-hologram.html` — holographic coordinates: the surface is `(θ, λ) = (arg ζ, log|ζ|)`. Height is
   the amplitude, hue is the phase, and the disc under it is the argument. Every zero is a funnel, the pole
   is one spike, and the winding of the colour round a loop is the argument principle, counted.

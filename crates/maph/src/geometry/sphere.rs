@@ -971,6 +971,68 @@ fn the_equator_is_one_rotation_away() {
     assert!(determinant == 1, "crossing two axes is a reflection");
 }
 
+/// The skirt runs out, and the shortfall is the *levels of the levels*.
+///
+/// A chart whose room grows like `log t` gives a point at height `t` that much radius, and the arc of the critical
+/// line through it is proportional to the radius. The zeros up to `t` number `N(t) ~ t log t` (Riemann-von
+/// Mangoldt), so the room they need is `log(t log t) = log t + log log t`:
+///
+/// ```text
+///   given     log t                       levels
+///   needed    log t + log log t           levels + levels_of(levels)
+///   short by  log log t                   levels_of(levels)
+/// ```
+///
+/// `log log t` is not a constant a bigger skirt could absorb. It is `levels_of(levels)` -- the bit length of the bit
+/// length -- and it grows with `t`, which is the whole refusal: a constant-curvature chart is not nearly big enough
+/// with a fixed gap, it is short by a quantity that has no ceiling.
+///
+/// The two sides are **computed**, not asserted: the height is `2^bits`, the count is `t * bits`, and each side's
+/// size comes from the crate's own [`crate::binary::bit_length`], so the difference is arithmetic rather than a
+/// restated definition. What stays cited is `N(t) ~ t log t`.
+///
+/// ```
+/// use maph::sphere::{the_skirt_is_short_by_the_levels_of_the_levels, the_shortfall_never_grows};
+///
+/// // a height of twenty bits -- about a million -- and the chart is short by four levels
+/// assert!(the_skirt_is_short_by_the_levels_of_the_levels(20));
+/// // nothing is claimed about a height below four bits
+/// assert!(!the_skirt_is_short_by_the_levels_of_the_levels(3));
+/// // the damaged rule survives the first level and dies on the next doubling
+/// assert!(the_shortfall_never_grows(2));
+/// assert!(!the_shortfall_never_grows(64));
+/// ```
+#[maph(
+    subject = crate::subject::Geometry,
+    fault("the shortfall stays put as the height grows", the_shortfall_never_grows)
+)]
+pub const fn the_skirt_is_short_by_the_levels_of_the_levels(bits: usize) -> bool {
+    // a height of `bits` bits, and the count up to it: N ~ t log t, with log t = bits in the same units
+    if bits < 4 || bits > 32 {
+        return false;
+    }
+    let height = 1usize << bits;
+    let count = height * bits;
+    let room = crate::binary::bit_length(height);
+    let needed = crate::binary::bit_length(count);
+    // the count needs more room than the chart gives, and the gap is the levels of the levels
+    needed > room && needed - room == crate::error::levels_of(bits)
+}
+
+/// The damaged sibling: the shortfall is one level whatever the height, so it never grows.
+///
+/// It survives at the bottom -- two bits are one level of levels -- and dies as soon as the height doubles, which is
+/// the shape of a fault: not false everywhere (that would be a toothless sibling) but false *past* the domain where
+/// it happens to agree.
+pub const fn the_shortfall_never_grows(bits: usize) -> bool {
+    if bits < 2 || bits > 32 {
+        return false;
+    }
+    let height = 1usize << bits;
+    let count = height * bits;
+    crate::binary::bit_length(count) - crate::binary::bit_length(height) == 1
+}
+
 /// On an arc of a fixed length, points that are pairwise at least `SEPARATION` apart are few.
 ///
 /// The proof is the slowest possible walk: step `SEPARATION` at a time from one end and see how many

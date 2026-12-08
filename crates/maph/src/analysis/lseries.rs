@@ -76,16 +76,43 @@ pub const fn times_local_factor(coefficients: &Series, p: usize, c: i64) -> Seri
     out
 }
 
+/// The trial-division ceiling, as a constant so the shader's loop has a bound the compiler can see.
+///
+/// GLSL ES 1.00 has no `while` at all, and every `for` must compare against a constant. The window this function is
+/// usable in is therefore `n < LIMIT * LIMIT`: a divisor at or above `LIMIT` is never tried, so a composite whose
+/// smallest prime factor reaches that far would be called prime. At `1024` that is every `n` below `1_048_576`,
+/// which is the whole range anything here asks about, and the loop still leaves early on `divisor * divisor > n`,
+/// so the cost is the square root and not the ceiling.
+#[glsl]
+pub const PRIME_TRIAL_LIMIT: usize = 1024;
+
 /// Is `n` prime? Trial division to the square root, which is enough for the bound here.
+///
+/// Written `while` because a `for` over a `Range` is **not** `const` -- `E0015: cannot use for loop on
+/// Range<usize> in constant functions` -- and this has to stay a `const fn`, because the claim that uses it is
+/// evaluated by the compiler. The shader cannot take a `while` at all: GLSL ES 1.00 does not have one, and refuses a
+/// `for` whose condition is not constant. So the attribute supplies the ceiling the emitter renders the loop with
+/// (`loop = PRIME_TRIAL_LIMIT`), and the data-dependent exit becomes a `break` inside it. Same arithmetic, two
+/// languages' rules.
 #[maph(plain = true, subject = crate::subject::Numbers)]
-#[glsl(node = "is_prime", domain = "trial division over the 32-bit int range")]
+#[glsl(
+    deps(PRIME_TRIAL_LIMIT),
+    node = "is_prime",
+    domain = "n < 1024^2 = 1048576, the trial-division ceiling squared",
+    ceil = 1024
+)]
 pub const fn is_prime(n: usize) -> bool {
     if n < 2 {
         return false;
     }
     let mut divisor: usize = 2;
-    while divisor * divisor <= n {
-        if n % divisor == 0 {
+    while divisor < PRIME_TRIAL_LIMIT {
+        if divisor * divisor > n {
+            break;
+        }
+        // `n % divisor == 0`, written without the `%`: integer modulo is GLSL ES 3.00 and above, and this body has
+        // to compile on ES 1.00 too. The quotient times the divisor is the same test in `*`, `/` and `==`.
+        if (n / divisor) * divisor == n {
             return false;
         }
         divisor = divisor + 1;
