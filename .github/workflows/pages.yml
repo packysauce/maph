@@ -1,9 +1,9 @@
-// Publish the pages on every push to `main`.
-//
-// The site is not built here by hand: `maph site` gathers `web/` and `docs/report.html` into `public/` and writes the
-// index from the files themselves. Regenerating the report first means the page a visitor lands on cannot be older
-// than the commit that published it. `maph site --check` runs as one of the `maph verify` gates, so a stale index is
-// already a red build before this workflow is reached.
+# Publish the pages on every push to `main`.
+#
+# The site is not built here by hand: `maph site` gathers `web/` and `docs/report.html` into `public/` and writes the
+# index from the files themselves. Regenerating the report first means the page a visitor lands on cannot be older
+# than the commit that published it. `maph site --check` runs as one of the `maph verify` gates, so a stale index is
+# already a red build before this workflow is reached.
 name: pages
 
 on:
