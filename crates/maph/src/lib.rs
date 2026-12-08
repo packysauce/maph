@@ -85,6 +85,8 @@ pub mod geometry;
 pub mod gl;
 pub mod ir;
 pub mod logic;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod lower;
 pub mod number;
 #[cfg(feature = "std")]
 pub mod operators;

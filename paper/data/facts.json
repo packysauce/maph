@@ -234,6 +234,37 @@
     },
     "total": 2444
   },
+  "dialects": {
+    "impls": 13,
+    "rows": [
+      {
+        "impls": 5,
+        "module": "logic/formula",
+        "trait": "GraphRenderer"
+      },
+      {
+        "impls": 4,
+        "module": "pipeline/lean",
+        "trait": "LeanVisitor"
+      },
+      {
+        "impls": 2,
+        "module": "logic/claimgraph",
+        "trait": "ClaimVisitor"
+      },
+      {
+        "impls": 1,
+        "module": "logic/proof_graph",
+        "trait": "ProofRenderer"
+      },
+      {
+        "impls": 1,
+        "module": "logic/typed",
+        "trait": "Renderer"
+      }
+    ],
+    "traits": 5
+  },
   "functions": {
     "nodes": [
       {
@@ -408,6 +439,12 @@
         "rests_on": [],
         "returns": "FactorialOfAt<N>",
         "takes": ""
+      },
+      {
+        "function": "finite_prime_side_is_exact",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "q, n"
       },
       {
         "function": "gamma",
@@ -770,6 +807,14 @@
       {
         "function": "the_exponents_at_the_half_cancel",
         "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_finite_explicit_formula_holds_across_the_window",
+        "rests_on": [
+          "finite_prime_side_is_exact"
+        ],
         "returns": "()",
         "takes": ""
       },
@@ -1389,6 +1434,12 @@
         "takes": ""
       },
       {
+        "function": "the_skirt_is_short_by_the_levels_of_the_levels",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "bits"
+      },
+      {
         "function": "the_slider_breaks_the_guess_and_not_the_theorem",
         "rests_on": [],
         "returns": "()",
@@ -1503,6 +1554,14 @@
         "function": "the_tower_computes_the_shift",
         "rests_on": [
           "count"
+        ],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_trial_division_ceiling_is_exactly_one_thousand_and_thirty_one_squared",
+        "rests_on": [
+          "is_prime"
         ],
         "returns": "()",
         "takes": ""
@@ -1648,6 +1707,8 @@
       {
         "function": "the_wobble_step",
         "rests_on": [
+          "the_theta_lifts",
+          "the_lift_budget_step",
           "the_zero_count_step"
         ],
         "returns": "()",
@@ -1740,7 +1801,7 @@
         "takes": "s"
       }
     ],
-    "total": 220
+    "total": 224
   },
   "fuzz": [
     {
@@ -1860,6 +1921,11 @@
       "labels": "the descent by threes"
     },
     {
+      "claim": "finite_prime_side_is_exact",
+      "faults": 1,
+      "labels": "an extra irreducible term"
+    },
+    {
       "claim": "hadamard_holds",
       "faults": 1,
       "labels": "the bound from one row"
@@ -1873,6 +1939,11 @@
       "claim": "the_half_turn_fixes_exactly_the_critical_line",
       "faults": 1,
       "labels": "every point at or below the half is fixed"
+    },
+    {
+      "claim": "the_skirt_is_short_by_the_levels_of_the_levels",
+      "faults": 1,
+      "labels": "the shortfall stays put as the height grows"
     },
     {
       "claim": "the_solution_set_has_the_size_the_rate_names",
@@ -1891,13 +1962,13 @@
     }
   ],
   "modules": {
-    "files": 155,
-    "lines": 62309
+    "files": 160,
+    "lines": 64668
   },
   "quick_hits": [
     {
       "check": "claims say what they are",
-      "now": "232",
+      "now": "234",
       "state": "ok",
       "target": "every one"
     },
@@ -1927,19 +1998,19 @@
     },
     {
       "check": "claims a second kernel has seen",
-      "now": "4 of 232",
+      "now": "4 of 234",
       "state": "gap",
       "target": "more than 4"
     },
     {
       "check": "claims and statements that name a source",
-      "now": "8 of 409",
+      "now": "8 of 413",
       "state": "ok",
       "target": "5 at least"
     },
     {
       "check": "claims with a damaged twin to fuzz",
-      "now": "11 of 232",
+      "now": "13 of 234",
       "state": "ok",
       "target": "more than 2"
     }
@@ -2147,16 +2218,16 @@
   "stats": {
     "claims_checked": 100,
     "claims_reaching_lean": 4,
-    "claims_registered": 232,
+    "claims_registered": 234,
     "composed_types": 4,
     "generic_claims": 116,
-    "mirrors_registered": 11,
+    "mirrors_registered": 13,
     "refused_on_purpose": 6,
     "silent_holes": 0,
     "types_in_graph": 37,
     "unit_products": 66,
     "unnamed_gaps": 2,
-    "verdict_mirrors": 11,
+    "verdict_mirrors": 13,
     "vocabulary_not_checks": 5
   },
   "subjects": [
@@ -2166,8 +2237,8 @@
       "subject": "Number theory"
     },
     {
-      "claims": 49,
-      "modules": 17,
+      "claims": 50,
+      "modules": 18,
       "subject": "Analysis"
     },
     {
@@ -2181,7 +2252,7 @@
       "subject": "Numbers"
     },
     {
-      "claims": 29,
+      "claims": 30,
       "modules": 7,
       "subject": "Geometry"
     },
@@ -2910,6 +2981,10 @@
     {
       "verb": "deps",
       "what": "the claim graph: what rests on what, and which names nothing"
+    },
+    {
+      "verb": "graph",
+      "what": "the declaration graph: claims, statements, functions, and the disconnected pieces"
     },
     {
       "verb": "cites",
