@@ -881,12 +881,13 @@ def portal_from_scene(source="Field", name="Zetaverse", width=1.1, height=3.4, d
     for collection in template.users_collection:
         collection.objects.link(doorway)
 
-    # keep the template's shape in its own axes, then scale it to the doorway's proportions
-    span = tuple(template.dimensions)
-    doorway.scale = tuple(
-        template.scale[axis] * (target / max(size, 1e-6))
-        for axis, (target, size) in enumerate(zip((width, depth, height), span))
-    )
+    # Scale from the MESH's local bounds, not `template.dimensions`. Dimensions are mesh-size times object scale
+    # and they are not reliable before the depsgraph has evaluated the object -- asking for them produced a clone at
+    # scale (31, -3.35, 1.32), a 31x72x19 m slab mirrored in y. The vertices are the ground truth, and setting the
+    # scale absolutely means no inherited factor can compound.
+    coords = [vertex.co for vertex in template.data.vertices]
+    span = tuple(max(getattr(c, axis) for c in coords) - min(getattr(c, axis) for c in coords) for axis in "xyz")
+    doorway.scale = tuple(target / max(size, 1e-6) for target, size in zip((width, depth, height), span))
     doorway.location = (location[0], location[1], location[2] - height * 0.5)
     doorway.hide_render = False
     doorway["maph_portal"] = {
