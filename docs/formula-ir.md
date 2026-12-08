@@ -194,8 +194,10 @@ The nodes are `const` (name and universe levels), `app`, `bvar`, `sort`, `lit` a
 explicit: `Nat.add`, `Eq`, `And`, `Or`, `Not`, and `forallE` are constants and applications, not notation. A fixed Lean
 shim can read the JSON, build `Lean.Expr` values, and call `addDecl`; the theorem content never becomes Lean source.
 
-Lean is not installed in this checkout, so the Rust side is what is tested: `tests/lean_expr.rs` checks the `forall_e`
-root, the `bvar`, and the `And`/`Eq` constants. The kernel check is a `lean --run` away once the toolchain is present.
+`lean/sources/ExprShim.lean` is the fixed shim. It reads the JSON, builds `Lean.Expr` values, and calls
+`Environment.addDeclCore`; a malformed type is refused by the kernel. `tests/lean_shim.rs` runs the real
+`lean --run` when the toolchain is available and checks `checked: Statement`. `tests/lean_expr.rs` checks the graph
+shape on the Rust side even when Lean is absent.
 
 ## The proof graph
 
@@ -214,9 +216,10 @@ formula graph on purpose: evidence is not a formula.
 3. **IR → IR passes.** The rewrite engine (`BodyGraph`, `Pattern`, `Rule`, `PassSpec`) is the transformation chain,
    but `BodyGraph`'s node is still `&'static OpSpec` and `Guard::holds` currently returns `true`. Before it can be the
    formula IR's pass engine, the node label needs to be general and the guards need to be real.
-4. **Lean `Expr` shim / `lean4export`.** `pipeline/lean_expr.rs` emits the `Expr` graph; the Lean-side `addDecl` shim
-   and the proof terms are the remaining work. Lean is not installed in this checkout, so the kernel check is pending.
-   The syntax renderer is one dialect; `Expr`/`Declaration` is another backend.
+4. **Lean `Expr` shim / `lean4export`.** `pipeline/lean_expr.rs` emits the `Expr` graph and
+   `lean/sources/ExprShim.lean` calls `Environment.addDeclCore`; `tests/lean_shim.rs` checks it with `lean --run`.
+   `lean4export`/`lean4checker` and the proof terms remain. The syntax renderer is one dialect; `Expr`/`Declaration`
+   is another backend.
 5. **The remaining proof shapes.** `sheet::Proof` is in `proof_graph`; `derive::Derivation` and `typed`'s proof
    steps are not lowered yet. The proof checker is separate from every renderer; a shared checker is a layer of its
    own, not a spelling.

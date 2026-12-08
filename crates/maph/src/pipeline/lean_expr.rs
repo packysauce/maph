@@ -184,10 +184,13 @@ fn convert(graph: &Graph<'_>, id: u32, builder: &mut Builder) -> Result<usize, R
             Ok(builder.apply(function, &arguments))
         }
         Kind::Eq => {
+            let operand_ty = graph.nodes[node.inputs[0] as usize].ty;
             let left = convert(graph, node.inputs[0], builder)?;
             let right = convert(graph, node.inputs[1], builder)?;
-            let ty = builder.type_expr(graph.nodes[node.inputs[0] as usize].ty)?;
-            let eq = builder.constant("Eq", &[0]);
+            let ty = builder.type_expr(operand_ty)?;
+            // `Eq` is universe-polymorphic. A proposition lives in `Sort 0`; a type like `Nat` lives in `Sort 1`.
+            let level = if operand_ty == Ty::Prop { 0 } else { 1 };
+            let eq = builder.constant("Eq", &[level]);
             Ok(builder.apply(eq, &[ty, left, right]))
         }
         Kind::Lt => relation_nat(graph, node.inputs[0], node.inputs[1], builder, "Nat.lt"),

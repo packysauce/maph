@@ -2,9 +2,9 @@ name = "maph"
 version = "0.1.0"
 defaultTargets = ["Generated"]
 
-# One library, and it is generated. There is no Lean source in this repository:
-# `cargo run -p maph -- lean` writes sources/Generated.lean from the Rust side and
-# asks lake to check it. That is the whole Lean story.
+# One generated library and one fixed shim. `maph lean` writes sources/Generated.lean from the Rust side and asks
+# lake to check it. `sources/ExprShim.lean` is the checked-in `Expr` graph consumer: it reads the JSON emitted by
+# `cargo run -q -p maph --example lean_expr` and calls the kernel's `addDeclCore` directly.
 # Mathlib, as a library rather than a limit. The toolchain is pinned in lean-toolchain, and Mathlib follows the
 # same pin, so this is a dependency and not a decision anyone has to revisit.
 [[require]]
