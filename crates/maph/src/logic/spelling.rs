@@ -27,6 +27,20 @@ impl Canonical {
     }
 }
 
+fn canonical_ty(ty: Ty) -> String {
+    match ty {
+        Ty::Nat => "nat".to_string(),
+        Ty::Bool => "bool".to_string(),
+        Ty::Prop => "prop".to_string(),
+        Ty::Rat => "rat".to_string(),
+        Ty::Real => "real".to_string(),
+        Ty::Complex => "complex".to_string(),
+        Ty::Type => "type".to_string(),
+        Ty::Named(data) => format!("named({})", data.name),
+        Ty::Fun(_) => "fun".to_string(),
+    }
+}
+
 impl GraphRenderer for Canonical {
     type Output = String;
     type Error = Infallible;
@@ -49,7 +63,7 @@ impl GraphRenderer for Canonical {
             Kind::Sub => format!("sub({}, {})", children[0], children[1]),
             Kind::Mod => format!("mod({}, {})", children[0], children[1]),
             Kind::Pow => format!("pow({}, {})", children[0], children[1]),
-            Kind::Call(name) => format!("call({name}, {})", children.join(",")),
+            Kind::Call(data) => format!("call({}, {})", data.name, children.join(",")),
             Kind::Eq => format!("same({}, {})", children[0], children[1]),
             Kind::Lt => format!("lt({}, {})", children[0], children[1]),
             Kind::Le => format!("le({}, {})", children[0], children[1]),
@@ -58,7 +72,9 @@ impl GraphRenderer for Canonical {
             Kind::Or => format!("or({}, {})", children[0], children[1]),
             Kind::Not => format!("not({})", children[0]),
             Kind::Implies => format!("implies({}, {})", children[0], children[1]),
-            Kind::Forall(name) => format!("forall({name}, {})", children[0]),
+            Kind::Forall { name, ty } => {
+                format!("forall({name}, {}, {})", canonical_ty(*ty), children[0])
+            }
             Kind::True => "true".to_string(),
             Kind::Nodup(values) => {
                 let entries: Vec<String> = values.iter().map(i64::to_string).collect();

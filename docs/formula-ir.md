@@ -32,10 +32,12 @@ same split `logic/spelling.rs` already argued for, one level up.
 
 `logic/formula.rs` holds:
 
-- `Ty`: `Nat`, `Bool`, `Prop`, `Named(&'static str)`, `Fun(&'static [Ty])`. `Named` is the open door: the IR does
-  not need a variant per mathematical type.
-- `Kind`: the core arithmetic and relations, plus `Call(&'static str)`. `Call` is the open door for maph function
-  nodes; the children are the arguments. `Pred` is gone.
+- `Ty`: `Nat`, `Bool`, `Prop`, `Rat`, `Real`, `Complex`, `Type`, `Named(&'static TypeData)`,
+  `Fun(&'static [Ty])`. `Named` carries a type handle; the known types are variants. The IR does not store a loose
+  type string.
+- `Kind`: the core arithmetic and relations, plus `Call(&'static FunctionData)` and
+  `Forall { name, ty }`. `Call` carries the marker's data, not a name string; the children are the arguments. `Pred`
+  is gone. A binder now carries its type, so `forall rho : Complex, ...` is expressible.
 - `Node`: `kind`, a fixed `[u32; 3]` edge list, `arity`, `ty`.
 - `Graph<'a>`: a borrowed node slice and a root.
 - `GraphBuf<'a>`: the runtime lowering buffer.
@@ -58,26 +60,38 @@ surface by nature.
 
 ## The open function node
 
-`Kind::Call` stores only the marker's `NAME`. The marker type implements `FunctionNode`:
+`Kind::Call` stores the marker's `FunctionData`, not a name string. The marker type implements `FunctionNode`:
 
 ```rust
 pub trait FunctionNode: Sync {
-    const NAME: &'static str;
-    const DOC: &'static str;
-    const TEX: &'static str;
-    const TYPST: &'static str;
-    const DEFINITION: &'static str;
-    const DEFINITION_TYPST: &'static str;
-    const ARITY: usize;
-    const RETURN: Ty;
-    const CALLS: &'static [&'static str];
-    const RULES: &'static [Rule];
+    const DATA: &'static FunctionData;
+}
+
+pub struct FunctionData {
+    pub name: &'static str,
+    pub doc: &'static str,
+    pub tex: &'static str,
+    pub typst: &'static str,
+    pub definition: &'static str,
+    pub definition_typst: &'static str,
+    pub arity: usize,
+    pub return_ty: Ty,
+    pub calls: &'static [&'static str],
+    pub rules: &'static [Rule],
 }
 ```
 
 `#[maph]` implements it from the same data it already puts in `FunctionSpec`. Adding a new function node does not add a
-`Kind` variant; the graph calls it by name, and a dialect can resolve the marker for the docstring, spellings, return
-type, and immediate callees.
+`Kind` variant or a string; the graph calls it through the marker's data, and a dialect can read the docstring,
+spellings, return type, and immediate callees.
+
+A typed binder is now explicit:
+
+```rust
+const TYPED: Graph<'static> = maph_macros::formula!(forall rho : Complex, Re(rho) = Re(rho));
+```
+
+`Re` is a marker implementing `FunctionNode`; `Complex` is a `Ty` variant. No arbitrary string is in the graph.
 
 ## The `formula!` front end
 
@@ -93,9 +107,10 @@ become de Bruijn indices in the builder. The output is const-usable.
 
 ## Binders
 
-`Forall(name, body)` pushes `name` onto the renderer's scope before the body is walked. A bound variable is
-`Kind::Bound(index)`, a de Bruijn index: `0` is the innermost binder. The lowering resolves a source name to an index,
-so the renderer only looks a name up in the scope the traversal handed it.
+`Forall { name, ty }` pushes `name` onto the renderer's scope before the body is walked and carries the binder's type.
+A bound variable is `Kind::Bound(index)`, a de Bruijn index: `0` is the innermost binder. The lowering resolves a
+source name to an index, so the renderer only looks a name up in the scope the traversal handed it. `forall rho :
+Complex` and `forall n : Nat` are the same traversal with a different `Ty`.
 
 ## Positions
 

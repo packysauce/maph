@@ -26,7 +26,70 @@
 use core::fmt;
 use core::ops::{Add, Mul, Rem, Sub};
 
-use crate::formula::{GraphBuf, Kind, Ty};
+use crate::formula::{FunctionData, GraphBuf, Kind, Ty};
+
+/// The predicate `isPrime`, as the graph's function data.
+pub const IS_PRIME: FunctionData = FunctionData {
+    name: "isPrime",
+    doc: "a prime, by trial division",
+    tex: "isPrime",
+    typst: "isPrime",
+    definition: "",
+    definition_typst: "",
+    arity: 1,
+    return_ty: Ty::Bool,
+    calls: &[],
+    rules: &[],
+};
+
+/// The marker for the `isPrime` predicate.
+pub struct IsPrime;
+
+impl crate::formula::FunctionNode for IsPrime {
+    const DATA: &'static FunctionData = &IS_PRIME;
+}
+
+/// The real part of a complex number, as the graph's function data.
+pub const RE: FunctionData = FunctionData {
+    name: "Re",
+    doc: "the real part",
+    tex: "\\operatorname{Re}",
+    typst: "Re",
+    definition: "",
+    definition_typst: "",
+    arity: 1,
+    return_ty: Ty::Real,
+    calls: &[],
+    rules: &[],
+};
+
+/// The marker for the real part.
+pub struct Re;
+
+impl crate::formula::FunctionNode for Re {
+    const DATA: &'static FunctionData = &RE;
+}
+
+/// The proposition `ReciprocalSumDiverges`, as the graph's function data.
+pub const RECIPROCAL_SUM_DIVERGES: FunctionData = FunctionData {
+    name: "ReciprocalSumDiverges",
+    doc: "a reciprocal sum passes every rational bound",
+    tex: "ReciprocalSumDiverges",
+    typst: "ReciprocalSumDiverges",
+    definition: "",
+    definition_typst: "",
+    arity: 1,
+    return_ty: Ty::Prop,
+    calls: &[],
+    rules: &[],
+};
+
+/// The marker for the `ReciprocalSumDiverges` proposition.
+pub struct ReciprocalSumDiverges;
+
+impl crate::formula::FunctionNode for ReciprocalSumDiverges {
+    const DATA: &'static FunctionData = &RECIPROCAL_SUM_DIVERGES;
+}
 
 /// A term: something with a value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,7 +109,7 @@ pub enum Term {
     /// A power, with any term as the exponent.
     Pow(Box<Term>, Box<Term>),
     /// A predicate applied to a term: `isPrime 7`.
-    Pred(&'static str, Box<Term>),
+    Pred(&'static FunctionData, Box<Term>),
     /// The boolean true, so a decision procedure's answer is a term.
     True,
 }
@@ -73,8 +136,8 @@ impl Term {
     }
 
     /// A predicate applied to this term.
-    pub fn is(name: &'static str, argument: Term) -> Self {
-        Term::Pred(name, Box::new(argument))
+    pub fn is(data: &'static FunctionData, argument: Term) -> Self {
+        Term::Pred(data, Box::new(argument))
     }
 
     /// The term as a syntax graph.
@@ -128,9 +191,9 @@ impl Term {
                 let exponent = exponent.lower(builder, scope);
                 builder.push(Kind::Pow, Ty::Nat, &[base, exponent])
             }
-            Term::Pred(name, argument) => {
+            Term::Pred(data, argument) => {
                 let argument = argument.lower(builder, scope);
-                builder.push(Kind::Call(*name), Ty::Bool, &[argument])
+                builder.push(Kind::Call(*data), Ty::Bool, &[argument])
             }
             Term::True => builder.push(Kind::True, Ty::Bool, &[]),
         }
@@ -305,7 +368,7 @@ pub enum Formula {
     /// One relation.
     Rel(Rel),
     /// A predicate applied to a term, as a proposition: `ReciprocalSumDiverges 1`.
-    Pred(&'static str, Box<Term>),
+    Pred(&'static FunctionData, Box<Term>),
     /// Both at once.
     And(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
@@ -321,8 +384,8 @@ impl Formula {
     }
 
     /// A predicate's application, used as a proposition.
-    pub fn pred(name: &'static str, argument: Term) -> Self {
-        Formula::Pred(name, Box::new(argument))
+    pub fn pred(data: &'static FunctionData, argument: Term) -> Self {
+        Formula::Pred(data, Box::new(argument))
     }
 
     /// If this, then that.
@@ -351,9 +414,9 @@ impl Formula {
     fn lower<'a>(&self, builder: &mut GraphBuf<'a>, scope: &mut Vec<&'a str>) -> u32 {
         match self {
             Formula::Rel(rel) => rel.lower(builder, scope),
-            Formula::Pred(name, argument) => {
+            Formula::Pred(data, argument) => {
                 let argument = argument.lower(builder, scope);
-                builder.push(Kind::Call(*name), Ty::Prop, &[argument])
+                builder.push(Kind::Call(*data), Ty::Prop, &[argument])
             }
             Formula::And(left, right) => {
                 let left = left.lower(builder, scope);
@@ -364,7 +427,14 @@ impl Formula {
                 scope.push(*var);
                 let body = body.lower(builder, scope);
                 scope.pop();
-                builder.push(Kind::Forall(*var), Ty::Prop, &[body])
+                builder.push(
+                    Kind::Forall {
+                        name: *var,
+                        ty: Ty::Nat,
+                    },
+                    Ty::Prop,
+                    &[body],
+                )
             }
             Formula::Implies(antecedent, consequent) => {
                 let antecedent = antecedent.lower(builder, scope);

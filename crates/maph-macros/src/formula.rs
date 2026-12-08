@@ -18,7 +18,7 @@ use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
-use syn::{Ident, LitBool, LitInt, Result, Token, parenthesized};
+use syn::{parenthesized, Ident, LitBool, LitInt, Result, Token};
 
 pub fn expand(input: TokenStream) -> TokenStream {
     match syn::parse::<Formula>(input) {
@@ -78,16 +78,68 @@ enum Expr {
     Or(Box<Expr>, Box<Expr>),
     Not(Box<Expr>),
     Implies(Box<Expr>, Box<Expr>),
-    Forall(String, Box<Expr>),
+    Forall(String, TypeSpec, Box<Expr>),
     True,
+}
+
+/// The type annotation on a binder.
+enum TypeSpec {
+    Nat,
+    Bool,
+    Prop,
+    Rat,
+    Real,
+    Complex,
+    Type,
+    Named(String),
+}
+
+impl TypeSpec {
+    fn of(name: &str) -> Self {
+        match name {
+            "Nat" => Self::Nat,
+            "Bool" => Self::Bool,
+            "Prop" => Self::Prop,
+            "Rat" => Self::Rat,
+            "Real" => Self::Real,
+            "Complex" => Self::Complex,
+            "Type" => Self::Type,
+            other => Self::Named(other.to_string()),
+        }
+    }
+
+    fn tokens(&self) -> TokenStream2 {
+        match self {
+            Self::Nat => quote!(::maph::formula::Ty::Nat),
+            Self::Bool => quote!(::maph::formula::Ty::Bool),
+            Self::Prop => quote!(::maph::formula::Ty::Prop),
+            Self::Rat => quote!(::maph::formula::Ty::Rat),
+            Self::Real => quote!(::maph::formula::Ty::Real),
+            Self::Complex => quote!(::maph::formula::Ty::Complex),
+            Self::Type => quote!(::maph::formula::Ty::Type),
+            Self::Named(name) => {
+                let marker = syn::Ident::new(name, Span::call_site());
+                quote!(::maph::formula::Ty::Named(
+                    <#marker as ::maph::formula::TypeNode>::DATA
+                ))
+            }
+        }
+    }
 }
 
 fn parse_formula(input: ParseStream) -> Result<Expr> {
     if eat_keyword(input, "forall") {
         let name: Ident = input.parse()?;
+        let ty = if input.peek(Token![:]) {
+            let _: Token![:] = input.parse()?;
+            let ty: Ident = input.parse()?;
+            TypeSpec::of(&ty.to_string())
+        } else {
+            TypeSpec::Nat
+        };
         let _: Token![,] = input.parse()?;
         let body = parse_formula(input)?;
-        return Ok(Expr::Forall(name.to_string(), Box::new(body)));
+        return Ok(Expr::Forall(name.to_string(), ty, Box::new(body)));
     }
     parse_implies(input)
 }
@@ -304,11 +356,13 @@ fn build(expression: &Expr, scope: &mut Vec<String>, nodes: &mut Vec<BuiltNode>)
                 .iter()
                 .map(|argument| build(argument, scope, nodes))
                 .collect();
-            let name = syn::LitStr::new(name, Span::call_site());
+            let marker = syn::Ident::new(&pascal_case(name), Span::call_site());
             push_node(
                 nodes,
-                quote!(::maph::formula::Kind::Call(#name)),
-                quote!(::maph::formula::Ty::Named("call")),
+                quote!(::maph::formula::Kind::Call(
+                    <#marker as ::maph::formula::FunctionNode>::DATA
+                )),
+                quote!(<#marker as ::maph::formula::FunctionNode>::DATA.return_ty),
                 children,
             )
         }
@@ -333,14 +387,15 @@ fn build(expression: &Expr, scope: &mut Vec<String>, nodes: &mut Vec<BuiltNode>)
                 vec![inner],
             )
         }
-        Expr::Forall(name, body) => {
+        Expr::Forall(name, ty, body) => {
             scope.push(name.clone());
             let body = build(body, scope, nodes);
             scope.pop();
             let name = syn::LitStr::new(name, Span::call_site());
+            let ty = ty.tokens();
             push_node(
                 nodes,
-                quote!(::maph::formula::Kind::Forall(#name)),
+                quote!(::maph::formula::Kind::Forall { name: #name, ty: #ty }),
                 quote!(::maph::formula::Ty::Prop),
                 vec![body],
             )
@@ -386,4 +441,16 @@ fn proposition(
         quote!(::maph::formula::Ty::Prop),
         vec![left, right],
     )
+}
+
+fn pascal_case(name: &str) -> String {
+    name.split('_')
+        .map(|word| {
+            let mut letters = word.chars();
+            match letters.next() {
+                Some(first) => first.to_uppercase().chain(letters).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect()
 }
