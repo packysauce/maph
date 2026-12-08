@@ -34,9 +34,11 @@
 
 <div class="key">
   <span><i class="sw" style="background:var(--ink)"></i><b>|psi(x) - x|</b> the actual error</span>
-  <span><i class="sw" style="background:var(--grh)"></i><b>sqrt(x)·(log x)^2</b> margin 1/2 — the GRH shape</span>
-  <span><i class="sw" style="background:var(--horn)"></i><b>x^0.9</b> margin 1/10 — a horn</span>
+  <!-- BEGIN GENERATED legend -->
   <span><i class="sw" style="background:var(--weak)"></i><b>x</b> margin 0 — the trivial bound</span>
+  <span><i class="sw" style="background:var(--horn)"></i><b>x^0.9</b> margin 1/10 — a horn</span>
+  <span><i class="sw" style="background:var(--grh)"></i><b>sqrt(x) · (log x)^2</b> margin 1/2 — the GRH shape</span>
+<!-- END GENERATED legend -->
 </div>
 
 <p class="note"><b>Mark the trail, not the meadow.</b> This is a picture of a bound holding
@@ -75,11 +77,13 @@ for (let n = 2; n <= N; n++) {
 }
 
 // --- plot -------------------------------------------------------------------
+// BEGIN GENERATED curves
 const curves = [
-  { label: 'trivial', colour: '#ffd166', f: x => x },
-  { label: 'horn', colour: '#8affb0', f: x => Math.pow(x, 0.9) },
-  { label: 'grh', colour: '#ff5fb0', f: x => Math.sqrt(x) * Math.pow(Math.log(x), 2) },
+  { label: 'x', colour: '#ffd166', margin: '0', f: x => x },
+  { label: 'x^0.9', colour: '#8affb0', margin: '1/10', f: x => Math.pow(x, 0.9) },
+  { label: 'sqrt(x) · (log x)^2', colour: '#ff5fb0', margin: '1/2', f: x => Math.sqrt(x) * Math.pow(Math.log(x), 2) },
 ];
+// END GENERATED curves
 
 function draw() {
   const dpr = window.devicePixelRatio || 1;

@@ -32,6 +32,7 @@ pub const WORK: &str = "target";
 pub mod bounds;
 pub mod codegen;
 pub mod contribute;
+pub mod errors;
 pub mod pieces;
 pub mod prove;
 pub mod report;
