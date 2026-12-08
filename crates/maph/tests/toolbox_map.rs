@@ -9,7 +9,7 @@ fn map() -> String {
         .join("..");
     let path = root.join(maph::TOOLBOX_MAP_IN_DOCS);
     std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("reading {path:?}: {error} -- run `carry codegen` first"))
+        .unwrap_or_else(|error| panic!("reading {path:?}: {error} -- run `maph codegen` first"))
 }
 
 /// Every tool appears exactly once, so the picture is the whole table and not a sample of it.

@@ -1,7 +1,7 @@
 # 🫠 the slime mold has a literature
 
 The trick: **push an ask through a network and let the tubes that carry nothing die.** `Physarum
-polycephalum` does it with protoplasm; `carry flow` does it with integers. This file is the prior art for
+polycephalum` does it with protoplasm; `maph flow` does it with integers. This file is the prior art for
 that move -- what the biology shows, what the model says, what is proved, and which half of the
 computation is implemented here now.
 
@@ -24,7 +24,7 @@ mathematics. What is ours is the mapping at the end, and the three moves still o
 **Tero, Kobayashi, Nakagaki**, *A mathematical model for adaptive transport network in path finding by
 true slime mold*, J. Theor. Biol. **244** (2007) 553-564. `10.1016/j.jtbi.2006.07.015`
 
-Three equations, and the third is the part `carry flow` does not have:
+Three equations, and the third is the part `maph flow` does not have:
 
 ```text
   Q_ij = D_ij (p_i - p_j) / L_ij        Darcy flow through a tube of conductivity D and length L
@@ -38,7 +38,7 @@ carries flux and every starving tube is gone.
 
 ## 🔁 what our push is, in their language
 
-`carry flow` is a special case of the model above, and it is worth naming exactly.
+`maph flow` is a special case of the model above, and it is worth naming exactly.
 
 Each unit of demand at an unbuilt node goes to one of its needs with probability `1/deg`. So, in exact
 arithmetic, `load(v) / DEMAND` is the probability that a **uniformly random walk** from the goal visits `v`
@@ -48,7 +48,7 @@ Markov chain (**Kemeny, Snell**, *Finite Markov Chains*, 1960); through the walk
 of a network whose every conductance is one. It holds on every graph `ride` accepts, built goal included.
 
 That comparison is the whole gap, and it has been narrowed. Physarum's tubes carry flux weighted by `D/L`;
-`carry flow` carries `Flow::conductance`, one by default. The default is the unweighted walk above; a
+`maph flow` carries `Flow::conductance`, one by default. The default is the unweighted walk above; a
 weighted graph is the same arithmetic with the shares it implies.
 
 The implementation divides in `u64`, so each split rounds down and the remainder goes to the heaviest tube --
@@ -100,7 +100,7 @@ is still ours.
 
 ## 🗺️ what maps onto what
 
-| in Physarum | in `carry flow` | status |
+| in Physarum | in `maph flow` | status |
 |---|---|---|
 | tube conductance `D/L` | `Flow::conductance`, one unless the graph says otherwise | **implemented**; `--graph` takes a `weights` list, one per need |
 | Darcy flux `Q_ij` | the share `portion(load, conductance, total)` per edge | implemented |
@@ -120,10 +120,10 @@ bound. Physarum does not have that problem because its flux is set by the pressu
 
 Ordered by cost, not by ambition.
 
-### 1. the loop runs — `carry flow --schedule`
+### 1. the loop runs — `maph flow --schedule`
 
 `flow` is still a snapshot: built set in, loads out. `schedule` is the process: relax, build the most-loaded
-startable node, record the tubes that stopped carrying, relax again. `carry flow <goal> --schedule` prints
+startable node, record the tubes that stopped carrying, relax again. `maph flow <goal> --schedule` prints
 the order the toolbox wants; `--graph plan.json --schedule` does the same for any graph.
 
 What a snapshot cannot give, and this can: a **build order**, and a **prediction of obsolescence** --
@@ -141,7 +141,7 @@ mold's contribution is the state variable, not the order. The plan's first pick 
 something else, and the split is proportional -- `arriving * conductance / total` -- with the remainder on
 the heaviest tube, ties to the lowest need index. With equal conductances that is exactly the old rule,
 which is why `masked` is still the compile-time special case and `the_generic_flow_is_the_const_flow` still
-holds. `carry flow --graph` reads a `weights` list, one per need.
+holds. `maph flow --graph` reads a `weights` list, one per need.
 
 The arithmetic stays in `u64`: `DEMAND` is `1 << 20` and a conductance is `u32`, so the product cannot
 overflow. The remainder is below the **number of tubes**, not below the total weight, because each floor

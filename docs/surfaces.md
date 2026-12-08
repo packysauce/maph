@@ -22,7 +22,7 @@ The vocabulary, and where each piece lives.
 | `crates/maph/src/logic/sheet.rs` | the written form, and named refusals for anything it cannot carry |
 | `crates/maph/src/pipeline/transcribe.rs` | written form in, example crates out; also makes the broken variants |
 | `crates/maph/src/pipeline/breakit.rs` | builds the broken variants and reports what was killed |
-| `crates/maph/src/main.rs` | the `carry` command |
+| `crates/maph/src/main.rs` | the `maph` command |
 | `examples/<claim>/` | one proof per crate, depending on `maph` and nothing else |
 
 Lean is the proposer, Rust is the checker. Lean fills in the proof and writes

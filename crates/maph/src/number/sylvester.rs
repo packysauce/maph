@@ -111,7 +111,7 @@ pub const fn coprime(a: usize, b: usize) -> bool {
 /// The same theorem, swept at **runtime**, to whatever bound the caller can pay for.
 ///
 /// The compile-time claim is a `const fn` over [`CHECKED_TO`] because the compiler's step budget is what bounds it.
-/// This is the same mathematics with the bound as an *argument*: `carry` or the Python module can hand it a thousand
+/// This is the same mathematics with the bound as an *argument*: `maph` or the Python module can hand it a thousand
 /// and get an answer in milliseconds, while the build only ever evaluates twelve.
 ///
 /// The single point of the pair is that **the bound is the only difference between a proof and a fuzz run**. Same

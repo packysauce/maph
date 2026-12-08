@@ -6,7 +6,7 @@
 #import "data/facts.typ": facts
 
 // The project's name, in one place. The crate is `maph` and the binary is still
-// `carry`; this is the name the work goes by.
+// `maph`; this is the name the work goes by.
 #let project = "maph"
 
 // A registry name is one long token, so a table cell has nowhere to break it.

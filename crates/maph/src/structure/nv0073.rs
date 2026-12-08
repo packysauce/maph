@@ -2,7 +2,7 @@
 //!
 //! This is the first real rider, not a test double: `RM-CORE.elf` carries a 230-entry
 //! NV0073 dispatch table, and the behaviour here is `(present, parameter size, flags,
-//! handler VA)`. `carry forage Nv0073` finds the bands where the table changes without
+//! handler VA)`. `maph forage Nv0073` finds the bands where the table changes without
 //! probing all `0x1800` command levels.
 //!
 //! The axis is in the marker's const parameters, so the CLI does not need a second

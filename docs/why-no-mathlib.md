@@ -14,7 +14,7 @@ own statement and its own premises, never by re-deriving the trail — so the tr
 order the finder never had. That is why seventeen million lines can be *read by a person at all*, and why
 this crate's audit is linear in the claims rather than exponential in the search.
 
-The toolbox graph is that idea made explicit. Its `needs` edges **are** somebody's footsteps; `carry
+The toolbox graph is that idea made explicit. Its `needs` edges **are** somebody's footsteps; `maph
 toolbox` replays them, and the frontier — the four tools with nothing in front of them — is exactly where
 the trail stops. Everything the graph "decides" is derived from energy somebody else spent.
 
@@ -27,7 +27,7 @@ that it led anywhere.
 ## 📦 what is actually trusted
 
 ```text
-  lean/sources/Generated.lean   written by `carry lean`, and gitignored
+  lean/sources/Generated.lean   written by `maph lean`, and gitignored
   import Std                    Std and nothing else
   #print axioms                 propext, Quot.sound, Classical.choice
 ```
@@ -72,7 +72,7 @@ Two things, both real.
 
 ## ⚖️ what it would cost
 
-- **the gate.** `carry lean` currently compiles in about a second. Mathlib is minutes and gigabytes of
+- **the gate.** `maph lean` currently compiles in about a second. Mathlib is minutes and gigabytes of
   cache, on every clean machine, for a project whose loop is "change a type, watch the compiler
   answer". That trade changes the character of the work more than it changes the mathematics.
 - **the thesis.** This repository exists to say *the proof is a Rust type and Lean is a second

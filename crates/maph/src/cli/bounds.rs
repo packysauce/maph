@@ -1,4 +1,4 @@
-//! `carry bounds`: the `where` clauses a node needs, written by the compiler's own suggestion.
+//! `maph bounds`: the `where` clauses a node needs, written by the compiler's own suggestion.
 //!
 //! A `#[maph]` node's `where` bound is a premise the compiler checks and the author cannot derive
 //! by reading. `sine`'s `where ExponentialAt<N, D>: Defined` is true because the body calls

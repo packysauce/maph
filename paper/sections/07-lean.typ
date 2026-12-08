@@ -22,7 +22,7 @@
   caption: [Three stages, each dropping something: generics, then types, then syntax. The claim cannot drift from what is emitted because nothing is written twice.],
 ) <fig:stages>
 
-The direction is one way. The claims live in Rust; `carry lean` lowers a tree to
+The direction is one way. The claims live in Rust; `maph lean` lowers a tree to
 Lean and asks a kernel to accept the result. Lean never writes a proof that comes
 back. That asymmetry is the design: the Rust side is primary, and Lean is a
 second opinion on what Rust emits, not a place where proofs are authored.
@@ -43,7 +43,7 @@ axiom with a source named in its doc comment. The module ends with
 
 so building the file prints the citation list. That is the audit this project
 wanted: not "trust our ledger", but "here is the ledger, as the kernel counted
-it". A step with no Lean rendering is a refusal — `carry lean` fails and names it
+it". A step with no Lean rendering is a refusal — `maph lean` fails and names it
 — so a step cannot quietly stop being exported.
 
 #figure(

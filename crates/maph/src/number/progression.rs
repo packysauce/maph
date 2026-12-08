@@ -27,7 +27,7 @@
 //! step from "a prime turns up" to "primes never stop turning up", and it needs the
 //! Euler product and the nonvanishing together. It is the one [`StepKind::Cited`] row in
 //! [`ARGUMENT`]; [`engine`] states the same sentence, with its sources and no claim behind
-//! it, so `carry rules` reports the divergence as prose rather than as something checked.
+//! it, so `maph rules` reports the divergence as prose rather than as something checked.
 
 use crate::binary::{first_prime_above, is_prime};
 use crate::character::ModFour;

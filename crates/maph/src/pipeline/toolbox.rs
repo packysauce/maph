@@ -362,7 +362,7 @@ pub struct Tool {
     pub unnamed: bool,
 }
 
-// The table is generated: `docs/toolbox.tsv` is the source, `carry codegen` writes this file, and `carry verify`
+// The table is generated: `docs/toolbox.tsv` is the source, `maph codegen` writes this file, and `maph verify`
 // fails when the two disagree. `have` is the honest column and the one that changes -- a tool moves from `None` to
 // `Part` when a piece of it is proved, and the frontier moves with it.
 include!("toolbox_generated.rs");
@@ -1058,7 +1058,7 @@ const fn index_check(l: &Tool) {
 
 // With no goal, the graph says nothing at all.
 //
-// This is the honest limit and it is worth a claim. Every number `carry toolbox` prints -- the frontier,
+// This is the honest limit and it is worth a claim. Every number `maph toolbox` prints -- the frontier,
 // the flow, the bottleneck -- is computed *from a goal chosen by the caller* or *from an edge list written
 // by hand*. Ask for no goal and the demand is zero everywhere: every tube is dead, nothing is heaviest,
 // and the graph has no opinion. The question is ours.

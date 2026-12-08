@@ -11,15 +11,15 @@ npx tsx index.ts "check the unit algebra"   # anything you like
 
 ## the tools
 
-Each one shells out to a `carry` verb, so the agent sees the **link-time registry** — every claim the compiler
+Each one shells out to a `maph` verb, so the agent sees the **link-time registry** — every claim the compiler
 expanded, not every claim a grep can find:
 
 | tool | verb | what it answers |
 |---|---|---|
-| `find_claims` | `carry claims <phrase>` | which claims mention this, and what they say |
-| `claim_graph` | `carry deps [name]` | what rests on what, and which edges name nothing |
-| `symbol_rules` | `carry rules` | which symbol rules are checked and which are still prose |
-| `unit_holes` | `carry units` | pairs that compose into a named unit and have no impl |
+| `find_claims` | `maph claims <phrase>` | which claims mention this, and what they say |
+| `claim_graph` | `maph deps [name]` | what rests on what, and which edges name nothing |
+| `symbol_rules` | `maph rules` | which symbol rules are checked and which are still prose |
+| `unit_holes` | `maph units` | pairs that compose into a named unit and have no impl |
 
 ## what it is for
 

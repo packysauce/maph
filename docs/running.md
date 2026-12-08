@@ -1,8 +1,8 @@
 # Running it
 
-The verbs are the clap tree in `crates/maph/src/carry/mod.rs`, and rendered onto
-[`report.html`](report.html) by `carry report`. That is deliberate: this page used to keep its own copy and the
-copy had drifted -- eight verbs missing, four it still offered. `carry schema` reads the same tree for the MCP tool
+The verbs are the clap tree in `crates/maph/src/cli/mod.rs`, and rendered onto
+[`report.html`](report.html) by `maph report`. That is deliberate: this page used to keep its own copy and the
+copy had drifted -- eight verbs missing, four it still offered. `maph schema` reads the same tree for the MCP tool
 catalog. The three you will type most:
 
 ```sh
@@ -24,7 +24,7 @@ check value and shape for hundreds of pairs while compiling.
 
 A proof is a crate in `examples/`. Each depends on `maph` and nothing else,
 and each route gets its own module inside it — so one proof, several checkers, side
-by side. `carry` generates those crates and the workspace members list; add a claim
+by side. `maph` generates those crates and the workspace members list; add a claim
 to `sources/claims.txt` and one appears.
 
 `sources/claims.txt` says which claims get a receipt and by which route. A claim
@@ -58,7 +58,7 @@ cargo run -p maph -- lean   # Rust -> Lean, then lake checks it
 ```
 
 The claims live in Rust — [`crates/maph/src/pipeline/export.rs`](../crates/maph/src/pipeline/export.rs) —
-and `carry lean` prints them with the `ToLean` trait and asks a Lean kernel to accept the
+and `maph lean` prints them with the `ToLean` trait and asks a Lean kernel to accept the
 result. That is the whole story: Lean is a second opinion on what Rust emits, not a place
 where proofs are written.
 
@@ -77,7 +77,7 @@ so building the file *prints the citation list*. A Lean kernel reporting the exa
 assumptions our conclusion rests on is the audit this project wanted: not "trust our
 ledger", but "here is the ledger, as the kernel counted it".
 
-A step with no Lean rendering is a **refusal** — `carry lean` fails and names it — so a
+A step with no Lean rendering is a **refusal** — `maph lean` fails and names it — so a
 step cannot quietly stop being exported.
 
 `lean/` holds three pieces of infrastructure and no proofs: `lean-toolchain` pins the
@@ -90,7 +90,7 @@ refused rather than printed as `sorry` — `sorry` compiles, and that is exactly
 ## The old two-way story, for the record
 
 The transcriber still speaks the written form ([`crate::sheet`]), and it is still fed by
-Rust: `carry check` builds one crate per claim and breaks each one on purpose. What is gone
+Rust: `maph check` builds one crate per claim and breaks each one on purpose. What is gone
 is the *fixture* — a Lean-produced `proofsheet.json` that used to feed both the transcriber
 and the renderer. It meant the Rust pipeline needed a Lean toolchain to have any input, and
 that is the wrong way round.
@@ -153,7 +153,7 @@ carried and 1 refused for its hole, and the 4 render back to Lean that lake acce
 ## The MCP server
 
 `crates/maph-mcp` serves the registry to an agent. It is one stdio process, and the reads happen **in it** — measured
-at 0.4–1.8 ms per call, against 9 ms for spawning `carry` and 134 ms through `cargo run`.
+at 0.4–1.8 ms per call, against 9 ms for spawning `maph` and 134 ms through `cargo run`.
 
 ```sh
 cargo build -p maph-mcp
@@ -164,14 +164,14 @@ It serves two things:
 
 - **resources** for the addressable data: `maph://claims`, `maph://graph`, `maph://fences`, `maph://rules`,
   `maph://index`, `maph://toolbox`, and the templates `maph://claim/{name}` and `maph://index/{term}`.
-- **tools** derived from this command tree: `carry schema` reads clap, so a new verb appears as a tool with no second
+- **tools** derived from this command tree: `maph schema` reads clap, so a new verb appears as a tool with no second
   list. Each tool carries the current MCP metadata — `title`, `outputSchema` for the verbs that write the JSON
   envelope, and the four behaviour hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) — from
-  one marker type per verb in [`carry/tool.rs`](../crates/maph/src/carry/tool.rs), so a verb with no policy panics in
-  the catalog instead of losing its hints. `carry context <name>` is the one to reach for first — it answers "what is this node" in one call instead of
+  one marker type per verb in [`maph/tool.rs`](../crates/maph/src/cli/tool.rs), so a verb with no policy panics in
+  the catalog instead of losing its hints. `maph context <name>` is the one to reach for first — it answers "what is this node" in one call instead of
   `claims`, `deps`, `function` and `rules`.
 
-A mutation (`write`, `check`, `verify`, `new`, …) still goes through the `carry` binary, because it is seconds long
+A mutation (`write`, `check`, `verify`, `new`, …) still goes through the `maph` binary, because it is seconds long
 anyway and a freshly built binary is the right tool. Reads never spawn anything.
 
 Five rust-analyzer tools ride beside the catalog. `rust_diagnostics` runs `rust-analyzer diagnostics` and returns

@@ -41,14 +41,14 @@ impl<const LO: u32, const HI: u32, const BUDGET: u64, const STRIDE: u32> Oracle
 The axis is not a second `#[maph(...)]` argument: it is the type. The macro emits
 `const AXIS` and a `const CHECK` from the same parameters, so `LO <= HI` and a
 nonzero budget/stride are compile-time facts of every instantiation. `DynProbe::run`
-evaluates `CHECK` before probing. `carry function Nv0073` prints the parameters, and
+evaluates `CHECK` before probing. `maph function Nv0073` prints the parameters, and
 the registry row constructs the default instantiation without a table of values.
 
 ## The verb
 
 ```sh
-cargo run --features probes --bin carry -- forage       # list the linked probes
-cargo run --features probes --bin carry -- forage Nv0073
+cargo run --features probes --bin maph -- forage       # list the linked probes
+cargo run --features probes --bin maph -- forage Nv0073
 ```
 
 The walker is an `Iterator`. `Forager::new(&mut oracle, axis)` yields

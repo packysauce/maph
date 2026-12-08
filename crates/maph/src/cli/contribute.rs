@@ -1,4 +1,4 @@
-//! `carry new`: the sticky note.
+//! `maph new`: the sticky note.
 //!
 //! Everything it writes is metadata and placement. It never invents mathematics: the body is either given or a panic,
 //! and because `#[maph]` emits `const _: () = name();`, an unfilled slot fails the **build** rather than sitting
@@ -196,19 +196,19 @@ pub fn new(
 
     if matches!(template, Shape::Node { .. }) {
         return Err(
-            "a node's shape is its body; `carry shapes node --skeleton` prints the signature"
+            "a node's shape is its body; `maph shapes node --skeleton` prints the signature"
                 .to_string(),
         );
     }
     if matches!(template, Shape::Product { .. }) {
         return Err(
-            "a product needs two sides and an output; `carry shapes product --skeleton` prints it"
+            "a product needs two sides and an output; `maph shapes product --skeleton` prints it"
                 .to_string(),
         );
     }
     if matches!(template, Shape::Probe { .. }) {
         return Err(
-            "a probe's axis is its const parameters and its oracle is a body; `carry shapes probe --skeleton` prints both"
+            "a probe's axis is its const parameters and its oracle is a body; `maph shapes probe --skeleton` prints both"
                 .to_string(),
         );
     }
@@ -315,7 +315,7 @@ pub fn new(
         writes.push((sheet.to_path_buf(), format!("{before}\n{name} : {route}\n")));
     } else {
         notes.push(format!(
-            "no route: `carry check` will refuse `{name}` by name until sources/claims.txt carries one"
+            "no route: `maph check` will refuse `{name}` by name until sources/claims.txt carries one"
         ));
     }
     if matches!(template, Shape::Claim { .. }) {

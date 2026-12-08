@@ -155,7 +155,7 @@ for months.
 
 ## 🧮 the numbers, measured
 
-Run `cargo run --bin carry -- all` and read three lines from it:
+Run `cargo run --bin maph -- all` and read three lines from it:
 
 ```text
 style: N claim(s) with a witness, every one registered

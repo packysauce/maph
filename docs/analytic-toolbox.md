@@ -10,7 +10,7 @@ in the generated [`docs/report.html`](report.html), which fails the build when i
 
 The statuses are not prose any more: they are the `have` column of
 [`toolbox::TOOLS`](../crates/maph/src/pipeline/toolbox.rs), and the advice at the bottom is **computed** from
-the `needs` edges by `carry toolbox`. Change a tool's state and the frontier moves by itself.
+the `needs` edges by `maph toolbox`. Change a tool's state and the frontier moves by itself.
 
 ## 🅰️ the series itself
 
@@ -103,7 +103,7 @@ though the function is not.
 
 ## 🕸️ the graph, and what the edges say
 
-The picture is generated, not drawn: `carry toolbox graph` writes
+The picture is generated, not drawn: `maph toolbox graph` writes
 [`toolbox-graph.mmd`](toolbox-graph.mmd) from `toolbox::TOOLS`, so the diagram cannot drift from the table.
 An edge `A --> B` means **A needs B**, so the arrows point at foundations; colours are the states the rest
 of the crate already computes -- green built, blue ready, amber half-built but blocked, purple frontier,
@@ -148,12 +148,12 @@ the tool the argument needs most.
 
 ### 🎯 the goal is an argument, not a constant
 
-`carry toolbox` takes the goal as a number because the graph has none of its own: ask for nothing and the
+`maph toolbox` takes the goal as a number because the graph has none of its own: ask for nothing and the
 demand is zero, nothing is heaviest, and every unbuilt tube is dead. With no argument it prints a menu of
 what each goal would recommend, which makes the one input the crate cannot supply explicit:
 
 ```console
-$ carry toolbox 14     # and 20, and 15
+$ maph toolbox 14     # and 20, and 15
 ```
 
 Same graph, same edges, three different next moves. **Which goal matters is a judgement about what the
@@ -188,7 +188,7 @@ they are two nodes. The thing that joins them is the explicit formula,
 ```
 
 which is one edge in from each side. **The missing edge was a missing node**, and a node is what a graph
-can act on: it is now a row with two prerequisites, and `carry toolbox` reports it as blocked on exactly
+can act on: it is now a row with two prerequisites, and `maph toolbox` reports it as blocked on exactly
 those two.
 
 Two more things fell out of writing the rate down, and both are worth keeping:
@@ -431,7 +431,7 @@ The toolbox is still a hand-written table -- but its *file* is generated from `d
 the same discipline one step removed.
 
 **Claims inherit visibility; the graphs do not.** Every claim carries `#[maph]` and submits itself to the
-link-time registry, so `carry claims` walks what the linker collected and the count cannot drift. The toolbox is a **hand-written table of techniques**,
+link-time registry, so `maph claims` walks what the linker collected and the count cannot drift. The toolbox is a **hand-written table of techniques**,
 and the type graph is still the four-node `#[derive(Node)]` demonstration -- so a new module appears in neither
 unless someone writes a row.
 
@@ -536,7 +536,7 @@ The remaining real obstacles elsewhere are the three theorems, which are analysi
 Pushing one unit at the conclusion:
 
 ```console
-$ carry toolbox 34
+$ maph toolbox 34
 ```
 
 So the conclusion is **wide and shallow** in this accounting: the demand thins to a sixteenth by the time it
@@ -560,15 +560,15 @@ only as the narrower, true statement that there is no *value* in the crate.
 The toolbox is the same shape, so the same computation applies: **push one unit of demand at a goal and
 read the flow.** A `whole` tool absorbs what reaches it; one that is not splits its demand among the tools
 it needs; a tube carrying zero is a dependency **this** goal does not use -- another goal may rest on it, which
-is why the dead list is per goal and never a verdict on the tool. `carry flow` prints it. What the organism
+is why the dead list is per goal and never a verdict on the tool. `maph flow` prints it. What the organism
 actually does, what the model says, and what the adaptation half would cost are in
-[slime-mold-lineage](slime-mold-lineage.md); `carry flow <goal> --schedule` prints the order the
+[slime-mold-lineage](slime-mold-lineage.md); `maph flow <goal> --schedule` prints the order the
 adaptation would build in, and what each build makes unnecessary.
 
 Asking for **Landau's dichotomy**, in thousandths of one unit:
 
 ```console
-$ carry flow 18
+$ maph flow 18
 ```
 
 That output **moved by itself** when the Euler product landed: the L-function went from blocked to
@@ -597,7 +597,7 @@ linear algebra, mean values, poisson, prime-counting error, re log, second momen
 and the frontier is mostly roots: it says the series and complex layers can be finished from what is here,
 while the automorphic layer is a chain hanging off Poisson, which has to be built from nothing.
 
-The wobble is **not** one of them, and it used to be. `carry function wobble` is the shape dump that says
+The wobble is **not** one of them, and it used to be. `maph function wobble` is the shape dump that says
 why: its `defines` is `S(T) = (1/pi) arg zeta(1/2 + iT)` and its `rests on` names `zero_count`. A tool whose
 definition names another tool cannot be a root, so the table carries the edge -- `wobble S(T)` needs `N(T)` --
 and the error term of the zero count stops being something the graph says can be built from nothing.

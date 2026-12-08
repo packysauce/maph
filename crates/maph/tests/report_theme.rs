@@ -11,7 +11,7 @@ fn page() -> String {
         .join("..");
     let path = root.join(maph::REPORT_PATH_IN_DOCS);
     let source = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("reading {path:?}: {error} -- run `carry report` first"));
+        .unwrap_or_else(|error| panic!("reading {path:?}: {error} -- run `maph report` first"));
     assert!(!source.is_empty());
     let _ = TOOLS.len();
     source

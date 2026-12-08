@@ -1,6 +1,6 @@
 //! The registries as JSON: one implementation, and every reader calls it.
 //!
-//! `carry --json` renders these values to stdout; the MCP worker serves the same values as resources. Neither is a
+//! `maph --json` renders these values to stdout; the MCP worker serves the same values as resources. Neither is a
 //! second implementation of "what the crate contains" -- both walk the link-time registry through this module.
 //!
 //! Everything here is a **view**, never a cache. A view reads the registry on each call, so a claim added between two
@@ -71,7 +71,7 @@ pub fn claims(matching: Option<&str>) -> Value {
     let mut modules: Vec<&str> = registered.iter().map(|claim| claim.module).collect();
     modules.sort_unstable();
     modules.dedup();
-    // The same census `carry claims` prints and `carry report` draws: a generic claim is not a witness the harness
+    // The same census `maph claims` prints and `maph report` draws: a generic claim is not a witness the harness
     // can evaluate, so `checked` is the callable population and the other three are published beside it. Counting
     // `registered - vocabulary` here is what made the MCP resource say 216 where the verb said 100.
     let census = claim_census();
@@ -372,7 +372,7 @@ pub fn cites(matching: Option<&str>) -> Value {
 /// Every rule, with the claim that checks it — and whether that claim is actually **joined** to the function.
 ///
 /// `checked` means the function calls the claim or the claim calls the function. A rule that merely *names* a
-/// registered claim is a `label`: it makes the graph look argued while nothing connects the two. `carry rules` fails
+/// registered claim is a `label`: it makes the graph look argued while nothing connects the two. `maph rules` fails
 /// on a label, and so does `every_rule_is_a_connection_and_not_only_a_label`.
 pub fn rules() -> Value {
     let specs: Vec<_> = crate::registry::functions().collect();

@@ -2947,7 +2947,7 @@
     },
     {
       "verb": "new",
-      "what": "scaffold a contribution from `carry shapes`, in the right module, with its metadata"
+      "what": "scaffold a contribution from `maph shapes`, in the right module, with its metadata"
     },
     {
       "verb": "prove",

@@ -18,7 +18,7 @@ claims, counts about the tree.
 A reader is entitled to ask whether the mechanism does anything that is not this.
 
 One part of it produces a number nobody asked for.
-`carry flow` pushes one unit of demand at a goal and reads where it goes: a tool
+`maph flow` pushes one unit of demand at a goal and reads where it goes: a tool
 that is built absorbs what reaches it, one that is not splits it among the things
 it needs, and a tube carrying zero is a dependency this goal does not use.
 The output is not a count of what is missing.

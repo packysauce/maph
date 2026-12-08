@@ -3,7 +3,7 @@
 use super::*;
 
 //
-// `carry lean` checks the whole sheet or nothing. That answers "does the file compile", not "is *this* node
+// `maph lean` checks the whole sheet or nothing. That answers "does the file compile", not "is *this* node
 // honest" — and the interesting question is almost always about one node, either one already on the map or one
 // being considered. So: name a node and it is extracted from the generated file and handed to `lake` alone; or
 // give a proposition and the core tactic ladder is tried against it.
@@ -71,11 +71,11 @@ pub fn theorem_names(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// `carry prove` — one node at a time.
+/// `maph prove` — one node at a time.
 pub fn prove(args: &[String]) -> Result<(), String> {
     // the generated file is the only rendering of a claim, so it is what gets asked
     let generated = std::fs::read_to_string(format!("{LEAN_DIR}/sources/Generated.lean"))
-        .map_err(|error| format!("reading the generated file ({error}); run `carry lean` first"))?;
+        .map_err(|error| format!("reading the generated file ({error}); run `maph lean` first"))?;
     let names = theorem_names(&generated);
 
     // the candidate mode: a proposition that is not in the crate yet
@@ -100,16 +100,16 @@ pub fn prove(args: &[String]) -> Result<(), String> {
     let Some(name) = args.first() else {
         return Err(format!(
             "name a node, or pass a candidate proposition.\n  \
-             carry prove <theorem-name>\n  \
-             carry prove --lean=\"<proposition>\"\n  \
-             carry prove --list\n\n  {} theorem(s) available; `carry prove --list` names them.",
+             maph prove <theorem-name>\n  \
+             maph prove --lean=\"<proposition>\"\n  \
+             maph prove --list\n\n  {} theorem(s) available; `maph prove --list` names them.",
             names.len()
         ));
     };
     let Some(block) = extract_theorem(&generated, name) else {
         return Err(format!(
             "`{name}` has no theorem in the generated file, so there is nothing for Lean to refuse.\n  \
-             {} registered claims reach Lean out of {}; `carry prove --list` shows which.",
+             {} registered claims reach Lean out of {}; `maph prove --list` shows which.",
             names.len(),
             registered_claims()
         ));
@@ -118,7 +118,7 @@ pub fn prove(args: &[String]) -> Result<(), String> {
     // the header -- imports and definitions the theorem depends on -- plus that one theorem
     let header_end = generated.find("theorem ").unwrap_or(generated.len());
     let probe = format!(
-        "{}-- extracted for one node by `carry prove {name}`\n{}\n",
+        "{}-- extracted for one node by `maph prove {name}`\n{}\n",
         &generated[..header_end],
         block
     );

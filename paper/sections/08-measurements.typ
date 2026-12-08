@@ -27,7 +27,7 @@ Everything in this section is produced by the artefact or by the scripts in
       ([silent holes in the unit algebra], str(facts.stats.silent_holes)),
     ),
   ),
-  caption: [The headline measurements, as printed by `carry report`.],
+  caption: [The headline measurements, as printed by `maph report`.],
 ) <tab:headline>
 
 #figure(

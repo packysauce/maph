@@ -1,7 +1,7 @@
 //! The fuzz phase: run every mirror, and notice when one stops dying.
 //!
 //! A mirror only matters if something runs it, and a survivor only matters if
-//! somebody remembers it. `carry fuzz` does both: it runs the workspace's tests,
+//! somebody remembers it. `maph fuzz` does both: it runs the workspace's tests,
 //! reads the `@@FUZZ@@` lines the tactic prints, and compares the result against
 //! the committed report.
 

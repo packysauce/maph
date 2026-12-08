@@ -13,7 +13,7 @@
 //! write -- `fn needs<T: Metadata<Domain = Physics>>()` -- and the printable name the registry carries is
 //! `<Physics as Subject>::NAME`, so the table and the type cannot disagree.
 //!
-//! The default comes from the module (`carry report` maps module to subject), because asking for the mark on 281
+//! The default comes from the module (`maph report` maps module to subject), because asking for the mark on 281
 //! claims would be 281 lines of the same judgement. The mark is for the claims that disagree with their neighbours.
 
 /// A subject, as a name a table can print.

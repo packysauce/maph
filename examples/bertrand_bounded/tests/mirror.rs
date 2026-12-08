@@ -109,7 +109,7 @@ fn widening_reaches_the_hidden_one() {
     assert!(small.at(0) > 1000);
 }
 
-/// Print the line `carry fuzz` reads.
+/// Print the line `maph fuzz` reads.
 fn print_run(verdict: &Verdict, _cases: &[Case]) {
     let run = ClaimRun {
         claim: "HasPrimeBetween".into(),

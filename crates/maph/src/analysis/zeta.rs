@@ -63,7 +63,7 @@
 //! # What is not claimed
 //!
 //! The rules are the textbook definitions and theorems, and this crate checks the arithmetic underneath three of them.
-//! A rule whose claim is empty is prose: assumed, cited where it can be, and counted by `carry rules` so the
+//! A rule whose claim is empty is prose: assumed, cited where it can be, and counted by `maph rules` so the
 //! assumption stays visible.
 
 use crate::complex::Complex;

@@ -6,7 +6,7 @@
 
 = The registry, as measured
 
-The full registry is `carry claims`; it prints #facts.stats.claims_registered
+The full registry is `maph claims`; it prints #facts.stats.claims_registered
 entries, each with a subject, a module and a gate. The table below is the shape
 of it, and the next is the part a reader is most likely to check: which claims
 name a source at all.

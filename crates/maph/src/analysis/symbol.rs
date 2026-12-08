@@ -30,7 +30,7 @@ pub struct Rule {
     /// The **claim** that checks the formula, by name, when one exists.
     ///
     /// A rule written in prose is an assumption; a rule that names a claim is a checked formula with the prose kept
-    /// as its gloss. Empty means "still prose" -- and `carry rules` counts those, so the assumption is visible
+    /// as its gloss. Empty means "still prose" -- and `maph rules` counts those, so the assumption is visible
     /// rather than implied.
     pub claim: &'static str,
 }

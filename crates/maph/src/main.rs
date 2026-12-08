@@ -1,19 +1,19 @@
-//! The `carry` binary.
+//! The `maph` binary.
 //!
-//! Everything lives in [`carry`]; this file is the entry point and the dispatch.
+//! Everything lives in [`cli`]; this file is the entry point and the dispatch.
 
-mod carry;
+mod cli;
 
-use carry::Cli;
-use carry::Verb;
-use carry::codegen::{codegen, codegen_is_current, units};
-use carry::contribute::new;
-use carry::prove::prove;
-use carry::report::{Format, flow, report};
-use carry::reporting::toolbox_graph;
-use carry::schema::schema;
-use carry::shapes::shapes;
-use carry::verbs::*;
+use cli::Cli;
+use cli::Verb;
+use cli::codegen::{codegen, codegen_is_current, units};
+use cli::contribute::new;
+use cli::prove::prove;
+use cli::report::{Format, flow, report};
+use cli::reporting::toolbox_graph;
+use cli::schema::schema;
+use cli::shapes::shapes;
+use cli::verbs::*;
 
 fn main() {
     use clap::Parser;
@@ -31,7 +31,7 @@ fn main() {
     let outcome: Result<(), anyhow::Error> =
         run(cli.command.unwrap_or(Verb::All), cli.json).map_err(|why| anyhow::anyhow!("{why}"));
     if let Err(why) = outcome {
-        eprintln!("\ncarry: {why:#}");
+        eprintln!("\nmaph: {why:#}");
         std::process::exit(1);
     }
 }
@@ -138,7 +138,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
     }
 }
 
-/// `carry forage`: list the registered riders, or run one.
+/// `maph forage`: list the registered riders, or run one.
 fn forage(name: Option<&str>) -> Result<(), String> {
     #[cfg(not(feature = "registry"))]
     {

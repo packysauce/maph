@@ -101,13 +101,13 @@ rust-analyzer search <pattern>...    # `$a.foo($b)`; prints matches, no file, no
 
 Four guides, each one earned rather than written up front. Invoke by name.
 
-When an MCP client is attached, `crates/maph-mcp` serves the registry in process: `carry context <name>` is one tool
+When an MCP client is attached, `crates/maph-mcp` serves the registry in process: `maph context <name>` is one tool
 call where four verbs used to be, and `maph://claims`, `maph://graph`, `maph://fences`, `maph://index` are resources.
-Reads are sub-millisecond; a mutation still goes through `carry`.
+Reads are sub-millisecond; a mutation still goes through `maph`.
 
 - `entrypoints` — which document is for which reader, which are generated and gated, and the rule that all four open
   with the format. Read this before changing a doc.
-- `carry-verbs` — the interrogation surface: `toolbox` for the state of the argument, `deps` and `rules` for the
+- `maph-verbs` — the interrogation surface: `toolbox` for the state of the argument, `deps` and `rules` for the
   string edges, `function` and `nodes` for one thing's shape. Read this before concluding anything about the repo.
 - `const-limits` — what a `const fn` actually does on this toolchain, probed on 1.100.1 rather than remembered, plus
   the ceiling pattern that replaces a computed array length. Read this before saying "cannot be const".

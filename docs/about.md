@@ -32,17 +32,17 @@ all of it:
 |---|---|
 | a claim is a type, satisfied when some value can be built | a schema |
 | a gate that refuses to compile when the arithmetic is wrong | validation at write time |
-| `carry all` breaking every claim on purpose | canaries — a check that cannot fail is not a check |
+| `maph all` breaking every claim on purpose | canaries — a check that cannot fail is not a check |
 | the ledger: every receipt and what it stands on | an audit log |
 | `#print axioms` in the generated Lean | a dependency audit |
-| `carry verify` — six steps, one table | a health check |
+| `maph verify` — six steps, one table | a health check |
 
 Which is the honest pitch: the same instincts, pointed at arithmetic. Fail loudly, refuse
 rather than guess, never let a check pass because it could not run.
 
 ## 📏 the standard it is held to
 
-The working conventions live in [docs/style.md](style.md), and `carry all` checks the parts of them
+The working conventions live in [docs/style.md](style.md), and `maph all` checks the parts of them
 that a machine can see.
 
 **One person's grokkability, not the world's.** Not "is this a contribution to mathematics",
@@ -180,7 +180,7 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 | `examples/` | one proof per crate — several checkers side by side. Start with `two_plus_two`, or `bertrand_bounded` for the universal |
 | `crates/maph-tactic/` | fuzzing a claim's callable twin, and the damaged siblings that should die |
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
-| `lean/` | toolchain pin and lakefile only; `carry lean` writes the Lean, nothing Lean is committed |
+| `lean/` | toolchain pin and lakefile only; `maph lean` writes the Lean, nothing Lean is committed |
 | `lean/` | the verification corner: real Lean declarations, and the sheet they emit. Never needed to build or check |
 | `docs/` | [argument](argument.md), [surfaces](surfaces.md), [running it](running.md), [insights](insights.md), [not yet](not-yet.md) |
 | `web/`, `blender/` | a side quest — see below |

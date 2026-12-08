@@ -55,7 +55,7 @@ fn every_rule_names_a_registered_claim_or_says_it_is_prose() {
             }
         }
     }
-    // the counts are printed by `carry rules`; here the point is that the walk found any
+    // the counts are printed by `maph rules`; here the point is that the walk found any
     assert!(
         checked + prose > 0,
         "no function declared a rule, so this test checked nothing"

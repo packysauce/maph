@@ -159,13 +159,13 @@ on). Everything else in the repo is vocabulary for those three.
 | "the picture keeps a spanning tree and drops the loops" | `nodegraph::ThePictureIsTheSpanningTree<nodes, edges>` | the compiler, drawn + omitted = edges |
 | "a numbering exists exactly when there is no cycle" | `nodegraph::TheNumberingExistsExactlyWhenThereIsNoCycle` | the compiler, closure against peel on 729 tables |
 | "every node registers itself at link time" | `#[derive(Node)]` with `#[node(refs(..))]` | the linker, and the CLI walks what it collected |
-| "the declared refs are checked, not trusted" | `carry nodes` | the derived schema, with `$defs` stripped |
+| "the declared refs are checked, not trusted" | `maph nodes` | the derived schema, with `$defs` stripped |
 | "a preview must keep what the shape is" | `preview::APreviewKeepsWhatTheShapeNeeds` | the compiler, `preserves & needs == needs` |
 | "a complex node may be polar or coloured, not a swatch" | `preview::admissible<shape, preview>` | the compiler, the bitmask |
 | "a recursive node has no picture" | `preview::OnlyTheRecursiveShapeHasNoPicture` | the compiler, its one preview cannot be drawn |
 | "the rate chain is ordered in windows, not eventually" | `rate::TheRateChainIsOrderedInWindows` | the compiler, 64 bits but not 32 or 128 |
 | "the two error terms are joined only by a node" | `toolbox::TheTwoErrorTermsAreJoinedOnlyByANode` | the compiler, two rates, two prerequisites |
-| "the frontier is what has nothing missing" | `toolbox::TheFrontierIsWhatHasNothingMissing` | the compiler, and `carry toolbox` computes the closure |
+| "the frontier is what has nothing missing" | `toolbox::TheFrontierIsWhatHasNothingMissing` | the compiler, and `maph toolbox` computes the closure |
 | "demand is conserved through the dependency graph" | `toolbox::TheFlowIsConserved` | the compiler, what arrives leaves |
 | "the product over primes collects each number once" | `euler::TheProductCollectsEachNumberOnce` | the compiler, 256 numbers, two coefficients |
 | "the local factor telescopes without a limit" | `euler::TheLocalFactorTelescopes` | the compiler, `(1-Ax)·partial(k) = 1-A^k x^k` |

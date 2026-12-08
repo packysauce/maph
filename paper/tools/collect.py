@@ -64,7 +64,7 @@ SECTIONS = [
     "The unit algebra",
     "Names the arithmetic cannot separate",
     "The type graph",
-    "What `carry` can do",
+    "What `maph` can do",
     "Claims that name a source",
     "Claims by subject",
     "Claims that reach Lean",
@@ -77,7 +77,7 @@ SECTIONS = [
 class Report(HTMLParser):
     """Read the generated report into sections of rows, plus the stat cards.
 
-    The markup is produced by `carry report`, so it is regular: one `<h2>` per
+    The markup is produced by `maph report`, so it is regular: one `<h2>` per
     section, one `<tr>` per row, `<td>` for data and `<th>` for headers.
     """
 
@@ -490,7 +490,7 @@ def main() -> None:
         ],
         "verbs": [
             {"verb": row[0], "what": row[1]}
-            for row in section(parser, "What `carry` can do")
+            for row in section(parser, "What `maph` can do")
             if len(row) >= 2
         ],
         "quick_hits": [

@@ -1,4 +1,4 @@
-//! The `carry` binary: one module per verb family.
+//! The `maph` binary: one module per verb family.
 //!
 //! It was one 2,617-line `main.rs` carrying five sections separated by `// --- name ---` banners. The banners were
 //! the seams all along, so this is that file cut along them -- verbs, pieces, reporting, codegen, the report -- with
@@ -6,12 +6,12 @@
 
 //! The command.
 //!
-//!   carry write       Lean writes the written form
-//!   carry transcribe  written form -> example crates
-//!   carry breakit     build the broken variants, report what was killed
-//!   carry check       transcribe, build everything, then break it
-//!   carry ledger      compare what receipts stand on against what is accepted
-//!   carry all         write, then check
+//!   maph write       Lean writes the written form
+//!   maph transcribe  written form -> example crates
+//!   maph breakit     build the broken variants, report what was killed
+//!   maph check       transcribe, build everything, then break it
+//!   maph ledger      compare what receipts stand on against what is accepted
+//!   maph all         write, then check
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -48,7 +48,7 @@ pub mod verbs;
 // verbs, their doc comments are the help, and `verbs()` walks the tree to build the table the report renders.
 #[derive(clap::Parser)]
 #[command(
-    name = "carry",
+    name = "maph",
     about = "Proofs written in Lean, re-checked by the Rust compiler.",
     disable_help_subcommand = true,
     subcommand_required = false,
@@ -65,7 +65,7 @@ pub struct Cli {
     pub command: Option<Verb>,
 }
 
-/// One verb. The doc comment is what `carry --help` and the status page print.
+/// One verb. The doc comment is what `maph --help` and the status page print.
 #[derive(clap::Subcommand)]
 pub enum Verb {
     /// the sheet, written back out as Lean
@@ -151,9 +151,9 @@ pub enum Verb {
         /// the name, as the registry spells it
         name: String,
     },
-    /// scaffold a contribution from `carry shapes`, in the right module, with its metadata
+    /// scaffold a contribution from `maph shapes`, in the right module, with its metadata
     New {
-        /// a `carry shapes` key: claim, statement, verdict, node, product, marker
+        /// a `maph shapes` key: claim, statement, verdict, node, product, marker
         shape: String,
         /// the item's name, as it will be spelled
         name: String,

@@ -1,16 +1,16 @@
 ---
-name: carry-verbs
-description: Use when you need to know the state of this repo rather than the state of one file — what is built, what a claim rests on, which rules are still prose, where a string edge dangles. The `carry` binary is the interrogation surface; this is the map of it.
+name: maph-verbs
+description: Use when you need to know the state of this repo rather than the state of one file — what is built, what a claim rests on, which rules are still prose, where a string edge dangles. The `maph` binary is the interrogation surface; this is the map of it.
 ---
 
-# carry verbs
+# maph verbs
 
-`cargo run --bin carry --features registry,fuzz -- --help` lists 28 verbs. They fall into five questions. Always pass
+`cargo run --bin maph --features registry,fuzz -- --help` lists 28 verbs. They fall into five questions. Always pass
 `--features registry,fuzz`; without them most verbs print "registry feature is off".
 
-**`--json` is global.** `carry --json <verb>` writes exactly one object — `{verb, ok, data, error}` — and nothing
+**`--json` is global.** `maph --json <verb>` writes exactly one object — `{verb, ok, data, error}` — and nothing
 else to stdout. The verbs with a JSON branch are `claims`, `index`, `context`, `deps`, `cites`, `rules`, `nodes`,
-`function`, `flow`, `fences` and `shapes`; the rest still print tables, and `carry schema` says which is which under
+`function`, `flow`, `fences` and `shapes`; the rest still print tables, and `maph schema` says which is which under
 `returns`. The MCP server calls the same functions through `maph::query`, so the CLI and the server cannot disagree.
 
 ## what is the state of the argument
@@ -64,8 +64,8 @@ zero. A refusal is a real gap, not a failure; the gate is on the *count* being v
 
 ## the gates
 
-`carry verify` runs eight: `format`, `core only`, `suite`, `lint`, `pipeline`, `lean`, `codegen`, `report`. It takes
-about 1m30s. `pipeline` is `carry all` (write, check, claims, nodes). `report` compares `docs/report.html` against the
+`maph verify` runs eight: `format`, `core only`, `suite`, `lint`, `pipeline`, `lean`, `codegen`, `report`. It takes
+about 1m30s. `pipeline` is `maph all` (write, check, claims, nodes). `report` compares `docs/report.html` against the
 registries.
 
 The `lint` step is deliberately narrow: `-D clippy::eq_op -D clippy::identity_op`, the two lints that catch a check
@@ -73,7 +73,7 @@ which cannot fail. Every other clippy complaint about this crate is allowed in `
 
 ## two verbs exist because rustc cannot see the thing
 
-`carry rules` and `carry deps` catch **string edges** — a `rule(..., "ClaimName")` or a `needs = "..."` naming
+`maph rules` and `maph deps` catch **string edges** — a `rule(..., "ClaimName")` or a `needs = "..."` naming
 something that no longer exists. Both have gone stale in this repo while all eight gates stayed green. See the
 `drift` skill.
 

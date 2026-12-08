@@ -147,7 +147,7 @@ impl ClaimGraph {
     /// A **topological order**: every claim after the ones it rests on.
     ///
     /// A graph with a cycle has no such order, so the cycle check *is* the order's failure -- the peel-and-retry loop
-    /// that stood in `carry deps` was this algorithm with the answer thrown away.
+    /// that stood in `maph deps` was this algorithm with the answer thrown away.
     pub fn order(&self) -> Result<Vec<&'static str>, Vec<&'static str>> {
         let mut remaining: Vec<&'static str> = self.nodes.iter().map(|node| node.name).collect();
         let mut ordered: Vec<&'static str> = Vec::new();
@@ -289,7 +289,7 @@ pub struct Export {
     pub laws: Vec<ExportLaw>,
 }
 
-/// One function node: what `carry function --mermaid` draws, as data.
+/// One function node: what `maph function --mermaid` draws, as data.
 #[cfg(feature = "std")]
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExportFunction {
@@ -487,7 +487,7 @@ impl Export {
     }
 }
 
-/// One conservation law, as `carry conserved` prints it.
+/// One conservation law, as `maph conserved` prints it.
 #[cfg(feature = "std")]
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExportLaw {

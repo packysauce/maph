@@ -11,13 +11,14 @@
 //! macro would be a second transcription that can drift. [`the_shapes_match_the_macro`] is the guard against
 //! exactly that -- it names each arm the macro actually has, and a new arm with no row here fails the test.
 //!
-//! ```
-//! use maph::carry::shapes::Shape;
-//!
-//! // the factorial node added its own row: a const fn generic over N returning FactorialOfAt<N>
+//! ```text
 //! let node = Shape::Node { name: "factorial_of", params: "const N: usize", returns: "FactorialOfAt<N>" };
 //! assert_eq!(node.emission(), "a registry node: signature, tex, rules, and FactorialOfAt<N>");
 //! ```
+//!
+//! That block is `text`, not a doctest, and the distinction is load-bearing: this module belongs to the **binary**,
+//! and `cargo test --doc` only runs doctests in the library. It used to be a `rust` block naming
+//! `maph::carry::shapes::Shape`, a path that never resolved, and nothing noticed because nothing ever ran it.
 
 /// One thing `#[maph]` knows how to read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,7 +49,7 @@ pub enum Shape {
     Probe { name: String },
 }
 
-/// What `carry new` fills in: the subject, and the body when the author already has one.
+/// What `maph new` fills in: the subject, and the body when the author already has one.
 #[derive(Clone, Copy)]
 pub struct Draft<'a> {
     /// The subject marker's type name, e.g. `Geometry`.
@@ -93,7 +94,7 @@ impl Shape {
     }
 
     /// The same skeleton with a chosen subject and body. `skeleton()` is this with the defaults, so the table's
-    /// printed output is unchanged and `carry new` gets the parameterised form from the same place.
+    /// printed output is unchanged and `maph new` gets the parameterised form from the same place.
     pub fn draft(&self, draft: &Draft<'_>) -> String {
         let subject = draft.subject;
         let attribute = |extra: &str| -> String {
@@ -163,7 +164,7 @@ impl Shape {
         }
     }
 
-    /// What the macro emits for it, in one sentence -- the same sentence `carry shapes` prints.
+    /// What the macro emits for it, in one sentence -- the same sentence `maph shapes` prints.
     pub const fn emission(&self) -> &'static str {
         match self {
             Shape::Claim { .. } => "a registry claim, the citation slot, and the Lean mirror",
@@ -181,7 +182,7 @@ impl Shape {
                 "a marker registration, which is why MARKERS stopped being a table"
             }
             Shape::Probe { .. } => {
-                "a Probe impl and one link-time row; `carry forage <name>` runs it"
+                "a Probe impl and one link-time row; `maph forage <name>` runs it"
             }
         }
     }
@@ -244,7 +245,7 @@ pub fn all() -> Vec<Shape> {
 /// The arms the macro dispatches on, by name. Kept as a list so a test can compare it against the source file.
 ///
 /// Read only by `the_shapes_match_the_macro`, which is why the attribute is here rather than a comment: the
-/// binary build has no use for it and `carry` should not warn about a thing the library tests depend on.
+/// binary build has no use for it and `maph` should not warn about a thing the library tests depend on.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const MACRO_ARMS: [&str; 6] = [
     "Item::Struct",
@@ -306,7 +307,7 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
         println!("{:<10} {}", shape.key(), shape.emission());
     }
     println!(
-        "\n{} shape(s). `carry shapes --skeleton node` prints the item to write.",
+        "\n{} shape(s). `maph shapes --skeleton node` prints the item to write.",
         chosen.len()
     );
     Ok(())

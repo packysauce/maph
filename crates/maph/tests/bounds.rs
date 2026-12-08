@@ -1,12 +1,12 @@
 //! The compiler's `where` suggestions, measured against the hand-written bounds.
 //!
-//! `sine`, `logarithm`, `zero_count` and `wobble` each carry a `where` written by hand. `carry
+//! `sine`, `logarithm`, `zero_count` and `wobble` each carry a `where` written by hand. `maph
 //! bounds --check` asks the compiler whether any `#[maph]` node is missing a bound it infers; on
 //! this tree the answer must be no -- the deduction's output against the existing bounds, no
 //! diffs. That is the measurement, not the assertion: the tool's job is to reproduce what the
 //! author already wrote, and only then to write what they did not.
 //!
-//! The same check is the ninth `carry verify` gate, so this test only has to keep the verb
+//! The same check is the ninth `maph verify` gate, so this test only has to keep the verb
 //! honest outside the gate. It runs a nested `cargo`, which is why it is ignored by default;
 //! `cargo test -- --ignored bounds` runs it.
 
@@ -18,7 +18,7 @@ fn the_hand_written_bounds_are_the_compiler_s() {
             "run",
             "--quiet",
             "--bin",
-            "carry",
+            "maph",
             "--features",
             "cli",
             "--",
@@ -27,7 +27,7 @@ fn the_hand_written_bounds_are_the_compiler_s() {
         ])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
-        .expect("cargo run --bin carry -- bounds --check");
+        .expect("cargo run --bin maph -- bounds --check");
     assert!(
         output.status.success(),
         "bounds --check failed:\n{}\n{}",

@@ -1,10 +1,10 @@
 //! Verbs.
 
 use super::*;
-use crate::carry::pieces::{
+use crate::cli::pieces::{
     cargo, ledger, products, refuse_if_kit_broken, run_variants, write_products,
 };
-use crate::carry::reporting::{print_coverage, print_refusals};
+use crate::cli::reporting::{print_coverage, print_refusals};
 
 /// Every symbol rule, and whether a **claim** checks its formula.
 ///
@@ -390,7 +390,7 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
     }
     match cycled {
         None => {
-            println!("the graph is acyclic: an order exists and `carry deps --order` prints it")
+            println!("the graph is acyclic: an order exists and `maph deps --order` prints it")
         }
         Some(stuck) => {
             return Err(format!(
@@ -630,9 +630,9 @@ pub fn claims(matching: Option<&str>, json: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// The census is the library's, not the verb's: `carry claims`, `carry report` and the JSON view all read
+/// The census is the library's, not the verb's: `maph claims`, `maph report` and the JSON view all read
 /// [`maph::registry::claim_census`], so the three cannot publish different numbers. The re-export keeps the
-/// pre-existing `crate::carry::verbs::claim_census` path working.
+/// pre-existing `crate::cli::verbs::claim_census` path working.
 #[cfg(feature = "registry")]
 pub use maph::registry::{ClaimKind, claim_census, verdict_names};
 
@@ -817,7 +817,7 @@ pub fn nodes(only: Option<&str>, json: bool) -> Result<(), String> {
                 holders.join(", ")
             }
         );
-        // A type is composed by fields and *used* by bodies. `carry nodes` is the type graph, so this is the one line
+        // A type is composed by fields and *used* by bodies. `maph nodes` is the type graph, so this is the one line
         // where a receiver-only tie (`Rotor` in `Rotor::<1, 1>::turn()`) becomes visible from the type's side.
         let used = maph::query::context(name)["used_by"].clone();
         let used: Vec<String> = used
@@ -1035,7 +1035,7 @@ pub fn verify() -> Result<(), String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry",
                 "--",
@@ -1051,7 +1051,7 @@ pub fn verify() -> Result<(), String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry",
                 "--",
@@ -1067,7 +1067,7 @@ pub fn verify() -> Result<(), String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry",
                 "--",
@@ -1083,7 +1083,7 @@ pub fn verify() -> Result<(), String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry,fuzz",
                 "--",
@@ -1100,7 +1100,7 @@ pub fn verify() -> Result<(), String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry",
                 "--",
@@ -1110,7 +1110,7 @@ pub fn verify() -> Result<(), String> {
         ),
         (
             // The shaders in `web/` are a second rendering of `gl::prelude()`. They were written by
-            // `carry glsl --write` but nothing checked them, so a change to the maths left the pictures
+            // `maph glsl --write` but nothing checked them, so a change to the maths left the pictures
             // describing the old function. The population is the markers, not a list of pages.
             "glsl",
             "cargo",
@@ -1120,7 +1120,7 @@ pub fn verify() -> Result<(), String> {
                 "-p",
                 "maph",
                 "--bin",
-                "carry",
+                "maph",
                 "--features",
                 "registry",
                 "--",
@@ -1552,7 +1552,7 @@ pub fn context(_name: &str, _json: bool) -> Result<(), String> {
 }
 
 /// The start of the generated GLSL block. The page is hand-written around it.
-pub const GLSL_BEGIN: &str = "// BEGIN GENERATED glsl (carry glsl)";
+pub const GLSL_BEGIN: &str = "// BEGIN GENERATED glsl (maph glsl)";
 
 /// The end of the generated GLSL block.
 pub const GLSL_END: &str = "// END GENERATED glsl";
@@ -1561,7 +1561,7 @@ pub const GLSL_END: &str = "// END GENERATED glsl";
 ///
 /// The source is `maph::gl::prelude()`: the functions in [`maph::gl::zeta`], rendered by the `#[glsl]` attribute and
 /// ordered by their calls. Nothing here decides what the shader says.
-/// `carry algebra`: the declared algebras and operations, and the trait witnesses that enforce them.
+/// `maph algebra`: the declared algebras and operations, and the trait witnesses that enforce them.
 pub fn algebra(check: bool) -> Result<(), String> {
     use maph::operators::{ALGEBRAS, OPS};
 
@@ -1610,7 +1610,7 @@ pub fn algebra(check: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// `carry rewrite`: graph → graph rules and combinator pass programs.
+/// `maph rewrite`: graph → graph rules and combinator pass programs.
 #[cfg(feature = "registry")]
 pub fn rewrite(
     rule: Option<&str>,
@@ -1814,7 +1814,7 @@ fn compare_block(path: &str, source: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "{path}: the generated GLSL block is stale; run `cargo run --bin carry -- glsl --write {path}`"
+            "{path}: the generated GLSL block is stale; run `cargo run --bin maph -- glsl --write {path}`"
         ))
     }
 }
@@ -1866,5 +1866,5 @@ fn check_pages(source: &str) -> Result<(), String> {
 
 /// The `where` clauses the compiler infers: `--check` gates, `--write` adds.
 pub fn bounds(name: Option<&str>, write: bool, check: bool) -> Result<(), String> {
-    crate::carry::bounds::run(name, write, check)
+    crate::cli::bounds::run(name, write, check)
 }

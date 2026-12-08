@@ -39,7 +39,7 @@ pub fn catalog() -> serde_json::Value {
         }
         let about = sub.get_about().map(ToString::to_string).unwrap_or_default();
         let facts = tool::find(&name).unwrap_or_else(|| {
-            panic!("verb `{name}` has no tool metadata; add a row to `carry::tool`")
+            panic!("verb `{name}` has no tool metadata; add a row to `maph::tool`")
         });
         let mut properties = serde_json::Map::new();
         let mut required = Vec::new();

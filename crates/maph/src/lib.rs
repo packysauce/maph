@@ -37,14 +37,14 @@
 //! `Copy`, `Clone`, the private `Sealed` marker and `Claim` before it counts as one — four impls that were
 //! identical for all 155 hand-written claims. Writing them by hand is not a judgement call, so it is not a
 //! thing a reader should be asked to do. The attribute also submits the claim to the link-time registry,
-//! which is what let `carry style` -- a textual scan for `impl Claim` -- be deleted: expanded code is
+//! which is what let `maph style` -- a textual scan for `impl Claim` -- be deleted: expanded code is
 //! invisible to a grep, so the registration had to become a fact the compiler can see.
 //! - [`sheet`] — the written form a proof is read into, and named refusals for
 //!   anything it cannot carry.
 //! - [`transcribe`] — written form in, example crates out.
 //! - [`breakit`] — builds the deliberately false versions and reports what died.
 //!
-//! The `carry` binary drives them: `carry write`, `carry check`.
+//! The `maph` binary drives them: `maph write`, `maph check`.
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
@@ -106,13 +106,13 @@ pub use structure::*;
 
 extern crate self as maph;
 
-/// Where `carry report` writes the generated page, relative to the repository root.
+/// Where `maph report` writes the generated page, relative to the repository root.
 pub const REPORT_PATH_IN_DOCS: &str = "docs/report.html";
 
-/// Where `carry codegen` writes the toolbox picture, relative to the repository root.
+/// Where `maph codegen` writes the toolbox picture, relative to the repository root.
 pub const TOOLBOX_MAP_IN_DOCS: &str = "docs/toolbox-graph.mmd";
 
-/// Where `carry flow --html` writes its page, relative to the repository root.
+/// Where `maph flow --html` writes its page, relative to the repository root.
 ///
 /// Written rather than printed so the page can be opened by a browser tool: the bytes stay on disk and only the path
 /// travels through the conversation.

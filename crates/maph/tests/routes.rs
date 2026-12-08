@@ -324,7 +324,7 @@ fn the_same_claim_is_refused_by_a_route_that_cannot_sweep() {
 
 /// `sources/claims.txt` is hand-typed, so its **completeness** has to be gated — the rule this crate applies to every
 /// taxonomy it keeps. The direction that broke: five rows named claims that had left the sheet, so the file routed
-/// nothing and no gate noticed, because `carry check` prints a refusal and exits zero.
+/// nothing and no gate noticed, because `maph check` prints a refusal and exits zero.
 ///
 /// Only this direction is asserted. A sheet claim with *no* row is a real gap with a real cause -- two of them have a
 /// goal shape no route can carry -- so that stays a printed count rather than a failure.
