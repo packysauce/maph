@@ -51,7 +51,7 @@ believe it*. That is a lower bar than publication and a higher one than passing 
 it decides arguments the other two bars do not:
 
 - a dependency is out if it makes the audit longer than one person can follow, however good
-  the dependency is ([why no Mathlib](why-no-mathlib.md));
+  the dependency is ([why nothing here imports Mathlib](why-no-mathlib.md));
 - a claim is worthless if it cannot fail, because an unfalsifiable check reads as reassurance
   rather than evidence;
 - a mistake gets written down rather than quietly fixed, because the ledger is the only part
