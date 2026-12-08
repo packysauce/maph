@@ -197,6 +197,13 @@ shim can read the JSON, build `Lean.Expr` values, and call `addDecl`; the theore
 Lean is not installed in this checkout, so the Rust side is what is tested: `tests/lean_expr.rs` checks the `forall_e`
 root, the `bvar`, and the `And`/`Eq` constants. The kernel check is a `lean --run` away once the toolchain is present.
 
+## The proof graph
+
+`logic/proof_graph.rs` makes the written-form `Proof` explicit: `Refl`, `Lemma`, `Decide`, `Hole`, `Var`, `Maker`,
+`Take`. `ProofBuf` owns the tree; `ProofRenderer` owns the spelling; the `Lean` renderer is now the one path from
+`sheet::Proof` to Lean. A `Hole` is refused by name, never printed as `sorry`. The proof graph is separate from the
+formula graph on purpose: evidence is not a formula.
+
 ## What remains open
 
 1. **The `math!` declaration/proof front end.** `formula!` lowers expressions; the next step is `def`/`theorem`/
@@ -210,8 +217,9 @@ root, the `bvar`, and the `And`/`Eq` constants. The kernel check is a `lean --ru
 4. **Lean `Expr` shim / `lean4export`.** `pipeline/lean_expr.rs` emits the `Expr` graph; the Lean-side `addDecl` shim
    and the proof terms are the remaining work. Lean is not installed in this checkout, so the kernel check is pending.
    The syntax renderer is one dialect; `Expr`/`Declaration` is another backend.
-5. **Proofs.** `sheet::Proof`, `typed`'s proof steps, and `pipeline/render.rs`'s `Step` are not lowered into this IR.
-   They are proof trees, not formulas; a shared checker is a separate layer, not a spelling.
+5. **The remaining proof shapes.** `sheet::Proof` is in `proof_graph`; `derive::Derivation` and `typed`'s proof
+   steps are not lowered yet. The proof checker is separate from every renderer; a shared checker is a layer of its
+   own, not a spelling.
 
 ## The rule
 

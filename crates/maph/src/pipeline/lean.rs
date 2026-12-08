@@ -276,48 +276,9 @@ impl ToLean for Param {
 
 impl ToLean for Proof {
     fn to_lean(&self) -> Result<String, Unrenderable> {
-        Ok(match self {
-            Proof::Refl => "rfl".to_string(),
-            // `by decide` runs the compiled decider; the kernel still checks the term it produces.
-            Proof::Decide => "by decide".to_string(),
-            Proof::Lemma(name) => name.clone(),
-            Proof::Hole => {
-                return Err(Unrenderable::new(
-                    "an unfilled proof",
-                    "a hole has no term, and `sorry` would compile without meaning it",
-                ));
-            }
-            Proof::Var(name) => name.clone(),
-            Proof::Maker { name, parts } => {
-                let mut out = format!("({name}");
-                for part in parts {
-                    out.push(' ');
-                    out.push_str(&part.to_lean()?);
-                }
-                out.push(')');
-                out
-            }
-            Proof::Take { part, of } => {
-                let field = match part.as_str() {
-                    "left" => "1",
-                    "right" => "2",
-                    other => {
-                        return Err(Unrenderable::new(
-                            format!("the field `{other}`"),
-                            "only `left` and `right` have a Lean projection",
-                        ));
-                    }
-                };
-                // A bare name needs no parentheses: `h.2`, not `(h).2`.
-                let inner = of.to_lean()?;
-                let atomic = inner.chars().all(|c| c.is_alphanumeric() || c == '_');
-                if atomic {
-                    format!("{inner}.{field}")
-                } else {
-                    format!("({inner}).{field}")
-                }
-            }
-        })
+        self.to_proof_graph()
+            .render(&mut crate::proof_graph::Lean)
+            .map_err(Unrenderable::from)
     }
 }
 
