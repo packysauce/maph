@@ -26,7 +26,7 @@ use crate::defined::Defined;
 use crate::exp::ExponentialAt;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
 use crate::ratio::Ratio;
-use crate::turn::{cosine, sine, CosineAt, SineAt};
+use crate::turn::{CosineAt, SineAt, cosine, sine};
 use maph_macros::maph;
 
 /// The half-integer unit quaternion `(1 + i + j + k)/2`.
@@ -120,6 +120,7 @@ where
     let _ = turn;
     let _ = sine(Ratio::<N, D>::new());
     let _ = cosine(Ratio::<N, D>::new());
+    let _ = crate::turn::the_quarter_turns_are_exact();
     U1VertexAt(PhantomData)
 }
 

@@ -24,7 +24,7 @@ pub fn qconj(q: V4) -> V4 {
 }
 
 /// Rotate a vector by a unit rotor: `q * (0, v) * q*`.
-#[glsl]
+#[glsl(domain = "unit quaternions; q v q* is the sandwich")]
 pub fn qrot(q: V4, v: V3) -> V3 {
     let p: V4 = vec4(0.0, v.x, v.y, v.z);
     let r: V4 = qmul(qmul(q, p), qconj(q));

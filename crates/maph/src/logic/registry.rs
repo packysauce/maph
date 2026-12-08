@@ -752,14 +752,12 @@ impl FunctionSpec {
 
 #[cfg(feature = "std")]
 impl FunctionSpec {
-    /// The shader body bound to this function, when [`crate::gl::SHADERS`] names it.
+    /// The shader body bound to this function, when the shader inventory names it.
     ///
     /// The binding is by name, not an attribute: the `#[glsl]` function in `gl/zeta.rs` and the
     /// `#[maph]` function here are the same name, and the table is the one place the two are joined.
     pub fn shader(&self) -> Option<&'static crate::gl::ShaderNode> {
-        crate::gl::SHADERS
-            .iter()
-            .find(|node| node.node == Some(self.name))
+        crate::gl::shader_nodes().find(|node| node.node == Some(self.name))
     }
 }
 

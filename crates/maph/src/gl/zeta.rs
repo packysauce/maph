@@ -24,7 +24,7 @@ use super::{
 };
 
 /// π, to the precision a `float` can carry.
-#[glsl]
+#[glsl(node = "pi", domain = "a float constant")]
 pub const PI: f32 = 3.141592653589793;
 
 /// Where the Dirichlet series stops being the definition in force: `Re s = 1`.
@@ -90,14 +90,17 @@ pub fn cdiv(a: V2, b: V2) -> V2 {
 }
 
 /// Complex exponential.
-#[glsl]
+#[glsl(node = "exponential", domain = "the complex exponential")]
 pub fn cexp(z: V2) -> V2 {
     let e: f32 = exp(z.x);
     vec2(e * cos(z.y), e * sin(z.y))
 }
 
 /// The principal complex logarithm.
-#[glsl]
+#[glsl(
+    node = "logarithm",
+    domain = "the principal branch of the complex logarithm"
+)]
 pub fn clog(z: V2) -> V2 {
     vec2(log(length(z)), atan(z.y, z.x))
 }
@@ -109,7 +112,7 @@ pub fn cpowr(base: f32, z: V2) -> V2 {
 }
 
 /// The complex sine, without recursion.
-#[glsl]
+#[glsl(node = "sine", domain = "the complex sine")]
 pub fn csin(z: V2) -> V2 {
     let eb: f32 = exp(z.y);
     let ch: f32 = 0.5 * (eb + 1.0 / eb);
@@ -137,7 +140,12 @@ pub fn cgamma_lanczos(z: V2) -> V2 {
 }
 
 /// The gamma, with the reflection written out so the shader never recurses.
-#[glsl(deps(PI))]
+#[glsl(
+    deps(PI),
+    node = "gamma",
+    domain = "Lanczos with the reflection branch for Re z < 0.5",
+    error = "Lanczos is a float approximation"
+)]
 pub fn cgamma(z: V2) -> V2 {
     if z.x < 0.5 {
         let s: V2 = csin(cmul(vec2(PI, 0.0), z));
@@ -184,7 +192,12 @@ pub fn zeta_series(s: V2) -> V2 {
 }
 
 /// The completed factor `chi(s) = pi^(s - 1/2) Gamma((1 - s)/2) / Gamma(s/2)`: the functional equation's rotor.
-#[glsl(deps(PI))]
+#[glsl(
+    deps(PI),
+    node = "archimedean_factor",
+    domain = "the completed zeta factor chi",
+    error = "composed from the float gamma"
+)]
 pub fn chi(s: V2) -> V2 {
     let one: V2 = vec2(1.0, 0.0);
     let halfway: V2 = vec2(0.5, 0.0);
@@ -200,7 +213,12 @@ pub fn chi(s: V2) -> V2 {
 /// - short of [`CRITICAL_LINE`] the reflection is;
 /// - between them both are valid approximations, and the blend is the transition between two definitions of the same
 ///   function.
-#[glsl(deps(SERIES_BOUNDARY, CRITICAL_LINE))]
+#[glsl(
+    deps(SERIES_BOUNDARY, CRITICAL_LINE),
+    node = "zeta",
+    domain = "the Dirichlet series for Re s > 1; the reflection below it",
+    error = "the series is truncated and the strip is blended on the render scale"
+)]
 pub fn zeta(s: V2) -> V2 {
     if s.x >= SERIES_BOUNDARY {
         return zeta_series(s);
@@ -241,7 +259,10 @@ pub fn hsv(h: f32, s: f32, v: f32) -> V3 {
 }
 
 /// The complex derivative, by a central difference: the local rotation and dilation the flow texture shows.
-#[glsl]
+#[glsl(
+    domain = "a finite difference of zeta",
+    error = "the finite-difference step is 0.01 in the real direction"
+)]
 pub fn zeta_prime(s: V2) -> V2 {
     let e: f32 = 0.01;
     let right: V2 = zeta(vec2(s.x + e, s.y));
@@ -250,7 +271,7 @@ pub fn zeta_prime(s: V2) -> V2 {
 }
 
 /// The domain colouring: hue is the argument, brightness is the magnitude, and the drift keeps the phase turning.
-#[glsl(deps(PI, DOMAIN_HUE))]
+#[glsl(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
 pub fn domain_colour(s: V2, t: f32) -> V3 {
     let z: V2 = zeta(s);
     let mag: f32 = length(z);
@@ -261,7 +282,7 @@ pub fn domain_colour(s: V2, t: f32) -> V3 {
 }
 
 /// An `order`-spoked rosette at `centre`: the eye counts the spokes, so the order of a zero is a thing you can see.
-#[glsl]
+#[glsl(domain = "the render helper")]
 pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
     let d: V2 = p - centre;
     let r: f32 = length(d);
@@ -272,7 +293,7 @@ pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
 }
 
 /// The cross-section of an emitter of half-width `delta`: a Gaussian in the distance from the critical line.
-#[glsl]
+#[glsl(domain = "the render helper")]
 pub fn emission(distance: f32, delta: f32) -> f32 {
     let x: f32 = distance / delta;
     exp(-x * x)

@@ -99,36 +99,79 @@ fn glsl_name(name: &str) -> &str {
     }
 }
 
-/// The arguments `#[glsl(...)]` accepts: `deps(A, B)`, naming constants the body reads.
+/// The arguments `#[glsl(...)]` accepts: `deps(A, B)`, and the node row's `node`, `domain`, `error`.
 ///
 /// A call is visible in the token stream; a *read* of a constant is not, so the constants a body uses are named. A
-/// missing one is a compile error on the synthesised `GLSL_A` path, which is the gate.
+/// missing one is a compile error on the synthesised `GLSL_A` path, which is the gate. `node` names the
+/// `FunctionSpec`; `domain`/`error` are the numeric contract.
 #[derive(Default)]
 struct GlslArgs {
     deps: Vec<syn::Ident>,
+    node: Option<String>,
+    domain: Option<String>,
+    error: Option<String>,
 }
 
 impl syn::parse::Parse for GlslArgs {
     fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
-        let mut deps = Vec::new();
+        let mut args = Self::default();
         while !input.is_empty() {
             let keyword: syn::Ident = input.parse()?;
-            if keyword != "deps" {
-                return Err(syn::Error::new(
-                    keyword.span(),
-                    "the only `#[glsl]` argument is `deps(A, B)`",
-                ));
+            match keyword.to_string().as_str() {
+                "deps" => {
+                    let content;
+                    syn::parenthesized!(content in input);
+                    let list = content.parse_terminated(
+                        <syn::Ident as syn::parse::Parse>::parse,
+                        syn::Token![,],
+                    )?;
+                    args.deps.extend(list);
+                }
+                "node" | "domain" | "error" => {
+                    input.parse::<syn::Token![=]>()?;
+                    let value: syn::LitStr = input.parse()?;
+                    match keyword.to_string().as_str() {
+                        "node" => args.node = Some(value.value()),
+                        "domain" => args.domain = Some(value.value()),
+                        _ => args.error = Some(value.value()),
+                    }
+                }
+                other => {
+                    return Err(syn::Error::new(
+                        keyword.span(),
+                        format!(
+                            "`#[glsl]` takes `deps(A, B)`, `node = \"...\"`, `domain = \"...\"` or `error = \"...\"`, not `{other}`"
+                        ),
+                    ));
+                }
             }
-            let content;
-            syn::parenthesized!(content in input);
-            let list = content
-                .parse_terminated(<syn::Ident as syn::parse::Parse>::parse, syn::Token![,])?;
-            deps.extend(list);
             if input.peek(syn::Token![,]) {
                 input.parse::<syn::Token![,]>()?;
             }
         }
-        Ok(Self { deps })
+        Ok(args)
+    }
+}
+
+fn pascal_case(name: &str) -> String {
+    let mut out = String::new();
+    for part in name.split('_') {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            out.extend(first.to_uppercase());
+            out.extend(chars);
+        }
+    }
+    out
+}
+
+fn option_lit(value: Option<String>, span: proc_macro2::Span) -> proc_macro2::TokenStream {
+    match value {
+        Some(value) => {
+            let literal = syn::LitStr::new(&value, span);
+            quote!(Some(#literal))
+        }
+        None => quote!(None),
     }
 }
 
@@ -529,6 +572,12 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
         Ok(arguments) => arguments,
         Err(error) => return error.to_compile_error().into(),
     };
+    let GlslArgs {
+        deps,
+        node,
+        domain,
+        error,
+    } = arguments;
     let parsed = match syn::parse::<syn::Item>(item.clone()) {
         Ok(parsed) => parsed,
         // not an item at all: hand it through so the real error points at the real problem
@@ -543,23 +592,46 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
             };
             let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
             let mut dependencies = calls(&function);
-            for extra in arguments.deps {
+            for extra in deps {
                 let extra = format_ident!("GLSL_{}", extra.to_string().to_uppercase());
                 if !dependencies.contains(&extra) {
                     dependencies.push(extra);
                 }
             }
+            let node_name = node.clone().unwrap_or_else(|| name.to_string());
+            let name_lit = syn::LitStr::new(&node_name, name.span());
+            let node_field = option_lit(node, name.span());
+            let domain_field = option_lit(domain, name.span());
+            let error_field = option_lit(error, name.span());
+            let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
             let text = syn::LitStr::new(&text, name.span());
             quote! {
                 #function
 
                 /// The GLSL rendering of the function above, generated from its body.
                 #[allow(dead_code)]
-                pub const #constant: ::maph::gl::GlslFn = ::maph::gl::GlslFn {
+                pub const #constant: ::maph::ir::GlslFn = ::maph::ir::GlslFn {
                     name: ::core::stringify!(#name),
                     definition: #text,
                     dependencies: &[ #( & #dependencies ),* ],
                 };
+
+                /// The node-side shader row.
+                #[allow(dead_code)]
+                pub struct #marker;
+
+                impl ::maph::ir::ToShaderNode for #marker {
+                    const NODE: ::maph::ir::ShaderNode = ::maph::ir::ShaderNode {
+                        name: #name_lit,
+                        node: #node_field,
+                        root: &#constant,
+                        domain: #domain_field,
+                        error: #error_field,
+                    };
+                }
+
+                #[cfg(feature = "registry")]
+                ::maph::ir::inventory::submit! { <#marker as ::maph::ir::ToShaderNode>::NODE }
             }
             .into()
         }
@@ -582,17 +654,40 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
                 Err(error) => return error.to_compile_error().into(),
             };
             let constant = format_ident!("GLSL_{}", name.to_string().to_uppercase());
+            let node_name = node.clone().unwrap_or_else(|| name.to_string());
+            let name_lit = syn::LitStr::new(&node_name, name.span());
+            let node_field = option_lit(node, name.span());
+            let domain_field = option_lit(domain, name.span());
+            let error_field = option_lit(error, name.span());
+            let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
             let text = syn::LitStr::new(&format!("const {ty} {name} = {value};"), name.span());
             quote! {
                 #item_const
 
                 /// The GLSL rendering of the constant above.
                 #[allow(dead_code)]
-                pub const #constant: ::maph::gl::GlslFn = ::maph::gl::GlslFn {
+                pub const #constant: ::maph::ir::GlslFn = ::maph::ir::GlslFn {
                     name: ::core::stringify!(#name),
                     definition: #text,
                     dependencies: &[],
                 };
+
+                /// The node-side shader row.
+                #[allow(dead_code)]
+                pub struct #marker;
+
+                impl ::maph::ir::ToShaderNode for #marker {
+                    const NODE: ::maph::ir::ShaderNode = ::maph::ir::ShaderNode {
+                        name: #name_lit,
+                        node: #node_field,
+                        root: &#constant,
+                        domain: #domain_field,
+                        error: #error_field,
+                    };
+                }
+
+                #[cfg(feature = "registry")]
+                ::maph::ir::inventory::submit! { <#marker as ::maph::ir::ToShaderNode>::NODE }
             }
             .into()
         }
