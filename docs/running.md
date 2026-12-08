@@ -31,7 +31,7 @@ to `sources/claims.txt` and one appears.
 with no line there is refused, not skipped.
 
 Anything the transcriber cannot carry is refused **by name** and written to
-[`docs/not-yet.md`](docs/not-yet.md) — a work list, not a wall.
+[`docs/not-yet.md`](not-yet.md) — a work list, not a wall.
 
 ## The trust boundary is a build boundary
 
@@ -57,7 +57,7 @@ declaration is checked in. The direction is one way:
 cargo run -p maph -- lean   # Rust -> Lean, then lake checks it
 ```
 
-The claims live in Rust — [`crates/maph/src/export.rs`](../crates/maph/src/export.rs) —
+The claims live in Rust — [`crates/maph/src/pipeline/export.rs`](../crates/maph/src/pipeline/export.rs) —
 and `carry lean` prints them with the `ToLean` trait and asks a Lean kernel to accept the
 result. That is the whole story: Lean is a second opinion on what Rust emits, not a place
 where proofs are written.
