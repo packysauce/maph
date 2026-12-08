@@ -1610,6 +1610,81 @@ pub fn algebra(check: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// `carry rewrite`: graph → graph rules and combinator pass programs.
+#[cfg(feature = "registry")]
+pub fn rewrite(
+    rule: Option<&str>,
+    pass: Option<&str>,
+    check: bool,
+    report: bool,
+    explain: bool,
+) -> Result<(), String> {
+    use maph::rewrite::{Budget, PassSpec, demo, find_pass, find_rule, passes, rules};
+
+    if check {
+        let mut count = 0;
+        for rule in rules() {
+            (rule.witness)();
+            count += 1;
+        }
+        println!("rewrite: {count} rule(s), every witness passed");
+        return Ok(());
+    }
+
+    if report || (rule.is_none() && pass.is_none()) {
+        println!("rules: {}", rules().count());
+        println!();
+        println!("{:<14} {:<28} cost", "rule", "claim");
+        for rule in rules() {
+            println!("{:<14} {:<28} {}", rule.name, rule.claim, rule.cost);
+        }
+        println!();
+        println!("passes: {}", passes().count());
+        for pass in passes() {
+            println!("  {}", pass.name);
+        }
+        return Ok(());
+    }
+
+    if rule.is_some() && pass.is_some() {
+        return Err("--rule and --pass are exclusive".to_string());
+    }
+
+    let program = if let Some(name) = rule {
+        find_rule(name).ok_or_else(|| format!("no rule `{name}`"))?;
+        PassSpec::Rule(name.to_string())
+    } else {
+        let name = pass.expect("--rule or --pass");
+        if std::path::Path::new(name).exists() {
+            let text =
+                std::fs::read_to_string(name).map_err(|why| format!("read {name}: {why}"))?;
+            serde_json::from_str::<PassSpec>(&text).map_err(|why| format!("parse {name}: {why}"))?
+        } else {
+            find_pass(name).ok_or_else(|| format!("no pass `{name}`"))?;
+            PassSpec::Named(name.to_string())
+        }
+    };
+
+    let graph = demo();
+    let before = graph.to_string();
+    let mut budget = Budget::new(64, 64);
+    let (after, outcome) = program.run(graph, &mut budget);
+    println!("before: {before}");
+    println!("after:  {after}");
+    println!("outcome: {outcome:?}");
+    if !after.is_acyclic() {
+        println!(
+            "warning: cyclic graph {:?}; the budget is {budget:?}",
+            after.cycles()
+        );
+    }
+    if explain {
+        println!("program: {program:#?}");
+        println!("budget: {budget:?}");
+    }
+    Ok(())
+}
+
 pub fn glsl(
     write: Option<&str>,
     check: bool,

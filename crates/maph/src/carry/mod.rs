@@ -234,6 +234,25 @@ pub enum Verb {
         #[arg(long)]
         check: bool,
     },
+    /// graph → graph rewriting: run a rule or a combinator pass
+    #[cfg(feature = "registry")]
+    Rewrite {
+        /// a rule name
+        #[arg(long)]
+        rule: Option<String>,
+        /// a named pass, or a `PassSpec` JSON file
+        #[arg(long)]
+        pass: Option<String>,
+        /// run every rule's exact witness
+        #[arg(long)]
+        check: bool,
+        /// print the rule and pass census
+        #[arg(long)]
+        report: bool,
+        /// print the combinator tree and the remaining budget
+        #[arg(long)]
+        explain: bool,
+    },
     /// the `where` clauses the compiler infers; `--check` gates, `--write` adds
     Bounds {
         /// one node's `fn` name

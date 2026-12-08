@@ -118,6 +118,14 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             report,
         } => glsl(write.as_deref(), check, node.as_deref(), report),
         Verb::Algebra { check } => algebra(check),
+        #[cfg(feature = "registry")]
+        Verb::Rewrite {
+            rule,
+            pass,
+            check,
+            report,
+            explain,
+        } => rewrite(rule.as_deref(), pass.as_deref(), check, report, explain),
         Verb::Bounds { name, write, check } => bounds(name.as_deref(), write, check),
         Verb::Lean => lean(),
         Verb::Verify => verify(),
