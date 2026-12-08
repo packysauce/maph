@@ -2319,90 +2319,10 @@ fn tidy(printed: &str) -> String {
 /// token walk, and they used to fill the list: `len` had 41 callers and `new` 19, which made the raw call column
 /// look like the crate's vocabulary when it was its standard-library surface.
 fn calls_in(block: &syn::Block) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    collect_calls(block.to_token_stream(), &mut found);
-    found
-}
-
-/// The recursive half of [`calls_in`]: a closure cannot call itself, so the walk is a function.
-fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
-    use proc_macro2::{Delimiter, TokenTree};
-    let mut previous: Option<String> = None;
-    // set by a `.` and cleared by the next token: the identifier right after one is a method's name
-    let mut after_dot = false;
-    // the last path segment named, used only when a `::` run intervened before the paren: `factorial_of::<N>()` is
-    // a call to `factorial_of`, and the `>` before the paren used to erase the name. Without the `::` guard the
-    // fallback invented callees -- `#[glsl]` builds its `GLSL_*` dependency names from this list and started asking
-    // for `GLSL_D`, a name that was never called.
-    let mut path_segment: Option<String> = None;
-    let mut saw_path = false;
-    let mut colons = 0u8;
-    // inside a turbofish the idents are *arguments* (`factorial_of::<N>`), not new path segments, so they must not
-    // overwrite the name the call belongs to
-    let mut angle_depth = 0u8;
-    for token in tokens {
-        match token {
-            TokenTree::Punct(punct) => {
-                after_dot = punct.as_char() == '.';
-                match punct.as_char() {
-                    ':' => {
-                        colons += 1;
-                        if colons >= 2 && angle_depth == 0 {
-                            saw_path = true;
-                        }
-                    }
-                    '<' => {
-                        colons = 0;
-                        if saw_path {
-                            angle_depth += 1;
-                        }
-                    }
-                    '>' => {
-                        colons = 0;
-                        if angle_depth > 0 {
-                            angle_depth -= 1;
-                        }
-                    }
-                    _ => colons = 0,
-                }
-                previous = None;
-            }
-            TokenTree::Ident(ident) => {
-                if angle_depth == 0 {
-                    let spelled = ident.to_string();
-                    previous = if after_dot {
-                        None
-                    } else {
-                        Some(spelled.clone())
-                    };
-                    path_segment = if after_dot { None } else { Some(spelled) };
-                    saw_path = false;
-                    colons = 0;
-                }
-                after_dot = false;
-            }
-            TokenTree::Group(group) => {
-                if group.delimiter() == Delimiter::Parenthesis
-                    && let Some(called) = previous
-                        .take()
-                        .or_else(|| if saw_path { path_segment.clone() } else { None })
-                    && !found.contains(&called)
-                {
-                    found.push(called);
-                }
-                after_dot = false;
-                saw_path = false;
-                colons = 0;
-                angle_depth = 0;
-                collect_calls(group.stream(), found);
-            }
-            _ => {
-                previous = None;
-                after_dot = false;
-                colons = 0;
-            }
-        }
-    }
+    // The AST graph, not a token scan. `crates/maph-macros/src/ast.rs` proves on every shader body in the repository
+    // that the two find the same names in the same order, and that proof found three holes a token scan could not
+    // see: an assignment's right-hand side, a block's statements, and a call inside a macro's arguments.
+    crate::ast::AstGraph::of_block(block).called()
 }
 
 /// The types a body names as a **path root**: `Rotor` in `Rotor::<1, 1>::turn()`, `Ratio` in `Ratio::<1, 1>::new()`.
@@ -2414,35 +2334,9 @@ fn collect_calls(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
 /// An uppercase identifier followed by `::`. A lowercase root is a module (`crate`, `core`, `std`), and a type written
 /// through a module path still ends in its own uppercase segment, so the rule finds it either way.
 fn types_in(block: &syn::Block) -> Vec<String> {
-    use proc_macro2::{Delimiter, TokenTree};
-
-    fn walk(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) {
-        let all: Vec<TokenTree> = tokens.into_iter().collect();
-        for (index, token) in all.iter().enumerate() {
-            if let TokenTree::Group(group) = token {
-                if group.delimiter() != Delimiter::Bracket {
-                    walk(group.stream(), found);
-                }
-                continue;
-            }
-            let TokenTree::Ident(ident) = token else {
-                continue;
-            };
-            let spelled = ident.to_string();
-            let uppercase = spelled.chars().next().is_some_and(char::is_uppercase);
-            let after_dot = index > 0
-                && matches!(&all[index - 1], TokenTree::Punct(punct) if punct.as_char() == '.');
-            let path = matches!(all.get(index + 1), Some(TokenTree::Punct(punct)) if punct.as_char() == ':')
-                && matches!(all.get(index + 2), Some(TokenTree::Punct(punct)) if punct.as_char() == ':');
-            if uppercase && path && !after_dot && !found.contains(&spelled) {
-                found.push(spelled);
-            }
-        }
-    }
-
-    let mut found: Vec<String> = Vec::new();
-    walk(block.to_token_stream(), &mut found);
-    found
+    // The AST graph, not a token scan: the corpus test in `crates/maph-macros/src/ast.rs` compares the two on every
+    // shader body in the repository, against a frozen copy of the scanner it replaced.
+    crate::ast::AstGraph::of_block(block).types()
 }
 
 /// Every node type named in the signature's `where` clause.
