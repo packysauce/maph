@@ -110,23 +110,18 @@ pub fn block() -> String {
         "A chart gives a point at height `t` a room of `log t`. The zeros up to `t` number `N(t) ~ t log t`,\n\
          so they need `log(t log t) = log t + log log t`. The difference is the shortfall, in levels:\n\n",
     );
-    out.push_str(
-        "| height, bits | room, levels | needed, levels | short by |\n|---:|---:|---:|---:|\n",
-    );
+    let rows = skirt_rows();
     let mut printed = 0usize;
-    for bits in HEIGHTS {
-        // printed only when the claim that owns it agrees
-        if !maph::sphere::the_skirt_is_short_by_the_levels_of_the_levels(*bits) {
-            continue;
+    for (bits, room, needed) in &rows {
+        if printed == 0 {
+            out.push_str(
+                "| height, bits | room, levels | needed, levels | short by |\n|---:|---:|---:|---:|\n",
+            );
         }
-        let height = 1usize << bits;
-        let count = height * *bits;
-        let room = maph::binary::bit_length(height);
-        let needed = maph::binary::bit_length(count);
         let _ = writeln!(out, "| {bits} | {room} | {needed} | {} |", needed - room);
         printed += 1;
     }
-    if printed == HEIGHTS.len() {
+    if printed == rows.len() {
         let _ = writeln!(out, "\nAll {printed} heights were accepted by the claim.\n");
     } else {
         let _ = writeln!(
@@ -149,29 +144,76 @@ pub fn block() -> String {
     out
 }
 
-/// The chart's three ceilings: `(label, css variable, how it grows, the margin, what it is)`.
+/// The chart's three ceilings: `(label, css variable, how it grows, the margin, what it is, and how many levels it
+/// costs at a height of `b` bits)`.
 ///
 /// These are the *prime count* bounds written as slopes, which is the only form the chart can draw: the wobble's
 /// bounds are about `T` and live in the markdown table instead. The **margin** is `1 - exponent`, which is the page's
 /// own framing ("a margin sets an exponent"), so `x` has margin 0, `x^0.9` has `1/10`, and `sqrt(x) log^2 x` has
 /// `1/2`. One number, printed in the legend and used to decide the curve, so they cannot disagree.
-const CURVES: &[(&str, &str, &str, &str, &str)] = &[
-    ("x", "weak", "x => x", "0", "the trivial bound"),
-    ("x^0.9", "horn", "x => Math.pow(x, 0.9)", "1/10", "a horn"),
+///
+/// The sixth field is the same curve read in **levels** at a height of `b` bits -- `log2 f(2^b)` -- which is what
+/// the skirt's panel draws. It is exact, not rounded: `log2 (2^b)^0.9` is `0.9b`, and `log2 sqrt(2^b)` is `b/2`.
+const CURVES: &[(&str, &str, &str, &str, &str, &str)] = &[
+    ("x", "weak", "x => x", "0", "the trivial bound", "b => b"),
+    (
+        "x^0.9",
+        "horn",
+        "x => Math.pow(x, 0.9)",
+        "1/10",
+        "a horn",
+        "b => 0.9 * b",
+    ),
     (
         "sqrt(x) · (log x)^2",
         "grh",
         "x => Math.sqrt(x) * Math.pow(Math.log(x), 2)",
         "1/2",
         "the GRH shape",
+        "b => 0.5 * b + 2 * Math.log2(Math.LN2 * b)",
     ),
 ];
+
+/// The skirt's rows: `(height in bits, room in levels, needed in levels)`, for heights the verdict accepts.
+///
+/// One function, three readers: the markdown table, the chart's series, and the test that checks the shortfall
+/// grows. The markdown table and the picture therefore cannot disagree about a number -- the second copy is the
+/// failure this crate keeps paying for.
+fn skirt_rows() -> Vec<(usize, usize, usize)> {
+    let mut rows = Vec::new();
+    for bits in HEIGHTS {
+        if !maph::sphere::the_skirt_is_short_by_the_levels_of_the_levels(*bits) {
+            continue;
+        }
+        let height = 1usize << bits;
+        let count = height * *bits;
+        let room = maph::binary::bit_length(height);
+        let needed = maph::binary::bit_length(count);
+        rows.push((*bits, room, needed));
+    }
+    rows
+}
+
+/// The skirt's series for the second panel, as `const skirt = [...]`.
+fn skirt_block() -> String {
+    let mut out = String::from("// BEGIN GENERATED skirt\n");
+    out.push_str("const skirt = [\n");
+    for (bits, room, needed) in skirt_rows() {
+        let _ = writeln!(
+            out,
+            "  {{ bits: {bits}, room: {room}, needed: {needed}, short: {} }},",
+            needed - room
+        );
+    }
+    out.push_str("];\n// END GENERATED skirt");
+    out
+}
 
 /// The chart's curves as one `const curves = [...]` for the page to draw.
 fn curves_block() -> String {
     let mut out = String::from("// BEGIN GENERATED curves\n");
     out.push_str("const curves = [\n");
-    for (label, variable, body, margin, _) in CURVES {
+    for (label, variable, body, margin, _, levels) in CURVES {
         let colour = match *variable {
             "weak" => "#ffd166",
             "horn" => "#8affb0",
@@ -179,7 +221,7 @@ fn curves_block() -> String {
         };
         let _ = writeln!(
             out,
-            "  {{ label: '{label}', colour: '{colour}', margin: '{margin}', f: {body} }},"
+            "  {{ label: '{label}', colour: '{colour}', margin: '{margin}', f: {body}, levels: {levels} }},"
         );
     }
     out.push_str("];\n// END GENERATED curves");
@@ -189,12 +231,22 @@ fn curves_block() -> String {
 /// The legend for the same three, so the swatches and the curves are one list.
 fn legend_block() -> String {
     let mut out = String::from("<!-- BEGIN GENERATED legend -->\n");
-    for (label, variable, _, margin, what) in CURVES {
+    for (label, variable, _, margin, what, _) in CURVES {
         let _ = writeln!(
             out,
             "  <span><i class=\"sw\" style=\"background:var(--{variable})\"></i><b>{label}</b> margin {margin} — {what}</span>"
         );
     }
+    let short = skirt_rows();
+    let (lo, hi) = (
+        short.first().map(|r| r.2 - r.1).unwrap_or(0),
+        short.last().map(|r| r.2 - r.1).unwrap_or(0),
+    );
+    let _ = writeln!(
+        out,
+        "  <span><i class=\"sw\" style=\"background:var(--skirt)\"></i><b>the skirt</b> \
+         {lo}–{hi} levels — what the zeros need and the chart has not got</span>"
+    );
     out.push_str("<!-- END GENERATED legend -->");
     out
 }
@@ -240,6 +292,13 @@ pub fn errors(check: bool) -> Result<(), String> {
         &curves_block(),
         check,
     )?;
+    splice(
+        CHART,
+        "// BEGIN GENERATED skirt",
+        "// END GENERATED skirt",
+        &skirt_block(),
+        check,
+    )?;
     Ok(())
 }
 
@@ -266,18 +325,31 @@ mod tests {
         }
     }
 
+    /// The chart must carry all three generated markers, or the splice silently writes nothing.
+    #[test]
+    fn the_chart_has_somewhere_to_splice() {
+        let page = std::fs::read_to_string(root().join(CHART)).expect("the chart");
+        for marker in [
+            "<!-- BEGIN GENERATED legend -->",
+            "<!-- END GENERATED legend -->",
+            "// BEGIN GENERATED curves",
+            "// END GENERATED curves",
+            "// BEGIN GENERATED skirt",
+            "// END GENERATED skirt",
+        ] {
+            assert!(page.contains(marker), "{CHART} has lost `{marker}`");
+        }
+    }
+
     /// The skirt table must print something, and the shortfall must grow down the column.
     #[test]
     fn the_skirt_rows_grow() {
         let text = block();
         assert!(text.contains("the skirt, which is ours"));
-        let shortfalls: Vec<usize> = HEIGHTS
+        // the same rows the page's second panel draws, so a disagreement between table and chart fails here
+        let shortfalls: Vec<usize> = skirt_rows()
             .iter()
-            .filter(|bits| maph::sphere::the_skirt_is_short_by_the_levels_of_the_levels(**bits))
-            .map(|bits| {
-                let height = 1usize << bits;
-                maph::binary::bit_length(height * *bits) - maph::binary::bit_length(height)
-            })
+            .map(|(_, room, needed)| needed - room)
             .collect();
         assert!(
             shortfalls.len() >= 2,
