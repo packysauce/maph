@@ -5,6 +5,7 @@ use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
 mod formula;
 mod glsl;
+mod math;
 
 /// Render a Rust function (or a literal constant) as GLSL, and emit `GLSL_<NAME>`.
 ///
@@ -25,6 +26,15 @@ pub fn glsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn formula(input: TokenStream) -> TokenStream {
     formula::expand(input)
+}
+
+/// The ideal-format declaration front end.
+///
+/// `math! { def helper() : Nat; theorem main() : Prop uses helper; }` emits `DeclSpec` rows. A theorem or lemma is
+/// a root; a def is not. The declaration graph then reports dangling edges, orphans and disconnected components.
+#[proc_macro]
+pub fn math(input: TokenStream) -> TokenStream {
+    math::expand(input)
 }
 
 /// Turn a decimal literal into the binary tower type that spells it.

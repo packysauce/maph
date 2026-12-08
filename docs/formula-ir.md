@@ -147,7 +147,19 @@ The dialects now:
 ## The declaration graph
 
 `logic/declaration.rs` builds the reachability graph over the registry: claims and statements are roots; functions are
-not. Edges are the `needs` and `FunctionSpec::calls` the registry already carries. `maph graph` reports:
+not. Edges are the `needs` and `FunctionSpec::calls` the registry already carries. The `math!` front end adds
+`DeclSpec` rows from the ideal format:
+
+```rust
+maph_macros::math! {
+    def math_helper_demo() : Nat;
+    theorem math_main_demo() : Prop uses math_helper_demo;
+    def math_orphan_demo() : Nat;
+}
+```
+
+The theorem is a root, the helper is reached through its `uses` edge, and `math_orphan_demo` is reported as an orphan.
+`maph graph` reports:
 
 ```text
 declarations: 437 · roots: 393 · edges: 106

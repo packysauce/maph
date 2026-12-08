@@ -181,6 +181,44 @@ pub fn sentences() -> impl Iterator<Item = &'static SentenceSpec> {
     inventory::iter::<SentenceSpec>()
 }
 
+/// What a declaration from the ideal-format front end is.
+#[cfg(feature = "registry")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeclKind {
+    /// A theorem or lemma: a root of the reachability graph.
+    Claim,
+    /// A statement.
+    Statement,
+    /// A definition: not a root by itself.
+    Function,
+}
+
+/// One declaration from the ideal-format front end.
+///
+/// The `math!` macro emits these; the registry's own claims, statements and functions fill the same graph from
+/// their existing specs. Keeping the front end's declarations in one row means the graph does not need to know
+/// which syntax produced a node.
+#[cfg(feature = "registry")]
+pub struct DeclSpec {
+    /// The declaration's name.
+    pub name: &'static str,
+    /// What it is.
+    pub kind: DeclKind,
+    /// The declarations it names, by name.
+    pub calls: &'static [&'static str],
+    /// Is it a root? Theorems and lemmas are; definitions are not.
+    pub root: bool,
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(DeclSpec);
+
+/// Every declaration the ideal-format front end submitted.
+#[cfg(feature = "registry")]
+pub fn declarations() -> impl Iterator<Item = &'static DeclSpec> {
+    inventory::iter::<DeclSpec>()
+}
+
 /// Is `name` a registered claim, a registered sentence, or a registered function node?
 ///
 /// A lemma may be written in any of the three shapes, and a rule that names it has to find it in whichever one the
