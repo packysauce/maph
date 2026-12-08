@@ -105,6 +105,21 @@ pub enum Verb {
         #[arg(long)]
         order: bool,
     },
+    /// the declaration graph: claims, statements, functions, and the disconnected pieces
+    Graph {
+        /// print every weak component
+        #[arg(long)]
+        components: bool,
+        /// print every declaration no root reaches
+        #[arg(long)]
+        orphans: bool,
+        /// fail on dangling edges or a dependency cycle
+        #[arg(long)]
+        check: bool,
+        /// with `--check`, also fail on orphans
+        #[arg(long)]
+        strict: bool,
+    },
     /// every claim that names a source, and every one that does not
     Cites {
         /// only the citations whose author, year, title or venue mentions this

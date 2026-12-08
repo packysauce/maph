@@ -32,9 +32,10 @@ same split `logic/spelling.rs` already argued for, one level up.
 
 `logic/formula.rs` holds:
 
-- `Ty`: `Nat`, `Bool`, `Prop`.
-- `Kind`: the union of the two front ends — `Lit`, `Free`, `Bound`, `Succ`, `Add`, `Mul`, `Sub`, `Mod`, `Pow`,
-  `Pred`, `Eq`, `Lt`, `Le`, `Gt`, `And`, `Or`, `Not`, `Implies`, `Forall`, `True`, `Nodup`, `Residues`.
+- `Ty`: `Nat`, `Bool`, `Prop`, `Named(&'static str)`, `Fun(&'static [Ty])`. `Named` is the open door: the IR does
+  not need a variant per mathematical type.
+- `Kind`: the core arithmetic and relations, plus `Call(&'static str)`. `Call` is the open door for maph function
+  nodes; the children are the arguments. `Pred` is gone.
 - `Node`: `kind`, a fixed `[u32; 3]` edge list, `arity`, `ty`.
 - `Graph<'a>`: a borrowed node slice and a root.
 - `GraphBuf<'a>`: the runtime lowering buffer.
@@ -54,6 +55,41 @@ const ONE_PLUS_ONE: Graph<'static> = Graph::new(
 
 `GraphBuf` is the only runtime part, because a `Vec` is not `const`. Renderers return `String`, so they are a runtime
 surface by nature.
+
+## The open function node
+
+`Kind::Call` stores only the marker's `NAME`. The marker type implements `FunctionNode`:
+
+```rust
+pub trait FunctionNode: Sync {
+    const NAME: &'static str;
+    const DOC: &'static str;
+    const TEX: &'static str;
+    const TYPST: &'static str;
+    const DEFINITION: &'static str;
+    const DEFINITION_TYPST: &'static str;
+    const ARITY: usize;
+    const RETURN: Ty;
+    const CALLS: &'static [&'static str];
+    const RULES: &'static [Rule];
+}
+```
+
+`#[maph]` implements it from the same data it already puts in `FunctionSpec`. Adding a new function node does not add a
+`Kind` variant; the graph calls it by name, and a dialect can resolve the marker for the docstring, spellings, return
+type, and immediate callees.
+
+## The `formula!` front end
+
+`maph_macros::formula!` parses a small ideal format and lowers it at expansion time:
+
+```rust
+const REFLEXIVE: Graph<'static> = maph_macros::formula!(forall n, n + 0 = n);
+const PRIME: Graph<'static> = maph_macros::formula!(and(isPrime(7), 7 % 4 = 3));
+```
+
+`forall`, `and`, `or`, `not`, `implies` are words; calls are `name(args...)`; a bare name is a free variable. Binders
+become de Bruijn indices in the builder. The output is const-usable.
 
 ## Binders
 
@@ -108,19 +144,38 @@ The dialects now:
 `ShapeRenderer`, `LeanWriter`, `canonical_nat`, and `expr::Formula::lean`'s `match` are gone. `Shape::render` and
 `Formula::lean` lower and call the graph.
 
+## The declaration graph
+
+`logic/declaration.rs` builds the reachability graph over the registry: claims and statements are roots; functions are
+not. Edges are the `needs` and `FunctionSpec::calls` the registry already carries. `maph graph` reports:
+
+```text
+declarations: 437 · roots: 393 · edges: 106
+components: 360 · disconnected: 12 · orphans: 31 · dangling: 0
+claim graph acyclic: true
+call graph acyclic: false (a call cycle is not a proof cycle) · ...
+```
+
+`--components` prints the components with no root; `--orphans` prints the unreachable declarations; `--check` fails on
+dangling edges or a claim/statement cycle; `--strict` also fails on orphans. A call cycle is reported separately, because
+mutual function calls are not a circular proof.
+
+The registry cannot see inside a `struct` claim's `witness()` body, so a function called only from such a witness is
+reported as an orphan until the macro records those calls. The `#[maph] fn` statements already record their calls. That
+is the gap the declaration/proof front end closes.
+
 ## What remains open
 
-1. **The `syn` front end.** `maph-macros` already parses the `#[maph]` item and its attributes. The next step is a
-   `formula = ...` attribute: parse the expression with `syn`, lower it to `Kind`/`Node` at expansion time against a
-   small constructor schema, and put a `'static Graph` on `FunctionSpec`. The IR is ready for that; the macro is the
-   parser.
+1. **The `math!` declaration/proof front end.** `formula!` lowers expressions; the next step is `def`/`theorem`/
+   `lemma` declarations with statement and proof graphs, so the macro records the calls a `struct` claim's witness
+   hides from the registry. The declaration graph and its linter are already waiting for those edges.
 2. **The `maph formula` verb.** It should print every dialect side by side, label each as `typed` or `derived`, and
    `--check` that every renderable node has a spelling and every cached string matches the rendered one.
 3. **IR → IR passes.** The rewrite engine (`BodyGraph`, `Pattern`, `Rule`, `PassSpec`) is the transformation chain,
    but `BodyGraph`'s node is still `&'static OpSpec` and `Guard::holds` currently returns `true`. Before it can be the
    formula IR's pass engine, the node label needs to be general and the guards need to be real.
-4. **Core.** `logic/formula.rs` is gated on `std` today because `GraphBuf` needs `Vec`. `Kind`/`Node`/`Graph` do not;
-   they can move to core when a core consumer exists.
+4. **Lean `Expr` / `lean4export`.** The statement IR is ready; the proof terms and the fully elaborated `Expr` graph
+   are the remaining work. The Lean syntax renderer is one dialect; `Expr`/`Declaration` is another backend.
 5. **Proofs.** `sheet::Proof`, `typed`'s proof steps, and `pipeline/render.rs`'s `Step` are not lowered into this IR.
    They are proof trees, not formulas; a shared checker is a separate layer, not a spelling.
 

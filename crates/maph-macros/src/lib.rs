@@ -3,6 +3,7 @@ use proc_macro::TokenStream;
 use quote::{ToTokens, quote};
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
+mod formula;
 mod glsl;
 
 /// Render a Rust function (or a literal constant) as GLSL, and emit `GLSL_<NAME>`.
@@ -15,6 +16,15 @@ mod glsl;
 #[proc_macro_attribute]
 pub fn glsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
     glsl::expand(arguments, item)
+}
+
+/// A small ideal-format front end for the const formula graph.
+///
+/// `formula!(forall n, n + 0 = n)` lowers to a `maph::formula::Graph` expression. `and`, `or`, `not`, `implies`
+/// and `forall` are words; calls are `name(args...)`; a bare name is a free variable. The output is const-usable.
+#[proc_macro]
+pub fn formula(input: TokenStream) -> TokenStream {
+    formula::expand(input)
 }
 
 /// Turn a decimal literal into the binary tower type that spells it.
@@ -2064,6 +2074,11 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
         .unwrap_or_else(|| format!("op(\"{spelled}\")({joined})"));
     let definition = args.definition.clone().unwrap_or_default();
     let definition_typst = args.definition_typst.clone().unwrap_or_default();
+    let doc = args
+        .says
+        .clone()
+        .or_else(|| sentence_of(&parsed.attrs))
+        .unwrap_or_default();
     let subject = match &args.subject {
         Some(marker) => quote!(::core::option::Option::Some(
             <#marker as ::maph::subject::Subject>::NAME
@@ -2150,6 +2165,19 @@ fn function_node(args: &MathArgs, parsed: syn::ItemFn) -> TokenStream {
                     ::maph::symbol::Rule { says: #says, status: #status, claim: #claim_names },
                 )*
             ];
+        }
+
+        impl ::maph::formula::FunctionNode for #node {
+            const NAME: &'static str = #node::NAME;
+            const DOC: &'static str = #doc;
+            const TEX: &'static str = #node::TEX;
+            const TYPST: &'static str = #node::TYPST;
+            const DEFINITION: &'static str = #node::DEFINITION;
+            const DEFINITION_TYPST: &'static str = #node::DEFINITION_TYPST;
+            const ARITY: usize = #node::ARITY;
+            const RETURN: ::maph::formula::Ty = ::maph::formula::Ty::Named(#returns);
+            const CALLS: &'static [&'static str] = &[ #( #calls ),* ];
+            const RULES: &'static [::maph::symbol::Rule] = & #node::RULES;
         }
 
         ::maph::__function_spec!(

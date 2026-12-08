@@ -11,6 +11,8 @@ pub mod citation;
 pub mod claimgraph;
 pub mod claims;
 pub mod defined;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod declaration;
 #[cfg(feature = "std")]
 pub mod demo;
 #[cfg(feature = "std")]
@@ -18,7 +20,6 @@ pub mod derive;
 pub mod domain;
 #[cfg(feature = "std")]
 pub mod expr;
-#[cfg(feature = "std")]
 pub mod formula;
 pub mod foundation;
 #[cfg(feature = "std")]
