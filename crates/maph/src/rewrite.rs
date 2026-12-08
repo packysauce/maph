@@ -18,22 +18,44 @@ use std::collections::BTreeMap;
 /// A node index in a [`BodyGraph`].
 pub type NodeId = u32;
 
-/// One operation in the graph.
-#[derive(Clone, Debug)]
-pub struct Node {
+/// Where an input's value comes from.
+///
+/// The same two cases the port graph spells, and for the same reason: a value is either produced by a node in this
+/// graph or supplied from outside it. Without the second case no graph over this crate's operation table can ever be
+/// closed -- the table has one nullary operation (`turn`) and nothing consumes what it produces -- so a boundary is
+/// not a convenience, it is what makes a graph well formed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// The output of another node in this graph.
+    Node(NodeId),
+    /// A value from outside: carried, not computed.
+    Fixed(i64),
+}
+
+/// One node, as a reader sees it: an operation and its inputs.
+///
+/// The storage is columns ([`BodyGraph::op`], [`BodyGraph::inputs`]) so a pass can rewrite one column while reading
+/// another; this is the borrowed pair a caller names when it does not care about that.
+#[derive(Clone, Copy, Debug)]
+pub struct Node<'g> {
     /// The operation.
     pub op: &'static OpSpec,
     /// Its inputs, in order.
-    pub inputs: Vec<NodeId>,
+    pub inputs: &'g [Source],
 }
 
 /// A materialized graph of operations, with a root output.
 ///
-/// It is directed and may be cyclic. [`Dag`] is the validated acyclic refinement.
+/// It is directed and may be cyclic. [`Dag`] is the validated acyclic refinement. The storage is **columns**: one
+/// dense column of operations and one of inputs, both indexed by [`NodeId`]. A component a node may or may not have
+/// -- a bound, a witness -- belongs beside them as a sparse column, rather than as a field on a struct every node
+/// pays for.
 #[derive(Clone, Debug, Default)]
 pub struct BodyGraph {
-    /// The nodes; indices are stable.
-    pub nodes: Vec<Node>,
+    /// The operation on every node.
+    pub op: Vec<&'static OpSpec>,
+    /// Every node's inputs, in order.
+    pub inputs: Vec<Vec<Source>>,
     /// The root.
     pub output: NodeId,
 }
@@ -42,24 +64,44 @@ impl BodyGraph {
     /// An empty graph. `output` is zero until a node is added.
     pub const fn new() -> Self {
         Self {
-            nodes: Vec::new(),
+            op: Vec::new(),
+            inputs: Vec::new(),
             output: 0,
         }
     }
 
+    /// How many nodes there are.
+    pub fn len(&self) -> usize {
+        self.op.len()
+    }
+
+    /// Is there no node?
+    pub fn is_empty(&self) -> bool {
+        self.op.is_empty()
+    }
+
+    /// One node, as a reader sees it.
+    pub fn node(&self, id: NodeId) -> Node<'_> {
+        Node {
+            op: self.op[id as usize],
+            inputs: &self.inputs[id as usize],
+        }
+    }
+
     /// Add a node and return its id.
-    pub fn add_node(&mut self, op: &'static OpSpec, inputs: Vec<NodeId>) -> NodeId {
-        let id = self.nodes.len() as NodeId;
-        self.nodes.push(Node { op, inputs });
+    pub fn add_node(&mut self, op: &'static OpSpec, inputs: Vec<Source>) -> NodeId {
+        let id = self.op.len() as NodeId;
+        self.op.push(op);
+        self.inputs.push(inputs);
         id
     }
 
     /// Replace every reference to `old` with `new`.
     fn replace(&mut self, old: NodeId, new: NodeId) {
-        for node in &mut self.nodes {
-            for input in &mut node.inputs {
-                if *input == old {
-                    *input = new;
+        for inputs in &mut self.inputs {
+            for input in inputs {
+                if *input == Source::Node(old) {
+                    *input = Source::Node(new);
                 }
             }
         }
@@ -82,14 +124,16 @@ impl BodyGraph {
             }
             seen[at] = true;
             out.push(id);
-            for input in &graph.nodes[at].inputs {
-                visit(graph, *input, seen, out);
+            for input in &graph.inputs[at] {
+                if let Source::Node(input) = input {
+                    visit(graph, *input, seen, out);
+                }
             }
         }
 
-        let mut seen = vec![false; self.nodes.len()];
+        let mut seen = vec![false; self.op.len()];
         let mut out = Vec::new();
-        if !self.nodes.is_empty() {
+        if !self.op.is_empty() {
             visit(self, self.output, &mut seen, &mut out);
         }
         out
@@ -107,22 +151,24 @@ impl BodyGraph {
                 return;
             }
             state[at] = 1;
-            for input in &graph.nodes[at].inputs {
-                visit(graph, *input, state, cycles);
+            for input in &graph.inputs[at] {
+                if let Source::Node(input) = input {
+                    visit(graph, *input, state, cycles);
+                }
             }
             state[at] = 2;
         }
 
-        let mut state = vec![0u8; self.nodes.len()];
+        let mut state = vec![0u8; self.op.len()];
         let mut cycles = Vec::new();
-        if !self.nodes.is_empty() {
+        if !self.op.is_empty() {
             visit(self, self.output, &mut state, &mut cycles);
         }
         cycles
     }
 
     fn write_node(&self, id: NodeId, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let node = &self.nodes[id as usize];
+        let node = self.node(id);
         if node.inputs.is_empty() {
             return write!(f, "{}", node.op.name);
         }
@@ -131,7 +177,10 @@ impl BodyGraph {
             if index > 0 {
                 write!(f, ", ")?;
             }
-            self.write_node(*input, f)?;
+            match input {
+                Source::Node(input) => self.write_node(*input, f)?,
+                Source::Fixed(value) => write!(f, "{value}")?,
+            }
         }
         write!(f, ")")
     }
@@ -235,13 +284,17 @@ impl Pattern {
                 }
             },
             Pattern::Op(op, args) => {
-                let node = &graph.nodes[id as usize];
+                let node = graph.node(id);
                 node.op.name == op.name
                     && node.inputs.len() == args.len()
                     && args
                         .iter()
-                        .zip(&node.inputs)
-                        .all(|(pattern, input)| pattern.matches(graph, *input, bindings))
+                        .zip(node.inputs)
+                        .all(|(pattern, input)| match input {
+                            Source::Node(input) => pattern.matches(graph, *input, bindings),
+                            // a pattern matches nodes, and a boundary value is not one
+                            Source::Fixed(_) => false,
+                        })
             }
         }
     }
@@ -254,9 +307,9 @@ impl Pattern {
         match self {
             Pattern::Var(name) => bindings.get(name).copied(),
             Pattern::Op(op, args) => {
-                let inputs: Option<Vec<NodeId>> = args
+                let inputs: Option<Vec<Source>> = args
                     .iter()
-                    .map(|pattern| pattern.build(graph, bindings))
+                    .map(|pattern| pattern.build(graph, bindings).map(Source::Node))
                     .collect();
                 Some(graph.add_node(op, inputs?))
             }
@@ -322,7 +375,7 @@ impl Rule {
                 return Outcome::NoMatch;
             }
             graph.replace(id, replacement);
-            if graph.nodes.len() > budget.nodes {
+            if graph.len() > budget.nodes {
                 return Outcome::Exhausted;
             }
             return Outcome::Changed(1);
@@ -580,7 +633,7 @@ pub fn demo() -> BodyGraph {
     let mut graph = BodyGraph::new();
     let x = graph.add_node(&VAR, Vec::new());
     let zero = graph.add_node(&ZERO, Vec::new());
-    let sum = graph.add_node(&ADD, vec![x, zero]);
+    let sum = graph.add_node(&ADD, vec![Source::Node(x), Source::Node(zero)]);
     graph.output = sum;
     graph
 }
@@ -601,7 +654,7 @@ fn mul_one_witness() {
     let mut graph = BodyGraph::new();
     let x = graph.add_node(&VAR, Vec::new());
     let one = graph.add_node(&ONE, Vec::new());
-    let root = graph.add_node(&MUL, vec![x, one]);
+    let root = graph.add_node(&MUL, vec![Source::Node(x), Source::Node(one)]);
     graph.output = root;
     let mut budget = Budget::new(8, 8);
     assert!(matches!(
@@ -616,7 +669,7 @@ fn mul_zero_witness() {
     let mut graph = BodyGraph::new();
     let x = graph.add_node(&VAR, Vec::new());
     let zero = graph.add_node(&ZERO, Vec::new());
-    let root = graph.add_node(&MUL, vec![x, zero]);
+    let root = graph.add_node(&MUL, vec![Source::Node(x), Source::Node(zero)]);
     graph.output = root;
     let mut budget = Budget::new(8, 8);
     assert!(matches!(
@@ -630,8 +683,8 @@ fn double_neg_witness() {
     let rule = find_rule("double_neg").expect("double_neg is registered");
     let mut graph = BodyGraph::new();
     let x = graph.add_node(&VAR, Vec::new());
-    let inner = graph.add_node(&NEG, vec![x]);
-    let root = graph.add_node(&NEG, vec![inner]);
+    let inner = graph.add_node(&NEG, vec![Source::Node(x)]);
+    let root = graph.add_node(&NEG, vec![Source::Node(inner)]);
     graph.output = root;
     let mut budget = Budget::new(8, 8);
     assert!(matches!(
@@ -742,7 +795,7 @@ mod tests {
         let mut graph = BodyGraph::new();
         let x = graph.add_node(&VAR, Vec::new());
         let zero = graph.add_node(&ZERO, Vec::new());
-        let sum = graph.add_node(&ADD, vec![x, zero]);
+        let sum = graph.add_node(&ADD, vec![Source::Node(x), Source::Node(zero)]);
         graph.output = sum;
         let program = PassSpec::Seq(vec![
             PassSpec::Rule("add_zero".to_string()),
@@ -759,7 +812,7 @@ mod tests {
         let mut graph = BodyGraph::new();
         let x = graph.add_node(&VAR, Vec::new());
         let one = graph.add_node(&ONE, Vec::new());
-        let root = graph.add_node(&MUL, vec![x, one]);
+        let root = graph.add_node(&MUL, vec![Source::Node(x), Source::Node(one)]);
         graph.output = root;
         let program = PassSpec::Choice(vec![
             PassSpec::Rule("add_zero".to_string()),
@@ -791,8 +844,8 @@ mod tests {
     fn a_cycle_is_refused_by_the_dag_guard_and_the_dag_type() {
         let mut graph = BodyGraph::new();
         let x = graph.add_node(&VAR, Vec::new());
-        let root = graph.add_node(&NEG, vec![x]);
-        graph.nodes[x as usize].inputs.push(root);
+        let root = graph.add_node(&NEG, vec![Source::Node(x)]);
+        graph.inputs[x as usize].push(Source::Node(root));
         graph.output = root;
         assert!(!graph.is_acyclic());
         assert!(Dag::try_from(graph.clone()).is_err());

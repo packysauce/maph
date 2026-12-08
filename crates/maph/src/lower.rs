@@ -22,9 +22,9 @@
 
 use core::fmt;
 
-use crate::nodegraph::{Graph, Source};
+use crate::nodegraph::{Graph, Source as Port};
 use crate::operators::OpSpec;
-use crate::rewrite::{BodyGraph, NodeId};
+use crate::rewrite::{BodyGraph, NodeId, Source};
 
 /// A target that the operator table can spell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,17 +127,19 @@ impl BodyGraph {
                 _ => {}
             }
             state[id as usize] = 1;
-            for input in &graph.nodes[id as usize].inputs {
-                visit(graph, *input, state, out)?;
+            for input in graph.node(id).inputs {
+                if let Source::Node(input) = input {
+                    visit(graph, *input, state, out)?;
+                }
             }
             state[id as usize] = 2;
             out.push(id);
             Ok(())
         }
 
-        let mut state = vec![0u8; self.nodes.len()];
+        let mut state = vec![0u8; self.len()];
         let mut out = Vec::new();
-        if !self.nodes.is_empty() {
+        if !self.is_empty() {
             visit(self, self.output, &mut state, &mut out)?;
         }
         Ok(out)
@@ -151,9 +153,9 @@ impl BodyGraph {
         let order = self.evaluation_order().map_err(NotLowerable::Cyclic)?;
         let mut graph = Graph::default();
         // body node -> port node, for the nodes already placed
-        let mut placed = vec![crate::rewrite::NodeId::MAX; self.nodes.len()];
+        let mut placed = vec![crate::rewrite::NodeId::MAX; self.len()];
         for id in order {
-            let node = &self.nodes[id as usize];
+            let node = self.node(id);
             let kind = dialect.spell(node.op).ok_or(Uncovered {
                 op: node.op.name,
                 target: dialect.name(),
@@ -161,17 +163,24 @@ impl BodyGraph {
             let at = graph.push(kind);
             placed[id as usize] = at;
             for (index, input) in node.inputs.iter().enumerate() {
+                let source = match *input {
+                    Source::Node(input) => Port::Back {
+                        node: placed[input as usize],
+                        port: 0,
+                    },
+                    // a boundary value needs no placement, which is why it is the one case a graph can be closed
+                    // with today: the operation table has no constant that any operation consumes
+                    Source::Fixed(value) => Port::Fixed(value),
+                };
                 graph
-                    .feed(
-                        at,
-                        &socket(index),
-                        Source::Back {
-                            node: placed[*input as usize],
-                            port: 0,
-                        },
-                    )
+                    .feed(at, &socket(index), source)
                     // the order was computed from these same edges, so a refusal here is a bug in the ordering
-                    .map_err(|_| NotLowerable::Cyclic(*input))?;
+                    .map_err(|_| {
+                        NotLowerable::Cyclic(match *input {
+                            Source::Node(input) => input,
+                            Source::Fixed(_) => at,
+                        })
+                    })?;
             }
         }
         Ok(graph)
@@ -192,7 +201,7 @@ fn pair() -> BodyGraph {
     let mut graph = BodyGraph::new();
     let left = graph.add_node(turn, Vec::new());
     let right = graph.add_node(turn, Vec::new());
-    graph.output = graph.add_node(compose, vec![left, right]);
+    graph.output = graph.add_node(compose, vec![Source::Node(left), Source::Node(right)]);
     graph
 }
 
@@ -230,11 +239,11 @@ mod tests {
         for (index, node) in blender.nodes().iter().enumerate() {
             for input in &node.inputs {
                 match input.source {
-                    Source::Back { node, .. } => assert!(
+                    Port::Back { node, .. } => assert!(
                         (node as usize) < index,
                         "a link pointed forwards, which a picture cannot spell"
                     ),
-                    Source::Fixed(_) => panic!("a lowered input came from a constant"),
+                    Port::Fixed(_) => panic!("a lowered input came from a constant"),
                 }
             }
         }
@@ -257,6 +266,25 @@ mod tests {
         assert_eq!(why.to_string(), "`wedge` has no blender spelling");
     }
 
+    /// A boundary value is the one way a graph can be closed.
+    ///
+    /// The operation table has a single nullary operation (`turn`, producing `Turn`) and no operation consumes
+    /// `Turn`, so every internal edge of an acyclic graph bottoms out in something outside it. `Fixed` is that
+    /// outside, and it lowers to the port graph's own constant rather than needing a node placed for it.
+    #[test]
+    fn a_boundary_value_needs_no_placement() {
+        let compose = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "compose" && op.algebra == "Complex2")
+            .expect("the product");
+        let mut graph = BodyGraph::new();
+        graph.output = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
+        let port = graph.lower(Dialect::Blender).expect("compose spells");
+        assert_eq!(port.nodes().len(), 1, "a boundary value became a node");
+        assert!(matches!(port.nodes()[0].inputs[0].source, Port::Fixed(1)));
+        assert!(matches!(port.nodes()[0].inputs[1].source, Port::Fixed(0)));
+    }
+
     #[test]
     fn a_cycle_has_no_numbering() {
         // two nodes, each taking the other
@@ -265,14 +293,10 @@ mod tests {
             .find(|op| op.name == "compose" && op.algebra == "Complex2")
             .expect("the product");
         let mut graph = BodyGraph::new();
-        graph.nodes.push(crate::rewrite::Node {
-            op: compose,
-            inputs: vec![1, 1],
-        });
-        graph.nodes.push(crate::rewrite::Node {
-            op: compose,
-            inputs: vec![0, 0],
-        });
+        graph.op.push(compose);
+        graph.inputs.push(vec![Source::Node(1), Source::Node(1)]);
+        graph.op.push(compose);
+        graph.inputs.push(vec![Source::Node(0), Source::Node(0)]);
         graph.output = 1;
         assert!(!graph.is_acyclic(), "the test graph is not cyclic");
         assert!(matches!(
