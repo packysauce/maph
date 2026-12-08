@@ -125,3 +125,7 @@ Nightly 1.102 supports `pub const trait` plus `O: const Oracle` behind
 `Iterator`; none of that is stable. The boundary is therefore: **concrete,
 numeric, fixed-capacity probes can be const; the generic `Probe`/`Forager`
 interface stays runtime.**
+
+A second axis is worked out in [tokenizers](tokenizers.md): the token count of `n` repetitions of a unit. It is
+piecewise constant, it is **not** monotone (`"a" * 7` is two tokens, `"a" * 8` is one in `cl100k_base`), and
+nothing declares where the `a` ladder steps — which is the `unproven` column with a real rider behind it.
