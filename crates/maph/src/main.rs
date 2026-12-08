@@ -52,6 +52,12 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             mermaid,
             order,
         } => deps(name.as_deref(), mermaid, order, json),
+        Verb::Graph {
+            components,
+            orphans,
+            check,
+            strict,
+        } => graph(components, orphans, check, strict),
         Verb::Rules => rules(json),
         Verb::Cites { phrase } => cites(phrase.as_deref(), json),
         Verb::Codegen => codegen(),

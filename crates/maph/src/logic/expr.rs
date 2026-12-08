@@ -130,7 +130,7 @@ impl Term {
             }
             Term::Pred(name, argument) => {
                 let argument = argument.lower(builder, scope);
-                builder.push(Kind::Pred(*name), Ty::Bool, &[argument])
+                builder.push(Kind::Call(*name), Ty::Bool, &[argument])
             }
             Term::True => builder.push(Kind::True, Ty::Bool, &[]),
         }
@@ -353,7 +353,7 @@ impl Formula {
             Formula::Rel(rel) => rel.lower(builder, scope),
             Formula::Pred(name, argument) => {
                 let argument = argument.lower(builder, scope);
-                builder.push(Kind::Pred(*name), Ty::Prop, &[argument])
+                builder.push(Kind::Call(*name), Ty::Prop, &[argument])
             }
             Formula::And(left, right) => {
                 let left = left.lower(builder, scope);

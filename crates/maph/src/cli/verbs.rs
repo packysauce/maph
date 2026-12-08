@@ -409,6 +409,81 @@ pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool, _json: bool) -> R
     Ok(())
 }
 
+/// The declaration graph: claims, statements, functions, and the disconnected pieces.
+///
+/// This is the graph the ideal-format front end will feed. It answers reachability, not truth: a function no claim
+/// reaches is an orphan; an explicit `needs` that names nothing is dangling; a weak component with no root is
+/// disconnected; a dependency loop is a cycle.
+#[cfg(all(feature = "std", feature = "registry"))]
+pub fn graph(components: bool, orphans: bool, check: bool, strict: bool) -> Result<(), String> {
+    use maph::declaration::DeclGraph;
+
+    let graph = DeclGraph::from_registry();
+    let dangling = graph.dangling();
+    let orphan_names = graph.orphans();
+    let all_components = graph.components();
+    let disconnected = graph.disconnected();
+    let claim_cycle = graph.claim_cycle();
+    let call_cycle = graph.cycle();
+
+    println!(
+        "declarations: {} · roots: {} · edges: {}",
+        graph.nodes().len(),
+        graph.roots(),
+        graph.edges()
+    );
+    println!(
+        "components: {} · disconnected: {} · orphans: {} · dangling: {}",
+        all_components.len(),
+        disconnected.len(),
+        orphan_names.len(),
+        dangling.len()
+    );
+    match &claim_cycle {
+        None => println!("claim graph acyclic: true"),
+        Some(stuck) => println!("claim graph acyclic: false · cycle: {}", stuck.join(", ")),
+    }
+    match &call_cycle {
+        None => println!("call graph acyclic: true"),
+        Some(stuck) => println!(
+            "call graph acyclic: false (a call cycle is not a proof cycle) · {}",
+            stuck.join(", ")
+        ),
+    }
+
+    if components {
+        for component in &disconnected {
+            println!("  disconnected: {}", component.names.join(", "));
+        }
+    }
+    if orphans {
+        for name in &orphan_names {
+            println!("  orphan: {name}");
+        }
+    }
+    for (from, to) in &dangling {
+        println!("  dangling: {from} -> {to}");
+    }
+
+    let strict_failure = strict && !orphan_names.is_empty();
+    if check && (!dangling.is_empty() || claim_cycle.is_some() || strict_failure) {
+        return Err(format!(
+            "graph check failed: {} dangling, {} claim cycle, {} orphan{}",
+            dangling.len(),
+            claim_cycle.as_ref().map_or(0, Vec::len),
+            orphan_names.len(),
+            if strict { " (strict)" } else { "" }
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(all(feature = "std", feature = "registry")))]
+pub fn graph(_components: bool, _orphans: bool, _check: bool, _strict: bool) -> Result<(), String> {
+    println!("graph: std + registry are off, so there is nothing to walk");
+    Ok(())
+}
+
 /// Every claim that names a source, and the count of those that do not.
 ///
 /// A citation is a **type** on the claim (`cite(authors = ..., year = ..., title = ...)`), so this is a query rather

@@ -49,7 +49,7 @@ impl GraphRenderer for Canonical {
             Kind::Sub => format!("sub({}, {})", children[0], children[1]),
             Kind::Mod => format!("mod({}, {})", children[0], children[1]),
             Kind::Pow => format!("pow({}, {})", children[0], children[1]),
-            Kind::Pred(name) => format!("pred({name}, {})", children[0]),
+            Kind::Call(name) => format!("call({name}, {})", children.join(",")),
             Kind::Eq => format!("same({}, {})", children[0], children[1]),
             Kind::Lt => format!("lt({}, {})", children[0], children[1]),
             Kind::Le => format!("le({}, {})", children[0], children[1]),

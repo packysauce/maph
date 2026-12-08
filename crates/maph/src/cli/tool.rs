@@ -117,6 +117,7 @@ tools! {
     Rules => "rules", "Symbol rules", Proofs, Json, false, false, true, false;
     Shapes => "shapes", "Shapes", Proofs, Json, false, false, true, false;
     Deps => "deps", "Claim graph", Proofs, Json, false, false, true, false;
+    Graph => "graph", "Declaration graph", Proofs, Text, false, false, true, false;
     Cites => "cites", "Citations", Proofs, Json, false, false, true, false;
     Codegen => "codegen", "Codegen", Picture, Text, true, false, true, false;
     CodegenCheck => "codegen_check", "Codegen check", Picture, Text, false, false, true, false;

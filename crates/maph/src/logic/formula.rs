@@ -1,31 +1,17 @@
-//! One syntax graph for terms, relations, formulas, `Nat`, and `Shape`.
+//! The const syntax graph: one IR for terms, relations, formulas, `Nat`, and `Shape`.
 //!
-//! The crate had four trees that said the same kinds of thing in four dialects: `expr`'s `Term`/`Rel`/`Formula`,
-//! `sheet`'s `Nat`/`Shape`, the proof-step tree, and the `OpSpec` algebra table. The first two are the same
-//! **meta-shape** — a term is a number, a relation is a proposition, a shape is a proposition — and they now lower
-//! into one graph. The proof-step tree stays separate because a proof is evidence, not a formula; the algebra table
-//! stays separate because its nodes are operations with shader spellings.
+//! The graph owns the traversal; a dialect owns the spelling. The core types here are `core`-only and
+//! `const`-constructible; [`GraphBuf`] and the renderers are the runtime half behind `std`.
 //!
-//! # The split
+//! The open extension points are deliberate:
 //!
-//! ```text
-//!   Term / Rel / Formula ── lower ──┐
-//!                                   ├──► Graph ── render ──► Lean | TeX | Typst | Canonical | Rust
-//!   Nat / Shape ─────────── lower ──┘
-//! ```
-//!
-//! The graph owns the traversal. A [`GraphRenderer`] owns the spelling. A dialect is a struct implementing that
-//! trait, not a column in a table and not a second tree. The shape of the trait is the one `spelling.rs` already
-//! argued for, one level up.
-//!
-//! # Const first
-//!
-//! [`Kind`], [`Node`] and [`Graph`] are `const`-constructible: a small formula can be written as a `const` without an
-//! allocator. [`GraphBuf`] is the runtime lowering buffer, because a `Vec` is not `const`; that is the only part that
-//! needs the runtime. The renderers produce `String`, so they are a runtime surface by nature.
+//! - [`Kind::Call`] names a maph function node instead of growing a variant per function;
+//! - [`Ty::Named`] names a type the IR does not need to enumerate;
+//! - [`FunctionNode`] is the marker type's view of itself: name, docstring, spellings, arity, return type,
+//!   immediate callees.
 //!
 //! ```
-//! use maph::formula::{Graph, Kind, Node, Ty, Lean};
+//! use maph::formula::{Graph, Kind, Node, Ty};
 //!
 //! const ONE_PLUS_ONE: Graph<'static> = Graph::new(
 //!     &[
@@ -36,18 +22,15 @@
 //!     2,
 //! );
 //!
-//! assert_eq!(ONE_PLUS_ONE.render(&mut Lean::term()).unwrap(), "(1 + 1)");
+//! assert_eq!(ONE_PLUS_ONE.root, 2);
+//! assert_eq!(ONE_PLUS_ONE.nodes.len(), 3);
 //! ```
-//!
-//! # Binders
-//!
-//! `forall n, ...` pushes `n` onto the renderer's scope before the body is walked, and a bound variable is a de Bruijn
-//! index ([`Kind::Bound`]). The lowering resolves a source name to an index, so the renderer never has to decide what
-//! a name means — it only has to look one up in the scope the traversal handed it.
 
+use crate::symbol::Rule;
+#[cfg(feature = "std")]
 use core::convert::Infallible;
 
-/// The type of a node. The graph is intentionally small: these are the positions the existing trees use.
+/// The type of a node. `Named` is the open door: the IR does not need a variant per mathematical type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ty {
     /// A natural number, or an expression over one.
@@ -56,12 +39,13 @@ pub enum Ty {
     Bool,
     /// A proposition.
     Prop,
+    /// A type the IR names but does not enumerate: `Real`, `Complex`, `ZetaAt<N, D>`, ...
+    Named(&'static str),
+    /// A function type, as the argument types followed by the return type.
+    Fun(&'static [Ty]),
 }
 
 /// One node's operation.
-///
-/// A payload is static or borrowed, so the node stays `Copy` and a graph can be built in a `const`. The two payload
-/// variants that carry a list (`Nodup`, `Residues`) borrow the source list; the runtime lowering keeps it alive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind<'a> {
     /// A literal.
@@ -82,8 +66,8 @@ pub enum Kind<'a> {
     Mod,
     /// A power.
     Pow,
-    /// A predicate applied to its child.
-    Pred(&'a str),
+    /// A call to a maph function node, by the marker's `NAME`. The children are the arguments.
+    Call(&'a str),
     /// Equality.
     Eq,
     /// Less than.
@@ -158,8 +142,6 @@ impl<'a> Node<'a> {
 }
 
 /// A graph with a root, borrowing its nodes.
-///
-/// This is the const form. A graph built at runtime is a [`GraphBuf`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Graph<'a> {
     /// The nodes.
@@ -175,12 +157,42 @@ impl<'a> Graph<'a> {
     }
 
     /// Render the graph with a dialect.
+    #[cfg(feature = "std")]
     pub fn render<R: GraphRenderer>(&self, writer: &mut R) -> Result<R::Output, R::Error> {
         render(self, writer)
     }
 }
 
+/// A maph function node, as its marker type sees itself.
+///
+/// The `#[maph]` macro implements this from the same data it already puts in `FunctionSpec`; the IR only ever
+/// stores the `NAME`. A dialect can resolve the name to this trait and use the spelling and the immediate callees
+/// without the IR learning any function's name.
+pub trait FunctionNode: Sync {
+    /// The name, as the `fn` is spelled.
+    const NAME: &'static str;
+    /// The first sentence of the doc comment.
+    const DOC: &'static str;
+    /// The function as LaTeX.
+    const TEX: &'static str;
+    /// The function as Typst.
+    const TYPST: &'static str;
+    /// The equation that defines it, as LaTeX.
+    const DEFINITION: &'static str;
+    /// The same equation as Typst.
+    const DEFINITION_TYPST: &'static str;
+    /// How many arguments it takes.
+    const ARITY: usize;
+    /// The return type.
+    const RETURN: Ty;
+    /// The immediate callees, by name.
+    const CALLS: &'static [&'static str];
+    /// The rules that define it.
+    const RULES: &'static [Rule];
+}
+
 /// A graph built at runtime, borrowing the strings and lists it was lowered from.
+#[cfg(feature = "std")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GraphBuf<'a> {
     /// The nodes.
@@ -189,6 +201,7 @@ pub struct GraphBuf<'a> {
     pub root: u32,
 }
 
+#[cfg(feature = "std")]
 impl<'a> GraphBuf<'a> {
     /// An empty graph.
     pub fn new() -> Self {
@@ -217,6 +230,7 @@ impl<'a> GraphBuf<'a> {
     }
 }
 
+#[cfg(feature = "std")]
 impl Default for GraphBuf<'_> {
     fn default() -> Self {
         Self::new()
@@ -240,6 +254,7 @@ impl<'a> GraphView<'a> for Graph<'a> {
     }
 }
 
+#[cfg(feature = "std")]
 impl<'a> GraphView<'a> for GraphBuf<'a> {
     fn nodes(&self) -> &[Node<'a>] {
         &self.nodes
@@ -250,9 +265,6 @@ impl<'a> GraphView<'a> for GraphBuf<'a> {
 }
 
 /// Where a node sits, which is the one thing a spelling needs beyond the node itself.
-///
-/// A natural number in a `SameNumber<..>` const generic and the same number inside an arithmetic expression are
-/// spelled differently in Rust. Lean, TeX and Typst ignore this; the Rust dialect does not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Position {
     /// A proposition.
@@ -264,9 +276,6 @@ pub enum Position {
 }
 
 /// A destination for a graph: the visitor of this module.
-///
-/// The graph owns the traversal. A dialect matches on [`Kind`] and decides the spelling. `children` is already
-/// rendered, in source order; `scope` is the binder stack at this node, outermost first.
 pub trait GraphRenderer {
     /// What one rendered node is.
     type Output;
@@ -291,6 +300,7 @@ pub trait GraphRenderer {
 }
 
 /// A refusal from a dialect.
+#[cfg(feature = "std")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
     /// What could not be written.
@@ -299,6 +309,7 @@ pub struct Refusal {
     pub why: String,
 }
 
+#[cfg(feature = "std")]
 impl Refusal {
     /// A refusal.
     pub fn new(what: impl Into<String>, why: impl Into<String>) -> Self {
@@ -309,6 +320,7 @@ impl Refusal {
     }
 }
 
+#[cfg(feature = "std")]
 impl core::fmt::Display for Refusal {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(formatter, "{}: {}", self.what, self.why)
@@ -316,10 +328,11 @@ impl core::fmt::Display for Refusal {
 }
 
 /// The child position a node imposes.
+#[cfg(feature = "std")]
 const fn child_position(kind: &Kind<'_>) -> Position {
     match kind {
         Kind::Eq => Position::Number,
-        Kind::Succ | Kind::Add | Kind::Mul | Kind::Sub | Kind::Mod | Kind::Pow | Kind::Pred(_) => {
+        Kind::Succ | Kind::Add | Kind::Mul | Kind::Sub | Kind::Mod | Kind::Pow | Kind::Call(_) => {
             Position::Expression
         }
         Kind::And | Kind::Or | Kind::Not | Kind::Implies => Position::Claim,
@@ -328,6 +341,7 @@ const fn child_position(kind: &Kind<'_>) -> Position {
 }
 
 /// Render a graph with a dialect.
+#[cfg(feature = "std")]
 pub fn render<'a, G, R>(graph: &G, writer: &mut R) -> Result<R::Output, R::Error>
 where
     G: GraphView<'a>,
@@ -340,6 +354,7 @@ where
     go(graph, root, Position::Claim, &mut scope, writer)
 }
 
+#[cfg(feature = "std")]
 fn go<'a, G, R>(
     graph: &G,
     id: u32,
@@ -377,10 +392,27 @@ where
 /// The Lean dialect.
 ///
 /// `claim` makes the root a proposition: a bare `Nat` is a value, not a claim. `term` accepts a term's own type.
+///
+/// ```
+/// use maph::formula::{Graph, Kind, Lean, Node, Ty};
+///
+/// const ONE_PLUS_ONE: Graph<'static> = Graph::new(
+///     &[
+///         Node::new(Kind::Lit(1), Ty::Nat, &[]),
+///         Node::new(Kind::Lit(1), Ty::Nat, &[]),
+///         Node::new(Kind::Add, Ty::Nat, &[0, 1]),
+///     ],
+///     2,
+/// );
+///
+/// assert_eq!(ONE_PLUS_ONE.render(&mut Lean::term()).unwrap(), "(1 + 1)");
+/// ```
+#[cfg(feature = "std")]
 pub struct Lean {
     claim: bool,
 }
 
+#[cfg(feature = "std")]
 impl Lean {
     /// A dialect that expects a proposition.
     pub const fn claim() -> Self {
@@ -393,6 +425,7 @@ impl Lean {
     }
 }
 
+#[cfg(feature = "std")]
 impl GraphRenderer for Lean {
     type Output = String;
     type Error = Refusal;
@@ -433,7 +466,15 @@ impl GraphRenderer for Lean {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} % {})", children[0], children[1]),
             Kind::Pow => format!("({} ^ {})", children[0], children[1]),
-            Kind::Pred(name) => format!("{name} {}", children[0]),
+            Kind::Call(name) => {
+                if children.is_empty() {
+                    (*name).to_string()
+                } else {
+                    let arguments: Vec<String> =
+                        children.iter().map(|child| lean_argument(child)).collect();
+                    format!("{name} {}", arguments.join(" "))
+                }
+            }
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
             Kind::Le => format!("{} ≤ {}", children[0], children[1]),
@@ -480,9 +521,21 @@ impl GraphRenderer for Lean {
     }
 }
 
+/// A Lean application argument is parenthesised when it is compound.
+#[cfg(feature = "std")]
+fn lean_argument(text: &str) -> String {
+    if text.contains(' ') && !text.starts_with('(') && !text.starts_with('⟨') {
+        format!("({text})")
+    } else {
+        text.to_string()
+    }
+}
+
 /// The TeX dialect.
+#[cfg(feature = "std")]
 pub struct Tex;
 
+#[cfg(feature = "std")]
 impl GraphRenderer for Tex {
     type Output = String;
     type Error = Infallible;
@@ -509,7 +562,9 @@ impl GraphRenderer for Tex {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} \\bmod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
-            Kind::Pred(name) => format!("\\operatorname{{{name}}}({})", children[0]),
+            Kind::Call(name) => {
+                format!("\\operatorname{{{name}}}({})", children.join(", "))
+            }
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
             Kind::Le => format!("{} \\le {}", children[0], children[1]),
@@ -543,8 +598,10 @@ impl GraphRenderer for Tex {
 }
 
 /// The Typst dialect.
+#[cfg(feature = "std")]
 pub struct Typst;
 
+#[cfg(feature = "std")]
 impl GraphRenderer for Typst {
     type Output = String;
     type Error = Infallible;
@@ -571,7 +628,7 @@ impl GraphRenderer for Typst {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} mod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
-            Kind::Pred(name) => format!("op(\"{name}\")({})", children[0]),
+            Kind::Call(name) => format!("op(\"{name}\")({})", children.join(", ")),
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
             Kind::Le => format!("{} <= {}", children[0], children[1]),
@@ -604,7 +661,7 @@ impl GraphRenderer for Typst {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod tests {
     use super::*;
 
@@ -622,5 +679,24 @@ mod tests {
         assert_eq!(ONE_PLUS_ONE.render(&mut Lean::term()).unwrap(), "(1 + 1)");
         assert_eq!(ONE_PLUS_ONE.render(&mut Tex).unwrap(), "(1 + 1)");
         assert_eq!(ONE_PLUS_ONE.render(&mut Typst).unwrap(), "(1 + 1)");
+    }
+
+    #[test]
+    fn a_call_is_one_node_for_every_function() {
+        const IS_PRIME_SEVEN: Graph<'static> = Graph::new(
+            &[
+                Node::new(Kind::Lit(7), Ty::Nat, &[]),
+                Node::new(Kind::Call("isPrime"), Ty::Bool, &[0]),
+            ],
+            1,
+        );
+        assert_eq!(
+            IS_PRIME_SEVEN.render(&mut Lean::term()).unwrap(),
+            "isPrime 7"
+        );
+        assert_eq!(
+            IS_PRIME_SEVEN.render(&mut Tex).unwrap(),
+            "\\operatorname{isPrime}(7)"
+        );
     }
 }
