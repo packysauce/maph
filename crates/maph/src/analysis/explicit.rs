@@ -98,7 +98,11 @@ pub const fn mobius(n: usize) -> i64 {
     if remaining > 1 {
         trials += 1;
     }
-    if trials % 2 == 0 { 1 } else { -1 }
+    if trials % 2 == 0 {
+        1
+    } else {
+        -1
+    }
 }
 
 /// Monic irreducibles of degree `n` over `F_q`, by the necklace count.
@@ -149,6 +153,47 @@ pub const fn prime_side(q: i64, n: usize) -> i64 {
         divisor += 1;
     }
     total
+}
+
+/// A damaged finite explicit formula: an extra degree-one irreducible on the prime side.
+///
+/// The sound identity has no error term, so a sweep is a proof of the window rather than an estimate. This fault is
+/// the plausible slip -- one more prime term -- and a sweep that still accepted it would be checking nothing.
+pub const fn an_extra_irreducible(q: usize, n: usize) -> bool {
+    let q = q as i64;
+    prime_side(q, n) + irreducibles(q, 1) == power(q, n)
+}
+
+/// The finite explicit formula is exact at `(q, n)`: the prime side is the main term.
+#[maph(
+    subject = crate::subject::Analysis,
+    fault("an extra irreducible term", an_extra_irreducible)
+)]
+pub const fn finite_prime_side_is_exact(q: usize, n: usize) -> bool {
+    let q = q as i64;
+    prime_side(q, n) == power(q, n)
+}
+
+/// A bounded sweep of the finite explicit formula: no extra prime term in the window.
+///
+/// This is a **bounded** check, and it says so. Over `F_q[t]` the dual index set is finite, so the identity is
+/// exact and a sweep over `q = 2, 3, 5` and `n = 1..=8` is a real proof of those cases. The fault adds one extra
+/// degree-one irreducible, so a sweep that accepted a prime the identity does not have would fail.
+#[maph(subject = crate::subject::Analysis)]
+fn the_finite_explicit_formula_holds_across_the_window() {
+    let bases = [2usize, 3, 5];
+    let mut base = 0usize;
+    while base < bases.len() {
+        let mut n = 1usize;
+        while n <= 8 {
+            assert!(
+                finite_prime_side_is_exact(bases[base], n),
+                "an extra prime term broke the finite explicit formula"
+            );
+            n += 1;
+        }
+        base += 1;
+    }
 }
 
 /// The remainder of one monic `F_2` polynomial on division by another, as a bitmask.

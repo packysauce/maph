@@ -343,6 +343,22 @@ impl<const MN: usize, const MD: usize> RootBound<MN, MD> {
 /// at most `R` — and [`TheRatePinsTheLine`] is the arithmetic that follows.
 pub type Rate<const N: usize, const D: usize> = Ratio<N, D>;
 
+/// The numerator and denominator of a [`Rate`], as associated constants.
+///
+/// The alias is a type; this trait is how a generic proof reads it. `rate_bound::<Rate<1, 2>, Rate<1, 2>>()` names
+/// the rates as types, not four loose integers.
+pub trait RateType {
+    /// The exponent's numerator.
+    const NUMERATOR: usize;
+    /// The exponent's denominator.
+    const DENOMINATOR: usize;
+}
+
+impl<const N: usize, const D: usize> RateType for Ratio<N, D> {
+    const NUMERATOR: usize = N;
+    const DENOMINATOR: usize = D;
+}
+
 /// **The two bounds meet on the line, and nowhere else — for every zero and every rate the predicate is handed.**
 ///
 /// With the error `O(x^R)` and the functional equation, a zero `r = RN/RD` satisfies both
