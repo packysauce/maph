@@ -40,20 +40,22 @@ and `wobble_known`, and `error::WobbleLadder` is the claim that the order holds.
 A chart gives a point at height `t` a room of `log t`. The zeros up to `t` number `N(t) ~ t log t`,
 so they need `log(t log t) = log t + log log t`. The difference is the shortfall, in levels:
 
-| height, bits | room, levels | needed, levels | short by |
-|---:|---:|---:|---:|
-| 8 | 9 | 12 | 3 |
-| 12 | 13 | 16 | 3 |
-| 16 | 17 | 21 | 4 |
-| 20 | 21 | 25 | 4 |
-| 24 | 25 | 29 | 4 |
-| 28 | 29 | 33 | 4 |
-| 32 | 33 | 38 | 5 |
+| height, bits | room, levels | needed, levels | short by | the picture is short by |
+|---:|---:|---:|---:|---:|
+| 8 | 9 | 12 | 3 | ×8 |
+| 12 | 13 | 16 | 3 | ×8 |
+| 16 | 17 | 21 | 4 | ×16 |
+| 20 | 21 | 25 | 4 | ×16 |
+| 24 | 25 | 29 | 4 | ×16 |
+| 28 | 29 | 33 | 4 | ×16 |
+| 32 | 33 | 38 | 5 | ×32 |
 
 All 7 heights were accepted by the claim.
 
 The shortfall is `levels_of(levels_of(height))` -- the bit length of the bit length -- so it grows
-with the height and no bigger skirt closes it. That is
+with the height and no bigger skirt closes it. In the page's currency that same number is a *factor*:
+a column of `r` levels tells `2^r` heights apart, so being short by `s` levels means the picture must
+be `2^s` times taller (the last column). That is
 [`sphere::the_skirt_is_short_by_the_levels_of_the_levels`](../crates/maph/src/geometry/sphere.rs),
 a verdict with the damaged sibling `the_shortfall_never_grows`. `N(t) ~ t log t` stays cited;
 what is checked is that `log t` cannot cover `log(t log t)`.

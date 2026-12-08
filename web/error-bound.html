@@ -24,6 +24,8 @@
   .note { margin:0 22px 26px; padding:12px 14px; border-left:3px solid #ffd166;
           background:#151223; color:#d9d4ee; max-width:80ch; }
   .note b { color:#ffd166; }
+  #owrap { position:relative; margin:0 22px 18px; }
+  #owrap canvas { height:min(30vh,260px); }
 </style>
 </head>
 <body>
@@ -43,7 +45,7 @@
   <span><i class="sw" style="background:var(--weak)"></i><b>x</b> margin 0 — the trivial bound</span>
   <span><i class="sw" style="background:var(--horn)"></i><b>x^0.9</b> margin 1/10 — a horn</span>
   <span><i class="sw" style="background:var(--grh)"></i><b>sqrt(x) · (log x)^2</b> margin 1/2 — the GRH shape</span>
-  <span><i class="sw" style="background:var(--skirt)"></i><b>the skirt</b> 3–5 levels — what the zeros need and the chart has not got</span>
+  <span><i class="sw" style="background:var(--skirt)"></i><b>the skirt</b> 3–5 levels, ×8–×32 — what the zeros need and the chart has not got</span>
 <!-- END GENERATED legend -->
 </div>
 
@@ -70,6 +72,18 @@ grows — 3 levels at 8 bits, 5 at 32, and no fixed number above zero closes it 
 the band is printed from
 <code>sphere::the_skirt_is_short_by_the_levels_of_the_levels</code>, the same rows the skirt table on
 <code>docs/error-terms.md</code> prints.</p>
+
+<h2 class="sub">what the shortfall costs</h2>
+<p class="lede">A column with <code>r</code> levels tells <code>2^r</code> heights apart. Being short by
+<code>s</code> levels means the picture has to be <code>2^s</code> times taller, or it cannot tell
+<code>2^s</code> demanded heights apart. That factor is the price, and it is read straight off the same rows as the
+skirt table on <code>docs/error-terms.md</code>: ×8 where the gap is 3 levels, ×16 at 4, ×32 at 5.</p>
+
+<div id="owrap"><canvas id="o"></canvas></div>
+
+<p class="note"><b>A fixed purchase of levels does not stop it.</b> Buying <code>k</code> extra levels doubles
+the height the picture reaches — so it moves the height at which it stops being enough, and never removes it.
+The demand carries the height's own <code>log</code> with it everywhere.</p>
 
 <script>
 const N = 2000000;
@@ -112,13 +126,13 @@ const curves = [
 
 // BEGIN GENERATED skirt
 const skirt = [
-  { bits: 8, room: 9, needed: 12, short: 3 },
-  { bits: 12, room: 13, needed: 16, short: 3 },
-  { bits: 16, room: 17, needed: 21, short: 4 },
-  { bits: 20, room: 21, needed: 25, short: 4 },
-  { bits: 24, room: 25, needed: 29, short: 4 },
-  { bits: 28, room: 29, needed: 33, short: 4 },
-  { bits: 32, room: 33, needed: 38, short: 5 },
+  { bits: 8, room: 9, needed: 12, short: 3, factor: 8 },
+  { bits: 12, room: 13, needed: 16, short: 3, factor: 8 },
+  { bits: 16, room: 17, needed: 21, short: 4, factor: 16 },
+  { bits: 20, room: 21, needed: 25, short: 4, factor: 16 },
+  { bits: 24, room: 25, needed: 29, short: 4, factor: 16 },
+  { bits: 28, room: 29, needed: 33, short: 4, factor: 16 },
+  { bits: 32, room: 33, needed: 38, short: 5, factor: 32 },
 ];
 // END GENERATED skirt
 
@@ -271,6 +285,68 @@ function drawSkirt() {
 
 drawSkirt();
 addEventListener('resize', drawSkirt);
+
+// --- what the shortfall costs, as a factor ----------------------------------
+// A column with `r` levels tells `2^r` heights apart, so short by `s` levels is short by a factor `2^s`. That is the
+// only cost the page has a unit for, and it is read off `skirt[i].factor` -- the same integer the table prints.
+const ov = document.getElementById('o');
+const octx = ov.getContext('2d');
+
+function drawOverrun() {
+  if (!skirt.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = ov.clientWidth, H = ov.clientHeight;
+  ov.width = W * dpr; ov.height = H * dpr;
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  octx.clearRect(0, 0, W, H);
+
+  const pad = { l: 64, r: 18, t: 18, b: 36 };
+  const b0 = skirt[0].bits, b1 = skirt[skirt.length - 1].bits;
+  const top = Math.ceil(Math.log2(skirt[skirt.length - 1].factor)) + 1;
+  const X = b => pad.l + (b - b0) / (b1 - b0) * (W - pad.l - pad.r);
+  const Y = f => H - pad.b - Math.log2(f) / top * (H - pad.t - pad.b);
+
+  // grid: a line per factor of two, labelled as the multiplier it is
+  octx.strokeStyle = '#1b1930'; octx.lineWidth = 1;
+  for (let e = 0; e <= top; e++) {
+    octx.beginPath(); octx.moveTo(pad.l, Y(2 ** e)); octx.lineTo(W - pad.r, Y(2 ** e)); octx.stroke();
+    octx.fillStyle = '#6f6a8e'; octx.textAlign = 'right';
+    octx.fillText((e === 0 ? '1' : '×' + 2 ** e), pad.l - 8, Y(2 ** e) + 4);
+  }
+  for (let b = Math.ceil(b0 / 8) * 8; b <= b1; b += 8) {
+    octx.strokeStyle = '#1b1930';
+    octx.beginPath(); octx.moveTo(X(b), pad.t); octx.lineTo(X(b), H - pad.b); octx.stroke();
+    octx.fillStyle = '#6f6a8e'; octx.textAlign = 'center';
+    octx.fillText(b + ' bits', X(b), H - pad.b + 16);
+  }
+
+  // the factor, stepped: it is an integer count, not a slope
+  octx.fillStyle = 'rgba(127,227,255,0.16)';
+  octx.beginPath();
+  octx.moveTo(X(skirt[0].bits), Y(1));
+  for (const r of skirt) octx.lineTo(X(r.bits), Y(r.factor));
+  octx.lineTo(X(skirt[skirt.length - 1].bits), Y(1));
+  octx.closePath(); octx.fill();
+
+  octx.strokeStyle = '#7fe3ff'; octx.lineWidth = 2.1;
+  octx.beginPath();
+  skirt.forEach((r, i) => { const y = Y(r.factor); i ? octx.lineTo(X(r.bits), y) : octx.moveTo(X(r.bits), y); });
+  octx.stroke();
+
+  octx.fillStyle = '#7fe3ff';
+  for (const r of skirt) { octx.beginPath(); octx.arc(X(r.bits), Y(r.factor), 3, 0, 7); octx.fill(); }
+
+  // the latest price, and the doubling law that produced it
+  const last = skirt[skirt.length - 1];
+  octx.textAlign = 'right';
+  octx.fillText('×' + last.factor + ' at ' + last.bits + ' bits — ' + last.short + ' levels',
+                X(last.bits) - 8, Y(last.factor) - 9);
+  octx.fillStyle = '#8b87a8'; octx.textAlign = 'left';
+  octx.fillText('how many times taller the picture has to be', pad.l, 14);
+}
+
+drawOverrun();
+addEventListener('resize', drawOverrun);
 </script>
 </body>
 </html>
