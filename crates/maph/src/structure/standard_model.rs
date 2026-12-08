@@ -3,8 +3,10 @@
 //! A particle is a **vector in a representation**; the group element is the matrix that acts on it. The table below
 //! is therefore a table of representation types, and the matrices that act are the ones this crate already has:
 //!
-//! - `su3::Monomial` acts on the colour **3**, and its [`conjugate`](crate::su3::Monomial::conjugate) acts on the
+//! - `su3::Monomial` acts on the color **3**, and its [`conjugate`](crate::su3::Monomial::conjugate) acts on the
 //!   **3bar**;
+//! - `Color` and `Isospin` **own** their generator types, and a particle borrows `ColorGenerators` /
+//!   `WeakGenerators` from its representation;
 //! - `gauge::Su2` is the weak group, with the doublet as its fundamental and the adjoint as the `W`;
 //! - `signed::Directed` carries the sign of the hypercharge in the type, and its [`Negated`] wrapper is the
 //!   antiparticle's charge;
@@ -82,8 +84,63 @@ impl<const NEGATIVE: bool, const N: usize, const D: usize> Hypercharge
     type Conjugate = Negated<Self>;
 }
 
-/// A colour representation of `SU(3)`.
-pub trait Colour {
+/// The generators of a gauge group in a representation.
+///
+/// The **count** is the dimension of the adjoint, which is the number of gauge bosons. The matrices themselves are
+/// the next layer; this marker is what a representation hands to a particle.
+pub trait GaugeGenerators {
+    /// How many generators the representation has.
+    const COUNT: usize;
+}
+
+/// The eight Gell-Mann generators of `SU(3)` in the fundamental.
+pub struct GellMann;
+
+impl GaugeGenerators for GellMann {
+    const COUNT: usize = Su3::GENERATORS;
+}
+
+/// The same eight generators in the conjugate fundamental: `-T^a*`.
+pub struct ConjugateGellMann;
+
+impl GaugeGenerators for ConjugateGellMann {
+    const COUNT: usize = Su3::GENERATORS;
+}
+
+/// The eight generators in the adjoint: `(T^a_adj)_{bc} = -i f^{abc}`.
+pub struct AdjointGellMann;
+
+impl GaugeGenerators for AdjointGellMann {
+    const COUNT: usize = Su3::GENERATORS;
+}
+
+/// The three Pauli generators of `SU(2)` in the fundamental.
+pub struct Pauli;
+
+impl GaugeGenerators for Pauli {
+    const COUNT: usize = Su2::GENERATORS;
+}
+
+/// The three generators in the adjoint: `(T^a_adj)_{bc} = -i epsilon^{abc}`.
+pub struct AdjointPauli;
+
+impl GaugeGenerators for AdjointPauli {
+    const COUNT: usize = Su2::GENERATORS;
+}
+
+/// A singlet has no generators.
+pub struct NoGenerators;
+
+impl GaugeGenerators for NoGenerators {
+    const COUNT: usize = 0;
+}
+
+/// A color representation of `SU(3)`.
+///
+/// The representation **owns** the generator type. A particle names the representation and borrows the generators
+/// from it; that is the direction the derivation goes, from the gauge field's structure to the matter's
+/// transformation.
+pub trait Color {
     /// The complex dimension.
     const DIMENSION: usize;
 
@@ -92,44 +149,51 @@ pub trait Colour {
     /// The factor two keeps the table integral: the fundamental has index `1/2`.
     const INDEX_TIMES_TWO: i64;
 
+    /// The gauge generators this representation uses.
+    type Generators: GaugeGenerators;
+
     /// The conjugate representation.
-    type Conjugate: Colour;
+    type Conjugate: Color;
 }
 
 /// The quark: the fundamental **3**.
 pub struct Triplet;
 
-impl Colour for Triplet {
+impl Color for Triplet {
     const DIMENSION: usize = Su3::FUNDAMENTAL;
     const INDEX_TIMES_TWO: i64 = 1;
+    type Generators = GellMann;
     type Conjugate = AntiTriplet;
 }
 
 /// The antiquark: the **3bar**.
 pub struct AntiTriplet;
 
-impl Colour for AntiTriplet {
+impl Color for AntiTriplet {
     const DIMENSION: usize = Su3::CONJUGATE;
     const INDEX_TIMES_TWO: i64 = 1;
+    type Generators = ConjugateGellMann;
     type Conjugate = Triplet;
 }
 
-/// A colour singlet.
-pub struct ColourSinglet;
+/// A color singlet.
+pub struct ColorSinglet;
 
-impl Colour for ColourSinglet {
+impl Color for ColorSinglet {
     const DIMENSION: usize = Su3::SINGLET;
     const INDEX_TIMES_TWO: i64 = 0;
-    type Conjugate = ColourSinglet;
+    type Generators = NoGenerators;
+    type Conjugate = ColorSinglet;
 }
 
 /// The gluon: the adjoint **8**.
-pub struct ColourAdjoint;
+pub struct ColorAdjoint;
 
-impl Colour for ColourAdjoint {
+impl Color for ColorAdjoint {
     const DIMENSION: usize = Su3::ADJOINT;
     const INDEX_TIMES_TWO: i64 = 6;
-    type Conjugate = ColourAdjoint;
+    type Generators = AdjointGellMann;
+    type Conjugate = ColorAdjoint;
 }
 
 /// An isospin representation of `SU(2)`.
@@ -139,6 +203,9 @@ pub trait Isospin {
 
     /// Twice the Dynkin index: `1` for the doublet, `4` for the adjoint, `0` for the singlet.
     const INDEX_TIMES_TWO: i64;
+
+    /// The gauge generators this representation uses.
+    type Generators: GaugeGenerators;
 
     /// The conjugate representation. `SU(2)` is pseudo-real, so the doublet is its own conjugate.
     type Conjugate: Isospin;
@@ -150,6 +217,7 @@ pub struct Doublet;
 impl Isospin for Doublet {
     const DIMENSION: usize = Su2::FUNDAMENTAL;
     const INDEX_TIMES_TWO: i64 = 1;
+    type Generators = Pauli;
     type Conjugate = Doublet;
 }
 
@@ -159,6 +227,7 @@ pub struct IsospinSinglet;
 impl Isospin for IsospinSinglet {
     const DIMENSION: usize = Su2::SINGLET;
     const INDEX_TIMES_TWO: i64 = 0;
+    type Generators = NoGenerators;
     type Conjugate = IsospinSinglet;
 }
 
@@ -168,59 +237,68 @@ pub struct IsospinAdjoint;
 impl Isospin for IsospinAdjoint {
     const DIMENSION: usize = Su2::ADJOINT;
     const INDEX_TIMES_TWO: i64 = 4;
+    type Generators = AdjointPauli;
     type Conjugate = IsospinAdjoint;
 }
 
-/// A multiplet: a colour representation, an isospin representation, and a hypercharge.
+/// A multiplet: a color representation, an isospin representation, and a hypercharge.
 ///
 /// The dimension is **computed** as the product, and the conjugate is the product of the conjugates. Nothing here
 /// is a promise: a `Particle` whose factors do not implement the traits cannot be built.
-pub struct Particle<C: Colour, I: Isospin, Y: Hypercharge>(PhantomData<(C, I, Y)>);
+pub struct Particle<C: Color, I: Isospin, Y: Hypercharge>(PhantomData<(C, I, Y)>);
 
 /// The numbers and the conjugate of a multiplet.
 pub trait Multiplet {
     /// The complex dimension.
     const DIMENSION: usize;
-    /// The colour dimension.
-    const COLOUR_DIMENSION: usize;
+    /// The color dimension.
+    const COLOR_DIMENSION: usize;
     /// The isospin dimension.
     const ISOSPIN_DIMENSION: usize;
-    /// Twice the colour Dynkin index.
-    const COLOUR_INDEX_TIMES_TWO: i64;
+    /// Twice the color Dynkin index.
+    const COLOR_INDEX_TIMES_TWO: i64;
     /// Twice the isospin Dynkin index.
     const ISOSPIN_INDEX_TIMES_TWO: i64;
     /// The hypercharge in sixths.
     const SIXTHS: i64;
 
+    /// The color generators this multiplet borrows from its representation.
+    type ColorGenerators: GaugeGenerators;
+    /// The weak generators this multiplet borrows from its representation.
+    type WeakGenerators: GaugeGenerators;
+
     /// The antiparticle multiplet.
     type Conjugate: Multiplet;
 }
 
-impl<C: Colour, I: Isospin, Y: Hypercharge> Multiplet for Particle<C, I, Y> {
+impl<C: Color, I: Isospin, Y: Hypercharge> Multiplet for Particle<C, I, Y> {
     const DIMENSION: usize = C::DIMENSION * I::DIMENSION;
-    const COLOUR_DIMENSION: usize = C::DIMENSION;
+    const COLOR_DIMENSION: usize = C::DIMENSION;
     const ISOSPIN_DIMENSION: usize = I::DIMENSION;
-    const COLOUR_INDEX_TIMES_TWO: i64 = C::INDEX_TIMES_TWO;
+    const COLOR_INDEX_TIMES_TWO: i64 = C::INDEX_TIMES_TWO;
     const ISOSPIN_INDEX_TIMES_TWO: i64 = I::INDEX_TIMES_TWO;
     const SIXTHS: i64 = Y::SIXTHS;
+
+    type ColorGenerators = C::Generators;
+    type WeakGenerators = I::Generators;
 
     type Conjugate = Particle<C::Conjugate, I::Conjugate, Y::Conjugate>;
 }
 
 // --- one generation ----------------------------------------------------------------------------------------
 
-/// `Q_L`: colour **3**, weak **2**, hypercharge `+1/6`.
+/// `Q_L`: color **3**, weak **2**, hypercharge `+1/6`.
 pub type QuarkDoublet = Particle<Triplet, Doublet, Directed<false, 1, 6>>;
-/// `u_R`: colour **3**, weak **1**, hypercharge `+2/3`.
+/// `u_R`: color **3**, weak **1**, hypercharge `+2/3`.
 pub type UpSinglet = Particle<Triplet, IsospinSinglet, Directed<false, 2, 3>>;
-/// `d_R`: colour **3**, weak **1**, hypercharge `-1/3`.
+/// `d_R`: color **3**, weak **1**, hypercharge `-1/3`.
 pub type DownSinglet = Particle<Triplet, IsospinSinglet, Directed<true, 1, 3>>;
-/// `L_L`: colour **1**, weak **2**, hypercharge `-1/2`.
-pub type LeptonDoublet = Particle<ColourSinglet, Doublet, Directed<true, 1, 2>>;
-/// `e_R`: colour **1**, weak **1**, hypercharge `-1`.
-pub type ElectronSinglet = Particle<ColourSinglet, IsospinSinglet, Directed<true, 1, 1>>;
-/// `H`: colour **1**, weak **2**, hypercharge `+1/2`. A scalar, so it does not enter the anomaly sums.
-pub type Higgs = Particle<ColourSinglet, Doublet, Directed<false, 1, 2>>;
+/// `L_L`: color **1**, weak **2**, hypercharge `-1/2`.
+pub type LeptonDoublet = Particle<ColorSinglet, Doublet, Directed<true, 1, 2>>;
+/// `e_R`: color **1**, weak **1**, hypercharge `-1`.
+pub type ElectronSinglet = Particle<ColorSinglet, IsospinSinglet, Directed<true, 1, 1>>;
+/// `H`: color **1**, weak **2**, hypercharge `+1/2`. A scalar, so it does not enter the anomaly sums.
+pub type Higgs = Particle<ColorSinglet, Doublet, Directed<false, 1, 2>>;
 
 /// The handedness of a Weyl field.
 pub trait Hand {
@@ -257,7 +335,7 @@ pub struct Weyl<P: Multiplet, H: Hand>(PhantomData<(P, H)>);
 /// must be zero; the factor two in the Dynkin indices has already been cancelled against the `1/2` of the index.
 pub struct Contribution {
     /// The `SU(3)^2 U(1)` coefficient.
-    pub colour: i64,
+    pub color: i64,
     /// The `SU(2)^2 U(1)` coefficient.
     pub weak: i64,
     /// The `U(1)^3` coefficient.
@@ -270,7 +348,7 @@ impl Contribution {
     /// The zero contribution.
     pub const fn zero() -> Self {
         Self {
-            colour: 0,
+            color: 0,
             weak: 0,
             cubic: 0,
             gravitational: 0,
@@ -281,20 +359,20 @@ impl Contribution {
     pub const fn of<P: Multiplet, H: Hand>() -> Self {
         let sign = H::SIGN;
         let charge = P::SIXTHS;
-        let colour = P::COLOUR_DIMENSION as i64;
+        let color = P::COLOR_DIMENSION as i64;
         let isospin = P::ISOSPIN_DIMENSION as i64;
         Self {
-            colour: sign * charge * P::COLOUR_INDEX_TIMES_TWO * isospin,
-            weak: sign * charge * P::ISOSPIN_INDEX_TIMES_TWO * colour,
-            cubic: sign * charge * charge * charge * colour * isospin,
-            gravitational: sign * charge * colour * isospin,
+            color: sign * charge * P::COLOR_INDEX_TIMES_TWO * isospin,
+            weak: sign * charge * P::ISOSPIN_INDEX_TIMES_TWO * color,
+            cubic: sign * charge * charge * charge * color * isospin,
+            gravitational: sign * charge * color * isospin,
         }
     }
 
     /// Sum two contributions.
     pub const fn plus(self, other: Self) -> Self {
         Self {
-            colour: self.colour + other.colour,
+            color: self.color + other.color,
             weak: self.weak + other.weak,
             cubic: self.cubic + other.cubic,
             gravitational: self.gravitational + other.gravitational,
@@ -319,13 +397,13 @@ pub type ElectronRight = Weyl<ElectronSinglet, Right>;
 /// use maph::standard_model::{one_generation, Contribution, QuarkDoublet, Left};
 ///
 /// let total = one_generation();
-/// assert_eq!(total.colour, 0);
+/// assert_eq!(total.color, 0);
 /// assert_eq!(total.weak, 0);
 /// assert_eq!(total.cubic, 0);
 /// assert_eq!(total.gravitational, 0);
 ///
 /// // and a single contribution is not zero, so the cancellation is not a table of zeros
-/// assert_eq!(Contribution::of::<QuarkDoublet, Left>().colour, 2);
+/// assert_eq!(Contribution::of::<QuarkDoublet, Left>().color, 2);
 /// ```
 pub const fn one_generation() -> Contribution {
     let mut total = Contribution::zero();
@@ -342,12 +420,12 @@ pub const fn one_generation() -> Contribution {
 /// The zero hypercharge.
 pub type ZeroHypercharge = Directed<false, 0, 1>;
 
-/// The gluon: colour adjoint, weak singlet, zero hypercharge.
-pub type Gluon = Particle<ColourAdjoint, IsospinSinglet, ZeroHypercharge>;
-/// The `W`: colour singlet, weak adjoint, zero hypercharge.
-pub type WBoson = Particle<ColourSinglet, IsospinAdjoint, ZeroHypercharge>;
-/// The `B`: colour singlet, weak singlet, zero hypercharge.
-pub type BBoson = Particle<ColourSinglet, IsospinSinglet, ZeroHypercharge>;
+/// The gluon: color adjoint, weak singlet, zero hypercharge.
+pub type Gluon = Particle<ColorAdjoint, IsospinSinglet, ZeroHypercharge>;
+/// The `W`: color singlet, weak adjoint, zero hypercharge.
+pub type WBoson = Particle<ColorSinglet, IsospinAdjoint, ZeroHypercharge>;
+/// The `B`: color singlet, weak singlet, zero hypercharge.
+pub type BBoson = Particle<ColorSinglet, IsospinSinglet, ZeroHypercharge>;
 
 // --- the claims ---------------------------------------------------------------------------------------------
 
@@ -382,12 +460,12 @@ fn the_hypercharges_are_whole_sixths() {
     assert!(Higgs::SIXTHS == 3, "the Higgs has the wrong hypercharge");
 }
 
-/// The conjugate of the quark doublet is the anti-quark doublet: colour **3bar**, hypercharge `-1/6`.
+/// The conjugate of the quark doublet is the anti-quark doublet: color **3bar**, hypercharge `-1/6`.
 #[maph(subject = crate::subject::UnitsPhysics)]
 fn the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet() {
     type AntiQuarkDoublet = <QuarkDoublet as Multiplet>::Conjugate;
     assert!(
-        <AntiQuarkDoublet as Multiplet>::COLOUR_DIMENSION == Su3::CONJUGATE,
+        <AntiQuarkDoublet as Multiplet>::COLOR_DIMENSION == Su3::CONJUGATE,
         "the conjugate quark is not in the 3bar"
     );
     assert!(
@@ -400,20 +478,20 @@ fn the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet() {
     );
 }
 
-/// `SU(3)^2 U(1)`: the colour anomaly cancels, and the individual contributions are not zero.
+/// `SU(3)^2 U(1)`: the color anomaly cancels, and the individual contributions are not zero.
 #[maph(subject = crate::subject::UnitsPhysics)]
-fn the_colour_anomaly_cancels() {
+fn the_color_anomaly_cancels() {
     // a quark doublet contributes 2 and an up singlet -4, so the cancellation is not a table of zeros
     assert!(
-        Contribution::of::<QuarkDoublet, Left>().colour == 2,
-        "the quark doublet did not contribute to the colour anomaly"
+        Contribution::of::<QuarkDoublet, Left>().color == 2,
+        "the quark doublet did not contribute to the color anomaly"
     );
     assert!(
-        Contribution::of::<UpSinglet, Right>().colour == -4,
-        "the up singlet did not contribute to the colour anomaly"
+        Contribution::of::<UpSinglet, Right>().color == -4,
+        "the up singlet did not contribute to the color anomaly"
     );
     let total = one_generation();
-    assert!(total.colour == 0, "the SU(3)^2 U(1) anomaly did not cancel");
+    assert!(total.color == 0, "the SU(3)^2 U(1) anomaly did not cancel");
 }
 
 /// `SU(2)^2 U(1)`: the weak anomaly cancels, and the doublets are the ones doing it.
@@ -483,9 +561,70 @@ fn the_gauge_bosons_are_the_adjoints() {
     );
 }
 
+/// A particle does not own its gauge structure: it borrows the generators from its representation.
+///
+/// `QuarkDoublet::ColorGenerators` is `GellMann`, `QuarkDoublet::WeakGenerators` is `Pauli`, and the counts are the
+/// group's own `GENERATORS` values -- not a second transcription.
+#[maph(subject = crate::subject::UnitsPhysics)]
+fn the_particle_borrows_its_generators_from_the_representation() {
+    type QuarkColor = <QuarkDoublet as Multiplet>::ColorGenerators;
+    type QuarkWeak = <QuarkDoublet as Multiplet>::WeakGenerators;
+    type LeptonColor = <LeptonDoublet as Multiplet>::ColorGenerators;
+    type LeptonWeak = <LeptonDoublet as Multiplet>::WeakGenerators;
+    type GluonColor = <Gluon as Multiplet>::ColorGenerators;
+    type GluonWeak = <Gluon as Multiplet>::WeakGenerators;
+
+    assert!(
+        QuarkColor::COUNT == Su3::GENERATORS,
+        "the quark did not borrow the eight color generators"
+    );
+    assert!(
+        QuarkWeak::COUNT == Su2::GENERATORS,
+        "the quark doublet did not borrow the three weak generators"
+    );
+    assert!(
+        LeptonColor::COUNT == 0,
+        "the lepton doublet borrowed color generators"
+    );
+    assert!(
+        LeptonWeak::COUNT == Su2::GENERATORS,
+        "the lepton doublet did not borrow the weak generators"
+    );
+    assert!(
+        GluonColor::COUNT == Su3::GENERATORS,
+        "the gluon did not borrow the color generators"
+    );
+    assert!(
+        GluonWeak::COUNT == 0,
+        "the gluon borrowed weak generators"
+    );
+
+    assert!(
+        GellMann::COUNT == Su3::GENERATORS,
+        "the Gell-Mann count is not the SU(3) generator count"
+    );
+    assert!(
+        ConjugateGellMann::COUNT == Su3::GENERATORS,
+        "the conjugate Gell-Mann count moved"
+    );
+    assert!(
+        AdjointGellMann::COUNT == Su3::GENERATORS,
+        "the adjoint Gell-Mann count moved"
+    );
+    assert!(
+        Pauli::COUNT == Su2::GENERATORS,
+        "the Pauli count is not the SU(2) generator count"
+    );
+    assert!(
+        AdjointPauli::COUNT == Su2::GENERATORS,
+        "the adjoint Pauli count moved"
+    );
+    assert!(NoGenerators::COUNT == 0, "the singlet grew a generator");
+}
+
 /// The representation dimensions add up the way the table says: `3 x 3bar = 8 + 1`.
 #[maph(subject = crate::subject::UnitsPhysics)]
-fn the_colour_representations_add_up() {
+fn the_color_representations_add_up() {
     assert!(
         Su3::FUNDAMENTAL * Su3::CONJUGATE == Su3::ADJOINT + Su3::SINGLET,
         "3 x 3bar is not 8 + 1"
@@ -515,7 +654,7 @@ const fn matrix_from_columns(
 }
 
 /// Three triplet states make a determinant; under the triplet action every column is multiplied by `U`, and the
-/// determinant is multiplied by `det U = 1`. This is the baryon: three quarks, one colour singlet.
+/// determinant is multiplied by `det U = 1`. This is the baryon: three quarks, one color singlet.
 #[maph(subject = crate::subject::Algebra)]
 fn the_determinant_of_three_triplets_is_a_singlet() {
     use crate::gauss::{Elem, Root};
@@ -556,7 +695,7 @@ fn the_determinant_of_three_triplets_is_a_singlet() {
         let after = determinant_elem(&transformed);
         assert!(
             crate::matrix::same_elem(&after, &one),
-            "the determinant of three triplets was not a colour singlet"
+            "the determinant of three triplets was not a color singlet"
         );
         index += 1;
     }
@@ -583,10 +722,11 @@ fn the_determinant_of_three_triplets_is_a_singlet() {
 // fails the build.
 const _: () = {
     the_determinant_of_three_triplets_is_a_singlet();
-    the_colour_representations_add_up();
+    the_particle_borrows_its_generators_from_the_representation();
+    the_color_representations_add_up();
     the_gauge_bosons_are_the_adjoints();
     let total = one_generation();
-    assert!(total.colour == 0, "the colour anomaly stopped cancelling");
+    assert!(total.color == 0, "the color anomaly stopped cancelling");
     assert!(total.weak == 0, "the weak anomaly stopped cancelling");
     assert!(total.cubic == 0, "the cubic anomaly stopped cancelling");
     assert!(

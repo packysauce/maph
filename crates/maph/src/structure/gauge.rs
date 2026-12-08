@@ -56,6 +56,9 @@ impl Su2 {
     /// Real parameters, **computed**: `n^2 - 1`.
     pub const DIMENSION: usize = Su2::N * Su2::N - 1;
 
+    /// Generators of the Lie algebra, one per parameter.
+    pub const GENERATORS: usize = Su2::DIMENSION;
+
     /// The fundamental representation: the weak doublet.
     pub const FUNDAMENTAL: usize = Su2::N;
 
