@@ -3,17 +3,69 @@
 Three different "error terms" get called the error term of the zeta function. They are different
 objects with different sizes, and one of them is the hypothesis.
 
+<!-- BEGIN GENERATED errors -->
+
+### 📜 the bounds somebody else proved
+
+| object | size | who |
+|---|---|---|
+| the wobble, known for every height | `O(log T)` | Backlund, 1918 |
+| the wobble, equivalent to the hypothesis | `O(log T / log log T)` | Littlewood, 1924 |
+| the wobble's mean square | `sqrt(log log T)` | Selberg, 1946 |
+| the wobble's conjectured maximum | `about sqrt(log T log log T)` | Farmer-Gonek-Hughes, 2007 |
+| the prime count, classical | `x exp(-c sqrt(log x))` | de la Vallée Poussin, 1899 |
+| the prime count, best known | `x exp(-c (log x)^(3/5) / (log log x)^(1/5))` | Vinogradov and Korobov, 1958 |
+| the prime count, equivalent to the hypothesis | `O(sqrt(x) log^2 x)` | von Koch, 1901; explicit in Schoenfeld, 1976 |
+
+None of these is checked here. They are the analytic inputs, and the crate's habit is to name
+them where they are used rather than to restate them.
+
+### 🪜 the ladder, read out of the crate
+
+| height | typical | if the hypothesis holds | known | order holds |
+|---:|---:|---:|---:|:---:|
+| 8 levels | 1 | 5 | 8 | yes |
+| 12 levels | 1 | 9 | 12 | yes |
+| 16 levels | 2 | 12 | 16 | yes |
+| 20 levels | 2 | 16 | 20 | yes |
+| 24 levels | 2 | 20 | 24 | yes |
+| 28 levels | 2 | 24 | 28 | yes |
+| 32 levels | 2 | 27 | 32 | yes |
+
+One level is a doubling. The numbers are `error::wobble_typical`, `wobble_if_hypothesis`
+and `wobble_known`, and `error::WobbleLadder` is the claim that the order holds.
+
+### 🩰 the skirt, which is ours
+
+A chart gives a point at height `t` a room of `log t`. The zeros up to `t` number `N(t) ~ t log t`,
+so they need `log(t log t) = log t + log log t`. The difference is the shortfall, in levels:
+
+| height, bits | room, levels | needed, levels | short by |
+|---:|---:|---:|---:|
+| 8 | 9 | 12 | 3 |
+| 12 | 13 | 16 | 3 |
+| 16 | 17 | 21 | 4 |
+| 20 | 21 | 25 | 4 |
+| 24 | 25 | 29 | 4 |
+| 28 | 29 | 33 | 4 |
+| 32 | 33 | 38 | 5 |
+
+All 7 heights were accepted by the claim.
+
+The shortfall is `levels_of(levels_of(height))` -- the bit length of the bit length -- so it grows
+with the height and no bigger skirt closes it. That is
+[`sphere::the_skirt_is_short_by_the_levels_of_the_levels`](../crates/maph/src/geometry/sphere.rs),
+a verdict with the damaged sibling `the_shortfall_never_grows`. `N(t) ~ t log t` stays cited;
+what is checked is that `log t` cannot cover `log(t log t)`.
+<!-- END GENERATED errors -->
+
 ## 🌀 the wobble, `S(T) = (1/pi) arg zeta(1/2 + iT)`
 
 The continuous argument along the critical line. The zero count up to height `T` is an average plus
 this wobble, so its size is what decides whether a computed list of zeros is a proof.
 
-| status | size | who |
-|---|---|---|
-| known for every `T` | `O(log T)` | Backlund, 1918 |
-| **equivalent to the hypothesis** | `O(log T / log log T)` | Littlewood, 1924 |
-| typical (mean square) | `sqrt(log log T)` | Selberg, 1946: `∫₀^T S(t)^2 dt = (T / 2 pi^2) log log T + O(T)` |
-| conjectured maximal order | about `sqrt(log T log log T)` | Farmer-Gonek-Hughes, large values |
+The bounds themselves are in the generated table above; the mean square is
+`∫₀^T S(t)^2 dt = (T / 2 pi^2) log log T + O(T)`.
 
 `O(log T)` is *not* the hypothesis -- it is what is known without one. The equivalence needs the
 `log log T` in the denominator, and that is the whole sharpness of it.
@@ -22,11 +74,8 @@ this wobble, so its size is what decides whether a computed list of zeros is a p
 
 The error in counting primes, from the explicit formula.
 
-| status | size | who |
-|---|---|---|
-| classical | `x exp(-c sqrt(log x))` | de la Vallée Poussin, 1899 |
-| best known | `x exp(-c (log x)^{3/5} / (log log x)^{1/5})` | Vinogradov and Korobov, 1958 |
-| **equivalent to the hypothesis** | `O(sqrt(x) log^2 x)` | von Koch, 1901; explicitly `|psi(x) - x| < (1/8 pi) sqrt(x) log^2 x` for `x >= 73.2`, Schoenfeld, 1976 |
+The bounds are in the generated table above; the explicit form is
+`|psi(x) - x| < (1/8 pi) sqrt(x) log^2 x` for `x >= 73.2` (Schoenfeld, 1976).
 
 In bit lengths that is one sentence: **the error has half the range's bits**, to within one
 ([`error::HalfTheBitsWithin`](../crates/maph/src/analysis/error.rs)), and the `log^2` factor is two
@@ -58,29 +107,6 @@ rungs, in levels (one level is a doubling), from one level up to any height you 
 ```
 
 The bounds themselves are analytic and cited. What is checked is that the ladder is a ladder.
-
-## 🩰 the skirt: why no chart closes the gap
-
-The wobble is a *size*. The skirt is the same question asked geometrically, and it gets a rate rather
-than a bound.
-
-A chart that gives a point at height `t` a room of `log t` is the best a constant-curvature picture
-can do -- that is what the stereographic radius is. The zeros up to `t` number `N(t) ~ t log t`, so
-the room they need is `log(t log t) = log t + log log t`. Subtract:
-
-```text
-  given     log t                       levels
-  needed    log t + log log t           levels + levels_of(levels)
-  short by  log log t                   levels_of(levels)
-```
-
-`log log t` is not a constant a bigger skirt would absorb: it is the bit length of the bit length, and
-it grows. So the refusal is not "this chart is slightly too small" but "the shortfall has no ceiling".
-
-[`sphere::the_skirt_is_short_by_the_levels_of_the_levels`](../crates/maph/src/geometry/sphere.rs) is
-the arithmetic, as a verdict: both sides come from `bit_length` rather than being asserted, and the
-damaged sibling `the_shortfall_never_grows` survives at two bits and dies as the height doubles. What
-stays cited is `N(t) ~ t log t`; what is checked is that `log t` cannot cover `log(t log t)`.
 
 ## 📐 does a slope along the line say anything?
 
