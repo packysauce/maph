@@ -6,7 +6,7 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 ## 🧭 where we are
 
 ```
-232 claims registered         `maph claims`
+234 claims registered         `maph claims`
   4 claims reach Lean          the sheet's own top-level claims
  12 checked + 1 cited          the argument sheet (the cited row is the reciprocal primes' divergence)
  32 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean

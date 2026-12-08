@@ -114,6 +114,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "a bit sequence's spectrum is N times its popcount" | `spectrum::ParsevalForBits<field, mask, size>` | the compiler, exactly, in `Z[zeta_N]` |
 | "one set bit is one monomial per frequency" | `spectrum::TheFrequencyIsAMonomial` | the compiler, on the 8th roots |
 | "two fields fit in one word, stride two" | `tower::TupleSurvivesTheTower` | the compiler, interleave and back |
+| "the word orders level by level, the exponent's bit first" | `tower::the_word_orders_level_by_level` | the compiler, at all 32 levels |
 | "a Gaussian packing loses the componentwise product" | `tower::GaussianPackingMixesTheSlots` | the compiler, on `(2+i)(3+i)` |
 | "the split tower restores it and pays in halves" | `tower::SplitComplexRestores` | the compiler, on the idempotent pair |
 | "this camera sees that wall first" | `camera::NearestWallIsCertified` | the compiler, by scanning every cell on the ray |

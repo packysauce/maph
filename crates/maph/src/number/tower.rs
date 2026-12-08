@@ -19,6 +19,14 @@
 //! walks the 32 bits in a loop, because a `const fn` here is read far more often than it is run and the
 //! loop is the version a person can check.
 //!
+//! One thing the name does not tell you: the coefficient goes in the **even** bit of each pair, the lower
+//! of the two, so at each level the exponent's bit outranks the coefficient's. But "exponent first" is
+//! only true *level by level*: the coefficient's bit at level `k` sits above every exponent bit below
+//! `k`. The order is therefore **not** lexicographic in `(exponent, coefficient)` --
+//! `interleave(2, 0) == 4` outranks `interleave(0, 1) == 2` -- and the argument order is not the
+//! significance order. [`the_word_orders_level_by_level`] checks both halves, so moving the bits fails
+//! the build instead of silently changing the order.
+//!
 //! # The trick that does not: pack into a Gaussian integer
 //!
 //! `coeff + i * exp` is a bijection onto pairs, so it stores both fields exactly. But multiplication in
@@ -57,6 +65,10 @@
 
 use maph_macros::maph;
 /// The coefficient's bits at even positions, the exponent's at odd ones.
+///
+/// The exponent's bit is the more significant of the two in every pair, so the comparison at each level
+/// is exponent first. A coefficient bit still outranks every exponent bit below its level; see
+/// [`the_word_orders_level_by_level`].
 ///
 /// ```
 /// use maph::tower::interleave;
@@ -177,6 +189,35 @@ impl TupleSurvivesTheTower {
         assert!(Self::membership_agrees(), "the stride-two tests disagreed");
         assert!(Self::membership_cost() == 0, "membership cost something");
         Self
+    }
+}
+
+/// The claim that **the word orders level by level, with the exponent's bit first at each level**.
+///
+/// The exponent sits at `2k + 1` and the coefficient at `2k`. At level `k` the exponent's bit
+/// outranks the coefficient's -- but the order is **not** lexicographic in `(exponent, coefficient)`:
+/// the coefficient's bit at level `k` sits above every exponent bit below `k`, so `interleave(2, 0)`
+/// outranks `interleave(0, 1)`.
+#[maph(subject = crate::subject::Algebra)]
+fn the_word_orders_level_by_level() {
+    let mut k = 0u32;
+    while k < 32 {
+        let coefficient_bit = interleave(1u32 << k, 0);
+        let exponent_bit = interleave(0, 1u32 << k);
+        // at this level, the exponent's bit outranks the coefficient's
+        assert!(
+            coefficient_bit < exponent_bit,
+            "the coefficient's bit outranked the exponent's at the same level"
+        );
+        if k > 0 {
+            // and above the exponent's bits below this level, which is what makes it not lexicographic
+            let lower_exponents = interleave(0, (1u32 << k) - 1);
+            assert!(
+                lower_exponents < coefficient_bit,
+                "a lower exponent bit outranked a higher coefficient bit"
+            );
+        }
+        k += 1;
     }
 }
 

@@ -915,6 +915,13 @@ them added a feature.
     working with a **stride of two** -- nothing evaluated, nothing lost, and no savings either: two 32-bit
     fields make a 64-bit word.
 
+    The order is **level by level**, exponent bit first at each level: the coefficient's bit at level
+    `k` sits above every exponent bit below it, so this is *not* the lexicographic order of
+    `(exponent, coefficient)` -- `interleave(2, 0) == 4` outranks `interleave(0, 1) == 2`.
+    `the_word_orders_level_by_level` checks the same-level and adjacent-level inequality at all 32
+    levels. The first version of that claim asserted the lexicographic order instead, and the compiler
+    refuted it; that is the only reason this paragraph is right.
+
     Pack them as `coeff + i * exp` instead and the storage is exact but the *arithmetic* is gone:
     `(2+i)(3+i) = 5 + 5i`, while componentwise would give `(6, 1)`, so neither coordinate survives. That is
     not a flaw in packing, it is what complex multiplication is.
