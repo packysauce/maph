@@ -1000,6 +1000,23 @@ fn returns_a_verdict(function: &syn::ItemFn) -> bool {
     )
 }
 
+/// The `shader(..)` group: the facts a GLSL row needs that the body does not carry.
+#[derive(darling::FromMeta)]
+struct ShaderArgs {
+    /// The registry row this body belongs to. Defaults to the item's own name, which is what a merged node wants.
+    #[darling(default)]
+    node: Option<String>,
+    /// The approximation bound, when the body is the numeric definition rather than a restatement of one.
+    #[darling(default)]
+    error: Option<String>,
+    /// The ceiling a `while` renders as, since GLSL ES 1.00 has no `while` and every `for` needs a constant bound.
+    #[darling(default)]
+    ceil: Option<u32>,
+    /// Names of `#[glsl]` constants this body uses, which the call walk cannot see. `deps = "PI"`.
+    #[darling(default, multiple)]
+    deps: Vec<String>,
+}
+
 /// The arguments of `#[maph]`.
 ///
 /// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
@@ -1032,6 +1049,14 @@ struct MathArgs {
     /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
     #[darling(default)]
     tool: Option<ToolArgs>,
+    /// Emit this function's **shader rows** as well: `shader(node = "…", error = "…", ceil = 1024, deps = "PI")`.
+    ///
+    /// The same rendering `#[glsl]` does, from the same [`crate::glsl::fn_rows`], so a body that carries both does not
+    /// get two implementations. `node` defaults to the function's own name -- the row already knows which item it
+    /// belongs to -- and `domain` is gone: a numeric range is a **bound**, and Rust cannot put one on a value
+    /// parameter, so a range that matters is pinned by a claim instead of claimed by a string.
+    #[darling(default)]
+    shader: Option<ShaderArgs>,
     /// Declares the type as a **forage rider** rather than a claim.
     ///
     /// The axis is read from the marker's const parameters, not from this attribute:
@@ -1927,6 +1952,29 @@ fn plain_function(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     } else {
         declared
     };
+    let shader = match &args.shader {
+        Some(group) => {
+            let glsl_args = crate::glsl::GlslArgs {
+                deps: group
+                    .deps
+                    .iter()
+                    .map(|name| syn::parse_str::<syn::Ident>(name))
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap_or_default(),
+                node: group.node.clone(),
+                domain: None,
+                error: group.error.clone(),
+                ceiling: group.ceil,
+            };
+            // `fn_rows` hands back a `proc_macro::TokenStream`; interpolating it into `quote!` needs the
+            // `proc_macro2` one, and this crate already carries both spellings
+            match crate::glsl::fn_rows(&function, &glsl_args, false) {
+                Ok(tokens) => proc_macro2::TokenStream::from(tokens),
+                Err(error) => return error.to_compile_error().into(),
+            }
+        }
+        None => quote! {},
+    };
     let joined = argument_names.join(", ");
     let tex = format!(r"\operatorname{{{spelled}}}({joined})");
     let typst = format!("op(\"{spelled}\")({joined})");
@@ -1966,6 +2014,8 @@ fn plain_function(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             &[],
             &[ #( #refs ),* ]
         );
+
+        #shader
     }
     .into()
 }

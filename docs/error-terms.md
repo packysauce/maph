@@ -59,6 +59,29 @@ rungs, in levels (one level is a doubling), from one level up to any height you 
 
 The bounds themselves are analytic and cited. What is checked is that the ladder is a ladder.
 
+## 🩰 the skirt: why no chart closes the gap
+
+The wobble is a *size*. The skirt is the same question asked geometrically, and it gets a rate rather
+than a bound.
+
+A chart that gives a point at height `t` a room of `log t` is the best a constant-curvature picture
+can do -- that is what the stereographic radius is. The zeros up to `t` number `N(t) ~ t log t`, so
+the room they need is `log(t log t) = log t + log log t`. Subtract:
+
+```text
+  given     log t                       levels
+  needed    log t + log log t           levels + levels_of(levels)
+  short by  log log t                   levels_of(levels)
+```
+
+`log log t` is not a constant a bigger skirt would absorb: it is the bit length of the bit length, and
+it grows. So the refusal is not "this chart is slightly too small" but "the shortfall has no ceiling".
+
+[`sphere::the_skirt_is_short_by_the_levels_of_the_levels`](../crates/maph/src/geometry/sphere.rs) is
+the arithmetic, as a verdict: both sides come from `bit_length` rather than being asserted, and the
+damaged sibling `the_shortfall_never_grows` survives at two bits and dies as the height doubles. What
+stays cited is `N(t) ~ t log t`; what is checked is that `log t` cannot cover `log(t log t)`.
+
 ## 📐 does a slope along the line say anything?
 
 A statement about **positions** on the line is a tautology: a point on the line is on the line.

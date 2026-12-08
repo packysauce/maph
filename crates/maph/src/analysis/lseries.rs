@@ -92,14 +92,15 @@ pub const PRIME_TRIAL_LIMIT: usize = 1024;
 /// Range<usize> in constant functions` -- and this has to stay a `const fn`, because the claim that uses it is
 /// evaluated by the compiler. The shader cannot take a `while` at all: GLSL ES 1.00 does not have one, and refuses a
 /// `for` whose condition is not constant. So the attribute supplies the ceiling the emitter renders the loop with
-/// (`loop = PRIME_TRIAL_LIMIT`), and the data-dependent exit becomes a `break` inside it. Same arithmetic, two
-/// languages' rules.
-#[maph(plain = true, subject = crate::subject::Numbers)]
-#[glsl(
-    deps(PRIME_TRIAL_LIMIT),
-    node = "is_prime",
-    domain = "n < 1024^2 = 1048576, the trial-division ceiling squared",
-    ceil = 1024
+/// (`ceil = 1024`), and the data-dependent exit becomes a `break` inside it. Same arithmetic, two languages' rules.
+///
+/// The range this is right on used to be a string -- `domain = "n < 1024^2"` -- and is now a **claim**:
+/// [`the_trial_division_ceiling_is_exactly_1024_squared`] calls the function either side of the boundary, where the
+/// answer flips. A string can drift from the ceiling; a pair of calls cannot.
+#[maph(
+    plain = true,
+    subject = crate::subject::Numbers,
+    shader(node = "is_prime", ceil = 1024, deps = "PRIME_TRIAL_LIMIT")
 )]
 pub const fn is_prime(n: usize) -> bool {
     if n < 2 {
@@ -118,6 +119,39 @@ pub const fn is_prime(n: usize) -> bool {
         divisor = divisor + 1;
     }
     true
+}
+
+/// The claim that used to be the string `domain = "n < 1024^2"`.
+///
+/// The ceiling costs exactly one thing, and it is not where the string said it was. `is_prime` stops at
+/// `PRIME_TRIAL_LIMIT`, so it is right for every `n` whose smallest prime factor is below `1024` -- and the first
+/// number that breaks that is not `1024^2` (which is `2^20`, caught by the very first divisor) but `1031^2`, because
+/// `1031` is the smallest *prime* at or above the ceiling.
+///
+/// Both sides are called, so the boundary is arithmetic the compiler evaluates rather than a sentence a reader has
+/// to trust, and `1031` is not a number this file has to remember: the claim derives the boundary by walking to the
+/// first prime at or above the limit and squaring it.
+#[maph(subject = crate::subject::Numbers)]
+fn the_trial_division_ceiling_is_exactly_one_thousand_and_thirty_one_squared() {
+    // the smallest prime the loop refuses to try
+    let mut first_missed = PRIME_TRIAL_LIMIT;
+    while !is_prime(first_missed) {
+        first_missed += 1;
+    }
+    assert!(
+        first_missed == 1031,
+        "the smallest prime at or above the ceiling was not 1031"
+    );
+    // its square has no factor below the ceiling, so the body calls it prime: that is the cost, stated
+    assert!(
+        is_prime(first_missed * first_missed),
+        "the ceiling caught a factor it should not have reached, so it is not the ceiling"
+    );
+    // one below is even, so the very first divisor catches it
+    assert!(
+        !is_prime(first_missed * first_missed - 1),
+        "an even number above the ceiling survived trial division"
+    );
 }
 
 /// The Euler product over every prime below the bound, as coefficients.
