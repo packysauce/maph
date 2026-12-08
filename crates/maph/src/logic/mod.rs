@@ -29,6 +29,8 @@ pub mod mathfn;
 pub mod oeis;
 #[cfg(feature = "std")]
 pub mod proof;
+#[cfg(feature = "std")]
+pub mod proof_graph;
 pub mod provenance;
 #[cfg(feature = "registry")]
 pub mod registry;
