@@ -24,7 +24,7 @@ use core::fmt;
 
 use crate::nodegraph::{Graph, Source as Port};
 use crate::operators::OpSpec;
-use crate::rewrite::{BodyGraph, NodeId, Source};
+use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 
 /// A target that the operator table can spell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +82,9 @@ pub enum NotLowerable {
     /// A node on a cycle. A picture numbers its nodes in evaluation order, and a cycle has no such numbering --
     /// so this is not a limit of effort, it is the absence of the thing the target requires.
     Cyclic(NodeId),
+    /// An edge whose type does not match the socket. The graph is the wrong shape before any dialect is chosen, so
+    /// this is checked first.
+    IllTyped(IllTyped),
 }
 
 impl From<Uncovered> for NotLowerable {
@@ -95,6 +98,7 @@ impl fmt::Display for NotLowerable {
         match self {
             Self::Uncovered(why) => write!(f, "{why}"),
             Self::Cyclic(node) => write!(f, "node {node} closes a cycle, and no numbering exists"),
+            Self::IllTyped(why) => write!(f, "{why}"),
         }
     }
 }
@@ -150,6 +154,9 @@ impl BodyGraph {
     /// The inputs are placed before the node that takes them, by construction, so [`Graph::feed`] cannot refuse a
     /// forward link here: the order *is* the proof that the picture is writable.
     pub fn lower(&self, dialect: Dialect) -> Result<Graph, NotLowerable> {
+        if let Some(why) = self.ill_typed() {
+            return Err(NotLowerable::IllTyped(why));
+        }
         let order = self.evaluation_order().map_err(NotLowerable::Cyclic)?;
         let mut graph = Graph::default();
         // body node -> port node, for the nodes already placed
@@ -190,18 +197,19 @@ impl BodyGraph {
 /// A graph built from two spellable operations, for the claims below.
 #[cfg(test)]
 fn pair() -> BodyGraph {
-    let turn = crate::operators::OPS
-        .iter()
-        .find(|op| op.name == "turn")
-        .expect("the nullary operation");
     let compose = crate::operators::OPS
         .iter()
         .find(|op| op.name == "compose" && op.algebra == "Complex2")
         .expect("the product");
+    let norm = crate::operators::OPS
+        .iter()
+        .find(|op| op.name == "norm" && op.algebra == "Complex2")
+        .expect("the modulus");
     let mut graph = BodyGraph::new();
-    let left = graph.add_node(turn, Vec::new());
-    let right = graph.add_node(turn, Vec::new());
-    graph.output = graph.add_node(compose, vec![Source::Node(left), Source::Node(right)]);
+    // two boundary values, because the table has no nullary operation producing a `Complex2`: a graph over it is
+    // closed by its boundary or it is not closed at all
+    let product = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
+    graph.output = graph.add_node(norm, vec![Source::Node(product)]);
     graph
 }
 
@@ -209,18 +217,30 @@ fn pair() -> BodyGraph {
 mod tests {
     use super::*;
 
-    /// The picture has one fewer link than it has nodes, because a port graph is a spanning tree.
+    /// The picture has one fewer **back** link than it has nodes, because a port graph is a spanning tree.
     ///
     /// This is the property [`crate::nodegraph`] states about pictures in general, checked on a graph that came from
-    /// the rewrite side: three operations, two links, and no way to write a third.
+    /// the rewrite side. A boundary value is a constant, not a link: it comes from outside the picture, so it is
+    /// counted separately and the spanning-tree arithmetic is over the edges the picture actually draws.
     #[test]
     fn lowering_drops_the_links_that_close_a_loop() {
         let port = pair()
             .lower(Dialect::Blender)
             .expect("both operations spell");
+        let back = port
+            .nodes()
+            .iter()
+            .flat_map(|node| &node.inputs)
+            .filter(|input| matches!(input.source, Port::Back { .. }))
+            .count();
         assert!(
-            port.links() == port.nodes().len() - 1,
-            "a lowered graph carried a loop"
+            back == port.nodes().len() - 1,
+            "the picture drew {back} back links over {} nodes",
+            port.nodes().len()
+        );
+        assert!(
+            port.links() > back,
+            "the boundary values were not carried as constants"
         );
     }
 
@@ -243,10 +263,41 @@ mod tests {
                         (node as usize) < index,
                         "a link pointed forwards, which a picture cannot spell"
                     ),
-                    Port::Fixed(_) => panic!("a lowered input came from a constant"),
+                    // a boundary value is carried, so it has no position to point from
+                    Port::Fixed(_) => {}
                 }
             }
         }
+    }
+
+    /// An edge that feeds the wrong type is refused before any dialect is chosen, and the refusal names the pair.
+    ///
+    /// `turn` produces a `Turn` and `compose` takes two `Complex2`, so the graph is the wrong shape on its own; which
+    /// target it would have been lowered to is not the question.
+    #[test]
+    fn a_wrong_type_is_refused_and_names_the_pair() {
+        let turn = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "turn")
+            .expect("the nullary operation");
+        let compose = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "compose" && op.algebra == "Complex2")
+            .expect("the product");
+        let mut graph = BodyGraph::new();
+        let turn = graph.add_node(turn, Vec::new());
+        graph.output = graph.add_node(compose, vec![Source::Node(turn), Source::Fixed(0)]);
+        let refused = graph.lower(Dialect::Glsl).unwrap_err();
+        let NotLowerable::IllTyped(why) = refused else {
+            panic!("a wrong type was not reported as one: {refused}");
+        };
+        assert_eq!(why.wants, "Complex2");
+        assert_eq!(why.gets, "Turn");
+        assert_eq!(why.input, 0);
+        assert_eq!(
+            why.to_string(),
+            "node 1 input 0 takes `Complex2` and was fed `Turn`"
+        );
     }
 
     #[test]
