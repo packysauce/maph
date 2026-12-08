@@ -24,10 +24,17 @@ import zeta_ref  # noqa: E402
 BLEND = os.path.join(HERE, "riemann.blend")
 TEX = os.path.join(HERE, "textures")
 
-# The window: which part of the strip the volume is allowed to be. World x *is*
-# sigma (the shader's mapping is 0.5 + x / span), so these are the box's x edges
-# in world units and sigma units at the same time.
-WINDOW = (0.0, 1.0)
+# The window: which part of the plane the volume is allowed to be.
+#
+# It used to be `(0.0, 1.0)` -- one world unit wide -- and with the mapping below dividing by the sigma span, that
+# showed **sigma from 0 to 1** across the whole box. A one-unit slice of the strip, stretched the full 180 units of
+# t: a curtain wall, not a contour plot. Widening it to the strip and a couple of units either side is what lets
+# the surface read as a surface, with hills in both directions.
+WINDOW = (0.0, 8.0)
+
+# Where the wide window sits in sigma. u = LOCATION + x / span, so the box's x=0 lands on sigma = -4 and its x=8 on
+# +4: the strip, plus three units of the right half-plane on each side.
+WINDOW_AT = -4.0
 
 SIGMA = (-16.0, 16.0)
 T_RANGE = (-90.0, 90.0)
@@ -317,7 +324,9 @@ def add_volume(scene, img, fgroup):
     mapping = nt.nodes.new("ShaderNodeMapping")
     mapping.inputs["Scale"].default_value = (1.0 / (SIGMA[1] - SIGMA[0]),
                                              1.0 / ((T_RANGE[1] - T_RANGE[0]) * T_SCALE), 1.0)
-    mapping.inputs["Location"].default_value = (0.5, 0.5, 0.0)
+    # u = LOCATION + x / span, so x=0 has to land on the sigma the window starts at rather than on the middle of
+    # the texture. With LOCATION fixed at 0.5 the box showed sigma 0..1 whatever WINDOW said.
+    mapping.inputs["Location"].default_value = ((WINDOW_AT - SIGMA[0]) / (SIGMA[1] - SIGMA[0]), 0.5, 0.0)
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     tex.extension = "EXTEND"
@@ -335,11 +344,20 @@ def add_volume(scene, img, fgroup):
     zscale = math_node(nt, "MULTIPLY", tex.outputs["Alpha"], Z_SCALE)
     dz = math_node(nt, "SUBTRACT", sep.outputs["Z"], zscale)
     adz = math_node(nt, "ABSOLUTE", dz)
-    core = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -42.0))
+    # A Gaussian in the distance to the surface, not an exponential.
+    #
+    # It used to be `exp(-|dz| * 42)`: a knife edge, so every zero -- where the height field dives -- rendered as a
+    # spike, and the whole thing read as a curtain wall. `exp(-(dz / w)^2)` is a rounded bump, which is what the
+    # picture wants: a contour plot of the field, in three dimensions. `w` is in world units of the height axis.
+    SHELL_WIDTH = 0.22
+    core = math_node(nt, "EXPONENT",
+                     math_node(nt, "MULTIPLY", math_node(nt, "POWER",
+                                                         math_node(nt, "DIVIDE", adz, SHELL_WIDTH), 2.0), -1.0))
     halo = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", adz, -3.5))
     shell = math_node(nt, "ADD", core, math_node(nt, "MULTIPLY", halo, 0.004))
 
-    nt.links.new(math_node(nt, "MULTIPLY", shell, 1.2), vol.inputs["Density"])
+    # A fat shell needs less of itself: these two gains were 1.2 and 16 with the knife edge.
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 0.7), vol.inputs["Density"])
     # A grazing ray crosses a lot of shell, and every crossing contributes its
     # hue: without this the far field goes to rainbow bands rather than to haze.
     vdist = nt.nodes.new("ShaderNodeCameraData")
@@ -362,7 +380,7 @@ def add_volume(scene, img, fgroup):
     nt.links.new(near.outputs[0], blend.inputs[0])
     nt.links.new(far.outputs[0], blend.inputs[1])
     nt.links.new(blend.outputs[0], vol.inputs["Emission Color"])
-    nt.links.new(math_node(nt, "MULTIPLY", shell, 16.0), vol.inputs["Emission Strength"])
+    nt.links.new(math_node(nt, "MULTIPLY", shell, 5.0), vol.inputs["Emission Strength"])
     vol.inputs["Anisotropy"].default_value = 0.35
     nt.links.new(vol.outputs[0], out.inputs["Volume"])
     ob.data.materials.append(mat)
