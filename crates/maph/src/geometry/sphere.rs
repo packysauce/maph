@@ -33,6 +33,30 @@
 //! and [`TheEquatorIsOneRotationAway`] exhibits the turn. So "roll the line up as the equator" is
 //! exactly right, once you centre on `1/2` first.
 //!
+//! # Why *that* quarter turn, and not the other one
+//!
+//! Two different quarter turns move this great circle, and only one of them is mathematics:
+//!
+//! ```text
+//!   about y   (x, y, z) -> (-z, y, x)     x = 0  ->  z = 0     the equator      claimed
+//!   about z   (x, y, z) -> (y, -x, z)     x = 0  ->  y = 0     a meridian       not claimed
+//! ```
+//!
+//! Both are rotations -- the determinant is `+1` either way -- and both "move the line", so the
+//! determinant cannot be what separates them. What separates them is what each one **preserves**.
+//!
+//! The turn about `y` fixes `y`, so the only coordinate that changes is the **normal**: `x`, whose
+//! sign says which half-plane a point is in, swings into `z`. Afterwards "every zero has `z = 0`"
+//! is a statement about zeta, because `x` still means something and the equator is where the
+//! hypothesis put the zeros.
+//!
+//! The turn about `z` fixes `z` and swaps which axis carries the line -- and that is exactly what
+//! turning the *camera* a quarter turn about `z` does. It changes the picture and nothing about the
+//! object: it renames `x` as `y` and proves nothing. A reader who finds the line on one axis and
+//! wants it on the other is asking for that rotation, and the honest answer is that the chart is a
+//! convention, fixed once by centring on `1/2`, and the rotation with content is the one that keeps
+//! the line's direction and moves the plane.
+//!
 //! # The coordinate that tells you which half you are in
 //!
 //! `D = a^2 + b^2 + 1` is always positive, so `x = 2a / D` has the **sign of `a`**:
@@ -268,6 +292,13 @@ pub const fn half_turn(point: &OnSphere) -> OnSphere {
 ///
 /// Orthogonal, determinant `+1`, and it carries the plane `x = 0` onto the plane `z = 0`. That is
 /// the whole content of "the critical great circle is an equator, seen from the right side".
+///
+/// The **`y`** matters and is not a choice of convenience: fixing `y` means the line's direction is
+/// left alone and only its normal moves, so `x`'s sign -- which half-plane a point is in -- lands on
+/// `z`, where "the zeros are on the equator" is a statement about zeta. The quarter turn about `z`,
+/// `(x, y, z) -> (y, -x, z)`, also carries `x = 0` to a plane and also has determinant `+1`, and it
+/// proves nothing: it swaps two axis names, which is what turning the *camera* by a quarter turn
+/// does. See the module note.
 pub const fn to_the_equator(point: &OnSphere) -> OnSphere {
     OnSphere::from_parts(point.z.neg(), point.y, point.x)
 }
