@@ -605,3 +605,20 @@ impl APrefixIsNotAnOrdering {
         Self
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_extra_prime_fault_is_killed() {
+        assert!(
+            finite_prime_side_is_exact(2, 1),
+            "the sound finite formula failed"
+        );
+        assert!(
+            !an_extra_irreducible(2, 1),
+            "the extra-prime fault was not killed"
+        );
+    }
+}
