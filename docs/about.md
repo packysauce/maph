@@ -153,8 +153,8 @@ decide whether a claim holds.
 
 ## 👀 start here
 
-- 🧾 **Read a proof** — `cargo run -p two_plus_two`. Twelve lines of claim, one
-  of receipt, and a `False` that will not build.
+- 🧾 **Read a proof** — `cargo run -p two_plus_two`. A claim, its only maker, and a
+  `compile_fail` that will not build.
 - ⚖️ **The rule**, below — why a green build is not yet evidence.
 - 🧠 **[How this got thought of](insights.md)** — the moves behind the
   project, quoted rather than paraphrased.
@@ -180,8 +180,7 @@ not expressible, so the honest subset is, and the artifact says which one it is.
 | `examples/` | one proof per crate — several checkers side by side. Start with `two_plus_two`, or `bertrand_bounded` for the universal |
 | `crates/maph-tactic/` | fuzzing a claim's callable twin, and the damaged siblings that should die |
 | `sources/` | `claims.txt` — which claims get a receipt, and by which route |
-| `lean/` | toolchain pin and lakefile only; `maph lean` writes the Lean, nothing Lean is committed |
-| `lean/` | the verification corner: real Lean declarations, and the sheet they emit. Never needed to build or check |
+| `lean/` | the toolchain pin, the lakefile, and `sources/` — real Lean declarations, and the sheet they emit. `maph lean` rewrites them; building anything here does not need Lean |
 | `docs/` | [argument](argument.md), [surfaces](surfaces.md), [running it](running.md), [insights](insights.md), [not yet](not-yet.md) |
 | `web/`, `blender/` | a side quest — see below |
 
