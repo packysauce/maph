@@ -33,26 +33,34 @@ from `struct` claims to `fn` claims took it from 234 to 232 without deleting a s
 
 ## 🕳 what the fragments actually say
 
-Two of the twelve argument leaves, beside the step each is named for:
+One of the twelve argument leaves, beside the step it is named for:
 
 | the step (`progression::ARGUMENT`) | the theorem in the file |
 |---|---|
-| "the characters mod 4 are orthogonal: the identity residue gets phi(4)" | `CharactersOrthogonal : (1 + 1) = 2` |
 | "every partial sum of that series stays above a half" | `PartialSumsClearOfZero : ∀ terms, terms + 1 <= 2 * (terms + 1)` |
 
-Each is true, each closes by `rfl` or `omega`, and neither mentions its subject. They are the "weaker shadow" the
-rule below rejects, written one section before the rule.
+It is true, it closes by `omega`, and it does not mention its subject. It is the "weaker shadow" the rule below
+rejects, written one section before the rule.
 
-One of the three no longer appears above, and it is the pattern for the other two:
+Two of the three that used to be here are gone, and they are the pattern for the last one:
 
 ```lean
 -- was: ∀ a : Nat, a % 4 < 4
 theorem CharacterValues : ∀ a : Fin 4, (chi4 a = 0 ∨ (chi4 a * chi4 a) = 1) := by decide
+
+-- was: (1 + 1) = 2
+theorem CharactersOrthogonal :
+    (chi4 0 + chi4 1 + chi4 2 + chi4 3) = 0
+  ∧ (chi4 0 * chi4 0 + chi4 1 * chi4 1 + chi4 2 * chi4 2 + chi4 3 * chi4 3) = 2 := by decide
 ```
 
 `Fin 4` is the domain the claim actually has, `chi4` is the table the emitted file defines from
-`QuadraticCharacter::VALUES`, and `v = 0 ∨ v * v = 1` is "a sign" without needing a negative literal. The kernel
-checks it and `#print axioms` still names only `ReciprocalPrimesDiverge` among the non-standard axioms.
+`QuadraticCharacter::VALUES`, `v = 0 ∨ v * v = 1` is "a sign" without needing a negative literal, and the two
+equations are orthogonality at `q = 4`: zero against the principal character, norm `phi(4)` against itself. The
+kernel checks both and `#print axioms` still names only `ReciprocalPrimesDiverge` among the non-standard axioms.
+
+The last one needs `1/(2k+1) - 1/(2k+3) > 0` over the rationals, and `Kind` has no division. That is the next
+variant, not the next proof.
 
 ## 🔗 the shape match: binders, premises, subjects
 

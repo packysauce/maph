@@ -56,10 +56,27 @@ leaf_recorded!(
 );
 
 leaf_recorded!(
-    /// The characters mod four are orthogonal: the identity residue gets `phi(4)`.
+    /// The characters mod four are orthogonal: over one period the character's values sum to **zero** — it is
+    /// orthogonal to the principal character — and their squares sum to `phi(4) = 2`.
+    ///
+    /// Both facts are about `chi4`, the table the emitted file defines from `QuadraticCharacter::VALUES`. The
+    /// theorem this step used to carry was `(1 + 1) = 2`, which is `phi(4)` and nothing else.
     pub CharactersOrthogonal,
-    Formula::rel(Rel::Eq(Term::lit(1) + Term::lit(1), Term::lit(2))),
-    "rfl"
+    Formula::rel(Rel::Eq(
+        Term::named("chi4", Term::lit(0))
+            + Term::named("chi4", Term::lit(1))
+            + Term::named("chi4", Term::lit(2))
+            + Term::named("chi4", Term::lit(3)),
+        Term::lit(0)
+    ))
+    .and(Formula::rel(Rel::Eq(
+        Term::named("chi4", Term::lit(0)) * Term::named("chi4", Term::lit(0))
+            + Term::named("chi4", Term::lit(1)) * Term::named("chi4", Term::lit(1))
+            + Term::named("chi4", Term::lit(2)) * Term::named("chi4", Term::lit(2))
+            + Term::named("chi4", Term::lit(3)) * Term::named("chi4", Term::lit(3)),
+        Term::lit(2)
+    ))),
+    "by decide"
 );
 
 leaf_recorded!(
