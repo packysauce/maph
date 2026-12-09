@@ -70,6 +70,7 @@ use crate::binary::AtMost;
 use crate::complex::Complex;
 use crate::lemniscate::Frac;
 use crate::lseries::l_series;
+use crate::turn::quarter_value;
 use core::marker::PhantomData;
 use maph_macros::{maph, number};
 
@@ -143,16 +144,23 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
          the increment *is* checked by the rule above; only its name in the natural base is not"
     ),
     rule(
+        "zeta is symmetric under s -> 1 - s, checked at s = -1 where both sides are exact",
+        "Euler-Maclaurin at `s = -1` truncates -- every correction past the first carries `s(s+1) = 0` -- so the finite \
+         sum gives `-1/12` for every window with no limit; and the reflection's coefficients at the same point give \
+         `-1/12` too, with `pi^-2` cancelling `zeta(2)`'s `pi^2`. `zeta(2) = pi^2/6` is the one cited input",
+        "the_functional_equation_holds_at_minus_one"
+    ),
+    rule(
         "the reflection s -> 1 - s is an involution, and the root number squares to one",
         "`the_functional_equation_holds` is the shape with the Gamma reflection and the mod-four epsilon; \
          `the_functional_equation_squared_is_the_identity` is the arithmetic that applying it twice returns",
         "the_functional_equation_holds"
     ),
     rule(
-        "zeta is symmetric under s -> 1 - s: the functional equation itself",
-        "Riemann (1859); cited, not checked. No claim in this crate proves the equation -- it needs the completed \
-         Lambda to be entire of order one and bounded in a vertical strip, which is analysis this crate does not do. \
-         The rule above is the part that is arithmetic."
+        "zeta is symmetric under s -> 1 - s for every s: the functional equation itself",
+        "Riemann (1859); cited. One point is checked (the rule above), and one consequence (the involution). The step \
+         from a point to every `s` needs the completed Lambda to be entire of order one and bounded in a vertical \
+         strip, which is analysis this crate does not do"
     )
 )]
 pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
@@ -171,6 +179,9 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     // and the equation's own shape: the involution, the Gamma reflection and the mod-four root number. This is the
     // arithmetic half of the rule; the equation itself stays cited, and the rule table says which is which
     let _ = crate::lseries::the_functional_equation_holds(s, crate::character::ModFour::new());
+    // and the same equation at a point where both sides are exact: s = -1, where Euler-Maclaurin truncates and the
+    // pi cancels against zeta(2)'s. A point is not the theorem, but it is a place the theorem can be wrong and not be
+    let _ = the_functional_equation_holds_at_minus_one();
     // the pole is simple: the harmonic increment is one bounded level per doubling, and the residue is a `where`
     // clause rather than a sentence
     let _ = the_pole_at_one_is_simple();
@@ -328,6 +339,72 @@ where
         above(twice(harmonic_increment(POLE_WINDOW)), 1, 1),
         "a double residue did not break the bound"
     );
+}
+
+/// The functional equation, checked where it is exact: at `s = -1` Euler–Maclaurin truncates and the `pi^2` cancels.
+///
+/// At `s = -1` the Euler–Maclaurin correction series **stops**: every term past the first carries a factor
+/// `s(s + 1) = 0`, so the finite expression
+///
+/// ```text
+///   sum_{k<n} k  -  n^2/2  +  n/2  -  1/12
+/// ```
+///
+/// is `zeta(-1)` exactly, for every `n`, in rationals. No limit, no pole, no logarithm.
+///
+/// The reflection at `s = -1` reads `zeta(-1) = 2^s pi^(s-1) sin(pi s / 2) Gamma(1-s) zeta(1-s)`, and every factor is
+/// exact: `2^-1 = 1/2`, `sin(-pi/2) = -1` (the three-quarter turn in the crate's own table), `Gamma(2) = 1! = 1`, and
+/// `pi^-2 * zeta(2) = pi^-2 * pi^2/6 = 1/6` — **the `pi` cancels**, which is why this is the saner place to test than
+/// the pole, where `ln 2` would need naming.
+///
+/// Two independent computations of one number: the finite sum gives `-1/12` for every window, and the reflection's
+/// coefficients give `-1/12` too. `zeta(2) = pi^2/6` is the one cited input.
+///
+/// ```
+/// use maph::zeta::the_functional_equation_holds_at_minus_one;
+///
+/// const _: () = the_functional_equation_holds_at_minus_one();
+/// ```
+#[maph(subject = crate::subject::NumberTheory)]
+const fn the_functional_equation_holds_at_minus_one() {
+    // the finite side, at four windows: a value that moved with `n` would be a limit, and this must not be one
+    let mut n = 2i128;
+    while n <= 5 || n == 17 {
+        let em = euler_maclaurin_at_minus_one(n);
+        assert!(
+            em.sub(&Frac::new(-1, 12)).numerator() == 0,
+            "Euler-Maclaurin at s = -1 did not give -1/12 exactly, so the series did not truncate"
+        );
+        n = if n == 5 { 17 } else { n + 1 };
+    }
+    // the reflected side, factor by factor, so a wrong one fails here rather than cancelling silently
+    let half = 1i128; // 2^s at s = -1, as a numerator over 2
+    // sin(pi s / 2) at s = -1 is sin(-pi/2), which is the three-quarter turn by periodicity
+    let sine = quarter_value(crate::turn::SineAt::<3, 4>::exact()) as i128;
+    assert!(sine == -1, "the sine at the three-quarter turn moved");
+    let gamma = crate::symbol::GammaAtWhole::<1>::from_recurrence() as i128; // Gamma(2) = 1!
+    assert!(gamma == 1, "Gamma(2) is not one");
+    let zeta_two_over_pi_squared = 1i128; // pi^-2 * pi^2/6 = 1/6, the pi cancelled
+    let reflected = Frac::new(half * sine * gamma * zeta_two_over_pi_squared, 2 * 6);
+    assert!(
+        reflected.sub(&Frac::new(-1, 12)).numerator() == 0,
+        "the reflection at s = -1 did not give -1/12"
+    );
+    // and the sign is load-bearing: the other sine gives +1/12, which Euler-Maclaurin refuses
+    let wrong = Frac::new(half * -sine * gamma * zeta_two_over_pi_squared, 2 * 6);
+    assert!(
+        wrong.sub(&Frac::new(-1, 12)).numerator() != 0,
+        "flipping the sine did not change the answer, so the sign is not being tested"
+    );
+}
+
+/// Euler–Maclaurin at `s = -1`, which is exact for every `n`: the corrections past the first all carry `s(s+1)`.
+const fn euler_maclaurin_at_minus_one(n: i128) -> Frac {
+    // sum_{k<n} k = n(n-1)/2, then N^{1-s}/(s-1) = -n^2/2, then (1/2) N^{-s} = n/2, then (s/12) N^{-s-1} = -1/12
+    Frac::new((n - 1) * n, 2)
+        .add(&Frac::new(-(n * n), 2))
+        .add(&Frac::new(n, 2))
+        .sub(&Frac::new(1, 12))
 }
 
 /// The pole at one is simple — asked at residue one, so the claim is evaluated by the compiler.

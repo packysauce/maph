@@ -48,7 +48,7 @@ fn the_rules_are_the_ones_that_define_it() {
     // the equation itself. The last two rules came from splitting what used to be one rule that said "not checked
     // here" over a claim that existed: the arithmetic half is now checked beside the analytic half, and the table
     // says which is which rather than crediting the pair to one sentence.
-    assert_eq!(Zeta::RULES.len(), 8);
+    assert_eq!(Zeta::RULES.len(), 9);
     // two are prose, and both are limits rather than arithmetic: the naming of the unit (a doubling adds log 2) and
     // the equation itself. Everything else about the pole and the reflection is checked beside them
     let prose: Vec<&str> = Zeta::RULES
@@ -62,9 +62,7 @@ fn the_rules_are_the_ones_that_define_it() {
         "the unit of the residue is no longer prose: {prose:?}"
     );
     assert!(
-        prose
-            .iter()
-            .any(|says| says.contains("functional equation itself")),
+        prose.iter().any(|says| says.contains("for every s")),
         "the functional equation is no longer prose: {prose:?}"
     );
     // and each prose rule has a checked companion beside it, or the split was a way of hiding a citation behind an
@@ -74,7 +72,7 @@ fn the_rules_are_the_ones_that_define_it() {
         .filter(|rule| !rule.claim.is_empty())
         .map(|rule| rule.claim)
         .collect();
-    assert_eq!(checked.len(), 6, "the checked count moved: {checked:?}");
+    assert_eq!(checked.len(), 7, "the checked count moved: {checked:?}");
     // the residue is stated in the unit a doubling supplies, so it is checked rather than cited; the unit's *name*
     // is the one thing left cited about it
     assert!(
