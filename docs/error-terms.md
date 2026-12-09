@@ -72,6 +72,27 @@ The bounds themselves are in the generated table above; the mean square is
 `O(log T)` is *not* the hypothesis -- it is what is known without one. The equivalence needs the
 `log log T` in the denominator, and that is the whole sharpness of it.
 
+### 🌀 the cone, and which radius
+
+The picture that found this: a cone through the phase, with the error circle as its radius.
+
+It is exact, and the unit is the reason. `S` is `arg zeta / pi`, so one unit of `S` is a **half turn** — and a
+half turn is exactly what one zero contributes, because `arg zeta` turns by `pi` across a zero. The cone's unit and
+the zero's unit are the same unit, which is what
+[`cone::half_turns`](../crates/maph/src/geometry/cone.rs) counts.
+
+One correction to the picture: the **angle** is the error, not the radius. Draw the phase on a circle of radius
+`R` and a deviation of `S` is an arc of length `pi R S`, so the cone's radius is that arc — and `R` is a choice of
+drawing, not a fact about zeta. An angle is intrinsic; a radius is not.
+
+Three cones, then, because the ladder has three rungs. Radius `log t` is what is known; `log t / log log t` is the
+enclosure whose truth *is* the hypothesis; `sqrt(log log t)` is where the path actually lives. The known cone is
+mostly empty — it overstates the ordinary excursion by about `log t / sqrt(log log t)` — which is why the typical
+rung is a column of its own and not a footnote.
+
+For a Dirichlet `L` the same cone works unchanged: a different smooth term, the same half-turn unit. That is why the
+picture moved from `zeta` to `L` without redrawing anything.
+
 ## 🔢 the prime count, `psi(x) - x`
 
 The error in counting primes, from the explicit formula.
@@ -121,7 +142,7 @@ the slopes do real work.
 With `zeta(1/2 + it) = R(t) e^{i theta(t)}`,
 
 ```text
-  (log R)'  =  Im( zeta'/zeta )        the modulus' slope
+  (log R)'  =  -Im( zeta'/zeta )       the modulus' slope
   theta'    =  Re( zeta'/zeta )        the phase's slope
   N(T)      =  theta(T)/pi + 1 + S(T)  so   N'(T) = theta'(T)/pi + S'(T)
 ```
@@ -132,7 +153,7 @@ the *local density of zeros*. Not a tautology: the subject.
 
 ### 2. the modulus' slope is how zeros get kept out
 
-`Re(zeta'/zeta) = (log |zeta|)'`. Along a line, integrating that slope gives `log |zeta|` back, so
+`Re(zeta'/zeta) = partial_sigma log |zeta|`, the slope across the strip. Along a line, integrating that slope gives `log |zeta|` back, so
 a bound on the slope is a bound on how much the logarithm can move -- and a zero makes it dive to
 `-infinity`. That is exactly the shape of the classical zero-free region: the `3-4-1` inequality
 bounds real parts of `log L`, i.e. **slopes**, at `sigma` slightly above one. The whole method is

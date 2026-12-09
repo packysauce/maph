@@ -1,7 +1,16 @@
 # Seeing ζ
 
-Ten pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point
+The pages below and one Blender scene, all computing ζ in place. Pictures, not proofs — they can point
 at where to look and show you a counterexample, and that is all.
+
+That limit is the point, not an apology. Opacity has a cost that is easy to miss: it decides who gets to think about
+the problem. The beano is a joke about "binary peano" that turned out to name a bracketing rule; the wobble is `S(T)`
+given a name a reader can hold; the rotor is a sandwich of quaternions. Each of them started as a picture and is now
+a file with a proof in it. So the comparisons in these pages are load-bearing, and the test is not taste: **a
+metaphor has to cash out in an equation.** "The ruffles are where a particle falls" is `ds/dt = -zeta/zeta'`, and the
+trajectory really does hold `arg zeta` fixed. "Falls off like lamplight" is `1/r^2`. A comparison that cannot be
+cashed out is not a picture — it is a confident sentence with nothing under it, which is worse than the notation it
+replaced, because it is persuasive.
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
   critical line marked. Drag to pan, wheel to zoom.
@@ -45,6 +54,36 @@ at where to look and show you a counterexample, and that is all.
   function, so a zero is a sign change rather than a dark patch. The cyan band is `Im(e^{iθ} ζ) = 0`, which on the
   centre line is the *whole* line, so the band says where to look and the colour flip says where the zero is. The
   poles are the shader's budget, `30.0`, which is why the fourth zero at `30.42` is past the cut.
+- `web/zeta-bonnet.html` — ζ as a potential rather than a graph. The volume is a shell at `h = log|ζ|`, banded by the
+  level sets of `arg ζ`, so every band is a frill and the frills converge on a zero; the lights are `|ζ′/ζ|²`, which
+  makes a zero a `1/r²` charge rather than a hole. Every function it runs is a lowered node — `phase`, `log_potential`,
+  `log_derivative`, `energy_density`, `newton_flow` — and the last one is why a frill is a behaviour: along
+  `ds/dt = -ζ/ζ′` the argument is constant and `log|ζ|` decays at unit speed, so the isophase curves *are* the
+  trajectories.
+
+### how to read the bonnet
+
+Every page here has to answer one small question first: what *is* a complex number, and what is it doing at a point?
+
+For these pictures the useful answer is **two numbers**: how big it is, and which way it points. ζ supplies one at
+every point of the plane, so it can be drawn as a brightness (the size) and as a compass rose (the direction).
+Neither is the whole value; the bonnet is the picture that keeps the two attached, with the brightness as the height
+and the direction as the frills.
+
+Three things follow, and none of them needs a formula.
+
+- **A zero is one full turn.** Take a small walk around a zero of ζ: the brightness dips to nothing and the compass
+  turns exactly once. Pick one direction and watch it: the turn crosses it once. So each zero throws one frill into
+  the picture, and a finer spacing throws `2 pi / spacing` of them. That count is the argument principle, read by eye.
+- **The pole is a hole, not a highlight.** At `s = 1` the value has no size at all: it runs away. The page paints
+  that absence, which is why the pole shows as a gap rather than as the brightest point on screen.
+- **A frill is a path, not a decoration.** Step in the direction that shrinks the brightness fastest while leaving
+  the direction alone, and you travel *along* a frill. That motion is `-zeta/zeta'`, so "the ruffles are where a
+  particle that falls would go" is a statement about the same curves rather than a metaphor about them.
+
+The glow is a third reading of the same object: `|zeta'/zeta|^2` is the squared length of that field, and near a zero
+it falls off like `1/r^2` — the same law as a lamp. The zeros are drawn as lights because that is what the arithmetic
+is, not because a light looks better.
 
 ### the budget is the smaller of two
 

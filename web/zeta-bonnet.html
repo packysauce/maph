@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ζ, as a bonnet</title>
+<style>
+  :root { --ink:#d9e2f2; --dim:#7f8ca6; --line:rgba(160,190,255,.18); --panel:rgba(9,13,23,.78); --hot:#ffd479; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#05060a; }
+  body { color:var(--ink); font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; left:18px; top:16px; pointer-events:none; text-shadow:0 1px 8px #000; }
+  #hud h1 { margin:0; font-size:26px; font-weight:600; letter-spacing:.04em; }
+  #hud h1 span { color:var(--hot); }
+  #hud p { margin:4px 0 0; color:var(--dim); max-width:42ch; }
+  #fps { color:var(--dim); margin-top:6px; }
+  #controls { position:fixed; right:16px; top:16px; width:258px; padding:12px 14px 10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); backdrop-filter:blur(10px); box-shadow:0 18px 44px rgba(0,0,0,.38); }
+  #controls .row { display:grid; grid-template-columns:74px 1fr 44px; gap:8px; align-items:center; margin:5px 0; }
+  #controls label { color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+  #controls output { text-align:right; color:var(--ink); font-size:11px; }
+  #controls input[type=range] { width:100%; accent-color:var(--hot); }
+  #controls .buttons { display:flex; gap:8px; margin-top:10px; }
+  #controls button { flex:1; color:var(--ink); background:rgba(255,212,121,.08); border:1px solid var(--line); border-radius:8px; padding:7px 8px; font:inherit; font-size:11px; cursor:pointer; }
+  #controls button:hover { border-color:rgba(255,212,121,.55); color:var(--hot); }
+  .sticky-note { position:fixed; right:20px; bottom:18px; width:314px; padding:14px 16px 12px; color:#24200f; background:linear-gradient(160deg,#fff7a8,#ffe873); font:600 13px/1.35 "Comic Sans MS","Chalkboard SE","Marker Felt","Bradley Hand",cursive; transform:rotate(-1.6deg); border-radius:2px 14px 4px 10px; box-shadow:0 12px 26px rgba(0,0,0,.5),inset 0 0 22px rgba(255,255,255,.35); pointer-events:none; }
+  .sticky-note::before { content:""; position:absolute; top:-10px; left:50%; transform:translateX(-50%) rotate(1.4deg); width:92px; height:20px; background:rgba(255,255,255,.6); box-shadow:0 1px 2px rgba(0,0,0,.18); }
+  .sticky-note small { display:block; margin-top:8px; font-weight:400; font-size:11px; color:#5b4a18; }
+  kbd { display:inline-block; padding:0 4px; border-radius:3px; background:rgba(0,0,0,.12); font:inherit; font-size:10px; }
+  #error { position:fixed; inset:20px; overflow:auto; white-space:pre-wrap; display:none; color:#ffd0d0; background:rgba(20,0,0,.94); border:1px solid #6a2020; border-radius:10px; padding:16px; font-size:12px; z-index:20; }
+  @media (max-width:760px) { #controls { width:198px; right:10px; top:10px; } .sticky-note { width:238px; right:10px; bottom:10px; font-size:11px; } #hud h1 { font-size:20px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>ζ, <span>as a bonnet</span></h1>
+  <p>the value at each point has a <b>size</b> and a <b>direction</b>. the height is the size; a frill is everywhere the direction agrees; a zero is one full turn of it, and one frill leaves with it.</p>
+  <div id="fps">lowering</div>
+</div>
+<div id="controls">
+  <div class="row"><label>re min</label><input id="re0" type="range" min="-4" max="3" step="0.01" value="-1.0"><output for="re0"></output></div>
+  <div class="row"><label>re max</label><input id="re1" type="range" min="-3" max="4" step="0.01" value="2.0"><output for="re1"></output></div>
+  <div class="row"><label>im min</label><input id="im0" type="range" min="-30" max="30" step="0.01" value="9.5"><output for="im0"></output></div>
+  <div class="row"><label>im max</label><input id="im1" type="range" min="-30" max="30" step="0.01" value="18.5"><output for="im1"></output></div>
+  <div class="row"><label>steps</label><input id="steps" type="range" min="12" max="96" step="1" value="56"><output for="steps"></output></div>
+  <div class="row"><label>shell</label><input id="shell" type="range" min="0.04" max="1.4" step="0.01" value="0.22"><output for="shell"></output></div>
+  <div class="row"><label>frill</label><input id="frill" type="range" min="0.04" max="0.8" step="0.01" value="0.22"><output for="frill"></output></div>
+  <div class="row"><label>spacing</label><input id="spacing" type="range" min="0.2" max="6.28" step="0.01" value="1.57"><output for="spacing"></output></div>
+  <div class="row"><label>charge</label><input id="charge" type="range" min="0" max="1" step="0.01" value="0.6"><output for="charge"></output></div>
+  <div class="row"><label>exposure</label><input id="exposure" type="range" min="0.1" max="3" step="0.02" value="1.0"><output for="exposure"></output></div>
+  <div class="buttons"><button id="reset">reset</button><button id="hide">hide ui</button></div>
+</div>
+<div class="sticky-note">
+  “the ruffles are the behaviour of particles that fall that direction.”
+  <small>how to read it: the height is how big ζ is. a frill is a curve where ζ points the same way. a zero is one full turn of that pointing, so one frill leaves it. the glow is |ζ′/ζ|², which falls off like lamplight. every function is lowered from the crate: <code>maph glsl --write web/zeta-bonnet.html</code>; <code>newton_flow</code> is the field whose paths <em>are</em> the frills. <kbd>h</kbd> hides the ui.</small>
+</div>
+<div id="error"></div>
+<script id="zeta-glsl" type="text/plain">
+// BEGIN GENERATED glsl (maph glsl)
+const float CRITICAL_LINE = 0.5;
+const float DOMAIN_HUE = 0.32;
+const float PI = 3.141592653589793;
+const int PRIME_TRIAL_LIMIT = 1024;
+const float REFLECTION_REACH = 30.0;
+const float SERIES_BOUNDARY = 1.0;
+const float SERIES_SLOPE = 3.0;
+const float SERIES_TERMS = 48.0;
+const float SERIES_TERM_LIMIT = 200.0;
+vec2 cexp(vec2 z) {
+    float e = exp(z.x);
+    return vec2((e * cos(z.y)), (e * sin(z.y)));
+}
+
+vec2 cmul(vec2 a, vec2 b) {
+    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
+}
+
+vec2 cdiv(vec2 a, vec2 b) {
+    float d = dot(b, b);
+    return vec2(((((a.x * b.x) + (a.y * b.y))) / d), ((((a.y * b.x) - (a.x * b.y))) / d));
+}
+
+vec2 zeta_series(vec2 s) {
+    int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
+    vec2 sum = vec2(0.0, 0.0);
+    for (int n = 1; n < 200; n++) {
+        if ((n >= terms)) {
+            break;
+        }
+        float ln = log(float(n));
+        float mag = exp(((-s.x) * ln));
+        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
+    }
+    float nf = float(terms);
+    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
+    vec2 n1ms = (nms * nf);
+    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
+    vec2 t2 = (0.5 * nms);
+    vec2 nms1 = (nms / nf);
+    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
+    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
+    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
+    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
+    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
+    return (((((sum + t1) + t2) + t3) + t4) + t5);
+}
+
+vec2 cpowr(float base, vec2 z) {
+    return cexp(cmul(vec2(log(base), 0.0), z));
+}
+
+vec2 csin(vec2 z) {
+    float eb = exp(z.y);
+    float ch = (0.5 * ((eb + (1.0 / eb))));
+    float sh = (0.5 * ((eb - (1.0 / eb))));
+    return vec2((sin(z.x) * ch), (cos(z.x) * sh));
+}
+
+vec2 clog(vec2 z) {
+    return vec2(log(length(z)), atan(z.y, z.x));
+}
+
+vec2 cgamma_lanczos(vec2 z) {
+    vec2 zz = vec2((z.x - 1.0), z.y);
+    vec2 x = vec2(0.99999999999980993, 0.0);
+    x = (x + cdiv(vec2(676.5203681218851, 0.0), vec2((zz.x + 1.0), zz.y)));
+    x = (x + cdiv(vec2((-1259.1392167224028), 0.0), vec2((zz.x + 2.0), zz.y)));
+    x = (x + cdiv(vec2(771.32342877765313, 0.0), vec2((zz.x + 3.0), zz.y)));
+    x = (x + cdiv(vec2((-176.61502916214059), 0.0), vec2((zz.x + 4.0), zz.y)));
+    x = (x + cdiv(vec2(12.507343278686905, 0.0), vec2((zz.x + 5.0), zz.y)));
+    x = (x + cdiv(vec2((-0.13857109526572012), 0.0), vec2((zz.x + 6.0), zz.y)));
+    x = (x + cdiv(vec2(9.9843695780195716e-6, 0.0), vec2((zz.x + 7.0), zz.y)));
+    x = (x + cdiv(vec2(1.5056327351493116e-7, 0.0), vec2((zz.x + 8.0), zz.y)));
+    vec2 t = vec2((zz.x + 7.5), zz.y);
+    vec2 halfway = vec2((zz.x + 0.5), zz.y);
+    vec2 w = cexp((cmul(halfway, clog(t)) - t));
+    return cmul(vec2(sqrt((2.0 * PI)), 0.0), cmul(w, x));
+}
+
+vec2 cgamma(vec2 z) {
+    if ((z.x < 0.5)) {
+        vec2 s = csin(cmul(vec2(PI, 0.0), z));
+        return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2((1.0 - z.x), (-z.y)))));
+    }
+    return cgamma_lanczos(z);
+}
+
+vec2 chi(vec2 s) {
+    vec2 one = vec2(1.0, 0.0);
+    vec2 halfway = vec2(0.5, 0.0);
+    return cmul(cpowr(PI, (s - halfway)), cdiv(cgamma((((one - s)) * 0.5)), cgamma((s * 0.5))));
+}
+
+vec2 zeta(vec2 s) {
+    if ((s.x >= SERIES_BOUNDARY)) {
+        return zeta_series(s);
+    }
+    vec2 reflected = cmul(chi(s), zeta_series(vec2((1.0 - s.x), (-s.y))));
+    if ((s.x < CRITICAL_LINE)) {
+        return reflected;
+    }
+    float w = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
+    return mix(reflected, zeta_series(s), w);
+}
+
+float arg_zeta(vec2 s) {
+    vec2 z = zeta(s);
+    return atan(z.y, z.x);
+}
+
+vec2 cconj(vec2 z) {
+    return vec2(z.x, (-z.y));
+}
+
+vec2 clog_zeta(vec2 s) {
+    return clog(zeta(s));
+}
+
+vec3 hsv(float h, float s, float v) {
+    float i = floor((h * 6.0));
+    float f = ((h * 6.0) - i);
+    float p = (v * ((1.0 - s)));
+    float q = (v * ((1.0 - (f * s))));
+    float u = (v * ((1.0 - (((1.0 - f)) * s))));
+    int k = int(i);
+    if ((k == 0)) {
+        return vec3(v, q, p);
+    }
+    if ((k == 1)) {
+        return vec3(u, v, p);
+    }
+    if ((k == 2)) {
+        return vec3(p, v, u);
+    }
+    if ((k == 3)) {
+        return vec3(p, q, v);
+    }
+    if ((k == 4)) {
+        return vec3(u, p, v);
+    }
+    return vec3(v, p, q);
+}
+
+vec3 domain_colour(vec2 s, float t) {
+    vec2 z = zeta(s);
+    float mag = length(z);
+    float phase = atan(z.y, z.x);
+    float hue = fract(((((phase / ((2.0 * PI))) + 0.5) + (0.02 * t)) + DOMAIN_HUE));
+    float ring = (0.82 + (0.18 * cos((((2.0 * PI) * log((mag + 1.0e-12))) * 1.5))));
+    return hsv(hue, 0.86, ring);
+}
+
+float emission(float distance, float delta) {
+    float x = (distance / delta);
+    return exp(((-x) * x));
+}
+
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+
+vec2 log_derivative(vec2 s) {
+    return cdiv(zeta_prime(s), zeta(s));
+}
+
+float energy_density(vec2 s) {
+    vec2 f = log_derivative(s);
+    return dot(f, f);
+}
+
+float frill(float phase, float spacing, float width) {
+    float d = abs(sin(((PI * phase) / spacing)));
+    return (1.0 - smoothstep(0.0, width, d));
+}
+
+vec2 i_times(vec2 z) {
+    return vec2((-z.y), z.x);
+}
+
+bool is_prime(int n) {
+    if ((n < 2)) {
+        return false;
+    }
+    int divisor = 2;
+    for (int _loop0 = 0; _loop0 < 1024; _loop0++) {
+        if (!(divisor < PRIME_TRIAL_LIMIT)) { break; }
+        if (((divisor * divisor) > n)) {
+            break;
+        }
+        if (((((n / divisor)) * divisor) == n)) {
+            return false;
+        }
+        divisor = (divisor + 1);
+    }
+    return true;
+}
+
+vec2 log_gradient(vec2 s) {
+    return cconj(log_derivative(s));
+}
+
+vec2 newton_flow(vec2 s) {
+    return (-cdiv(zeta(s), zeta_prime(s)));
+}
+
+vec2 phase_gradient(vec2 s) {
+    return i_times(cconj(log_derivative(s)));
+}
+
+vec4 qconj(vec4 q) {
+    return vec4(q.x, (-q.y), (-q.z), (-q.w));
+}
+
+vec4 qmul(vec4 a, vec4 b) {
+    return vec4(((((a.x * b.x) - (a.y * b.y)) - (a.z * b.z)) - (a.w * b.w)), ((((a.x * b.y) + (a.y * b.x)) + (a.z * b.w)) - (a.w * b.z)), ((((a.x * b.z) - (a.y * b.w)) + (a.z * b.x)) + (a.w * b.y)), ((((a.x * b.w) + (a.y * b.z)) - (a.z * b.y)) + (a.w * b.x)));
+}
+
+vec3 qrot(vec4 q, vec3 v) {
+    vec4 p = vec4(0.0, v.x, v.y, v.z);
+    vec4 r = qmul(qmul(q, p), qconj(q));
+    return vec3(r.y, r.z, r.w);
+}
+
+float rosette(float order, vec2 p, vec2 centre) {
+    vec2 d = (p - centre);
+    float r = length(d);
+    float angle = atan(d.y, d.x);
+    float spokes = (0.5 + (0.5 * cos((order * angle))));
+    float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
+    return (pow(spokes, 6.0) * ring);
+}
+// END GENERATED glsl
+</script>
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("c");
+  const errorBox = document.getElementById("error");
+  const fpsBox = document.getElementById("fps");
+  const generated = document.getElementById("zeta-glsl").textContent;
+
+  const defaults = {
+    re0: -1.0, re1: 2.0, im0: 9.5, im1: 18.5,
+    steps: 56, shell: 0.22, frill: 0.22, spacing: 1.57, charge: 0.6, exposure: 1.0,
+  };
+  const state = { ...defaults };
+
+  const VERTEX = `#version 300 es
+precision highp float;
+const vec2 p[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+void main() { gl_Position = vec4(p[gl_VertexID], 0.0, 1.0); }`;
+
+  // The volume: the shell h = log|zeta|, banded by the phase's level sets, with the field's energy as a charge.
+  // `s` does not depend on the marching axis, so zeta and its derivative are asked once per pixel and the march is
+  // arithmetic -- which is also the mathematical point: nothing depends on the third axis, so every frill is a rule
+  // through an isophase curve.
+  const FRAGMENT = `
+uniform vec2 uResolution;
+uniform vec4 uRegion;   // re0, re1, im0, im1
+uniform vec4 uParams;   // steps, shell width, frill width, exposure
+uniform float uCharge;
+uniform float uSpacing; // the phase spacing between frills
+uniform float uZero;    // the height of the first zero, given rather than found
+out vec4 fragColor;
+
+vec3 palette(float phase) {
+  return 0.55 + 0.45 * cos(phase * 1.5 + vec3(0.0, 2.094, 4.188));
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+  vec2 s = vec2(mix(uRegion.x, uRegion.y, uv.x), mix(uRegion.z, uRegion.w, uv.y));
+
+  vec2 z = zeta(s);
+  float mag = length(z);
+  if (!(mag < 1.0e6)) {
+    // the value is not large here, it is absent: the pole, and anywhere the float zeta gives up
+    fragColor = vec4(0.05, 0.05, 0.07, 1.0);
+    return;
+  }
+
+  float height = log(max(mag, 1.0e-9));
+  float phase = atan(z.y, z.x);
+  float energy = energy_density(s);
+  float slope = length(log_gradient(s));
+
+  // the band is the phase's own level set, and the shade is how steep the brightness is: a surface seen head-on
+  // has no relief, so the relief has to come from the gradient rather than from the march.
+  float band = 0.05 + 0.95 * frill(phase, uSpacing, uParams.z);
+  float shade = 0.20 + 0.80 * smoothstep(0.0, 1.6, slope);
+  vec3 tint = palette(phase);
+
+  float acc = 0.0;
+  vec3 col = vec3(0.0);
+  for (int i = 0; i < 96; i++) {
+    if (float(i) >= uParams.x) break;
+    float f = (float(i) + 0.5) / uParams.x;
+    float h = mix(-3.0, 3.0, f);
+    float d = (h - height) / uParams.y;
+    float rho = exp(-d * d) * band;
+    col += tint * rho * shade * exp(-acc);
+    acc += rho * 0.42;
+  }
+
+  col += tint * min(energy, 16.0) * uCharge * 0.02;
+
+  // the critical line, and the first zero on it -- the shader cannot find either, so both are given
+  float uc = (0.5 - uRegion.x) / (uRegion.y - uRegion.x);
+  col += vec3(0.10, 0.55, 0.65) * smoothstep(0.0025, 0.0, abs(uv.x - uc));
+  vec2 dz = (uv - vec2(uc, (uZero - uRegion.z) / (uRegion.w - uRegion.z))) * uResolution / uResolution.y;
+  col += vec3(0.92) * smoothstep(0.013, 0.006, length(dz)) * 0.45;
+
+  fragColor = vec4(col * uParams.w, 1.0);
+}`;
+
+  let gl;
+  try {
+    gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+    if (!gl) throw new Error("no webgl2");
+  } catch (why) {
+    errorBox.style.display = "block";
+    errorBox.textContent = String(why);
+    return;
+  }
+
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      errorBox.style.display = "block";
+      errorBox.textContent = gl.getShaderInfoLog(shader);
+      throw new Error("shader compile failed");
+    }
+    return shader;
+  }
+  function program(fragment) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float;\n" + generated + "\n" + fragment));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      errorBox.style.display = "block";
+      errorBox.textContent = gl.getProgramInfoLog(p);
+      throw new Error("link failed");
+    }
+    return p;
+  }
+
+  let prog;
+  try {
+    prog = program(FRAGMENT);
+  } catch { return; }
+
+  const U = {
+    resolution: gl.getUniformLocation(prog, "uResolution"),
+    region: gl.getUniformLocation(prog, "uRegion"),
+    params: gl.getUniformLocation(prog, "uParams"),
+    charge: gl.getUniformLocation(prog, "uCharge"),
+    spacing: gl.getUniformLocation(prog, "uSpacing"),
+    zero: gl.getUniformLocation(prog, "uZero"),
+  };
+
+  let dirty = true;
+  const sliders = Object.keys(defaults);
+  for (const id of sliders) {
+    const input = document.getElementById(id);
+    const output = document.querySelector(`output[for="${id}"]`);
+    const show = () => {
+      state[id] = Number(input.value);
+      output.textContent = id === "steps" ? String(Math.round(state[id])) : state[id].toFixed(2);
+      dirty = true;
+    };
+    input.addEventListener("input", show);
+  }
+  function syncInputs() {
+    for (const id of sliders) {
+      const input = document.getElementById(id);
+      input.value = String(state[id]);
+      input.dispatchEvent(new Event("input"));
+    }
+  }
+
+  const saved = localStorage.getItem("zeta-bonnet");
+  if (saved) { try { Object.assign(state, JSON.parse(saved)); } catch {} }
+  const params = new URLSearchParams(location.search);
+  for (const [key, value] of params) {
+    if (key in state && Number.isFinite(Number(value))) state[key] = Number(value);
+  }
+  syncInputs();
+
+  document.getElementById("reset").addEventListener("click", () => {
+    Object.assign(state, defaults);
+    syncInputs();
+  });
+  let hidden = false;
+  function toggleUi() {
+    hidden = !hidden;
+    for (const id of ["controls", "hud"]) {
+      document.getElementById(id).style.display = hidden ? "none" : "";
+    }
+    document.querySelector(".sticky-note").style.display = hidden ? "none" : "";
+  }
+  document.getElementById("hide").addEventListener("click", toggleUi);
+  addEventListener("keydown", (event) => {
+    if (event.key === "h") toggleUi();
+  });
+
+  const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+  function resize() {
+    const w = Math.max(1, Math.floor(innerWidth * dpr()));
+    const h = Math.max(1, Math.floor(innerHeight * dpr()));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    dirty = true;
+  }
+  addEventListener("resize", resize);
+  resize();
+
+  function draw() {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(prog);
+    gl.uniform2f(U.resolution, canvas.width, canvas.height);
+    gl.uniform4f(U.region, state.re0, state.re1, state.im0, state.im1);
+    gl.uniform4f(U.params, state.steps, state.shell, state.frill, state.exposure);
+    gl.uniform1f(U.charge, state.charge);
+    gl.uniform1f(U.spacing, state.spacing);
+    gl.uniform1f(U.zero, 14.134725141734693);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    dirty = false;
+    localStorage.setItem("zeta-bonnet", JSON.stringify(state));
+    const now = performance.now();
+    fpsBox.textContent = `${Math.round(canvas.width)}×${Math.round(canvas.height)} · ${Math.round(state.steps)} march steps · drawn in ${now.toFixed(0)} ms`;
+  }
+
+  let queued = false;
+  function schedule() {
+    if (queued || !dirty) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      draw();
+    });
+  }
+  setInterval(schedule, 120);
+  schedule();
+
+  // the numbers, once: how many nodes came out of the block, so the page says what it is running
+  const definitions = (generated.match(/^(vec[234]|float|int|bool|void) [a-z_0-9]+\(/gm) || []).length;
+  document.getElementById("fps").title = `${definitions} generated function definition(s)`;
+  console.log(`zeta-bonnet: ${definitions} generated definition(s)`);
+})();
+</script>
+</body>
+</html>

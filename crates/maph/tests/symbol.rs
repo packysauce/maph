@@ -3,6 +3,7 @@
 // A constant assertion is this crate's idiom: the check happens at compile time and the test only names it.
 #![allow(clippy::assertions_on_constants)]
 use maph::claims::Claim;
+use maph::index::Index;
 use maph::symbol::{EulerTurn, Pi, RootOfUnity, RootsSumToZero, TrivialZero};
 
 #[test]
@@ -50,15 +51,15 @@ fn the_trivial_zeros_are_half_turns() {
     for k in 1..6 {
         let _ = k; // the const-generic cases below cover the shape
     }
-    let first = TrivialZero::<1>::witness();
+    let first = TrivialZero::<Index<1>>::witness();
     assert_eq!(first.height(), 2);
-    let fourth = TrivialZero::<4>::witness();
+    let fourth = TrivialZero::<Index<4>>::witness();
     assert_eq!(fourth.height(), 8);
     fn is_a_claim<C: Claim>() {}
-    is_a_claim::<TrivialZero<1>>();
+    is_a_claim::<TrivialZero<Index<1>>>();
 
     // K = 0 would claim zeta(0) is trivial, and zeta(0) is -1/2
-    let refused = std::panic::catch_unwind(TrivialZero::<0>::witness);
+    let refused = std::panic::catch_unwind(TrivialZero::<Index<0>>::witness);
     assert!(refused.is_err());
 }
 

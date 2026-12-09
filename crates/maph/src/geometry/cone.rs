@@ -16,6 +16,30 @@
 //!   a pole of order m    |zeta|  ~  |s - rho|^-m    a spike, and it is unbounded
 //! ```
 //!
+//! # What a level curve does at a zero: it shifts before it ovals
+//!
+//! The cross-section of that cone is round, and it stays round. Multiplication by a complex number is a rotation and
+//! a scale, so it cannot turn a circle into an ellipse: that is the content of conformality, and it is why an ellipse
+//! in a picture of `zeta` is a fact about the drawing rather than about the function.
+//!
+//! What the curve really does is **move**. Near a simple zero,
+//!
+//! ```text
+//!   zeta(s)  =  a (s - rho) + (b/2)(s - rho)^2 + ...      a = zeta'(rho),  b = zeta''(rho)
+//!   log zeta =  log a + log(s - rho) + (b / 2a)(s - rho) + ...
+//! ```
+//!
+//! so on the circle of radius `r` the curve `|zeta| = c` is a circle of that radius whose centre is displaced from
+//! `rho` by `r^2 |b / 2a|`, in the direction `-conj(b / 2a)`. The **fractional** distortion is `r |zeta'' / 2 zeta'|`:
+//! dimensionless, linear in the radius, and one derivative deeper than the cone. An oval is one order smaller again.
+//!
+//! So a cross-section that sits off-centre is reporting `zeta''`, and one that looks oval is reporting a term too
+//! small to read. The displacement carries the derivative; the roundness carries only the conformality.
+//!
+//! At a higher-order zero the curve stays round and the **cover** changes: `zeta` near `rho` behaves like
+//! `(s - rho)^m`, so one lap of the level curve wraps the value's circle `m` times. That is the `m` this module
+//! already counts just below, and it is the reason the roundness is not the interesting part of the picture.
+//!
 //! # The angle is the order, counted in whole turns
 //!
 //! Walking once around the tip of `z^m` walks **m** times around the value's circle, so the cone
@@ -100,6 +124,7 @@
 //! // a degree-3 map of the sphere spends exactly four
 //! assert_eq!(budget(3), 4);
 //! ```
+use crate::unitary::Complex;
 use maph_macros::maph;
 
 /// How many whole turns of surface a cone point of this order gathers at one point.
@@ -507,5 +532,121 @@ impl<const COUNT: usize> TheFlipsCancelInPairs<COUNT> {
         assert!(accumulated_flip(1).is_negative());
         assert!(accumulated_flip(1).is_from_a_plane());
         Self
+    }
+}
+
+/// Three germs `a z + (b/2) z^2`: the first and second coefficient at a simple zero.
+const GERMS: [(Complex, Complex); 3] = [
+    (Complex::new(1, 0), Complex::new(0, 1)),
+    (Complex::new(1, 2), Complex::new(3, -1)),
+    (Complex::new(-2, 1), Complex::new(1, 1)),
+];
+
+/// `|2 a z + b z^2|^2`, expanded in `z = x + i y`. Entry `[p][q]` is the coefficient of `x^p y^q`.
+///
+/// Both halves are written out rather than conjugated at run time: the conjugate of a monomial in `x` and `y` flips
+/// the sign of `y` as well as the coefficient's imaginary part, and doing that correctly is the content. A single
+/// cross-product is complex, and only a conjugate **pair** cancels, so the imaginary parts are accumulated and
+/// required to be zero once the whole sum is in.
+pub const fn squared_modulus(a: Complex, b: Complex) -> [[i64; 5]; 5] {
+    // G      = 2a (x + iy) + b (x^2 - y^2 + 2ixy)
+    // conj G = 2ā (x - iy) + b̄ (x^2 - y^2 - 2ixy)
+    let g = [
+        (twice(a), 1usize, 0usize),
+        (twice(i_times(a)), 0, 1),
+        (b, 2, 0),
+        (b.neg(), 0, 2),
+        (twice(i_times(b)), 1, 1),
+    ];
+    let h = [
+        (twice(a.conjugate()), 1, 0),
+        (twice(i_times(a.conjugate())).neg(), 0, 1),
+        (b.conjugate(), 2, 0),
+        (b.conjugate().neg(), 0, 2),
+        (twice(i_times(b.conjugate())).neg(), 1, 1),
+    ];
+    let mut real = [[0i64; 5]; 5];
+    let mut imaginary = [[0i64; 5]; 5];
+    let mut left = 0usize;
+    while left < g.len() {
+        let mut right = 0usize;
+        while right < h.len() {
+            let product = g[left].0.mul(&h[right].0);
+            let p = g[left].1 + h[right].1;
+            let q = g[left].2 + h[right].2;
+            real[p][q] += product.re;
+            imaginary[p][q] += product.im;
+            right += 1;
+        }
+        left += 1;
+    }
+    let mut p = 0usize;
+    while p < 5 {
+        let mut q = 0usize;
+        while q < 5 {
+            assert!(imaginary[p][q] == 0, "|G|^2 came out complex");
+            q += 1;
+        }
+        p += 1;
+    }
+    real
+}
+
+/// `2 z`.
+const fn twice(z: Complex) -> Complex {
+    z.add(&z)
+}
+
+/// `i z`.
+const fn i_times(z: Complex) -> Complex {
+    Complex::new(-z.im, z.re)
+}
+
+/// The level curve around a simple zero moves before it changes shape.
+///
+/// Write the germ as `G(z) = 2 a z + b z^2`, so the `2` is not carried around. Then `|G|^2`, expanded in
+/// `z = x + i y`, has only these monomials: an isotropic quadratic part, a cubic part that is `r^2` times a
+/// **linear** form, and an isotropic quartic part. Nothing else. A cubic part of that shape is exactly what a
+/// displaced circle produces, and a non-isotropic quartic is what an oval produces — so the shift comes first, and
+/// its coefficients are `a * conj(b)`, which is the second derivative over the first.
+///
+/// The window is three germs, and the shape of the check is the shape of the statement: every assertion is a
+/// coefficient of one monomial, so a failure names the term that appeared or went missing.
+#[maph]
+pub fn the_level_curve_shifts_before_it_ovals() {
+    let mut index = 0usize;
+    while index < GERMS.len() {
+        let (a, b) = GERMS[index];
+        let table = squared_modulus(a, b);
+        let turn = a.conjugate().mul(&b);
+
+        // the quadratic part is a circle, for every germ: conformality
+        assert!(table[2][0] == 4 * a.norm_squared());
+        assert!(table[0][2] == 4 * a.norm_squared());
+
+        // the cubic part is r^2 times a linear form: the two coefficients on each diagonal agree
+        assert!(
+            table[3][0] == table[1][2],
+            "the cubic is not r^2 times a linear form"
+        );
+        assert!(
+            table[2][1] == table[0][3],
+            "the cubic is not r^2 times a linear form"
+        );
+
+        // and that linear form is a * conj(b), which is the second coefficient
+        assert!(table[3][0] == 4 * turn.re);
+        assert!(table[2][1] == -4 * turn.im);
+
+        // the quartic part is isotropic: no oval
+        assert!(table[4][0] == b.norm_squared());
+        assert!(table[2][2] == 2 * b.norm_squared());
+        assert!(table[0][4] == b.norm_squared());
+
+        // and nothing else is present: no linear part, no x^3 y, no x y^3
+        assert!(table[1][0] == 0 && table[0][1] == 0);
+        assert!(table[3][1] == 0 && table[1][3] == 0);
+
+        index += 1;
     }
 }

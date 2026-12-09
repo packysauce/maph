@@ -521,7 +521,7 @@ pub const ROOT_SETS: [&[Complex]; 8] = [
 // `TheWindingNumberCountsTheZeros` witness that had already been converted to the `#[maph] fn` below -- a dead
 // comment shaped exactly like a doctest.
 #[maph]
-fn the_winding_number_counts_the_zeros() {
+pub fn the_winding_number_counts_the_zeros() {
     let mut which = 0usize;
     let mut seen = [false; 7];
     while which < ROOT_SETS.len() {

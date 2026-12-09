@@ -83,14 +83,47 @@ const float SERIES_BOUNDARY = 1.0;
 const float SERIES_SLOPE = 3.0;
 const float SERIES_TERMS = 48.0;
 const float SERIES_TERM_LIMIT = 200.0;
+vec2 cexp(vec2 z) {
+    float e = exp(z.x);
+    return vec2((e * cos(z.y)), (e * sin(z.y)));
+}
+
+vec2 cmul(vec2 a, vec2 b) {
+    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
+}
+
 vec2 cdiv(vec2 a, vec2 b) {
     float d = dot(b, b);
     return vec2(((((a.x * b.x) + (a.y * b.y))) / d), ((((a.y * b.x) - (a.x * b.y))) / d));
 }
 
-vec2 cexp(vec2 z) {
-    float e = exp(z.x);
-    return vec2((e * cos(z.y)), (e * sin(z.y)));
+vec2 zeta_series(vec2 s) {
+    int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
+    vec2 sum = vec2(0.0, 0.0);
+    for (int n = 1; n < 200; n++) {
+        if ((n >= terms)) {
+            break;
+        }
+        float ln = log(float(n));
+        float mag = exp(((-s.x) * ln));
+        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
+    }
+    float nf = float(terms);
+    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
+    vec2 n1ms = (nms * nf);
+    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
+    vec2 t2 = (0.5 * nms);
+    vec2 nms1 = (nms / nf);
+    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
+    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
+    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
+    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
+    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
+    return (((((sum + t1) + t2) + t3) + t4) + t5);
+}
+
+vec2 cpowr(float base, vec2 z) {
+    return cexp(cmul(vec2(log(base), 0.0), z));
 }
 
 vec2 csin(vec2 z) {
@@ -98,10 +131,6 @@ vec2 csin(vec2 z) {
     float ch = (0.5 * ((eb + (1.0 / eb))));
     float sh = (0.5 * ((eb - (1.0 / eb))));
     return vec2((sin(z.x) * ch), (cos(z.x) * sh));
-}
-
-vec2 cmul(vec2 a, vec2 b) {
-    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
 }
 
 vec2 clog(vec2 z) {
@@ -133,39 +162,10 @@ vec2 cgamma(vec2 z) {
     return cgamma_lanczos(z);
 }
 
-vec2 cpowr(float base, vec2 z) {
-    return cexp(cmul(vec2(log(base), 0.0), z));
-}
-
 vec2 chi(vec2 s) {
     vec2 one = vec2(1.0, 0.0);
     vec2 halfway = vec2(0.5, 0.0);
     return cmul(cpowr(PI, (s - halfway)), cdiv(cgamma((((one - s)) * 0.5)), cgamma((s * 0.5))));
-}
-
-vec2 zeta_series(vec2 s) {
-    int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
-    vec2 sum = vec2(0.0, 0.0);
-    for (int n = 1; n < 200; n++) {
-        if ((n >= terms)) {
-            break;
-        }
-        float ln = log(float(n));
-        float mag = exp(((-s.x) * ln));
-        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
-    }
-    float nf = float(terms);
-    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
-    vec2 n1ms = (nms * nf);
-    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
-    vec2 t2 = (0.5 * nms);
-    vec2 nms1 = (nms / nf);
-    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
-    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
-    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
-    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
-    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
-    return (((((sum + t1) + t2) + t3) + t4) + t5);
 }
 
 vec2 zeta(vec2 s) {
@@ -178,6 +178,19 @@ vec2 zeta(vec2 s) {
     }
     float w = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
     return mix(reflected, zeta_series(s), w);
+}
+
+float arg_zeta(vec2 s) {
+    vec2 z = zeta(s);
+    return atan(z.y, z.x);
+}
+
+vec2 cconj(vec2 z) {
+    return vec2(z.x, (-z.y));
+}
+
+vec2 clog_zeta(vec2 s) {
+    return clog(zeta(s));
 }
 
 vec3 hsv(float h, float s, float v) {
@@ -219,6 +232,31 @@ float emission(float distance, float delta) {
     return exp(((-x) * x));
 }
 
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+
+vec2 log_derivative(vec2 s) {
+    return cdiv(zeta_prime(s), zeta(s));
+}
+
+float energy_density(vec2 s) {
+    vec2 f = log_derivative(s);
+    return dot(f, f);
+}
+
+float frill(float phase, float spacing, float width) {
+    float d = abs(sin(((PI * phase) / spacing)));
+    return (1.0 - smoothstep(0.0, width, d));
+}
+
+vec2 i_times(vec2 z) {
+    return vec2((-z.y), z.x);
+}
+
 bool is_prime(int n) {
     if ((n < 2)) {
         return false;
@@ -235,6 +273,18 @@ bool is_prime(int n) {
         divisor = (divisor + 1);
     }
     return true;
+}
+
+vec2 log_gradient(vec2 s) {
+    return cconj(log_derivative(s));
+}
+
+vec2 newton_flow(vec2 s) {
+    return (-cdiv(zeta(s), zeta_prime(s)));
+}
+
+vec2 phase_gradient(vec2 s) {
+    return i_times(cconj(log_derivative(s)));
 }
 
 vec4 qconj(vec4 q) {
@@ -258,13 +308,6 @@ float rosette(float order, vec2 p, vec2 centre) {
     float spokes = (0.5 + (0.5 * cos((order * angle))));
     float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
     return (pow(spokes, 6.0) * ring);
-}
-
-vec2 zeta_prime(vec2 s) {
-    float e = 0.01;
-    vec2 right = zeta(vec2((s.x + e), s.y));
-    vec2 left = zeta(vec2((s.x - e), s.y));
-    return cdiv((right - left), vec2((2.0 * e), 0.0));
 }
 // END GENERATED glsl
 </script>
