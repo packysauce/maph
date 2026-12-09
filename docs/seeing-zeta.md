@@ -64,9 +64,8 @@ and the direction as the frills.
 Three things follow, and none of them needs a formula.
 
 - **A zero is one full turn.** Take a small walk around a zero of ζ: the brightness dips to nothing and the compass
-  turns exactly once. A single chosen direction is therefore crossed exactly once by that turn, so each zero throws
-  one frill into the picture — or `2 pi / spacing` frills if the spacing is finer. That is the argument principle,
-  counted by eye.
+  turns exactly once. Pick one direction and watch it: the turn crosses it once. So each zero throws one frill into
+  the picture, and a finer spacing throws `2 pi / spacing` of them. That count is the argument principle, read by eye.
 - **The pole is a hole, not a highlight.** At `s = 1` the value has no size at all: it runs away. The page paints
   that absence, which is why the pole shows as a gap rather than as the brightest point on screen.
 - **A frill is a path, not a decoration.** Step in the direction that shrinks the brightness fastest while leaving
