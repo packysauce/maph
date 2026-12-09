@@ -1,6 +1,6 @@
 name = "maph"
 version = "0.1.0"
-defaultTargets = ["Generated"]
+defaultTargets = ["Generated", "Contour"]
 
 # One generated library and one fixed shim. `maph lean` writes sources/Generated.lean from the Rust side and asks
 # lake to check it. `sources/ExprShim.lean` is the checked-in `Expr` graph consumer: it reads the JSON emitted by
@@ -15,4 +15,4 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "Generated"
 srcDir = "sources"
-roots = ["Generated"]
+roots = ["Generated", "Contour"]
