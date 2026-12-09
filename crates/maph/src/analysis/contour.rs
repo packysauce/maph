@@ -247,9 +247,11 @@ pub const fn winding_image_reversed(roots: &[Complex], size: i64, step: i64) -> 
 /// crowded inside a unit of each other, whose images a step of two walks straight past. A table that only holds the
 /// first four is a table that cannot tell a correct algorithm from an under-sampled one, which is how
 /// [`RefinementChangesNothing`] came to be believed.
-pub const ROOT_SETS: [&[Complex]; 7] = [
+pub const ROOT_SETS: [&[Complex]; 8] = [
     &[Complex::new(1, 1), Complex::new(-1, 0)],
     &[Complex::new(1, 2), Complex::new(2, 1), Complex::new(-3, -3)],
+    // every root outside, so this loop winds not at all -- the case a table of interesting sets forgets
+    &[Complex::new(-3, -3), Complex::new(9, 9)],
     &[Complex::new(3, 3), Complex::new(5, 2), Complex::new(9, 9)],
     &[Complex::new(2, 6), Complex::new(6, 2)],
     &[
@@ -305,6 +307,94 @@ fn the_winding_number_counts_the_zeros() {
         size += 1;
     }
     assert!(represented >= 4, "the table had too few distinct counts");
+}
+
+/// The turns **add** when the factors multiply, which is why a count is a sum.
+///
+/// `f = (z - r_1) ... (z - r_n)`, and a product of complex numbers adds its arguments: the winding of the product is
+/// the sum of the windings of the factors. Each factor winds once if its root is inside and not at all if it is
+/// outside, so the total is the number of roots inside -- which is the argument principle, stated as the arithmetic
+/// of angles rather than as an integral of `f'/f`.
+///
+/// This is the mechanism [`the_winding_number_counts_the_zeros`] checks only the *outcome* of. Two computations of
+/// the same count agreeing is a coincidence until the count is shown to decompose.
+#[maph]
+fn the_turns_add_when_the_factors_multiply() {
+    let mut which = 0usize;
+    let mut distinct = 0usize;
+    let mut carried = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let whole = winding_image(roots, 8, 1);
+        let mut sum = 0i64;
+        let mut index = 0usize;
+        while index < roots.len() {
+            // one factor on its own: the image of `z - r`, a square shifted by the root
+            sum += winding_image(&[roots[index]], 8, 1);
+            index += 1;
+        }
+        assert!(
+            whole == sum,
+            "the product's winding was not the sum of its factors'"
+        );
+        if whole > 0 {
+            distinct += 1;
+        }
+        if sum == 0 {
+            carried += 1;
+        }
+        which += 1;
+    }
+    // the table has to contain loops that wind and loops that do not, or the sum proves nothing
+    assert!(
+        distinct > 0 && carried > 0,
+        "every loop wound the same amount"
+    );
+}
+
+/// A single factor winds **at most once**, and this survives a polygon too coarse for the product.
+///
+/// `z - r` is degree one: its image is the square translated, and a translated square encloses the origin once or
+/// never. So the sampling that loses crossings for a degree-five product cannot lose one here -- which is the whole
+/// difficulty in one line. The resolution a contour needs scales with the degree of what is being walked, and a
+/// simple factor is the case that never needs care.
+#[maph]
+fn a_single_factor_winds_at_most_once() {
+    let mut which = 0usize;
+    let mut wound = 0usize;
+    let mut missed = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let mut index = 0usize;
+        while index < roots.len() {
+            let inside = roots_inside(&[roots[index]], 8) as i64;
+            // steps one **and** two: the coarse polygon is still exact for a single factor
+            let mut step = 1i64;
+            while step <= 2 {
+                let counted = winding_image(&[roots[index]], 8, step);
+                assert!(
+                    counted == inside,
+                    "a single factor wound differently from its root's position"
+                );
+                assert!(
+                    counted == 0 || counted == 1,
+                    "a single factor wound more than once"
+                );
+                step += 1;
+            }
+            if inside == 1 {
+                wound += 1;
+            } else {
+                missed += 1;
+            }
+            index += 1;
+        }
+        which += 1;
+    }
+    assert!(
+        wound > 0 && missed > 0,
+        "every factor landed on the same side"
+    );
 }
 
 /// A finer polygon on the same square never **loses** a zero.
