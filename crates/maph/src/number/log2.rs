@@ -164,24 +164,25 @@ impl<const N: usize> LogBracket<N> {
 /// `log2(2^K · 2^J) = log2(2^(K+J)) = K + J`. On the dyadics this is not a rule about
 /// logarithms; it is exponent addition, and it is checked in integers.
 ///
+/// A `fn` rather than a `struct`, because the rule on [`crate::logarithm`] has to **call** it: an edge in the graph
+/// is a call, and a `struct` claim's only entry point is `::witness()`, which the rule graph does not read.
+///
 /// ```
-/// use maph::log2::LogsAdd;
+/// use maph::log2::the_logs_add;
 ///
 /// // 8 times 32 is 256, and 3 + 5 = 8
-/// let _ = LogsAdd::<3, 5>::witness();
+/// the_logs_add::<3, 5>();
 /// ```
-#[maph(subject = crate::subject::Analysis)]
-pub struct LogsAdd<const K: usize, const J: usize>;
-
-impl<const K: usize, const J: usize> LogsAdd<K, J> {
-    /// Hand over the two exponents, or refuse.
-    pub const fn witness() -> Self {
-        let product = power_of_two(K) * power_of_two(J);
-        assert!(product == power_of_two(K + J), "the exponents did not add");
-        assert_eq_log(log2_of_power(K) + log2_of_power(J), K + J);
-        Self
-    }
+#[maph(plain = true, subject = crate::subject::Analysis)]
+pub const fn the_logs_add<const K: usize, const J: usize>() {
+    let product = power_of_two(K) * power_of_two(J);
+    assert!(product == power_of_two(K + J), "the exponents did not add");
+    assert_eq_log(log2_of_power(K) + log2_of_power(J), K + J);
 }
+
+const _: () = the_logs_add::<0, 0>();
+const _: () = the_logs_add::<3, 5>();
+const _: () = the_logs_add::<10, 10>();
 
 /// The claim that `log2(1/2^K) = -K`, as a signed exponent.
 ///
@@ -189,38 +190,34 @@ impl<const K: usize, const J: usize> LogsAdd<K, J> {
 /// could be handled honestly: a logarithm of a small number is negative.
 ///
 /// ```
-/// use maph::log2::LogsInvert;
+/// use maph::log2::{the_logs_invert, the_logs_inverted_value};
 ///
 /// // a sixty-fourth is two to the minus six
-/// let inverted = LogsInvert::<6>::witness();
-/// assert_eq!(LogsInvert::<6>::value(), (true, 6, 1));
-/// # let _ = inverted;
+/// the_logs_invert::<6>();
+/// assert_eq!(the_logs_inverted_value::<6>(), (true, 6, 1));
 /// ```
-#[maph(subject = crate::subject::Analysis)]
-pub struct LogsInvert<const K: usize>;
+#[maph(plain = true, subject = crate::subject::Analysis)]
+pub const fn the_logs_invert<const K: usize>() {
+    // The reciprocal of one over two-to-the-K, in the signed spelling, must come
+    // back as the same power pointing up. Compared field by field: `PartialEq` is not
+    // a const trait.
+    let (negative, numerator, denominator) = crate::signed::reciprocal((false, 1, power_of_two(K)));
+    assert!(!negative, "the reciprocal of a positive number is positive");
+    assert!(numerator == power_of_two(K), "the magnitude should be 2^K");
+    assert!(denominator == 1, "the reciprocal should be a whole number");
+}
 
-impl<const K: usize> LogsInvert<K> {
-    /// Hand over the exponent, or refuse.
-    pub const fn witness() -> Self {
-        // The reciprocal of one over two-to-the-K, in the signed spelling, must come
-        // back as the same power pointing up. Compared field by field: `PartialEq` is not
-        // a const trait.
-        let (negative, numerator, denominator) =
-            crate::signed::reciprocal((false, 1, power_of_two(K)));
-        assert!(!negative, "the reciprocal of a positive number is positive");
-        assert!(numerator == power_of_two(K), "the magnitude should be 2^K");
-        assert!(denominator == 1, "the reciprocal should be a whole number");
-        Self
-    }
+const _: () = the_logs_invert::<0>();
+const _: () = the_logs_invert::<1>();
+const _: () = the_logs_invert::<6>();
 
-    /// The logarithm, as `(negative, numerator, denominator)`.
-    pub const fn value() -> (bool, usize, usize) {
-        if K == 0 {
-            // A whole turn is no turn: log2(1) = 0, and zero is not negative.
-            (false, 0, 1)
-        } else {
-            (true, K, 1)
-        }
+/// The logarithm `log2(1/2^K)`, as `(negative, numerator, denominator)`.
+pub const fn the_logs_inverted_value<const K: usize>() -> (bool, usize, usize) {
+    if K == 0 {
+        // A whole turn is no turn: log2(1) = 0, and zero is not negative.
+        (false, 0, 1)
+    } else {
+        (true, K, 1)
     }
 }
 

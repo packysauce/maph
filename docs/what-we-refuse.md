@@ -14,7 +14,7 @@ Counted, not estimated:
 - **45** of the crate's **148** source files carry at least one `compile_fail` doctest.
 
 None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
-`paper/data/facts.json`), the 234 registered / 97 callable / 116 generic / 16 verdict / 5 vocabulary split from
+`paper/data/facts.json`), the 232 registered / 97 callable / 114 generic / 16 verdict / 5 vocabulary split from
 `cargo run -p maph --bin maph -- claims` (the census is feature-independent; `--all-features` changes only the fuzz
 targets), and the 100/116 split from the generated harness
 (`cargo test -p maph --test generated_harness -- --nocapture`).
