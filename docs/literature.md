@@ -208,3 +208,27 @@ No bound on `S(T)` says anything about **where** a zero is. Only information abo
 that. Bounding the wobble is the currency of the subject, not a mint: it buys certified counts and
 conditional theorems, and it does not buy the hypothesis.
 
+## 🧭 the language the algebra claims are written in
+
+A different question from the rest of this page, and the same test: what can we stand on? The
+`rotor`, `gauge` and `operators` modules do not invent the language they use. Three papers are the
+founding and working statements of it, and each is carried as a `cite(...)` on the claim that rests
+on it, so `maph cites` is where the mapping lives and this table is written from it rather than
+from memory.
+
+| source | what it gives us | where we use it |
+|---|---|---|
+| **Hestenes**, *A Unified Language for Mathematics and Physics*, in *Clifford Algebras and Their Applications in Mathematical Physics* (NATO ASI Series C, **183**), Reidel, 1986, pp. 1-23. `10.1007/978-94-009-4728-3_1` | The founding statement: one algebra, with the complex numbers, quaternions, matrices and spinors as subalgebras of it rather than separate languages. | `gauge::the_weak_group_is_the_unit_quaternions` -- `SU(2)` *is* the unit quaternions, not merely isomorphic to a matrix group |
+| **Gull, Lasenby, Doran**, *Imaginary numbers are not real -- the geometric algebra of spacetime*, Found. Phys. **23** (1993) 1175-1201. `10.1007/BF01883676` | Spacetime algebra: the unit imaginary is a bivector, a rotation is a rotor `exp(-B theta/2)`, and the belt trick is the spinor's double cover. | `rotor::HalfAngle` (the half-angle is structural), `rotor::BeltTrick` (four half turns, not two) |
+| **Lasenby, Lasenby, Doran**, *A unified mathematical language for physics and engineering in the 21st century*, Phil. Trans. R. Soc. A **358** (2000) 21-39. `10.1098/rsta.2000.0517` | The same language outside physics: a rotor is a single-valued working representation of a rotation, not a matrix with a redundancy to quotient away. | `rotor::SingleValued` -- the gate that refuses a rotor which is a whole number of turns |
+
+The `/2` in `exp(-B theta/2)` is the load-bearing detail, and it is why the rotor module is
+arithmetic rather than prose. Halving a turn forces a doubled denominator into the type, so the
+double cover stops being an anecdote about a belt and becomes two integers that can be wrong.
+
+What none of the three proves -- and what this repository therefore does not claim -- is that a
+geometric algebra is *necessary*. They argue it is one language, used efficiently. The claims here
+check only that the arithmetic of that language closes: the norm that the quaternion action
+preserves, the half in the rotor, the spinor's four half turns, and `2 x 2 = 3 + 1`. The case for
+the language is their argument, cited; the closure is ours, checked.
+
