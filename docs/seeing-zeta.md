@@ -35,11 +35,16 @@ at where to look and show you a counterexample, and that is all.
   the amplitude, hue is the phase, and the disc under it is the argument. Every zero is a funnel, the pole
   is one spike, and the winding of the colour round a loop is the argument principle, counted.
 - `web/zeta-meridian.html` — the strip's own sheet, rolled into a sphere. Length along the ribbon is `Im s`, and
-  it winds: the chart is a **loxodrome**, so it crosses every meridian and never revisits a point — the one way an
-  unbounded height goes into a sphere without being wrapped. Across it is `Re s`; the rise off the ball is
-  `log(1+|ζ|)`, so every zero touches the sheet; and the paint is `Re(e^{iθ(t)} ζ)`, which on the centre line is
-  the **Riemann–Siegel `Z(t)`** — a real function, so a zero is a sign change rather than a dark patch. The poles
-  are the shader's budget, `30.0`, which is why the fourth zero at `30.42` is past the cut.
+  it winds: the chart is a **spiral**, not a loxodrome — the winding is linear in `Im s` rather than in `artanh` of
+  the height, so the bearing drifts from 84.5° at the equator to 4° at the pole instead of holding constant. That is
+  the trade: a loxodrome holds its bearing by turning infinitely fast at the poles, exactly where the sphere is
+  smallest and the bake is coarsest. What the spiral does keep is what the picture needs — both the height and the
+  winding are strictly monotone in `Im s`, so it crosses every meridian it reaches and never revisits a point, and
+  there is no wrap-around seam. Across it is `Re s`; the rise off the ball is `log(1+|ζ|)`, so every zero touches
+  the sheet; and the paint is `Re(e^{iθ(t)} ζ)`, which on the centre line is the **Riemann–Siegel `Z(t)`** — a real
+  function, so a zero is a sign change rather than a dark patch. The cyan band is `Im(e^{iθ} ζ) = 0`, which on the
+  centre line is the *whole* line, so the band says where to look and the colour flip says where the zero is. The
+  poles are the shader's budget, `30.0`, which is why the fourth zero at `30.42` is past the cut.
 
 ### the budget is the smaller of two
 
