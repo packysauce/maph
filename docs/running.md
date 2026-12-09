@@ -16,6 +16,7 @@ cargo run -p number_patterns          # one universal claim, one instance check
 cargo run -p odd_square_mod_eight     # every odd square leaves one modulo eight
 cargo run -p generalized_riemann_hypothesis   # a cited root, wired steps, named blanks
 cargo run -p dirichlet_mod_four               # an argument that is mostly checked
+cargo run -p shors_algorithm                  # a period, a factor, and the machine that is cited
 ```
 
 The probes that produced `maph::binary` are folded into

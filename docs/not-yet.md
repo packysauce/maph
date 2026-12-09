@@ -122,6 +122,27 @@ Lean term comes from the value and `lake env lean` re-checks it. The name
 labels are not proof evidence. Hand-written example crates are left alone by
 `maph` and kept in the workspace members.
 
+### The quantum register
+
+    measure : State -> Weight
+
+Shor's algorithm needs one step this tower does not have: a register prepared in
+a coset state, and a measurement that samples the transform's support. There is
+no `Amplitude`, no norm, and no sampling operator.
+
+The arithmetic a measurement would *report* is carried, by
+`examples/shors_algorithm`: the transform of a period-`r` comb is a comb of `r`
+teeth, in `Z[zeta_Q]` exactly, and the weights `|F(k)|²` are integers. What is
+refused is the measurement itself.
+
+Why: an amplitude is `1/sqrt(Q)` times a cyclotomic integer, and there is no
+`Sqrt` symbol — the scale is not a rational, and the tower has no value for it.
+The support and the weights do not need the scale (`|F(k)|²` is an integer),
+which is why those are the parts carried; the amplitude does, which is why the
+machine is a citation. A `Sqrt` symbol with a squaring rule would recover the
+amplitude's arithmetic — `sqrt(Q) * sqrt(Q) = Q` — and would still not sample
+anything. The missing piece is the sampler, not the number.
+
 ## What the probes taught
 
 - 🔁 A symmetric rule can loop: `gcd(|a − b| / 2, b)` asks for itself when the
