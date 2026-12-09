@@ -44,6 +44,41 @@ Three of the twelve argument leaves, beside the step each is named for:
 Each is true, each closes by `rfl` or `omega`, and none mentions its subject. They are the "weaker shadow" the rule
 below rejects, written one section before the rule.
 
+## 🔗 the shape match: binders, premises, subjects
+
+Rust spells `∀` three ways and Lean one, and the three Rust spellings are what the claim graph is built from:
+
+| | Rust | Lean |
+|---|---|---|
+| finite ∀ | `ForAll<N, F, P>` — a tuple of proofs, one per index | `∀ (i : Nat), i < N → P i` |
+| unbounded ∀ | not sayable — "the sweep or the citation" (`the-language.md`) | `∀ x : T, P x` |
+| premise | `where ExponentialAt<N, D>: Defined` | a hypothesis `(h : …)` |
+
+A declaration is therefore **already** `∀ params, premises → conclusion`, and Lean is the only dialect that can finish
+it, because the unbounded quantifier is the word Rust's grammar does not have.
+
+Nothing records it. `ClaimSpec` carries the name, the sentence, the edges and the citation — not the generics, not the
+`where`. The macro has `syn::Generics` in hand for every `#[maph]` item, and `maph bounds` already asks the compiler
+for the predicate and writes it into the source. So the material for an accurate statement is in the tree and is
+dropped at registration.
+
+That is what the twelve argument leaves got wrong, and the fault is mechanical rather than mathematical. A statement
+built outside the declaration's binders may quantify over any variable at all, which is how `CharacterValues` became
+`∀ a : Nat, a % 4 < 4` and `CharactersOrthogonal` became `(1 + 1) = 2`. Bind the statement to the declaration's own
+variables and both are typos, refusable without a proof of anything.
+
+The three matches, cheapest first:
+
+| match | shape | what it refuses |
+|---|---|---|
+| binders | `syn::Generics` → the quantifier around the author's formula | a statement naming a variable the claim does not have |
+| subjects | `Kind::Named` → a call to a `def` in the emitted file, gated on the name existing | a statement about a function the kernel does not have (`chi4`) |
+| premises | a `where` predicate → a hypothesis, with a policy for `Sized`/`Copy` noise | a conclusion stated without the guard that makes it true |
+
+One decision before any of it: `const N: usize` is bounded and `Nat` is not, so `∀ N : Nat` is **stronger** than the
+Rust schema. Take the stronger statement and write `N < 2^64` as a premise where a claim needs it. `Fin (2^64)` would
+put the bound in every binder and make every statement noisier than the mathematics.
+
 ## 🎯 the thing that decides everything
 
 A claim here is **not a theorem over ℕ**. It is a Rust type whose `witness()` asserts a **finite** list of facts —

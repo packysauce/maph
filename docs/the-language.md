@@ -319,6 +319,9 @@ on). Everything else in the repo is vocabulary for those three.
 - ⚠️ `∀` over an **arbitrary** type is still out of reach, but the bounded form is
   sayable: `ForAll<N, F, P>` holds a proof per index, so the tuple can only be
   built when every one exists. Unbounded `∀` remains the sweep or the citation
+  here — and in Lean it is a binder, which is why the second kernel is where the
+  generics and `where` premises in a declaration become a statement
+  ([lean-coverage.md](lean-coverage.md#the-shape-match-binders-premises-subjects))
 - ⚠️ `∃` is now sayable — `Exists<WITNESS, P>` — and discoverable, through `Find`:
   the witness comes out of a `const fn` rather than being declared. What is still
   missing is the tie between witness and property; the compiler checks that a
