@@ -16,6 +16,30 @@
 //!   a pole of order m    |zeta|  ~  |s - rho|^-m    a spike, and it is unbounded
 //! ```
 //!
+//! # What a level curve does at a zero: it shifts before it ovals
+//!
+//! The cross-section of that cone is round, and it stays round. Multiplication by a complex number is a rotation and
+//! a scale, so it cannot turn a circle into an ellipse: that is the content of conformality, and it is why an ellipse
+//! in a picture of `zeta` is a fact about the drawing rather than about the function.
+//!
+//! What the curve really does is **move**. Near a simple zero,
+//!
+//! ```text
+//!   zeta(s)  =  a (s - rho) + (b/2)(s - rho)^2 + ...      a = zeta'(rho),  b = zeta''(rho)
+//!   log zeta =  log a + log(s - rho) + (b / 2a)(s - rho) + ...
+//! ```
+//!
+//! so on the circle of radius `r` the curve `|zeta| = c` is a circle of that radius whose centre is displaced from
+//! `rho` by `r^2 |b / 2a|`, in the direction `-conj(b / 2a)`. The **fractional** distortion is `r |zeta'' / 2 zeta'|`:
+//! dimensionless, linear in the radius, and one derivative deeper than the cone. An oval is one order smaller again.
+//!
+//! So a cross-section that sits off-centre is reporting `zeta''`, and one that looks oval is reporting a term too
+//! small to read. The displacement carries the derivative; the roundness carries only the conformality.
+//!
+//! At a higher-order zero the curve stays round and the **cover** changes: `zeta` near `rho` behaves like
+//! `(s - rho)^m`, so one lap of the level curve wraps the value's circle `m` times. That is the `m` this module
+//! already counts just below, and it is the reason the roundness is not the interesting part of the picture.
+//!
 //! # The angle is the order, counted in whole turns
 //!
 //! Walking once around the tip of `z^m` walks **m** times around the value's circle, so the cone
