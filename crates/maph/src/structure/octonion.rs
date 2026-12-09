@@ -363,7 +363,7 @@ impl SevenPlaneMinuses {
             let unit = Octonion::basis(index);
             let squared = unit.mul(&unit);
             assert!(
-                squared.re().flip().same_as(&Flip::Plane),
+                squared.re().flip().same_as(&Flip::Wrapped),
                 "an imaginary unit squared to something other than a plane's minus"
             );
             assert!(
@@ -516,7 +516,11 @@ impl<const DIRECTIONS_TO_CHECK: usize> RootsOfOneArriveAsSpheres<DIRECTIONS_TO_C
             let direction = direction_of(index);
             // u * u is a plane's minus one, never the value
             assert!(
-                direction.mul(&direction).re().flip().same_as(&Flip::Plane),
+                direction
+                    .mul(&direction)
+                    .re()
+                    .flip()
+                    .same_as(&Flip::Wrapped),
                 "a direction squared to something other than a plane's minus"
             );
             // and so u is a fourth root of one, in every direction at once

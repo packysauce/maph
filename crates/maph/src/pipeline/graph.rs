@@ -40,7 +40,7 @@
 //!
 //! Same three nodes, same three edges, two answers differing by a sign. That sign is the **curvature**
 //! of the graph, in exactly the sense that a cone's holonomy is the curvature of a surface: walking a
-//! loop and coming back turned. And it is the same [`crate::quaternion::Flip::Plane`] the cone's odd
+//! loop and coming back turned. And it is the same [`crate::quaternion::Flip::Wrapped`] the cone's odd
 //! order carries, because both are the same minus.
 //!
 //! **Non-commutativity is the curvature of a typestate graph.** A commutative graph has every loop

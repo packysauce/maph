@@ -18,17 +18,18 @@
 //! object, so this module will not let one stand in for the other:
 //!
 //! ```text
-//!   Flip::Line    minus, from the real line        a value
-//!   Flip::Plane   minus, from a plane turning over a location
-//!   Flip::Both    minus, from both at once         positive again, kept so the table closes
+//!   Flip::Plain     no minus at all                positive
+//!   Flip::Line      minus, from the real line      a value
+//!   Flip::Wrapped   minus, from a plane turned over   a location
+//!   Flip::Both      minus, from both at once       positive again, kept so the table closes
 //! ```
 //!
-//! Written as the signed representation an unsigned machine would have to use, `Flip::Plane` is
-//! the **overflow marker**: the magnitude wrapped, the direction is not a place on the line any
-//! more. Writing `i * i = -1` without saying which minus that is would be the same category error
-//! as using `pi` as a number.
+//! Written as the signed representation an unsigned machine would have to use, `Flip::Wrapped` is
+//! the **overflow marker**: the magnitude went around and came back, the direction is not a place on
+//! the line any more. Writing `i * i = -1` without saying which minus that is would be the same
+//! category error as using `pi` as a number.
 //!
-//! The two flips are independent -- squaring a plane's unit flips `Plane`, negating a point flips
+//! The two flips are independent -- squaring a plane's unit flips `Wrapped`, negating a point flips
 //! `Line`, and doing both flips back to positive. The two flips are a Klein four-group, and that
 //! is the whole sign structure: what multiplies like `Z/2 x Z/2` is the pair of *signs*, not the
 //! basis. `{1, i, j, k}` is not closed (`i * i = -1`); the eight units are the quaternion group,
@@ -37,7 +38,7 @@
 //! # The one licensed bridge
 //!
 //! `i * i` **acts** as negation on the real line. So there is a witness,
-//! [`APlaneTurnIsANegationOnTheLine`], and only through it may a `Plane` minus be spent as a
+//! [`APlaneTurnIsANegationOnTheLine`], and only through it may a `Wrapped` minus be spent as a
 //! `Line` minus. Without the witness, adding them is a refusal.
 //!
 //! ```
@@ -45,7 +46,7 @@
 //!
 //! // the square of a plane's unit is a half turn, not the real number -1
 //! let squared = Quaternion::i().mul(&Quaternion::i());
-//! assert_eq!(squared.re().flip(), Flip::Plane);
+//! assert_eq!(squared.re().flip(), Flip::Wrapped);
 //! assert_ne!(squared.re().flip(), Flip::Line);
 //!
 //! // and two half turns come back to the line
@@ -91,7 +92,9 @@
 //! compiler*: write `const CHECK: ZerosArriveInSpheres<4> = ZerosArriveInSpheres::<4>::witness();`
 //! and a bad claim fails the build, not a test run.
 
+use crate::binary::{SameAs, Times};
 use crate::ratio::gcd;
+use crate::sign::Sign;
 use maph_macros::maph;
 
 /// An exact **unsigned** fraction: a magnitude, with no opinion about which side it is on.
@@ -225,8 +228,14 @@ const fn add_terms(terms: [Component; 4]) -> Component {
 /// Which sign a component carries, and **why**.
 ///
 /// Two of these mean "minus" and they are different objects, which is the distinction the module
-/// exists to keep. `Plane` is the one an unsigned representation has to carry as an overflow
-/// marker: the magnitude wrapped around a plane instead of stepping left on the line.
+/// exists to keep. `Wrapped` is the one an unsigned representation has to carry as an overflow
+/// marker: the magnitude went **around** a plane and came back, rather than stepping left on the
+/// line.
+///
+/// `Plain` and `Wrapped` are the two names in here a reader is most likely to fuse, and they are not
+/// related: `Plain` is the absence of a minus, `Wrapped` is a minus that arrived by the long way
+/// round. The old name for `Wrapped` was `Plane`, one letter from `Plain`, which is exactly the
+/// reading error the type is supposed to prevent.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Flip {
     /// Positive. No minus at all.
@@ -234,7 +243,7 @@ pub enum Flip {
     /// Negative because it is a point to the left of the real origin: a **value**.
     Line,
     /// Negative because a plane turned over: a **location**, not a value on the line.
-    Plane,
+    Wrapped,
     /// Flipped by both, which cancels: **positive** again. Kept so the composition table closes.
     Both,
 }
@@ -242,12 +251,12 @@ pub enum Flip {
 impl Flip {
     /// Is this flip a minus? `Both` is not: two flips cancel.
     pub const fn is_negative(&self) -> bool {
-        matches!(self, Flip::Line | Flip::Plane)
+        matches!(self, Flip::Line | Flip::Wrapped)
     }
 
     /// Did this minus come from a plane rather than from the line?
     pub const fn is_from_a_plane(&self) -> bool {
-        matches!(self, Flip::Plane | Flip::Both)
+        matches!(self, Flip::Wrapped | Flip::Both)
     }
 
     /// Did this minus come from the line?
@@ -261,9 +270,20 @@ impl Flip {
             (self, other),
             (Flip::Plain, Flip::Plain)
                 | (Flip::Line, Flip::Line)
-                | (Flip::Plane, Flip::Plane)
+                | (Flip::Wrapped, Flip::Wrapped)
                 | (Flip::Both, Flip::Both)
         )
+    }
+
+    /// The value a **type** names. The bridge from [`sign`](crate::sign) into this enum, and the only place the four
+    /// markers are read: `Flip::of::<sign::Line>()` *is* `Flip::Line`, by the two bits both sides carry.
+    pub const fn of<S: Sign>() -> Flip {
+        match (<S as Sign>::LINE, <S as Sign>::PLANE) {
+            (false, false) => Flip::Plain,
+            (true, false) => Flip::Line,
+            (false, true) => Flip::Wrapped,
+            (true, true) => Flip::Both,
+        }
     }
 
     /// Composing signs: the Klein four-group. Two of any nonzero element is `Plain`, and the two
@@ -272,8 +292,8 @@ impl Flip {
     /// ```
     /// use maph::quaternion::Flip;
     ///
-    /// assert_eq!(Flip::Line.times(&Flip::Plane), Flip::Both);
-    /// assert_eq!(Flip::Plane.times(&Flip::Plane), Flip::Plain);
+    /// assert_eq!(Flip::Line.times(&Flip::Wrapped), Flip::Both);
+    /// assert_eq!(Flip::Wrapped.times(&Flip::Wrapped), Flip::Plain);
     /// assert_eq!(Flip::Both.times(&Flip::Both), Flip::Plain);
     /// // and a flip that has been undone is not a minus any more
     /// assert!(!Flip::Both.is_negative());
@@ -284,10 +304,195 @@ impl Flip {
         match (line, plane) {
             (false, false) => Flip::Plain,
             (true, false) => Flip::Line,
-            (false, true) => Flip::Plane,
+            (false, true) => Flip::Wrapped,
             (true, true) => Flip::Both,
         }
     }
+}
+
+/// Agrees on one product: `L ⊗ R`, read as a value and as a type.
+///
+/// The `where` is the exhaustiveness. `L: Times<R>` exists only for a pair the type-level table covers, so a fifth sign
+/// would have to be added to [`crate::sign::Times`] before this could be written — the claim cannot go stale in the way
+/// a hand-kept list of four does.
+const fn product_agrees<L: Sign, R: Sign>() -> bool
+where
+    L: Times<R>,
+    <L as Times<R>>::Output: Sign,
+{
+    let by_value = Flip::of::<L>().times(&Flip::of::<R>());
+    let by_type = Flip::of::<<L as Times<R>>::Output>();
+    by_value.same_as(&by_type)
+        && by_value.is_negative() == (<L as Sign>::NEGATIVE ^ <R as Sign>::NEGATIVE)
+        && by_value.is_from_a_plane() == (<L as Sign>::PLANE ^ <R as Sign>::PLANE)
+        && by_value.is_from_the_line() == (<L as Sign>::LINE ^ <R as Sign>::LINE)
+}
+
+/// The four signs are **one group**, whichever namespace they are read in.
+///
+/// `sign::Line` and `Flip::Line` are two spellings of one minus: a type and a value. The module's argument is that the
+/// pair of minuses is `Z/2 x Z/2`; [`crate::sign::Times`] writes that table over types and [`times`](Flip::times)
+/// writes it over values. **Two tables for one group is drift waiting to happen**, so this walks all sixteen products
+/// and compares them — and compares the three *readings* as well as the product, because `Both` is the entry that
+/// carries both bits and is not a minus, which is the one row a table can have right for the wrong reason.
+#[maph(subject = crate::subject::Algebra)]
+fn the_two_forms_are_one_group() {
+    use crate::sign::{
+        Both as BothSign, Line as LineSign, Plain as PlainSign, Wrapped as WrappedSign,
+    };
+
+    // the bridge is injective, so the sixteen assertions below are sixteen and not one repeated: no two markers name
+    // the same value
+    assert!(
+        !Flip::of::<LineSign>().same_as(&Flip::of::<WrappedSign>()),
+        "the two different minuses came out as one value"
+    );
+    assert!(
+        !Flip::of::<PlainSign>().same_as(&Flip::of::<BothSign>()),
+        "positive and both-wrapped came out as one value"
+    );
+    // and it lands on the four variants the enum declares, not on four values that merely differ
+    assert!(
+        Flip::of::<PlainSign>().same_as(&Flip::Plain),
+        "the type `Plain` did not name `Flip::Plain`"
+    );
+    assert!(
+        Flip::of::<LineSign>().same_as(&Flip::Line),
+        "the type `Line` did not name `Flip::Line`"
+    );
+    assert!(
+        Flip::of::<WrappedSign>().same_as(&Flip::Wrapped),
+        "the type `Wrapped` did not name `Flip::Wrapped`"
+    );
+    assert!(
+        Flip::of::<BothSign>().same_as(&Flip::Both),
+        "the type `Both` did not name `Flip::Both`"
+    );
+
+    // all sixteen products
+    assert!(
+        product_agrees::<PlainSign, PlainSign>(),
+        "Plain * Plain disagreed"
+    );
+    assert!(
+        product_agrees::<PlainSign, LineSign>(),
+        "Plain * Line disagreed"
+    );
+    assert!(
+        product_agrees::<PlainSign, WrappedSign>(),
+        "Plain * Wrapped disagreed"
+    );
+    assert!(
+        product_agrees::<PlainSign, BothSign>(),
+        "Plain * Both disagreed"
+    );
+    assert!(
+        product_agrees::<LineSign, PlainSign>(),
+        "Line * Plain disagreed"
+    );
+    assert!(
+        product_agrees::<LineSign, LineSign>(),
+        "Line * Line disagreed"
+    );
+    assert!(
+        product_agrees::<LineSign, WrappedSign>(),
+        "Line * Wrapped disagreed"
+    );
+    assert!(
+        product_agrees::<LineSign, BothSign>(),
+        "Line * Both disagreed"
+    );
+    assert!(
+        product_agrees::<WrappedSign, PlainSign>(),
+        "Wrapped * Plain disagreed"
+    );
+    assert!(
+        product_agrees::<WrappedSign, LineSign>(),
+        "Wrapped * Line disagreed"
+    );
+    assert!(
+        product_agrees::<WrappedSign, WrappedSign>(),
+        "Wrapped * Wrapped disagreed"
+    );
+    assert!(
+        product_agrees::<WrappedSign, BothSign>(),
+        "Wrapped * Both disagreed"
+    );
+    assert!(
+        product_agrees::<BothSign, PlainSign>(),
+        "Both * Plain disagreed"
+    );
+    assert!(
+        product_agrees::<BothSign, LineSign>(),
+        "Both * Line disagreed"
+    );
+    assert!(
+        product_agrees::<BothSign, WrappedSign>(),
+        "Both * Wrapped disagreed"
+    );
+    assert!(
+        product_agrees::<BothSign, BothSign>(),
+        "Both * Both disagreed"
+    );
+
+    // the row that closes the table, spelled out: two of the *same* minus is positive, and two *different* minuses are
+    // not -- the only pair of assertions the XOR in `product_agrees` could pass by being wrong in the same way twice
+    assert!(
+        Flip::of::<BothSign>()
+            .times(&Flip::of::<BothSign>())
+            .same_as(&Flip::of::<PlainSign>()),
+        "both flips did not cancel"
+    );
+    assert!(
+        !Flip::of::<LineSign>()
+            .times(&Flip::of::<WrappedSign>())
+            .is_negative(),
+        "the two different minuses did not cancel to a positive"
+    );
+
+    // **Reflexive**, and as type *identity* rather than as a value: the square of each of the four is `Plain`. That is
+    // the blanket impl in `sign`, so this is the assertion that the blanket is the theorem it claims to be -- and it
+    // is stated over the types alone, so it does not lean on the enum agreeing with them.
+    const fn same<A: SameAs<B>, B>() {}
+    same::<<PlainSign as Times<PlainSign>>::Output, PlainSign>();
+    same::<<LineSign as Times<LineSign>>::Output, PlainSign>();
+    same::<<WrappedSign as Times<WrappedSign>>::Output, PlainSign>();
+    same::<<BothSign as Times<BothSign>>::Output, PlainSign>();
+
+    // **And abelian**, which is the half a reverse blanket would have given for free: the six distinct pairs, both
+    // orders, one product either way. `product_agrees` cannot see this on its own -- it checks each pair against the
+    // value table, and a table with `Line * Wrapped` and `Wrapped * Line` swapped is a table both sides would agree
+    // with.
+    assert!(
+        Flip::of::<<LineSign as Times<WrappedSign>>::Output>()
+            .same_as(&Flip::of::<<WrappedSign as Times<LineSign>>::Output>()),
+        "Line and Wrapped did not commute"
+    );
+    assert!(
+        Flip::of::<<LineSign as Times<BothSign>>::Output>()
+            .same_as(&Flip::of::<<BothSign as Times<LineSign>>::Output>()),
+        "Line and Both did not commute"
+    );
+    assert!(
+        Flip::of::<<WrappedSign as Times<BothSign>>::Output>()
+            .same_as(&Flip::of::<<BothSign as Times<WrappedSign>>::Output>()),
+        "Wrapped and Both did not commute"
+    );
+    assert!(
+        Flip::of::<<PlainSign as Times<LineSign>>::Output>()
+            .same_as(&Flip::of::<<LineSign as Times<PlainSign>>::Output>()),
+        "Plain and Line did not commute"
+    );
+    assert!(
+        Flip::of::<<PlainSign as Times<WrappedSign>>::Output>()
+            .same_as(&Flip::of::<<WrappedSign as Times<PlainSign>>::Output>()),
+        "Plain and Wrapped did not commute"
+    );
+    assert!(
+        Flip::of::<<PlainSign as Times<BothSign>>::Output>()
+            .same_as(&Flip::of::<<BothSign as Times<PlainSign>>::Output>()),
+        "Plain and Both did not commute"
+    );
 }
 
 /// A number on an axis: a magnitude and a flip. Two minuses with different flips are **not equal**,
@@ -330,7 +535,7 @@ impl Component {
     /// The square of a plane's unit: a minus **from a plane**. Not the same object as
     /// [`Component::minus_one_on_the_line`].
     pub const fn minus_one_around_a_plane() -> Self {
-        Self::new(Magnitude::one(), Flip::Plane)
+        Self::new(Magnitude::one(), Flip::Wrapped)
     }
 
     /// The unsigned size.
@@ -464,7 +669,7 @@ impl Component {
     /// Negate with a **plane's** minus: the flip picks up a `Plane`, because the multiplication
     /// table's own signs come from `i*i = -1` around a plane.
     pub const fn plane_neg(&self) -> Self {
-        Component::new(self.magnitude, self.flip.times(&Flip::Plane))
+        Component::new(self.magnitude, self.flip.times(&Flip::Wrapped))
     }
 
     /// Exactly this component, flip included? A `const` stand-in for a derived `==`.
@@ -485,7 +690,7 @@ impl Component {
         let rank = match self.flip {
             Flip::Plain => 0,
             Flip::Line => 1,
-            Flip::Plane => 2,
+            Flip::Wrapped => 2,
             Flip::Both => 3,
         };
         (
@@ -695,7 +900,7 @@ impl Quaternion {
     ///
     /// assert_eq!(Quaternion::i().mul(&Quaternion::j()), Quaternion::k());
     /// let mirrored = Quaternion::j().mul(&Quaternion::i());
-    /// assert_eq!(mirrored.k_part().flip(), Flip::Plane);
+    /// assert_eq!(mirrored.k_part().flip(), Flip::Wrapped);
     /// assert!(mirrored.k_part().flip().is_from_a_plane());
     /// assert_eq!(mirrored.k_part().magnitude(), Quaternion::k().k_part().magnitude());
     /// // the product is not commutative, and the difference is exactly the sign
@@ -759,7 +964,7 @@ impl Quaternion {
 /// The licence to spend a plane's minus as the line's.
 ///
 /// `i*i` is a half turn around a plane. Apply that half turn to a **real** number and it negates
-/// it. So a `Flip::Plane` minus may be rewritten as a `Flip::Line` minus  -  but only by someone
+/// it. So a `Flip::Wrapped` minus may be rewritten as a `Flip::Line` minus  -  but only by someone
 /// holding this witness, which is the difference between using the fact and assuming it.
 ///
 /// ```
@@ -784,7 +989,7 @@ impl APlaneTurnIsANegationOnTheLine {
         let unit = Quaternion::i();
         let squared = unit.mul(&unit);
         assert!(
-            squared.re().flip().same_as(&Flip::Plane),
+            squared.re().flip().same_as(&Flip::Wrapped),
             "the square of a plane's unit is not a plane flip"
         );
         // applied to real inputs, a plane flip and a line flip give the same point
@@ -798,7 +1003,7 @@ impl APlaneTurnIsANegationOnTheLine {
                 "a half turn did not act as negation on a real number"
             );
             assert!(
-                around.flip().same_as(&Flip::Plane),
+                around.flip().same_as(&Flip::Wrapped),
                 "a plane minus lost its origin when applied to a real"
             );
             tick += 1;
@@ -1032,7 +1237,7 @@ impl OnlyRealTargetsForgetTheDirection {
             let unit = Quaternion::new(Component::zero(), direction.0, direction.1, direction.2);
             let squared = unit.mul(&unit);
             assert!(
-                squared.re().flip().same_as(&Flip::Plane),
+                squared.re().flip().same_as(&Flip::Wrapped),
                 "a unit direction did not square to a real target"
             );
             assert!(
@@ -1069,7 +1274,7 @@ impl OnlyRealTargetsForgetTheDirection {
 ///
 /// `(q - 1)^2 + 1` has the complex roots `1 plus or minus i`. Under this claim the roots are the sphere
 /// `Re q = 1, |Im q| = 1`, and nothing else. Getting the zero out needs the licence: the square
-/// arrives as a `Plane` minus and the `+1` is a `Line` plus, so they only cancel once
+/// arrives as a `Wrapped` minus and the `+1` is a `Line` plus, so they only cancel once
 /// [`APlaneTurnIsANegationOnTheLine`] is spent.
 ///
 /// ```
@@ -1099,7 +1304,7 @@ impl<const DIRECTIONS_TO_CHECK: usize> ZerosArriveInSpheres<DIRECTIONS_TO_CHECK>
             .expect("a component could not be shifted");
         let squared = shifted.mul(&shifted);
         // the square's real part may be a plane minus; on the line it is a value
-        let real = if squared.re().flip().same_as(&Flip::Plane) {
+        let real = if squared.re().flip().same_as(&Flip::Wrapped) {
             licence.as_a_real_minus(&squared.re())
         } else {
             squared.re()
