@@ -3,6 +3,15 @@
 The pages below and one Blender scene, all computing ζ in place. Pictures, not proofs — they can point
 at where to look and show you a counterexample, and that is all.
 
+That limit is the point, not an apology. Opacity has a cost that is easy to miss: it decides who gets to think about
+the problem. The beano is a joke about "binary peano" that turned out to name a bracketing rule; the wobble is `S(T)`
+given a name a reader can hold; the rotor is a sandwich of quaternions. Each of them started as a picture and is now
+a file with a proof in it. So the comparisons in these pages are load-bearing, and the test is not taste: **a
+metaphor has to cash out in an equation.** "The ruffles are where a particle falls" is `ds/dt = -zeta/zeta'`, and the
+trajectory really does hold `arg zeta` fixed. "Falls off like lamplight" is `1/r^2`. A comparison that cannot be
+cashed out is not a picture — it is a confident sentence with nothing under it, which is worse than the notation it
+replaced, because it is persuasive.
+
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
   critical line marked. Drag to pan, wheel to zoom.
 - `web/zeta-landscape.html` — `Re(s)` across, `Im(s)` away, height = `log(1+|ζ|)`.
