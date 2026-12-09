@@ -72,6 +72,27 @@ The bounds themselves are in the generated table above; the mean square is
 `O(log T)` is *not* the hypothesis -- it is what is known without one. The equivalence needs the
 `log log T` in the denominator, and that is the whole sharpness of it.
 
+### 🌀 the cone, and which radius
+
+The picture that found this: a cone through the phase, with the error circle as its radius.
+
+It is exact, and the unit is the reason. `S` is `arg zeta / pi`, so one unit of `S` is a **half turn** — and a
+half turn is exactly what one zero contributes, because `arg zeta` turns by `pi` across a zero. The cone's unit and
+the zero's unit are the same unit, which is what
+[`cone::half_turns`](../crates/maph/src/geometry/cone.rs) counts.
+
+One correction to the picture: the **angle** is the error, not the radius. Draw the phase on a circle of radius
+`R` and a deviation of `S` is an arc of length `pi R S`, so the cone's radius is that arc — and `R` is a choice of
+drawing, not a fact about zeta. An angle is intrinsic; a radius is not.
+
+Three cones, then, because the ladder has three rungs. Radius `log t` is what is known; `log t / log log t` is the
+enclosure whose truth *is* the hypothesis; `sqrt(log log t)` is where the path actually lives. The known cone is
+mostly empty — it overstates the ordinary excursion by about `log t / sqrt(log log t)` — which is why the typical
+rung is a column of its own and not a footnote.
+
+For a Dirichlet `L` the same cone works unchanged: a different smooth term, the same half-turn unit. That is why the
+picture moved from `zeta` to `L` without redrawing anything.
+
 ## 🔢 the prime count, `psi(x) - x`
 
 The error in counting primes, from the explicit formula.
