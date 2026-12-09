@@ -10,6 +10,12 @@ use maph::contour::{
 
 const REVERSES: ReversalFlipsTheSign = ReversalFlipsTheSign::witness();
 
+/// The vertices a square from the origin to eight needs at its finest step: `4 * 8 + 1`.
+///
+/// The count is a type parameter now, so a walk that does not fit is a build error instead of a silently shorter
+/// loop -- which is what `CAPACITY = 48` used to hide.
+const FINE: usize = 33;
+
 #[test]
 fn every_claim_evaluates_at_compile_time() {
     let _ = REVERSES;
@@ -20,7 +26,11 @@ fn the_winding_number_equals_the_root_count_at_full_resolution() {
     for roots in ROOT_SETS {
         let inside = roots_inside(roots, 8) as i64;
         // step one and no coarser: the table now holds crowded sets, and step two walks past their crossings
-        assert_eq!(winding_image(roots, 8, 1), inside, "roots {roots:?}");
+        assert_eq!(
+            winding_image::<FINE>(roots, 8, 1),
+            inside,
+            "roots {roots:?}"
+        );
     }
 }
 
@@ -29,10 +39,10 @@ fn the_winding_number_equals_the_root_count_at_full_resolution() {
 #[test]
 fn turns_add_and_a_factor_winds_once() {
     for roots in ROOT_SETS {
-        let whole = winding_image(roots, 8, 1);
+        let whole = winding_image::<FINE>(roots, 8, 1);
         let mut sum = 0i64;
         for root in roots {
-            let alone = winding_image(&[*root], 8, 1);
+            let alone = winding_image::<FINE>(&[*root], 8, 1);
             assert!(
                 alone == 0 || alone == 1,
                 "a single factor wound {alone} times"
@@ -50,11 +60,11 @@ fn coarsening_loses_the_product_and_keeps_the_factor() {
     let mut products_lost = 0usize;
     let mut factors_lost = 0usize;
     for roots in ROOT_SETS {
-        if winding_image(roots, 8, 2) != winding_image(roots, 8, 1) {
+        if winding_image::<FINE>(roots, 8, 2) != winding_image::<FINE>(roots, 8, 1) {
             products_lost += 1;
         }
         for root in roots {
-            if winding_image(&[*root], 8, 2) != winding_image(&[*root], 8, 1) {
+            if winding_image::<FINE>(&[*root], 8, 2) != winding_image::<FINE>(&[*root], 8, 1) {
                 factors_lost += 1;
             }
         }
@@ -80,8 +90,8 @@ fn refinement_finds_crossings_and_never_invents_one() {
     );
     let mut undercounted = 0usize;
     for roots in ROOT_SETS {
-        let coarse = winding_image(roots, 8, 2);
-        let fine = winding_image(roots, 8, 1);
+        let coarse = winding_image::<FINE>(roots, 8, 2);
+        let fine = winding_image::<FINE>(roots, 8, 1);
         assert!(coarse <= fine, "coarse {coarse} exceeded fine {fine}");
         if coarse < fine {
             undercounted += 1;
@@ -96,8 +106,8 @@ fn refinement_finds_crossings_and_never_invents_one() {
 #[test]
 fn reversing_the_curve_flips_the_winding() {
     for roots in ROOT_SETS {
-        let forward = winding_image(roots, 8, 2);
-        assert_eq!(winding_image_reversed(roots, 8, 2), -forward);
+        let forward = winding_image::<FINE>(roots, 8, 2);
+        assert_eq!(winding_image_reversed::<FINE>(roots, 8, 2), -forward);
     }
 }
 
@@ -107,8 +117,8 @@ fn zero_is_never_on_the_image_curve() {
     for roots in ROOT_SETS {
         for size in [8i64] {
             for step in [1i64, 2, 4] {
-                let (image, live) = maph::contour::image_of(roots, size, step);
-                for point in image.iter().take(live) {
+                let image = maph::contour::image_of::<FINE>(roots, size, step);
+                for point in image.vertices().iter().take(image.live()) {
                     assert!(
                         !(point.re == 0 && point.im == 0),
                         "the image hit the origin at step {step}"
@@ -125,9 +135,9 @@ fn a_polygon_too_coarse_to_follow_the_curve_loses_the_count() {
     // across the curve and the winding number drops to zero while two roots are still inside
     let roots = ROOT_SETS[1];
     assert_eq!(roots_inside(roots, 8), 2);
-    assert_eq!(winding_image(roots, 8, 2), 2);
+    assert_eq!(winding_image::<FINE>(roots, 8, 2), 2);
     assert_eq!(
-        winding_image(roots, 8, 4),
+        winding_image::<FINE>(roots, 8, 4),
         0,
         "the coarse polygon was fine after all, so this lesson belongs elsewhere"
     );
@@ -135,14 +145,24 @@ fn a_polygon_too_coarse_to_follow_the_curve_loses_the_count() {
 
 #[test]
 fn the_two_winding_implementations_agree_on_every_polygon() {
-    // `winding_upto` walks a fixed array and `winding_of` walks a slice: two pieces of code for one count, so
+    // `Image::winding` walks a type-level array and `winding_of` walks a slice: two pieces of code for one count, so
     // they have to be made to disagree before they are trusted
     for roots in ROOT_SETS {
         for step in [1i64, 2, 4] {
-            let (image, live) = maph::contour::image_of(roots, 8, step);
-            let as_slice = winding_of(&image.iter().take(live).copied().collect::<Vec<_>>());
-            let as_array = maph::contour::winding_upto(&image, live);
-            assert_eq!(as_slice, as_array, "step {step} with roots {roots:?}");
+            let image = maph::contour::image_of::<FINE>(roots, 8, step);
+            let as_slice = winding_of(
+                &image
+                    .vertices()
+                    .iter()
+                    .take(image.live())
+                    .copied()
+                    .collect::<Vec<_>>(),
+            );
+            assert_eq!(
+                as_slice,
+                image.winding(),
+                "step {step} with roots {roots:?}"
+            );
         }
     }
     // and on a hand-built polygon, where the origin is not enclosed
@@ -153,14 +173,11 @@ fn the_two_winding_implementations_agree_on_every_polygon() {
         Complex::new(3, 1),
         Complex::new(3, 3),
     ];
-    let mut padded = [Complex::new(0, 0); maph::contour::CAPACITY];
+    let mut padded = [Complex::new(0, 0); 5];
     for (index, point) in away.iter().enumerate() {
         padded[index] = *point;
     }
-    assert_eq!(
-        winding_of(&away),
-        maph::contour::winding_upto(&padded, away.len())
-    );
+    assert_eq!(winding_of(&away), winding_of(&padded));
 }
 
 /// The nest, checked from outside: cosine law ⊂ half turn ⊂ agreement, each strictly.
@@ -177,9 +194,9 @@ fn the_three_tests_nest_strictly() {
     for roots in ROOT_SETS {
         let inside = roots_inside(roots, 8) as i64;
         for step in [1i64, 2, 3, 4] {
-            let small = every_step_smaller_than_the_value(roots, 8, step);
-            let half = every_step_under_a_half_turn(roots, 8, step);
-            let right = winding_image(roots, 8, step) == inside;
+            let small = every_step_smaller_than_the_value::<FINE>(roots, 8, step);
+            let half = every_step_under_a_half_turn::<FINE>(roots, 8, step);
+            let right = winding_image::<FINE>(roots, 8, step) == inside;
             if small {
                 strict += 1;
                 assert!(
@@ -249,8 +266,8 @@ fn the_half_turn_certificate_implies_the_count_and_is_not_its_converse() {
     for roots in ROOT_SETS {
         let inside = roots_inside(roots, 8) as i64;
         for step in [1i64, 2, 4] {
-            let ok = every_step_under_a_half_turn(roots, 8, step);
-            let agrees = winding_image(roots, 8, step) == inside;
+            let ok = every_step_under_a_half_turn::<FINE>(roots, 8, step);
+            let agrees = winding_image::<FINE>(roots, 8, step) == inside;
             if ok {
                 certified += 1;
                 assert!(agrees, "a certified walk was wrong at step {step}");
