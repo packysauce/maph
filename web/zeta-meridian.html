@@ -63,11 +63,14 @@
 <div class="sticky-note">
   the ribbon is the strip, rolled.
   <small>
-    along it is Im s, so it winds instead of ending: a loxodrome crosses every meridian and never revisits a
-    point, which is the only honest way an unbounded height goes into a sphere. across it is Re s, and the
-    sheet stands off the ball by log(1+|ζ|), so every zero touches it. down the centre line the paint is
-    Z(t) = e^{iθ(t)}ζ(½+it), a real function, and it changes sign at each zero. the cut at the poles is the
-    shader's reach, not ζ's.
+    along it is Im s, so it winds instead of ending: a <b>spiral</b> crosses every meridian and never revisits a
+    point, which is how a length too long to stand upright goes into a sphere. (Not a loxodrome — that would need
+    the winding to run with the <i>inverse</i> tangent of the height, and it would turn infinitely fast at the
+    poles; this one is linear in Im s, so the tape stays a tape.) across it is Re s, and the sheet stands off the
+    ball by log(1+|ζ|), so every zero touches it. down the centre line the paint is Z(t) = e<sup>iθ(t)</sup>ζ(½+it),
+    a real function, and it changes sign at each zero; the cyan band is Im(e<sup>iθ</sup>ζ) = 0, which is the whole
+    centre line, so the <i>flip</i> is the zero and the band is only where to look for it. the cut at the poles is
+    the shader's reach, not ζ's.
   </small>
 </div>
 <div id="error"></div>
@@ -286,9 +289,15 @@ function glslConst(name) {
   return Number(found[1]);
 }
 
-// The poles are the shader's own budget, not a number typed here: the term ramp stops at
-// (LIMIT - TERMS) / SLOPE and the reflected branch stops being finite at REFLECTION_REACH. The smaller is the
-// height the ball can carry.
+// The poles are the shader's own budget, not a number typed here. Two limits exist and the smaller wins:
+//
+//   the term ramp    (LIMIT - TERMS) / SLOPE = 50.7   the series stops adding terms past this height
+//   the reach         REFLECTION_REACH      = 30.0   chi divides by Gamma(s/2), and the float Lanczos underflows
+//                                                    there -- measured in `gl::zeta::REFLECTION_REACH`, NaN from
+//                                                    30.5 outward on a sweep of 720 directions
+//
+// The reach is the binding one, and the min() is kept so that raising the reach does not silently run past the
+// ramp. Nothing here verifies the reach; it is taken from the constant that measured it.
 const BUDGET = Math.min(
   (glslConst('SERIES_TERM_LIMIT') - glslConst('SERIES_TERMS')) / glslConst('SERIES_SLOPE'),
   glslConst('REFLECTION_REACH'),
@@ -381,10 +390,15 @@ vec2 fieldUV(float sigma, float t) {
   return vec2((sigma - uSpan.x) / (uSpan.y - uSpan.x), 0.5 * (t / uBudget + 1.0));
 }
 
-// The chart. t is the length along the ribbon and phi = uWind * t is how far it has wound, so the ribbon is a
-// loxodrome: it crosses every meridian but never revisits a point, which is the one way an unbounded height
-// can be rolled into a sphere without wrapping it. z = t / B is the height, exactly linear; sigma runs across
-// the ribbon, in elevation, and is the only compressed direction.
+// The chart. t is the length along the ribbon and phi = uWind * t is how far it has wound. z = t / B is the
+// height, exactly linear, so `asin` is what turns it into a latitude; sigma runs across the ribbon, in elevation,
+// and is the only compressed direction.
+//
+// This is a **spiral**, not a loxodrome. A loxodrome holds a constant bearing, which needs phi to run with
+// artanh(z) -- and artanh diverges at the poles, so a true loxodrome turns infinitely fast exactly where the ball
+// is smallest and the bake is coarsest. Linear in t keeps the tape a tape. What the spiral does buy is the property
+// the picture needs: phi and z are both strictly monotone in t, so the curve crosses every meridian it reaches and
+// never revisits a point -- no wrap-around seam, which a repeated longitude would have.
 vec3 surface(float sigma, float t) {
   float z = clamp(t / uBudget, -1.0, 1.0);
   float phi = uWind * t;
@@ -574,9 +588,9 @@ gl.bindTexture(gl.TEXTURE_2D, field);
 
 // --- the mesh ----------------------------------------------------------------
 //
-// The grid is (sigma, t), not (theta, z): the ribbon is a loxodrome, and t is its own parameter. The only place
-// the chart is not injective is the poles, where the height has ended and zeta has not -- and there the sheet is
-// simply cut, because the shader's reach is the cut.
+// The grid is (sigma, t), not (theta, z): t is the ribbon's own parameter along its length. The chart is injective
+// everywhere the strip exists, because both the height and the winding are strictly monotone in t; the sheet is cut
+// at the ball's poles only because the shader's reach ends there, not because the map degenerates.
 
 const NSIGMA = 48;
 const NT = 1536;
