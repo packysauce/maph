@@ -146,6 +146,23 @@ impl<const POINTS: usize> Polygon<POINTS> {
         self.live
     }
 
+    /// The same walk with its closing repeat **dropped**, so it is open.
+    ///
+    /// The control for anything that needs a closed curve: the same points, one fewer, and every telescoping argument
+    /// stops working.
+    pub const fn opened(&self) -> Self {
+        let mut out = [Complex::zero(); POINTS];
+        let mut index = 0usize;
+        while index + 1 < self.live {
+            out[index] = self.vertices[index];
+            index += 1;
+        }
+        Self {
+            vertices: out,
+            live: self.live - 1,
+        }
+    }
+
     /// The number of times the walk goes round the origin.
     pub const fn winding(&self) -> i64 {
         let mut total = 0i64;
@@ -189,6 +206,31 @@ impl<const POINTS: usize> Image<POINTS> {
     /// How many vertices are live.
     pub const fn live(&self) -> usize {
         self.live
+    }
+
+    /// `sum over k of w_k (z_{k+1} - z_k)`, the sampled `integral of f dz` along the walk.
+    ///
+    /// The winding counts crossings and nothing else, which is why it sees a **pole's order** and never its
+    /// coefficient: `f/|f|` factors the map through the circle and the constant is destroyed. The moment keeps what the
+    /// crossing count throws away -- the magnitudes -- and a winding cannot be recovered from it, nor a coefficient from
+    /// the winding. Two accumulators, two invariants.
+    ///
+    /// For a polynomial this is exact in integers: the values are integers and so are the steps.
+    pub const fn moment(&self, walk: &Polygon<POINTS>) -> (i128, i128) {
+        let mut real = 0i128;
+        let mut imaginary = 0i128;
+        let mut index = 0usize;
+        // the walk and the image have the same length, so the step comes from the walk
+        while index + 1 < self.live && index + 1 < walk.live {
+            let here = walk.vertices[index];
+            let next = walk.vertices[index + 1];
+            let step = Complex::new(next.re - here.re, next.im - here.im);
+            let value = self.vertices[index];
+            real += value.re as i128 * step.re as i128 - value.im as i128 * step.im as i128;
+            imaginary += value.re as i128 * step.im as i128 + value.im as i128 * step.re as i128;
+            index += 1;
+        }
+        (real, imaginary)
     }
 
     /// The number of times the image goes round the origin.
@@ -644,6 +686,52 @@ pub fn the_step_tests_accept_the_same_walks() -> bool {
         which += 1;
     }
     true
+}
+
+/// A closed walk's moment against the constant is zero: the steps telescope.
+///
+/// `f = 1` makes `w_k = 1` for every vertex, so the moment is `sum over k of (z_{k+1} - z_k)` -- a telescoping sum
+/// that vanishes exactly, in integers, for any closed walk. That is the base case the moment accumulator has to pass
+/// before it can be believed, and it is the one case where the answer is known without a limit.
+///
+/// The closure is what does it: an **open** walk of the same points gives the total displacement instead of zero, and
+/// the claim asserts that too, so dropping the closing repeat cannot pass.
+///
+/// Two things this is not. It is not Cauchy's theorem -- that needs a limit, and this is one sampled walk. And it is
+/// not a test of the *winding*, which for `f = 1` is zero as well: the two accumulators agree on the constant
+/// precisely because a constant has no pole to count and no coefficient to lose.
+#[maph(subject = crate::subject::Picture)]
+fn a_closed_walk_telescopes_against_the_constant() {
+    let mut which = 0usize;
+    let mut closed_zero = 0usize;
+    let mut open_moved = 0usize;
+    while which < ROOT_SETS.len() {
+        // the walk does not depend on the roots here: the polynomial is the constant one, and the walk is the point
+        let walk = Polygon::<FINE_POINTS>::of(8, 1);
+        let image = walk.image_of(&[]);
+        let (real, imaginary) = image.moment(&walk);
+        assert!(
+            real == 0 && imaginary == 0,
+            "a closed walk did not telescope against the constant"
+        );
+        closed_zero += 1;
+        // the open walk: the same points with the closing repeat dropped, which must not telescope
+        let open = walk.opened();
+        let open_image = open.image_of(&[]);
+        let (open_real, open_imaginary) = open_image.moment(&open);
+        if open_real != 0 || open_imaginary != 0 {
+            open_moved += 1;
+        }
+        which += 1;
+    }
+    assert!(
+        closed_zero == ROOT_SETS.len(),
+        "the closed walks were skipped"
+    );
+    assert!(
+        open_moved == ROOT_SETS.len(),
+        "an open walk telescoped too, so the closure is not what was tested"
+    );
 }
 
 /// The integer grid is this contour's **skirt**: no amount of room certifies a root that sits on the walk.
