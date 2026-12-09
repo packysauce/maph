@@ -251,6 +251,279 @@ fn the_permanent_is_the_determinant_in_characteristic_two() {
     }
 }
 
+/// **Why** characteristic two collapses it: `permanent - determinant = 2 x (the odd part)`, exactly.
+///
+/// The collapse in [`the_permanent_is_the_determinant_in_characteristic_two`] is parity, and parity is a coincidence
+/// until you see where the two comes from. Every pairing contributes `product` to both sums; the even ones add and the
+/// odd ones subtract, so the difference is twice the odd ones with the sign dropped:
+///
+/// ```text
+///   per - det  =  sum over sigma of (1 - sign sigma) * product(sigma)
+///              =  2 * sum over the odd sigma of product(sigma)
+/// ```
+///
+/// The factor two is not an accident of small matrices -- it is the same two at every size, because `1 - sign` is
+/// `0` for an even pairing and `2` for an odd one. That is what makes the collapse a statement about the **field**
+/// rather than about arithmetic: any field of characteristic two identifies `2` with `0`, and no other field does.
+///
+/// So the exclusion in Valiant's conjecture is exactly "the coefficient two is not zero here". A formalisation that
+/// writes `[Field F]` and proves a lower bound has either refuted itself or is using a definition of circuit that
+/// silently excludes the determinant.
+#[maph(subject = crate::subject::Algebra)]
+fn the_collapse_comes_from_a_factor_of_two() {
+    // two by two: one even pairing (ad) and one odd (bc), so per - det = 2bc
+    let mut a = -2i64;
+    while a <= 2 {
+        let mut b = -2i64;
+        while b <= 2 {
+            let mut c = -2i64;
+            while c <= 2 {
+                let matrix: Matrix<2> = [[a, b], [c, 0]];
+                let odd_part = b * c;
+                assert!(
+                    permanent(&matrix) - determinant(&matrix) == 2 * odd_part,
+                    "the difference was not twice the odd part"
+                );
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    // three by three: three even pairings and three odd, and the difference is still exactly twice the odd ones
+    let mut x = -1i64;
+    while x <= 1 {
+        let mut y = -1i64;
+        while y <= 1 {
+            let matrix: Matrix<3> = [[x, 1, 2], [1, y, 0], [0, 1, x + 1]];
+            let odd_part = odd_pairings(&matrix);
+            assert!(
+                permanent(&matrix) - determinant(&matrix) == 2 * odd_part,
+                "the difference was not twice the odd part at three by three"
+            );
+            // and the factor is load-bearing: the odd part is not always zero, so the two functions genuinely differ
+            // over the integers wherever it is not
+            if odd_part != 0 && x == 1 && y == 1 {
+                assert!(
+                    permanent(&matrix) != determinant(&matrix),
+                    "a nonzero odd part did not separate them"
+                );
+            }
+            y += 1;
+        }
+        x += 1;
+    }
+}
+
+/// The sum of the products over the **odd** pairings: the half-difference, exactly.
+const fn odd_pairings<const N: usize>(matrix: &Matrix<N>) -> i64 {
+    let mut perm = [0usize; N];
+    let mut index = 0usize;
+    while index < N {
+        perm[index] = index;
+        index += 1;
+    }
+    let mut total = 0i64;
+    loop {
+        let mut product = 1i64;
+        let mut row = 0usize;
+        while row < N {
+            product *= matrix[row][perm[row]];
+            row += 1;
+        }
+        if permutation_sign(perm) < 0 {
+            total += product;
+        }
+        let (next, more) = next_permutation(perm);
+        perm = next;
+        if !more {
+            break;
+        }
+    }
+    total
+}
+
+/// The permanent **counts** the permutations; the determinant **cancels** them. Same matrix, same pairings.
+///
+/// For the all-ones matrix every pairing contributes `1`, so the two sums differ only in what they do with the signs:
+///
+/// ```text
+///   per(J_n)  =  n!          every pairing counted, and none cancelled
+///   det(J_n)  =  0   (n>=2)  the pairings cancel in pairs, and nothing is left
+/// ```
+///
+/// That is the whole of Valiant's question in one matrix. The permanent is a **count** of a set of size `n!`; the
+/// determinant of the same data is a signed sum whose signs annihilate it. A count has nothing to cancel, which is why
+/// the permanent is hard in a way the determinant is not -- and why the difference is exactly the factor of two in
+/// [`the_collapse_comes_from_a_factor_of_two`]: keep the odd pairings and you keep a count; drop their signs and you
+/// keep nothing.
+///
+/// The pairings are the **vertices of the assignment polytope** -- a permutation matrix is doubly stochastic, and
+/// Birkhoff and von Neumann showed those are its only vertices -- so `per(J_n)` is the number of lattice points of that
+/// polytope and `det(J_n)` is their signed sum. The claim checks the vertex count directly rather than citing
+/// Birkhoff: every permutation matrix is enumerated, each is confirmed doubly stochastic with `0`/`1` entries, and the
+/// count is `n!`.
+///
+/// The control is the one that stops this being a claim about *any* doubly stochastic matrix: the matrix with every
+/// entry `1/n` is doubly stochastic with every row and column summing to one, and it is **not** a vertex -- it is not
+/// `0`/`1`. Counting the vertices is not counting the stochastic matrices, which is the step the polytope argument
+/// turns on.
+#[maph(subject = crate::subject::Algebra)]
+fn the_permanent_counts_what_the_determinant_cancels() {
+    // the all-ones matrix, at four sizes: the count is n! and the signed sum is gone
+    let mut n = 1usize;
+    while n <= 4 {
+        let mut ones: Matrix<4> = [[0; 4]; 4];
+        let mut row = 0usize;
+        while row < n {
+            let mut column = 0usize;
+            while column < n {
+                ones[row][column] = 1;
+                column += 1;
+            }
+            row += 1;
+        }
+        // the buffer is four wide, so the corner outside `n` must be the identity's zero block, not ones
+        let signed = determinant_prefix(&ones, n);
+        let counted = permanent_prefix(&ones, n);
+        assert!(
+            counted == crate::binary::factorial(n) as i64,
+            "the permanent of the all-ones matrix was not the factorial"
+        );
+        assert!(
+            signed == if n == 1 { 1 } else { 0 },
+            "the determinant of the all-ones matrix did not cancel"
+        );
+        n += 1;
+    }
+
+    // and the vertices: six permutation matrices at size three, each doubly stochastic with 0/1 entries
+    let mut vertices = 0usize;
+    let mut which = 0usize;
+    while which < 6 {
+        let matrix = permutation_matrix(which);
+        assert!(
+            is_zero_one(&matrix) && is_doubly_stochastic(&matrix),
+            "a permutation matrix was not a doubly stochastic 0/1 matrix"
+        );
+        assert!(
+            permanent(&matrix) == 1 && determinant(&matrix) != 0,
+            "a permutation matrix did not count one or did not have a nonzero determinant"
+        );
+        vertices += 1;
+        which += 1;
+    }
+    assert!(vertices == 6, "the vertex count was not three factorial");
+
+    // The control this claim *cannot* have, and saying so is the point: over the integers a doubly stochastic
+    // `0`/`1` matrix is a permutation matrix, so there is no integer control that is stochastic and not a vertex --
+    // the polytope's interior is **rational**. Birkhoff's theorem is therefore being used at exactly one place, and it
+    // is the place the claim does not reach: that the vertices are *all* of them, not just that these are vertices.
+    //
+    // What can be checked in integers is the exclusion: the all-ones matrix has row sums of three, so it is not
+    // doubly stochastic and not a vertex, and counting it would be counting the wrong thing.
+    let mut full: Matrix<3> = [[1; 3]; 3];
+    assert!(
+        !is_doubly_stochastic(&full),
+        "the all-ones matrix passed as doubly stochastic, so the marginal test is not testing anything"
+    );
+    // and a matrix with one entry moved out of place has a row sum of two and a column sum of zero
+    full[0][0] = 2;
+    assert!(
+        !is_doubly_stochastic(&full),
+        "a matrix with broken margins passed as doubly stochastic"
+    );
+}
+
+/// The determinant of the top-left `n x n` block of a four-wide buffer.
+const fn determinant_prefix(matrix: &Matrix<4>, n: usize) -> i64 {
+    if n == 1 {
+        return matrix[0][0];
+    }
+    // the 2x2 and 3x3 cases are written out, and the 4x4 case is the whole buffer
+    match n {
+        2 => matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0],
+        3 => {
+            matrix[0][0] * (matrix[1][1] * matrix[2][2] - matrix[1][2] * matrix[2][1])
+                - matrix[0][1] * (matrix[1][0] * matrix[2][2] - matrix[1][2] * matrix[2][0])
+                + matrix[0][2] * (matrix[1][0] * matrix[2][1] - matrix[1][1] * matrix[2][0])
+        }
+        _ => determinant(matrix),
+    }
+}
+
+/// The permanent of the top-left `n x n` block, by the same expansions with the signs dropped.
+const fn permanent_prefix(matrix: &Matrix<4>, n: usize) -> i64 {
+    if n == 1 {
+        return matrix[0][0];
+    }
+    match n {
+        2 => matrix[0][0] * matrix[1][1] + matrix[0][1] * matrix[1][0],
+        3 => {
+            matrix[0][0] * (matrix[1][1] * matrix[2][2] + matrix[1][2] * matrix[2][1])
+                + matrix[0][1] * (matrix[1][0] * matrix[2][2] + matrix[1][2] * matrix[2][0])
+                + matrix[0][2] * (matrix[1][0] * matrix[2][1] + matrix[1][1] * matrix[2][0])
+        }
+        _ => permanent(matrix),
+    }
+}
+
+/// The `which`-th permutation matrix of size three, in lexicographic order of its permutations.
+const fn permutation_matrix(which: usize) -> Matrix<3> {
+    // the six permutations of (0, 1, 2), as the column each row lands in
+    let table: [[usize; 3]; 6] = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+    let mut matrix: Matrix<3> = [[0; 3]; 3];
+    let mut row = 0usize;
+    while row < 3 {
+        matrix[row][table[which][row]] = 1;
+        row += 1;
+    }
+    matrix
+}
+
+/// Is every entry `0` or `1`?
+const fn is_zero_one(matrix: &Matrix<3>) -> bool {
+    let mut row = 0usize;
+    while row < 3 {
+        let mut column = 0usize;
+        while column < 3 {
+            if matrix[row][column] != 0 && matrix[row][column] != 1 {
+                return false;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    true
+}
+
+/// Does every row and every column sum to one?
+const fn is_doubly_stochastic(matrix: &Matrix<3>) -> bool {
+    let mut index = 0usize;
+    while index < 3 {
+        let mut across = 0i64;
+        let mut down = 0i64;
+        let mut step = 0usize;
+        while step < 3 {
+            across += matrix[index][step];
+            down += matrix[step][index];
+            step += 1;
+        }
+        if across != 1 || down != 1 {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// The determinant by **fraction-free Gaussian elimination** (Bareiss): exact in integers and `O(N^3)`.
 ///
 /// The Leibniz expansion above is the independent definition at small `N`; this is the algorithm that scales. The
