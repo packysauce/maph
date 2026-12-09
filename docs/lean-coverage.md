@@ -6,25 +6,43 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 ## 🧭 where we are
 
 ```
-232 claims registered         `maph claims`
-  4 claims reach Lean          the sheet's own top-level claims
- 12 checked + 1 cited          the argument sheet (the cited row is the reciprocal primes' divergence)
+416 claims                     `maph deps` — 232 type-shaped, 205 fn-shaped, 21 not claims (16 verdict, 5 vocabulary)
+  0 claims carry `lean(...)`   the attribute's own statement slot, measured: `maph prove --list`
+  4 claims are written by hand `pipeline/export.rs` — the sheet's four, which are not registry entries
+ 12 checked + 1 cited          the argument tree (the cited row is the reciprocals' divergence)
  32 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean
-  0                     —      Lean impls for the claim algebra (True, False, And, Or, ForAll, Exists, Witnessed)
+  1 carries a claim's name     `FiniteClassIsBounded` — and its statement is `count <= 2 * count`
+ 28 fragments                  true arithmetic about a subject the theorem never mentions
 ```
 
-⚠️ This table used to say **216**, and that number was not a measurement of the crate: it was a measurement of
-`src/` for `impl Claim` written on one line. Sixty-three generic claims -- `impl<const N: usize> ... Claim for`
-spelled across two lines -- were never registered at all, so they were never counted, never rendered, and never
-given a sentence. They are in now. Every figure above comes from a verb, so the way to check this page is to run it.
-(216 was the non-vocabulary population at the time — 226 registered minus 10 vocabulary — not the registered total. The current split is 232 registered: 97 callable, 114 generic, 16 verdict mirrors, 5 vocabulary. The census is feature-independent: `cargo run -p maph --bin maph -- claims` prints that split with or without `--features fuzz`; only the fuzz targets themselves need the feature.
+⚠️ **A name is not a statement, and a theorem is not a receipt.** `CharactersOrthogonal` is a declaration in the
+file and no claim in the crate; its body is `(1 + 1) = 2`. `FiniteClassIsBounded` *is* a claim's name and its body is
+`count <= 2 * count`, which is arithmetic a finite class does not appear in. So neither matching the registry nor
+checking the proof tells a reader what was established. Only the statement does, and 28 of the 32 do not have the
+claim's.
 
-⚠️ And **232 is not the number of claims in the crate**. A claim written as a `#[maph] fn` is a **function node** and not a registry entry, so `maph claims` does not count it — `the_sine_vanishes_at_whole_turns` and `the_symbolic_negation_is_an_involution` are both callable, both checked on every build, and both absent from the 232. The `fn` form is the one the format recommends, which makes this the direction the discrepancy grows, and the number moves *down* as the crate gets more modern: converting `LogsAdd` and `LogsInvert` from `struct` claims to `fn` claims, so that a rule could call them, took this figure from 234 to 232 without deleting a single statement. `maph function --json` is the door that sees both: **254 nodes, 222 of them claims** by return type, 32 functions, 29 of those carrying an equation.)
+⚠️ `maph claims` counts **one shape**, `ClaimSpec` (232). The population the graph is built from is both shapes, and
+`maph deps` prints it: **416**. The 232 figure moves *down* as claims migrate to the `#[maph] fn` form — the form the
+format recommends — so it is not a denominator anything should be divided by. Converting `LogsAdd` and `LogsInvert`
+from `struct` claims to `fn` claims took it from 234 to 232 without deleting a statement.
 
 - The `lean` gate **does** run `lake build Generated`, so a type-incorrect term fails the build. That part is real.
 - But what reaches the gate is a hand-written export plus two receipts. The claim *algebra* — the eight forms in
   `claims.rs` — has no Lean rendering at all, and `sheet::Proof` has no tactic arm: `Refl`, `Lemma`, `Hole`,
   `Var`, `Maker`, `Take`, and nothing else.
+
+## 🕳 what the fragments actually say
+
+Three of the twelve argument leaves, beside the step each is named for:
+
+| the step (`progression::ARGUMENT`) | the theorem in the file |
+|---|---|
+| "the characters mod 4 are orthogonal: the identity residue gets phi(4)" | `CharactersOrthogonal : (1 + 1) = 2` |
+| "the character's value at every residue is a sign: no turn, a half turn, or nothing" | `CharacterValues : ∀ a : Nat, a % 4 < 4` |
+| "every partial sum of that series stays above a half" | `PartialSumsClearOfZero : ∀ terms, terms + 1 <= 2 * (terms + 1)` |
+
+Each is true, each closes by `rfl` or `omega`, and none mentions its subject. They are the "weaker shadow" the rule
+below rejects, written one section before the rule.
 
 ## 🎯 the thing that decides everything
 

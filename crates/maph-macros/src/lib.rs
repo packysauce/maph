@@ -183,13 +183,23 @@ pub fn lean(input: TokenStream) -> TokenStream {
         _ => unreachable!(),
     };
 
+    let field_names: Vec<proc_macro2::TokenStream> = fields
+        .iter()
+        .map(|field| {
+            let spelling = field.to_string();
+            quote::quote! { #spelling }
+        })
+        .collect();
+
     let expanded = quote::quote! {
         impl ::maph::lean::Lean for #name {
             fn render<V: ::maph::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
                 let children = ::std::vec![#(#accessors),*];
                 let full = ::core::any::type_name::<Self>();
                 let bare = full.rsplit("::").next().unwrap_or(full);
-                visitor.node(bare, children)
+                // The field names travel with the children: a node that says only "I have
+                // thirteen steps" cannot be compared against the struct it was derived from.
+                visitor.node(bare, &[#(#field_names),*], children)
             }
         }
     };

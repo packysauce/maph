@@ -297,29 +297,9 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     }
     out.push('\n');
 
-    // One real conjunction, built from the same walk that wrote the declarations above — so it
-    // cannot name a theorem the file does not contain. The cited step is a conjunct too: the
-    // audit below has to see the assumption, not just the arithmetic.
-    out.push_str(
-        "/-- Every step of the argument, as a single statement — the cited one included. -/\n",
-    );
-    out.push_str("theorem arithmetic_behind_the_argument :\n    ");
-    let mut conjunction = String::new();
-    for (i, (_, statement)) in emitter.leaves.iter().enumerate() {
-        if i > 0 {
-            conjunction.push_str(" ∧\n    ");
-        }
-        conjunction.push_str(&format!("({statement})"));
-    }
-    out.push_str(&conjunction);
-    out.push_str(" :=\n  ⟨");
-    let names: Vec<&str> = emitter
-        .leaves
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect();
-    out.push_str(&names.join(", "));
-    out.push_str("⟩\n\n");
+    // The conjunction of the steps is no longer built here: `DirichletArgument` is the tree, and the
+    // emitter writes a node as its conjunction. Eighteen lines of string assembly became the tree
+    // stating itself, so the theorem's shape and the struct's shape cannot disagree.
 
     // What we actually prove about Dirichlet, stated as the restriction it is.
     out.push_str(
@@ -342,7 +322,7 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     }
 
     out.push_str("-- What the kernel says the arithmetic rests on:\n");
-    out.push_str("#print axioms arithmetic_behind_the_argument\n\n");
+    out.push_str("#print axioms DirichletArgument\n\n");
     out.push_str("-- The statement above, for the record: stated, not proved.\n");
     out.push_str("#check dirichlet_mod_four\n\n");
     out.push_str("end ProofCarry.Dirichlet\n\n");

@@ -67,8 +67,17 @@ pub trait LeanVisitor {
     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Self::Output;
     /// A leaf taken on a source's authority: no proof term, and it must render as an axiom.
     fn axiom(&mut self, name: &str, statement: &str, source: &str) -> Self::Output;
-    /// A node, with its children already visited.
-    fn node(&mut self, name: &str, children: Vec<Self::Output>) -> Self::Output;
+    /// A node: its own name, the **field names** the derive walked, and its children already visited.
+    ///
+    /// The field names are the edge labels of the tree, and passing them is what stops a node from being
+    /// a blank line between its children: `DirichletArgument` can say which step is `values` and which is
+    /// `divergence`, not merely that it has thirteen of them.
+    fn node(
+        &mut self,
+        name: &str,
+        fields: &'static [&'static str],
+        children: Vec<Self::Output>,
+    ) -> Self::Output;
 }
 
 /// A proof tree that renders itself by walking into a [`LeanVisitor`].
@@ -97,42 +106,88 @@ impl LeanVisitor for LeafCount {
     fn axiom(&mut self, _name: &str, _statement: &str, _source: &str) -> () {
         self.count += 1;
     }
-    fn node(&mut self, _name: &str, _children: Vec<()>) -> () {}
+    fn node(&mut self, _name: &str, _fields: &'static [&'static str], _children: Vec<()>) -> () {}
 }
 
 /// The visitor that writes Lean source: a proved leaf becomes a theorem, a cited one becomes
-/// an axiom, and a node becomes its children's text in order.
+/// an axiom, and a node becomes the **conjunction of its children**, each field named.
 ///
-/// This is the only place in the crate that knows the words `theorem`, `axiom` and `:=`.
+/// This is the only place in the crate that knows the words `theorem`, `axiom`, `∧` and `:=`.
 /// Everything that decides *what* is proved lives in the leaves.
+///
+/// A node is not a new claim — it is the tree stating that its steps hold together, which is a
+/// proposition the kernel can check and a reader can compare against the derive. Before this,
+/// `node` pushed a blank line, so the one tree the crate has reached Lean as a flat list.
 #[derive(Default)]
 pub struct Emitter {
     /// Where the declarations accumulate.
     pub text: String,
     /// The leaves, in the order the tree lists them: name and statement.
     ///
-    /// Collected during the same walk that writes the text, so the conclusion built from
-    /// these cannot name a declaration the file does not contain.
+    /// Collected during the same walk that writes the text, so a count built from these cannot
+    /// name a declaration the file does not contain.
     pub leaves: Vec<(String, String)>,
 }
 
 impl LeanVisitor for Emitter {
-    type Output = ();
-    fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> () {
+    /// A declaration's name and its statement, so a parent node can conjoin the statements and
+    /// apply the names.
+    type Output = (String, String);
+    fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Self::Output {
         self.text
             .push_str(&format!("theorem {name} : {statement} := {proof}\n"));
         self.leaves.push((name.to_string(), statement.to_string()));
+        (name.to_string(), statement.to_string())
     }
-    fn axiom(&mut self, name: &str, statement: &str, source: &str) -> () {
+    fn axiom(&mut self, name: &str, statement: &str, source: &str) -> Self::Output {
         self.text
             .push_str(&format!("-- cited: {source}\naxiom {name} : {statement}\n"));
         self.leaves.push((name.to_string(), statement.to_string()));
+        (name.to_string(), statement.to_string())
     }
-    fn node(&mut self, _name: &str, children: Vec<()>) -> () {
-        // a node is its children, written in the order the struct lists them, with a blank
-        // line between so the file reads
-        let _ = children;
+    fn node(
+        &mut self,
+        name: &str,
+        fields: &'static [&'static str],
+        children: Vec<Self::Output>,
+    ) -> Self::Output {
+        let mut out = String::new();
+        out.push_str(&format!(
+            "/-- `{name}`: its {} step(s), in field order",
+            children.len()
+        ));
+        if !fields.is_empty() {
+            out.push_str(" — ");
+            out.push_str(&fields.join(", "));
+        }
+        out.push_str(". -/\n");
+
+        let statement = match children.as_slice() {
+            [] => "True".to_string(),
+            [(_, statement)] => format!("({statement})"),
+            many => many
+                .iter()
+                .map(|(_, statement)| format!("({statement})"))
+                .collect::<Vec<_>>()
+                .join(" ∧\n    "),
+        };
+        let application = match children.as_slice() {
+            [] => "trivial".to_string(),
+            [(name, _)] => name.clone(),
+            many => format!(
+                "⟨{}⟩",
+                many.iter()
+                    .map(|(name, _)| name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        };
+        out.push_str(&format!(
+            "theorem {name} :\n    {statement} :=\n  {application}\n"
+        ));
+        self.text.push_str(&out);
         self.text.push('\n');
+        (name.to_string(), statement)
     }
 }
 
@@ -164,7 +219,7 @@ impl LeanVisitor for Emitter {
 ///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> String {
 ///         format!("axiom {name} : {statement}")
 ///     }
-///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+///     fn node(&mut self, _name: &str, _fields: &'static [&'static str], children: Vec<String>) -> String {
 ///         children.join("\n")
 ///     }
 /// }
@@ -218,7 +273,7 @@ macro_rules! leaf_recorded {
 ///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> String {
 ///         format!("axiom {name} : {statement}")
 ///     }
-///     fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+///     fn node(&mut self, _name: &str, _fields: &'static [&'static str], children: Vec<String>) -> String {
 ///         children.join("\n")
 ///     }
 /// }

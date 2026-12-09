@@ -196,9 +196,10 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         );
     }
 
-    // and the conclusion is a real conjunction, with the kernel asked what it rests on
-    assert!(module.contains("theorem arithmetic_behind_the_argument"));
-    assert!(module.contains("#print axioms arithmetic_behind_the_argument"));
+    // and the conclusion is a real conjunction, with the kernel asked what it rests on.
+    // The conjunction is emitted by the tree itself now, so its name is the tree's name.
+    assert!(module.contains("theorem DirichletArgument :"));
+    assert!(module.contains("#print axioms DirichletArgument"));
     assert!(!module.contains(": True"), "True verifies nothing");
 }
 
@@ -273,7 +274,7 @@ fn the_statement_is_in_the_file_and_marked_unproved() {
 
     // and nothing claims to have proved it: the conclusion is the arithmetic, named as such
     assert!(!module.contains("theorem infinitely_many_primes_in_each_class"));
-    assert!(module.contains("theorem arithmetic_behind_the_argument"));
+    assert!(module.contains("theorem DirichletArgument :"));
     assert!(module.contains("#check dirichlet_mod_four"));
 }
 

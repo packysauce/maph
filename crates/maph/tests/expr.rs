@@ -20,7 +20,12 @@ impl LeanVisitor for Statements {
         self.0.push(statement.to_string());
         statement.to_string()
     }
-    fn node(&mut self, _name: &str, children: Vec<String>) -> String {
+    fn node(
+        &mut self,
+        _name: &str,
+        _fields: &'static [&'static str],
+        children: Vec<String>,
+    ) -> String {
         children.join("\n")
     }
 }
@@ -96,4 +101,35 @@ fn the_recorded_leaves_say_exactly_what_their_trees_say() {
     for statement in &all.0 {
         assert!(!statement.is_empty(), "a leaf rendered nothing");
     }
+}
+
+#[test]
+fn a_node_states_itself_as_the_conjunction_of_its_fields() {
+    use maph::argument::DirichletArgument;
+    use maph::lean::Emitter;
+
+    let mut emitter = Emitter::default();
+    let _ = DirichletArgument::new().render(&mut emitter);
+
+    // the tree is a declaration of its own, not a blank line between its leaves
+    assert!(
+        emitter.text.contains("theorem DirichletArgument :"),
+        "the node wrote no theorem:\n{}",
+        emitter.text
+    );
+    // and it names the fields it was derived from, so it can be compared against the struct
+    for field in ["values", "orthogonal", "pairs_shrink", "divergence"] {
+        assert!(
+            emitter.text.contains(field),
+            "`{field}` is not named in the node"
+        );
+    }
+    // thirteen leaves, and the node is not one of them
+    assert_eq!(emitter.leaves.len(), 13);
+    assert!(
+        !emitter
+            .leaves
+            .iter()
+            .any(|(name, _)| name == "DirichletArgument")
+    );
 }

@@ -71,6 +71,57 @@ pub fn theorem_names(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Split the generated declarations into the ones a registry entry names and the ones nothing does.
+///
+/// A declaration is part of the graph when its name **is** a graph node. `CharactersOrthogonal` is not a claim of
+/// this crate, so its theorem is a fragment: true arithmetic about a subject it never mentions. Counting the two
+/// populations together is what let "32 of 232" read as coverage when four claims were covered.
+pub fn split_by_registry(names: &[String]) -> (Vec<String>, Vec<String>) {
+    #[cfg(feature = "registry")]
+    let registered: Vec<&'static str> = maph::registry::claim_names()
+        .into_iter()
+        .map(|(name, _)| name)
+        .chain(maph::registry::sentences().map(|sentence| sentence.name))
+        .collect();
+    #[cfg(not(feature = "registry"))]
+    let registered: Vec<&'static str> = Vec::new();
+
+    let mut named = Vec::new();
+    let mut fragments = Vec::new();
+    for name in names {
+        if registered.iter().any(|entry| *entry == name.as_str()) {
+            named.push(name.clone());
+        } else {
+            fragments.push(name.clone());
+        }
+    }
+    (named, fragments)
+}
+
+/// How many registered claims carry a Lean statement of their own.
+fn tuple_count() -> usize {
+    #[cfg(feature = "registry")]
+    {
+        maph::registry::lean_claims().len()
+    }
+    #[cfg(not(feature = "registry"))]
+    {
+        0
+    }
+}
+
+/// How many registered statements were recorded at all.
+fn sentence_count() -> usize {
+    #[cfg(feature = "registry")]
+    {
+        maph::registry::sentences().count()
+    }
+    #[cfg(not(feature = "registry"))]
+    {
+        0
+    }
+}
+
 /// `maph prove` — one node at a time.
 pub fn prove(args: &[String]) -> Result<(), String> {
     // the generated file is the only rendering of a claim, so it is what gets asked
@@ -83,16 +134,28 @@ pub fn prove(args: &[String]) -> Result<(), String> {
         return try_proposition(rest, &generated);
     }
     if args.first().map(String::as_str) == Some("--list") {
-        println!("{} theorem(s) in the generated file:", names.len());
+        let (named, fragments) = split_by_registry(&names);
+        println!("{} declaration(s) in the generated file:", names.len());
         for name in &names {
-            println!("  {name}");
+            let mark = if named.iter().any(|n| n == name) {
+                "claim"
+            } else {
+                "  -  "
+            };
+            println!("  {mark}  {name}");
         }
         println!();
         println!(
-            "A claim with no theorem here has no Lean statement yet: {} of {} registered claims reach Lean. \
-             That is the detector's honest answer, not a gap in this verb.",
-            names.len(),
-            registered_claims()
+            "{} carries the name of a registered claim. A name is **not** a statement: a theorem may be called \
+             `FiniteClassIsBounded` and prove `count <= 2 * count`, which is arithmetic no finite class appears in.",
+            named.len()
+        );
+        println!(
+            "{} name nothing in the registry. {} registered claim(s) carry a `lean(...)` statement at the claim, \
+             and {} declared statement(s) exist in total.",
+            fragments.len(),
+            tuple_count(),
+            sentence_count()
         );
         return Ok(());
     }
@@ -108,8 +171,9 @@ pub fn prove(args: &[String]) -> Result<(), String> {
     };
     let Some(block) = extract_theorem(&generated, name) else {
         return Err(format!(
-            "`{name}` has no theorem in the generated file, so there is nothing for Lean to refuse.\n  \
-             {} registered claims reach Lean out of {}; `maph prove --list` shows which.",
+            "`{name}` has no declaration in the generated file, so there is nothing for Lean to refuse.\n  \
+             The file has {} declaration(s) and {} registered claim(s); `maph prove --list` shows which names \
+             came from the registry and which were written by hand.",
             names.len(),
             registered_claims()
         ));
