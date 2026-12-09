@@ -574,3 +574,142 @@ impl SummationByParts {
         Self
     }
 }
+
+/// The identity for **any** pair of polynomials, not one pair.
+///
+/// [`SummationByParts`] checks a single instance, `f = x^2` and `g = x + 3`, over a sweep of ranges. A single instance
+/// is a fine check of the *arithmetic* and a weak check of the *identity*: it cannot say whether the rule is about
+/// telescoping or about those two particular polynomials. This sweeps four pairs, including the two degenerate ones
+/// where the identity has to hold on one side alone:
+///
+/// ```text
+///   f = x^2, g = x + 3     both sums live
+///   f = x,   g = x         both sums live, smaller numbers
+///   f = x^3, g = 1         `g` constant, so the inner sum is zero and the boundary term carries everything
+///   f = 1,   g = x^2       `f` constant, so the left sum is zero and the boundary cancels against the inner one
+/// ```
+///
+/// And the identity **can be written wrongly**: using `g(k)` rather than `g(k+1)` in the inner sum gives a different
+/// number wherever `g` actually varies, and the claim asserts that it does — on two of the four pairs, and not on the
+/// two where `g` is constant or `f` is, which is exactly what makes those two pairs a control rather than padding.
+#[maph(subject = crate::subject::Analysis)]
+fn the_identity_holds_for_any_pair_of_polynomials() {
+    // one call per pair, with arrays of exactly the right length, because slicing a `Vec` or an array by a runtime
+    // length is not const -- which is the same reason every sum here is a `while`
+    let mut differed = 0usize;
+    if wrong_identity_differs_for(&[monomial(1, 2)], &[monomial(1, 1), monomial(3, 0)]) {
+        differed += 1;
+    }
+    if wrong_identity_differs_for(&[monomial(1, 1)], &[monomial(1, 1)]) {
+        differed += 1;
+    }
+    // `g` constant: the inner sum is zero and the boundary carries everything
+    if wrong_identity_differs_for(&[monomial(1, 3)], &[monomial(1, 0)]) {
+        differed += 1;
+    }
+    // `f` constant: the left sum is zero and the boundary cancels the inner one
+    if wrong_identity_differs_for(&[monomial(1, 0)], &[monomial(1, 2)]) {
+        differed += 1;
+    }
+
+    assert!(
+        identity_holds_for(&[monomial(1, 2)], &[monomial(1, 1), monomial(3, 0)]),
+        "summation by parts failed for x^2 against x + 3"
+    );
+    assert!(
+        identity_holds_for(&[monomial(1, 1)], &[monomial(1, 1)]),
+        "summation by parts failed for x against x"
+    );
+    assert!(
+        identity_holds_for(&[monomial(1, 3)], &[monomial(1, 0)]),
+        "summation by parts failed where g is constant"
+    );
+    assert!(
+        identity_holds_for(&[monomial(1, 0)], &[monomial(1, 2)]),
+        "summation by parts failed where f is constant"
+    );
+
+    // the wrong spelling has to be wrong somewhere, and it is wrong exactly where `g` varies -- the two cases where
+    // it does not differ are the controls, not padding
+    assert!(
+        differed == 2,
+        "the wrong spelling of the identity did not differ where it should"
+    );
+}
+
+/// One term, for a literal table that reads as a polynomial.
+const fn monomial(coefficient: u64, exponent: u32) -> Monomial {
+    Monomial {
+        coefficient,
+        exponent,
+    }
+}
+
+/// Does the identity hold on every range in the sweep, for these two polynomials?
+const fn identity_holds_for(f: &[Monomial], g: &[Monomial]) -> bool {
+    let mut from = 0u64;
+    while from <= 6 {
+        let mut to = from;
+        while to <= 10 {
+            if left_sum_of(f, g, from, to) != right_side_of(f, g, from, to) {
+                return false;
+            }
+            to += 1;
+        }
+        from += 1;
+    }
+    true
+}
+
+/// Is there a range where the **wrong** spelling gives a different number?
+const fn wrong_identity_differs_for(f: &[Monomial], g: &[Monomial]) -> bool {
+    let mut from = 0u64;
+    while from <= 6 {
+        let mut to = from;
+        while to <= 10 {
+            if left_sum_of(f, g, from, to) != wrong_side_of(f, g, from, to) {
+                return true;
+            }
+            to += 1;
+        }
+        from += 1;
+    }
+    false
+}
+
+/// `sum over k from a to b-1 of (f(k+1) - f(k)) g(k)`.
+const fn left_sum_of(f: &[Monomial], g: &[Monomial], from: u64, to: u64) -> i128 {
+    let mut total = 0i128;
+    let mut k = from;
+    while k < to {
+        total += (evaluate(f, k + 1) as i128 - evaluate(f, k) as i128) * evaluate(g, k) as i128;
+        k += 1;
+    }
+    total
+}
+
+/// The boundary terms minus the sum weighted by `g`'s growth at the **next** value.
+const fn right_side_of(f: &[Monomial], g: &[Monomial], from: u64, to: u64) -> i128 {
+    let boundary = evaluate(f, to) as i128 * evaluate(g, to) as i128
+        - evaluate(f, from) as i128 * evaluate(g, from) as i128;
+    let mut inner = 0i128;
+    let mut k = from;
+    while k < to {
+        inner += evaluate(f, k + 1) as i128 * (evaluate(g, k + 1) as i128 - evaluate(g, k) as i128);
+        k += 1;
+    }
+    boundary - inner
+}
+
+/// The same with `g(k)` instead of `g(k+1)`: the plausible slip, and the one the claim proves is not the identity.
+const fn wrong_side_of(f: &[Monomial], g: &[Monomial], from: u64, to: u64) -> i128 {
+    let boundary = evaluate(f, to) as i128 * evaluate(g, to) as i128
+        - evaluate(f, from) as i128 * evaluate(g, from) as i128;
+    let mut inner = 0i128;
+    let mut k = from;
+    while k < to {
+        inner += evaluate(f, k) as i128 * (evaluate(g, k + 1) as i128 - evaluate(g, k) as i128);
+        k += 1;
+    }
+    boundary - inner
+}
