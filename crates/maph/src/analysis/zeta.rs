@@ -137,10 +137,11 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
         "the_pole_at_one_is_simple"
     ),
     rule(
-        "a doubling of the harmonic terms adds log 2, which is the unit the rule above is stated in",
-        "Euler-Mascheroni: `H_2n - H_n -> log 2`. Cited, not checked -- it is a limit, and this crate holds \
-         logarithms as nodes over dyadics (`log2::LogsAdd`, `log2::LogsInvert`) rather than as reals. The size of \
-         the increment *is* checked by the rule above; only its name in the natural base is not"
+        "a doubling of the harmonic terms is log 2, to within a bracket that closes",
+        "the unit is a **bracket**, not a value: `L_k = 1 - 1/2 + ... +- 1/k` satisfies `L_k < log 2 < L_k + 1/(k+1)` \
+         for even `k`, and the increment `H_2k - H_k` falls inside that same bracket at k = 2, 4, 8, 16. The two are \
+         the same number to within `1/(k+1)`, and the evenness is tested by asserting the comparison fails at k = 3",
+        "the_increment_is_the_alternating_sum"
     ),
     rule(
         "zeta is symmetric under s -> 1 - s at every non-positive integer, where both sides are exact",
@@ -185,6 +186,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     // the pole is simple: the harmonic increment is one bounded level per doubling, and the residue is a `where`
     // clause rather than a sentence
     let _ = the_pole_at_one_is_simple();
+    let _ = the_increment_is_the_alternating_sum();
     ZetaAt(PhantomData)
 }
 
@@ -581,6 +583,72 @@ const fn assert_eq_frac(value: Frac, numerator: i128, denominator: i128) {
         value.sub(&Frac::new(numerator, denominator)).numerator() == 0,
         "the two sides of the functional equation disagreed"
     );
+}
+
+/// The logarithmic unit, **bracketed** rather than named.
+///
+/// The unit the residue is measured in is `log 2`, and this crate holds no real numbers -- so the unit is not a value
+/// here, it is a **bracket**. The alternating series supplies one:
+///
+/// ```text
+///   L_k = 1 - 1/2 + 1/3 - ... +- 1/k          L_k  <  log 2  <  L_k + 1/(k+1)
+/// ```
+///
+/// and the harmonic increment `H_{2n} - H_n` falls inside that same bracket at `n = k` for every **even** `k`:
+///
+/// ```text
+///   L_2  = 1/2            <  7/12           <  5/6
+///   L_4  = 7/12           <  533/840        <  47/60
+///   L_8                    <  ...           <  L_8 + 1/9
+///   L_16                   <  ...           <  L_16 + 1/17
+/// ```
+///
+/// So the two are the same number to within `1/(k+1)`, and the bracket shrinks with `k`. That is what this crate can
+/// honestly say about a limit: not "it equals", but "they are inside a box that closes".
+///
+/// The evenness is load-bearing and the claim tests it: at an odd `k` the alternating sum is an **upper** bound, so
+/// the first inequality fails — asserted below, so a sign slip cannot pass.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_increment_is_the_alternating_sum() {
+    let mut k = 2i128;
+    while k <= 16 {
+        let lower = alternating_partial(k);
+        let upper = lower.add(&Frac::new(1, k + 1));
+        let increment = harmonic_increment(k);
+        // the increment is above the alternating lower bound ...
+        assert!(
+            increment.sub(&lower).numerator() > 0,
+            "the increment fell below the alternating bound, so the two are not the same number"
+        );
+        // ... and below the alternating upper bound
+        assert!(
+            upper.sub(&increment).numerator() > 0,
+            "the increment rose above the alternating bound"
+        );
+        k *= 2;
+    }
+    // and at an odd k the alternating sum is above the limit, so the same comparison must fail -- the bracket's
+    // sides are what the evenness buys
+    let odd = alternating_partial(3);
+    assert!(
+        harmonic_increment(3).sub(&odd).numerator() < 0,
+        "the odd partial sum did not sit above the increment, so the evenness is not being tested"
+    );
+}
+
+/// `1 - 1/2 + 1/3 - ... +- 1/k`, exactly.
+const fn alternating_partial(k: i128) -> Frac {
+    let mut sum = Frac::zero();
+    let mut j = 1i128;
+    while j <= k {
+        if j % 2 == 1 {
+            sum = sum.add(&Frac::new(1, j));
+        } else {
+            sum = sum.sub(&Frac::new(1, j));
+        }
+        j += 1;
+    }
+    sum
 }
 
 /// The pole at one is simple — asked at residue one, so the claim is evaluated by the compiler.
