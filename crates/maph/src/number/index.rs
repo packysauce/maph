@@ -1,12 +1,21 @@
 //! An index is a name, not a number.
 //!
-//! A numeral in type position is one of three things, and only the first is arithmetic:
+//! A numeral in type position is one of three things, and they support **different operations** — which is the
+//! argument for different types, not just different names:
 //!
-//! | kind | example | what it is |
-//! |---|---|---|
-//! | arithmetic | `Ratio<N, D>` | a numeral, buildable from 0 and 1 |
-//! | index | `Root<Q>`, `Chi<Q>` | a **name**: two values are different types |
-//! | budget | `Root<Q, CEIL>`, `Matrix<M, N>` | a capacity, comparable, and not a name |
+//! | kind | example | what it is | its algebra |
+//! |---|---|---|---|
+//! | arithmetic | `Ratio<N, D>` | a numeral, buildable from 0 and 1 | add, multiply, compare |
+//! | index | `Root<Q>`, `Chi<Q>` | a **name** | equality, and the structure of the set it names |
+//! | budget | `Root<Q, CEIL>`, `Matrix<M, N>` | a capacity | order, and for a dimension, multiplication |
+//!
+//! A size lives in a monoid: sizes add and multiply, and there is a zero. An index lives in a *set*: two indices
+//! have no sum, which is why there is no `Add`, and the only structure is the one the set carries. For `Q` that is
+//! **divisibility** — `Root<4>` sits inside `Root<8>` because `4` divides `8`, a subfield and not a summand.
+//!
+//! The kinds are roles, not numbers. `Matrix<M, N>` is where both appear at once: `N` is a size (a count of
+//! columns) that must also *match* across a product, which is an index's job. Whether a numeral is a name or a
+//! quantity is decided by the position, which is exactly why it cannot be decided by looking at the numeral.
 //!
 //! `Root<4>` and `Root<5>` are already different types and nothing adds them, so an index cannot *behave* as a
 //! number. What it can do is *look* like one, which is why this type exists: `Root<Index<4>>` reads as "the fourth

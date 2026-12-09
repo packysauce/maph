@@ -15,5 +15,6 @@ members = [
     "examples/number_patterns",
     "examples/odd_square_mod_eight",
     "examples/shors_algorithm",
+    "examples/two_plus_two",
 ]
 resolver = "3"
