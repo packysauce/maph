@@ -70,7 +70,6 @@ use crate::binary::AtMost;
 use crate::complex::Complex;
 use crate::lemniscate::Frac;
 use crate::lseries::l_series;
-use crate::turn::quarter_value;
 use core::marker::PhantomData;
 use maph_macros::{maph, number};
 
@@ -144,11 +143,12 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
          the increment *is* checked by the rule above; only its name in the natural base is not"
     ),
     rule(
-        "zeta is symmetric under s -> 1 - s, checked at s = -1 where both sides are exact",
+        "zeta is symmetric under s -> 1 - s at every non-positive integer, where both sides are exact",
         "Euler-Maclaurin at `s = -1` truncates -- every correction past the first carries `s(s+1) = 0` -- so the finite \
-         sum gives `-1/12` for every window with no limit; and the reflection's coefficients at the same point give \
-         `-1/12` too, with `pi^-2` cancelling `zeta(2)`'s `pi^2`. `zeta(2) = pi^2/6` is the one cited input",
-        "the_functional_equation_holds_at_minus_one"
+         sum gives the value for every window with no limit; and the reflection's coefficients give the same. At \
+         `s = -2` and `s = -4` the sine vanishes, so the product is zero whatever `zeta(1-s)` is and **nothing is \
+         cited**; at `s = -1` and `s = -3` the `pi` cancels against `zeta(2) = pi^2/6` and `zeta(4) = pi^4/90`",
+        "the_functional_equation_holds_on_the_non_positive_integers"
     ),
     rule(
         "the reflection s -> 1 - s is an involution, and the root number squares to one",
@@ -181,7 +181,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     let _ = crate::lseries::the_functional_equation_holds(s, crate::character::ModFour::new());
     // and the same equation at a point where both sides are exact: s = -1, where Euler-Maclaurin truncates and the
     // pi cancels against zeta(2)'s. A point is not the theorem, but it is a place the theorem can be wrong and not be
-    let _ = the_functional_equation_holds_at_minus_one();
+    let _ = the_functional_equation_holds_on_the_non_positive_integers();
     // the pole is simple: the harmonic increment is one bounded level per doubling, and the residue is a `where`
     // clause rather than a sentence
     let _ = the_pole_at_one_is_simple();
@@ -341,70 +341,246 @@ where
     );
 }
 
-/// The functional equation, checked where it is exact: at `s = -1` Euler–Maclaurin truncates and the `pi^2` cancels.
+/// The functional equation, checked at every non-positive integer where Euler–Maclaurin is exact.
 ///
-/// At `s = -1` the Euler–Maclaurin correction series **stops**: every term past the first carries a factor
-/// `s(s + 1) = 0`, so the finite expression
+/// At a non-positive integer the correction series stops: the `k`-th correction carries `s(s+1)...(s+2k-2)`, so once
+/// the factors reach a zero the rest vanish and the finite sum
 ///
 /// ```text
-///   sum_{k<n} k  -  n^2/2  +  n/2  -  1/12
+///   sum_{k<n} k^{-s}  +  n^{1-s}/(s-1)  +  (1/2) n^{-s}  +  the corrections
 /// ```
 ///
-/// is `zeta(-1)` exactly, for every `n`, in rationals. No limit, no pole, no logarithm.
+/// is `zeta(s)` **exactly**, for every `n`. No limit, no pole, no logarithm.
 ///
-/// The reflection at `s = -1` reads `zeta(-1) = 2^s pi^(s-1) sin(pi s / 2) Gamma(1-s) zeta(1-s)`, and every factor is
-/// exact: `2^-1 = 1/2`, `sin(-pi/2) = -1` (the three-quarter turn in the crate's own table), `Gamma(2) = 1! = 1`, and
-/// `pi^-2 * zeta(2) = pi^-2 * pi^2/6 = 1/6` — **the `pi` cancels**, which is why this is the saner place to test than
-/// the pole, where `ln 2` would need naming.
+/// The reflection at the same points is exact too, and it splits into two kinds of test:
 ///
-/// Two independent computations of one number: the finite sum gives `-1/12` for every window, and the reflection's
-/// coefficients give `-1/12` too. `zeta(2) = pi^2/6` is the one cited input.
+/// ```text
+///   s = -1   (1/2)  * (-1) * Gamma(2)=1  * (1/6)   = -1/12    zeta(2) = pi^2/6, the pi cancelling
+///   s = -2   (1/4)  *   0  * Gamma(3)=2  *   -     =     0    the sine vanishes; zeta(3) is never consulted
+///   s = -3   (1/8)  * (+1) * Gamma(4)=6  * (1/90)  =  1/120   zeta(4) = pi^4/90
+///   s = -4   (1/16) *   0  * Gamma(5)=24 *   -     =     0    the sine vanishes again
+/// ```
+///
+/// The two **even** points cite nothing at all: a vanishing sine makes the product zero whatever `zeta(3)` and
+/// `zeta(5)` are, so the only input is the quarter-turn table. The two odd points test the constant, with
+/// `zeta(2)` and `zeta(4)` as cited values.
+///
+/// The depth is a **type parameter** and [`AtMost`] is the premise: the correction table reaches `B_6`, which is what
+/// depth six needs, so a deeper point has no impl and the claim cannot be asked there.
 ///
 /// ```
-/// use maph::zeta::the_functional_equation_holds_at_minus_one;
+/// use maph::zeta::{AtMinus, a_point_of_the_functional_equation};
+/// use maph_macros::number;
 ///
-/// const _: () = the_functional_equation_holds_at_minus_one();
+/// const _: () = a_point_of_the_functional_equation::<AtMinus<number!(1)>>();
+/// const _: () = a_point_of_the_functional_equation::<AtMinus<number!(4)>>();
+/// ```
+///
+/// A depth the correction table does not reach is refused at the bound:
+///
+/// ```compile_fail
+/// use maph::zeta::{AtMinus, a_point_of_the_functional_equation};
+/// use maph_macros::number;
+///
+/// // seven needs B_8, and this table stops at B_6
+/// const _: () = a_point_of_the_functional_equation::<AtMinus<number!(7)>>();
 /// ```
 #[maph(subject = crate::subject::NumberTheory)]
-const fn the_functional_equation_holds_at_minus_one() {
-    // the finite side, at four windows: a value that moved with `n` would be a limit, and this must not be one
-    let mut n = 2i128;
-    while n <= 5 || n == 17 {
-        let em = euler_maclaurin_at_minus_one(n);
-        assert!(
-            em.sub(&Frac::new(-1, 12)).numerator() == 0,
-            "Euler-Maclaurin at s = -1 did not give -1/12 exactly, so the series did not truncate"
-        );
-        n = if n == 5 { 17 } else { n + 1 };
-    }
-    // the reflected side, factor by factor, so a wrong one fails here rather than cancelling silently
-    let half = 1i128; // 2^s at s = -1, as a numerator over 2
-    // sin(pi s / 2) at s = -1 is sin(-pi/2), which is the three-quarter turn by periodicity
-    let sine = quarter_value(crate::turn::SineAt::<3, 4>::exact()) as i128;
-    assert!(sine == -1, "the sine at the three-quarter turn moved");
-    let gamma = crate::symbol::GammaAtWhole::<1>::from_recurrence() as i128; // Gamma(2) = 1!
-    assert!(gamma == 1, "Gamma(2) is not one");
-    let zeta_two_over_pi_squared = 1i128; // pi^-2 * pi^2/6 = 1/6, the pi cancelled
-    let reflected = Frac::new(half * sine * gamma * zeta_two_over_pi_squared, 2 * 6);
-    assert!(
-        reflected.sub(&Frac::new(-1, 12)).numerator() == 0,
-        "the reflection at s = -1 did not give -1/12"
+const fn the_functional_equation_holds_on_the_non_positive_integers() {
+    a_point_of_the_functional_equation::<AtMinus<number!(1)>>();
+    a_point_of_the_functional_equation::<AtMinus<number!(2)>>();
+    a_point_of_the_functional_equation::<AtMinus<number!(3)>>();
+    a_point_of_the_functional_equation::<AtMinus<number!(4)>>();
+    // and the sine's sign is load-bearing at the first point: the other sign gives +1/12, which the sum refuses
+    let wrong = Frac::new(
+        -AtMinus::<number!(1)>::SINE * AtMinus::<number!(1)>::GAMMA,
+        2 * 6,
     );
-    // and the sign is load-bearing: the other sine gives +1/12, which Euler-Maclaurin refuses
-    let wrong = Frac::new(half * -sine * gamma * zeta_two_over_pi_squared, 2 * 6);
     assert!(
         wrong.sub(&Frac::new(-1, 12)).numerator() != 0,
         "flipping the sine did not change the answer, so the sign is not being tested"
     );
 }
 
-/// Euler–Maclaurin at `s = -1`, which is exact for every `n`: the corrections past the first all carry `s(s+1)`.
-const fn euler_maclaurin_at_minus_one(n: i128) -> Frac {
-    // sum_{k<n} k = n(n-1)/2, then N^{1-s}/(s-1) = -n^2/2, then (1/2) N^{-s} = n/2, then (s/12) N^{-s-1} = -1/12
-    Frac::new((n - 1) * n, 2)
-        .add(&Frac::new(-(n * n), 2))
-        .add(&Frac::new(n, 2))
-        .sub(&Frac::new(1, 12))
+/// A point `s = -DEPTH` of the functional equation, as a **type**: the depth, the sine's value, `Gamma(1-s)`, and the
+/// `pi^(s-1) zeta(1-s)` pair with the `pi` already cancelled.
+pub trait AtNonPositiveInteger {
+    /// `|s|`, so the point is `-DEPTH`.
+    const DEPTH: usize;
+    /// Which quarter turn `sin(pi s / 2)` is, as an index into the crate's own table.
+    const QUARTER: usize;
+    /// `sin(pi s / 2)`, exactly -- asserted against the table rather than trusted.
+    const SINE: i128;
+    /// `Gamma(1 - s)`, a factorial.
+    const GAMMA: i128;
+    /// `pi^(s-1) zeta(1-s)` with the `pi` cancelled: a rational, when the sine does not vanish.
+    const CANCELLED: (i128, i128);
+    /// What both sides must come to.
+    const VALUE: (i128, i128);
+}
+
+/// The point `s = -DEPTH`. The depth is a numeral from the crate's tower, so `AtMinus<number!(2)>` is `s = -2`.
+pub struct AtMinus<Depth>(PhantomData<fn() -> Depth>);
+
+// The wrapper does not decide anything: it forwards the tower's own value and the tower's own comparison, so the
+// bounds a caller needs on `AtMinus<D>` are the bounds it would need on `D`. The compiler named both of these.
+impl<Depth: crate::binary::Shape> crate::binary::Shape for AtMinus<Depth> {
+    const COUNT: usize = Depth::COUNT;
+    const BITS: usize = Depth::BITS;
+}
+
+impl<Depth, Rhs> AtMost<Rhs> for AtMinus<Depth> where Depth: AtMost<Rhs> {}
+
+impl AtNonPositiveInteger for AtMinus<number!(1)> {
+    const DEPTH: usize = 1;
+    const QUARTER: usize = 3;
+    const SINE: i128 = -1; // sin(-pi/2), the three-quarter turn
+    const GAMMA: i128 = 1; // Gamma(2) = 1!
+    const CANCELLED: (i128, i128) = (1, 6); // zeta(2) = pi^2/6
+    const VALUE: (i128, i128) = (-1, 12);
+}
+
+impl AtNonPositiveInteger for AtMinus<number!(2)> {
+    const DEPTH: usize = 2;
+    const QUARTER: usize = 2;
+    const SINE: i128 = 0; // sin(-pi)
+    const GAMMA: i128 = 2; // Gamma(3) = 2!
+    const CANCELLED: (i128, i128) = (1, 1); // never consulted: the sine is zero
+    const VALUE: (i128, i128) = (0, 1);
+}
+
+impl AtNonPositiveInteger for AtMinus<number!(3)> {
+    const DEPTH: usize = 3;
+    const QUARTER: usize = 1;
+    const SINE: i128 = 1; // sin(-3pi/2), the quarter turn again
+    const GAMMA: i128 = 6; // Gamma(4) = 3!
+    const CANCELLED: (i128, i128) = (1, 90); // zeta(4) = pi^4/90
+    const VALUE: (i128, i128) = (1, 120);
+}
+
+impl AtNonPositiveInteger for AtMinus<number!(4)> {
+    const DEPTH: usize = 4;
+    const QUARTER: usize = 0;
+    const SINE: i128 = 0; // sin(-2pi)
+    const GAMMA: i128 = 24; // Gamma(5) = 4!
+    const CANCELLED: (i128, i128) = (1, 1); // never consulted
+    const VALUE: (i128, i128) = (0, 1);
+}
+
+/// The functional equation at one such point, both sides computed independently.
+///
+/// The finite side is Euler–Maclaurin, exact at a non-positive integer; the reflected side is the product below. The
+/// `where` clause is the window: `Shape` reads the depth off the tower, and `AtMost<number!(6)>` says the correction
+/// table reaches it.
+pub const fn a_point_of_the_functional_equation<P>()
+where
+    P: AtNonPositiveInteger + crate::binary::Shape + AtMost<number!(6)>,
+{
+    let depth = P::DEPTH;
+    let s = -(depth as i128);
+    let window = depth as i128 + 2;
+    let finite = euler_maclaurin_at(s, window);
+    assert_eq_frac(finite, P::VALUE.0, P::VALUE.1);
+
+    // the sine in the impl is a literal, so it is tied back to the crate's table here: if either moves, this fails
+    assert!(
+        crate::turn::QUARTER_TURNS[P::QUARTER].1 == P::SINE as i64,
+        "the sine at this point disagrees with the quarter-turn table"
+    );
+
+    // the reflected side: a zero sine makes the product zero whatever zeta(1-s) is, which is why the even points
+    // cite nothing
+    let (top, bottom) = P::CANCELLED;
+    let reflected = if P::SINE == 0 {
+        Frac::zero()
+    } else {
+        let mut denominator = 1i128;
+        let mut halvings = 0usize;
+        while halvings < depth {
+            denominator *= 2;
+            halvings += 1;
+        }
+        Frac::new(P::SINE * P::GAMMA * top, denominator * bottom)
+    };
+    assert_eq_frac(reflected, P::VALUE.0, P::VALUE.1);
+}
+
+/// Euler–Maclaurin at a non-positive integer, where the corrections stop when the polynomial factor does.
+///
+/// The `k`-th correction carries `s(s+1)...(s+2k-2)`; at a non-positive integer the factors eventually reach a zero,
+/// so the sum is finite and the answer is exact rather than asymptotic.
+const fn euler_maclaurin_at(s: i128, n: i128) -> Frac {
+    // sum_{k<n} k^{-s}, an integer power sum
+    let mut total = Frac::zero();
+    let mut k = 1i128;
+    while k < n {
+        let mut power = 1i128;
+        let mut j = 0i128;
+        while j < -s {
+            power *= k;
+            j += 1;
+        }
+        total = total.add(&Frac::new(power, 1));
+        k += 1;
+    }
+    // N^{1-s} / (s - 1)
+    let mut top = 1i128;
+    let mut j = 0i128;
+    while j < 1 - s {
+        top *= n;
+        j += 1;
+    }
+    total = total.add(&Frac::new(top, s - 1));
+    // (1/2) N^{-s}
+    let mut down = 1i128;
+    j = 0;
+    while j < -s {
+        down *= n;
+        j += 1;
+    }
+    // (1/2) N^{-s} = N^{|s|} / 2 -- the power sits on top, not underneath
+    total = total.add(&Frac::new(down, 2));
+    // the corrections: B_2/2! = 1/12, B_4/4! = -1/720, B_6/6! = 1/30240. Three is what depth six needs, which is
+    // what the `AtMost<number!(6)>` bound says, so the table and the bound are the same statement.
+    let corrections = [(1i128, 12i128), (-1, 720), (1, 30240)];
+    let mut which = 0usize;
+    while which < corrections.len() {
+        let order = which as i128 + 1;
+        let mut poly = Frac::one();
+        let mut step = 0i128;
+        while step < 2 * order - 1 {
+            poly = poly.mul(&Frac::new(s + step, 1));
+            step += 1;
+        }
+        if poly.is_zero() {
+            break;
+        }
+        let exponent = -s - 2 * order + 1;
+        let mut magnitude = 1i128;
+        let mut j = 0i128;
+        while j < exponent.abs() {
+            magnitude *= n;
+            j += 1;
+        }
+        let factor = if exponent >= 0 {
+            Frac::new(magnitude, 1)
+        } else {
+            Frac::new(1, magnitude)
+        };
+        let (numerator, denominator) = corrections[which];
+        let correction = Frac::new(numerator, denominator).mul(&poly).mul(&factor);
+        total = total.add(&correction);
+        which += 1;
+    }
+    total
+}
+
+/// Assert a fraction equals `numerator / denominator`.
+const fn assert_eq_frac(value: Frac, numerator: i128, denominator: i128) {
+    assert!(
+        value.sub(&Frac::new(numerator, denominator)).numerator() == 0,
+        "the two sides of the functional equation disagreed"
+    );
 }
 
 /// The pole at one is simple — asked at residue one, so the claim is evaluated by the compiler.
