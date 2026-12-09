@@ -65,7 +65,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
 <tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 236</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 426</td><td class="ok">ok</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 428</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>16 of 236</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -414,6 +414,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>count</td><td></td><td>usize</td><td>-</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
 <tr><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td></tr>
+<tr><td>every_bound_is_eventually_cleared</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td></tr>
 <tr><td>every_incidence_column_sums_to_zero</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>root_number</td></tr>
@@ -560,6 +561,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_recurrence_needs_two_steps_of_the_exponent</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, gamma</td></tr>
 <tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, gamma</td></tr>
+<tr><td>the_reflection_is_an_involution_that_fixes_only_the_half</td><td></td><td>()</td><td>the_half_turn_fixes_exactly_the_critical_line</td></tr>
 <tr><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_residues_split_evenly</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_resistance_does_not_depend_on_the_ground</td><td></td><td>()</td><td>the_grounded_determinant_counts_spanning_trees</td></tr>
@@ -623,7 +625,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_written_root_agrees</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_zero_count_step</td><td></td><td>()</td><td>the_re_log_step, the_argument_principle_step</td></tr>
 <tr><td>the_zero_density</td><td></td><td>()</td><td>the_zero_count_step, the_explicit_formula_step</td></tr>
-<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>the_half_turn_fixes_exactly_the_critical_line, zeta</td></tr>
+<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>the_half_turn_fixes_exactly_the_critical_line, the_reflection_is_an_involution_that_fixes_only_the_half, zeta</td></tr>
 <tr><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td></tr>
 <tr><td>u1_vertex</td><td>turn</td><td>U1VertexAt&lt;N, D&gt;</td><td>sine, cosine, the_quarter_turns_are_exact, exponential</td></tr>
 <tr><td>unit</td><td></td><td>Series</td><td>-</td></tr>

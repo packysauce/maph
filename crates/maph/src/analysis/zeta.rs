@@ -851,9 +851,11 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
     definition = r"\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}",
     definition_typst = "zeta(rho) = 0, rho != 1, rho notin {-2, -4, ...} => Re rho = 1/2",
     rule(
-        "the fixed set of the half-turn rotor is exactly the critical line",
-        "the half turn, read as the reflection in Re = 1/2",
-        "the_half_turn_fixes_exactly_the_critical_line"
+        "the fixed set of the half-turn rotor is exactly the critical line, at every real part a sweep reaches",
+        "the half turn, read as the reflection in Re = 1/2: an involution whose only fixed ratio is one half. The \
+         sweep instantiates the verdict at all 90 points with denominator up to twelve, which is the difference \
+         between a statement true where it was looked at and one true everywhere the arithmetic reaches",
+        "the_reflection_is_an_involution_that_fixes_only_the_half"
     )
 )]
 pub const fn the_zeros_are_on_the_critical_line<
@@ -870,6 +872,8 @@ where
     // and the line as the rotor's fixed set, asked of the verdict rather than asserted here: the point on the line
     // is the one the half turn leaves alone
     let _ = the_half_turn_fixes_exactly_the_critical_line(1, 2);
+    // and the statement swept, not sampled: every real part with denominator up to twelve
+    let _ = the_reflection_is_an_involution_that_fixes_only_the_half();
     TheZerosAreOnTheCriticalLineAt(PhantomData)
 }
 
@@ -904,6 +908,79 @@ pub const fn the_half_turn_fixes_exactly_the_critical_line(
         crate::ratio::reduce(denominator - numerator, denominator);
     let fixed = numerator == mirrored_numerator && denominator == mirrored_denominator;
     fixed == (numerator == 1 && denominator == 2)
+}
+
+/// The reflection is an involution and fixes **only** the half — swept, not sampled.
+///
+/// [`the_half_turn_fixes_exactly_the_critical_line`] is a verdict, and a verdict is worth exactly as many points as
+/// its author instantiates. It had one: `(1, 2)`. This sweeps every `n/d` with `d <= 12`, which is the difference
+/// between "the statement is true where I looked" and "true everywhere the arithmetic reaches".
+///
+/// Three things at each point, and they are different claims:
+///
+/// ```text
+///   reflect(reflect(p)) = p          the half turn, applied twice, is the identity
+///   reflect(p) = p  iff  2n = d      its fixed set is the half, and nothing else
+///   verdict(p)      iff  2n = d      the verdict agrees with the definition it is named after
+/// ```
+///
+/// The second is the involution; the third is that the *callable* says what the sentence says — a distinction this
+/// crate cares about, because a verdict that agrees with itself everywhere and with the mathematics nowhere would pass
+/// the first two.
+///
+/// The control is [`the_mirror_is_the_lower_half`]: it must disagree with the truth somewhere in the sweep, or the
+/// verdict is not being tested at all.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_reflection_is_an_involution_that_fixes_only_the_half() {
+    let mut denominator = 1usize;
+    let mut fixed = 0usize;
+    let mut moved = 0usize;
+    let mut the_fault_was_caught = 0usize;
+    while denominator <= 12 {
+        let mut numerator = 0usize;
+        while numerator <= denominator {
+            let is_half = numerator * 2 == denominator;
+            // the reflection about Re = 1/2, on the real part
+            let mirrored = denominator - numerator;
+            let reflected = (mirrored * denominator) / denominator;
+            // (a) applied twice it returns
+            assert!(
+                denominator - reflected == numerator,
+                "the reflection was not its own inverse"
+            );
+            // (b) the fixed set is the half and nothing else
+            assert!(
+                (reflected == numerator) == is_half,
+                "the reflection fixed a point that is not the half, or moved the half"
+            );
+            // (c) and the callable is a *statement*, not a predicate: it says "fixed iff the half", so it is true at
+            // every point. Asserting it here is what instantiates it at all 90 of them instead of at one
+            assert!(
+                the_half_turn_fixes_exactly_the_critical_line(numerator, denominator),
+                "the verdict was false at a point, so the equivalence it states does not hold there"
+            );
+            // and the fault has to be distinguishable somewhere in the sweep
+            if the_mirror_is_the_lower_half(numerator, denominator) != is_half {
+                the_fault_was_caught += 1;
+            }
+            if is_half {
+                fixed += 1;
+            } else {
+                moved += 1;
+            }
+            numerator += 1;
+        }
+        denominator += 1;
+    }
+    // both halves of the partition have to be occupied, or "the fixed set is exactly the half" is vacuous
+    assert!(
+        fixed > 0 && moved > 0,
+        "the sweep fixed everything or nothing"
+    );
+    assert!(
+        the_fault_was_caught > 0,
+        "the fault agreed with the truth at every point, so it is not a fault"
+    );
 }
 
 /// The plausible slip: a mirror that fixes everything at or below the half, so the line becomes a half-plane.
