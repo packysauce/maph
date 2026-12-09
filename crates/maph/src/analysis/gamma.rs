@@ -35,7 +35,9 @@ use maph_macros::maph;
     ),
     rule(
         "Gamma(n + 1) = n factorial for a whole n",
-        "the recurrence started at Gamma(1) = 1 -- checked against the tower's factorial, not assumed"
+        "the recurrence started at Gamma(1) = 1 -- checked against the tower's factorial, not assumed. The check is \
+         `the_whole_point_gamma_is_the_factorial` and the node that calls it is `the_recurrence_shifts_gamma`; this \
+         node is about every `s`, so it carries the sentence and not the name"
     ),
     rule(
         "Gamma(1/2) = the square root of pi",
@@ -153,7 +155,8 @@ where
     definition_typst = "Gamma(s + 1) = s Gamma(s)",
     rule(
         "Gamma(n + 1) = n factorial for a whole n",
-        "the recurrence at a whole point: the shift and the factorial are the same step"
+        "the recurrence at a whole point: the shift and the factorial are the same step",
+        "the_whole_point_gamma_is_the_factorial"
     )
 )]
 pub const fn the_recurrence_shifts_gamma<const N: usize, const D: usize>()
@@ -161,8 +164,10 @@ pub const fn the_recurrence_shifts_gamma<const N: usize, const D: usize>()
 where
     GammaAt<N, D>: crate::defined::Defined,
 {
-    // at a whole point the shift and the factorial are the same step
+    // at a whole point the shift and the factorial are the same step, and this is the node that says so: the
+    // recurrence is the claim's, not a second spelling of it
     let _ = crate::binary::factorial_of::<N>();
+    the_whole_point_gamma_is_the_factorial::<N>();
     TheRecurrenceShiftsGammaAt(PhantomData)
 }
 
