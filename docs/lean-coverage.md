@@ -69,11 +69,16 @@ variables and both are typos, refusable without a proof of anything.
 
 The three matches, cheapest first:
 
-| match | shape | what it refuses |
-|---|---|---|
-| binders | `syn::Generics` → the quantifier around the author's formula | a statement naming a variable the claim does not have |
-| subjects | `Kind::Named` → a call to a `def` in the emitted file, gated on the name existing | a statement about a function the kernel does not have (`chi4`) |
-| premises | a `where` predicate → a hypothesis, with a policy for `Sized`/`Copy` noise | a conclusion stated without the guard that makes it true |
+| match | shape | what it refuses | state |
+|---|---|---|---|
+| domains | `formula!(forall n : usize, …)` lowers to a `Domain`, and the renderer generates `n < 2^64` | a `Nat` silently standing in for a `usize`, which is a stronger statement | **landed** |
+| subjects | `Kind::Named` → a call to a `def` in the emitted file, gated on the name existing | a statement about a function the kernel does not have (`chi4`) | open |
+| premises | a `where` predicate → a hypothesis, with a policy for `Sized`/`Copy` noise | a conclusion stated without the guard that makes it true | open |
+
+The domain half is in the IR now: `Domain::{Unbounded, Bounded, Finite, Directed, Typed}`, on the binder rather than
+on the type, because `Bounded` and `Finite` are different **statements** and not two spellings of one. `Directed` is
+what made `Ty::Int` necessary: `ReversalFlipsTheSign` says "the opposite integer" and the IR had no integer to say
+it with.
 
 One decision before any of it: `const N: usize` is bounded and `Nat` is not, so `∀ N : Nat` is **stronger** than the
 Rust schema. Take the stronger statement and write `N < 2^64` as a premise where a claim needs it. `Fin (2^64)` would

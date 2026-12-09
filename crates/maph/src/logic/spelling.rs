@@ -30,6 +30,7 @@ impl Canonical {
 fn canonical_ty(ty: Ty) -> String {
     match ty {
         Ty::Nat => "nat".to_string(),
+        Ty::Int => "int".to_string(),
         Ty::Bool => "bool".to_string(),
         Ty::Prop => "prop".to_string(),
         Ty::Rat => "rat".to_string(),
@@ -72,8 +73,15 @@ impl GraphRenderer for Canonical {
             Kind::Or => format!("or({}, {})", children[0], children[1]),
             Kind::Not => format!("not({})", children[0]),
             Kind::Implies => format!("implies({}, {})", children[0], children[1]),
-            Kind::Forall { name, ty } => {
-                format!("forall({name}, {}, {})", canonical_ty(*ty), children[0])
+            Kind::Forall { name, domain } => {
+                let body = match domain.guard(name) {
+                    Some(guard) => format!("implies({}, {})", guard, children[0]),
+                    None => children[0].clone(),
+                };
+                format!(
+                    "forall({name}, {}, {body})",
+                    domain.type_name_with(canonical_ty)
+                )
             }
             Kind::True => "true".to_string(),
             Kind::Nodup(values) => {

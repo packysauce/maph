@@ -78,11 +78,58 @@ enum Expr {
     Or(Box<Expr>, Box<Expr>),
     Not(Box<Expr>),
     Implies(Box<Expr>, Box<Expr>),
-    Forall(String, TypeSpec, Box<Expr>),
+    Forall(String, DomainSpec, Box<Expr>),
     True,
 }
 
-/// The type annotation on a binder.
+/// The domain annotation on a binder: which numbers it ranges over, not what type it has.
+///
+/// `Nat` is every natural, `usize` is a natural **below the machine's width**, `Int` is a signed integer, and
+/// `Fin n` is the bound as the subject. The three Rust spellings are the three Lean domains, and the difference is
+/// the one `maph` cares about: a `Nat` standing in for a `usize` is a statement stronger than the code evaluated.
+enum DomainSpec {
+    /// `Nat` — every natural.
+    Unbounded,
+    /// `usize`, `u32`, … — a natural below the machine's width, with the bound generated as a premise.
+    Bounded(u128),
+    /// `Fin n` — the bound is the statement, so the binder is `Fin n` and there is no premise.
+    Finite(u128),
+    /// `Int` — a signed integer, which is what `Directed<NEG, N, D>` is.
+    Directed,
+    /// Any other type the IR names: `Complex`, `Rat`, a marker. A binder still says what it ranges over.
+    Typed(TypeSpec),
+}
+
+impl DomainSpec {
+    fn of(name: &str) -> Self {
+        match name {
+            "Nat" | "nat" => Self::Unbounded,
+            "usize" => Self::Bounded(1 << 64),
+            "u64" => Self::Bounded(1 << 64),
+            "u32" => Self::Bounded(1 << 32),
+            "u16" => Self::Bounded(1 << 16),
+            "u8" => Self::Bounded(1 << 8),
+            "Int" | "int" | "i64" | "isize" => Self::Directed,
+            "i32" | "i16" | "i8" => Self::Directed,
+            other => Self::Typed(TypeSpec::of(other)),
+        }
+    }
+
+    fn tokens(&self) -> TokenStream2 {
+        match self {
+            Self::Unbounded => quote!(::maph::formula::Domain::Unbounded),
+            Self::Bounded(bound) => quote!(::maph::formula::Domain::Bounded(#bound)),
+            Self::Finite(bound) => quote!(::maph::formula::Domain::Finite(#bound)),
+            Self::Directed => quote!(::maph::formula::Domain::Directed),
+            Self::Typed(spec) => {
+                let ty = spec.tokens();
+                quote!(::maph::formula::Domain::Typed(#ty))
+            }
+        }
+    }
+}
+
+/// A type annotation the IR can name, for a binder that is not a number.
 enum TypeSpec {
     Nat,
     Bool,
@@ -130,16 +177,23 @@ impl TypeSpec {
 fn parse_formula(input: ParseStream) -> Result<Expr> {
     if eat_keyword(input, "forall") {
         let name: Ident = input.parse()?;
-        let ty = if input.peek(Token![:]) {
+        let domain = if input.peek(Token![:]) {
             let _: Token![:] = input.parse()?;
-            let ty: Ident = input.parse()?;
-            TypeSpec::of(&ty.to_string())
+            let spelling: Ident = input.parse()?;
+            let name_text = spelling.to_string();
+            if name_text == "Fin" {
+                // `Fin 12`: the bound is the subject, so it is written where a type would go.
+                let bound: syn::LitInt = input.parse()?;
+                DomainSpec::Finite(bound.base10_parse()?)
+            } else {
+                DomainSpec::of(&name_text)
+            }
         } else {
-            TypeSpec::Nat
+            DomainSpec::Unbounded
         };
         let _: Token![,] = input.parse()?;
         let body = parse_formula(input)?;
-        return Ok(Expr::Forall(name.to_string(), ty, Box::new(body)));
+        return Ok(Expr::Forall(name.to_string(), domain, Box::new(body)));
     }
     parse_implies(input)
 }
@@ -387,15 +441,15 @@ fn build(expression: &Expr, scope: &mut Vec<String>, nodes: &mut Vec<BuiltNode>)
                 vec![inner],
             )
         }
-        Expr::Forall(name, ty, body) => {
+        Expr::Forall(name, domain, body) => {
             scope.push(name.clone());
             let body = build(body, scope, nodes);
             scope.pop();
             let name = syn::LitStr::new(name, Span::call_site());
-            let ty = ty.tokens();
+            let domain = domain.tokens();
             push_node(
                 nodes,
-                quote!(::maph::formula::Kind::Forall { name: #name, ty: #ty }),
+                quote!(::maph::formula::Kind::Forall { name: #name, domain: #domain }),
                 quote!(::maph::formula::Ty::Prop),
                 vec![body],
             )

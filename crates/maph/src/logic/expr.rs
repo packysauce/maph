@@ -26,7 +26,7 @@
 use core::fmt;
 use core::ops::{Add, Mul, Rem, Sub};
 
-use crate::formula::{FunctionData, GraphBuf, Kind, Ty};
+use crate::formula::{Domain, FunctionData, GraphBuf, Kind, Ty};
 
 /// The predicate `isPrime`, as the graph's function data.
 pub const IS_PRIME: FunctionData = FunctionData {
@@ -372,7 +372,7 @@ pub enum Formula {
     /// Both at once.
     And(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
-    Forall(&'static str, Box<Formula>),
+    Forall(&'static str, Domain, Box<Formula>),
     /// If the first, then the second.
     Implies(Box<Formula>, Box<Formula>),
 }
@@ -400,7 +400,14 @@ impl Formula {
 
     /// For every natural named `var`, this holds.
     pub fn forall(var: &'static str, body: Formula) -> Self {
-        Formula::Forall(var, Box::new(body))
+        // Every existing binder is a natural. A narrower or signed domain has to say so, because a `Nat` standing
+        // in for a `usize` is a statement stronger than the one Rust evaluated.
+        Formula::Forall(var, Domain::Unbounded, Box::new(body))
+    }
+
+    /// For every number in `domain`, this holds.
+    pub fn forall_in(var: &'static str, domain: Domain, body: Formula) -> Self {
+        Formula::Forall(var, domain, Box::new(body))
     }
 
     /// The statement as a syntax graph.
@@ -423,14 +430,14 @@ impl Formula {
                 let right = right.lower(builder, scope);
                 builder.push(Kind::And, Ty::Prop, &[left, right])
             }
-            Formula::Forall(var, body) => {
+            Formula::Forall(var, domain, body) => {
                 scope.push(*var);
                 let body = body.lower(builder, scope);
                 scope.pop();
                 builder.push(
                     Kind::Forall {
                         name: *var,
-                        ty: Ty::Nat,
+                        domain: *domain,
                     },
                     Ty::Prop,
                     &[body],
@@ -463,7 +470,7 @@ impl Formula {
                 out.extend(right.bound());
                 out
             }
-            Formula::Forall(var, body) => {
+            Formula::Forall(var, _, body) => {
                 let mut out = vec![*var];
                 out.extend(body.bound());
                 out

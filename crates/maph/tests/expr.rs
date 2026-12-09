@@ -133,3 +133,58 @@ fn a_node_states_itself_as_the_conjunction_of_its_fields() {
             .any(|(name, _)| name == "DirichletArgument")
     );
 }
+
+#[test]
+fn a_binder_says_which_numbers_it_ranges_over() {
+    use maph::expr::{Formula, Rel, Term};
+    use maph::formula::Domain;
+
+    let body = || Formula::rel(Rel::Eq(Term::var("n"), Term::var("n")));
+
+    // every natural: `Winding<TURNS>`, a count
+    assert_eq!(
+        Formula::forall_in("n", Domain::Unbounded, body()).lean(),
+        "∀ n : Nat, n = n"
+    );
+
+    // a `usize` is a natural **below the machine's width**, and the bound is generated as a premise:
+    // without it the statement would be stronger than the code the compiler evaluated
+    assert_eq!(
+        Formula::forall_in("n", Domain::Bounded(1 << 64), body()).lean(),
+        "∀ n : Nat, (n < 18446744073709551616 → n = n)"
+    );
+
+    // the bound as the subject: `Fin`, and no premise
+    assert_eq!(
+        Formula::forall_in("n", Domain::Finite(12), body()).lean(),
+        "∀ n : Fin 12, n = n"
+    );
+
+    // a signed integer: `Directed<NEG, N, D>`, where the sign is in the type
+    assert_eq!(
+        Formula::forall_in("n", Domain::Directed, body()).lean(),
+        "∀ n : Int, n = n"
+    );
+
+    // the body's type follows the binder, so a term under `Int` is not a term under `Nat`
+    assert_eq!(Domain::Directed.ty(), maph::formula::Ty::Int);
+    assert_eq!(Domain::Unbounded.ty(), maph::formula::Ty::Nat);
+}
+
+#[test]
+fn the_primitive_widths_are_one_table() {
+    use maph::formula::Domain;
+
+    // a width is a number, and it travels with the domain rather than being remembered at each call site
+    assert_eq!(
+        Domain::of_primitive("usize"),
+        Some(Domain::Bounded(1 << 64))
+    );
+    assert_eq!(Domain::of_primitive("u32"), Some(Domain::Bounded(1 << 32)));
+    assert_eq!(Domain::of_primitive("i64"), Some(Domain::Directed));
+    assert_eq!(Domain::of_primitive("Nat"), Some(Domain::Unbounded));
+
+    // and a type that names no number is not a domain a statement can quantify over
+    assert_eq!(Domain::of_primitive("f32"), None);
+    assert_eq!(Domain::of_primitive("String"), None);
+}
