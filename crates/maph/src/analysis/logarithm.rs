@@ -19,6 +19,7 @@
 //! prose, and `maph rules` counts them so the assumption stays visible.
 
 use crate::exp::exponential;
+use crate::log2::{the_logs_add, the_logs_invert};
 use crate::ratio::Ratio;
 use core::marker::PhantomData;
 use maph_macros::maph;
@@ -32,16 +33,19 @@ use maph_macros::maph;
     definition_typst = "log(a b) = log(a) + log(b)",
     rule(
         "log(ab) = log a + log b",
-        "the defining property of a logarithm: it turns multiplication into addition"
+        "the defining property of a logarithm: it turns multiplication into addition. Checked on the dyadics, which \
+         is where this crate has a logarithm exactly",
+        "the_logs_add"
     ),
     rule(
         "log(1/x) = -log x",
-        "the first rule with b = 1/x, since the product is one"
+        "the first rule with b = 1/x, since the product is one. Checked on the dyadics, same as the first",
+        "the_logs_invert"
     ),
     rule(
         "log 1 = 0",
         "the inversion rule with x = 1, since 1 is its own reciprocal",
-        ""
+        "the_logs_invert"
     ),
     rule(
         "log p is not zero once p is past one",
@@ -57,6 +61,10 @@ use maph_macros::maph;
 pub const fn logarithm<const N: usize, const D: usize>(x: Ratio<N, D>) -> LogarithmAt<N, D> {
     // the logarithm is the exponential read backwards: the turn whose point is x
     let _ = exponential(x);
+    // and the two laws that are arithmetic rather than analysis: on the dyadics the logarithm is an exponent, and
+    // the laws are exponent arithmetic. The instances are one each; the rules are what carry the statement.
+    the_logs_add::<1, 1>();
+    the_logs_invert::<1>();
     LogarithmAt(PhantomData)
 }
 

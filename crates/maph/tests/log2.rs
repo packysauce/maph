@@ -2,7 +2,8 @@
 
 use maph::binary::bit_length;
 use maph::log2::{
-    BelowOne, ExactLog, LogBracket, LogsAdd, LogsInvert, VERDICT, log2_of_power, power_of_two,
+    BelowOne, ExactLog, LogBracket, VERDICT, log2_of_power, power_of_two, the_logs_add,
+    the_logs_invert, the_logs_inverted_value,
 };
 
 #[test]
@@ -40,9 +41,9 @@ fn the_bracket_holds_for_every_integer() {
 #[test]
 fn the_laws_are_exponent_arithmetic_not_logarithm_rules() {
     // multiplication becomes addition
-    let _ = LogsAdd::<0, 0>::witness();
-    let _ = LogsAdd::<3, 5>::witness();
-    let _ = LogsAdd::<10, 10>::witness();
+    the_logs_add::<0, 0>();
+    the_logs_add::<3, 5>();
+    the_logs_add::<10, 10>();
     for k in 0..12usize {
         for j in 0..12usize {
             assert_eq!(power_of_two(k) * power_of_two(j), power_of_two(k + j));
@@ -51,17 +52,17 @@ fn the_laws_are_exponent_arithmetic_not_logarithm_rules() {
 
     // inversion becomes a sign
     assert_eq!(
-        LogsInvert::<0>::value(),
+        the_logs_inverted_value::<0>(),
         (false, 0, 1),
         "log of one is zero"
     );
     assert_eq!(
-        LogsInvert::<1>::value(),
+        the_logs_inverted_value::<1>(),
         (true, 1, 1),
         "log of a half is minus one"
     );
-    assert_eq!(LogsInvert::<6>::value(), (true, 6, 1));
-    let _ = LogsInvert::<6>::witness();
+    assert_eq!(the_logs_inverted_value::<6>(), (true, 6, 1));
+    the_logs_invert::<6>();
 }
 
 #[test]
