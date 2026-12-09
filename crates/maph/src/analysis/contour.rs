@@ -35,82 +35,216 @@
 //! -- the same lesson as `explicit`'s band, in a different coordinate system.
 //!
 //! ```
-//! use maph::contour::{Complex, roots_inside, winding_image};
+//! use maph::contour::{Complex, Polygon, roots_inside};
 //!
 //! // (z - 1 - i)(z + 1) has one root inside the square from the origin to eight, so the image
 //! // winds once around zero
 //! let roots = [Complex::new(1, 1), Complex::new(-1, 0)];
 //! assert_eq!(roots_inside(&roots, 8), 1);
-//! assert_eq!(winding_image(&roots, 8, 2), 1);
+//! // seventeen vertices is eight steps of two a side, plus the closing repeat
+//! let walk = Polygon::<17>::of(8, 2);
+//! assert_eq!(walk.image_of(&roots).winding(), 1);
 //! ```
 
 pub use crate::unitary::Complex;
 use maph_macros::maph;
 
-/// How many vertices the largest polygon here can hold.
-pub const CAPACITY: usize = 48;
-
-/// The square from the origin to `(size, size)`, walked counter-clockwise and sampled every `step`, closed by
-/// repeating the first vertex. Hands back the vertices and how many of them are live.
-pub const fn square(size: i64, step: i64) -> ([Complex; CAPACITY], usize) {
-    let mut out = [Complex::zero(); CAPACITY];
-    let mut count = 0usize;
-    let mut along = 0i64;
-    // bottom edge, rightward
-    while along < size && count < CAPACITY {
-        out[count] = Complex::new(along, 0);
-        count += 1;
-        along += step;
-    }
-    along = 0;
-    // right edge, upward
-    while along < size && count < CAPACITY {
-        out[count] = Complex::new(size, along);
-        count += 1;
-        along += step;
-    }
-    along = 0;
-    // top edge, leftward
-    while along < size && count < CAPACITY {
-        out[count] = Complex::new(size - along, size);
-        count += 1;
-        along += step;
-    }
-    along = 0;
-    // left edge, downward
-    while along < size && count < CAPACITY {
-        out[count] = Complex::new(0, size - along);
-        count += 1;
-        along += step;
-    }
-    if count < CAPACITY {
-        out[count] = out[0];
-        count += 1;
-    }
-    (out, count)
+/// A square from the origin to `(size, size)`, walked counter-clockwise, sampled every `step`, closed by repeating
+/// the first vertex. The number of vertices is the **type**, so a walk that does not fit is a build error rather than
+/// a silently shorter loop.
+///
+/// ```
+/// use maph::contour::{Complex, Polygon};
+///
+/// // eight steps of one a side: thirty-two vertices and the closing repeat
+/// let fine = Polygon::<33>::of(8, 1);
+/// assert_eq!(fine.live(), 33);
+/// // the same square sampled every two: half as many
+/// let coarse = Polygon::<17>::of(8, 2);
+/// assert_eq!(coarse.live(), 17);
+/// // and the polygon itself goes round the origin once
+/// assert_eq!(fine.winding(), 1);
+/// ```
+///
+/// This replaces `square(size, step) -> ([Complex; CAPACITY], usize)`, which had a silent ceiling: a thirteen-point
+/// square sampled every step needs fifty-three vertices, and the old function quietly stopped at forty-eight. That is
+/// the shape of a check that cannot fail, which is why the parameter became a type -- and the ceiling is now a build
+/// error rather than a shorter walk:
+///
+/// ```compile_fail
+/// use maph::contour::Polygon;
+/// // a square to thirteen needs fifty-three vertices at step one, and this type has seventeen
+/// const TOO_SMALL: Polygon<17> = Polygon::<17>::of(13, 1);
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Polygon<const POINTS: usize> {
+    vertices: [Complex; POINTS],
+    live: usize,
 }
 
-/// The number of times a closed polygon goes round the origin, from its vertices and how many are live.
-///
-/// ```
-/// use maph::contour::{square, winding_upto};
-///
-/// // four sides of one step, closed by repeating the first vertex
-/// let (vertices, live) = square(4, 4);
-/// assert_eq!(live, 5);
-/// // the square itself goes round the origin; its image under a polynomial is what that is used for
-/// assert_eq!((vertices[1].re, vertices[1].im), (4, 0));
-/// ```
-pub const fn winding_upto(points: &[Complex; CAPACITY], live: usize) -> i64 {
-    let mut total = 0i64;
-    let mut index = 0usize;
-    while index + 1 < live && index + 1 < CAPACITY {
-        let a = points[index];
-        let b = points[index + 1];
-        total += crossing(a, b);
-        index += 1;
+impl<const POINTS: usize> Polygon<POINTS> {
+    /// The walk, refusing a polygon too small to hold it.
+    ///
+    /// The refusal is an `assert!` in a `const fn`, so it lands at the call site -- and because this is the only
+    /// constructor, there is no way to hold a truncated walk.
+    pub const fn of(size: i64, step: i64) -> Self {
+        assert!(size > 0, "a polygon needs a size");
+        assert!(step > 0, "a polygon needs a positive step");
+        // four edges of `ceil(size / step)` points, then the closing repeat
+        let per_side = (size + step - 1) / step;
+        let needed = 4 * per_side as usize + 1;
+        assert!(
+            needed <= POINTS,
+            "the polygon needs more vertices than its type has"
+        );
+        let mut out = [Complex::zero(); POINTS];
+        let mut count = 0usize;
+        let mut along = 0i64;
+        // bottom edge, rightward
+        while along < size && count < POINTS {
+            out[count] = Complex::new(along, 0);
+            count += 1;
+            along += step;
+        }
+        along = 0;
+        // right edge, upward
+        while along < size && count < POINTS {
+            out[count] = Complex::new(size, along);
+            count += 1;
+            along += step;
+        }
+        along = 0;
+        // top edge, leftward
+        while along < size && count < POINTS {
+            out[count] = Complex::new(size - along, size);
+            count += 1;
+            along += step;
+        }
+        along = 0;
+        // left edge, downward
+        while along < size && count < POINTS {
+            out[count] = Complex::new(0, size - along);
+            count += 1;
+            along += step;
+        }
+        // close the walk: the last vertex is the first again
+        out[count] = out[0];
+        count += 1;
+        Self {
+            vertices: out,
+            live: count,
+        }
     }
-    total
+
+    /// The vertices, including the closing repeat.
+    pub const fn vertices(&self) -> &[Complex; POINTS] {
+        &self.vertices
+    }
+
+    /// How many vertices are live, the closing repeat included.
+    pub const fn live(&self) -> usize {
+        self.live
+    }
+
+    /// The number of times the walk goes round the origin.
+    pub const fn winding(&self) -> i64 {
+        let mut total = 0i64;
+        let mut index = 0usize;
+        // the walk is already closed, so the last vertex is not paired with a wrap
+        while index + 1 < self.live {
+            total += crossing(self.vertices[index], self.vertices[index + 1]);
+            index += 1;
+        }
+        total
+    }
+
+    /// The image of the walk under a polynomial, and the same live count.
+    pub const fn image_of(&self, roots: &[Complex]) -> Image<POINTS> {
+        let mut out = [Complex::zero(); POINTS];
+        let mut index = 0usize;
+        while index < self.live {
+            out[index] = polynomial(roots, self.vertices[index]);
+            index += 1;
+        }
+        Image {
+            vertices: out,
+            live: self.live,
+        }
+    }
+}
+
+/// The image of a walk under a polynomial: same type-level length, same live count, its own winding.
+#[derive(Clone, Copy, Debug)]
+pub struct Image<const POINTS: usize> {
+    vertices: [Complex; POINTS],
+    live: usize,
+}
+
+impl<const POINTS: usize> Image<POINTS> {
+    /// The vertices, including the closing pair.
+    pub const fn vertices(&self) -> &[Complex; POINTS] {
+        &self.vertices
+    }
+
+    /// How many vertices are live.
+    pub const fn live(&self) -> usize {
+        self.live
+    }
+
+    /// The number of times the image goes round the origin.
+    pub const fn winding(&self) -> i64 {
+        let mut total = 0i64;
+        let mut index = 0usize;
+        while index + 1 < self.live {
+            total += crossing(self.vertices[index], self.vertices[index + 1]);
+            index += 1;
+        }
+        total
+    }
+
+    /// The same walk reversed.
+    pub const fn reversed(&self) -> Self {
+        let mut out = [Complex::zero(); POINTS];
+        let mut index = 0usize;
+        while index < self.live {
+            out[index] = self.vertices[self.live - 1 - index];
+            index += 1;
+        }
+        Self {
+            vertices: out,
+            live: self.live,
+        }
+    }
+
+    /// Does every step subtend less than a half turn about the origin?
+    pub const fn every_step_under_a_half_turn(&self) -> bool {
+        if self.live < 2 {
+            return false;
+        }
+        let mut index = 0usize;
+        while index + 1 < self.live {
+            if !subtends_under_a_half_turn(self.vertices[index], self.vertices[index + 1]) {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+
+    /// Does every step shrink by less than the value it starts from?
+    pub const fn every_step_smaller_than_the_value(&self) -> bool {
+        if self.live < 2 {
+            return false;
+        }
+        let mut index = 0usize;
+        while index + 1 < self.live {
+            if !smaller_than_the_value(self.vertices[index], self.vertices[index + 1]) {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
 }
 
 /// One edge's contribution to the winding number: signed crossings of the positive real ray.
@@ -207,25 +341,6 @@ pub const fn subtends_under_a_half_turn(a: Complex, b: Complex) -> bool {
     a.re * b.re + a.im * b.im > 0
 }
 
-/// Does every step of this polygon's image subtend less than a half turn about the origin?
-///
-/// The certificate [`the_half_turn_test_certifies_the_count`] consumes, and the criterion that says how fine a
-/// polygon has to be: fine enough that no single step can walk past the far side.
-pub const fn every_step_under_a_half_turn(roots: &[Complex], size: i64, step: i64) -> bool {
-    let (image, live) = image_of(roots, size, step);
-    if live < 2 {
-        return false;
-    }
-    let mut index = 0usize;
-    while index < live {
-        if !subtends_under_a_half_turn(image[index], image[(index + 1) % live]) {
-            return false;
-        }
-        index += 1;
-    }
-    true
-}
-
 /// Is this step's image **smaller than the value it starts from**: `|f(b) - f(a)|^2 < |f(a)|^2`?
 ///
 /// This is the step criterion, and it is the mean value inequality written discretely rather than bounded. The
@@ -241,35 +356,54 @@ pub const fn smaller_than_the_value(a: Complex, b: Complex) -> bool {
     dr * dr + di * di < a.re * a.re + a.im * a.im
 }
 
-/// Does every step of this polygon's image shrink by less than the value it starts from?
+/// The image of a walk under a polynomial, for a caller that has already built the walk.
 ///
-/// The strictest of the three tests, and the one a caller can use to *choose* a step rather than check one: it is
-/// exactly "the change is smaller than the thing being changed", measured.
-pub const fn every_step_smaller_than_the_value(roots: &[Complex], size: i64, step: i64) -> bool {
-    let (image, live) = image_of(roots, size, step);
-    if live < 2 {
-        return false;
-    }
-    let mut index = 0usize;
-    while index < live {
-        if !smaller_than_the_value(image[index], image[(index + 1) % live]) {
-            return false;
-        }
-        index += 1;
-    }
-    true
+/// The one-argument form of [`Polygon::image_of`], kept because a claim often wants the image and nothing else.
+pub const fn winding_image<const POINTS: usize>(roots: &[Complex], size: i64, step: i64) -> i64 {
+    Polygon::<POINTS>::of(size, step).image_of(roots).winding()
 }
 
-/// The image of the square's boundary under the polynomial, and how many vertices are live.
-pub const fn image_of(roots: &[Complex], size: i64, step: i64) -> ([Complex; CAPACITY], usize) {
-    let (boundary, live) = square(size, step);
-    let mut out = [Complex::zero(); CAPACITY];
-    let mut index = 0usize;
-    while index < live && index < CAPACITY {
-        out[index] = polynomial(roots, boundary[index]);
-        index += 1;
-    }
-    (out, live)
+/// The same walk reversed: the winding number flips sign.
+pub const fn winding_image_reversed<const POINTS: usize>(
+    roots: &[Complex],
+    size: i64,
+    step: i64,
+) -> i64 {
+    Polygon::<POINTS>::of(size, step)
+        .image_of(roots)
+        .reversed()
+        .winding()
+}
+
+/// The image of the square's boundary under the polynomial, as a value with its own winding.
+pub const fn image_of<const POINTS: usize>(
+    roots: &[Complex],
+    size: i64,
+    step: i64,
+) -> Image<POINTS> {
+    Polygon::<POINTS>::of(size, step).image_of(roots)
+}
+
+/// Does every step of this walk's image subtend less than a half turn about the origin?
+pub const fn every_step_under_a_half_turn<const POINTS: usize>(
+    roots: &[Complex],
+    size: i64,
+    step: i64,
+) -> bool {
+    Polygon::<POINTS>::of(size, step)
+        .image_of(roots)
+        .every_step_under_a_half_turn()
+}
+
+/// Does every step of this walk's image shrink by less than the value it starts from?
+pub const fn every_step_smaller_than_the_value<const POINTS: usize>(
+    roots: &[Complex],
+    size: i64,
+    step: i64,
+) -> bool {
+    Polygon::<POINTS>::of(size, step)
+        .image_of(roots)
+        .every_step_smaller_than_the_value()
 }
 
 /// The winding number of the image curve.
@@ -279,26 +413,29 @@ pub const fn image_of(roots: &[Complex], size: i64, step: i64) -> ([Complex; CAP
 ///
 /// // no roots inside the square, so the image never goes round the origin
 /// let roots = [Complex::new(-5, -5)];
-/// assert_eq!(winding_image(&roots, 8, 2), 0);
+/// assert_eq!(winding_image::<17>(&roots, 8, 2), 0);
 /// ```
-pub const fn winding_image(roots: &[Complex], size: i64, step: i64) -> i64 {
-    let (image, live) = image_of(roots, size, step);
-    winding_upto(&image, live)
+///
+/// The vertices a square from the origin to eight needs at its finest step: `4 * 8 + 1`.
+///
+/// The claims sample that square at steps one to four, so they all declare this count and let the step vary at
+/// runtime. A polygon of `POINTS` vertices refuses any walk that needs more, which is why the number is a type here
+/// and an asserted constant at each call.
+pub const FINE_POINTS: usize = 33;
+
+/// The image's winding on the claims' square, at a step.
+const fn wound(roots: &[Complex], step: i64) -> i64 {
+    winding_image::<FINE_POINTS>(roots, 8, step)
 }
 
-/// The same walk, read backwards.
-pub const fn winding_image_reversed(roots: &[Complex], size: i64, step: i64) -> i64 {
-    let (image, live) = image_of(roots, size, step);
-    let mut backwards = [Complex::zero(); CAPACITY];
-    let mut index = 0usize;
-    while index < live && index < CAPACITY {
-        backwards[index] = image[live - 1 - index];
-        index += 1;
-    }
-    if live < CAPACITY {
-        backwards[live] = backwards[0];
-    }
-    winding_upto(&backwards, live)
+/// The half-turn certificate on the claims' square, at a step.
+const fn certified(roots: &[Complex], step: i64) -> bool {
+    every_step_under_a_half_turn::<FINE_POINTS>(roots, 8, step)
+}
+
+/// The cosine-law certificate on the claims' square, at a step.
+const fn strict(roots: &[Complex], step: i64) -> bool {
+    every_step_smaller_than_the_value::<FINE_POINTS>(roots, 8, step)
 }
 
 /// Roots for the claims: small enough that every image coordinate stays a plain integer.
@@ -351,7 +488,7 @@ fn the_winding_number_counts_the_zeros() {
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
         let inside = roots_inside(roots, 8);
-        let counted = winding_image(roots, 8, 1);
+        let counted = wound(roots, 1);
         assert!(
             counted == inside as i64,
             "the winding number disagreed with the count of roots"
@@ -387,13 +524,13 @@ fn the_winding_number_counts_the_zeros() {
 /// };
 ///
 /// // a comfortable set is certified at the fine resolution
-/// assert!(every_step_under_a_half_turn(ROOT_SETS[0], 8, 1));
+/// assert!(every_step_under_a_half_turn::<33>(ROOT_SETS[0], 8, 1));
 ///
 /// // a crowded one is not certified at **any** resolution this square can express -- and its count still comes out
 /// // right, which is the gap the certificate exists to name: agreement is not evidence
 /// let crowded = ROOT_SETS[5];
-/// assert!(!every_step_under_a_half_turn(crowded, 8, 1));
-/// assert!(winding_image(crowded, 8, 1) == roots_inside(crowded, 8) as i64);
+/// assert!(!every_step_under_a_half_turn::<33>(crowded, 8, 1));
+/// assert!(winding_image::<33>(crowded, 8, 1) == roots_inside(crowded, 8) as i64);
 ///
 /// assert!(the_half_turn_test_certifies_the_count());
 /// ```
@@ -403,15 +540,15 @@ fn the_winding_number_counts_the_zeros() {
 )]
 pub fn the_half_turn_test_certifies_the_count() -> bool {
     let mut which = 0usize;
-    let mut certified = 0usize;
+    let mut certified_walks = 0usize;
     let mut uncertified = 0usize;
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
         let mut step = 1i64;
         while step <= 4 {
-            if every_step_under_a_half_turn(roots, 8, step) {
-                certified += 1;
-                if winding_image(roots, 8, step) != roots_inside(roots, 8) as i64 {
+            if certified(roots, step) {
+                certified_walks += 1;
+                if wound(roots, step) != roots_inside(roots, 8) as i64 {
                     return false;
                 }
             } else {
@@ -422,14 +559,9 @@ pub fn the_half_turn_test_certifies_the_count() -> bool {
         which += 1;
     }
     // both sides of the test have to occur, or "the certificate implies the answer" is the answer being always true
-    certified > 0 && uncertified > 0
+    certified_walks > 0 && uncertified > 0
 }
 
-/// The damaged sibling: a walk that agrees with the count must have been certified.
-///
-/// The converse fails, and it fails the way a converse about sampling always fails -- agreement can be luck. Some
-/// walks step past a half turn and still come back with the right number, which is exactly why a count that merely
-/// matches is not evidence and a certificate is.
 /// The damaged sibling of the certificate: a walk that agrees with the count must have been certified.
 ///
 /// The converse fails the way a converse about sampling always fails -- agreement can be luck. Some walks step past
@@ -441,8 +573,8 @@ pub fn the_half_turn_test_is_also_necessary() -> bool {
         let roots = ROOT_SETS[which];
         let mut step = 1i64;
         while step <= 4 {
-            let agrees = winding_image(roots, 8, step) == roots_inside(roots, 8) as i64;
-            if agrees && !every_step_under_a_half_turn(roots, 8, step) {
+            let agrees = wound(roots, step) == roots_inside(roots, 8) as i64;
+            if agrees && !certified(roots, step) {
                 return false;
             }
             step += 1;
@@ -474,15 +606,15 @@ pub fn the_half_turn_test_is_also_necessary() -> bool {
 )]
 pub fn the_cosine_law_gives_the_step_rule() -> bool {
     let mut which = 0usize;
-    let mut strict = 0usize;
+    let mut strict_count = 0usize;
     let mut lenient = 0usize;
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
         let mut step = 1i64;
         while step <= 4 {
-            if every_step_smaller_than_the_value(roots, 8, step) {
-                strict += 1;
-                if !every_step_under_a_half_turn(roots, 8, step) {
+            if strict(roots, step) {
+                strict_count += 1;
+                if !certified(roots, step) {
                     return false;
                 }
             } else {
@@ -493,7 +625,7 @@ pub fn the_cosine_law_gives_the_step_rule() -> bool {
         which += 1;
     }
     // strictness has to be real: some walk must pass the weak test and fail the strong one
-    strict > 0 && lenient > 0
+    strict_count > 0 && lenient > 0
 }
 
 /// The damaged sibling: the two step tests accept the same walks.
@@ -507,9 +639,7 @@ pub fn the_step_tests_accept_the_same_walks() -> bool {
         let roots = ROOT_SETS[which];
         let mut step = 1i64;
         while step <= 4 {
-            if every_step_under_a_half_turn(roots, 8, step)
-                != every_step_smaller_than_the_value(roots, 8, step)
-            {
+            if certified(roots, step) != strict(roots, step) {
                 return false;
             }
             step += 1;
@@ -535,12 +665,12 @@ fn the_turns_add_when_the_factors_multiply() {
     let mut carried = 0usize;
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
-        let whole = winding_image(roots, 8, 1);
+        let whole = wound(roots, 1);
         let mut sum = 0i64;
         let mut index = 0usize;
         while index < roots.len() {
             // one factor on its own: the image of `z - r`, a square shifted by the root
-            sum += winding_image(&[roots[index]], 8, 1);
+            sum += wound(&[roots[index]], 1);
             index += 1;
         }
         assert!(
@@ -571,7 +701,7 @@ fn the_turns_add_when_the_factors_multiply() {
 #[maph]
 fn a_single_factor_winds_at_most_once() {
     let mut which = 0usize;
-    let mut wound = 0usize;
+    let mut winding_factors = 0usize;
     let mut missed = 0usize;
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
@@ -581,7 +711,7 @@ fn a_single_factor_winds_at_most_once() {
             // steps one **and** two: the coarse polygon is still exact for a single factor
             let mut step = 1i64;
             while step <= 2 {
-                let counted = winding_image(&[roots[index]], 8, step);
+                let counted = wound(&[roots[index]], step);
                 assert!(
                     counted == inside,
                     "a single factor wound differently from its root's position"
@@ -593,7 +723,7 @@ fn a_single_factor_winds_at_most_once() {
                 step += 1;
             }
             if inside == 1 {
-                wound += 1;
+                winding_factors += 1;
             } else {
                 missed += 1;
             }
@@ -602,7 +732,7 @@ fn a_single_factor_winds_at_most_once() {
         which += 1;
     }
     assert!(
-        wound > 0 && missed > 0,
+        winding_factors > 0 && missed > 0,
         "every factor landed on the same side"
     );
 }
@@ -635,8 +765,8 @@ pub fn refining_never_loses_a_zero(size: usize) -> bool {
     let mut undercounted = 0usize;
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
-        let coarse = winding_image(roots, size, 2);
-        let fine = winding_image(roots, size, 1);
+        let coarse = winding_image::<FINE_POINTS>(roots, size, 2);
+        let fine = winding_image::<FINE_POINTS>(roots, size, 1);
         if coarse > fine {
             return false;
         }
@@ -657,7 +787,9 @@ pub fn refinement_changes_nothing(size: usize) -> bool {
     let size = size as i64;
     let mut which = 0usize;
     while which < ROOT_SETS.len() {
-        if winding_image(ROOT_SETS[which], size, 2) != winding_image(ROOT_SETS[which], size, 1) {
+        if winding_image::<FINE_POINTS>(ROOT_SETS[which], size, 2)
+            != winding_image::<FINE_POINTS>(ROOT_SETS[which], size, 1)
+        {
             return false;
         }
         which += 1;
@@ -682,8 +814,8 @@ impl ReversalFlipsTheSign {
         let mut flipped = 0usize;
         while which < ROOT_SETS.len() {
             let roots = ROOT_SETS[which];
-            let forward = winding_image(roots, 8, 2);
-            let backward = winding_image_reversed(roots, 8, 2);
+            let forward = wound(roots, 2);
+            let backward = winding_image_reversed::<FINE_POINTS>(roots, 8, 2);
             assert!(
                 backward == -forward,
                 "reversing the walk did not flip the winding number"

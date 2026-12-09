@@ -400,7 +400,7 @@ fn the_contour_integral_step() {
     let roots = [Complex::new(1, 1), Complex::new(-1, 0)];
     assert!(roots_inside(&roots, 8) == 1, "the root count moved");
     assert!(
-        winding_image(&roots, 8, 2) == 1,
+        winding_image::<17>(&roots, 8, 2) == 1,
         "the winding number did not equal the root count"
     );
 }
