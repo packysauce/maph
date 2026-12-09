@@ -23,6 +23,7 @@ use maph::character::{
     ChiFourAt, ModFourMultiplicative, Multiplicative, MultiplicativeOnCircle, Orthogonal,
     SameValue, SumsToTotient,
 };
+use maph::index::Index;
 use maph::interval::SignChange;
 use maph::leibniz::ShrinkingPair;
 use maph::ratio::RootBound;
@@ -57,8 +58,14 @@ fn the_audit() {
     assert!(!probe!("RootsSumToZero<2>", RootsSumToZero::<2>::witness()));
 
     // -2k with k = 0 is the point s = 0, not a trivial zero
-    assert!(probe!("TrivialZero<0>", TrivialZero::<0>::witness()));
-    assert!(!probe!("TrivialZero<1>", TrivialZero::<1>::witness()));
+    assert!(probe!(
+        "TrivialZero<Index<0>>",
+        TrivialZero::<Index<0>>::witness()
+    ));
+    assert!(!probe!(
+        "TrivialZero<Index<1>>",
+        TrivialZero::<Index<1>>::witness()
+    ));
 
     // p = 1 has no Euler factor at all
     assert!(probe!("EulerTurn<1>", EulerTurn::<1>::witness()));

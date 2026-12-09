@@ -11,6 +11,7 @@
 //!
 //! So `pi` is a marker with rules, and the work is done by exact fractions.
 
+use crate::index::IsIndex;
 use crate::ratio::Ratio;
 use crate::turn::sine;
 use core::marker::PhantomData;
@@ -374,32 +375,34 @@ impl<const N: usize> RootsSumToZero<N> {
 /// about where half-turns land, not about their size.
 ///
 /// ```
+/// use maph::index::Index;
 /// use maph::symbol::TrivialZero;
 ///
 /// // -2 is the first trivial zero, -4 the next, and so on
-/// let first = TrivialZero::<1>::witness();
-/// let second = TrivialZero::<2>::witness();
+/// let first = TrivialZero::<Index<1>>::witness();
+/// let second = TrivialZero::<Index<2>>::witness();
 /// # let _ = (first, second);
 /// ```
 ///
 /// ```compile_fail
+/// use maph::index::Index;
 /// use maph::symbol::TrivialZero;
 /// // K = 0 would claim zeta(0) is a trivial zero, and it is not: zeta(0) = -1/2
-/// const NONE: TrivialZero<0> = TrivialZero::<0>::witness();
+/// const NONE: TrivialZero<Index<0>> = TrivialZero::<Index<0>>::witness();
 /// ```
 #[maph(subject = crate::subject::NumberTheory)]
-pub struct TrivialZero<const K: usize>;
+pub struct TrivialZero<I: IsIndex>(core::marker::PhantomData<I>);
 
-impl<const K: usize> TrivialZero<K> {
+impl<I: IsIndex> TrivialZero<I> {
     /// Hand over the half-turns, or refuse.
     pub const fn witness() -> Self {
-        assert!(K >= 1, "the trivial zeros start at -2");
-        Self
+        assert!(<I as IsIndex>::VALUE >= 1, "the trivial zeros start at -2");
+        Self(core::marker::PhantomData)
     }
 
     /// Which trivial zero this is: `s = -2K`.
     pub const fn height(&self) -> usize {
-        2 * K
+        2 * <I as IsIndex>::VALUE
     }
 }
 /// The claim that a prime's Euler factor returns to one after a single turn.

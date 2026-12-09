@@ -207,7 +207,7 @@ impl Clone for ModFour {
 /// able to tell which kind they are holding.
 ///
 /// ```text
-/// a gate       refuses something real     e.g. Principal<0>, TrivialZero<0>
+/// a gate       refuses something real     e.g. Principal<0>, TrivialZero<Index<0>>
 /// a check      can only ever succeed      this one
 /// ```
 ///
