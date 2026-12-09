@@ -226,6 +226,40 @@ pub const fn every_step_under_a_half_turn(roots: &[Complex], size: i64, step: i6
     true
 }
 
+/// Is this step's image **smaller than the value it starts from**: `|f(b) - f(a)|^2 < |f(a)|^2`?
+///
+/// This is the step criterion, and it is the mean value inequality written discretely rather than bounded. The
+/// continuous form says a step `h` is fine when `h < min|f| / max|f'|`; here the change `|Δf|` is *measured* at the
+/// two endpoints instead of bounded by a derivative, so the comparison is exact integer arithmetic and no bound on
+/// `f'` has to be derived at all.
+///
+/// It implies [`subtends_under_a_half_turn`] by the law of cosines, and the algebra is one line: expanding
+/// `|b - a|^2 < |a|^2` gives `|b|^2 < 2 Re(b * conj(a))`, and `|b|^2` is not negative, so the real part is positive.
+pub const fn smaller_than_the_value(a: Complex, b: Complex) -> bool {
+    let dr = b.re - a.re;
+    let di = b.im - a.im;
+    dr * dr + di * di < a.re * a.re + a.im * a.im
+}
+
+/// Does every step of this polygon's image shrink by less than the value it starts from?
+///
+/// The strictest of the three tests, and the one a caller can use to *choose* a step rather than check one: it is
+/// exactly "the change is smaller than the thing being changed", measured.
+pub const fn every_step_smaller_than_the_value(roots: &[Complex], size: i64, step: i64) -> bool {
+    let (image, live) = image_of(roots, size, step);
+    if live < 2 {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < live {
+        if !smaller_than_the_value(image[index], image[(index + 1) % live]) {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// The image of the square's boundary under the polynomial, and how many vertices are live.
 pub const fn image_of(roots: &[Complex], size: i64, step: i64) -> ([Complex; CAPACITY], usize) {
     let (boundary, live) = square(size, step);
@@ -396,6 +430,11 @@ pub fn the_half_turn_test_certifies_the_count() -> bool {
 /// The converse fails, and it fails the way a converse about sampling always fails -- agreement can be luck. Some
 /// walks step past a half turn and still come back with the right number, which is exactly why a count that merely
 /// matches is not evidence and a certificate is.
+/// The damaged sibling of the certificate: a walk that agrees with the count must have been certified.
+///
+/// The converse fails the way a converse about sampling always fails -- agreement can be luck. Some walks step past
+/// a half turn and still come back with the right number, which is exactly why a count that merely matches is not
+/// evidence and a certificate is.
 pub fn the_half_turn_test_is_also_necessary() -> bool {
     let mut which = 0usize;
     while which < ROOT_SETS.len() {
@@ -404,6 +443,73 @@ pub fn the_half_turn_test_is_also_necessary() -> bool {
         while step <= 4 {
             let agrees = winding_image(roots, 8, step) == roots_inside(roots, 8) as i64;
             if agrees && !every_step_under_a_half_turn(roots, 8, step) {
+                return false;
+            }
+            step += 1;
+        }
+        which += 1;
+    }
+    true
+}
+
+/// A step whose image shrinks by less than its value cannot subtend a half turn — the law of cosines, as arithmetic.
+///
+/// Three tests sit in a nest, and each one implies the next:
+///
+/// ```text
+///   |Δf|^2 < |f|^2          the change is smaller than the value          this claim
+///         ⟹  Re(f' * conj f) > 0     no step passes the far side           the certificate
+///         ⟹  winding == count        the walk cannot have skipped one     the answer
+/// ```
+///
+/// The first implication is the law of cosines: `|b - a|^2 < |a|^2` expands to `|b|^2 < 2 Re(b conj a)`, so the real
+/// part is positive whatever `|b|` is. That is why a step criterion can be a *derivation* rather than a table of
+/// resolutions that happened to work.
+///
+/// The converse fails at the middle step -- the half-turn test is weaker, so walks pass it that this one refuses --
+/// and that is the fault below rather than a defect.
+#[maph(
+    subject = crate::subject::Analysis,
+    fault("a walk the half-turn test accepts is a walk this one accepts", the_half_turn_test_is_also_necessary)
+)]
+pub fn the_cosine_law_gives_the_step_rule() -> bool {
+    let mut which = 0usize;
+    let mut strict = 0usize;
+    let mut lenient = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let mut step = 1i64;
+        while step <= 4 {
+            if every_step_smaller_than_the_value(roots, 8, step) {
+                strict += 1;
+                if !every_step_under_a_half_turn(roots, 8, step) {
+                    return false;
+                }
+            } else {
+                lenient += 1;
+            }
+            step += 1;
+        }
+        which += 1;
+    }
+    // strictness has to be real: some walk must pass the weak test and fail the strong one
+    strict > 0 && lenient > 0
+}
+
+/// The damaged sibling: the two step tests accept the same walks.
+///
+/// It agrees wherever the strong test holds -- and there it must, since the strong one is stronger -- and dies on the
+/// walks the half-turn test accepts while the cosine law refuses. A fault that agrees on the easy half of its domain
+/// and fails on the other is doing its job.
+pub fn the_step_tests_accept_the_same_walks() -> bool {
+    let mut which = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let mut step = 1i64;
+        while step <= 4 {
+            if every_step_under_a_half_turn(roots, 8, step)
+                != every_step_smaller_than_the_value(roots, 8, step)
+            {
                 return false;
             }
             step += 1;

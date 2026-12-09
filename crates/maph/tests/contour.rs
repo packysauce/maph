@@ -1,9 +1,10 @@
 //! The contour integral: a winding number is a count, and the polygon is not the curve.
 
 use maph::contour::{
-    Complex, ROOT_SETS, ReversalFlipsTheSign, every_step_under_a_half_turn,
-    refinement_changes_nothing, refining_never_loses_a_zero, roots_inside,
-    the_half_turn_test_certifies_the_count, the_half_turn_test_is_also_necessary, winding_image,
+    Complex, ROOT_SETS, ReversalFlipsTheSign, every_step_smaller_than_the_value,
+    every_step_under_a_half_turn, refinement_changes_nothing, refining_never_loses_a_zero,
+    roots_inside, the_cosine_law_gives_the_step_rule, the_half_turn_test_certifies_the_count,
+    the_half_turn_test_is_also_necessary, the_step_tests_accept_the_same_walks, winding_image,
     winding_image_reversed, winding_of,
 };
 
@@ -160,6 +161,53 @@ fn the_two_winding_implementations_agree_on_every_polygon() {
         winding_of(&away),
         maph::contour::winding_upto(&padded, away.len())
     );
+}
+
+/// The nest, checked from outside: cosine law ⊂ half turn ⊂ agreement, each strictly.
+///
+/// Every walk the strict test accepts, the half-turn test accepts; every walk the half-turn test accepts, the count
+/// agrees with. And each inclusion is proper, which is the part that makes the three claims three and not one: the
+/// strict test refuses walks the weaker one allows, and the weaker one allows walks that are right for no reason
+/// anybody has established.
+#[test]
+fn the_three_tests_nest_strictly() {
+    let mut strict = 0usize;
+    let mut lenient = 0usize;
+    let mut agreeing = 0usize;
+    for roots in ROOT_SETS {
+        let inside = roots_inside(roots, 8) as i64;
+        for step in [1i64, 2, 3, 4] {
+            let small = every_step_smaller_than_the_value(roots, 8, step);
+            let half = every_step_under_a_half_turn(roots, 8, step);
+            let right = winding_image(roots, 8, step) == inside;
+            if small {
+                strict += 1;
+                assert!(
+                    half,
+                    "the cosine-law test accepted a walk the half turn refuses"
+                );
+            }
+            if half {
+                lenient += 1;
+                assert!(right, "a certified walk was wrong at step {step}");
+            }
+            if right {
+                agreeing += 1;
+            }
+        }
+    }
+    assert!(strict > 0, "the strong test accepted nothing");
+    assert!(
+        lenient > strict,
+        "the half-turn test is no weaker than the cosine law"
+    );
+    assert!(
+        agreeing > lenient,
+        "agreement is no commoner than certification"
+    );
+    // and the verdicts agree with the walk-level checks
+    assert!(the_cosine_law_gives_the_step_rule());
+    assert!(!the_step_tests_accept_the_same_walks());
 }
 
 #[test]
