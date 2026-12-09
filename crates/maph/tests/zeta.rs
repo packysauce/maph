@@ -49,18 +49,14 @@ fn the_rules_are_the_ones_that_define_it() {
     // here" over a claim that existed: the arithmetic half is now checked beside the analytic half, and the table
     // says which is which rather than crediting the pair to one sentence.
     assert_eq!(Zeta::RULES.len(), 9);
-    // two are prose, and both are limits rather than arithmetic: the naming of the unit (a doubling adds log 2) and
-    // the equation itself. Everything else about the pole and the reflection is checked beside them
+    // **one** rule is prose, and it is the only sentence left that no amount of arithmetic reaches: the step from
+    // every non-positive integer to every `s`. The unit's name is gone too -- it is a bracket now
     let prose: Vec<&str> = Zeta::RULES
         .iter()
         .filter(|rule| rule.claim.is_empty())
         .map(|rule| rule.says)
         .collect();
-    assert_eq!(prose.len(), 2, "the prose count moved: {prose:?}");
-    assert!(
-        prose.iter().any(|says| says.contains("adds log 2")),
-        "the unit of the residue is no longer prose: {prose:?}"
-    );
+    assert_eq!(prose.len(), 1, "the prose count moved: {prose:?}");
     assert!(
         prose.iter().any(|says| says.contains("for every s")),
         "the functional equation is no longer prose: {prose:?}"
@@ -72,7 +68,7 @@ fn the_rules_are_the_ones_that_define_it() {
         .filter(|rule| !rule.claim.is_empty())
         .map(|rule| rule.claim)
         .collect();
-    assert_eq!(checked.len(), 7, "the checked count moved: {checked:?}");
+    assert_eq!(checked.len(), 8, "the checked count moved: {checked:?}");
     // the residue is stated in the unit a doubling supplies, so it is checked rather than cited; the unit's *name*
     // is the one thing left cited about it
     assert!(
