@@ -44,10 +44,13 @@ fn the_node_prints_as_the_function() {
 
 #[test]
 fn the_rules_are_the_ones_that_define_it() {
-    // five: series, Euler product, local factor, the pole, the functional equation
-    assert_eq!(Zeta::RULES.len(), 5);
-    // two are prose and that is a fact worth asserting: the pole, which is not checked, and the functional
-    // equation, which no claim in this crate proves -- a rule that named one would read as checked
+    // seven: series, Euler product, local factor, the pole's order, its residue, the reflection's arithmetic, and
+    // the equation itself. The last two rules came from splitting what used to be one rule that said "not checked
+    // here" over a claim that existed: the arithmetic half is now checked beside the analytic half, and the table
+    // says which is which rather than crediting the pair to one sentence.
+    assert_eq!(Zeta::RULES.len(), 7);
+    // two are prose, and both are the analytic halves that cannot be checked here: a residue is a limit, and the
+    // equation needs the completed Lambda to be entire of order one
     let prose: Vec<&str> = Zeta::RULES
         .iter()
         .filter(|rule| rule.claim.is_empty())
@@ -55,15 +58,29 @@ fn the_rules_are_the_ones_that_define_it() {
         .collect();
     assert_eq!(prose.len(), 2, "the prose count moved: {prose:?}");
     assert!(
-        prose.iter().any(|says| says.contains("pole")),
-        "the pole is no longer prose: {prose:?}"
+        prose.iter().any(|says| says.contains("residue")),
+        "the residue is no longer prose: {prose:?}"
     );
     assert!(
         prose
             .iter()
-            .any(|says| says.contains("functional equation")),
+            .any(|says| says.contains("functional equation itself")),
         "the functional equation is no longer prose: {prose:?}"
     );
+    // and each prose rule has a checked companion beside it, or the split was a way of hiding a citation behind an
+    // arithmetic check that does not say the same thing
+    let checked: Vec<&str> = Zeta::RULES
+        .iter()
+        .filter(|rule| !rule.claim.is_empty())
+        .map(|rule| rule.claim)
+        .collect();
+    assert_eq!(checked.len(), 5, "the checked count moved: {checked:?}");
+    for needed in ["the_pole_at_one_is_simple", "the_functional_equation_holds"] {
+        assert!(
+            checked.contains(&needed),
+            "`{needed}` is not credited by any rule: {checked:?}"
+        );
+    }
     // and nothing credits the quarter-turn identity for it: that identity is geometry, not the equation
     assert!(
         Zeta::RULES

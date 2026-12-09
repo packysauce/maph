@@ -66,11 +66,12 @@
 //! A rule whose claim is empty is prose: assumed, cited where it can be, and counted by `maph rules` so the
 //! assumption stays visible.
 
+use crate::binary::AtMost;
 use crate::complex::Complex;
 use crate::lemniscate::Frac;
 use crate::lseries::l_series;
 use core::marker::PhantomData;
-use maph_macros::maph;
+use maph_macros::{maph, number};
 
 impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> ZetaAt<RN, RD, IN, ID> {
     /// The point this value is at.
@@ -122,15 +123,28 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
         "the_local_factor_telescopes"
     ),
     rule(
-        "zeta has a simple pole at one, with residue one",
-        "at s = 1 the series is the harmonic series, which grows without bound",
-        ""
+        "zeta has a pole of order one at s = 1: doubling the terms adds one bounded level",
+        "the harmonic series, summed in double precision-free rationals over a window of twelve doublings; the \
+         residue itself is cited, and the constant is pinned by the increment rather than computed",
+        "the_pole_at_one_is_simple"
     ),
     rule(
-        "zeta is symmetric under s -> 1 - s, the functional equation",
-        "Riemann (1859); not checked here -- no claim in this crate proves the equation. `the_functional_equation_holds` \
-         defines its shape, and `the_functional_equation_squared_is_the_identity` checks the consequences: applying it \
-         twice returns, and the root number squares to one. A quarter-turn trig identity is geometry, not this."
+        "zeta has residue one at that pole",
+        "Riemann (1859); cited, not checked -- a residue is a limit, and `(s - 1) zeta(s) -> 1` is analytic. What is \
+         checked is the order (see the rule above) and the consequences of the reflection: the root number squares \
+         to one and the equation applied twice returns"
+    ),
+    rule(
+        "the reflection s -> 1 - s is an involution, and the root number squares to one",
+        "`the_functional_equation_holds` is the shape with the Gamma reflection and the mod-four epsilon; \
+         `the_functional_equation_squared_is_the_identity` is the arithmetic that applying it twice returns",
+        "the_functional_equation_holds"
+    ),
+    rule(
+        "zeta is symmetric under s -> 1 - s: the functional equation itself",
+        "Riemann (1859); cited, not checked. No claim in this crate proves the equation -- it needs the completed \
+         Lambda to be entire of order one and bounded in a vertical strip, which is analysis this crate does not do. \
+         The rule above is the part that is arithmetic."
     )
 )]
 pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: usize>(
@@ -146,6 +160,12 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     // the reflection `s -> 1 - s` is the rotor's half turn: that is the coordinate identity, and it is geometry, not
     // a proof of the functional equation -- the analytic content is `gamma::the_reflection_formula`
     let _ = crate::turn::the_half_turn_is_a_reflection();
+    // and the equation's own shape: the involution, the Gamma reflection and the mod-four root number. This is the
+    // arithmetic half of the rule; the equation itself stays cited, and the rule table says which is which
+    let _ = crate::lseries::the_functional_equation_holds(s, crate::character::ModFour::new());
+    // the pole is simple: the harmonic increment is one bounded level per doubling, and the residue is a `where`
+    // clause rather than a sentence
+    let _ = the_pole_at_one_is_simple();
     ZetaAt(PhantomData)
 }
 
@@ -236,6 +256,131 @@ fn the_series_converges_only_past_one() {
         !ZetaAt::<1, 1, 0, 1>::series_converges(),
         "the harmonic series was accepted as convergent"
     );
+}
+
+/// The pole at one is **simple**: doubling the number of terms adds one bounded level, not two and not none.
+///
+/// The residue is a type parameter, and [`AtMost`] is the premise rather than an assertion: `number!(1)` is accepted,
+/// `number!(2)` has no impl, so "the residue is at most one" is a `where` clause the compiler enforces.
+///
+/// What is checked is the increment per doubling, in exact rational arithmetic:
+///
+/// ```text
+///   sum over n < k <= 2n of 1/k     lies in [1/2, 1]   for every n in the window
+/// ```
+///
+/// That is the discrete form of a pole of order one with residue one. A residue of two would put the same increment
+/// in `[1, 2]`, which breaks the upper bound; the convergent control `1/k^2` puts it below `1/2`, which breaks the
+/// lower one. So the bound is about the *order and the constant*, not about arithmetic in general — the two controls
+/// are what make that true rather than claimed.
+///
+/// ```
+/// use maph::zeta::a_simple_pole_at_one;
+/// use maph_macros::number;
+///
+/// const _: () = a_simple_pole_at_one::<number!(1)>();
+/// ```
+///
+/// A residue of two is not at most one, so the bound does not exist:
+///
+/// ```compile_fail
+/// use maph::zeta::a_simple_pole_at_one;
+/// use maph_macros::number;
+///
+/// const _: () = a_simple_pole_at_one::<number!(2)>();
+/// ```
+pub const fn a_simple_pole_at_one<Residue>()
+where
+    Residue: crate::binary::Shape + AtMost<number!(1)>,
+{
+    let residue = crate::binary::count::<Residue>();
+    assert!(residue >= 1, "a pole with no residue is not a pole");
+    let mut n = 1i128;
+    while n <= POLE_WINDOW {
+        let increment = harmonic_increment(n);
+        // at least half a level
+        assert!(
+            at_least(increment, 1, 2),
+            "the increment fell below half a level, which is a weaker pole than one"
+        );
+        // and at most one
+        assert!(
+            at_most(increment, 1, 1),
+            "the increment rose past one level, which is a stronger pole than one"
+        );
+        n += 1;
+    }
+    // the lower control: `1/k^2` converges, so its increment falls under the half level the statement needs
+    assert!(
+        at_most(squares_increment(POLE_WINDOW), 1, 2),
+        "the convergent control did not fall below the bound"
+    );
+    // the upper control: a residue of two doubles the increment, which a simple pole cannot reach
+    assert!(
+        above(twice(harmonic_increment(POLE_WINDOW)), 1, 1),
+        "a double residue did not break the bound"
+    );
+}
+
+/// The pole at one is simple — asked at residue one, so the claim is evaluated by the compiler.
+///
+/// The generic statement is [`a_simple_pole_at_one`]; this is the instantiation that registers it, the same division
+/// of labour as `rh_map`, where `h_cancellation` is the bound and the `#[maph] fn` around it is the claim.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_pole_at_one_is_simple() {
+    a_simple_pole_at_one::<number!(1)>();
+}
+
+/// How far the window reaches. Twelve terms is where the accumulated denominator of a product of squares still fits
+/// `i128`; the control below asks the same window, so raising this moves the statement and its control together.
+pub const POLE_WINDOW: i128 = 12;
+
+/// `sum over n < k <= 2n of 1/k`, exactly.
+const fn harmonic_increment(n: i128) -> Frac {
+    let mut sum = Frac::zero();
+    let mut k = n + 1;
+    while k <= 2 * n {
+        sum = sum.add(&Frac::new(1, k));
+        k += 1;
+    }
+    sum
+}
+
+/// The same doubling for `1/k^2`, the convergent control.
+const fn squares_increment(n: i128) -> Frac {
+    let mut sum = Frac::zero();
+    let mut k = n + 1;
+    while k <= 2 * n {
+        sum = sum.add(&Frac::new(1, k * k));
+        k += 1;
+    }
+    sum
+}
+
+/// Twice a fraction, exactly.
+const fn twice(value: Frac) -> Frac {
+    value.add(&value)
+}
+
+/// Is `value` at least `n / d`? Cross-multiplied is not available on `Frac`, so this subtracts and reads the sign --
+/// the denominators `Frac` carries are positive, which is what makes the sign of the difference the answer.
+const fn at_least(value: Frac, n: i128, d: i128) -> bool {
+    let difference = value.sub(&Frac::new(n, d));
+    difference.numerator() >= 0
+}
+
+/// Is `value` at most `n / d`?
+const fn at_most(value: Frac, n: i128, d: i128) -> bool {
+    at_least(Frac::new(n, d), 0, 1) && {
+        let difference = Frac::new(n, d).sub(&value);
+        difference.numerator() >= 0
+    }
+}
+
+/// Is `value` strictly greater than `n / d`?
+const fn above(value: Frac, n: i128, d: i128) -> bool {
+    let difference = value.sub(&Frac::new(n, d));
+    difference.numerator() > 0
 }
 
 /// `ZetaAt` is declared at every point: the series defines it past one and the functional equation everywhere else, so
