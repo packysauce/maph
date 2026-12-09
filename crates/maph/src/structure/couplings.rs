@@ -133,7 +133,7 @@ impl<const N: usize> Universe<N> {
 /// ```
 #[maph(
     subject = crate::subject::UnitsPhysics,
-    tex = r"\operatorname{SiCouplings}(M)",
+    tex = r"\operatorname{SiCouplings}(M) = \det M",
     typst = "SiCouplings(M)",
     definition = r"\operatorname{SiCouplings}(M) = \det M"
 )]
