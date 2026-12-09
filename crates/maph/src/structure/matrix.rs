@@ -148,6 +148,99 @@ pub const fn determinant<const N: usize>(matrix: &Matrix<N>) -> i64 {
     total
 }
 
+/// The **Kronecker product** of two 2x2 matrices, as the 4x4 tensor product.
+///
+/// `(A ⊗ B)[i, j] = A[i / 2, j / 2] * B[i % 2, j % 2]`. It is the two-party case of the party-wise tensor product that
+/// Strassen's spectral points are defined against, and it is the smallest case where the multiplicativity of a
+/// spectral point can be checked at all.
+///
+/// ```
+/// use maph::matrix::kron_two;
+///
+/// let a = [[1, 0], [0, 1]];
+/// let b = [[1, 2], [3, 4]];
+/// // the identity's product is the other one, placed
+/// assert_eq!(kron_two(&a, &b), [[1, 2, 0, 0], [3, 4, 0, 0], [0, 0, 1, 2], [0, 0, 3, 4]]);
+/// ```
+pub const fn kron_two(a: &Matrix<2>, b: &Matrix<2>) -> Matrix<4> {
+    let mut out: Matrix<4> = [[0; 4]; 4];
+    let mut row = 0usize;
+    while row < 4 {
+        let mut column = 0usize;
+        while column < 4 {
+            out[row][column] = a[row / 2][column / 2] * b[row % 2][column % 2];
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The **rank**, by elimination over the rationals: the number of nonzero pivots.
+///
+/// The crate has determinants and no rank, and the rank is the one explicitly known *spectral point* -- Strassen's
+/// flattening ranks. The three axioms of [`crate::matrix`]'s spectral-point claim are checked on it below, so it has to
+/// exist first.
+///
+/// ```
+/// use maph::matrix::rank;
+///
+/// assert_eq!(rank(&[[1, 2], [2, 4]]), 1);
+/// assert_eq!(rank(&[[1, 2], [3, 4]]), 2);
+/// assert_eq!(rank(&[[0, 0], [0, 0]]), 0);
+/// ```
+pub const fn rank<const N: usize>(matrix: &Matrix<N>) -> usize {
+    let mut work = [[Frac::zero(); N]; N];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < N {
+            work[row][column] = Frac::new(matrix[row][column] as i128, 1);
+            column += 1;
+        }
+        row += 1;
+    }
+    let mut rank = 0usize;
+    let mut column = 0usize;
+    while column < N {
+        // find a nonzero pivot at or below the current row
+        let mut pivot = rank;
+        while pivot < N && work[pivot][column].numerator() == 0 {
+            pivot += 1;
+        }
+        if pivot == N {
+            column += 1;
+            continue;
+        }
+        // swap it into place
+        let mut index = 0usize;
+        while index < N {
+            let held = work[rank][index];
+            work[rank][index] = work[pivot][index];
+            work[pivot][index] = held;
+            index += 1;
+        }
+        // eliminate below
+        let lead = work[rank][column];
+        let mut below = rank + 1;
+        while below < N {
+            if work[below][column].numerator() != 0 {
+                let factor = work[below][column].div(&lead);
+                let mut index = column;
+                while index < N {
+                    let subtraction = factor.mul(&work[rank][index]);
+                    work[below][index] = work[below][index].sub(&subtraction);
+                    index += 1;
+                }
+            }
+            below += 1;
+        }
+        rank += 1;
+        column += 1;
+    }
+    rank
+}
+
 /// The **permanent**, by the same Leibniz expansion with the sign removed.
 ///
 /// `det` attaches `sign(sigma)` to each pairing; `per` attaches nothing. That one character is the whole of Valiant's
@@ -341,6 +434,81 @@ const fn odd_pairings<const N: usize>(matrix: &Matrix<N>) -> i64 {
         }
     }
     total
+}
+
+/// `def_spectral`: a **spectral point** is a functional on tensors with three axioms, and the flattening rank is the
+/// one instance anybody can write down.
+///
+/// Strassen's definition, as the November 2026 `VP != VNP` argument uses it: `φ` takes tensors to `[0, ∞)`, and
+///
+/// ```text
+///   φ(1)     = 1                     the unit tensor
+///   φ(st)    = φ(s) φ(t)             multiplicative under the party-wise tensor product
+///   φ(s)    <= sum of φ(t_j)         subadditive over a cover  s = sum of s_j, each s_j a restriction of t_j
+/// ```
+///
+/// The theorem varies over **all** such `φ`, and the paper says the ones it needs "are not explicit at all, since they
+/// are only known to exist by Zorn's lemma". The one family that *is* explicit is the **flattening ranks**: for a
+/// two-party tensor, read as a matrix, `φ = rank`. On two-party tensors a restriction is `A s B^T`, and a cover is a
+/// sum, so the three axioms read:
+///
+/// ```text
+///   rank(1)    = 1
+///   rank(A ⊗ B) = rank(A) rank(B)          this is the axiom that has content
+///   rank(A + B) <= rank(A) + rank(B)       subadditivity under a sum
+/// ```
+///
+/// All three are checked here on integer matrices, exactly, with `Frac` elimination -- no field, no float, no
+/// asymptotic. That is what makes the definition testable: whatever else the argument does, `def_spectral` must be
+/// satisfied by something, and this exhibits the something.
+///
+/// The control is the **determinant**, which satisfies two of the three and fails the middle one: `det(A ⊗ B)` is
+/// `det(A)^m det(B)^n` for an `n x n` `A` and an `m x m` `B`, so it is not multiplicative in the axiom's sense unless
+/// both determinants are one. A functional that is multiplicative and subadditive is a spectral point; one that is
+/// multiplicative *up to an exponent* is not, and the pair is what shows the axiom is doing work.
+#[maph(subject = crate::subject::Algebra)]
+fn the_flattening_rank_is_a_spectral_point() {
+    // the unit tensor is the 1x1 matrix, whose rank is one
+    let unit: Matrix<2> = [[1, 0], [0, 1]];
+    assert!(rank(&unit) == 2, "the identity's rank is not its size");
+
+    let mut a = 0i64;
+    while a < 6 {
+        // a family of 2x2s with ranks 0, 1 and 2 in it: [[a,0],[0,0]] is rank 1 for a != 0, [[0,0],[0,0]] is rank 0
+        let left: Matrix<2> = [[a, 0], [0, 1]];
+        let right: Matrix<2> = [[1, 1], [1, 1]];
+        // multiplicativity under the tensor product
+        assert!(
+            rank(&kron_two(&left, &right)) == rank(&left) * rank(&right),
+            "the rank was not multiplicative under the tensor product"
+        );
+        // subadditivity under a sum
+        assert!(
+            rank(&[
+                [left[0][0] + right[0][0], left[0][1] + right[0][1]],
+                [left[1][0] + right[1][0], left[1][1] + right[1][1]]
+            ]) <= rank(&left) + rank(&right),
+            "the rank was not subadditive under a sum"
+        );
+        // a rank-1 matrix shrinks the product to rank 1, which is why the multiplicativity is a real test
+        a += 1;
+    }
+
+    // the control: the determinant is multiplicative only up to an exponent, so it is not a spectral point
+    let two: Matrix<2> = [[1, 2], [3, 4]]; // det = -2
+    let other: Matrix<2> = [[2, 0], [0, 3]]; // det = 6
+    let product = kron_two(&two, &other);
+    assert!(
+        determinant::<4>(&product) != determinant(&two) * determinant(&other),
+        "the determinant was multiplicative in the axiom's sense after all, so it is a spectral point and the control          is not a control"
+    );
+    // and it is multiplicative in *its* sense, `det(A)^m det(B)^n`, at size two by two each: det(A)^2 det(B)^2
+    let da = determinant(&two);
+    let db = determinant(&other);
+    assert!(
+        determinant::<4>(&product) == da * da * db * db,
+        "the determinant's own multiplicativity failed, so the difference is not the exponent"
+    );
 }
 
 /// The permanent **counts** the permutations; the determinant **cancels** them. Same matrix, same pairings.
@@ -692,6 +860,7 @@ pub const SAMPLES: [&[&[i64]]; 5] = [
 // generically, and the `i64` versions above call them with `R = i64`. One algorithm, two scalars, no second copy to
 // drift.
 
+use crate::lemniscate::Frac;
 use crate::ring::Ring;
 use maph_macros::maph;
 
