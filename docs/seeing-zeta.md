@@ -1,6 +1,6 @@
 # Seeing ζ
 
-Nine pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point
+Ten pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point
 at where to look and show you a counterexample, and that is all.
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
@@ -34,6 +34,12 @@ at where to look and show you a counterexample, and that is all.
 - `web/zeta-hologram.html` — holographic coordinates: the surface is `(θ, λ) = (arg ζ, log|ζ|)`. Height is
   the amplitude, hue is the phase, and the disc under it is the argument. Every zero is a funnel, the pole
   is one spike, and the winding of the colour round a loop is the argument principle, counted.
+- `web/zeta-meridian.html` — the strip's own sheet, rolled into a sphere. Length along the ribbon is `Im s`, and
+  it winds: the chart is a **loxodrome**, so it crosses every meridian and never revisits a point — the one way an
+  unbounded height goes into a sphere without being wrapped. Across it is `Re s`; the rise off the ball is
+  `log(1+|ζ|)`, so every zero touches the sheet; and the paint is `Re(e^{iθ(t)} ζ)`, which on the centre line is
+  the **Riemann–Siegel `Z(t)`** — a real function, so a zero is a sign change rather than a dark patch. The poles
+  are the shader's budget, `30.0`, which is why the fourth zero at `30.42` is past the cut.
 
 ### the budget is the smaller of two
 

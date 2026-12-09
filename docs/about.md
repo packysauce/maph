@@ -210,7 +210,7 @@ control fails, the run is worthless rather than green.
 
 ## 🎨 side quest
 
-An art break, kept because it was fun: ζ drawn in the browser nine ways and once
+An art break, kept because it was fun: ζ drawn in the browser ten ways and once
 in Blender, to look at the picture in everyone's head. It is not part of the
 checker and proves nothing.
 

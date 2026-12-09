@@ -33,6 +33,10 @@ const BLURBS: &[(&str, &str)] = &[
         "the plane rolled up, with a skirt where the far field comes off the sphere.",
     ),
     (
+        "zeta-meridian.html",
+        "the strip's sheet rolled into a sphere: the height is Im s, the ribbon winds, and the paint is Z(t).",
+    ),
+    (
         "zeta-volume.html",
         "the domain colouring raymarched as a volume, from the same generated ζ.",
     ),
