@@ -11,7 +11,8 @@ use super::zeta::{
 };
 use super::{V2, abs, atan, dot, sin, smoothstep, vec2};
 
-/// The potential `log zeta`, on the principal branch.
+/// The potential `log zeta`: one complex number that carries both readings. Its real part is the brightness and its
+/// imaginary part is the direction.
 #[glsl(
     node = "log_potential",
     domain = "the principal branch of the complex logarithm of zeta",
@@ -21,7 +22,7 @@ pub fn clog_zeta(s: V2) -> V2 {
     clog(zeta(s))
 }
 
-/// The field `zeta'/zeta`.
+/// The field `zeta'/zeta`: at every zero it points away with strength `1/distance`, and at the pole it points in.
 #[glsl(
     node = "log_derivative",
     domain = "the logarithmic derivative of zeta",
@@ -31,7 +32,7 @@ pub fn log_derivative(s: V2) -> V2 {
     cdiv(zeta_prime(s), zeta(s))
 }
 
-/// The phase `arg zeta`, on `(-pi, pi]`.
+/// The direction, in radians: what a compass reads at this point, on `(-pi, pi]`.
 #[glsl(
     node = "phase",
     domain = "the argument of zeta",
@@ -42,7 +43,7 @@ pub fn arg_zeta(s: V2) -> f32 {
     atan(z.y, z.x)
 }
 
-/// The fall `-zeta/zeta'`: `arg zeta` constant, `log|zeta|` descending at unit speed.
+/// The way a particle falls: keep the direction, shrink the brightness. Every path of this field is one frill.
 #[glsl(
     node = "newton_flow",
     domain = "the direction a particle falls when it is carried by the value",
@@ -52,7 +53,8 @@ pub fn newton_flow(s: V2) -> V2 {
     -cdiv(zeta(s), zeta_prime(s))
 }
 
-/// The energy density `|zeta'/zeta|^2`: a `1/r^2` light at every zero.
+/// The squared length of the field. Near a zero it falls off like `1/r^2`, as lamplight does, which is why a zero
+/// reads as a light rather than as a hole.
 #[glsl(
     node = "energy_density",
     domain = "the squared modulus of the field",
@@ -63,25 +65,26 @@ pub fn energy_density(s: V2) -> f32 {
     dot(f, f)
 }
 
-/// The complex conjugate.
+/// The complex conjugate: the mirror that writing the two gradients through `F` needs.
 #[glsl]
 pub fn cconj(z: V2) -> V2 {
     vec2(z.x, -z.y)
 }
 
-/// Multiplication by `i`: the right angle between the brightness gradient and the phase gradient.
+/// Multiplication by `i`, which is a quarter turn. This is what puts the two gradients at a right angle.
 #[glsl]
 pub fn i_times(z: V2) -> V2 {
     vec2(-z.y, z.x)
 }
 
-/// The brightness gradient `grad log|zeta| = conj(zeta'/zeta)`.
+/// Which way the brightness climbs fastest, and how fast: `conj(zeta'/zeta)`.
 #[glsl(domain = "the steepest ascent of the brightness")]
 pub fn log_gradient(s: V2) -> V2 {
     cconj(log_derivative(s))
 }
 
-/// The phase gradient `grad arg zeta = i conj(zeta'/zeta)`.
+/// Which way the direction changes fastest, and how fast. The same length as the brightness gradient, at a right
+/// angle to it.
 #[glsl(domain = "the direction the phase changes fastest")]
 pub fn phase_gradient(s: V2) -> V2 {
     i_times(cconj(log_derivative(s)))

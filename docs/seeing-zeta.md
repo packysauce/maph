@@ -1,6 +1,6 @@
 # Seeing ζ
 
-Ten pages and a Blender scene, all computing ζ in place. Pictures, not proofs — they can point
+The pages below and one Blender scene, all computing ζ in place. Pictures, not proofs — they can point
 at where to look and show you a counterexample, and that is all.
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
@@ -51,6 +51,31 @@ at where to look and show you a counterexample, and that is all.
   `log_derivative`, `energy_density`, `newton_flow` — and the last one is why a frill is a behaviour: along
   `ds/dt = -ζ/ζ′` the argument is constant and `log|ζ|` decays at unit speed, so the isophase curves *are* the
   trajectories.
+
+### how to read the bonnet
+
+Every page here has to answer one small question first: what *is* a complex number, and what is it doing at a point?
+
+For these pictures the useful answer is **two numbers**: how big it is, and which way it points. ζ supplies one at
+every point of the plane, so it can be drawn as a brightness (the size) and as a compass rose (the direction).
+Neither is the whole value; the bonnet is the picture that keeps the two attached, with the brightness as the height
+and the direction as the frills.
+
+Three things follow, and none of them needs a formula.
+
+- **A zero is one full turn.** Take a small walk around a zero of ζ: the brightness dips to nothing and the compass
+  turns exactly once. A single chosen direction is therefore crossed exactly once by that turn, so each zero throws
+  one frill into the picture — or `2 pi / spacing` frills if the spacing is finer. That is the argument principle,
+  counted by eye.
+- **The pole is a hole, not a highlight.** At `s = 1` the value has no size at all: it runs away. The page paints
+  that absence, which is why the pole shows as a gap rather than as the brightest point on screen.
+- **A frill is a path, not a decoration.** Step in the direction that shrinks the brightness fastest while leaving
+  the direction alone, and you travel *along* a frill. That motion is `-zeta/zeta'`, so "the ruffles are where a
+  particle that falls would go" is a statement about the same curves rather than a metaphor about them.
+
+The glow is a third reading of the same object: `|zeta'/zeta|^2` is the squared length of that field, and near a zero
+it falls off like `1/r^2` — the same law as a lamp. The zeros are drawn as lights because that is what the arithmetic
+is, not because a light looks better.
 
 ### the budget is the smaller of two
 

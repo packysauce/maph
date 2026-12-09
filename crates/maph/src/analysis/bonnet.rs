@@ -1,30 +1,39 @@
-//! The phase field: ζ as a potential, its gradient as a field, and the fall along it.
+//! The phase field: ζ read as a size and a direction.
 //!
-//! [`crate::zeta::zeta`] records the function and [`crate::logarithm::logarithm`] records the log. Neither records
-//! what the two compose into, and the composition is where every picture in `web/` comes from. `log ζ` is a
-//! harmonic potential on the sphere minus its defects, so its two real parts are conjugate, and both are one
-//! derivative of the same field:
+//! At every point ζ has a complex value, and the useful way to read one is as **two numbers at once**: how big it is
+//! (`|zeta|`) and which way it points (`arg zeta`). Drawn separately those are a brightness map and a compass rose;
+//! drawn together they are the ruffled surface in `web/zeta-bonnet.html`, where the height is the brightness and the
+//! frills are the directions.
+//!
+//! The two readings are not independent, and that is the whole reason the pictures work. ζ is **holomorphic** -- it
+//! turns a small circle into a small circle, so it cannot stretch one direction without stretching the perpendicular
+//! one by the same amount -- and the consequence is that the two gradients are always the same length and a right
+//! angle apart:
 //!
 //! ```text
 //!   F(s)             =  zeta'(s) / zeta(s)          the field
-//!   grad log|zeta|   =  conj F                      the brightness gradient
-//!   grad arg zeta    =  i conj F                    the phase gradient
+//!   grad log|zeta|   =  conj F                      the steepest change in brightness
+//!   grad arg zeta    =  i conj F                    the steepest change in direction
 //! ```
 //!
-//! The two gradients are perpendicular and of equal length, `|F|`, because `F` is a holomorphic derivative. That is
-//! the radiation condition, and it is why a brightness map and a phase map are two readings of one object rather
-//! than two objects.
+//! The `i` in the second line is multiplication by `i`, which *is* a quarter turn: the right angle is not a
+//! coincidence to be checked, it is what the arithmetic does.
 //!
-//! The third reading is what makes a ruffle a *behaviour* rather than a shape. Along
+//! The third reading turns a ruffle from a shape into a **behaviour**. Send a particle along
 //!
 //! ```text
 //!   ds/dt = - zeta(s) / zeta'(s)
 //! ```
 //!
-//! `d zeta / dt = zeta' . s' = - zeta`, so the value is multiplied by `e^(-t)`: `arg zeta` is exactly constant and
-//! `log|zeta|` falls at unit speed. The isophase curves, the steepest-descent lines of `log|zeta|`, and the
-//! trajectories of this field are therefore **the same curves**, which is why a picture of the phase already
-//! contains the flow.
+//! and `d zeta / dt = zeta' . s' = - zeta`: the value is multiplied by `e^(-t)`. So the direction never changes and
+//! the size shrinks at unit speed -- a particle released anywhere slides down the brightness, frozen at its own
+//! heading. That is precisely the definition of a frill, so **the paths of this field are the frills**: the
+//! direction's level sets, the steepest-descent lines of the brightness, and the particle paths are one family of
+//! curves wearing three descriptions.
+//!
+//! Two places do the picture's work without a field. At a zero the size is nothing and the direction turns through a
+//! full circle, so the field points away from it with strength `1/distance` -- a lamp rather than a hole. At `s = 1`
+//! the value has no size at all, and that absence is painted as a gap rather than as the brightest point on screen.
 
 use crate::complex::Complex;
 use crate::logarithm::logarithm;

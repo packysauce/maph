@@ -35,7 +35,7 @@
 <canvas id="c"></canvas>
 <div id="hud">
   <h1>ζ, <span>as a bonnet</span></h1>
-  <p>the height is log|ζ|, the frills are the level sets of arg ζ, and the lights are |ζ′/ζ|² — a charge at every zero.</p>
+  <p>the value at each point has a <b>size</b> and a <b>direction</b>. the height is the size; a frill is everywhere the direction agrees; a zero is one full turn of it, and one frill leaves with it.</p>
   <div id="fps">lowering</div>
 </div>
 <div id="controls">
@@ -53,7 +53,7 @@
 </div>
 <div class="sticky-note">
   “the ruffles are the behaviour of particles that fall that direction.”
-  <small>every function below is lowered from the crate: <code>maph glsl --write web/zeta-bonnet.html</code>. the frills are <code>phase</code>, the height is <code>log_potential</code>, the lights are <code>energy_density</code>. the fall, <code>newton_flow</code>, is the vector field that <em>keeps</em> a frill: along it arg ζ is constant and log|ζ| decays at unit speed. <kbd>h</kbd> hides the ui.</small>
+  <small>how to read it: the height is how big ζ is. a frill is a curve where ζ points the same way. a zero is one full turn of that pointing, so one frill leaves it. the glow is |ζ′/ζ|², which falls off like lamplight. every function is lowered from the crate: <code>maph glsl --write web/zeta-bonnet.html</code>; <code>newton_flow</code> is the field whose paths <em>are</em> the frills. <kbd>h</kbd> hides the ui.</small>
 </div>
 <div id="error"></div>
 <script id="zeta-glsl" type="text/plain">
