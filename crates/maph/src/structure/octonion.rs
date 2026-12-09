@@ -357,9 +357,13 @@ pub struct SevenPlaneMinuses;
 
 impl SevenPlaneMinuses {
     /// Hand over the claim, or refuse.
+    ///
+    /// The loop runs [`count`](Self::count) times, so "seven" is not a number written in here twice. If an octonion
+    /// ever grew an imaginary part, `count` would follow [`Octonion::imaginary`] and the loop would ask
+    /// `basis(8)` for a unit that is not there, which refuses.
     pub const fn witness() -> Self {
         let mut index = 1usize;
-        while index < 8 {
+        while index < Self::count() + 1 {
             let unit = Octonion::basis(index);
             let squared = unit.mul(&unit);
             assert!(
@@ -375,9 +379,11 @@ impl SevenPlaneMinuses {
         Self
     }
 
-    /// How many of them there are.
+    /// How many of them there are: as many as an octonion has imaginary components, read off the array
+    /// [`Octonion::imaginary`] hands back rather than typed as a second `7`.
     pub const fn count() -> usize {
-        7
+        let imaginary = Octonion::zero().imaginary();
+        imaginary.len()
     }
 }
 
