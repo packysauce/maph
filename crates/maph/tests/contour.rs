@@ -21,6 +21,51 @@ fn the_winding_number_equals_the_root_count_at_full_resolution() {
     }
 }
 
+/// The argument principle's mechanism, checked from outside the claim: the product's winding is the sum of its
+/// factors', and a factor winds once or not at all.
+#[test]
+fn turns_add_and_a_factor_winds_once() {
+    for roots in ROOT_SETS {
+        let whole = winding_image(roots, 8, 1);
+        let mut sum = 0i64;
+        for root in roots {
+            let alone = winding_image(&[*root], 8, 1);
+            assert!(
+                alone == 0 || alone == 1,
+                "a single factor wound {alone} times"
+            );
+            sum += alone;
+        }
+        assert_eq!(whole, sum, "the turns did not add for {roots:?}");
+    }
+}
+
+/// The resolution a contour needs scales with the degree, and this is the evidence: the same coarse polygon that
+/// loses crossings for a degree-five product is still exact for every single factor.
+#[test]
+fn coarsening_loses_the_product_and_keeps_the_factor() {
+    let mut products_lost = 0usize;
+    let mut factors_lost = 0usize;
+    for roots in ROOT_SETS {
+        if winding_image(roots, 8, 2) != winding_image(roots, 8, 1) {
+            products_lost += 1;
+        }
+        for root in roots {
+            if winding_image(&[*root], 8, 2) != winding_image(&[*root], 8, 1) {
+                factors_lost += 1;
+            }
+        }
+    }
+    assert!(
+        products_lost > 0,
+        "no product was lost, so this test is not comparing anything"
+    );
+    assert_eq!(
+        factors_lost, 0,
+        "a single factor was lost to the coarse polygon"
+    );
+}
+
 /// The coarse walk is one-sided, and the shortfall is real -- the two halves of the verdict, checked as the verdict
 /// checks them but from the outside.
 #[test]
