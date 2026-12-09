@@ -1,31 +1,48 @@
 //! The contour integral: a winding number is a count, and the polygon is not the curve.
 
 use maph::contour::{
-    Complex, ROOT_SETS, RefinementChangesNothing, ReversalFlipsTheSign, roots_inside,
-    winding_image, winding_image_reversed, winding_of,
+    Complex, ROOT_SETS, ReversalFlipsTheSign, refinement_changes_nothing,
+    refining_never_loses_a_zero, roots_inside, winding_image, winding_image_reversed, winding_of,
 };
 
-const REFINES: RefinementChangesNothing = RefinementChangesNothing::witness();
 const REVERSES: ReversalFlipsTheSign = ReversalFlipsTheSign::witness();
 
 #[test]
 fn every_claim_evaluates_at_compile_time() {
-    let _ = (REFINES, REVERSES);
+    let _ = REVERSES;
 }
 
 #[test]
-fn the_winding_number_equals_the_root_count_at_every_resolution() {
+fn the_winding_number_equals_the_root_count_at_full_resolution() {
     for roots in ROOT_SETS {
         let inside = roots_inside(roots, 8) as i64;
-        // steps one and two follow the curve; step four cuts across it, which is the next test
-        for step in [1i64, 2] {
-            assert_eq!(
-                winding_image(roots, 8, step),
-                inside,
-                "step {step} with roots {roots:?}"
-            );
+        // step one and no coarser: the table now holds crowded sets, and step two walks past their crossings
+        assert_eq!(winding_image(roots, 8, 1), inside, "roots {roots:?}");
+    }
+}
+
+/// The coarse walk is one-sided, and the shortfall is real -- the two halves of the verdict, checked as the verdict
+/// checks them but from the outside.
+#[test]
+fn refinement_finds_crossings_and_never_invents_one() {
+    assert!(refining_never_loses_a_zero(8), "the one-sided claim failed");
+    assert!(
+        !refinement_changes_nothing(8),
+        "the strong claim survived the crowded sets, so the fault is toothless"
+    );
+    let mut undercounted = 0usize;
+    for roots in ROOT_SETS {
+        let coarse = winding_image(roots, 8, 2);
+        let fine = winding_image(roots, 8, 1);
+        assert!(coarse <= fine, "coarse {coarse} exceeded fine {fine}");
+        if coarse < fine {
+            undercounted += 1;
         }
     }
+    assert!(
+        undercounted >= 3,
+        "only {undercounted} sets were undercounted, so the family lost its crowded cases"
+    );
 }
 
 #[test]

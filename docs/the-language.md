@@ -209,7 +209,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "periodising samples the spectrum" | `poisson::ThePeriodisationSamplesTheSpectrum` | the compiler, five blocks |
 | "decimating folds the spectrum" | `poisson::DecimationAliasesTheSpectrum` | the compiler, five sequences |
 | "the winding number is the root count" | `contour::TheWindingNumberCountsTheZeros` | the compiler, four root sets |
-| "refining the polygon changes nothing" | `contour::RefinementChangesNothing` | the compiler, four root sets |
+| "refining the polygon changes nothing" | `contour::refinement_changes_nothing` | the compiler, seven root sets -- four of them crowded enough that a coarse walk undercounts |
 | "reversing the curve flips the sign" | `contour::ReversalFlipsTheSign` | the compiler, four root sets |
 | "a constant sequence converges" | `converge::TheConstantSequenceConverges` | the compiler, three constants |
 | "1/n beats every 1/k" | `converge::TheReciprocalBeatsEveryEpsilon` | the compiler, eight epsilons |

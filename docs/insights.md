@@ -1714,6 +1714,14 @@ them added a feature.
      of that window rather than hiding it. This is `explicit`'s band in another coordinate system: an
      approximation is exact on a window, the window has an edge, and the edge is where the theorem lives.
 
+     **And then the code forgot it.** The insight was right and the type went back to asserting equality over a
+     table of four comfortable sets, so by the crate's own standard the check could not fail -- it had been
+     narrowed to exactly the region where it is true. The repair is one-sided: `refining_never_loses_a_zero`
+     asserts `coarse <= fine` over seven sets, three of which a step of two undercounts, and
+     `refinement_changes_nothing` is kept as its **fault** -- agreeing on the four comfortable sets, dying on the
+     crowded ones. Adding those sets made the old claim a build error, which is what it should have been all
+     along. A fact recorded in prose and not carried by a check drifts; this one drifted for ten insights.
+
      Two smaller ones. `dft` is only the DFT when `LEN == F::ORDER` -- `Zeta4` reduces `jk mod 4`, so a
      length-eight transform through it is silently a different operator. And a square **walked through the
      origin** has no winding number around it, so a doctest polygon must be built off the ray, not on it.

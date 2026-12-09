@@ -23,7 +23,8 @@
 //!
 //! # What is not free, and is checked
 //!
-//! [`RefinementChangesNothing`] evaluates the square at twice the resolution and gets the same integer.
+//! [`refining_never_loses_a_zero`] evaluates the square at two resolutions and checks the count cannot *fall*, which
+//! is the one-sided thing that is actually true: a coarse polygon walks past crossings and never invents one.
 //! [`ReversalFlipsTheSign`] checks the orientation half, because a sign error there is invisible in every
 //! symmetric example.
 //!
@@ -239,11 +240,37 @@ pub const fn winding_image_reversed(roots: &[Complex], size: i64, step: i64) -> 
 }
 
 /// Roots for the claims: small enough that every image coordinate stays a plain integer.
-pub const ROOT_SETS: [&[Complex]; 4] = [
+/// The root sets the two computations are compared on.
+///
+/// The first four are the ones this claim was written with: small, comfortably inside the polygon's resolution, and
+/// all of them agreeing with the coarse walk. The rest are the ones that **break the coarse walk** -- four roots
+/// crowded inside a unit of each other, whose images a step of two walks straight past. A table that only holds the
+/// first four is a table that cannot tell a correct algorithm from an under-sampled one, which is how
+/// [`RefinementChangesNothing`] came to be believed.
+pub const ROOT_SETS: [&[Complex]; 7] = [
     &[Complex::new(1, 1), Complex::new(-1, 0)],
     &[Complex::new(1, 2), Complex::new(2, 1), Complex::new(-3, -3)],
     &[Complex::new(3, 3), Complex::new(5, 2), Complex::new(9, 9)],
     &[Complex::new(2, 6), Complex::new(6, 2)],
+    &[
+        Complex::new(4, 4),
+        Complex::new(2, 2),
+        Complex::new(2, 3),
+        Complex::new(1, 1),
+    ],
+    &[
+        Complex::new(2, 2),
+        Complex::new(2, 3),
+        Complex::new(6, 6),
+        Complex::new(1, 1),
+    ],
+    &[
+        Complex::new(4, 4),
+        Complex::new(2, 2),
+        Complex::new(2, 3),
+        Complex::new(6, 6),
+        Complex::new(1, 1),
+    ],
 ];
 
 // The winding number is the number of roots inside, by two unrelated computations.
@@ -256,7 +283,7 @@ pub const ROOT_SETS: [&[Complex]; 4] = [
 #[maph]
 fn the_winding_number_counts_the_zeros() {
     let mut which = 0usize;
-    let mut counts = [0usize; 4];
+    let mut seen = [false; 7];
     while which < ROOT_SETS.len() {
         let roots = ROOT_SETS[which];
         let inside = roots_inside(roots, 8);
@@ -265,48 +292,77 @@ fn the_winding_number_counts_the_zeros() {
             counted == inside as i64,
             "the winding number disagreed with the count of roots"
         );
-        counts[which] = inside;
+        seen[inside] = true;
         which += 1;
     }
     // the table has to contain more than one answer, or agreement proves nothing
-    assert!(
-        counts[0] != counts[1] || counts[0] != counts[3],
-        "every root set had the same count"
-    );
+    let mut represented = 0usize;
+    let mut size = 0usize;
+    while size < seen.len() {
+        if seen[size] {
+            represented += 1;
+        }
+        size += 1;
+    }
+    assert!(represented >= 4, "the table had too few distinct counts");
 }
 
-/// A finer polygon on the same square gives the same integer.
+/// A finer polygon on the same square never **loses** a zero.
+///
+/// This was `RefinementChangesNothing`, which asserted equality, and that was false: four roots crowded inside a unit
+/// of each other have images so close that a step of two walks straight past their crossings, and the coarse count
+/// came out at 2 where the fine count was 4. The claim passed because its witnesses were four comfortable sets --
+/// the shape of a check that cannot fail.
+///
+/// What is true is one-sided. Refining a polygon can only **find** crossings, never invent one, so the coarse count is
+/// at most the fine count -- and the shortfall is exactly what sampling missed. Equality is the special case nobody
+/// should have assumed, and it is preserved here as the damaged sibling.
 ///
 /// ```
-/// use maph::contour::RefinementChangesNothing;
+/// use maph::contour::{refining_never_loses_a_zero, refinement_changes_nothing};
 ///
-/// let _ = RefinementChangesNothing::witness();
+/// // the family includes sets the coarse walk undercounts, so the weak form holds and the strong one does not
+/// assert!(refining_never_loses_a_zero(8));
+/// assert!(!refinement_changes_nothing(8));
 /// ```
-#[maph(subject = crate::subject::Analysis, const_check = true)]
-pub struct RefinementChangesNothing;
-
-impl RefinementChangesNothing {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        let mut which = 0usize;
-        let mut live = 0usize;
-        while which < ROOT_SETS.len() {
-            let roots = ROOT_SETS[which];
-            // step two first, then one: the same curve at twice the resolution, both fine enough to follow it
-            let coarse = winding_image(roots, 8, 2);
-            let fine = winding_image(roots, 8, 1);
-            assert!(
-                coarse == fine,
-                "refining the polygon changed the winding number"
-            );
-            if fine != 0 {
-                live += 1;
-            }
-            which += 1;
+#[maph(
+    subject = crate::subject::Analysis,
+    fault("refining a polygon never changed the count", refinement_changes_nothing)
+)]
+pub fn refining_never_loses_a_zero(size: usize) -> bool {
+    let size = size as i64;
+    let mut which = 0usize;
+    let mut undercounted = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let coarse = winding_image(roots, size, 2);
+        let fine = winding_image(roots, size, 1);
+        if coarse > fine {
+            return false;
         }
-        assert!(live > 0, "no root set had a winding at all");
-        Self
+        if coarse < fine {
+            undercounted += 1;
+        }
+        which += 1;
     }
+    // and the claim has to be able to fail: some set must actually be undercounted, or "never exceeds" is vacuous
+    undercounted > 0
+}
+
+/// The damaged sibling: refinement never **changed** the integer, so a coarse polygon is as good as a fine one.
+///
+/// It agrees on the four comfortable sets and dies on the crowded ones, which is the shape a fault should have: not
+/// false everywhere, but false exactly where the sampling stopped being able to see.
+pub fn refinement_changes_nothing(size: usize) -> bool {
+    let size = size as i64;
+    let mut which = 0usize;
+    while which < ROOT_SETS.len() {
+        if winding_image(ROOT_SETS[which], size, 2) != winding_image(ROOT_SETS[which], size, 1) {
+            return false;
+        }
+        which += 1;
+    }
+    size > 0
 }
 
 /// Walking the image backwards gives the opposite integer.
