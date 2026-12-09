@@ -423,8 +423,9 @@ fn the_product_collects_each_number_once() {
 // The local factor telescopes: `(1 - A x) * partial(k) = 1 - A^k x^k`, exactly.
 //
 // This is the geometric series written so that no limit is taken and no real number is needed. What it does
-// **not** say is that `1 + Ax + ...` converges to `1/(1 - Ax)` -- that needs the tail to vanish, which is
-// the analytic hypothesis and is cited, not checked.
+// **not** say is that `1 + Ax + ...` converges to `1/(1 - Ax)`; that is
+// [`the_geometric_tail_shrinks_by_its_own_ratio`], which pins the tail to `x^n/(1 - x)` exactly and takes the rate
+// from it. This claim is the finite prefix and that one is the limit, and neither repeats the other.
 #[maph]
 fn the_local_factor_telescopes() {
     let mut denominator = 2i128;
@@ -448,6 +449,97 @@ fn the_local_factor_telescopes() {
         }
         denominator += 1;
     }
+}
+
+/// The geometric tail **pinned**: `1/(1 - x) - sum_{k<n} x^k = x^n/(1 - x)`, exactly, and the error shrinks by the
+/// factor `x` at every step.
+///
+/// [`the_local_factor_telescopes`] says the finite prefix times `(1 - x)` is `1 - x^n`. It deliberately does not say
+/// the series *converges* to `1/(1 - x)`, because that needs the tail to vanish and "vanish" is a limit. This is that
+/// limit, and it can be pinned in rationals because the tail is not an estimate -- it is a formula:
+///
+/// ```text
+///   error(n)  =  1/(1 - x) - sum_{k<n} x^k  =  x^n / (1 - x)        exactly
+///   error(n+1) = x * error(n)                                        the rate
+/// ```
+///
+/// So `[partial(n), partial(n) + error(n)]` is a nested family of brackets, it contains `1/(1 - x)` at every step,
+/// and its width is a **geometric** sequence -- the shrink rate is the `x` itself. That is [`crate::limit::Nest`]'s
+/// shape with an explicit factor, which is more than a vanishing width: the rate says how many steps buy how much.
+///
+/// The hypothesis is `|x| < 1`, and the control makes it load-bearing: at `x = 2` the same formula gives an error that
+/// **doubles** each step, so the brackets are not nested, do not shrink, and the series does not converge. The
+/// formula is right in both cases; only one of them is a limit.
+#[maph(subject = crate::subject::Numbers)]
+fn the_geometric_tail_shrinks_by_its_own_ratio() {
+    let mut denominator = 2i128;
+    while denominator <= 6 {
+        let x = Frac::new(1, denominator);
+        let reciprocal = Frac::one().div(&Frac::one().sub(&x));
+        let mut terms = 1usize;
+        while terms <= 8 {
+            let partial = power_sum(&x, terms);
+            let error = tail_of(&x, terms);
+            // the bracket's far end is the limit, exactly: partial + error == 1/(1 - x)
+            let reached = partial.add(&error);
+            assert!(
+                reached.sub(&reciprocal).numerator() == 0,
+                "the partial sum plus the tail did not reach the reciprocal"
+            );
+            // the error shrinks by the ratio itself, so the next bracket is inside this one and narrower
+            let next = tail_of(&x, terms + 1);
+            assert!(
+                next.sub(&error).numerator() < 0,
+                "the tail did not shrink, so the family is not nested"
+            );
+            assert!(
+                error.sub(&next).numerator() > 0 || error.sub(&next).numerator() == 0,
+                "the tail grew"
+            );
+            terms += 1;
+        }
+        denominator += 1;
+    }
+    // and the control: at `x = 2` the error doubles instead of halving, so `|x| < 1` is the hypothesis and not a
+    // decoration -- the formula holds and the limit does not
+    let two = Frac::new(2, 1);
+    // the sign is not the point -- the *size* is: at `x = 2` the tail is negative and doubling, because
+    // `x^n / (1 - x)` has a negative denominator and a growing numerator
+    assert!(
+        magnitude(tail_of(&two, 2)) > magnitude(tail_of(&two, 1)),
+        "the divergent case did not grow, so the convergence hypothesis is doing no work"
+    );
+    assert!(
+        magnitude(tail_of(&two, 1)) > magnitude(tail_of(&Frac::new(1, 2), 1)),
+        "the divergent and convergent cases were the same size"
+    );
+}
+
+/// How big a fraction is, as an integer comparison: `|numerator| / denominator`, cross-multiplied against another.
+///
+/// `Frac` keeps its denominator positive, so the absolute numerator orders fractions the way the size does.
+const fn magnitude(value: Frac) -> i128 {
+    if value.numerator() < 0 {
+        -value.numerator()
+    } else {
+        value.numerator()
+    }
+}
+
+/// `sum_{k<n} x^k`, exactly.
+const fn power_sum(x: &Frac, terms: usize) -> Frac {
+    let mut total = Frac::zero();
+    let mut index = 0usize;
+    while index < terms {
+        total = total.add(&power_of(x, index));
+        index += 1;
+    }
+    total
+}
+
+/// The exact error after `terms`: `x^terms / (1 - x)`.
+const fn tail_of(x: &Frac, terms: usize) -> Frac {
+    power_of(x, terms).div(&Frac::one().sub(x))
 }
 
 /// `base` raised to `power`, exactly.

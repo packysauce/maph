@@ -14,5 +14,6 @@ members = [
     "examples/generalized_riemann_hypothesis",
     "examples/number_patterns",
     "examples/odd_square_mod_eight",
+    "examples/shors_algorithm",
 ]
 resolver = "3"

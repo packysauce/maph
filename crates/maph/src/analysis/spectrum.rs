@@ -189,8 +189,9 @@ fn the_frequency_is_a_monomial() {
 /// approximation to `j/r`, so the denominator of its continued fraction is the order. Everything after that is
 /// gcd and division, which this crate already has in `binary` and `gcd`.
 ///
-/// Checked exactly in `Z[zeta_N]`, at every divisor pair a mask of eight bits can hold: no float, no sampling, no
-/// probability. What is *not* checked, and cannot be here, is the physics -- the superposition and the measurement are
+/// Checked exactly in `Z[zeta_N]` at the sizes an eight-point field cannot reach -- `N = 4` and `N = 6`; the `N = 8`
+/// case with a coset offset lives in `examples/shors_algorithm` as `the_transform_of_a_comb_is_a_comb`, which also
+/// compares the direct sum against the closed form. Nothing here is a float, a sample, or a probability. What is *not* checked, and cannot be here, is the physics -- the superposition and the measurement are
 /// why a frequency can be read out at all, and this claim starts after that.
 ///
 /// ```
@@ -216,10 +217,10 @@ const fn shor_s_order_finding_step() {
         the_order_lands_on_the_multiples::<crate::gauss::Root<6>, 6, 3>(),
         "period three modulo six did not land on the multiples of two"
     );
-    assert!(
-        the_order_lands_on_the_multiples::<crate::gauss::Root<8>, 8, 2>(),
-        "period two modulo eight did not land on the multiples of four"
-    );
+    // `Q = 8` with an offset is `examples/shors_algorithm`'s `the_transform_of_a_comb_is_a_comb`, which is the better
+    // check there -- it compares the direct sum against the closed form and carries a non-coset control. This claim
+    // keeps only what that one cannot say: the two sizes that do not fit an eight-point field, and the reading below
+    // that would be wrong.
     // and the support is `N/r`, not `r`: the wrong reading is refused, which is what makes the claim about the
     // order rather than about any periodic mask
     assert!(
