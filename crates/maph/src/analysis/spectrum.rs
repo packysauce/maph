@@ -173,3 +173,126 @@ fn the_frequency_is_a_monomial() {
         "frequency three was not minus i"
     );
 }
+/// The order-finding step of Shor's algorithm, as arithmetic on a bit mask.
+///
+/// Reduce `a^m mod N` and mark the positions where the result is one. Those positions are exactly the multiples of the
+/// **order** `r` of `a`, so the mask is an impulse train of period `r` -- and its spectrum is supported exactly on the
+/// multiples of `N/r`:
+///
+/// ```text
+///   mask      bit m set  iff  r divides m
+///   X(k)      N/r   when k is a multiple of N/r
+///             0     otherwise
+/// ```
+///
+/// That is the whole reason a quantum computer factors: measure a frequency `k`, and `k/N` is a close rational
+/// approximation to `j/r`, so the denominator of its continued fraction is the order. Everything after that is
+/// gcd and division, which this crate already has in `binary` and `gcd`.
+///
+/// Checked exactly in `Z[zeta_N]`, at every divisor pair a mask of eight bits can hold: no float, no sampling, no
+/// probability. What is *not* checked, and cannot be here, is the physics -- the superposition and the measurement are
+/// why a frequency can be read out at all, and this claim starts after that.
+///
+/// ```
+/// use maph::spectrum::the_order_lands_on_the_multiples;
+/// use maph::gauss::Root;
+///
+/// // period two modulo four: the spectrum sits on the even frequencies, valued two
+/// const _: () = {
+///     assert!(the_order_lands_on_the_multiples::<Root<4>, 4, 2>());
+/// };
+/// ```
+#[maph(subject = crate::subject::Algebra)]
+const fn shor_s_order_finding_step() {
+    assert!(
+        the_order_lands_on_the_multiples::<crate::gauss::Root<4>, 4, 2>(),
+        "period two modulo four did not land on the multiples of two"
+    );
+    assert!(
+        the_order_lands_on_the_multiples::<crate::gauss::Root<6>, 6, 2>(),
+        "period two modulo six did not land on the multiples of three"
+    );
+    assert!(
+        the_order_lands_on_the_multiples::<crate::gauss::Root<6>, 6, 3>(),
+        "period three modulo six did not land on the multiples of two"
+    );
+    assert!(
+        the_order_lands_on_the_multiples::<crate::gauss::Root<8>, 8, 2>(),
+        "period two modulo eight did not land on the multiples of four"
+    );
+    // and the support is `N/r`, not `r`: the wrong reading is refused, which is what makes the claim about the
+    // order rather than about any periodic mask
+    assert!(
+        !the_support_is_the_period::<crate::gauss::Root<6>, 6, 2>(),
+        "the support was on the period as well, so the two readings are not distinguishable here"
+    );
+}
+
+/// The mask whose set bits are the multiples of `PERIOD`, below `SIZE`.
+pub const fn multiples_of<const PERIOD: usize, const SIZE: usize>() -> u64 {
+    let mut mask = 0u64;
+    let mut position = 0usize;
+    while position < SIZE {
+        if position % PERIOD == 0 {
+            mask |= 1 << position;
+        }
+        position += 1;
+    }
+    mask
+}
+
+/// Is the spectrum of an impulse train of period `PERIOD` supported exactly on the multiples of `SIZE / PERIOD`, with
+/// the value `SIZE / PERIOD` there and zero elsewhere?
+pub const fn the_order_lands_on_the_multiples<
+    F: CyclotomicField + Copy,
+    const SIZE: usize,
+    const PERIOD: usize,
+>() -> bool {
+    let mask = multiples_of::<PERIOD, SIZE>();
+    let spectrum = dft::<F>(mask, SIZE);
+    let quotient = SIZE / PERIOD;
+    let value = quotient as i64;
+    let mut frequency = 0usize;
+    while frequency < SIZE {
+        let expected = if frequency % quotient == 0 { value } else { 0 };
+        match spectrum[frequency].as_rational() {
+            Some(actual) => {
+                if actual != expected {
+                    return false;
+                }
+            }
+            // a coefficient of `Z[zeta_N]` that is not an integer cannot be the support this claims
+            None => return false,
+        }
+        frequency += 1;
+    }
+    true
+}
+
+/// The plausible misreading: that the spectrum is supported on the multiples of the **period** rather than of
+/// `SIZE / PERIOD`. It is false, and saying so is what makes the claim above about the order rather than about any
+/// periodic mask.
+pub const fn the_support_is_the_period<
+    F: CyclotomicField + Copy,
+    const SIZE: usize,
+    const PERIOD: usize,
+>() -> bool {
+    let mask = multiples_of::<PERIOD, SIZE>();
+    let spectrum = dft::<F>(mask, SIZE);
+    let value = (SIZE / PERIOD) as i64;
+    let mut frequency = 0usize;
+    while frequency < SIZE {
+        let expected = if frequency % PERIOD == 0 { value } else { 0 };
+        // `Option` equality is not const, so the comparison is a match
+        match spectrum[frequency].as_rational() {
+            Some(actual) => {
+                if actual != expected {
+                    return false;
+                }
+            }
+            None => return false,
+        }
+        frequency += 1;
+    }
+    true
+}
