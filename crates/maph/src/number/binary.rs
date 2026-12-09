@@ -26,6 +26,7 @@
 //! assert_odd::<number!(6)>();
 //! ```
 
+use crate::sign::{Line, Sign};
 use maph_macros::maph;
 pub use maph_macros::number;
 
@@ -49,7 +50,7 @@ pub struct TwicePlusOne<N>(pub N);
 /// `Ratio<-1, 2>` and `Ratio<1, -2>` -- which are different types naming one number, and no `const fn` can prove them
 /// equal without a normaliser written by hand.
 ///
-/// So the sign is a **constructor**, which gives one spelling per number and lets the involution be an impl:
+/// So the sign is a **constructor**, which gives one spelling per number and lets the involution be arithmetic:
 ///
 /// ```text
 ///   Neg<Neg<X>>  has the sign of X           double negation cancels, structurally
@@ -66,7 +67,16 @@ pub struct TwicePlusOne<N>(pub N);
 /// assert!(!<Neg<Neg<number!(3)>> as Signed>::NEGATIVE);
 /// assert_eq!(<Neg<Neg<number!(3)>> as Signed>::MAGNITUDE, 3);
 /// ```
-pub struct Neg<N>(pub N);
+///
+/// The constructor is [`Flipped`] with the *line's* minus, and that is the only sign a number has: a `Wrapped` minus is a
+/// location, not a value, which is why [`Signed`] is implemented for `Flipped<Line, N>` and nothing else. The general
+/// form exists because the group law composes over all four — see [`crate::sign`].
+pub type Neg<N> = Flipped<Line, N>;
+
+/// A number carrying a **sign**, which is a type, so the result is a type too.
+///
+/// This is the type-level counterpart of [`Signed`] below: whole numbers are unsigned, and a `Flipped` is not.
+pub struct Flipped<S: Sign, N>(core::marker::PhantomData<(S, N)>);
 
 /// A number that knows its **sign** as well as its magnitude.
 ///
@@ -94,9 +104,12 @@ impl<N: Signed> Signed for TwicePlusOne<N> {
     const MAGNITUDE: usize = 2 * N::MAGNITUDE + 1;
 }
 
+/// One impl for every nesting depth: the sign is the marker's minus **composed** with the inner number's, which is the
+/// group product read as a value. `Neg<Neg<X>>` cancels because `Line ⊗ Line = Plain`, not because of a second impl.
 impl<N: Signed> Signed for Neg<N> {
-    // zero is not negative however many times it is negated, which is the one case the constructor has to touch
-    const NEGATIVE: bool = !N::NEGATIVE && N::MAGNITUDE != 0;
+    // zero is not negative however many times it is negated, which is the one case the constructor has to touch: the
+    // composition alone would report `-0` as a minus
+    const NEGATIVE: bool = <Line as Sign>::NEGATIVE ^ N::NEGATIVE && N::MAGNITUDE != 0;
     const MAGNITUDE: usize = N::MAGNITUDE;
 }
 

@@ -57,7 +57,7 @@ fn seven_planes_and_one_distinction() {
         let unit = Octonion::basis(index);
         let squared = unit.mul(&unit);
         // a plane's minus, seven times over: never the real number -1
-        assert_eq!(squared.re().flip(), Flip::Plane);
+        assert_eq!(squared.re().flip(), Flip::Wrapped);
         assert!(squared.imaginary().iter().all(|part| part.is_zero()));
     }
 }
@@ -113,7 +113,7 @@ fn the_fourth_roots_of_one_are_a_sphere_and_two_points() {
     // and every unit direction, which is where the roots alias
     for index in 1..8 {
         let unit = Octonion::basis(index);
-        assert_eq!(unit.pow(2).re().flip(), Flip::Plane);
+        assert_eq!(unit.pow(2).re().flip(), Flip::Wrapped);
         assert!(unit.pow(4).same_value(&one));
     }
 }

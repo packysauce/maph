@@ -35,7 +35,7 @@ fn squaring_a_planes_unit_is_a_plane_minus_not_the_value() {
     let squared = i.mul(&i);
 
     // the square is a half turn: a minus that means "the answer is on another plane"
-    assert_eq!(squared.re().flip(), Flip::Plane);
+    assert_eq!(squared.re().flip(), Flip::Wrapped);
     assert!(squared.re().flip().is_from_a_plane());
     assert!(squared.re().flip().is_negative());
 
@@ -95,7 +95,7 @@ fn the_table_is_the_quaternion_table() {
             .iter()
             .find(|part| !part.is_zero())
             .expect("the product lost the axis");
-        assert_eq!(surviving.flip(), Flip::Plane);
+        assert_eq!(surviving.flip(), Flip::Wrapped);
         assert!(surviving.flip().is_negative());
         assert_eq!(surviving.magnitude(), Magnitude::one());
         let _ = unit;
@@ -224,7 +224,7 @@ fn the_compiler_checked_every_claim() {
     let _ = (LICENCE, HYPERPLANE, SPHERES, DIRECTIONS_CLAIM, CONJUGATION);
 
     // the arithmetic that matters, also at compile time
-    assert!(SQUARED.re().flip().same_as(&Flip::Plane));
+    assert!(SQUARED.re().flip().same_as(&Flip::Wrapped));
     assert!(BACK_ON_THE_LINE.re().flip().same_as(&Flip::Plain));
     assert!(TURNED_I.same_as(&Quaternion::j()));
 }
@@ -245,7 +245,7 @@ fn only_a_real_target_forgets_the_direction() {
         );
         let squared = unit.mul(&unit);
         assert!(squared.is_real());
-        assert_eq!(squared.re().flip(), Flip::Plane);
+        assert_eq!(squared.re().flip(), Flip::Wrapped);
         roots += 1;
     }
     assert_eq!(roots, 4);

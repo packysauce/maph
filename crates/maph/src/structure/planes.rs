@@ -175,7 +175,7 @@ pub struct Xy;
 
 /// A plane with the minus on it: `-i`, `-j`, or `-k`.
 ///
-/// The minus is [`Flip::Plane`] and not [`Flip::Line`], because reversing a plane reverses an
+/// The minus is [`Flip::Wrapped`] and not [`Flip::Line`], because reversing a plane reverses an
 /// orientation rather than moving a point: `-k` is still a turn in `xy`.
 #[derive(Clone, Copy, Debug)]
 pub struct Minus<P>(PhantomData<fn() -> P>);
@@ -204,7 +204,7 @@ impl Signed for Xy {
 
 impl<P: Signed> Signed for Minus<P> {
     const BITS: u8 = P::BITS;
-    const FLIP: Flip = P::FLIP.times(&Flip::Plane);
+    const FLIP: Flip = P::FLIP.times(&Flip::Wrapped);
     const UNIT: Quaternion = P::UNIT.negate_all();
 }
 
@@ -384,7 +384,7 @@ pub const fn expected_flip(a: u8, b: u8) -> Flip {
     } else if follows(a, b) {
         Flip::Plain
     } else {
-        Flip::Plane
+        Flip::Wrapped
     }
 }
 

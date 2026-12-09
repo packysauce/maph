@@ -19,6 +19,7 @@ pub mod radix;
 pub mod ratio;
 pub mod real;
 pub mod ring;
+pub mod sign;
 pub mod signed;
 pub mod stern;
 pub mod sylvester;

@@ -58,7 +58,7 @@
 //!
 //! So the answer to "does the winding retain the normal" is: **yes when the winding is even, and
 //! when it is odd you come back to the other sheet.** That is not a metaphor borrowed from the
-//! quaternions; it is the same [`crate::quaternion::Flip::Plane`] the quaternion module opened
+//! quaternions; it is the same [`crate::quaternion::Flip::Wrapped`] the quaternion module opened
 //! with -- the minus that is not a value, but the answer being on another plane.
 //!
 //! A **simple zero is an odd cone**, so a simple zero is exactly a point that flips the normal.
@@ -453,7 +453,7 @@ impl<const ORDER: usize> TheNormalIsRetainedOnlyOnEvenCones<ORDER> {
 
 /// Flips cancel in pairs, so the parity of the count is the only thing a closed surface can see.
 ///
-/// Multiply `COUNT` copies of the plane's minus together and the product is [`Flip::Plane`] when
+/// Multiply `COUNT` copies of the plane's minus together and the product is [`Flip::Wrapped`] when
 /// the count is odd and [`Flip::Plain`] when it is even. That is why "how many odd cones are there"
 /// is a well-posed question and "which ones" is not.
 ///
@@ -477,7 +477,7 @@ pub const fn accumulated_flip(count: usize) -> crate::quaternion::Flip {
     let mut flip = crate::quaternion::Flip::Plain;
     let mut index = 0usize;
     while index < count {
-        flip = flip.times(&crate::quaternion::Flip::Plane);
+        flip = flip.times(&crate::quaternion::Flip::Wrapped);
         index += 1;
     }
     flip
@@ -496,7 +496,7 @@ impl<const COUNT: usize> TheFlipsCancelInPairs<COUNT> {
                 flip.is_negative() == (count % 2 == 1),
                 "the flips did not cancel in pairs"
             );
-            let next = flip.times(&crate::quaternion::Flip::Plane);
+            let next = flip.times(&crate::quaternion::Flip::Wrapped);
             assert!(
                 next.is_negative() == ((count + 1) % 2 == 1),
                 "adding one more flip did not reverse the sign"
