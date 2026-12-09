@@ -284,3 +284,83 @@ impl<const SAMPLES: usize> LimitIsNotASample<SAMPLES> {
         Self
     }
 }
+
+/// Every bound is eventually cleared — the sweep that makes [`LimitIsNotASample::eventually_below_one_over`] a
+/// statement about a limit rather than about one `epsilon`.
+///
+/// The predicate is exact for one bound, and its witness asks `BOUND = 1`. One bound is a data point; "the sequence
+/// tends to zero" is *every* bound being cleared. That is what this sweeps, from one to the widest the window supports,
+/// and it stops at the window's edge rather than pretending past it.
+///
+/// The control is the important half: a sequence whose every term is `1/2` is nonzero everywhere and never clears the
+/// bound `3`. **Nonzero everywhere** and **below every bound** are different claims, and a sweep that could not tell
+/// them apart would be testing its own arithmetic.
+#[maph(subject = crate::subject::Numbers)]
+fn every_bound_is_eventually_cleared() {
+    // the window reaches eight terms, so bounds one through seven are the ones it can speak about
+    assert!(
+        LimitIsNotATerm::eventually_below_one_over::<1>()
+            && LimitIsNotATerm::eventually_below_one_over::<2>()
+            && LimitIsNotATerm::eventually_below_one_over::<3>()
+            && LimitIsNotATerm::eventually_below_one_over::<4>(),
+        "a bound in the first half of the window was not cleared"
+    );
+    assert!(
+        LimitIsNotATerm::eventually_below_one_over::<5>()
+            && LimitIsNotATerm::eventually_below_one_over::<6>()
+            && LimitIsNotATerm::eventually_below_one_over::<7>(),
+        "a bound in the second half of the window was not cleared"
+    );
+    // a bound wider than the window cannot be reached by it, and saying so is what stops the sweep lying
+    assert!(
+        !LimitIsNotATerm::eventually_below_one_over::<8>(),
+        "a bound wider than the sample window was claimed cleared"
+    );
+
+    // and the control: `1/2` at every index is nonzero everywhere and never gets below a third
+    assert!(
+        shifted_terms_are_nonzero::<8>(),
+        "the control sequence had a zero term, so it is not the control this needs"
+    );
+    assert!(
+        !shifted_below_one_over::<8, 3>(),
+        "the control cleared a bound its limit does not, so the sweep is not testing the limit"
+    );
+}
+
+/// Eight samples of `1/(index + 1)`, the sequence these claims are about.
+type LimitIsNotATerm = LimitIsNotASample<8>;
+
+/// Is `1/2` nonzero at every index? It is, which is the point of the control: a sequence can be nonzero everywhere and
+/// still not tend to zero.
+const fn shifted_terms_are_nonzero<const SAMPLES: usize>() -> bool {
+    let mut index = 0usize;
+    while index < SAMPLES {
+        if half_at(index).0 == 0 {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// The control sequence's term at `index`, as `(numerator, denominator)`: always one half.
+const fn half_at(_index: usize) -> (usize, usize) {
+    (1, 2)
+}
+
+/// Are all the control's terms past `BOUND` below `1 / BOUND`? They are not, which is the control.
+const fn shifted_below_one_over<const SAMPLES: usize, const BOUND: usize>() -> bool {
+    if SAMPLES <= BOUND {
+        return false;
+    }
+    let mut index = BOUND;
+    while index < SAMPLES {
+        let (numerator, denominator) = half_at(index);
+        if numerator * BOUND >= denominator {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
