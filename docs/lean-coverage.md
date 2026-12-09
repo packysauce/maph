@@ -6,7 +6,7 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 ## 🧭 where we are
 
 ```
-236 claims registered         `maph claims`
+234 claims registered         `maph claims`
   4 claims reach Lean          the sheet's own top-level claims
  12 checked + 1 cited          the argument sheet (the cited row is the reciprocal primes' divergence)
  32 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean
@@ -17,7 +17,9 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 `src/` for `impl Claim` written on one line. Sixty-three generic claims -- `impl<const N: usize> ... Claim for`
 spelled across two lines -- were never registered at all, so they were never counted, never rendered, and never
 given a sentence. They are in now. Every figure above comes from a verb, so the way to check this page is to run it.
-(216 was the non-vocabulary population at the time — 226 registered minus 10 vocabulary — not the registered total. The current split is 236 registered: 99 callable, 116 generic, 16 verdict mirrors, 5 vocabulary. The census is feature-independent: `cargo run -p maph --bin maph -- claims` prints that split with or without `--features fuzz`; only the fuzz targets themselves need the feature.)
+(216 was the non-vocabulary population at the time — 226 registered minus 10 vocabulary — not the registered total. The current split is 234 registered: 97 callable, 116 generic, 16 verdict mirrors, 5 vocabulary. The census is feature-independent: `cargo run -p maph --bin maph -- claims` prints that split with or without `--features fuzz`; only the fuzz targets themselves need the feature.
+
+⚠️ And **234 is not the number of claims in the crate**. A claim written as a `#[maph] fn` is a **function node** and not a registry entry, so `maph claims` does not count it — `the_sine_vanishes_at_whole_turns` and `the_symbolic_negation_is_an_involution` are both callable, both checked on every build, and both absent from the 234. The `fn` form is the one the format recommends, which makes this the direction the discrepancy grows. `maph function --json` is the door that sees both: 248 nodes, of which 217 are claims of one shape or another.)
 
 - The `lean` gate **does** run `lake build Generated`, so a type-incorrect term fails the build. That part is real.
 - But what reaches the gate is a hand-written export plus two receipts. The claim *algebra* — the eight forms in
