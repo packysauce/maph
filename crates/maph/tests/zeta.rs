@@ -48,9 +48,9 @@ fn the_rules_are_the_ones_that_define_it() {
     // the equation itself. The last two rules came from splitting what used to be one rule that said "not checked
     // here" over a claim that existed: the arithmetic half is now checked beside the analytic half, and the table
     // says which is which rather than crediting the pair to one sentence.
-    assert_eq!(Zeta::RULES.len(), 7);
-    // two are prose, and both are the analytic halves that cannot be checked here: a residue is a limit, and the
-    // equation needs the completed Lambda to be entire of order one
+    assert_eq!(Zeta::RULES.len(), 8);
+    // two are prose, and both are limits rather than arithmetic: the naming of the unit (a doubling adds log 2) and
+    // the equation itself. Everything else about the pole and the reflection is checked beside them
     let prose: Vec<&str> = Zeta::RULES
         .iter()
         .filter(|rule| rule.claim.is_empty())
@@ -58,8 +58,8 @@ fn the_rules_are_the_ones_that_define_it() {
         .collect();
     assert_eq!(prose.len(), 2, "the prose count moved: {prose:?}");
     assert!(
-        prose.iter().any(|says| says.contains("residue")),
-        "the residue is no longer prose: {prose:?}"
+        prose.iter().any(|says| says.contains("adds log 2")),
+        "the unit of the residue is no longer prose: {prose:?}"
     );
     assert!(
         prose
@@ -74,7 +74,15 @@ fn the_rules_are_the_ones_that_define_it() {
         .filter(|rule| !rule.claim.is_empty())
         .map(|rule| rule.claim)
         .collect();
-    assert_eq!(checked.len(), 5, "the checked count moved: {checked:?}");
+    assert_eq!(checked.len(), 6, "the checked count moved: {checked:?}");
+    // the residue is stated in the unit a doubling supplies, so it is checked rather than cited; the unit's *name*
+    // is the one thing left cited about it
+    assert!(
+        Zeta::RULES
+            .iter()
+            .any(|rule| rule.says.contains("residue one") && !rule.claim.is_empty()),
+        "the residue went back to being cited outright: {checked:?}"
+    );
     for needed in ["the_pole_at_one_is_simple", "the_functional_equation_holds"] {
         assert!(
             checked.contains(&needed),
