@@ -137,6 +137,13 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
         "the_pole_at_one_is_simple"
     ),
     rule(
+        "zeta has a value at every non-positive integer, and it is rational",
+        "Euler-Maclaurin truncates at a non-positive integer -- the corrections carry `s(s+1)...` and reach a zero -- so \
+         the value is exact in rationals; the type cannot name those points, so the payload is a function of a runtime \
+         `n` rather than a field on `ZetaAt`",
+        "the_value_the_type_cannot_hold_is_still_the_value"
+    ),
+    rule(
         "a doubling of the harmonic terms is log 2, to within a bracket that closes",
         "the unit is a **bracket**, not a value: `L_k = 1 - 1/2 + ... +- 1/k` satisfies `L_k < log 2 < L_k + 1/(k+1)` \
          for even `k`, and the increment `H_2k - H_k` falls inside that same bracket at k = 2, 4, 8, 16. The two are \
@@ -187,6 +194,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     // clause rather than a sentence
     let _ = the_pole_at_one_is_simple();
     let _ = the_increment_is_the_alternating_sum();
+    let _ = the_value_the_type_cannot_hold_is_still_the_value();
     let _ = the_partial_sum_is_a_boundary_term();
     ZetaAt(PhantomData)
 }
@@ -277,6 +285,82 @@ fn the_series_converges_only_past_one() {
     assert!(
         !ZetaAt::<1, 1, 0, 1>::series_converges(),
         "the harmonic series was accepted as convergent"
+    );
+}
+
+/// ζ at a non-positive integer, exactly — **the payload `ZetaAt` cannot hold**.
+///
+/// `ZetaAt(PhantomData)` carries no value, and the reason is not laziness: the type cannot name a point where ζ is
+/// rational. `Complex<RN: usize, ...>` has no sign, so the negative real parts are unrepresentable; and the crate's
+/// reflection type cannot reach them either, because `Reflected::witness()` asserts `AN + BN == AD`, which forces the
+/// point into `[0, 1]`. Negatives exist only at run time, in the `signed` tuples.
+///
+/// So the value lives in a **function** rather than in the type. It can, because at a non-positive integer
+/// Euler–Maclaurin is exact -- the `k`-th correction carries `s(s+1)...(s+2k-2)` and the factors reach a zero -- which
+/// is the same arithmetic [`a_point_of_the_functional_equation`] already runs. This is that arithmetic, addressed by a
+/// runtime `n` instead of a type-level depth, so a caller with an `i64` can have the number.
+///
+/// ```
+/// use maph::zeta::zeta_at_non_positive;
+///
+/// assert_eq!(zeta_at_non_positive(0).numerator(), -1);
+/// assert_eq!(zeta_at_non_positive(0).denominator(), 2);
+/// // and the trivial zeros come out as zeros
+/// assert!(zeta_at_non_positive(-2).is_zero());
+/// assert!(zeta_at_non_positive(-4).is_zero());
+/// ```
+pub const fn zeta_at_non_positive(n: i64) -> Frac {
+    assert!(
+        n <= 0,
+        "this is the non-positive half; the series is elsewhere"
+    );
+    // the window is one wider than the depth, as at the type-level points
+    euler_maclaurin_at(n as i128, 2 - n as i128)
+}
+
+/// The payload is right: it agrees with all six proven points, and with `zeta(0)` which the type *can* name.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_value_the_type_cannot_hold_is_still_the_value() {
+    // the six points `a_point_of_the_functional_equation` proves, at the same arguments
+    assert!(
+        zeta_at_non_positive(-1).sub(&Frac::new(-1, 12)).numerator() == 0,
+        "zeta(-1) was not -1/12"
+    );
+    assert!(
+        zeta_at_non_positive(-2).is_zero(),
+        "zeta(-2) was not a trivial zero"
+    );
+    assert!(
+        zeta_at_non_positive(-3).sub(&Frac::new(1, 120)).numerator() == 0,
+        "zeta(-3) was not 1/120"
+    );
+    assert!(
+        zeta_at_non_positive(-4).is_zero(),
+        "zeta(-4) was not a trivial zero"
+    );
+    assert!(
+        zeta_at_non_positive(-5)
+            .sub(&Frac::new(-1, 252))
+            .numerator()
+            == 0,
+        "zeta(-5) was not -1/252"
+    );
+    assert!(
+        zeta_at_non_positive(-6).is_zero(),
+        "zeta(-6) was not a trivial zero"
+    );
+    // and the one point the *type* can name, `Complex<0, 1, 0, 1>`, so the two routes are joined here
+    assert!(
+        zeta_at_non_positive(0).sub(&Frac::new(-1, 2)).numerator() == 0,
+        "zeta(0) was not -1/2"
+    );
+    // the control: the value must move with the point, or the six assertions above are one assertion made six times
+    assert!(
+        zeta_at_non_positive(-1)
+            .sub(&zeta_at_non_positive(-3))
+            .numerator()
+            != 0,
+        "two different points gave the same value"
     );
 }
 

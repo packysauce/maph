@@ -48,7 +48,7 @@ fn the_rules_are_the_ones_that_define_it() {
     // the equation itself. The last two rules came from splitting what used to be one rule that said "not checked
     // here" over a claim that existed: the arithmetic half is now checked beside the analytic half, and the table
     // says which is which rather than crediting the pair to one sentence.
-    assert_eq!(Zeta::RULES.len(), 9);
+    assert_eq!(Zeta::RULES.len(), 10);
     // **one** rule is prose, and it is the only sentence left that no amount of arithmetic reaches: the step from
     // every non-positive integer to every `s`. The unit's name is gone too -- it is a bracket now
     let prose: Vec<&str> = Zeta::RULES
@@ -68,7 +68,7 @@ fn the_rules_are_the_ones_that_define_it() {
         .filter(|rule| !rule.claim.is_empty())
         .map(|rule| rule.claim)
         .collect();
-    assert_eq!(checked.len(), 8, "the checked count moved: {checked:?}");
+    assert_eq!(checked.len(), 9, "the checked count moved: {checked:?}");
     // the residue is stated in the unit a doubling supplies, so it is checked rather than cited; the unit's *name*
     // is the one thing left cited about it
     assert!(
