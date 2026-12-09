@@ -511,7 +511,7 @@ pub const fn l_series<const RN: usize, const RD: usize, const IN: usize, const I
 /// written, each piece naming the one below it.
 #[maph(
     subject = crate::subject::NumberTheory,
-    tex = r"\pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
+    tex = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
     definition = r"\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)",
     rule(
         "the exponent and the argument are the same number, with opposite signs",
@@ -1010,7 +1010,7 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
 /// ```
 #[maph(
     subject = crate::subject::NumberTheory,
-    tex = r"\left|L(s,\chi) - 1\right|",
+    tex = r"\left|L(s,\chi) - 1\right| \le \sum_{n \ge 2} n^{-\Re s} \le 2^{1 - \Re s}",
     typst = "abs(L(s, chi) - 1)",
     definition = r"\left|L(s,\chi) - 1\right| \le \sum_{n \ge 2} n^{-\Re s} \le 2^{1 - \Re s}, \quad \Re s > 1",
     definition_typst = "abs(L(s, chi) - 1) <= sum_(n >= 2) n^(-Re s) <= 2^(1 - Re s), Re s > 1",
@@ -1164,7 +1164,7 @@ const _: () = {
 /// [`Chi`] and [`Frac`] produces the alternating odd series, term for term, and the compiler is the one checking it.
 #[maph(
     subject = crate::subject::NumberTheory,
-    tex = r"S(4) - S(2)",
+    tex = r"S(4) - S(2) = \frac{\chi(3)}{3}",
     typst = "S(4) - S(2)",
     definition = r"S(4) - S(2) = \frac{\chi(3)}{3}",
     definition_typst = "S(4) - S(2) = chi(3) / 3"

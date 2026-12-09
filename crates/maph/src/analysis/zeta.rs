@@ -931,7 +931,7 @@ impl<const RN: usize, const RD: usize, const IN: usize, const ID: usize> crate::
 /// ```
 #[maph(
     subject = crate::subject::NumberTheory,
-    tex = r"\zeta(\rho) = 0",
+    tex = r"\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}",
     definition = r"\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}",
     definition_typst = "zeta(rho) = 0, rho != 1, rho notin {-2, -4, ...} => Re rho = 1/2",
     rule(

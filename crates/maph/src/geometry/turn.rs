@@ -184,8 +184,8 @@ pub const fn quarter_value(value: Option<i64>) -> i64 {
 // The pair is asked of the **nodes**, not read off `QUARTER_TURNS`: the table is what `SineAt::exact` reads, so a
 // claim that read the table too would be checking the table against itself and `quarter_index` against nothing.
 #[maph(
-    tex = r"\cos^2 + \sin^2 = 1",
-    typst = "cos^2 + sin^2 = 1",
+    tex = r"\cos^2(k\pi/2) + \sin^2(k\pi/2) = 1,\quad k \in \{0,1,2,3\}",
+    typst = "cos^2(k pi / 2) + sin^2(k pi / 2) = 1, k in {0, 1, 2, 3}",
     subject = crate::subject::Geometry,
     definition = r"\cos^2(k\pi/2) + \sin^2(k\pi/2) = 1,\quad k \in \{0,1,2,3\}",
     definition_typst = "cos^2(k pi / 2) + sin^2(k pi / 2) = 1, k in {0, 1, 2, 3}"
