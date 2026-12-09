@@ -58,6 +58,11 @@ pub const fn power_of_two(exponent: usize) -> usize {
 
 /// The exact base-two logarithm of `2^K`: which is `K`.
 ///
+/// It takes the **exponent** and hands it back, which is worth saying plainly: a caller holding a *value* and asking
+/// for its logarithm wants [`bit_length`](crate::binary::bit_length), which counts by halving. Reading this function
+/// as "compute the logarithm of this number" gives the number, not its logarithm, and the answer looks plausible for
+/// exactly long enough to be wrong.
+///
 /// ```
 /// use maph::log2::log2_of_power;
 ///
@@ -97,7 +102,6 @@ impl<const K: usize> ExactLog<K> {
             bit_length(value) == K + 1,
             "the two counts of the exponent disagree"
         );
-        assert_eq_log(log2_of_power(K), K);
         Self
     }
 
@@ -105,10 +109,6 @@ impl<const K: usize> ExactLog<K> {
     pub const fn value() -> usize {
         power_of_two(K)
     }
-}
-
-const fn assert_eq_log(left: usize, right: usize) {
-    assert!(left == right, "the logarithm is not the exponent");
 }
 
 /// The claim that a bit length brackets a logarithm: `2^(b-1) <= N < 2^b`.
@@ -177,7 +177,12 @@ impl<const N: usize> LogBracket<N> {
 pub const fn the_logs_add<const K: usize, const J: usize>() {
     let product = power_of_two(K) * power_of_two(J);
     assert!(product == power_of_two(K + J), "the exponents did not add");
-    assert_eq_log(log2_of_power(K) + log2_of_power(J), K + J);
+    // the second count is by **halving**, because the first one was by doubling: `log2_of_power` hands back the
+    // exponent it was given, so comparing it with `K + J` would be comparing the answer with itself
+    assert!(
+        crate::binary::bit_length(product) - 1 == K + J,
+        "the doubling count and the halving count disagreed"
+    );
 }
 
 const _: () = the_logs_add::<0, 0>();
