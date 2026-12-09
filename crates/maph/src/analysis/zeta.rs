@@ -187,6 +187,7 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     // clause rather than a sentence
     let _ = the_pole_at_one_is_simple();
     let _ = the_increment_is_the_alternating_sum();
+    let _ = the_partial_sum_is_a_boundary_term();
     ZetaAt(PhantomData)
 }
 
@@ -376,6 +377,7 @@ where
 ///
 /// const _: () = a_point_of_the_functional_equation::<AtMinus<number!(1)>>();
 /// const _: () = a_point_of_the_functional_equation::<AtMinus<number!(4)>>();
+/// const _: () = a_point_of_the_functional_equation::<AtMinus<number!(6)>>();
 /// ```
 ///
 /// A depth the correction table does not reach is refused at the bound:
@@ -393,6 +395,8 @@ const fn the_functional_equation_holds_on_the_non_positive_integers() {
     a_point_of_the_functional_equation::<AtMinus<number!(2)>>();
     a_point_of_the_functional_equation::<AtMinus<number!(3)>>();
     a_point_of_the_functional_equation::<AtMinus<number!(4)>>();
+    a_point_of_the_functional_equation::<AtMinus<number!(5)>>();
+    a_point_of_the_functional_equation::<AtMinus<number!(6)>>();
     // and the sine's sign is load-bearing at the first point: the other sign gives +1/12, which the sum refuses
     let wrong = Frac::new(
         -AtMinus::<number!(1)>::SINE * AtMinus::<number!(1)>::GAMMA,
@@ -465,6 +469,24 @@ impl AtNonPositiveInteger for AtMinus<number!(4)> {
     const QUARTER: usize = 0;
     const SINE: i128 = 0; // sin(-2pi)
     const GAMMA: i128 = 24; // Gamma(5) = 4!
+    const CANCELLED: (i128, i128) = (1, 1); // never consulted
+    const VALUE: (i128, i128) = (0, 1);
+}
+
+impl AtNonPositiveInteger for AtMinus<number!(5)> {
+    const DEPTH: usize = 5;
+    const QUARTER: usize = 3;
+    const SINE: i128 = -1; // sin(-5pi/2), the three-quarter turn again by periodicity
+    const GAMMA: i128 = 120; // Gamma(6) = 5!
+    const CANCELLED: (i128, i128) = (1, 945); // zeta(6) = pi^6/945
+    const VALUE: (i128, i128) = (-1, 252);
+}
+
+impl AtNonPositiveInteger for AtMinus<number!(6)> {
+    const DEPTH: usize = 6;
+    const QUARTER: usize = 2;
+    const SINE: i128 = 0; // sin(-3pi)
+    const GAMMA: i128 = 720; // Gamma(7) = 6!
     const CANCELLED: (i128, i128) = (1, 1); // never consulted
     const VALUE: (i128, i128) = (0, 1);
 }
@@ -583,6 +605,87 @@ const fn assert_eq_frac(value: Frac, numerator: i128, denominator: i128) {
         value.sub(&Frac::new(numerator, denominator)).numerator() == 0,
         "the two sides of the functional equation disagreed"
     );
+}
+
+/// Abel summation on the Dirichlet series: a partial sum of `n^-s` is a boundary term plus a weighted difference.
+///
+/// Take `f(k) = k`, so `f(k+1) - f(k) = 1`, and `g(k) = k^-s`. Then `[`SummationByParts`] reads
+///
+/// ```text
+///   sum over k from a to b-1 of k^-s
+///     =  b g(b) - a g(a)  -  sum over k of (k+1) (g(k+1) - g(k))
+/// ```
+///
+/// which is the shape every convergence argument for `zeta` uses: the sum is carried by the **difference** of `g`
+/// rather than by its values, and `g`'s difference is one order smaller than `g`. That is why the series converges
+/// where `g` alone would not say so, and it is the machinery the last prose rule about `zeta` would sit on.
+///
+/// Checked exactly in rationals at `s = 2`, where `g(k) = 1/k^2`, over a sweep of ranges. The wrong spelling -- `g(k)`
+/// in place of `g(k+1)` -- is asserted to differ, so the identity is being tested rather than restated.
+///
+/// ```
+/// use maph::zeta::the_partial_sum_is_a_boundary_term;
+///
+/// const _: () = the_partial_sum_is_a_boundary_term();
+/// ```
+#[maph(subject = crate::subject::NumberTheory)]
+const fn the_partial_sum_is_a_boundary_term() {
+    let mut from = 1i128;
+    let mut differed = 0usize;
+    while from <= 6 {
+        let mut to = from;
+        while to <= 10 {
+            let left = dirichlet_partial(from, to);
+            assert!(
+                left.sub(&abel_right(from, to)).numerator() == 0,
+                "Abel summation did not reproduce the partial sum"
+            );
+            if left.sub(&abel_wrong(from, to)).numerator() != 0 {
+                differed += 1;
+            }
+            to += 1;
+        }
+        from += 1;
+    }
+    // the wrong spelling has to differ somewhere, or the identity is a restatement
+    assert!(differed > 0, "the wrong spelling never differed");
+}
+
+/// `sum over k from a to b-1 of k^-2`, exactly.
+const fn dirichlet_partial(from: i128, to: i128) -> Frac {
+    let mut total = Frac::zero();
+    let mut k = from;
+    while k < to {
+        total = total.add(&Frac::new(1, k * k));
+        k += 1;
+    }
+    total
+}
+
+/// The boundary terms minus the sum weighted by `g`'s difference at the next value, for `f(k) = k`, `g(k) = k^-2`.
+const fn abel_right(from: i128, to: i128) -> Frac {
+    let boundary = Frac::new(to, to * to).sub(&Frac::new(from, from * from));
+    let mut inner = Frac::zero();
+    let mut k = from;
+    while k < to {
+        let step = Frac::new(1, (k + 1) * (k + 1)).sub(&Frac::new(1, k * k));
+        inner = inner.add(&Frac::new(k + 1, 1).mul(&step));
+        k += 1;
+    }
+    boundary.sub(&inner)
+}
+
+/// The same with `f(k)` instead of `f(k+1)`: the plausible slip.
+const fn abel_wrong(from: i128, to: i128) -> Frac {
+    let boundary = Frac::new(to, to * to).sub(&Frac::new(from, from * from));
+    let mut inner = Frac::zero();
+    let mut k = from;
+    while k < to {
+        let step = Frac::new(1, (k + 1) * (k + 1)).sub(&Frac::new(1, k * k));
+        inner = inner.add(&Frac::new(k, 1).mul(&step));
+        k += 1;
+    }
+    boundary.sub(&inner)
 }
 
 /// The logarithmic unit, **bracketed** rather than named.
