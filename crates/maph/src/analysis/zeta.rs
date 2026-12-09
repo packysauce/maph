@@ -129,10 +129,18 @@ pub const fn series_converges(real_numerator: usize, real_denominator: usize) ->
         "the_pole_at_one_is_simple"
     ),
     rule(
-        "zeta has residue one at that pole",
-        "Riemann (1859); cited, not checked -- a residue is a limit, and `(s - 1) zeta(s) -> 1` is analytic. What is \
-         checked is the order (see the rule above) and the consequences of the reflection: the root number squares \
-         to one and the equation applied twice returns"
+        "zeta has residue one at that pole, in the unit where a doubling of the terms adds one logarithm",
+        "the division cancels a logarithm against itself: `zeta = eta / (1 - 2^(1-s))` by the alternating series, \
+         `eta(1) = log 2`, and `1 - e^(-eps log 2)` has linear coefficient `log 2`, so the limit is `log 2 / log 2`. \
+         The cancellation is exact in this crate's node algebra -- `logarithm(2)` over itself -- and what stays cited \
+         is the identity `eta(1) = log 2`, not the residue",
+        "the_pole_at_one_is_simple"
+    ),
+    rule(
+        "a doubling of the harmonic terms adds log 2, which is the unit the rule above is stated in",
+        "Euler-Mascheroni: `H_2n - H_n -> log 2`. Cited, not checked -- it is a limit, and this crate holds \
+         logarithms as nodes over dyadics (`log2::LogsAdd`, `log2::LogsInvert`) rather than as reals. The size of \
+         the increment *is* checked by the rule above; only its name in the natural base is not"
     ),
     rule(
         "the reflection s -> 1 - s is an involution, and the root number squares to one",
