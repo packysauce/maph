@@ -991,6 +991,14 @@ fn the_equator_is_one_rotation_away() {
 /// size comes from the crate's own [`crate::binary::bit_length`], so the difference is arithmetic rather than a
 /// restated definition. What stays cited is `N(t) ~ t log t`.
 ///
+/// # The same shape, in a contour
+///
+/// [`crate::contour::the_integer_grid_is_the_contour_s_skirt`] is this claim in another coordinate system, and it is
+/// worth reading beside this one: a polygon's room grows **linearly** in its size, the certificate needs a step finer
+/// than the walk's distance to the nearest root, and a crowded root makes that demand jump at *any* size. The
+/// shortfall there is not closable either -- and, as here, the number comes out right while the picture cannot show
+/// it.
+///
 /// ```
 /// use maph::sphere::{the_skirt_is_short_by_the_levels_of_the_levels, the_shortfall_never_grows};
 ///

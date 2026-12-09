@@ -17,7 +17,7 @@
 //!   the winding number      signed crossings of a ray by the image polygon
 //! ```
 //!
-//! [`TheWindingNumberCountsTheZeros`] compares them for polynomials whose roots are known by construction, on a
+//! [`the_winding_number_counts_the_zeros`] compares them for polynomials whose roots are known by construction, on a
 //! square that no root sits on. Nothing is approximated and no contour is chosen cleverly: the square is a
 //! square, and the roots are where they are.
 //!
@@ -444,8 +444,8 @@ const fn strict(roots: &[Complex], step: i64) -> bool {
 /// The first four are the ones this claim was written with: small, comfortably inside the polygon's resolution, and
 /// all of them agreeing with the coarse walk. The rest are the ones that **break the coarse walk** -- four roots
 /// crowded inside a unit of each other, whose images a step of two walks straight past. A table that only holds the
-/// first four is a table that cannot tell a correct algorithm from an under-sampled one, which is how
-/// [`RefinementChangesNothing`] came to be believed.
+/// first four is a table that cannot tell a correct algorithm from an under-sampled one, which is how the equality
+/// claim `refinement_changes_nothing` came to be believed.
 pub const ROOT_SETS: [&[Complex]; 8] = [
     &[Complex::new(1, 1), Complex::new(-1, 0)],
     &[Complex::new(1, 2), Complex::new(2, 1), Complex::new(-3, -3)],
@@ -474,13 +474,10 @@ pub const ROOT_SETS: [&[Complex]; 8] = [
     ],
 ];
 
-// The winding number is the number of roots inside, by two unrelated computations.
-//
-// ```
-// use maph::contour::TheWindingNumberCountsTheZeros;
-//
-// let _ = TheWindingNumberCountsTheZeros::witness();
-// ```
+// The winding number is the number of roots inside, by two unrelated computations: `roots_inside` inspects the
+// roots' positions, and `wound` walks the image curve and counts crossings. This used to carry a `//` fence naming a
+// `TheWindingNumberCountsTheZeros` witness that had already been converted to the `#[maph] fn` below -- a dead
+// comment shaped exactly like a doctest.
 #[maph]
 fn the_winding_number_counts_the_zeros() {
     let mut which = 0usize;
@@ -647,6 +644,58 @@ pub fn the_step_tests_accept_the_same_walks() -> bool {
         which += 1;
     }
     true
+}
+
+/// The integer grid is this contour's **skirt**: no amount of room certifies a root that sits on the walk.
+///
+/// The skirt claim elsewhere in this crate is that a chart's room grows like `log t` while the zeros need
+/// `log t + log log t`, so the shortfall is not a constant a bigger chart absorbs. The contour has the same shape, and
+/// it is measurable:
+///
+/// ```text
+///   room     4 * size / step + 1 vertices, and step >= 1 because the walk is on the integer grid
+///   demand   enough that no step turns past the far side of the origin
+///   short    a root within a step of the walk makes the turn arbitrarily sharp, at any size
+/// ```
+///
+/// Growing the square adds vertices **linearly** and does not touch the demand, because the demand is set by the
+/// walk's distance to the nearest root and the walk always passes within `step` of the roots near it. So the
+/// certificate never holds for a crowded set, at any size -- and the *count* is right at every size anyway.
+///
+/// That last clause is the whole point, and it is the skirt's lesson in another coordinate system: **the number is
+/// right and the picture cannot show it.** A count that agrees is not evidence; a certificate is, and here the
+/// certificate cannot be bought.
+#[maph]
+fn the_integer_grid_is_the_contour_s_skirt() {
+    let mut which = 5usize;
+    let mut refuted = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let mut size = 8i64;
+        while size <= 24 {
+            // ninety-seven vertices is what a square to twenty-four needs at step one; a smaller square uses fewer
+            let image = Polygon::<97>::of(size, 1).image_of(roots);
+            assert!(
+                !image.every_step_under_a_half_turn(),
+                "a crowded set was certified, so the shortfall is closable after all"
+            );
+            assert!(
+                image.winding() == roots_inside(roots, size) as i64,
+                "the count itself moved with the size, which is a different problem"
+            );
+            refuted += 1;
+            size += 2;
+        }
+        which += 1;
+    }
+    // and the comfortable sets are certified, so the refusal above is about crowding and not about the test
+    assert!(
+        Polygon::<33>::of(8, 1)
+            .image_of(ROOT_SETS[0])
+            .every_step_under_a_half_turn(),
+        "the certificate refused a set it used to accept"
+    );
+    assert!(refuted >= 18, "the sizes were not walked");
 }
 
 /// The turns **add** when the factors multiply, which is why a count is a sum.
