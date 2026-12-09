@@ -1695,10 +1695,22 @@ pub const fn factorial_ascending(n: usize) -> usize {
     typst = "N!",
     definition = r"N! = \prod_{k=1}^N k",
     definition_typst = "N! = prod_(k=1)^N k",
-    rule("N! = N (N-1)!", "the recurrence that chops one factor off the top"),
-    rule("0! = 1", "the empty product, which is why a path has one spanning tree"),
+    rule(
+        "N! = N (N-1)!",
+        "the recurrence that chops one factor off the top",
+        "the_factorial_chops_one_factor"
+    ),
+    rule(
+        "0! = 1",
+        "the empty product, which is why a path has one spanning tree",
+        "the_empty_product_is_one"
+    )
 )]
 pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
+    // Both readings were checked already and neither was *connected*: the rules named nothing, so the report showed
+    // two labels above a claim that had been proving them all along. The calls are the edge.
+    the_factorial_chops_one_factor();
+    the_empty_product_is_one();
     FactorialOfAt(core::marker::PhantomData)
 }
 
@@ -1708,40 +1720,31 @@ pub const fn factorial_of<const N: usize>() -> FactorialOfAt<N> {
 /// `N! / (N-1)! = N` is exact division for every `N` that fits, which is what makes a falling factorial
 /// `N!/(N-k)!` cheap: cancel before multiplying, never build the big number to divide it back down. That is how
 /// a determinant over `N!` permutations can be bounded by `N^(N-1)` tree counts instead of `N!` itself.
-#[maph(subject = crate::subject::Numbers, const_check = true)]
-pub struct TheFactorialChopsOneFactor;
-
-impl TheFactorialChopsOneFactor {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        // the quotient identity holds exactly at every size that fits a usize
-        let mut n = 1usize;
-        while n <= 12 {
-            let top = factorial(n);
-            let below = factorial(n - 1);
-            assert!(top == n * below, "the top factor did not chop off cleanly");
-            assert!(top % below == 0, "the division was not exact");
-            n += 1;
-        }
-        Self
+///
+/// A `fn` rather than the older `struct` form, because the rule on [`factorial_of`] has to *call* it: a claim that
+/// cannot be named in a body is a label, and the gate that says so is `every_rule_is_a_connection_and_not_only_a_label`.
+#[maph(subject = crate::subject::Numbers)]
+fn the_factorial_chops_one_factor() {
+    // the quotient identity holds exactly at every size that fits a usize
+    let mut n = 1usize;
+    while n <= 12 {
+        let top = factorial(n);
+        let below = factorial(n - 1);
+        assert!(top == n * below, "the top factor did not chop off cleanly");
+        assert!(top % below == 0, "the division was not exact");
+        n += 1;
     }
 }
 
 /// `0! = 1`: the empty product. Checked because everything downstream counts objects, and a path's single
 /// spanning tree is only "one" if the zero-case is one rather than zero.
-#[maph(subject = crate::subject::Numbers, const_check = true)]
-pub struct TheEmptyProductIsOne;
-
-impl TheEmptyProductIsOne {
-    /// Hand over the claim, or refuse.
-    pub const fn witness() -> Self {
-        assert!(factorial(0) == 1, "the empty product was not one");
-        assert!(
-            factorial_ascending(0) == 1,
-            "the ascending twin disagreed at zero"
-        );
-        Self
-    }
+#[maph(subject = crate::subject::Numbers)]
+fn the_empty_product_is_one() {
+    assert!(factorial(0) == 1, "the empty product was not one");
+    assert!(
+        factorial_ascending(0) == 1,
+        "the ascending twin disagreed at zero"
+    );
 }
 
 #[cfg(test)]
