@@ -410,7 +410,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>an_integer_volume_is_at_least_one</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td></tr>
 <tr><td>archimedean_factor</td><td></td><td>ArchimedeanFactorAt&lt;RN, RD&gt;</td><td>pi, the_archimedean_factor_is_one_argument_twice</td></tr>
 <tr><td>completed_l</td><td>s, chi</td><td>CompletedLAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, archimedean_factor</td></tr>
-<tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_quarter_turns_are_exact</td></tr>
+<tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact</td></tr>
 <tr><td>count</td><td></td><td>usize</td><td>-</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
 <tr><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td></tr>
@@ -437,7 +437,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>root_number</td><td></td><td>RootNumberAt&lt;Q&gt;</td><td>the_root_number_is_a_root_of_unity, every_value_is_a_unit_or_zero</td></tr>
 <tr><td>shor_s_order_finding_step</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>si_couplings</td><td>table</td><td>SiCouplingsAt&lt;N&gt;</td><td>-</td></tr>
-<tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
+<tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>su3</td><td></td><td>Su3At</td><td>su3_has_eight_real_dimensions</td></tr>
 <tr><td>su3_has_eight_real_dimensions</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>tangent</td><td>turn</td><td>TangentAt&lt;N, D&gt;</td><td>sine, cosine, exponential, the_half_turn_leaves_the_ratio_on_exact_turns, the_tangent_is_zero_at_zero</td></tr>
@@ -456,6 +456,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_collapse_comes_from_a_factor_of_two</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_color_anomaly_cancels</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_color_representations_add_up</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>the_complementary_turn_swaps_the_coordinates</td><td></td><td>TheComplementaryTurnSwapsTheCoordinatesAt</td><td>the_quarter_turns_are_exact, sine, cosine</td></tr>
 <tr><td>the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_conjugate_pairing_is_invariant</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>the_constant_is_the_one_thing_a_curve_cannot_show</td><td></td><td>()</td><td>-</td></tr>

@@ -43,7 +43,8 @@ use maph_macros::maph;
     ),
     rule(
         "sin(1/4 - t) = cos(t)",
-        "the complementary turn swaps the two coordinates"
+        "the complementary turn swaps the two coordinates",
+        "the_complementary_turn_swaps_the_coordinates"
     ),
     rule("sin^2(t) + cos^2(t) = 1", "the point is on the unit circle", "the_quarter_turns_are_exact"),
     rule(
@@ -77,7 +78,8 @@ where
     ),
     rule(
         "cos(1/4 - t) = sin(t)",
-        "the complementary turn swaps the two coordinates"
+        "the complementary turn swaps the two coordinates",
+        "the_complementary_turn_swaps_the_coordinates"
     ),
     rule("cos(0) = 1", "a whole turn is the identity of the rotation", "the_quarter_turns_are_exact"),
     rule(
@@ -273,6 +275,69 @@ pub const fn the_half_turn_is_a_reflection() -> TheHalfTurnIsAReflectionAt {
         index += 1;
     }
     TheHalfTurnIsAReflectionAt(PhantomData)
+}
+
+// The **complementary turn** swaps the two coordinates: `cos(1/4 - t) = sin(t)` and `sin(1/4 - t) = cos(t)`.
+//
+// This is the module's own thesis written as an identity -- sine and cosine are one exponential seen down two axes --
+// and it is the rule that says so. It was the only rule on `cosine` with nobody vouching for it, which is why it is a
+// claim now: a **translation** between two readings of one node is worth exactly as much as the check behind it.
+#[maph(
+    tex = r"\cos(\tfrac14 - t) = \sin t,\quad \sin(\tfrac14 - t) = \cos t",
+    typst = "cos(1/4 - t) = sin(t), sin(1/4 - t) = cos(t)",
+    subject = crate::subject::Geometry,
+    definition = r"\cos(\tfrac14 - t) = \sin t,\quad \sin(\tfrac14 - t) = \cos t",
+    definition_typst = "cos(1/4 - t) = sin(t), sin(1/4 - t) = cos(t)",
+    rule(
+        "the one exponential, read down the other axis",
+        "an eighth of a turn is where the two readings meet, and the quarter turns are where they can be checked exactly",
+        "the_quarter_turns_are_exact"
+    )
+)]
+pub const fn the_complementary_turn_swaps_the_coordinates()
+-> TheComplementaryTurnSwapsTheCoordinatesAt {
+    // the exactness of the table is what makes whole-number comparison the right test, so this rests on it
+    let _ = the_quarter_turns_are_exact();
+    // the four quarter turns through the nodes, and each one's complement `1/4 - t` reduced by whole turns
+    let _ = (sine(Ratio::<0, 1>::new()), cosine(Ratio::<1, 4>::new()));
+    let _ = (sine(Ratio::<1, 4>::new()), cosine(Ratio::<0, 1>::new()));
+    let _ = (sine(Ratio::<1, 2>::new()), cosine(Ratio::<3, 4>::new()));
+    let _ = (sine(Ratio::<3, 4>::new()), cosine(Ratio::<1, 2>::new()));
+    // the first lane is `cos(1/4 - t)` against `sin(t)`, the second is `sin(1/4 - t)` against `cos(t)`
+    let lanes = [
+        [
+            (CosineAt::<1, 4>::exact(), SineAt::<0, 1>::exact()),
+            (CosineAt::<0, 1>::exact(), SineAt::<1, 4>::exact()),
+            (CosineAt::<3, 4>::exact(), SineAt::<1, 2>::exact()),
+            (CosineAt::<1, 2>::exact(), SineAt::<3, 4>::exact()),
+        ],
+        [
+            (SineAt::<1, 4>::exact(), CosineAt::<0, 1>::exact()),
+            (SineAt::<0, 1>::exact(), CosineAt::<1, 4>::exact()),
+            (SineAt::<3, 4>::exact(), CosineAt::<1, 2>::exact()),
+            (SineAt::<1, 2>::exact(), CosineAt::<3, 4>::exact()),
+        ],
+    ];
+    let mut lane = 0usize;
+    while lane < lanes.len() {
+        let mut index = 0usize;
+        while index < 4 {
+            let (complement, direct) = lanes[lane][index];
+            assert!(
+                quarter_value(complement) == quarter_value(direct),
+                "the complementary turn did not land on the other coordinate"
+            );
+            index += 1;
+        }
+        lane += 1;
+    }
+    // the control: the two coordinates are *not* equal in general, so the swap is moving something rather than
+    // restating an identity that held anyway
+    assert!(
+        quarter_value(CosineAt::<0, 1>::exact()) != quarter_value(SineAt::<0, 1>::exact()),
+        "the two coordinates agreed everywhere, so the swap proves nothing"
+    );
+    TheComplementaryTurnSwapsTheCoordinatesAt(PhantomData)
 }
 
 // On the exact quarter turns, a half turn negates both coordinates, so their ratio is unchanged. The rule is the
