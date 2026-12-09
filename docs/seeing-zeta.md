@@ -45,6 +45,12 @@ at where to look and show you a counterexample, and that is all.
   function, so a zero is a sign change rather than a dark patch. The cyan band is `Im(e^{iθ} ζ) = 0`, which on the
   centre line is the *whole* line, so the band says where to look and the colour flip says where the zero is. The
   poles are the shader's budget, `30.0`, which is why the fourth zero at `30.42` is past the cut.
+- `web/zeta-bonnet.html` — ζ as a potential rather than a graph. The volume is a shell at `h = log|ζ|`, banded by the
+  level sets of `arg ζ`, so every band is a frill and the frills converge on a zero; the lights are `|ζ′/ζ|²`, which
+  makes a zero a `1/r²` charge rather than a hole. Every function it runs is a lowered node — `phase`, `log_potential`,
+  `log_derivative`, `energy_density`, `newton_flow` — and the last one is why a frill is a behaviour: along
+  `ds/dt = -ζ/ζ′` the argument is constant and `log|ζ|` decays at unit speed, so the isophase curves *are* the
+  trajectories.
 
 ### the budget is the smaller of two
 

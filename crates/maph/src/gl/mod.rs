@@ -24,6 +24,7 @@ pub use crate::ir::shader_nodes;
 pub use crate::ir::{GlslFn, ShaderNode, ToShaderNode};
 pub use maph_macros::glsl;
 
+pub mod bonnet;
 pub mod quaternion;
 pub mod zeta;
 
@@ -358,6 +359,11 @@ mod shader_tests {
             "archimedean_factor",
             "pi",
             "is_prime",
+            "log_potential",
+            "log_derivative",
+            "phase",
+            "newton_flow",
+            "energy_density",
         ] {
             let function = crate::registry::functions()
                 .find(|function| function.name == name)

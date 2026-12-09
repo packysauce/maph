@@ -413,6 +413,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact</td></tr>
 <tr><td>count</td><td></td><td>usize</td><td>-</td></tr>
 <tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
+<tr><td>energy_density</td><td>s</td><td>EnergyDensityAt&lt;RN, RD, IN, ID&gt;</td><td>log_derivative</td></tr>
 <tr><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td></tr>
 <tr><td>every_bound_is_eventually_cleared</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td></tr>
@@ -426,11 +427,15 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>hadamard_holds</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td></tr>
 <tr><td>is_prime</td><td>n</td><td>bool</td><td>-</td></tr>
 <tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm</td></tr>
+<tr><td>log_derivative</td><td>s</td><td>LogDerivativeAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_winding_number_counts_the_zeros</td></tr>
+<tr><td>log_potential</td><td>s</td><td>LogPotentialAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, logarithm, the_real_part_of_a_log_is_the_log_of_a_modulus, the_modulus_forgets_the_phase</td></tr>
 <tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, the_dyadic_logarithm_is_the_exponent</td></tr>
 <tr><td>multiplication_by_a_power_of_two_is_exact</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>multiplication_does_not_distribute</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td></tr>
+<tr><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td></tr>
+<tr><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td></tr>
 <tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td></tr>
 <tr><td>refining_never_loses_a_zero</td><td>size</td><td>bool</td><td>-</td></tr>

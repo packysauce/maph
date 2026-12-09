@@ -126,7 +126,7 @@ pub const FACTORS: [Complex; 4] = [
 // let _ = TheRealPartOfALogIsTheLogOfAModulus::witness();
 // ```
 #[maph]
-fn the_real_part_of_a_log_is_the_log_of_a_modulus() {
+pub fn the_real_part_of_a_log_is_the_log_of_a_modulus() {
     // every prefix at once, by carrying both sides forward
     let mut running = Complex::one();
     let mut running_moduli = 1i64;
@@ -223,7 +223,7 @@ impl AUnitCarriesNoSize {
 // let _ = TheModulusForgetsThePhase::witness();
 // ```
 #[maph]
-fn the_modulus_forgets_the_phase() {
+pub fn the_modulus_forgets_the_phase() {
     let mut index = 0usize;
     let mut shared = 0usize;
     while index < FACTORS.len() {

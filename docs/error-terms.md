@@ -121,7 +121,7 @@ the slopes do real work.
 With `zeta(1/2 + it) = R(t) e^{i theta(t)}`,
 
 ```text
-  (log R)'  =  Im( zeta'/zeta )        the modulus' slope
+  (log R)'  =  -Im( zeta'/zeta )       the modulus' slope
   theta'    =  Re( zeta'/zeta )        the phase's slope
   N(T)      =  theta(T)/pi + 1 + S(T)  so   N'(T) = theta'(T)/pi + S'(T)
 ```
@@ -132,7 +132,7 @@ the *local density of zeros*. Not a tautology: the subject.
 
 ### 2. the modulus' slope is how zeros get kept out
 
-`Re(zeta'/zeta) = (log |zeta|)'`. Along a line, integrating that slope gives `log |zeta|` back, so
+`Re(zeta'/zeta) = partial_sigma log |zeta|`, the slope across the strip. Along a line, integrating that slope gives `log |zeta|` back, so
 a bound on the slope is a bound on how much the logarithm can move -- and a zero makes it dive to
 `-infinity`. That is exactly the shape of the classical zero-free region: the `3-4-1` inequality
 bounds real parts of `log L`, i.e. **slopes**, at `sigma` slightly above one. The whole method is

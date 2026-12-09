@@ -12,7 +12,7 @@
 //! Write `zeta(1/2 + i t) = R(t) e^{i theta(t)}`. Then `d/dt` of the logarithm splits in two:
 //!
 //! ```text
-//!   (log R)'   =  Im( zeta'/zeta )      how fast the modulus changes
+//!   (log R)'   =  -Im( zeta'/zeta )     how fast the modulus changes
 //!   theta'     =  Re( zeta'/zeta )      how fast the phase turns
 //! ```
 //!

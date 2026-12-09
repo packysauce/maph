@@ -6,6 +6,7 @@
 
 #[cfg(feature = "std")]
 pub mod argument;
+pub mod bonnet;
 pub mod bound;
 pub mod calculus;
 pub mod circulation;
