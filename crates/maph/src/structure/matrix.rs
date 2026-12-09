@@ -148,6 +148,109 @@ pub const fn determinant<const N: usize>(matrix: &Matrix<N>) -> i64 {
     total
 }
 
+/// The **permanent**, by the same Leibniz expansion with the sign removed.
+///
+/// `det` attaches `sign(sigma)` to each pairing; `per` attaches nothing. That one character is the whole of Valiant's
+/// conjecture: the determinant has polynomial-size arithmetic circuits, and whether the permanent does has been open
+/// since 1979.
+///
+/// ```
+/// use maph::matrix::{determinant, permanent};
+///
+/// let matrix = [[1, 2], [3, 4]];
+/// assert_eq!(determinant(&matrix), -2);
+/// assert_eq!(permanent(&matrix), 10);
+/// ```
+pub const fn permanent<const N: usize>(matrix: &Matrix<N>) -> i64 {
+    let mut perm = [0usize; N];
+    let mut index = 0usize;
+    while index < N {
+        perm[index] = index;
+        index += 1;
+    }
+    let mut total = 0i64;
+    loop {
+        let mut product = 1i64;
+        let mut row = 0usize;
+        while row < N {
+            product *= matrix[row][perm[row]];
+            row += 1;
+        }
+        total += product;
+        let (next, more) = next_permutation(perm);
+        perm = next;
+        if !more {
+            break;
+        }
+    }
+    total
+}
+
+/// **The characteristic-two collapse**: `permanent ≡ determinant (mod 2)`, at every size and every entry.
+///
+/// This is a definitional remark and it is the load-bearing one for the November 2026 `VP != VNP` claim. The two
+/// functions differ by `sign(sigma)`, which is `+1` or `-1`; modulo two those are the same integer, so the permanent
+/// **is** the determinant in characteristic two. The determinant has polynomial-size circuits, so a lower bound for
+/// the permanent cannot hold over a field of characteristic two -- and any statement of the form "over every field"
+/// that does not exclude it is false, whatever the proof says.
+///
+/// That is why every version of Valiant's conjecture is stated over fields of characteristic other than two, and why
+/// it is the first thing to check in a formalisation: the exclusion is not a technical convenience, it is the
+/// difference between a true statement and a false one.
+///
+/// ```
+/// use maph::matrix::{determinant, permanent};
+///
+/// let matrix = [[1, 2], [3, 4]];
+/// // over the integers they differ ...
+/// assert_eq!(determinant(&matrix), -2);
+/// assert_eq!(permanent(&matrix), 10);
+/// // ... and modulo two they do not
+/// assert_eq!(determinant(&matrix).rem_euclid(2), permanent(&matrix).rem_euclid(2));
+/// ```
+#[maph(subject = crate::subject::Algebra)]
+fn the_permanent_is_the_determinant_in_characteristic_two() {
+    // every two by two with entries in a small window
+    let mut a = -2i64;
+    while a <= 2 {
+        let mut b = -2i64;
+        while b <= 2 {
+            let mut c = -2i64;
+            while c <= 2 {
+                let mut d = -2i64;
+                while d <= 2 {
+                    let matrix: Matrix<2> = [[a, b], [c, d]];
+                    assert!(
+                        determinant(&matrix).rem_euclid(2) == permanent(&matrix).rem_euclid(2),
+                        "the two disagreed modulo two, which cannot happen"
+                    );
+                    d += 1;
+                }
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    // and over the integers they are *not* the same function: the collapse is about the field, not about arithmetic
+    // getting it wrong, and without this the claim above would hold for any pair of functions agreeing mod two
+    let witness: Matrix<2> = [[1, 2], [3, 4]];
+    assert!(
+        determinant(&witness) != permanent(&witness),
+        "the witness no longer distinguishes them, so the collapse says nothing"
+    );
+    // the same at three by three: six pairings, three of each sign, and the parity is what survives
+    let mut x = 0i64;
+    while x < 8 {
+        let cube: Matrix<3> = [[x, 1, 0], [1, x, 1], [0, 1, x + 1]];
+        assert!(
+            determinant(&cube).rem_euclid(2) == permanent(&cube).rem_euclid(2),
+            "the two disagreed modulo two at three by three"
+        );
+        x += 1;
+    }
+}
+
 /// The determinant by **fraction-free Gaussian elimination** (Bareiss): exact in integers and `O(N^3)`.
 ///
 /// The Leibniz expansion above is the independent definition at small `N`; this is the algorithm that scales. The
@@ -317,6 +420,7 @@ pub const SAMPLES: [&[&[i64]]; 5] = [
 // drift.
 
 use crate::ring::Ring;
+use maph_macros::maph;
 
 /// A square matrix over a ring.
 pub type Square<R, const N: usize> = [[R; N]; N];
