@@ -4,6 +4,7 @@
 //! predicates that decide questions about them. Nothing here needs a limit or a field: if a module in this domain has a
 //! claim, the claim is closed arithmetic.
 
+pub mod accumulator;
 pub mod binary;
 pub mod coins;
 pub mod divisors;

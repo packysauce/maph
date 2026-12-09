@@ -10,8 +10,9 @@
 //! registered the same way. A named pass may recurse; the budget is the stop.
 #![cfg(all(feature = "std", feature = "registry"))]
 
-use crate::operators::OpSpec;
+use crate::operators::{ALGEBRAS, OpSpec};
 use core::fmt;
+use maph_macros::maph;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -313,7 +314,7 @@ pub enum Outcome {
     Changed(usize),
     /// The pattern did not fire.
     NoMatch,
-    /// It fired, but a guard, domain, or backend refused.
+    /// It fired, but a guard, domain, or backend refused. The string names the guard that refused.
     Refused(&'static str),
     /// The budget ran out.
     Exhausted,
@@ -345,7 +346,11 @@ impl Pattern {
             },
             Pattern::Op(op, args) => {
                 let node = graph.node(id);
+                // The operation is the `(algebra, name)` pair, not the name alone: `compose`, `inner`,
+                // `inverse`, `norm`, `normalize`, `reverse` and `act` each exist in more than one algebra, so
+                // matching on the name let a Rotor pattern fire on a Matrix node.
                 node.op.name == op.name
+                    && node.op.algebra == op.algebra
                     && node.inputs.len() == args.len()
                     && args
                         .iter()
@@ -378,19 +383,57 @@ impl Pattern {
 }
 
 /// A guard on a rule.
+///
+/// A guard is the *precondition*: whether this rule may fire at this site. The rule's
+/// [`witness`](Rule::witness) is the other half -- why the rewrite is sound at all -- and it takes no graph, so
+/// anything that depends on the site has to be a guard.
+///
+/// Each variant resolves a name, and a name that resolves to nothing **refuses the rule**. Before this, every
+/// variant returned `true` and the four rules rested on sentences that were registered nowhere.
 #[derive(Clone, Copy, Debug)]
 pub enum Guard {
-    /// An exact claim; the rule's witness checks it.
+    /// A registered claim (or sentence, or function node) the rewrite is exact for.
+    ///
+    /// Refuses when no register holds that name: a rule resting on a sentence nobody registered is a dangling
+    /// edge, and firing on it is how a compiler becomes quietly unsound.
     Exact(&'static str),
-    /// A type/algebra guard.
+    /// A registered algebra the rewrite stays inside.
     Type(&'static str),
-    /// A numeric domain, with the declared error.
-    Domain(&'static str),
+    /// A predicate over the site, named so a report can say which guard refused.
+    ///
+    /// This is the variant a width or domain precondition uses -- "the accumulator fits" is a fact about the
+    /// graph, not about the rewrite.
+    Domain(&'static str, fn(&BodyGraph) -> bool),
 }
 
 impl Guard {
-    fn holds(&self, _graph: &BodyGraph) -> bool {
-        true
+    /// Does this guard hold here? `Err` names the guard that refused.
+    fn holds(&self, graph: &BodyGraph) -> Result<(), &'static str> {
+        match self {
+            // `is_checked` consults the claim, sentence and function registers, because a lemma may be written
+            // in any of the three shapes and a rule that names it has to find it in whichever one was chosen.
+            Guard::Exact(claim) => {
+                if crate::registry::is_checked(claim) {
+                    Ok(())
+                } else {
+                    Err(claim)
+                }
+            }
+            Guard::Type(algebra) => {
+                if ALGEBRAS.iter().any(|known| known.name == *algebra) {
+                    Ok(())
+                } else {
+                    Err(algebra)
+                }
+            }
+            Guard::Domain(name, holds) => {
+                if holds(graph) {
+                    Ok(())
+                } else {
+                    Err(name)
+                }
+            }
+        }
     }
 }
 
@@ -410,6 +453,9 @@ pub struct Rule {
     /// A relative cost, for a later cost-directed pass.
     pub cost: i64,
     /// The exact witness; `maph rewrite --check` runs it.
+    ///
+    /// It takes no graph, so it can only say why the rewrite is sound **in general**. Whether it may fire
+    /// *here* is the [`guards`](Rule::guards), which do see the graph.
     pub witness: fn(),
 }
 
@@ -425,8 +471,10 @@ impl Rule {
             if !self.lhs.matches(graph, id, &mut bindings) {
                 continue;
             }
-            if self.guards.iter().any(|guard| !guard.holds(graph)) {
-                return Outcome::Refused("a rule guard refused");
+            for guard in self.guards {
+                if let Err(refused) = guard.holds(graph) {
+                    return Outcome::Refused(refused);
+                }
             }
             let Some(replacement) = self.rhs.build(graph, &bindings) else {
                 return Outcome::Refused("the replacement has an unbound variable");
@@ -681,6 +729,25 @@ const NEG: OpSpec = OpSpec {
     witness: noop,
 };
 
+/// The claim that **the four rewrite rules preserve the value on integers**.
+///
+/// `x + 0`, `x * 1`, `x * 0` and `-(-x)` all leave an integer unchanged, which is what lets a rule replace the
+/// shape with the value. They are **not** value-preserving in IEEE arithmetic, which is why these rules belong
+/// to an integer graph: `NaN * 0.0` is `NaN` and `-0.0 + 0.0` is `+0.0`. The type guard that would say "this
+/// site is an integer" does not exist yet -- `Real` admits both `f32` and `i64` -- so it is named here as the
+/// gap rather than pretended away.
+#[maph]
+fn the_integer_rewrites_preserve_the_value() {
+    let mut x = -9i64;
+    while x <= 9 {
+        assert!(x + 0 == x, "x + 0 changed an integer");
+        assert!(x * 1 == x, "x * 1 changed an integer");
+        assert!(x * 0 == 0, "x * 0 did not collapse to zero");
+        assert!(-(-x) == x, "double negation changed an integer");
+        x += 1;
+    }
+}
+
 const ADD_ZERO_LHS: Pattern = Pattern::Op(&ADD, &[Pattern::Var("x"), Pattern::Op(&ZERO, &[])]);
 const MUL_ONE_LHS: Pattern = Pattern::Op(&MUL, &[Pattern::Var("x"), Pattern::Op(&ONE, &[])]);
 const MUL_ZERO_LHS: Pattern = Pattern::Op(&MUL, &[Pattern::Var("x"), Pattern::Op(&ZERO, &[])]);
@@ -759,8 +826,8 @@ inventory::submit! {
         name: "add_zero",
         lhs: ADD_ZERO_LHS,
         rhs: VAR_X,
-        guards: &[Guard::Exact("x + 0 == x")],
-        claim: "x + 0 == x",
+        guards: &[Guard::Exact("the_integer_rewrites_preserve_the_value")],
+        claim: "the_integer_rewrites_preserve_the_value",
         cost: 1,
         witness: add_zero_witness,
     }
@@ -771,8 +838,8 @@ inventory::submit! {
         name: "mul_one",
         lhs: MUL_ONE_LHS,
         rhs: VAR_X,
-        guards: &[Guard::Exact("x * 1 == x")],
-        claim: "x * 1 == x",
+        guards: &[Guard::Exact("the_integer_rewrites_preserve_the_value")],
+        claim: "the_integer_rewrites_preserve_the_value",
         cost: 1,
         witness: mul_one_witness,
     }
@@ -783,8 +850,8 @@ inventory::submit! {
         name: "mul_zero",
         lhs: MUL_ZERO_LHS,
         rhs: ZERO_PAT,
-        guards: &[Guard::Exact("x * 0 == 0")],
-        claim: "x * 0 == 0",
+        guards: &[Guard::Exact("the_integer_rewrites_preserve_the_value")],
+        claim: "the_integer_rewrites_preserve_the_value",
         cost: 1,
         witness: mul_zero_witness,
     }
@@ -795,8 +862,8 @@ inventory::submit! {
         name: "double_neg",
         lhs: DOUBLE_NEG_LHS,
         rhs: VAR_X,
-        guards: &[Guard::Exact("neg(neg(x)) == x")],
-        claim: "neg(neg(x)) == x",
+        guards: &[Guard::Exact("the_integer_rewrites_preserve_the_value")],
+        claim: "the_integer_rewrites_preserve_the_value",
         cost: 2,
         witness: double_neg_witness,
     }
@@ -924,5 +991,68 @@ mod tests {
         let json = serde_json::to_string(&program).unwrap();
         let back: PassSpec = serde_json::from_str(&json).unwrap();
         assert_eq!(program, back);
+    }
+
+    #[test]
+    fn a_guard_naming_no_claim_refuses_the_rule() {
+        let graph = demo();
+        // the four rules name this one, and the build evaluated it
+        assert_eq!(
+            Guard::Exact("the_integer_rewrites_preserve_the_value").holds(&graph),
+            Ok(())
+        );
+        // a rule resting on a sentence nobody registered is a dangling edge, and the engine says so
+        assert_eq!(
+            Guard::Exact("x + 0 == x").holds(&graph),
+            Err("x + 0 == x"),
+            "a prose sentence that no register holds was accepted as a claim"
+        );
+    }
+
+    #[test]
+    fn a_type_guard_names_a_registered_algebra() {
+        let graph = demo();
+        assert_eq!(Guard::Type("Rotor").holds(&graph), Ok(()));
+        assert_eq!(Guard::Type("Graph").holds(&graph), Err("Graph"));
+    }
+
+    #[test]
+    fn a_domain_guard_runs_its_predicate() {
+        let graph = demo();
+        assert_eq!(Guard::Domain("always", |_| true).holds(&graph), Ok(()));
+        assert_eq!(
+            Guard::Domain("never", |_| false).holds(&graph),
+            Err("never")
+        );
+    }
+
+    #[test]
+    fn a_pattern_does_not_cross_an_algebra_boundary() {
+        // `add` is not a unique name in the operator table; the pattern has to match the pair
+        const MATRIX_ADD: OpSpec = OpSpec {
+            algebra: "Matrix",
+            name: "add",
+            inputs: &["Matrix", "Matrix"],
+            output: "Matrix",
+            glsl: Some("+"),
+            blender: None,
+            witness: noop,
+        };
+        let mut graph = BodyGraph::new();
+        let x = graph.add_node(&VAR, Vec::new());
+        let y = graph.add_node(&VAR, Vec::new());
+        let sum = graph.add_node(&MATRIX_ADD, vec![Source::Node(x), Source::Node(y)]);
+        graph.output = sum;
+
+        let pattern = Pattern::Op(&ADD, &[Pattern::Var("a"), Pattern::Var("b")]);
+        let mut bindings = BTreeMap::new();
+        assert!(
+            !pattern.matches(&graph, sum, &mut bindings),
+            "a Graph `add` pattern matched a Matrix `add` node"
+        );
+
+        // and it still matches the algebra it was written for
+        let mut bindings = BTreeMap::new();
+        assert!(pattern.matches(&demo(), 2, &mut bindings));
     }
 }

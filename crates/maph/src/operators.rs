@@ -294,7 +294,7 @@ impl Log for V2 {
 impl Inner<V2> for V2 {
     type Output = f32;
     fn inner(self, rhs: V2) -> f32 {
-        self.x * rhs.x + self.y * rhs.y
+        crate::gl::dot(self, rhs)
     }
 }
 
