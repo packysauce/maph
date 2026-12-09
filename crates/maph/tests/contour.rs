@@ -227,6 +227,38 @@ fn the_three_tests_nest_strictly() {
     assert!(!the_step_tests_accept_the_same_walks());
 }
 
+/// The contour's skirt, checked from outside the claim: growth in room never certifies a crowded set, and the count
+/// stays right throughout.
+///
+/// This is the same shape as `sphere::the_skirt_is_short_by_the_levels_of_the_levels` -- a shortfall that grows
+/// faster than the room you can buy -- with the room measured in vertices instead of levels.
+#[test]
+fn no_amount_of_room_certifies_a_crowded_set() {
+    let mut certified_nowhere = 0usize;
+    for roots in &ROOT_SETS[5..] {
+        for size in [8i64, 12, 16, 20, 24] {
+            let image = maph::contour::Polygon::<97>::of(size, 1).image_of(roots);
+            assert!(
+                !image.every_step_under_a_half_turn(),
+                "a crowded set certified at size {size}"
+            );
+            assert_eq!(
+                image.winding(),
+                roots_inside(roots, size) as i64,
+                "the count moved at size {size}"
+            );
+            certified_nowhere += 1;
+        }
+    }
+    assert!(certified_nowhere >= 15, "the sizes were not walked");
+    // the comfortable sets are certified at the smallest square, so this is about crowding
+    assert!(
+        maph::contour::Polygon::<33>::of(8, 1)
+            .image_of(ROOT_SETS[0])
+            .every_step_under_a_half_turn()
+    );
+}
+
 #[test]
 fn a_walk_that_does_not_enclose_the_origin_does_not_wind() {
     let away = [

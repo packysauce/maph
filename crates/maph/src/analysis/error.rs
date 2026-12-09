@@ -338,8 +338,8 @@ pub const fn log_squared_bits(bits: usize) -> usize {
 /// One level is a doubling. A range of a million numbers has twenty bits, so about nineteen levels.
 ///
 /// Public because the level is the crate's unit for a rate, and more than one argument needs to convert a size into
-/// one -- [`crate::sphere::the_skirt_shortfall_grows_without_bound`] is the second, and it must use *this* conversion
-/// rather than a copy of it.
+/// one -- [`crate::sphere::the_skirt_is_short_by_the_levels_of_the_levels`] is the second, and it must use *this*
+/// conversion rather than a copy of it.
 pub const fn levels_of(n: usize) -> usize {
     let bits = crate::binary::bit_length(n);
     if bits == 0 { 0 } else { bits - 1 }
