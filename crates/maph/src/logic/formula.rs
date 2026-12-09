@@ -226,6 +226,11 @@ pub enum Kind<'a> {
     Pow,
     /// A call to a maph function node, by the marker's data. The children are the arguments.
     Call(&'static FunctionData),
+    /// A call to a definition the emitted file writes, by name: `chi4 a`.
+    ///
+    /// The name resolves in the file the kernel is handed, so an undefined one fails `lake` rather than producing a
+    /// statement about nothing. This is the variant `Term::Named` lowers to.
+    Named(&'a str),
     /// Equality.
     Eq,
     /// Less than.
@@ -612,6 +617,15 @@ impl GraphRenderer for Lean {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} % {})", children[0], children[1]),
             Kind::Pow => format!("({} ^ {})", children[0], children[1]),
+            Kind::Named(name) => {
+                let arguments: Vec<String> =
+                    children.iter().map(|child| lean_argument(child)).collect();
+                if arguments.is_empty() {
+                    (*name).to_string()
+                } else {
+                    format!("{} {}", name, arguments.join(" "))
+                }
+            }
             Kind::Call(data) => {
                 if children.is_empty() {
                     data.name.to_string()
@@ -780,6 +794,13 @@ impl GraphRenderer for Tex {
             Kind::Call(data) => {
                 format!("\\operatorname{{{}}}({})", data.name, children.join(", "))
             }
+            Kind::Named(name) => {
+                if children.is_empty() {
+                    format!("\\operatorname{{{name}}}")
+                } else {
+                    format!("\\operatorname{{{name}}}({})", children.join(", "))
+                }
+            }
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
             Kind::Le => format!("{} \\le {}", children[0], children[1]),
@@ -852,6 +873,13 @@ impl GraphRenderer for Typst {
             Kind::Sub => format!("({} - {})", children[0], children[1]),
             Kind::Mod => format!("({} mod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
+            Kind::Named(name) => {
+                if children.is_empty() {
+                    format!("op(\"{name}\")")
+                } else {
+                    format!("op(\"{name}\")({})", children.join(", "))
+                }
+            }
             Kind::Call(data) => format!("op(\"{}\")({})", data.name, children.join(", ")),
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),

@@ -144,7 +144,12 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
     );
     assert!(module.contains("∀ count : Nat, count ≤ (2 * count)"));
     assert!(module.contains("∀ n : Nat, ∀ d : Nat, (n < d → (n * 1) < (d * 1))"));
-    assert!(module.contains("∀ a : Nat, (a % 4) < 4"));
+    // the opening step is a statement about the character, not about counting: it names `chi4`, which the
+    // file defines from the Rust table, and it is quantified over the four residues
+    assert!(
+        module.contains("∀ a : Fin 4, (chi4 a = 0 ∨ (chi4 a * chi4 a) = 1)"),
+        "the character's values are not stated about the character"
+    );
 
     // the twelve checked rows are theorems; the cited divergence is an axiom carrying its
     // source, and it is never printed as a theorem

@@ -33,16 +33,26 @@ from `struct` claims to `fn` claims took it from 234 to 232 without deleting a s
 
 ## 🕳 what the fragments actually say
 
-Three of the twelve argument leaves, beside the step each is named for:
+Two of the twelve argument leaves, beside the step each is named for:
 
 | the step (`progression::ARGUMENT`) | the theorem in the file |
 |---|---|
 | "the characters mod 4 are orthogonal: the identity residue gets phi(4)" | `CharactersOrthogonal : (1 + 1) = 2` |
-| "the character's value at every residue is a sign: no turn, a half turn, or nothing" | `CharacterValues : ∀ a : Nat, a % 4 < 4` |
 | "every partial sum of that series stays above a half" | `PartialSumsClearOfZero : ∀ terms, terms + 1 <= 2 * (terms + 1)` |
 
-Each is true, each closes by `rfl` or `omega`, and none mentions its subject. They are the "weaker shadow" the rule
-below rejects, written one section before the rule.
+Each is true, each closes by `rfl` or `omega`, and neither mentions its subject. They are the "weaker shadow" the
+rule below rejects, written one section before the rule.
+
+One of the three no longer appears above, and it is the pattern for the other two:
+
+```lean
+-- was: ∀ a : Nat, a % 4 < 4
+theorem CharacterValues : ∀ a : Fin 4, (chi4 a = 0 ∨ (chi4 a * chi4 a) = 1) := by decide
+```
+
+`Fin 4` is the domain the claim actually has, `chi4` is the table the emitted file defines from
+`QuadraticCharacter::VALUES`, and `v = 0 ∨ v * v = 1` is "a sign" without needing a negative literal. The kernel
+checks it and `#print axioms` still names only `ReciprocalPrimesDiverge` among the non-standard axioms.
 
 ## 🔗 the shape match: binders, premises, subjects
 
@@ -71,8 +81,8 @@ The three matches, cheapest first:
 
 | match | shape | what it refuses | state |
 |---|---|---|---|
-| domains | `formula!(forall n : usize, …)` lowers to a `Domain`, and the renderer generates `n < 2^64` | a `Nat` silently standing in for a `usize`, which is a stronger statement | **landed** |
-| subjects | `Kind::Named` → a call to a `def` in the emitted file, gated on the name existing | a statement about a function the kernel does not have (`chi4`) | open |
+| domains | `Domain` on the binder; `Bounded` generates `n < q`, `Finite` gives `Fin q` | a `Nat` silently standing in for a `usize`, which is a stronger statement | **landed** |
+| subjects | `Kind::Named` → a call to a `def` in the emitted file; an undefined name fails `lake`, with Lean's own message | a statement about a function the kernel does not have (`chi4`) | **landed** |
 | premises | a `where` predicate → a hypothesis, with a policy for `Sized`/`Copy` noise | a conclusion stated without the guard that makes it true | open |
 
 The domain half is in the IR now: `Domain::{Unbounded, Bounded, Finite, Directed, Typed}`, on the binder rather than

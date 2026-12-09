@@ -110,6 +110,12 @@ pub enum Term {
     Pow(Box<Term>, Box<Term>),
     /// A predicate applied to a term: `isPrime 7`.
     Pred(&'static FunctionData, Box<Term>),
+    /// A definition the emitted file writes itself, applied: `chi4 a`.
+    ///
+    /// [`Term::Pred`] needs a Rust marker, so the IR could only mention functions the crate has a `FunctionNode`
+    /// for. A `def` that exists **only** in the generated Lean — `chi4`, a table rendered from a Rust constant —
+    /// had no way in, which is why the statements about a character had to be about counting instead.
+    Named(&'static str, Box<Term>),
     /// The boolean true, so a decision procedure's answer is a term.
     True,
 }
@@ -138,6 +144,14 @@ impl Term {
     /// A predicate applied to this term.
     pub fn is(data: &'static FunctionData, argument: Term) -> Self {
         Term::Pred(data, Box::new(argument))
+    }
+
+    /// A definition the emitted file writes, applied: `chi4 a`.
+    ///
+    /// The name is checked by the kernel, not here: an undefined one fails `lake` with Lean's own message, which is
+    /// a better error than a second symbol table could give.
+    pub fn named(name: &'static str, argument: Term) -> Self {
+        Term::Named(name, Box::new(argument))
     }
 
     /// The term as a syntax graph.
@@ -195,6 +209,10 @@ impl Term {
                 let argument = argument.lower(builder, scope);
                 builder.push(Kind::Call(*data), Ty::Bool, &[argument])
             }
+            Term::Named(name, argument) => {
+                let argument = argument.lower(builder, scope);
+                builder.push(Kind::Named(name), Ty::Nat, &[argument])
+            }
             Term::True => builder.push(Kind::True, Ty::Bool, &[]),
         }
     }
@@ -238,7 +256,7 @@ impl Term {
                 base.collect_vars(out);
                 exponent.collect_vars(out);
             }
-            Term::Pred(_, argument) => argument.collect_vars(out),
+            Term::Pred(_, argument) | Term::Named(_, argument) => argument.collect_vars(out),
             Term::True => {}
         }
     }
@@ -371,6 +389,8 @@ pub enum Formula {
     Pred(&'static FunctionData, Box<Term>),
     /// Both at once.
     And(Box<Formula>, Box<Formula>),
+    /// Either side. A sign is a disjunction of values, so the character's values need it.
+    Or(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
     Forall(&'static str, Domain, Box<Formula>),
     /// If the first, then the second.
@@ -391,6 +411,11 @@ impl Formula {
     /// If this, then that.
     pub fn implies(self, consequent: Formula) -> Self {
         Formula::Implies(Box::new(self), Box::new(consequent))
+    }
+
+    /// Either side.
+    pub fn or(self, other: Formula) -> Self {
+        Formula::Or(Box::new(self), Box::new(other))
     }
 
     /// Both at once.
@@ -443,6 +468,11 @@ impl Formula {
                     &[body],
                 )
             }
+            Formula::Or(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Or, Ty::Prop, &[left, right])
+            }
             Formula::Implies(antecedent, consequent) => {
                 let antecedent = antecedent.lower(builder, scope);
                 let consequent = consequent.lower(builder, scope);
@@ -465,7 +495,7 @@ impl Formula {
             Formula::Rel(_) => Vec::new(),
             // a predicate's argument is a free variable; only a `forall` binds
             Formula::Pred(_, _) => Vec::new(),
-            Formula::And(left, right) => {
+            Formula::And(left, right) | Formula::Or(left, right) => {
                 let mut out = left.bound();
                 out.extend(right.bound());
                 out

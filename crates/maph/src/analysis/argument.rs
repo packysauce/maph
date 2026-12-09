@@ -29,19 +29,30 @@
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
 use crate::expr::{Formula, IS_PRIME, RECIPROCAL_SUM_DIVERGES, Rel, Term};
+use crate::formula::Domain;
 use crate::{axiom_recorded, leaf_recorded};
 
 leaf_recorded!(
-    /// The character's value at every residue is a sign — the index stays inside four.
+    /// The character's value at every residue is a sign — no turn, a half turn, or nothing, written as the two
+    /// equations that say so: zero, or its own square is one.
+    ///
+    /// This used to be `∀ a : Nat, a % 4 < 4` — true, closed by `omega`, and about no character. It is now
+    /// quantified over the four residues and mentions `chi4`, which the emitted file defines from
+    /// `quadratic::QuadraticCharacter::VALUES`.
     pub CharacterValues,
-    Formula::forall(
+    Formula::forall_in(
         "a",
-        Formula::rel(Rel::Lt(
-            Term::var("a") % Term::lit(4),
-            Term::lit(4)
+        Domain::Finite(4),
+        Formula::rel(Rel::Eq(
+            Term::named("chi4", Term::var("a")),
+            Term::lit(0)
         ))
+        .or(Formula::rel(Rel::Eq(
+            Term::named("chi4", Term::var("a")) * Term::named("chi4", Term::var("a")),
+            Term::lit(1)
+        )))
     ),
-    "fun a => Nat.mod_lt _ (by decide)"
+    "by decide"
 );
 
 leaf_recorded!(

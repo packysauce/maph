@@ -245,7 +245,13 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str(
         "-- `axiom`, and `#print axioms` names it rather than hiding it among the proofs.\n\n",
     );
+    // The character tables come first: the argument's opening step is a statement *about* one of them, and a
+    // definition has to exist before nothing but Lean's own order will let it be used.
+    out.push_str(&gauss_lean());
+
     out.push_str("namespace ProofCarry.Dirichlet\n\n");
+    out.push_str("-- the character tables the argument's first step is about\n");
+    out.push_str("open ProofCarry.Gauss\n\n");
 
     // Lean's own primality search, so nothing below takes the tower's word for it.
     out.push_str("/-- A prime, by a bounded divisor search: nothing below it divides it. -/\n");
@@ -346,8 +352,6 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- What the kernel says this rests on:\n");
     out.push_str(&format!("#print axioms {}\n\n", FROBENIUS.name));
     out.push_str("end ProofCarry.Coins\n\n");
-
-    out.push_str(&gauss_lean());
     Ok(out)
 }
 
