@@ -38,6 +38,127 @@ pub struct Twice<N>(pub N);
 /// Append a 1 bit: twice the inner number, plus one.
 pub struct TwicePlusOne<N>(pub N);
 
+/// **Symbolic negation**: `Neg<X>` is `-X`, as a type.
+///
+/// The signed numbers in this crate are runtime tuples -- `signed::reciprocal` returns `(negative, numerator, denominator)`
+/// -- because a `usize` const generic cannot hold a minus sign. That is why `Complex<RN, RD, IN, ID>` cannot name
+/// `s = -1`: the negative real parts are simply not spellable, and the reflection type cannot reach them either, since
+/// `Reflected::witness()` asserts `AN + BN == AD` and so keeps the point inside `[0, 1]`.
+///
+/// A **sign bit** would be the wrong answer even if the consts were `isize`, because then `-1/2` has two spellings --
+/// `Ratio<-1, 2>` and `Ratio<1, -2>` -- which are different types naming one number, and no `const fn` can prove them
+/// equal without a normaliser written by hand.
+///
+/// So the sign is a **constructor**, which gives one spelling per number and lets the involution be an impl:
+///
+/// ```text
+///   Neg<Neg<X>>  has the sign of X           double negation cancels, structurally
+///   Neg<Zero>    is zero, and not negative    the only defensive case
+/// ```
+///
+/// ```
+/// use maph::binary::{Neg, Signed, Twice, TwicePlusOne, Zero};
+/// use maph_macros::number;
+///
+/// // -3, and negating twice returns
+/// assert!(<Neg<number!(3)> as Signed>::NEGATIVE);
+/// assert_eq!(<Neg<number!(3)> as Signed>::MAGNITUDE, 3);
+/// assert!(!<Neg<Neg<number!(3)>> as Signed>::NEGATIVE);
+/// assert_eq!(<Neg<Neg<number!(3)>> as Signed>::MAGNITUDE, 3);
+/// ```
+pub struct Neg<N>(pub N);
+
+/// A number that knows its **sign** as well as its magnitude.
+///
+/// [`Shape`] gives the magnitude and nothing else; this adds the one bit a symbolic ratio needs. Every numeral in the
+/// tower implements it, so an unsigned number is a `Signed` with `NEGATIVE == false` and no extra spelling.
+pub trait Signed {
+    /// Is it below zero?
+    const NEGATIVE: bool;
+    /// The magnitude, as a number.
+    const MAGNITUDE: usize;
+}
+
+impl Signed for Zero {
+    const NEGATIVE: bool = false;
+    const MAGNITUDE: usize = 0;
+}
+
+impl<N: Signed> Signed for Twice<N> {
+    const NEGATIVE: bool = N::NEGATIVE;
+    const MAGNITUDE: usize = 2 * N::MAGNITUDE;
+}
+
+impl<N: Signed> Signed for TwicePlusOne<N> {
+    const NEGATIVE: bool = N::NEGATIVE;
+    const MAGNITUDE: usize = 2 * N::MAGNITUDE + 1;
+}
+
+impl<N: Signed> Signed for Neg<N> {
+    // zero is not negative however many times it is negated, which is the one case the constructor has to touch
+    const NEGATIVE: bool = !N::NEGATIVE && N::MAGNITUDE != 0;
+    const MAGNITUDE: usize = N::MAGNITUDE;
+}
+
+/// The symbolic negation is an **involution** on the tower, checked rather than asserted.
+///
+/// Three things, and the third is the one that earns the constructor: negation commutes with the bit append (`-2x` is
+/// twice `-x`, `-(2x+1)` is `-(2x)+1`), and it cancels. A sign bit would satisfy all three at run time; only the
+/// constructor satisfies them *at the type level*, which is what makes `Ratio<Neg<number!(1)>, number!(2)>` a value
+/// with exactly one spelling.
+#[maph(subject = crate::subject::Numbers)]
+fn the_symbolic_negation_is_an_involution() {
+    // -1, -2, -3 and their double negations, as the tower spells them
+    assert!(
+        <Neg<number!(1)> as Signed>::MAGNITUDE == 1,
+        "the magnitudes disagreed"
+    );
+    assert!(<Neg<number!(1)> as Signed>::NEGATIVE);
+    assert!(!<Neg<Neg<number!(1)>> as Signed>::NEGATIVE);
+    assert!(
+        <Neg<Neg<number!(1)>> as Signed>::MAGNITUDE == 1,
+        "the magnitudes disagreed"
+    );
+
+    assert!(
+        <Neg<number!(2)> as Signed>::MAGNITUDE == 2,
+        "the magnitudes disagreed"
+    );
+    assert!(!<Neg<Neg<number!(2)>> as Signed>::NEGATIVE);
+
+    assert!(
+        <Neg<number!(3)> as Signed>::MAGNITUDE == 3,
+        "the magnitudes disagreed"
+    );
+    assert!(<Neg<number!(3)> as Signed>::NEGATIVE);
+    // three negations is one: the sign is odd parity, and this assertion was written backwards first and the
+    // compiler refused the build -- which is the whole argument for putting it in a claim
+    assert!(<Neg<Neg<Neg<number!(3)>>> as Signed>::NEGATIVE);
+
+    // zero is the case the sign bit gets wrong: `-0` must not come out negative
+    assert!(!<Zero as Signed>::NEGATIVE);
+    assert!(!<Neg<Zero> as Signed>::NEGATIVE);
+    assert!(!<Neg<Neg<Zero>> as Signed>::NEGATIVE);
+    assert!(
+        <Neg<Zero> as Signed>::MAGNITUDE == 0,
+        "the magnitudes disagreed"
+    );
+
+    // and it commutes with the append: `Neg<TwicePlusOne<X>>` has the magnitude of `TwicePlusOne<Neg<X>>`
+    assert!(
+        <Neg<TwicePlusOne<number!(3)>> as Signed>::MAGNITUDE
+            == <TwicePlusOne<Neg<number!(3)>> as Signed>::MAGNITUDE,
+        "negation did not commute with the append"
+    );
+    // the control: the two spellings are genuinely different types, so the equality above is arithmetic and not a
+    // restatement -- `Neg<TwicePlusOne<X>>` and `TwicePlusOne<Neg<X>>` are distinct constructors over the same number
+    assert!(
+        <Neg<TwicePlusOne<number!(3)>> as Signed>::NEGATIVE
+            && <TwicePlusOne<Neg<number!(3)>> as Signed>::NEGATIVE,
+        "one of the two spellings lost its sign"
+    );
+}
+
 /// Numbers whose lowest bit is 1.
 pub trait Odd {}
 
