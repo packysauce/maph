@@ -198,6 +198,34 @@ pub const fn roots_inside(roots: &[Complex], size: i64) -> usize {
     count
 }
 
+/// Twice the cosine of the angle from `b` to `a`, times both moduli: positive exactly when the turn is under a
+/// quarter turn each way, and a **half turn** total.
+///
+/// This is `Re(a * conj(b))`, so the test needs no transcendental function, no `pi`, and no rounding -- which is what
+/// makes a sampling criterion a claim rather than an estimate.
+pub const fn subtends_under_a_half_turn(a: Complex, b: Complex) -> bool {
+    a.re * b.re + a.im * b.im > 0
+}
+
+/// Does every step of this polygon's image subtend less than a half turn about the origin?
+///
+/// The certificate [`the_half_turn_test_certifies_the_count`] consumes, and the criterion that says how fine a
+/// polygon has to be: fine enough that no single step can walk past the far side.
+pub const fn every_step_under_a_half_turn(roots: &[Complex], size: i64, step: i64) -> bool {
+    let (image, live) = image_of(roots, size, step);
+    if live < 2 {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < live {
+        if !subtends_under_a_half_turn(image[index], image[(index + 1) % live]) {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// The image of the square's boundary under the polynomial, and how many vertices are live.
 pub const fn image_of(roots: &[Complex], size: i64, step: i64) -> ([Complex; CAPACITY], usize) {
     let (boundary, live) = square(size, step);
@@ -307,6 +335,82 @@ fn the_winding_number_counts_the_zeros() {
         size += 1;
     }
     assert!(represented >= 4, "the table had too few distinct counts");
+}
+
+/// A polygon whose every step turns less than half a turn is fine enough: its winding is the count.
+///
+/// This is the **band**, stated as an inequality rather than as an empirical edge. The sampled image is a chord walk,
+/// and a chord walk misses a crossing when one step jumps over the far side of the origin. Require that no step ever
+/// does -- `Re(f(b) * conj(f(a))) > 0`, a half turn, computed in integers -- and the walk cannot have skipped one.
+///
+/// It is a certificate and not a characterisation, and that distinction is the claim below rather than a caveat: the
+/// test is **sufficient**, and [`the_half_turn_test_is_also_necessary`] is the false converse kept as a fault.
+///
+/// ```
+/// use maph::contour::{
+///     every_step_under_a_half_turn, roots_inside, the_half_turn_test_certifies_the_count, winding_image,
+///     ROOT_SETS,
+/// };
+///
+/// // a comfortable set is certified at the fine resolution
+/// assert!(every_step_under_a_half_turn(ROOT_SETS[0], 8, 1));
+///
+/// // a crowded one is not certified at **any** resolution this square can express -- and its count still comes out
+/// // right, which is the gap the certificate exists to name: agreement is not evidence
+/// let crowded = ROOT_SETS[5];
+/// assert!(!every_step_under_a_half_turn(crowded, 8, 1));
+/// assert!(winding_image(crowded, 8, 1) == roots_inside(crowded, 8) as i64);
+///
+/// assert!(the_half_turn_test_certifies_the_count());
+/// ```
+#[maph(
+    subject = crate::subject::Analysis,
+    fault("a walk that agrees is a walk that was certified", the_half_turn_test_is_also_necessary)
+)]
+pub fn the_half_turn_test_certifies_the_count() -> bool {
+    let mut which = 0usize;
+    let mut certified = 0usize;
+    let mut uncertified = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let mut step = 1i64;
+        while step <= 4 {
+            if every_step_under_a_half_turn(roots, 8, step) {
+                certified += 1;
+                if winding_image(roots, 8, step) != roots_inside(roots, 8) as i64 {
+                    return false;
+                }
+            } else {
+                uncertified += 1;
+            }
+            step += 1;
+        }
+        which += 1;
+    }
+    // both sides of the test have to occur, or "the certificate implies the answer" is the answer being always true
+    certified > 0 && uncertified > 0
+}
+
+/// The damaged sibling: a walk that agrees with the count must have been certified.
+///
+/// The converse fails, and it fails the way a converse about sampling always fails -- agreement can be luck. Some
+/// walks step past a half turn and still come back with the right number, which is exactly why a count that merely
+/// matches is not evidence and a certificate is.
+pub fn the_half_turn_test_is_also_necessary() -> bool {
+    let mut which = 0usize;
+    while which < ROOT_SETS.len() {
+        let roots = ROOT_SETS[which];
+        let mut step = 1i64;
+        while step <= 4 {
+            let agrees = winding_image(roots, 8, step) == roots_inside(roots, 8) as i64;
+            if agrees && !every_step_under_a_half_turn(roots, 8, step) {
+                return false;
+            }
+            step += 1;
+        }
+        which += 1;
+    }
+    true
 }
 
 /// The turns **add** when the factors multiply, which is why a count is a sum.
