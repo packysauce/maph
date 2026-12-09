@@ -1,8 +1,10 @@
 //! The contour integral: a winding number is a count, and the polygon is not the curve.
 
 use maph::contour::{
-    Complex, ROOT_SETS, ReversalFlipsTheSign, refinement_changes_nothing,
-    refining_never_loses_a_zero, roots_inside, winding_image, winding_image_reversed, winding_of,
+    Complex, ROOT_SETS, ReversalFlipsTheSign, every_step_under_a_half_turn,
+    refinement_changes_nothing, refining_never_loses_a_zero, roots_inside,
+    the_half_turn_test_certifies_the_count, the_half_turn_test_is_also_necessary, winding_image,
+    winding_image_reversed, winding_of,
 };
 
 const REVERSES: ReversalFlipsTheSign = ReversalFlipsTheSign::witness();
@@ -184,4 +186,45 @@ fn a_double_lap_winds_twice() {
     let twice: Vec<Complex> = once.iter().chain(once.iter().skip(1)).copied().collect();
     assert_eq!(winding_of(&once), 1);
     assert_eq!(winding_of(&twice), 2);
+}
+
+/// The certificate and the answer, and the gap between them.
+///
+/// `every_step_under_a_half_turn` is **sufficient**: no walk it certifies is ever wrong. It is not necessary, and the
+/// crowded sets are where that shows -- their count comes out right at every resolution this square can express and
+/// no resolution certifies them. A count that merely matches is not evidence; a certificate is.
+#[test]
+fn the_half_turn_certificate_implies_the_count_and_is_not_its_converse() {
+    let mut certified = 0usize;
+    let mut agreeing = 0usize;
+    let mut right_but_uncertified = 0usize;
+    for roots in ROOT_SETS {
+        let inside = roots_inside(roots, 8) as i64;
+        for step in [1i64, 2, 4] {
+            let ok = every_step_under_a_half_turn(roots, 8, step);
+            let agrees = winding_image(roots, 8, step) == inside;
+            if ok {
+                certified += 1;
+                assert!(agrees, "a certified walk was wrong at step {step}");
+            }
+            if agrees {
+                agreeing += 1;
+                if !ok {
+                    right_but_uncertified += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        certified > 0,
+        "nothing was certified, so sufficiency is vacuous"
+    );
+    assert!(
+        right_but_uncertified > 0,
+        "every agreeing walk was certified, so the converse was never tried"
+    );
+    assert!(agreeing > certified, "the two counts are the same number");
+    // and the verdict says the same thing, from inside the claim
+    assert!(the_half_turn_test_certifies_the_count());
+    assert!(!the_half_turn_test_is_also_necessary());
 }
