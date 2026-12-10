@@ -66,6 +66,7 @@ const float REFLECTION_REACH = 30.0;
 const float SERIES_BOUNDARY = 1.0;
 const float SERIES_SLOPE = 3.0;
 const float SERIES_TERMS = 48.0;
+const int SERIES_TERM_CEILING = 200;
 const float SERIES_TERM_LIMIT = 200.0;
 vec2 cexp(vec2 z) {
     float e = exp(z.x);
@@ -84,7 +85,7 @@ vec2 cdiv(vec2 a, vec2 b) {
 vec2 zeta_series(vec2 s) {
     int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
     vec2 sum = vec2(0.0, 0.0);
-    for (int n = 1; n < 200; n++) {
+    for (int n = 1; n < SERIES_TERM_CEILING; n++) {
         if ((n >= terms)) {
             break;
         }

@@ -47,11 +47,24 @@ pub const SERIES_TERMS: f32 = 48.0;
 #[glsl]
 pub const SERIES_SLOPE: f32 = 3.0;
 
-/// The ceiling the `float` loop can afford. Past `|t| = (LIMIT - TERMS) / SLOPE` the count stops growing with the
-/// distance from the real axis, so the truncation stops tracking the tail. That ratio is the **budget radius**, and
-/// a page that wants to admit where its picture stops being ζ asks for it instead of typing a number.
+/// The ceiling the `float` loop can afford, as the loop bound itself.
+///
+/// A `for` range has to be a constant, and this is that constant. Past `|t| = (LIMIT - TERMS) / SLOPE` the count
+/// stops growing with the distance from the real axis, so the truncation stops tracking the tail. That ratio is the
+/// **budget radius**, and a page that wants to admit where its picture stops being ζ asks for it instead of typing a
+/// number.
+#[glsl]
+pub const SERIES_TERM_CEILING: i32 = 200;
+
+/// The same ceiling as a `float`, for the clamp. Two spellings of one budget; the assertion below is the identity
+/// between them, because a GLSL constant must be a literal and cannot be derived.
 #[glsl]
 pub const SERIES_TERM_LIMIT: f32 = 200.0;
+
+const _: () = assert!(
+    SERIES_TERM_CEILING as f32 == SERIES_TERM_LIMIT,
+    "the loop bound and the clamp are two spellings of one ceiling"
+);
 
 /// Where the reflected branch stops being computable in `float`.
 ///
@@ -185,8 +198,9 @@ pub fn cgamma(z: V2) -> V2 {
 /// The Dirichlet series with Euler–Maclaurin corrections, in one state.
 ///
 /// The term count grows with `|t|` because the corrections are asymptotic: far from the real axis the tail is larger,
-/// so the sum has to be cut later. `200` is the ceiling the `float` loop can afford.
-#[glsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT))]
+/// so the sum has to be cut later. [`SERIES_TERM_CEILING`] is the ceiling the `float` loop can afford, and it is the
+/// loop bound as well as the clamp, so the two cannot disagree.
+#[glsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
 pub fn zeta_series(s: V2) -> V2 {
     let terms: i32 = clamp(
         SERIES_TERMS + SERIES_SLOPE * abs(s.y),
@@ -195,7 +209,7 @@ pub fn zeta_series(s: V2) -> V2 {
     ) as i32;
     let mut sum: V2 = vec2(0.0, 0.0);
     // GLSL ES 1.00 only allows counted `for` loops, so the ceiling is the loop bound and `terms` is the early exit.
-    for n in 1..200 {
+    for n in 1..SERIES_TERM_CEILING {
         if n >= terms {
             break;
         }
