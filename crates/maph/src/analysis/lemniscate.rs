@@ -532,6 +532,127 @@ pub const fn on_the_curve(x: Frac, y: Frac) -> bool {
     left.numerator() * right.denominator() == right.numerator() * left.denominator()
 }
 
+/// Is this point on `y^2 = 1 - x^4`, exactly?
+///
+/// This is the curve `sl` lives on, not the lemniscate: `(x, y)` here is `(sl u, sl'(u))`, and the
+/// lemniscate is the image of that curve under a rational map. The two have different rational
+/// points, so a check on one says nothing about the other.
+pub const fn on_the_sl_curve(x: Frac, y: Frac) -> bool {
+    let fourth = x.mul(&x).mul(&x).mul(&x);
+    y.mul(&y).same(&Frac::one().sub(&fourth))
+}
+
+/// The **doubling**: `(sl(2u), sl'(2u))` as a rational map of `(sl u, sl' u)`.
+///
+/// ```text
+///   x'  =  2 x y / (1 + x^4)
+///   y'  =  (1 - 6 x^4 + x^8) / (1 + x^4)^2
+/// ```
+///
+/// The first line is the addition theorem at `v = u`. The second is its derivative with
+/// `(sl')^2 = 1 - x^4` substituted, and every `x^4` cancels out of the numerator's odd powers.
+///
+/// **This is the `Twice` rung.** It is a polynomial in `x^4` over one denominator, so it is exact
+/// even though `sl` is transcendental: the *value* of `sl` is cited, the *operation* is arithmetic.
+///
+/// The map is defined at every rational point, because `1 + x^4` has no rational root.
+///
+/// ```
+/// use maph::lemniscate::{Frac, double_point};
+///
+/// // the tip (1, 0) doubles to (0, -1): sl(w/2) = 1, and sl(w) = 0 with sl'(w) = -1
+/// let (x, y) = double_point(Frac::new(1, 1), Frac::new(0, 1));
+/// assert!(x.is_zero());
+/// assert_eq!((y.numerator(), y.denominator()), (-1, 1));
+/// // and (0, 1) is fixed, because sl(0) = 0 and sl'(0) = 1
+/// let (x, y) = double_point(Frac::zero(), Frac::one());
+/// assert!(x.is_zero() && y.numerator() == 1 && y.denominator() == 1);
+/// ```
+pub const fn double_point(x: Frac, y: Frac) -> (Frac, Frac) {
+    let square = x.mul(&x);
+    let fourth = square.mul(&square);
+    let one = Frac::one();
+    let denominator = one.add(&fourth);
+    let top_x = Frac::new(2, 1).mul(&x).mul(&y);
+    // 1 - 6x^4 + x^8 = 1 - 6t + t^2 with t = x^4
+    let top_y = one
+        .sub(&Frac::new(6, 1).mul(&fourth))
+        .add(&fourth.mul(&fourth));
+    (
+        top_x.div(&denominator),
+        top_y.div(&denominator.mul(&denominator)),
+    )
+}
+
+/// The doubling lands on the curve again, and the proof is an identity, not a sweep of points.
+///
+/// `y'^2 = 1 - x'^4`, with `y^2 = 1 - x^4` substituted, reduces to
+///
+/// ```text
+///   (1 - 6t + t^2)^2  =  (1 + t)^4 - 16 t (1 - t)^2        with  t = x^4
+/// ```
+///
+/// which is a polynomial identity in one variable. So it is checked by evaluation at rational `t`,
+/// and it holds at every point of the curve at once.
+///
+/// That route is forced rather than chosen: `y^2 = 1 - x^4` has **genus one**, so it has no rational
+/// parametrisation. A sweep over points would only ever find the few with small denominators, and
+/// would prove nothing about the rest.
+#[maph(subject = crate::subject::Numbers)]
+fn the_doubling_preserves_the_curve() {
+    let mut top = -20i128;
+    while top <= 20 {
+        let mut bottom = 1i128;
+        while bottom <= 7 {
+            let t = Frac::new(top, bottom);
+            let one = Frac::one();
+            let six = Frac::new(6, 1);
+            let sixteen = Frac::new(16, 1);
+            let n = one.sub(&six.mul(&t)).add(&t.mul(&t));
+            let d = one.add(&t);
+            let d2 = d.mul(&d);
+            let gap = one.sub(&t);
+            let left = n.mul(&n);
+            let right = d2.mul(&d2).sub(&sixteen.mul(&t).mul(&gap.mul(&gap)));
+            assert!(
+                left.same(&right),
+                "the doubling formula left the curve at some rational t"
+            );
+            bottom += 1;
+        }
+        top += 1;
+    }
+}
+
+/// The small points of `y^2 = 1 - x^4` double exactly, and the doubling is **2-to-1** on them.
+///
+/// The sweep finds the four with coordinates in `{-1, 0, 1}`. `(0, 1)` and `(0, -1)` both double to
+/// `(0, 1)`; `(1, 0)` and `(-1, 0)` both double to `(0, -1)`.
+///
+/// That is the double cover, in arithmetic: `(0, 1)` is `u = 0`, `(0, -1)` is `u = w`, and `2w` is a
+/// period, so both double to `0`. The kernel of doubling is `{0, w}`, and it is the same pair `sl`
+/// identifies, since `sl(0) = sl(w) = 0`.
+#[maph(subject = crate::subject::Numbers)]
+fn the_small_points_double_exactly() {
+    let one = Frac::one();
+    let zero = Frac::zero();
+    let minus_one = one.neg();
+    let (x, y) = double_point(zero, one);
+    assert!(x.is_zero(), "(0, 1) left the axis");
+    assert!(y.same(&one), "(0, 1) did not double to (0, 1)");
+    // u = w, and 2w is a period
+    let (x, y) = double_point(zero, minus_one);
+    assert!(x.is_zero(), "(0, -1) left the axis");
+    assert!(y.same(&one), "(0, -1) did not double to (0, 1)");
+    let (x, y) = double_point(one, zero);
+    assert!(x.is_zero(), "(1, 0) did not land on the axis");
+    assert!(y.same(&minus_one), "(1, 0) did not double to (0, -1)");
+    // u = -w/2, and sl is odd while sl' is even
+    let (x, y) = double_point(minus_one, zero);
+    assert!(x.is_zero(), "(-1, 0) did not land on the axis");
+    assert!(y.same(&minus_one), "(-1, 0) did not double to (0, -1)");
+}
+
 /// The **product of the squared distances** to the two foci at `(±1/sqrt 2, 0)`.
 ///
 /// Written so that no square root ever appears:
