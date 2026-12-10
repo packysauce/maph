@@ -1,6 +1,6 @@
 //! The Gaussian integer claims, evaluated.
 
-use maph::gaussian::{
+use maph::gaussian_integers::{
     AnInertPrimeDividesBothParts, TheSplitPrimesAreTheSumsOfTwoSquares, Zig, sqrt_of_minus_one,
     sum_of_two_squares,
 };

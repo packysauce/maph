@@ -1,5 +1,9 @@
 //! The Gaussian integers, and the classification that decides which primes divide what.
 //!
+//! Not [`crate::gauss`]. That module is Gauss sums, `tau(chi) * conjugate(tau(chi)) = q`, which is a
+//! theorem about characters modulo `q` and has nothing to do with this ring. The two names differed
+//! by one letter, so they now differ by a word.
+//!
 //! `Z[i]` is the ring this crate's most analytic claim actually runs on. `lemniscate::InertPrimesDivideTheDerivatives`
 //! says a prime `3 mod 4` divides every derivative of `sl` old enough to be divisible; the reason is not analysis, it is
 //! **arithmetic in `Z[i]`** -- such a prime does not split there, and an inert prime has nothing to divide into.
