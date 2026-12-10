@@ -15,6 +15,7 @@ pub mod inert;
 pub mod log2;
 pub mod monomial;
 pub mod order;
+pub mod phasor;
 pub mod progression;
 pub mod radix;
 pub mod ratio;

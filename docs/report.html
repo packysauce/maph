@@ -64,8 +64,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 445</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 445</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 448</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 448</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>17 of 233</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -423,6 +423,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="every_bound_is_eventually_cleared"><td>every_bound_is_eventually_cleared</td><td></td><td>()</td><td>-</td><td>Every bound is eventually cleared — the sweep that makes [LimitIsNotASample::eventually_below_one_over] a statement about a limit rather than about one epsilon.</td></tr>
 <tr id="every_coefficient_of_the_zeta_product_is_one"><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td><td>The Euler product over every prime below the bound, as coefficients.</td></tr>
 <tr id="every_incidence_column_sums_to_zero"><td>every_incidence_column_sums_to_zero</td><td></td><td>()</td><td>-</td><td>Every incidence column sums to zero: each edge sends +1 out of its tail and -1 out of its head, and the two cancel.</td></tr>
+<tr id="every_rotation_is_on_the_circle"><td>every_rotation_is_on_the_circle</td><td></td><td>()</td><td>-</td><td>A rotation table is a table of unit points: every row is within its bound of the circle.</td></tr>
 <tr id="every_value_is_a_unit_or_zero"><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>root_number</td><td>A trip through the roots of unity: every value is zero or a unit, and the value at -1 is the parity&#39;s own sign.</td></tr>
 <tr id="exponential"><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, the_turns_add_on_the_circle, cosine, sine</td><td>e^{i\theta} = \cos\theta + i\sin\theta</td></tr>
 <tr id="factorial_of"><td>factorial_of</td><td></td><td>FactorialOfAt&lt;N&gt;</td><td>the_factorial_chops_one_factor, the_empty_product_is_one</td><td>N! = \prod_{k=1}^N k</td></tr>
@@ -499,6 +500,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_factorial_chops_one_factor"><td>the_factorial_chops_one_factor</td><td></td><td>()</td><td>-</td><td>The claim that chopping the top factor off N! leaves (N-1)! -- the identity every quotient in this crate runs on, checked rather than assumed.</td></tr>
 <tr id="the_family"><td>the_family</td><td></td><td>TheFamilyAt</td><td>the_ratio, the_reals</td><td>\mathcal{F}</td></tr>
 <tr id="the_finite_explicit_formula_holds_across_the_window"><td>the_finite_explicit_formula_holds_across_the_window</td><td></td><td>()</td><td>finite_prime_side_is_exact</td><td>A bounded sweep of the finite explicit formula: no extra prime term in the window.</td></tr>
+<tr id="the_first_rotation_is_exact"><td>the_first_rotation_is_exact</td><td></td><td>()</td><td>-</td><td>The point at zero is exactly one, which is the one entry a table must not approximate.</td></tr>
 <tr id="the_flattening_rank_is_a_spectral_point"><td>the_flattening_rank_is_a_spectral_point</td><td></td><td>()</td><td>-</td><td>def_spectral: a spectral point is a functional on tensors with three axioms, and the flattening rank is the one instance anybody can write down.</td></tr>
 <tr id="the_flow_is_uniformly_weighted"><td>the_flow_is_uniformly_weighted</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_four_are_instances"><td>the_four_are_instances</td><td></td><td>()</td><td>-</td><td>-</td></tr>
@@ -610,6 +612,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_root_has_half_the_bits"><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td><td>The integer root of n has (bits(n) + 1) / 2 bits, and no root is ever taken.</td></tr>
 <tr id="the_root_is_a_staircase"><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td><td>The root is a staircase: every increment is zero or one, and the one is exactly at a square.</td></tr>
 <tr id="the_root_number_is_a_root_of_unity"><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>root_number</td><td>-</td></tr>
+<tr id="the_rotation_table_meets_its_target"><td>the_rotation_table_meets_its_target</td><td></td><td>()</td><td>-</td><td>The table&#39;s error is inside the target it was built for.</td></tr>
 <tr id="the_rotor"><td>the_rotor</td><td></td><td>TheRotorAt</td><td>the_point</td><td>R = \exp\!\left(-B\,\frac{K}{2N}\right)</td></tr>
 <tr id="the_second_moment_fills_the_target"><td>the_second_moment_fills_the_target</td><td></td><td>()</td><td>the_second_moment_step, the_twisted_zero_density</td><td>The second moment fills (1 - 4/b^2) of the target.</td></tr>
 <tr id="the_second_moment_step"><td>the_second_moment_step</td><td></td><td>()</td><td>-</td><td>The second moment as the bridge from an average to a count; Parseval is the same fact twice.</td></tr>
