@@ -31,6 +31,15 @@ The probes that produced `maph::binary` are folded into
 `crates/maph/tests/` as dense sweeps: subtraction, gcd, and divmod each
 check value and shape for hundreds of pairs while compiling.
 
+## 🪝 the hook, and why it exists
+
+`git config core.hooksPath .githooks` once per clone. `.githooks/pre-push` runs `cargo fmt --all -- --check`, which
+is the first gate and the cheapest.
+
+The reason is a specific commit: one was pushed straight to `main`, CI failed on `format`, and the nine steps after
+it were **skipped** — so suite, lint, report and site were never checked on that commit at all. A push that skips
+the PR gate should still not skip a one-second check.
+
 A proof is a crate in `examples/`. Each depends on `maph` and nothing else,
 and each route gets its own module inside it — so one proof, several checkers, side
 by side. Two kinds live there: the **generated** crates, which come from a line in

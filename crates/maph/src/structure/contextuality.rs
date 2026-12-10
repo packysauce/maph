@@ -112,6 +112,81 @@ const fn negate(matrix: &Square<Gaussian, 4>) -> Square<Gaussian, 4> {
     out
 }
 
+/// The Mermin square's six lines: the three rows, then the three columns, as `(row, column)` cells.
+pub const GRID_LINES: [[(usize, usize); 3]; 6] = [
+    [(0, 0), (0, 1), (0, 2)],
+    [(1, 0), (1, 1), (1, 2)],
+    [(2, 0), (2, 1), (2, 2)],
+    [(0, 0), (1, 0), (2, 0)],
+    [(0, 1), (1, 1), (2, 1)],
+    [(0, 2), (1, 2), (2, 2)],
+];
+
+/// How many of the `512` signings satisfy every line, given what each line's product must be.
+///
+/// Every cell is in exactly two lines, so multiplying the six line equations gives `v1^2 ... v9^2 = +1` on the left
+/// whatever the signing is. The count is therefore zero exactly when the six required products multiply to `-1`.
+const fn signings(lines: &[[(usize, usize); 3]; 6], required: &[i8; 6]) -> usize {
+    let mut found = 0usize;
+    let mut assignment = 0usize;
+    while assignment < 512 {
+        let mut values = [1i8; 9];
+        let mut index = 0usize;
+        while index < 9 {
+            if (assignment >> index) & 1 == 1 {
+                values[index] = -1;
+            }
+            index += 1;
+        }
+
+        let mut satisfies = true;
+        let mut line = 0usize;
+        while line < 6 {
+            let mut product = 1i8;
+            let mut factor = 0usize;
+            while factor < 3 {
+                let (valued_row, valued_column) = lines[line][factor];
+                product *= values[valued_row * 3 + valued_column];
+                factor += 1;
+            }
+            if product != required[line] {
+                satisfies = false;
+            }
+            line += 1;
+        }
+        if satisfies {
+            found += 1;
+        }
+        assignment += 1;
+    }
+    found
+}
+
+/// The odd line is what empties the search: five `+1` and one `-1` admit nothing, six `+1` admit something.
+///
+/// This is the sibling [`the_mermin_square_has_no_signing`] needs. That claim asserts a count of zero, and a count of
+/// zero is what a search that never finds anything also returns. Here the **same** search, on a sign vector whose
+/// product is `+1`, finds signings, so the empty result is the parity and not a loop that cannot count.
+///
+/// The fault is the plausible reading: the search is empty for some other reason, so lifting the one `-1` changes
+/// nothing.
+#[maph(
+    subject = crate::subject::Algebra,
+    fault("one negative line is not what empties it", one_negative_line_is_not_what_empties_it)
+)]
+pub fn the_odd_line_is_what_empties_the_search(odd: usize) -> bool {
+    let mut required = [1i8; 6];
+    required[odd % 6] = -1;
+    signings(&GRID_LINES, &required) == 0 && signings(&GRID_LINES, &[1i8; 6]) > 0
+}
+
+/// The fault: the search returns nothing either way, so the parity is not the reason.
+fn one_negative_line_is_not_what_empties_it(odd: usize) -> bool {
+    let mut required = [1i8; 6];
+    required[odd % 6] = -1;
+    signings(&GRID_LINES, &required) == 0 && signings(&GRID_LINES, &[1i8; 6]) == 0
+}
+
 /// The Mermin square: nine two-qubit observables that admit no value assignment consistent with their products.
 ///
 /// Three checks are derived from the matrices and one is a search:
@@ -154,14 +229,7 @@ fn the_mermin_square_has_no_signing() {
     ];
 
     // the three rows, then the three columns
-    let lines: [[(usize, usize); 3]; 6] = [
-        [(0, 0), (0, 1), (0, 2)],
-        [(1, 0), (1, 1), (1, 2)],
-        [(2, 0), (2, 1), (2, 2)],
-        [(0, 0), (1, 0), (2, 0)],
-        [(0, 1), (1, 1), (2, 1)],
-        [(0, 2), (1, 2), (2, 2)],
-    ];
+    let lines = GRID_LINES;
 
     let identity_four: Square<Gaussian, 4> = identity_elem::<Root<4, 5>, 5, 4>();
     let negative_four = negate(&identity_four);
@@ -280,37 +348,37 @@ fn the_mermin_square_has_no_signing() {
     );
 
     // and the search that says no value assignment exists: 512 candidates, none surviving
-    let mut found = 0usize;
-    let mut assignment = 0usize;
-    while assignment < 512 {
-        let mut values = [1i8; 9];
-        let mut index = 0usize;
-        while index < 9 {
-            if (assignment >> index) & 1 == 1 {
-                values[index] = -1;
-            }
-            index += 1;
-        }
+    assert!(
+        signings(&GRID_LINES, &required) == 0,
+        "a signing of the nine observables exists"
+    );
+}
 
-        let mut satisfies = true;
-        let mut line = 0usize;
-        while line < 6 {
-            let mut product = 1i8;
-            let mut factor = 0usize;
-            while factor < 3 {
-                let (valued_row, valued_column) = lines[line][factor];
-                product *= values[valued_row * 3 + valued_column];
-                factor += 1;
-            }
-            if product != required[line] {
-                satisfies = false;
-            }
-            line += 1;
+#[cfg(test)]
+mod checks {
+    use super::*;
+
+    /// The verdict holds and the fault does not: a control and its broken variant, as a test.
+    ///
+    /// The fact that makes the pair worth having is the second conjunct: `signings` on six positive lines is **not**
+    /// zero, so the square's empty result is the parity rather than a search that can never count.
+    #[test]
+    fn the_fault_is_not_the_verdict() {
+        let mut odd = 0usize;
+        while odd < 6 {
+            assert!(
+                the_odd_line_is_what_empties_the_search(odd),
+                "the verdict failed at line {odd}"
+            );
+            assert!(
+                !one_negative_line_is_not_what_empties_it(odd),
+                "the fault survived at line {odd}"
+            );
+            odd += 1;
         }
-        if satisfies {
-            found += 1;
-        }
-        assignment += 1;
+        assert!(
+            signings(&GRID_LINES, &[1i8; 6]) > 0,
+            "the search finds nothing even with an even parity, so it proves nothing"
+        );
     }
-    assert!(found == 0, "a signing of the nine observables exists");
 }
