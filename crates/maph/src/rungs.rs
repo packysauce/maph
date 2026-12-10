@@ -32,8 +32,8 @@
 //!
 //! The algebra branch -- [`Quaternion`], [`Octonion`] -- stops at eight. A normed division algebra
 //! has dimension `1`, `2`, `4` or `8`, and there is no rung above [`Octonion`], not because nobody
-//! has written it but because it cannot exist. [`crate::octonion::NormedDivisionAlgebra`] states the
-//! refusal.
+//! has written it but because it cannot exist. [`crate::answer::HurwitzBoundsDivisionNotDimension`]
+//! states the refusal.
 //!
 //! The price of each rung on that branch is a property:
 //!

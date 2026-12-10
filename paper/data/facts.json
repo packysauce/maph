@@ -48,7 +48,7 @@
   },
   "burndown": [
     {
-      "count": 8,
+      "count": 9,
       "state": "whole",
       "total": 44
     },
@@ -58,7 +58,7 @@
       "total": 44
     },
     {
-      "count": 11,
+      "count": 10,
       "state": "not started",
       "total": 44
     }
@@ -165,6 +165,13 @@
   },
   "citations": [
     {
+      "authors": "Gull, S., Lasenby, A. & Doran, C.",
+      "claim": "BeltTrick",
+      "title": "Imaginary numbers are not real -- the geometric algebra of spacetime",
+      "venue": "Foundations of Physics 23(9), 1175-1201",
+      "year": "1993"
+    },
+    {
       "authors": "Bresenham, J. E.",
       "claim": "BresenhamSlipsThroughCorners",
       "title": "Algorithm for computer control of a digital plotter",
@@ -179,11 +186,25 @@
       "year": "1942"
     },
     {
+      "authors": "Gull, S., Lasenby, A. & Doran, C.",
+      "claim": "HalfAngle",
+      "title": "Imaginary numbers are not real -- the geometric algebra of spacetime",
+      "venue": "Foundations of Physics 23(9), 1175-1201",
+      "year": "1993"
+    },
+    {
       "authors": "Parseval des Chênes, M.-A.",
       "claim": "ParsevalIsTheSecondMomentComputedTwoWays",
       "title": "Mémoire sur les séries et sur l'intégration complète d'une équation aux différences partielles linéaires du second ordre",
       "venue": "Mémoires présentés à l'Institut des Sciences, Lettres et Arts",
       "year": "1806"
+    },
+    {
+      "authors": "Lasenby, J., Lasenby, A. N. & Doran, C. J. L.",
+      "claim": "SingleValued",
+      "title": "A unified mathematical language for physics and engineering in the 21st century",
+      "venue": "Philosophical Transactions of the Royal Society A 358(1765), 21-39",
+      "year": "2000"
     },
     {
       "authors": "Sylvester, J. J.",
@@ -219,6 +240,13 @@
       "title": "A100474: smallest k such that k + a(n-1) has the first n unused prime factors",
       "venue": "The On-Line Encyclopedia of Integer Sequences, https://oeis.org/A100474",
       "year": "2026"
+    },
+    {
+      "authors": "Hestenes, D.",
+      "claim": "the_weak_group_is_the_unit_quaternions",
+      "title": "A Unified Language for Mathematics and Physics",
+      "venue": "Clifford Algebras and Their Applications in Mathematical Physics (NATO ASI Series C, 183), 1-23",
+      "year": "1986"
     }
   ],
   "core": {
@@ -228,11 +256,11 @@
       "number/order.rs"
     ],
     "lines": {
-      "binary": 1948,
+      "binary": 2085,
       "claims": 418,
       "order": 78
     },
-    "total": 2444
+    "total": 2581
   },
   "dialects": {
     "impls": 13,
@@ -274,6 +302,12 @@
         "takes": ""
       },
       {
+        "function": "a_closed_walk_telescopes_against_the_constant",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "a_half_margin_leaves_a_square_root",
         "rests_on": [],
         "returns": "bool",
@@ -307,6 +341,12 @@
       },
       {
         "function": "a_second_moment_bounds_a_count",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "a_single_factor_winds_at_most_once",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -376,6 +416,7 @@
         "rests_on": [
           "exponential",
           "the_half_turn_is_a_reflection",
+          "the_complementary_turn_swaps_the_coordinates",
           "the_quarter_turns_are_exact"
         ],
         "returns": "CosineAt<N, D>",
@@ -394,10 +435,24 @@
         "takes": "value"
       },
       {
+        "function": "energy_density",
+        "rests_on": [
+          "log_derivative"
+        ],
+        "returns": "EnergyDensityAt<RN, RD, IN, ID>",
+        "takes": "s"
+      },
+      {
         "function": "every_amount_from_two_is_payable",
         "rests_on": [],
         "returns": "bool",
         "takes": "up_to"
+      },
+      {
+        "function": "every_bound_is_eventually_cleared",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
       },
       {
         "function": "every_coefficient_of_the_zeta_product_is_one",
@@ -428,6 +483,7 @@
         "rests_on": [
           "the_quarter_turns_are_exact",
           "the_half_turn_is_a_reflection",
+          "the_turns_add_on_the_circle",
           "cosine",
           "sine"
         ],
@@ -436,7 +492,10 @@
       },
       {
         "function": "factorial_of",
-        "rests_on": [],
+        "rests_on": [
+          "the_factorial_chops_one_factor",
+          "the_empty_product_is_one"
+        ],
         "returns": "FactorialOfAt<N>",
         "takes": ""
       },
@@ -483,9 +542,31 @@
         "takes": "s, chi"
       },
       {
+        "function": "log_derivative",
+        "rests_on": [
+          "zeta",
+          "log_potential",
+          "the_winding_number_counts_the_zeros"
+        ],
+        "returns": "LogDerivativeAt<RN, RD, IN, ID>",
+        "takes": "s"
+      },
+      {
+        "function": "log_potential",
+        "rests_on": [
+          "zeta",
+          "logarithm",
+          "the_real_part_of_a_log_is_the_log_of_a_modulus",
+          "the_modulus_forgets_the_phase"
+        ],
+        "returns": "LogPotentialAt<RN, RD, IN, ID>",
+        "takes": "s"
+      },
+      {
         "function": "logarithm",
         "rests_on": [
-          "exponential"
+          "exponential",
+          "the_dyadic_logarithm_is_the_exponent"
         ],
         "returns": "LogarithmAt<N, D>",
         "takes": "x"
@@ -515,6 +596,32 @@
         "takes": ""
       },
       {
+        "function": "newton_flow",
+        "rests_on": [
+          "zeta",
+          "log_derivative"
+        ],
+        "returns": "NewtonFlowAt<RN, RD, IN, ID>",
+        "takes": "s"
+      },
+      {
+        "function": "partial_sums_clear",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "terms"
+      },
+      {
+        "function": "phase",
+        "rests_on": [
+          "zeta",
+          "log_potential",
+          "the_modulus_forgets_the_phase",
+          "the_winding_number_counts_the_zeros"
+        ],
+        "returns": "PhaseAt<RN, RD, IN, ID>",
+        "takes": "s"
+      },
+      {
         "function": "pi",
         "rests_on": [
           "sine",
@@ -530,12 +637,24 @@
         "takes": "top, bottom"
       },
       {
+        "function": "refining_never_loses_a_zero",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": "size"
+      },
+      {
         "function": "root_number",
         "rests_on": [
           "the_root_number_is_a_root_of_unity",
           "every_value_is_a_unit_or_zero"
         ],
         "returns": "RootNumberAt<Q>",
+        "takes": ""
+      },
+      {
+        "function": "shor_s_order_finding_step",
+        "rests_on": [],
+        "returns": "()",
         "takes": ""
       },
       {
@@ -549,6 +668,7 @@
         "rests_on": [
           "exponential",
           "the_half_turn_is_a_reflection",
+          "the_complementary_turn_swaps_the_coordinates",
           "the_quarter_turns_are_exact",
           "the_sine_vanishes_at_whole_turns"
         ],
@@ -606,6 +726,12 @@
         "takes": ""
       },
       {
+        "function": "the_area_caps_the_count",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_argument_principle_step",
         "rests_on": [
           "the_contour_integral_step"
@@ -656,6 +782,12 @@
         "takes": ""
       },
       {
+        "function": "the_collapse_comes_from_a_factor_of_two",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_color_anomaly_cancels",
         "rests_on": [],
         "returns": "()",
@@ -665,6 +797,24 @@
         "function": "the_color_representations_add_up",
         "rests_on": [],
         "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_complementary_turn_swaps_the_coordinates",
+        "rests_on": [
+          "the_quarter_turns_are_exact",
+          "sine",
+          "cosine"
+        ],
+        "returns": "TheComplementaryTurnSwapsTheCoordinatesAt",
+        "takes": ""
+      },
+      {
+        "function": "the_complexes",
+        "rests_on": [
+          "the_reals"
+        ],
+        "returns": "TheComplexesAt",
         "takes": ""
       },
       {
@@ -703,6 +853,12 @@
         "function": "the_contour_integral_step",
         "rests_on": [],
         "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_cosine_law_gives_the_step_rule",
+        "rests_on": [],
+        "returns": "bool",
         "takes": ""
       },
       {
@@ -748,7 +904,25 @@
         "takes": ""
       },
       {
+        "function": "the_doubling_preserves_the_curve",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_dyadic_logarithm_is_the_exponent",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_edges_of_the_theorem",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_empty_product_is_one",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -811,10 +985,31 @@
         "takes": ""
       },
       {
+        "function": "the_factorial_chops_one_factor",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_family",
+        "rests_on": [
+          "the_ratio",
+          "the_reals"
+        ],
+        "returns": "TheFamilyAt",
+        "takes": ""
+      },
+      {
         "function": "the_finite_explicit_formula_holds_across_the_window",
         "rests_on": [
           "finite_prime_side_is_exact"
         ],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_flattening_rank_is_a_spectral_point",
+        "rests_on": [],
         "returns": "()",
         "takes": ""
       },
@@ -849,6 +1044,14 @@
         "takes": ""
       },
       {
+        "function": "the_fraction",
+        "rests_on": [
+          "the_ratio"
+        ],
+        "returns": "TheFractionAt",
+        "takes": ""
+      },
+      {
         "function": "the_fractions_distribute",
         "rests_on": [],
         "returns": "()",
@@ -878,6 +1081,12 @@
         "takes": "s, chi"
       },
       {
+        "function": "the_functional_equation_holds_on_the_non_positive_integers",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_functional_equation_squared_is_the_identity",
         "rests_on": [],
         "returns": "()",
@@ -890,7 +1099,29 @@
         "takes": ""
       },
       {
+        "function": "the_gauss_sum",
+        "rests_on": [
+          "the_point_value"
+        ],
+        "returns": "TheGaussSumAt",
+        "takes": ""
+      },
+      {
+        "function": "the_gaussians",
+        "rests_on": [
+          "the_point"
+        ],
+        "returns": "TheGaussiansAt",
+        "takes": ""
+      },
+      {
         "function": "the_generators_of_the_matrix_group_are_unitary_and_special",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_geometric_tail_shrinks_by_its_own_ratio",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -974,6 +1205,12 @@
         "takes": ""
       },
       {
+        "function": "the_half_turn_test_certifies_the_count",
+        "rests_on": [],
+        "returns": "bool",
+        "takes": ""
+      },
+      {
         "function": "the_handoff_carries_structure_and_spends_values",
         "rests_on": [],
         "returns": "()",
@@ -1000,6 +1237,18 @@
         "takes": ""
       },
       {
+        "function": "the_identity_holds_for_any_pair_of_polynomials",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_increment_is_the_alternating_sum",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_index_bound",
         "rests_on": [
           "the_seesaw_identity",
@@ -1015,11 +1264,23 @@
         "takes": ""
       },
       {
+        "function": "the_integer_grid_is_the_contour_s_skirt",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_integral_forms_are_long",
         "rests_on": [
           "the_lift_budget_step",
           "the_hecke_and_euler_systems"
         ],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_interior_sources_are_the_flux_through_the_boundary",
+        "rests_on": [],
         "returns": "()",
         "takes": ""
       },
@@ -1091,6 +1352,12 @@
         "takes": ""
       },
       {
+        "function": "the_level_curve_shifts_before_it_ovals",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_lift_budget_step",
         "rests_on": [],
         "returns": "()",
@@ -1133,7 +1400,44 @@
         "takes": ""
       },
       {
+        "function": "the_littlewood_lemma",
+        "rests_on": [
+          "the_littlewood_weight_is_the_area_under_the_count",
+          "the_area_caps_the_count",
+          "the_interior_sources_are_the_flux_through_the_boundary",
+          "the_weight_is_a_moment_of_the_flux"
+        ],
+        "returns": "TheLittlewoodLemmaAt",
+        "takes": ""
+      },
+      {
+        "function": "the_littlewood_step",
+        "rests_on": [
+          "the_littlewood_lemma"
+        ],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_littlewood_weight_is_the_area_under_the_count",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_local_factor_telescopes",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_logs_add",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_logs_invert",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -1148,6 +1452,14 @@
         "function": "the_modulus_forgets_the_phase",
         "rests_on": [],
         "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_monomial",
+        "rests_on": [
+          "the_point"
+        ],
+        "returns": "TheMonomialAt",
         "takes": ""
       },
       {
@@ -1175,6 +1487,14 @@
         "takes": ""
       },
       {
+        "function": "the_octonions",
+        "rests_on": [
+          "the_quaternions"
+        ],
+        "returns": "TheOctonionsAt",
+        "takes": ""
+      },
+      {
         "function": "the_one_plaquette_partition_function_counts_729",
         "rests_on": [],
         "returns": "()",
@@ -1182,6 +1502,12 @@
       },
       {
         "function": "the_order_of_quantifiers_is_the_theorem",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_partial_sum_is_a_boundary_term",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -1205,13 +1531,47 @@
         "takes": ""
       },
       {
+        "function": "the_permanent_counts_what_the_determinant_cancels",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_permanent_is_the_determinant_in_characteristic_two",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_plaquette_is_gauge_invariant",
         "rests_on": [],
         "returns": "()",
         "takes": ""
       },
       {
+        "function": "the_point",
+        "rests_on": [
+          "the_ratio"
+        ],
+        "returns": "ThePointAt",
+        "takes": ""
+      },
+      {
+        "function": "the_point_value",
+        "rests_on": [
+          "the_point"
+        ],
+        "returns": "ThePointValueAt",
+        "takes": ""
+      },
+      {
         "function": "the_poisson_step",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_pole_at_one_is_simple",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -1262,6 +1622,15 @@
         "takes": ""
       },
       {
+        "function": "the_quaternions",
+        "rests_on": [
+          "the_complexes",
+          "the_gaussians"
+        ],
+        "returns": "TheQuaternionsAt",
+        "takes": ""
+      },
+      {
         "function": "the_radian_is_dimensionless",
         "rests_on": [],
         "returns": "()",
@@ -1280,6 +1649,12 @@
         "takes": ""
       },
       {
+        "function": "the_ratio",
+        "rests_on": [],
+        "returns": "TheRatioAt",
+        "takes": ""
+      },
+      {
         "function": "the_re_log_step",
         "rests_on": [],
         "returns": "()",
@@ -1289,6 +1664,12 @@
         "function": "the_real_part_of_a_log_is_the_log_of_a_modulus",
         "rests_on": [],
         "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_reals",
+        "rests_on": [],
+        "returns": "TheRealsAt",
         "takes": ""
       },
       {
@@ -1307,6 +1688,7 @@
         "function": "the_recurrence_shifts_gamma",
         "rests_on": [
           "factorial_of",
+          "the_whole_point_gamma_is_the_factorial",
           "gamma"
         ],
         "returns": "TheRecurrenceShiftsGammaAt<N, D>",
@@ -1320,6 +1702,14 @@
           "gamma"
         ],
         "returns": "TheReflectionFormulaAt<N, D>",
+        "takes": ""
+      },
+      {
+        "function": "the_reflection_is_an_involution_that_fixes_only_the_half",
+        "rests_on": [
+          "the_half_turn_fixes_exactly_the_critical_line"
+        ],
+        "returns": "()",
         "takes": ""
       },
       {
@@ -1369,6 +1759,14 @@
         "takes": ""
       },
       {
+        "function": "the_rotor",
+        "rests_on": [
+          "the_point"
+        ],
+        "returns": "TheRotorAt",
+        "takes": ""
+      },
+      {
         "function": "the_second_moment_fills_the_target",
         "rests_on": [
           "the_second_moment_step",
@@ -1381,6 +1779,14 @@
         "function": "the_second_moment_step",
         "rests_on": [],
         "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_sedenions",
+        "rests_on": [
+          "the_octonions"
+        ],
+        "returns": "TheSedenionsAt",
         "takes": ""
       },
       {
@@ -1452,6 +1858,12 @@
         "takes": ""
       },
       {
+        "function": "the_small_points_double_exactly",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_solution_set_has_the_size_the_rate_names",
         "rests_on": [],
         "returns": "bool",
@@ -1495,6 +1907,12 @@
       },
       {
         "function": "the_sum_over_the_dual_index_is_the_main_term",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_symbolic_negation_is_an_involution",
         "rests_on": [],
         "returns": "()",
         "takes": ""
@@ -1587,6 +2005,18 @@
         "takes": ""
       },
       {
+        "function": "the_turns_add_on_the_circle",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_turns_add_when_the_factors_multiply",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_twist_is_completely_multiplicative",
         "rests_on": [],
         "returns": "()",
@@ -1613,6 +2043,18 @@
         "rests_on": [
           "count"
         ],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_two_columns_are_filled_together",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_two_forms_are_one_group",
+        "rests_on": [],
         "returns": "()",
         "takes": ""
       },
@@ -1673,6 +2115,12 @@
         "takes": ""
       },
       {
+        "function": "the_value_the_type_cannot_hold_is_still_the_value",
+        "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
         "function": "the_weak_anomaly_cancels",
         "rests_on": [],
         "returns": "()",
@@ -1681,6 +2129,14 @@
       {
         "function": "the_weak_group_is_the_unit_quaternions",
         "rests_on": [],
+        "returns": "()",
+        "takes": ""
+      },
+      {
+        "function": "the_weight_is_a_moment_of_the_flux",
+        "rests_on": [
+          "the_interior_sources_are_the_flux_through_the_boundary"
+        ],
         "returns": "()",
         "takes": ""
       },
@@ -1742,6 +2198,7 @@
         "function": "the_zeros_are_on_the_critical_line",
         "rests_on": [
           "the_half_turn_fixes_exactly_the_critical_line",
+          "the_reflection_is_an_involution_that_fixes_only_the_half",
           "zeta"
         ],
         "returns": "TheZerosAreOnTheCriticalLineAt<RN, RD, IN, ID>",
@@ -1795,13 +2252,19 @@
           "the_squares_stay_under_two",
           "the_product_collects_each_number_once",
           "the_local_factor_telescopes",
-          "the_half_turn_is_a_reflection"
+          "the_half_turn_is_a_reflection",
+          "the_functional_equation_holds",
+          "the_functional_equation_holds_on_the_non_positive_integers",
+          "the_pole_at_one_is_simple",
+          "the_increment_is_the_alternating_sum",
+          "the_value_the_type_cannot_hold_is_still_the_value",
+          "the_partial_sum_is_a_boundary_term"
         ],
         "returns": "ZetaAt<RN, RD, IN, ID>",
         "takes": "s"
       }
     ],
-    "total": 224
+    "total": 284
   },
   "fuzz": [
     {
@@ -1880,18 +2343,18 @@
       "start": 44
     },
     {
-      "end": 505,
+      "end": 501,
       "name": "su3_clock",
       "sha256": "a9c47d37d7af861631aa9da74be836f645568adde3a7e050b54abf7e08eae14c",
       "source": "crates/maph/src/structure/su3.rs",
-      "start": 474
+      "start": 470
     },
     {
-      "end": 224,
+      "end": 226,
       "name": "turn_exact",
       "sha256": "e6153969c19f1c4feaa5bdda41240a121f7a7a55f4723e5b70c0f3b3d3a63c4d",
       "source": "crates/maph/src/geometry/turn.rs",
-      "start": 193
+      "start": 195
     }
   ],
   "mirrors": [
@@ -1931,14 +2394,34 @@
       "labels": "the bound from one row"
     },
     {
+      "claim": "partial_sums_clear",
+      "faults": 0,
+      "labels": ""
+    },
+    {
       "claim": "ratio_plus_one",
       "faults": 1,
       "labels": "add one to the top"
     },
     {
+      "claim": "refining_never_loses_a_zero",
+      "faults": 1,
+      "labels": "refining a polygon never changed the count"
+    },
+    {
+      "claim": "the_cosine_law_gives_the_step_rule",
+      "faults": 1,
+      "labels": "a walk the half-turn test accepts is a walk this one accepts"
+    },
+    {
       "claim": "the_half_turn_fixes_exactly_the_critical_line",
       "faults": 1,
       "labels": "every point at or below the half is fixed"
+    },
+    {
+      "claim": "the_half_turn_test_certifies_the_count",
+      "faults": 1,
+      "labels": "a walk that agrees is a walk that was certified"
     },
     {
       "claim": "the_skirt_is_short_by_the_levels_of_the_levels",
@@ -1962,13 +2445,13 @@
     }
   ],
   "modules": {
-    "files": 160,
-    "lines": 64668
+    "files": 165,
+    "lines": 69892
   },
   "quick_hits": [
     {
       "check": "claims say what they are",
-      "now": "234",
+      "now": "233",
       "state": "ok",
       "target": "every one"
     },
@@ -1998,19 +2481,19 @@
     },
     {
       "check": "claims a second kernel has seen",
-      "now": "4 of 234",
+      "now": "1 by attribute, 4 by hand, of 445",
       "state": "gap",
-      "target": "more than 4"
+      "target": "all of them"
     },
     {
       "check": "claims and statements that name a source",
-      "now": "8 of 413",
+      "now": "12 of 445",
       "state": "ok",
       "target": "5 at least"
     },
     {
       "check": "claims with a damaged twin to fuzz",
-      "now": "13 of 234",
+      "now": "17 of 233",
       "state": "ok",
       "target": "more than 2"
     }
@@ -2042,6 +2525,10 @@
         "module": "number/ratio"
       },
       {
+        "count": 5,
+        "module": "analysis/zeta"
+      },
+      {
         "count": 4,
         "module": "analysis/interval"
       },
@@ -2056,10 +2543,6 @@
       {
         "count": 3,
         "module": "analysis/rh_map"
-      },
-      {
-        "count": 3,
-        "module": "analysis/zeta"
       },
       {
         "count": 3,
@@ -2088,6 +2571,10 @@
       {
         "count": 1,
         "module": "analysis/circulation"
+      },
+      {
+        "count": 1,
+        "module": "analysis/contour"
       },
       {
         "count": 1,
@@ -2159,6 +2646,10 @@
       },
       {
         "count": 1,
+        "module": "number/index"
+      },
+      {
+        "count": 1,
         "module": "number/real"
       },
       {
@@ -2202,8 +2693,8 @@
         "module": "structure/units"
       }
     ],
-    "modules_with_refusals": 46,
-    "total": 114
+    "modules_with_refusals": 48,
+    "total": 118
   },
   "routes": [
     {
@@ -2216,19 +2707,19 @@
     }
   ],
   "stats": {
-    "claims_checked": 100,
+    "claims_checked": 97,
     "claims_reaching_lean": 4,
-    "claims_registered": 234,
+    "claims_registered": 233,
     "composed_types": 4,
-    "generic_claims": 116,
-    "mirrors_registered": 13,
+    "generic_claims": 114,
+    "mirrors_registered": 17,
     "refused_on_purpose": 6,
     "silent_holes": 0,
     "types_in_graph": 37,
     "unit_products": 66,
     "unnamed_gaps": 2,
-    "verdict_mirrors": 13,
-    "vocabulary_not_checks": 5
+    "verdict_mirrors": 16,
+    "vocabulary_not_checks": 6
   },
   "subjects": [
     {
@@ -2237,7 +2728,7 @@
       "subject": "Number theory"
     },
     {
-      "claims": 50,
+      "claims": 51,
       "modules": 18,
       "subject": "Analysis"
     },
@@ -2247,14 +2738,14 @@
       "subject": "Algebra"
     },
     {
-      "claims": 31,
-      "modules": 10,
-      "subject": "Numbers"
-    },
-    {
       "claims": 30,
       "modules": 7,
       "subject": "Geometry"
+    },
+    {
+      "claims": 29,
+      "modules": 10,
+      "subject": "Numbers"
     },
     {
       "claims": 17,
@@ -2276,7 +2767,7 @@
     "count": 7,
     "layers": [
       {
-        "built": 8,
+        "built": 9,
         "half": 8,
         "layer": 0,
         "not_started": 0
@@ -2291,7 +2782,7 @@
         "built": 0,
         "half": 4,
         "layer": 2,
-        "not_started": 4
+        "not_started": 3
       },
       {
         "built": 0,
@@ -2452,8 +2943,8 @@
         "tool": "linear algebra"
       },
       {
-        "have": "none",
-        "needs": "re log, contour integral, argument principle, limits",
+        "have": "whole",
+        "needs": "-",
         "number": "23",
         "tool": "littlewood"
       },
@@ -3045,6 +3536,10 @@
     {
       "verb": "function",
       "what": "one function, printed as the function; omit the name to list them"
+    },
+    {
+      "verb": "formula",
+      "what": "the equations the registry states, searched by their text; omit the phrase to list them"
     },
     {
       "verb": "nodes",

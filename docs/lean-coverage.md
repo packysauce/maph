@@ -6,11 +6,11 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 ## 🧭 where we are
 
 ```
-416 claims                     `maph deps` — 232 type-shaped, 205 fn-shaped, 21 not claims (16 verdict, 5 vocabulary)
+423 claims                     `maph deps` — 233 type-shaped (`maph claims` counts only those), the rest `#[maph] fn` statements
   0 claims carry `lean(...)`   the attribute's own statement slot, measured: `maph prove --list`
   4 claims are written by hand `pipeline/export.rs` — the sheet's four, which are not registry entries
  12 checked + 1 cited          the argument tree (the cited row is the reciprocals' divergence)
- 32 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean
+ 33 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean
   1 carries a claim's name     `FiniteClassIsBounded` — and its statement is `count <= 2 * count`
  28 fragments                  true arithmetic about a subject the theorem never mentions
 ```
@@ -21,8 +21,8 @@ file and no claim in the crate; its body is `(1 + 1) = 2`. `FiniteClassIsBounded
 checking the proof tells a reader what was established. Only the statement does, and 28 of the 32 do not have the
 claim's.
 
-⚠️ `maph claims` counts **one shape**, `ClaimSpec` (232). The population the graph is built from is both shapes, and
-`maph deps` prints it: **416**. The 232 figure moves *down* as claims migrate to the `#[maph] fn` form — the form the
+⚠️ `maph claims` counts **one shape**, `ClaimSpec` (233). The population the graph is built from is both shapes, and
+`maph deps` prints it: **423**. The 233 figure moves *down* as claims migrate to the `#[maph] fn` form — the form the
 format recommends — so it is not a denominator anything should be divided by. Converting `LogsAdd` and `LogsInvert`
 from `struct` claims to `fn` claims took it from 234 to 232 without deleting a statement.
 

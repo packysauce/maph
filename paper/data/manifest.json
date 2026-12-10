@@ -1,9 +1,9 @@
 {
   "files": [
     {
-      "bytes": 70674,
+      "bytes": 85506,
       "path": "data/facts.json",
-      "sha256": "80535c74c987b83e5be6be067b73a04fd414e0e036469d1c266a2bb6a50ac7d2"
+      "sha256": "bcfe4d9da0d96089131e0febb7e431627e4c131b5131c92e64ff0e95763ff7f2"
     },
     {
       "bytes": 91,
@@ -43,12 +43,12 @@
     {
       "bytes": 2649,
       "path": "figures/refusals.svg",
-      "sha256": "29513f38a9ae2c3c96c2bd47cb84dcae675f1c3d652c7fddfbb82c715945967f"
+      "sha256": "520fc53a9b25e60c88a4046d380ff8f031ad4ef275025af721c9912f2839a3b9"
     },
     {
       "bytes": 2879,
       "path": "figures/toolbox-layers.svg",
-      "sha256": "057c28eda75df509077fe3b24d2df42a9d0c938acec2d851c5931693716735fc"
+      "sha256": "0b26130c009176645a4f474933289c00e364cdec77df233469e54b2fd96f335a"
     },
     {
       "bytes": 22280,

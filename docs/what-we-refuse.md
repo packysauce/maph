@@ -6,22 +6,22 @@ either hands something over or **panics**, and every type is one that a wrong in
 
 Counted, not estimated:
 
-- **111** `compile_fail` doctests — programs that must *not* build.
-- **232** registered claims: **100** callable by the generated harness, **116** generic (checked only where
-  their author instantiates them), **11** verdict mirrors, and **5** vocabulary. Each callable or generic claim
+- **118** `compile_fail` doctests — programs that must *not* build.
+- **233** registered claims: **97** callable by the generated harness, **114** generic (checked only where
+  their author instantiates them), **16** verdict mirrors, and **6** vocabulary. Each callable or generic claim
   is a `const fn` witness that hands a value over or panics: the runtime half, which const evaluation turns
   into a build error wherever a claim is used in a `const` context.
-- **45** of the crate's **148** source files carry at least one `compile_fail` doctest.
+- **48** of the crate's **289** source files carry at least one `compile_fail` doctest.
 
 None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
-`paper/data/facts.json`), the 232 registered / 97 callable / 114 generic / 16 verdict / 5 vocabulary split from
+`paper/data/facts.json`), and the 233 registered / 97 callable / 114 generic / 16 verdict / 6 vocabulary split from
 `cargo run -p maph --bin maph -- claims` (the census is feature-independent; `--all-features` changes only the fuzz
-targets), and the 100/116 split from the generated harness
-(`cargo test -p maph --test generated_harness -- --nocapture`).
+targets). `cargo test -p maph --test generated_harness -- --nocapture` prints the same census, and
+`a_hand_count` fails if the hand-kept numbers and `claim_census` ever disagree.
 
 #️⃣ the four shapes of a refusal
 
-**1. the value is out of range.** `MiddleIsFixed<N>` refuses an odd `N`; `NormedDivisionAlgebra<DIM>`
+**1. the value is out of range.** `MiddleIsFixed<N>` refuses an odd `N`; `HurwitzBoundsDivisionNotDimension`
 refuses 16; `WindsNTimes<0>` refuses a walk with no turn in it; a `Rotor` refuses a denominator of
 zero. The refusal is an `assert!` in a `const fn`, so it lands at the call site.
 

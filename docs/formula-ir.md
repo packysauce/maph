@@ -246,9 +246,10 @@ formula graph on purpose: evidence is not a formula.
 
 ## What remains open
 
-1. **The `math!` declaration/proof front end.** `formula!` lowers expressions; the next step is `def`/`theorem`/
-   `lemma` declarations with statement and proof graphs, so the macro records the calls a `struct` claim's witness
-   hides from the registry. The declaration graph and its linter are already waiting for those edges.
+1. **Proof graphs behind `math!`.** The declaration half landed: `math!` emits `DeclSpec` rows, a theorem or lemma
+   is a root and a `def` is not, and the declaration graph reports dangling edges, orphans and disconnected
+   components over them. What is missing is the **proof**: a `lemma` has a statement and no steps, so the calls a
+   `struct` claim's `witness()` hides from the registry are still not recorded.
 2. **The `maph formula` verb.** The search landed: it reads `definition`, `definition_typst`, `tex` and `typst`, and
    the report prints and anchors every `definition`. What is still open is the *rendering*: every dialect side by
    side, each labelled `typed` or `derived`, and `--check` that every renderable node has a spelling and every cached
