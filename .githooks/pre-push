@@ -1,0 +1,16 @@
+#!/bin/sh
+# The cheap gate, before the expensive one.
+#
+# `cb79c281` was pushed straight to `main` and CI failed on `format`, which skipped the nine steps after it. Format
+# costs a second; a push should not wait twelve minutes to learn about a line wrap.
+#
+# Enable it once per clone:
+#
+#   git config core.hooksPath .githooks
+
+set -e
+
+if ! cargo fmt --all -- --check; then
+	echo "pre-push: run \`cargo fmt --all\` and commit the result" >&2
+	exit 1
+fi

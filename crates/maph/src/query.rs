@@ -163,7 +163,7 @@ fn rules_about(name: &str) -> Vec<Value> {
 /// so "not a tool" is a fact in the answer rather than something a reader infers from an absence.
 pub fn context(name: &str) -> Value {
     use crate::claimgraph::ClaimGraph;
-    use crate::registry::{contained_by, functions, parts_of, reaches, tools, types};
+    use crate::registry::{contained_by, functions, parts_of, reaches, sentences, tools, types};
 
     let graph = ClaimGraph::from_registry();
     let node = graph.nodes().iter().find(|node| node.name == name);
@@ -172,6 +172,9 @@ pub fn context(name: &str) -> Value {
     let tool_specs = tools();
     let tool = tool_specs.iter().find(|tool| tool.name == name);
     let data_type = types().find(|data_type| data_type.name == name);
+    // A statement's citation is on the sentence, not on the function: the two are registered separately, so a name
+    // that is a `#[maph] fn` has its source in the sentence row and the function row says nothing about it.
+    let sentence = sentences().find(|sentence| sentence.name == name);
 
     let mut found = Vec::new();
     let mut missing = Vec::new();
@@ -216,6 +219,11 @@ pub fn context(name: &str) -> Value {
         "found": found,
         "missing": missing,
         "claim": claim.map(claim_value),
+        "citation": citation(
+            claim.and_then(|claim| claim.citation)
+                .or_else(|| sentence.and_then(|sentence| sentence.citation))
+                .or_else(|| tool.and_then(|tool| tool.citation))
+        ),
         "needs": node.map(|node| &node.needs),
         "rested_on_by": graph.rested_on_by(name),
         "rules": rules,
@@ -344,28 +352,68 @@ pub fn index(term: Option<&str>) -> Value {
     })
 }
 
-/// Every claim that names a source.
+/// Every claim, sentence and tool that names a source.
+///
+/// Three populations, because a citation is a fact about a statement and not about the shape it is written in. This
+/// walked `ClaimSpec` alone while the text verb already covered all three, so five cited sentences and two cited
+/// tools were visible to `maph cites` and invisible to `maph cites --json`. The MCP server serves this function.
+///
+/// `uncited` stays the claim types, which is the list that was there before; the sentences and tools are counted in
+/// the text verb's summary line rather than listed here.
 pub fn cites(matching: Option<&str>) -> Value {
     let needle = matching.map(str::to_lowercase);
     let mut cited = Vec::new();
     let mut uncited = Vec::new();
+    let matches = |fields: &[&str]| {
+        needle.as_ref().is_none_or(|needle| {
+            fields
+                .iter()
+                .any(|field| field.to_lowercase().contains(needle))
+        })
+    };
+    let cite = |kind: &str, name: &str, source: &crate::citation::Citation| {
+        json!({
+            "kind": kind,
+            "name": name,
+            "authors": source.authors,
+            "year": source.year,
+            "title": source.title,
+            "venue": source.venue,
+        })
+    };
     for claim in inventory::iter::<ClaimSpec>() {
-        let hit = claim
-            .name
-            .to_lowercase()
-            .contains(needle.as_deref().unwrap_or(""));
-        if !hit {
+        if !matches(&[claim.name]) {
             continue;
         }
         match claim.citation {
-            Some(source) => cited.push(json!({
-                "name": claim.name,
-                "authors": source.authors,
-                "year": source.year,
-                "title": source.title,
-                "venue": source.venue,
-            })),
+            Some(source) => cited.push(cite("claim", claim.name, source)),
             None => uncited.push(claim.name),
+        }
+    }
+    for sentence in crate::registry::sentences() {
+        if let Some(source) = sentence.citation {
+            if matches(&[
+                sentence.name,
+                source.authors,
+                source.year,
+                source.title,
+                source.venue,
+            ]) {
+                cited.push(cite("sentence", sentence.name, source));
+            }
+        }
+    }
+    for tool in crate::registry::tools() {
+        if let Some(source) = tool.citation {
+            if matches(&[
+                tool.name,
+                source.authors,
+                source.year,
+                source.title,
+                source.venue,
+            ]) {
+                cited.push(cite("tool", tool.name, source));
+            }
         }
     }
     json!({"cited": cited, "uncited": uncited})
@@ -462,9 +510,15 @@ pub fn nodes(only: Option<&str>) -> Value {
 
 /// The function nodes, or one of them.
 pub fn function(only: Option<&str>) -> Value {
-    use crate::registry::functions;
+    use crate::registry::{functions, sentences};
 
     let specs: Vec<_> = functions().collect();
+    // the source each name names, from the sentence rows: a `#[maph] fn` registers a sentence and a function, and
+    // the citation is written on the sentence
+    let sources: std::collections::BTreeMap<&'static str, &'static crate::citation::Citation> =
+        sentences()
+            .filter_map(|sentence| sentence.citation.map(|source| (sentence.name, source)))
+            .collect();
     let chosen: Vec<_> = match only {
         Some(name) => specs
             .iter()
@@ -488,6 +542,7 @@ pub fn function(only: Option<&str>) -> Value {
             "tex": spec.tex,
             "typst": spec.typst,
             "definition": spec.definition,
+            "citation": citation(sources.get(spec.name).copied()),
             "rules": spec.rules.iter().map(|rule| json!({
                 "says": rule.says,
                 "status": rule.status,
