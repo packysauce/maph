@@ -228,12 +228,23 @@ impl<const N: usize, const K: usize> RootOfUnity<N, K> {
         (K * M) % (N * M) == (J * N) % (N * M)
     }
 
-    /// The reflection of this root, as a fraction: `(N - K)/N`.
+    /// The conjugate of this root, as a fraction: the reflection `K -> N - K`.
     ///
-    /// Conjugation is reflection in the real axis, and on roots of unity it is
-    /// just `K -> N - K`.
+    /// The index is reduced **first**, because a marker type cannot hold an invariant: `new()` can
+    /// assert `N >= 1`, but `RootOfUnity::<3, 5>` is a unit struct and is constructible anyway. Every
+    /// other method here reduces, so this one must too, or `5/3` of a turn underflows.
+    ///
+    /// ```
+    /// use maph::symbol::RootOfUnity;
+    ///
+    /// // a quarter turn reflects to three quarters
+    /// assert_eq!(RootOfUnity::<4, 1>::new().conjugate(), (3, 4));
+    /// // and an index past a whole turn is still a point: 6/4 turns is a half, which is its own reflection
+    /// assert_eq!(RootOfUnity::<4, 6>::new().conjugate(), (2, 4));
+    /// ```
     pub const fn conjugate(&self) -> (usize, usize) {
-        (N - K, N)
+        assert!(N >= 1, "the n-th roots need n >= 1");
+        crate::ratio::complement(K % N, N)
     }
 
     /// The denominator: how many distinct roots there are.

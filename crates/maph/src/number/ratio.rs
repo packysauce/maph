@@ -120,6 +120,17 @@ pub const fn ordering(a: (usize, usize), b: (usize, usize)) -> Ordering {
     }
 }
 
+/// The complement `1 - n/d = (d - n)/d`, for a fraction at most one.
+///
+/// One formula with two callers: [`Ratio::complement`] here, and
+/// [`crate::symbol::RootOfUnity::conjugate`], which reduces its index modulo `N` first. The
+/// assertion is the whole reason this is a function rather than two copies -- the copy of it in
+/// `symbol` did not reduce, so an index past a whole turn underflowed.
+pub const fn complement(n: usize, d: usize) -> (usize, usize) {
+    assert!(n <= d, "a complement is only defined up to one");
+    (d - n, d)
+}
+
 /// A fraction of two whole numbers.
 ///
 /// ```
@@ -168,8 +179,7 @@ impl<const N: usize, const D: usize> Ratio<N, D> {
 
     /// The complement `1 - N/D = (D - N)/D`, for a fraction at most one.
     pub const fn complement(&self) -> (usize, usize) {
-        assert!(N <= D, "a complement is only defined up to one");
-        (D - N, D)
+        complement(N, D)
     }
 
     /// Is the fraction exactly one half?
