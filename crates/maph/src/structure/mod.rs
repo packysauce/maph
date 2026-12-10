@@ -24,6 +24,7 @@ pub mod matrix;
 #[cfg(feature = "probes")]
 pub mod nv0073;
 pub mod octonion;
+pub mod pair;
 pub mod physics;
 pub mod planes;
 pub mod quadratic;
