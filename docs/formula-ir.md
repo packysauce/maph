@@ -261,9 +261,10 @@ formula graph on purpose: evidence is not a formula.
    `lean/sources/ExprShim.lean` calls `Environment.addDeclCore`; `tests/lean_shim.rs` checks it with `lean --run`.
    `lean4export`/`lean4checker` and the proof terms remain. The syntax renderer is one dialect; `Expr`/`Declaration`
    is another backend.
-5. **The remaining proof shapes.** `sheet::Proof` is in `proof_graph`; `derive::Derivation` and `typed`'s proof
-   steps are not lowered yet. The proof checker is separate from every renderer; a shared checker is a layer of its
-   own, not a spelling.
+5. **One proof shape, not five.** `sheet::Proof` is in `proof_graph`, but `derive::Derivation::lean_theorem` and
+   `typed`'s `Lean` trait are two more spellings of a proof rather than lowerings into that graph, so there are now
+   four ways a proof reaches Lean source and none of them share a traversal. The proof checker is separate from every
+   renderer; a shared checker is a layer of its own, not a spelling.
 
 ## The rule
 
