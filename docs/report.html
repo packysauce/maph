@@ -41,32 +41,32 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <section class="figures">
 <div class="stat"><span class="n">97</span><span class="l">claims checked (callable)</span></div>
 <div class="stat"><span class="n">4</span><span class="l">claims reaching Lean</span></div>
-<div class="stat"><span class="n">232</span><span class="l">claims registered</span></div>
+<div class="stat"><span class="n">233</span><span class="l">claims registered</span></div>
 <div class="stat"><span class="n">4</span><span class="l">composed types</span></div>
-<div class="stat"><span class="n">0 of 16</span><span class="l">crate mirrors in the committed report</span></div>
+<div class="stat"><span class="n">0 of 17</span><span class="l">crate mirrors in the committed report</span></div>
 <div class="stat"><span class="n">2: HasPrimeBetween, has_prime_between (attribute)</span><span class="l">example mirrors in the committed report</span></div>
 <div class="stat"><span class="n">114</span><span class="l">generic, checked where instantiated</span></div>
-<div class="stat"><span class="n">16</span><span class="l">mirrors registered</span></div>
+<div class="stat"><span class="n">17</span><span class="l">mirrors registered</span></div>
 <div class="stat"><span class="n">6</span><span class="l">refused on purpose</span></div>
 <div class="stat"><span class="n">0</span><span class="l">silent holes</span></div>
 <div class="stat"><span class="n">37</span><span class="l">types in the graph</span></div>
 <div class="stat"><span class="n">66</span><span class="l">unit products implemented</span></div>
 <div class="stat"><span class="n">2</span><span class="l">unnamed gaps</span></div>
 <div class="stat"><span class="n">16</span><span class="l">verdict mirrors (function claims)</span></div>
-<div class="stat"><span class="n">5</span><span class="l">vocabulary, not checks</span></div>
+<div class="stat"><span class="n">6</span><span class="l">vocabulary, not checks</span></div>
 </section>
 <h2>Quick hits</h2>
 <div class="panel"><table>
 <thead><tr><th scope="col">check</th><th scope="col">target</th><th scope="col">now</th><th scope="col">state</th></tr></thead>
 <tbody>
-<tr><td>claims say what they are</td><td>every one</td><td>232</td><td class="ok">ok</td></tr>
+<tr><td>claims say what they are</td><td>every one</td><td>233</td><td class="ok">ok</td></tr>
 <tr><td>fields say what they are</td><td>all</td><td>19 of 19</td><td class="ok">ok</td></tr>
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>0 by attribute, 4 by hand, of 437</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 437</td><td class="ok">ok</td></tr>
-<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>16 of 232</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 438</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 438</td><td class="ok">ok</td></tr>
+<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>17 of 233</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
 <h2>Burndown</h2>
@@ -271,7 +271,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <thead><tr><th scope="col">subject</th><th scope="col">claims</th><th scope="col">modules</th></tr></thead>
 <tbody>
 <tr><td>Number theory</td><td>57</td><td>14</td></tr>
-<tr><td>Analysis</td><td>50</td><td>18</td></tr>
+<tr><td>Analysis</td><td>51</td><td>18</td></tr>
 <tr><td>Algebra</td><td>40</td><td>15</td></tr>
 <tr><td>Geometry</td><td>30</td><td>7</td></tr>
 <tr><td>Numbers</td><td>29</td><td>10</td></tr>
@@ -301,6 +301,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>every_amount_from_two_is_payable</td><td>1</td><td>the descent by threes</td></tr>
 <tr><td>finite_prime_side_is_exact</td><td>1</td><td>an extra irreducible term</td></tr>
 <tr><td>hadamard_holds</td><td>1</td><td>the bound from one row</td></tr>
+<tr><td>partial_sums_clear</td><td>0</td><td></td></tr>
 <tr><td>ratio_plus_one</td><td>1</td><td>add one to the top</td></tr>
 <tr><td>refining_never_loses_a_zero</td><td>1</td><td>refining a polygon never changed the count</td></tr>
 <tr><td>the_cosine_law_gives_the_step_rule</td><td>1</td><td>a walk the half-turn test accepts is a walk this one accepts</td></tr>
@@ -439,6 +440,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td></tr>
 <tr><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td></tr>
+<tr><td>partial_sums_clear</td><td>terms</td><td>bool</td><td>-</td></tr>
 <tr><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td></tr>
 <tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td></tr>
 <tr><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td></tr>

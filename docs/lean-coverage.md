@@ -52,6 +52,12 @@ theorem CharacterValues : ∀ a : Fin 4, (chi4 a = 0 ∨ (chi4 a * chi4 a) = 1) 
 theorem CharactersOrthogonal :
     (chi4 0 + chi4 1 + chi4 2 + chi4 3) = 0
   ∧ (chi4 0 * chi4 0 + chi4 1 * chi4 1 + chi4 2 * chi4 2 + chi4 3 * chi4 3) = 2 := by decide
+
+-- was: ∀ k, (2k+1)(2k+3) < (2k+5)(2k+3)
+theorem PairsShrink : ∀ k : Nat, ((0 < 2*k+1 ∧ 0 < 2*k+3) ∧ 2*k+1 < 2*k+3) := fun k => by omega
+
+-- was: ∀ terms, terms + 1 <= 2 * (terms + 1)
+theorem PartialSumsClearOfZero : ∀ n : Fin 48, partialSumsClear n = true := by decide
 ```
 
 `Fin 4` is the domain the claim actually has, `chi4` is the table the emitted file defines from
@@ -59,10 +65,14 @@ theorem CharactersOrthogonal :
 equations are orthogonality at `q = 4`: zero against the principal character, norm `phi(4)` against itself. The
 kernel checks both and `#print axioms` still names only `ReciprocalPrimesDiverge` among the non-standard axioms.
 
-The last one needs `1/(2k+1) - 1/(2k+3) > 0` over the rationals. `Kind::Div` and `Term::ratio` are in, and the
-renderer writes `((1 : Rat) / …)` because an unannotated `1 / (2k+1)` is `Nat` division and truncates to zero. What
-is left there is a proof: `positivity` does not close the inequality from `Std`, and choosing the lemmas is the
-mathematics, not the IR.
+The last one is a **computation** rather than a formula: `partial_sums_clear` is a `-> bool` node, and the Lean
+side gets its body as a `def` — the same `(numerator, denominator)` recurrence in `Nat`, unreduced so the kernel can
+evaluate it. That is the one case where both kernels run the same code rather than the same statement, and it is
+why it closes: no `Rat`, no lemma, `decide`.
+
+`1/(2k+1) - 1/(2k+3) > 0` over `Rat` is the same fact and does not close — `decide` cannot reduce `Rat`'s `/` and
+`<`, and `positivity` does not reach a difference of two quotients. The cross-multiplied form is not a convenience;
+it is the form a second kernel can check.
 
 ## 🔗 the shape match: binders, premises, subjects
 

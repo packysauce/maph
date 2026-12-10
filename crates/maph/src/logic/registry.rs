@@ -270,11 +270,14 @@ pub struct ClaimSpec {
     pub says: Option<&'static str>,
     /// Which module declares it, from `module_path!`.
     pub module: &'static str,
-    /// The claim's Lean statement and the tactic that closes it, when one was written at the claim.
+    /// The claim's Lean statement, the tactic that closes it, and the `def` the statement is about — when one was
+    /// written at the claim.
     ///
     /// At the claim rather than in an export file, because a hand-kept list is what kept coverage at four: the
-    /// statement has to live beside the check it is about, or nobody updates it.
-    pub lean: Option<(&'static str, &'static str)>,
+    /// statement has to live beside the check it is about, or nobody updates it. The third field is empty for a
+    /// statement that names only what Lean already has; it carries the **Lean** body of a function the crate
+    /// defines, which is not `definition` — that one holds the TeX a page prints.
+    pub lean: Option<(&'static str, &'static str, &'static str)>,
     /// What the claim is about, when it said so with `subject = Marker`.
     ///
     /// `None` means the claim did not mark itself, and the reader falls back to the module's subject. The mark is
@@ -881,10 +884,14 @@ pub fn claim_count() -> usize {
 
 /// Every claim that carries a Lean statement, in a stable order.
 #[cfg(feature = "registry")]
-pub fn lean_claims() -> Vec<(&'static str, &'static str, &'static str)> {
-    let mut found: Vec<(&'static str, &'static str, &'static str)> = inventory::iter::<ClaimSpec>()
-        .filter_map(|spec| spec.lean.map(|(prop, by)| (spec.name, prop, by)))
-        .collect();
+pub fn lean_claims() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
+    let mut found: Vec<(&'static str, &'static str, &'static str, &'static str)> =
+        inventory::iter::<ClaimSpec>()
+            .filter_map(|spec| {
+                spec.lean
+                    .map(|(prop, by, body)| (spec.name, prop, by, body))
+            })
+            .collect();
     found.sort_unstable();
     found
 }

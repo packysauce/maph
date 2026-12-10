@@ -32,7 +32,9 @@ pub fn claim_value(claim: &ClaimSpec) -> Value {
         "subject": claim.subject,
         "needs": claim.needs,
         "is_claim": claim.is_claim,
-        "lean": claim.lean.map(|(prop, by)| json!({"prop": prop, "by": by})),
+        "lean": claim
+            .lean
+            .map(|(prop, by, body)| json!({"prop": prop, "by": by, "body": body})),
         "citation": citation(claim.citation),
     })
 }

@@ -103,16 +103,21 @@ leaf_recorded!(
 );
 
 leaf_recorded!(
-    /// Every partial sum stays above a half, cross-multiplied.
+    /// Every partial sum stays above a half — as the **computation** that decides it.
+    ///
+    /// `partial_sums_clear` carries the same arithmetic in `Nat` on both sides: a `(numerator, denominator)` pair over
+    /// the odd denominators, unreduced so the kernel can evaluate it. `terms = 0` is excluded because the empty sum is
+    /// zero, and the window stops at 48 because the exact fractions stop there.
     pub PartialSumsClearOfZero,
-    Formula::forall(
-        "terms",
-        Formula::rel(Rel::Le(
-            Term::var("terms") + Term::lit(1),
-            Term::lit(2) * (Term::var("terms") + Term::lit(1))
+    Formula::forall_in(
+        "n",
+        Domain::Finite(48),
+        Formula::rel(Rel::Eq(
+            Term::named("partialSumsClear", Term::var("n")),
+            Term::True
         ))
     ),
-    "fun terms => by omega"
+    "by decide"
 );
 
 leaf_recorded!(

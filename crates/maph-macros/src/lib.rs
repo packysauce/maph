@@ -357,6 +357,21 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         .map(|pat| quote!({ let #pat = case.at(next); next += 1; #pat }))
         .collect();
 
+    // A verdict can carry a Lean statement of its own, and the statement may be about the very function this body
+    // is: `lean(body = "def f …", prop = "∀ n, f n = true", by = "decide")`. Dropping the slot here is what kept a
+    // `-> bool` node from ever reaching the kernel with a body.
+    let lean = match &args.lean {
+        Some(lean) => {
+            let proc_macro2_lean = lean;
+            let (prop, by, body) = (
+                &proc_macro2_lean.prop,
+                &proc_macro2_lean.by,
+                &proc_macro2_lean.body,
+            );
+            quote!(::core::option::Option::Some((#prop, #by, #body)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
     let labels: Vec<&String> = args.faults.iter().map(|fault| &fault.label).collect();
     let mut paths: Vec<syn::Path> = Vec::new();
     for fault in &args.faults {
@@ -473,7 +488,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             <#holder>::MATH_NAME,
             <#holder>::MATH_SAYS,
             ::core::module_path!(),
-            ::core::option::Option::None,
+            #lean,
             #subject,
             #citation,
             &[],
@@ -1189,11 +1204,17 @@ struct CiteArgs {
     venue: Option<String>,
 }
 
-/// A `lean(prop = "...", by = "...")` declaration: a proposition in Lean syntax and the tactic that closes it.
+/// A `lean(prop = "...", by = "...", body = "...")` declaration: a proposition in Lean syntax, the tactic that
+/// closes it, and — when the proposition names a function the crate defines — the Lean `def` itself.
+///
+/// `body` is not the `definition` slot: that one holds the TeX a page prints, and 34 nodes use it. A statement about
+/// a computation needs the computation *in the file the kernel reads*, which is this.
 #[derive(darling::FromMeta)]
 struct LeanArgs {
     prop: String,
     by: String,
+    #[darling(default)]
+    body: String,
 }
 
 /// A `conserved(quantity = "...", over = "...", equals = "...")` declaration.
@@ -1698,7 +1719,8 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         Some(lean) => {
             let prop = &lean.prop;
             let by = &lean.by;
-            quote!(::core::option::Option::Some((#prop, #by)))
+            let body = &lean.body;
+            quote!(::core::option::Option::Some((#prop, #by, #body)))
         }
         None => quote!(::core::option::Option::None),
     };
