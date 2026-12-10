@@ -1,17 +1,16 @@
 //! The family: every object here is the same nugget with **one more rule**, and the tree branches
 //! at the root of unity.
 //!
-//! ```text
-//!   usize                 an exponent: how many steps
-//!     Ratio<N, D>         the step, known at compile time      \
-//!     Frac                the step, known at run time           } the angle
-//!       RootOfUnity<N,K>  the point after K steps               /
-//!         ├── Rotor<K, N>        the same point, doubled: exp(-B K/(2N))
-//!         ├── Monomial           the QCD link: a permutation times diag(w^shift)
-//!         ├── Zig                the ring Z[i]
-//!         ├── gauss::Elem        the point as a value: a sum of powers
-//!         └── gauss::Gauss       a sum of points: tau(chi) = sum chi(a) zeta^a
+//! The picture is **generated**, not drawn here. It is the registry, walked by the mermaid visitor
+//! over the `At`-returning functions:
+//!
+//! ```sh
+//! cargo run -p maph -- deps --mermaid --nodes
 //! ```
+//!
+//! Each rung is a node in its own module, and its parent is a **call**, so the edges are the code:
+//! `the_fraction` calls `the_ratio`, `the_rotor` calls `the_point`, and `the_quaternions` calls
+//! `the_gaussians` -- which is where the algebra chain meets the plane.
 //!
 //! Every branch is a *simplification* of the one below it: a quotient, an embedding, or a choice
 //! of generator. So a reader can enter anywhere and see only the part they need.
@@ -60,3 +59,21 @@ pub use crate::ratio::Ratio;
 pub use crate::rotor::Rotor;
 pub use crate::su3::Monomial;
 pub use crate::symbol::RootOfUnity;
+
+/// The family, as a node.
+impl crate::defined::Defined for TheFamilyAt {}
+
+/// Every rung, as one vertex: the two roots the branches grow from.
+///
+/// `the_ratio` is the trunk -- the step -- and `the_reals` is the doubling chain. Everything else is
+/// reachable from one of them, which is what makes this a picture rather than a list.
+#[maph_macros::maph(
+    subject = crate::subject::Algebra,
+    definition = r"\mathcal{F}",
+    definition_typst = "cal(F)"
+)]
+pub const fn the_family() -> TheFamilyAt {
+    crate::ratio::the_ratio();
+    crate::algebra::the_reals();
+    TheFamilyAt(core::marker::PhantomData)
+}

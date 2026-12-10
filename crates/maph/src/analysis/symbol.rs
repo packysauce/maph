@@ -1002,3 +1002,20 @@ impl<const RUN: usize> DigitSearch<RUN> {
 /// That is what makes it dangerous rather than merely wrong. A bracket cannot decide an
 /// equality; a ratio can, instantly, and always in favour of the wrong object.
 pub const NUMERIC_USE_IS_A_CATEGORY_ERROR: bool = true;
+
+/// The point, as a node.
+impl crate::defined::Defined for ThePointAt {}
+
+/// The `K`-th `N`-th root of unity, as a node: a unit polar step, `K` times.
+///
+/// Built from the ratio, which is the angle. The four constructions -- rotor, monomial, `Z[i]`, and
+/// the value form -- all rest on this node, which is why the family forks here.
+#[maph(
+    subject = crate::subject::Numbers,
+    definition = r"\zeta = e^{2\pi i K/N}",
+    definition_typst = "zeta = e^(2 pi i K / N)"
+)]
+pub const fn the_point() -> ThePointAt {
+    crate::ratio::the_ratio();
+    ThePointAt(core::marker::PhantomData)
+}

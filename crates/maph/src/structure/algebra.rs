@@ -370,6 +370,9 @@ impl crate::defined::Defined for TheQuaternionsAt {}
 )]
 pub const fn the_quaternions() -> TheQuaternionsAt {
     the_complexes();
+    // the plane is the ladder's foot: a quaternion is built from `Z[i]`, so this is the edge that
+    // joins the algebra chain to the trunk
+    crate::gaussian_integers::the_gaussians();
     TheQuaternionsAt(PhantomData)
 }
 
