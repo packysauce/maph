@@ -1,0 +1,114 @@
+# The twelve gates, on every push and every pull request.
+#
+# `maph verify` runs these locally in one pass. This workflow runs the same twelve commands, split in two so a pull
+# request gets a red or green from the Rust half in a couple of minutes instead of waiting on a kernel:
+#
+#   gates        format, core only, core + std, suite, lint, pipeline, codegen, report, site, bounds, glsl
+#   lean         the generated module, compiled by `lake` — the one gate that needs the toolchain and Mathlib
+#
+# Two differences from the local verb, both because a GitHub runner starts from a clean checkout:
+#
+# - `maph site` runs before `maph site --check`. `public/` is generated output and gitignored, so on a clean tree
+#   there is no committed index to compare against; the step proves the generator runs, not that a file is current.
+# - `lake update` fetches Mathlib and `lake exe cache get` pulls its prebuilt oleans, because `lean/.lake` is
+#   gitignored too — a cold Mathlib build is 18,254 jobs and nobody should pay that on a pull request.
+name: gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: format
+        run: cargo fmt --all -- --check
+
+      - name: core only
+        run: cargo build -p maph --no-default-features
+
+      - name: core + std
+        run: cargo build -p maph --no-default-features --features std
+
+      # One test is left out here and run in the `lean` job: `the_hypothesis_is_the_statement_mathlib_publishes`
+      # reads Mathlib's source out of `lean/.lake`, which this job does not fetch. Everything else runs here, so a
+      # Rust regression does not wait on a kernel.
+      - name: suite
+        run: >
+          cargo test --workspace --all-features --
+          --skip the_hypothesis_is_the_statement_mathlib_publishes
+
+      - name: lint
+        run: >
+          cargo clippy --workspace --all-features --
+          -D clippy::eq_op -D clippy::identity_op
+
+      - name: pipeline
+        run: cargo run -q -p maph --bin maph --features registry -- all
+
+      - name: codegen
+        run: cargo run -q -p maph --bin maph --features registry -- codegen-check
+
+      - name: report
+        run: cargo run -q -p maph --bin maph --features registry,fuzz -- report --check
+
+      - name: site generates
+        run: cargo run -q -p maph --bin maph --features registry -- site
+
+      - name: site
+        run: cargo run -q -p maph --bin maph --features registry -- site --check
+
+      - name: bounds
+        run: cargo run -q -p maph --bin maph --features registry -- bounds --check
+
+      - name: glsl
+        run: cargo run -q -p maph --bin maph --features registry -- glsl --check
+
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # The toolchain is pinned in `lean/lean-toolchain`; elan reads it, so the runner and a laptop agree.
+      - name: elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # `lake update` clones Mathlib and `cache get` fetches its compiled oleans, so the gate compiles the generated
+      # module rather than Mathlib.
+      - name: Mathlib
+        working-directory: lean
+        run: |
+          lake update
+          lake exe cache get
+
+      - name: lean
+        run: cargo run -q -p maph --bin maph --features registry -- lean
+
+      # The one suite test that needs Mathlib's source, run here because this is the only job that has it.
+      - name: the hypothesis is the statement Mathlib publishes
+        run: cargo test -p maph --all-features --test hypothesis
