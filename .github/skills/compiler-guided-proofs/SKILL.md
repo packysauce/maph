@@ -309,6 +309,15 @@ The rules that keep the two honest:
 If no user code would ask for the feature, do not build it. Write the claim first; an
 API with no claimant is a guess.
 
+## Landing it
+
+**A branch, a pull request, both checks, a squash merge.** `main` requires a pull request and the `gates` and `lean`
+checks, with `enforce_admins` on, and `.githooks/pre-push` refuses a push whose remote ref is `refs/heads/main`.
+
+`docs/report.html` and `pipeline/toolbox_generated.rs` are generated **and compared** by a gate, so two branches both
+regenerate them and the second merge conflicts. Rebase and regenerate (`maph report`, `maph codegen`); never resolve
+the generated page by hand.
+
 ## Traps this project has already paid for
 
 Each line cost a session. Read them before adding a table, a macro, or a binding.

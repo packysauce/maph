@@ -31,10 +31,24 @@ The probes that produced `maph::binary` are folded into
 `crates/maph/tests/` as dense sweeps: subtraction, gcd, and divmod each
 check value and shape for hundreds of pairs while compiling.
 
-## 🪝 the hook, and why it exists
+## 🪝 how a change lands
 
-`git config core.hooksPath .githooks` once per clone. `.githooks/pre-push` runs `cargo fmt --all -- --check`, which
-is the first gate and the cheapest.
+**A branch, a pull request, both checks, a squash merge.** `main` requires a pull request and the `gates` and `lean`
+checks, with `enforce_admins` on, so a direct push is refused by GitHub as well as by the hook below.
+
+That is not ceremony. `docs/report.html` and `pipeline/toolbox_generated.rs` are generated **and compared** by a
+gate, so two branches both regenerate them and the second merge conflicts. Only a rebase resolves it, because the
+right answer is to regenerate, not to choose a side.
+
+When a PR conflicts: rebase onto `origin/main`, then `maph report` and `maph codegen`. Never hand-resolve
+`docs/report.html`.
+
+### the hook, and why it exists
+
+`git config core.hooksPath .githooks` once per clone. `.githooks/pre-push` does two things:
+
+- refuses a push whose remote ref is `refs/heads/main`, and says to open a PR instead;
+- runs `cargo fmt --all -- --check`, the first gate and the cheapest.
 
 The reason is a specific commit: one was pushed straight to `main`, CI failed on `format`, and the nine steps after
 it were **skipped** — so suite, lint, report and site were never checked on that commit at all. A push that skips

@@ -92,6 +92,23 @@ rust-analyzer search <pattern>...    # `$a.foo($b)`; prints matches, no file, no
 - **`ssr` cannot place a definition**, only replace an occurrence of one. Writing the function by hand and rewriting
   its call sites is the division of labour.
 
+## Landing a change: a pull request, then a squash merge
+
+**Never push to `main`.** Branch, open a PR, wait for `gates` and `lean`, squash-merge, delete the branch. Main
+requires a pull request and both checks, and `enforce_admins` is on, so this is not advice.
+
+The reason is not ceremony. `docs/report.html` and `pipeline/toolbox_generated.rs` are generated **and compared by a
+gate**, so two branches both regenerate them and the second merge conflicts — and only a rebase can resolve that,
+because the right answer is "regenerate", not "pick a side". Three direct pushes in twenty minutes each rewrote
+`report.html`; every open PR conflicted on every one, and the work was replayed by hand.
+
+The local half is `.githooks/pre-push`, enabled with `git config core.hooksPath .githooks`: it refuses a push whose
+remote ref is `refs/heads/main`, and it refuses an unformatted tree. CI fails fast, so a `format` failure **skips**
+the other nine gates — the hook is what stops that being discovered twelve minutes later.
+
+When a PR conflicts, rebase onto `origin/main` and regenerate with `maph report` and `maph codegen`. Never resolve
+`docs/report.html` by hand: the conflict is a stale file, not a disagreement.
+
 ## The rest
 
 - `docs/style.md` — what a claim is.
