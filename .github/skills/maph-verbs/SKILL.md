@@ -75,7 +75,7 @@ lints that catch a check which cannot fail or a call whose edge was dropped. Eve
 ## two verbs exist because rustc cannot see the thing
 
 `maph rules` and `maph deps` catch **string edges** — a `rule(..., "ClaimName")` or a `needs = "..."` naming
-something that no longer exists. Both have gone stale in this repo while all eight gates stayed green. See the
+something that no longer exists. Both have gone stale in this repo while all twelve gates stayed green. See the
 `drift` skill.
 
 ## flags worth knowing

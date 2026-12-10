@@ -35,7 +35,7 @@ all of it:
 | `maph all` breaking every claim on purpose | canaries — a check that cannot fail is not a check |
 | the ledger: every receipt and what it stands on | an audit log |
 | `#print axioms` in the generated Lean | a dependency audit |
-| `maph verify` — six steps, one table | a health check |
+| `maph verify` — twelve steps, one table | a health check |
 
 Which is the honest pitch: the same instincts, pointed at arithmetic. Fail loudly, refuse
 rather than guess, never let a check pass because it could not run.
@@ -113,14 +113,6 @@ the claim becomes a type, the proof becomes a value of that type, and the claim 
 exactly when that type is **fillable** — when some value can be built that has it.
 `False` is the claim with no makers, so no receipt for it can exist, and the compiler
 refuses the build.
-
-That is the whole mechanism. Everything else here exists to keep it honest.
-
-A **claim** is a statement wanting a proof. A **receipt** is a Rust value that
-proves one: the claim becomes a type, the proof becomes a value of that type, and
-the claim holds exactly when that type is **fillable** — when some value can be
-built that has it. `False` is the claim with no makers, so no receipt for it can
-exist, and the compiler refuses the build.
 
 That is the whole mechanism. Everything else here exists to keep it honest.
 

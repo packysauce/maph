@@ -214,7 +214,7 @@ Now it is `serde`'s split, which is what it should have been.
 - `Shape::render` owns the **traversal**. One walk, in one place, so a shape cannot be
   known to one dialect and unknown to another by accident.
 - `spelling::ShapeRenderer` owns the **spelling**. A dialect is a struct implementing
-  one trait: `Canonical` for the fingerprint, `LeanWriter` for source, `RustWriter` for
+  one trait: `Canonical` for the fingerprint, `formula::Lean` for source, `RustWriter` for
   the example crates.
 
 Two number rules, not one, because they are different questions: `x = y` has numbers

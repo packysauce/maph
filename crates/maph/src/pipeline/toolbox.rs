@@ -347,7 +347,11 @@ pub enum Have {
 /// writing them down is that "what should I build next" becomes a reachability question with an answer
 /// rather than a preference.
 pub struct Tool {
-    /// The number the toolbox document uses, so the two cannot drift.
+    /// The tool's position in sorted-name order, which is what `maph toolbox <n>` takes.
+    ///
+    /// Not the number `docs/analytic-toolbox.md` prints: that page keeps its own outline order, and the two have
+    /// disagreed since tools were added after it was written. Passing the document's number to the verb selects a
+    /// different tool, so the doc says which one it is.
     pub number: usize,
     /// What it is, in as few words as fit a table.
     pub name: &'static str,

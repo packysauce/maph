@@ -12,13 +12,13 @@ ends in one of three leaves:
 - 📚 **Cited** — someone else proved it. The leaf names the source and the branch
   stops: "Alpoge & Claude (2026)", "the functional equation is classical". A
   citation should say what it is *worth* as well as who said it: the Alpoge–Claude
-  result arrives as a Lean development of 175,187 modules whose five theorems
+  result arrives as a Lean development of 175,187 files whose five theorems
   rest on Lean's three standard axioms and were replayed through two kernels.
 - 🕳️ **Blank** — neither yet. A type with a status and a note saying exactly what
   has to exist: `psi(x), the sum over primes, and the sum over zeros`.
 
-The compiler checks the **wiring**, not the entailment. `Node<Premise>` records
-that a premise was handed over; it does not check that the conclusion follows.
+The compiler checks the **wiring**, not the entailment. A `ledger::Node` records that a
+premise was handed over; it does not check that the conclusion follows.
 The status is the human claim, the audit is the evidence, and the difference
 between them is the faith the project keeps.
 

@@ -8,9 +8,12 @@ functional equation needed all along (`archimedean factor`, `root number`) which
 The counts are **not written here any more.** They were a sentence that went stale every time a tool moved; they are
 in the generated [`docs/report.html`](report.html), which fails the build when it drifts.
 
-The statuses are not prose any more: they are the `have` column of
+The statuses below are **prose summaries**; the authority is the `have` column of
 [`toolbox::TOOLS`](../crates/maph/src/pipeline/toolbox.rs), and the advice at the bottom is **computed** from
 the `needs` edges by `maph toolbox`. Change a tool's state and the frontier moves by itself.
+
+The `#` column is this page's own reading order, not the verb's. `maph toolbox` numbers the same tools by sorted
+name and prints the mapping, so pass *its* number (`maph toolbox 23`) rather than this table's.
 
 ## 🅰️ the series itself
 
@@ -21,26 +24,25 @@ the `needs` edges by `maph toolbox`. Change a tool's state and the frontier move
 | 3 | **analytic continuation / the functional equation** | **partly**: `symbol::Gamma` exists as a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. What is missing is the *function*: no `chi(s)`, no completed zeta, no continuation |
 | 4 | **meromorphic extension, poles, divisors** | **partly**: `zero::At` has the three outcomes; there is no function-with-a-divisor type |
 
-- **what 1 would be**: `Euler<'a>` -- the local factor as a rule-carrier, the product-to-series equality
-  as a cited `Rule`, and a `PartialProduct` bracket so a finite truncation can be compared numerically.
-- **what 2 would be**: `SummationByParts<terms>` with the bound as a type parameter, the discrete
-  analogue of `interval::WidthsAdd`.
+- **what 2 would be**: `SummationByParts` exists; what is absent is the bound as a type parameter, the
+  discrete analogue of `interval::WidthsAdd`.
 
 ## 🅱️ complex machinery
 
 | # | tool | status |
 |---|---|---|
-| 5 | **the derivative as an operator** (product, chain, quotient rules) | **inequality only** -- `gradient` bounds slopes, nothing differentiates |
-| 6 | **`Re log` of a value at a point** (real part plus argument) | **partly** -- `log2` brackets a real logarithm; nothing carries a complex one |
-| 7 | **a contour integral on a rectangle** | **missing** |
-| 8 | **the argument principle as an integral** | **count only** -- `circulation` counts windings, does not integrate |
+| 5 | **the derivative as an operator** (product, chain, quotient rules) | **built**: [`calculus::TheProductRule`](../crates/maph/src/analysis/calculus.rs), [`calculus::TheChainRule`](../crates/maph/src/analysis/calculus.rs) and [`calculus::PowerRulePeelsOne`](../crates/maph/src/analysis/calculus.rs) act on the term representation, and [`bonnet::log_derivative`](../crates/maph/src/analysis/bonnet.rs) is the field `zeta'/zeta` as a node. Quotient is a corollary of the two, not a fourth rule |
+| 6 | **`Re log` of a value at a point** (real part plus argument) | **built**: [`relog`](../crates/maph/src/analysis/relog.rs) is `Re log z = log |z|` and why it forgets the phase; [`bonnet::log_potential`](../crates/maph/src/analysis/bonnet.rs) carries `Re L = log|zeta|` and `Im L = arg zeta` together |
+| 7 | **a contour integral on a rectangle** | **part**: [`contour::Polygon`](../crates/maph/src/analysis/contour.rs) walks the square exactly, [`contour::Image`](../crates/maph/src/analysis/contour.rs) carries its image, and `Image::moment` is the sampled `integral of f dz` in exact integers. What is missing is the **logarithm's** sum: nothing accumulates `log|f|` along an edge, so the flux is stated and not computed |
+| 8 | **the argument principle as an integral** | **part**: the count is exact (`Image::winding` counts crossings) and a value integral exists (`Image::moment`), but neither is `integral of f'/f`. [`circulation`](../crates/maph/src/analysis/circulation.rs) proves the turns add; the join to the integral is not written |
 | 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | **built**, by a route the needs list did not predict. `rh_map::the_littlewood_lemma` states the equation, and four claims are the accounting under it: `Sigma(b - beta)` is the staircase area under `N`, that area caps `N(sigma)`, the interior of the graph Laplacian sums to the flux through its boundary (`analysis::laplacian_claims`, the discrete divergence theorem), and weighting by position makes the weight the first moment of that same flux (Green's identity on a graph). What is named and not checked is the one analytic input: the source strength at a zero is `2 pi`, that is `Delta log|f| = 2 pi Sigma delta(z - rho)`. Same standing as Euler's convergence |
-| 10 | **limits, continuity, uniform convergence** | **rule only** -- `foundation` names "the reals are complete" as a principle; the machinery is absent |
+| 10 | **limits, continuity, uniform convergence** | **built**, as brackets rather than reals: [`limit::Nest`](../crates/maph/src/analysis/limit.rs) nests closed intervals of fractions and `ANestedFamilyIntersects` is the intersection; `the_ends_have_to_be_in_it` is the open reading giving nothing. What is absent is a real number, and the design is that the limit is the surviving bracket |
 
-- **what 5 would be:** `Derivative<f>` with `says()` replaced by actual rules, so `zeta'/zeta` is a
-  value this crate can hold.
-- **what 7 would be:** `Rectangle` in `complex`, and `LineIntegral` over it -- four segments, each
-  carried as a bracket, which is exactly what `interval` already does in one dimension.
+- **what 6 would be:** nothing -- it is built. What remains above it is the *function*, `zeta'/zeta` as a
+  value the crate evaluates rather than a node it names.
+- **what 7 would be:** the logarithm's sum. The rectangle is `contour::Polygon` and the value integral is
+  `Image::moment`; what is absent is `log |f|` accumulated along an edge, which is `log2`'s brackets plus
+  `interval::BracketSum`.
 
 ## 🅲 characters and `L`-functions
 
@@ -71,8 +73,8 @@ though the function is not.
 |---|---|---|
 | 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **mostly there**: [`quadratic`](../crates/maph/src/structure/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule; and [`gauss`](../crates/maph/src/structure/gauss.rs) proves `|tau|^2 = q` and `tau^2 = chi(-1) q` exactly for all four, in the cyclotomic integers. Still missing: the twisted sum, multiplicativity across coprime moduli, vanishing for imprimitive characters, and any period above eight |
 | 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | **facts present, function absent** -- the four citations above say what is true of it; nothing holds the function |
-| 13 | **uniformity in the conductor** | **missing** -- the word appears nowhere in the crate |
-| 14 | **Landau's dichotomy** | **missing** |
+| 13 | **uniformity in the conductor** | **partly**: [`rh_map::the_uniform_conductor_step`](../crates/maph/src/analysis/rh_map.rs) is the step; the uniformity itself is not proved |
+| 14 | **Landau's dichotomy** | **partly**: [`rh_map::the_landau_step`](../crates/maph/src/analysis/rh_map.rs) is the step, and the positivity it needs is cited |
 
 - **what 11 would be:** `Kronecker<d>` with the `d mod 4` cases and the multiplicativity rule; then
   `Orthogonality<q>` generalises what `character::Orthogonal` already counts.
@@ -84,7 +86,7 @@ though the function is not.
 | # | tool | status |
 |---|---|---|
 | 15 | **`N(T)`** with the Riemann-von Mangoldt main term | **split only** -- `CountSplitsIntoMirrorAndWobble` has the shape, not the function |
-| 16 | **zero-density estimates** | **missing** -- no `moment`, no `sieve` anywhere |
+| 16 | **zero-density estimates** | **missing as a count** -- `analysis::moment` has `second_moment` and `count_at_least`, so the moment exists; the density estimate over it does not |
 | 17 | **mean values of `L`-functions on a line** | **inequality only** -- `gradient::MeanSquareBoundsTheValue` is the shape |
 
 - **what 15 would be:** `ZeroCount<T_HEIGHT>` returning `(main term, wobble)`, with
@@ -96,7 +98,7 @@ though the function is not.
 
 | # | tool | status |
 |---|---|---|
-| 18 | **Poisson summation** | **missing** |
+| 18 | **Poisson summation** | **partly**: [`poisson::DecimationAliasesTheSpectrum`](../crates/maph/src/analysis/poisson.rs) is the aliasing identity and [`rh_map::the_poisson_step`](../crates/maph/src/analysis/rh_map.rs) is the step; the summation formula itself is not proved |
 | 19 | **theta series of a lattice, and modularity** | **smallest case only** -- `lemniscate` carries one CM lattice's sigma function and its series, not modularity |
 | 20 | **theta lifts along a unitary chain; the seesaw identity** | **missing** |
 | 21 | **Hecke `L`-values and Euler systems** | **missing** |
@@ -317,7 +319,7 @@ proving it harmless.
 which is the arithmetic of **closed** intervals. For the family `(0, 1/k]` the closed reading gives `[0, 1/8]`
 and the open reading gives nothing, and the arithmetic cannot tell them apart -- so `contains` and
 `intersects` answer the closed question and only that one. `Nest::contains_open` asks the strict question, and
-`TheEndsHaveToBeInIt` shows the two disagreeing on the same numbers. A module that picks a convention must
+`the_ends_have_to_be_in_it` shows the two disagreeing on the same numbers. A module that picks a convention must
 say which.
 
 What is *not* left: the mathematics. A nested family has a common point, the limit is unique, and both are

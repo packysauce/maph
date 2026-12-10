@@ -6,7 +6,7 @@ description: Use when adding or renaming a claim, a tool, a route, or a count th
 # drift
 
 Everything here is a fact stored as text where a type could have held it. Each one went stale in this repo with **all
-eight gates green**, which is the point: a green build is evidence about the things the compiler was told.
+twelve gates green**, which is the point: a green build is evidence about the things the compiler was told.
 
 ## the four that have actually broken
 
@@ -23,6 +23,29 @@ a claim that had become a statement, and `unitary.rs` named one renamed an hour 
 **The rule that follows: a string naming an item is a place to drift.** Prefer an edge derived from the body — a
 `where` bound is checked by the compiler, a call is a fact the shape dump can read. `needs` exists only where an edge
 is not a call.
+
+## the one with no gate at all: prose
+
+Every gate above reads the crate, or a file the crate generates. `docs/*.md` is read by **nothing**. Measured in one
+sweep of 22 files:
+
+| what drifted | where it hid | how it was found |
+| --- | --- | --- |
+| 10 `module::Name` references to items deleted in the `proofcarry` → `maph` migration | [the-language.md](../../../docs/the-language.md) | every backticked `mod::Name` checked against `maph claims` + `maph functions` |
+| a status table calling five built tools "missing" | [analytic-toolbox.md](../../../docs/analytic-toolbox.md) | the row against `maph toolbox`'s `have` column |
+| 232 / 111 / 45-of-148 where the live numbers are 233 / 118 / 48-of-289 | [what-we-refuse.md](../../../docs/what-we-refuse.md) | `maph claims`, and a `compile_fail` fence count |
+| a paragraph duplicated verbatim | [about.md](../../../docs/about.md) | reading |
+
+Two lessons, and the second is the one that matters:
+
+1. **A doc that restates a `have`, a count, or a name is a cache.** Say which verb prints it instead.
+2. **A dead name is not always a deleted check.** The `planes` claims named in the language table were real; they had
+   moved from `#[maph]` claims into `tests/planes.rs`. Re-point the row at the live instrument — do not delete it.
+   Same for `matrix`, whose rows now name `tests/matrix.rs`, and for the toolbox row, whose claim was *superseded*
+   (`TheEulerProductCarriesTheCongestion` → `TheCongestionMovedToTheL`).
+
+The check to run before editing a doc that names an item: `maph context <name>`, `maph function <name>`,
+`maph claims <name>`, or a `rg` for the CamelCase in `crates/`. A name that no population holds is a name to fix.
 
 ## the one nothing catches, until now
 

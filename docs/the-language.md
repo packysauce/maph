@@ -65,7 +65,7 @@ on). Everything else in the repo is vocabulary for those three.
 | "`i*i` is not the number `-1`" | `quaternion::Flip::Plane` vs `Flip::Line` — same magnitude, different objects | the compiler, and adding them is refused |
 | "the plane's minus may be spent as a value" | `APlaneTurnIsANegationOnTheLine::witness()` | the compiler, once you hold it |
 | "the critical line is a hyperplane here" | `quaternion::ReflectionFixesTheHyperplane` | the compiler, in three dimensions |
-| "there is no algebra like this above eight" | `octonion::NormedDivisionAlgebra<DIM>` — `1, 2, 4, 8` only | the compiler, at the dimension |
+| "there is no algebra like this above eight" | `answer::HurwitzBoundsDivisionNotDimension` — `1, 2, 4, 8` only | the compiler, at the dimension |
 | "`(a b) c` need not be `a (b c)`" | `octonion::TheBracketingMatters` | the compiler, with the counterexample |
 | "every one of the seven units is a plane, not a value" | `octonion::SevenPlaneMinuses` | the compiler, seven times |
 | "`x^4 = 1` has a sphere of roots here" | `octonion::RootsOfOneArriveAsSpheres<directions>` | the compiler, exactly |
@@ -124,11 +124,11 @@ on). Everything else in the repo is vocabulary for those three.
 | "in every field, a nonzero element is invertible" | `algebra::InversesExist<F>` — one impl, every member | the compiler, by search over each modulus |
 | "this family has more than one honest member" | `algebra::TwoHonestMembers` | the compiler, and one member refused |
 | "i is the yz plane, and x is the axis it leaves alone" | `planes::Yz::NAME`, `planes::Yz::NORMAL` | the compiler, and `Yz::UNIT` is `Quaternion::i()` |
-| "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders, against `Quaternion::mul` |
-| "the direction of a product is the xor of the directions" | `planes::TheProductIsTheThirdPlane` | the compiler, `BITS ^ BITS`, and `xor` with itself is the real axis |
-| "the sign of a product is the order of its factors" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule on all six |
-| "a typestate product keeps its sign for four factors" | `planes::TheProductChains` | the compiler, the chained `Mul` outputs |
-| "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |
+| "two distinct planes multiply to the third" | `planes::ProductDirection::DIRECTION` | `planes::Yz * planes::Zx` is `Xy` as a type; `tests/planes.rs` walks all six orders against `Quaternion::mul` |
+| "the direction of a product is the xor of the directions" | `planes::ProductDirection::DIRECTION` | `BITS ^ BITS` in `tests/planes.rs`, and `xor` with itself is the real axis |
+| "the sign of a product is the order of its factors" | `planes::OrderedProduct::EXPECTED` | `tests/planes.rs`, the cyclic rule on all six |
+| "a typestate product keeps its sign for four factors" | `planes::Minus<planes::Minus<Zx>>` | `tests/planes.rs`, the chained `Mul` outputs |
+| "no renaming makes the sign a property of the planes" | `planes::labellings_that_fit()` | the compiler, all sixteen labellings, swept in `tests/planes.rs` |
 | "the plane, rolled up, is a sphere and the line is a great circle" | `sphere::TheLineIsAGreatCircle` | the compiler, in exact fractions |
 | "the critical line is the equator after one quarter turn" | `sphere::TheEquatorIsOneRotationAway` | the compiler, `x = 0` onto `z = 0` |
 | "the functional equation is conjugation by k" | `sphere::TheTurnIsConjugationByK` | the compiler, with `Quaternion::mul` |
@@ -176,14 +176,14 @@ on). Everything else in the repo is vocabulary for those three.
 | "the four character tables are instances of one symbol" | `kronecker::TheFourAreInstances` | the compiler, all four, every residue |
 | "coprime moduli multiply, which is reciprocity" | `kronecker::CoprimeModuliMultiply` | the compiler, every coprime pair in the window |
 | "a twist of two characters is a character" | `kronecker::ATwistOfTwoCharactersIsACharacter` | the compiler, complete multiplicativity |
-| "a positive symbol cancels from an inequality" | `period::ThePeriodNeedsRulesNotAValue` | the compiler, and no value is needed |
+| "a positive symbol cancels from an inequality" | `period::the_period_needs_rules_not_a_value` | the compiler, and no value is needed |
 | "the main term cancels without being evaluated" | `bound::TheUnknownCancels` | the compiler, every coefficient pair |
 | "uniform in q means q is absent" | `bound::UniformityIsAbsence` | the compiler, dependent against uniform |
 | "the period, the h and the conductor are one law" | `bound::ThreeImpossibilitiesOneLaw` | the compiler, one call three symbols |
 | "a nested family of brackets intersects" | `limit::ANestedFamilyIntersects` | the compiler, width exactly 1/k |
 | "the limit is unique without a real number" | `limit::TheLimitIsUnique` | the compiler, the tail beats every 1/k |
 | "the directed numbers are ordered" | `signed::DirectedNumbersAreOrdered` | the compiler, against the integers |
-| "a bracket must be closed to intersect" | `limit::TheEndsHaveToBeInIt` | the compiler, the open family gives nothing |
+| "a bracket must be closed to intersect" | `limit::the_ends_have_to_be_in_it` | the compiler, the open family gives nothing |
 | "the Frac order is the signed order" | `limit::TheFracOrderIsTheSignedOrder` | the compiler, four denominators both sides of zero |
 | "the beano canon and the signed canon are one rule" | `signed::TheTwoCanonsAreOneRule` | the compiler, `2-2`, `-0/7`, `-6/-8` |
 | "the determinant is multiplicative" | `linear::TheDeterminantIsMultiplicative` | the compiler, both sizes, singular included |
@@ -243,18 +243,15 @@ on). Everything else in the repo is vocabulary for those three.
 | "the sentinel is the shadow of a lift" | `answer::TheSentinelIsTheShadowOfALift` | the compiler, four rungs projected onto the line |
 | "the derivative ladder does not close" | `answer::TheDerivativeLadderDoesNotClose` | the compiler, orders one to eight in three variables |
 | "Hurwitz bounds division, not dimension" | `answer::HurwitzBoundsDivisionNotDimension` | the compiler, the sedenions and two doublings past the octonions |
-| "the generic rules agree with the hand-written ones" | `matrix::TheGenericRulesAgreeWithTheHandwrittenOnes` | the compiler, Leibniz against the cofactor expansions |
-| "the law is generic and checked at five sizes" | `matrix::TheLawIsGenericAndCheckedAtFiveSizes` | the compiler, sizes one through five |
-| "the operator is not const, the comparison is" | `matrix::TheOperatorIsNotConstAndTheComparisonIs` | the compiler, four sizes and a differing corner |
+| "the generic rules agree with the hand-written ones" | `tests/matrix::the_generic_rules_agree_with_the_handwritten_ones` | the compiler, Leibniz against the cofactor expansions |
+| "the law is generic and checked at five sizes" | `tests/matrix::the_law_is_generic_and_checked_at_five_sizes` | the compiler, sizes one through five |
+| "the operator is not const, the comparison is" | `tests/matrix::the_const_comparison_claim_evaluates_and_is_not_always_true` | the compiler, four sizes and a differing corner |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
-| "the busiest buildable tube toward landau is the euler product" | `toolbox::TheEulerProductCarriesTheCongestion` | the compiler, a whole unit blocked behind half of one |
+| "the congestion moved: the busiest buildable tube is the L-function" | `toolbox::TheCongestionMovedToTheL` | the compiler, a whole unit behind half of one |
 | "the round trip carries structure and spends values" | `handoff::TheHandoffCarriesStructureAndSpendsValues` | the compiler, two currencies |
 | "a returned tree is a program, re-evaluated exactly" | `handoff::AReEvaluationIsExact` | the compiler, no float reaches a claim |
 | "a fold inside a loop is a lost check" | `handoff::OnlyTheSameLoopCountMayComeBack` | the compiler, the guard reads loops not node counts |
-| "two distinct planes multiply to the third" | `planes::TheProductIsTheThirdPlane` | the compiler, all six orders |
-| "the sign of a plane product is the order" | `planes::TheSignIsTheOrder` | the compiler, the cyclic rule |
-| "no renaming makes the sign a property of the planes" | `planes::NoRelabellingFlattensTheSign` | the compiler, all sixteen labellings |
 | "a zero is a pit and a pole is a spike" | `cone::retains_the_normal` | the compiler, the parity of the order |
 | "a cone of order m is m whole turns" | `cone::turns`, `cone::excess` | the compiler, and the fibre count of `i -> m i` |
 | "the power map spends the whole budget" | `cone::ThePowerMapSpendsTheBudget<m>` | the compiler, `2(m-1) = 2m-2` |
