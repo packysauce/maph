@@ -33,9 +33,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # `rust-analyzer` is a gate too: `crates/maph-mcp` answers `rust_symbols` by asking the language server, so a
+      # runner without it fails a test that has nothing to do with the code under review.
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, rust-analyzer
 
       - uses: Swatinem/rust-cache@v2
 
@@ -93,11 +95,13 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # The toolchain is pinned in `lean/lean-toolchain`; elan reads it, so the runner and a laptop agree.
+      # The toolchain is pinned in `lean/lean-toolchain`, and it is installed as elan's **default**: a test that runs
+      # `lake env lean` from the repository root has no `lean-toolchain` above it, so elan needs a default or it
+      # refuses to start. A laptop has one; a fresh runner does not.
       - name: elan
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain none
+            | sh -s -- -y --default-toolchain "$(cat lean/lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       # `lake update` clones Mathlib and `cache get` fetches its compiled oleans, so the gate compiles the generated

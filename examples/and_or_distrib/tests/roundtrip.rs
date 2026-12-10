@@ -21,8 +21,9 @@ fn rendered_lean_is_accepted_by_lean() {
     let output = lean_check("ok", &and_or_distrib::lean());
     assert!(
         output.status.success(),
-        "Lean rejected the proof: {}",
-        String::from_utf8_lossy(&output.stdout)
+        "Lean rejected the proof.\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 
