@@ -64,8 +64,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 443</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 443</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 445</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 445</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>17 of 233</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -73,8 +73,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">state</th><th scope="col">tools</th><th scope="col">share</th></tr></thead>
 <tbody>
-<tr><td>whole</td><td>8 of 44</td><td><span class="bar"><span style="width:18%"></span></span></td></tr>
-<tr><td>part</td><td>26 of 44</td><td><span class="bar"><span style="width:59%"></span></span></td></tr>
+<tr><td>whole</td><td>9 of 44</td><td><span class="bar"><span style="width:20%"></span></span></td></tr>
+<tr><td>part</td><td>25 of 44</td><td><span class="bar"><span style="width:56%"></span></span></td></tr>
 <tr><td>not started</td><td>10 of 44</td><td><span class="bar"><span style="width:22%"></span></span></td></tr>
 </tbody>
 </table></div>
@@ -340,7 +340,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>20</td><td>lift budget</td><td>whole</td><td>-</td></tr>
 <tr><td>21</td><td>limits</td><td>whole</td><td>-</td></tr>
 <tr><td>22</td><td>linear algebra</td><td>whole</td><td>-</td></tr>
-<tr><td>23</td><td>littlewood</td><td>part</td><td>re log, contour integral, argument principle, limits</td></tr>
+<tr><td>23</td><td>littlewood</td><td>whole</td><td>-</td></tr>
 <tr><td>24</td><td>mean values</td><td>part</td><td>-</td></tr>
 <tr><td>25</td><td>poisson</td><td>part</td><td>-</td></tr>
 <tr><td>26</td><td>prime sum</td><td>part</td><td>euler product</td></tr>
@@ -368,7 +368,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">#</th><th scope="col">tool</th><th scope="col">have</th><th scope="col">brings in a chain</th><th scope="col">startable now</th></tr></thead>
 <tbody>
-<tr><td>8</td><td>contour integral</td><td>part</td><td>6</td><td>yes</td></tr>
+<tr><td>8</td><td>contour integral</td><td>part</td><td>5</td><td>yes</td></tr>
 <tr><td>5</td><td>argument principle</td><td>part</td><td>4</td><td>blocked</td></tr>
 <tr><td>25</td><td>poisson</td><td>part</td><td>3</td><td>yes</td></tr>
 <tr><td>37</td><td>theorems A and B</td><td>none</td><td>3</td><td>blocked</td></tr>
@@ -381,7 +381,6 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>12</td><td>explicit formula</td><td>part</td><td>1</td><td>blocked</td></tr>
 <tr><td>13</td><td>functional equation</td><td>part</td><td>1</td><td>blocked</td></tr>
 <tr><td>14</td><td>gram determinant</td><td>part</td><td>1</td><td>blocked</td></tr>
-<tr><td>23</td><td>littlewood</td><td>part</td><td>1</td><td>blocked</td></tr>
 <tr><td>24</td><td>mean values</td><td>part</td><td>1</td><td>yes</td></tr>
 <tr><td>27</td><td>prime-counting error</td><td>part</td><td>1</td><td>yes</td></tr>
 <tr><td>32</td><td>second moment</td><td>part</td><td>1</td><td>yes</td></tr>
@@ -539,6 +538,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_instance_index_wraps_at_both_ends"><td>the_instance_index_wraps_at_both_ends</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_integer_grid_is_the_contour_s_skirt"><td>the_integer_grid_is_the_contour_s_skirt</td><td></td><td>()</td><td>-</td><td>The integer grid is this contour&#39;s skirt: no amount of room certifies a root that sits on the walk.</td></tr>
 <tr id="the_integral_forms_are_long"><td>the_integral_forms_are_long</td><td></td><td>()</td><td>the_lift_budget_step, the_hecke_and_euler_systems</td><td>Integral forms are long: the denominator bound keeps them from being short.</td></tr>
+<tr id="the_interior_sources_are_the_flux_through_the_boundary"><td>the_interior_sources_are_the_flux_through_the_boundary</td><td></td><td>()</td><td>-</td><td>The sources inside a subset are the flux through its boundary: the open version of the cancellation.</td></tr>
 <tr id="the_kilogram_is_finally_used"><td>the_kilogram_is_finally_used</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_kronecker_and_gauss_step"><td>the_kronecker_and_gauss_step</td><td></td><td>()</td><td>-</td><td>|tau|^2 = q and tau^2 = chi(-1) q, at the character the four tables agree on.</td></tr>
 <tr id="the_l_series_is_one_rotor_below_its_main_term"><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>the_error_is_one_rotor_below_the_main_term, l_series</td><td>\left|L(s,\chi) - 1\right| \le \sum_{n \ge 2} n^{-\Re s} \le 2^{1 - \Re s}, \quad \Re s &gt; 1</td></tr>
@@ -556,7 +556,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_limit_step"><td>the_limit_step</td><td></td><td>()</td><td>-</td><td>Limits as nested brackets: a limit exists and is where the intersection is.</td></tr>
 <tr id="the_linear_algebra_step"><td>the_linear_algebra_step</td><td></td><td>()</td><td>-</td><td>Linear algebra: a system has one solution exactly when the obstruction vanishes.</td></tr>
 <tr id="the_link_permutations_have_determinant_one"><td>the_link_permutations_have_determinant_one</td><td></td><td>()</td><td>-</td><td>Every link&#39;s permutation matrix has the determinant the monomial claims, and every element is in SU(3).</td></tr>
-<tr id="the_littlewood_lemma"><td>the_littlewood_lemma</td><td></td><td>TheLittlewoodLemmaAt</td><td>the_littlewood_weight_is_the_area_under_the_count, the_area_caps_the_count</td><td>2\pi\sum_{\rho\in R}(b-\beta_\rho) = \int_0^T \log|f(b+it)|\,dt - \int_0^T \log|f(a+it)|\,dt + \int_a^b \arg f(\sigma)\,d\sigma - \int_a^b \arg f(\sigma+iT)\,d\sigma</td></tr>
+<tr id="the_littlewood_lemma"><td>the_littlewood_lemma</td><td></td><td>TheLittlewoodLemmaAt</td><td>the_littlewood_weight_is_the_area_under_the_count, the_area_caps_the_count, the_interior_sources_are_the_flux_through_the_boundary, the_weight_is_a_moment_of_the_flux</td><td>2\pi\sum_{\rho\in R}(b-\beta_\rho) = \int_0^T \log|f(b+it)|\,dt - \int_0^T \log|f(a+it)|\,dt + \int_a^b \arg f(\sigma)\,d\sigma - \int_a^b \arg f(\sigma+iT)\,d\sigma</td></tr>
 <tr id="the_littlewood_step"><td>the_littlewood_step</td><td></td><td>()</td><td>the_littlewood_lemma</td><td>The step: the flux form of the argument principle, whose arithmetic is the weight and the cap.</td></tr>
 <tr id="the_littlewood_weight_is_the_area_under_the_count"><td>the_littlewood_weight_is_the_area_under_the_count</td><td></td><td>()</td><td>-</td><td>Littlewood&#39;s weight: the area under the count is the sum of the deficits.</td></tr>
 <tr id="the_local_factor_telescopes"><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td><td>-</td></tr>
@@ -666,6 +666,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_value_the_type_cannot_hold_is_still_the_value"><td>the_value_the_type_cannot_hold_is_still_the_value</td><td></td><td>()</td><td>-</td><td>The payload is right: it agrees with all six proven points, and with zeta(0) which the type *can* name.</td></tr>
 <tr id="the_weak_anomaly_cancels"><td>the_weak_anomaly_cancels</td><td></td><td>()</td><td>-</td><td>SU(2)^2 U(1): the weak anomaly cancels, and the doublets are the ones doing it.</td></tr>
 <tr id="the_weak_group_is_the_unit_quaternions"><td>the_weak_group_is_the_unit_quaternions</td><td></td><td>()</td><td>-</td><td>SU(2) is the unit quaternions: the adjoint is the imaginary part, and 2 x 2 = 3 + 1.</td></tr>
+<tr id="the_weight_is_a_moment_of_the_flux"><td>the_weight_is_a_moment_of_the_flux</td><td></td><td>()</td><td>the_interior_sources_are_the_flux_through_the_boundary</td><td>The weight is a moment of the same flux: weighting by position charges each interior edge once.</td></tr>
 <tr id="the_weyl_relation_has_a_phase_of_order_three"><td>the_weyl_relation_has_a_phase_of_order_three</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_whole_point_gamma_is_the_factorial"><td>the_whole_point_gamma_is_the_factorial</td><td></td><td>()</td><td>WholeGammaAt</td><td>The recurrence and the factorial agree at a whole point, and the dependency is a bound.</td></tr>
 <tr id="the_winding_number_counts_the_zeros"><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td><td>-</td></tr>

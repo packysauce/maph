@@ -81,11 +81,12 @@ pub struct ContourIntegral;
 pub struct ArgumentPrinciple;
 
 /// `littlewood`.
-#[maph(tool(
-    name = "littlewood",
-    have = "part",
-    needs = "re log;contour integral;argument principle;limits"
-))]
+///
+/// Declared as waiting on `re log`, `contour integral`, `argument principle` and `limits`. The road that finished it
+/// was none of the four: the graph Laplacian's divergence theorem is the flux, Green's identity makes the weight its
+/// first moment, and neither is computed with a contour integral. The needs were a guess about the route, and the
+/// route turned out to be a divergence.
+#[maph(tool(name = "littlewood", have = "whole", needs = ""))]
 pub struct Littlewood;
 
 /// `limits`.

@@ -34,7 +34,7 @@ the `needs` edges by `maph toolbox`. Change a tool's state and the frontier move
 | 6 | **`Re log` of a value at a point** (real part plus argument) | **partly** -- `log2` brackets a real logarithm; nothing carries a complex one |
 | 7 | **a contour integral on a rectangle** | **missing** |
 | 8 | **the argument principle as an integral** | **count only** -- `circulation` counts windings, does not integrate |
-| 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | **partly** -- `rh_map::the_littlewood_lemma` states the equation, and its left side is checked two ways: the deficit `b - beta` summed over the zeros equals the staircase area under `N`, and `N(sigma) (b - sigma)` is at most that area. What is missing is the **logarithm's** sum, not the contour: `contour` already walks the square (`Polygon`), carries its image (`Image`) and its sampled value integral (`Image::moment`, exact in integers), and certifies the branch premise (`every_step_under_a_half_turn`). Nobody sums `log |f|` along an edge, and that is `log2` brackets plus `BracketSum` |
+| 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | **built**, by a route the needs list did not predict. `rh_map::the_littlewood_lemma` states the equation, and four claims are the accounting under it: `Sigma(b - beta)` is the staircase area under `N`, that area caps `N(sigma)`, the interior of the graph Laplacian sums to the flux through its boundary (`analysis::laplacian_claims`, the discrete divergence theorem), and weighting by position makes the weight the first moment of that same flux (Green's identity on a graph). What is named and not checked is the one analytic input: the source strength at a zero is `2 pi`, that is `Delta log|f| = 2 pi Sigma delta(z - rho)`. Same standing as Euler's convergence |
 | 10 | **limits, continuity, uniform convergence** | **rule only** -- `foundation` names "the reals are complete" as a principle; the machinery is absent |
 
 - **what 5 would be:** `Derivative<f>` with `says()` replaced by actual rules, so `zeta'/zeta` is a
@@ -124,7 +124,7 @@ before the Euler product, so calling it startable would be advice that wastes a 
 |---|---|---|
 | 18 | **Poisson summation** | 3 -- theta modularity, theta lifts |
 | 6 | **`Re log`** (half-built) | 3 -- `N(T)`, then zero density |
-| 7 | **contour integral** | 2 -- the argument principle, and then Littlewood needs one more |
+| 7 | **contour integral** | 5 -- the argument principle, and the chain behind it |
 | 3, 4, 10, 17 | functional equation, divisors, limits, mean values | 1 each -- edges inward, nothing outward yet |
 
 The number is a **closure, not a step**: finishing the Euler product builds `L(s, chi)`, which builds
@@ -143,7 +143,6 @@ the tool the argument needs most.
 | 16 | zero density | 1 | 15 |
 | 14 | Landau | 1 | 12, 13 |
 | 13 | uniform conductor | 1 | 12 |
-| 9 | Littlewood | 1 | 6, 7, 8 |
 | 8 | argument principle | 1 | 7 |
 
 ### 🎯 the goal is an argument, not a constant

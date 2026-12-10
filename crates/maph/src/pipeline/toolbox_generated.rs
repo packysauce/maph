@@ -165,8 +165,8 @@ pub const TOOLS: [Tool; COUNT] = [
     Tool {
         number: 23,
         name: "littlewood",
-        have: Have::Part,
-        needs: &[29, 8, 5, 21],
+        have: Have::Whole,
+        needs: &[],
         unnamed: false,
     },
     Tool {
