@@ -973,3 +973,20 @@ fn su3_has_eight_real_dimensions() {
         n += 1;
     }
 }
+
+/// The monomial subgroup, as a node.
+impl crate::defined::Defined for TheMonomialAt {}
+
+/// A link of the finite `SU(3)`, as a node: a permutation times `diag(w^s)`, with `w^3 = 1`.
+///
+/// The QCD branch is a branch of the point: the phase is a third of a turn, and the permutation is
+/// what makes the group non-abelian.
+#[maph(
+    subject = crate::subject::Algebra,
+    definition = r"M = P\,\mathrm{diag}(w^{s}),\quad w^3 = 1",
+    definition_typst = "M = P diag(w^s), w^3 = 1"
+)]
+pub const fn the_monomial() -> TheMonomialAt {
+    crate::symbol::the_point();
+    TheMonomialAt(core::marker::PhantomData)
+}

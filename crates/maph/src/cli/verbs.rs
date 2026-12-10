@@ -347,33 +347,16 @@ pub fn deps(
     let dangling = graph.dangling();
     let cycled = graph.order().err();
 
-    if mermaid && nodes {
-        // The **nodes**: a function that returns its own `At` type is a rung, and its calls are the
-        // edges. `deps --mermaid` draws propositions; this draws the shapes the propositions are
-        // about, so a family picture comes from the registry rather than from a list in a doc.
-        let all: Vec<&maph::registry::FunctionSpec> = maph::registry::functions().collect();
-        let is_node = |spec: &maph::registry::FunctionSpec| spec.returns.ends_with("At");
-        let mut out = String::from("flowchart RL\n");
-        for spec in &all {
-            if !is_node(spec) {
-                continue;
-            }
-            for call in spec.calls {
-                if all
-                    .iter()
-                    .any(|other| other.name == *call && is_node(other))
-                {
-                    out.push_str(&format!("  {} --> {}\n", spec.name, call));
-                }
-            }
-        }
-        print!("{out}");
-        return Ok(());
-    }
-
     if mermaid {
+        // `--nodes` widens the same graph to the `At`-returning functions, so the family picture is the
+        // same `Vec<Node>` walked by the same visitor. One rendering, two populations.
+        let drawn = if nodes {
+            ClaimGraph::from_registry_with_nodes()
+        } else {
+            graph
+        };
         let mut visitor = Mermaid::default();
-        graph.walk(&mut visitor);
+        drawn.walk(&mut visitor);
         print!("{}", visitor.text);
         return Ok(());
     }
