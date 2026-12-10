@@ -48,13 +48,15 @@ jobs:
       - name: core + std
         run: cargo build -p maph --no-default-features --features std
 
-      # One test is left out here and run in the `lean` job: `the_hypothesis_is_the_statement_mathlib_publishes`
-      # reads Mathlib's source out of `lean/.lake`, which this job does not fetch. Everything else runs here, so a
-      # Rust regression does not wait on a kernel.
+      # Three tests shell out to the kernel and are run in the `lean` job instead, which is the only one with the
+      # toolchain: one reads Mathlib's source out of `lean/.lake`, and the pair in `examples/and_or_distrib` call
+      # `lake env lean`. Everything else runs here, so a Rust regression does not wait on Lean.
       - name: suite
         run: >
           cargo test --workspace --all-features --
           --skip the_hypothesis_is_the_statement_mathlib_publishes
+          --skip rendered_lean_is_accepted_by_lean
+          --skip tampered_lean_is_refused
 
       - name: lint
         run: >
@@ -109,6 +111,9 @@ jobs:
       - name: lean
         run: cargo run -q -p maph --bin maph --features registry -- lean
 
-      # The one suite test that needs Mathlib's source, run here because this is the only job that has it.
+      # The tests that need the kernel, run here because this is the only job that has it.
       - name: the hypothesis is the statement Mathlib publishes
         run: cargo test -p maph --all-features --test hypothesis
+
+      - name: rendered Lean is accepted, tampered Lean is not
+        run: cargo test -p and_or_distrib --all-features --test roundtrip
