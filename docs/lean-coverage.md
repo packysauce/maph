@@ -5,29 +5,28 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 
 ## 🧭 where we are
 
+The counts are **printed**, not typed. `maph prove --list` gives the declarations in the generated file and the
+`lean` gate builds it; `maph deps` gives the population the graph is built from; `maph report` gives the rest and
+`maph report --check` keeps the page honest. What is written here is the **shape** of the gap, which no verb prints:
+
 ```
-429 claims                     `maph deps` — 234 type-shaped (`maph claims` counts only those), the rest `#[maph] fn` statements
-  0 claims carry `lean(...)`   the attribute's own statement slot, measured: `maph prove --list`
-  4 claims are written by hand `pipeline/export.rs` — the sheet's four, which are not registry entries
- 12 checked + 1 cited          the argument tree (the cited row is the reciprocals' divergence)
- 33 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean
-  1 carries a claim's name     `FiniteClassIsBounded` — and its statement is `count <= 2 * count`
- 28 fragments                  true arithmetic about a subject the theorem never mentions
+0 claims carry `lean(...)`     the attribute's own statement slot
+4 claims are written by hand   `pipeline/export.rs` — the sheet's four, which are not registry entries
+1 declaration carries a claim's name, and its statement is arithmetic the claim never mentions
 ```
 
 ⚠️ **A name is not a statement, and a theorem is not a receipt.** `CharactersOrthogonal` is a declaration in the
 file and no claim in the crate; its body is `(1 + 1) = 2`. `FiniteClassIsBounded` *is* a claim's name and its body is
 `count <= 2 * count`, which is arithmetic a finite class does not appear in. So neither matching the registry nor
-checking the proof tells a reader what was established. Only the statement does, and 28 of the 32 do not have the
-claim's.
+checking the proof tells a reader what was established. Only the statement does.
 
-⚠️ `maph claims` counts **one shape**, `ClaimSpec` (234). The population the graph is built from is both shapes, and
-`maph deps` prints it: **429**. The 234 figure moves *down* as claims migrate to the `#[maph] fn` form — the form the
+⚠️ `maph claims` counts **one shape**, `ClaimSpec`. The population the graph is built from is both shapes, and
+`maph deps` prints it. The `ClaimSpec` figure moves *down* as claims migrate to the `#[maph] fn` form — the form the
 format recommends — so it is not a denominator anything should be divided by. Converting `LogsAdd` and `LogsInvert`
-from `struct` claims to `fn` claims took it from 234 to 232 without deleting a statement.
+from `struct` claims to `fn` claims moved it without deleting a statement.
 
 - The `lean` gate **does** run `lake build Generated`, so a type-incorrect term fails the build. That part is real.
-- But what reaches the gate is a hand-written export plus two receipts. The claim *algebra* — the eight forms in
+- But what reaches the gate is a hand-written export plus two receipts. The claim *algebra* — the forms in
   `claims.rs` — has no Lean rendering at all, and `sheet::Proof` has no tactic arm: `Refl`, `Lemma`, `Hole`,
   `Var`, `Maker`, `Take`, and nothing else.
 

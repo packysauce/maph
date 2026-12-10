@@ -19,8 +19,8 @@ order the finder never had. That is why seventeen million lines can be *read by 
 this crate's audit is linear in the claims rather than exponential in the search.
 
 The toolbox graph is that idea made explicit. Its `needs` edges **are** somebody's footsteps; `maph
-toolbox` replays them, and the frontier — the four tools with nothing in front of them — is exactly where
-the trail stops. Everything the graph "decides" is derived from energy somebody else spent.
+toolbox` replays them, and the frontier — the tools with nothing in front of them, as the verb prints it — is
+exactly where the trail stops. Everything the graph "decides" is derived from energy somebody else spent.
 
 And the one caution, because the exploit is only safe if you can tell a footstep from a rut: **a worn
 groove looks the same as a trail.** Bresenham's line is cheap and skips the corner; the brute scan is

@@ -4,20 +4,18 @@ The positive inventory is the language table in [the-language](the-language.md).
 half, and it is the half that is easier to get wrong: every claim in this crate is a `const fn` that
 either hands something over or **panics**, and every type is one that a wrong instance cannot name.
 
-Counted, not estimated:
+The numbers are **not here**. A count copied into prose is wrong by the next commit — the version of this paragraph
+that existed before this one said five tools were missing, and three of them were built. Each number has one place it
+can be read:
 
-- **118** `compile_fail` doctests — programs that must *not* build.
-- **234** registered claims: **97** callable by the generated harness, **114** generic (checked only where
-  their author instantiates them), **17** verdict mirrors, and **6** vocabulary. Each callable or generic claim
-  is a `const fn` witness that hands a value over or panics: the runtime half, which const evaluation turns
-  into a build error wherever a claim is used in a `const` context.
-- **48** of the crate's **289** source files carry at least one `compile_fail` doctest.
+| what | run |
+| --- | --- |
+| claims, and whether each is callable, generic, a verdict or vocabulary | `maph claims` |
+| `compile_fail` doctests, by module | `maph report` — the refusals section |
+| what each claim actually says | `maph claims`, or [the-language](the-language.md) for the shapes |
 
-None of these are typed: the doctest and file counts come from `paper/tools/collect.py` (into
-`paper/data/facts.json`), and the 234 registered / 97 callable / 114 generic / 17 verdict / 6 vocabulary split from
-`cargo run -p maph --bin maph -- claims` (the census is feature-independent; `--all-features` changes only the fuzz
-targets). `cargo test -p maph --test generated_harness -- --nocapture` prints the same census, and
-`a_hand_count` fails if the hand-kept numbers and `claim_census` ever disagree.
+`maph report --check` compares the generated page against the registries, so the numbers there cannot go stale. These
+sentences could, so they carry none.
 
 #️⃣ the four shapes of a refusal
 
@@ -35,7 +33,7 @@ refuses a slack it cannot deliver; `SameRatio` refuses a pair that is not in the
 amount of coaxing produces a value.
 
 **4. the structure cannot be built.** `binary`'s type-level arithmetic refuses a subtraction that
-would go below zero (17 `compile_fail` doctests, the densest module in the crate), and the valve
+would go below zero (the densest module in the crate for `compile_fail` doctests), and the valve
 refuses a type whose recursion grows — `E0747` for a computed const in type position, `E0720` for
 opaque types that keep expanding.
 
