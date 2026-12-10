@@ -604,10 +604,106 @@ const fn multiply_polynomials(left: &Polynomial, right: &Polynomial) -> Polynomi
     out
 }
 
+/// The conjugacy classes, as members and size, for each of the twenty-seven elements.
+///
+/// This is the cache. A class function has one value per **orbit**, not one per element, so a sum over the group is a
+/// sum over the classes with the orbit sizes as multiplicities. The orbits are computed once by search and reused.
+const fn conjugacy_classes(
+    table: &[[usize; 27]; 27],
+    inverses: &[usize; 27],
+) -> [([usize; 27], usize); 27] {
+    let mut out = [([0usize; 27], 0usize); 27];
+    let mut index = 0usize;
+    while index < 27 {
+        let mut members = [0usize; 27];
+        let mut count = 0usize;
+        let mut conjugator = 0usize;
+        while conjugator < 27 {
+            let conjugate = table[table[conjugator][index]][inverses[conjugator]];
+            let mut seen = false;
+            let mut seen_index = 0usize;
+            while seen_index < count {
+                if members[seen_index] == conjugate {
+                    seen = true;
+                }
+                seen_index += 1;
+            }
+            if !seen {
+                members[count] = conjugate;
+                count += 1;
+            }
+            conjugator += 1;
+        }
+        out[index] = (members, count);
+        index += 1;
+    }
+    out
+}
+
+/// The two-by-one link sum, with the two inner sums done over conjugacy classes instead of elements.
+///
+/// The plaquettes are `P_0 = a d a^-1 c^-1` and `P_1 = b c b^-1 d^-1`, and by cyclic invariance of the trace
+///
+/// ```text
+///   P_0  =  d (a^-1 c^-1 a)      so summing a is summing over the class of c^-1
+///   P_1  =  c (b^-1 d^-1 b)      so summing b is summing over the class of d^-1
+/// ```
+///
+/// and once `c` and `d` are fixed the two sums are independent. So `27^4 = 531441` configurations collapse to
+/// `27^2` pairs times the two orbit sizes -- `27^3` in the worst case, and `27^2 (3 + 3 + 100)` in practice, because
+/// the group has three classes of size one and eight of size three. Same number, 27 times fewer terms.
+const fn two_by_one_link_sum() -> [i64; 19] {
+    let elements = TheMonomialGroupCloses::elements();
+    let table = multiplication_table(&elements);
+    let inverses = inverse_table(&elements);
+    let classes = conjugacy_classes(&table, &inverses);
+
+    let mut counts = [0i64; 19];
+    let mut c = 0usize;
+    while c < 27 {
+        let (c_class, c_size) = classes[inverses[c]];
+        let c_repeat = 27 / c_size as i64;
+        let mut d = 0usize;
+        while d < 27 {
+            let (d_class, d_size) = classes[inverses[d]];
+            let d_repeat = 27 / d_size as i64;
+
+            // the sum over a, as a count of each action
+            let mut left = [0i64; 10];
+            let mut u = 0usize;
+            while u < c_size {
+                left[action_of(&elements[table[d][c_class[u]]])] += c_repeat;
+                u += 1;
+            }
+
+            // the sum over b, likewise
+            let mut right = [0i64; 10];
+            let mut v = 0usize;
+            while v < d_size {
+                right[action_of(&elements[table[c][d_class[v]]])] += d_repeat;
+                v += 1;
+            }
+
+            let mut p = 0usize;
+            while p < 10 {
+                let mut q = 0usize;
+                while q < 10 {
+                    counts[p + q] += left[p] * right[q];
+                    q += 1;
+                }
+                p += 1;
+            }
+            d += 1;
+        }
+        c += 1;
+    }
+    counts
+}
+
 /// The two-by-one lattice agrees with its character sum, coefficient by coefficient.
 ///
 /// This is the smallest lattice where a link is **shared**: four links, two plaquettes, and both vertical links sit in
-/// both plaquettes. The pair sum is `27^4 = 531441` configurations; the character sum is
+/// both plaquettes. The character sum is
 ///
 /// ```text
 ///   Z(q)  =  N^2 sum over irreps of  c_lambda(q)^2 / d_lambda^2
@@ -617,21 +713,71 @@ const fn multiply_polynomials(left: &Polynomial, right: &Polynomial) -> Polynomi
 /// which is `N^4 sum over irreps of (f_lambda/d_lambda)^2` for `f_lambda = c_lambda/N`. Two independent
 /// computations: one walks the link space, the other walks the representation list.
 ///
-/// # Why this is a test and not a claim
+/// The link space is walked with the orbits folded in, which is what makes this a claim rather than a test: the
+/// summand is a class function in each link, `27^4` becomes `27^3` terms, and const evaluation takes that. The test
+/// below is the one that walks all `531441` and checks the fold against it.
+#[maph(subject = crate::subject::UnitsPhysics)]
+fn the_two_by_one_lattice_agrees_with_its_character_sum() {
+    let elements = TheMonomialGroupCloses::elements();
+    let counts = two_by_one_link_sum();
+
+    // the fold is still the whole link space
+    let mut walked = 0i64;
+    let mut degree = 0usize;
+    while degree < 19 {
+        walked += counts[degree];
+        degree += 1;
+    }
+    assert!(walked == 531441, "the folded sum lost configurations");
+
+    // and the representation list
+    let mut total = [zero(); 19];
+    let mut lambda = 0usize;
+    while lambda < 11 {
+        let mut coefficient = [zero(); 19];
+        let mut element = 0usize;
+        while element < 27 {
+            let exponent = action_of(&elements[element]);
+            coefficient[exponent] =
+                coefficient[exponent].add(&character_at(lambda, element).conjugate());
+            element += 1;
+        }
+        let squared = multiply_polynomials(&coefficient, &coefficient);
+        let dimension = dimension_of(lambda);
+        let factor = 27 * 27 / (dimension * dimension);
+        let mut degree = 0usize;
+        while degree < 19 {
+            total[degree] = total[degree].add(&squared[degree].scale(factor));
+            degree += 1;
+        }
+        lambda += 1;
+    }
+
+    let mut degree = 0usize;
+    while degree < 19 {
+        assert!(
+            same_elem(&total[degree], &whole(counts[degree])),
+            "the two-by-one character sum disagreed with the folded link sum"
+        );
+        degree += 1;
+    }
+}
+
+/// The fold is the plain sum: the same `27^4` walk, compared coefficient by coefficient.
 ///
-/// The claim form of a function is `const _: () = name();`, and const evaluation refuses `27^4` steps -- the
-/// `long_running_const_eval` lint fires and the build stops. That is the right boundary: a proof the compiler runs is
-/// for arithmetic in the hundreds, and a half-million-case enumeration is a test. Everything it rests on is claimed
-/// above; this is the one number that has to be walked rather than summed.
+/// A fold that no one walks out in full is an assumption. This is the test that rules it out, and it is a test rather
+/// than a claim only because const evaluation will not take `531441` steps -- the `long_running_const_eval` lint
+/// fires and the build stops. At run time it takes eighty milliseconds.
 #[cfg(test)]
 mod enumeration {
     use super::*;
 
     #[test]
-    fn the_two_by_one_lattice_agrees_with_its_character_sum() {
+    fn the_plain_link_sum_is_the_folded_one() {
         let elements = TheMonomialGroupCloses::elements();
 
         // the link space: P_0 = a d a^-1 c^-1 and P_1 = b c b^-1 d^-1
+
         let mut counts = [0i64; 19];
         let mut a = 0usize;
         while a < 27 {
@@ -662,34 +808,14 @@ mod enumeration {
             a += 1;
         }
 
-        // and the representation list
-        let mut total = [zero(); 19];
-        let mut lambda = 0usize;
-        while lambda < 11 {
-            let mut coefficient = [zero(); 19];
-            let mut element = 0usize;
-            while element < 27 {
-                let exponent = action_of(&elements[element]);
-                coefficient[exponent] =
-                    coefficient[exponent].add(&character_at(lambda, element).conjugate());
-                element += 1;
-            }
-            let squared = multiply_polynomials(&coefficient, &coefficient);
-            let dimension = dimension_of(lambda);
-            let factor = 27 * 27 / (dimension * dimension);
-            let mut degree = 0usize;
-            while degree < 19 {
-                total[degree] = total[degree].add(&squared[degree].scale(factor));
-                degree += 1;
-            }
-            lambda += 1;
-        }
+        // and the fold, which walks the orbits instead of the elements
+        let folded = two_by_one_link_sum();
 
         let mut degree = 0usize;
         while degree < 19 {
             assert!(
-                same_elem(&total[degree], &whole(counts[degree])),
-                "the two-by-one character sum disagreed with the link sum at q^{degree}"
+                folded[degree] == counts[degree],
+                "the fold disagreed with the plain sum at q^{degree}"
             );
             degree += 1;
         }
