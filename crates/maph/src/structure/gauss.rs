@@ -1,5 +1,8 @@
 //! Gauss sums, proved: `tau(chi) * conjugate(tau(chi)) = q` for a primitive character modulo `q`.
 //!
+//! Not the Gaussian integers. Those are [`crate::gaussian_integers`], and the two modules are
+//! unrelated: this one is about characters, that one is about `Z[i]`.
+//!
 //! # What the sum is
 //!
 //! ```text
