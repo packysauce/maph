@@ -66,7 +66,7 @@ where
     // S(T) = N(T) - ((T/2pi) log(T/2pi) - T/2pi + 7/8): the count, minus the part of it that is smooth
     let _ = crate::count::zero_count(t);
     // a large S is a large fluctuation of a count, and a count is bounded by a second moment
-    let _ = crate::moment::a_second_moment_bounds_a_count();
+    crate::moment::a_second_moment_bounds_a_count();
     WobbleAt(PhantomData)
 }
 

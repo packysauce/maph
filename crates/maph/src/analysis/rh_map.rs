@@ -225,8 +225,8 @@ pub const fn integral_forms_are_long<
 #[maph(subject = crate::subject::Analysis)]
 pub fn the_exponent_is_one_half() {
     rate_bound::<Rate<1, 2>, Rate<1, 2>>();
-    let _ = the_h_cancels();
-    let _ = the_landau_step();
+    the_h_cancels();
+    the_landau_step();
 }
 
 /// The short forms, the filled target, and the long forms meet; the common main term cancels.
@@ -238,9 +238,9 @@ fn the_h_cancels() {
     h_cancellation::<number!(8), number!(10), number!(3)>();
     h_cancellation::<number!(10), number!(10), number!(5)>();
     let _ = ThreeImpossibilitiesOneLaw::witness();
-    let _ = the_index_bound();
-    let _ = the_second_moment_fills_the_target();
-    let _ = the_integral_forms_are_long();
+    the_index_bound();
+    the_second_moment_fills_the_target();
+    the_integral_forms_are_long();
 }
 
 /// Landau one-sidedness: an upper bound at every `epsilon` already implies the line.
@@ -256,8 +256,8 @@ fn the_landau_step() {
         "the margin is not the one the region uses"
     );
     let _ = ZeroFree::<1, 100, 1_000_000>::witness();
-    let _ = the_l_series_step();
-    let _ = the_uniform_conductor_step();
+    the_l_series_step();
+    the_uniform_conductor_step();
 }
 
 /// The short forms have an index at most `|T| dim S 2 fa(log b)^3`.
@@ -268,8 +268,8 @@ fn the_index_bound() {
     let bound = index_bound::<5, 7, 2>();
     assert!(bound == 140, "the index bound was not the product");
     assert!(137usize <= bound, "the index escaped the short-form bound");
-    let _ = the_seesaw_identity();
-    let _ = the_lift_budget_step();
+    the_seesaw_identity();
+    the_lift_budget_step();
 }
 
 /// The second moment fills `(1 - 4/b^2)` of the target.
@@ -279,8 +279,8 @@ fn the_second_moment_fills_the_target() {
         fills_target::<5, 25, 21>(),
         "the second moment did not fill the target"
     );
-    let _ = the_second_moment_step();
-    let _ = the_twisted_zero_density();
+    the_second_moment_step();
+    the_twisted_zero_density();
 }
 
 /// Integral forms are long: the denominator bound keeps them from being short.
@@ -290,21 +290,21 @@ fn the_integral_forms_are_long() {
         integral_forms_are_long::<10, 6, 1, 25, 3>(),
         "the integral forms escaped the denominator bound"
     );
-    let _ = the_lift_budget_step();
-    let _ = the_hecke_and_euler_systems();
+    the_lift_budget_step();
+    the_hecke_and_euler_systems();
 }
 
 /// The `L`-series as the 2026 argument uses it: the Euler product and the character layer.
 #[maph(subject = crate::subject::Analysis)]
 fn the_l_series_step() {
-    let _ = the_euler_product_step();
-    let _ = the_kronecker_and_gauss_step();
+    the_euler_product_step();
+    the_kronecker_and_gauss_step();
 }
 
 /// Uniformity in the conductor: `q` disappears from the answer, which is what `bound` checks.
 #[maph(subject = crate::subject::Analysis)]
 fn the_uniform_conductor_step() {
-    let _ = the_l_series_step();
+    the_l_series_step();
 }
 
 /// The seesaw: the indefinite lift is a fixed constant times the definite lift. The chain of theta lifts is a premise,
@@ -322,36 +322,36 @@ fn the_seesaw_identity() {
         has_a_single_constant(one_step, other_step).is_none(),
         "a per-step constant was mistaken for the fixed one"
     );
-    let _ = the_theta_lifts();
-    let _ = the_gram_determinant_step();
+    the_theta_lifts();
+    the_gram_determinant_step();
 }
 
 /// Theta lifts: the indefinite chain `Y_0 -> ... -> Y_m` and the definite chain `X_0 -> ... -> X_m`.
 #[maph(subject = crate::subject::Analysis)]
 fn the_theta_lifts() {
-    let _ = the_theta_modularity_step();
+    the_theta_modularity_step();
 }
 
 /// Theta modularity, from Poisson duality and the limit machinery.
 #[maph(subject = crate::subject::Analysis)]
 fn the_theta_modularity_step() {
-    let _ = the_poisson_step();
-    let _ = the_limit_step();
+    the_poisson_step();
+    the_limit_step();
 }
 
 /// The Gram sandwich: Hadamard above, the product formula below, and a nonzero integer at least one.
 #[maph(subject = crate::subject::Analysis)]
 fn the_gram_determinant_step() {
     gram_bound::<3, 4, 0, 5>();
-    let _ = the_cm_divisibility_step();
-    let _ = the_chowla_selberg_period_step();
-    let _ = the_linear_algebra_step();
+    the_cm_divisibility_step();
+    the_chowla_selberg_period_step();
+    the_linear_algebra_step();
 }
 
 /// Hecke values and Euler systems: the denominator bound.
 #[maph(subject = crate::subject::Analysis)]
 fn the_hecke_and_euler_systems() {
-    let _ = the_l_series_step();
+    the_l_series_step();
 }
 
 // --- the classical zero-count branch, now wired in ------------------------------------------------
@@ -359,23 +359,23 @@ fn the_hecke_and_euler_systems() {
 /// The 2026 twisted zero density: for almost every prime `d`, no twist zero in the box.
 #[maph(subject = crate::subject::Analysis)]
 fn the_twisted_zero_density() {
-    let _ = the_zero_density();
-    let _ = the_kronecker_and_gauss_step();
-    let _ = the_second_moment_step();
+    the_zero_density();
+    the_kronecker_and_gauss_step();
+    the_second_moment_step();
 }
 
 /// A zero-density estimate: the explicit formula summed over zeros.
 #[maph(subject = crate::subject::Analysis)]
 fn the_zero_density() {
-    let _ = the_zero_count_step();
-    let _ = the_explicit_formula_step();
+    the_zero_count_step();
+    the_explicit_formula_step();
 }
 
 /// `N(T)`: the argument principle and the real part of the log.
 #[maph(subject = crate::subject::Analysis)]
 fn the_zero_count_step() {
-    let _ = the_re_log_step();
-    let _ = the_argument_principle_step();
+    the_re_log_step();
+    the_argument_principle_step();
 }
 
 /// `Re log z = log |z|`: a size, not an argument.
@@ -391,7 +391,7 @@ fn the_re_log_step() {
 /// The argument principle: winding number = root count, for a polynomial.
 #[maph(subject = crate::subject::Analysis)]
 fn the_argument_principle_step() {
-    let _ = the_contour_integral_step();
+    the_contour_integral_step();
 }
 
 /// The contour: a square walked exactly, with the polygon-not-the-curve caveat.
@@ -413,9 +413,9 @@ fn the_explicit_formula_step() {
         crate::explicit::irreducibles(2, 2) == crate::explicit::irreducibles_by_division(2),
         "the two irreducible counts disagreed"
     );
-    let _ = the_prime_counting_error_step();
-    let _ = the_wobble_step();
-    let _ = the_limit_step();
+    the_prime_counting_error_step();
+    the_wobble_step();
+    the_limit_step();
 }
 
 /// `psi(x) - x`: the root has half the bits of the range, checked as exact bit arithmetic.
@@ -434,9 +434,9 @@ fn the_prime_counting_error_step() {
 #[maph(subject = crate::subject::Analysis)]
 fn the_wobble_step() {
     wobble_bound::<20>();
-    let _ = the_theta_lifts();
-    let _ = the_lift_budget_step();
-    let _ = the_zero_count_step();
+    the_theta_lifts();
+    the_lift_budget_step();
+    the_zero_count_step();
 }
 
 // --- leaves: each is a real equation or a cited claim ---------------------------------------------
