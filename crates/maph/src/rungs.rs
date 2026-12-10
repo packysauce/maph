@@ -1,0 +1,62 @@
+//! The family: every object here is the same nugget with **one more rule**, and the tree branches
+//! at the root of unity.
+//!
+//! ```text
+//!   usize                 an exponent: how many steps
+//!     Ratio<N, D>         the step, known at compile time      \
+//!     Frac                the step, known at run time           } the angle
+//!       RootOfUnity<N,K>  the point after K steps               /
+//!         ├── Rotor<K, N>        the same point, doubled: exp(-B K/(2N))
+//!         ├── Monomial           the QCD link: a permutation times diag(w^shift)
+//!         ├── Zig                the ring Z[i]
+//!         ├── gauss::Elem        the point as a value: a sum of powers
+//!         └── gauss::Gauss       a sum of points: tau(chi) = sum chi(a) zeta^a
+//! ```
+//!
+//! Every branch is a *simplification* of the one below it: a quotient, an embedding, or a choice
+//! of generator. So a reader can enter anywhere and see only the part they need.
+//!
+//! # The trunk forks once, at the bottom
+//!
+//! [`Ratio`] and [`Frac`] are not two rungs; they are one rung with two spellings. `Ratio<N, D>`
+//! carries the pair in the type, so the compiler can check it; `Frac` carries it in a value, so a
+//! loop can build it. Neither is above the other, and the crate keeps both on purpose.
+//!
+//! # The QCD side is a branch of the root of unity
+//!
+//! A link of the finite `SU(3)` is a permutation times `diag(w^s)`, and `w^3 = 1`. So the link
+//! group is [`RootOfUnity`] with a permutation attached, and its order -- 27 -- is the count of
+//! three even permutations times nine phase triples whose shifts sum to zero mod three. That is
+//! [`Monomial`], and every lattice claim in [`crate::lattice_qcd`] runs on it.
+//!
+//! # One branch is capped, and the cap is a theorem
+//!
+//! The algebra branch -- [`Quaternion`], [`Octonion`] -- stops at eight. A normed division algebra
+//! has dimension `1`, `2`, `4` or `8`, and there is no rung above [`Octonion`], not because nobody
+//! has written it but because it cannot exist. [`crate::octonion::NormedDivisionAlgebra`] states the
+//! refusal.
+//!
+//! The price of each rung on that branch is a property:
+//!
+//! ```text
+//!   i64         order
+//!   Zig         order, and no order on the plane
+//!   Quaternion  order gone        i j = -j i
+//!   Octonion    associativity gone (e1 e2) e4 = e7, e1 (e2 e4) = -e7
+//! ```
+//!
+//! # Type, value, trait
+//!
+//! [`RootOfUnity`] is a **marker**: an angle in type parameters and no payload. [`gauss::Elem`] is
+//! the same object as a value, and it is what [`crate::Ring`] can actually add. Three layers, one
+//! object.
+
+pub use crate::gauss::{Elem, Gauss};
+pub use crate::gaussian_integers::Zig;
+pub use crate::lemniscate::Frac;
+pub use crate::octonion::Octonion;
+pub use crate::quaternion::Quaternion;
+pub use crate::ratio::Ratio;
+pub use crate::rotor::Rotor;
+pub use crate::su3::Monomial;
+pub use crate::symbol::RootOfUnity;

@@ -93,6 +93,7 @@ pub mod operators;
 pub mod pipeline;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod rewrite;
+pub mod rungs;
 pub mod structure;
 
 /// The registries as JSON, for every reader that is not a person reading a table.
