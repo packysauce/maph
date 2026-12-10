@@ -245,7 +245,13 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str(
         "-- `axiom`, and `#print axioms` names it rather than hiding it among the proofs.\n\n",
     );
+    // The character tables come first: the argument's opening step is a statement *about* one of them, and a
+    // definition has to exist before nothing but Lean's own order will let it be used.
+    out.push_str(&gauss_lean());
+
     out.push_str("namespace ProofCarry.Dirichlet\n\n");
+    out.push_str("-- the character tables the argument's first step is about\n");
+    out.push_str("open ProofCarry.Gauss\n\n");
 
     // Lean's own primality search, so nothing below takes the tower's word for it.
     out.push_str("/-- A prime, by a bounded divisor search: nothing below it divides it. -/\n");
@@ -297,29 +303,9 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     }
     out.push('\n');
 
-    // One real conjunction, built from the same walk that wrote the declarations above — so it
-    // cannot name a theorem the file does not contain. The cited step is a conjunct too: the
-    // audit below has to see the assumption, not just the arithmetic.
-    out.push_str(
-        "/-- Every step of the argument, as a single statement — the cited one included. -/\n",
-    );
-    out.push_str("theorem arithmetic_behind_the_argument :\n    ");
-    let mut conjunction = String::new();
-    for (i, (_, statement)) in emitter.leaves.iter().enumerate() {
-        if i > 0 {
-            conjunction.push_str(" ∧\n    ");
-        }
-        conjunction.push_str(&format!("({statement})"));
-    }
-    out.push_str(&conjunction);
-    out.push_str(" :=\n  ⟨");
-    let names: Vec<&str> = emitter
-        .leaves
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect();
-    out.push_str(&names.join(", "));
-    out.push_str("⟩\n\n");
+    // The conjunction of the steps is no longer built here: `DirichletArgument` is the tree, and the
+    // emitter writes a node as its conjunction. Eighteen lines of string assembly became the tree
+    // stating itself, so the theorem's shape and the struct's shape cannot disagree.
 
     // What we actually prove about Dirichlet, stated as the restriction it is.
     out.push_str(
@@ -342,7 +328,7 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     }
 
     out.push_str("-- What the kernel says the arithmetic rests on:\n");
-    out.push_str("#print axioms arithmetic_behind_the_argument\n\n");
+    out.push_str("#print axioms DirichletArgument\n\n");
     out.push_str("-- The statement above, for the record: stated, not proved.\n");
     out.push_str("#check dirichlet_mod_four\n\n");
     out.push_str("end ProofCarry.Dirichlet\n\n");
@@ -366,8 +352,6 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- What the kernel says this rests on:\n");
     out.push_str(&format!("#print axioms {}\n\n", FROBENIUS.name));
     out.push_str("end ProofCarry.Coins\n\n");
-
-    out.push_str(&gauss_lean());
     Ok(out)
 }
 

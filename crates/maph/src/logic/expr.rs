@@ -26,7 +26,7 @@
 use core::fmt;
 use core::ops::{Add, Mul, Rem, Sub};
 
-use crate::formula::{FunctionData, GraphBuf, Kind, Ty};
+use crate::formula::{Domain, FunctionData, GraphBuf, Kind, Ty};
 
 /// The predicate `isPrime`, as the graph's function data.
 pub const IS_PRIME: FunctionData = FunctionData {
@@ -106,10 +106,20 @@ pub enum Term {
     Sub(Box<Term>, Box<Term>),
     /// A remainder, so `a % 4` is a term rather than a string.
     Mod(Box<Term>, Box<Term>),
+    /// A quotient. A node of type `Rat`, so the renderer writes field division rather than Lean's truncating
+    /// `Nat` division: `1 / (2*k + 1)` in an unannotated goal is a floor, and a floor would silently make the
+    /// alternating series' pair differences zero.
+    Div(Box<Term>, Box<Term>),
     /// A power, with any term as the exponent.
     Pow(Box<Term>, Box<Term>),
     /// A predicate applied to a term: `isPrime 7`.
     Pred(&'static FunctionData, Box<Term>),
+    /// A definition the emitted file writes itself, applied: `chi4 a`.
+    ///
+    /// [`Term::Pred`] needs a Rust marker, so the IR could only mention functions the crate has a `FunctionNode`
+    /// for. A `def` that exists **only** in the generated Lean — `chi4`, a table rendered from a Rust constant —
+    /// had no way in, which is why the statements about a character had to be about counting instead.
+    Named(&'static str, Box<Term>),
     /// The boolean true, so a decision procedure's answer is a term.
     True,
 }
@@ -138,6 +148,19 @@ impl Term {
     /// A predicate applied to this term.
     pub fn is(data: &'static FunctionData, argument: Term) -> Self {
         Term::Pred(data, Box::new(argument))
+    }
+
+    /// A quotient, as a rational.
+    pub fn ratio(numerator: Term, denominator: Term) -> Self {
+        Term::Div(Box::new(numerator), Box::new(denominator))
+    }
+
+    /// A definition the emitted file writes, applied: `chi4 a`.
+    ///
+    /// The name is checked by the kernel, not here: an undefined one fails `lake` with Lean's own message, which is
+    /// a better error than a second symbol table could give.
+    pub fn named(name: &'static str, argument: Term) -> Self {
+        Term::Named(name, Box::new(argument))
     }
 
     /// The term as a syntax graph.
@@ -186,6 +209,11 @@ impl Term {
                 let right = right.lower(builder, scope);
                 builder.push(Kind::Mod, Ty::Nat, &[left, right])
             }
+            Term::Div(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Div, Ty::Rat, &[left, right])
+            }
             Term::Pow(base, exponent) => {
                 let base = base.lower(builder, scope);
                 let exponent = exponent.lower(builder, scope);
@@ -194,6 +222,10 @@ impl Term {
             Term::Pred(data, argument) => {
                 let argument = argument.lower(builder, scope);
                 builder.push(Kind::Call(*data), Ty::Bool, &[argument])
+            }
+            Term::Named(name, argument) => {
+                let argument = argument.lower(builder, scope);
+                builder.push(Kind::Named(name), Ty::Nat, &[argument])
             }
             Term::True => builder.push(Kind::True, Ty::Bool, &[]),
         }
@@ -230,7 +262,8 @@ impl Term {
             Term::Add(left, right)
             | Term::Mul(left, right)
             | Term::Sub(left, right)
-            | Term::Mod(left, right) => {
+            | Term::Mod(left, right)
+            | Term::Div(left, right) => {
                 left.collect_vars(out);
                 right.collect_vars(out);
             }
@@ -238,7 +271,7 @@ impl Term {
                 base.collect_vars(out);
                 exponent.collect_vars(out);
             }
-            Term::Pred(_, argument) => argument.collect_vars(out),
+            Term::Pred(_, argument) | Term::Named(_, argument) => argument.collect_vars(out),
             Term::True => {}
         }
     }
@@ -371,8 +404,10 @@ pub enum Formula {
     Pred(&'static FunctionData, Box<Term>),
     /// Both at once.
     And(Box<Formula>, Box<Formula>),
+    /// Either side. A sign is a disjunction of values, so the character's values need it.
+    Or(Box<Formula>, Box<Formula>),
     /// For every natural, this holds.
-    Forall(&'static str, Box<Formula>),
+    Forall(&'static str, Domain, Box<Formula>),
     /// If the first, then the second.
     Implies(Box<Formula>, Box<Formula>),
 }
@@ -393,6 +428,11 @@ impl Formula {
         Formula::Implies(Box::new(self), Box::new(consequent))
     }
 
+    /// Either side.
+    pub fn or(self, other: Formula) -> Self {
+        Formula::Or(Box::new(self), Box::new(other))
+    }
+
     /// Both at once.
     pub fn and(self, other: Formula) -> Self {
         Formula::And(Box::new(self), Box::new(other))
@@ -400,7 +440,14 @@ impl Formula {
 
     /// For every natural named `var`, this holds.
     pub fn forall(var: &'static str, body: Formula) -> Self {
-        Formula::Forall(var, Box::new(body))
+        // Every existing binder is a natural. A narrower or signed domain has to say so, because a `Nat` standing
+        // in for a `usize` is a statement stronger than the one Rust evaluated.
+        Formula::Forall(var, Domain::Unbounded, Box::new(body))
+    }
+
+    /// For every number in `domain`, this holds.
+    pub fn forall_in(var: &'static str, domain: Domain, body: Formula) -> Self {
+        Formula::Forall(var, domain, Box::new(body))
     }
 
     /// The statement as a syntax graph.
@@ -423,18 +470,23 @@ impl Formula {
                 let right = right.lower(builder, scope);
                 builder.push(Kind::And, Ty::Prop, &[left, right])
             }
-            Formula::Forall(var, body) => {
+            Formula::Forall(var, domain, body) => {
                 scope.push(*var);
                 let body = body.lower(builder, scope);
                 scope.pop();
                 builder.push(
                     Kind::Forall {
                         name: *var,
-                        ty: Ty::Nat,
+                        domain: *domain,
                     },
                     Ty::Prop,
                     &[body],
                 )
+            }
+            Formula::Or(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Or, Ty::Prop, &[left, right])
             }
             Formula::Implies(antecedent, consequent) => {
                 let antecedent = antecedent.lower(builder, scope);
@@ -458,12 +510,12 @@ impl Formula {
             Formula::Rel(_) => Vec::new(),
             // a predicate's argument is a free variable; only a `forall` binds
             Formula::Pred(_, _) => Vec::new(),
-            Formula::And(left, right) => {
+            Formula::And(left, right) | Formula::Or(left, right) => {
                 let mut out = left.bound();
                 out.extend(right.bound());
                 out
             }
-            Formula::Forall(var, body) => {
+            Formula::Forall(var, _, body) => {
                 let mut out = vec![*var];
                 out.extend(body.bound());
                 out

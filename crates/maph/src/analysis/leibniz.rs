@@ -38,6 +38,40 @@ pub const fn pair(k: usize) -> (usize, usize) {
     (numerator / divisor, denominator / divisor)
 }
 
+/// Does the partial sum after `terms` terms clear a half?
+///
+/// A `-> bool` node: the computation is the claim, so the Lean side gets the same computation as a `def` and the
+/// theorem is `decide` rather than a lemma. Everything stays in `Nat` — the fraction is carried unreduced as a
+/// `(numerator, denominator)` pair, so the kernel can evaluate it, which a `Rat` comparison cannot.
+///
+/// The window is the module's own horizon: the exact fractions survive 48 terms in `usize`, and the statement stops
+/// where the arithmetic stops. `terms = 0` is excluded because the empty sum is zero.
+#[maph(
+    subject = crate::subject::Analysis,
+    lean(
+        body = r"def termStep (acc : Nat × Nat) (n : Nat) : Nat × Nat :=
+  if n % 2 = 0 then acc
+  else
+    if (n / 2) % 2 = 0 then (acc.1 * n + acc.2, acc.2 * n)
+    else (acc.1 * n - acc.2, acc.2 * n)
+
+def partialSums (terms : Nat) : Nat × Nat := (List.range (terms + 1)).foldl termStep (0, 1)
+
+def partialSumsClear (n : Fin 48) : Bool :=
+  let s := partialSums (↑n + 1)
+  2 * s.1 > s.2",
+        prop = "∀ n : Fin 48, partialSumsClear n = true",
+        by = "decide"
+    )
+)]
+pub const fn partial_sums_clear(terms: usize) -> bool {
+    let (negative, numerator, denominator) = partial_sum(terms);
+    if negative {
+        return false;
+    }
+    2 * numerator > denominator
+}
+
 /// The sum of the first `n` terms, as a directed value.
 ///
 /// Term `n` is `chi(n)/n`, so the count is over `n` and not over the nonzero terms:

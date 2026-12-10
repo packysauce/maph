@@ -56,6 +56,7 @@ the parts nobody made exact.
 | **Kronecker** | the quadratic character of a real field | `quadratic` |
 | **Fano** | the multiplication table of the octonions | `octonion` |
 | **Hamilton**, **Cayley** | the quaternions and the octonions, and the two laws they cost | `quaternion`, `octonion` |
+| **Hestenes**, **Gull**, **Lasenby**, **Doran** | the geometric algebra as one language: one product, a rotor as the half-angle, and the quaternions as the even subalgebra | `rotor`, `gauge`, `operators`, `literature` |
 | **Datta**, **Nag** | zeros of real-coefficient quaternionic functions are spheres, and only for real targets | `quaternion`, `octonion`, `literature` |
 | **Gentili**, **Stoppato**, **Struppa**, **Ghiloni**, **Perotti** | slice regularity, and the zero sets it produces | `literature` |
 | **Voight** | what a zeta of a quaternion algebra actually is | `literature` |

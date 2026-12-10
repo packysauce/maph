@@ -6,25 +6,119 @@ Measured, not estimated. Every claim below was checked against the toolchain in 
 ## 🧭 where we are
 
 ```
-232 claims registered         `maph claims`
-  4 claims reach Lean          the sheet's own top-level claims
- 12 checked + 1 cited          the argument sheet (the cited row is the reciprocal primes' divergence)
+416 claims                     `maph deps` — 232 type-shaped, 205 fn-shaped, 21 not claims (16 verdict, 5 vocabulary)
+  0 claims carry `lean(...)`   the attribute's own statement slot, measured: `maph prove --list`
+  4 claims are written by hand `pipeline/export.rs` — the sheet's four, which are not registry entries
+ 12 checked + 1 cited          the argument tree (the cited row is the reciprocals' divergence)
  32 theorem declarations       `maph prove --list`, in lean/sources/Generated.lean
-  0                     —      Lean impls for the claim algebra (True, False, And, Or, ForAll, Exists, Witnessed)
+  1 carries a claim's name     `FiniteClassIsBounded` — and its statement is `count <= 2 * count`
+ 28 fragments                  true arithmetic about a subject the theorem never mentions
 ```
 
-⚠️ This table used to say **216**, and that number was not a measurement of the crate: it was a measurement of
-`src/` for `impl Claim` written on one line. Sixty-three generic claims -- `impl<const N: usize> ... Claim for`
-spelled across two lines -- were never registered at all, so they were never counted, never rendered, and never
-given a sentence. They are in now. Every figure above comes from a verb, so the way to check this page is to run it.
-(216 was the non-vocabulary population at the time — 226 registered minus 10 vocabulary — not the registered total. The current split is 232 registered: 97 callable, 114 generic, 16 verdict mirrors, 5 vocabulary. The census is feature-independent: `cargo run -p maph --bin maph -- claims` prints that split with or without `--features fuzz`; only the fuzz targets themselves need the feature.
+⚠️ **A name is not a statement, and a theorem is not a receipt.** `CharactersOrthogonal` is a declaration in the
+file and no claim in the crate; its body is `(1 + 1) = 2`. `FiniteClassIsBounded` *is* a claim's name and its body is
+`count <= 2 * count`, which is arithmetic a finite class does not appear in. So neither matching the registry nor
+checking the proof tells a reader what was established. Only the statement does, and 28 of the 32 do not have the
+claim's.
 
-⚠️ And **232 is not the number of claims in the crate**. A claim written as a `#[maph] fn` is a **function node** and not a registry entry, so `maph claims` does not count it — `the_sine_vanishes_at_whole_turns` and `the_symbolic_negation_is_an_involution` are both callable, both checked on every build, and both absent from the 232. The `fn` form is the one the format recommends, which makes this the direction the discrepancy grows, and the number moves *down* as the crate gets more modern: converting `LogsAdd` and `LogsInvert` from `struct` claims to `fn` claims, so that a rule could call them, took this figure from 234 to 232 without deleting a single statement. `maph function --json` is the door that sees both: **254 nodes, 222 of them claims** by return type, 32 functions, 29 of those carrying an equation.)
+⚠️ `maph claims` counts **one shape**, `ClaimSpec` (232). The population the graph is built from is both shapes, and
+`maph deps` prints it: **416**. The 232 figure moves *down* as claims migrate to the `#[maph] fn` form — the form the
+format recommends — so it is not a denominator anything should be divided by. Converting `LogsAdd` and `LogsInvert`
+from `struct` claims to `fn` claims took it from 234 to 232 without deleting a statement.
 
 - The `lean` gate **does** run `lake build Generated`, so a type-incorrect term fails the build. That part is real.
 - But what reaches the gate is a hand-written export plus two receipts. The claim *algebra* — the eight forms in
   `claims.rs` — has no Lean rendering at all, and `sheet::Proof` has no tactic arm: `Refl`, `Lemma`, `Hole`,
   `Var`, `Maker`, `Take`, and nothing else.
+
+## 🕳 what the fragments actually say
+
+One of the twelve argument leaves, beside the step it is named for:
+
+| the step (`progression::ARGUMENT`) | the theorem in the file |
+|---|---|
+| "every partial sum of that series stays above a half" | `PartialSumsClearOfZero : ∀ terms, terms + 1 <= 2 * (terms + 1)` |
+
+It is true, it closes by `omega`, and it does not mention its subject. It is the "weaker shadow" the rule below
+rejects, written one section before the rule.
+
+Two of the three that used to be here are gone, and they are the pattern for the last one:
+
+```lean
+-- was: ∀ a : Nat, a % 4 < 4
+theorem CharacterValues : ∀ a : Fin 4, (chi4 a = 0 ∨ (chi4 a * chi4 a) = 1) := by decide
+
+-- was: (1 + 1) = 2
+theorem CharactersOrthogonal :
+    (chi4 0 + chi4 1 + chi4 2 + chi4 3) = 0
+  ∧ (chi4 0 * chi4 0 + chi4 1 * chi4 1 + chi4 2 * chi4 2 + chi4 3 * chi4 3) = 2 := by decide
+
+-- was: ∀ k, (2k+1)(2k+3) < (2k+5)(2k+3)
+theorem PairsShrink : ∀ k : Nat, ((0 < 2*k+1 ∧ 0 < 2*k+3) ∧ 2*k+1 < 2*k+3) := fun k => by omega
+
+-- was: ∀ terms, terms + 1 <= 2 * (terms + 1)
+theorem PartialSumsClearOfZero : ∀ n : Fin 48, partialSumsClear n = true := by decide
+```
+
+`Fin 4` is the domain the claim actually has, `chi4` is the table the emitted file defines from
+`QuadraticCharacter::VALUES`, `v = 0 ∨ v * v = 1` is "a sign" without needing a negative literal, and the two
+equations are orthogonality at `q = 4`: zero against the principal character, norm `phi(4)` against itself. The
+kernel checks both and `#print axioms` still names only `ReciprocalPrimesDiverge` among the non-standard axioms.
+
+The last one is a **computation** rather than a formula: `partial_sums_clear` is a `-> bool` node, and the Lean
+side gets its body as a `def` — the same `(numerator, denominator)` recurrence in `Nat`, unreduced so the kernel can
+evaluate it. That is the one case where both kernels run the same code rather than the same statement, and it is
+why it closes: no `Rat`, no lemma, `decide`.
+
+Two implementations of one recurrence is a drift waiting to happen, so `tests/cross_kernel.rs` compares them at every
+index the claim covers: Rust's reduced `partial_sum` against Lean's unreduced `partialSums`, cross-multiplied, with
+the comparison done in Lean because only Lean has the bignums. It caught the first version: the Lean `def` counted
+*nonzero terms* while `partial_sum` counted the series' index, so `partialSums 5` was `789/945` and `partial_sum(5)`
+was `13/15` — the same numbers at different places, and the old check (`2 * p > q`) agreed at both by luck.
+
+`1/(2k+1) - 1/(2k+3) > 0` over `Rat` is the same fact and does not close — `decide` cannot reduce `Rat`'s `/` and
+`<`, and `positivity` does not reach a difference of two quotients. The cross-multiplied form is not a convenience;
+it is the form a second kernel can check.
+
+## 🔗 the shape match: binders, premises, subjects
+
+Rust spells `∀` three ways and Lean one, and the three Rust spellings are what the claim graph is built from:
+
+| | Rust | Lean |
+|---|---|---|
+| finite ∀ | `ForAll<N, F, P>` — a tuple of proofs, one per index | `∀ (i : Nat), i < N → P i` |
+| unbounded ∀ | not sayable — "the sweep or the citation" (`the-language.md`) | `∀ x : T, P x` |
+| premise | `where ExponentialAt<N, D>: Defined` | a hypothesis `(h : …)` |
+
+A declaration is therefore **already** `∀ params, premises → conclusion`, and Lean is the only dialect that can finish
+it, because the unbounded quantifier is the word Rust's grammar does not have.
+
+Nothing records it. `ClaimSpec` carries the name, the sentence, the edges and the citation — not the generics, not the
+`where`. The macro has `syn::Generics` in hand for every `#[maph]` item, and `maph bounds` already asks the compiler
+for the predicate and writes it into the source. So the material for an accurate statement is in the tree and is
+dropped at registration.
+
+That is what the twelve argument leaves got wrong, and the fault is mechanical rather than mathematical. A statement
+built outside the declaration's binders may quantify over any variable at all, which is how `CharacterValues` became
+`∀ a : Nat, a % 4 < 4` and `CharactersOrthogonal` became `(1 + 1) = 2`. Bind the statement to the declaration's own
+variables and both are typos, refusable without a proof of anything.
+
+The three matches, cheapest first:
+
+| match | shape | what it refuses | state |
+|---|---|---|---|
+| domains | `Domain` on the binder; `Bounded` generates `n < q`, `Finite` gives `Fin q` | a `Nat` silently standing in for a `usize`, which is a stronger statement | **landed** |
+| subjects | `Kind::Named` → a call to a `def` in the emitted file; an undefined name fails `lake`, with Lean's own message | a statement about a function the kernel does not have (`chi4`) | **landed** |
+| premises | a `where` predicate → a hypothesis, with a policy for `Sized`/`Copy` noise | a conclusion stated without the guard that makes it true | open |
+
+The domain half is in the IR now: `Domain::{Unbounded, Bounded, Finite, Directed, Typed}`, on the binder rather than
+on the type, because `Bounded` and `Finite` are different **statements** and not two spellings of one. `Directed` is
+what made `Ty::Int` necessary: `ReversalFlipsTheSign` says "the opposite integer" and the IR had no integer to say
+it with.
+
+One decision before any of it: `const N: usize` is bounded and `Nat` is not, so `∀ N : Nat` is **stronger** than the
+Rust schema. Take the stronger statement and write `N < 2^64` as a premise where a claim needs it. `Fin (2^64)` would
+put the bound in every binder and make every statement noisier than the mathematics.
 
 ## 🎯 the thing that decides everything
 

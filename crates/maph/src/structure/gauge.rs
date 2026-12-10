@@ -73,7 +73,15 @@ impl Su2 {
 }
 
 /// `SU(2)` is the unit quaternions: the adjoint is the imaginary part, and `2 x 2 = 3 + 1`.
-#[maph(subject = crate::subject::Algebra)]
+#[maph(
+    subject = crate::subject::Algebra,
+    cite(
+        authors = "Hestenes, D.",
+        year = "1986",
+        title = "A Unified Language for Mathematics and Physics",
+        venue = "Clifford Algebras and Their Applications in Mathematical Physics (NATO ASI Series C, 183), 1-23"
+    )
+)]
 fn the_weak_group_is_the_unit_quaternions() {
     assert!(Su2::N == 2, "SU(2) does not act on two dimensions");
     assert!(Su2::DIMENSION == 3, "SU(2) does not have three parameters");

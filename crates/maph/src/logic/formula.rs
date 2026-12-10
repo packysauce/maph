@@ -36,6 +36,8 @@ use core::convert::Infallible;
 pub enum Ty {
     /// A natural number, or an expression over one.
     Nat,
+    /// A signed integer: what `Directed<NEG, N, D>` is, and what a winding's *difference* needs.
+    Int,
     /// A boolean-valued term.
     Bool,
     /// A proposition.
@@ -120,6 +122,87 @@ impl PartialEq for FunctionData {
 
 impl Eq for FunctionData {}
 
+/// Which numbers a binder ranges over — the axis the crate already spells three ways.
+///
+/// `Winding<TURNS>` is an unbounded count, `ForAll<N, F, P>` is a finite index, and `Directed<NEG, N, D>` carries its
+/// sign in the type. Lean spells those `Nat`, `Fin q` and `Int`, and the three are not interchangeable: a `Nat`
+/// standing in for a `usize` is a statement **stronger** than the one Rust evaluated, and an `Int` could not be
+/// written at all before this variant existed.
+///
+/// The two bounded cases are separate on purpose. `Fin q` is right when the bound **is** the subject — "the twelve
+/// discriminants" — and a generated `n < q` premise is right when the bound is a side condition. Choosing backwards
+/// either infects every proof with `Fin` coercions or silently strengthens the claim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Domain {
+    /// Every natural: `Winding<TURNS>`, a count, `Bits`/`BitLength`.
+    Unbounded,
+    /// Below a bound that is a **side condition**: `Nat`, with `n < q` generated as a premise.
+    Bounded(u128),
+    /// Below a bound that is the **subject**: `Fin q`, and no premise.
+    Finite(u128),
+    /// A signed integer: `Directed<NEG, N, D>`, where the sign is in the type.
+    Directed,
+    /// A type the IR already names and that is not a number: `Complex`, `Rat`, a marker.
+    ///
+    /// The binder still has to say *what* it ranges over, so the domain carries the type rather than dropping it.
+    Typed(Ty),
+}
+
+impl Domain {
+    /// Every primitive width, as a domain: a `usize` is a natural below `2^64`, not a natural.
+    ///
+    /// The table is here rather than in the macro so a Rust integer and its Lean domain are one fact in one place.
+    pub fn of_primitive(name: &str) -> Option<Self> {
+        let domain = match name {
+            "usize" | "u64" => Domain::Bounded(1 << 64),
+            "u32" => Domain::Bounded(1 << 32),
+            "u16" => Domain::Bounded(1 << 16),
+            "u8" => Domain::Bounded(1 << 8),
+            "isize" | "i64" => Domain::Directed,
+            "i32" | "i16" | "i8" => Domain::Directed,
+            "Nat" => Domain::Unbounded,
+            "Int" => Domain::Directed,
+            _ => return None,
+        };
+        Some(domain)
+    }
+
+    /// The body's type: what the bound variable *is* inside the statement.
+    pub const fn ty(self) -> Ty {
+        match self {
+            Domain::Typed(ty) => ty,
+            Domain::Directed => Ty::Int,
+            _ => Ty::Nat,
+        }
+    }
+
+    /// The binder's type as a dialect spells it, so each renderer keeps its own notation.
+    #[cfg(feature = "std")]
+    pub fn type_name_with(self, spell: impl Fn(Ty) -> String) -> String {
+        match self {
+            Domain::Finite(bound) => format!("Fin {bound}"),
+            other => spell(other.ty()),
+        }
+    }
+
+    /// The premise a bounded domain generates, when the bound is a guard rather than the subject.
+    #[cfg(feature = "std")]
+    pub fn guard(self, name: &str) -> Option<String> {
+        match self {
+            Domain::Bounded(bound) => Some(format!("{name} < {bound}")),
+            _ => None,
+        }
+    }
+
+    /// The binder as a dialect writes it: `n : Nat`, `i : Fin 12`, `w : Int`.
+    ///
+    /// Unparenthesised, because `∀ n : Nat, …` is what the file already contains and Lean reads both.
+    #[cfg(feature = "std")]
+    pub fn binder_with(self, name: &str, spell: impl Fn(Ty) -> String) -> String {
+        format!("{name} : {}", self.type_name_with(spell))
+    }
+}
+
 /// One node's operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind<'a> {
@@ -139,10 +222,18 @@ pub enum Kind<'a> {
     Sub,
     /// A remainder.
     Mod,
+    /// A quotient. With a `Rat` node it is field division; with a `Nat` node Lean truncates, which is the same as
+    /// ours — the renderer annotates the numerator so the field is not inferred as `Nat` by accident.
+    Div,
     /// A power.
     Pow,
     /// A call to a maph function node, by the marker's data. The children are the arguments.
     Call(&'static FunctionData),
+    /// A call to a definition the emitted file writes, by name: `chi4 a`.
+    ///
+    /// The name resolves in the file the kernel is handed, so an undefined one fails `lake` rather than producing a
+    /// statement about nothing. This is the variant `Term::Named` lowers to.
+    Named(&'a str),
     /// Equality.
     Eq,
     /// Less than.
@@ -159,12 +250,13 @@ pub enum Kind<'a> {
     Not,
     /// The first child implies the second.
     Implies,
-    /// A binder: the body is the only child, the name is the binder's source spelling, and the type is the binder's.
+    /// A binder: the body is the only child, the name is the binder's source spelling, and the **domain** is which
+    /// numbers it ranges over.
     Forall {
         /// The binder's source spelling.
         name: &'a str,
-        /// The binder's type.
-        ty: Ty,
+        /// What the binder ranges over: the axis the crate spells three ways.
+        domain: Domain,
     },
     /// The boolean true.
     True,
@@ -526,8 +618,23 @@ impl GraphRenderer for Lean {
             Kind::Add => format!("({} + {})", children[0], children[1]),
             Kind::Mul => format!("({} * {})", children[0], children[1]),
             Kind::Sub => format!("({} - {})", children[0], children[1]),
+            Kind::Div => match _ty {
+                // `1 / (2*k + 1)` in an unannotated goal is `Nat` division, which truncates. The node's own type
+                // decides, so a `Rat` quotient is a field division rather than a silent floor.
+                Ty::Rat => format!("(({} : Rat) / {})", children[0], children[1]),
+                _ => format!("({} / {})", children[0], children[1]),
+            },
             Kind::Mod => format!("({} % {})", children[0], children[1]),
             Kind::Pow => format!("({} ^ {})", children[0], children[1]),
+            Kind::Named(name) => {
+                let arguments: Vec<String> =
+                    children.iter().map(|child| lean_argument(child)).collect();
+                if arguments.is_empty() {
+                    (*name).to_string()
+                } else {
+                    format!("{} {}", name, arguments.join(" "))
+                }
+            }
             Kind::Call(data) => {
                 if children.is_empty() {
                     data.name.to_string()
@@ -545,7 +652,13 @@ impl GraphRenderer for Lean {
             Kind::Or => format!("({} ∨ {})", children[0], children[1]),
             Kind::Not => format!("({} → False)", children[0]),
             Kind::Implies => format!("({} → {})", children[0], children[1]),
-            Kind::Forall { name, ty } => format!("∀ {name} : {}, {}", lean_ty(*ty), children[0]),
+            Kind::Forall { name, domain } => {
+                let body = match domain.guard(name) {
+                    Some(guard) => format!("({guard} → {})", children[0]),
+                    None => children[0].clone(),
+                };
+                format!("∀ {}, {}", domain.binder_with(name, lean_ty), body)
+            }
             Kind::True => "true".to_string(),
             Kind::Nodup(values) => {
                 if values.is_empty() {
@@ -598,6 +711,7 @@ fn lean_argument(text: &str) -> String {
 fn typst_ty(ty: Ty) -> String {
     match ty {
         Ty::Nat => "NN".to_string(),
+        Ty::Int => "ZZ".to_string(),
         Ty::Bool => "BB".to_string(),
         Ty::Prop => "Prop".to_string(),
         Ty::Rat => "QQ".to_string(),
@@ -620,6 +734,7 @@ fn typst_ty(ty: Ty) -> String {
 fn tex_ty(ty: Ty) -> String {
     match ty {
         Ty::Nat => "\\mathbb{N}".to_string(),
+        Ty::Int => "\\mathbb{Z}".to_string(),
         Ty::Bool => "\\mathbb{B}".to_string(),
         Ty::Prop => "\\mathrm{Prop}".to_string(),
         Ty::Rat => "\\mathbb{Q}".to_string(),
@@ -642,6 +757,7 @@ fn tex_ty(ty: Ty) -> String {
 fn lean_ty(ty: Ty) -> String {
     match ty {
         Ty::Nat => "Nat".to_string(),
+        Ty::Int => "Int".to_string(),
         Ty::Bool => "Bool".to_string(),
         Ty::Prop => "Prop".to_string(),
         Ty::Rat => "Rat".to_string(),
@@ -682,10 +798,18 @@ impl GraphRenderer for Tex {
             Kind::Add => format!("({} + {})", children[0], children[1]),
             Kind::Mul => format!("({} \\cdot {})", children[0], children[1]),
             Kind::Sub => format!("({} - {})", children[0], children[1]),
+            Kind::Div => format!("\\frac{{{}}}{{{}}}", children[0], children[1]),
             Kind::Mod => format!("({} \\bmod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
             Kind::Call(data) => {
                 format!("\\operatorname{{{}}}({})", data.name, children.join(", "))
+            }
+            Kind::Named(name) => {
+                if children.is_empty() {
+                    format!("\\operatorname{{{name}}}")
+                } else {
+                    format!("\\operatorname{{{name}}}({})", children.join(", "))
+                }
             }
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
@@ -695,8 +819,15 @@ impl GraphRenderer for Tex {
             Kind::Or => format!("({} \\lor {})", children[0], children[1]),
             Kind::Not => format!("\\lnot {}", children[0]),
             Kind::Implies => format!("({} \\to {})", children[0], children[1]),
-            Kind::Forall { name, ty } => {
-                format!("\\forall {name} : {},\\, {}", tex_ty(*ty), children[0])
+            Kind::Forall { name, domain } => {
+                let body = match domain.guard(name) {
+                    Some(guard) => format!("({} \\to {})", guard, children[0]),
+                    None => children[0].clone(),
+                };
+                format!(
+                    "\\forall {name} : {},\\, {body}",
+                    domain.type_name_with(tex_ty)
+                )
             }
             Kind::True => "\\top".to_string(),
             Kind::Nodup(values) => {
@@ -750,8 +881,16 @@ impl GraphRenderer for Typst {
             Kind::Add => format!("({} + {})", children[0], children[1]),
             Kind::Mul => format!("({} dot {})", children[0], children[1]),
             Kind::Sub => format!("({} - {})", children[0], children[1]),
+            Kind::Div => format!("(({}) / ({}))", children[0], children[1]),
             Kind::Mod => format!("({} mod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
+            Kind::Named(name) => {
+                if children.is_empty() {
+                    format!("op(\"{name}\")")
+                } else {
+                    format!("op(\"{name}\")({})", children.join(", "))
+                }
+            }
             Kind::Call(data) => format!("op(\"{}\")({})", data.name, children.join(", ")),
             Kind::Eq => format!("{} = {}", children[0], children[1]),
             Kind::Lt => format!("{} < {}", children[0], children[1]),
@@ -761,8 +900,15 @@ impl GraphRenderer for Typst {
             Kind::Or => format!("({} or {})", children[0], children[1]),
             Kind::Not => format!("not {}", children[0]),
             Kind::Implies => format!("({} arrow {})", children[0], children[1]),
-            Kind::Forall { name, ty } => {
-                format!("forall {name} : {}, {}", typst_ty(*ty), children[0])
+            Kind::Forall { name, domain } => {
+                let body = match domain.guard(name) {
+                    Some(guard) => format!("({} arrow {})", guard, children[0]),
+                    None => children[0].clone(),
+                };
+                format!(
+                    "forall {name} : {}, {body}",
+                    domain.type_name_with(typst_ty)
+                )
             }
             Kind::True => "true".to_string(),
             Kind::Nodup(values) => {

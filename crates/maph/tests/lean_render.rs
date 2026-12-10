@@ -137,14 +137,17 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
 
     // the universal statements our type system proves, printed rather than re-proved
     // recorded with the operators, so the shape is the tree's: fully parenthesised
-    assert!(
-        module.contains(
-            "∀ k : Nat, (((2 * k) + 1) * ((2 * k) + 3)) < (((2 * k) + 5) * ((2 * k) + 3))"
-        )
-    );
+    assert!(module.contains(
+        "∀ k : Nat, ((0 < ((2 * k) + 1) ∧ 0 < ((2 * k) + 3)) ∧ ((2 * k) + 1) < ((2 * k) + 3))"
+    ));
     assert!(module.contains("∀ count : Nat, count ≤ (2 * count)"));
     assert!(module.contains("∀ n : Nat, ∀ d : Nat, (n < d → (n * 1) < (d * 1))"));
-    assert!(module.contains("∀ a : Nat, (a % 4) < 4"));
+    // the opening step is a statement about the character, not about counting: it names `chi4`, which the
+    // file defines from the Rust table, and it is quantified over the four residues
+    assert!(
+        module.contains("∀ a : Fin 4, (chi4 a = 0 ∨ (chi4 a * chi4 a) = 1)"),
+        "the character's values are not stated about the character"
+    );
 
     // the twelve checked rows are theorems; the cited divergence is an axiom carrying its
     // source, and it is never printed as a theorem
@@ -196,9 +199,10 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
         );
     }
 
-    // and the conclusion is a real conjunction, with the kernel asked what it rests on
-    assert!(module.contains("theorem arithmetic_behind_the_argument"));
-    assert!(module.contains("#print axioms arithmetic_behind_the_argument"));
+    // and the conclusion is a real conjunction, with the kernel asked what it rests on.
+    // The conjunction is emitted by the tree itself now, so its name is the tree's name.
+    assert!(module.contains("theorem DirichletArgument :"));
+    assert!(module.contains("#print axioms DirichletArgument"));
     assert!(!module.contains(": True"), "True verifies nothing");
 }
 
@@ -273,7 +277,7 @@ fn the_statement_is_in_the_file_and_marked_unproved() {
 
     // and nothing claims to have proved it: the conclusion is the arithmetic, named as such
     assert!(!module.contains("theorem infinitely_many_primes_in_each_class"));
-    assert!(module.contains("theorem arithmetic_behind_the_argument"));
+    assert!(module.contains("theorem DirichletArgument :"));
     assert!(module.contains("#check dirichlet_mod_four"));
 }
 

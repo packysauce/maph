@@ -147,6 +147,7 @@ impl Builder {
     fn type_expr(&mut self, ty: Ty) -> Result<usize, Refusal> {
         Ok(match ty {
             Ty::Nat => self.constant("Nat", &[]),
+            Ty::Int => self.constant("Int", &[]),
             Ty::Bool => self.constant("Bool", &[]),
             Ty::Prop => self.sort(0),
             Ty::Rat => self.constant("Rat", &[]),
@@ -215,12 +216,28 @@ fn convert(graph: &Graph<'_>, id: u32, builder: &mut Builder) -> Result<usize, R
             let consequent = convert(graph, node.inputs[1], builder)?;
             Ok(builder.forall_e("_", antecedent, consequent))
         }
-        Kind::Forall { name, ty } => {
+        Kind::Forall { name, domain } => {
             let body = convert(graph, node.inputs[0], builder)?;
-            let ty = builder.type_expr(*ty)?;
+            let ty = builder.type_expr(domain.ty())?;
+            // A bounded domain's premise is the statement's own guard, so the Expr path refuses rather than
+            // serialising a `Fin` it does not build. The Lean-source path writes the guard.
+            if let Some(guard) = domain.guard(name) {
+                return Err(Refusal::new(
+                    format!("a binder with the premise `{guard}`"),
+                    "the Lean Expr serializer does not build the guard of a bounded domain yet",
+                ));
+            }
             Ok(builder.forall_e(name, ty, body))
         }
         Kind::True => Ok(builder.constant("True", &[])),
+        Kind::Div => Err(Refusal::new(
+            "a quotient",
+            "the Lean Expr serializer does not build division yet",
+        )),
+        Kind::Named(name) => Err(Refusal::new(
+            format!("the definition `{name}`"),
+            "the Lean Expr serializer resolves constants by name only for markers the crate declares",
+        )),
         Kind::Nodup(_) | Kind::Residues { .. } => Err(Refusal::new(
             "a finite list claim",
             "the Lean Expr serializer does not build list expressions yet",

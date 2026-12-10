@@ -1329,12 +1329,19 @@ pub fn verify() -> Result<(), String> {
 /// and nothing in the repository reads Lean.
 ///
 /// The claims that carry a Lean statement, from the registry — or nothing when the feature is off.
-pub fn annotated_theorems() -> Vec<(String, String, String)> {
+pub fn annotated_theorems() -> Vec<(String, String, String, String)> {
     #[cfg(feature = "registry")]
     {
         maph::registry::lean_claims()
             .into_iter()
-            .map(|(name, prop, by)| (name.to_string(), prop.to_string(), by.to_string()))
+            .map(|(name, prop, by, body)| {
+                (
+                    name.to_string(),
+                    prop.to_string(),
+                    by.to_string(),
+                    body.to_string(),
+                )
+            })
             .collect()
     }
     #[cfg(not(feature = "registry"))]
@@ -1348,6 +1355,26 @@ pub fn lean() -> Result<(), String> {
     // The argument itself, into the kernel: theorems for the checked steps, axioms for
     // the cited ones, and `#print axioms` on the conclusion.
     let mut text = String::from("import Std\n");
+
+    // The claims that carry a statement of their own, **before** the argument: a statement may name a `def` the
+    // body writes, and Lean's only ordering is the file's. This is the coverage mechanism: a claim reaches Lean by
+    // being annotated, not by being added to a list here, and the count below is a registry fact.
+    let annotated = annotated_theorems();
+    if !annotated.is_empty() {
+        text.push('\n');
+        text.push_str("-- claims that carry their own statement, from the registry\n");
+        for (name, prop, by, body) in &annotated {
+            // A body is the Lean `def` the statement is about, so it comes first and the theorem can name it.
+            if !body.is_empty() {
+                text.push_str(body);
+                text.push('\n');
+            }
+            // `by` is a tactic, and an author may or may not have written the keyword.
+            let tactic = by.strip_prefix("by ").unwrap_or(by);
+            text.push_str(&format!("theorem {name} : {prop} := by {tactic}\n"));
+        }
+    }
+
     match maph::export::lean_module() {
         Ok(module) => text.push_str(&module),
         Err(refused) => {
@@ -1369,17 +1396,6 @@ pub fn lean() -> Result<(), String> {
         text.push_str(line);
     }
     text.push('\n');
-
-    // And the claims that carry a statement of their own. This is the coverage mechanism: a claim reaches Lean by
-    // being annotated, not by being added to a list here, and the count below is a registry fact.
-    let annotated = annotated_theorems();
-    if !annotated.is_empty() {
-        text.push('\n');
-        text.push_str("-- claims that carry their own statement, from the registry\n");
-        for (name, prop, by) in &annotated {
-            text.push_str(&format!("theorem {name} : {prop} := by {by}\n"));
-        }
-    }
 
     let path = format!("{LEAN_DIR}/sources/Generated.lean");
     std::fs::write(&path, text).map_err(|e| format!("writing {path}: {e}"))?;

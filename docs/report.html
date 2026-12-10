@@ -41,32 +41,32 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <section class="figures">
 <div class="stat"><span class="n">97</span><span class="l">claims checked (callable)</span></div>
 <div class="stat"><span class="n">4</span><span class="l">claims reaching Lean</span></div>
-<div class="stat"><span class="n">232</span><span class="l">claims registered</span></div>
+<div class="stat"><span class="n">233</span><span class="l">claims registered</span></div>
 <div class="stat"><span class="n">4</span><span class="l">composed types</span></div>
-<div class="stat"><span class="n">0 of 16</span><span class="l">crate mirrors in the committed report</span></div>
+<div class="stat"><span class="n">0 of 17</span><span class="l">crate mirrors in the committed report</span></div>
 <div class="stat"><span class="n">2: HasPrimeBetween, has_prime_between (attribute)</span><span class="l">example mirrors in the committed report</span></div>
 <div class="stat"><span class="n">114</span><span class="l">generic, checked where instantiated</span></div>
-<div class="stat"><span class="n">16</span><span class="l">mirrors registered</span></div>
+<div class="stat"><span class="n">17</span><span class="l">mirrors registered</span></div>
 <div class="stat"><span class="n">6</span><span class="l">refused on purpose</span></div>
 <div class="stat"><span class="n">0</span><span class="l">silent holes</span></div>
 <div class="stat"><span class="n">37</span><span class="l">types in the graph</span></div>
 <div class="stat"><span class="n">66</span><span class="l">unit products implemented</span></div>
 <div class="stat"><span class="n">2</span><span class="l">unnamed gaps</span></div>
 <div class="stat"><span class="n">16</span><span class="l">verdict mirrors (function claims)</span></div>
-<div class="stat"><span class="n">5</span><span class="l">vocabulary, not checks</span></div>
+<div class="stat"><span class="n">6</span><span class="l">vocabulary, not checks</span></div>
 </section>
 <h2>Quick hits</h2>
 <div class="panel"><table>
 <thead><tr><th scope="col">check</th><th scope="col">target</th><th scope="col">now</th><th scope="col">state</th></tr></thead>
 <tbody>
-<tr><td>claims say what they are</td><td>every one</td><td>232</td><td class="ok">ok</td></tr>
+<tr><td>claims say what they are</td><td>every one</td><td>233</td><td class="ok">ok</td></tr>
 <tr><td>fields say what they are</td><td>all</td><td>19 of 19</td><td class="ok">ok</td></tr>
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>more than 4</td><td>4 of 232</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>8 of 439</td><td class="ok">ok</td></tr>
-<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>16 of 232</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 440</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 440</td><td class="ok">ok</td></tr>
+<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>17 of 233</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
 <h2>Burndown</h2>
@@ -253,14 +253,18 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">claim</th><th scope="col">author</th><th scope="col">year</th><th scope="col">title</th><th scope="col">venue</th></tr></thead>
 <tbody>
+<tr><td>BeltTrick</td><td>Gull, S., Lasenby, A. &amp; Doran, C.</td><td>1993</td><td>Imaginary numbers are not real -- the geometric algebra of spacetime</td><td>Foundations of Physics 23(9), 1175-1201</td></tr>
 <tr><td>BresenhamSlipsThroughCorners</td><td>Bresenham, J. E.</td><td>1965</td><td>Algorithm for computer control of a digital plotter</td><td>IBM Systems Journal 4(1)</td></tr>
 <tr><td>FrobeniusNumber</td><td>Brauer, A.</td><td>1942</td><td>On a problem of partitions</td><td>American Journal of Mathematics 64(1)</td></tr>
+<tr><td>HalfAngle</td><td>Gull, S., Lasenby, A. &amp; Doran, C.</td><td>1993</td><td>Imaginary numbers are not real -- the geometric algebra of spacetime</td><td>Foundations of Physics 23(9), 1175-1201</td></tr>
 <tr><td>ParsevalIsTheSecondMomentComputedTwoWays</td><td>Parseval des Chênes, M.-A.</td><td>1806</td><td>Mémoire sur les séries et sur l&#39;intégration complète d&#39;une équation aux différences partielles linéaires du second ordre</td><td>Mémoires présentés à l&#39;Institut des Sciences, Lettres et Arts</td></tr>
+<tr><td>SingleValued</td><td>Lasenby, J., Lasenby, A. N. &amp; Doran, C. J. L.</td><td>2000</td><td>A unified mathematical language for physics and engineering in the 21st century</td><td>Philosophical Transactions of the Royal Society A 358(1765), 21-39</td></tr>
 <tr><td>TheGapIsTheProductLessTheSum</td><td>Sylvester, J. J.</td><td>1882</td><td>On subinvariants, i.e. semi-invariants to binary quantics of an unlimited order</td><td>American Journal of Mathematics 5(1)</td></tr>
 <tr><td>TheSplitPrimesAreTheSumsOfTwoSquares</td><td>Fermat, P. de</td><td>1640</td><td>Letter to Marin Mersenne on the representation of primes by sums of two squares</td><td>-</td></tr>
 <tr><td>the_order_of_quantifiers_is_the_theorem</td><td>Alpöge, L. &amp; Claude (Anthropic)</td><td>2026</td><td>A proof of the Riemann hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions</td><td>Lean 4 development, 175187 files; readable account in Rubinstein, M., The Alpoge-Claude proof of the Riemann hypothesis explained for the Riemann zeta function</td></tr>
 <tr><td>the_seesaw_is_a_constant_ratio</td><td>Alpöge, L. &amp; Claude (Anthropic)</td><td>2026</td><td>A proof of the Riemann hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions</td><td>Lean 4 development, 175187 files; readable account in Rubinstein, M., The Alpoge-Claude proof of the Riemann hypothesis explained for the Riemann zeta function</td></tr>
 <tr><td>the_sequence_is_odd_exactly_at_even_indices</td><td>OEIS Foundation</td><td>2026</td><td>A100474: smallest k such that k + a(n-1) has the first n unused prime factors</td><td>The On-Line Encyclopedia of Integer Sequences, https://oeis.org/A100474</td></tr>
+<tr><td>the_weak_group_is_the_unit_quaternions</td><td>Hestenes, D.</td><td>1986</td><td>A Unified Language for Mathematics and Physics</td><td>Clifford Algebras and Their Applications in Mathematical Physics (NATO ASI Series C, 183), 1-23</td></tr>
 </tbody>
 </table></div>
 <h2>Claims by subject</h2>
@@ -268,7 +272,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <thead><tr><th scope="col">subject</th><th scope="col">claims</th><th scope="col">modules</th></tr></thead>
 <tbody>
 <tr><td>Number theory</td><td>57</td><td>14</td></tr>
-<tr><td>Analysis</td><td>50</td><td>18</td></tr>
+<tr><td>Analysis</td><td>51</td><td>18</td></tr>
 <tr><td>Algebra</td><td>40</td><td>15</td></tr>
 <tr><td>Geometry</td><td>30</td><td>7</td></tr>
 <tr><td>Numbers</td><td>29</td><td>10</td></tr>
@@ -298,6 +302,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>every_amount_from_two_is_payable</td><td>1</td><td>the descent by threes</td></tr>
 <tr><td>finite_prime_side_is_exact</td><td>1</td><td>an extra irreducible term</td></tr>
 <tr><td>hadamard_holds</td><td>1</td><td>the bound from one row</td></tr>
+<tr><td>partial_sums_clear</td><td>0</td><td></td></tr>
 <tr><td>ratio_plus_one</td><td>1</td><td>add one to the top</td></tr>
 <tr><td>refining_never_loses_a_zero</td><td>1</td><td>refining a polygon never changed the count</td></tr>
 <tr><td>the_cosine_law_gives_the_step_rule</td><td>1</td><td>a walk the half-turn test accepts is a walk this one accepts</td></tr>
@@ -436,6 +441,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="multiplication_keeps_the_third"><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td><td>The third, times three, comes back one ulp short — and the rounding is named.</td></tr>
 <tr id="nan_is_not_equal_to_itself"><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td><td>NaN is not equal to itself, which is why f64 is refused as a const parameter.</td></tr>
 <tr id="newton_flow"><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td><td>\frac{ds}{dt} = -\frac{\zeta(s)}{\zeta&#39;(s)} \quad\Longrightarrow\quad \zeta(t) = \zeta(0)e^{-t}</td></tr>
+<tr id="partial_sums_clear"><td>partial_sums_clear</td><td>terms</td><td>bool</td><td>-</td><td>Does the partial sum after terms terms clear a half?</td></tr>
 <tr id="phase"><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td><td>\arg\zeta(s) = \Im \log\zeta(s)</td></tr>
 <tr id="pi"><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td><td>e^{2\pi i} = 1</td></tr>
 <tr id="ratio_plus_one"><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td><td>A ratio plus one is the ratio with its own denominator added to the top.</td></tr>

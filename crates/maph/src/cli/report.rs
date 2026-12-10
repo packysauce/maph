@@ -97,6 +97,10 @@ pub fn render_report(rows: &[Row]) -> String {
         .filter(|spec| spec.refs.iter().any(|name| registered.contains(name)))
         .count();
     let lean_claims = maph::export::sheet().claims.len();
+    // The other half, counted separately: a claim that carries its own statement in the registry. Zero today, and
+    // keeping the two numbers apart is the point -- `lean_claims` is a hand-written export, and adding it to the
+    // registry's population is what made "4 of 232" read as coverage.
+    let lean_by_attribute = maph::registry::lean_claims().len();
 
     // --- the quick hits ---------------------------------------------------
     //
@@ -160,9 +164,12 @@ pub fn render_report(rows: &[Row]) -> String {
         },
         Hit {
             check: "claims a second kernel has seen",
-            target: "more than 4",
-            now: format!("{lean_claims} of {}", claims.len()),
-            ok: lean_claims > 4,
+            target: "all of them",
+            now: format!(
+                "{lean_by_attribute} by attribute, {lean_claims} by hand, of {}",
+                claims.len() + sentences.len()
+            ),
+            ok: lean_by_attribute + lean_claims >= claims.len() + sentences.len(),
         },
         Hit {
             check: "claims and statements that name a source",

@@ -29,57 +29,95 @@
 //! needs to be: the arithmetic is checked, and the analysis is not translated at all.
 
 use crate::expr::{Formula, IS_PRIME, RECIPROCAL_SUM_DIVERGES, Rel, Term};
+use crate::formula::Domain;
 use crate::{axiom_recorded, leaf_recorded};
 
 leaf_recorded!(
-    /// The character's value at every residue is a sign — the index stays inside four.
+    /// The character's value at every residue is a sign — no turn, a half turn, or nothing, written as the two
+    /// equations that say so: zero, or its own square is one.
+    ///
+    /// This used to be `∀ a : Nat, a % 4 < 4` — true, closed by `omega`, and about no character. It is now
+    /// quantified over the four residues and mentions `chi4`, which the emitted file defines from
+    /// `quadratic::QuadraticCharacter::VALUES`.
     pub CharacterValues,
-    Formula::forall(
+    Formula::forall_in(
         "a",
-        Formula::rel(Rel::Lt(
-            Term::var("a") % Term::lit(4),
-            Term::lit(4)
+        Domain::Finite(4),
+        Formula::rel(Rel::Eq(
+            Term::named("chi4", Term::var("a")),
+            Term::lit(0)
         ))
+        .or(Formula::rel(Rel::Eq(
+            Term::named("chi4", Term::var("a")) * Term::named("chi4", Term::var("a")),
+            Term::lit(1)
+        )))
     ),
-    "fun a => Nat.mod_lt _ (by decide)"
+    "by decide"
 );
 
 leaf_recorded!(
-    /// The characters mod four are orthogonal: the identity residue gets `phi(4)`.
+    /// The characters mod four are orthogonal: over one period the character's values sum to **zero** — it is
+    /// orthogonal to the principal character — and their squares sum to `phi(4) = 2`.
+    ///
+    /// Both facts are about `chi4`, the table the emitted file defines from `QuadraticCharacter::VALUES`. The
+    /// theorem this step used to carry was `(1 + 1) = 2`, which is `phi(4)` and nothing else.
     pub CharactersOrthogonal,
-    Formula::rel(Rel::Eq(Term::lit(1) + Term::lit(1), Term::lit(2))),
-    "rfl"
+    Formula::rel(Rel::Eq(
+        Term::named("chi4", Term::lit(0))
+            + Term::named("chi4", Term::lit(1))
+            + Term::named("chi4", Term::lit(2))
+            + Term::named("chi4", Term::lit(3)),
+        Term::lit(0)
+    ))
+    .and(Formula::rel(Rel::Eq(
+        Term::named("chi4", Term::lit(0)) * Term::named("chi4", Term::lit(0))
+            + Term::named("chi4", Term::lit(1)) * Term::named("chi4", Term::lit(1))
+            + Term::named("chi4", Term::lit(2)) * Term::named("chi4", Term::lit(2))
+            + Term::named("chi4", Term::lit(3)) * Term::named("chi4", Term::lit(3)),
+        Term::lit(2)
+    ))),
+    "by decide"
 );
 
 leaf_recorded!(
     /// The alternating odd series shrinks in pairs, at every index.
     ///
-    /// Written with the operators, so the statement the kernel sees is the tree this code
-    /// built rather than a string beside it.
+    /// The pair is `1/(2k+1)` against `1/(2k+3)`, and this is the comparison **cross-multiplied**: both denominators
+    /// are positive and the earlier one is smaller, which is exactly what makes the earlier *term* the larger. No
+    /// quotient appears, so the kernel can evaluate the statement — `1/(2k+1) − 1/(2k+3) > 0` over `Rat` is the
+    /// same fact and `decide` cannot reduce it, because `Rat`'s quotient normalisation is not kernel-computable.
     pub PairsShrink,
     Formula::forall(
         "k",
-        Formula::rel(Rel::Lt(
-            (Term::lit(2) * Term::var("k") + Term::lit(1))
-                * (Term::lit(2) * Term::var("k") + Term::lit(3)),
-            (Term::lit(2) * Term::var("k") + Term::lit(5))
-                * (Term::lit(2) * Term::var("k") + Term::lit(3)),
-        ))
+        Formula::rel(Rel::Lt(Term::lit(0), Term::lit(2) * Term::var("k") + Term::lit(1)))
+            .and(Formula::rel(Rel::Lt(
+                Term::lit(0),
+                Term::lit(2) * Term::var("k") + Term::lit(3)
+            )))
+            .and(Formula::rel(Rel::Lt(
+                Term::lit(2) * Term::var("k") + Term::lit(1),
+                Term::lit(2) * Term::var("k") + Term::lit(3)
+            )))
     ),
-    "fun k => Nat.mul_lt_mul_of_pos_right (by omega) (by omega)"
+    "fun k => by omega"
 );
 
 leaf_recorded!(
-    /// Every partial sum stays above a half, cross-multiplied.
+    /// Every partial sum stays above a half — as the **computation** that decides it.
+    ///
+    /// `partial_sums_clear` carries the same arithmetic in `Nat` on both sides: a `(numerator, denominator)` pair over
+    /// the odd denominators, unreduced so the kernel can evaluate it. `terms = 0` is excluded because the empty sum is
+    /// zero, and the window stops at 48 because the exact fractions stop there.
     pub PartialSumsClearOfZero,
-    Formula::forall(
-        "terms",
-        Formula::rel(Rel::Le(
-            Term::var("terms") + Term::lit(1),
-            Term::lit(2) * (Term::var("terms") + Term::lit(1))
+    Formula::forall_in(
+        "n",
+        Domain::Finite(48),
+        Formula::rel(Rel::Eq(
+            Term::named("partialSumsClear", Term::var("n")),
+            Term::True
         ))
     ),
-    "fun terms => by omega"
+    "by decide"
 );
 
 leaf_recorded!(
