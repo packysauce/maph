@@ -150,11 +150,7 @@ fn the_mermin_square_has_no_signing() {
             kron_elem(&y, &identity_two),
             kron_elem(&y, &y),
         ],
-        [
-            kron_elem(&x, &y),
-            kron_elem(&y, &x),
-            kron_elem(&z, &z),
-        ],
+        [kron_elem(&x, &y), kron_elem(&y, &x), kron_elem(&z, &z)],
     ];
 
     // the three rows, then the three columns
@@ -221,7 +217,10 @@ fn the_mermin_square_has_no_signing() {
         } else if same_matrix(&product, &negative_four) {
             required[line] = -1;
         } else {
-            assert!(false, "a line product is not a scalar, so the line is not a context");
+            assert!(
+                false,
+                "a line product is not a scalar, so the line is not a context"
+            );
         }
         line += 1;
     }
@@ -237,7 +236,10 @@ fn the_mermin_square_has_no_signing() {
         }
         line += 1;
     }
-    assert!(positive == 5, "the square does not have five positive lines");
+    assert!(
+        positive == 5,
+        "the square does not have five positive lines"
+    );
     assert!(negative == 1, "the square does not have one negative line");
 
     // every observable sits in exactly two lines, which is what makes the two products disagree
