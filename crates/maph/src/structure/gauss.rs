@@ -1,5 +1,8 @@
 //! Gauss sums, proved: `tau(chi) * conjugate(tau(chi)) = q` for a primitive character modulo `q`.
 //!
+//! Not the Gaussian integers. Those are [`crate::gaussian_integers`], and the two modules are
+//! unrelated: this one is about characters, that one is about `Z[i]`.
+//!
 //! # What the sum is
 //!
 //! ```text
@@ -593,4 +596,35 @@ fn the_square_is_the_parity_times_the_modulus() {
     square_is_the_parity_times_the_modulus::<Gmod<4>>();
     square_is_the_parity_times_the_modulus::<Gmod<5>>();
     square_is_the_parity_times_the_modulus::<Gmod<8>>();
+}
+
+/// The point as a value, as a node.
+impl crate::defined::Defined for ThePointValueAt {}
+
+/// The point held as a **sum of powers**, as a node: `sum c_k zeta^k`.
+///
+/// The type is a marker and cannot add; this is the same object with coefficients, and it is what
+/// [`crate::Ring`] can actually operate on.
+#[maph(
+    subject = crate::subject::Numbers,
+    definition = r"z = \sum_k c_k\,\zeta^k",
+    definition_typst = "z = sum_k c_k zeta^k"
+)]
+pub const fn the_point_value() -> ThePointValueAt {
+    crate::symbol::the_point();
+    ThePointValueAt(core::marker::PhantomData)
+}
+
+/// The Gauss sum, as a node.
+impl crate::defined::Defined for TheGaussSumAt {}
+
+/// `tau(chi)`, as a node: a sum of points weighted by a character.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    definition = r"\tau(\chi) = \sum_{a \bmod q} \chi(a)\,\zeta_q^{a}",
+    definition_typst = "tau(chi) = sum_(a mod q) chi(a) zeta_q^a"
+)]
+pub const fn the_gauss_sum() -> TheGaussSumAt {
+    the_point_value();
+    TheGaussSumAt(core::marker::PhantomData)
 }

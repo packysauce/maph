@@ -51,7 +51,8 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             name,
             mermaid,
             order,
-        } => deps(name.as_deref(), mermaid, order, json),
+            nodes,
+        } => deps(name.as_deref(), mermaid, order, nodes, json),
         Verb::Graph {
             components,
             orphans,

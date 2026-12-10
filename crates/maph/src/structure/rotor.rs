@@ -254,3 +254,19 @@ impl BeltTrick {
         0
     }
 }
+
+/// The rotor, as a node.
+impl crate::defined::Defined for TheRotorAt {}
+
+/// A turn by `K/(2N)`, as a node: the point with its index doubled.
+///
+/// The `/2` is the double cover, and the edge says so: the rotor is built from the point.
+#[maph(
+    subject = crate::subject::Algebra,
+    definition = r"R = \exp\!\left(-B\,\frac{K}{2N}\right)",
+    definition_typst = "R = exp(-B K / (2 N))"
+)]
+pub const fn the_rotor() -> TheRotorAt {
+    crate::symbol::the_point();
+    TheRotorAt(core::marker::PhantomData)
+}

@@ -284,7 +284,13 @@ pub fn function(
 /// One shape -- claims and what they rest on -- and three renderings: a listing, a mermaid flowchart, and a
 /// topological order. The order is also the cycle check, because a graph with a cycle has no order to give.
 #[cfg(feature = "registry")]
-pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Result<(), String> {
+pub fn deps(
+    only: Option<&str>,
+    mermaid: bool,
+    order: bool,
+    nodes: bool,
+    json: bool,
+) -> Result<(), String> {
     if json {
         let value = match maph::query::deps(only) {
             Ok(value) => value,
@@ -342,8 +348,15 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
     let cycled = graph.order().err();
 
     if mermaid {
+        // `--nodes` widens the same graph to the `At`-returning functions, so the family picture is the
+        // same `Vec<Node>` walked by the same visitor. One rendering, two populations.
+        let drawn = if nodes {
+            ClaimGraph::from_registry_with_nodes()
+        } else {
+            graph
+        };
         let mut visitor = Mermaid::default();
-        graph.walk(&mut visitor);
+        drawn.walk(&mut visitor);
         print!("{}", visitor.text);
         return Ok(());
     }
@@ -404,7 +417,13 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool, _json: bool) -> Result<(), String> {
+pub fn deps(
+    _only: Option<&str>,
+    _mermaid: bool,
+    _order: bool,
+    _nodes: bool,
+    _json: bool,
+) -> Result<(), String> {
     println!("deps: registry feature is off, so there is nothing to walk");
     Ok(())
 }
@@ -1099,6 +1118,11 @@ pub fn verify() -> Result<(), String> {
                 "clippy::eq_op",
                 "-D",
                 "clippy::identity_op",
+                // A `let _ = node();` binds nothing: the call is the edge, and the binding is a
+                // sentence that looks like a step in a derivation and is not one. The gate refuses
+                // the shape so the work list is the compiler's, never a list somebody keeps.
+                "-D",
+                "clippy::let_unit_value",
             ],
         ),
         (

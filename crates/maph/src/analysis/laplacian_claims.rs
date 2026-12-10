@@ -34,7 +34,7 @@ fn every_incidence_column_sums_to_zero() {
 #[maph(subject = crate::subject::Algebra)]
 fn the_laplacian_is_the_incidence_gram() {
     // the Gram form is what an oriented incidence *is*: the columns cancel, so the rows pair up through the edges
-    let _ = every_incidence_column_sums_to_zero();
+    every_incidence_column_sums_to_zero();
     let graph = Graph::triangle();
     let laplacian = Laplacian::of(&graph);
     let incidence = graph.incidence();
@@ -65,7 +65,7 @@ fn the_laplacian_is_the_incidence_gram() {
 /// rather than asserting the conclusion on its own.
 #[maph(subject = crate::subject::Algebra)]
 fn the_constants_lie_in_the_kernel() {
-    let _ = the_laplacian_is_the_incidence_gram();
+    the_laplacian_is_the_incidence_gram();
     let image = Laplacian::of(&Graph::triangle()).apply([1, 1, 1]);
     assert!(
         image[0] == 0 && image[1] == 0 && image[2] == 0,
@@ -77,7 +77,7 @@ fn the_constants_lie_in_the_kernel() {
 #[maph(subject = crate::subject::Algebra)]
 fn grounding_one_node_removes_the_kernel() {
     // a kernel is a whole subspace; deleting its coordinate is what makes the minor invertible
-    let _ = the_constants_lie_in_the_kernel();
+    the_constants_lie_in_the_kernel();
     let matrix = Laplacian::of(&Graph::triangle()).matrix();
     let grounded = determinant2([[matrix[0][0], matrix[0][1]], [matrix[1][0], matrix[1][1]]]);
     assert!(grounded != 0, "the grounded minor was singular");
@@ -86,7 +86,7 @@ fn grounding_one_node_removes_the_kernel() {
 /// The triangle's effective resistance across an edge is exactly `2/3`: the unit current, the grounded solve.
 #[maph(subject = crate::subject::Algebra)]
 fn the_triangle_resistance_is_two_thirds() {
-    let _ = grounding_one_node_removes_the_kernel();
+    grounding_one_node_removes_the_kernel();
     match Laplacian::of(&Graph::triangle()).resistance(0, 1) {
         Some(resistance) => assert!(
             resistance.numerator() == 2 && resistance.denominator() == 3,
@@ -105,7 +105,7 @@ fn the_triangle_resistance_is_two_thirds() {
 /// "stops at eight" was a bound about `determinant_elem`'s accumulator, not about this solve.
 #[maph(subject = crate::subject::Algebra)]
 fn the_exact_solve_reaches_the_four_cycle() {
-    let _ = the_triangle_resistance_is_two_thirds();
+    the_triangle_resistance_is_two_thirds();
     // the triangle solves exactly, and so does a graph twice its size
     assert!(
         Laplacian::of(&Graph::triangle()).resistance(0, 1).is_some(),
@@ -128,7 +128,7 @@ fn the_exact_solve_reaches_the_four_cycle() {
 /// neither computation shares code with the other.
 #[maph(subject = crate::subject::Algebra)]
 fn the_grounded_determinant_counts_spanning_trees() {
-    let _ = grounding_one_node_removes_the_kernel();
+    grounding_one_node_removes_the_kernel();
     let triangle = Laplacian::of(&Graph::triangle());
     assert!(
         triangle.spanning_trees(0) == 3 && triangle.spanning_trees(2) == 3,
@@ -164,7 +164,7 @@ fn the_grounded_determinant_counts_spanning_trees() {
 /// ground.
 #[maph(subject = crate::subject::Algebra)]
 fn the_resistance_does_not_depend_on_the_ground() {
-    let _ = the_grounded_determinant_counts_spanning_trees();
+    the_grounded_determinant_counts_spanning_trees();
     let laplacian = Laplacian::of(&Graph::triangle());
     let by_hand = laplacian
         .resistance(0, 1)

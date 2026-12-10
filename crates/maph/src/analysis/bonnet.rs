@@ -70,8 +70,8 @@ pub const fn log_potential<const RN: usize, const RD: usize, const IN: usize, co
     let _ = (zeta(s), logarithm(s.re()));
     // what makes it a potential rather than a second notation: the real part is the log-modulus, and the modulus
     // cannot see the phase, so the imaginary part is a thing of its own
-    let _ = crate::relog::the_real_part_of_a_log_is_the_log_of_a_modulus();
-    let _ = crate::relog::the_modulus_forgets_the_phase();
+    crate::relog::the_real_part_of_a_log_is_the_log_of_a_modulus();
+    crate::relog::the_modulus_forgets_the_phase();
     LogPotentialAt(PhantomData)
 }
 
@@ -103,7 +103,7 @@ pub const fn log_derivative<const RN: usize, const RD: usize, const IN: usize, c
     // the field is the potential's derivative, so the potential is the edge and there is no second definition
     let _ = (zeta(s), log_potential(s));
     // and it is what makes the argument principle a count: the winding around a loop is the zeros inside it
-    let _ = crate::contour::the_winding_number_counts_the_zeros();
+    crate::contour::the_winding_number_counts_the_zeros();
     LogDerivativeAt(PhantomData)
 }
 
@@ -133,8 +133,8 @@ pub const fn phase<const RN: usize, const RD: usize, const IN: usize, const ID: 
 ) -> PhaseAt<RN, RD, IN, ID> {
     // the phase is the potential's imaginary part, and it is the count of zeros when walked
     let _ = (zeta(s), log_potential(s));
-    let _ = crate::relog::the_modulus_forgets_the_phase();
-    let _ = crate::contour::the_winding_number_counts_the_zeros();
+    crate::relog::the_modulus_forgets_the_phase();
+    crate::contour::the_winding_number_counts_the_zeros();
     PhaseAt(PhantomData)
 }
 

@@ -178,9 +178,9 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     let _ = l_series(s, crate::character::ModFour::new());
     // and its three laws, asked by name rather than asserted in metadata: the domination, the Euler product, and the
     // telescoping local factor are what make the series computable
-    let _ = the_squares_stay_under_two();
-    let _ = crate::euler::the_product_collects_each_number_once();
-    let _ = crate::euler::the_local_factor_telescopes();
+    the_squares_stay_under_two();
+    crate::euler::the_product_collects_each_number_once();
+    crate::euler::the_local_factor_telescopes();
     // the reflection `s -> 1 - s` is the rotor's half turn: that is the coordinate identity, and it is geometry, not
     // a proof of the functional equation -- the analytic content is `gamma::the_reflection_formula`
     let _ = crate::turn::the_half_turn_is_a_reflection();
@@ -189,13 +189,13 @@ pub const fn zeta<const RN: usize, const RD: usize, const IN: usize, const ID: u
     let _ = crate::lseries::the_functional_equation_holds(s, crate::character::ModFour::new());
     // and the same equation at a point where both sides are exact: s = -1, where Euler-Maclaurin truncates and the
     // pi cancels against zeta(2)'s. A point is not the theorem, but it is a place the theorem can be wrong and not be
-    let _ = the_functional_equation_holds_on_the_non_positive_integers();
+    the_functional_equation_holds_on_the_non_positive_integers();
     // the pole is simple: the harmonic increment is one bounded level per doubling, and the residue is a `where`
     // clause rather than a sentence
-    let _ = the_pole_at_one_is_simple();
-    let _ = the_increment_is_the_alternating_sum();
-    let _ = the_value_the_type_cannot_hold_is_still_the_value();
-    let _ = the_partial_sum_is_a_boundary_term();
+    the_pole_at_one_is_simple();
+    the_increment_is_the_alternating_sum();
+    the_value_the_type_cannot_hold_is_still_the_value();
+    the_partial_sum_is_a_boundary_term();
     ZetaAt(PhantomData)
 }
 
@@ -955,9 +955,9 @@ where
     let _ = crate::ratio::Ratio::<1, 2>::new();
     // and the line as the rotor's fixed set, asked of the verdict rather than asserted here: the point on the line
     // is the one the half turn leaves alone
-    let _ = the_half_turn_fixes_exactly_the_critical_line(1, 2);
+    the_half_turn_fixes_exactly_the_critical_line(1, 2);
     // and the statement swept, not sampled: every real part with denominator up to twelve
-    let _ = the_reflection_is_an_involution_that_fixes_only_the_half();
+    the_reflection_is_an_involution_that_fixes_only_the_half();
     TheZerosAreOnTheCriticalLineAt(PhantomData)
 }
 

@@ -1,5 +1,9 @@
 //! The Gaussian integers, and the classification that decides which primes divide what.
 //!
+//! Not [`crate::gauss`]. That module is Gauss sums, `tau(chi) * conjugate(tau(chi)) = q`, which is a
+//! theorem about characters modulo `q` and has nothing to do with this ring. The two names differed
+//! by one letter, so they now differ by a word.
+//!
 //! `Z[i]` is the ring this crate's most analytic claim actually runs on. `lemniscate::InertPrimesDivideTheDerivatives`
 //! says a prime `3 mod 4` divides every derivative of `sl` old enough to be divisible; the reason is not analysis, it is
 //! **arithmetic in `Z[i]`** -- such a prime does not split there, and an inert prime has nothing to divide into.
@@ -286,4 +290,20 @@ fn the_norm_is_multiplicative() {
         }
         ax += 1;
     }
+}
+
+/// The Gaussian integers, as a node.
+impl crate::defined::Defined for TheGaussiansAt {}
+
+/// `Z[i]`, as a node: the plane's lattice, built from the point.
+///
+/// This is where the algebra chain meets the trunk: [`crate::algebra::the_quaternions`] rests on it.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    definition = r"\mathbb{Z}[i]",
+    definition_typst = "ZZ[i]"
+)]
+pub const fn the_gaussians() -> TheGaussiansAt {
+    crate::symbol::the_point();
+    TheGaussiansAt(core::marker::PhantomData)
 }

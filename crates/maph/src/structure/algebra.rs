@@ -325,6 +325,89 @@ impl Algebra for Sedenions {
     const DIMENSION: usize = 16;
 }
 
+// --- the doubling chain, as nodes ------------------------------------------------------------------
+//
+// Each rung is a node whose body calls the one below it, so `deps --mermaid` draws the chain from the
+// registry. The dimension and the properties stay where they were: `DIMENSION` is a constant on the
+// marker, and `Normed`/`Division` are impls. A node is only the edge.
+
+/// The reals, as a node: dimension one, and nothing is below it.
+impl crate::defined::Defined for TheRealsAt {}
+
+/// The reals: the bottom of the doubling chain.
+#[maph_macros::maph(
+    subject = crate::subject::Algebra,
+    definition = r"\mathbb{R}",
+    definition_typst = "RR"
+)]
+pub const fn the_reals() -> TheRealsAt {
+    TheRealsAt(PhantomData)
+}
+
+/// The complex numbers, as a node.
+impl crate::defined::Defined for TheComplexesAt {}
+
+/// The complex numbers: the reals with one unit adjoined, and order is all that is lost.
+#[maph_macros::maph(
+    subject = crate::subject::Algebra,
+    definition = r"\mathbb{C} = \mathbb{R}[i]/(i^2 + 1)",
+    definition_typst = "CC = RR[i] slash (i^2 + 1)"
+)]
+pub const fn the_complexes() -> TheComplexesAt {
+    // the rung below: adjoining a unit starts from the reals
+    the_reals();
+    TheComplexesAt(PhantomData)
+}
+
+/// The quaternions, as a node.
+impl crate::defined::Defined for TheQuaternionsAt {}
+
+/// The quaternions: the complexes with one unit adjoined, and order is lost.
+#[maph_macros::maph(
+    subject = crate::subject::Algebra,
+    definition = r"\mathbb{H} = \mathbb{C}[j]/(j^2 + 1),\quad ij = -ji",
+    definition_typst = "HH = CC[j] slash (j^2 + 1), i j = -j i"
+)]
+pub const fn the_quaternions() -> TheQuaternionsAt {
+    the_complexes();
+    // the plane is the ladder's foot: a quaternion is built from `Z[i]`, so this is the edge that
+    // joins the algebra chain to the trunk
+    crate::gaussian_integers::the_gaussians();
+    TheQuaternionsAt(PhantomData)
+}
+
+/// The octonions, as a node.
+impl crate::defined::Defined for TheOctonionsAt {}
+
+/// The octonions: the quaternions with one unit adjoined, and associativity is lost.
+#[maph_macros::maph(
+    subject = crate::subject::Algebra,
+    definition = r"\mathbb{O} = \mathbb{H}[\ell],\quad \ell^2 = -1,\quad (ab)c \ne a(bc)",
+    definition_typst = "OO = HH[l], l^2 = -1, (a b) c != a (b c)"
+)]
+pub const fn the_octonions() -> TheOctonionsAt {
+    the_quaternions();
+    TheOctonionsAt(PhantomData)
+}
+
+/// The sedenions, as a node.
+impl crate::defined::Defined for TheSedenionsAt {}
+
+/// The sedenions: the octonions with one unit adjoined, and **division** is lost.
+///
+/// This is the last rung, and the reason is Hurwitz rather than taste: a normed division algebra has
+/// dimension `1`, `2`, `4` or `8`. The node exists so the chain ends where the theorem does, and
+/// `Sedenions` has no `impl Division` to mark it.
+#[maph_macros::maph(
+    subject = crate::subject::Algebra,
+    definition = r"\mathbb{S} = \mathbb{O}[\ell],\quad \text{not a division algebra}",
+    definition_typst = "SS = OO[l], not a division algebra"
+)]
+pub const fn the_sedenions() -> TheSedenionsAt {
+    the_octonions();
+    TheSedenionsAt(PhantomData)
+}
+
 /// The octonion norm multiplies on every pair of basis units, computed in the octonions' own arithmetic.
 ///
 /// `|e_i e_j|^2 = 1` for all sixty-four pairs, and `|e_i|^2 = 1` for each -- which is the whole of what a

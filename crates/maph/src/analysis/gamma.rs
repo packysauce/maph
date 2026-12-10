@@ -133,7 +133,7 @@ where
     // and the two things the formula is built from, asked for by name: the symmetry it is, and the denominator's
     // zeros, which are the poles it must carry
     let _ = crate::turn::the_half_turn_is_a_reflection();
-    let _ = crate::symbol::the_sine_vanishes_at_whole_turns();
+    crate::symbol::the_sine_vanishes_at_whole_turns();
     TheReflectionFormulaAt(PhantomData)
 }
 

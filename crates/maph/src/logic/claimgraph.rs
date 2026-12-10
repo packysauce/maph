@@ -66,14 +66,39 @@ impl ClaimGraph {
     /// here, which is honest: nothing in the graph can see inside it.
     #[cfg(feature = "registry")]
     pub fn from_registry() -> Self {
-        let claims: Vec<(&'static str, &'static [&'static str])> = inventory::iter::<ClaimSpec>()
-            .filter(|claim| claim.is_claim)
-            .map(|claim| (claim.name, claim.needs))
-            .chain(
-                inventory::iter::<crate::registry::SentenceSpec>()
-                    .map(|sentence| (sentence.name, sentence.needs)),
-            )
-            .collect();
+        Self::build(false)
+    }
+
+    /// The same graph, widened to the **nodes**: a function that returns its own `At` type is a rung the
+    /// picture needs, even though it is not a proposition.
+    ///
+    /// A node's row is its calls, so a family written as nodes and calls draws itself. This is the same
+    /// `Vec<Node>` and the same [`Mermaid`] visitor as the claim graph; only the population differs.
+    #[cfg(feature = "registry")]
+    pub fn from_registry_with_nodes() -> Self {
+        Self::build(true)
+    }
+
+    #[cfg(feature = "registry")]
+    fn build(with_nodes: bool) -> Self {
+        let mut claims: Vec<(&'static str, &'static [&'static str])> =
+            inventory::iter::<ClaimSpec>()
+                .filter(|claim| claim.is_claim)
+                .map(|claim| (claim.name, claim.needs))
+                .chain(
+                    inventory::iter::<crate::registry::SentenceSpec>()
+                        .map(|sentence| (sentence.name, sentence.needs)),
+                )
+                .collect();
+        if with_nodes {
+            // A node is a function whose return type is its own `At`. Its calls are the edges, so the row
+            // is the signature's body and not a list somebody keeps.
+            claims.extend(
+                crate::registry::functions()
+                    .filter(|spec| spec.returns.ends_with("At"))
+                    .map(|spec| (spec.name, spec.calls)),
+            );
+        }
         let declared: Vec<&'static str> = claims.iter().map(|(name, _)| *name).collect();
         let mut nodes: Vec<Node> = claims
             .into_iter()

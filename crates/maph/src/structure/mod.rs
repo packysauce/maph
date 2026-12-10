@@ -14,7 +14,7 @@ pub mod flow;
 pub mod forage;
 pub mod gauge;
 pub mod gauss;
-pub mod gaussian;
+pub mod gaussian_integers;
 pub mod kronecker;
 pub mod laplacian;
 pub mod lattice_qcd;
