@@ -284,7 +284,13 @@ pub fn function(
 /// One shape -- claims and what they rest on -- and three renderings: a listing, a mermaid flowchart, and a
 /// topological order. The order is also the cycle check, because a graph with a cycle has no order to give.
 #[cfg(feature = "registry")]
-pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Result<(), String> {
+pub fn deps(
+    only: Option<&str>,
+    mermaid: bool,
+    order: bool,
+    nodes: bool,
+    json: bool,
+) -> Result<(), String> {
     if json {
         let value = match maph::query::deps(only) {
             Ok(value) => value,
@@ -340,6 +346,30 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
 
     let dangling = graph.dangling();
     let cycled = graph.order().err();
+
+    if mermaid && nodes {
+        // The **nodes**: a function that returns its own `At` type is a rung, and its calls are the
+        // edges. `deps --mermaid` draws propositions; this draws the shapes the propositions are
+        // about, so a family picture comes from the registry rather than from a list in a doc.
+        let all: Vec<&maph::registry::FunctionSpec> = maph::registry::functions().collect();
+        let is_node = |spec: &maph::registry::FunctionSpec| spec.returns.ends_with("At");
+        let mut out = String::from("flowchart RL\n");
+        for spec in &all {
+            if !is_node(spec) {
+                continue;
+            }
+            for call in spec.calls {
+                if all
+                    .iter()
+                    .any(|other| other.name == *call && is_node(other))
+                {
+                    out.push_str(&format!("  {} --> {}\n", spec.name, call));
+                }
+            }
+        }
+        print!("{out}");
+        return Ok(());
+    }
 
     if mermaid {
         let mut visitor = Mermaid::default();
@@ -404,7 +434,13 @@ pub fn deps(only: Option<&str>, mermaid: bool, order: bool, json: bool) -> Resul
 }
 
 #[cfg(not(feature = "registry"))]
-pub fn deps(_only: Option<&str>, _mermaid: bool, _order: bool, _json: bool) -> Result<(), String> {
+pub fn deps(
+    _only: Option<&str>,
+    _mermaid: bool,
+    _order: bool,
+    _nodes: bool,
+    _json: bool,
+) -> Result<(), String> {
     println!("deps: registry feature is off, so there is nothing to walk");
     Ok(())
 }
