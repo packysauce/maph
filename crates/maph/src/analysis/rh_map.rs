@@ -494,11 +494,25 @@ impl crate::defined::Defined for TheLittlewoodLemmaAt {}
         "the area caps the count",
         "N at a height, times the height above it, is at most the area, so a flux bound is a count bound",
         "the_area_caps_the_count"
+    ),
+    rule(
+        "the sources inside are the flux through the boundary",
+        "the discrete divergence theorem on the graph: the interior Laplacian sums to the crossing flux, which is Gauss's law",
+        "the_interior_sources_are_the_flux_through_the_boundary"
+    ),
+    rule(
+        "the weight is a moment of the flux",
+        "Green's identity on a graph: weighting by position makes the weighted count the first moment of the same field",
+        "the_weight_is_a_moment_of_the_flux"
     )
 )]
 pub const fn the_littlewood_lemma() -> TheLittlewoodLemmaAt {
     the_littlewood_weight_is_the_area_under_the_count();
     the_area_caps_the_count();
+    // the flux side, through the graph Laplacian: the sources inside are the boundary flux, and the weight is that
+    // flux's first moment
+    crate::analysis::laplacian_claims::the_interior_sources_are_the_flux_through_the_boundary();
+    crate::analysis::laplacian_claims::the_weight_is_a_moment_of_the_flux();
     TheLittlewoodLemmaAt(core::marker::PhantomData)
 }
 

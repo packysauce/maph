@@ -1,6 +1,6 @@
 //! The Laplacian as claims: `L = B Bᵀ`, `L 1 = 0`, Kirchhoff's tree count, and the resistance at the triangle.
 //!
-//! Seven statements, each a computation on the same three objects, and each one **calls** the one below it: the
+//! Ten statements, each a computation on the same three objects, and each one **calls** the one below it: the
 //! columns cancel, so the Gram form holds; the Gram form holds, so the constants are in the kernel; the kernel is one
 //! dimensional, so grounding a node removes it; a grounded Laplacian is nonsingular, so the resistance is defined; and
 //! a nonsingular minor is a determinant, which Kirchhoff counts trees with. There is no premise list — the dependency
@@ -189,5 +189,50 @@ fn the_resistance_does_not_depend_on_the_ground() {
             .numerator()
             == 2,
         "grounding a terminal changed the resistance"
+    );
+}
+
+/// The sources inside a subset are the flux through its boundary: the open version of the cancellation.
+///
+/// [`the_constants_lie_in_the_kernel`] sums over **every** node and gets zero, because the graph has no outside. Take
+/// a proper subset and the interior edges still cancel -- each is counted twice with opposite signs -- but the
+/// crossing edges are counted once and survive. That is the discrete divergence theorem: no interior edge can make
+/// or destroy flow, so the boundary accounts for all of it.
+///
+/// This is the line Gauss's law is, and the one the flux form of the argument principle needs: `u = log|f|` with the
+/// zeros as the sources, and the boundary flux as the count.
+#[maph(subject = crate::subject::Algebra)]
+fn the_interior_sources_are_the_flux_through_the_boundary() {
+    let laplacian = Laplacian::of(&Graph::<4, 3>::path());
+    let field = [3i64, 1, 4, 1];
+    let sources = laplacian.apply(field);
+    // nodes 0 and 1 are the interior, and the edge 1-2 is the only one leaving it
+    let inside = sources[0] + sources[1];
+    let across = field[1] - field[2];
+    assert!(
+        inside == across,
+        "the sources inside did not equal the flux through the boundary"
+    );
+}
+
+/// The weight is a moment of the same flux: weighting by position charges each interior edge once.
+///
+/// `sum of phi_v (L u)_v` over a subset is the crossing flux weighted by where it crosses, plus the interior edges
+/// carrying the step in `phi`. That is Green's identity on a graph, and it is why a *weighted* count is an integral
+/// rather than a second object: `(b - beta)` is the first moment of the same field, so a bound on the flux is a bound
+/// on the weighted count.
+#[maph(subject = crate::subject::Algebra)]
+fn the_weight_is_a_moment_of_the_flux() {
+    the_interior_sources_are_the_flux_through_the_boundary();
+    let laplacian = Laplacian::of(&Graph::<4, 3>::path());
+    let field = [3i64, 1, 4, 1];
+    let sources = laplacian.apply(field);
+    let phi = [0i64, 1, 2, 3];
+    let weighted = phi[0] * sources[0] + phi[1] * sources[1];
+    let across = phi[1] * (field[1] - field[2]);
+    let interior = (phi[0] - phi[1]) * (field[0] - field[1]);
+    assert!(
+        weighted == across + interior,
+        "the weighted sources did not equal the moment of the flux"
     );
 }
