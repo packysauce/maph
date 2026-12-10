@@ -82,7 +82,7 @@ fn the_recorded_leaves_say_exactly_what_their_trees_say() {
     PairsShrink.render(&mut pairs);
     assert_eq!(
         pairs.0[0],
-        "∀ k : Nat, (((2 * k) + 1) * ((2 * k) + 3)) < (((2 * k) + 5) * ((2 * k) + 3))"
+        "∀ k : Nat, ((0 < ((2 * k) + 1) ∧ 0 < ((2 * k) + 3)) ∧ ((2 * k) + 1) < ((2 * k) + 3))"
     );
 
     let mut squeeze = Statements(Vec::new());

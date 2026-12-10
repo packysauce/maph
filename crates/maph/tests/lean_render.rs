@@ -137,11 +137,9 @@ fn the_argument_goes_into_the_kernel_as_mathematics() {
 
     // the universal statements our type system proves, printed rather than re-proved
     // recorded with the operators, so the shape is the tree's: fully parenthesised
-    assert!(
-        module.contains(
-            "∀ k : Nat, (((2 * k) + 1) * ((2 * k) + 3)) < (((2 * k) + 5) * ((2 * k) + 3))"
-        )
-    );
+    assert!(module.contains(
+        "∀ k : Nat, ((0 < ((2 * k) + 1) ∧ 0 < ((2 * k) + 3)) ∧ ((2 * k) + 1) < ((2 * k) + 3))"
+    ));
     assert!(module.contains("∀ count : Nat, count ≤ (2 * count)"));
     assert!(module.contains("∀ n : Nat, ∀ d : Nat, (n < d → (n * 1) < (d * 1))"));
     // the opening step is a statement about the character, not about counting: it names `chi4`, which the

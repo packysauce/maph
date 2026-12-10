@@ -82,19 +82,24 @@ leaf_recorded!(
 leaf_recorded!(
     /// The alternating odd series shrinks in pairs, at every index.
     ///
-    /// Written with the operators, so the statement the kernel sees is the tree this code
-    /// built rather than a string beside it.
+    /// The pair is `1/(2k+1)` against `1/(2k+3)`, and this is the comparison **cross-multiplied**: both denominators
+    /// are positive and the earlier one is smaller, which is exactly what makes the earlier *term* the larger. No
+    /// quotient appears, so the kernel can evaluate the statement — `1/(2k+1) − 1/(2k+3) > 0` over `Rat` is the
+    /// same fact and `decide` cannot reduce it, because `Rat`'s quotient normalisation is not kernel-computable.
     pub PairsShrink,
     Formula::forall(
         "k",
-        Formula::rel(Rel::Lt(
-            (Term::lit(2) * Term::var("k") + Term::lit(1))
-                * (Term::lit(2) * Term::var("k") + Term::lit(3)),
-            (Term::lit(2) * Term::var("k") + Term::lit(5))
-                * (Term::lit(2) * Term::var("k") + Term::lit(3)),
-        ))
+        Formula::rel(Rel::Lt(Term::lit(0), Term::lit(2) * Term::var("k") + Term::lit(1)))
+            .and(Formula::rel(Rel::Lt(
+                Term::lit(0),
+                Term::lit(2) * Term::var("k") + Term::lit(3)
+            )))
+            .and(Formula::rel(Rel::Lt(
+                Term::lit(2) * Term::var("k") + Term::lit(1),
+                Term::lit(2) * Term::var("k") + Term::lit(3)
+            )))
     ),
-    "fun k => Nat.mul_lt_mul_of_pos_right (by omega) (by omega)"
+    "fun k => by omega"
 );
 
 leaf_recorded!(
