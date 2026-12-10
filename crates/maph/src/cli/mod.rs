@@ -225,6 +225,11 @@ pub enum Verb {
         #[arg(long)]
         mermaid: bool,
     },
+    /// the equations the registry states, searched by their text; omit the phrase to list them
+    Formula {
+        /// text to find in a definition or one of its spellings
+        phrase: Option<String>,
+    },
     /// the type graph, read off the fields
     Nodes {
         /// one type, or a name its fields mention

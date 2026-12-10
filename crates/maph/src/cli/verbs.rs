@@ -279,6 +279,49 @@ pub fn function(
     Ok(())
 }
 
+/// The equations the registry states, found by their text.
+///
+/// A search, not a lookup: the phrase `diag` has to find `the_monomial`, and a name would not. The phrase reads the
+/// definition, its Typst twin, and the function's own two spellings, so a query written in either dialect lands.
+#[cfg(feature = "registry")]
+pub fn formula(phrase: Option<&str>, json: bool) -> Result<(), String> {
+    let value = maph::query::formula(phrase);
+    if json {
+        println!("{}", envelope("formula", true, value, None));
+        return Ok(());
+    }
+    let rows = value["formulas"].as_array().cloned().unwrap_or_default();
+    let width = rows
+        .iter()
+        .filter_map(|row| row["name"].as_str())
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    for row in &rows {
+        let name = row["name"].as_str().unwrap_or("");
+        let definition = row["definition"].as_str().unwrap_or("");
+        let spelling = if definition.is_empty() {
+            row["tex"].as_str().unwrap_or("")
+        } else {
+            definition
+        };
+        println!("{name:width$}  {spelling}");
+    }
+    println!(
+        "formulas: {} of {} stated · {} functions",
+        rows.len(),
+        value["stated"].as_u64().unwrap_or(0),
+        value["functions"].as_u64().unwrap_or(0)
+    );
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+pub fn formula(_phrase: Option<&str>, _json: bool) -> Result<(), String> {
+    println!("formula: registry feature is off, so there is nothing to search");
+    Ok(())
+}
+
 /// The claim graph, through its visitors.
 ///
 /// One shape -- claims and what they rest on -- and three renderings: a listing, a mermaid flowchart, and a

@@ -5,12 +5,12 @@ description: Use when you need to know the state of this repo rather than the st
 
 # maph verbs
 
-`cargo run --bin maph --features registry,fuzz -- --help` lists 28 verbs. They fall into five questions. Always pass
+`cargo run --bin maph --features registry,fuzz -- --help` lists 37 verbs. They fall into five questions. Always pass
 `--features registry,fuzz`; without them most verbs print "registry feature is off".
 
 **`--json` is global.** `maph --json <verb>` writes exactly one object — `{verb, ok, data, error}` — and nothing
 else to stdout. The verbs with a JSON branch are `claims`, `index`, `context`, `deps`, `cites`, `rules`, `nodes`,
-`function`, `flow`, `fences` and `shapes`; the rest still print tables, and `maph schema` says which is which under
+`function`, `formula`, `flow`, `fences` and `shapes`; the rest still print tables, and `maph schema` says which is which under
 `returns`. The MCP server calls the same functions through `maph::query`, so the CLI and the server cannot disagree.
 
 ## what is the state of the argument
@@ -35,6 +35,7 @@ which is why "0 on the frontier" can be true while twelve tools are startable.
 | `index [term]` | **start here for a domain**: the claims of one subject or module, with their route, and the gaps (no route, prose rules) |
 | `context <name>` | **start here for a thing**: claim, edges, rules, type, function, tool and route in one payload, plus `missing` |
 | `function [name]` | one function node or the list: signature, what it takes and returns, `rests on` (derived edges), and each rule with the claim that checks it |
+| `formula [phrase]` | **start here for an equation**: every `definition` the registry states, searched by its text in both dialects. `diag` finds `the_monomial`; `gl_3` finds `su3`, because the phrase folds case |
 | `nodes [name]` | the **type** graph, read off struct fields — claims and what they are composed of, not function nodes |
 | `units` | the unit algebra: implemented products, refused ones, and the pairs the arithmetic cannot separate |
 
@@ -68,8 +69,8 @@ zero. A refusal is a real gap, not a failure; the gate is on the *count* being v
 about 1m30s. `pipeline` is `maph all` (write, check, claims, nodes). `report` compares `docs/report.html` against the
 registries.
 
-The `lint` step is deliberately narrow: `-D clippy::eq_op -D clippy::identity_op`, the two lints that catch a check
-which cannot fail. Every other clippy complaint about this crate is allowed in `lib.rs` with a reason.
+The `lint` step is deliberately narrow: `-D clippy::eq_op -D clippy::identity_op -D clippy::let_unit_value`, the three
+lints that catch a check which cannot fail or a call whose edge was dropped. Every other clippy complaint about this crate is allowed in `lib.rs` with a reason.
 
 ## two verbs exist because rustc cannot see the thing
 

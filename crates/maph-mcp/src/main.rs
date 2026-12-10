@@ -151,6 +151,7 @@ fn query(name: &str, args: &Map<String, Value>) -> Option<Result<Value, String>>
         "rules" => Ok(query::rules()),
         "nodes" => Ok(query::nodes(string("name"))),
         "function" => Ok(query::function(string("name"))),
+        "formula" => Ok(query::formula(string("phrase"))),
         _ => return None,
     };
     Some(answer)
@@ -222,9 +223,9 @@ fn push_flag(out: &mut Vec<String>, key: &str, value: &Value) {
 
 /// The verbs that actually write the envelope. `--json` on any other verb is an unknown argument, so the fallback
 /// appends it only here.
-const JSON_VERBS: [&str; 11] = [
+const JSON_VERBS: [&str; 12] = [
     "claims", "rules", "shapes", "deps", "cites", "flow", "fences", "index", "context", "function",
-    "nodes",
+    "nodes", "formula",
 ];
 
 /// Run a verb through the binary, which is rebuilt first if a source is newer than it.
