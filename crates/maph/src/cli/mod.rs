@@ -105,6 +105,9 @@ pub enum Verb {
         /// print a topological order: every claim after the ones it rests on
         #[arg(long)]
         order: bool,
+        /// with `--mermaid`, draw the **nodes** instead: functions that return their own `At` type
+        #[arg(long)]
+        nodes: bool,
     },
     /// the declaration graph: claims, statements, functions, and the disconnected pieces
     Graph {
