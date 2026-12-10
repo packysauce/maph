@@ -188,3 +188,21 @@ fn the_primitive_widths_are_one_table() {
     assert_eq!(Domain::of_primitive("f32"), None);
     assert_eq!(Domain::of_primitive("String"), None);
 }
+
+#[test]
+fn a_quotient_is_a_rational_and_says_so() {
+    use maph::expr::Term;
+
+    // `1 / 3` in an unannotated goal is `Nat` division, which truncates to zero. The renderer annotates the
+    // numerator, so the quotient the kernel sees is the field one.
+    assert_eq!(
+        Term::ratio(Term::lit(1), Term::lit(3)).lean(),
+        "((1 : Rat) / 3)"
+    );
+
+    // and the shape is the tree's: the denominator keeps its own structure
+    assert_eq!(
+        Term::ratio(Term::lit(1), Term::var("k") * Term::lit(2) + Term::lit(1)).lean(),
+        "((1 : Rat) / ((k * 2) + 1))"
+    );
+}

@@ -62,6 +62,7 @@ impl GraphRenderer for Canonical {
             Kind::Add => format!("add({}, {})", children[0], children[1]),
             Kind::Mul => format!("mul({}, {})", children[0], children[1]),
             Kind::Sub => format!("sub({}, {})", children[0], children[1]),
+            Kind::Div => format!("div({}, {})", children[0], children[1]),
             Kind::Mod => format!("mod({}, {})", children[0], children[1]),
             Kind::Pow => format!("pow({}, {})", children[0], children[1]),
             Kind::Named(name) => {

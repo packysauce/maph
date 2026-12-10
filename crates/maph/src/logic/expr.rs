@@ -106,6 +106,10 @@ pub enum Term {
     Sub(Box<Term>, Box<Term>),
     /// A remainder, so `a % 4` is a term rather than a string.
     Mod(Box<Term>, Box<Term>),
+    /// A quotient. A node of type `Rat`, so the renderer writes field division rather than Lean's truncating
+    /// `Nat` division: `1 / (2*k + 1)` in an unannotated goal is a floor, and a floor would silently make the
+    /// alternating series' pair differences zero.
+    Div(Box<Term>, Box<Term>),
     /// A power, with any term as the exponent.
     Pow(Box<Term>, Box<Term>),
     /// A predicate applied to a term: `isPrime 7`.
@@ -144,6 +148,11 @@ impl Term {
     /// A predicate applied to this term.
     pub fn is(data: &'static FunctionData, argument: Term) -> Self {
         Term::Pred(data, Box::new(argument))
+    }
+
+    /// A quotient, as a rational.
+    pub fn ratio(numerator: Term, denominator: Term) -> Self {
+        Term::Div(Box::new(numerator), Box::new(denominator))
     }
 
     /// A definition the emitted file writes, applied: `chi4 a`.
@@ -200,6 +209,11 @@ impl Term {
                 let right = right.lower(builder, scope);
                 builder.push(Kind::Mod, Ty::Nat, &[left, right])
             }
+            Term::Div(left, right) => {
+                let left = left.lower(builder, scope);
+                let right = right.lower(builder, scope);
+                builder.push(Kind::Div, Ty::Rat, &[left, right])
+            }
             Term::Pow(base, exponent) => {
                 let base = base.lower(builder, scope);
                 let exponent = exponent.lower(builder, scope);
@@ -248,7 +262,8 @@ impl Term {
             Term::Add(left, right)
             | Term::Mul(left, right)
             | Term::Sub(left, right)
-            | Term::Mod(left, right) => {
+            | Term::Mod(left, right)
+            | Term::Div(left, right) => {
                 left.collect_vars(out);
                 right.collect_vars(out);
             }

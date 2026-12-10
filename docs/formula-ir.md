@@ -39,7 +39,8 @@ same split `logic/spelling.rs` already argued for, one level up.
   `< bound` premise), `Finite(u128)` (`Fin q`, when the bound is the subject) and `Directed` (`Int`, which is what
   `Directed<NEG, N, D>` is). The crate spells this axis three ways and Lean spells it three ways; the domain is
   where the two are matched.
-- `Kind`: the core arithmetic and relations, plus `Call(&'static FunctionData)` and
+- `Kind`: the core arithmetic and relations (including `Div`, which is `Rat` field division when its node is a
+  `Rat` and Lean's truncating `Nat` division otherwise),, plus `Call(&'static FunctionData)` and
   `Forall { name, domain }`. `Call` carries the marker's data, not a name string; the children are the arguments.
   `Pred` is gone. A binder carries a **domain**, so a `usize` is a natural below `2^64` rather than a natural.
 - `Node`: `kind`, a fixed `[u32; 3]` edge list, `arity`, `ty`.

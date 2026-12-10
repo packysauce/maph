@@ -230,6 +230,10 @@ fn convert(graph: &Graph<'_>, id: u32, builder: &mut Builder) -> Result<usize, R
             Ok(builder.forall_e(name, ty, body))
         }
         Kind::True => Ok(builder.constant("True", &[])),
+        Kind::Div => Err(Refusal::new(
+            "a quotient",
+            "the Lean Expr serializer does not build division yet",
+        )),
         Kind::Named(name) => Err(Refusal::new(
             format!("the definition `{name}`"),
             "the Lean Expr serializer resolves constants by name only for markers the crate declares",

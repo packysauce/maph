@@ -222,6 +222,9 @@ pub enum Kind<'a> {
     Sub,
     /// A remainder.
     Mod,
+    /// A quotient. With a `Rat` node it is field division; with a `Nat` node Lean truncates, which is the same as
+    /// ours — the renderer annotates the numerator so the field is not inferred as `Nat` by accident.
+    Div,
     /// A power.
     Pow,
     /// A call to a maph function node, by the marker's data. The children are the arguments.
@@ -615,6 +618,12 @@ impl GraphRenderer for Lean {
             Kind::Add => format!("({} + {})", children[0], children[1]),
             Kind::Mul => format!("({} * {})", children[0], children[1]),
             Kind::Sub => format!("({} - {})", children[0], children[1]),
+            Kind::Div => match _ty {
+                // `1 / (2*k + 1)` in an unannotated goal is `Nat` division, which truncates. The node's own type
+                // decides, so a `Rat` quotient is a field division rather than a silent floor.
+                Ty::Rat => format!("(({} : Rat) / {})", children[0], children[1]),
+                _ => format!("({} / {})", children[0], children[1]),
+            },
             Kind::Mod => format!("({} % {})", children[0], children[1]),
             Kind::Pow => format!("({} ^ {})", children[0], children[1]),
             Kind::Named(name) => {
@@ -789,6 +798,7 @@ impl GraphRenderer for Tex {
             Kind::Add => format!("({} + {})", children[0], children[1]),
             Kind::Mul => format!("({} \\cdot {})", children[0], children[1]),
             Kind::Sub => format!("({} - {})", children[0], children[1]),
+            Kind::Div => format!("\\frac{{{}}}{{{}}}", children[0], children[1]),
             Kind::Mod => format!("({} \\bmod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
             Kind::Call(data) => {
@@ -871,6 +881,7 @@ impl GraphRenderer for Typst {
             Kind::Add => format!("({} + {})", children[0], children[1]),
             Kind::Mul => format!("({} dot {})", children[0], children[1]),
             Kind::Sub => format!("({} - {})", children[0], children[1]),
+            Kind::Div => format!("(({}) / ({}))", children[0], children[1]),
             Kind::Mod => format!("({} mod {})", children[0], children[1]),
             Kind::Pow => format!("({}^{})", children[0], children[1]),
             Kind::Named(name) => {
