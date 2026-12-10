@@ -122,6 +122,11 @@ jobs:
       - name: rendered Lean is accepted, tampered Lean is not
         run: cargo test -p and_or_distrib --all-features --test roundtrip
 
+      # The two kernels must agree numerically, not just on a `Bool` that happens to match. This is the check that
+      # caught the Lean definition counting nonzero terms while `partial_sum` counted the series' index.
+      - name: the two kernels compute the same partial sums
+        run: cargo test -p maph --all-features --test cross_kernel
+
       # The `Expr` shim skips itself when `lean` is absent, so in the Rust job it is a green tick that ran nothing.
       # Here it runs `lean --run` and calls `addDeclCore`, which is the only exercise the kernel-term path gets.
       - name: the Expr shim asks the kernel

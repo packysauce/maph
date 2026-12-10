@@ -70,6 +70,12 @@ side gets its body as a `def` — the same `(numerator, denominator)` recurrence
 evaluate it. That is the one case where both kernels run the same code rather than the same statement, and it is
 why it closes: no `Rat`, no lemma, `decide`.
 
+Two implementations of one recurrence is a drift waiting to happen, so `tests/cross_kernel.rs` compares them at every
+index the claim covers: Rust's reduced `partial_sum` against Lean's unreduced `partialSums`, cross-multiplied, with
+the comparison done in Lean because only Lean has the bignums. It caught the first version: the Lean `def` counted
+*nonzero terms* while `partial_sum` counted the series' index, so `partialSums 5` was `789/945` and `partial_sum(5)`
+was `13/15` — the same numbers at different places, and the old check (`2 * p > q`) agreed at both by luck.
+
 `1/(2k+1) - 1/(2k+3) > 0` over `Rat` is the same fact and does not close — `decide` cannot reduce `Rat`'s `/` and
 `<`, and `positivity` does not reach a difference of two quotients. The cross-multiplied form is not a convenience;
 it is the form a second kernel can check.

@@ -49,12 +49,13 @@ pub const fn pair(k: usize) -> (usize, usize) {
 #[maph(
     subject = crate::subject::Analysis,
     lean(
-        body = r"def partialsStep (acc : Nat × Nat) (k : Nat) : Nat × Nat :=
-  let d := 2 * k + 1
-  if k % 2 = 0 then (acc.1 * d + acc.2, acc.2 * d)
-  else (acc.1 * d - acc.2, acc.2 * d)
+        body = r"def termStep (acc : Nat × Nat) (n : Nat) : Nat × Nat :=
+  if n % 2 = 0 then acc
+  else
+    if (n / 2) % 2 = 0 then (acc.1 * n + acc.2, acc.2 * n)
+    else (acc.1 * n - acc.2, acc.2 * n)
 
-def partialSums (terms : Nat) : Nat × Nat := (List.range terms).foldl partialsStep (0, 1)
+def partialSums (terms : Nat) : Nat × Nat := (List.range (terms + 1)).foldl termStep (0, 1)
 
 def partialSumsClear (n : Fin 48) : Bool :=
   let s := partialSums (↑n + 1)
