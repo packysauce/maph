@@ -112,6 +112,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             typst,
             mermaid,
         } => function(name.as_deref(), tex, typst, mermaid, json),
+        Verb::Formula { phrase } => formula(phrase.as_deref(), json),
         Verb::Nodes { name } => nodes(name.as_deref(), json),
         Verb::Toolbox { what } => match what.as_deref() {
             Some("graph") => codegen(),

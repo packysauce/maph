@@ -497,6 +497,52 @@ pub fn function(only: Option<&str>) -> Value {
     })
 }
 
+/// The equations the registry states, found by their text.
+///
+/// A function's `definition` is the equation that defines it; `tex` and `typst` are the function's own spelling, and
+/// `definition_typst` is the same equation as Typst. A search reads all four, because one formula spelled two ways is
+/// one formula, and because a name is a lookup key rather than an answer: `diag` has to find `the_monomial`.
+///
+/// The phrase folds case, so `gl_3` finds `GL_3`. With no phrase, this lists every function that states an equation.
+pub fn formula(matching: Option<&str>) -> Value {
+    use crate::registry::functions;
+
+    let needle = matching.map(str::to_lowercase);
+    let mut total = 0usize;
+    let mut stated = 0usize;
+    let mut found = Vec::new();
+    for spec in functions() {
+        total += 1;
+        if spec.definition.is_empty() && spec.definition_typst.is_empty() {
+            continue;
+        }
+        stated += 1;
+        let hit = needle.as_ref().is_none_or(|needle| {
+            [spec.definition, spec.definition_typst, spec.tex, spec.typst]
+                .iter()
+                .any(|spelling| spelling.to_lowercase().contains(needle))
+        });
+        if !hit {
+            continue;
+        }
+        found.push(json!({
+            "name": spec.name,
+            "module": spec.module,
+            "definition": spec.definition,
+            "definition_typst": spec.definition_typst,
+            "tex": spec.tex,
+            "typst": spec.typst,
+        }));
+    }
+    let matched = found.len();
+    json!({
+        "formulas": found,
+        "matched": matched,
+        "stated": stated,
+        "functions": total,
+    })
+}
+
 /// Every `//` comment that calls `X::witness()`, and whether `X` still exists.
 ///
 /// The drift skill calls this the one class nothing catches: a comment is never compiled, so a deleted type leaves no

@@ -90,6 +90,11 @@ pub struct FunctionData {
 `Kind` variant or a string; the graph calls it through the marker's data, and a dialect can read the docstring,
 spellings, return type, and immediate callees.
 
+`definition` is not only a field. `maph formula <phrase>` searches all four spellings and folds case, so an equation is
+found by its own text rather than by the name someone gave it: `diag` finds `the_monomial`, `gl_3` finds `su3`. The
+generated report prints the same `definition` in the function table and anchors every row by name, so
+`report.html#the_reflection_formula` is the equation itself. That page is the one document that holds every formula.
+
 A typed binder is now explicit:
 
 ```rust
@@ -244,8 +249,10 @@ formula graph on purpose: evidence is not a formula.
 1. **The `math!` declaration/proof front end.** `formula!` lowers expressions; the next step is `def`/`theorem`/
    `lemma` declarations with statement and proof graphs, so the macro records the calls a `struct` claim's witness
    hides from the registry. The declaration graph and its linter are already waiting for those edges.
-2. **The `maph formula` verb.** It should print every dialect side by side, label each as `typed` or `derived`, and
-   `--check` that every renderable node has a spelling and every cached string matches the rendered one.
+2. **The `maph formula` verb.** The search landed: it reads `definition`, `definition_typst`, `tex` and `typst`, and
+   the report prints and anchors every `definition`. What is still open is the *rendering*: every dialect side by
+   side, each labelled `typed` or `derived`, and `--check` that every renderable node has a spelling and every cached
+   string matches the rendered one.
 3. **IR → IR passes.** The rewrite engine (`BodyGraph`, `Pattern`, `Rule`, `PassSpec`) is the transformation chain,
    but `BodyGraph`'s node is still `&'static OpSpec` and `Guard::holds` currently returns `true`. Before it can be the
    formula IR's pass engine, the node label needs to be general and the guards need to be real.

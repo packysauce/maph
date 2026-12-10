@@ -235,6 +235,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>report</td><td>write `docs/report.html`; `--check` compares instead</td></tr>
 <tr><td>site</td><td>gather `web/` and the report into `public/`, the directory GitHub Pages serves</td></tr>
 <tr><td>function</td><td>one function, printed as the function; omit the name to list them</td></tr>
+<tr><td>formula</td><td>the equations the registry states, searched by their text; omit the phrase to list them</td></tr>
 <tr><td>nodes</td><td>the type graph, read off the fields</td></tr>
 <tr><td>toolbox</td><td>the toolbox table and its graph</td></tr>
 <tr><td>conserved</td><td>the conservation laws the crate states, and what each conserves over what</td></tr>
@@ -395,286 +396,286 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 </table></div>
 <h2>The function nodes</h2>
 <div class="panel"><table>
-<thead><tr><th scope="col">function</th><th scope="col">takes</th><th scope="col">returns</th><th scope="col">rests on</th></tr></thead>
+<thead><tr><th scope="col">function</th><th scope="col">takes</th><th scope="col">returns</th><th scope="col">rests on</th><th scope="col">formula</th></tr></thead>
 <tbody>
-<tr><td>a_character_value_is_a_root_of_unity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_closed_walk_telescopes_against_the_constant</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_half_margin_leaves_a_square_root</td><td>mn, md</td><td>bool</td><td>-</td></tr>
-<tr><td>a_half_rate_leaves_only_the_line</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
-<tr><td>a_partial_sum_advances_by_the_next_term</td><td></td><td>APartialSumAdvancesByTheNextTermAt&lt;N&gt;</td><td>AdvancesByTheNextTerm</td></tr>
-<tr><td>a_payable_amount_is_payable_one_product_later</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_rate_step_is_a_half_turn</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_second_moment_bounds_a_count</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_single_factor_winds_at_most_once</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_small_addition_is_absorbed</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_split_returns_the_ask</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_tenth_and_a_fifth_are_not_a_third</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>a_third_is_never_representable</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>addition_at_one_scale_is_exact</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>addition_is_not_associative</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>an_integer_volume_is_at_least_one</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td></tr>
-<tr><td>archimedean_factor</td><td></td><td>ArchimedeanFactorAt&lt;RN, RD&gt;</td><td>pi, the_archimedean_factor_is_one_argument_twice</td></tr>
-<tr><td>completed_l</td><td>s, chi</td><td>CompletedLAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, archimedean_factor</td></tr>
-<tr><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact</td></tr>
-<tr><td>count</td><td></td><td>usize</td><td>-</td></tr>
-<tr><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td></tr>
-<tr><td>energy_density</td><td>s</td><td>EnergyDensityAt&lt;RN, RD, IN, ID&gt;</td><td>log_derivative</td></tr>
-<tr><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td></tr>
-<tr><td>every_bound_is_eventually_cleared</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td></tr>
-<tr><td>every_incidence_column_sums_to_zero</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>root_number</td></tr>
-<tr><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, the_turns_add_on_the_circle, cosine, sine</td></tr>
-<tr><td>factorial_of</td><td></td><td>FactorialOfAt&lt;N&gt;</td><td>the_factorial_chops_one_factor, the_empty_product_is_one</td></tr>
-<tr><td>finite_prime_side_is_exact</td><td>q, n</td><td>bool</td><td>-</td></tr>
-<tr><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi</td></tr>
-<tr><td>grounding_one_node_removes_the_kernel</td><td></td><td>()</td><td>the_constants_lie_in_the_kernel</td></tr>
-<tr><td>hadamard_holds</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td></tr>
-<tr><td>is_prime</td><td>n</td><td>bool</td><td>-</td></tr>
-<tr><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm</td></tr>
-<tr><td>log_derivative</td><td>s</td><td>LogDerivativeAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_winding_number_counts_the_zeros</td></tr>
-<tr><td>log_potential</td><td>s</td><td>LogPotentialAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, logarithm, the_real_part_of_a_log_is_the_log_of_a_modulus, the_modulus_forgets_the_phase</td></tr>
-<tr><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, the_dyadic_logarithm_is_the_exponent</td></tr>
-<tr><td>multiplication_by_a_power_of_two_is_exact</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>multiplication_does_not_distribute</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td></tr>
-<tr><td>partial_sums_clear</td><td>terms</td><td>bool</td><td>-</td></tr>
-<tr><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td></tr>
-<tr><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td></tr>
-<tr><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td></tr>
-<tr><td>refining_never_loses_a_zero</td><td>size</td><td>bool</td><td>-</td></tr>
-<tr><td>root_number</td><td></td><td>RootNumberAt&lt;Q&gt;</td><td>the_root_number_is_a_root_of_unity, every_value_is_a_unit_or_zero</td></tr>
-<tr><td>shor_s_order_finding_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>si_couplings</td><td>table</td><td>SiCouplingsAt&lt;N&gt;</td><td>-</td></tr>
-<tr><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td></tr>
-<tr><td>su3</td><td></td><td>Su3At</td><td>su3_has_eight_real_dimensions</td></tr>
-<tr><td>su3_has_eight_real_dimensions</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>tangent</td><td>turn</td><td>TangentAt&lt;N, D&gt;</td><td>sine, cosine, exponential, the_half_turn_leaves_the_ratio_on_exact_turns, the_tangent_is_zero_at_zero</td></tr>
-<tr><td>the_adjugate_identity_is_a_ring_identity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_adjugate_is_the_inverse_times_the_determinant</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_answer_depends_on_the_goal</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_archimedean_factor_is_one_argument_twice</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_argument_principle_step</td><td></td><td>()</td><td>the_contour_integral_step</td></tr>
-<tr><td>the_arguments_are_priced_differently</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_character_telescopes_like_the_zeta</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_chowla_selberg_period_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_classification_is_a_partition</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_clock_and_shift_matrices_are_in_s_u3</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_cm_divisibility_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_collapse_comes_from_a_factor_of_two</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_color_anomaly_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_color_representations_add_up</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_complementary_turn_swaps_the_coordinates</td><td></td><td>TheComplementaryTurnSwapsTheCoordinatesAt</td><td>the_quarter_turns_are_exact, sine, cosine</td></tr>
-<tr><td>the_complexes</td><td></td><td>TheComplexesAt</td><td>the_reals</td></tr>
-<tr><td>the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_conjugate_pairing_is_invariant</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_constant_is_the_one_thing_a_curve_cannot_show</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_constant_sequence_converges</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_constants_lie_in_the_kernel</td><td></td><td>()</td><td>the_laplacian_is_the_incidence_gram</td></tr>
-<tr><td>the_contour_integral_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_cosine_law_gives_the_step_rule</td><td></td><td>bool</td><td>-</td></tr>
-<tr><td>the_cubic_hypercharge_anomaly_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_curve_widget_refuses_a_relation</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_derivative_ladder_does_not_close</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_determinant_is_multiplicative</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_determinant_of_three_triplets_is_a_singlet</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_doubling_preserves_the_curve</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_dyadic_logarithm_is_the_exponent</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_edges_of_the_theorem</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_empty_product_is_one</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_ends_have_to_be_in_it</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_equator_is_one_rotation_away</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_euler_product_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_exact_solve_reaches_the_four_cycle</td><td></td><td>()</td><td>the_triangle_resistance_is_two_thirds</td></tr>
-<tr><td>the_explicit_formula_step</td><td></td><td>()</td><td>the_prime_counting_error_step, the_wobble_step, the_limit_step</td></tr>
-<tr><td>the_exponent_is_one_half</td><td></td><td>()</td><td>the_h_cancels, the_landau_step</td></tr>
-<tr><td>the_exponents_at_the_half_cancel</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_factorial_chops_one_factor</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_family</td><td></td><td>TheFamilyAt</td><td>the_ratio, the_reals</td></tr>
-<tr><td>the_finite_explicit_formula_holds_across_the_window</td><td></td><td>()</td><td>finite_prime_side_is_exact</td></tr>
-<tr><td>the_flattening_rank_is_a_spectral_point</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_flow_is_uniformly_weighted</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_four_are_instances</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_four_curves_are_channels_not_rungs</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_frac_order_is_the_signed_order</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_fraction</td><td></td><td>TheFractionAt</td><td>the_ratio</td></tr>
-<tr><td>the_fractions_distribute</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_frequency_is_a_monomial</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_frontier_is_what_has_nothing_missing</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_functional_equation_holds</td><td>s, chi</td><td>TheFunctionalEquationHoldsAt&lt;RN, RD, IN, ID&gt;</td><td>the_reflection_formula, root_number, l_series, completed_l</td></tr>
-<tr><td>the_functional_equation_holds_on_the_non_positive_integers</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_functional_equation_squared_is_the_identity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_gauge_bosons_are_the_adjoints</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_gauss_sum</td><td></td><td>TheGaussSumAt</td><td>the_point_value</td></tr>
-<tr><td>the_gaussians</td><td></td><td>TheGaussiansAt</td><td>the_point</td></tr>
-<tr><td>the_generators_of_the_matrix_group_are_unitary_and_special</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_geometric_tail_shrinks_by_its_own_ratio</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_gram_determinant_step</td><td></td><td>()</td><td>the_cm_divisibility_step, the_chowla_selberg_period_step, the_linear_algebra_step</td></tr>
-<tr><td>the_graph_has_no_goal_of_its_own</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_gravitational_anomaly_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_grounded_determinant_counts_spanning_trees</td><td></td><td>()</td><td>grounding_one_node_removes_the_kernel</td></tr>
-<tr><td>the_h_cancels</td><td></td><td>()</td><td>the_index_bound, the_second_moment_fills_the_target, the_integral_forms_are_long</td></tr>
-<tr><td>the_half_rate_window</td><td></td><td>()</td><td>the_solution_set_has_the_size_the_rate_names, a_half_rate_leaves_only_the_line</td></tr>
-<tr><td>the_half_rate_window_above</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_half_turn_fixes_exactly_the_critical_line</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
-<tr><td>the_half_turn_is_a_reflection</td><td></td><td>TheHalfTurnIsAReflectionAt</td><td>sine, cosine</td></tr>
-<tr><td>the_half_turn_leaves_the_ratio_on_exact_turns</td><td></td><td>TheHalfTurnLeavesTheRatioOnExactTurnsAt</td><td>tangent</td></tr>
-<tr><td>the_half_turn_test_certifies_the_count</td><td></td><td>bool</td><td>-</td></tr>
-<tr><td>the_handoff_carries_structure_and_spends_values</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_hecke_and_euler_systems</td><td></td><td>()</td><td>the_l_series_step</td></tr>
-<tr><td>the_hemisphere_is_the_half_plane</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_hypercharges_are_whole_sixths</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_identity_holds_for_any_pair_of_polynomials</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_increment_is_the_alternating_sum</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_index_bound</td><td></td><td>()</td><td>the_seesaw_identity, the_lift_budget_step</td></tr>
-<tr><td>the_instance_index_wraps_at_both_ends</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_integer_grid_is_the_contour_s_skirt</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_integral_forms_are_long</td><td></td><td>()</td><td>the_lift_budget_step, the_hecke_and_euler_systems</td></tr>
-<tr><td>the_kilogram_is_finally_used</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_kronecker_and_gauss_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>the_error_is_one_rotor_below_the_main_term, l_series</td></tr>
-<tr><td>the_l_series_step</td><td></td><td>()</td><td>the_euler_product_step, the_kronecker_and_gauss_step</td></tr>
-<tr><td>the_ladder_is_the_multiplication_table</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_landau_step</td><td></td><td>()</td><td>the_l_series_step, the_uniform_conductor_step</td></tr>
-<tr><td>the_laplacian_is_the_incidence_gram</td><td></td><td>()</td><td>every_incidence_column_sums_to_zero</td></tr>
-<tr><td>the_lattice_uses_the_universe_coupling</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_lead_is_not_lost_in_the_window</td><td></td><td>()</td><td>is_prime</td></tr>
-<tr><td>the_level_curve_shifts_before_it_ovals</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_lift_budget_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_lift_doubles_and_then_stops</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_limit_is_unique</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_limit_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_linear_algebra_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_link_permutations_have_determinant_one</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_logs_add</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_logs_invert</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_modulus_forgets_the_phase</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_monomial</td><td></td><td>TheMonomialAt</td><td>the_point</td></tr>
-<tr><td>the_monomial_inverse_is_two_sided</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_norm_is_multiplicative</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_nth_roots_are_distinct</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_numbers_come_from_n</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_octonions</td><td></td><td>TheOctonionsAt</td><td>the_quaternions</td></tr>
-<tr><td>the_one_plaquette_partition_function_counts_729</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_partial_sum_is_a_boundary_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_particle_borrows_its_generators_from_the_representation</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_period_needs_rules_not_a_value</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_permanent_counts_what_the_determinant_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_permanent_is_the_determinant_in_characteristic_two</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_plaquette_is_gauge_invariant</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_point</td><td></td><td>ThePointAt</td><td>the_ratio</td></tr>
-<tr><td>the_point_value</td><td></td><td>ThePointValueAt</td><td>the_point</td></tr>
-<tr><td>the_poisson_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_pole_at_one_is_simple</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_pole_is_the_only_point_at_infinity</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_prime_counting_error_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_quark_determinant_is_derived</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_quark_doublet_has_six_components</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_quarter_turns_are_exact</td><td></td><td>TheQuarterTurnsAreExactAt</td><td>sine, cosine</td></tr>
-<tr><td>the_quaternions</td><td></td><td>TheQuaternionsAt</td><td>the_complexes, the_gaussians</td></tr>
-<tr><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_rates_sign_and_the_root_numbers_sign_are_one_unit</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_ratio</td><td></td><td>TheRatioAt</td><td>-</td></tr>
-<tr><td>the_re_log_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_real_part_of_a_log_is_the_log_of_a_modulus</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_reals</td><td></td><td>TheRealsAt</td><td>-</td></tr>
-<tr><td>the_reciprocal_beats_every_epsilon</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_recurrence_needs_two_steps_of_the_exponent</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, the_whole_point_gamma_is_the_factorial, gamma</td></tr>
-<tr><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, gamma</td></tr>
-<tr><td>the_reflection_is_an_involution_that_fixes_only_the_half</td><td></td><td>()</td><td>the_half_turn_fixes_exactly_the_critical_line</td></tr>
-<tr><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_residues_split_evenly</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_resistance_does_not_depend_on_the_ground</td><td></td><td>()</td><td>the_grounded_determinant_counts_spanning_trees</td></tr>
-<tr><td>the_root_a_double_refuses_is_half_a_turn</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>root_number</td></tr>
-<tr><td>the_rotor</td><td></td><td>TheRotorAt</td><td>the_point</td></tr>
-<tr><td>the_second_moment_fills_the_target</td><td></td><td>()</td><td>the_second_moment_step, the_twisted_zero_density</td></tr>
-<tr><td>the_second_moment_step</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_sedenions</td><td></td><td>TheSedenionsAt</td><td>the_octonions</td></tr>
-<tr><td>the_seesaw_identity</td><td></td><td>()</td><td>the_theta_lifts, the_gram_determinant_step</td></tr>
-<tr><td>the_seesaw_is_a_constant_ratio</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_sentinel_is_the_shadow_of_a_lift</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_sequence_is_odd_exactly_at_even_indices</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_series_converges_only_past_one</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_si_couplings_have_a_determinant_of_forty_two</td><td></td><td>()</td><td>si_couplings</td></tr>
-<tr><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>sine, pi</td></tr>
-<tr><td>the_skirt_is_short_by_the_levels_of_the_levels</td><td>bits</td><td>bool</td><td>-</td></tr>
-<tr><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_small_points_double_exactly</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_solution_set_has_the_size_the_rate_names</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
-<tr><td>the_square_is_the_parity_times_the_modulus</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_squared_distance_product_is_a_quarter</td><td>numerator, denominator</td><td>bool</td><td>-</td></tr>
-<tr><td>the_squared_modulus_is_the_modulus</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_squares_stay_under_two</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_squeeze_holds</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_subtype_enum_also_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_sum_over_the_dual_index_is_the_main_term</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_symbolic_negation_is_an_involution</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_table_agrees_with_the_exponents</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_tangent_is_zero_at_zero</td><td></td><td>TheTangentIsZeroAtZeroAt</td><td>tangent, sine, cosine</td></tr>
-<tr><td>the_theta_lifts</td><td></td><td>()</td><td>the_theta_modularity_step</td></tr>
-<tr><td>the_theta_modularity_step</td><td></td><td>()</td><td>the_poisson_step, the_limit_step</td></tr>
-<tr><td>the_three_answers_are_told_apart_by_two_ranks</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_topology_chooses_the_widget</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_torus_skeleton_has_two_loops</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td></tr>
-<tr><td>the_trial_division_ceiling_is_exactly_one_thousand_and_thirty_one_squared</td><td></td><td>()</td><td>is_prime</td></tr>
-<tr><td>the_triangle_resistance_is_two_thirds</td><td></td><td>()</td><td>grounding_one_node_removes_the_kernel</td></tr>
-<tr><td>the_triplet_action_preserves_the_norm</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_turn_is_a_half_turn</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_turns_add_on_the_circle</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_turns_add_when_the_factors_multiply</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_twist_is_completely_multiplicative</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_twisted_zero_density</td><td></td><td>()</td><td>the_zero_density, the_kronecker_and_gauss_step, the_second_moment_step</td></tr>
-<tr><td>the_two_bounds_meet_on_the_line</td><td>rn, rd, en, ed</td><td>bool</td><td>-</td></tr>
-<tr><td>the_two_canons_are_one_rule</td><td></td><td>()</td><td>count</td></tr>
-<tr><td>the_two_columns_are_filled_together</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_two_forms_are_one_group</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_two_fraction_spellings_agree</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_two_fraction_spellings_agree_above</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_two_minuses_are_different</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_uniform_conductor_step</td><td></td><td>()</td><td>the_l_series_step</td></tr>
-<tr><td>the_unit_quaternion_action_preserves_the_norm</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_unit_round_trips_and_the_value_does_not</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_unknown_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_unpayable_count_is_half_the_product</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_value_the_type_cannot_hold_is_still_the_value</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_weak_anomaly_cancels</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_weak_group_is_the_unit_quaternions</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_weyl_relation_has_a_phase_of_order_three</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_whole_point_gamma_is_the_factorial</td><td></td><td>()</td><td>WholeGammaAt</td></tr>
-<tr><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_wobble_step</td><td></td><td>()</td><td>the_theta_lifts, the_lift_budget_step, the_zero_count_step</td></tr>
-<tr><td>the_written_root_agrees</td><td></td><td>()</td><td>-</td></tr>
-<tr><td>the_zero_count_step</td><td></td><td>()</td><td>the_re_log_step, the_argument_principle_step</td></tr>
-<tr><td>the_zero_density</td><td></td><td>()</td><td>the_zero_count_step, the_explicit_formula_step</td></tr>
-<tr><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>the_half_turn_fixes_exactly_the_critical_line, the_reflection_is_an_involution_that_fixes_only_the_half, zeta</td></tr>
-<tr><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td></tr>
-<tr><td>u1_vertex</td><td>turn</td><td>U1VertexAt&lt;N, D&gt;</td><td>sine, cosine, the_quarter_turns_are_exact, exponential</td></tr>
-<tr><td>unit</td><td></td><td>Series</td><td>-</td></tr>
-<tr><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td></tr>
-<tr><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td></tr>
-<tr><td>zeta</td><td>s</td><td>ZetaAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_squares_stay_under_two, the_product_collects_each_number_once, the_local_factor_telescopes, the_half_turn_is_a_reflection, the_functional_equation_holds, the_functional_equation_holds_on_the_non_positive_integers, the_pole_at_one_is_simple, the_increment_is_the_alternating_sum, the_value_the_type_cannot_hold_is_still_the_value, the_partial_sum_is_a_boundary_term</td></tr>
+<tr id="a_character_value_is_a_root_of_unity"><td>a_character_value_is_a_root_of_unity</td><td></td><td>()</td><td>-</td><td>A character&#39;s value is a root of unity: chi(n)^2 is one where it does not vanish.</td></tr>
+<tr id="a_closed_walk_telescopes_against_the_constant"><td>a_closed_walk_telescopes_against_the_constant</td><td></td><td>()</td><td>-</td><td>A closed walk&#39;s moment against the constant is zero: the steps telescope.</td></tr>
+<tr id="a_half_margin_leaves_a_square_root"><td>a_half_margin_leaves_a_square_root</td><td>mn, md</td><td>bool</td><td>-</td><td>A margin leaves an exponent, and only a half margin leaves a square root — for every margin the predicate is handed.</td></tr>
+<tr id="a_half_rate_leaves_only_the_line"><td>a_half_rate_leaves_only_the_line</td><td>numerator, denominator</td><td>bool</td><td>-</td><td>The algebraic lemma: at an admissible rate the two bounds hold together exactly when the zero is on the line.</td></tr>
+<tr id="a_partial_sum_advances_by_the_next_term"><td>a_partial_sum_advances_by_the_next_term</td><td></td><td>APartialSumAdvancesByTheNextTermAt&lt;N&gt;</td><td>AdvancesByTheNextTerm</td><td>S(4) - S(2) = \frac{\chi(3)}{3}</td></tr>
+<tr id="a_payable_amount_is_payable_one_product_later"><td>a_payable_amount_is_payable_one_product_later</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="a_rate_step_is_a_half_turn"><td>a_rate_step_is_a_half_turn</td><td></td><td>()</td><td>-</td><td>A rate step is a half turn: the infinitesimal is the rotor, applied.</td></tr>
+<tr id="a_second_moment_bounds_a_count"><td>a_second_moment_bounds_a_count</td><td></td><td>()</td><td>-</td><td>Markov&#39;s inequality, exactly: the number of large members is bounded by the second moment.</td></tr>
+<tr id="a_single_factor_winds_at_most_once"><td>a_single_factor_winds_at_most_once</td><td></td><td>()</td><td>-</td><td>A single factor winds at most once, and this survives a polygon too coarse for the product.</td></tr>
+<tr id="a_small_addition_is_absorbed"><td>a_small_addition_is_absorbed</td><td></td><td>()</td><td>-</td><td>A double has no usable additive identity at scale.</td></tr>
+<tr id="a_split_returns_the_ask"><td>a_split_returns_the_ask</td><td></td><td>()</td><td>-</td><td>A split returns the ask: whatever the conductances are, the shares plus the remainder are the load that arrived.</td></tr>
+<tr id="a_tenth_and_a_fifth_are_not_a_third"><td>a_tenth_and_a_fifth_are_not_a_third</td><td></td><td>()</td><td>-</td><td>A tenth plus a fifth is not three tenths.</td></tr>
+<tr id="a_third_is_never_representable"><td>a_third_is_never_representable</td><td></td><td>()</td><td>-</td><td>A third is never representable, at any scale.</td></tr>
+<tr id="addition_at_one_scale_is_exact"><td>addition_at_one_scale_is_exact</td><td></td><td>()</td><td>-</td><td>Addition at one scale is exact, which is what a fixed point is for.</td></tr>
+<tr id="addition_is_not_associative"><td>addition_is_not_associative</td><td></td><td>()</td><td>-</td><td>Addition of doubles is not associative.</td></tr>
+<tr id="an_integer_volume_is_at_least_one"><td>an_integer_volume_is_at_least_one</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td><td>An integer volume is zero exactly when the rows are dependent, and otherwise at least one — for every matrix the predicate is handed.</td></tr>
+<tr id="archimedean_factor"><td>archimedean_factor</td><td></td><td>ArchimedeanFactorAt&lt;RN, RD&gt;</td><td>pi, the_archimedean_factor_is_one_argument_twice</td><td>\Gamma_{\mathbb{R}}(s + a) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right)</td></tr>
+<tr id="completed_l"><td>completed_l</td><td>s, chi</td><td>CompletedLAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, archimedean_factor</td><td>\Lambda(s,\chi) = \pi^{-(s+a)/2}\,\Gamma\!\left(\tfrac{s+a}{2}\right) L(s,\chi)</td></tr>
+<tr id="cosine"><td>cosine</td><td>turn</td><td>CosineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact</td><td>\cos(\theta) = \Re\left(e^{i\theta}\right)</td></tr>
+<tr id="count"><td>count</td><td></td><td>usize</td><td>-</td><td>The number a type stands for.</td></tr>
+<tr id="divisibility_is_reflexive"><td>divisibility_is_reflexive</td><td>value</td><td>bool</td><td>-</td><td>Every whole number divides itself.</td></tr>
+<tr id="energy_density"><td>energy_density</td><td>s</td><td>EnergyDensityAt&lt;RN, RD, IN, ID&gt;</td><td>log_derivative</td><td>\left|\frac{\zeta&#39;(s)}{\zeta(s)}\right|^2 = |\nabla\log|\zeta||^2 = |\nabla\arg\zeta|^2</td></tr>
+<tr id="every_amount_from_two_is_payable"><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td><td>The induction, as a function: every amount from two up to up_to pays, by change&#39;s own recursion.</td></tr>
+<tr id="every_bound_is_eventually_cleared"><td>every_bound_is_eventually_cleared</td><td></td><td>()</td><td>-</td><td>Every bound is eventually cleared — the sweep that makes [LimitIsNotASample::eventually_below_one_over] a statement about a limit rather than about one epsilon.</td></tr>
+<tr id="every_coefficient_of_the_zeta_product_is_one"><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td><td>The Euler product over every prime below the bound, as coefficients.</td></tr>
+<tr id="every_incidence_column_sums_to_zero"><td>every_incidence_column_sums_to_zero</td><td></td><td>()</td><td>-</td><td>Every incidence column sums to zero: each edge sends +1 out of its tail and -1 out of its head, and the two cancel.</td></tr>
+<tr id="every_value_is_a_unit_or_zero"><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>root_number</td><td>A trip through the roots of unity: every value is zero or a unit, and the value at -1 is the parity&#39;s own sign.</td></tr>
+<tr id="exponential"><td>exponential</td><td>turn</td><td>ExponentialAt&lt;N, D&gt;</td><td>the_quarter_turns_are_exact, the_half_turn_is_a_reflection, the_turns_add_on_the_circle, cosine, sine</td><td>e^{i\theta} = \cos\theta + i\sin\theta</td></tr>
+<tr id="factorial_of"><td>factorial_of</td><td></td><td>FactorialOfAt&lt;N&gt;</td><td>the_factorial_chops_one_factor, the_empty_product_is_one</td><td>N! = \prod_{k=1}^N k</td></tr>
+<tr id="finite_prime_side_is_exact"><td>finite_prime_side_is_exact</td><td>q, n</td><td>bool</td><td>-</td><td>The finite explicit formula is exact at (q, n): the prime side is the main term.</td></tr>
+<tr id="gamma"><td>gamma</td><td>s</td><td>GammaAt&lt;N, D&gt;</td><td>pi</td><td>\Gamma(s) = \int_0^\infty t^{s-1} e^{-t}\,dt</td></tr>
+<tr id="grounding_one_node_removes_the_kernel"><td>grounding_one_node_removes_the_kernel</td><td></td><td>()</td><td>the_constants_lie_in_the_kernel</td><td>Grounding one node removes the kernel: the grounded minor has a nonzero determinant.</td></tr>
+<tr id="hadamard_holds"><td>hadamard_holds</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td><td>Hadamard&#39;s inequality holds, with equality exactly when the rows are perpendicular — for every matrix the predicate is handed.</td></tr>
+<tr id="is_prime"><td>is_prime</td><td>n</td><td>bool</td><td>-</td><td>Is n prime? Trial division to the square root, which is enough for the bound here.</td></tr>
+<tr id="l_series"><td>l_series</td><td>s, chi</td><td>LSeriesAt&lt;RN, RD, IN, ID&gt;</td><td>logarithm</td><td>L(s, \chi) = \prod_p \left(1 - \chi(p) p^{-s}\right)^{-1}</td></tr>
+<tr id="log_derivative"><td>log_derivative</td><td>s</td><td>LogDerivativeAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_winding_number_counts_the_zeros</td><td>F(s) = \frac{\zeta&#39;(s)}{\zeta(s)} = \frac{d}{ds}\log\zeta(s)</td></tr>
+<tr id="log_potential"><td>log_potential</td><td>s</td><td>LogPotentialAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, logarithm, the_real_part_of_a_log_is_the_log_of_a_modulus, the_modulus_forgets_the_phase</td><td>L(s) = \log\zeta(s), \qquad \Re L = \log|\zeta|, \qquad \Im L = \arg\zeta</td></tr>
+<tr id="logarithm"><td>logarithm</td><td>x</td><td>LogarithmAt&lt;N, D&gt;</td><td>exponential, the_dyadic_logarithm_is_the_exponent</td><td>\log(ab) = \log a + \log b</td></tr>
+<tr id="multiplication_by_a_power_of_two_is_exact"><td>multiplication_by_a_power_of_two_is_exact</td><td></td><td>()</td><td>-</td><td>The scales compose: multiplication by 2^FRAC is exact, and by anything else is not.</td></tr>
+<tr id="multiplication_does_not_distribute"><td>multiplication_does_not_distribute</td><td></td><td>()</td><td>-</td><td>Multiplication of doubles does not distribute over addition.</td></tr>
+<tr id="multiplication_keeps_the_third"><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td><td>The third, times three, comes back one ulp short — and the rounding is named.</td></tr>
+<tr id="nan_is_not_equal_to_itself"><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td><td>NaN is not equal to itself, which is why f64 is refused as a const parameter.</td></tr>
+<tr id="newton_flow"><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td><td>\frac{ds}{dt} = -\frac{\zeta(s)}{\zeta&#39;(s)} \quad\Longrightarrow\quad \zeta(t) = \zeta(0)e^{-t}</td></tr>
+<tr id="partial_sums_clear"><td>partial_sums_clear</td><td>terms</td><td>bool</td><td>-</td><td>Does the partial sum after terms terms clear a half?</td></tr>
+<tr id="phase"><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td><td>\arg\zeta(s) = \Im \log\zeta(s)</td></tr>
+<tr id="pi"><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td><td>e^{2\pi i} = 1</td></tr>
+<tr id="ratio_plus_one"><td>ratio_plus_one</td><td>top, bottom</td><td>bool</td><td>-</td><td>A ratio plus one is the ratio with its own denominator added to the top.</td></tr>
+<tr id="refining_never_loses_a_zero"><td>refining_never_loses_a_zero</td><td>size</td><td>bool</td><td>-</td><td>A finer polygon on the same square never loses a zero.</td></tr>
+<tr id="root_number"><td>root_number</td><td></td><td>RootNumberAt&lt;Q&gt;</td><td>the_root_number_is_a_root_of_unity, every_value_is_a_unit_or_zero</td><td>\varepsilon(\chi) = \frac{\tau(\chi)}{i^a\sqrt{q}}, \qquad \varepsilon(\chi)^2 = 1</td></tr>
+<tr id="shor_s_order_finding_step"><td>shor_s_order_finding_step</td><td></td><td>()</td><td>-</td><td>The order-finding step of Shor&#39;s algorithm, as arithmetic on a bit mask.</td></tr>
+<tr id="si_couplings"><td>si_couplings</td><td>table</td><td>SiCouplingsAt&lt;N&gt;</td><td>-</td><td>\operatorname{SiCouplings}(M) = \det M</td></tr>
+<tr id="sine"><td>sine</td><td>turn</td><td>SineAt&lt;N, D&gt;</td><td>exponential, the_half_turn_is_a_reflection, the_complementary_turn_swaps_the_coordinates, the_quarter_turns_are_exact, the_sine_vanishes_at_whole_turns</td><td>\sin(\theta) = \Im\left(e^{i\theta}\right)</td></tr>
+<tr id="su3"><td>su3</td><td></td><td>Su3At</td><td>su3_has_eight_real_dimensions</td><td>SU(3) = \left\{ U \in GL_3(\mathbb{C}) : U^\dagger U = 1,\ \det U = 1 \right\}</td></tr>
+<tr id="su3_has_eight_real_dimensions"><td>su3_has_eight_real_dimensions</td><td></td><td>()</td><td>-</td><td>The dimension count: n^2 - 1 real parameters, which is eight for SU(3).</td></tr>
+<tr id="tangent"><td>tangent</td><td>turn</td><td>TangentAt&lt;N, D&gt;</td><td>sine, cosine, exponential, the_half_turn_leaves_the_ratio_on_exact_turns, the_tangent_is_zero_at_zero</td><td>\tan(\theta) = \sin(\theta)/\cos(\theta)</td></tr>
+<tr id="the_adjugate_identity_is_a_ring_identity"><td>the_adjugate_identity_is_a_ring_identity</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_adjugate_is_the_inverse_times_the_determinant"><td>the_adjugate_is_the_inverse_times_the_determinant</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_answer_depends_on_the_goal"><td>the_answer_depends_on_the_goal</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_archimedean_factor_is_one_argument_twice"><td>the_archimedean_factor_is_one_argument_twice</td><td></td><td>()</td><td>-</td><td>The archimedean factor is one argument, used twice with opposite signs -- and the reflection fixes the sum.</td></tr>
+<tr id="the_argument_principle_step"><td>the_argument_principle_step</td><td></td><td>()</td><td>the_contour_integral_step</td><td>The argument principle: winding number = root count, for a polynomial.</td></tr>
+<tr id="the_arguments_are_priced_differently"><td>the_arguments_are_priced_differently</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_bracketing_matters"><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td><td>The licence behind Hurwitz, stated as impls rather than as a dimension list.</td></tr>
+<tr id="the_character_telescopes_like_the_zeta"><td>the_character_telescopes_like_the_zeta</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_chowla_selberg_period_step"><td>the_chowla_selberg_period_step</td><td></td><td>()</td><td>-</td><td>The Chowla–Selberg period as a symbol with rules: positive, and it cancels from both sides.</td></tr>
+<tr id="the_classification_is_a_partition"><td>the_classification_is_a_partition</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_clock_and_shift_matrices_are_in_s_u3"><td>the_clock_and_shift_matrices_are_in_s_u3</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_cm_divisibility_step"><td>the_cm_divisibility_step</td><td></td><td>()</td><td>-</td><td>CM divisibility in the lemniscate model: inert primes divide the derivatives they are old enough to divide.</td></tr>
+<tr id="the_collapse_comes_from_a_factor_of_two"><td>the_collapse_comes_from_a_factor_of_two</td><td></td><td>()</td><td>-</td><td>Why characteristic two collapses it: permanent - determinant = 2 x (the odd part), exactly.</td></tr>
+<tr id="the_color_anomaly_cancels"><td>the_color_anomaly_cancels</td><td></td><td>()</td><td>-</td><td>SU(3)^2 U(1): the color anomaly cancels, and the individual contributions are not zero.</td></tr>
+<tr id="the_color_representations_add_up"><td>the_color_representations_add_up</td><td></td><td>()</td><td>-</td><td>The representation dimensions add up the way the table says: 3 x 3bar = 8 + 1.</td></tr>
+<tr id="the_complementary_turn_swaps_the_coordinates"><td>the_complementary_turn_swaps_the_coordinates</td><td></td><td>TheComplementaryTurnSwapsTheCoordinatesAt</td><td>the_quarter_turns_are_exact, sine, cosine</td><td>\cos(\tfrac14 - t) = \sin t,\quad \sin(\tfrac14 - t) = \cos t</td></tr>
+<tr id="the_complexes"><td>the_complexes</td><td></td><td>TheComplexesAt</td><td>the_reals</td><td>\mathbb{C} = \mathbb{R}[i]/(i^2 + 1)</td></tr>
+<tr id="the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet"><td>the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet</td><td></td><td>()</td><td>-</td><td>The conjugate of the quark doublet is the anti-quark doublet: color 3bar, hypercharge -1/6.</td></tr>
+<tr id="the_conjugate_pairing_is_invariant"><td>the_conjugate_pairing_is_invariant</td><td></td><td>()</td><td>-</td><td>The anti-triplet action is the conjugate, and the pairing with the triplet is invariant.</td></tr>
+<tr id="the_constant_is_the_one_thing_a_curve_cannot_show"><td>the_constant_is_the_one_thing_a_curve_cannot_show</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_constant_sequence_converges"><td>the_constant_sequence_converges</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_constants_lie_in_the_kernel"><td>the_constants_lie_in_the_kernel</td><td></td><td>()</td><td>the_laplacian_is_the_incidence_gram</td><td>L 1 = 0: the constants lie in the kernel, so the Laplacian is singular and L⁻¹ does not exist.</td></tr>
+<tr id="the_contour_integral_step"><td>the_contour_integral_step</td><td></td><td>()</td><td>-</td><td>The contour: a square walked exactly, with the polygon-not-the-curve caveat.</td></tr>
+<tr id="the_cosine_law_gives_the_step_rule"><td>the_cosine_law_gives_the_step_rule</td><td></td><td>bool</td><td>-</td><td>A step whose image shrinks by less than its value cannot subtend a half turn — the law of cosines, as arithmetic.</td></tr>
+<tr id="the_cubic_hypercharge_anomaly_cancels"><td>the_cubic_hypercharge_anomaly_cancels</td><td></td><td>()</td><td>-</td><td>U(1)^3: the cubic hypercharge anomaly cancels, and the cube is not a linear accident.</td></tr>
+<tr id="the_curve_widget_refuses_a_relation"><td>the_curve_widget_refuses_a_relation</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_derivative_ladder_does_not_close"><td>the_derivative_ladder_does_not_close</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_determinant_is_multiplicative"><td>the_determinant_is_multiplicative</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_determinant_of_three_triplets_is_a_singlet"><td>the_determinant_of_three_triplets_is_a_singlet</td><td></td><td>()</td><td>-</td><td>Three triplet states make a determinant; under the triplet action every column is multiplied by U, and the determinant is multiplied by det U = 1.</td></tr>
+<tr id="the_dimensions_are_a_free_abelian_group"><td>the_dimensions_are_a_free_abelian_group</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_distance_to_the_pole_is_the_reciprocal_square"><td>the_distance_to_the_pole_is_the_reciprocal_square</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_doubling_preserves_the_curve"><td>the_doubling_preserves_the_curve</td><td></td><td>()</td><td>-</td><td>The doubling lands on the curve again, and the proof is an identity, not a sweep of points.</td></tr>
+<tr id="the_dyadic_logarithm_is_the_exponent"><td>the_dyadic_logarithm_is_the_exponent</td><td></td><td>()</td><td>-</td><td>The logarithm is the exponent, exactly, wherever the argument is a power of two.</td></tr>
+<tr id="the_edges_of_the_theorem"><td>the_edges_of_the_theorem</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_empty_product_is_one"><td>the_empty_product_is_one</td><td></td><td>()</td><td>-</td><td>0! = 1: the empty product.</td></tr>
+<tr id="the_ends_have_to_be_in_it"><td>the_ends_have_to_be_in_it</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_equator_is_one_rotation_away"><td>the_equator_is_one_rotation_away</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_error_is_one_rotor_below_the_main_term"><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_euler_product_step"><td>the_euler_product_step</td><td></td><td>()</td><td>-</td><td>The Euler product&#39;s counting fact: every whole number has one vector of prime exponents.</td></tr>
+<tr id="the_exact_solve_reaches_the_four_cycle"><td>the_exact_solve_reaches_the_four_cycle</td><td></td><td>()</td><td>the_triangle_resistance_is_two_thirds</td><td>The exact solve reaches past the triangle: a four-node cycle grounds and solves where the two-by-two cannot.</td></tr>
+<tr id="the_explicit_formula_step"><td>the_explicit_formula_step</td><td></td><td>()</td><td>the_prime_counting_error_step, the_wobble_step, the_limit_step</td><td>The explicit formula: the prime side and the zero side, joined by the dual index set.</td></tr>
+<tr id="the_exponent_is_one_half"><td>the_exponent_is_one_half</td><td></td><td>()</td><td>the_h_cancels, the_landau_step</td><td>The conclusion node of the 2026 argument, wired, not proved.</td></tr>
+<tr id="the_exponents_at_the_half_cancel"><td>the_exponents_at_the_half_cancel</td><td></td><td>()</td><td>-</td><td>At the centre the archimedean factor&#39;s exponents cancel: pi^(-1/2) against Gamma(1/2) = pi^(1/2).</td></tr>
+<tr id="the_factorial_chops_one_factor"><td>the_factorial_chops_one_factor</td><td></td><td>()</td><td>-</td><td>The claim that chopping the top factor off N! leaves (N-1)! -- the identity every quotient in this crate runs on, checked rather than assumed.</td></tr>
+<tr id="the_family"><td>the_family</td><td></td><td>TheFamilyAt</td><td>the_ratio, the_reals</td><td>\mathcal{F}</td></tr>
+<tr id="the_finite_explicit_formula_holds_across_the_window"><td>the_finite_explicit_formula_holds_across_the_window</td><td></td><td>()</td><td>finite_prime_side_is_exact</td><td>A bounded sweep of the finite explicit formula: no extra prime term in the window.</td></tr>
+<tr id="the_flattening_rank_is_a_spectral_point"><td>the_flattening_rank_is_a_spectral_point</td><td></td><td>()</td><td>-</td><td>def_spectral: a spectral point is a functional on tensors with three axioms, and the flattening rank is the one instance anybody can write down.</td></tr>
+<tr id="the_flow_is_uniformly_weighted"><td>the_flow_is_uniformly_weighted</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_four_are_instances"><td>the_four_are_instances</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_four_branch_points_are_the_corners_of_the_square"><td>the_four_branch_points_are_the_corners_of_the_square</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_four_curves_are_channels_not_rungs"><td>the_four_curves_are_channels_not_rungs</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_frac_order_is_the_signed_order"><td>the_frac_order_is_the_signed_order</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_fraction"><td>the_fraction</td><td></td><td>TheFractionAt</td><td>the_ratio</td><td>\frac{a}{b},\quad b &gt; 0,\quad \gcd(a, b) = 1</td></tr>
+<tr id="the_fractions_distribute"><td>the_fractions_distribute</td><td></td><td>()</td><td>-</td><td>The fractions distribute, through the methods.</td></tr>
+<tr id="the_frequency_is_a_monomial"><td>the_frequency_is_a_monomial</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_frontier_is_what_has_nothing_missing"><td>the_frontier_is_what_has_nothing_missing</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_functional_equation_holds"><td>the_functional_equation_holds</td><td>s, chi</td><td>TheFunctionalEquationHoldsAt&lt;RN, RD, IN, ID&gt;</td><td>the_reflection_formula, root_number, l_series, completed_l</td><td>\Lambda(s,\chi) = \varepsilon(\chi)\,\Lambda(1-s,\bar\chi)</td></tr>
+<tr id="the_functional_equation_holds_on_the_non_positive_integers"><td>the_functional_equation_holds_on_the_non_positive_integers</td><td></td><td>()</td><td>-</td><td>The functional equation, checked at every non-positive integer where Euler–Maclaurin is exact.</td></tr>
+<tr id="the_functional_equation_squared_is_the_identity"><td>the_functional_equation_squared_is_the_identity</td><td></td><td>()</td><td>-</td><td>The functional equation, applied twice, is the identity -- and that is arithmetic, not a restatement.</td></tr>
+<tr id="the_gauge_bosons_are_the_adjoints"><td>the_gauge_bosons_are_the_adjoints</td><td></td><td>()</td><td>-</td><td>The gauge bosons are the adjoints: 8 + 3 + 1.</td></tr>
+<tr id="the_gauss_sum"><td>the_gauss_sum</td><td></td><td>TheGaussSumAt</td><td>the_point_value</td><td>\tau(\chi) = \sum_{a \bmod q} \chi(a)\,\zeta_q^{a}</td></tr>
+<tr id="the_gaussians"><td>the_gaussians</td><td></td><td>TheGaussiansAt</td><td>the_point</td><td>\mathbb{Z}[i]</td></tr>
+<tr id="the_generators_of_the_matrix_group_are_unitary_and_special"><td>the_generators_of_the_matrix_group_are_unitary_and_special</td><td></td><td>()</td><td>-</td><td>The instances are the claim.</td></tr>
+<tr id="the_geometric_tail_shrinks_by_its_own_ratio"><td>the_geometric_tail_shrinks_by_its_own_ratio</td><td></td><td>()</td><td>-</td><td>The geometric tail pinned: 1/(1 - x) - sum_{k&lt;n} x^k = x^n/(1 - x), exactly, and the error shrinks by the factor x at every step.</td></tr>
+<tr id="the_gram_determinant_step"><td>the_gram_determinant_step</td><td></td><td>()</td><td>the_cm_divisibility_step, the_chowla_selberg_period_step, the_linear_algebra_step</td><td>The Gram sandwich: Hadamard above, the product formula below, and a nonzero integer at least one.</td></tr>
+<tr id="the_graph_has_no_goal_of_its_own"><td>the_graph_has_no_goal_of_its_own</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_gravitational_anomaly_cancels"><td>the_gravitational_anomaly_cancels</td><td></td><td>()</td><td>-</td><td>gravitational-U(1): the mixed anomaly cancels, and the charges are not all zero.</td></tr>
+<tr id="the_grounded_determinant_counts_spanning_trees"><td>the_grounded_determinant_counts_spanning_trees</td><td></td><td>()</td><td>grounding_one_node_removes_the_kernel</td><td>Kirchhoff&#39;s matrix-tree theorem: the grounded determinant counts spanning trees, checked where the count is known without any linear algebra.</td></tr>
+<tr id="the_h_cancels"><td>the_h_cancels</td><td></td><td>()</td><td>the_index_bound, the_second_moment_fills_the_target, the_integral_forms_are_long</td><td>The short forms, the filled target, and the long forms meet; the common main term cancels.</td></tr>
+<tr id="the_half_rate_window"><td>the_half_rate_window</td><td></td><td>()</td><td>the_solution_set_has_the_size_the_rate_names, a_half_rate_leaves_only_the_line</td><td>The window: the lemma at every fraction with a denominator up to 64, and the solution-set count -- the check that can fail -- at every rate with a denominator up to 40, plus the named rates at the edges.</td></tr>
+<tr id="the_half_rate_window_above"><td>the_half_rate_window_above</td><td></td><td>()</td><td>-</td><td>The window, above the first item: the solution-set count at every rate with a denominator from 33 to 40.</td></tr>
+<tr id="the_half_turn_fixes_exactly_the_critical_line"><td>the_half_turn_fixes_exactly_the_critical_line</td><td>numerator, denominator</td><td>bool</td><td>-</td><td>The half-turn rotor&#39;s fixed set is exactly the critical line, as a boolean.</td></tr>
+<tr id="the_half_turn_is_a_reflection"><td>the_half_turn_is_a_reflection</td><td></td><td>TheHalfTurnIsAReflectionAt</td><td>sine, cosine</td><td>\sin(t + \tfrac12) = -\sin(t),\quad \cos(t + \tfrac12) = -\cos(t)</td></tr>
+<tr id="the_half_turn_leaves_the_ratio_on_exact_turns"><td>the_half_turn_leaves_the_ratio_on_exact_turns</td><td></td><td>TheHalfTurnLeavesTheRatioOnExactTurnsAt</td><td>tangent</td><td>\tan(t + \tfrac12) = \tan(t)\ \text{where defined}</td></tr>
+<tr id="the_half_turn_test_certifies_the_count"><td>the_half_turn_test_certifies_the_count</td><td></td><td>bool</td><td>-</td><td>A polygon whose every step turns less than half a turn is fine enough: its winding is the count.</td></tr>
+<tr id="the_handoff_carries_structure_and_spends_values"><td>the_handoff_carries_structure_and_spends_values</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_hecke_and_euler_systems"><td>the_hecke_and_euler_systems</td><td></td><td>()</td><td>the_l_series_step</td><td>Hecke values and Euler systems: the denominator bound.</td></tr>
+<tr id="the_hemisphere_is_the_half_plane"><td>the_hemisphere_is_the_half_plane</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_hypercharges_are_whole_sixths"><td>the_hypercharges_are_whole_sixths</td><td></td><td>()</td><td>-</td><td>The hypercharges are whole sixths, with the signs the table requires.</td></tr>
+<tr id="the_identity_holds_for_any_pair_of_polynomials"><td>the_identity_holds_for_any_pair_of_polynomials</td><td></td><td>()</td><td>-</td><td>The identity for any pair of polynomials, not one pair.</td></tr>
+<tr id="the_increment_is_the_alternating_sum"><td>the_increment_is_the_alternating_sum</td><td></td><td>()</td><td>-</td><td>The logarithmic unit, bracketed rather than named.</td></tr>
+<tr id="the_index_bound"><td>the_index_bound</td><td></td><td>()</td><td>the_seesaw_identity, the_lift_budget_step</td><td>The short forms have an index at most |T| dim S 2 fa(log b)^3.</td></tr>
+<tr id="the_instance_index_wraps_at_both_ends"><td>the_instance_index_wraps_at_both_ends</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_integer_grid_is_the_contour_s_skirt"><td>the_integer_grid_is_the_contour_s_skirt</td><td></td><td>()</td><td>-</td><td>The integer grid is this contour&#39;s skirt: no amount of room certifies a root that sits on the walk.</td></tr>
+<tr id="the_integral_forms_are_long"><td>the_integral_forms_are_long</td><td></td><td>()</td><td>the_lift_budget_step, the_hecke_and_euler_systems</td><td>Integral forms are long: the denominator bound keeps them from being short.</td></tr>
+<tr id="the_kilogram_is_finally_used"><td>the_kilogram_is_finally_used</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_kronecker_and_gauss_step"><td>the_kronecker_and_gauss_step</td><td></td><td>()</td><td>-</td><td>|tau|^2 = q and tau^2 = chi(-1) q, at the character the four tables agree on.</td></tr>
+<tr id="the_l_series_is_one_rotor_below_its_main_term"><td>the_l_series_is_one_rotor_below_its_main_term</td><td></td><td>TheLSeriesIsOneRotorBelowItsMainTermAt&lt;RN, RD, IN, ID&gt;</td><td>the_error_is_one_rotor_below_the_main_term, l_series</td><td>\left|L(s,\chi) - 1\right| \le \sum_{n \ge 2} n^{-\Re s} \le 2^{1 - \Re s}, \quad \Re s &gt; 1</td></tr>
+<tr id="the_l_series_step"><td>the_l_series_step</td><td></td><td>()</td><td>the_euler_product_step, the_kronecker_and_gauss_step</td><td>The L-series as the 2026 argument uses it: the Euler product and the character layer.</td></tr>
+<tr id="the_ladder_is_the_multiplication_table"><td>the_ladder_is_the_multiplication_table</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_landau_step"><td>the_landau_step</td><td></td><td>()</td><td>the_l_series_step, the_uniform_conductor_step</td><td>Landau one-sidedness: an upper bound at every epsilon already implies the line.</td></tr>
+<tr id="the_laplacian_is_the_incidence_gram"><td>the_laplacian_is_the_incidence_gram</td><td></td><td>()</td><td>every_incidence_column_sums_to_zero</td><td>L = B Bᵀ: the Laplacian is the incidence Gram matrix, term for term.</td></tr>
+<tr id="the_lattice_uses_the_universe_coupling"><td>the_lattice_uses_the_universe_coupling</td><td></td><td>()</td><td>-</td><td>The lattice uses the toy universe&#39;s derived determinant as its mass scale.</td></tr>
+<tr id="the_lead_is_not_lost_in_the_window"><td>the_lead_is_not_lost_in_the_window</td><td></td><td>()</td><td>is_prime</td><td>-</td></tr>
+<tr id="the_level_curve_shifts_before_it_ovals"><td>the_level_curve_shifts_before_it_ovals</td><td></td><td>()</td><td>-</td><td>The level curve around a simple zero moves before it changes shape.</td></tr>
+<tr id="the_lift_budget_step"><td>the_lift_budget_step</td><td></td><td>()</td><td>-</td><td>Linear gain against quadratic cost: the budget sets the largest chain.</td></tr>
+<tr id="the_lift_doubles_and_then_stops"><td>the_lift_doubles_and_then_stops</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_lift_lands_on_the_sphere"><td>the_lift_lands_on_the_sphere</td><td></td><td>()</td><td>-</td><td>Every lifted point lands on the unit sphere: x^2 + y^2 + z^2 = 1 exactly, in rationals.</td></tr>
+<tr id="the_limit_is_unique"><td>the_limit_is_unique</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_limit_step"><td>the_limit_step</td><td></td><td>()</td><td>-</td><td>Limits as nested brackets: a limit exists and is where the intersection is.</td></tr>
+<tr id="the_linear_algebra_step"><td>the_linear_algebra_step</td><td></td><td>()</td><td>-</td><td>Linear algebra: a system has one solution exactly when the obstruction vanishes.</td></tr>
+<tr id="the_link_permutations_have_determinant_one"><td>the_link_permutations_have_determinant_one</td><td></td><td>()</td><td>-</td><td>Every link&#39;s permutation matrix has the determinant the monomial claims, and every element is in SU(3).</td></tr>
+<tr id="the_local_factor_telescopes"><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_logs_add"><td>the_logs_add</td><td></td><td>()</td><td>-</td><td>The claim that base-two logarithms add when their arguments multiply.</td></tr>
+<tr id="the_logs_invert"><td>the_logs_invert</td><td></td><td>()</td><td>-</td><td>The claim that log2(1/2^K) = -K, as a signed exponent.</td></tr>
+<tr id="the_mirror_flips_the_offset"><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td><td>The mirror keeps the centre and flips the offset, everywhere.</td></tr>
+<tr id="the_modulus_forgets_the_phase"><td>the_modulus_forgets_the_phase</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_monomial"><td>the_monomial</td><td></td><td>TheMonomialAt</td><td>the_point</td><td>M = P\,\mathrm{diag}(w^{s}),\quad w^3 = 1</td></tr>
+<tr id="the_monomial_inverse_is_two_sided"><td>the_monomial_inverse_is_two_sided</td><td></td><td>()</td><td>-</td><td>The monomial inverse is two-sided, and the conjugate is a different element when the permutation is not its own inverse.</td></tr>
+<tr id="the_norm_is_multiplicative"><td>the_norm_is_multiplicative</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_nth_roots_are_distinct"><td>the_nth_roots_are_distinct</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_numbers_come_from_n"><td>the_numbers_come_from_n</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_octonions"><td>the_octonions</td><td></td><td>TheOctonionsAt</td><td>the_quaternions</td><td>\mathbb{O} = \mathbb{H}[\ell],\quad \ell^2 = -1,\quad (ab)c \ne a(bc)</td></tr>
+<tr id="the_one_plaquette_partition_function_counts_729"><td>the_one_plaquette_partition_function_counts_729</td><td></td><td>()</td><td>-</td><td>The partition function is a finite polynomial with 729 terms.</td></tr>
+<tr id="the_order_of_quantifiers_is_the_theorem"><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_partial_sum_is_a_boundary_term"><td>the_partial_sum_is_a_boundary_term</td><td></td><td>()</td><td>-</td><td>Abel summation on the Dirichlet series: a partial sum of n^-s is a boundary term plus a weighted difference.</td></tr>
+<tr id="the_particle_borrows_its_generators_from_the_representation"><td>the_particle_borrows_its_generators_from_the_representation</td><td></td><td>()</td><td>-</td><td>A particle does not own its gauge structure: it borrows the generators from its representation.</td></tr>
+<tr id="the_period_needs_rules_not_a_value"><td>the_period_needs_rules_not_a_value</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_periodisation_samples_the_spectrum"><td>the_periodisation_samples_the_spectrum</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_permanent_counts_what_the_determinant_cancels"><td>the_permanent_counts_what_the_determinant_cancels</td><td></td><td>()</td><td>-</td><td>The permanent counts the permutations; the determinant cancels them.</td></tr>
+<tr id="the_permanent_is_the_determinant_in_characteristic_two"><td>the_permanent_is_the_determinant_in_characteristic_two</td><td></td><td>()</td><td>-</td><td>The characteristic-two collapse: permanent ≡ determinant (mod 2), at every size and every entry.</td></tr>
+<tr id="the_plaquette_is_gauge_invariant"><td>the_plaquette_is_gauge_invariant</td><td></td><td>()</td><td>-</td><td>The plaquette action is invariant under a gauge transformation at the single site.</td></tr>
+<tr id="the_point"><td>the_point</td><td></td><td>ThePointAt</td><td>the_ratio</td><td>\zeta = e^{2\pi i K/N}</td></tr>
+<tr id="the_point_value"><td>the_point_value</td><td></td><td>ThePointValueAt</td><td>the_point</td><td>z = \sum_k c_k\,\zeta^k</td></tr>
+<tr id="the_poisson_step"><td>the_poisson_step</td><td></td><td>()</td><td>-</td><td>Finite Poisson duality: periodising samples the spectrum; decimating aliases it.</td></tr>
+<tr id="the_pole_at_one_is_simple"><td>the_pole_at_one_is_simple</td><td></td><td>()</td><td>-</td><td>The pole at one is simple — asked at residue one, so the claim is evaluated by the compiler.</td></tr>
+<tr id="the_pole_is_the_only_point_at_infinity"><td>the_pole_is_the_only_point_at_infinity</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_prime_counting_error_step"><td>the_prime_counting_error_step</td><td></td><td>()</td><td>-</td><td>psi(x) - x: the root has half the bits of the range, checked as exact bit arithmetic.</td></tr>
+<tr id="the_product_collects_each_number_once"><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_quark_determinant_is_derived"><td>the_quark_determinant_is_derived</td><td></td><td>()</td><td>-</td><td>The quark determinant is derived from the link matrix; the identity configuration gives 27.</td></tr>
+<tr id="the_quark_doublet_has_six_components"><td>the_quark_doublet_has_six_components</td><td></td><td>()</td><td>-</td><td>One generation has the right number of quark components: 3 x 2 = 6.</td></tr>
+<tr id="the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it"><td>the_quarter_turn_lives_in_tau_and_the_normalization_cancels_it</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_quarter_turns_are_exact"><td>the_quarter_turns_are_exact</td><td></td><td>TheQuarterTurnsAreExactAt</td><td>sine, cosine</td><td>\cos^2(k\pi/2) + \sin^2(k\pi/2) = 1,\quad k \in \{0,1,2,3\}</td></tr>
+<tr id="the_quaternions"><td>the_quaternions</td><td></td><td>TheQuaternionsAt</td><td>the_complexes, the_gaussians</td><td>\mathbb{H} = \mathbb{C}[j]/(j^2 + 1),\quad ij = -ji</td></tr>
+<tr id="the_radian_is_dimensionless"><td>the_radian_is_dimensionless</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_rate_chain_is_ordered_in_windows"><td>the_rate_chain_is_ordered_in_windows</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_rates_sign_and_the_root_numbers_sign_are_one_unit"><td>the_rates_sign_and_the_root_numbers_sign_are_one_unit</td><td></td><td>()</td><td>-</td><td>The rate&#39;s sign and the parity&#39;s sign are one unit: a reversal *is* chi(-1).</td></tr>
+<tr id="the_ratio"><td>the_ratio</td><td></td><td>TheRatioAt</td><td>-</td><td>\frac{N}{D}</td></tr>
+<tr id="the_re_log_step"><td>the_re_log_step</td><td></td><td>()</td><td>-</td><td>Re log z = log |z|: a size, not an argument.</td></tr>
+<tr id="the_real_part_of_a_log_is_the_log_of_a_modulus"><td>the_real_part_of_a_log_is_the_log_of_a_modulus</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_reals"><td>the_reals</td><td></td><td>TheRealsAt</td><td>-</td><td>\mathbb{R}</td></tr>
+<tr id="the_reciprocal_beats_every_epsilon"><td>the_reciprocal_beats_every_epsilon</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_recurrence_needs_two_steps_of_the_exponent"><td>the_recurrence_needs_two_steps_of_the_exponent</td><td></td><td>()</td><td>-</td><td>One step in s moves the Gamma argument by half, and the recurrence needs a whole one.</td></tr>
+<tr id="the_recurrence_shifts_gamma"><td>the_recurrence_shifts_gamma</td><td></td><td>TheRecurrenceShiftsGammaAt&lt;N, D&gt;</td><td>factorial_of, the_whole_point_gamma_is_the_factorial, gamma</td><td>\Gamma(s+1) = s\,\Gamma(s)</td></tr>
+<tr id="the_reflection_formula"><td>the_reflection_formula</td><td></td><td>TheReflectionFormulaAt&lt;N, D&gt;</td><td>the_half_turn_is_a_reflection, the_sine_vanishes_at_whole_turns, gamma</td><td>\Gamma(s)\,\Gamma(1-s) = \frac{\pi}{\sin(\pi s)}</td></tr>
+<tr id="the_reflection_is_an_involution_that_fixes_only_the_half"><td>the_reflection_is_an_involution_that_fixes_only_the_half</td><td></td><td>()</td><td>the_half_turn_fixes_exactly_the_critical_line</td><td>The reflection is an involution and fixes only the half — swept, not sampled.</td></tr>
+<tr id="the_renderer_cannot_change_the_verdict"><td>the_renderer_cannot_change_the_verdict</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_residues_split_evenly"><td>the_residues_split_evenly</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_resistance_does_not_depend_on_the_ground"><td>the_resistance_does_not_depend_on_the_ground</td><td></td><td>()</td><td>the_grounded_determinant_counts_spanning_trees</td><td>The resistance is a property of two nodes, not of whichever third one was chosen as the ground.</td></tr>
+<tr id="the_root_a_double_refuses_is_half_a_turn"><td>the_root_a_double_refuses_is_half_a_turn</td><td></td><td>()</td><td>-</td><td>The root a double refuses is the rotor&#39;s ordinary case.</td></tr>
+<tr id="the_root_has_half_the_bits"><td>the_root_has_half_the_bits</td><td></td><td>()</td><td>-</td><td>The integer root of n has (bits(n) + 1) / 2 bits, and no root is ever taken.</td></tr>
+<tr id="the_root_is_a_staircase"><td>the_root_is_a_staircase</td><td></td><td>()</td><td>-</td><td>The root is a staircase: every increment is zero or one, and the one is exactly at a square.</td></tr>
+<tr id="the_root_number_is_a_root_of_unity"><td>the_root_number_is_a_root_of_unity</td><td></td><td>()</td><td>root_number</td><td>-</td></tr>
+<tr id="the_rotor"><td>the_rotor</td><td></td><td>TheRotorAt</td><td>the_point</td><td>R = \exp\!\left(-B\,\frac{K}{2N}\right)</td></tr>
+<tr id="the_second_moment_fills_the_target"><td>the_second_moment_fills_the_target</td><td></td><td>()</td><td>the_second_moment_step, the_twisted_zero_density</td><td>The second moment fills (1 - 4/b^2) of the target.</td></tr>
+<tr id="the_second_moment_step"><td>the_second_moment_step</td><td></td><td>()</td><td>-</td><td>The second moment as the bridge from an average to a count; Parseval is the same fact twice.</td></tr>
+<tr id="the_sedenions"><td>the_sedenions</td><td></td><td>TheSedenionsAt</td><td>the_octonions</td><td>\mathbb{S} = \mathbb{O}[\ell],\quad \text{not a division algebra}</td></tr>
+<tr id="the_seesaw_identity"><td>the_seesaw_identity</td><td></td><td>()</td><td>the_theta_lifts, the_gram_determinant_step</td><td>The seesaw: the indefinite lift is a fixed constant times the definite lift.</td></tr>
+<tr id="the_seesaw_is_a_constant_ratio"><td>the_seesaw_is_a_constant_ratio</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_sentinel_is_the_shadow_of_a_lift"><td>the_sentinel_is_the_shadow_of_a_lift</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_sequence_is_odd_exactly_at_even_indices"><td>the_sequence_is_odd_exactly_at_even_indices</td><td></td><td>()</td><td>-</td><td>a(n) is odd exactly when n is even, from n = 2 up.</td></tr>
+<tr id="the_series_converges_only_past_one"><td>the_series_converges_only_past_one</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_si_couplings_have_a_determinant_of_forty_two"><td>the_si_couplings_have_a_determinant_of_forty_two</td><td></td><td>()</td><td>si_couplings</td><td>The standard table&#39;s determinant is forty-two, and the labels are the SI ones.</td></tr>
+<tr id="the_sine_vanishes_at_whole_turns"><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>sine, pi</td><td>-</td></tr>
+<tr id="the_skirt_is_short_by_the_levels_of_the_levels"><td>the_skirt_is_short_by_the_levels_of_the_levels</td><td>bits</td><td>bool</td><td>-</td><td>The skirt runs out, and the shortfall is the *levels of the levels*.</td></tr>
+<tr id="the_slider_breaks_the_guess_and_not_the_theorem"><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_slider_is_a_stairstep"><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_small_points_double_exactly"><td>the_small_points_double_exactly</td><td></td><td>()</td><td>-</td><td>The small points of y^2 = 1 - x^4 double exactly, and the doubling is 2-to-1 on them.</td></tr>
+<tr id="the_solution_set_has_the_size_the_rate_names"><td>the_solution_set_has_the_size_the_rate_names</td><td>numerator, denominator</td><td>bool</td><td>-</td><td>The solution set of the two bounds has the size the rate names: none below a half, exactly one on it, an interval above.</td></tr>
+<tr id="the_square_is_the_parity_times_the_modulus"><td>the_square_is_the_parity_times_the_modulus</td><td></td><td>()</td><td>-</td><td>The same four characters, and the same problem: the list is the claim.</td></tr>
+<tr id="the_squared_distance_product_is_a_quarter"><td>the_squared_distance_product_is_a_quarter</td><td>numerator, denominator</td><td>bool</td><td>-</td><td>The product of the squared distances is a quarter at every rational point of the curve — and the predicate checks it on a family of them, not on four.</td></tr>
+<tr id="the_squared_modulus_is_the_modulus"><td>the_squared_modulus_is_the_modulus</td><td></td><td>()</td><td>-</td><td>The characters this crate names, and nothing else: a modulus nobody lists is checked by nobody, which is the honest cost of D being a type rather than a value.</td></tr>
+<tr id="the_squares_stay_under_two"><td>the_squares_stay_under_two</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_squeeze_holds"><td>the_squeeze_holds</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_subtype_enum_also_stops_at_acceleration"><td>the_subtype_enum_also_stops_at_acceleration</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_sum_over_the_dual_index_is_the_main_term"><td>the_sum_over_the_dual_index_is_the_main_term</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_symbolic_negation_is_an_involution"><td>the_symbolic_negation_is_an_involution</td><td></td><td>()</td><td>-</td><td>The symbolic negation is an involution on the tower, checked rather than asserted.</td></tr>
+<tr id="the_table_agrees_with_the_exponents"><td>the_table_agrees_with_the_exponents</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_tangent_is_zero_at_zero"><td>the_tangent_is_zero_at_zero</td><td></td><td>TheTangentIsZeroAtZeroAt</td><td>tangent, sine, cosine</td><td>\tan(0) = 0</td></tr>
+<tr id="the_theta_lifts"><td>the_theta_lifts</td><td></td><td>()</td><td>the_theta_modularity_step</td><td>Theta lifts: the indefinite chain Y_0 -&gt; ...</td></tr>
+<tr id="the_theta_modularity_step"><td>the_theta_modularity_step</td><td></td><td>()</td><td>the_poisson_step, the_limit_step</td><td>Theta modularity, from Poisson duality and the limit machinery.</td></tr>
+<tr id="the_three_answers_are_told_apart_by_two_ranks"><td>the_three_answers_are_told_apart_by_two_ranks</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_topology_chooses_the_widget"><td>the_topology_chooses_the_widget</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_torus_skeleton_has_two_loops"><td>the_torus_skeleton_has_two_loops</td><td></td><td>()</td><td>-</td><td>The lattice 1-skeleton has E - V + 1 = 2 independent loops.</td></tr>
+<tr id="the_tower_computes_the_shift"><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td><td>The tower does the shift arithmetic that {N + D} cannot.</td></tr>
+<tr id="the_trial_division_ceiling_is_exactly_one_thousand_and_thirty_one_squared"><td>the_trial_division_ceiling_is_exactly_one_thousand_and_thirty_one_squared</td><td></td><td>()</td><td>is_prime</td><td>The claim that used to be the string domain = &quot;n &lt; 1024^2&quot;.</td></tr>
+<tr id="the_triangle_resistance_is_two_thirds"><td>the_triangle_resistance_is_two_thirds</td><td></td><td>()</td><td>grounding_one_node_removes_the_kernel</td><td>The triangle&#39;s effective resistance across an edge is exactly 2/3: the unit current, the grounded solve.</td></tr>
+<tr id="the_triplet_action_preserves_the_norm"><td>the_triplet_action_preserves_the_norm</td><td></td><td>()</td><td>-</td><td>The triplet action preserves the Hermitian norm v† v.</td></tr>
+<tr id="the_turn_is_a_half_turn"><td>the_turn_is_a_half_turn</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_turns_add_on_the_circle"><td>the_turns_add_on_the_circle</td><td></td><td>()</td><td>-</td><td>The turns are a group, and the circle is what they are a group of.</td></tr>
+<tr id="the_turns_add_when_the_factors_multiply"><td>the_turns_add_when_the_factors_multiply</td><td></td><td>()</td><td>-</td><td>The turns add when the factors multiply, which is why a count is a sum.</td></tr>
+<tr id="the_twist_is_completely_multiplicative"><td>the_twist_is_completely_multiplicative</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_twisted_zero_density"><td>the_twisted_zero_density</td><td></td><td>()</td><td>the_zero_density, the_kronecker_and_gauss_step, the_second_moment_step</td><td>The 2026 twisted zero density: for almost every prime d, no twist zero in the box.</td></tr>
+<tr id="the_two_bounds_meet_on_the_line"><td>the_two_bounds_meet_on_the_line</td><td>rn, rd, en, ed</td><td>bool</td><td>-</td><td>The two bounds meet on the line, and nowhere else — for every zero and every rate the predicate is handed.</td></tr>
+<tr id="the_two_canons_are_one_rule"><td>the_two_canons_are_one_rule</td><td></td><td>()</td><td>count</td><td>-</td></tr>
+<tr id="the_two_columns_are_filled_together"><td>the_two_columns_are_filled_together</td><td></td><td>()</td><td>-</td><td>Every operation the shader can spell, a node tree can spell too.</td></tr>
+<tr id="the_two_forms_are_one_group"><td>the_two_forms_are_one_group</td><td></td><td>()</td><td>-</td><td>The four signs are one group, whichever namespace they are read in.</td></tr>
+<tr id="the_two_fraction_spellings_agree"><td>the_two_fraction_spellings_agree</td><td></td><td>()</td><td>-</td><td>The two spellings of an exact fraction agree.</td></tr>
+<tr id="the_two_fraction_spellings_agree_above"><td>the_two_fraction_spellings_agree_above</td><td></td><td>()</td><td>-</td><td>The same sweep, the upper half: 257 ..= 512.</td></tr>
+<tr id="the_two_minuses_are_different"><td>the_two_minuses_are_different</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_ui_vocabulary_stops_at_acceleration"><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_uniform_conductor_step"><td>the_uniform_conductor_step</td><td></td><td>()</td><td>the_l_series_step</td><td>Uniformity in the conductor: q disappears from the answer, which is what bound checks.</td></tr>
+<tr id="the_unit_quaternion_action_preserves_the_norm"><td>the_unit_quaternion_action_preserves_the_norm</td><td></td><td>()</td><td>-</td><td>A finite window of the SU(2) conservation law: every unit gauge preserves every state&#39;s norm.</td></tr>
+<tr id="the_unit_round_trips_and_the_value_does_not"><td>the_unit_round_trips_and_the_value_does_not</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_unknown_cancels"><td>the_unknown_cancels</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_unpayable_count_is_half_the_product"><td>the_unpayable_count_is_half_the_product</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_value_the_type_cannot_hold_is_still_the_value"><td>the_value_the_type_cannot_hold_is_still_the_value</td><td></td><td>()</td><td>-</td><td>The payload is right: it agrees with all six proven points, and with zeta(0) which the type *can* name.</td></tr>
+<tr id="the_weak_anomaly_cancels"><td>the_weak_anomaly_cancels</td><td></td><td>()</td><td>-</td><td>SU(2)^2 U(1): the weak anomaly cancels, and the doublets are the ones doing it.</td></tr>
+<tr id="the_weak_group_is_the_unit_quaternions"><td>the_weak_group_is_the_unit_quaternions</td><td></td><td>()</td><td>-</td><td>SU(2) is the unit quaternions: the adjoint is the imaginary part, and 2 x 2 = 3 + 1.</td></tr>
+<tr id="the_weyl_relation_has_a_phase_of_order_three"><td>the_weyl_relation_has_a_phase_of_order_three</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_whole_point_gamma_is_the_factorial"><td>the_whole_point_gamma_is_the_factorial</td><td></td><td>()</td><td>WholeGammaAt</td><td>The recurrence and the factorial agree at a whole point, and the dependency is a bound.</td></tr>
+<tr id="the_winding_number_counts_the_zeros"><td>the_winding_number_counts_the_zeros</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_wobble_step"><td>the_wobble_step</td><td></td><td>()</td><td>the_theta_lifts, the_lift_budget_step, the_zero_count_step</td><td>The wobble S(T): the three rungs, with the analytic sizes cited and the order checked.</td></tr>
+<tr id="the_written_root_agrees"><td>the_written_root_agrees</td><td></td><td>()</td><td>-</td><td>The written root is exact on the perfect squares and bracketed everywhere else.</td></tr>
+<tr id="the_zero_count_step"><td>the_zero_count_step</td><td></td><td>()</td><td>the_re_log_step, the_argument_principle_step</td><td>N(T): the argument principle and the real part of the log.</td></tr>
+<tr id="the_zero_density"><td>the_zero_density</td><td></td><td>()</td><td>the_zero_count_step, the_explicit_formula_step</td><td>A zero-density estimate: the explicit formula summed over zeros.</td></tr>
+<tr id="the_zeros_are_on_the_critical_line"><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>the_half_turn_fixes_exactly_the_critical_line, the_reflection_is_an_involution_that_fixes_only_the_half, zeta</td><td>\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}</td></tr>
+<tr id="times_local_factor"><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td><td>Multiply by the local factor 1 / (1 - c p^(-s)), which is the geometric series sum over k of c^k p^(-ks).</td></tr>
+<tr id="u1_vertex"><td>u1_vertex</td><td>turn</td><td>U1VertexAt&lt;N, D&gt;</td><td>sine, cosine, the_quarter_turns_are_exact, exponential</td><td>U(1) = \{e^{i\theta}\}</td></tr>
+<tr id="unit"><td>unit</td><td></td><td>Series</td><td>-</td><td>The series with a single 1 at n = 1: the multiplicative identity, and the empty Euler product.</td></tr>
+<tr id="wobble"><td>wobble</td><td>t</td><td>WobbleAt&lt;P, Q&gt;</td><td>zero_count, a_second_moment_bounds_a_count</td><td>S(T) = \frac{1}{\pi} \arg \zeta\left(\tfrac{1}{2} + iT\right)</td></tr>
+<tr id="zero_count"><td>zero_count</td><td>t</td><td>ZeroCountAt&lt;P, Q&gt;</td><td>a_second_moment_bounds_a_count, wobble</td><td>N(T) = \#\{\rho : \zeta(\rho) = 0,\ 0 &lt; \Im\rho \le T\}</td></tr>
+<tr id="zeta"><td>zeta</td><td>s</td><td>ZetaAt&lt;RN, RD, IN, ID&gt;</td><td>l_series, the_squares_stay_under_two, the_product_collects_each_number_once, the_local_factor_telescopes, the_half_turn_is_a_reflection, the_functional_equation_holds, the_functional_equation_holds_on_the_non_positive_integers, the_pole_at_one_is_simple, the_increment_is_the_alternating_sum, the_value_the_type_cannot_hold_is_still_the_value, the_partial_sum_is_a_boundary_term</td><td>\zeta(s) = \sum_{n=1}^{\infty} n^{-s} \quad (\Re s &gt; 1)</td></tr>
 </tbody>
 </table></div>
 </main>
