@@ -121,3 +121,8 @@ jobs:
 
       - name: rendered Lean is accepted, tampered Lean is not
         run: cargo test -p and_or_distrib --all-features --test roundtrip
+
+      # The `Expr` shim skips itself when `lean` is absent, so in the Rust job it is a green tick that ran nothing.
+      # Here it runs `lean --run` and calls `addDeclCore`, which is the only exercise the kernel-term path gets.
+      - name: the Expr shim asks the kernel
+        run: cargo test -p maph --all-features --test lean_shim
