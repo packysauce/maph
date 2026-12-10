@@ -7,6 +7,9 @@
 //! The `-> bool` form states the **step** of the induction. The tower's own recursion is the
 //! induction. The literals close it, because `number!` takes a token and never a value.
 
+// The claims are read by the tests `#[maph]` writes, so a plain build sees them as unused.
+#![allow(dead_code)]
+
 use maph::binary::{Shape, Twice, Zero, bit_length, bits, number};
 use maph_macros::maph;
 
@@ -79,4 +82,26 @@ mod tests {
         assert!(!fault(0), "the fault survived its only counterexample");
         assert!(fault(1) && fault(2) && fault(255));
     }
+}
+
+// An example target is a binary, so it needs a `main`. Running it reports what the build already ran:
+// every `#[maph]` body above is a `const`, so a binary that exists is a proof that compiled.
+fn main() {
+    println!("the tower's depth is its number's bit length\n");
+    println!(
+        "  number!(255)   depth {}   bit_length 255 = {}",
+        bits::<number!(255)>(),
+        bit_length(255)
+    );
+    println!(
+        "  number!(8)     depth {}    bit_length 8   = {}",
+        bits::<number!(8)>(),
+        bit_length(8)
+    );
+    println!("\n  this built, so the worst-case `Twice<Zero>` was evaluated too:");
+    println!(
+        "  Twice<Zero>    depth {}   bit_length 0   = {}",
+        <Twice<Zero> as Shape>::BITS,
+        bit_length(<Twice<Zero> as Shape>::COUNT)
+    );
 }
