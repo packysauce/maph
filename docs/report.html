@@ -64,8 +64,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 440</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 440</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 443</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>12 of 443</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>17 of 233</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -74,8 +74,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <thead><tr><th scope="col">state</th><th scope="col">tools</th><th scope="col">share</th></tr></thead>
 <tbody>
 <tr><td>whole</td><td>8 of 44</td><td><span class="bar"><span style="width:18%"></span></span></td></tr>
-<tr><td>part</td><td>25 of 44</td><td><span class="bar"><span style="width:56%"></span></span></td></tr>
-<tr><td>not started</td><td>11 of 44</td><td><span class="bar"><span style="width:25%"></span></span></td></tr>
+<tr><td>part</td><td>26 of 44</td><td><span class="bar"><span style="width:59%"></span></span></td></tr>
+<tr><td>not started</td><td>10 of 44</td><td><span class="bar"><span style="width:22%"></span></span></td></tr>
 </tbody>
 </table></div>
 <h2>The unit algebra</h2>
@@ -340,7 +340,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>20</td><td>lift budget</td><td>whole</td><td>-</td></tr>
 <tr><td>21</td><td>limits</td><td>whole</td><td>-</td></tr>
 <tr><td>22</td><td>linear algebra</td><td>whole</td><td>-</td></tr>
-<tr><td>23</td><td>littlewood</td><td>none</td><td>re log, contour integral, argument principle, limits</td></tr>
+<tr><td>23</td><td>littlewood</td><td>part</td><td>re log, contour integral, argument principle, limits</td></tr>
 <tr><td>24</td><td>mean values</td><td>part</td><td>-</td></tr>
 <tr><td>25</td><td>poisson</td><td>part</td><td>-</td></tr>
 <tr><td>26</td><td>prime sum</td><td>part</td><td>euler product</td></tr>
@@ -381,7 +381,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>12</td><td>explicit formula</td><td>part</td><td>1</td><td>blocked</td></tr>
 <tr><td>13</td><td>functional equation</td><td>part</td><td>1</td><td>blocked</td></tr>
 <tr><td>14</td><td>gram determinant</td><td>part</td><td>1</td><td>blocked</td></tr>
-<tr><td>23</td><td>littlewood</td><td>none</td><td>1</td><td>blocked</td></tr>
+<tr><td>23</td><td>littlewood</td><td>part</td><td>1</td><td>blocked</td></tr>
 <tr><td>24</td><td>mean values</td><td>part</td><td>1</td><td>yes</td></tr>
 <tr><td>27</td><td>prime-counting error</td><td>part</td><td>1</td><td>yes</td></tr>
 <tr><td>32</td><td>second moment</td><td>part</td><td>1</td><td>yes</td></tr>
@@ -457,6 +457,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_adjugate_is_the_inverse_times_the_determinant"><td>the_adjugate_is_the_inverse_times_the_determinant</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_answer_depends_on_the_goal"><td>the_answer_depends_on_the_goal</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_archimedean_factor_is_one_argument_twice"><td>the_archimedean_factor_is_one_argument_twice</td><td></td><td>()</td><td>-</td><td>The archimedean factor is one argument, used twice with opposite signs -- and the reflection fixes the sum.</td></tr>
+<tr id="the_area_caps_the_count"><td>the_area_caps_the_count</td><td></td><td>()</td><td>-</td><td>The area caps the count: Littlewood&#39;s inequality, as one comparison.</td></tr>
 <tr id="the_argument_principle_step"><td>the_argument_principle_step</td><td></td><td>()</td><td>the_contour_integral_step</td><td>The argument principle: winding number = root count, for a polynomial.</td></tr>
 <tr id="the_arguments_are_priced_differently"><td>the_arguments_are_priced_differently</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_bracketing_matters"><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td><td>The licence behind Hurwitz, stated as impls rather than as a dimension list.</td></tr>
@@ -555,6 +556,9 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_limit_step"><td>the_limit_step</td><td></td><td>()</td><td>-</td><td>Limits as nested brackets: a limit exists and is where the intersection is.</td></tr>
 <tr id="the_linear_algebra_step"><td>the_linear_algebra_step</td><td></td><td>()</td><td>-</td><td>Linear algebra: a system has one solution exactly when the obstruction vanishes.</td></tr>
 <tr id="the_link_permutations_have_determinant_one"><td>the_link_permutations_have_determinant_one</td><td></td><td>()</td><td>-</td><td>Every link&#39;s permutation matrix has the determinant the monomial claims, and every element is in SU(3).</td></tr>
+<tr id="the_littlewood_lemma"><td>the_littlewood_lemma</td><td></td><td>TheLittlewoodLemmaAt</td><td>the_littlewood_weight_is_the_area_under_the_count, the_area_caps_the_count</td><td>2\pi\sum_{\rho\in R}(b-\beta_\rho) = \int_0^T \log|f(b+it)|\,dt - \int_0^T \log|f(a+it)|\,dt + \int_a^b \arg f(\sigma)\,d\sigma - \int_a^b \arg f(\sigma+iT)\,d\sigma</td></tr>
+<tr id="the_littlewood_step"><td>the_littlewood_step</td><td></td><td>()</td><td>the_littlewood_lemma</td><td>The step: the flux form of the argument principle, whose arithmetic is the weight and the cap.</td></tr>
+<tr id="the_littlewood_weight_is_the_area_under_the_count"><td>the_littlewood_weight_is_the_area_under_the_count</td><td></td><td>()</td><td>-</td><td>Littlewood&#39;s weight: the area under the count is the sum of the deficits.</td></tr>
 <tr id="the_local_factor_telescopes"><td>the_local_factor_telescopes</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_logs_add"><td>the_logs_add</td><td></td><td>()</td><td>-</td><td>The claim that base-two logarithms add when their arguments multiply.</td></tr>
 <tr id="the_logs_invert"><td>the_logs_invert</td><td></td><td>()</td><td>-</td><td>The claim that log2(1/2^K) = -K, as a signed exponent.</td></tr>

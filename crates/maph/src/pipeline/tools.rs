@@ -83,7 +83,7 @@ pub struct ArgumentPrinciple;
 /// `littlewood`.
 #[maph(tool(
     name = "littlewood",
-    have = "none",
+    have = "part",
     needs = "re log;contour integral;argument principle;limits"
 ))]
 pub struct Littlewood;

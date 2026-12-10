@@ -405,6 +405,109 @@ fn the_contour_integral_step() {
     );
 }
 
+/// Littlewood's weight: the area under the count is the sum of the deficits.
+///
+/// `b - beta` is what one zero owes the window, and the staircase sum of `N` over unit steps is what the window
+/// collects. The two agree exactly, which is why Littlewood can integrate a flux: the weighted count *is* the area,
+/// so a bound on the boundary bounds every count inside it. No real number appears.
+#[maph(subject = crate::subject::Analysis)]
+fn the_littlewood_weight_is_the_area_under_the_count() {
+    // three zeros, real parts 1, 1 and 4, over the window 0..5
+    const ZEROS: [usize; 3] = [1, 1, 4];
+    const TOP: usize = 5;
+    let mut owed = 0usize;
+    let mut index = 0usize;
+    while index < ZEROS.len() {
+        owed += TOP - ZEROS[index];
+        index += 1;
+    }
+    let mut collected = 0usize;
+    let mut height = 0usize;
+    while height < TOP {
+        let mut counted = 0usize;
+        let mut which = 0usize;
+        while which < ZEROS.len() {
+            if ZEROS[which] <= height {
+                counted += 1;
+            }
+            which += 1;
+        }
+        collected += counted;
+        height += 1;
+    }
+    assert!(
+        owed == collected,
+        "the weight a zero owes is not the area it stands on"
+    );
+}
+
+/// The area caps the count: Littlewood's inequality, as one comparison.
+///
+/// Every zero above `height` is owed less than `TOP - height`, so `N * (TOP - height)` is at most the area. That is
+/// the step that turns a bound on the flux into a bound on a count, which is the only thing the lemma is for.
+#[maph(subject = crate::subject::Analysis)]
+fn the_area_caps_the_count() {
+    const ZEROS: [usize; 3] = [1, 1, 4];
+    const TOP: usize = 5;
+    const HEIGHT: usize = 1;
+    let mut area = 0usize;
+    let mut index = 0usize;
+    while index < ZEROS.len() {
+        area += TOP - ZEROS[index];
+        index += 1;
+    }
+    let mut count = 0usize;
+    let mut which = 0usize;
+    while which < ZEROS.len() {
+        if ZEROS[which] <= HEIGHT {
+            count += 1;
+        }
+        which += 1;
+    }
+    assert!(
+        count * (TOP - HEIGHT) <= area,
+        "the count at a height outran the area that pays for it"
+    );
+}
+
+/// The step, known at compile time, as a node.
+impl crate::defined::Defined for TheLittlewoodLemmaAt {}
+
+/// Littlewood's lemma, as the equation the flux form states.
+///
+/// The weighted zero count is the flux of `log|f|` up the two vertical sides plus the circulation of `arg f` along
+/// the two horizontal ones. One equation carries both halves of the module header's sentence: the sizes are the
+/// sides, and the turns are the top and the bottom.
+///
+/// The premise is the argument principle's: `f` is non-zero on the boundary, so every edge has a continuous
+/// argument and the branch of `log f` is anchored at one corner. Drop it and the right-hand side is not defined.
+#[maph(
+    subject = crate::subject::Analysis,
+    definition = r"2\pi\sum_{\rho\in R}(b-\beta_\rho) = \int_0^T \log|f(b+it)|\,dt - \int_0^T \log|f(a+it)|\,dt + \int_a^b \arg f(\sigma)\,d\sigma - \int_a^b \arg f(\sigma+iT)\,d\sigma",
+    definition_typst = "2 pi sum_(rho in R) (b - beta_rho) = integral_0^T log abs(f(b + i t)) dif t - integral_0^T log abs(f(a + i t)) dif t + integral_a^b arg f(sigma) dif sigma - integral_a^b arg f(sigma + i T) dif sigma",
+    rule(
+        "the weight is the area under the count",
+        "b - beta is what a zero owes the window, and the staircase sum of N is what the window collects",
+        "the_littlewood_weight_is_the_area_under_the_count"
+    ),
+    rule(
+        "the area caps the count",
+        "N at a height, times the height above it, is at most the area, so a flux bound is a count bound",
+        "the_area_caps_the_count"
+    )
+)]
+pub const fn the_littlewood_lemma() -> TheLittlewoodLemmaAt {
+    the_littlewood_weight_is_the_area_under_the_count();
+    the_area_caps_the_count();
+    TheLittlewoodLemmaAt(core::marker::PhantomData)
+}
+
+/// The step: the flux form of the argument principle, whose arithmetic is the weight and the cap.
+#[maph(subject = crate::subject::Analysis)]
+fn the_littlewood_step() {
+    the_littlewood_lemma();
+}
+
 /// The explicit formula: the prime side and the zero side, joined by the dual index set.
 #[maph(subject = crate::subject::Analysis)]
 fn the_explicit_formula_step() {

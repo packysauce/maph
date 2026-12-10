@@ -20,7 +20,9 @@
 //! What it is *not* is a way to find zeros. The turn count tells you the total, not the places;
 //! and to use it on zeta you have to evaluate the winding on a contour, which is the analytic
 //! work -- Littlewood's lemma does exactly that in the flux form, by integrating `log |f|` around
-//! the boundary instead of the argument.
+//! the boundary instead of the argument. [`crate::analysis::rh_map::the_littlewood_lemma`] states
+//! that equation and checks the weight it rests on; the boundary integral itself is not in this
+//! crate.
 //!
 //! # Where the cone comes in
 //!
