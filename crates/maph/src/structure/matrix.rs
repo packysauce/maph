@@ -176,6 +176,115 @@ pub const fn kron_two(a: &Matrix<2>, b: &Matrix<2>) -> Matrix<4> {
     out
 }
 
+/// The perfect shuffle on four items: the index `2i + k` goes to `2k + i`.
+///
+/// This is a bit swap, and it is [`crate::tower::interleave`] read as an index map: an even bit and an odd bit
+/// exchange places, which is the same move as putting two fields beside each other in one word. It is its own
+/// inverse, because a swap of two bits is a transposition.
+///
+/// ```
+/// use maph::matrix::shuffle;
+///
+/// assert_eq!(shuffle(1), 2);
+/// assert_eq!(shuffle(2), 1);
+/// assert_eq!(shuffle(shuffle(3)), 3);
+/// ```
+pub const fn shuffle(index: usize) -> usize {
+    (index >> 1) | ((index & 1) << 1)
+}
+
+/// The shuffle **is** the interleave: for one-bit fields, `interleave(i, k)` is the index `2k + i`.
+///
+/// The two were written for different reasons -- one for a word holding two numbers, the other for a matrix index --
+/// so the agreement is a fact and not a restatement. If either moved, this is what would notice.
+#[maph(subject = crate::subject::Algebra)]
+fn the_shuffle_is_the_interleave() {
+    let mut i = 0usize;
+    while i < 2 {
+        let mut k = 0usize;
+        while k < 2 {
+            assert!(
+                shuffle(2 * i + k) as u64 == crate::tower::interleave(i as u32, k as u32),
+                "the shuffle is not the interleave"
+            );
+            k += 1;
+        }
+        i += 1;
+    }
+    let mut index = 0usize;
+    while index < 4 {
+        assert!(
+            shuffle(shuffle(index)) == index,
+            "the shuffle is not its own inverse"
+        );
+        index += 1;
+    }
+}
+
+/// Reading a Kronecker product through the shuffle swaps its factors.
+///
+/// [`kron_two`] writes `a[i][j] * b[k][l]` at `[2i + k][2j + l]`; `kron_two(b, a)` writes the same number at
+/// `[2k + i][2l + j]`. So the two are **one matrix under a permutation of the row and column indices**, and the
+/// permutation is [`shuffle`] on both axes.
+///
+/// That is where index interleaving meets a matrix product, and it is exact: the shuffle is a bijection on four
+/// indices, so nothing is dropped and nothing is counted twice. A layout that stores a block in Morton order is
+/// choosing this enumeration, which is why the identity is the one to have before any claim about a blocked walk.
+#[maph(subject = crate::subject::Algebra)]
+fn the_shuffle_swaps_the_kronecker_factors() {
+    the_shuffle_is_the_interleave();
+    // every two by two with entries in {0, 1} against every one with entries in {-1, 0, 1}
+    let mut a00 = 0i64;
+    while a00 < 2 {
+        let mut a01 = 0i64;
+        while a01 < 2 {
+            let mut a10 = 0i64;
+            while a10 < 2 {
+                let mut a11 = 0i64;
+                while a11 < 2 {
+                    let a: Matrix<2> = [[a00, a01], [a10, a11]];
+                    let mut b00 = -1i64;
+                    while b00 <= 1 {
+                        let mut b01 = -1i64;
+                        while b01 <= 1 {
+                            let mut b10 = -1i64;
+                            while b10 <= 1 {
+                                let mut b11 = -1i64;
+                                while b11 <= 1 {
+                                    let b: Matrix<2> = [[b00, b01], [b10, b11]];
+                                    let direct = kron_two(&a, &b);
+                                    let swapped = kron_two(&b, &a);
+                                    let mut row = 0usize;
+                                    while row < 4 {
+                                        let mut column = 0usize;
+                                        while column < 4 {
+                                            assert!(
+                                                direct[row][column]
+                                                    == swapped[shuffle(row)][shuffle(column)],
+                                                "the shuffle did not swap the factors"
+                                            );
+                                            column += 1;
+                                        }
+                                        row += 1;
+                                    }
+                                    b11 += 1;
+                                }
+                                b10 += 1;
+                            }
+                            b01 += 1;
+                        }
+                        b00 += 1;
+                    }
+                    a11 += 1;
+                }
+                a10 += 1;
+            }
+            a01 += 1;
+        }
+        a00 += 1;
+    }
+}
+
 /// The **rank**, by elimination over the rationals: the number of nonzero pivots.
 ///
 /// The crate has determinants and no rank, and the rank is the one explicitly known *spectral point* -- Strassen's

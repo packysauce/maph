@@ -246,6 +246,8 @@ on). Everything else in the repo is vocabulary for those three.
 | "the generic rules agree with the hand-written ones" | `tests/matrix::the_generic_rules_agree_with_the_handwritten_ones` | the compiler, Leibniz against the cofactor expansions |
 | "the law is generic and checked at five sizes" | `tests/matrix::the_law_is_generic_and_checked_at_five_sizes` | the compiler, sizes one through five |
 | "the operator is not const, the comparison is" | `tests/matrix::the_const_comparison_claim_evaluates_and_is_not_always_true` | the compiler, four sizes and a differing corner |
+| "reading a Kronecker product through the bit shuffle swaps its factors" | `matrix::the_shuffle_swaps_the_kronecker_factors` | the compiler, 1,296 pairs of two-by-twos |
+| "the bit shuffle is the interleave" | `matrix::the_shuffle_is_the_interleave` | the compiler, against `tower::interleave` |
 | "the squeeze holds" | `converge::TheSqueezeHolds` | the compiler, four epsilons |
 | "two limits agree" | `converge::TwoLimitsAgree` | the compiler, every fraction with |p| < 7 and q < 7 |
 | "the congestion moved: the busiest buildable tube is the L-function" | `toolbox::TheCongestionMovedToTheL` | the compiler, a whole unit behind half of one |
