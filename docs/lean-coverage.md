@@ -59,8 +59,10 @@ theorem CharactersOrthogonal :
 equations are orthogonality at `q = 4`: zero against the principal character, norm `phi(4)` against itself. The
 kernel checks both and `#print axioms` still names only `ReciprocalPrimesDiverge` among the non-standard axioms.
 
-The last one needs `1/(2k+1) - 1/(2k+3) > 0` over the rationals, and `Kind` has no division. That is the next
-variant, not the next proof.
+The last one needs `1/(2k+1) - 1/(2k+3) > 0` over the rationals. `Kind::Div` and `Term::ratio` are in, and the
+renderer writes `((1 : Rat) / …)` because an unannotated `1 / (2k+1)` is `Nat` division and truncates to zero. What
+is left there is a proof: `positivity` does not close the inequality from `Std`, and choosing the lemmas is the
+mathematics, not the IR.
 
 ## 🔗 the shape match: binders, premises, subjects
 
