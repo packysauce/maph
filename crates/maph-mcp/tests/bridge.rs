@@ -127,6 +127,42 @@ fn the_handshake_lists_calls_and_reads() {
     assert!(parsed["count"].as_u64().unwrap_or(0) > 0);
 }
 
+/// The formula query, over the wire: a phrase finds an equation that no name search reaches.
+///
+/// `diag` is in `the_monomial`'s definition and nowhere in its name, so this is the query the verb exists for. The
+/// second half asks in lowercase for an uppercase formula (`GL_3`), which is what the case fold is for.
+#[test]
+fn a_formula_is_found_by_its_text() {
+    let mut server = Server::start();
+
+    let called = server.call(
+        "tools/call",
+        json!({"name": "formula", "arguments": {"phrase": "diag"}}),
+    );
+    assert_eq!(called["result"]["isError"], false, "{called}");
+    let found = &called["result"]["structuredContent"];
+    let names: Vec<&str> = found["formulas"]
+        .as_array()
+        .expect("formulas")
+        .iter()
+        .filter_map(|row| row["name"].as_str())
+        .collect();
+    assert_eq!(names, ["the_monomial"], "`diag` should find one formula");
+
+    let called = server.call(
+        "tools/call",
+        json!({"name": "formula", "arguments": {"phrase": "gl_3"}}),
+    );
+    let found = &called["result"]["structuredContent"];
+    let names: Vec<&str> = found["formulas"]
+        .as_array()
+        .expect("formulas")
+        .iter()
+        .filter_map(|row| row["name"].as_str())
+        .collect();
+    assert!(names.contains(&"su3"), "the phrase folds case: {names:?}");
+}
+
 /// The LSP half: a name resolves to locations, and each one carries the source line.
 ///
 /// This fails rather than skips when `rust-analyzer` is absent, because a tool that silently does nothing is the

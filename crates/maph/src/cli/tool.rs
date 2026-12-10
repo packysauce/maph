@@ -132,6 +132,7 @@ tools! {
     Report => "report", "Report", Picture, Text, true, false, true, false;
     Site => "site", "Site", Picture, Text, true, false, true, false;
     Function => "function", "Functions", Proofs, Json, false, false, true, false;
+    Formula => "formula", "Formulas", Proofs, Json, false, false, true, false;
     Nodes => "nodes", "Types", Picture, Json, false, false, true, false;
     Toolbox => "toolbox", "Toolbox", Proofs, Text, false, false, true, false;
     Conserved => "conserved", "Conservation laws", UnitsPhysics, Text, false, false, true, false;

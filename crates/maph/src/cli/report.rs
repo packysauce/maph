@@ -37,6 +37,8 @@ pub struct Table {
     title: &'static str,
     head: Vec<&'static str>,
     body: Vec<Vec<String>>,
+    /// Give every row an `id` taken from its first cell, so a page can link to a single row.
+    anchors: bool,
 }
 
 /// The committed fuzz report, split against the crate's own mirrors.
@@ -313,12 +315,14 @@ pub fn render_report(rows: &[Row]) -> String {
     units_body.sort();
     tables.push(Table {
         title: "The unit algebra",
+        anchors: false,
         head: vec!["left", "right", "product", "state"],
         body: units_body,
     });
 
     tables.push(Table {
         title: "Names the arithmetic cannot separate",
+        anchors: false,
         head: vec!["a", "b", "why"],
         body: collisions
             .iter()
@@ -376,12 +380,14 @@ pub fn render_report(rows: &[Row]) -> String {
     type_body.sort();
     tables.push(Table {
         title: "The type graph",
+        anchors: false,
         head: vec!["type", "made of", "held by", "kind"],
         body: type_body,
     });
 
     tables.push(Table {
         title: "What `maph` can do",
+        anchors: false,
         head: vec!["verb", "what it does"],
         // Built from the `clap` tree, so the page cannot list a verb the binary does not have.
         body: verbs()
@@ -406,6 +412,7 @@ pub fn render_report(rows: &[Row]) -> String {
         cited.sort_by_key(|(name, _)| *name);
         tables.push(Table {
             title: "Claims that name a source",
+            anchors: false,
             head: vec!["claim", "author", "year", "title", "venue"],
             body: cited
                 .iter()
@@ -450,6 +457,7 @@ pub fn render_report(rows: &[Row]) -> String {
         rows.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
         tables.push(Table {
             title: "Claims by subject",
+            anchors: false,
             head: vec!["subject", "claims", "modules"],
             body: rows
                 .into_iter()
@@ -487,6 +495,7 @@ pub fn render_report(rows: &[Row]) -> String {
     lean_body.sort();
     tables.push(Table {
         title: "Claims that reach Lean",
+        anchors: false,
         head: vec!["claim", "proof"],
         body: lean_body,
     });
@@ -504,12 +513,14 @@ pub fn render_report(rows: &[Row]) -> String {
     fuzz_body.sort();
     tables.push(Table {
         title: "Claims with a callable mirror, and their damaged siblings",
+        anchors: false,
         head: vec!["claim", "faults", "labels"],
         body: fuzz_body,
     });
 
     tables.push(Table {
         title: "The toolbox",
+        anchors: false,
         head: vec!["#", "tool", "have", "needs"],
         body: rows
             .iter()
@@ -558,6 +569,7 @@ pub fn render_report(rows: &[Row]) -> String {
         candidates.sort_by_key(|(_, _, _, brings, _)| std::cmp::Reverse(*brings));
         tables.push(Table {
             title: "What to build next, by what finishing it brings",
+            anchors: false,
             head: vec!["#", "tool", "have", "brings in a chain", "startable now"],
             body: candidates
                 .iter()
@@ -596,13 +608,21 @@ pub fn render_report(rows: &[Row]) -> String {
                         edges.join(", ")
                     }
                 },
+                // The equation the function states, when it states one. The report is the only document that holds
+                // every formula, so `#name` is a link a page can follow to the thing the name stands for.
+                if spec.definition.is_empty() {
+                    "-".to_string()
+                } else {
+                    spec.definition.to_string()
+                },
             ]
         })
         .collect();
     function_body.sort();
     tables.push(Table {
         title: "The function nodes",
-        head: vec!["function", "takes", "returns", "rests on"],
+        anchors: true,
+        head: vec!["function", "takes", "returns", "rests on", "formula"],
         body: function_body,
     });
 
@@ -680,7 +700,13 @@ pub fn render_report(rows: &[Row]) -> String {
         }
         out.push_str("</tr></thead>\n<tbody>\n");
         for row in &table.body {
-            out.push_str("<tr>");
+            // The first cell names the row, so a page can link to one: `report.html#the_reflection_formula`.
+            if table.anchors {
+                let id = row.first().map(|cell| escaped(cell)).unwrap_or_default();
+                out.push_str(&format!("<tr id=\"{id}\">"));
+            } else {
+                out.push_str("<tr>");
+            }
             for cell in row {
                 let class = if cell == "SILENT HOLE" {
                     " class=\"bad\""
