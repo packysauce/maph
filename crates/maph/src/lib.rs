@@ -93,6 +93,7 @@ pub mod operators;
 pub mod pipeline;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod rewrite;
+pub mod rungs;
 pub mod structure;
 
 /// The registries as JSON, for every reader that is not a person reading a table.
@@ -105,6 +106,11 @@ pub use logic::*;
 pub use number::*;
 pub use pipeline::*;
 pub use structure::*;
+
+// The exact rational is general -- twenty-eight files use it, and only one of them is the
+// lemniscate. It keeps its home there because that is where its first user was, so the clean path
+// is offered at the root rather than moving five hundred and thirty-eight references.
+pub use analysis::lemniscate::Frac;
 
 extern crate self as maph;
 
