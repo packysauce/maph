@@ -1,14 +1,30 @@
 #!/bin/sh
-# The cheap gate, before the expensive one.
+# Two gates before a push, both cheap, both because the expensive one runs after.
 #
-# `cb79c281` was pushed straight to `main` and CI failed on `format`, which skipped the nine steps after it. Format
-# costs a second; a push should not wait twelve minutes to learn about a line wrap.
+# `cb79c281` went straight to `main`, CI failed on `format`, and the nine steps after it were *skipped*. Then main
+# moved three times in twenty minutes, each a direct push that rewrote `docs/report.html`, so every open PR
+# conflicted on every one and the work had to be replayed by hand.
+#
+# So: no direct pushes to `main` -- it takes pull requests -- and no unformatted tree.
 #
 # Enable it once per clone:
 #
 #   git config core.hooksPath .githooks
 
 set -e
+
+refused=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+	case "$remote_ref" in
+	refs/heads/main)
+		echo "pre-push: main takes pull requests, not pushes." >&2
+		echo "          push this as a branch and run \`gh pr create\`." >&2
+		refused=1
+		;;
+	esac
+done
+
+[ "$refused" -eq 0 ] || exit 1
 
 if ! cargo fmt --all -- --check; then
 	echo "pre-push: run \`cargo fmt --all\` and commit the result" >&2
