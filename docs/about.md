@@ -35,7 +35,7 @@ all of it:
 | `maph all` breaking every claim on purpose | canaries — a check that cannot fail is not a check |
 | the ledger: every receipt and what it stands on | an audit log |
 | `#print axioms` in the generated Lean | a dependency audit |
-| `maph verify` — twelve steps, one table | a health check |
+| `maph verify` — one table, every gate | a health check |
 
 Which is the honest pitch: the same instincts, pointed at arithmetic. Fail loudly, refuse
 rather than guess, never let a check pass because it could not run.

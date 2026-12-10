@@ -17,32 +17,26 @@ name and prints the mapping, so pass *its* number (`maph toolbox 23`) rather tha
 
 ## 🅰️ the series itself
 
-| # | tool | status |
-|---|---|---|
-| 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | **built**, in [`euler`](../crates/maph/src/analysis/euler.rs). Not the analytic identity -- there is no zeta here to converge -- but the counting fact underneath it: every whole number has exactly one vector of prime exponents, so the product over primes assembles each `n` once and no `n` twice. Checked at all 256 numbers of a four-prime window, for `a = 1` **and** for Liouville, so the agreement is not a check of `1 == 1`. The local factor telescopes exactly, `(1 - Ax)(1 + Ax + ... + A^(k-1)x^(k-1)) = 1 - A^k x^k`, with no limit taken. |
-| 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | **the identity is there**: [`calculus::SummationByParts`](../crates/maph/src/analysis/calculus.rs) telescopes a sum weighted by one factor's growth into a boundary term minus a sum weighted by the other's, exactly, over every range swept. What is missing is only the analytic input -- that the weights are the von Mangoldt function and the partner is `x^s`. |
-| 3 | **analytic continuation / the functional equation** | **partly**: `symbol::Gamma` exists as a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. What is missing is the *function*: no `chi(s)`, no completed zeta, no continuation |
-| 4 | **meromorphic extension, poles, divisors** | **partly**: `zero::At` has the three outcomes; there is no function-with-a-divisor type |
+In every row below, the third column says **what exists**, not whether the tool is finished. `maph toolbox` prints
+each tool's `have`, its prerequisites and the frontier, and that is the only place a verdict lives.
 
-- **what 2 would be**: `SummationByParts` exists; what is absent is the bound as a type parameter, the
-  discrete analogue of `interval::WidthsAdd`.
+| # | tool | what is in the crate |
+|---|---|---|
+| 1 | **Euler product** `zeta(s) = prod over p of (1 - p^-s)^-1` | [`euler`](../crates/maph/src/analysis/euler.rs) is the counting fact underneath the identity -- there is no zeta here to converge -- every whole number has exactly one vector of prime exponents, so the product over primes assembles each `n` once and no `n` twice. Checked at all 256 numbers of a four-prime window, for `a = 1` **and** for Liouville, so the agreement is not a check of `1 == 1`. The local factor telescopes exactly, `(1 - Ax)(1 + Ax + ... + A^(k-1)x^(k-1)) = 1 - A^k x^k`, with no limit taken. |
+| 2 | **partial (Abel) summation** -- the bridge from a sum over `n` to a sum over primes | [`calculus::SummationByParts`](../crates/maph/src/analysis/calculus.rs) telescopes a sum weighted by one factor's growth into a boundary term minus a sum weighted by the other's, exactly, over every range swept. The analytic input is what is absent -- that the weights are the von Mangoldt function and the partner is `x^s`. |
+| 3 | **analytic continuation / the functional equation** | `symbol::Gamma` is a symbol with three rules -- the recurrence, the factorial rule *checked against the tower's own factorial* by `GammaAtWhole`, and `Gamma(1/2) = sqrt(pi)` where Gamma and `Pi` meet -- and `complex::Reflected` reflects a point. The *function* is not here: no `chi(s)`, no completed zeta, no continuation |
+| 4 | **meromorphic extension, poles, divisors** | `zero::At` has the three outcomes; there is no function-with-a-divisor type |
 
 ## 🅱️ complex machinery
 
-| # | tool | status |
+| # | tool | what is in the crate |
 |---|---|---|
-| 5 | **the derivative as an operator** (product, chain, quotient rules) | **built**: [`calculus::TheProductRule`](../crates/maph/src/analysis/calculus.rs), [`calculus::TheChainRule`](../crates/maph/src/analysis/calculus.rs) and [`calculus::PowerRulePeelsOne`](../crates/maph/src/analysis/calculus.rs) act on the term representation, and [`bonnet::log_derivative`](../crates/maph/src/analysis/bonnet.rs) is the field `zeta'/zeta` as a node. Quotient is a corollary of the two, not a fourth rule |
-| 6 | **`Re log` of a value at a point** (real part plus argument) | **built**: [`relog`](../crates/maph/src/analysis/relog.rs) is `Re log z = log |z|` and why it forgets the phase; [`bonnet::log_potential`](../crates/maph/src/analysis/bonnet.rs) carries `Re L = log|zeta|` and `Im L = arg zeta` together |
-| 7 | **a contour integral on a rectangle** | **part**: [`contour::Polygon`](../crates/maph/src/analysis/contour.rs) walks the square exactly, [`contour::Image`](../crates/maph/src/analysis/contour.rs) carries its image, and `Image::moment` is the sampled `integral of f dz` in exact integers. What is missing is the **logarithm's** sum: nothing accumulates `log|f|` along an edge, so the flux is stated and not computed |
-| 8 | **the argument principle as an integral** | **part**: the count is exact (`Image::winding` counts crossings) and a value integral exists (`Image::moment`), but neither is `integral of f'/f`. [`circulation`](../crates/maph/src/analysis/circulation.rs) proves the turns add; the join to the integral is not written |
-| 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | **built**, by a route the needs list did not predict. `rh_map::the_littlewood_lemma` states the equation, and four claims are the accounting under it: `Sigma(b - beta)` is the staircase area under `N`, that area caps `N(sigma)`, the interior of the graph Laplacian sums to the flux through its boundary (`analysis::laplacian_claims`, the discrete divergence theorem), and weighting by position makes the weight the first moment of that same flux (Green's identity on a graph). What is named and not checked is the one analytic input: the source strength at a zero is `2 pi`, that is `Delta log|f| = 2 pi Sigma delta(z - rho)`. Same standing as Euler's convergence |
-| 10 | **limits, continuity, uniform convergence** | **built**, as brackets rather than reals: [`limit::Nest`](../crates/maph/src/analysis/limit.rs) nests closed intervals of fractions and `ANestedFamilyIntersects` is the intersection; `the_ends_have_to_be_in_it` is the open reading giving nothing. What is absent is a real number, and the design is that the limit is the surviving bracket |
-
-- **what 6 would be:** nothing -- it is built. What remains above it is the *function*, `zeta'/zeta` as a
-  value the crate evaluates rather than a node it names.
-- **what 7 would be:** the logarithm's sum. The rectangle is `contour::Polygon` and the value integral is
-  `Image::moment`; what is absent is `log |f|` accumulated along an edge, which is `log2`'s brackets plus
-  `interval::BracketSum`.
+| 5 | **the derivative as an operator** (product, chain, quotient rules) | [`calculus::TheProductRule`](../crates/maph/src/analysis/calculus.rs), [`calculus::TheChainRule`](../crates/maph/src/analysis/calculus.rs) and [`calculus::PowerRulePeelsOne`](../crates/maph/src/analysis/calculus.rs) act on the term representation, and [`bonnet::log_derivative`](../crates/maph/src/analysis/bonnet.rs) is the field `zeta'/zeta` as a node. Quotient is a corollary of the two, not a fourth rule |
+| 6 | **`Re log` of a value at a point** (real part plus argument) | [`relog`](../crates/maph/src/analysis/relog.rs) is `Re log z = log |z|` and why it forgets the phase; [`bonnet::log_potential`](../crates/maph/src/analysis/bonnet.rs) carries `Re L = log|zeta|` and `Im L = arg zeta` together |
+| 7 | **a contour integral on a rectangle** | [`contour::Polygon`](../crates/maph/src/analysis/contour.rs) walks the square exactly, [`contour::Image`](../crates/maph/src/analysis/contour.rs) carries its image, and `Image::moment` is the sampled `integral of f dz` in exact integers. The **logarithm's** sum is what is absent: nothing accumulates `log|f|` along an edge, so the flux is stated and not computed |
+| 8 | **the argument principle as an integral** | the count is exact (`Image::winding` counts crossings) and a value integral exists (`Image::moment`), but neither is `integral of f'/f`. [`circulation`](../crates/maph/src/analysis/circulation.rs) proves the turns add; the join to the integral is not written |
+| 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | `rh_map::the_littlewood_lemma` states the equation, and four claims are the accounting under it: `Sigma(b - beta)` is the staircase area under `N`, that area caps `N(sigma)`, the interior of the graph Laplacian sums to the flux through its boundary (`analysis::laplacian_claims`, the discrete divergence theorem), and weighting by position makes the weight the first moment of that same flux (Green's identity on a graph). What is named and not checked is the one analytic input: the source strength at a zero is `2 pi`, that is `Delta log|f| = 2 pi Sigma delta(z - rho)`. Same standing as Euler's convergence |
+| 10 | **limits, continuity, uniform convergence** | brackets rather than reals: [`limit::Nest`](../crates/maph/src/analysis/limit.rs) nests closed intervals of fractions and `ANestedFamilyIntersects` is the intersection; `the_ends_have_to_be_in_it` is the open reading giving nothing. A real number is absent by design -- the limit is the surviving bracket |
 
 ## 🅲 characters and `L`-functions
 
@@ -69,39 +63,29 @@ though the function is not.
 
 **what is still missing**
 
-| # | tool | status |
+| # | tool | what is in the crate |
 |---|---|---|
-| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | **mostly there**: [`quadratic`](../crates/maph/src/structure/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule; and [`gauss`](../crates/maph/src/structure/gauss.rs) proves `|tau|^2 = q` and `tau^2 = chi(-1) q` exactly for all four, in the cyclotomic integers. Still missing: the twisted sum, multiplicativity across coprime moduli, vanishing for imprimitive characters, and any period above eight |
-| 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | **facts present, function absent** -- the four citations above say what is true of it; nothing holds the function |
-| 13 | **uniformity in the conductor** | **partly**: [`rh_map::the_uniform_conductor_step`](../crates/maph/src/analysis/rh_map.rs) is the step; the uniformity itself is not proved |
-| 14 | **Landau's dichotomy** | **partly**: [`rh_map::the_landau_step`](../crates/maph/src/analysis/rh_map.rs) is the step, and the positivity it needs is cited |
-
-- **what 11 would be:** `Kronecker<d>` with the `d mod 4` cases and the multiplicativity rule; then
-  `Orthogonality<q>` generalises what `character::Orthogonal` already counts.
-- **what 12 would be:** `DirichletL<q, CHI>` carrying its product and continuation, so the four
-  citations above become *lemmas about a value* instead of *statements about a name*.
+| 11 | **the Kronecker symbol `chi_d` for a real quadratic field**, and Gauss sums | [`quadratic`](../crates/maph/src/structure/quadratic.rs) has four characters (mod 3, 4, 5, 8) with their laws written once for the family, each table derived from a rule; and [`gauss`](../crates/maph/src/structure/gauss.rs) proves `|tau|^2 = q` and `tau^2 = chi(-1) q` exactly for all four, in the cyclotomic integers. Absent: the twisted sum, multiplicativity across coprime moduli, vanishing for imprimitive characters, and any period above eight |
+| 12 | **`L(s, chi)` as a function** (Euler product, continuation, the exceptional real zero) | the four citations above say what is true of it; nothing holds the function |
+| 13 | **uniformity in the conductor** | [`rh_map::the_uniform_conductor_step`](../crates/maph/src/analysis/rh_map.rs) is the step; the uniformity itself is not proved |
+| 14 | **Landau's dichotomy** | [`rh_map::the_landau_step`](../crates/maph/src/analysis/rh_map.rs) is the step, and the positivity it needs is cited |
 
 ## 🅳 counting and zeros
 
-| # | tool | status |
+| # | tool | what is in the crate |
 |---|---|---|
-| 15 | **`N(T)`** with the Riemann-von Mangoldt main term | **split only** -- `CountSplitsIntoMirrorAndWobble` has the shape, not the function |
-| 16 | **zero-density estimates** | **missing as a count** -- `analysis::moment` has `second_moment` and `count_at_least`, so the moment exists; the density estimate over it does not |
-| 17 | **mean values of `L`-functions on a line** | **inequality only** -- `gradient::MeanSquareBoundsTheValue` is the shape |
-
-- **what 15 would be:** `ZeroCount<T_HEIGHT>` returning `(main term, wobble)`, with
-  `error::WobbleLadder` already describing the sizes the wobble may take.
-- **what 16 would be:** `Density<sigma, height>` -- a count of zeros to the right of `sigma`, with the
-  classical estimates as cited rules and the counting done the way `progression::Progresses` counts.
+| 15 | **`N(T)`** with the Riemann-von Mangoldt main term | `CountSplitsIntoMirrorAndWobble` has the shape, not the function |
+| 16 | **zero-density estimates** | `analysis::moment` has `second_moment` and `count_at_least`, so the moment exists; the density estimate over it does not |
+| 17 | **mean values of `L`-functions on a line** | `gradient::MeanSquareBoundsTheValue` is the shape |
 
 ## 🅴 the automorphic layer the 2026 argument adds
 
-| # | tool | status |
+| # | tool | what is in the crate |
 |---|---|---|
-| 18 | **Poisson summation** | **partly**: [`poisson::DecimationAliasesTheSpectrum`](../crates/maph/src/analysis/poisson.rs) is the aliasing identity and [`rh_map::the_poisson_step`](../crates/maph/src/analysis/rh_map.rs) is the step; the summation formula itself is not proved |
-| 19 | **theta series of a lattice, and modularity** | **smallest case only** -- `lemniscate` carries one CM lattice's sigma function and its series, not modularity |
-| 20 | **theta lifts along a unitary chain; the seesaw identity** | **missing** |
-| 21 | **Hecke `L`-values and Euler systems** | **missing** |
+| 18 | **Poisson summation** | [`poisson::DecimationAliasesTheSpectrum`](../crates/maph/src/analysis/poisson.rs) is the aliasing identity and [`rh_map::the_poisson_step`](../crates/maph/src/analysis/rh_map.rs) is the step; the summation formula itself is not proved |
+| 19 | **theta series of a lattice, and modularity** | `lemniscate` carries one CM lattice's sigma function and its series, not modularity |
+| 20 | **theta lifts along a unitary chain; the seesaw identity** | nothing; this is the automorphic layer the argument imports |
+| 21 | **Hecke `L`-values and Euler systems** | nothing; the denominator bound in Theorem C needs it |
 
 ## 🕸️ the graph, and what the edges say
 
@@ -110,8 +94,6 @@ The picture is generated, not drawn: `maph toolbox graph` writes
 An edge `A --> B` means **A needs B**, so the arrows point at foundations; colours are the states the rest
 of the crate already computes -- green built, blue ready, amber half-built but blocked, purple frontier,
 grey blocked.
-
-## 🕸️ the graph, and what the edges say
 
 Each tool's `needs` is an **edge**, and the graph points one way: no tool needs itself, and nothing needs
 a tool numbered after it. Three things fall out, and none of them is a preference.
@@ -122,30 +104,13 @@ The frontier is the tools **not started** whose prerequisites are all *whole*. A
 only if its own prerequisites are met -- `L(s, chi)` has a body of facts and still cannot be finished
 before the Euler product, so calling it startable would be advice that wastes a session.
 
-| # | tool | finishing it brings, in a chain |
-|---|---|---|
-| 18 | **Poisson summation** | 3 -- theta modularity, theta lifts |
-| 6 | **`Re log`** (half-built) | 3 -- `N(T)`, then zero density |
-| 7 | **contour integral** | 5 -- the argument principle, and the chain behind it |
-| 3, 4, 10, 17 | functional equation, divisors, limits, mean values | 1 each -- edges inward, nothing outward yet |
+The ranking and the counts are **computed**: `maph toolbox` prints every tool's state, its prerequisites, the
+frontier, and what finishing each one brings, sorted by that last number. None of it is repeated here, because a
+table copied from a verb goes stale the next time a tool is built.
 
-The number is a **closure, not a step**: finishing the Euler product builds `L(s, chi)`, which builds
+What is worth keeping in prose is the **shape** of the number. It is a **closure, not a step**: finishing the Euler product builds `L(s, chi)`, which builds
 uniformity in the conductor, which builds Landau. Counting only the next edge would undervalue exactly
 the tool the argument needs most.
-
-### 🚧 what is waiting, and on what
-
-| # | tool | brings | waits on |
-|---|---|---|---|
-| 12 | `L(s, chi)` | 4 | 1, 11 |
-| 19 | theta modularity | 2 | 18 |
-| 15 | `N(T)` | 2 | 6 |
-| 21 | Hecke and Euler systems | 1 | 12 |
-| 20 | theta lifts | 1 | 19 |
-| 16 | zero density | 1 | 15 |
-| 14 | Landau | 1 | 12, 13 |
-| 13 | uniform conductor | 1 | 12 |
-| 8 | argument principle | 1 | 7 |
 
 ### 🎯 the goal is an argument, not a constant
 
