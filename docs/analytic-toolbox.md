@@ -34,7 +34,7 @@ the `needs` edges by `maph toolbox`. Change a tool's state and the frontier move
 | 6 | **`Re log` of a value at a point** (real part plus argument) | **partly** -- `log2` brackets a real logarithm; nothing carries a complex one |
 | 7 | **a contour integral on a rectangle** | **missing** |
 | 8 | **the argument principle as an integral** | **count only** -- `circulation` counts windings, does not integrate |
-| 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | **partly** -- `rh_map::the_littlewood_lemma` states the equation, and its left side is checked two ways: the deficit `b - beta` summed over the zeros equals the staircase area under `N`, and `N(sigma) (b - sigma)` is at most that area. What is missing is the integral itself: there is no rectangle, so the boundary side is stated and not computed |
+| 9 | **Littlewood's lemma** (zeros from a boundary integral of `log |f|`) | **partly** -- `rh_map::the_littlewood_lemma` states the equation, and its left side is checked two ways: the deficit `b - beta` summed over the zeros equals the staircase area under `N`, and `N(sigma) (b - sigma)` is at most that area. What is missing is the **logarithm's** sum, not the contour: `contour` already walks the square (`Polygon`), carries its image (`Image`) and its sampled value integral (`Image::moment`, exact in integers), and certifies the branch premise (`every_step_under_a_half_turn`). Nobody sums `log |f|` along an edge, and that is `log2` brackets plus `BracketSum` |
 | 10 | **limits, continuity, uniform convergence** | **rule only** -- `foundation` names "the reals are complete" as a principle; the machinery is absent |
 
 - **what 5 would be:** `Derivative<f>` with `says()` replaced by actual rules, so `zeta'/zeta` is a
