@@ -1099,6 +1099,11 @@ pub fn verify() -> Result<(), String> {
                 "clippy::eq_op",
                 "-D",
                 "clippy::identity_op",
+                // A `let _ = node();` binds nothing: the call is the edge, and the binding is a
+                // sentence that looks like a step in a derivation and is not one. The gate refuses
+                // the shape so the work list is the compiler's, never a list somebody keeps.
+                "-D",
+                "clippy::let_unit_value",
             ],
         ),
         (

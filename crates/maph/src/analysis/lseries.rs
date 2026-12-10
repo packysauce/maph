@@ -250,7 +250,7 @@ pub struct TheEulerProductIsTheDirichletSeries;
 impl TheEulerProductIsTheDirichletSeries {
     /// Hand over the claim, or refuse.
     pub fn witness() -> Self {
-        let _ = a_character_value_is_a_root_of_unity();
+        a_character_value_is_a_root_of_unity();
         let characters: [fn(i64) -> i64; 2] = [Chi::<4>::value, Chi::<5>::value];
         let mut which = 0usize;
         while which < characters.len() {
@@ -372,7 +372,7 @@ impl TheLocalFactorIsAGeometricSeries {
     /// Hand over the claim, or refuse.
     pub fn witness() -> Self {
         // the ratio of the series is a character value, so the value being a unit is what makes it converge
-        let _ = a_character_value_is_a_root_of_unity();
+        a_character_value_is_a_root_of_unity();
         let characters: [fn(i64) -> i64; 2] = [Chi::<4>::value, Chi::<5>::value];
         let mut which = 0usize;
         while which < characters.len() {
@@ -523,7 +523,7 @@ pub const fn archimedean_factor<const RN: usize, const RD: usize>() -> Archimede
     // the factor is pi and Gamma, and pi is a node with sine under it: the call makes the naming rest on it
     let _ = crate::symbol::pi();
     // and the arithmetic that defines it: one argument, an exponent and a Gamma, with opposite signs
-    let _ = the_archimedean_factor_is_one_argument_twice();
+    the_archimedean_factor_is_one_argument_twice();
     ArchimedeanFactorAt(PhantomData)
 }
 
@@ -1030,7 +1030,7 @@ where
     LSeriesAt<RN, RD, IN, ID>: crate::defined::Defined,
 {
     // the error is one rotor below the main term, which is the rotor arithmetic the bound rests on
-    let _ = crate::error::the_error_is_one_rotor_below_the_main_term();
+    crate::error::the_error_is_one_rotor_below_the_main_term();
     TheLSeriesIsOneRotorBelowItsMainTermAt(PhantomData)
 }
 
