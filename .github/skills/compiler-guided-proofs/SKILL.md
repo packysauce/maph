@@ -126,7 +126,7 @@ this page — a table here can drift, and the verb cannot.
 cannot reach is not one.
 
 ```
-232 claims · 73 modules · 44 tools · 12 gates
+233 claims · 73 modules · 44 tools · 12 gates
 ```
 
 ![the critical line as light](docs/zeta-emission.jpg)

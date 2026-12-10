@@ -128,6 +128,19 @@ pub const fn multiply<const FRAC: u32>(a: i64, b: i64) -> i64 {
     ((a as i128 * b as i128) >> FRAC) as i64
 }
 
+/// Divide a value by a **whole** number, truncating toward zero.
+///
+/// One integer division at the same scale, so the truncation is a decision rather than an accident:
+/// the part below one unit is lost, and a caller that needs it must carry it in a bound.
+///
+/// There is no division of one value by another value at this scale. Their ratio need not be a
+/// dyadic, and this carrier is exact for dyadics only — which is the same fact as
+/// [`unit_fraction_fits`], seen from the other side.
+pub const fn divide_by_whole(a: i64, d: i64) -> i64 {
+    assert!(d != 0, "a whole divisor cannot be zero");
+    a / d
+}
+
 /// Is `1 / d` representable at this scale?
 ///
 /// Exactly when `d` is a power of two no larger than `2^FRAC`. `2` is always representable (given a scale at all),
