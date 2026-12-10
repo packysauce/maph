@@ -921,3 +921,21 @@ fn the_four_branch_points_are_the_corners_of_the_square() {
         "the corners do not pair into diagonals"
     );
 }
+
+/// The exact rational, as a node.
+impl crate::defined::Defined for TheFractionAt {}
+
+/// The step known at **run time**, as a node: the same pair of integers as [`crate::ratio::the_ratio`],
+/// carried in a value instead of in the type.
+///
+/// One rung, two spellings -- `Ratio<N, D>` is the pair in the type, `Frac` is the pair in a value --
+/// so this node rests on the ratio rather than sitting beside it.
+#[maph(
+    subject = crate::subject::Numbers,
+    definition = r"\frac{a}{b},\quad b > 0,\quad \gcd(a, b) = 1",
+    definition_typst = "a / b, b > 0, gcd(a, b) = 1"
+)]
+pub const fn the_fraction() -> TheFractionAt {
+    crate::ratio::the_ratio();
+    TheFractionAt(core::marker::PhantomData)
+}

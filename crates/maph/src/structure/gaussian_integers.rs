@@ -291,3 +291,19 @@ fn the_norm_is_multiplicative() {
         ax += 1;
     }
 }
+
+/// The Gaussian integers, as a node.
+impl crate::defined::Defined for TheGaussiansAt {}
+
+/// `Z[i]`, as a node: the plane's lattice, built from the point.
+///
+/// This is where the algebra chain meets the trunk: [`crate::algebra::the_quaternions`] rests on it.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    definition = r"\mathbb{Z}[i]",
+    definition_typst = "ZZ[i]"
+)]
+pub const fn the_gaussians() -> TheGaussiansAt {
+    crate::symbol::the_point();
+    TheGaussiansAt(core::marker::PhantomData)
+}

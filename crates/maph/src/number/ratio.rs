@@ -712,3 +712,19 @@ fn the_half_rate_window() {
 fn the_half_rate_window_above() {
     sweep_the_count(33, 40);
 }
+
+/// The step, known at compile time, as a node.
+impl crate::defined::Defined for TheRatioAt {}
+
+/// A fraction of a turn, carried in the type: `N/D`.
+///
+/// The trunk starts here. The integer below it is ambient -- `usize` is the language's -- so the node
+/// rests on nothing rather than inventing a node for a primitive.
+#[maph(
+    subject = crate::subject::Numbers,
+    definition = r"\frac{N}{D}",
+    definition_typst = "N / D"
+)]
+pub const fn the_ratio() -> TheRatioAt {
+    TheRatioAt(core::marker::PhantomData)
+}
