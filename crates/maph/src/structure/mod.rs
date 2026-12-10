@@ -33,3 +33,4 @@ pub mod standard_model;
 pub mod su3;
 pub mod unitary;
 pub mod units;
+pub mod wilson;

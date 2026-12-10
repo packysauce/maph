@@ -1,0 +1,401 @@
+//! The character table of the link group, and the plaquette loop it computes.
+//!
+//! ```text
+//!   irrep    one row of the 11 x 27 character table over Z[w]: nine one-dimensional, two three-dimensional
+//!   Z(q)     the partition function, a polynomial in q = e^(-beta/6), by characters instead of by enumeration
+//!   loop     <(1/3) tr P>, the smallest Wilson loop, as a ratio of two of those polynomials
+//! ```
+//!
+//! # Why the table is the engine
+//!
+//! [`crate::lattice_qcd`] gets its partition function by summing `27^2 = 729` link pairs, and that is exactly as far
+//! as enumeration goes -- a 2x2 lattice is `27^8` links. The character expansion replaces the pair sum:
+//!
+//! ```text
+//!   Z(q)  =  (1/27) sum over irreps of  C_lambda(q) K_lambda
+//!   C_lambda(q)  =  sum over the group of  q^(6S(g)) conj(chi_lambda(g))     a polynomial, 27 terms
+//!   K_lambda     =  sum over the pairs of    chi_lambda([U,V])                read off the table
+//! ```
+//!
+//! The 27 terms of `C_lambda` are the whole group, not the whole pair space, and that is the reduction. It works
+//! because `q^(6S)` is a **class function**, so it expands in characters and the expansion is exact rather than
+//! asymptotic -- which is the property a lattice with a finite link group has and a lattice with `SU(3)` does not.
+//!
+//! # The table itself
+//!
+//! The link group is `H(Z/3)`, order 27, and its elements are indexed `clock^i shift^j w^k`. The nine
+//! one-dimensional irreps are the characters of `G/Z = Z/3 x Z/3`, so they read `w^(a i + b j)` and are blind to the
+//! central `k`; the two three-dimensional ones read `3 w^(s k)` on the centre and zero off it. Both orthogonality
+//! relations are swept over the whole table, and the dimensions square-sum to 27.
+//!
+//! # What the loop is, and what it is not
+//!
+//! On one site the only loops are the plaquette and the two torus wraps. The plaquette is non-trivial --
+//! `(11 - 8 q^9)/(11 + 16 q^9)`, which is `1` at `q = 0` and `1/9` at `q = 1` -- and the wraps both vanish, because a
+//! one-site loop is summed uniformly over the group. So this lattice has a Wilson loop and cannot have an area law:
+//! an area law needs a loop that encloses plaquettes without wrapping the torus, and the smallest lattice where that
+//! happens is 2x2.
+
+use crate::gauss::{Elem, Root};
+use crate::lattice_qcd::{action_of, real_trace_times_two};
+use crate::matrix::same_elem;
+use crate::su3::{Monomial, TheMonomialGroupCloses};
+use maph_macros::maph;
+
+/// `Z[w]` with `w = zeta_3`: the smallest cyclotomic field, and the only one the link group's phases reach into.
+type Zeta3 = Elem<Root<3, 4>, 4>;
+
+const fn zero() -> Zeta3 {
+    Elem::<Root<3, 4>, 4>::zero()
+}
+
+const fn one() -> Zeta3 {
+    Elem::<Root<3, 4>, 4>::one()
+}
+
+const fn cube_root() -> Zeta3 {
+    Elem::<Root<3, 4>, 4>::root(1)
+}
+
+const fn whole(value: i64) -> Zeta3 {
+    one().scale(value)
+}
+
+/// `w^power`, reduced modulo three.
+const fn power_of_w(power: usize) -> Zeta3 {
+    let mut out = one();
+    let mut step = 0usize;
+    while step < power % 3 {
+        out = out.multiply(&cube_root());
+        step += 1;
+    }
+    out
+}
+
+/// The character of irrep `irrep` at the element whose index is `index`.
+///
+/// The elements are indexed as `clock^i shift^j w^k`, so `index = i*9 + j*3 + k`. Irreps `0..9` are the
+/// one-dimensional characters of `G/Z`, given by `(a, b) = (irrep / 3, irrep % 3)` and reading `w^(a i + b j)`;
+/// they are blind to the central `k`, which is what makes them one-dimensional. Irreps `9` and `10` are the
+/// three-dimensional ones: `3 w^(s k)` on the centre and zero off it.
+const fn character_at(irrep: usize, index: usize) -> Zeta3 {
+    let i = index / 9;
+    let j = (index / 3) % 3;
+    let k = index % 3;
+    if irrep < 9 {
+        power_of_w((irrep / 3) * i + (irrep % 3) * j)
+    } else if i == 0 && j == 0 {
+        whole(3).multiply(&power_of_w((irrep - 8) * k))
+    } else {
+        zero()
+    }
+}
+
+/// The dimension of an irrep: the character at the identity, which had better be one or three.
+const fn dimension_of(irrep: usize) -> i64 {
+    let value = character_at(irrep, 0);
+    if same_elem(&value, &whole(1)) {
+        1
+    } else if same_elem(&value, &whole(3)) {
+        3
+    } else {
+        assert!(false, "a dimension is not one or three");
+        0
+    }
+}
+
+/// The commutator `U V U^-1 V^-1`, which is what the plaquette is.
+const fn commutator_of(left: &Monomial, right: &Monomial) -> Monomial {
+    left.mul(right).mul(&left.inverse()).mul(&right.inverse())
+}
+
+/// Which of the twenty-seven a group element is.
+const fn index_of(elements: &[Monomial; 27], element: &Monomial) -> usize {
+    let mut index = 0usize;
+    while index < 27 {
+        if elements[index].same_as(element) {
+            return index;
+        }
+        index += 1;
+    }
+    assert!(false, "the group element is not one of the twenty-seven");
+    0
+}
+
+/// The trace of a monomial, as a sum of cube roots: `w^shift[0] + w^shift[1] + w^shift[2]` on the diagonal.
+const fn trace_of(element: &Monomial) -> Zeta3 {
+    let mut total = zero();
+    let mut index = 0usize;
+    while index < 3 {
+        if element.perm[index] == index {
+            total = total.add(&power_of_w(element.shift[index]));
+        }
+        index += 1;
+    }
+    total
+}
+
+/// The link group has eleven irreps, and the table satisfies both orthogonality relations.
+///
+/// `sum_lambda d_lambda chi_lambda(g) = 27 [g = e]` is the relation the character expansion runs on; the row form
+/// `sum_g chi_lambda(g) conj(chi_mu(g)) = 27 [lambda = mu]` is what makes the expansion's coefficients unique. A
+/// table that satisfies both, with the dimensions squaring to the order, is the character table.
+///
+/// The nine one-dimensional rows are the characters of the abelianisation and the two three-dimensional ones differ
+/// only in which power of `w` the centre is read by -- collapse that difference and the row relation fails, which is
+/// how the sweep was checked against a deliberately wrong table.
+#[maph(
+    subject = crate::subject::Algebra,
+    cite(
+        authors = "Serre, J.-P.",
+        year = "1977",
+        title = "Linear Representations of Finite Groups",
+        venue = "Graduate Texts in Mathematics 42, Springer"
+    )
+)]
+fn the_link_group_has_eleven_irreps() {
+    let mut squares = 0i64;
+    let mut irrep = 0usize;
+    while irrep < 11 {
+        let dimension = dimension_of(irrep);
+        squares += dimension * dimension;
+        irrep += 1;
+    }
+    assert!(
+        squares == 27,
+        "the dimensions do not square-sum to the order"
+    );
+
+    let mut lambda = 0usize;
+    while lambda < 11 {
+        let mut mu = 0usize;
+        while mu < 11 {
+            let mut sum = zero();
+            let mut element = 0usize;
+            while element < 27 {
+                sum = sum.add(
+                    &character_at(lambda, element).multiply(&character_at(mu, element).conjugate()),
+                );
+                element += 1;
+            }
+            let expected = if lambda == mu { 27 } else { 0 };
+            assert!(
+                same_elem(&sum, &whole(expected)),
+                "two characters are not orthogonal, or one is not normal"
+            );
+            mu += 1;
+        }
+        lambda += 1;
+    }
+
+    let mut element = 0usize;
+    while element < 27 {
+        let mut sum = zero();
+        let mut lambda = 0usize;
+        while lambda < 11 {
+            sum = sum.add(&character_at(lambda, element).scale(dimension_of(lambda)));
+            lambda += 1;
+        }
+        let expected = if element == 0 { 27 } else { 0 };
+        assert!(
+            same_elem(&sum, &whole(expected)),
+            "the dimensions weighted by the characters do not vanish off the identity"
+        );
+        element += 1;
+    }
+}
+
+/// The partition function by characters equals the one by pairs, coefficient by coefficient.
+///
+/// The left side is the `27^2 = 729` pair sum that [`crate::lattice_qcd`] already does; the right side is the
+/// eleven-term expansion, whose inputs are the 27 group elements and the table. They are different computations of
+/// the same polynomial, and the check is that every coefficient agrees after the factor of 27 clears.
+///
+/// The imaginary parts are the point: `C_lambda` is a polynomial over `Z[w]`, so the sum over the two
+/// three-dimensional irreps has to cancel its `sqrt(3)` in each coefficient and land on a whole number.
+#[maph(subject = crate::subject::UnitsPhysics)]
+fn the_partition_function_by_characters_agrees() {
+    let elements = TheMonomialGroupCloses::elements();
+
+    let mut counts = [0i64; 19];
+    let mut left = 0usize;
+    while left < 27 {
+        let mut right = 0usize;
+        while right < 27 {
+            let commutator = commutator_of(&elements[left], &elements[right]);
+            counts[action_of(&commutator)] += 1;
+            right += 1;
+        }
+        left += 1;
+    }
+
+    let mut total = [zero(); 19];
+    let mut lambda = 0usize;
+    while lambda < 11 {
+        let mut coefficient = [zero(); 19];
+        let mut element = 0usize;
+        while element < 27 {
+            let exponent = action_of(&elements[element]);
+            coefficient[exponent] =
+                coefficient[exponent].add(&character_at(lambda, element).conjugate());
+            element += 1;
+        }
+
+        let mut commutator_sum = zero();
+        let mut left = 0usize;
+        while left < 27 {
+            let mut right = 0usize;
+            while right < 27 {
+                let commutator = commutator_of(&elements[left], &elements[right]);
+                commutator_sum =
+                    commutator_sum.add(&character_at(lambda, index_of(&elements, &commutator)));
+                right += 1;
+            }
+            left += 1;
+        }
+
+        let mut degree = 0usize;
+        while degree < 19 {
+            total[degree] = total[degree].add(&coefficient[degree].multiply(&commutator_sum));
+            degree += 1;
+        }
+        lambda += 1;
+    }
+
+    let mut degree = 0usize;
+    while degree < 19 {
+        assert!(
+            same_elem(&total[degree], &whole(27 * counts[degree])),
+            "the character expansion disagreed with the pair sum"
+        );
+        degree += 1;
+    }
+}
+
+/// `coefficient * (rest + tail * q^9)`, as a polynomial of degree at most eighteen.
+const fn times_closed_form(coefficient: &[i64; 19], rest: i64, tail: i64) -> [i64; 19] {
+    let mut out = [0i64; 19];
+    let mut degree = 0usize;
+    while degree < 19 {
+        out[degree] += rest * coefficient[degree];
+        if degree + 9 < 19 {
+            out[degree + 9] += tail * coefficient[degree];
+        }
+        degree += 1;
+    }
+    out
+}
+
+/// The plaquette loop is `(11 - 8 q^9)/(11 + 16 q^9)`.
+///
+/// The commutator of two links is central, so there are three cases and the counts are the whole content:
+///
+/// ```text
+///   commutator   count   action 6S   6 (1/3) Re tr
+///   1            297     0           6
+///   w            216     9          -3
+///   w^2          216     9          -3
+/// ```
+///
+/// So the expectation is `(297 * 1 + 432 * -1/2 q^9)/(297 + 432 q^9)`, and dividing by 27 -- which is the character
+/// expansion's averaging -- leaves `(11 - 8 q^9)/(11 + 16 q^9)`. The closed form is not assumed: the ratio the pair
+/// sum produces is cross-multiplied against it, and the two polynomials must agree coefficient by coefficient.
+///
+/// At `q = 0` only the trivial configuration survives and the loop is one; at `q = 1` every configuration weighs the
+/// same and the loop is `3/27 = 1/9`, which is the average of `(1/3) Re tr` over the commutators.
+#[maph(subject = crate::subject::UnitsPhysics)]
+fn the_plaquette_loop_is_eleven_minus_eight_q_ninth_over_eleven_plus_sixteen() {
+    let elements = TheMonomialGroupCloses::elements();
+
+    let mut denominator = [0i64; 19];
+    let mut numerator = [0i64; 19];
+    let mut left = 0usize;
+    while left < 27 {
+        let mut right = 0usize;
+        while right < 27 {
+            let commutator = commutator_of(&elements[left], &elements[right]);
+            let exponent = action_of(&commutator);
+            denominator[exponent] += 1;
+            numerator[exponent] += real_trace_times_two(&commutator);
+            right += 1;
+        }
+        left += 1;
+    }
+
+    assert!(
+        denominator[0] == 297,
+        "the trivial commutator's count moved"
+    );
+    assert!(
+        denominator[9] == 432,
+        "the two nontrivial commutators' count moved"
+    );
+    assert!(
+        numerator[0] == 297 * 6,
+        "the trace of the trivial commutator moved"
+    );
+    assert!(
+        numerator[9] == 432 * -3,
+        "the trace of a nontrivial commutator moved"
+    );
+
+    let left_side = times_closed_form(&numerator, 11, 16);
+    let right_side = times_closed_form(&denominator, 11, -8);
+    let mut degree = 0usize;
+    while degree < 19 {
+        assert!(
+            left_side[degree] == 6 * right_side[degree],
+            "the closed form is not the ratio the sum produces"
+        );
+        degree += 1;
+    }
+}
+
+/// The two winding loops vanish on one site.
+///
+/// A loop that is a single link is `U_x`, and the weight depends only on the commutator `[U_x, U_y]`. Fix `U` and sum
+/// over `V`: the commutator takes only two answers, so the inner sum is `27` when `U` is central and `9(1 + 2 q^9)`
+/// when it is not. The whole sum therefore factors into two trace sums,
+///
+/// ```text
+///   27 (sum over the centre of tr U)  +  9 (1 + 2 q^9) (sum over the rest of tr U)
+/// ```
+///
+/// and both vanish: the first because `1 + w + w^2 = 0`, the second because the trace is a non-trivial character and
+/// sums to zero over any group. An expectation of zero, exactly, with no approximation.
+///
+/// This is the honest limit of a one-site lattice. A non-zero winding number needs a loop the gauge field can wind
+/// around, and on one site every link is summed uniformly, so the loop's own trace is what averages away.
+#[maph(subject = crate::subject::UnitsPhysics)]
+fn the_winding_loops_vanish_on_the_one_site_lattice() {
+    let elements = TheMonomialGroupCloses::elements();
+
+    // the two links are independent, so this is a polynomial in q whose degree is the action of the commutator
+    let mut total = [zero(); 19];
+    let mut left = 0usize;
+    while left < 27 {
+        let mut right = 0usize;
+        while right < 27 {
+            let commutator = commutator_of(&elements[left], &elements[right]);
+            let exponent = action_of(&commutator);
+            total[exponent] = total[exponent].add(&trace_of(&elements[left]));
+            right += 1;
+        }
+        left += 1;
+    }
+
+    let mut degree = 0usize;
+    while degree < 19 {
+        assert!(
+            same_elem(&total[degree], &zero()),
+            "a coefficient of the winding loop did not vanish"
+        );
+        degree += 1;
+    }
+
+    // and it is a cancellation rather than a zero summand: the identity's trace is three
+    assert!(
+        !same_elem(&trace_of(&elements[0]), &zero()),
+        "the trace vanished everywhere, so nothing was cancelled"
+    );
+}

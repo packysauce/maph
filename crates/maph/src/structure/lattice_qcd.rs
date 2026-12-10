@@ -23,7 +23,10 @@ pub struct OnePlaquette {
 
 /// Twice the real part of the trace, in integers: a fixed point with phase `k` contributes `2` at `k = 0` and `-1`
 /// for the two nontrivial cube roots.
-const fn real_trace_times_two(element: &Monomial) -> i64 {
+///
+/// This is `6 * (1/3) Re tr` as well, which is why the plaquette loop's numerator is this function and not a
+/// division: the three cube roots have real parts `1, -1/2, -1/2`, so six thirds is `2, -1, -1`.
+pub const fn real_trace_times_two(element: &Monomial) -> i64 {
     let mut total = 0i64;
     let mut index = 0usize;
     while index < 3 {
@@ -42,11 +45,19 @@ const fn plaquette(lattice: &OnePlaquette) -> Monomial {
     lattice.x.mul(&lattice.y).mul(&x_inverse).mul(&y_inverse)
 }
 
-/// The action in sixths: `6 S = 6 - 2 Re tr P`, an integer from 0 to 8.
-const fn action_sixths(lattice: &OnePlaquette) -> usize {
-    let value = 6 - real_trace_times_two(&plaquette(lattice));
+/// The action in sixths of a **single** plaquette element: `6 S = 6 - 2 Re tr P`, an integer from 0 to 9.
+///
+/// The plaquette is a group element like any other, so this is the action of *that element*; the lattice version
+/// below is the same function applied to the commutator of the two links.
+pub const fn action_of(element: &Monomial) -> usize {
+    let value = 6 - real_trace_times_two(element);
     assert!(value >= 0 && value <= 9, "the action left the 1x1 window");
     value as usize
+}
+
+/// The action in sixths: `6 S = 6 - 2 Re tr P`, an integer from 0 to 9.
+const fn action_sixths(lattice: &OnePlaquette) -> usize {
+    action_of(&plaquette(lattice))
 }
 
 /// A gauge transformation at the single site: `U_mu -> G U_mu G^-1`.
