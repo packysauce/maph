@@ -21,8 +21,8 @@
 //! and to use it on zeta you have to evaluate the winding on a contour, which is the analytic
 //! work -- Littlewood's lemma does exactly that in the flux form, by integrating `log |f|` around
 //! the boundary instead of the argument. [`crate::analysis::rh_map::the_littlewood_lemma`] states
-//! that equation and checks the weight it rests on; the boundary integral itself is not in this
-//! crate.
+//! that equation and checks the weight it rests on. The flux side is not wired: [`crate::contour`]
+//! walks the square and carries a sampled value integral, and nobody sums `log |f|` along an edge.
 //!
 //! # Where the cone comes in
 //!
