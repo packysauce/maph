@@ -35,6 +35,17 @@
 //! one-site loop is summed uniformly over the group. So this lattice has a Wilson loop and cannot have an area law:
 //! an area law needs a loop that encloses plaquettes without wrapping the torus, and the smallest lattice where that
 //! happens is 2x2.
+//!
+//! # Getting to 2x2
+//!
+//! A 2x2 is `27^8` link configurations, so enumeration stops at the 2x1 below; the character expansion does not. Each
+//! link is shared by exactly two plaquettes, so summing it out **fuses** the two into one and costs `1/d_lambda` --
+//! the fusion identity, which is the last claim here -- and on a torus the fusion runs around the whole dual lattice
+//! until a single label is left. That turns `27^8` into eleven terms, `Z = N^8 sum over irreps of (f_lambda/d_lambda)^4`,
+//! and the 2x1 lattice is where the reduction is checked against the enumeration it replaces.
+//!
+//! What is not here is the 2x2 number at general `q`. Enumeration cannot reach it and a claim must be something the
+//! compiler evaluates, so the next honest step is a contraction that walks the fusion instead of the link space.
 
 use crate::gauss::{Elem, Root};
 use crate::lattice_qcd::{action_of, real_trace_times_two};
@@ -398,4 +409,289 @@ fn the_winding_loops_vanish_on_the_one_site_lattice() {
         !same_elem(&trace_of(&elements[0]), &zero()),
         "the trace vanished everywhere, so nothing was cancelled"
     );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The reduction that makes a bigger lattice finite.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// The group's multiplication, as indices: `table[i][j]` is the index of `elements[i] * elements[j]`.
+///
+/// The commutator of two links is the whole of a plaquette, so a lattice sum is a long chain of products; looking each
+/// product up in a table of 729 entries instead of searching the 27 elements makes the difference between a claim the
+/// compiler will evaluate and one it will not.
+const fn multiplication_table(elements: &[Monomial; 27]) -> [[usize; 27]; 27] {
+    let mut out = [[0usize; 27]; 27];
+    let mut left = 0usize;
+    while left < 27 {
+        let mut right = 0usize;
+        while right < 27 {
+            out[left][right] = index_of(elements, &elements[left].mul(&elements[right]));
+            right += 1;
+        }
+        left += 1;
+    }
+    out
+}
+
+/// The group's inversion, as indices.
+const fn inverse_table(elements: &[Monomial; 27]) -> [usize; 27] {
+    let mut out = [0usize; 27];
+    let mut index = 0usize;
+    while index < 27 {
+        out[index] = index_of(elements, &elements[index].inverse());
+        index += 1;
+    }
+    out
+}
+
+/// The exponent a character is built from, or `-1` where it vanishes.
+///
+/// Every value the table holds is `d_lambda * w^r` for some `r`, or zero: the one-dimensional irreps take `w^r`, the
+/// three-dimensional ones take `3 w^r` on the centre and nothing off it. Working in the exponent rather than the field
+/// element turns the fusions below from field arithmetic into counting, and counting is what const evaluation can
+/// afford half a million times.
+const fn character_exponent(irrep: usize, index: usize) -> i64 {
+    let i = index / 9;
+    let j = (index / 3) % 3;
+    let k = index % 3;
+    if irrep < 9 {
+        (((irrep / 3) * i + (irrep % 3) * j) % 3) as i64
+    } else if i == 0 && j == 0 {
+        (((irrep - 8) * k) % 3) as i64
+    } else {
+        -1
+    }
+}
+
+/// `w^0 + w^1 + w^2`, which is what a count vector adds up to.
+const fn from_counts(counts: &[i64; 3]) -> Zeta3 {
+    let mut total = zero();
+    let mut residue = 0usize;
+    while residue < 3 {
+        total = total.add(&power_of_w(residue).scale(counts[residue]));
+        residue += 1;
+    }
+    total
+}
+
+/// The fusion identity: summing one link out of **two** loops merges them and costs a dimension.
+///
+/// ```text
+///   sum over V of  chi_lambda(A V B V^-1)  =  N chi_lambda(A) chi_lambda(B) / d_lambda
+/// ```
+///
+/// This is the identity a lattice needs. Every link on a two-dimensional lattice is shared by exactly two
+/// plaquettes, so summing it out takes two characters to one and multiplies by `1/d_lambda`; the plaquettes fuse,
+/// and on a torus the fusion runs around the whole dual lattice until one label is left. Without this a 2x2 lattice
+/// is `27^8` configurations and there is nothing to check.
+///
+/// The division is cross-multiplied rather than performed: `d_lambda` times the sum is `N` times the two characters,
+/// which is an identity in integers. The sweep is over all eleven irreps and all `27^2` pairs, and the sum is
+/// accumulated as a **count of cube roots** rather than as field arithmetic, because 216513 additions in the field is
+/// more than const evaluation will spend.
+#[maph(
+    subject = crate::subject::Algebra,
+    cite(
+        authors = "Creutz, M.",
+        year = "1983",
+        title = "Quarks, Gluons and Lattices",
+        venue = "Cambridge Monographs on Mathematical Physics, Cambridge University Press"
+    )
+)]
+fn the_fusion_identity_collapses_a_shared_link() {
+    let elements = TheMonomialGroupCloses::elements();
+    let table = multiplication_table(&elements);
+    let inverses = inverse_table(&elements);
+
+    let mut lambda = 0usize;
+    while lambda < 11 {
+        let dimension = dimension_of(lambda);
+        let mut left = 0usize;
+        while left < 27 {
+            let left_exponent = character_exponent(lambda, left);
+            let mut right = 0usize;
+            while right < 27 {
+                // the sum over the middle element, as counts of the three cube roots
+                let mut counts = [0i64; 3];
+                let mut middle = 0usize;
+                while middle < 27 {
+                    let word = table[table[table[left][middle]][right]][inverses[middle]];
+                    let exponent = character_exponent(lambda, word);
+                    if exponent >= 0 {
+                        counts[exponent as usize] += 1;
+                    }
+                    middle += 1;
+                }
+                // d_lambda times the sum, where the sum is d_lambda times the counts
+                let sum = from_counts(&counts).scale(dimension * dimension);
+
+                let right_exponent = character_exponent(lambda, right);
+                let expected = if left_exponent < 0 || right_exponent < 0 {
+                    zero()
+                } else {
+                    power_of_w(((left_exponent + right_exponent) % 3) as usize)
+                        .scale(27 * dimension * dimension)
+                };
+                assert!(
+                    same_elem(&sum, &expected),
+                    "the fusion identity failed at a pair of group elements"
+                );
+                right += 1;
+            }
+            left += 1;
+        }
+        lambda += 1;
+    }
+}
+
+/// The commutator sum is the order over the dimension: `sum over the pairs of chi_lambda([U,V]) = N^2 / d_lambda`.
+///
+/// With the fusion identity this is one line: fix `U`, and `sum over V of chi_lambda(U V U^-1 V^-1)` is the fusion
+/// identity read at `A = U`, `B = U^-1`, which leaves `N chi_lambda(U) chi_lambda(U^-1) / d_lambda`; summing `U`
+/// over the group kills the two characters by orthogonality and leaves `N^2 / d_lambda`.
+///
+/// This is the number the plaquette-loop claim read off a `729`-pair count and typed -- `729` for the nine
+/// one-dimensional irreps, `243` for the two three-dimensional ones -- and now it is `N^2/d` in general.
+#[maph(subject = crate::subject::Algebra)]
+fn the_commutator_sum_is_the_order_over_the_dimension() {
+    let elements = TheMonomialGroupCloses::elements();
+    let table = multiplication_table(&elements);
+    let inverses = inverse_table(&elements);
+
+    let mut lambda = 0usize;
+    while lambda < 11 {
+        let mut counts = [0i64; 3];
+        let mut left = 0usize;
+        while left < 27 {
+            let mut right = 0usize;
+            while right < 27 {
+                let commutator = table[table[table[left][right]][inverses[left]]][inverses[right]];
+                let exponent = character_exponent(lambda, commutator);
+                if exponent >= 0 {
+                    counts[exponent as usize] += 1;
+                }
+                right += 1;
+            }
+            left += 1;
+        }
+        assert!(
+            same_elem(
+                &from_counts(&counts).scale(dimension_of(lambda) * dimension_of(lambda)),
+                &whole(27 * 27)
+            ),
+            "the commutator sum is not the order over the dimension"
+        );
+        lambda += 1;
+    }
+}
+
+/// A polynomial in `q` of degree at most eighteen, with cyclotomic coefficients.
+type Polynomial = [Zeta3; 19];
+
+/// The product of two of them.
+const fn multiply_polynomials(left: &Polynomial, right: &Polynomial) -> Polynomial {
+    let mut out = [zero(); 19];
+    let mut a = 0usize;
+    while a < 19 {
+        let mut b = 0usize;
+        while a + b < 19 {
+            out[a + b] = out[a + b].add(&left[a].multiply(&right[b]));
+            b += 1;
+        }
+        a += 1;
+    }
+    out
+}
+
+/// The two-by-one lattice agrees with its character sum, coefficient by coefficient.
+///
+/// This is the smallest lattice where a link is **shared**: four links, two plaquettes, and both vertical links sit in
+/// both plaquettes. The pair sum is `27^4 = 531441` configurations; the character sum is
+///
+/// ```text
+///   Z(q)  =  N^2 sum over irreps of  c_lambda(q)^2 / d_lambda^2
+///   c_lambda(q) = sum over the group of  q^(6S) conj(chi_lambda)
+/// ```
+///
+/// which is `N^4 sum over irreps of (f_lambda/d_lambda)^2` for `f_lambda = c_lambda/N`. Two independent
+/// computations: one walks the link space, the other walks the representation list.
+///
+/// # Why this is a test and not a claim
+///
+/// The claim form of a function is `const _: () = name();`, and const evaluation refuses `27^4` steps -- the
+/// `long_running_const_eval` lint fires and the build stops. That is the right boundary: a proof the compiler runs is
+/// for arithmetic in the hundreds, and a half-million-case enumeration is a test. Everything it rests on is claimed
+/// above; this is the one number that has to be walked rather than summed.
+#[cfg(test)]
+mod enumeration {
+    use super::*;
+
+    #[test]
+    fn the_two_by_one_lattice_agrees_with_its_character_sum() {
+        let elements = TheMonomialGroupCloses::elements();
+
+        // the link space: P_0 = a d a^-1 c^-1 and P_1 = b c b^-1 d^-1
+        let mut counts = [0i64; 19];
+        let mut a = 0usize;
+        while a < 27 {
+            let a_inverse = elements[a].inverse();
+            let mut b = 0usize;
+            while b < 27 {
+                let b_inverse = elements[b].inverse();
+                let mut c = 0usize;
+                while c < 27 {
+                    let c_inverse = elements[c].inverse();
+                    let mut d = 0usize;
+                    while d < 27 {
+                        let first = elements[a]
+                            .mul(&elements[d])
+                            .mul(&a_inverse)
+                            .mul(&c_inverse);
+                        let second = elements[b]
+                            .mul(&elements[c])
+                            .mul(&b_inverse)
+                            .mul(&elements[d].inverse());
+                        counts[action_of(&first) + action_of(&second)] += 1;
+                        d += 1;
+                    }
+                    c += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+
+        // and the representation list
+        let mut total = [zero(); 19];
+        let mut lambda = 0usize;
+        while lambda < 11 {
+            let mut coefficient = [zero(); 19];
+            let mut element = 0usize;
+            while element < 27 {
+                let exponent = action_of(&elements[element]);
+                coefficient[exponent] =
+                    coefficient[exponent].add(&character_at(lambda, element).conjugate());
+                element += 1;
+            }
+            let squared = multiply_polynomials(&coefficient, &coefficient);
+            let dimension = dimension_of(lambda);
+            let factor = 27 * 27 / (dimension * dimension);
+            let mut degree = 0usize;
+            while degree < 19 {
+                total[degree] = total[degree].add(&squared[degree].scale(factor));
+                degree += 1;
+            }
+            lambda += 1;
+        }
+
+        let mut degree = 0usize;
+        while degree < 19 {
+            assert!(
+                same_elem(&total[degree], &whole(counts[degree])),
+                "the two-by-one character sum disagreed with the link sum at q^{degree}"
+            );
+            degree += 1;
+        }
+    }
 }
