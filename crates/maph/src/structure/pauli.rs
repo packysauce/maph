@@ -399,3 +399,62 @@ pub const fn conjugate_cnot(pauli: &Pauli) -> Pauli {
     let phase = (pauli.phase + 4 - canonical_phase(pauli.label) + canonical_phase(label)) % 4;
     Pauli { label, phase }
 }
+
+// ---------------------------------------------------------------------------
+// The group a set of commuting labels generates
+// ---------------------------------------------------------------------------
+
+/// Is `p` in the group the `generators` generate, and is it `+` or `-` a product of them?
+///
+/// Gaussian elimination over GF(2) on the labels, with the phase carried through every multiply. The pivot is the
+/// **lowest set bit** of a label: each row is reduced by the basis row that shares that bit until it either reaches
+/// zero or finds a bit nothing else has, which is the row-echelon form in `2n` bits.
+///
+/// The generators are assumed to **commute**, which a stabiliser's always do, so the order of the products does not
+/// matter and the phase arithmetic is unambiguous. A non-commuting set is not a stabiliser state and this function has
+/// nothing to say about one -- [`multiply`] would still be right, but "the group" would not be the abelian one the
+/// answer means.
+///
+/// `None` when `p` is independent of the generators, which is the interesting answer: it is the question a measurement
+/// asks, and the one a simulator answers before it decides whether an outcome is deterministic.
+pub const fn depends<const N: usize>(generators: &[Pauli; N], p: &Pauli) -> Option<bool> {
+    assert!(N <= 32, "a stabiliser has at most one generator per qubit");
+    let mut basis = [IDENTITY; 32];
+    let mut used = [false; 64];
+
+    let mut index = 0usize;
+    while index < N {
+        let mut row = generators[index];
+        loop {
+            let bit = row.label.trailing_zeros();
+            if bit == 64 {
+                break;
+            }
+            if used[bit as usize] {
+                row = multiply(&row, &basis[bit as usize]);
+            } else {
+                basis[bit as usize] = row;
+                used[bit as usize] = true;
+                break;
+            }
+        }
+        index += 1;
+    }
+
+    let mut rest = *p;
+    loop {
+        let bit = rest.label.trailing_zeros();
+        if bit == 64 {
+            break;
+        }
+        if !used[bit as usize] {
+            return None;
+        }
+        rest = multiply(&rest, &basis[bit as usize]);
+    }
+    match rest.phase {
+        0 => Some(true),
+        2 => Some(false),
+        _ => panic!("a commuting Hermitian product landed on a fourth root of unity"),
+    }
+}

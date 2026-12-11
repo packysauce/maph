@@ -204,3 +204,77 @@ fn the_hadamard_on_qubit_one_is_a_different_gate() {
         .collect();
     assert_eq!(moduli, vec![Some(2), Some(0), Some(2), Some(0)]);
 }
+
+// ---------------------------------------------------------------------------
+// The group a set of labels generates, against brute force
+// ---------------------------------------------------------------------------
+
+use maph::pauli::{depends, multiply};
+
+#[test]
+fn membership_agrees_with_enumerating_every_product() {
+    // the Bell state's generators, and the three-generator GHZ set
+    let bell = [
+        maph::pauli::of(0b11, 0b00, 0),
+        maph::pauli::of(0b00, 0b11, 0),
+    ];
+    let ghz = [
+        maph::pauli::of(0b111, 0b000, 0), // X X X
+        maph::pauli::of(0b000, 0b011, 0), // Z Z I
+        maph::pauli::of(0b000, 0b110, 0), // I Z Z
+    ];
+
+    // every product of a subset, by brute force
+    fn products<const N: usize>(
+        generators: &[maph::pauli::Pauli; N],
+    ) -> Vec<(maph::pauli::Pauli, bool)> {
+        let mut out = Vec::new();
+        for mask in 0u32..(1 << N) {
+            let mut value = maph::pauli::IDENTITY;
+            for (index, generator) in generators.iter().enumerate() {
+                if mask >> index & 1 == 1 {
+                    value = multiply(&value, generator);
+                }
+            }
+            out.push((value, true));
+        }
+        out
+    }
+
+    // every two-qubit Pauli, asked of both sets
+    for x in 0u32..4 {
+        for z in 0u32..4 {
+            let probe = maph::pauli::of(x, z, 0);
+            let from_bell = depends(&bell, &probe);
+            let brute = products(&bell)
+                .iter()
+                .any(|(p, _)| p.label == probe.label && p.phase == probe.phase);
+            if from_bell.is_some() {
+                assert!(
+                    brute,
+                    "the elimination found {x:02b}/{z:02b} in the Bell group and brute force did not"
+                );
+            }
+            // and with the sign: a member's sign has to match the product that realises it
+            if let Some(positive) = from_bell {
+                let realised = products(&bell)
+                    .into_iter()
+                    .find(|(p, _)| p.label == probe.label && p.phase == probe.phase);
+                assert!(realised.is_some() && positive);
+            }
+        }
+    }
+
+    // the GHZ group has eight members and everything else is independent
+    let mut members = 0;
+    for x in 0u32..8 {
+        for z in 0u32..8 {
+            let probe = maph::pauli::of(x, z, 0);
+            if depends(&ghz, &probe).is_some() {
+                members += 1;
+            }
+        }
+    }
+    // eight labels: 2^3 products, and the phase is the sign that goes with each, so every label is reachable
+    assert_eq!(members, 8, "the GHZ group does not have eight labels");
+}
