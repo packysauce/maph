@@ -431,7 +431,7 @@ fn the_norm_is_the_hadamard_count() {
 
 use crate::contextuality::Gaussian;
 use crate::matrix::{Square, multiply_elem};
-use crate::pauli::{HERMITIAN, conjugate};
+use crate::pauli::{HERMITIAN, Pauli, conjugate};
 
 /// `i` embedded into `Z[ζ₈]` as `ζ²`, so a `2 x 2` over `Z[i]` becomes one over `Z[ζ₈]`.
 ///
@@ -1286,4 +1286,139 @@ fn the_clifford_group_cannot_beat_two() {
         best == 2,
         "the best Pauli CHSH arrangement did not reach exactly two, so the bound is not what this claims"
     );
+}
+
+/// `S`, `X` or `Z` on one qubit of a pair: the three Pauli-axis gates, as bit operations on the index.
+///
+/// `X` swaps the two amplitudes that differ in that bit, `Z` negates the ones where it is set, and `S` multiplies those
+/// by `i = ζ₈²`. None of them touches the scale, and none of them multiplies two ring elements -- a bit test and a swap
+/// or a negate.
+pub const fn pauli_on(state: &Pair, gate: usize, qubit: usize) -> Pair {
+    let bit = 1usize << (qubit % 2);
+    let mut out = state.amplitudes;
+    let mut index = 0usize;
+    while index < 4 {
+        match gate {
+            1 => {
+                // S: i on the second amplitude of the qubit
+                if index & bit != 0 {
+                    out[index] = Amplitude::root(2).multiply(&state.amplitudes[index]);
+                }
+            }
+            2 => {
+                // X: swap across the bit
+                if index & bit == 0 {
+                    out[index] = state.amplitudes[index | bit];
+                    out[index | bit] = state.amplitudes[index];
+                }
+            }
+            _ => {
+                // Z: negate where the bit is set
+                if index & bit != 0 {
+                    out[index] = state.amplitudes[index].neg();
+                }
+            }
+        }
+        index += 1;
+    }
+    Pair {
+        amplitudes: out,
+        scale: state.scale,
+    }
+}
+
+/// One gate of the sweep's alphabet, by index: `0..4` are `H, S, X, Z` on qubit zero, `4..8` the same on qubit one, and
+/// `8` is `CNOT`.
+pub const fn apply_gate(state: &Pair, gate: usize) -> Pair {
+    match gate {
+        0 => hadamard_on(state, 0),
+        4 => hadamard_on(state, 1),
+        1..=3 => pauli_on(state, gate, 0),
+        5..=7 => pauli_on(state, gate - 4, 1),
+        _ => cnot(state),
+    }
+}
+
+/// The same gate on a generator: the label rule that matches it.
+pub const fn conjugate_gate(pauli: &Pauli, gate: usize) -> Pauli {
+    match gate {
+        0 => crate::pauli::conjugate_at(0, 0, pauli),
+        4 => crate::pauli::conjugate_at(0, 1, pauli),
+        1 => crate::pauli::conjugate_at(1, 0, pauli),
+        2 => crate::pauli::conjugate_at(3, 0, pauli),
+        3 => crate::pauli::conjugate_at(4, 0, pauli),
+        5 => crate::pauli::conjugate_at(1, 1, pauli),
+        6 => crate::pauli::conjugate_at(3, 1, pauli),
+        7 => crate::pauli::conjugate_at(4, 1, pauli),
+        _ => crate::pauli::conjugate_cnot(pauli),
+    }
+}
+
+/// The generator as an operator: `i^phase` times the monomial, over `Z[ζ₈]`.
+pub const fn generator_matrix(pauli: &Pauli) -> Square<Amplitude, 4> {
+    let mut matrix = two_qubit_matrix(pauli);
+    let imaginary = Amplitude::root(2);
+    let mut row = 0usize;
+    while row < 4 {
+        let mut column = 0usize;
+        while column < 4 {
+            let mut power = 0u8;
+            while power < pauli.phase {
+                matrix[row][column] = matrix[row][column].multiply(&imaginary);
+                power += 1;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    matrix
+}
+
+/// **The sweep.** Every word of depth two over nine gates: the beano's generators fix the exact state, on the nose.
+///
+/// This is the check that one Bell circuit could not be. The beano tracks two labels down the word with
+/// [`crate::pauli::conjugate_at`] and [`crate::pauli::conjugate_cnot`]; the exact engine tracks four amplitudes down the
+/// same word with [`apply_gate`]; and for every generator the question is whether it has eigenvalue **exactly one** on
+/// the state the other engine produced.
+///
+/// It should, and for a reason worth stating: `|00>`'s generators have eigenvalue one, and `U g U† (U|00>) = U g |00>`
+/// is `U|00>` -- so the eigenvalue never moves. A sign error anywhere in the rule shows up here as a generator with
+/// eigenvalue minus one, which is why this checks `P v = v` and not `P v = ±v`.
+#[maph(subject = crate::subject::Algebra)]
+fn the_generators_fix_the_exact_state_across_every_word() {
+    let mut first = 0usize;
+    while first < 9 {
+        let mut second = 0usize;
+        while second < 9 {
+            let word = [first, second];
+            let mut pair = PAIR_ZERO;
+            let mut generators = [crate::pauli::of(0, 0b01, 0), crate::pauli::of(0, 0b10, 0)];
+
+            let mut place = 0usize;
+            while place < 2 {
+                pair = apply_gate(&pair, word[place]);
+                generators = [
+                    conjugate_gate(&generators[0], word[place]),
+                    conjugate_gate(&generators[1], word[place]),
+                ];
+                place += 1;
+            }
+
+            let mut which = 0usize;
+            while which < 2 {
+                let acted = apply_four(&generator_matrix(&generators[which]), &pair.amplitudes);
+                let mut at = 0usize;
+                while at < 4 {
+                    assert!(
+                        crate::matrix::same_elem(&acted[at], &pair.amplitudes[at]),
+                        "a generator did not fix the exact state with eigenvalue one"
+                    );
+                    at += 1;
+                }
+                which += 1;
+            }
+            second += 1;
+        }
+        first += 1;
+    }
 }

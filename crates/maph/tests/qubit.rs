@@ -278,3 +278,51 @@ fn membership_agrees_with_enumerating_every_product() {
     // eight labels: 2^3 products, and the phase is the sign that goes with each, so every label is reachable
     assert_eq!(members, 8, "the GHZ group does not have eight labels");
 }
+
+// ---------------------------------------------------------------------------
+// The sweep, one level deeper
+// ---------------------------------------------------------------------------
+
+use maph::qubit::{apply_gate, conjugate_gate, generator_matrix};
+
+#[test]
+fn every_word_of_depth_three_keeps_the_generators_fixing_the_state() {
+    let mut words = 0usize;
+    for first in 0..9usize {
+        for second in 0..9usize {
+            for third in 0..9usize {
+                let word = [first, second, third];
+                let mut pair = PAIR_ZERO;
+                let mut generators = [maph::pauli::of(0, 0b01, 0), maph::pauli::of(0, 0b10, 0)];
+                for gate in word {
+                    pair = apply_gate(&pair, gate);
+                    generators = [
+                        conjugate_gate(&generators[0], gate),
+                        conjugate_gate(&generators[1], gate),
+                    ];
+                }
+                for generator in &generators {
+                    let matrix = generator_matrix(generator);
+                    for row in 0..4usize {
+                        let mut sum = maph::qubit::Amplitude::zero();
+                        for column in 0..4usize {
+                            sum = sum.add(&matrix[row][column].multiply(&pair.amplitudes[column]));
+                        }
+                        assert_eq!(
+                            sum.coefficient(0),
+                            pair.amplitudes[row].coefficient(0),
+                            "word {word:?}, generator label {} phase {}",
+                            generator.label,
+                            generator.phase
+                        );
+                    }
+                }
+                words += 1;
+            }
+        }
+    }
+    assert_eq!(
+        words, 729,
+        "the sweep did not cover every word of depth three"
+    );
+}
