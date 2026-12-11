@@ -850,3 +850,51 @@ fn the_bell_pair_is_fixed_by_its_stabilisers() {
         "every two-qubit Pauli fixed the Bell pair, so being a stabiliser is not a property"
     );
 }
+
+/// The expectation of a two-qubit Pauli on the Bell pair: exactly one for its stabilisers, exactly zero for `XZ`.
+///
+/// `⟨P⟩ = a† P a / 4^h` with `a` the numerators, and the numerator of that fraction is a whole number in `Z[ζ₈]` whose
+/// rational part is what survives. So the expectation is an **exact rational here** and not a float to compare against
+/// a tolerance — which is the whole difference the representation buys.
+///
+/// For `XX` and `ZZ` the value is one because they fix the state. For `XZ` it is zero, and that is not a coincidence:
+/// `XZ` sends the pair to an orthogonal one, so the two expectations being `1` and `0` is the same fact as the pair
+/// being maximally entangled.
+#[maph(subject = crate::subject::Algebra)]
+fn the_expectation_of_a_pauli_on_the_bell_pair() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let before = bell.amplitudes;
+
+    // four states: XX and ZZ give one, XZ and ZX give zero
+    let cases = [
+        (crate::pauli::of(0b11, 0b00, 0), 1i64),
+        (crate::pauli::of(0b00, 0b11, 0), 1),
+        (crate::pauli::of(0b01, 0b10, 0), 0),
+        (crate::pauli::of(0b10, 0b01, 0), 0),
+    ];
+
+    let mut index = 0usize;
+    while index < 4 {
+        let (observable, want) = cases[index];
+        let acted = apply_four(&two_qubit_matrix(&observable), &before);
+        // a+ P a, with the conjugate on the left
+        let mut total = Amplitude::zero();
+        let mut at = 0usize;
+        while at < 4 {
+            total = total.add(&before[at].conjugate().multiply(&acted[at]));
+            at += 1;
+        }
+        // the scale is 4^h = 4, and the expectation is the rational part over it
+        let scaled = match total.as_rational() {
+            Some(value) => value,
+            None => panic!(
+                "the expectation is not rational, so the Bell pair is not what this claim says"
+            ),
+        };
+        assert!(
+            scaled == want * four_to(bell.scale),
+            "a Pauli's expectation on the Bell pair is not the number the stabiliser group says"
+        );
+        index += 1;
+    }
+}
