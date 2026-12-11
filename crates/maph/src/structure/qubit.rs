@@ -46,11 +46,23 @@
 //! bound that measurement suggests: the widest coefficient is at most `2^depth`, one bit per gate, attained at even
 //! depths. A gate whose arithmetic bloated the numerators would fail that assertion rather than the norm.
 //!
-//! # What a gate costs
+//! # What a gate costs: no multiplies
 //!
 //! [`Amplitude`]`::multiply` is a degree-four by degree-four convolution -- sixteen multiplies -- then a reduction by
-//! `Φ₈ = x⁴ + 1`, four steps of five, so **at most thirty-six integer multiplies and thirty-six adds**. `X` and `Z`
-//! cost none of them, `S` and `T` cost one, and `H` costs two.
+//! `Φ₈ = x⁴ + 1`, four steps of five, so **at most thirty-six integer multiplies and thirty-six adds**. That is the cost
+//! of multiplying two *arbitrary* ring elements, and a gate never does.
+//!
+//! A gate multiplies by a **constant**, and a constant multiplication is a fixed integer map on the four coefficients:
+//!
+//! ```text
+//!   T   x zeta   (a0, a1, a2, a3)  ->  (-a3, a0, a1, a2)              one negate, no adds
+//!   S   x zeta^2 (a0, a1, a2, a3)  ->  (-a2, -a3, a0, a1)             two negates, no adds
+//!   H   x sqrt2  (a0, a1, a2, a3)  ->  (a1-a3, a0+a2, a1+a3, a2-a0)   eight adds
+//! ```
+//!
+//! because `sqrt2 = zeta - zeta^3` is an element of the ring, so `H`'s surd is a signed sum of coefficients. So the
+//! cyclotomic ALU is an **adder tree and a wire swap**, and the multiplier array the general product would need is
+//! never on the path.
 //!
 //! # Where it stops
 //!
@@ -264,6 +276,90 @@ fn the_surd_is_a_denominator() {
         }
         row += 1;
     }
+}
+
+/// The four coefficients, packed back into an element.
+const fn of(coefficients: [i64; 4]) -> Amplitude {
+    let mut out = Amplitude::zero();
+    let mut index = 0usize;
+    while index < 4 {
+        out = out.add(&Amplitude::root(index).scale(coefficients[index]));
+        index += 1;
+    }
+    out
+}
+
+/// The four coefficients, unpacked.
+const fn coefficients(value: &Amplitude) -> [i64; 4] {
+    let mut out = [0i64; 4];
+    let mut index = 0usize;
+    while index < 4 {
+        out[index] = value.coefficient(index);
+        index += 1;
+    }
+    out
+}
+
+/// A gate multiplies by a **constant**, so each one is a fixed integer map on four coefficients and **none of them
+/// multiplies**.
+///
+/// `T` is a rotation of the coefficients with one sign, so it is wiring and a negate. `S` is `T` twice. `H`'s surd
+/// `√2 = ζ − ζ³` is an element of the ring, so multiplying by it is `a1−a3, a0+a2, a1+a3, a2−a0` -- eight additions.
+///
+/// That is the ALU's specification, and it is the reason the general product's thirty-six multiplies never appear: the
+/// product is for two *arbitrary* elements, and a gate is a constant. Composing two gates would need it; applying one
+/// to a state never does.
+#[maph(subject = crate::subject::Algebra)]
+fn the_gate_maps_are_adders() {
+    let samples = [
+        [1i64, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+        [3, -2, 5, 7],
+        [-1, 1, -1, 1],
+        [10, 0, -4, 2],
+    ];
+    let root_two = root_two();
+    let mut index = 0usize;
+    let mut moved = 0i64;
+    while index < samples.len() {
+        let a = samples[index];
+
+        // T: multiply by zeta is a rotation with a sign
+        let turned = coefficients(&Amplitude::root(1).multiply(&of(a)));
+        assert!(
+            turned[0] == -a[3] && turned[1] == a[0] && turned[2] == a[1] && turned[3] == a[2],
+            "zeta did not rotate the coefficients"
+        );
+
+        // S: multiply by zeta^2 is that rotation twice
+        let twice = coefficients(&Amplitude::root(2).multiply(&of(a)));
+        assert!(
+            twice[0] == -a[2] && twice[1] == -a[3] && twice[2] == a[0] && twice[3] == a[1],
+            "zeta squared is not the rotation twice"
+        );
+
+        // H's surd: eight adds, no multiply
+        let surged = coefficients(&root_two.multiply(&of(a)));
+        assert!(
+            surged[0] == a[1] - a[3]
+                && surged[1] == a[0] + a[2]
+                && surged[2] == a[1] + a[3]
+                && surged[3] == a[2] - a[0],
+            "the square root of two is not the eight adds the ALU is built from"
+        );
+
+        if surged[0] != 0 || surged[1] != 0 {
+            moved += 1;
+        }
+        index += 1;
+    }
+    // and the maps are not the zero map, so "eight adds" is describing something that happens
+    assert!(
+        moved == samples.len() as i64,
+        "some sample's surd product was zero, so the check is not exercising the map"
+    );
 }
 
 /// Every word of depth up to three keeps the state exact: `a ā + b b̄ = 4^h`, where `h` is the Hadamard count.
