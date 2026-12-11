@@ -1152,3 +1152,53 @@ fn the_beano_runs_the_bell_circuit() {
         "I (x) Z did not reach Z (x) Z"
     );
 }
+
+/// The Bell state's stabiliser group has **four** members, and `depends` finds exactly them.
+///
+/// `{XX, ZZ}` generates `{I, XX, ZZ, YY}` -- because `XX · ZZ = -YY`, which is the phase arithmetic the elimination
+/// carries. Any other two-qubit Pauli is independent, so a measurement of one would be a coin flip rather than a
+/// definite outcome, and that is the question [`crate::pauli::depends`] exists to answer.
+#[maph(subject = crate::subject::Algebra)]
+fn the_bell_group_has_four_members() {
+    let generators = [
+        crate::pauli::of(0b11, 0b00, 0),
+        crate::pauli::of(0b00, 0b11, 0),
+    ];
+    let mut members = 0usize;
+    let mut independent = 0usize;
+    let mut x = 0u32;
+    while x < 4 {
+        let mut z = 0u32;
+        while z < 4 {
+            let probe = crate::pauli::of(x, z, 0);
+            match crate::pauli::depends(&generators, &probe) {
+                Some(_) => members += 1,
+                None => independent += 1,
+            }
+            z += 1;
+        }
+        x += 1;
+    }
+    assert!(
+        members == 4,
+        "the Bell group does not have four labels, so the elimination is not ranking two generators"
+    );
+    assert!(
+        independent == 12,
+        "the other twelve Paulis are not all independent, so something is being called a member twice"
+    );
+
+    // both signs. The monomial `XZ (x) XZ` is `XX * ZZ` -- expand it and it is `-i Y (x) -i Y`, which is
+    // `-Y (x) Y` -- so with phase zero it is a member with a plus and with phase two it is a member with a minus.
+    // `Some(true)` is not comparable in a const fn, so the matches are written out.
+    match crate::pauli::depends(&generators, &crate::pauli::of(0b11, 0b11, 0)) {
+        Some(true) => {}
+        _ => panic!("XX * ZZ is in the group with a plus, and the elimination did not say so"),
+    }
+    match crate::pauli::depends(&generators, &crate::pauli::of(0b11, 0b11, 2)) {
+        Some(false) => {}
+        _ => {
+            panic!("minus XX * ZZ is in the group with a minus, and the elimination did not say so")
+        }
+    }
+}
