@@ -237,7 +237,7 @@ impl<N: DepNode> DepGraph<N> {
     /// Walk every node in insertion order, letting the visitor decide what it reads as.
     ///
     /// The walk is fallible because a visitor can refuse; a graph cycle is a separate `order` finding.
-    pub fn walk<V: Visitor<N>>(&self, visitor: &mut V) -> Result<V::Output, V::Error> {
+    pub fn walk<V: Visitor<N>>(&self, visitor: &mut V) -> Result<V::Final, V::Error> {
         let mut visited = Vec::with_capacity(self.nodes.len());
         for node in &self.nodes {
             visited.push(visitor.node(self, node)?);
@@ -250,12 +250,97 @@ impl<N: DepNode> DepGraph<N> {
 pub trait Visitor<N> {
     /// What one node produces.
     type Output;
+    /// What the completed walk produces.
+    type Final;
     /// Why the visitor refused.
     type Error;
     /// One node, with the graph available for reverse edges and graph-level questions.
     fn node(&mut self, graph: &DepGraph<N>, node: &N) -> Result<Self::Output, Self::Error>;
     /// Combine every visited output. This is where a header, an index, or a depth is assembled.
-    fn finish(&mut self, visited: Vec<Self::Output>) -> Result<Self::Output, Self::Error>;
+    fn finish(&mut self, visited: Vec<Self::Output>) -> Result<Self::Final, Self::Error>;
+}
+
+/// The plain-text renderer: one line per node, with its needs and who rests on it.
+#[cfg(feature = "std")]
+pub struct Text<N: DepNode> {
+    /// Lines accumulated.
+    pub lines: Vec<String>,
+    /// The graph being described, for the reverse edges.
+    pub graph: DepGraph<N>,
+}
+
+#[cfg(feature = "std")]
+impl<N: DepNode> Text<N> {
+    /// A visitor over `graph`.
+    pub fn of(graph: impl Into<DepGraph<N>>) -> Self {
+        Self {
+            lines: Vec::new(),
+            graph: graph.into(),
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+impl<N: DepNode> Visitor<N> for Text<N> {
+    type Output = ();
+    type Final = ();
+    type Error = core::convert::Infallible;
+
+    fn node(&mut self, graph: &DepGraph<N>, node: &N) -> Result<(), Self::Error> {
+        if node.needs().is_empty() {
+            self.lines
+                .push(format!("{}\n  rests on nothing", node.name()));
+            return Ok(());
+        }
+        let above = graph.rested_on_by(node.name());
+        self.lines.push(format!(
+            "{}\n  rests on:     {}\n  rested on by: {}",
+            node.name(),
+            node.needs().join(", "),
+            if above.is_empty() {
+                "nothing".to_string()
+            } else {
+                above.join(", ")
+            }
+        ));
+        Ok(())
+    }
+
+    fn finish(&mut self, _visited: Vec<()>) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+/// The Mermaid renderer for any dependency graph.
+#[cfg(feature = "std")]
+#[derive(Default)]
+pub struct Mermaid {
+    /// The diagram so far.
+    pub text: String,
+}
+
+#[cfg(feature = "std")]
+impl<N: DepNode> Visitor<N> for Mermaid {
+    type Output = ();
+    type Final = ();
+    type Error = core::convert::Infallible;
+
+    fn node(&mut self, _graph: &DepGraph<N>, node: &N) -> Result<(), Self::Error> {
+        if node.needs().is_empty() {
+            return Ok(());
+        }
+        for need in node.needs() {
+            self.text
+                .push_str(&format!("  {} --> {}\n", node.name(), need));
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self, _visited: Vec<()>) -> Result<(), Self::Error> {
+        let edges = self.text.clone();
+        self.text = format!("flowchart RL\n{edges}");
+        Ok(())
+    }
 }
 
 /// A graph that can be walked by a [`Visitor`].
@@ -263,7 +348,7 @@ pub trait Walk {
     /// The node type.
     type Node;
     /// Walk this graph.
-    fn walk<V: Visitor<Self::Node>>(&self, visitor: &mut V) -> Result<V::Output, V::Error>;
+    fn walk<V: Visitor<Self::Node>>(&self, visitor: &mut V) -> Result<V::Final, V::Error>;
 }
 
 /// Thin adapters, so renderers compose with the standard combinators instead of inventing a traversal.
@@ -283,13 +368,14 @@ pub struct Optional<V> {
 
 impl<N, V: Visitor<N>> Visitor<N> for Optional<V> {
     type Output = Option<V::Output>;
+    type Final = Option<V::Final>;
     type Error = V::Error;
 
     fn node(&mut self, graph: &DepGraph<N>, node: &N) -> Result<Option<V::Output>, V::Error> {
         self.inner.node(graph, node).map(Some)
     }
 
-    fn finish(&mut self, visited: Vec<Option<V::Output>>) -> Result<Option<V::Output>, V::Error> {
+    fn finish(&mut self, visited: Vec<Option<V::Output>>) -> Result<Option<V::Final>, V::Error> {
         self.inner
             .finish(visited.into_iter().flatten().collect())
             .map(Some)
@@ -338,6 +424,7 @@ mod tests {
 
     impl Visitor<TestNode> for Count {
         type Output = usize;
+        type Final = usize;
         type Error = core::convert::Infallible;
 
         fn node(&mut self, _: &DepGraph<TestNode>, _: &TestNode) -> Result<usize, Self::Error> {

@@ -221,7 +221,7 @@ impl DeclGraph {
 impl Walk for DeclGraph {
     type Node = Decl;
 
-    fn walk<V: Visitor<Decl>>(&self, visitor: &mut V) -> Result<V::Output, V::Error> {
+    fn walk<V: Visitor<Decl>>(&self, visitor: &mut V) -> Result<V::Final, V::Error> {
         self.inner.walk(visitor)
     }
 }
