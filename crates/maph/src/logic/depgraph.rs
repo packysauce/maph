@@ -14,6 +14,7 @@
 //! [`crate::tree::TreeVisitor`], which keeps the same `Output`/`Final`/`Error`/`finish` protocol.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::future::Future;
 
 /// A node in a name-to-name dependency graph.
 pub trait DepNode {
@@ -245,6 +246,22 @@ impl<N: DepNode> DepGraph<N> {
         }
         visitor.finish(visited)
     }
+
+    /// The same walk, awaiting each node.
+    ///
+    /// This is the external-export seam: a visitor can await a file, a socket, or a process without making the
+    /// synchronous text renderers asynchronous. Wrap an existing [`Visitor`] with [`VisitorExt::future`] to use it
+    /// here.
+    pub async fn walk_async<V: AsyncVisitor<N>>(
+        &self,
+        visitor: &mut V,
+    ) -> Result<V::Final, V::Error> {
+        let mut visited = Vec::with_capacity(self.nodes.len());
+        for node in &self.nodes {
+            visited.push(visitor.node(self, node).await?);
+        }
+        visitor.finish(visited).await
+    }
 }
 
 /// A renderer over a [`DepGraph`]. The output is a value, not a hidden writer.
@@ -259,6 +276,84 @@ pub trait Visitor<N> {
     fn node(&mut self, graph: &DepGraph<N>, node: &N) -> Result<Self::Output, Self::Error>;
     /// Combine every visited output. This is where a header, an index, or a depth is assembled.
     fn finish(&mut self, visited: Vec<Self::Output>) -> Result<Self::Final, Self::Error>;
+}
+
+/// A renderer over a [`DepGraph`] that awaits each node.
+///
+/// This is deliberately separate from [`Visitor`]: making the synchronous text renderers return futures would make
+/// every caller pay for an executor it does not use. The adapter [`FutureVisitor`] lifts any synchronous [`Visitor`]
+/// into this trait.
+pub trait AsyncVisitor<N> {
+    /// What one node produces.
+    type Output;
+    /// What the completed walk produces.
+    type Final;
+    /// Why the visitor refused.
+    type Error;
+
+    /// One node, with the graph available for reverse edges and graph-level questions.
+    fn node<'a>(
+        &'a mut self,
+        graph: &'a DepGraph<N>,
+        node: &'a N,
+    ) -> impl Future<Output = Result<Self::Output, Self::Error>> + 'a
+    where
+        Self::Output: 'a,
+        Self::Error: 'a;
+
+    /// Combine every visited output.
+    fn finish<'a>(
+        &'a mut self,
+        visited: Vec<Self::Output>,
+    ) -> impl Future<Output = Result<Self::Final, Self::Error>> + 'a
+    where
+        Self::Final: 'a,
+        Self::Error: 'a;
+}
+
+/// Lift a synchronous [`Visitor`] into an [`AsyncVisitor`].
+///
+/// The adapter returns `ready` futures: a text renderer remains synchronous, but it can be driven by an async
+/// export without a second implementation. The reverse direction is intentionally not provided; an asynchronous
+/// visitor that really awaits I/O cannot be made synchronous without blocking.
+pub struct FutureVisitor<V> {
+    inner: V,
+}
+
+impl<V> FutureVisitor<V> {
+    /// Wrap a visitor.
+    pub fn of(inner: V) -> Self {
+        Self { inner }
+    }
+}
+
+impl<N, V: Visitor<N>> AsyncVisitor<N> for FutureVisitor<V> {
+    type Output = V::Output;
+    type Final = V::Final;
+    type Error = V::Error;
+
+    fn node<'a>(
+        &'a mut self,
+        graph: &'a DepGraph<N>,
+        node: &'a N,
+    ) -> impl Future<Output = Result<Self::Output, Self::Error>> + 'a
+    where
+        Self::Output: 'a,
+        Self::Error: 'a,
+    {
+        core::future::ready(self.inner.node(graph, node))
+    }
+
+    fn finish<'a>(
+        &'a mut self,
+        visited: Vec<Self::Output>,
+    ) -> impl Future<Output = Result<Self::Final, Self::Error>> + 'a
+    where
+        Self::Final: 'a,
+        Self::Error: 'a,
+    {
+        core::future::ready(self.inner.finish(visited))
+    }
 }
 
 /// The plain-text renderer: one line per node, with its needs and who rests on it.
@@ -365,6 +460,11 @@ pub trait VisitorExt<N>: Visitor<N> + Sized {
         F: FnMut(Self::Final) -> U,
     {
         MapFinal { inner: self, map }
+    }
+
+    /// Lift this visitor into the async protocol with `ready` futures.
+    fn future(self) -> FutureVisitor<Self> {
+        FutureVisitor::of(self)
     }
 }
 
@@ -481,5 +581,28 @@ mod tests {
         let graph = graph();
         let mut visitor = Count.map_final(|count| format!("{count} nodes"));
         assert_eq!(graph.walk(&mut visitor).unwrap(), "3 nodes");
+    }
+
+    struct Noop;
+
+    impl std::task::Wake for Noop {
+        fn wake(self: std::sync::Arc<Self>) {}
+    }
+
+    fn block_on<F: Future>(future: F) -> F::Output {
+        let waker = std::task::Waker::from(std::sync::Arc::new(Noop));
+        let mut context = std::task::Context::from_waker(&waker);
+        let mut future = std::pin::pin!(future);
+        match future.as_mut().poll(&mut context) {
+            std::task::Poll::Ready(value) => value,
+            std::task::Poll::Pending => panic!("the ready adapter returned Pending"),
+        }
+    }
+
+    #[test]
+    fn a_sync_visitor_rides_the_future_adapter() {
+        let graph = graph();
+        let mut visitor = Count.future();
+        assert_eq!(block_on(graph.walk_async(&mut visitor)).unwrap(), 3);
     }
 }
