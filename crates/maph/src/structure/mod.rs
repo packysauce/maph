@@ -25,6 +25,7 @@ pub mod matrix;
 pub mod nv0073;
 pub mod octonion;
 pub mod pair;
+pub mod pauli;
 pub mod physics;
 pub mod planes;
 pub mod quadratic;

@@ -34,7 +34,7 @@ use maph_macros::maph;
 
 /// The field the Paulis live in: `Z[ζ_4]`, which is `Z[i]`. The ceiling is the smallest the order allows, because
 /// every arithmetic step in the claim walks it.
-pub(crate) type Gaussian = Elem<Root<4, 5>, 5>;
+pub type Gaussian = Elem<Root<4, 5>, 5>;
 
 const fn zero() -> Gaussian {
     Elem::<Root<4, 5>, 5>::zero()
@@ -68,7 +68,7 @@ pub(crate) const fn identity_two() -> Square<Gaussian, 2> {
 ///
 /// [`crate::matrix::kron_two`] is the same loop for `i64`; this is the cyclotomic case, where the entries are
 /// field elements and the product is [`multiply_elem`].
-pub(crate) const fn kron_elem(
+pub const fn kron_elem(
     left: &Square<Gaussian, 2>,
     right: &Square<Gaussian, 2>,
 ) -> Square<Gaussian, 4> {

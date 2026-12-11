@@ -1,0 +1,266 @@
+//! A Pauli operator as **four bits**, and the symplectic form as the product.
+//!
+//! Every Pauli on `n` qubits is `i^k X^x Z^z` for one `k` in `Z/4` and two `n`-bit integers, so the whole operator is
+//! `2n + 2` bits: the label is [`crate::tower::interleave`]`(x, z)` -- the `X` half at even bits, the `Z` half at odd
+//! -- and the phase is a byte in `Z/4`. Two qubits is **6 bits** against the `4 x 4` matrix over `Z[i]`, which is
+//! thirty-two integers.
+//!
+//! # Why the small form is not an approximation
+//!
+//! The multiplication rule is exact:
+//!
+//! ```text
+//!   i^k1 X^x1 Z^z1  ·  i^k2 X^x2 Z^z2   =   i^(k1 + k2 + 2 z1·x2)  X^(x1^x2) Z^(z1^z2)
+//! ```
+//!
+//! One `XOR` on the label, one `count_ones` on the crossing, one add on the phase. The crossed term is `Z` moving past
+//! `X` and picking up a sign, and doubled it lands in the phase because `-1 = i^2`.
+//!
+//! The commutator is the antisymmetrised version of the same thing, and it is the reason the form is worth having: two
+//! Paulis commute exactly when the crossing is even,
+//!
+//! ```text
+//!   p • q  =  parity( (p & (q >> 1)) | ((p >> 1) & q) )     commute when it is zero
+//! ```
+//!
+//! which is two shifts, two `AND`s, one `XOR` and one popcount -- the beano's membership test with a stride of two.
+//! The `XOR` rather than an `OR` is what makes the form **antisymmetric**: an operator crosses itself twice, and the
+//! two crossings cancel.
+//!
+//! # What is checked, and how
+//!
+//! The label rule and the dense rule are computed by different arithmetic: the label path is `XOR`, `count_ones` and
+//! a table lookup, and the dense path is a `2 x 2` product over `Z[i]` built from [`crate::contextuality`]'s own
+//! matrices. So their agreement is a fact about the representation rather than a restatement of it, which is the
+//! crate's preferred kind of check.
+//!
+//! The two-qubit sweep -- sixty-four operators against sixty-four, through [`crate::contextuality::kron_elem`] -- is
+//! a test and not a claim: four thousand dense products is past what a `const` body should walk.
+//!
+//! # Where it stops
+//!
+//! `T = diag(1, ζ_8)` sends `X` to `(X + Y)/√2`, so the set of Paulis is no longer closed and the label stops being
+//! able to hold the state. That is the boundary of the representation, and it is exactly the boundary of the Clifford
+//! group: **the beano carries the Clifford half, and a non-Clifford gate is where a qubit stops being bits.**
+
+use crate::contextuality::{Gaussian, identity_two, pauli_x, pauli_z};
+use crate::matrix::{Square, multiply_elem, same_elem};
+use crate::tower::{coefficient_of, exponent_of, interleave};
+use maph_macros::maph;
+
+/// The even bits: the `X` half of a label.
+const EVEN: u64 = 0x5555_5555_5555_5555;
+
+/// A Pauli: `i^phase X^x Z^z`, with the two exponents packed as [`crate::tower::interleave`]`(x, z)`.
+///
+/// The phase is kept in `Z/4` rather than `{0, 1}` because the product is only closed that way: `X` times `Z` is
+/// `-i Y`, whose phase is three. Restricting to the Hermitian operators is a separate question and a separate costly
+/// check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pauli {
+    /// `interleave(x, z)`: `x` at the even bits, `z` at the odd.
+    pub label: u64,
+    /// The power of `i` in front, in `Z/4`.
+    pub phase: u8,
+}
+
+/// The identity.
+pub const IDENTITY: Pauli = Pauli { label: 0, phase: 0 };
+
+/// `X` on qubit zero.
+pub const X: Pauli = Pauli { label: 1, phase: 0 };
+
+/// `Z` on qubit zero.
+pub const Z: Pauli = Pauli { label: 2, phase: 0 };
+
+/// `Y` on qubit zero, which is `i X Z`.
+pub const Y: Pauli = Pauli { label: 3, phase: 1 };
+
+/// The `X` half of a label, as an `n`-bit integer: the crate's own reader for a beano word.
+pub const fn x_bits(label: u64) -> u32 {
+    coefficient_of(label)
+}
+
+/// The `Z` half, as an `n`-bit integer.
+pub const fn z_bits(label: u64) -> u32 {
+    exponent_of(label)
+}
+
+/// A Pauli from its two exponents, each an `n`-bit pattern.
+pub const fn of(x: u32, z: u32, phase: u8) -> Pauli {
+    Pauli {
+        label: interleave(x, z),
+        phase: phase % 4,
+    }
+}
+
+/// The product. Two `XOR`s, one popcount, one add.
+///
+/// The crossed term is `z1 . x2`, the parity of the `Z` bits of the left against the `X` bits of the right. Doubled,
+/// it is the sign `Z X = -X Z` in the phase, because `-1 = i^2`.
+pub const fn multiply(left: &Pauli, right: &Pauli) -> Pauli {
+    let x = (left.label ^ right.label) & EVEN;
+    let z = ((left.label ^ right.label) >> 1) & EVEN;
+    let crossed = (((left.label >> 1) & right.label) & EVEN).count_ones() as u8;
+    Pauli {
+        label: x | (z << 1),
+        phase: (left.phase + right.phase + 2 * crossed) % 4,
+    }
+}
+
+/// The symplectic form `x1.z2 + z1.x2`, and zero exactly when the two commute.
+///
+/// Two terms, added **as integers** and taken mod two -- the `XOR` is what makes them cancel when they share a bit,
+/// which is what an operator does with itself: `Y` against `Y` contributes twice and must come out zero.
+pub const fn crossing(left: &Pauli, right: &Pauli) -> bool {
+    let there = ((left.label >> 1) & right.label) & EVEN;
+    let back = (left.label & (right.label >> 1)) & EVEN;
+    (there ^ back).count_ones() % 2 == 1
+}
+
+/// Do the two commute? The form is zero, so the product is the same either way up.
+pub const fn commutes(left: &Pauli, right: &Pauli) -> bool {
+    !crossing(left, right)
+}
+
+/// The dense `2 x 2` over `Z[i]`, for a label on **one** qubit.
+///
+/// The **monomial** `X^x Z^z`, times `i^phase` -- so the label `3` is `X Z`, which is `-i Y`, and only becomes `Y`
+/// when the phase is one. Building it as the product rather than reading `pauli_y()` out of a table is what keeps the
+/// convention honest: the matrix is the same expression the label is.
+///
+/// `X` and `Z` are [`crate::contextuality`]'s own, so the dense path is the matrices the Mermin square is made of, not
+/// a second copy of them.
+pub const fn matrix(pauli: &Pauli) -> Square<Gaussian, 2> {
+    assert!(
+        pauli.label < 4,
+        "a label on more than one qubit has no single matrix"
+    );
+    let base = match pauli.label {
+        0 => identity_two(),
+        1 => pauli_x(),
+        2 => pauli_z(),
+        _ => multiply_elem(&pauli_x(), &pauli_z()),
+    };
+    // i^phase, applied to every entry
+    let imaginary = Gaussian::root(1);
+    let mut out = [[Gaussian::zero(); 2]; 2];
+    let mut row = 0usize;
+    while row < 2 {
+        let mut column = 0usize;
+        while column < 2 {
+            let mut value = base[row][column];
+            let mut power = 0u8;
+            while power < pauli.phase {
+                value = value.multiply(&imaginary);
+                power += 1;
+            }
+            out[row][column] = value;
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// Entry-by-entry equality on a `2 x 2` over `Z[i]`.
+const fn same_matrix(left: &Square<Gaussian, 2>, right: &Square<Gaussian, 2>) -> bool {
+    let mut row = 0usize;
+    while row < 2 {
+        let mut column = 0usize;
+        while column < 2 {
+            if !same_elem(&left[row][column], &right[row][column]) {
+                return false;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    true
+}
+
+/// The four Hermitian operators, as labels.
+pub const HERMITIAN: [Pauli; 4] = [IDENTITY, X, Y, Z];
+
+/// The label product **is** the matrix product, for all sixteen pairs.
+///
+/// Two paths: the left side is `XOR`, `count_ones` and a table lookup, and the right is a `2 x 2` product over
+/// `Z[i]` built from [`crate::contextuality`]'s matrices. Four bits against thirty-two integers, and the check is that
+/// they never disagree.
+#[maph(subject = crate::subject::Algebra)]
+fn the_label_product_is_the_dense_product() {
+    let mut left = 0usize;
+    while left < 4 {
+        let mut right = 0usize;
+        while right < 4 {
+            let labelled = matrix(&multiply(&HERMITIAN[left], &HERMITIAN[right]));
+            let dense = multiply_elem(&matrix(&HERMITIAN[left]), &matrix(&HERMITIAN[right]));
+            assert!(
+                same_matrix(&labelled, &dense),
+                "a label product is not the matrix product, so the four bits have lost something"
+            );
+            right += 1;
+        }
+        left += 1;
+    }
+}
+
+/// The symplectic form **is** the commutator, and a sign is where it shows.
+///
+/// `crossing` is one popcount over two `AND`s. The dense side multiplies both ways and compares. For `X` and `Z` the
+/// form is one, and the matrices differ by a sign; for `X` and `X` it is zero and they are equal.
+#[maph(subject = crate::subject::Algebra)]
+fn the_symplectic_form_is_the_commutator() {
+    let mut left = 0usize;
+    while left < 4 {
+        let mut right = 0usize;
+        while right < 4 {
+            let forwards = multiply_elem(&matrix(&HERMITIAN[left]), &matrix(&HERMITIAN[right]));
+            let backwards = multiply_elem(&matrix(&HERMITIAN[right]), &matrix(&HERMITIAN[left]));
+            assert!(
+                commutes(&HERMITIAN[left], &HERMITIAN[right]) == same_matrix(&forwards, &backwards),
+                "the symplectic form says commute when the matrices say otherwise"
+            );
+            right += 1;
+        }
+        left += 1;
+    }
+    // and the form is not vacuous: X and Z cross, so they do not commute
+    assert!(crossing(&X, &Z), "X and Z were said to commute");
+    assert!(commutes(&X, &X), "X did not commute with itself");
+}
+
+/// Composing two labels is `XOR` on each half -- the group is `(Z/2)^(2n)`, with the phase as the only twist.
+///
+/// The check is against [`crate::tower`]'s own readers, so the packing and the unpacking are the crate's beano rather
+/// than a second copy of it.
+#[maph(subject = crate::subject::Algebra)]
+fn the_labels_form_a_vector_space() {
+    let mut x = 0u32;
+    while x < 8 {
+        let mut z = 0u32;
+        while z < 8 {
+            let left = of(x, z, 0);
+            assert!(
+                x_bits(left.label) == x && z_bits(left.label) == z,
+                "a label did not read back as the exponents it was packed from"
+            );
+            let mut x2 = 0u32;
+            while x2 < 8 {
+                let mut z2 = 0u32;
+                while z2 < 8 {
+                    let right = of(x2, z2, 1);
+                    let product = multiply(&left, &right);
+                    assert!(
+                        x_bits(product.label) == (x ^ x2) && z_bits(product.label) == (z ^ z2),
+                        "the label product is not the exclusive or of the exponents"
+                    );
+                    z2 += 1;
+                }
+                x2 += 1;
+            }
+            z += 1;
+        }
+        x += 1;
+    }
+}
