@@ -45,4 +45,6 @@ pub mod statement;
 #[cfg(feature = "registry")]
 pub mod subject;
 #[cfg(feature = "std")]
+pub mod tree;
+#[cfg(feature = "std")]
 pub mod typed;

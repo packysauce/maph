@@ -12,21 +12,35 @@ struct Statements(Vec<String>);
 
 impl LeanVisitor for Statements {
     type Output = String;
-    fn leaf(&mut self, _name: &str, statement: &str, _proof: &str) -> String {
+    type Final = ();
+    type Error = core::convert::Infallible;
+
+    fn leaf(&mut self, _name: &str, statement: &str, _proof: &str) -> Result<String, Self::Error> {
         self.0.push(statement.to_string());
-        statement.to_string()
+        Ok(statement.to_string())
     }
-    fn axiom(&mut self, _name: &str, statement: &str, _source: &str) -> String {
+
+    fn axiom(
+        &mut self,
+        _name: &str,
+        statement: &str,
+        _source: &str,
+    ) -> Result<String, Self::Error> {
         self.0.push(statement.to_string());
-        statement.to_string()
+        Ok(statement.to_string())
     }
+
     fn node(
         &mut self,
         _name: &str,
         _fields: &'static [&'static str],
         children: Vec<String>,
-    ) -> String {
-        children.join("\n")
+    ) -> Result<String, Self::Error> {
+        Ok(children.join("\n"))
+    }
+
+    fn finish(&mut self, _root: String) -> Result<(), Self::Error> {
+        Ok(())
     }
 }
 
@@ -79,19 +93,19 @@ fn the_recorded_leaves_say_exactly_what_their_trees_say() {
 
     // each leaf renders from its own formula, so the text is derived, not typed
     let mut pairs = Statements(Vec::new());
-    PairsShrink.render(&mut pairs);
+    PairsShrink.walk(&mut pairs).unwrap();
     assert_eq!(
         pairs.0[0],
         "∀ k : Nat, ((0 < ((2 * k) + 1) ∧ 0 < ((2 * k) + 3)) ∧ ((2 * k) + 1) < ((2 * k) + 3))"
     );
 
     let mut squeeze = Statements(Vec::new());
-    SqueezeStaysPositive.render(&mut squeeze);
+    SqueezeStaysPositive.walk(&mut squeeze).unwrap();
     assert_eq!(squeeze.0[0], "∀ n : Nat, 0 < (n + 1)");
 
     // and the whole argument renders thirteen statements: twelve checked and one cited
     let mut all = Statements(Vec::new());
-    DirichletArgument::new().render(&mut all);
+    DirichletArgument::new().walk(&mut all).unwrap();
     assert_eq!(all.0.len(), 13);
     assert!(
         all.0
@@ -109,7 +123,7 @@ fn a_node_states_itself_as_the_conjunction_of_its_fields() {
     use maph::lean::Emitter;
 
     let mut emitter = Emitter::default();
-    let _ = DirichletArgument::new().render(&mut emitter);
+    DirichletArgument::new().walk(&mut emitter).unwrap();
 
     // the tree is a declaration of its own, not a blank line between its leaves
     assert!(

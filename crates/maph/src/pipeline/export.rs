@@ -220,7 +220,9 @@ pub fn lean_module() -> Result<String, Vec<String>> {
 
     // One leaf per row, cited rows included: the cited leaf is an axiom, not a filter.
     let mut counter = crate::lean::LeafCount::default();
-    crate::argument::DirichletArgument::new().render(&mut counter);
+    crate::argument::DirichletArgument::new()
+        .walk(&mut counter)
+        .expect("counting a tree cannot fail");
     let leaves = counter.count;
     let mut refused = Vec::new();
     if leaves != ARGUMENT.len() {
@@ -290,7 +292,9 @@ pub fn lean_module() -> Result<String, Vec<String>> {
     out.push_str("-- ----------------------------------------------------------------\n\n");
     // The visitor accumulates the text; the tree only knows how to walk itself.
     let mut emitter = crate::lean::Emitter::default();
-    crate::argument::DirichletArgument::new().render(&mut emitter);
+    crate::argument::DirichletArgument::new()
+        .walk(&mut emitter)
+        .expect("emitting a tree cannot fail");
     out.push_str(&emitter.text);
 
     // The primes the tower found, re-checked here.
