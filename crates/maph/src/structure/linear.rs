@@ -33,6 +33,7 @@
 //! ```
 
 use crate::lemniscate::Frac;
+use crate::matrix::Matrix;
 use maph_macros::maph;
 
 /// A two by two integer matrix, rows first.
@@ -362,7 +363,7 @@ pub const THREE_BY_THREE: [Matrix3; 5] = [
 ];
 
 /// The right-hand sides the system claim sweeps.
-pub const RIGHT_HAND_SIDES: [[i64; 2]; 3] = [[5, 10], [0, 0], [1, 1]];
+pub const RIGHT_HAND_SIDES: Matrix<3, 2> = [[5, 10], [0, 0], [1, 1]];
 
 // --- the three answers, and the generator ---------------------------------------------------------
 

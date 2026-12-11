@@ -3,7 +3,8 @@
 //! # The size is part of the type
 //!
 //! ```text
-//!   Matrix<3>  =  [[i64; 3]; 3]
+//!   Matrix<3>     =  [[i64; 3]; 3]        square, the second shape defaulting to the first
+//!   Matrix<5, 4>  =  [[i64; 4]; 5]        five rows of four columns
 //!   identity::<3>()        a const expression, computed at compile time
 //!   determinant::<5>(&m)   the same code, monomorphised again
 //! ```
@@ -11,6 +12,18 @@
 //! A `const N` parameter does what a fixed buffer cannot: **the size is known to the body**, so no loop has a
 //! runtime bound, no matrix has a ceiling, and `identity::<N>()` is a value the compiler makes rather than one a
 //! function returns.
+//!
+//! # Which operations are square, and why the compiler can say
+//!
+//! A determinant, a rank, an inverse and an identity are square operations. They take `&Matrix<N, N>`, so a
+//! `Matrix<2, 4>` is a **type error at the call** rather than a runtime check -- the two `N`s are one parameter, and
+//! the shape cannot be wrong. The operations whose output shape is a rearrangement of the input's
+//! ([`transpose`]) or an existing one ([`swap_rows`], [`agree`]) take both parameters.
+//!
+//! [`kron_two`] is the exception, and it is not an oversight: the output shape of `A (x) B` is
+//! `(rows A * rows B) x (cols A * cols B)`, and a product of two const parameters is not a type position stable Rust
+//! will accept. So the Kronecker product is written at its one concrete size until `generic_const_exprs` stabilises
+//! -- the same reason a reshape needs a literal shape.
 //!
 //! # What that buys, stated exactly
 //!
@@ -40,8 +53,31 @@
 //! assert_eq!(identity::<5>()[4][4], 1);
 //! ```
 
-/// A square matrix whose size is part of its type.
-pub type Matrix<const N: usize> = [[i64; N]; N];
+/// A matrix whose shape is part of its type: `Matrix<rows, columns>`, and a square when the two agree.
+///
+/// The second parameter defaults to the first, so `Matrix<3>` still means the square `3 x 3` and every existing
+/// call site is unchanged. The default is written `M = N` because rows and columns are the same question for every
+/// operation that needs them to be.
+///
+/// ```
+/// use maph::matrix::Matrix;
+///
+/// let square: Matrix<3> = [[0; 3]; 3];
+/// let wide: Matrix<2, 4> = [[0; 4]; 2];
+/// assert_eq!(square[2][2], 0);
+/// assert_eq!(wide[1][3], 0);
+/// ```
+///
+/// The square operations take `Matrix<N, N>`, so a rectangle is a **type error at the call**:
+///
+/// ```compile_fail
+/// use maph::matrix::{Matrix, determinant};
+///
+/// // a determinant is a square's word, so the shape cannot be wrong
+/// let wide: Matrix<2, 4> = [[0; 4]; 2];
+/// let _ = determinant(&wide);
+/// ```
+pub type Matrix<const N: usize, const M: usize = N> = [[i64; M]; N];
 
 /// The sizes the build actually evaluates. Anything outside this list is `generic` and unevaluated.
 pub const CHECKED_SIZES: [usize; 5] = [1, 2, 3, 4, 5];

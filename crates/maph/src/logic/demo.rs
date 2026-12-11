@@ -52,6 +52,7 @@
 //! assert!((0..=12).all(|t| loose_guess_holds([1, 1, 1, 1, 1, 1], t)));
 //! ```
 
+use crate::matrix::Matrix;
 use crate::moment::{count_at_least, second_moment};
 use maph_macros::maph;
 
@@ -105,7 +106,7 @@ pub const fn jump_size<const SIZE: usize>(family: [i64; SIZE], threshold: i64) -
 }
 
 /// Families to drag a slider across.
-pub const FAMILIES: [[i64; 6]; 4] = [
+pub const FAMILIES: Matrix<4, 6> = [
     [10, 1, 1, 1, 1, 1],
     [6, 6, 6, 1, 1, 1],
     [3, 0, 10, 3, 0, -10],
