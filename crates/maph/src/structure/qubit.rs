@@ -1287,3 +1287,84 @@ fn the_clifford_group_cannot_beat_two() {
         "the best Pauli CHSH arrangement did not reach exactly two, so the bound is not what this claims"
     );
 }
+
+/// The **exact** engine reaches the Tsirelson bound, and the certificate is an element of `Z[ζ₈]`.
+///
+/// `A0 = Z`, `A1 = X`, `B0 = (Z + X)/√2`, `B1 = (Z - X)/√2` is the arrangement that violates CHSH, and the two `B`s are
+/// what the beano cannot hold: their entries are `1/√2`, so it carries them **scaled by `√2 = ζ + ζ⁻¹`** and remembers a
+/// denominator of two.
+///
+/// The Bell pair has `h = 1` and each `B` has `s = 1`, so every term's denominator is `2^(2h + s) = 8` and the four can
+/// be added over a common one:
+///
+/// ```text
+///   S  =  (N1 + N2 + N3 - N4) / 8          N_i = a+ A B a,  a in Z[ζ₈]
+/// ```
+///
+/// and `S = 2 sqrt2` means the numerator is `16 sqrt2 = 16 (ζ + ζ⁻¹)` -- a whole element of the ring, which is what the
+/// claim asserts. So the number the right panel of the demo shows is a polynomial in a root of unity, computed rather
+/// than drawn, and the gap to the left panel's `2` is the one gate `T`.
+#[maph(subject = crate::subject::Algebra)]
+fn the_exact_engine_reaches_the_tsirelson_bound() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let a = bell.amplitudes;
+    assert!(bell.scale == 1, "the Bell pair's scale is not one");
+
+    let one = Amplitude::one();
+    let zero = Amplitude::zero();
+    let root_two = root_two();
+
+    // the single-qubit factors: A's are Paulis, B's are scaled by the surd
+    let z_two = [[one, zero], [zero, one.neg()]];
+    let x_two = [[zero, one], [one, zero]];
+    let z_plus_x = [[root_two, root_two], [root_two, root_two.neg()]];
+    let z_minus_x = [[root_two, root_two.neg()], [root_two.neg(), root_two.neg()]];
+
+    // qubit zero is the low bit, so a gate on it is the right-hand Kronecker factor
+    let identity_two_amplitude = [
+        [Amplitude::one(), Amplitude::zero()],
+        [Amplitude::zero(), Amplitude::one()],
+    ];
+    let alice_zero = crate::contextuality::kron_elem(&identity_two_amplitude, &z_two);
+    let alice_one = crate::contextuality::kron_elem(&identity_two_amplitude, &x_two);
+    let bob_zero = crate::contextuality::kron_elem(&z_plus_x, &identity_two_amplitude);
+    let bob_one = crate::contextuality::kron_elem(&z_minus_x, &identity_two_amplitude);
+
+    // a+ A B a, for the four terms; the last is subtracted
+    let terms: [(&Square<Amplitude, 4>, &Square<Amplitude, 4>); 4] = [
+        (&alice_zero, &bob_zero),
+        (&alice_zero, &bob_one),
+        (&alice_one, &bob_zero),
+        (&alice_one, &bob_one),
+    ];
+    let mut total = Amplitude::zero();
+    let mut index = 0usize;
+    while index < 4 {
+        let (left, right) = terms[index];
+        let acted = apply_four(&multiply_elem(left, right), &a);
+        let mut term = Amplitude::zero();
+        let mut at = 0usize;
+        while at < 4 {
+            term = term.add(&a[at].conjugate().multiply(&acted[at]));
+            at += 1;
+        }
+        if index == 3 {
+            total = total.add(&term.neg());
+        } else {
+            total = total.add(&term);
+        }
+        index += 1;
+    }
+
+    // the numerator must be 16 (zeta + zeta^-1) = 16 sqrt2
+    let expected = root_two.scale(16);
+    assert!(
+        crate::matrix::same_elem(&total, &expected),
+        "the exact engine's CHSH numerator is not 16 sqrt2, so it did not reach the Tsirelson bound"
+    );
+    // and the denominator is 2^(2h+s) = 8, so the value is 2 sqrt2 rather than anything else
+    assert!(
+        total.squared_modulus().is_some(),
+        "the numerator has no modulus, so the value is not a real number"
+    );
+}
