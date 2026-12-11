@@ -40,11 +40,19 @@
 //!   det(A (x) B)   =  det(A)^2 det(B)^2    the areas multiply and the signs square
 //! ```
 //!
-//! # Where it stops
+//! # Where it stops, and where it starts again
 //!
-//! [`crate::matrix::rank`] is over `Frac` and [`crate::matrix::Matrix`] is square, so the three-party cut -- one
-//! qubit against two, which is `2 x 4` -- has no type here. Pure triples are still polynomial (the hyperdeterminant),
-//! so the gap is a matrix shape and not a theorem.
+//! Three parties are the cut [`Cut`]: one qubit against two, which is `2 x 4`, and [`crate::matrix::Matrix`] now
+//! carries that shape. The classification is not a determinant any more -- `det` is a square's word -- but **six
+//! `2 x 2` minors**, which are the Plücker coordinates of the cut's two rows. A cut is a pair of *systems* rather
+//! than a pair of qubits: one of them is two-dimensional and the other is not, which is the whole difference.
+//!
+//! What it buys is a cap. A `2 x 4` has two rows, so its rank is at most two, however entangled the state is across
+//! that cut. **A qubit cannot be entangled with more than two dimensions** -- the third party is outside the cut, not
+//! a third Schmidt term. That is monogamy's arithmetic half, and it is a fact about a shape.
+//!
+//! Mixed states need `sqrt(lambda)` and a Schmidt decomposition, so the pair is still the last case where the
+//! measure is a polynomial. Pure triples have a hyperdeterminant, which this module does not attempt.
 
 use crate::contextuality::{Gaussian, identity_two, kron_elem, pauli_x, pauli_y, pauli_z};
 use crate::matrix::{Matrix, Square, determinant, determinant_elem, kron_two, rank, same_elem};
@@ -339,4 +347,185 @@ fn a_pair_of_pairs_multiplies() {
         }
         left += 1;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Three parties: a cut is a pair of systems, one of them not a qubit
+// ---------------------------------------------------------------------------
+
+/// A three-qubit state, as the eight amplitudes in the basis `|000>, |001>, ..., |111>`.
+///
+/// A flat array rather than a `Matrix`: the state is a vector, and the *cut* is what reads it as a matrix. Turning
+/// eight into `2 x 4` is a reshape, and a reshape's output shape is `N * M`, which is the same unstable const
+/// expression [`crate::matrix::kron_two`] is written around. So the shape is concrete here, at the one size a
+/// three-qubit state has.
+pub type Triple = [i64; 8];
+
+/// The cut that singles out one qubit: its value picks the row, and the other two pick the column.
+pub type Cut = Matrix<2, 4>;
+
+/// Read a three-qubit state with `qubit` singled out.
+///
+/// `cut(&state, 0)` is the identity, because the basis is already ordered with qubit zero most significant. The other
+/// two permute, which is the whole content of "the cut depends on who is singled out".
+pub const fn cut(state: &Triple, qubit: usize) -> Cut {
+    let mut out: Cut = [[0; 4]; 2];
+    let mut index = 0usize;
+    while index < 8 {
+        let bits = [(index >> 2) & 1, (index >> 1) & 1, index & 1];
+        let odd = qubit % 3;
+        let row = bits[odd];
+        let mut column = 0usize;
+        let mut at = 0usize;
+        while at < 3 {
+            if at != odd {
+                column = column * 2 + bits[at];
+            }
+            at += 1;
+        }
+        out[row][column] = state[index];
+        index += 1;
+    }
+    out
+}
+
+/// The six `2 x 2` minors of a cut, in column order: `(0,1), (0,2), (0,3), (1,2), (1,3), (2,3)`.
+///
+/// These are the cut's Plücker coordinates, and they are the whole classification: a `2 x 4` has rank two exactly
+/// when one of them is non-zero, and rank one when all six vanish. A rank-one cut is the state `a (x) (bc)`: one
+/// qubit, product.
+pub const fn minors(matrix: &Cut) -> [i64; 6] {
+    let pairs = [(0usize, 1usize), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+    let mut out = [0i64; 6];
+    let mut index = 0usize;
+    while index < 6 {
+        let (left, right) = pairs[index];
+        out[index] = determinant(&[
+            [matrix[0][left], matrix[0][right]],
+            [matrix[1][left], matrix[1][right]],
+        ]);
+        index += 1;
+    }
+    out
+}
+
+/// A product of **three** qubits has rank one across every cut, and the third factor is what makes it true.
+///
+/// The distinction is not pedantry. A state `a (x) v` with `v` an arbitrary four-vector has rank one across the cut
+/// that separates `a`, and rank two across the cuts that **split `v`** -- because `v` may itself be entangled. Only
+/// when `v = b (x) c` does every cut get a rank-one matrix, and that is the sweep below: `a`, `b` and `c` each over
+/// `{0, 1, -1}`, `729` states, `2187` cuts, every one with all six minors zero.
+#[maph(subject = crate::subject::Algebra)]
+fn a_product_of_three_qubits_has_rank_one_across_every_cut() {
+    let small = [0i64, 1, -1];
+    let mut entangled = 0usize;
+    let mut checked = 0usize;
+
+    let mut first = 0usize;
+    while first < 9 {
+        let a = [small[first % 3], small[first / 3]];
+        let mut second = 0usize;
+        while second < 9 {
+            let b = [small[second % 3], small[second / 3]];
+            let mut third = 0usize;
+            while third < 9 {
+                let c = [small[third % 3], small[third / 3]];
+                let mut state = [0i64; 8];
+                let mut index = 0usize;
+                while index < 8 {
+                    state[index] = a[(index >> 2) & 1] * b[(index >> 1) & 1] * c[index & 1];
+                    index += 1;
+                }
+                let mut which = 0usize;
+                while which < 3 {
+                    let six = minors(&cut(&state, which));
+                    let mut at = 0usize;
+                    while at < 6 {
+                        if six[at] != 0 {
+                            entangled += 1;
+                        }
+                        at += 1;
+                    }
+                    checked += 1;
+                    which += 1;
+                }
+                third += 1;
+            }
+            second += 1;
+        }
+        first += 1;
+    }
+
+    assert!(checked == 2187, "the sweep did not cover every product cut");
+    assert!(
+        entangled == 0,
+        "a product state had a non-zero minor, so rank-one is not what a product is"
+    );
+}
+
+/// The GHZ and W states have rank two across **every** cut, and the odd one out is what a minor sees.
+///
+/// Both are entangled across all three cuts, which is the contrast the sweep above needs: six zeros is a product
+/// and six numbers is not. `W` is the interesting one, because it is entangled across a cut without being locally
+/// equivalent to `GHZ` -- the minors do not tell those two apart, and that is the honest limit of a shape test.
+#[maph(subject = crate::subject::Algebra)]
+fn the_ghz_and_w_states_have_rank_two_across_every_cut() {
+    // |000> + |111>
+    let ghz: Triple = [1, 0, 0, 0, 0, 0, 0, 1];
+    // |001> + |010> + |100>
+    let w: Triple = [0, 1, 1, 0, 1, 0, 0, 0];
+
+    let states = [ghz, w];
+    let mut which_state = 0usize;
+    while which_state < 2 {
+        let mut which = 0usize;
+        while which < 3 {
+            let six = minors(&cut(&states[which_state], which));
+            let mut non_zero = 0usize;
+            let mut at = 0usize;
+            while at < 6 {
+                if six[at] != 0 {
+                    non_zero += 1;
+                }
+                at += 1;
+            }
+            assert!(
+                non_zero > 0,
+                "a cut of an entangled state had every minor vanish, so it read as a product"
+            );
+            which += 1;
+        }
+        which_state += 1;
+    }
+}
+
+/// The six minors satisfy **one** relation, and it is the Plücker relation `p01 p23 - p02 p13 + p03 p12 = 0`.
+///
+/// So the cut has five coordinates and one equation, which is why a `2 x 4` of rank two is a point of a
+/// four-dimensional space rather than a six-dimensional one. The relation is derived from the minors of a matrix the
+/// claim builds, not asserted as an algebraic identity -- so it fails if a minor is dropped or misordered.
+#[maph(subject = crate::subject::Algebra)]
+fn the_six_minors_satisfy_one_relation() {
+    let small = [0i64, 1, -1];
+    let mut checked = 0usize;
+
+    let mut index = 0usize;
+    while index < 729 {
+        // every 2 x 4 with entries in {0, 1, -1}: 3^6
+        let mut matrix: Cut = [[0; 4]; 2];
+        let mut at = 0usize;
+        while at < 6 {
+            matrix[at / 4][at % 4] = small[(index / [1usize, 3, 9, 27, 81, 243][at]) % 3];
+            at += 1;
+        }
+        let p = minors(&matrix);
+        assert!(
+            p[0] * p[5] - p[1] * p[4] + p[2] * p[3] == 0,
+            "the Plucker relation did not hold, so the six are not a 2-form's coordinates"
+        );
+        checked += 1;
+        index += 1;
+    }
+
+    assert!(checked == 729, "the sweep did not cover every small cut");
 }

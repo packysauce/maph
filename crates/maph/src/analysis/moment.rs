@@ -42,6 +42,7 @@
 //! assert!(count_at_least(family, 10) * 100 <= second_moment(family));
 //! ```
 
+use crate::matrix::Matrix;
 use maph_macros::maph;
 /// The sum of squares of a family.
 ///
@@ -160,7 +161,7 @@ fn a_second_moment_bounds_a_count() {
 ///
 /// Private on purpose: nothing outside this module reads it, and `pub` in a library is the one move that turns
 /// `dead_code` off.
-const FAMILIES: [[i64; 4]; 5] = [
+const FAMILIES: Matrix<5, 4> = [
     [3, 0, 0, 0],
     [1, 1, 1, 6],
     [3, 1, 1, 3],

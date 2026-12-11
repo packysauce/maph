@@ -39,11 +39,12 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem, Root};
+use crate::matrix::Matrix;
 use crate::unitary::dft;
 use maph_macros::maph;
 
 /// A block of four, ready to be repeated.
-pub const BLOCKS: [[i64; 4]; 5] = [
+pub const BLOCKS: Matrix<5, 4> = [
     [1, 1, 1, 1],
     [1, 0, 0, 0],
     [1, 2, -1, 3],
@@ -52,7 +53,7 @@ pub const BLOCKS: [[i64; 4]; 5] = [
 ];
 
 /// Sequences of eight, for the decimation direction.
-pub const SEQUENCES: [[i64; 8]; 5] = [
+pub const SEQUENCES: Matrix<5, 8> = [
     [1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0],
     [1, 2, -1, 3, 4, -2, 0, 5],

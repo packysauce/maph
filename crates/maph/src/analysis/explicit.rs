@@ -46,6 +46,7 @@
 //! ```
 
 use crate::gauss::{CyclotomicField, Elem, Root};
+use crate::matrix::Matrix;
 pub use crate::unitary::{dft, inverse_dft_scaled};
 use maph_macros::maph;
 
@@ -444,7 +445,7 @@ const fn reconstructs(values: [i64; 8], spectrum: [Elem<Root<8>>; 8], scaled: i6
 }
 
 /// Sequences with a **narrow** band, so that truncation has something to keep and something to cut.
-pub const NARROW: [[i64; 8]; 4] = [
+pub const NARROW: Matrix<4, 8> = [
     [1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 1, 0, 1, 0, 1, 0],
     [2, -2, 2, -2, 2, -2, 2, -2],
