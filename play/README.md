@@ -1,8 +1,8 @@
 # maph-play
 
-The fast loop: one [`Work`](../crates/maph/src/pipeline/work.rs) or `Volume` per idea, rendered on the CPU to a
-PNG, and the same idea emitted as a WGSL fragment for Bevy. A `Volume` raymarches a 3D field; a `Work` samples a
-rectangle.
+The fast loop: one [`Work`](../crates/maph/src/pipeline/work.rs), `Volume`, or `VectorField` per idea, sampled
+on the CPU and rendered by the host that fits it. A `Work` samples a rectangle; a `Volume` raymarches a scalar
+field; a `VectorField` samples a `V3 -> V3` field into glyphs, and the glyph host draws those as 3D arrows.
 
 The proof crate stays upstairs. This crate never runs `maph verify`; it renders.
 
@@ -75,3 +75,16 @@ Two things this build found the hard way:
 | `newton_flow` | `newton_flow` | complex | the direction a particle falls |
 | `log_potential` | `log_potential` | complex | `log ζ`, the principal branch |
 | `gyroid.volume` | `gyroid` | volume | a raymarched gyroid level set, shelled and faded |
+
+## Glyphs
+
+A vector field is the same registry row with a different output shape. `VectorField` samples it on a grid and
+returns `Glyph { at, vector, magnitude }`; the Bevy glyph host draws those as mesh arrows. No shader is involved:
+the renderer consumes data, not a fragment.
+
+```sh
+cargo run --features glyphs --bin bevy-glyphs
+```
+
+`glyphs` is `bevy` plus `bevy/3d_bevy_render`; the volume web build stays 2D. The demo is `abc.flow`:
+`v = (sin z + cos y, sin x + cos z, sin y + cos x)`, sampled at 6³ cell centres. Length and colour are speed.
