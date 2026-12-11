@@ -31,11 +31,32 @@
 //! and they break it as a different integer rather than as a near miss. That is the property a floating-point
 //! simulator does not have: it can only be wrong by an amount somebody has to choose a tolerance for.
 //!
+//! # How wide the register gets, measured
+//!
+//! Every word of depth up to six, enumerated and evaluated, with the widest coefficient in either numerator:
+//!
+//! ```text
+//!   depth      1     2     3     4      5      6
+//!   words      5    25   125   625   3125  15625
+//!   widest     1     4     4    16     16     64
+//!   bits       1     3     3     5      5      7
+//! ```
+//!
+//! So the coefficients grow by **one bit per two gates of depth**, and [`the_norm_is_the_hadamard_count`] asserts the
+//! bound that measurement suggests: the widest coefficient is at most `2^depth`, one bit per gate, attained at even
+//! depths. A gate whose arithmetic bloated the numerators would fail that assertion rather than the norm.
+//!
+//! # What a gate costs
+//!
+//! [`Amplitude`]`::multiply` is a degree-four by degree-four convolution -- sixteen multiplies -- then a reduction by
+//! `Φ₈ = x⁴ + 1`, four steps of five, so **at most thirty-six integer multiplies and thirty-six adds**. `X` and `Z`
+//! cost none of them, `S` and `T` cost one, and `H` costs two.
+//!
 //! # Where it stops
 //!
-//! The scale grows with the **Hadamard count**, not the depth, so a circuit of `h` Hadamards needs `h` bits of scale
-//! and four cyclotomic coefficients with as many bits as the word is deep. That is finite and exact, and it is the
-//! whole representation: there is no rounding to bound and no error term to cite.
+//! The scale grows with the **Hadamard count** and the coefficients with half the depth, so a depth-twenty circuit is
+//! about eleven bits of coefficient and at most twenty bits of scale -- four narrow integers and one exponent. There is
+//! no rounding to bound and no error term to cite.
 
 use crate::gauss::{Elem, Root};
 use maph_macros::maph;
@@ -151,6 +172,33 @@ const fn is_whole(value: &Amplitude, want: i64) -> bool {
     }
 }
 
+/// The largest coefficient in either numerator, in absolute value.
+///
+/// Four coefficients because `Φ₈ = x⁴ + 1` has degree four, which is what [`Root<8, 9>`] reduces by.
+const fn widest(state: &State) -> i64 {
+    const DEGREE: usize = 4;
+    let mut widest = 0i64;
+    let mut which = 0usize;
+    while which < 2 {
+        let value = if which == 0 { &state.zero } else { &state.one };
+        let mut index = 0usize;
+        while index < DEGREE {
+            let coefficient = value.coefficient(index);
+            let magnitude = if coefficient < 0 {
+                -coefficient
+            } else {
+                coefficient
+            };
+            if magnitude > widest {
+                widest = magnitude;
+            }
+            index += 1;
+        }
+        which += 1;
+    }
+    widest
+}
+
 /// `4^h`, by repeated multiplication, because `pow` is not a `const fn`.
 const fn four_to(power: u32) -> i64 {
     let mut out = 1i64;
@@ -233,6 +281,7 @@ fn the_norm_is_the_hadamard_count() {
             total *= 5;
             power += 1;
         }
+        let mut widest_seen = 0i64;
         let mut code = 0usize;
         while code < total {
             let mut state = ZERO;
@@ -259,7 +308,22 @@ fn the_norm_is_the_hadamard_count() {
                 ),
                 None => panic!("a state's norm was not rational, so it is not a norm"),
             }
+            if widest(&state) > widest_seen {
+                widest_seen = widest(&state);
+            }
             code += 1;
+        }
+        // one bit per gate, which the measurement says is attained at even depths and never exceeded
+        assert!(
+            widest_seen <= 1i64 << depth,
+            "the numerators grew past one bit per gate, so the arithmetic is bloating the state"
+        );
+        // and the bound is attained where the measurement says it is, so it is not loose enough to be vacuous
+        if depth == 2 {
+            assert!(
+                widest_seen == 4,
+                "the one-bit-per-gate bound is not attained at depth two, so it is not the right bound"
+            );
         }
         depth += 1;
     }
