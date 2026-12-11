@@ -170,7 +170,7 @@ names (`'Bloom'`, `'High'`); and an image created with `alpha=False` discards th
 alpha you write into it, which is how a height field can vanish between the bake
 and the shader.
 
-`.vscode/mcp.json` points a Blender MCP server at the addon's socket on
+`.mcp.json` points a Blender MCP server at the addon's socket on
 `localhost:9876` (`uvx blender-mcp`), so an agent can drive a live Blender
 session instead of rebuilding the file each time.
 
