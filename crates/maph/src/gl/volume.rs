@@ -1,18 +1,18 @@
 //! Three-dimensional fields: the mathematics a volume plot raymarches.
 //!
-//! A volume field takes a point in space and returns one scalar. [`gluon`] is a gyroid membrane, damped by a
-//! Gaussian envelope: cheap enough to evaluate at every raymarch step, and structured enough that the density has
-//! sheets, tunnels, and holes rather than a single blob.
+//! A volume field takes a point in space and returns one scalar. [`gyroid`] is the trigonometric gyroid
+//! approximation, shelled around its zero set and damped by a Gaussian envelope: cheap enough to evaluate at every
+//! raymarch step, and structured enough that the density has sheets, tunnels, and holes rather than a single blob.
 
 use super::{V3, cos, exp, sin, wgsl};
 
-/// A gyroid membrane in a box: a gluon condensate, as a scalar density.
+/// The trigonometric gyroid approximation, as a scalar density.
 ///
-/// The gyroid's isosurface is `sin x cos y + sin y cos z + sin z cos x = 0`; subtracting its absolute value turns the
-/// surface into a shell with thickness. The envelope fades the box's corners, so the camera sees the membrane rather
-/// than the cube it is clipped to.
+/// `G = (sin 6x cos 6y + sin 6y cos 6z + sin 6z cos 6x) / 3`; `G = 0` is a Fourier approximation to Schoen's
+/// gyroid minimal surface. The shell is `exp(-12 G²)`, and the envelope fades the box's corners so the camera sees
+/// the membrane rather than the cube it is clipped to.
 #[wgsl]
-pub fn gluon(s: V3) -> f32 {
+pub fn gyroid(s: V3) -> f32 {
     let gx: f32 = sin(6.0 * s.x) * cos(6.0 * s.y);
     let gy: f32 = sin(6.0 * s.y) * cos(6.0 * s.z);
     let gz: f32 = sin(6.0 * s.z) * cos(6.0 * s.x);

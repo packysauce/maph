@@ -408,7 +408,7 @@ impl Volume {
              @fragment\n\
              fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {{\n\
              \x20   let uv = position.xy / uniforms.resolution;\n\
-             \x20   return march(uv, uniforms.time);\n\
+             \x20   return march(uv, uniforms.time, 0.0, 0.0, 1.0);\n\
              }}\n",
             name = self.name,
             field = self.field
@@ -426,7 +426,7 @@ impl Volume {
              {body}\n\
              @fragment\n\
              fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32> {{\n\
-             \x20   return march(mesh.uv, params.x);\n\
+             \x20   return march(mesh.uv, params.x, params.y, params.z, params.w);\n\
              }}\n",
             name = self.name,
             field = self.field
@@ -466,12 +466,13 @@ impl Volume {
         let steps = self.steps;
         let steps_f = format!("{steps}.0");
         let body = format!(
-            "fn march(uv: vec2<f32>, time: f32) -> vec4<f32> {{\n\
+            "fn march(uv: vec2<f32>, time: f32, yaw_offset: f32, pitch_offset: f32, zoom: f32) -> vec4<f32> {{\n\
              \x20   let aspect: f32 = {aspect};\n\
-             \x20   let yaw: f32 = {yaw} + {spin} * time;\n\
-             \x20   let pitch: f32 = {pitch};\n\
+             \x20   let yaw: f32 = {yaw} + {spin} * time + yaw_offset;\n\
+             \x20   let pitch: f32 = clamp({pitch} + pitch_offset, -1.45, 1.45);\n\
              \x20   let focus = vec3<f32>({cx}, {cy}, {cz});\n\
-             \x20   let eye = focus + {distance} * vec3<f32>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));\n\
+             \x20   let distance: f32 = {distance} * clamp(zoom, 0.3, 4.0);\n\
+             \x20   let eye = focus + distance * vec3<f32>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));\n\
              \x20   let forward = normalize(focus - eye);\n\
              \x20   let right = normalize(cross(forward, vec3<f32>(0.0, 1.0, 0.0)));\n\
              \x20   let up = cross(right, forward);\n\
@@ -861,13 +862,13 @@ mod tests {
 
     #[test]
     fn a_volume_emits_a_raymarch() {
-        let text = Volume::of("gluon")
+        let text = Volume::of("gyroid")
             .fragment()
-            .expect("gluon is a volume field");
+            .expect("gyroid is a volume field");
         for required in [
-            "fn march(uv: vec2<f32>, time: f32) -> vec4<f32>",
+            "fn march(uv: vec2<f32>, time: f32, yaw_offset: f32, pitch_offset: f32, zoom: f32) -> vec4<f32>",
             "for (var i: i32 = 0; i < 160; i = i + 1)",
-            "gluon(point)",
+            "gyroid(point)",
             "hsv(hue, 0.85, 0.35 + 0.65 * q)",
             "uniforms.resolution",
             "uniforms.time",
@@ -878,8 +879,8 @@ mod tests {
 
     #[test]
     fn a_volume_cpu_is_the_same_camera_and_transfer() {
-        let volume = Volume::of("gluon");
-        let pixel = volume.cpu([0.5, 0.5], 0.0).expect("gluon is a field");
+        let volume = Volume::of("gyroid");
+        let pixel = volume.cpu([0.5, 0.5], 0.0).expect("gyroid is a field");
         assert!(pixel.iter().all(|value| value.is_finite()), "{pixel:?}");
         assert_eq!(pixel[3], 1.0);
         assert!(pixel[..3].iter().all(|value| (0.0..=1.0).contains(value)));
@@ -893,7 +894,7 @@ mod tests {
 
     #[test]
     fn a_volume_refuses_an_empty_box() {
-        let mut volume = Volume::of("gluon");
+        let mut volume = Volume::of("gyroid");
         volume.bounds.max[0] = volume.bounds.min[0];
         assert!(volume.fragment().is_err());
         assert!(volume.cpu([0.5, 0.5], 0.0).is_err());
@@ -901,15 +902,15 @@ mod tests {
 
     #[test]
     fn a_bevy_volume_marches_with_params_time() {
-        let text = Volume::of("gluon")
+        let text = Volume::of("gyroid")
             .bevy_fragment()
-            .expect("gluon has a Bevy volume module");
+            .expect("gyroid has a Bevy volume module");
         for required in [
             "import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;",
             "@group(constants::MATERIAL_BIND_GROUP) @binding(0)",
             "fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32>",
-            "march(mesh.uv, params.x)",
-            "gluon(point)",
+            "march(mesh.uv, params.x, params.y, params.z, params.w)",
+            "gyroid(point)",
         ] {
             assert!(text.contains(required), "missing `{required}`:\n{text}");
         }
