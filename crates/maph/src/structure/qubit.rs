@@ -481,12 +481,12 @@ pub const fn gate_matrix(gate: usize) -> (Square<Amplitude, 2>, u32) {
 }
 
 /// The conjugate transpose, over `Z[ζ₈]`.
-pub const fn dagger(matrix: &Square<Amplitude, 2>) -> Square<Amplitude, 2> {
-    let mut out = [[Amplitude::zero(); 2]; 2];
+pub const fn dagger<const N: usize>(matrix: &Square<Amplitude, N>) -> Square<Amplitude, N> {
+    let mut out = [[Amplitude::zero(); N]; N];
     let mut row = 0usize;
-    while row < 2 {
+    while row < N {
         let mut column = 0usize;
-        while column < 2 {
+        while column < N {
             out[row][column] = matrix[column][row].conjugate();
             column += 1;
         }
@@ -1034,4 +1034,121 @@ fn the_rule_is_right_on_either_qubit() {
         }
         which_gate += 1;
     }
+}
+
+/// `CNOT` on a label is the matrix `CNOT`, checked the same way the single-qubit rule is.
+///
+/// The matrix is a permutation -- `|10>` and `|11>` swap in the integer basis, which is the fourth row and column pair
+/// -- so it is built by permuting an identity rather than by writing a 4x4 literal with sixteen entries to get wrong.
+#[maph(subject = crate::subject::Algebra)]
+fn the_cnot_label_rule_is_the_matrix_rule() {
+    let mut cnot_matrix = [[Amplitude::zero(); 4]; 4];
+    let mut index = 0usize;
+    while index < 4 {
+        // the permutation: 0 and 2 fixed basis vectors, 1 and 3 swapped
+        let target = match index {
+            1 => 3,
+            3 => 1,
+            other => other,
+        };
+        cnot_matrix[index][target] = Amplitude::one();
+        index += 1;
+    }
+    let adjoint = dagger(&cnot_matrix);
+
+    let samples = [
+        crate::pauli::of(0b00, 0b00, 0), // I (x) I
+        crate::pauli::of(0b01, 0b00, 0), // X on the control
+        crate::pauli::of(0b00, 0b10, 0), // Z on the target
+        crate::pauli::of(0b10, 0b01, 1), // not Hermitian: X on the target, Z on the control, times i
+    ];
+
+    let mut which = 0usize;
+    while which < samples.len() {
+        let before = &samples[which];
+        let after = crate::pauli::conjugate_cnot(before);
+
+        let imaginary = Amplitude::root(2);
+        let mut before_phase = Amplitude::one();
+        let mut counted = 0u8;
+        while counted < before.phase {
+            before_phase = before_phase.multiply(&imaginary);
+            counted += 1;
+        }
+        let mut input = two_qubit_matrix(before);
+        let mut row = 0usize;
+        while row < 4 {
+            let mut column = 0usize;
+            while column < 4 {
+                input[row][column] = input[row][column].multiply(&before_phase);
+                column += 1;
+            }
+            row += 1;
+        }
+        let conjugated = multiply_elem(&multiply_elem(&cnot_matrix, &input), &adjoint);
+
+        let mut after_phase = Amplitude::one();
+        let mut at = 0u8;
+        while at < after.phase {
+            after_phase = after_phase.multiply(&imaginary);
+            at += 1;
+        }
+        let mut expected = two_qubit_matrix(&after);
+        let mut row = 0usize;
+        while row < 4 {
+            let mut column = 0usize;
+            while column < 4 {
+                expected[row][column] = expected[row][column].multiply(&after_phase);
+                column += 1;
+            }
+            row += 1;
+        }
+        let mut negated = [[Amplitude::zero(); 4]; 4];
+        let mut row = 0usize;
+        while row < 4 {
+            let mut column = 0usize;
+            while column < 4 {
+                negated[row][column] = expected[row][column].neg();
+                column += 1;
+            }
+            row += 1;
+        }
+        assert!(
+            same_matrix_amplitude(&conjugated, &expected)
+                || same_matrix_amplitude(&conjugated, &negated),
+            "CNOT on a label is not the CNOT matrix"
+        );
+        which += 1;
+    }
+}
+
+/// The beano **runs the circuit**: `{Z (x) I, I (x) Z}` through `H` then `CNOT` reaches `{X (x) X, Z (x) Z}`.
+///
+/// That is the same pair the amplitude path checks in [`the_bell_pair_is_fixed_by_its_stabilisers`], reached with four
+/// bits per generator and no amplitudes anywhere. It is the first statement where the two representations describe the
+/// same *circuit* rather than the same operator.
+#[maph(subject = crate::subject::Algebra)]
+fn the_beano_runs_the_bell_circuit() {
+    // |00> is stabilised by Z on each qubit
+    let start = [crate::pauli::of(0, 0b01, 0), crate::pauli::of(0, 0b10, 0)];
+    // H on qubit zero, then CNOT
+    let mut generators = [
+        crate::pauli::conjugate_at(0, 0, &start[0]),
+        crate::pauli::conjugate_at(0, 0, &start[1]),
+    ];
+    generators = [
+        crate::pauli::conjugate_cnot(&generators[0]),
+        crate::pauli::conjugate_cnot(&generators[1]),
+    ];
+
+    let xx = crate::pauli::of(0b11, 0b00, 0);
+    let zz = crate::pauli::of(0b00, 0b11, 0);
+    assert!(
+        generators[0].label == xx.label && generators[0].phase == xx.phase,
+        "Z (x) I did not reach X (x) X"
+    );
+    assert!(
+        generators[1].label == zz.label && generators[1].phase == zz.phase,
+        "I (x) Z did not reach Z (x) Z"
+    );
 }

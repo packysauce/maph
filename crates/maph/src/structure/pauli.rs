@@ -364,3 +364,38 @@ pub const fn conjugate(gate: usize, which: usize) -> (usize, bool) {
     };
     (index, odd)
 }
+
+/// `CNOT` on a two-qubit label: control is qubit zero, target is qubit one.
+///
+/// ```text
+///   x0' = x0            z0' = z0 ^ z1
+///   x1' = x1 ^ x0       z1' = z1
+/// ```
+///
+/// The control's `z` picks up the target's, and the target's `x` picks up the control's -- which is the pair of
+/// moves that make `X (x) I` become `X (x) X` and `I (x) Z` become `Z (x) Z`, the two conjugations CNOT is known for.
+///
+/// The phase is recomputed exactly as [`conjugate_at`] does it, with no sign term: CNOT's form is zero, and the claim
+/// is what says so rather than this docstring.
+pub const fn conjugate_cnot(pauli: &Pauli) -> Pauli {
+    let x = coefficient_of(pauli.label);
+    let z = exponent_of(pauli.label);
+    let x0 = x & 1 == 1;
+    let z0 = z & 1 == 1;
+    let x1 = (x >> 1) & 1 == 1;
+    let z1 = (z >> 1) & 1 == 1;
+
+    // closures are not const, so the two bit writes are written out
+    let mut next_x = x & !2;
+    if x1 != x0 {
+        next_x |= 2;
+    }
+    let mut next_z = z & !1;
+    if z0 != z1 {
+        next_z |= 1;
+    }
+
+    let label = interleave(next_x, next_z);
+    let phase = (pauli.phase + 4 - canonical_phase(pauli.label) + canonical_phase(label)) % 4;
+    Pauli { label, phase }
+}
