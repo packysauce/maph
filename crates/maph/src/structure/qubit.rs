@@ -424,3 +424,220 @@ fn the_norm_is_the_hadamard_count() {
         depth += 1;
     }
 }
+
+// ---------------------------------------------------------------------------
+// The bridge: a Clifford gate takes a Pauli to a Pauli
+// ---------------------------------------------------------------------------
+
+use crate::contextuality::Gaussian;
+use crate::matrix::{Square, multiply_elem};
+use crate::pauli::HERMITIAN;
+
+/// `i` embedded into `Z[ζ₈]` as `ζ²`, so a `2 x 2` over `Z[i]` becomes one over `Z[ζ₈]`.
+///
+/// This is the only place the two modules' fields meet. `pauli.rs` carries `Z[i]` because a Mermin observable is a
+/// Hermitian matrix over the Gaussian integers; a qubit's amplitudes live in `Z[ζ₈]` because `H` needs `√2`. Since
+/// `i = ζ²`, the smaller field is a subring of the larger one and the embedding is `a + bi ↦ a + bζ²`.
+pub const fn embed(value: &Gaussian) -> Amplitude {
+    let real = value.coefficient(0);
+    let imaginary = value.coefficient(1);
+    Amplitude::root(0)
+        .scale(real)
+        .add(&Amplitude::root(2).scale(imaginary))
+}
+
+/// A `2 x 2` over `Z[i]`, embedded entry by entry.
+pub const fn embed_matrix(matrix: &Square<Gaussian, 2>) -> Square<Amplitude, 2> {
+    let mut out = [[Amplitude::zero(); 2]; 2];
+    let mut row = 0usize;
+    while row < 2 {
+        let mut column = 0usize;
+        while column < 2 {
+            out[row][column] = embed(&matrix[row][column]);
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// A gate's matrix over `Z[ζ₈]`, **scaled by `2^h`** so that every entry is in the ring, and the scale.
+///
+/// `H` is the one that needs it: `2H = (ζ + ζ⁻¹)[[1,1],[1,-1]]`. `S`, `T`, `X` and `Z` are integral and their scale is
+/// zero. The pair is `(matrix, scale)` for the same reason [`State`] is: the matrix is what the ring can hold.
+pub const fn gate_matrix(gate: usize) -> (Square<Amplitude, 2>, u32) {
+    let one = Amplitude::one();
+    let zero = Amplitude::zero();
+    match gate % 5 {
+        0 => {
+            let root_two = root_two();
+            ([[root_two, root_two], [root_two, root_two.neg()]], 1)
+        }
+        1 => ([[one, zero], [zero, Amplitude::root(2)]], 0),
+        2 => ([[one, zero], [zero, Amplitude::root(1)]], 0),
+        3 => ([[zero, one], [one, zero]], 0),
+        _ => ([[one, zero], [zero, one.neg()]], 0),
+    }
+}
+
+/// The conjugate transpose, over `Z[ζ₈]`.
+pub const fn dagger(matrix: &Square<Amplitude, 2>) -> Square<Amplitude, 2> {
+    let mut out = [[Amplitude::zero(); 2]; 2];
+    let mut row = 0usize;
+    while row < 2 {
+        let mut column = 0usize;
+        while column < 2 {
+            out[row][column] = matrix[column][row].conjugate();
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// Is `matrix` equal to `factor` times one of the four Paulis, embedded?
+///
+/// Returns the Pauli's index and the sign, or `None`. This is the search that makes the claim a derivation rather than a
+/// table: the matrix decides which Pauli it is, and the code only asks whether there is one.
+pub const fn as_pauli(matrix: &Square<Amplitude, 2>, factor: &Amplitude) -> Option<(usize, bool)> {
+    let mut index = 0usize;
+    while index < 4 {
+        let embedded = embed_matrix(&crate::pauli::matrix(&HERMITIAN[index]));
+        let mut positive = [[Amplitude::zero(); 2]; 2];
+        let mut negative = [[Amplitude::zero(); 2]; 2];
+        let mut row = 0usize;
+        while row < 2 {
+            let mut column = 0usize;
+            while column < 2 {
+                positive[row][column] = factor.multiply(&embedded[row][column]);
+                negative[row][column] = positive[row][column].neg();
+                column += 1;
+            }
+            row += 1;
+        }
+        if same_matrix_amplitude(matrix, &positive) {
+            return Some((index, true));
+        }
+        if same_matrix_amplitude(matrix, &negative) {
+            return Some((index, false));
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Entry-by-entry equality on a `2 x 2` over `Z[ζ₈]`.
+const fn same_matrix_amplitude(left: &Square<Amplitude, 2>, right: &Square<Amplitude, 2>) -> bool {
+    let mut row = 0usize;
+    while row < 2 {
+        let mut column = 0usize;
+        while column < 2 {
+            if !crate::matrix::same_elem(&left[row][column], &right[row][column]) {
+                return false;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    true
+}
+
+/// A Clifford gate conjugates a Pauli into **a Pauli with a sign**, and the four-bit label is what survives.
+///
+/// The arithmetic is on the left and the representation is on the right: `G P G†` over `Z[ζ₈]`, with `G` scaled by
+/// `2^h`, is `± 2^(2h)` times the embedding of one of the four Paulis. That is the theorem `pauli.rs` rests on -- the
+/// Clifford group normalises the Pauli group -- and it is the reason a gate can be a permutation of labels instead of
+/// a matrix.
+///
+/// `T` is checked **not** to do it, which is the boundary: its conjugate of `X` is `(X + Y)/2`, a sum of two Paulis
+/// rather than one, and that is where a qubit stops being four bits.
+#[maph(subject = crate::subject::Algebra)]
+fn a_clifford_gate_takes_a_pauli_to_a_pauli() {
+    let generators = [0usize, 1, 3, 4]; // H, S, X, Z -- T is deliberately absent
+    let mut index = 0usize;
+    while index < generators.len() {
+        let gate = generators[index];
+        let (matrix, scale) = gate_matrix(gate);
+        let adjoint = dagger(&matrix);
+        // 2^(2h), the factor a scaled conjugation leaves behind
+        let mut factor = Amplitude::one();
+        let mut doubling = 0u32;
+        let power = Amplitude::root(0).scale(2);
+        while doubling < 2 * scale {
+            factor = factor.multiply(&power);
+            doubling += 1;
+        }
+
+        let mut which = 0usize;
+        while which < 4 {
+            let pauli = embed_matrix(&crate::pauli::matrix(&HERMITIAN[which]));
+            let conjugated = multiply_elem(&multiply_elem(&matrix, &pauli), &adjoint);
+            assert!(
+                as_pauli(&conjugated, &factor).is_some(),
+                "a Clifford generator conjugated a Pauli into something that is not a Pauli"
+            );
+            which += 1;
+        }
+        index += 1;
+    }
+
+    // and T is the gate that does not, which is where the four-bit label stops being able to hold the state
+    let (t, t_scale) = gate_matrix(2);
+    let t_adjoint = dagger(&t);
+    let mut factor = Amplitude::one();
+    let power = Amplitude::root(0).scale(2);
+    let mut doubling = 0u32;
+    while doubling < 2 * t_scale {
+        factor = factor.multiply(&power);
+        doubling += 1;
+    }
+    let x = embed_matrix(&crate::pauli::matrix(&HERMITIAN[1]));
+    let turned = multiply_elem(&multiply_elem(&t, &x), &t_adjoint);
+    assert!(
+        as_pauli(&turned, &factor).is_none(),
+        "T conjugated X into a single Pauli, so the claim that it does not is wrong"
+    );
+}
+
+/// The matrix and the state action are the same gate, computed two ways.
+///
+/// [`gate_matrix`] is the `2 x 2`; [`apply`] is the pair update. A disagreement would be a gate that acts differently
+/// on a state and on an operator, which is the failure this crate would rather find here than in a demo.
+#[maph(subject = crate::subject::Algebra)]
+fn the_matrix_and_the_action_agree() {
+    let starts = [ZERO, ONE];
+    let mut gate = 0usize;
+    while gate < 5 {
+        let mut which = 0usize;
+        while which < starts.len() {
+            let state = &starts[which];
+            let (matrix, scale) = gate_matrix(gate);
+            let acted = apply(state, gate);
+            // the matrix acts on the numerators, and the scales add
+            let mut expected = [Amplitude::zero(); 2];
+            let mut row = 0usize;
+            while row < 2 {
+                let mut sum = Amplitude::zero();
+                let mut column = 0usize;
+                while column < 2 {
+                    let other = if column == 0 { &state.zero } else { &state.one };
+                    sum = sum.add(&matrix[row][column].multiply(other));
+                    column += 1;
+                }
+                expected[row] = sum;
+                row += 1;
+            }
+            assert!(
+                acted.scale == state.scale + scale,
+                "the scales do not add, so the matrix and the action disagree about the denominator"
+            );
+            assert!(
+                crate::matrix::same_elem(&acted.zero, &expected[0])
+                    && crate::matrix::same_elem(&acted.one, &expected[1]),
+                "the matrix and the action are not the same gate"
+            );
+            which += 1;
+        }
+        gate += 1;
+    }
+}
