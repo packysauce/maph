@@ -17,13 +17,19 @@
 //!
 //! A determinant, a rank, an inverse and an identity are square operations. They take `&Matrix<N, N>`, so a
 //! `Matrix<2, 4>` is a **type error at the call** rather than a runtime check -- the two `N`s are one parameter, and
-//! the shape cannot be wrong. The operations whose output shape is a rearrangement of the input's
-//! ([`transpose`]) or an existing one ([`swap_rows`], [`agree`]) take both parameters.
+//! the shape cannot be wrong.
 //!
-//! [`kron_two`] is the exception, and it is not an oversight: the output shape of `A (x) B` is
+//! [`agree`] and [`swap_rows`] could take both parameters and do not: nothing rectangular calls them, and a second
+//! parameter costs every `::<N>` at every call site. A parameter nobody needs is a tax with no payer.
+//!
+//! [`kron`] is the exception, and it pays the tax rather than dodging it: the output shape of `A (x) B` is
 //! `(rows A * rows B) x (cols A * cols B)`, and a product of two const parameters is not a type position stable Rust
-//! will accept. So the Kronecker product is written at its one concrete size until `generic_const_exprs` stabilises
-//! -- the same reason a reshape needs a literal shape.
+//! will accept. So the output is **declared** -- two more parameters -- and the two asserts check it is the product.
+//! [`kron_two`] is that call with every shape spelled, so the common case reads as one line.
+//!
+//! A reshape is the same trade one level down: a flat array has one length parameter, and the shape it becomes has
+//! two, so the relation between them is an assert rather than a type. [`crate::laplacian::Graph`] does this between a
+//! node count and an edge count and has done it since before `Matrix` had a second parameter.
 //!
 //! # What that buys, stated exactly
 //!
@@ -184,11 +190,81 @@ pub const fn determinant<const N: usize>(matrix: &Matrix<N>) -> i64 {
     total
 }
 
-/// The **Kronecker product** of two 2x2 matrices, as the 4x4 tensor product.
+/// The **Kronecker product**, with the output shape **declared** and its relation asserted.
 ///
-/// `(A ⊗ B)[i, j] = A[i / 2, j / 2] * B[i % 2, j % 2]`. It is the two-party case of the party-wise tensor product that
-/// Strassen's spectral points are defined against, and it is the smallest case where the multiplicativity of a
-/// spectral point can be checked at all.
+/// `(A (x) B)[i, j] = A[i / P, j / Q] * B[i % P, j % Q]`, so the result is `(N * P) x (M * Q)`. That product is the
+/// reason this takes **six** parameters: a shape may be a const parameter, but a product of two const parameters may
+/// not appear in a type, so the caller writes `R` and `S` and the two asserts check they are the products. The same
+/// trade [`crate::laplacian::Graph`] has always made between its node count and its edge count.
+///
+/// A wrong pair is a **build failure with a message**, not a type error at the call site -- which is the price of the
+/// shape not being inferable. [`kron_two`] is the two-by-two helper, so the common case pays no tax.
+///
+/// ```
+/// use maph::matrix::{Matrix, kron};
+///
+/// // a 2 x 2 times a 2 x 2 is a 4 x 4
+/// let a: Matrix<2> = [[1, 0], [0, 1]];
+/// let b: Matrix<2> = [[1, 2], [3, 4]];
+/// let both: Matrix<4> = kron::<2, 2, 2, 2, 4, 4>(&a, &b);
+/// assert_eq!(both[3][3], 4);
+///
+/// // and the shapes that are not equal are the point: 2 x 3 against 3 x 2 is 6 x 6
+/// let left: Matrix<2, 3> = [[1, 2, 3], [4, 5, 6]];
+/// let right: Matrix<3, 2> = [[1, 0], [0, 1], [2, 2]];
+/// let wide: Matrix<6> = kron::<2, 3, 3, 2, 6, 6>(&left, &right);
+/// // row 5 is block (1, 2), column 3 is block (1, 1): left[1][1] * right[2][1]
+/// assert_eq!(wide[5][3], 10);
+/// ```
+///
+/// Six arguments where four of them are a product is not a signature anybody wants to read twice, so the shortcuts
+/// exist where the sizes are fixed: [`kron_two`] for `2 x 2 (x) 2 x 2`, and a hand-written block loop when the shape
+/// is a literal (`pair::cut` reads eight amplitudes as `2 x 4` that way).
+pub const fn kron<
+    const N: usize,
+    const M: usize,
+    const P: usize,
+    const Q: usize,
+    const R: usize,
+    const S: usize,
+>(
+    a: &Matrix<N, M>,
+    b: &Matrix<P, Q>,
+) -> Matrix<R, S> {
+    assert!(
+        R == N * P,
+        "the product's rows are not the product of the rows"
+    );
+    assert!(
+        S == M * Q,
+        "the product's columns are not the product of the columns"
+    );
+    let mut out = [[0i64; S]; R];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < M {
+            let mut inner_row = 0usize;
+            while inner_row < P {
+                let mut inner_column = 0usize;
+                while inner_column < Q {
+                    out[row * P + inner_row][column * Q + inner_column] =
+                        a[row][column] * b[inner_row][inner_column];
+                    inner_column += 1;
+                }
+                inner_row += 1;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
+/// The **Kronecker product** of two 2x2 matrices, as the 4x4 tensor product: [`kron`] with every shape spelled.
+///
+/// It is the two-party case of the party-wise tensor product that Strassen's spectral points are defined against, and
+/// the smallest case where the multiplicativity of a spectral point can be checked at all.
 ///
 /// ```
 /// use maph::matrix::kron_two;
@@ -199,17 +275,7 @@ pub const fn determinant<const N: usize>(matrix: &Matrix<N>) -> i64 {
 /// assert_eq!(kron_two(&a, &b), [[1, 2, 0, 0], [3, 4, 0, 0], [0, 0, 1, 2], [0, 0, 3, 4]]);
 /// ```
 pub const fn kron_two(a: &Matrix<2>, b: &Matrix<2>) -> Matrix<4> {
-    let mut out: Matrix<4> = [[0; 4]; 4];
-    let mut row = 0usize;
-    while row < 4 {
-        let mut column = 0usize;
-        while column < 4 {
-            out[row][column] = a[row / 2][column / 2] * b[row % 2][column % 2];
-            column += 1;
-        }
-        row += 1;
-    }
-    out
+    kron::<2, 2, 2, 2, 4, 4>(a, b)
 }
 
 /// The perfect shuffle on four items: the index `2i + k` goes to `2k + i`.
@@ -1379,4 +1445,43 @@ pub const fn is_unitary_elem<
         row += 1;
     }
     true
+}
+
+/// `det(A (x) B) = det(A)^p det(B)^n`, and the two different sizes are what the general [`kron`] buys.
+///
+/// At the two-by-two size the exponents are both two, which `pair` already states as `det(A)^2 det(B)^2`. Here the
+/// sizes are **mixed** -- `3 x 3` against `2 x 2` -- so the two exponents differ and a formula with them swapped
+/// fails. That is the whole reason to have the six-parameter version: a theorem about two *different* sizes cannot be
+/// stated at `2 x 2`, and `kron_two` cannot express one.
+#[maph(subject = crate::subject::Algebra)]
+fn the_determinant_of_a_kronecker_product_is_the_product() {
+    let left: Matrix<3> = [[1, 2, 3], [0, 1, 4], [5, 6, 0]];
+    let right: Matrix<2> = [[1, 2], [3, 4]];
+    let product: Matrix<6> = kron::<3, 3, 2, 2, 6, 6>(&left, &right);
+
+    let left_determinant = determinant(&left);
+    let right_determinant = determinant(&right);
+    assert!(
+        left_determinant == 1 && right_determinant == -2,
+        "the two factors are not the matrices this claim is about"
+    );
+
+    // det(A)^p, where A is 3 x 3 and p = 2
+    let mut expected = 1i64;
+    let mut index = 0usize;
+    while index < 2 {
+        expected *= left_determinant;
+        index += 1;
+    }
+    // times det(B)^n, where B is 2 x 2 and n = 3
+    index = 0;
+    while index < 3 {
+        expected *= right_determinant;
+        index += 1;
+    }
+
+    assert!(
+        determinant(&product) == expected,
+        "the determinant of a Kronecker product is not the product with the exponents swapped"
+    );
 }

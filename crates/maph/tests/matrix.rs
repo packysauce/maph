@@ -1,7 +1,9 @@
 //! Any dimension, because the size is a parameter of the type.
 
 use maph::linear::{determinant2, determinant3, multiply2, multiply3};
-use maph::matrix::{CHECKED_SIZES, Matrix, agree, determinant, identity, multiply, swap_rows};
+use maph::matrix::{
+    CHECKED_SIZES, Matrix, agree, determinant, identity, kron, kron_two, multiply, swap_rows,
+};
 
 #[test]
 fn the_law_holds_at_one_and_five_as_well_as_two_three_and_four() {
@@ -253,4 +255,55 @@ fn the_operator_is_not_const_and_the_comparison_is() {
         "the comparison was one-sided"
     );
     assert!(!agree(&left, &right), "the two matrices were not different");
+}
+
+// ---------------------------------------------------------------------------
+// The Kronecker product, at shapes that are not equal
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_block_is_the_outer_product_of_the_entries() {
+    // the definition, written as the cell-by-cell identity it is: (A (x) B)[i*P + r][j*Q + c] = A[i][j] B[r][c]
+    let a: Matrix<2, 3> = [[1, -2, 3], [0, 4, -5]];
+    let b: Matrix<3, 2> = [[2, 0], [-1, 1], [3, -4]];
+    let both: Matrix<6> = kron::<2, 3, 3, 2, 6, 6>(&a, &b);
+    for row in 0..2usize {
+        for column in 0..3usize {
+            for inner_row in 0..3usize {
+                for inner_column in 0..2usize {
+                    assert_eq!(
+                        both[row * 3 + inner_row][column * 2 + inner_column],
+                        a[row][column] * b[inner_row][inner_column],
+                        "({row},{column}) block, ({inner_row},{inner_column})"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_helper_is_the_general_one_at_two() {
+    let a: Matrix<2> = [[1, 2], [3, 4]];
+    let b: Matrix<2> = [[0, -1], [5, 2]];
+    assert_eq!(kron_two(&a, &b), kron::<2, 2, 2, 2, 4, 4>(&a, &b));
+}
+
+#[test]
+fn the_product_is_linear_in_each_factor() {
+    // (A (x) B) scaled in A is the product scaled: the Kronecker product is bilinear, and the check is one sweep
+    let a: Matrix<2> = [[1, 2], [3, 4]];
+    let b: Matrix<2> = [[1, 0], [0, 1]];
+    let twice: Matrix<2> = [[2, 4], [6, 8]];
+    let plain = kron_two(&a, &b);
+    let scaled = kron_two(&twice, &b);
+    for row in 0..4usize {
+        for column in 0..4usize {
+            assert_eq!(
+                scaled[row][column],
+                2 * plain[row][column],
+                "({row},{column})"
+            );
+        }
+    }
 }
