@@ -431,7 +431,7 @@ fn the_norm_is_the_hadamard_count() {
 
 use crate::contextuality::Gaussian;
 use crate::matrix::{Square, multiply_elem};
-use crate::pauli::HERMITIAN;
+use crate::pauli::{HERMITIAN, conjugate};
 
 /// `i` embedded into `Z[ζ₈]` as `ζ²`, so a `2 x 2` over `Z[i]` becomes one over `Z[ζ₈]`.
 ///
@@ -597,6 +597,54 @@ fn a_clifford_gate_takes_a_pauli_to_a_pauli() {
         as_pauli(&turned, &factor).is_none(),
         "T conjugated X into a single Pauli, so the claim that it does not is wrong"
     );
+}
+
+/// The **label rule is the matrix rule**: four bits and a form against a `2 x 2` over `Z[ζ₈]`.
+///
+/// [`conjugate`] is the beano's missing verb -- a Clifford generator as a permutation of four labels with a sign --
+/// and the bridge already knows what the answer must be, because `G P G†` decides it. So this is the check that turns
+/// the label rule from a table into a theorem: for each of the four generators and each of the four Hermitian Paulis,
+/// the index and the sign agree.
+///
+/// It also pins the convention. Working in the *monomial* `i^k X^x Z^z` instead of on the Hermitian operators gets the
+/// phase wrong at `Y`, because `X Z = -i Y`; the matrix side is what caught that when the rule was written by hand.
+#[maph(subject = crate::subject::Algebra)]
+fn the_label_rule_is_the_matrix_rule() {
+    let generators = [0usize, 1, 3, 4];
+    let mut index = 0usize;
+    while index < generators.len() {
+        let gate = generators[index];
+        let (matrix, scale) = gate_matrix(gate);
+        let adjoint = dagger(&matrix);
+        let power = Amplitude::root(0).scale(2);
+        let mut factor = Amplitude::one();
+        let mut doubling = 0u32;
+        while doubling < 2 * scale {
+            factor = factor.multiply(&power);
+            doubling += 1;
+        }
+
+        let mut which = 0usize;
+        while which < 4 {
+            let pauli = embed_matrix(&crate::pauli::matrix(&HERMITIAN[which]));
+            let conjugated = multiply_elem(&multiply_elem(&matrix, &pauli), &adjoint);
+            let (matrix_index, positive) = match as_pauli(&conjugated, &factor) {
+                Some(answer) => answer,
+                None => panic!("a Clifford generator took a Pauli somewhere that is not a Pauli"),
+            };
+            let (label_index, negative) = conjugate(gate, which);
+            assert!(
+                label_index == matrix_index,
+                "the label rule sent a Pauli to a different Pauli than the matrices did"
+            );
+            assert!(
+                negative != positive,
+                "the label rule and the matrices disagree about the sign"
+            );
+            which += 1;
+        }
+        index += 1;
+    }
 }
 
 /// The matrix and the state action are the same gate, computed two ways.

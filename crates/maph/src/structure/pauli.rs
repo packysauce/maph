@@ -264,3 +264,50 @@ fn the_labels_form_a_vector_space() {
         x += 1;
     }
 }
+
+// ---------------------------------------------------------------------------
+// The missing verb: a Clifford gate acting on a label
+// ---------------------------------------------------------------------------
+
+/// A Clifford generator's action on the four Hermitian Paulis: a **permutation with a sign**.
+///
+/// The indices are the [`HERMITIAN`] order, `I, X, Y, Z`, and the gates are numbered the way
+/// [`crate::qubit::apply`] numbers them: `0` is `H`, `1` is `S`, `3` is `X`, `4` is `Z`. `T` is refused, because
+/// `T X T† = (X + Y)/2` is a sum of two Paulis and no permutation can say that.
+///
+/// # The two pieces
+///
+/// The **label** moves by a symplectic map over GF(2) -- `H` swaps `x` and `z`, `S` adds `x` into `z`, `X` and `Z`
+/// leave it alone -- and the **sign** is a quadratic form on the label:
+///
+/// ```text
+///   H, S   x z        the only negative is Y, the label with both bits set
+///   X      z          conjugating by X flips Z and Y
+///   Z      x          conjugating by Z flips X and Y
+/// ```
+///
+/// # Why the answer is an index and a sign rather than a phase
+///
+/// Because the monomial `X^x Z^z` is not Hermitian at `(1,1)`: `X Z = -i Y`. Working in the monomial convention makes
+/// the correction a fourth root of unity that depends on the target as well as the sign, which is the thing that goes
+/// wrong when this is derived by hand. On the four *Hermitian* operators the correction is one bit, and the matrix the
+/// claim compares against is the one the Pauli algebra actually has.
+pub const fn conjugate(gate: usize, which: usize) -> (usize, bool) {
+    // the label bits of the four Hermitian operators, in HERMITIAN order
+    let bits = [(false, false), (true, false), (true, true), (false, true)];
+    let (x, z) = bits[which % 4];
+    let (next_x, next_z, odd) = match gate % 5 {
+        0 => (z, x, x && z),
+        1 => (x, z != x, x && z),
+        3 => (x, z, z),
+        4 => (x, z, x),
+        _ => panic!("T is not a Clifford gate, so it has no action on a label"),
+    };
+    let index = match (next_x, next_z) {
+        (false, false) => 0,
+        (true, false) => 1,
+        (true, true) => 2,
+        (false, true) => 3,
+    };
+    (index, odd)
+}
