@@ -238,6 +238,104 @@ pub const fn conjugate_at(gate: usize, qubit: usize, pauli: &Pauli) -> Pauli {
     Pauli { label, phase }
 }
 
+/// The row-echelon basis of the group the `generators` generate, with the pivot bits marked.
+///
+/// The one elimination in the module: [`depends`] asks it a membership question and [`rank`] counts its pivots, so the
+/// two cannot drift. The pivot is the lowest set bit of a label, which is why the `used` array is indexed by a bit of a
+/// `u64` -- sixty-four, the same number a label has.
+pub const fn basis_of<const N: usize>(generators: &[Pauli; N]) -> ([Pauli; 32], [bool; 64], u32) {
+    assert!(N <= 32, "a stabiliser has at most one generator per qubit");
+    let mut basis = [IDENTITY; 32];
+    let mut used = [false; 64];
+    let mut rank = 0u32;
+
+    let mut index = 0usize;
+    while index < N {
+        let mut row = generators[index];
+        loop {
+            let bit = row.label.trailing_zeros();
+            if bit == 64 {
+                break;
+            }
+            if used[bit as usize] {
+                row = multiply(&row, &basis[bit as usize]);
+            } else {
+                basis[bit as usize] = row;
+                used[bit as usize] = true;
+                rank += 1;
+                break;
+            }
+        }
+        index += 1;
+    }
+    (basis, used, rank)
+}
+
+/// How many independent generators the set has: `N` means they span an `N`-dimensional group.
+pub const fn rank<const N: usize>(generators: &[Pauli; N]) -> u32 {
+    let (_, _, rank) = basis_of(generators);
+    rank
+}
+
+/// A stabiliser state: `N` generators on `N` qubits, pairwise commuting and independent.
+///
+/// The two conditions are what make the set describe a *state* rather than a group: commuting means the generators can
+/// be measured together, and rank `N` means the group fixes exactly one ray. [`new`](Stabilizer::new) asserts both, so
+/// a `Stabilizer` that exists is a state -- the same trade [`crate::matrix::Matrix`] makes with a shape.
+pub struct Stabilizer<const N: usize> {
+    generators: [Pauli; N],
+}
+
+impl<const N: usize> Stabilizer<N> {
+    /// The state these generators describe, provided they describe one.
+    pub const fn new(generators: [Pauli; N]) -> Self {
+        let mut left = 0usize;
+        while left < N {
+            let mut right = left + 1;
+            while right < N {
+                assert!(
+                    commutes(&generators[left], &generators[right]),
+                    "two generators of a stabiliser do not commute, so they cannot be measured together"
+                );
+                right += 1;
+            }
+            left += 1;
+        }
+        assert!(
+            rank(&generators) as usize == N,
+            "the generators are not independent, so they do not fix a single state"
+        );
+        Self { generators }
+    }
+
+    /// The generators, in the order they were given.
+    pub const fn generators(&self) -> &[Pauli; N] {
+        &self.generators
+    }
+
+    /// A single-qubit gate on one qubit: every generator is conjugated, which is every generator updated.
+    pub const fn apply(&self, gate: usize, qubit: usize) -> Self {
+        let mut out = [IDENTITY; N];
+        let mut index = 0usize;
+        while index < N {
+            out[index] = conjugate_at(gate, qubit, &self.generators[index]);
+            index += 1;
+        }
+        Self { generators: out }
+    }
+
+    /// `CNOT` with qubit zero as control.
+    pub const fn cnot(&self) -> Self {
+        let mut out = [IDENTITY; N];
+        let mut index = 0usize;
+        while index < N {
+            out[index] = conjugate_cnot(&self.generators[index]);
+            index += 1;
+        }
+        Self { generators: out }
+    }
+}
+
 /// The four Hermitian operators, as labels.
 pub const HERMITIAN: [Pauli; 4] = [IDENTITY, X, Y, Z];
 
@@ -418,28 +516,7 @@ pub const fn conjugate_cnot(pauli: &Pauli) -> Pauli {
 /// `None` when `p` is independent of the generators, which is the interesting answer: it is the question a measurement
 /// asks, and the one a simulator answers before it decides whether an outcome is deterministic.
 pub const fn depends<const N: usize>(generators: &[Pauli; N], p: &Pauli) -> Option<bool> {
-    assert!(N <= 32, "a stabiliser has at most one generator per qubit");
-    let mut basis = [IDENTITY; 32];
-    let mut used = [false; 64];
-
-    let mut index = 0usize;
-    while index < N {
-        let mut row = generators[index];
-        loop {
-            let bit = row.label.trailing_zeros();
-            if bit == 64 {
-                break;
-            }
-            if used[bit as usize] {
-                row = multiply(&row, &basis[bit as usize]);
-            } else {
-                basis[bit as usize] = row;
-                used[bit as usize] = true;
-                break;
-            }
-        }
-        index += 1;
-    }
+    let (basis, used, _) = basis_of(generators);
 
     let mut rest = *p;
     loop {

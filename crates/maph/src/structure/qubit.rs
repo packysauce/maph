@@ -1287,3 +1287,57 @@ fn the_clifford_group_cannot_beat_two() {
         "the best Pauli CHSH arrangement did not reach exactly two, so the bound is not what this claims"
     );
 }
+
+/// **Every gate keeps a stabiliser a stabiliser**, and the constructor is the whole check.
+///
+/// [`crate::pauli::Stabilizer::new`] asserts that the generators commute pairwise and have full rank, so a
+/// `Stabilizer` that was built is a state and one that was not is a panic. Run every word of depth two through
+/// [`crate::pauli::Stabilizer::apply`] and [`crate::pauli::Stabilizer::cnot`] and the constructor either accepts the
+/// result or the claim fails -- which is the theorem stated as a type: **the Clifford group maps the set of stabiliser
+/// states to itself.**
+#[maph(subject = crate::subject::Algebra)]
+fn every_gate_keeps_a_stabiliser_a_stabiliser() {
+    let start = crate::pauli::Stabilizer::<2>::new([
+        crate::pauli::of(0, 0b01, 0),
+        crate::pauli::of(0, 0b10, 0),
+    ]);
+
+    let mut first = 0usize;
+    while first < 9 {
+        let mut second = 0usize;
+        while second < 9 {
+            let word = [first, second];
+            let mut state = crate::pauli::Stabilizer::<2>::new([
+                crate::pauli::of(0, 0b01, 0),
+                crate::pauli::of(0, 0b10, 0),
+            ]);
+            let mut place = 0usize;
+            while place < 2 {
+                state = match word[place] {
+                    0 => state.apply(0, 0),
+                    4 => state.apply(0, 1),
+                    1 => state.apply(1, 0),
+                    2 => state.apply(3, 0),
+                    3 => state.apply(4, 0),
+                    5 => state.apply(1, 1),
+                    6 => state.apply(3, 1),
+                    7 => state.apply(4, 1),
+                    _ => state.cnot(),
+                };
+                place += 1;
+            }
+            // the constructor asserts; reaching here means it agreed
+            let rebuilt = crate::pauli::Stabilizer::<2>::new(*state.generators());
+            assert!(
+                crate::pauli::rank(rebuilt.generators()) == 2,
+                "a gate left the generators dependent"
+            );
+            second += 1;
+        }
+        first += 1;
+    }
+    assert!(
+        crate::pauli::rank(start.generators()) == 2,
+        "the starting stabiliser is not rank two"
+    );
+}
