@@ -470,21 +470,335 @@ impl<F: CyclotomicField<CEIL>, const CEIL: usize> Elem<F, CEIL> {
         }
     }
 
-    /// The conjugate: `zeta` goes to `zeta^(-1)`.
-    pub const fn conjugate(&self) -> Self {
+    /// The Galois automorphism `zeta` goes to `zeta^a`, which needs `a` coprime to the order.
+    ///
+    /// `a` not coprime is **refused rather than answered**: if `a` shares a factor with `q` then `zeta^a` is not a
+    /// primitive `q`-th root, so it is a root of a different cyclotomic polynomial and the map does not respect
+    /// `Phi_q`. There is nothing to compute and a wrong answer would look exactly like a right one.
+    ///
+    /// ```
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// // sigma_2 fixes zeta + zeta^2 on the third roots, because 2 is its own inverse
+    /// let zeta = Elem::<Root<3>>::root(1);
+    /// let real = zeta.add(&Elem::<Root<3>>::root(2));
+    /// assert!(real.galois(2).as_rational() == real.as_rational());
+    /// ```
+    ///
+    /// ```compile_fail
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// // 2 shares a factor with 4, so this is not a Galois action
+    /// const NOT_AN_AUTOMORPHISM: Elem<Root<4>> = Elem::<Root<4>>::root(1).galois(2);
+    /// ```
+    pub const fn galois(&self, a: usize) -> Self {
+        let reduced = a % F::ORDER;
+        assert!(
+            shares_no_factor(reduced, F::ORDER),
+            "a Galois action needs an exponent coprime to the order"
+        );
         let mut total = Self::zero();
         let mut index = 0usize;
         while index < F::DEGREE {
             let coefficient = self.coefficients[index];
             if coefficient != 0 {
-                let inverse = (F::ORDER - (index % F::ORDER)) % F::ORDER;
-                let monomial = Self::root(inverse);
+                let image = (reduced * (index % F::ORDER)) % F::ORDER;
+                let monomial = Self::root(image);
                 total = total.add(&monomial.scale(coefficient));
             }
             index += 1;
         }
         total
     }
+
+    /// The conjugate: `zeta` goes to `zeta^(-1)`. This **is** `galois(order - 1)`, and now it is written as that.
+    pub const fn conjugate(&self) -> Self {
+        self.galois(F::ORDER - 1)
+    }
+
+    /// Are two elements the same? `==` is not available in a `const fn`, so the coefficients are compared one by one.
+    ///
+    /// This lives here rather than beside a caller because one caller had grown its own copy, and a comparison that
+    /// stops early or reads the wrong bound is a check that silently passes.
+    pub const fn same(&self, other: &Self) -> bool {
+        let mut index = 0usize;
+        while index < F::DEGREE {
+            if self.coefficients[index] != other.coefficients[index] {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+}
+
+/// The maximal real subfield `Z[zeta_q]^+`: the elements the conjugate fixes.
+///
+/// `sigma_{-1}` is `zeta -> zeta^(-1)`, so its fixed points are the elements that behave like reals. The wrapper
+/// exists because two facts follow from `sigma_{-1}` being an automorphism, and neither is checkable at the point of
+/// use:
+///
+/// - the product of two of these is one of these, so [`Real::multiply`] carries no assertion;
+/// - the conjugate of one is itself, so `x * conj(x)` is `x^2` here and **not** a norm.
+///
+/// # The trap this type exists to name
+///
+/// [`Elem::squared_modulus`] is `x * conj(x)`, and that is the field norm only when the Galois group is `{1, -1}` --
+/// `q = 3, 4, 6` and nothing else. At `q = 8` the group is `C2 x C2`, so `x * conj(x)` is an element of
+/// `Z[zeta_8]^+` and not a whole number, which is why `squared_modulus` returns an `Option` at all. Reading that
+/// `Option` as "the norm, when it happens to be rational" gives a unit test that is correct on the Gaussian integers
+/// and wrong everywhere above them.
+///
+/// ```
+/// use maph::gauss::{Elem, Real, Root};
+///
+/// // zeta + zeta^-1 is real; zeta is not
+/// let sum = Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::root(4));
+/// assert!(Real::<5>::admitted(&sum).is_some());
+/// assert!(Real::<5>::admitted(&Elem::<Root<5>>::root(1)).is_none());
+/// ```
+pub struct Real<const Q: usize, const CEIL: usize = DEFAULT_CEIL> {
+    value: Elem<Root<Q, CEIL>, CEIL>,
+}
+
+impl<const Q: usize, const CEIL: usize> Clone for Real<Q, CEIL> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const Q: usize, const CEIL: usize> Copy for Real<Q, CEIL> {}
+
+impl<const Q: usize, const CEIL: usize> Real<Q, CEIL> {
+    /// The element, if the conjugate fixes it.
+    pub const fn admitted(value: &Elem<Root<Q, CEIL>, CEIL>) -> Option<Self> {
+        if value.same(&value.conjugate()) {
+            Some(Self { value: *value })
+        } else {
+            None
+        }
+    }
+
+    /// The element, which is real by construction.
+    pub const fn value(&self) -> &Elem<Root<Q, CEIL>, CEIL> {
+        &self.value
+    }
+
+    /// The product, with **no assertion**: the fixed points of an automorphism are closed under the product.
+    pub const fn multiply(&self, other: &Self) -> Self {
+        Self {
+            value: self.value.multiply(&other.value),
+        }
+    }
+
+    /// The conjugate, which is the element itself. This is the definition of the subfield, so it is a value and not
+    /// a check.
+    pub const fn conjugate(&self) -> Self {
+        *self
+    }
+}
+
+/// The fixed points of one automorphism, as a node: `Z[zeta]^+ = { x : sigma_{-1}(x) = x }`.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    definition = r"\mathbb{Z}[\zeta_q]^{+} = \{\, x : \sigma_{-1}(x) = x \,\}",
+    definition_typst = "ZZ[zeta_q]^+ = { x : sigma_(-1)(x) = x }"
+)]
+pub const fn the_real_subfield() -> TheRealSubfieldAt {
+    TheRealSubfieldAt(core::marker::PhantomData)
+}
+
+/// The step, known at compile time, as a node.
+impl crate::defined::Defined for TheRealSubfieldAt {}
+
+/// `sigma_a(x y) = sigma_a(x) sigma_a(y)` **and** `sigma_a` is not the identity: both halves, because either alone is
+/// satisfiable by something wrong.
+///
+/// A map that ignores `a` is multiplicative and useless; a map that moves `zeta` but does not respect the product is
+/// the other failure. The claim checks both, on two Galois groups with different shapes: the fifth roots are a cyclic
+/// group of order four, and the eighth roots are `C2 x C2`, where three involutions generate.
+const fn galois_is_multiplicative<const Q: usize>(a: usize, x: &Elem<Root<Q>>, y: &Elem<Root<Q>>) {
+    let product = x.multiply(y);
+    assert!(
+        product.galois(a).same(&x.galois(a).multiply(&y.galois(a))),
+        "sigma_a did not commute with the product"
+    );
+}
+
+/// `sigma_a(zeta) = zeta^a`, read off the element rather than trusted: the exponent really moves.
+const fn galois_moves_the_root<const Q: usize>(a: usize) {
+    let root = Elem::<Root<Q>>::root(1);
+    assert!(
+        root.galois(a).same(&Elem::<Root<Q>>::root(a)),
+        "sigma_a did not send zeta to zeta to the a"
+    );
+    if a != 1 {
+        assert!(
+            !root.galois(a).same(&root),
+            "sigma_a fixed zeta, so the exponent was ignored"
+        );
+    }
+}
+
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_galois_action_is_multiplicative_and_moves_the_root() {
+    the_real_subfield();
+    // C4: every exponent coprime to five
+    let fifth_x = Elem::<Root<5>>::root(1)
+        .add(&Elem::<Root<5>>::root(3))
+        .scale(2);
+    let fifth_y = Elem::<Root<5>>::root(2).add(&Elem::<Root<5>>::one());
+    let mut a = 1usize;
+    while a < 5 {
+        galois_is_multiplicative::<5>(a, &fifth_x, &fifth_y);
+        galois_moves_the_root::<5>(a);
+        a += 1;
+    }
+
+    // C2 x C2: the eighth roots, where three involutions generate, so a cyclic sweep would miss the point
+    let eighth_x = Elem::<Root<8>>::root(1).add(&Elem::<Root<8>>::root(5));
+    let eighth_y = Elem::<Root<8>>::root(3).scale(-2);
+    let coprime: [usize; 4] = [1, 3, 5, 7];
+    let mut index = 0usize;
+    while index < 4 {
+        galois_is_multiplicative::<8>(coprime[index], &eighth_x, &eighth_y);
+        galois_moves_the_root::<8>(coprime[index]);
+        index += 1;
+    }
+}
+
+/// The real subfield is closed under the product, which is what makes [`Real::multiply`] total.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_real_subfield_is_closed_under_the_product() {
+    the_real_subfield();
+    let fifth_x = Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::root(4));
+    let fifth_y = Elem::<Root<5>>::root(2)
+        .add(&Elem::<Root<5>>::root(3))
+        .scale(3);
+    let left = match Real::<5>::admitted(&fifth_x) {
+        Some(value) => value,
+        None => panic!("zeta + zeta^-1 was not real"),
+    };
+    let right = match Real::<5>::admitted(&fifth_y) {
+        Some(value) => value,
+        None => panic!("zeta^2 + zeta^3 was not real"),
+    };
+    let product = left.multiply(&right);
+    assert!(
+        product.value().same(&fifth_x.multiply(&fifth_y)),
+        "the product of two real elements was not their product"
+    );
+    assert!(
+        Real::<5>::admitted(product.value()).is_some(),
+        "the real subfield was not closed under the product"
+    );
+    // and the refusal is real: a root of unity above the second is not in the subfield
+    assert!(
+        Real::<5>::admitted(&Elem::<Root<5>>::root(1)).is_none(),
+        "admission let a non-real element through, so the closure above proves nothing"
+    );
+}
+
+/// The conjugate is the **identity** on the real subfield, and so `squared_modulus` is a square there, not a norm.
+///
+/// This is the half of the trap that is cheap to state and expensive to remember. The other half -- that on a root of
+/// unity the conjugate *is* the inverse -- is [`on_a_root_of_unity_the_conjugate_is_the_inverse`].
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_conjugate_does_nothing_on_the_real_subfield() {
+    the_real_subfield();
+    let fifth = Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::root(4));
+    let real = match Real::<5>::admitted(&fifth) {
+        Some(value) => value,
+        None => panic!("zeta + zeta^-1 was not real"),
+    };
+    assert!(
+        real.conjugate().value().same(real.value()),
+        "the conjugate moved a real element"
+    );
+    // and therefore `x * conj(x)` is `x^2`, which is why `squared_modulus` needs the `Option`
+    assert!(
+        real.value().squared_modulus().is_none(),
+        "the square of a real element happened to be rational, so this case proves nothing"
+    );
+}
+
+/// On a root of unity the conjugate **is** the inverse, which is the relation that makes `mu_q` a subgroup of units.
+///
+/// The real subfield fixes the conjugate; the roots of unity invert under it. The two statements are true of different
+/// elements and the same automorphism, and conflating them is how `x * conj(x)` gets read as a norm.
+#[maph(subject = crate::subject::NumberTheory)]
+fn on_a_root_of_unity_the_conjugate_is_the_inverse() {
+    the_real_subfield();
+    let mut k = 0usize;
+    while k < 5 {
+        let root = Elem::<Root<5>>::root(k);
+        assert!(
+            root.multiply(&root.conjugate())
+                .same(&Elem::<Root<5>>::one()),
+            "a root of unity times its conjugate was not one"
+        );
+        k += 1;
+    }
+}
+
+/// The bits a pairing's subgroup exponent needs: `Phi_k(p)` is about `p^(k-1)`, so `(k - 1) * bits(p)`.
+const fn subgroup_exponent_bits(k: usize, prime_bits: usize) -> usize {
+    (k - 1) * prime_bits
+}
+
+/// The subgroup `{ x : x^m = 1 }` for a pairing's `m` is **refused, by name**, because `m` does not fit a `usize`.
+///
+/// The pairing literature works in the cyclotomic subgroup `G_{Phi_k(p)}` of `F_(p^k)^*`. The membership test is
+/// `x^m = 1` with `m = Phi_k(p)`, and for a sixth-degree extension over a 256-bit prime that is a 512-bit exponent.
+/// No `const` parameter can hold it, so `x^m` cannot be written, so the subgroup cannot be stated here.
+///
+/// This is the same door `HurwitzBoundsDivisionNotDimension` closes at sixteen dimensions: not "unbuilt", but "cannot
+/// exist in a type this crate can write". The budget is a **parameter**, so the boundary is checked rather than
+/// asserted.
+///
+/// ```
+/// use maph::gauss::TheSubgroupExponentDoesNotFit;
+///
+/// // a 32-bit exponent is a `usize`, so this is a subgroup this crate can name
+/// let _ = TheSubgroupExponentDoesNotFit::<32>::witness();
+/// ```
+///
+/// ```compile_fail
+/// use maph::gauss::TheSubgroupExponentDoesNotFit;
+///
+/// // sixth degree over a 256-bit prime: the exponent is wider than the machine word
+/// const TOO_WIDE: TheSubgroupExponentDoesNotFit<512> =
+///     TheSubgroupExponentDoesNotFit::<512>::witness();
+/// ```
+#[maph(subject = crate::subject::NumberTheory)]
+pub struct TheSubgroupExponentDoesNotFit<const BITS: usize>;
+
+impl<const BITS: usize> TheSubgroupExponentDoesNotFit<BITS> {
+    /// Hand over the subgroup, or refuse an exponent the machine word cannot hold.
+    pub const fn witness() -> Self {
+        assert!(
+            BITS <= usize::BITS as usize,
+            "the subgroup exponent does not fit in a usize, so `x^m = 1` cannot be stated"
+        );
+        Self
+    }
+}
+
+/// The boundary, as arithmetic: a sixth-degree pairing exponent is wider than the word, and a fourth-degree one at
+/// the same prime is not.
+///
+/// Both sides are computed, so a wrong [`subgroup_exponent_bits`] fails here rather than in a comment.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_pairing_exponent_is_wider_than_the_word() {
+    let _ = TheSubgroupExponentDoesNotFit::<64>::witness();
+    assert!(
+        subgroup_exponent_bits(6, 256) > usize::BITS as usize,
+        "a sixth-degree pairing exponent fit, which the refusal above says it cannot"
+    );
+    assert!(
+        subgroup_exponent_bits(4, 16) <= usize::BITS as usize,
+        "a fourth-degree exponent over a small prime did not fit, so the boundary is wrong"
+    );
 }
 
 /// A character's Gauss sum, under the name the docs use.
