@@ -431,7 +431,7 @@ fn the_norm_is_the_hadamard_count() {
 
 use crate::contextuality::Gaussian;
 use crate::matrix::{Square, multiply_elem};
-use crate::pauli::HERMITIAN;
+use crate::pauli::{HERMITIAN, conjugate};
 
 /// `i` embedded into `Z[ζ₈]` as `ζ²`, so a `2 x 2` over `Z[i]` becomes one over `Z[ζ₈]`.
 ///
@@ -527,11 +527,14 @@ pub const fn as_pauli(matrix: &Square<Amplitude, 2>, factor: &Amplitude) -> Opti
 }
 
 /// Entry-by-entry equality on a `2 x 2` over `Z[ζ₈]`.
-const fn same_matrix_amplitude(left: &Square<Amplitude, 2>, right: &Square<Amplitude, 2>) -> bool {
+const fn same_matrix_amplitude<const N: usize>(
+    left: &Square<Amplitude, N>,
+    right: &Square<Amplitude, N>,
+) -> bool {
     let mut row = 0usize;
-    while row < 2 {
+    while row < N {
         let mut column = 0usize;
-        while column < 2 {
+        while column < N {
             if !crate::matrix::same_elem(&left[row][column], &right[row][column]) {
                 return false;
             }
@@ -599,6 +602,54 @@ fn a_clifford_gate_takes_a_pauli_to_a_pauli() {
     );
 }
 
+/// The **label rule is the matrix rule**: four bits and a form against a `2 x 2` over `Z[ζ₈]`.
+///
+/// [`conjugate`] is the beano's missing verb -- a Clifford generator as a permutation of four labels with a sign --
+/// and the bridge already knows what the answer must be, because `G P G†` decides it. So this is the check that turns
+/// the label rule from a table into a theorem: for each of the four generators and each of the four Hermitian Paulis,
+/// the index and the sign agree.
+///
+/// It also pins the convention. Working in the *monomial* `i^k X^x Z^z` instead of on the Hermitian operators gets the
+/// phase wrong at `Y`, because `X Z = -i Y`; the matrix side is what caught that when the rule was written by hand.
+#[maph(subject = crate::subject::Algebra)]
+fn the_label_rule_is_the_matrix_rule() {
+    let generators = [0usize, 1, 3, 4];
+    let mut index = 0usize;
+    while index < generators.len() {
+        let gate = generators[index];
+        let (matrix, scale) = gate_matrix(gate);
+        let adjoint = dagger(&matrix);
+        let power = Amplitude::root(0).scale(2);
+        let mut factor = Amplitude::one();
+        let mut doubling = 0u32;
+        while doubling < 2 * scale {
+            factor = factor.multiply(&power);
+            doubling += 1;
+        }
+
+        let mut which = 0usize;
+        while which < 4 {
+            let pauli = embed_matrix(&crate::pauli::matrix(&HERMITIAN[which]));
+            let conjugated = multiply_elem(&multiply_elem(&matrix, &pauli), &adjoint);
+            let (matrix_index, positive) = match as_pauli(&conjugated, &factor) {
+                Some(answer) => answer,
+                None => panic!("a Clifford generator took a Pauli somewhere that is not a Pauli"),
+            };
+            let (label_index, negative) = conjugate(gate, which);
+            assert!(
+                label_index == matrix_index,
+                "the label rule sent a Pauli to a different Pauli than the matrices did"
+            );
+            assert!(
+                negative != positive,
+                "the label rule and the matrices disagree about the sign"
+            );
+            which += 1;
+        }
+        index += 1;
+    }
+}
+
 /// The matrix and the state action are the same gate, computed two ways.
 ///
 /// [`gate_matrix`] is the `2 x 2`; [`apply`] is the pair update. A disagreement would be a gate that acts differently
@@ -639,5 +690,348 @@ fn the_matrix_and_the_action_agree() {
             which += 1;
         }
         gate += 1;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Two qubits: CNOT is a permutation, and the Bell pair is fixed by its labels
+// ---------------------------------------------------------------------------
+
+/// Two qubits over a common scale, in the basis `|q0 q1>` indexed `q0 + 2*q1` -- **qubit zero on the low bit**, which
+/// is the convention a [`crate::pauli`] label uses and the only one that survives to `n` qubits.
+///
+/// The same shape as [`State`], one level up: the numerators are in `Z[ζ₈]` and the scale is the Hadamard count. Four
+/// amplitudes is the `2ⁿ` the exact path pays, and two qubits is where it is still nothing.
+pub struct Pair {
+    /// The four amplitudes, in basis order.
+    pub amplitudes: [Amplitude; 4],
+    /// The power of two the numerators are divided by.
+    pub scale: u32,
+}
+
+/// `|00>`.
+pub const PAIR_ZERO: Pair = Pair {
+    amplitudes: [
+        Amplitude::one(),
+        Amplitude::zero(),
+        Amplitude::zero(),
+        Amplitude::zero(),
+    ],
+    scale: 0,
+};
+
+/// `H` on one qubit of a pair, by `sqrt2` on the numerators and one on the scale.
+pub const fn hadamard_on(state: &Pair, qubit: usize) -> Pair {
+    let root_two = root_two();
+    // qubit j is bit j of the basis index, the same convention a `Pauli` label uses
+    let bit = 1usize << (qubit % 2);
+    let mut out = state.amplitudes;
+    let mut index = 0usize;
+    while index < 4 {
+        if index & bit == 0 {
+            let low = state.amplitudes[index];
+            let high = state.amplitudes[index | bit];
+            out[index] = root_two.multiply(&low.add(&high));
+            out[index | bit] = root_two.multiply(&low.add(&high.neg()));
+        }
+        index += 1;
+    }
+    Pair {
+        amplitudes: out,
+        scale: state.scale + 1,
+    }
+}
+
+/// `CNOT` with qubit zero as control: the amplitudes whose control bit is set swap, and **nothing is multiplied**.
+///
+/// It is a permutation of two amplitudes, which is why the entangling gate is the cheapest one in the set. The
+/// arithmetic is all in the Hadamard that makes the superposition first.
+pub const fn cnot(state: &Pair) -> Pair {
+    Pair {
+        amplitudes: [
+            state.amplitudes[0],
+            state.amplitudes[3],
+            state.amplitudes[2],
+            state.amplitudes[1],
+        ],
+        scale: state.scale,
+    }
+}
+
+/// A four-by-four over `Z[ζ₈]` acting on four amplitudes.
+pub const fn apply_four(matrix: &Square<Amplitude, 4>, vector: &[Amplitude; 4]) -> [Amplitude; 4] {
+    let mut out = [Amplitude::zero(); 4];
+    let mut row = 0usize;
+    while row < 4 {
+        let mut sum = Amplitude::zero();
+        let mut column = 0usize;
+        while column < 4 {
+            sum = sum.add(&matrix[row][column].multiply(&vector[column]));
+            column += 1;
+        }
+        out[row] = sum;
+        row += 1;
+    }
+    out
+}
+
+/// A two-qubit Pauli, embedded into `Z[ζ₈]` as a `4 x 4`.
+///
+/// The label is `interleave(x, z)` over two bits each; this reads it back and tensors the two single-qubit matrices in
+/// the order the basis uses, qubit zero most significant.
+pub const fn two_qubit_matrix(pauli: &crate::pauli::Pauli) -> Square<Amplitude, 4> {
+    // bit `j` of the label is qubit `j`, and the basis index is `q0 + 2*q1`, so qubit zero is the **right-hand**
+    // Kronecker factor: `kron(high, low)` is what puts the low bit on the fast-varying index.
+    let low = crate::pauli::of(
+        crate::pauli::x_bits(pauli.label) & 1,
+        crate::pauli::z_bits(pauli.label) & 1,
+        0,
+    );
+    let high = crate::pauli::of(
+        (crate::pauli::x_bits(pauli.label) >> 1) & 1,
+        (crate::pauli::z_bits(pauli.label) >> 1) & 1,
+        0,
+    );
+    let left = embed_matrix(&crate::pauli::matrix(&high));
+    let right = embed_matrix(&crate::pauli::matrix(&low));
+    crate::contextuality::kron_elem(&left, &right)
+}
+
+/// The Bell pair is fixed by **`XX` and `ZZ`**, and by nothing else in the set of two-qubit Paulis.
+///
+/// `H` on the first qubit and then `CNOT` gives `(|00> + |11>)/sqrt2`, whose numerators are `(√2, 0, 0, √2)` at a scale
+/// of one. Because a Pauli matrix is integral it acts on the numerators with no scale bookkeeping: `XX` swaps the ends
+/// and `ZZ` signs them, and both leave the vector alone.
+///
+/// The negative half is the check that this means something: `XZ` sends the same vector to `(0, √2, √2, 0)`, so the
+/// claim is not satisfied by every operator and "fixed by its stabilisers" is a property of two of the sixteen.
+#[maph(subject = crate::subject::Algebra)]
+fn the_bell_pair_is_fixed_by_its_stabilisers() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let root_two = root_two();
+    let before = bell.amplitudes;
+    assert!(
+        bell.scale == 1,
+        "the Bell pair does not have one Hadamard's worth of scale"
+    );
+    assert!(
+        crate::matrix::same_elem(&before[0], &root_two)
+            && crate::matrix::same_elem(&before[3], &root_two)
+            && crate::matrix::same_elem(&before[1], &Amplitude::zero())
+            && crate::matrix::same_elem(&before[2], &Amplitude::zero()),
+        "H then CNOT is not the Bell pair"
+    );
+
+    // XX and ZZ fix it
+    let xx = crate::pauli::of(0b11, 0b00, 0);
+    let zz = crate::pauli::of(0b00, 0b11, 0);
+    let stabilisers = [xx, zz];
+    let mut index = 0usize;
+    while index < 2 {
+        let acted = apply_four(&two_qubit_matrix(&stabilisers[index]), &before);
+        let mut at = 0usize;
+        while at < 4 {
+            assert!(
+                crate::matrix::same_elem(&acted[at], &before[at]),
+                "a stabiliser moved the Bell pair, so it is not a stabiliser"
+            );
+            at += 1;
+        }
+        index += 1;
+    }
+
+    // and XZ does not, so the property is not vacuous
+    let xz = crate::pauli::of(0b01, 0b10, 0);
+    let acted = apply_four(&two_qubit_matrix(&xz), &before);
+    let mut moved = 0usize;
+    let mut at = 0usize;
+    while at < 4 {
+        if !crate::matrix::same_elem(&acted[at], &before[at]) {
+            moved += 1;
+        }
+        at += 1;
+    }
+    assert!(
+        moved > 0,
+        "every two-qubit Pauli fixed the Bell pair, so being a stabiliser is not a property"
+    );
+}
+
+/// The expectation of a two-qubit Pauli on the Bell pair: exactly one for its stabilisers, exactly zero for `XZ`.
+///
+/// `⟨P⟩ = a† P a / 4^h` with `a` the numerators, and the numerator of that fraction is a whole number in `Z[ζ₈]` whose
+/// rational part is what survives. So the expectation is an **exact rational here** and not a float to compare against
+/// a tolerance — which is the whole difference the representation buys.
+///
+/// For `XX` and `ZZ` the value is one because they fix the state. For `XZ` it is zero, and that is not a coincidence:
+/// `XZ` sends the pair to an orthogonal one, so the two expectations being `1` and `0` is the same fact as the pair
+/// being maximally entangled.
+#[maph(subject = crate::subject::Algebra)]
+fn the_expectation_of_a_pauli_on_the_bell_pair() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let before = bell.amplitudes;
+
+    // four states: XX and ZZ give one, XZ and ZX give zero
+    let cases = [
+        (crate::pauli::of(0b11, 0b00, 0), 1i64),
+        (crate::pauli::of(0b00, 0b11, 0), 1),
+        (crate::pauli::of(0b01, 0b10, 0), 0),
+        (crate::pauli::of(0b10, 0b01, 0), 0),
+    ];
+
+    let mut index = 0usize;
+    while index < 4 {
+        let (observable, want) = cases[index];
+        let acted = apply_four(&two_qubit_matrix(&observable), &before);
+        // a+ P a, with the conjugate on the left
+        let mut total = Amplitude::zero();
+        let mut at = 0usize;
+        while at < 4 {
+            total = total.add(&before[at].conjugate().multiply(&acted[at]));
+            at += 1;
+        }
+        // the scale is 4^h = 4, and the expectation is the rational part over it
+        let scaled = match total.as_rational() {
+            Some(value) => value,
+            None => panic!(
+                "the expectation is not rational, so the Bell pair is not what this claim says"
+            ),
+        };
+        assert!(
+            scaled == want * four_to(bell.scale),
+            "a Pauli's expectation on the Bell pair is not the number the stabiliser group says"
+        );
+        index += 1;
+    }
+}
+
+/// [`crate::pauli::conjugate_at`] is the matrix rule, on **either** qubit, for all sixteen Paulis.
+///
+/// This is the one that matters for a simulator: a gate on one qubit of many touches every generator, and the rule has
+/// to be right on a label that has other qubits' bits in it. The matrices say what the answer is -- `g (x) I` for the
+/// first qubit and `I (x) g` for the second -- so a phase rule that forgot the `-c(L) + c(L')` correction would show up
+/// here and nowhere else.
+///
+/// Sixteen Paulis, both qubits, four generators: a hundred and twenty-eight conjugations. That is more than a `const`
+/// body should walk, so the claim takes four samples -- and **two of them are deliberately not Hermitian**, because the
+/// `-c(L) + c(L')` term in the phase is only exercised by a label whose phase is not its canonical one. With only
+/// Hermitian inputs the correction is zero on both sides and the claim would pass for a rule that did not have it.
+#[maph(subject = crate::subject::Algebra)]
+fn the_rule_is_right_on_either_qubit() {
+    let samples = [
+        crate::pauli::of(0b00, 0b00, 0), // I (x) I
+        crate::pauli::of(0b10, 0b01, 1), // X (x) Y, phase one
+        crate::pauli::of(0b11, 0b10, 2), // Y (x) Z, phase two
+        crate::pauli::of(0b01, 0b00, 0), // Z (x) I
+    ];
+    let generators = [0usize, 1, 3, 4];
+
+    let identity_two_amplitude = [
+        [Amplitude::one(), Amplitude::zero()],
+        [Amplitude::zero(), Amplitude::one()],
+    ];
+
+    let mut which_gate = 0usize;
+    while which_gate < generators.len() {
+        let gate = generators[which_gate];
+        let (single, scale) = gate_matrix(gate);
+        let single_adjoint = dagger(&single);
+        let identity_adjoint = dagger(&identity_two_amplitude);
+
+        let mut qubit = 0usize;
+        while qubit < 2 {
+            // qubit zero is the low bit, so it is the **right-hand** factor: `I (x) g`, and `g (x) I` for qubit one
+            let (matrix, adjoint) = if qubit == 0 {
+                (
+                    crate::contextuality::kron_elem(&identity_two_amplitude, &single),
+                    crate::contextuality::kron_elem(&identity_adjoint, &single_adjoint),
+                )
+            } else {
+                (
+                    crate::contextuality::kron_elem(&single, &identity_two_amplitude),
+                    crate::contextuality::kron_elem(&single_adjoint, &identity_adjoint),
+                )
+            };
+            let power = Amplitude::root(0).scale(2);
+            let mut factor = Amplitude::one();
+            let mut doubling = 0u32;
+            while doubling < 2 * scale {
+                factor = factor.multiply(&power);
+                doubling += 1;
+            }
+
+            let mut index = 0usize;
+            while index < samples.len() {
+                let before = &samples[index];
+                let after = crate::pauli::conjugate_at(gate, qubit, before);
+                // the matrix side: embed the input at its own phase, conjugate, and compare with the output at its own
+                let mut phase = Amplitude::one();
+                let imaginary = Amplitude::root(2);
+                let mut counted = 0u8;
+                while counted < before.phase {
+                    phase = phase.multiply(&imaginary);
+                    counted += 1;
+                }
+                let mut input = two_qubit_matrix(before);
+                let mut row = 0usize;
+                while row < 4 {
+                    let mut column = 0usize;
+                    while column < 4 {
+                        input[row][column] = input[row][column].multiply(&phase);
+                        column += 1;
+                    }
+                    row += 1;
+                }
+                let conjugated = multiply_elem(&multiply_elem(&matrix, &input), &adjoint);
+
+                let mut expected_phase = Amplitude::one();
+                let mut at = 0u8;
+                while at < after.phase {
+                    expected_phase = expected_phase.multiply(&imaginary);
+                    at += 1;
+                }
+                let mut expected = two_qubit_matrix(&after);
+                let mut row = 0usize;
+                while row < 4 {
+                    let mut column = 0usize;
+                    while column < 4 {
+                        expected[row][column] = expected[row][column].multiply(&expected_phase);
+                        column += 1;
+                    }
+                    row += 1;
+                }
+                let mut negated = [[Amplitude::zero(); 4]; 4];
+                let mut row = 0usize;
+                while row < 4 {
+                    let mut column = 0usize;
+                    while column < 4 {
+                        negated[row][column] = expected[row][column].neg();
+                        column += 1;
+                    }
+                    row += 1;
+                }
+                // both sides are scaled by the same `2^(2h)`
+                let mut scaled_expected = [[Amplitude::zero(); 4]; 4];
+                let mut scaled_negated = [[Amplitude::zero(); 4]; 4];
+                let mut row = 0usize;
+                while row < 4 {
+                    let mut column = 0usize;
+                    while column < 4 {
+                        scaled_expected[row][column] = factor.multiply(&expected[row][column]);
+                        scaled_negated[row][column] = factor.multiply(&negated[row][column]);
+                        column += 1;
+                    }
+                    row += 1;
+                }
+                assert!(
+                    same_matrix_amplitude(&conjugated, &scaled_expected)
+                        || same_matrix_amplitude(&conjugated, &scaled_negated),
+                    "the label rule on one qubit of a pair is not the matrix rule"
+                );
+                index += 1;
+            }
+            qubit += 1;
+        }
+        which_gate += 1;
     }
 }

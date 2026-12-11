@@ -4,7 +4,11 @@
 //! that make the gates the gates: `H H = I` and `H X H = Z`. Those are the content a norm check cannot see -- a pair
 //! of gates that were both wrong by the same factor would keep the norm exact and still compute the wrong state.
 
-use maph::qubit::{State, ZERO, apply, hadamard, squared_norm, x_gate, z_gate};
+use maph::matrix::multiply_elem;
+use maph::qubit::{
+    Amplitude, State, ZERO, apply, as_pauli, dagger, embed_matrix, gate_matrix, hadamard,
+    squared_norm, x_gate, z_gate,
+};
 
 /// Run a word, encoded as a base-five number whose digits are gate indices.
 fn run(code: usize, depth: usize) -> State {
@@ -81,4 +85,122 @@ fn the_phase_gates_are_the_roots_of_unity() {
         state = apply(&state, 1);
     }
     assert_eq!(state.one.as_rational(), Some(1));
+}
+
+// ---------------------------------------------------------------------------
+// The label rule composes, which is what makes it a group action
+// ---------------------------------------------------------------------------
+
+use maph::pauli::{HERMITIAN, conjugate};
+
+#[test]
+fn conjugating_gate_by_gate_is_conjugating_by_the_product() {
+    // A word in the generators, applied to a label one gate at a time, must equal conjugation by the word's matrix.
+    // Three deep is enough to reach words that are neither a single generator nor their own inverse.
+    let generators = [0usize, 1, 3, 4];
+    let mut words = 0usize;
+    for first in generators {
+        for second in generators {
+            for third in generators {
+                // the word's matrix is the *last* gate on the left
+                let (mut matrix, mut scale) = gate_matrix(third);
+                for gate in [second, first] {
+                    let (next, next_scale) = gate_matrix(gate);
+                    matrix = multiply_elem(&matrix, &next);
+                    scale += next_scale;
+                }
+                let adjoint = dagger(&matrix);
+                let power = Amplitude::root(0).scale(2);
+                let mut factor = Amplitude::one();
+                for _ in 0..2 * scale {
+                    factor = factor.multiply(&power);
+                }
+
+                for (which, hermitian) in HERMITIAN.iter().enumerate() {
+                    // the label side: one gate at a time, in the order they are applied
+                    let mut at = which;
+                    let mut negative = false;
+                    for gate in [first, second, third] {
+                        let (next, flips) = conjugate(gate, at);
+                        at = next;
+                        negative ^= flips;
+                    }
+
+                    // the matrix side: all three at once
+                    let pauli = embed_matrix(&maph::pauli::matrix(hermitian));
+                    let both = multiply_elem(&multiply_elem(&matrix, &pauli), &adjoint);
+                    let (matrix_index, positive) = match as_pauli(&both, &factor) {
+                        Some(answer) => answer,
+                        None => panic!("a word took a Pauli somewhere that is not a Pauli"),
+                    };
+                    assert_eq!(
+                        at, matrix_index,
+                        "word {first}{second}{third}, Pauli {which}"
+                    );
+                    assert_eq!(
+                        negative, !positive,
+                        "word {first}{second}{third}, Pauli {which}"
+                    );
+                }
+                words += 1;
+            }
+        }
+    }
+    assert_eq!(
+        words, 64,
+        "the sweep did not cover every word of depth three"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Two qubits
+// ---------------------------------------------------------------------------
+
+use maph::qubit::{PAIR_ZERO, Pair, cnot, hadamard_on};
+
+fn norm_of(pair: &Pair) -> i64 {
+    let mut total = 0i64;
+    for amplitude in &pair.amplitudes {
+        total += amplitude
+            .multiply(&amplitude.conjugate())
+            .as_rational()
+            .expect("Z[zeta_8] norm");
+    }
+    total
+}
+
+#[test]
+fn the_bell_pair_is_a_state_and_cnot_is_a_permutation() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    // four amplitudes, one Hadamard's scale, and the norm is 4^1
+    assert_eq!(bell.scale, 1);
+    assert_eq!(norm_of(&bell), 4);
+
+    // CNOT twice is the identity on a pair, and it moves nothing on `|00>`
+    let back = cnot(&cnot(&bell));
+    for (left, right) in back.amplitudes.iter().zip(bell.amplitudes.iter()) {
+        assert_eq!(left.as_rational(), right.as_rational());
+    }
+    // and it is not the identity overall: the amplitudes whose control bit is set swap, so index 1 (control `q0` is
+    // one, target `q1` is zero) moves to index 3 (both one) and back
+    let mut one_zero = PAIR_ZERO;
+    one_zero.amplitudes[1] = maph::qubit::Amplitude::one();
+    let flipped = cnot(&one_zero);
+    assert_eq!(flipped.amplitudes[3].as_rational(), Some(1));
+    assert_eq!(flipped.amplitudes[1].as_rational(), Some(0));
+}
+
+#[test]
+fn the_hadamard_on_qubit_one_is_a_different_gate() {
+    // H on the *second* qubit leaves the control alone, so CNOT has nothing to do: the pair is |0> (x) (|0>+|1>)/sqrt2,
+    // which in the `q0 + 2*q1` order is `(sqrt2, 0, sqrt2, 0)` at a scale of one. The amplitudes are surds, so the
+    // check is on their moduli rather than on `as_rational`.
+    let other = cnot(&hadamard_on(&PAIR_ZERO, 1));
+    assert_eq!(other.scale, 1);
+    let moduli: Vec<Option<i64>> = other
+        .amplitudes
+        .iter()
+        .map(|amplitude| amplitude.squared_modulus())
+        .collect();
+    assert_eq!(moduli, vec![Some(2), Some(0), Some(2), Some(0)]);
 }

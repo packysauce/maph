@@ -179,6 +179,65 @@ const fn same_matrix(left: &Square<Gaussian, 2>, right: &Square<Gaussian, 2>) ->
     true
 }
 
+/// One generator's symplectic map and sign, on two bits: `(x, z) -> (x', z', odd)`.
+///
+/// The map is linear over GF(2) and the sign is a quadratic form, and this is the whole of both. Extracted because
+/// [`conjugate`] and [`conjugate_at`] must not be two spellings of one rule.
+pub const fn act(gate: usize, x: bool, z: bool) -> (bool, bool, bool) {
+    match gate % 5 {
+        0 => (z, x, x && z),
+        1 => (x, z != x, x && z),
+        3 => (x, z, z),
+        4 => (x, z, x),
+        _ => panic!("T is not a Clifford gate, so it has no action on a label"),
+    }
+}
+
+/// The phase a Hermitian Pauli has: one `i` for each qubit with **both** bits set.
+///
+/// `Y = i X Z`, so a qubit contributing `(1,1)` to `(x,z)` is carrying an `i`. A tensor product of them carries the
+/// count, which is why this is a count and not a flag -- and why a phase cannot be "adjusted" one qubit at a time.
+pub const fn canonical_phase(label: u64) -> u8 {
+    (coefficient_of(label) & exponent_of(label)).count_ones() as u8 % 4
+}
+
+/// The same rule on **one qubit of a many-qubit label**, with the phase recomputed rather than nudged.
+///
+/// The phase is the part that a single-qubit rule cannot prepare you for. Conjugation is linear over `i`, so a Pauli
+/// `i^k X^x Z^z` is `i^(k - c)` times a Hermitian operator, where `c` is [`canonical_phase`]; the answer is
+/// `i^(k - c)` times a sign times the new Hermitian operator, whose own canonical phase is `c'`. Hence
+///
+/// ```text
+///   k'  =  k - c(L) + c(L') + 2 * odd     (mod 4)
+/// ```
+///
+/// and the `-c(L) + c(L')` is exactly what an "add the sign to the phase" rule gets wrong.
+pub const fn conjugate_at(gate: usize, qubit: usize, pauli: &Pauli) -> Pauli {
+    let qubit = qubit % 32;
+    let x = (coefficient_of(pauli.label) >> qubit) & 1 == 1;
+    let z = (exponent_of(pauli.label) >> qubit) & 1 == 1;
+    let (next_x, next_z, odd) = act(gate, x, z);
+
+    let mut x_bits = coefficient_of(pauli.label);
+    let mut z_bits = exponent_of(pauli.label);
+    if next_x {
+        x_bits |= 1 << qubit;
+    } else {
+        x_bits &= !(1 << qubit);
+    }
+    if next_z {
+        z_bits |= 1 << qubit;
+    } else {
+        z_bits &= !(1 << qubit);
+    }
+    let label = interleave(x_bits, z_bits);
+    let phase = (pauli.phase + 4 - canonical_phase(pauli.label)
+        + canonical_phase(label)
+        + if odd { 2 } else { 0 })
+        % 4;
+    Pauli { label, phase }
+}
+
 /// The four Hermitian operators, as labels.
 pub const HERMITIAN: [Pauli; 4] = [IDENTITY, X, Y, Z];
 
@@ -263,4 +322,45 @@ fn the_labels_form_a_vector_space() {
         }
         x += 1;
     }
+}
+
+// ---------------------------------------------------------------------------
+// The missing verb: a Clifford gate acting on a label
+// ---------------------------------------------------------------------------
+
+/// A Clifford generator's action on the four Hermitian Paulis: a **permutation with a sign**.
+///
+/// The indices are the [`HERMITIAN`] order, `I, X, Y, Z`, and the gates are numbered the way
+/// [`crate::qubit::apply`] numbers them: `0` is `H`, `1` is `S`, `3` is `X`, `4` is `Z`. `T` is refused, because
+/// `T X T† = (X + Y)/2` is a sum of two Paulis and no permutation can say that.
+///
+/// # The two pieces
+///
+/// The **label** moves by a symplectic map over GF(2) -- `H` swaps `x` and `z`, `S` adds `x` into `z`, `X` and `Z`
+/// leave it alone -- and the **sign** is a quadratic form on the label:
+///
+/// ```text
+///   H, S   x z        the only negative is Y, the label with both bits set
+///   X      z          conjugating by X flips Z and Y
+///   Z      x          conjugating by Z flips X and Y
+/// ```
+///
+/// # Why the answer is an index and a sign rather than a phase
+///
+/// Because the monomial `X^x Z^z` is not Hermitian at `(1,1)`: `X Z = -i Y`. Working in the monomial convention makes
+/// the correction a fourth root of unity that depends on the target as well as the sign, which is the thing that goes
+/// wrong when this is derived by hand. On the four *Hermitian* operators the correction is one bit, and the matrix the
+/// claim compares against is the one the Pauli algebra actually has.
+pub const fn conjugate(gate: usize, which: usize) -> (usize, bool) {
+    // the label bits of the four Hermitian operators, in HERMITIAN order
+    let bits = [(false, false), (true, false), (true, true), (false, true)];
+    let (x, z) = bits[which % 4];
+    let (next_x, next_z, odd) = act(gate, x, z);
+    let index = match (next_x, next_z) {
+        (false, false) => 0,
+        (true, false) => 1,
+        (true, true) => 2,
+        (false, true) => 3,
+    };
+    (index, odd)
 }

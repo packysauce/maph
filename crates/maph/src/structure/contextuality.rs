@@ -68,11 +68,11 @@ pub(crate) const fn identity_two() -> Square<Gaussian, 2> {
 ///
 /// [`crate::matrix::kron_two`] is the same loop for `i64`; this is the cyclotomic case, where the entries are
 /// field elements and the product is [`multiply_elem`].
-pub const fn kron_elem(
-    left: &Square<Gaussian, 2>,
-    right: &Square<Gaussian, 2>,
-) -> Square<Gaussian, 4> {
-    let mut out = [[zero(); 4]; 4];
+pub const fn kron_elem<F: crate::gauss::CyclotomicField<CEIL> + Copy, const CEIL: usize>(
+    left: &Square<crate::gauss::Elem<F, CEIL>, 2>,
+    right: &Square<crate::gauss::Elem<F, CEIL>, 2>,
+) -> Square<crate::gauss::Elem<F, CEIL>, 4> {
+    let mut out = [[crate::gauss::Elem::<F, CEIL>::zero(); 4]; 4];
     let mut row = 0usize;
     while row < 4 {
         let mut column = 0usize;
