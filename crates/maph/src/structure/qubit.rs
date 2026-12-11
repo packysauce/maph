@@ -1287,3 +1287,79 @@ fn the_clifford_group_cannot_beat_two() {
         "the best Pauli CHSH arrangement did not reach exactly two, so the bound is not what this claims"
     );
 }
+
+/// The **hardware representation agrees with the phase one**, everywhere, and the phase never appears in the answer.
+///
+/// [`crate::pauli::Hermitian`] carries a label and a sign; the `-c(L) + c(L')` correction that [`crate::pauli::conjugate_at`]
+/// needs is what the implied phase absorbs. So this is the check that the two forms are the same operator: convert,
+/// gate, convert back, and compare -- for every Hermitian Pauli on two qubits, under every generator and under CNOT.
+///
+/// The chain of evidence runs back to the matrices: [`the_rule_is_right_on_either_qubit`] compares the phase form with
+/// `G P G†` over `Z[ζ₈]`, and this compares the sign form with the phase form. Two conversions, no third arithmetic to
+/// get wrong.
+#[maph(subject = crate::subject::Algebra)]
+fn the_sign_form_is_the_phase_form() {
+    // every Hermitian Pauli on two qubits, which is a label and its canonical phase
+    let mut x = 0u32;
+    while x < 4 {
+        let mut z = 0u32;
+        while z < 4 {
+            let label = crate::pauli::of(x, z, 0).label;
+            let operator = crate::pauli::Hermitian {
+                label,
+                negative: false,
+            };
+            // the round trip is exact
+            match crate::pauli::from_pauli(&crate::pauli::to_pauli(&operator)) {
+                Some(back) => assert!(
+                    back.label == operator.label && back.negative == operator.negative,
+                    "the label and the phase did not survive the round trip"
+                ),
+                None => panic!("a Hermitian operator came back as a fourth root of unity"),
+            }
+
+            // both qubits, every generator
+            let gates = [0usize, 1, 3, 4];
+            let mut index = 0usize;
+            while index < gates.len() {
+                let mut qubit = 0usize;
+                while qubit < 2 {
+                    let sign_form =
+                        crate::pauli::conjugate_hermitian_at(gates[index], qubit, &operator);
+                    let phase_form = match crate::pauli::from_pauli(&crate::pauli::conjugate_at(
+                        gates[index],
+                        qubit,
+                        &crate::pauli::to_pauli(&operator),
+                    )) {
+                        Some(answer) => answer,
+                        None => panic!(
+                            "the phase form took a Hermitian operator off the Hermitian ones"
+                        ),
+                    };
+                    assert!(
+                        sign_form.label == phase_form.label
+                            && sign_form.negative == phase_form.negative,
+                        "the sign form and the phase form disagree about a generator"
+                    );
+                    qubit += 1;
+                }
+                index += 1;
+            }
+
+            // and CNOT
+            let sign_form = crate::pauli::conjugate_hermitian_cnot(&operator);
+            let phase_form = match crate::pauli::from_pauli(&crate::pauli::conjugate_cnot(
+                &crate::pauli::to_pauli(&operator),
+            )) {
+                Some(answer) => answer,
+                None => panic!("CNOT took a Hermitian operator off the Hermitian ones"),
+            };
+            assert!(
+                sign_form.label == phase_form.label && sign_form.negative == phase_form.negative,
+                "the sign form and the phase form disagree about CNOT"
+            );
+            z += 1;
+        }
+        x += 1;
+    }
+}

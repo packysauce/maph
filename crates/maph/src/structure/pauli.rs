@@ -458,3 +458,96 @@ pub const fn depends<const N: usize>(generators: &[Pauli; N], p: &Pauli) -> Opti
         _ => panic!("a commuting Hermitian product landed on a fourth root of unity"),
     }
 }
+
+// ---------------------------------------------------------------------------
+// The representation the hardware wants: a label and a sign
+// ---------------------------------------------------------------------------
+
+/// A Pauli that **is** Hermitian, carried as a label and a sign: the phase is implied by the label.
+///
+/// A [`Pauli`] carries a phase in `Z/4` because the monomial `X^x Z^z` is not Hermitian at `(1,1)` -- `X Z = -i Y`. A
+/// stabiliser's generators are always Hermitian, and a Clifford gate maps a Hermitian Pauli to **`±` a Hermitian
+/// Pauli**, so the sign is all the freedom there is and the phase is `canonical_phase(label) + 2 * negative`.
+///
+/// That is the whole reason this type exists, and it is worth the four lines of conversion: with the phase implied, the
+/// `-c(L) + c(L')` term in [`conjugate_at`] **cancels** and a gate becomes
+///
+/// ```text
+///   s'  =  s XOR odd
+/// ```
+///
+/// two bits read, two bits written, one sign flipped. No fourth root, no popcount, no `c`.
+///
+/// The type is closed under conjugation by a Clifford gate and **not** under multiplication: `X Y = i Z`, so the product
+/// of two of these is a [`Pauli`] rather than one of them. That is the right place to stop -- a generator is a
+/// Hermitian operator, a product of generators is only up to a phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hermitian {
+    /// `interleave(x, z)`, the same packing a [`Pauli`] uses.
+    pub label: u64,
+    /// Is the operator minus the monomial's Hermitian representative?
+    pub negative: bool,
+}
+
+/// The Pauli a Hermitian operator is, with the phase its label implies.
+pub const fn to_pauli(operator: &Hermitian) -> Pauli {
+    Pauli {
+        label: operator.label,
+        phase: (canonical_phase(operator.label) + if operator.negative { 2 } else { 0 }) % 4,
+    }
+}
+
+/// The same operator as a label and a sign, when the phase is one a Hermitian operator can have.
+///
+/// `None` for a phase of `i` or `-i` times the Hermitian representative, which is a legitimate [`Pauli`] and not a
+/// Hermitian one.
+pub const fn from_pauli(pauli: &Pauli) -> Option<Hermitian> {
+    let canonical = canonical_phase(pauli.label);
+    if pauli.phase == canonical {
+        Some(Hermitian {
+            label: pauli.label,
+            negative: false,
+        })
+    } else if pauli.phase == (canonical + 2) % 4 {
+        Some(Hermitian {
+            label: pauli.label,
+            negative: true,
+        })
+    } else {
+        None
+    }
+}
+
+/// A Clifford generator on one qubit, with **no canonical-phase term**: the label moves and the sign flips.
+pub const fn conjugate_hermitian_at(gate: usize, qubit: usize, operator: &Hermitian) -> Hermitian {
+    let qubit = qubit % 32;
+    let x = (coefficient_of(operator.label) >> qubit) & 1 == 1;
+    let z = (exponent_of(operator.label) >> qubit) & 1 == 1;
+    let (next_x, next_z, odd) = act(gate, x, z);
+
+    let mut x_bits = coefficient_of(operator.label);
+    let mut z_bits = exponent_of(operator.label);
+    if next_x {
+        x_bits |= 1 << qubit;
+    } else {
+        x_bits &= !(1 << qubit);
+    }
+    if next_z {
+        z_bits |= 1 << qubit;
+    } else {
+        z_bits &= !(1 << qubit);
+    }
+    Hermitian {
+        label: interleave(x_bits, z_bits),
+        negative: operator.negative != odd,
+    }
+}
+
+/// `CNOT` on a Hermitian pair, which is the same statement with no sign term.
+pub const fn conjugate_hermitian_cnot(operator: &Hermitian) -> Hermitian {
+    let moved = conjugate_cnot(&to_pauli(operator));
+    match from_pauli(&moved) {
+        Some(answer) => answer,
+        None => panic!("CNOT took a Hermitian pair to a fourth root of unity"),
+    }
+}
