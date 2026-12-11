@@ -151,3 +151,55 @@ fn conjugating_gate_by_gate_is_conjugating_by_the_product() {
         "the sweep did not cover every word of depth three"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Two qubits
+// ---------------------------------------------------------------------------
+
+use maph::qubit::{PAIR_ZERO, Pair, cnot, hadamard_on};
+
+fn norm_of(pair: &Pair) -> i64 {
+    let mut total = 0i64;
+    for amplitude in &pair.amplitudes {
+        total += amplitude
+            .multiply(&amplitude.conjugate())
+            .as_rational()
+            .expect("Z[zeta_8] norm");
+    }
+    total
+}
+
+#[test]
+fn the_bell_pair_is_a_state_and_cnot_is_a_permutation() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    // four amplitudes, one Hadamard's scale, and the norm is 4^1
+    assert_eq!(bell.scale, 1);
+    assert_eq!(norm_of(&bell), 4);
+
+    // CNOT twice is the identity on a pair, and it moves nothing on `|00>`
+    let back = cnot(&cnot(&bell));
+    for (left, right) in back.amplitudes.iter().zip(bell.amplitudes.iter()) {
+        assert_eq!(left.as_rational(), right.as_rational());
+    }
+    // and it is not the identity overall: `|10>` and `|11>` swap
+    let mut ten = PAIR_ZERO;
+    ten.amplitudes[2] = maph::qubit::Amplitude::one();
+    let flipped = cnot(&ten);
+    assert_eq!(flipped.amplitudes[3].as_rational(), Some(1));
+    assert_eq!(flipped.amplitudes[2].as_rational(), Some(0));
+}
+
+#[test]
+fn the_hadamard_on_qubit_one_is_a_different_gate() {
+    // H on the *second* qubit leaves the control alone, so CNOT has nothing to do: the pair is |0>(|0>+|1>)/sqrt2,
+    // whose numerators are (sqrt2, sqrt2, 0, 0) at a scale of one. The amplitudes are surds, so the check is on their
+    // moduli rather than on `as_rational`.
+    let other = cnot(&hadamard_on(&PAIR_ZERO, 1));
+    assert_eq!(other.scale, 1);
+    let moduli: Vec<Option<i64>> = other
+        .amplitudes
+        .iter()
+        .map(|amplitude| amplitude.squared_modulus())
+        .collect();
+    assert_eq!(moduli, vec![Some(2), Some(2), Some(0), Some(0)]);
+}

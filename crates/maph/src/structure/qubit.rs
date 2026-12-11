@@ -689,3 +689,164 @@ fn the_matrix_and_the_action_agree() {
         gate += 1;
     }
 }
+
+// ---------------------------------------------------------------------------
+// Two qubits: CNOT is a permutation, and the Bell pair is fixed by its labels
+// ---------------------------------------------------------------------------
+
+/// Two qubits: `|00>, |01>, |10>, |11>` over a common scale.
+///
+/// The same shape as [`State`], one level up: the numerators are in `Z[ζ₈]` and the scale is the Hadamard count. Four
+/// amplitudes is the `2ⁿ` the exact path pays, and two qubits is where it is still nothing.
+pub struct Pair {
+    /// The four amplitudes, in basis order.
+    pub amplitudes: [Amplitude; 4],
+    /// The power of two the numerators are divided by.
+    pub scale: u32,
+}
+
+/// `|00>`.
+pub const PAIR_ZERO: Pair = Pair {
+    amplitudes: [
+        Amplitude::one(),
+        Amplitude::zero(),
+        Amplitude::zero(),
+        Amplitude::zero(),
+    ],
+    scale: 0,
+};
+
+/// `H` on one qubit of a pair, by `sqrt2` on the numerators and one on the scale.
+pub const fn hadamard_on(state: &Pair, qubit: usize) -> Pair {
+    let root_two = root_two();
+    // qubit zero is the most significant bit of the basis index, so it is worth two
+    let bit = 1usize << (1 - (qubit % 2));
+    let mut out = state.amplitudes;
+    let mut index = 0usize;
+    while index < 4 {
+        if index & bit == 0 {
+            let low = state.amplitudes[index];
+            let high = state.amplitudes[index | bit];
+            out[index] = root_two.multiply(&low.add(&high));
+            out[index | bit] = root_two.multiply(&low.add(&high.neg()));
+        }
+        index += 1;
+    }
+    Pair {
+        amplitudes: out,
+        scale: state.scale + 1,
+    }
+}
+
+/// `CNOT` with the first qubit as control: `|10>` and `|11>` swap, and **nothing is multiplied**.
+///
+/// It is a permutation of two amplitudes, which is why the entangling gate is the cheapest one in the set. The
+/// arithmetic is all in the Hadamard that makes the superposition first.
+pub const fn cnot(state: &Pair) -> Pair {
+    Pair {
+        amplitudes: [
+            state.amplitudes[0],
+            state.amplitudes[1],
+            state.amplitudes[3],
+            state.amplitudes[2],
+        ],
+        scale: state.scale,
+    }
+}
+
+/// A four-by-four over `Z[ζ₈]` acting on four amplitudes.
+pub const fn apply_four(matrix: &Square<Amplitude, 4>, vector: &[Amplitude; 4]) -> [Amplitude; 4] {
+    let mut out = [Amplitude::zero(); 4];
+    let mut row = 0usize;
+    while row < 4 {
+        let mut sum = Amplitude::zero();
+        let mut column = 0usize;
+        while column < 4 {
+            sum = sum.add(&matrix[row][column].multiply(&vector[column]));
+            column += 1;
+        }
+        out[row] = sum;
+        row += 1;
+    }
+    out
+}
+
+/// A two-qubit Pauli, embedded into `Z[ζ₈]` as a `4 x 4`.
+///
+/// The label is `interleave(x, z)` over two bits each; this reads it back and tensors the two single-qubit matrices in
+/// the order the basis uses, qubit zero most significant.
+pub const fn two_qubit_matrix(pauli: &crate::pauli::Pauli) -> Square<Amplitude, 4> {
+    let first = crate::pauli::of(
+        (crate::pauli::x_bits(pauli.label) >> 1) & 1,
+        (crate::pauli::z_bits(pauli.label) >> 1) & 1,
+        0,
+    );
+    let second = crate::pauli::of(
+        crate::pauli::x_bits(pauli.label) & 1,
+        crate::pauli::z_bits(pauli.label) & 1,
+        0,
+    );
+    let left = embed_matrix(&crate::pauli::matrix(&first));
+    let right = embed_matrix(&crate::pauli::matrix(&second));
+    crate::contextuality::kron_elem(&left, &right)
+}
+
+/// The Bell pair is fixed by **`XX` and `ZZ`**, and by nothing else in the set of two-qubit Paulis.
+///
+/// `H` on the first qubit and then `CNOT` gives `(|00> + |11>)/sqrt2`, whose numerators are `(√2, 0, 0, √2)` at a scale
+/// of one. Because a Pauli matrix is integral it acts on the numerators with no scale bookkeeping: `XX` swaps the ends
+/// and `ZZ` signs them, and both leave the vector alone.
+///
+/// The negative half is the check that this means something: `XZ` sends the same vector to `(0, √2, √2, 0)`, so the
+/// claim is not satisfied by every operator and "fixed by its stabilisers" is a property of two of the sixteen.
+#[maph(subject = crate::subject::Algebra)]
+fn the_bell_pair_is_fixed_by_its_stabilisers() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let root_two = root_two();
+    let before = bell.amplitudes;
+    assert!(
+        bell.scale == 1,
+        "the Bell pair does not have one Hadamard's worth of scale"
+    );
+    assert!(
+        crate::matrix::same_elem(&before[0], &root_two)
+            && crate::matrix::same_elem(&before[3], &root_two)
+            && crate::matrix::same_elem(&before[1], &Amplitude::zero())
+            && crate::matrix::same_elem(&before[2], &Amplitude::zero()),
+        "H then CNOT is not the Bell pair"
+    );
+
+    // XX and ZZ fix it
+    let xx = crate::pauli::of(0b11, 0b00, 0);
+    let zz = crate::pauli::of(0b00, 0b11, 0);
+    let stabilisers = [xx, zz];
+    let mut index = 0usize;
+    while index < 2 {
+        let acted = apply_four(&two_qubit_matrix(&stabilisers[index]), &before);
+        let mut at = 0usize;
+        while at < 4 {
+            assert!(
+                crate::matrix::same_elem(&acted[at], &before[at]),
+                "a stabiliser moved the Bell pair, so it is not a stabiliser"
+            );
+            at += 1;
+        }
+        index += 1;
+    }
+
+    // and XZ does not, so the property is not vacuous
+    let xz = crate::pauli::of(0b01, 0b10, 0);
+    let acted = apply_four(&two_qubit_matrix(&xz), &before);
+    let mut moved = 0usize;
+    let mut at = 0usize;
+    while at < 4 {
+        if !crate::matrix::same_elem(&acted[at], &before[at]) {
+            moved += 1;
+        }
+        at += 1;
+    }
+    assert!(
+        moved > 0,
+        "every two-qubit Pauli fixed the Bell pair, so being a stabiliser is not a property"
+    );
+}
