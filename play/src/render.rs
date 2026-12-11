@@ -4,10 +4,24 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::path::Path;
 
-use maph::pipeline::work::Work;
+use maph::pipeline::work::{Volume, Work};
 
-/// Render one work at `size × size` into a PNG.
+/// Render one plane work at `size × size` into a PNG.
 pub fn render(work: &Work, size: u32, path: &Path) -> Result<(), String> {
+    render_pixels(size, path, |at| work.cpu(at))
+}
+
+/// Render one volume at `size × size` into a PNG, at `time = 0`.
+pub fn render_volume(volume: &Volume, size: u32, path: &Path) -> Result<(), String> {
+    render_pixels(size, path, |at| volume.cpu(at, 0.0))
+}
+
+/// Sample one pixel per position, encode to sRGB, and write the PNG.
+fn render_pixels(
+    size: u32,
+    path: &Path,
+    mut pixel: impl FnMut([f32; 2]) -> Result<[f32; 4], String>,
+) -> Result<(), String> {
     if size == 0 {
         return Err("a picture has a positive size".to_string());
     }
@@ -20,7 +34,7 @@ pub fn render(work: &Work, size: u32, path: &Path) -> Result<(), String> {
         for x in 0..size {
             // Image rows run down, the plane runs up.
             let at = [x as f32 / last, 1.0 - y as f32 / last];
-            let [red, green, blue, _] = work.cpu(at)?;
+            let [red, green, blue, _] = pixel(at)?;
             pixels.push(encode(red));
             pixels.push(encode(green));
             pixels.push(encode(blue));

@@ -28,6 +28,7 @@ pub use maph_macros::{glsl, wgsl};
 
 pub mod bonnet;
 pub mod quaternion;
+pub mod volume;
 pub mod zeta;
 
 /// A two-vector, spelled `vec2` in GLSL.

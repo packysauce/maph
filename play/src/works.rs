@@ -1,13 +1,55 @@
 //! The pieces: one field, one window, one palette. Adding an idea is one row.
 
-use maph::pipeline::work::{Palette, Plot, Window, Work};
+use maph::pipeline::work::{Bounds, Camera, Palette, Plot, Volume, Window, Work};
+
+/// What a piece samples: a rectangle of the plane, or a box of space.
+#[derive(Clone, Copy, Debug)]
+pub enum Subject {
+    /// A plane plot.
+    Plane(Work),
+    /// A raymarched volume.
+    Volume(Volume),
+}
+
+impl Subject {
+    /// The edition name, which is also the shader's comment header.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Plane(work) => work.name,
+            Self::Volume(volume) => volume.name,
+        }
+    }
+
+    /// The standalone WGSL fragment.
+    pub fn fragment(&self) -> Result<String, String> {
+        match self {
+            Self::Plane(work) => work.fragment(),
+            Self::Volume(volume) => volume.fragment(),
+        }
+    }
+
+    /// The Bevy `Material2d` module.
+    pub fn bevy_fragment(&self) -> Result<String, String> {
+        match self {
+            Self::Plane(work) => work.bevy_fragment(),
+            Self::Volume(volume) => volume.bevy_fragment(),
+        }
+    }
+}
 
 /// A named work and the sentence a viewer needs.
 pub struct Piece {
-    /// The work to render.
-    pub work: Work,
+    /// What the piece samples.
+    pub subject: Subject,
     /// What the picture is.
     pub about: &'static str,
+}
+
+impl Piece {
+    /// The edition name.
+    pub fn name(&self) -> &'static str {
+        self.subject.name()
+    }
 }
 
 const DOMAIN: Window = Window {
@@ -54,30 +96,54 @@ const NEWTON_PALETTE: Palette = Palette {
     rings: 1.4,
 };
 
+const GLUON: Volume = Volume {
+    name: "gluon.volume",
+    field: "gluon",
+    bounds: Bounds {
+        min: [-1.25, -1.25, -1.25],
+        max: [1.25, 1.25, 1.25],
+    },
+    range: [0.0, 1.0],
+    palette: Palette {
+        turn: 0.15,
+        saturation: 0.85,
+        rings: 0.35,
+    },
+    camera: Camera {
+        yaw: 0.65,
+        pitch: 0.32,
+        distance: 3.2,
+        fov: 0.95,
+        spin: 0.18,
+    },
+    steps: 160,
+    density: 3.0,
+};
+
 /// Every piece, in the order a gallery would hang them.
 pub const PIECES: &[Piece] = &[
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "zeta.domain",
             field: "zeta",
             window: DOMAIN,
             palette: ZETA_PALETTE,
             plot: Plot::Complex,
-        },
+        }),
         about: "the domain colouring: hue is arg zeta, ring is log|zeta|",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "zeta.strip",
             field: "zeta",
             window: STRIP,
             palette: ZETA_PALETTE,
             plot: Plot::Complex,
-        },
+        }),
         about: "the critical strip, with the pole at s = 1 on the left",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "zeta.phase",
             field: "phase",
             window: DOMAIN,
@@ -86,58 +152,62 @@ pub const PIECES: &[Piece] = &[
                 min: -core::f32::consts::PI,
                 max: core::f32::consts::PI,
             },
-        },
+        }),
         about: "arg zeta as a colour wheel: the branch cut is a seam in the picture",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "zeta.energy",
             field: "energy_density",
             window: DOMAIN,
             palette: ZETA_PALETTE,
             plot: Plot::Scalar { min: 0.0, max: 4.0 },
-        },
+        }),
         about: "|zeta'/zeta|^2, clamped: bright at the pole, dark at the zeros",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "gamma",
             field: "gamma",
             window: GAMMA,
             palette: GAMMA_PALETTE,
             plot: Plot::Complex,
-        },
+        }),
         about: "the Lanczos gamma with the reflection branch below Re = 1/2",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "log_derivative",
             field: "log_derivative",
             window: DOMAIN,
             palette: FLOW_PALETTE,
             plot: Plot::Complex,
-        },
+        }),
         about: "zeta'/zeta: the local rotation and dilation of the argument",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "newton_flow",
             field: "newton_flow",
             window: NEWTON,
             palette: NEWTON_PALETTE,
             plot: Plot::Complex,
-        },
+        }),
         about: "the direction a particle falls when it is carried by zeta",
     },
     Piece {
-        work: Work {
+        subject: Subject::Plane(Work {
             name: "log_potential",
             field: "log_potential",
             window: DOMAIN,
             palette: FLOW_PALETTE,
             plot: Plot::Complex,
-        },
+        }),
         about: "log zeta: the modulus is brightness, the argument is hue",
+    },
+    Piece {
+        subject: Subject::Volume(GLUON),
+        about: "a raymarched gluon condensate: three standing waves in a box",
     },
 ];
 
@@ -145,7 +215,7 @@ pub const PIECES: &[Piece] = &[
 pub fn matching(needle: &str) -> Vec<&'static Piece> {
     PIECES
         .iter()
-        .filter(|piece| needle.is_empty() || piece.work.name.contains(needle))
+        .filter(|piece| needle.is_empty() || piece.name().contains(needle))
         .collect()
 }
 
