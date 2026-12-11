@@ -8,6 +8,8 @@
 pub mod breakit;
 #[cfg(feature = "std")]
 pub mod export;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod glyph;
 pub mod graph;
 pub mod handoff;
 #[cfg(feature = "std")]
