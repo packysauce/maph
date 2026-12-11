@@ -9,6 +9,8 @@
 
 // The registry is `std`-only, and so is the rendering: a `no_std` build has no linker table to walk.
 #[cfg(feature = "registry")]
+use crate::depgraph::{DepGraph, DepNode};
+pub use crate::depgraph::{Visitor, Walk};
 use crate::registry::{ClaimSpec, inventory};
 
 /// One claim, and what it rests on.
@@ -33,28 +35,20 @@ impl Node {
     }
 }
 
-/// What a visitor produces for one node, given its position in the walk.
-pub trait ClaimVisitor {
-    /// What one visit produces.
-    type Output;
-
-    /// One claim, with its dependencies already visited.
-    fn claim(&mut self, node: &Node) -> Self::Output;
-
-    /// What the walk produces at the end, from every visited claim in order.
-    fn finish(&mut self, visited: Vec<Self::Output>) -> Self::Output;
-}
-
-/// A graph that can be walked, which is the whole of what the registry is for this purpose.
-pub trait Walk {
-    /// Walk every claim, letting the visitor decide what it reads as.
-    fn walk<V: ClaimVisitor>(&self, visitor: &mut V) -> V::Output;
-}
-
 /// The claim registry, as a graph.
 #[derive(Clone, Debug, Default)]
 pub struct ClaimGraph {
-    nodes: Vec<Node>,
+    inner: DepGraph<Node>,
+}
+
+impl DepNode for Node {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn needs(&self) -> &[&'static str] {
+        &self.needs
+    }
 }
 
 impl ClaimGraph {
@@ -126,86 +120,25 @@ impl ClaimGraph {
             })
             .collect();
         nodes.sort_unstable_by_key(|node| node.name);
-        Self { nodes }
-    }
-
-    /// The nodes, in name order.
-    pub fn nodes(&self) -> &[Node] {
-        &self.nodes
-    }
-
-    /// How many edges the graph declares.
-    pub fn edges(&self) -> usize {
-        self.nodes.iter().map(|node| node.needs.len()).sum()
-    }
-
-    /// How many claims rest on nothing.
-    pub fn foundations(&self) -> usize {
-        self.nodes
-            .iter()
-            .filter(|node| node.is_foundation())
-            .count()
-    }
-
-    /// The edges that name a claim which does not exist.
-    pub fn dangling(&self) -> Vec<(&'static str, &'static str)> {
-        let mut found = Vec::new();
-        for node in &self.nodes {
-            for need in &node.needs {
-                if !self.nodes.iter().any(|other| other.name == *need) {
-                    found.push((node.name, *need));
-                }
-            }
-        }
-        found
-    }
-
-    /// Who rests on this claim.
-    pub fn rested_on_by(&self, name: &str) -> Vec<&'static str> {
-        self.nodes
-            .iter()
-            .filter(|node| node.needs.contains(&name))
-            .map(|node| node.name)
-            .collect()
-    }
-
-    /// A **topological order**: every claim after the ones it rests on.
-    ///
-    /// A graph with a cycle has no such order, so the cycle check *is* the order's failure -- the peel-and-retry loop
-    /// that stood in `maph deps` was this algorithm with the answer thrown away.
-    pub fn order(&self) -> Result<Vec<&'static str>, Vec<&'static str>> {
-        let mut remaining: Vec<&'static str> = self.nodes.iter().map(|node| node.name).collect();
-        let mut ordered: Vec<&'static str> = Vec::new();
-        loop {
-            let ready: Vec<&'static str> = remaining
-                .iter()
-                .copied()
-                .filter(|name| {
-                    self.nodes
-                        .iter()
-                        .find(|node| node.name == *name)
-                        .map(|node| node.needs.iter().all(|need| !remaining.contains(need)))
-                        .unwrap_or(true)
-                })
-                .collect();
-            if ready.is_empty() {
-                break;
-            }
-            ordered.extend(ready.iter().copied());
-            remaining.retain(|name| !ready.contains(name));
-        }
-        if remaining.is_empty() {
-            Ok(ordered)
-        } else {
-            Err(remaining)
+        Self {
+            inner: DepGraph::new(nodes),
         }
     }
 }
 
+impl core::ops::Deref for ClaimGraph {
+    type Target = DepGraph<Node>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+
 impl Walk for ClaimGraph {
-    fn walk<V: ClaimVisitor>(&self, visitor: &mut V) -> V::Output {
-        let visited: Vec<V::Output> = self.nodes.iter().map(|node| visitor.claim(node)).collect();
-        visitor.finish(visited)
+    type Node = Node;
+
+    fn walk<V: Visitor<Node>>(&self, visitor: &mut V) -> Result<V::Output, V::Error> {
+        self.inner.walk(visitor)
     }
 }
 
@@ -232,18 +165,19 @@ impl Text {
 }
 
 #[cfg(feature = "std")]
-impl ClaimVisitor for Text {
+impl Visitor<Node> for Text {
     type Output = ();
+    type Error = core::convert::Infallible;
 
-    fn claim(&mut self, node: &Node) {
+    fn node(&mut self, graph: &DepGraph<Node>, node: &Node) -> Result<(), Self::Error> {
         if node.is_foundation() {
             self.lines
-                .push(format!("{}\\n  rests on nothing", node.name));
-            return;
+                .push(format!("{}\n  rests on nothing", node.name));
+            return Ok(());
         }
-        let above = self.graph.rested_on_by(node.name);
+        let above = graph.rested_on_by(node.name);
         self.lines.push(format!(
-            "{}\\n  rests on:     {}\\n  rested on by: {}",
+            "{}\n  rests on:     {}\n  rested on by: {}",
             node.name,
             node.needs.join(", "),
             if above.is_empty() {
@@ -252,9 +186,12 @@ impl ClaimVisitor for Text {
                 above.join(", ")
             }
         ));
+        Ok(())
     }
 
-    fn finish(&mut self, _visited: Vec<()>) -> () {}
+    fn finish(&mut self, _visited: Vec<()>) -> Result<(), Self::Error> {
+        Ok(())
+    }
 }
 
 /// The visitor that writes a Mermaid flowchart: an arrow from a claim to what it rests on.
@@ -267,22 +204,25 @@ pub struct Mermaid {
 }
 
 #[cfg(feature = "std")]
-impl ClaimVisitor for Mermaid {
+impl Visitor<Node> for Mermaid {
     type Output = ();
+    type Error = core::convert::Infallible;
 
-    fn claim(&mut self, node: &Node) {
+    fn node(&mut self, _graph: &DepGraph<Node>, node: &Node) -> Result<(), Self::Error> {
         if node.needs.is_empty() {
-            return;
+            return Ok(());
         }
         for need in &node.needs {
             self.text
                 .push_str(&format!("  {} --> {}\n", node.name, need));
         }
+        Ok(())
     }
 
-    fn finish(&mut self, _visited: Vec<()>) -> () {
+    fn finish(&mut self, _visited: Vec<()>) -> Result<(), Self::Error> {
         let edges = self.text.clone();
         self.text = format!("flowchart RL\n{edges}");
+        Ok(())
     }
 }
 

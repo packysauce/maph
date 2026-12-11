@@ -16,6 +16,8 @@ pub mod defined;
 #[cfg(feature = "std")]
 pub mod demo;
 #[cfg(feature = "std")]
+pub mod depgraph;
+#[cfg(feature = "std")]
 pub mod derive;
 pub mod domain;
 #[cfg(feature = "std")]

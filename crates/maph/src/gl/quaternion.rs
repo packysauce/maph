@@ -4,10 +4,11 @@
 //! and `qrot` into the generated block; the `#[cfg(test)]` module below runs the Rust twin.
 
 use crate::gl::{V3, V4, vec3, vec4};
-use maph_macros::glsl;
+use maph_macros::{glsl, wgsl};
 
 /// The quaternion product, the even subalgebra's one product.
 #[glsl]
+#[wgsl]
 pub fn qmul(a: V4, b: V4) -> V4 {
     vec4(
         a.x * b.x - a.y * b.y - a.z * b.z - a.w * b.w,
@@ -19,12 +20,14 @@ pub fn qmul(a: V4, b: V4) -> V4 {
 
 /// The reverse/conjugate: `a + v` becomes `a - v`.
 #[glsl]
+#[wgsl]
 pub fn qconj(q: V4) -> V4 {
     vec4(q.x, -q.y, -q.z, -q.w)
 }
 
 /// Rotate a vector by a unit rotor: `q * (0, v) * q*`.
 #[glsl(domain = "unit quaternions; q v q* is the sandwich")]
+#[wgsl(domain = "unit quaternions; q v q* is the sandwich")]
 pub fn qrot(q: V4, v: V3) -> V3 {
     let p: V4 = vec4(0.0, v.x, v.y, v.z);
     let r: V4 = qmul(qmul(q, p), qconj(q));
@@ -107,6 +110,17 @@ mod tests {
         assert!(close(left.x, right.x));
         assert!(close(left.y, right.y));
         assert!(close(left.z, right.z));
+    }
+
+    #[cfg(feature = "registry")]
+    #[test]
+    fn the_quaternion_bodies_have_wgsl_rows() {
+        for name in ["qmul", "qconj", "qrot"] {
+            assert!(
+                maph::gl::wgsl_nodes().any(|node| node.name == name),
+                "`{name}` has no WGSL row"
+            );
+        }
     }
 
     #[test]
