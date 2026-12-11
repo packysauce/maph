@@ -181,19 +181,20 @@ fn the_bell_pair_is_a_state_and_cnot_is_a_permutation() {
     for (left, right) in back.amplitudes.iter().zip(bell.amplitudes.iter()) {
         assert_eq!(left.as_rational(), right.as_rational());
     }
-    // and it is not the identity overall: `|10>` and `|11>` swap
-    let mut ten = PAIR_ZERO;
-    ten.amplitudes[2] = maph::qubit::Amplitude::one();
-    let flipped = cnot(&ten);
+    // and it is not the identity overall: the amplitudes whose control bit is set swap, so index 1 (control `q0` is
+    // one, target `q1` is zero) moves to index 3 (both one) and back
+    let mut one_zero = PAIR_ZERO;
+    one_zero.amplitudes[1] = maph::qubit::Amplitude::one();
+    let flipped = cnot(&one_zero);
     assert_eq!(flipped.amplitudes[3].as_rational(), Some(1));
-    assert_eq!(flipped.amplitudes[2].as_rational(), Some(0));
+    assert_eq!(flipped.amplitudes[1].as_rational(), Some(0));
 }
 
 #[test]
 fn the_hadamard_on_qubit_one_is_a_different_gate() {
-    // H on the *second* qubit leaves the control alone, so CNOT has nothing to do: the pair is |0>(|0>+|1>)/sqrt2,
-    // whose numerators are (sqrt2, sqrt2, 0, 0) at a scale of one. The amplitudes are surds, so the check is on their
-    // moduli rather than on `as_rational`.
+    // H on the *second* qubit leaves the control alone, so CNOT has nothing to do: the pair is |0> (x) (|0>+|1>)/sqrt2,
+    // which in the `q0 + 2*q1` order is `(sqrt2, 0, sqrt2, 0)` at a scale of one. The amplitudes are surds, so the
+    // check is on their moduli rather than on `as_rational`.
     let other = cnot(&hadamard_on(&PAIR_ZERO, 1));
     assert_eq!(other.scale, 1);
     let moduli: Vec<Option<i64>> = other
@@ -201,5 +202,5 @@ fn the_hadamard_on_qubit_one_is_a_different_gate() {
         .iter()
         .map(|amplitude| amplitude.squared_modulus())
         .collect();
-    assert_eq!(moduli, vec![Some(2), Some(2), Some(0), Some(0)]);
+    assert_eq!(moduli, vec![Some(2), Some(0), Some(2), Some(0)]);
 }
