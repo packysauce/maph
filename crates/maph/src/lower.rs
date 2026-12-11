@@ -111,6 +111,25 @@ impl Dialect for Wgsl {
     }
 }
 
+/// The WESL spelling: WGSL's function body, before Bevy's module imports and bindings.
+///
+/// WESL adds module syntax around a WGSL body; the operations and types are the WGSL ones. The runtime emitter
+/// emits the body; a host that needs Bevy's `VertexOutput` and material bind group wraps it, as `Volume` does.
+pub struct Wesl;
+
+impl Dialect for Wesl {
+    fn name(&self) -> &'static str {
+        "wesl"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        operation.glsl.map(|spelling| match spelling {
+            "float" => "f32",
+            other => other,
+        })
+    }
+}
+
 /// An operation the target has no spelling for.
 ///
 /// Both halves are carried on purpose: `wedge` alone is a missing row, `blender` alone is a missing target, and
@@ -267,6 +286,324 @@ fn pair() -> BodyGraph {
     graph.output = graph.add_node(norm, vec![Source::Node(product)]);
     graph
 }
+
+#[cfg(feature = "std")]
+mod emit {
+    use super::{BodyGraph, Dialect, Glsl, Uncovered, Wesl, Wgsl};
+    use crate::rewrite::{NodeId, Source};
+    use core::fmt;
+
+    /// Emit a runtime [`BodyGraph`] as one function, with the helper definitions the graph calls.
+    ///
+    /// This is the runtime counterpart of the `#[glsl]` / `#[wgsl]` macros: the graph is data, the dialect is a
+    /// marker, the output is source. It is deliberately a **function**, not a complete shader: the entry point,
+    /// uniforms, and render-target wrapper still belong to the host.
+    pub trait Emit {
+        /// Emit one function for the graph, or say why the graph cannot be written.
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError>;
+    }
+
+    /// Why a graph could not be emitted.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum EmitError {
+        /// There is no node to write.
+        Empty,
+        /// The graph contains a cycle, so no evaluation order exists.
+        Cyclic(NodeId),
+        /// The target has no spelling for an operation.
+        Uncovered(Uncovered),
+        /// The graph uses an algebra the target's type table does not name.
+        Unsupported {
+            /// The algebra name on the operation.
+            algebra: &'static str,
+            /// The target that could not name it.
+            target: &'static str,
+        },
+        /// A nullary operation is a type token (`turn`), not a call this emitter can make.
+        Nullary {
+            /// The operation's name.
+            operation: &'static str,
+        },
+    }
+
+    impl fmt::Display for EmitError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match self {
+                Self::Empty => write!(f, "the graph has no output"),
+                Self::Cyclic(node) => write!(f, "node {node} closes a cycle"),
+                Self::Uncovered(why) => write!(f, "{why}"),
+                Self::Unsupported { algebra, target } => {
+                    write!(f, "`{algebra}` has no {target} type")
+                }
+                Self::Nullary { operation } => {
+                    write!(f, "`{operation}` is a type token, not a runtime call")
+                }
+            }
+        }
+    }
+
+    impl From<Uncovered> for EmitError {
+        fn from(why: Uncovered) -> Self {
+            Self::Uncovered(why)
+        }
+    }
+
+    struct Spellings {
+        scalar: &'static str,
+        vec2: &'static str,
+        vec4: &'static str,
+    }
+
+    fn type_name<'a>(algebra: &str, spellings: &'a Spellings) -> Option<&'a str> {
+        match algebra {
+            "Real" | "Turn" => Some(spellings.scalar),
+            "Complex2" | "Complex" => Some(spellings.vec2),
+            "Quaternion" | "Rotor" | "Vector3/Quaternion" => Some(spellings.vec4),
+            _ => None,
+        }
+    }
+
+    fn literal(value: i64, algebra: &str, spellings: &Spellings) -> Option<String> {
+        let real = format!("{value}.0");
+        match algebra {
+            "Real" | "Turn" => Some(real),
+            // A boundary integer in a complex socket is on the real axis; in a quaternion socket it is the scalar.
+            "Complex2" | "Complex" => Some(format!("{}({real}, 0.0)", spellings.vec2)),
+            "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
+                Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4))
+            }
+            _ => None,
+        }
+    }
+
+    fn emit_graph<D: Dialect>(
+        dialect: &D,
+        graph: &BodyGraph,
+        spellings: &Spellings,
+        gpu_header: bool,
+        definitions: fn(&[&str]) -> String,
+    ) -> Result<String, EmitError> {
+        if graph.is_empty() {
+            return Err(EmitError::Empty);
+        }
+        let order = graph.evaluation_order().map_err(EmitError::Cyclic)?;
+        let mut lines = Vec::new();
+        let mut names = Vec::new();
+        for id in order {
+            let node = graph.node(id);
+            if node.inputs.is_empty() {
+                return Err(EmitError::Nullary {
+                    operation: node.op.name,
+                });
+            }
+            let spelling = dialect.spell(node.op).ok_or(Uncovered {
+                op: node.op.name,
+                target: dialect.name(),
+            })?;
+            names.push(spelling);
+            let node_type = type_name(node.op.output, spellings).ok_or(EmitError::Unsupported {
+                algebra: node.op.output,
+                target: dialect.name(),
+            })?;
+            let mut arguments = Vec::with_capacity(node.inputs.len());
+            for (index, input) in node.inputs.iter().enumerate() {
+                let argument =
+                    match input {
+                        Source::Node(input) => format!("n{input}"),
+                        Source::Fixed(value) => {
+                            let algebra = node.op.inputs.get(index).copied().ok_or(
+                                EmitError::Unsupported {
+                                    algebra: node.op.name,
+                                    target: dialect.name(),
+                                },
+                            )?;
+                            literal(*value, algebra, spellings).ok_or(EmitError::Unsupported {
+                                algebra,
+                                target: dialect.name(),
+                            })?
+                        }
+                    };
+                arguments.push(argument);
+            }
+            if gpu_header {
+                lines.push(format!(
+                    "    let n{id} = {spelling}({});",
+                    arguments.join(", ")
+                ));
+            } else {
+                lines.push(format!(
+                    "    {node_type} n{id} = {spelling}({});",
+                    arguments.join(", ")
+                ));
+            }
+        }
+
+        let algebra = graph.node(graph.output).op.output;
+        let return_type = type_name(algebra, spellings).ok_or(EmitError::Unsupported {
+            algebra,
+            target: dialect.name(),
+        })?;
+        let definitions = definitions(&names);
+        let mut text = String::new();
+        if !definitions.is_empty() {
+            text.push_str(&definitions);
+            text.push('\n');
+        }
+        if gpu_header {
+            text.push_str(&format!("fn emitted() -> {return_type} {{\n"));
+        } else {
+            text.push_str(&format!("{return_type} emitted() {{\n"));
+        }
+        for line in lines {
+            text.push_str(&line);
+            text.push('\n');
+        }
+        text.push_str(&format!("    return n{};\n}}\n", graph.output));
+        Ok(text)
+    }
+
+    #[cfg(feature = "registry")]
+    fn wgsl_definitions(names: &[&str]) -> String {
+        let mut roots: Vec<&crate::ir::WgslFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::wgsl_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::wgsl_with_dependencies(&roots)
+    }
+
+    #[cfg(feature = "registry")]
+    fn glsl_definitions(names: &[&str]) -> String {
+        let mut roots: Vec<&crate::ir::GlslFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::shader_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::with_dependencies(&roots)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Wgsl {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "f32",
+                    vec2: "vec2<f32>",
+                    vec4: "vec4<f32>",
+                },
+                true,
+                wgsl_definitions,
+            )
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Wesl {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "f32",
+                    vec2: "vec2<f32>",
+                    vec4: "vec4<f32>",
+                },
+                true,
+                wgsl_definitions,
+            )
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Glsl {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "float",
+                    vec2: "vec2",
+                    vec4: "vec4",
+                },
+                false,
+                glsl_definitions,
+            )
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use crate::operators::OPS;
+
+        fn pair() -> BodyGraph {
+            let compose = OPS
+                .iter()
+                .find(|op| op.name == "compose" && op.algebra == "Complex2")
+                .expect("the complex product");
+            let norm = OPS
+                .iter()
+                .find(|op| op.name == "norm" && op.algebra == "Complex2")
+                .expect("the complex norm");
+            let mut graph = BodyGraph::new();
+            let product = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
+            graph.output = graph.add_node(norm, vec![Source::Node(product)]);
+            graph
+        }
+
+        #[test]
+        fn a_graph_emits_wgsl_with_its_helpers() {
+            let text = Wgsl.emit(&pair()).expect("the pair is writable");
+            for required in [
+                "fn emitted() -> f32",
+                "let n0 = cmul(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 0.0));",
+                "let n1 = length(n0);",
+                "return n1;",
+                "fn cmul(",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+        }
+
+        #[test]
+        fn a_graph_emits_glsl_with_its_helpers() {
+            let text = Glsl.emit(&pair()).expect("the pair is writable");
+            for required in [
+                "float emitted()",
+                "vec2 n0 = cmul(vec2(1.0, 0.0), vec2(0.0, 0.0));",
+                "float n1 = length(n0);",
+                "vec2 cmul(vec2 a, vec2 b)",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+        }
+
+        #[test]
+        fn wesl_uses_the_wgsl_body() {
+            let text = Wesl.emit(&pair()).expect("the pair is writable");
+            assert!(text.contains("fn emitted() -> f32"), "{text}");
+            assert!(text.contains("cmul(vec2<f32>(1.0, 0.0)"), "{text}");
+        }
+
+        #[test]
+        fn an_unspellable_operation_is_refused() {
+            let wedge = OPS
+                .iter()
+                .find(|op| op.name == "wedge")
+                .expect("the unsellable operation");
+            let mut graph = BodyGraph::new();
+            graph.output = graph.add_node(wedge, vec![Source::Fixed(0), Source::Fixed(1)]);
+            assert!(matches!(Wgsl.emit(&graph), Err(EmitError::Uncovered(_))));
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+pub use emit::{Emit, EmitError};
 
 #[cfg(test)]
 mod tests {
