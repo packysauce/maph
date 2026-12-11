@@ -43,6 +43,14 @@ right answer is to regenerate, not to choose a side.
 When a PR conflicts: rebase onto `origin/main`, then `maph report` and `maph codegen`. Never hand-resolve
 `docs/report.html`.
 
+### what CI runs
+
+CI asks what the diff touched before it spends ten minutes. A pull request that changes only prose runs `maph site`
+— the one gate that reads `docs/` — and skips the crate entirely; a pull request that touches anything under
+`crates/` runs all twelve plus Lean. The filter and the rules are in
+[`.github/workflows/gates.yml`](../.github/workflows/gates.yml); the check `main` requires is `gates`, which always
+reports, because a skipped job posts no status.
+
 ### the hook, and why it exists
 
 `git config core.hooksPath .githooks` once per clone. `.githooks/pre-push` does two things:
