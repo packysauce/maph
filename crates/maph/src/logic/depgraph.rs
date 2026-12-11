@@ -10,7 +10,8 @@
 //! A visitor's `node`/`finish` return `Result<Output, Error>`. `Option` is not an error: a renderer that wants to
 //! skip a node returns `Option<Output>` in its own [`Visitor::Output`]. The [`VisitorExt`] adapters are deliberately
 //! thin: `map` and `optional` compose with the standard `Result`/`Option` combinators, and an async driver can wrap
-//! the same visitor without making every text renderer asynchronous.
+//! the same visitor without making every text renderer asynchronous. The recursive counterpart is
+//! [`crate::tree::TreeVisitor`], which keeps the same `Output`/`Final`/`Error`/`finish` protocol.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 

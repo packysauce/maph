@@ -185,11 +185,11 @@ pub fn lean(input: TokenStream) -> TokenStream {
         syn::Data::Struct(data) => match &data.fields {
             syn::Fields::Named(_) => fields
                 .iter()
-                .map(|f| quote::quote! { self.#f.render(visitor) })
+                .map(|f| quote::quote! { self.#f.render(visitor)? })
                 .collect(),
             _ => fields
                 .iter()
-                .map(|f| quote::quote! { self.#f.render(visitor) })
+                .map(|f| quote::quote! { self.#f.render(visitor)? })
                 .collect(),
         },
         _ => unreachable!(),
@@ -205,7 +205,10 @@ pub fn lean(input: TokenStream) -> TokenStream {
 
     let expanded = quote::quote! {
         impl ::maph::lean::Lean for #name {
-            fn render<V: ::maph::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+            fn render<V: ::maph::lean::LeanVisitor>(
+                &self,
+                visitor: &mut V,
+            ) -> Result<V::Output, V::Error> {
                 let children = ::std::vec![#(#accessors),*];
                 let full = ::core::any::type_name::<Self>();
                 let bare = full.rsplit("::").next().unwrap_or(full);

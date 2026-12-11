@@ -55,40 +55,13 @@ impl From<crate::formula::Refusal> for Unrenderable {
 
 // --- the tree, visited ----------------------------------------------------
 
-/// A destination for a proof tree: the `Serializer` of this crate.
+/// The Lean tree uses the crate's shared tree protocol.
 ///
-/// The tree is Rust — a derived type whose fields are leaves — and a visitor decides what
-/// the walking means. One visitor emits Lean source; another could emit a ledger, or check
-/// that every leaf has a name. Nothing here knows Lean.
-pub trait LeanVisitor {
-    /// What one visit produces.
-    type Output;
-    /// A leaf that knows its own statement and its own proof term.
-    fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Self::Output;
-    /// A leaf taken on a source's authority: no proof term, and it must render as an axiom.
-    fn axiom(&mut self, name: &str, statement: &str, source: &str) -> Self::Output;
-    /// A node: its own name, the **field names** the derive walked, and its children already visited.
-    ///
-    /// The field names are the edge labels of the tree, and passing them is what stops a node from being
-    /// a blank line between its children: `DirichletArgument` can say which step is `values` and which is
-    /// `divergence`, not merely that it has thirteen of them.
-    fn node(
-        &mut self,
-        name: &str,
-        fields: &'static [&'static str],
-        children: Vec<Self::Output>,
-    ) -> Self::Output;
-}
-
-/// A proof tree that renders itself by walking into a [`LeanVisitor`].
-///
-/// The analogue of `Serialize`: a type knows its own shape, and the visitor decides how to
-/// spell it. Leaves carry their statement, so there is no table mapping steps to Lean text —
-/// which is how the representation stopped being something that could drift.
-pub trait Lean {
-    /// Walk this node, letting the visitor decide what it reads as.
-    fn render<V: LeanVisitor>(&self, visitor: &mut V) -> V::Output;
-}
+/// A proof tree is recursive; a dependency graph is flat. They share the same effect
+/// protocol: `Output`, `Final`, `Error`, fallible node methods, and one `finish` per walk.
+/// `Lean` is therefore the tree's name for [`crate::tree::Tree`], and `LeanVisitor` is its
+/// name for [`crate::tree::TreeVisitor`].
+pub use crate::tree::{Tree as Lean, TreeVisitor as LeanVisitor, TreeVisitorExt};
 
 /// A visitor that counts leaves, so a caller can check a tree against a ledger without the
 /// count being a constant somewhere.
@@ -100,13 +73,31 @@ pub struct LeafCount {
 
 impl LeanVisitor for LeafCount {
     type Output = ();
-    fn leaf(&mut self, _name: &str, _statement: &str, _proof: &str) -> () {
+    type Final = ();
+    type Error = core::convert::Infallible;
+
+    fn leaf(&mut self, _name: &str, _statement: &str, _proof: &str) -> Result<(), Self::Error> {
         self.count += 1;
+        Ok(())
     }
-    fn axiom(&mut self, _name: &str, _statement: &str, _source: &str) -> () {
+
+    fn axiom(&mut self, _name: &str, _statement: &str, _source: &str) -> Result<(), Self::Error> {
         self.count += 1;
+        Ok(())
     }
-    fn node(&mut self, _name: &str, _fields: &'static [&'static str], _children: Vec<()>) -> () {}
+
+    fn node(
+        &mut self,
+        _name: &str,
+        _fields: &'static [&'static str],
+        _children: Vec<()>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn finish(&mut self, _root: ()) -> Result<(), Self::Error> {
+        Ok(())
+    }
 }
 
 /// The visitor that writes Lean source: a proved leaf becomes a theorem, a cited one becomes
@@ -133,24 +124,39 @@ impl LeanVisitor for Emitter {
     /// A declaration's name and its statement, so a parent node can conjoin the statements and
     /// apply the names.
     type Output = (String, String);
-    fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Self::Output {
+    type Final = (String, String);
+    type Error = core::convert::Infallible;
+
+    fn leaf(
+        &mut self,
+        name: &str,
+        statement: &str,
+        proof: &str,
+    ) -> Result<Self::Output, Self::Error> {
         self.text
             .push_str(&format!("theorem {name} : {statement} := {proof}\n"));
         self.leaves.push((name.to_string(), statement.to_string()));
-        (name.to_string(), statement.to_string())
+        Ok((name.to_string(), statement.to_string()))
     }
-    fn axiom(&mut self, name: &str, statement: &str, source: &str) -> Self::Output {
+
+    fn axiom(
+        &mut self,
+        name: &str,
+        statement: &str,
+        source: &str,
+    ) -> Result<Self::Output, Self::Error> {
         self.text
             .push_str(&format!("-- cited: {source}\naxiom {name} : {statement}\n"));
         self.leaves.push((name.to_string(), statement.to_string()));
-        (name.to_string(), statement.to_string())
+        Ok((name.to_string(), statement.to_string()))
     }
+
     fn node(
         &mut self,
         name: &str,
         fields: &'static [&'static str],
         children: Vec<Self::Output>,
-    ) -> Self::Output {
+    ) -> Result<Self::Output, Self::Error> {
         let mut out = String::new();
         out.push_str(&format!(
             "/-- `{name}`: its {} step(s), in field order",
@@ -187,7 +193,11 @@ impl LeanVisitor for Emitter {
         ));
         self.text.push_str(&out);
         self.text.push('\n');
-        (name.to_string(), statement)
+        Ok((name.to_string(), statement))
+    }
+
+    fn finish(&mut self, root: Self::Output) -> Result<Self::Final, Self::Error> {
+        Ok(root)
     }
 }
 
@@ -213,20 +223,30 @@ impl LeanVisitor for Emitter {
 /// struct Text(String);
 /// impl LeanVisitor for Text {
 ///     type Output = String;
-///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
-///         format!("theorem {name} : {statement} := {proof}")
+///     type Final = String;
+///     type Error = core::convert::Infallible;
+///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Result<String, Self::Error> {
+///         Ok(format!("theorem {name} : {statement} := {proof}"))
 ///     }
-///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> String {
-///         format!("axiom {name} : {statement}")
+///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> Result<String, Self::Error> {
+///         Ok(format!("axiom {name} : {statement}"))
 ///     }
-///     fn node(&mut self, _name: &str, _fields: &'static [&'static str], children: Vec<String>) -> String {
-///         children.join("\n")
+///     fn node(
+///         &mut self,
+///         _name: &str,
+///         _fields: &'static [&'static str],
+///         children: Vec<String>,
+///     ) -> Result<String, Self::Error> {
+///         Ok(children.join("\n"))
+///     }
+///     fn finish(&mut self, root: String) -> Result<String, Self::Error> {
+///         Ok(root)
 ///     }
 /// }
 ///
 /// let mut text = Text(String::new());
 /// assert_eq!(
-///     Doubling.render(&mut text),
+///     Doubling.walk(&mut text).unwrap(),
 ///     "theorem Doubling : ∀ count : Nat, count ≤ (2 * count) := fun count => by omega"
 /// );
 /// ```
@@ -237,7 +257,10 @@ macro_rules! leaf_recorded {
         $vis struct $name;
 
         impl $crate::lean::Lean for $name {
-            fn render<V: $crate::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+            fn render<V: $crate::lean::LeanVisitor>(
+                &self,
+                visitor: &mut V,
+            ) -> Result<V::Output, V::Error> {
                 let statement: $crate::expr::Formula = $formula;
                 let full = ::core::any::type_name::<Self>();
                 let bare = full.rsplit("::").next().unwrap_or(full);
@@ -267,20 +290,30 @@ macro_rules! leaf_recorded {
 /// struct Text(String);
 /// impl LeanVisitor for Text {
 ///     type Output = String;
-///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> String {
-///         format!("theorem {name} : {statement} := {proof}")
+///     type Final = String;
+///     type Error = core::convert::Infallible;
+///     fn leaf(&mut self, name: &str, statement: &str, proof: &str) -> Result<String, Self::Error> {
+///         Ok(format!("theorem {name} : {statement} := {proof}"))
 ///     }
-///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> String {
-///         format!("axiom {name} : {statement}")
+///     fn axiom(&mut self, name: &str, statement: &str, _source: &str) -> Result<String, Self::Error> {
+///         Ok(format!("axiom {name} : {statement}"))
 ///     }
-///     fn node(&mut self, _name: &str, _fields: &'static [&'static str], children: Vec<String>) -> String {
-///         children.join("\n")
+///     fn node(
+///         &mut self,
+///         _name: &str,
+///         _fields: &'static [&'static str],
+///         children: Vec<String>,
+///     ) -> Result<String, Self::Error> {
+///         Ok(children.join("\n"))
+///     }
+///     fn finish(&mut self, root: String) -> Result<String, Self::Error> {
+///         Ok(root)
 ///     }
 /// }
 ///
 /// let mut text = Text(String::new());
 /// assert_eq!(
-///     Diverges.render(&mut text),
+///     Diverges.walk(&mut text).unwrap(),
 ///     "axiom Diverges : ReciprocalSumDiverges 3"
 /// );
 /// ```
@@ -291,7 +324,10 @@ macro_rules! axiom_recorded {
         $vis struct $name;
 
         impl $crate::lean::Lean for $name {
-            fn render<V: $crate::lean::LeanVisitor>(&self, visitor: &mut V) -> V::Output {
+            fn render<V: $crate::lean::LeanVisitor>(
+                &self,
+                visitor: &mut V,
+            ) -> Result<V::Output, V::Error> {
                 let statement: $crate::expr::Formula = $formula;
                 let full = ::core::any::type_name::<Self>();
                 let bare = full.rsplit("::").next().unwrap_or(full);
