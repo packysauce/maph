@@ -238,6 +238,104 @@ pub const fn conjugate_at(gate: usize, qubit: usize, pauli: &Pauli) -> Pauli {
     Pauli { label, phase }
 }
 
+/// The row-echelon basis of the group the `generators` generate, with the pivot bits marked.
+///
+/// The one elimination in the module: [`depends`] asks it a membership question and [`rank`] counts its pivots, so the
+/// two cannot drift. The pivot is the lowest set bit of a label, which is why the `used` array is indexed by a bit of a
+/// `u64` -- sixty-four, the same number a label has.
+pub const fn basis_of<const N: usize>(generators: &[Pauli; N]) -> ([Pauli; 32], [bool; 64], u32) {
+    assert!(N <= 32, "a stabiliser has at most one generator per qubit");
+    let mut basis = [IDENTITY; 32];
+    let mut used = [false; 64];
+    let mut rank = 0u32;
+
+    let mut index = 0usize;
+    while index < N {
+        let mut row = generators[index];
+        loop {
+            let bit = row.label.trailing_zeros();
+            if bit == 64 {
+                break;
+            }
+            if used[bit as usize] {
+                row = multiply(&row, &basis[bit as usize]);
+            } else {
+                basis[bit as usize] = row;
+                used[bit as usize] = true;
+                rank += 1;
+                break;
+            }
+        }
+        index += 1;
+    }
+    (basis, used, rank)
+}
+
+/// How many independent generators the set has: `N` means they span an `N`-dimensional group.
+pub const fn rank<const N: usize>(generators: &[Pauli; N]) -> u32 {
+    let (_, _, rank) = basis_of(generators);
+    rank
+}
+
+/// A stabiliser state: `N` generators on `N` qubits, pairwise commuting and independent.
+///
+/// The two conditions are what make the set describe a *state* rather than a group: commuting means the generators can
+/// be measured together, and rank `N` means the group fixes exactly one ray. [`new`](Stabilizer::new) asserts both, so
+/// a `Stabilizer` that exists is a state -- the same trade [`crate::matrix::Matrix`] makes with a shape.
+pub struct Stabilizer<const N: usize> {
+    generators: [Pauli; N],
+}
+
+impl<const N: usize> Stabilizer<N> {
+    /// The state these generators describe, provided they describe one.
+    pub const fn new(generators: [Pauli; N]) -> Self {
+        let mut left = 0usize;
+        while left < N {
+            let mut right = left + 1;
+            while right < N {
+                assert!(
+                    commutes(&generators[left], &generators[right]),
+                    "two generators of a stabiliser do not commute, so they cannot be measured together"
+                );
+                right += 1;
+            }
+            left += 1;
+        }
+        assert!(
+            rank(&generators) as usize == N,
+            "the generators are not independent, so they do not fix a single state"
+        );
+        Self { generators }
+    }
+
+    /// The generators, in the order they were given.
+    pub const fn generators(&self) -> &[Pauli; N] {
+        &self.generators
+    }
+
+    /// A single-qubit gate on one qubit: every generator is conjugated, which is every generator updated.
+    pub const fn apply(&self, gate: usize, qubit: usize) -> Self {
+        let mut out = [IDENTITY; N];
+        let mut index = 0usize;
+        while index < N {
+            out[index] = conjugate_at(gate, qubit, &self.generators[index]);
+            index += 1;
+        }
+        Self { generators: out }
+    }
+
+    /// `CNOT` with qubit zero as control.
+    pub const fn cnot(&self) -> Self {
+        let mut out = [IDENTITY; N];
+        let mut index = 0usize;
+        while index < N {
+            out[index] = conjugate_cnot(&self.generators[index]);
+            index += 1;
+        }
+        Self { generators: out }
+    }
+}
+
 /// The four Hermitian operators, as labels.
 pub const HERMITIAN: [Pauli; 4] = [IDENTITY, X, Y, Z];
 
@@ -418,28 +516,7 @@ pub const fn conjugate_cnot(pauli: &Pauli) -> Pauli {
 /// `None` when `p` is independent of the generators, which is the interesting answer: it is the question a measurement
 /// asks, and the one a simulator answers before it decides whether an outcome is deterministic.
 pub const fn depends<const N: usize>(generators: &[Pauli; N], p: &Pauli) -> Option<bool> {
-    assert!(N <= 32, "a stabiliser has at most one generator per qubit");
-    let mut basis = [IDENTITY; 32];
-    let mut used = [false; 64];
-
-    let mut index = 0usize;
-    while index < N {
-        let mut row = generators[index];
-        loop {
-            let bit = row.label.trailing_zeros();
-            if bit == 64 {
-                break;
-            }
-            if used[bit as usize] {
-                row = multiply(&row, &basis[bit as usize]);
-            } else {
-                basis[bit as usize] = row;
-                used[bit as usize] = true;
-                break;
-            }
-        }
-        index += 1;
-    }
+    let (basis, used, _) = basis_of(generators);
 
     let mut rest = *p;
     loop {
@@ -456,5 +533,93 @@ pub const fn depends<const N: usize>(generators: &[Pauli; N], p: &Pauli) -> Opti
         0 => Some(true),
         2 => Some(false),
         _ => panic!("a commuting Hermitian product landed on a fourth root of unity"),
+    }
+}
+/// A Pauli that **is** Hermitian, carried as a label and a sign: the phase is implied by the label.
+///
+/// A [`Pauli`] carries a phase in `Z/4` because the monomial `X^x Z^z` is not Hermitian at `(1,1)` -- `X Z = -i Y`. A
+/// stabiliser's generators are always Hermitian, and a Clifford gate maps a Hermitian Pauli to **`±` a Hermitian
+/// Pauli**, so the sign is all the freedom there is and the phase is `canonical_phase(label) + 2 * negative`.
+///
+/// That is the whole reason this type exists, and it is worth the four lines of conversion: with the phase implied, the
+/// `-c(L) + c(L')` term in [`conjugate_at`] **cancels** and a gate becomes
+///
+/// ```text
+///   s'  =  s XOR odd
+/// ```
+///
+/// two bits read, two bits written, one sign flipped. No fourth root, no popcount, no `c`.
+///
+/// The type is closed under conjugation by a Clifford gate and **not** under multiplication: `X Y = i Z`, so the product
+/// of two of these is a [`Pauli`] rather than one of them. That is the right place to stop -- a generator is a
+/// Hermitian operator, a product of generators is only up to a phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hermitian {
+    /// `interleave(x, z)`, the same packing a [`Pauli`] uses.
+    pub label: u64,
+    /// Is the operator minus the monomial's Hermitian representative?
+    pub negative: bool,
+}
+
+/// The Pauli a Hermitian operator is, with the phase its label implies.
+pub const fn to_pauli(operator: &Hermitian) -> Pauli {
+    Pauli {
+        label: operator.label,
+        phase: (canonical_phase(operator.label) + if operator.negative { 2 } else { 0 }) % 4,
+    }
+}
+
+/// The same operator as a label and a sign, when the phase is one a Hermitian operator can have.
+///
+/// `None` for a phase of `i` or `-i` times the Hermitian representative, which is a legitimate [`Pauli`] and not a
+/// Hermitian one.
+pub const fn from_pauli(pauli: &Pauli) -> Option<Hermitian> {
+    let canonical = canonical_phase(pauli.label);
+    if pauli.phase == canonical {
+        Some(Hermitian {
+            label: pauli.label,
+            negative: false,
+        })
+    } else if pauli.phase == (canonical + 2) % 4 {
+        Some(Hermitian {
+            label: pauli.label,
+            negative: true,
+        })
+    } else {
+        None
+    }
+}
+
+/// A Clifford generator on one qubit, with **no canonical-phase term**: the label moves and the sign flips.
+pub const fn conjugate_hermitian_at(gate: usize, qubit: usize, operator: &Hermitian) -> Hermitian {
+    let qubit = qubit % 32;
+    let x = (coefficient_of(operator.label) >> qubit) & 1 == 1;
+    let z = (exponent_of(operator.label) >> qubit) & 1 == 1;
+    let (next_x, next_z, odd) = act(gate, x, z);
+
+    let mut x_bits = coefficient_of(operator.label);
+    let mut z_bits = exponent_of(operator.label);
+    if next_x {
+        x_bits |= 1 << qubit;
+    } else {
+        x_bits &= !(1 << qubit);
+    }
+    if next_z {
+        z_bits |= 1 << qubit;
+    } else {
+        z_bits &= !(1 << qubit);
+    }
+    Hermitian {
+        label: interleave(x_bits, z_bits),
+        negative: operator.negative != odd,
+    }
+}
+
+/// `CNOT` on a Hermitian pair, which is the same statement with no sign term.
+pub const fn conjugate_hermitian_cnot(operator: &Hermitian) -> Hermitian {
+    let moved = conjugate_cnot(&to_pauli(operator));
+    match from_pauli(&moved) {
+        Some(answer) => answer,
+        None => panic!("CNOT took a Hermitian pair to a fourth root of unity"),
     }
 }

@@ -1422,3 +1422,211 @@ fn the_generators_fix_the_exact_state_across_every_word() {
         first += 1;
     }
 }
+/// The **exact** engine reaches the Tsirelson bound, and the certificate is an element of `Z[ζ₈]`.
+///
+/// `A0 = Z`, `A1 = X`, `B0 = (Z + X)/√2`, `B1 = (Z - X)/√2` is the arrangement that violates CHSH, and the two `B`s are
+/// what the beano cannot hold: their entries are `1/√2`, so it carries them **scaled by `√2 = ζ + ζ⁻¹`** and remembers a
+/// denominator of two.
+///
+/// The Bell pair has `h = 1` and each `B` has `s = 1`, so every term's denominator is `2^(2h + s) = 8` and the four can
+/// be added over a common one:
+///
+/// ```text
+///   S  =  (N1 + N2 + N3 - N4) / 8          N_i = a+ A B a,  a in Z[ζ₈]
+/// ```
+///
+/// and `S = 2 sqrt2` means the numerator is `16 sqrt2 = 16 (ζ + ζ⁻¹)` -- a whole element of the ring, which is what the
+/// claim asserts. So the number the right panel of the demo shows is a polynomial in a root of unity, computed rather
+/// than drawn, and the gap to the left panel's `2` is the one gate `T`.
+#[maph(subject = crate::subject::Algebra)]
+fn the_exact_engine_reaches_the_tsirelson_bound() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let a = bell.amplitudes;
+    assert!(bell.scale == 1, "the Bell pair's scale is not one");
+
+    let one = Amplitude::one();
+    let zero = Amplitude::zero();
+    let root_two = root_two();
+
+    // the single-qubit factors: A's are Paulis, B's are scaled by the surd
+    let z_two = [[one, zero], [zero, one.neg()]];
+    let x_two = [[zero, one], [one, zero]];
+    let z_plus_x = [[root_two, root_two], [root_two, root_two.neg()]];
+    let z_minus_x = [[root_two, root_two.neg()], [root_two.neg(), root_two.neg()]];
+
+    // qubit zero is the low bit, so a gate on it is the right-hand Kronecker factor
+    let identity_two_amplitude = [
+        [Amplitude::one(), Amplitude::zero()],
+        [Amplitude::zero(), Amplitude::one()],
+    ];
+    let alice_zero = crate::contextuality::kron_elem(&identity_two_amplitude, &z_two);
+    let alice_one = crate::contextuality::kron_elem(&identity_two_amplitude, &x_two);
+    let bob_zero = crate::contextuality::kron_elem(&z_plus_x, &identity_two_amplitude);
+    let bob_one = crate::contextuality::kron_elem(&z_minus_x, &identity_two_amplitude);
+
+    // a+ A B a, for the four terms; the last is subtracted
+    let terms: [(&Square<Amplitude, 4>, &Square<Amplitude, 4>); 4] = [
+        (&alice_zero, &bob_zero),
+        (&alice_zero, &bob_one),
+        (&alice_one, &bob_zero),
+        (&alice_one, &bob_one),
+    ];
+    let mut total = Amplitude::zero();
+    let mut index = 0usize;
+    while index < 4 {
+        let (left, right) = terms[index];
+        let acted = apply_four(&multiply_elem(left, right), &a);
+        let mut term = Amplitude::zero();
+        let mut at = 0usize;
+        while at < 4 {
+            term = term.add(&a[at].conjugate().multiply(&acted[at]));
+            at += 1;
+        }
+        if index == 3 {
+            total = total.add(&term.neg());
+        } else {
+            total = total.add(&term);
+        }
+        index += 1;
+    }
+
+    // the numerator must be 16 (zeta + zeta^-1) = 16 sqrt2
+    let expected = root_two.scale(16);
+    assert!(
+        crate::matrix::same_elem(&total, &expected),
+        "the exact engine's CHSH numerator is not 16 sqrt2, so it did not reach the Tsirelson bound"
+    );
+    // and the denominator is 2^(2h+s) = 8, so the value is 2 sqrt2 rather than anything else
+    assert!(
+        total.squared_modulus().is_some(),
+        "the numerator has no modulus, so the value is not a real number"
+    );
+}
+/// **Every gate keeps a stabiliser a stabiliser**, and the constructor is the whole check.
+///
+/// [`crate::pauli::Stabilizer::new`] asserts that the generators commute pairwise and have full rank, so a
+/// `Stabilizer` that was built is a state and one that was not is a panic. Run every word of depth two through
+/// [`crate::pauli::Stabilizer::apply`] and [`crate::pauli::Stabilizer::cnot`] and the constructor either accepts the
+/// result or the claim fails -- which is the theorem stated as a type: **the Clifford group maps the set of stabiliser
+/// states to itself.**
+#[maph(subject = crate::subject::Algebra)]
+fn every_gate_keeps_a_stabiliser_a_stabiliser() {
+    let start = crate::pauli::Stabilizer::<2>::new([
+        crate::pauli::of(0, 0b01, 0),
+        crate::pauli::of(0, 0b10, 0),
+    ]);
+
+    let mut first = 0usize;
+    while first < 9 {
+        let mut second = 0usize;
+        while second < 9 {
+            let word = [first, second];
+            let mut state = crate::pauli::Stabilizer::<2>::new([
+                crate::pauli::of(0, 0b01, 0),
+                crate::pauli::of(0, 0b10, 0),
+            ]);
+            let mut place = 0usize;
+            while place < 2 {
+                state = match word[place] {
+                    0 => state.apply(0, 0),
+                    4 => state.apply(0, 1),
+                    1 => state.apply(1, 0),
+                    2 => state.apply(3, 0),
+                    3 => state.apply(4, 0),
+                    5 => state.apply(1, 1),
+                    6 => state.apply(3, 1),
+                    7 => state.apply(4, 1),
+                    _ => state.cnot(),
+                };
+                place += 1;
+            }
+            // the constructor asserts; reaching here means it agreed
+            let rebuilt = crate::pauli::Stabilizer::<2>::new(*state.generators());
+            assert!(
+                crate::pauli::rank(rebuilt.generators()) == 2,
+                "a gate left the generators dependent"
+            );
+            second += 1;
+        }
+        first += 1;
+    }
+    assert!(
+        crate::pauli::rank(start.generators()) == 2,
+        "the starting stabiliser is not rank two"
+    );
+}
+/// The **hardware representation agrees with the phase one**, everywhere, and the phase never appears in the answer.
+///
+/// [`crate::pauli::Hermitian`] carries a label and a sign; the `-c(L) + c(L')` correction that [`crate::pauli::conjugate_at`]
+/// needs is what the implied phase absorbs. So this is the check that the two forms are the same operator: convert,
+/// gate, convert back, and compare -- for every Hermitian Pauli on two qubits, under every generator and under CNOT.
+///
+/// The chain of evidence runs back to the matrices: [`the_rule_is_right_on_either_qubit`] compares the phase form with
+/// `G P G†` over `Z[ζ₈]`, and this compares the sign form with the phase form. Two conversions, no third arithmetic to
+/// get wrong.
+#[maph(subject = crate::subject::Algebra)]
+fn the_sign_form_is_the_phase_form() {
+    // every Hermitian Pauli on two qubits, which is a label and its canonical phase
+    let mut x = 0u32;
+    while x < 4 {
+        let mut z = 0u32;
+        while z < 4 {
+            let label = crate::pauli::of(x, z, 0).label;
+            let operator = crate::pauli::Hermitian {
+                label,
+                negative: false,
+            };
+            // the round trip is exact
+            match crate::pauli::from_pauli(&crate::pauli::to_pauli(&operator)) {
+                Some(back) => assert!(
+                    back.label == operator.label && back.negative == operator.negative,
+                    "the label and the phase did not survive the round trip"
+                ),
+                None => panic!("a Hermitian operator came back as a fourth root of unity"),
+            }
+
+            // both qubits, every generator
+            let gates = [0usize, 1, 3, 4];
+            let mut index = 0usize;
+            while index < gates.len() {
+                let mut qubit = 0usize;
+                while qubit < 2 {
+                    let sign_form =
+                        crate::pauli::conjugate_hermitian_at(gates[index], qubit, &operator);
+                    let phase_form = match crate::pauli::from_pauli(&crate::pauli::conjugate_at(
+                        gates[index],
+                        qubit,
+                        &crate::pauli::to_pauli(&operator),
+                    )) {
+                        Some(answer) => answer,
+                        None => panic!(
+                            "the phase form took a Hermitian operator off the Hermitian ones"
+                        ),
+                    };
+                    assert!(
+                        sign_form.label == phase_form.label
+                            && sign_form.negative == phase_form.negative,
+                        "the sign form and the phase form disagree about a generator"
+                    );
+                    qubit += 1;
+                }
+                index += 1;
+            }
+
+            // and CNOT
+            let sign_form = crate::pauli::conjugate_hermitian_cnot(&operator);
+            let phase_form = match crate::pauli::from_pauli(&crate::pauli::conjugate_cnot(
+                &crate::pauli::to_pauli(&operator),
+            )) {
+                Some(answer) => answer,
+                None => panic!("CNOT took a Hermitian operator off the Hermitian ones"),
+            };
+            assert!(
+                sign_form.label == phase_form.label && sign_form.negative == phase_form.negative,
+                "the sign form and the phase form disagree about CNOT"
+            );
+            z += 1;
+        }
+        x += 1;
+    }
+}

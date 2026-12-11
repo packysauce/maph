@@ -64,8 +64,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 484</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 484</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 487</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 487</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>18 of 234</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -430,6 +430,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="every_amount_from_two_is_payable"><td>every_amount_from_two_is_payable</td><td>up_to</td><td>bool</td><td>-</td><td>The induction, as a function: every amount from two up to up_to pays, by change&#39;s own recursion.</td></tr>
 <tr id="every_bound_is_eventually_cleared"><td>every_bound_is_eventually_cleared</td><td></td><td>()</td><td>-</td><td>Every bound is eventually cleared — the sweep that makes [LimitIsNotASample::eventually_below_one_over] a statement about a limit rather than about one epsilon.</td></tr>
 <tr id="every_coefficient_of_the_zeta_product_is_one"><td>every_coefficient_of_the_zeta_product_is_one</td><td></td><td>()</td><td>unit, is_prime, times_local_factor</td><td>The Euler product over every prime below the bound, as coefficients.</td></tr>
+<tr id="every_gate_keeps_a_stabiliser_a_stabiliser"><td>every_gate_keeps_a_stabiliser_a_stabiliser</td><td></td><td>()</td><td>-</td><td>Every gate keeps a stabiliser a stabiliser, and the constructor is the whole check.</td></tr>
 <tr id="every_incidence_column_sums_to_zero"><td>every_incidence_column_sums_to_zero</td><td></td><td>()</td><td>-</td><td>Every incidence column sums to zero: each edge sends +1 out of its tail and -1 out of its head, and the two cancel.</td></tr>
 <tr id="every_rotation_is_on_the_circle"><td>every_rotation_is_on_the_circle</td><td></td><td>()</td><td>-</td><td>A rotation table is a table of unit points: every row is within its bound of the circle.</td></tr>
 <tr id="every_value_is_a_unit_or_zero"><td>every_value_is_a_unit_or_zero</td><td></td><td>()</td><td>root_number</td><td>A trip through the roots of unity: every value is zero or a unit, and the value at -1 is the parity&#39;s own sign.</td></tr>
@@ -509,6 +510,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_equator_is_one_rotation_away"><td>the_equator_is_one_rotation_away</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_error_is_one_rotor_below_the_main_term"><td>the_error_is_one_rotor_below_the_main_term</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_euler_product_step"><td>the_euler_product_step</td><td></td><td>()</td><td>-</td><td>The Euler product&#39;s counting fact: every whole number has one vector of prime exponents.</td></tr>
+<tr id="the_exact_engine_reaches_the_tsirelson_bound"><td>the_exact_engine_reaches_the_tsirelson_bound</td><td></td><td>()</td><td>-</td><td>The exact engine reaches the Tsirelson bound, and the certificate is an element of Z[ζ₈].</td></tr>
 <tr id="the_exact_solve_reaches_the_four_cycle"><td>the_exact_solve_reaches_the_four_cycle</td><td></td><td>()</td><td>the_triangle_resistance_is_two_thirds</td><td>The exact solve reaches past the triangle: a four-node cycle grounds and solves where the two-by-two cannot.</td></tr>
 <tr id="the_expectation_of_a_pauli_on_the_bell_pair"><td>the_expectation_of_a_pauli_on_the_bell_pair</td><td></td><td>()</td><td>-</td><td>The expectation of a two-qubit Pauli on the Bell pair: exactly one for its stabilisers, exactly zero for XZ.</td></tr>
 <tr id="the_explicit_formula_step"><td>the_explicit_formula_step</td><td></td><td>()</td><td>the_prime_counting_error_step, the_wobble_step, the_limit_step</td><td>The explicit formula: the prime side and the zero side, joined by the dual index set.</td></tr>
@@ -657,6 +659,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_shuffle_is_the_interleave"><td>the_shuffle_is_the_interleave</td><td></td><td>()</td><td>-</td><td>The shuffle is the interleave: for one-bit fields, interleave(i, k) is the index 2k + i.</td></tr>
 <tr id="the_shuffle_swaps_the_kronecker_factors"><td>the_shuffle_swaps_the_kronecker_factors</td><td></td><td>()</td><td>the_shuffle_is_the_interleave</td><td>Reading a Kronecker product through the shuffle swaps its factors.</td></tr>
 <tr id="the_si_couplings_have_a_determinant_of_forty_two"><td>the_si_couplings_have_a_determinant_of_forty_two</td><td></td><td>()</td><td>si_couplings</td><td>The standard table&#39;s determinant is forty-two, and the labels are the SI ones.</td></tr>
+<tr id="the_sign_form_is_the_phase_form"><td>the_sign_form_is_the_phase_form</td><td></td><td>()</td><td>-</td><td>The hardware representation agrees with the phase one, everywhere, and the phase never appears in the answer.</td></tr>
 <tr id="the_sine_vanishes_at_whole_turns"><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>sine, pi</td><td>-</td></tr>
 <tr id="the_singlet_is_the_determinant"><td>the_singlet_is_the_determinant</td><td></td><td>()</td><td>-</td><td>(A (x) A) psi = det(A) psi, so the singlet is the determinant&#39;s eigenvector.</td></tr>
 <tr id="the_six_minors_satisfy_one_relation"><td>the_six_minors_satisfy_one_relation</td><td></td><td>()</td><td>-</td><td>The six minors satisfy one relation, and it is the Plücker relation p01 p23 - p02 p13 + p03 p12 = 0.</td></tr>
