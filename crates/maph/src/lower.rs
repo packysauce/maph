@@ -33,6 +33,7 @@ use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 /// The two columns are filled together: 21 of 22 rows carry both a GLSL and a Blender spelling, and `wedge` carries
 /// neither. A row that filled one and not the other would make the Blender target quietly narrower than the shader
 /// target -- a dialect refusing an operation the picture could have drawn -- and this is the check that would notice.
+/// WGSL is derived from the shader column (see [`Wgsl`]), so it inherits the same population by construction.
 ///
 /// The walk is a slice pattern and not a `for`, because `for` over a slice is not const and this has to be: `#[maph]`
 /// on a `fn()` emits `const _: () = name();`, so the body runs at compile time or it does not run at all. `while let
@@ -50,32 +51,63 @@ const fn the_two_columns_are_filled_together() {
 }
 
 /// A target that the operator table can spell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dialect {
-    /// The shader spelling: a named function per operation.
-    Glsl,
-    /// The Blender spelling: the idname or node group a node tree shows.
-    Blender,
-}
-
-impl Dialect {
-    /// Every dialect, for a check that wants to be exhaustive.
-    pub const ALL: [Self; 2] = [Self::Glsl, Self::Blender];
-
+///
+/// A backend is a **spelling table**, not a branch in `lower`: adding one is an impl here and a column on
+/// [`OpSpec`], and the refusal path (`Uncovered`) already names both halves of a missing row. The trait is
+/// open on purpose; the three dialects below — GLSL, Blender, and WGSL — are the ones the repository ships,
+/// not the ones it permits.
+pub trait Dialect {
     /// The name a refusal prints.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Glsl => "glsl",
-            Self::Blender => "blender",
-        }
-    }
+    fn name(&self) -> &'static str;
 
     /// The target's spelling for this operation, when the table declares one.
-    pub const fn spell(self, operation: &OpSpec) -> Option<&'static str> {
-        match self {
-            Self::Glsl => operation.glsl,
-            Self::Blender => operation.blender,
-        }
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str>;
+}
+
+/// The shader spelling: a named function per operation.
+pub struct Glsl;
+
+/// The Blender spelling: the idname or node group a node tree shows.
+pub struct Blender;
+
+impl Dialect for Glsl {
+    fn name(&self) -> &'static str {
+        "glsl"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        operation.glsl
+    }
+}
+
+impl Dialect for Blender {
+    fn name(&self) -> &'static str {
+        "blender"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        operation.blender
+    }
+}
+
+/// The WGSL spelling.
+///
+/// WGSL and GLSL share the helper names (`cmul`, `qmul`, `length`), and differ in the type token: GLSL's
+/// `float` is WGSL's `f32`. The column is therefore **derived** from the shader column, with the one
+/// translation named here. The day an operation needs a different function — an `atan2` where GLSL says
+/// `atan`, say — it gets its own column and this stops being a translation.
+pub struct Wgsl;
+
+impl Dialect for Wgsl {
+    fn name(&self) -> &'static str {
+        "wgsl"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        operation.glsl.map(|spelling| match spelling {
+            "float" => "f32",
+            other => other,
+        })
     }
 }
 
@@ -176,7 +208,7 @@ impl BodyGraph {
     ///
     /// The inputs are placed before the node that takes them, by construction, so [`Graph::feed`] cannot refuse a
     /// forward link here: the order *is* the proof that the picture is writable.
-    pub fn lower(&self, dialect: Dialect) -> Result<Graph, NotLowerable> {
+    pub fn lower<D: Dialect>(&self, dialect: D) -> Result<Graph, NotLowerable> {
         if let Some(why) = self.ill_typed() {
             return Err(NotLowerable::IllTyped(why));
         }
@@ -247,9 +279,7 @@ mod tests {
     /// counted separately and the spanning-tree arithmetic is over the edges the picture actually draws.
     #[test]
     fn lowering_drops_the_links_that_close_a_loop() {
-        let port = pair()
-            .lower(Dialect::Blender)
-            .expect("both operations spell");
+        let port = pair().lower(Blender).expect("both operations spell");
         let back = port
             .nodes()
             .iter()
@@ -271,12 +301,11 @@ mod tests {
     #[test]
     fn a_lowered_link_never_points_forwards() {
         let graph = pair();
-        let blender = graph
-            .lower(Dialect::Blender)
-            .expect("both operations spell");
-        let glsl = graph.lower(Dialect::Glsl).expect("both operations spell");
+        let blender = graph.lower(Blender).expect("both operations spell");
+        let glsl = graph.lower(Glsl).expect("both operations spell");
+        let wgsl = graph.lower(Wgsl).expect("both operations spell");
         assert!(
-            blender.nodes().len() == glsl.nodes().len(),
+            blender.nodes().len() == glsl.nodes().len() && glsl.nodes().len() == wgsl.nodes().len(),
             "the dialects disagreed about how many nodes the graph has"
         );
         for (index, node) in blender.nodes().iter().enumerate() {
@@ -291,6 +320,42 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// WGSL shares the shader helper names and translates the one type token; the table stays the source.
+    #[test]
+    fn the_wgsl_dialect_translates_the_type_token() {
+        let turn = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "turn")
+            .expect("the nullary operation");
+        let compose = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "compose" && op.algebra == "Complex2")
+            .expect("the complex product");
+        let wedge = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "wedge")
+            .expect("the unsellable operation");
+        assert_eq!(Wgsl.spell(turn), Some("f32"));
+        assert_eq!(Wgsl.spell(compose), Some("cmul"));
+        assert_eq!(Wgsl.spell(wedge), None);
+    }
+
+    #[test]
+    fn the_wgsl_dialect_refuses_with_its_own_name() {
+        let wedge = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "wedge")
+            .expect("the unsellable operation");
+        let mut graph = BodyGraph::new();
+        graph.output = graph.add_node(wedge, Vec::new());
+        let refused = graph.lower(Wgsl).unwrap_err();
+        let NotLowerable::Uncovered(why) = refused else {
+            panic!("a missing spelling was not reported as one: {refused}");
+        };
+        assert_eq!(why.op, "wedge");
+        assert_eq!(why.target, "wgsl");
     }
 
     /// An edge that feeds the wrong type is refused before any dialect is chosen, and the refusal names the pair.
@@ -310,7 +375,7 @@ mod tests {
         let mut graph = BodyGraph::new();
         let turn = graph.add_node(turn, Vec::new());
         graph.output = graph.add_node(compose, vec![Source::Node(turn), Source::Fixed(0)]);
-        let refused = graph.lower(Dialect::Glsl).unwrap_err();
+        let refused = graph.lower(Glsl).unwrap_err();
         let NotLowerable::IllTyped(why) = refused else {
             panic!("a wrong type was not reported as one: {refused}");
         };
@@ -331,7 +396,7 @@ mod tests {
             .expect("the operation with no spelling");
         let mut graph = BodyGraph::new();
         graph.output = graph.add_node(wedge, Vec::new());
-        let refused = graph.lower(Dialect::Blender).unwrap_err();
+        let refused = graph.lower(Blender).unwrap_err();
         let NotLowerable::Uncovered(why) = refused else {
             panic!("a missing spelling was not reported as one: {refused}");
         };
@@ -353,7 +418,7 @@ mod tests {
             .expect("the product");
         let mut graph = BodyGraph::new();
         graph.output = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
-        let port = graph.lower(Dialect::Blender).expect("compose spells");
+        let port = graph.lower(Blender).expect("compose spells");
         assert_eq!(port.nodes().len(), 1, "a boundary value became a node");
         assert!(matches!(port.nodes()[0].inputs[0].source, Port::Fixed(1)));
         assert!(matches!(port.nodes()[0].inputs[1].source, Port::Fixed(0)));
@@ -373,9 +438,6 @@ mod tests {
         graph.inputs.push(vec![Source::Node(0), Source::Node(0)]);
         graph.output = 1;
         assert!(!graph.is_acyclic(), "the test graph is not cyclic");
-        assert!(matches!(
-            graph.lower(Dialect::Glsl),
-            Err(NotLowerable::Cyclic(_))
-        ));
+        assert!(matches!(graph.lower(Glsl), Err(NotLowerable::Cyclic(_))));
     }
 }

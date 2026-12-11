@@ -1,0 +1,51 @@
+[package]
+name = "maph-play"
+version = "0.1.0"
+edition = "2024"
+default-run = "maph-play"
+
+# Its own workspace: the proof crate stays slow to change, the playground stays fast to break.
+[workspace]
+
+[dependencies]
+maph = { path = "../crates/maph", default-features = false, features = ["std", "registry"] }
+naga = { version = "30", features = ["wgsl-in"] }
+png = "0.18"
+
+[dependencies.bevy]
+version = "0.20"
+optional = true
+default-features = false
+features = [
+    "std",
+    "async_executor",
+    "default_app",
+    "2d_bevy_render",
+    "bevy_winit",
+    "bevy_window",
+    "webgl2",
+    "png",
+    "x11",
+    "wayland",
+]
+
+[features]
+default = []
+bevy = ["dep:bevy"]
+
+# From the bevy-wasm-webgpu skill: WASM is bandwidth-bound, so size beats speed.
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+panic = "abort"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element"] }
+
+[[bin]]
+name = "bevy-play"
+path = "src/bevy_main.rs"
+required-features = ["bevy"]

@@ -19,10 +19,12 @@
 
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
+pub use crate::ir::{
+    Field, GlslFn, Port, ShaderNode, Signature, ToShaderNode, ToWgslNode, WgslFn, WgslNode,
+};
 #[cfg(feature = "registry")]
-pub use crate::ir::shader_nodes;
-pub use crate::ir::{GlslFn, ShaderNode, ToShaderNode};
-pub use maph_macros::glsl;
+pub use crate::ir::{shader_nodes, wgsl_nodes};
+pub use maph_macros::{glsl, wgsl};
 
 pub mod bonnet;
 pub mod quaternion;
@@ -274,6 +276,51 @@ impl GlslFn {
     }
 }
 
+impl WgslFn {
+    /// The definition, preceded by every definition it depends on, each appearing once.
+    pub fn with_dependencies(&self) -> String {
+        wgsl_with_dependencies(&[self])
+    }
+}
+
+/// Several WGSL roots, walked with one visited set: shared dependencies appear once.
+pub fn wgsl_with_dependencies(roots: &[&WgslFn]) -> String {
+    fn walk<'a>(function: &'a WgslFn, seen: &mut Vec<&'a str>, out: &mut String) {
+        if seen.contains(&function.name) {
+            return;
+        }
+        seen.push(function.name);
+        for dependency in function.dependencies {
+            walk(dependency, seen, out);
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(function.definition);
+    }
+
+    let mut seen = Vec::new();
+    let mut out = String::new();
+    for root in roots {
+        walk(root, &mut seen, &mut out);
+    }
+    out
+}
+
+/// Every WGSL root, in name order, with dependencies first.
+#[cfg(feature = "registry")]
+pub fn wgsl_roots() -> String {
+    let mut roots: Vec<&WgslFn> = crate::ir::wgsl_nodes().map(|node| node.root).collect();
+    roots.sort_by_key(|root| root.name);
+    wgsl_with_dependencies(&roots)
+}
+
+/// Without the registry there is no population to walk.
+#[cfg(not(feature = "registry"))]
+pub fn wgsl_roots() -> String {
+    String::new()
+}
+
 /// Several roots, walked with one visited set: shared dependencies appear once.
 pub fn with_dependencies(roots: &[&GlslFn]) -> String {
     fn walk<'a>(function: &'a GlslFn, seen: &mut Vec<&'a str>, out: &mut String) {
@@ -318,6 +365,86 @@ pub fn shader_roots() -> String {
 /// The old name for [`shader_roots`], kept for callers that already say "prelude".
 pub fn prelude() -> String {
     shader_roots()
+}
+
+#[cfg(all(test, feature = "registry"))]
+mod wgsl_tests {
+    #[test]
+    fn a_wgsl_row_is_emitted_from_the_same_body() {
+        let node = crate::ir::wgsl_nodes()
+            .find(|node| node.name == "cmul")
+            .expect("cmul has a WGSL row");
+        assert!(
+            node.root
+                .definition
+                .starts_with("fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {"),
+            "{}",
+            node.root.definition
+        );
+        assert!(
+            node.root.definition.contains("vec2<f32>("),
+            "{}",
+            node.root.definition
+        );
+        assert_eq!(node.field.map(|field| field.arity()), Some((4, 2)));
+        let signature = node.signature.expect("cmul has a signature");
+        assert_eq!(signature.arity(), 2);
+        assert_eq!(signature.inputs[0].name, "a");
+        assert_eq!(signature.inputs[0].shape, "V2");
+        assert_eq!(signature.inputs[0].slots, 2);
+        assert_eq!(signature.inputs[1].name, "b");
+        assert_eq!(signature.output, "V2");
+        assert_eq!(signature.slots, 2);
+    }
+
+    #[test]
+    fn a_wgsl_body_spells_the_loop_the_way_wgsl_does() {
+        let node = crate::ir::wgsl_nodes()
+            .find(|node| node.name == "zeta_series")
+            .expect("zeta_series has a WGSL row");
+        let text = node.root.definition;
+        assert!(text.contains("var sum: vec2<f32>"), "{text}");
+        assert!(
+            text.contains("for (var n: i32 = 1; n < SERIES_TERM_CEILING; n = n + 1)"),
+            "{text}"
+        );
+        assert!(text.contains("i32(clamp("), "{text}");
+    }
+
+    #[test]
+    fn wgsl_dependencies_come_before_the_root() {
+        let node = crate::ir::wgsl_nodes()
+            .find(|node| node.name == "zeta")
+            .expect("zeta has a WGSL row");
+        let text = node.root.with_dependencies();
+        for required in [
+            "const PI: f32",
+            "fn cmul(",
+            "fn cgamma(",
+            "fn zeta_series(",
+            "fn zeta(",
+        ] {
+            assert!(text.contains(required), "missing `{required}`:\n{text}");
+        }
+        let root = text.find("fn zeta(").expect("zeta");
+        for dependency in ["fn cgamma(", "fn zeta_series(", "const PI: f32"] {
+            let at = text.find(dependency).expect(dependency);
+            assert!(at < root, "`{dependency}` came after its user");
+        }
+    }
+
+    #[test]
+    fn every_wgsl_row_bound_to_a_function_names_a_registered_function() {
+        for node in crate::ir::wgsl_nodes() {
+            if let Some(name) = node.node {
+                assert!(
+                    crate::registry::functions().any(|function| function.name == name),
+                    "WGSL `{}` binds to function `{name}`, which is not registered",
+                    node.name
+                );
+            }
+        }
+    }
 }
 
 #[cfg(all(test, feature = "registry"))]
@@ -385,5 +512,46 @@ mod shader_tests {
                 node.root.name
             );
         }
+    }
+
+    #[test]
+    fn a_field_samples_the_body_it_was_rendered_from() {
+        let node = crate::ir::shader_nodes()
+            .find(|node| node.name == "zeta")
+            .expect("zeta has a shader row");
+        let field = node.field.expect("zeta is inside the field ABI");
+        assert_eq!(field.arity(), (2, 2));
+        let point = crate::gl::V2 { x: 0.5, y: 2.0 };
+        let sampled = (field.at)(&[point.x, point.y]);
+        let direct = crate::gl::zeta::zeta(point);
+        assert!((sampled[0] - direct.x).abs() < 1.0e-6);
+        assert!((sampled[1] - direct.y).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn a_glsl_signature_names_every_socket() {
+        let node = crate::ir::shader_nodes()
+            .find(|node| node.name == "cmul")
+            .expect("cmul has a shader row");
+        let signature = node.signature.expect("cmul has a signature");
+        assert_eq!(signature.arity(), 2);
+        assert_eq!(signature.inputs[0].name, "a");
+        assert_eq!(signature.inputs[0].shape, "V2");
+        assert_eq!(signature.inputs[1].name, "b");
+        assert_eq!(signature.output, "V2");
+        assert_eq!(signature.slots, 2);
+    }
+
+    #[test]
+    fn a_scalar_field_writes_one_slot_and_pads_the_rest() {
+        let node = crate::ir::shader_nodes()
+            .find(|node| node.name == "phase")
+            .expect("phase has a shader row");
+        let field = node.field.expect("phase is inside the field ABI");
+        assert_eq!(field.arity(), (2, 1));
+        let point = crate::gl::V2 { x: 0.5, y: 2.0 };
+        let sampled = (field.at)(&[point.x, point.y]);
+        assert!((sampled[0] - crate::gl::bonnet::arg_zeta(point)).abs() < 1.0e-6);
+        assert_eq!(sampled[1..], [0.0, 0.0, 0.0]);
     }
 }

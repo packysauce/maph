@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>maph</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06070b; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<div id="boot" style="position:fixed;left:8px;top:8px;z-index:9;color:#9aa;font:12px monospace;background:#06070bcc;padding:4px 6px">booting…</div>
+<canvas id="bevy"></canvas>
+<script>
+  const boot = document.getElementById('boot');
+  const report = (text) => { boot.textContent = text; boot.style.display = 'block'; };
+  addEventListener('error', (event) => report('error: ' + (event.message || event.error)));
+  addEventListener('unhandledrejection', (event) => report('rejection: ' + ((event.reason && event.reason.message) || event.reason)));
+  setTimeout(() => { if (boot.textContent === 'booting…') boot.style.display = 'none'; }, 4000);
+</script>
+<link data-trunk rel="rust" data-bin="bevy-play">
+<link data-trunk rel="copy-dir" href="assets">
+</body>
+</html>
