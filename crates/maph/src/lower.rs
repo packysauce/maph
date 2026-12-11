@@ -590,6 +590,28 @@ mod emit {
         }
 
         #[test]
+        fn a_quaternion_graph_emits_the_registered_qmul() {
+            let compose = OPS
+                .iter()
+                .find(|op| op.name == "compose" && op.algebra == "Quaternion")
+                .expect("the quaternion product");
+            let norm = OPS
+                .iter()
+                .find(|op| op.name == "norm" && op.algebra == "Quaternion")
+                .expect("the quaternion norm");
+            let mut graph = BodyGraph::new();
+            let product = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
+            graph.output = graph.add_node(norm, vec![Source::Node(product)]);
+            let text = Wgsl.emit(&graph).expect("the quaternion pair is writable");
+            assert!(text.contains("fn qmul("), "{text}");
+            assert!(
+                text.contains("qmul(vec4<f32>(1.0, 0.0, 0.0, 0.0), vec4<f32>(0.0, 0.0, 0.0, 0.0))"),
+                "{text}"
+            );
+            assert!(text.contains("length(n0)"), "{text}");
+        }
+
+        #[test]
         fn an_unspellable_operation_is_refused() {
             let wedge = OPS
                 .iter()

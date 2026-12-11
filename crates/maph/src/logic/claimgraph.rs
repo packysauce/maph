@@ -9,6 +9,8 @@
 
 // The registry is `std`-only, and so is the rendering: a `no_std` build has no linker table to walk.
 #[cfg(feature = "registry")]
+use crate::depgraph::{DepGraph, DepNode};
+pub use crate::depgraph::{Mermaid, Text, Visitor, Walk};
 use crate::registry::{ClaimSpec, inventory};
 
 /// One claim, and what it rests on.
@@ -33,28 +35,20 @@ impl Node {
     }
 }
 
-/// What a visitor produces for one node, given its position in the walk.
-pub trait ClaimVisitor {
-    /// What one visit produces.
-    type Output;
-
-    /// One claim, with its dependencies already visited.
-    fn claim(&mut self, node: &Node) -> Self::Output;
-
-    /// What the walk produces at the end, from every visited claim in order.
-    fn finish(&mut self, visited: Vec<Self::Output>) -> Self::Output;
-}
-
-/// A graph that can be walked, which is the whole of what the registry is for this purpose.
-pub trait Walk {
-    /// Walk every claim, letting the visitor decide what it reads as.
-    fn walk<V: ClaimVisitor>(&self, visitor: &mut V) -> V::Output;
-}
-
 /// The claim registry, as a graph.
 #[derive(Clone, Debug, Default)]
 pub struct ClaimGraph {
-    nodes: Vec<Node>,
+    inner: DepGraph<Node>,
+}
+
+impl DepNode for Node {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn needs(&self) -> &[&'static str] {
+        &self.needs
+    }
 }
 
 impl ClaimGraph {
@@ -126,166 +120,35 @@ impl ClaimGraph {
             })
             .collect();
         nodes.sort_unstable_by_key(|node| node.name);
-        Self { nodes }
-    }
-
-    /// The nodes, in name order.
-    pub fn nodes(&self) -> &[Node] {
-        &self.nodes
-    }
-
-    /// How many edges the graph declares.
-    pub fn edges(&self) -> usize {
-        self.nodes.iter().map(|node| node.needs.len()).sum()
-    }
-
-    /// How many claims rest on nothing.
-    pub fn foundations(&self) -> usize {
-        self.nodes
-            .iter()
-            .filter(|node| node.is_foundation())
-            .count()
-    }
-
-    /// The edges that name a claim which does not exist.
-    pub fn dangling(&self) -> Vec<(&'static str, &'static str)> {
-        let mut found = Vec::new();
-        for node in &self.nodes {
-            for need in &node.needs {
-                if !self.nodes.iter().any(|other| other.name == *need) {
-                    found.push((node.name, *need));
-                }
-            }
+        Self {
+            inner: DepGraph::new(nodes),
         }
-        found
     }
+}
 
-    /// Who rests on this claim.
-    pub fn rested_on_by(&self, name: &str) -> Vec<&'static str> {
-        self.nodes
-            .iter()
-            .filter(|node| node.needs.contains(&name))
-            .map(|node| node.name)
-            .collect()
+impl core::ops::Deref for ClaimGraph {
+    type Target = DepGraph<Node>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner
     }
+}
 
-    /// A **topological order**: every claim after the ones it rests on.
-    ///
-    /// A graph with a cycle has no such order, so the cycle check *is* the order's failure -- the peel-and-retry loop
-    /// that stood in `maph deps` was this algorithm with the answer thrown away.
-    pub fn order(&self) -> Result<Vec<&'static str>, Vec<&'static str>> {
-        let mut remaining: Vec<&'static str> = self.nodes.iter().map(|node| node.name).collect();
-        let mut ordered: Vec<&'static str> = Vec::new();
-        loop {
-            let ready: Vec<&'static str> = remaining
-                .iter()
-                .copied()
-                .filter(|name| {
-                    self.nodes
-                        .iter()
-                        .find(|node| node.name == *name)
-                        .map(|node| node.needs.iter().all(|need| !remaining.contains(need)))
-                        .unwrap_or(true)
-                })
-                .collect();
-            if ready.is_empty() {
-                break;
-            }
-            ordered.extend(ready.iter().copied());
-            remaining.retain(|name| !ready.contains(name));
-        }
-        if remaining.is_empty() {
-            Ok(ordered)
-        } else {
-            Err(remaining)
-        }
+impl From<ClaimGraph> for DepGraph<Node> {
+    fn from(graph: ClaimGraph) -> Self {
+        graph.inner
     }
 }
 
 impl Walk for ClaimGraph {
-    fn walk<V: ClaimVisitor>(&self, visitor: &mut V) -> V::Output {
-        let visited: Vec<V::Output> = self.nodes.iter().map(|node| visitor.claim(node)).collect();
-        visitor.finish(visited)
+    type Node = Node;
+
+    fn walk<V: Visitor<Node>>(&self, visitor: &mut V) -> Result<V::Final, V::Error> {
+        self.inner.walk(visitor)
     }
 }
 
 /// The visitor that prints one line per claim: what it rests on, and what rests on it.
-#[cfg(feature = "std")]
-#[derive(Default)]
-#[cfg(feature = "std")]
-pub struct Text {
-    /// Lines accumulated.
-    pub lines: Vec<String>,
-    /// The graph being described, for the reverse edges.
-    pub graph: ClaimGraph,
-}
-
-#[cfg(feature = "std")]
-impl Text {
-    /// A visitor over `graph`.
-    pub const fn of(graph: ClaimGraph) -> Self {
-        Self {
-            lines: Vec::new(),
-            graph,
-        }
-    }
-}
-
-#[cfg(feature = "std")]
-impl ClaimVisitor for Text {
-    type Output = ();
-
-    fn claim(&mut self, node: &Node) {
-        if node.is_foundation() {
-            self.lines
-                .push(format!("{}\\n  rests on nothing", node.name));
-            return;
-        }
-        let above = self.graph.rested_on_by(node.name);
-        self.lines.push(format!(
-            "{}\\n  rests on:     {}\\n  rested on by: {}",
-            node.name,
-            node.needs.join(", "),
-            if above.is_empty() {
-                "nothing".to_string()
-            } else {
-                above.join(", ")
-            }
-        ));
-    }
-
-    fn finish(&mut self, _visited: Vec<()>) -> () {}
-}
-
-/// The visitor that writes a Mermaid flowchart: an arrow from a claim to what it rests on.
-#[cfg(feature = "std")]
-#[derive(Default)]
-#[cfg(feature = "std")]
-pub struct Mermaid {
-    /// The diagram so far.
-    pub text: String,
-}
-
-#[cfg(feature = "std")]
-impl ClaimVisitor for Mermaid {
-    type Output = ();
-
-    fn claim(&mut self, node: &Node) {
-        if node.needs.is_empty() {
-            return;
-        }
-        for need in &node.needs {
-            self.text
-                .push_str(&format!("  {} --> {}\n", node.name, need));
-        }
-    }
-
-    fn finish(&mut self, _visited: Vec<()>) -> () {
-        let edges = self.text.clone();
-        self.text = format!("flowchart RL\n{edges}");
-    }
-}
-
 /// The claim graph as **data** rather than a drawing: owned strings, so it outlives the linker table and can be
 /// serialized for a host that has no registry of its own.
 ///
@@ -349,37 +212,51 @@ pub struct ExportClaim {
 }
 
 #[cfg(feature = "std")]
-impl Export {
-    /// Resolve the registry's names to indices, and compute each claim's depth from the edges.
-    ///
-    /// Depth is the longest path down, which is what makes a picture readable: foundations land on the floor and a
-    /// theorem floats above everything it needs. It is computed by repeated relaxation over the topological order,
-    /// so a cycle would spin -- hence [`Export::acyclic`] records whether the order existed.
-    pub fn from_graph(graph: &ClaimGraph) -> Self {
-        let order = match graph.order() {
+struct ExportVisitor<'a> {
+    graph: &'a ClaimGraph,
+}
+
+#[cfg(feature = "std")]
+impl Visitor<Node> for ExportVisitor<'_> {
+    type Output = ExportClaim;
+    type Final = Export;
+    type Error = core::convert::Infallible;
+
+    fn node(&mut self, graph: &DepGraph<Node>, node: &Node) -> Result<ExportClaim, Self::Error> {
+        Ok(ExportClaim {
+            name: node.name.to_string(),
+            module: String::new(),
+            says: node.says.map(str::to_string),
+            subject: None,
+            depth: 0,
+            rested_on_by: graph.rested_on_by(node.name).len(),
+        })
+    }
+
+    fn finish(&mut self, mut visited: Vec<ExportClaim>) -> Result<Export, Self::Error> {
+        let order = match self.graph.order() {
             Ok(order) => (order, true),
             Err(order) => (order, false),
         };
-        let index: std::collections::BTreeMap<&str, usize> = graph
+        let index: std::collections::BTreeMap<&'static str, usize> = self
+            .graph
             .nodes()
             .iter()
             .enumerate()
             .map(|(i, node)| (node.name, i))
             .collect();
 
-        let mut depth = vec![0usize; graph.nodes().len()];
-        // Relax along the order until nothing moves: bounded by the node count because a finished graph is stable.
-        for _ in 0..graph.nodes().len() {
+        for _ in 0..visited.len() {
             let mut moved = false;
-            for node in graph.nodes() {
+            for node in self.graph.nodes() {
                 let Some(&here) = index.get(node.name) else {
                     continue;
                 };
                 for need in &node.needs {
                     if let Some(&there) = index.get(*need)
-                        && depth[there] + 1 > depth[here]
+                        && visited[there].depth + 1 > visited[here].depth
                     {
-                        depth[here] = depth[there] + 1;
+                        visited[here].depth = visited[there].depth + 1;
                         moved = true;
                     }
                 }
@@ -389,22 +266,8 @@ impl Export {
             }
         }
 
-        let claims = graph
-            .nodes()
-            .iter()
-            .enumerate()
-            .map(|(i, node)| ExportClaim {
-                name: node.name.to_string(),
-                module: String::new(),
-                says: node.says.map(str::to_string),
-                subject: None,
-                depth: depth[i],
-                rested_on_by: graph.rested_on_by(node.name).len(),
-            })
-            .collect();
-
         let mut edges: Vec<[usize; 2]> = Vec::new();
-        for node in graph.nodes() {
+        for node in self.graph.nodes() {
             let Some(&from) = index.get(node.name) else {
                 continue;
             };
@@ -415,20 +278,36 @@ impl Export {
             }
         }
 
-        let dangling = graph
+        let dangling = self
+            .graph
             .dangling()
             .into_iter()
             .map(|(from, to)| (from.to_string(), to.to_string()))
             .collect();
 
-        let _ = &order;
-        Self {
-            claims,
+        Ok(Export {
+            claims: visited,
             edges,
             dangling,
             acyclic: order.1,
             functions: Vec::new(),
             laws: Vec::new(),
+        })
+    }
+}
+
+#[cfg(feature = "std")]
+impl Export {
+    /// Resolve the registry's names to indices, and compute each claim's depth from the edges.
+    ///
+    /// Depth is the longest path down, which is what makes a picture readable: foundations land on the floor and a
+    /// theorem floats above everything it needs. It is computed by repeated relaxation over the topological order,
+    /// so a cycle would spin -- hence [`Export::acyclic`] records whether the order existed.
+    pub fn from_graph(graph: &ClaimGraph) -> Self {
+        let mut visitor = ExportVisitor { graph };
+        match graph.walk(&mut visitor) {
+            Ok(export) => export,
+            Err(never) => match never {},
         }
     }
 
