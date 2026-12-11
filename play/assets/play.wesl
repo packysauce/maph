@@ -1,8 +1,8 @@
-// gluon.volume: gluon -- Bevy Material2d volume
+// gyroid.volume: gyroid -- Bevy Material2d volume
 import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: vec4<f32>;
 
-fn gluon(s: vec3<f32>) -> f32 {
+fn gyroid(s: vec3<f32>) -> f32 {
     let gx: f32 = (sin((6.0 * s.x)) * cos((6.0 * s.y)));
     let gy: f32 = (sin((6.0 * s.y)) * cos((6.0 * s.z)));
     let gz: f32 = (sin((6.0 * s.z)) * cos((6.0 * s.x)));
@@ -38,12 +38,13 @@ fn hsv(h: f32, s: f32, v: f32) -> vec3<f32> {
     return vec3<f32>(v, p, q);
 }
 
-fn march(uv: vec2<f32>, time: f32) -> vec4<f32> {
+fn march(uv: vec2<f32>, time: f32, yaw_offset: f32, pitch_offset: f32, zoom: f32) -> vec4<f32> {
     let aspect: f32 = 1.0;
-    let yaw: f32 = 0.65 + 0.18 * time;
-    let pitch: f32 = 0.32;
+    let yaw: f32 = 0.65 + 0.0 * time + yaw_offset;
+    let pitch: f32 = clamp(0.32 + pitch_offset, -1.45, 1.45);
     let focus = vec3<f32>(0.0, 0.0, 0.0);
-    let eye = focus + 3.2 * vec3<f32>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));
+    let distance: f32 = 3.2 * clamp(zoom, 0.3, 4.0);
+    let eye = focus + distance * vec3<f32>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));
     let forward = normalize(focus - eye);
     let right = normalize(cross(forward, vec3<f32>(0.0, 1.0, 0.0)));
     let up = cross(right, forward);
@@ -66,7 +67,7 @@ fn march(uv: vec2<f32>, time: f32) -> vec4<f32> {
     var trans = 1.0;
     for (var i: i32 = 0; i < 160; i = i + 1) {
         let point = eye + rd * t;
-        let v = gluon(point);
+        let v = gyroid(point);
         let raw = clamp((v - 0.0) / 1.0, 0.0, 1.0);
         let q = smoothstep(0.35, 0.85, raw);
         let density = q * q * 3.0 * dt;
@@ -84,5 +85,5 @@ fn march(uv: vec2<f32>, time: f32) -> vec4<f32> {
 
 @fragment
 fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32> {
-    return march(mesh.uv, params.x);
+    return march(mesh.uv, params.x, params.y, params.z, params.w);
 }

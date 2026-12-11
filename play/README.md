@@ -14,7 +14,7 @@ cargo run -- check                # naga-validate every emitted fragment
 cargo run -- render               # every piece into ./out
 cargo run -- render zeta.domain --size 1600
 cargo run -- render phase --out strips
-cargo run -- render gluon.volume --size 512   # volume; capped at 512 on the CPU
+cargo run -- render gyroid.volume --size 512   # volume; capped at 512 on the CPU
 ```
 
 Each render calls `Work::cpu` or `Volume::cpu`, which use the same `Field` row as the shader. The PNG and the
@@ -22,14 +22,17 @@ fragment cannot disagree about the mathematics; only the float rounding differs.
 
 ## Bevy
 
-The host is `src/bevy_main.rs`: one `Camera2d`, one fullscreen `Material2d`, and a clock. The shader is
-`assets/play.wesl`, generated from the same `Work` the PNG came from.
+The host is `src/bevy_main.rs`: one `Camera2d`, one fullscreen `Material2d`, a Feathers overlay, and a clock.
+The shader is `assets/play.wesl`, generated from the same `Work` the PNG came from.
+
+Controls: **W/S** pitch, **A/D** yaw, **Q/E** zoom out/in, **Shift** faster, **R** reset. The title card
+explains the current piece; the controls card shows the live orbit values.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked          # or the prebuilt release
 
-cargo run -- bevy-shader gluon.volume # writes assets/play.wesl; any piece works
+cargo run -- bevy-shader gyroid.volume # writes assets/play.wesl; any piece works
 trunk serve --features bevy --port 8917
 # open http://127.0.0.1:8917/
 
@@ -40,14 +43,15 @@ Release, with the profile the wasm skill recommends:
 
 ```sh
 trunk build --release --features bevy
-# debug: 245 MB wasm -> release: 38 MB -> wasm-opt: 15.7 MB (Trunk runs wasm-opt now)
+# debug: 245 MB wasm -> release: 23 MB with the Feathers overlay (Trunk runs wasm-opt)
 trunk serve --release --features bevy --port 8918
 ```
 
 `Work::bevy_fragment()` and `Volume::bevy_fragment()` are the WESL emitters: they import `VertexOutput`, use
-`@group(constants::MATERIAL_BIND_GROUP) @binding(0)`, take `mesh.uv`, and read the time from `params.x`.
-`Work::fragment()` and `Volume::fragment()` remain the standalone WGSL modules with a `resolution`/`time` uniform.
-A volume's `params.x` also orbits the camera (`Camera::spin`).
+`@group(constants::MATERIAL_BIND_GROUP) @binding(0)`, take `mesh.uv`, and read `params = (time, yaw, pitch, zoom)`.
+`Work::fragment()` and `Volume::fragment()` remain the standalone WGSL modules with a `resolution`/`time` uniform;
+the volume camera adds its own orbit and the keyboard offsets. The overlay uses Bevy's `ui` feature and
+`bevy_feathers` (`FeathersPlugins`, the dark theme, and the pane/header tokens).
 
 Two things this build found the hard way:
 
@@ -70,4 +74,4 @@ Two things this build found the hard way:
 | `log_derivative` | `log_derivative` | complex | `ζ′/ζ` |
 | `newton_flow` | `newton_flow` | complex | the direction a particle falls |
 | `log_potential` | `log_potential` | complex | `log ζ`, the principal branch |
-| `gluon.volume` | `gluon` | volume | a raymarched gyroid membrane: a gluon condensate |
+| `gyroid.volume` | `gyroid` | volume | a raymarched gyroid level set, shelled and faded |

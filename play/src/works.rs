@@ -96,9 +96,9 @@ const NEWTON_PALETTE: Palette = Palette {
     rings: 1.4,
 };
 
-const GLUON: Volume = Volume {
-    name: "gluon.volume",
-    field: "gluon",
+const GYROID: Volume = Volume {
+    name: "gyroid.volume",
+    field: "gyroid",
     bounds: Bounds {
         min: [-1.25, -1.25, -1.25],
         max: [1.25, 1.25, 1.25],
@@ -114,7 +114,7 @@ const GLUON: Volume = Volume {
         pitch: 0.32,
         distance: 3.2,
         fov: 0.95,
-        spin: 0.18,
+        spin: 0.0,
     },
     steps: 160,
     density: 3.0,
@@ -206,8 +206,8 @@ pub const PIECES: &[Piece] = &[
         about: "log zeta: the modulus is brightness, the argument is hue",
     },
     Piece {
-        subject: Subject::Volume(GLUON),
-        about: "a raymarched gluon condensate: three standing waves in a box",
+        subject: Subject::Volume(GYROID),
+        about: "a raymarched gyroid level set: sin X cos Y + sin Y cos Z + sin Z cos X = 0, shelled and faded",
     },
 ];
 
