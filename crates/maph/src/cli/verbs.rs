@@ -1862,6 +1862,60 @@ pub fn rewrite(
     Ok(())
 }
 
+pub fn wgsl(node: Option<&str>, report: bool) -> Result<(), String> {
+    if report {
+        let nodes: Vec<_> = maph::gl::wgsl_nodes().collect();
+        let bound = nodes.iter().filter(|node| node.node.is_some()).count();
+        println!(
+            "WGSL nodes: {} ({bound} bound to a function, {} helper(s))",
+            nodes.len(),
+            nodes.len() - bound
+        );
+        println!();
+        println!(
+            "{:<22} {:<10} {:<20} {:<9} domain / error",
+            "node", "shader", "function", "field"
+        );
+        for shader in &nodes {
+            let field = shader
+                .field
+                .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                .unwrap_or_else(|| "-".to_string());
+            println!(
+                "{:<22} {:<10} {:<20} {:<9} {} / {}",
+                shader.name,
+                shader.root.name,
+                shader.node.unwrap_or("-"),
+                field,
+                shader.domain.unwrap_or("-"),
+                shader.error.unwrap_or("-"),
+            );
+        }
+        println!();
+        let spelled: Vec<&str> = nodes.iter().filter_map(|node| node.node).collect();
+        println!("functions with a GLSL body but no WGSL body:");
+        for function in maph::registry::functions() {
+            if function.shader().is_some() && !spelled.contains(&function.name) {
+                println!("  {}", function.name);
+            }
+        }
+        return Ok(());
+    }
+    if let Some(name) = node {
+        let Some(node) = maph::gl::wgsl_nodes().find(|node| node.name == name) else {
+            let available = maph::gl::wgsl_nodes()
+                .map(|node| node.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!("no WGSL node `{name}`; available: {available}"));
+        };
+        print!("{}", node.root.with_dependencies());
+        return Ok(());
+    }
+    print!("{}", maph::gl::wgsl_roots());
+    Ok(())
+}
+
 pub fn glsl(
     write: Option<&str>,
     check: bool,
@@ -1891,15 +1945,20 @@ pub fn glsl(
             );
             println!();
             println!(
-                "{:<22} {:<10} {:<20} domain / error",
-                "node", "shader", "function"
+                "{:<22} {:<10} {:<20} {:<9} domain / error",
+                "node", "shader", "function", "field"
             );
             for shader in &nodes {
+                let field = shader
+                    .field
+                    .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                    .unwrap_or_else(|| "-".to_string());
                 println!(
-                    "{:<22} {:<10} {:<20} {} / {}",
+                    "{:<22} {:<10} {:<20} {:<9} {} / {}",
                     shader.name,
                     shader.root.name,
                     shader.node.unwrap_or("-"),
+                    field,
                     shader.domain.unwrap_or("-"),
                     shader.error.unwrap_or("-"),
                 );

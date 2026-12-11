@@ -4,16 +4,22 @@
 //! claim that they are perpendicular and of equal length is not asserted, it is what the arithmetic does -- and the
 //! test module below checks it against an independent finite difference rather than against itself.
 
-use maph_macros::glsl;
+use maph_macros::{glsl, wgsl};
 
 use super::zeta::{
-    GLSL_CDIV, GLSL_CLOG, GLSL_PI, GLSL_ZETA, GLSL_ZETA_PRIME, PI, cdiv, clog, zeta, zeta_prime,
+    GLSL_CDIV, GLSL_CLOG, GLSL_PI, GLSL_ZETA, GLSL_ZETA_PRIME, PI, WGSL_CDIV, WGSL_CLOG, WGSL_PI,
+    WGSL_ZETA, WGSL_ZETA_PRIME, cdiv, clog, zeta, zeta_prime,
 };
 use super::{V2, abs, atan, dot, sin, smoothstep, vec2};
 
 /// The potential `log zeta`: one complex number that carries both readings. Its real part is the brightness and its
 /// imaginary part is the direction.
 #[glsl(
+    node = "log_potential",
+    domain = "the principal branch of the complex logarithm of zeta",
+    error = "the branch cut of the argument, and the float zeta underneath it"
+)]
+#[wgsl(
     node = "log_potential",
     domain = "the principal branch of the complex logarithm of zeta",
     error = "the branch cut of the argument, and the float zeta underneath it"
@@ -28,12 +34,22 @@ pub fn clog_zeta(s: V2) -> V2 {
     domain = "the logarithmic derivative of zeta",
     error = "the derivative is a central difference with step 0.01"
 )]
+#[wgsl(
+    node = "log_derivative",
+    domain = "the logarithmic derivative of zeta",
+    error = "the derivative is a central difference with step 0.01"
+)]
 pub fn log_derivative(s: V2) -> V2 {
     cdiv(zeta_prime(s), zeta(s))
 }
 
 /// The direction, in radians: what a compass reads at this point, on `(-pi, pi]`.
 #[glsl(
+    node = "phase",
+    domain = "the argument of zeta",
+    error = "the branch cut is a seam in the picture, not in the function"
+)]
+#[wgsl(
     node = "phase",
     domain = "the argument of zeta",
     error = "the branch cut is a seam in the picture, not in the function"
@@ -49,6 +65,11 @@ pub fn arg_zeta(s: V2) -> f32 {
     domain = "the direction a particle falls when it is carried by the value",
     error = "undefined at a critical point, where zeta' vanishes"
 )]
+#[wgsl(
+    node = "newton_flow",
+    domain = "the direction a particle falls when it is carried by the value",
+    error = "undefined at a critical point, where zeta' vanishes"
+)]
 pub fn newton_flow(s: V2) -> V2 {
     -cdiv(zeta(s), zeta_prime(s))
 }
@@ -60,6 +81,11 @@ pub fn newton_flow(s: V2) -> V2 {
     domain = "the squared modulus of the field",
     error = "unbounded at a zero and at the pole, so a render must clamp it"
 )]
+#[wgsl(
+    node = "energy_density",
+    domain = "the squared modulus of the field",
+    error = "unbounded at a zero and at the pole, so a render must clamp it"
+)]
 pub fn energy_density(s: V2) -> f32 {
     let f: V2 = log_derivative(s);
     dot(f, f)
@@ -67,18 +93,21 @@ pub fn energy_density(s: V2) -> f32 {
 
 /// The complex conjugate: the mirror that writing the two gradients through `F` needs.
 #[glsl]
+#[wgsl]
 pub fn cconj(z: V2) -> V2 {
     vec2(z.x, -z.y)
 }
 
 /// Multiplication by `i`, which is a quarter turn. This is what puts the two gradients at a right angle.
 #[glsl]
+#[wgsl]
 pub fn i_times(z: V2) -> V2 {
     vec2(-z.y, z.x)
 }
 
 /// Which way the brightness climbs fastest, and how fast: `conj(zeta'/zeta)`.
 #[glsl(domain = "the steepest ascent of the brightness")]
+#[wgsl(domain = "the steepest ascent of the brightness")]
 pub fn log_gradient(s: V2) -> V2 {
     cconj(log_derivative(s))
 }
@@ -86,6 +115,7 @@ pub fn log_gradient(s: V2) -> V2 {
 /// Which way the direction changes fastest, and how fast. The same length as the brightness gradient, at a right
 /// angle to it.
 #[glsl(domain = "the direction the phase changes fastest")]
+#[wgsl(domain = "the direction the phase changes fastest")]
 pub fn phase_gradient(s: V2) -> V2 {
     i_times(cconj(log_derivative(s)))
 }
@@ -97,6 +127,10 @@ pub fn phase_gradient(s: V2) -> V2 {
 /// spacing is the family, and the number of bands through a loop around a zero is `2 pi / spacing` times the count
 /// of zeros inside.
 #[glsl(
+    deps(PI),
+    domain = "the render helper: a frill is a level set of the phase"
+)]
+#[wgsl(
     deps(PI),
     domain = "the render helper: a frill is a level set of the phase"
 )]

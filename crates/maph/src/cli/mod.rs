@@ -259,6 +259,15 @@ pub enum Verb {
         #[arg(long)]
         report: bool,
     },
+    /// the mathematics, as WGSL; `--node <name>` prints one body with its dependencies
+    Wgsl {
+        /// print one WGSL node and its dependencies instead of the whole module
+        #[arg(long)]
+        node: Option<String>,
+        /// print the WGSL table, its fields and its provenance
+        #[arg(long)]
+        report: bool,
+    },
     /// the algebra/operator table, and its trait witnesses
     Algebra {
         /// run every `OpSpec` witness; fail if a declared pair has no impl

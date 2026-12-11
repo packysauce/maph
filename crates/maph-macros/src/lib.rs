@@ -7,6 +7,7 @@ mod ast;
 mod formula;
 mod glsl;
 mod math;
+mod wgsl;
 
 /// Render a Rust function (or a literal constant) as GLSL, and emit `GLSL_<NAME>`.
 ///
@@ -18,6 +19,17 @@ mod math;
 #[proc_macro_attribute]
 pub fn glsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
     glsl::expand(arguments, item)
+}
+
+/// Render a Rust function (or a literal constant) as WGSL, and emit `WGSL_<NAME>`.
+///
+/// The same body, the same accepted subset, and a second spelling: `fn` with typed parameters, `var` for a
+/// mutable local, `vec2<f32>` for `vec2`, and `atan2` for `atan`. A construct outside the subset is a compile
+/// error naming the construct, because a shader that silently mistranslates a body is a picture that lies.
+/// `deps(A, B)` names the constants the body reads, because a read is not a call and the macro cannot see scope.
+#[proc_macro_attribute]
+pub fn wgsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    wgsl::expand(arguments, item)
 }
 
 /// A small ideal-format front end for the const formula graph.
