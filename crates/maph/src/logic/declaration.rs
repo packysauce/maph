@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub use crate::depgraph::Component;
 pub use crate::depgraph::Walk;
-use crate::depgraph::{DepGraph, DepNode, Visitor};
+use crate::depgraph::{DepGraph, DepNode, Text, Visitor, Walk as _};
 use crate::registry::{ClaimSpec, DeclKind, DeclSpec, SentenceSpec, inventory};
 
 /// One declaration and the declarations it needs.
@@ -218,11 +218,26 @@ impl DeclGraph {
     }
 }
 
+impl From<DeclGraph> for DepGraph<Decl> {
+    fn from(graph: DeclGraph) -> Self {
+        graph.inner
+    }
+}
+
 impl Walk for DeclGraph {
     type Node = Decl;
 
     fn walk<V: Visitor<Decl>>(&self, visitor: &mut V) -> Result<V::Final, V::Error> {
         self.inner.walk(visitor)
+    }
+}
+
+impl DeclGraph {
+    /// The same generic text traveller as the claim graph.
+    pub fn text(&self) -> Vec<String> {
+        let mut visitor = Text::of(self.clone());
+        let _ = self.walk(&mut visitor);
+        visitor.lines
     }
 }
 

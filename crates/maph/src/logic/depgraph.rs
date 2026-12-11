@@ -357,6 +357,14 @@ pub trait VisitorExt<N>: Visitor<N> + Sized {
     fn optional(self) -> Optional<Self> {
         Optional { inner: self }
     }
+
+    /// Transform only the finished document.
+    fn map_final<U, F>(self, map: F) -> MapFinal<Self, F>
+    where
+        F: FnMut(Self::Final) -> U,
+    {
+        MapFinal { inner: self, map }
+    }
 }
 
 impl<N, V: Visitor<N>> VisitorExt<N> for V {}
@@ -379,6 +387,30 @@ impl<N, V: Visitor<N>> Visitor<N> for Optional<V> {
         self.inner
             .finish(visited.into_iter().flatten().collect())
             .map(Some)
+    }
+}
+
+/// The final-only adapter: per-node outputs stay untouched, the finished document changes.
+pub struct MapFinal<V, F> {
+    inner: V,
+    map: F,
+}
+
+impl<N, V, U, F> Visitor<N> for MapFinal<V, F>
+where
+    V: Visitor<N>,
+    F: FnMut(V::Final) -> U,
+{
+    type Output = V::Output;
+    type Final = U;
+    type Error = V::Error;
+
+    fn node(&mut self, graph: &DepGraph<N>, node: &N) -> Result<V::Output, V::Error> {
+        self.inner.node(graph, node)
+    }
+
+    fn finish(&mut self, visited: Vec<V::Output>) -> Result<U, V::Error> {
+        self.inner.finish(visited).map(&mut self.map)
     }
 }
 
@@ -441,5 +473,12 @@ mod tests {
         let graph = graph();
         let mut visitor = Count.optional();
         assert_eq!(graph.walk(&mut visitor).unwrap(), Some(3));
+    }
+
+    #[test]
+    fn a_final_composes_without_touching_nodes() {
+        let graph = graph();
+        let mut visitor = Count.map_final(|count| format!("{count} nodes"));
+        assert_eq!(graph.walk(&mut visitor).unwrap(), "3 nodes");
     }
 }
