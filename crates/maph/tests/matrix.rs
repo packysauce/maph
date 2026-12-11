@@ -3,6 +3,7 @@
 use maph::linear::{determinant2, determinant3, multiply2, multiply3};
 use maph::matrix::{
     CHECKED_SIZES, Matrix, agree, determinant, identity, kron, kron_two, multiply, swap_rows,
+    transpose,
 };
 
 #[test]
@@ -306,4 +307,28 @@ fn the_product_is_linear_in_each_factor() {
             );
         }
     }
+}
+
+#[test]
+fn the_transpose_is_a_rectangle_with_nothing_declared() {
+    // the one shape operation the compiler checks end to end: no declared output, no const panic
+    let wide: Matrix<2, 4> = [[1, 2, 3, 4], [5, 6, 7, 8]];
+    let tall: Matrix<4, 2> = transpose(&wide);
+    for row in 0..2usize {
+        for column in 0..4usize {
+            assert_eq!(tall[column][row], wide[row][column], "({row},{column})");
+        }
+    }
+    let back: Matrix<2, 4> = transpose(&tall);
+    assert_eq!(back, wide);
+}
+
+#[test]
+fn the_transpose_moves_the_cut_between_two_shapes() {
+    // a cut is 2 x 4; its transpose is 4 x 2, and the entries are the same eight numbers
+    let cut: Matrix<2, 4> = [[1, 0, 0, 0], [0, 0, 0, 1]];
+    let turned: Matrix<4, 2> = transpose(&cut);
+    assert_eq!(turned[0][0], 1);
+    assert_eq!(turned[3][1], 1);
+    assert_eq!(turned[1][0], 0);
 }

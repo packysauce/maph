@@ -19,6 +19,10 @@
 //! `Matrix<2, 4>` is a **type error at the call** rather than a runtime check -- the two `N`s are one parameter, and
 //! the shape cannot be wrong.
 //!
+//! [`transpose`] is the other extreme: its output is `Matrix<M, N>`, so the two parameters swap and nothing is
+//! multiplied. It needs no declared shape and no assert, and a rectangle goes through it with the compiler checking
+//! every cell.
+//!
 //! [`agree`] and [`swap_rows`] could take both parameters and do not: nothing rectangular calls them, and a second
 //! parameter costs every `::<N>` at every call site. A parameter nobody needs is a tax with no payer.
 //!
@@ -276,6 +280,35 @@ pub const fn kron<
 /// ```
 pub const fn kron_two(a: &Matrix<2>, b: &Matrix<2>) -> Matrix<4> {
     kron::<2, 2, 2, 2, 4, 4>(a, b)
+}
+
+/// The transpose: the one shape operation that needs **no** assert.
+///
+/// The output is `Matrix<M, N>`. The two parameters swap and nothing is multiplied, so the compiler checks the whole
+/// of it -- a rectangular matrix goes through with no declared shape and no `const` panic to catch a wrong one.
+/// [`kron`] needs six parameters because its output shape is a *product*; this needs none because its output shape is
+/// the input's parameters, rearranged.
+///
+/// ```
+/// use maph::matrix::{Matrix, transpose};
+///
+/// let wide: Matrix<2, 4> = [[1, 2, 3, 4], [5, 6, 7, 8]];
+/// let tall: Matrix<4, 2> = transpose(&wide);
+/// assert_eq!(tall[0][1], 5);
+/// assert_eq!(tall[3][0], 4);
+/// ```
+pub const fn transpose<const N: usize, const M: usize>(matrix: &Matrix<N, M>) -> Matrix<M, N> {
+    let mut out = [[0i64; N]; M];
+    let mut row = 0usize;
+    while row < N {
+        let mut column = 0usize;
+        while column < M {
+            out[column][row] = matrix[row][column];
+            column += 1;
+        }
+        row += 1;
+    }
+    out
 }
 
 /// The perfect shuffle on four items: the index `2i + k` goes to `2k + i`.
@@ -1113,8 +1146,12 @@ pub fn multiply_over<R: Ring, const N: usize>(
     out
 }
 
-/// The transpose.
-pub fn transpose<R: Ring, const N: usize>(matrix: &Square<R, N>) -> Square<R, N> {
+/// The transpose over a ring, and square because a `Square` is square by name.
+///
+/// Named `_over` to match [`identity_over`], [`multiply_over`] and [`determinant_over`], and so the bare [`transpose`]
+/// can be the one that carries a shape: a square matrix transposed is a square matrix, so this one cannot say anything
+/// about a rectangle.
+pub fn transpose_over<R: Ring, const N: usize>(matrix: &Square<R, N>) -> Square<R, N> {
     let mut out = [[R::ZERO; N]; N];
     let mut row = 0usize;
     while row < N {
@@ -1447,22 +1484,26 @@ pub const fn is_unitary_elem<
     true
 }
 
-/// `det(A (x) B) = det(A)^p det(B)^n`, and the two different sizes are what the general [`kron`] buys.
+/// `det(A (x) B) = det(A)^p det(B)^n`, a **product of powers**, and the two different sizes are what the general
+/// [`kron`] buys.
 ///
 /// At the two-by-two size the exponents are both two, which `pair` already states as `det(A)^2 det(B)^2`. Here the
-/// sizes are **mixed** -- `3 x 3` against `2 x 2` -- so the two exponents differ and a formula with them swapped
-/// fails. That is the whole reason to have the six-parameter version: a theorem about two *different* sizes cannot be
-/// stated at `2 x 2`, and `kron_two` cannot express one.
+/// sizes are **mixed** -- `3 x 3` against `2 x 2` -- so the two exponents differ: the product is
+/// `2^2 * (-2)^3 = -32`, and the swapped formula gives `2^3 * (-2)^2 = 32`.
+///
+/// The first row of `A` is doubled on purpose. `[[1, 2, 3], [0, 1, 4], [5, 6, 0]]` has determinant **one**, and
+/// `1^k = 1` for every `k` -- so an exponent applied to `A` was invisible, and changing `2` to `3` in the loop below
+/// still built. A determinant that is one cannot test an exponent.
 #[maph(subject = crate::subject::Algebra)]
-fn the_determinant_of_a_kronecker_product_is_the_product() {
-    let left: Matrix<3> = [[1, 2, 3], [0, 1, 4], [5, 6, 0]];
+fn the_determinant_of_a_kronecker_product_is_a_product_of_powers() {
+    let left: Matrix<3> = [[2, 4, 6], [0, 1, 4], [5, 6, 0]];
     let right: Matrix<2> = [[1, 2], [3, 4]];
     let product: Matrix<6> = kron::<3, 3, 2, 2, 6, 6>(&left, &right);
 
     let left_determinant = determinant(&left);
     let right_determinant = determinant(&right);
     assert!(
-        left_determinant == 1 && right_determinant == -2,
+        left_determinant == 2 && right_determinant == -2,
         "the two factors are not the matrices this claim is about"
     );
 
@@ -1482,6 +1523,6 @@ fn the_determinant_of_a_kronecker_product_is_the_product() {
 
     assert!(
         determinant(&product) == expected,
-        "the determinant of a Kronecker product is not the product with the exponents swapped"
+        "the determinant of a Kronecker product is not det(A)^p times det(B)^n"
     );
 }
