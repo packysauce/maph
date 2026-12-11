@@ -76,6 +76,12 @@ impl Dialect for Glsl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        if let Some(targets) =
+            crate::operators::operation_targets(operation.algebra, operation.name)
+            && let Some(node) = targets.glsl
+        {
+            return Some(node.name);
+        }
         operation.glsl
     }
 }
@@ -86,6 +92,15 @@ impl Dialect for Blender {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        if let Some(targets) =
+            crate::operators::operation_targets(operation.algebra, operation.name)
+            && let Some(node) = targets.blender
+        {
+            return Some(match node {
+                crate::ir::BlenderNode::Native(idname) => idname,
+                crate::ir::BlenderNode::Group(group) => group,
+            });
+        }
         operation.blender
     }
 }
@@ -104,6 +119,12 @@ impl Dialect for Wgsl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        if let Some(targets) =
+            crate::operators::operation_targets(operation.algebra, operation.name)
+            && let Some(node) = targets.wgsl
+        {
+            return Some(node.name);
+        }
         operation.glsl.map(|spelling| match spelling {
             "float" => "f32",
             other => other,
@@ -123,6 +144,12 @@ impl Dialect for Wesl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        if let Some(targets) =
+            crate::operators::operation_targets(operation.algebra, operation.name)
+            && let Some(node) = targets.wgsl
+        {
+            return Some(node.name);
+        }
         operation.glsl.map(|spelling| match spelling {
             "float" => "f32",
             other => other,
@@ -587,6 +614,26 @@ mod emit {
             let text = Wesl.emit(&pair()).expect("the pair is writable");
             assert!(text.contains("fn emitted() -> f32"), "{text}");
             assert!(text.contains("cmul(vec2<f32>(1.0, 0.0)"), "{text}");
+        }
+
+        #[test]
+        fn operation_keys_resolve_to_their_target_rows() {
+            let compose = OPS
+                .iter()
+                .find(|op| op.name == "compose" && op.algebra == "Quaternion")
+                .expect("the quaternion product");
+            let act = OPS
+                .iter()
+                .find(|op| op.name == "act" && op.algebra == "Quaternion")
+                .expect("the quaternion action");
+            assert_eq!(Glsl.spell(compose), Some("qmul"));
+            assert_eq!(Wgsl.spell(compose), Some("qmul"));
+            assert_eq!(Wesl.spell(compose), Some("qmul"));
+            assert_eq!(crate::lower::Blender.spell(compose), Some("maph.qmul"));
+            assert_eq!(
+                crate::lower::Blender.spell(act),
+                Some("ShaderNodeVectorRotate")
+            );
         }
 
         #[test]

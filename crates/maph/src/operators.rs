@@ -10,7 +10,7 @@
 //! sandwich [`Act`], not a `Mul`; `Quaternion::rotate` is the exact sandwich. The exact [`Rotor<K, N>`]
 //! is a **turn** (`K/(2N)`), not a quaternion.
 
-use crate::gl::quaternion::{qconj, qmul, qrot};
+use crate::gl::quaternion::{QuaternionAct, QuaternionMul, QuaternionReverse, qconj, qmul, qrot};
 use crate::gl::{V2, V3, V4, atan, cos, exp, log, sin, sqrt};
 use crate::structure::quaternion::{Component, Quaternion};
 use crate::structure::rotor::Rotor;
@@ -702,6 +702,47 @@ fn matrix_vector() {
 fn matrix_scale() {
     let left = Matrix::<2, 3>::new([[1, 2, 3], [4, 5, 6]]);
     let _ = left * 2i64;
+}
+
+/// The target rows an operation marker carries.
+#[derive(Clone, Copy, Debug)]
+pub struct OperationTargets {
+    /// The GLSL function row.
+    pub glsl: Option<crate::ir::ShaderNode>,
+    /// The WGSL function row.
+    pub wgsl: Option<crate::ir::WgslNode>,
+    /// The Blender node or group.
+    pub blender: Option<crate::ir::BlenderNode>,
+}
+
+impl OperationTargets {
+    /// Collect the rows a marker implements.
+    pub const fn of<O>() -> Self
+    where
+        O: crate::ir::Operation
+            + crate::ir::ToShaderNode
+            + crate::ir::ToWgslNode
+            + crate::ir::ToBlenderNode,
+    {
+        Self {
+            glsl: Some(<O as crate::ir::ToShaderNode>::NODE),
+            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE),
+            blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
+        }
+    }
+}
+
+/// Resolve an operation key to its marker rows.
+///
+/// The `OpSpec` table still carries the old string columns as a fallback while the rows are migrated; this function is
+/// the key resolver those columns are being replaced by.
+pub fn operation_targets(algebra: &str, name: &str) -> Option<OperationTargets> {
+    match (algebra, name) {
+        ("Quaternion", "compose") => Some(OperationTargets::of::<QuaternionMul>()),
+        ("Quaternion", "act") => Some(OperationTargets::of::<QuaternionAct>()),
+        ("Quaternion", "reverse") => Some(OperationTargets::of::<QuaternionReverse>()),
+        _ => None,
+    }
 }
 
 /// Every declared operation. The row is the reader-facing declaration; the witness is the compiler's.
