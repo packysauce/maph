@@ -114,6 +114,32 @@ pub struct WgslFn {
     pub dependencies: &'static [&'static WgslFn],
 }
 
+/// The operation a marker names: the algebra and the operation inside it.
+///
+/// This is the key lowering uses: the target traits live on the marker, never on the algebraic type, so two
+/// operations on `V4` do not collide.
+pub trait Operation {
+    /// The algebra, as `OpSpec` spells it.
+    const ALGEBRA: &'static str;
+    /// The operation, as the trait method spells it.
+    const NAME: &'static str;
+}
+
+/// A Blender target: a native node, or a named node group this crate defines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlenderNode {
+    /// A native Blender node idname.
+    Native(&'static str),
+    /// A node group this crate defines.
+    Group(&'static str),
+}
+
+/// The Blender rendering of an operation, attached to its operation marker.
+pub trait ToBlenderNode {
+    /// The structured node or group.
+    const NODE: BlenderNode;
+}
+
 /// One node's WGSL row.
 #[derive(Clone, Copy, Debug)]
 pub struct WgslNode {
