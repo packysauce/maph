@@ -315,6 +315,391 @@ impl Work {
     }
 }
 
+/// The box a volume samples, in world space.
+#[derive(Clone, Copy, Debug)]
+pub struct Bounds {
+    /// The lower corner.
+    pub min: [f32; 3],
+    /// The upper corner.
+    pub max: [f32; 3],
+}
+
+/// The orbit camera a volume is seen through.
+#[derive(Clone, Copy, Debug)]
+pub struct Camera {
+    /// The azimuth, in radians.
+    pub yaw: f32,
+    /// The elevation, in radians.
+    pub pitch: f32,
+    /// The distance from the target to the eye.
+    pub distance: f32,
+    /// The vertical field of view, in radians.
+    pub fov: f32,
+    /// The yaw drift per second of `params.x`, in radians.
+    pub spin: f32,
+}
+
+/// A scalar field over a box, rendered by raymarching.
+///
+/// The CPU and the fragment share the camera, the transfer function, and the step count; only the field call is
+/// abstracted, because that is the one row the visitor provides. [`Volume::cpu`] marches the same ray the shader
+/// marches, so a PNG is a preview of the fragment rather than a second implementation of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Volume {
+    /// The name of the edition row.
+    pub name: &'static str,
+    /// The WGSL node sampled, by name. It must take a `V3` and return an `f32`.
+    pub field: &'static str,
+    /// The box raymarched.
+    pub bounds: Bounds,
+    /// The scalar range mapped to `[0, 1]`.
+    pub range: [f32; 2],
+    /// The colour rule.
+    pub palette: Palette,
+    /// The camera.
+    pub camera: Camera,
+    /// How many samples along each ray.
+    pub steps: u32,
+    /// The extinction per unit of density and length.
+    pub density: f32,
+}
+
+impl Volume {
+    /// A volume over the unit-ish box, through the default camera.
+    pub const fn of(field: &'static str) -> Self {
+        Self {
+            name: field,
+            field,
+            bounds: Bounds {
+                min: [-1.25, -1.25, -1.25],
+                max: [1.25, 1.25, 1.25],
+            },
+            range: [0.0, 1.0],
+            palette: Palette {
+                turn: 0.15,
+                saturation: 0.85,
+                rings: 0.35,
+            },
+            camera: Camera {
+                yaw: 0.65,
+                pitch: 0.32,
+                distance: 3.2,
+                fov: 0.95,
+                spin: 0.18,
+            },
+            steps: 160,
+            density: 3.0,
+        }
+    }
+
+    /// The standalone WGSL fragment.
+    pub fn fragment(&self) -> Result<String, String> {
+        let (dependencies, body) = self.parts("uniforms.resolution.x / uniforms.resolution.y")?;
+        Ok(format!(
+            "// {name}: {field} -- volume\n\
+             struct Uniforms {{\n\
+             \x20   resolution: vec2<f32>,\n\
+             \x20   time: f32,\n\
+             \x20   _pad: f32,\n\
+             }};\n\
+             @group(0) @binding(0) var<uniform> uniforms: Uniforms;\n\n\
+             {dependencies}\n\
+             {body}\n\
+             @fragment\n\
+             fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {{\n\
+             \x20   let uv = position.xy / uniforms.resolution;\n\
+             \x20   return march(uv, uniforms.time);\n\
+             }}\n",
+            name = self.name,
+            field = self.field
+        ))
+    }
+
+    /// The Bevy `Material2d` module: the same ray, with `params.x` as time.
+    pub fn bevy_fragment(&self) -> Result<String, String> {
+        let (dependencies, body) = self.parts("1.0")?;
+        Ok(format!(
+            "// {name}: {field} -- Bevy Material2d volume\n\
+             import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;\n\
+             @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: vec4<f32>;\n\n\
+             {dependencies}\n\
+             {body}\n\
+             @fragment\n\
+             fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32> {{\n\
+             \x20   return march(mesh.uv, params.x);\n\
+             }}\n",
+            name = self.name,
+            field = self.field
+        ))
+    }
+
+    /// The dependencies, then the `march` function with the target's time and aspect expressions.
+    fn parts(&self, aspect: &str) -> Result<(String, String), String> {
+        let node = self.checked()?;
+        let hsv = wgsl_nodes()
+            .find(|node| node.name == "hsv")
+            .ok_or_else(|| "`hsv` has no WGSL row".to_string())?;
+        let dependencies = wgsl_with_dependencies(&[node.root, hsv.root]);
+        let function = node.root.name;
+        let [min_x, min_y, min_z] = self.bounds.min;
+        let [max_x, max_y, max_z] = self.bounds.max;
+        let [low, high] = self.range;
+        let span = high - low;
+        let (min_x, min_y, min_z) = (literal(min_x)?, literal(min_y)?, literal(min_z)?);
+        let (max_x, max_y, max_z) = (literal(max_x)?, literal(max_y)?, literal(max_z)?);
+        let (low, span) = (literal(low)?, literal(span)?);
+        let density = literal(self.density)?;
+        let turn = literal(self.palette.turn)?;
+        let saturation = literal(self.palette.saturation)?;
+        let rings = literal(self.palette.rings)?;
+        let yaw = literal(self.camera.yaw)?;
+        let pitch = literal(self.camera.pitch)?;
+        let distance = literal(self.camera.distance)?;
+        let fov = literal(self.camera.fov)?;
+        let spin = literal(self.camera.spin)?;
+        let [cx, cy, cz] = [
+            (self.bounds.min[0] + self.bounds.max[0]) * 0.5,
+            (self.bounds.min[1] + self.bounds.max[1]) * 0.5,
+            (self.bounds.min[2] + self.bounds.max[2]) * 0.5,
+        ];
+        let (cx, cy, cz) = (literal(cx)?, literal(cy)?, literal(cz)?);
+        let steps = self.steps;
+        let steps_f = format!("{steps}.0");
+        let body = format!(
+            "fn march(uv: vec2<f32>, time: f32) -> vec4<f32> {{\n\
+             \x20   let aspect: f32 = {aspect};\n\
+             \x20   let yaw: f32 = {yaw} + {spin} * time;\n\
+             \x20   let pitch: f32 = {pitch};\n\
+             \x20   let focus = vec3<f32>({cx}, {cy}, {cz});\n\
+             \x20   let eye = focus + {distance} * vec3<f32>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));\n\
+             \x20   let forward = normalize(focus - eye);\n\
+             \x20   let right = normalize(cross(forward, vec3<f32>(0.0, 1.0, 0.0)));\n\
+             \x20   let up = cross(right, forward);\n\
+             \x20   let ndc = vec2<f32>(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0);\n\
+             \x20   let half = tan(0.5 * {fov});\n\
+             \x20   let rd = normalize(forward + half * (ndc.x * aspect * right + ndc.y * up));\n\
+             \x20   let low = vec3<f32>({min_x}, {min_y}, {min_z});\n\
+             \x20   let high = vec3<f32>({max_x}, {max_y}, {max_z});\n\
+             \x20   let inv = 1.0 / rd;\n\
+             \x20   let t0 = (low - eye) * inv;\n\
+             \x20   let t1 = (high - eye) * inv;\n\
+             \x20   let t_near = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), min(t0.z, t1.z));\n\
+             \x20   let t_far = min(min(max(t0.x, t1.x), max(t0.y, t1.y)), max(t0.z, t1.z));\n\
+             \x20   let start = max(t_near, 0.0);\n\
+             \x20   let background = mix(vec3<f32>(0.005, 0.008, 0.02), vec3<f32>(0.02, 0.015, 0.05), uv.y);\n\
+             \x20   if (t_far <= start) {{ return vec4<f32>(background, 1.0); }}\n\
+             \x20   let dt = (t_far - start) / {steps_f};\n\
+             \x20   var t = start + 0.5 * dt;\n\
+             \x20   var acc = vec3<f32>(0.0);\n\
+             \x20   var trans = 1.0;\n\
+             \x20   for (var i: i32 = 0; i < {steps}; i = i + 1) {{\n\
+             \x20       let point = eye + rd * t;\n\
+             \x20       let v = {field}(point);\n\
+             \x20       let raw = clamp((v - {low}) / {span}, 0.0, 1.0);\n\
+             \x20       let q = smoothstep(0.35, 0.85, raw);\n\
+             \x20       let density = q * q * {density} * dt;\n\
+             \x20       let alpha = 1.0 - exp(-density);\n\
+             \x20       let azimuth = atan2(point.z, point.x) * 0.15915494 + 0.5;\n\
+             \x20       let hue = fract(azimuth + {turn} + {rings} * q + 0.02 * time);\n\
+             \x20       let rgb = hsv(hue, {saturation}, 0.35 + 0.65 * q);\n\
+             \x20       acc = acc + trans * alpha * rgb;\n\
+             \x20       trans = trans * (1.0 - alpha);\n\
+             \x20       t = t + dt;\n\
+             \x20       if (trans < 0.01) {{ break; }}\n\
+             \x20   }}\n\
+             \x20   return vec4<f32>(acc + trans * background, 1.0);\n\
+             }}\n",
+            field = function
+        );
+        Ok((dependencies, body))
+    }
+
+    /// The same pixel, on the CPU, through the field row.
+    pub fn cpu(&self, at: [f32; 2], time: f32) -> Result<[f32; 4], String> {
+        let node = self.checked()?;
+        let field = node
+            .field
+            .ok_or_else(|| format!("`{}` has no CPU field", self.field))?;
+        let [min_x, min_y, min_z] = self.bounds.min;
+        let [max_x, max_y, max_z] = self.bounds.max;
+        let [low, high] = self.range;
+        let span = high - low;
+        let yaw = self.camera.yaw + self.camera.spin * time;
+        let pitch = self.camera.pitch;
+        let centre = [
+            (min_x + max_x) * 0.5,
+            (min_y + max_y) * 0.5,
+            (min_z + max_z) * 0.5,
+        ];
+        let eye = [
+            centre[0] + self.camera.distance * pitch.cos() * yaw.sin(),
+            centre[1] + self.camera.distance * pitch.sin(),
+            centre[2] + self.camera.distance * pitch.cos() * yaw.cos(),
+        ];
+        let forward = normalize(sub(centre, eye));
+        let right = normalize(cross(forward, [0.0, 1.0, 0.0]));
+        let up = cross(right, forward);
+        let p = [at[0] * 2.0 - 1.0, at[1] * 2.0 - 1.0];
+        let half = (0.5 * self.camera.fov).tan();
+        let rd = normalize([
+            forward[0] + half * (p[0] * right[0] + p[1] * up[0]),
+            forward[1] + half * (p[0] * right[1] + p[1] * up[1]),
+            forward[2] + half * (p[0] * right[2] + p[1] * up[2]),
+        ]);
+        let inv = [1.0 / rd[0], 1.0 / rd[1], 1.0 / rd[2]];
+        let t0 = [
+            (min_x - eye[0]) * inv[0],
+            (min_y - eye[1]) * inv[1],
+            (min_z - eye[2]) * inv[2],
+        ];
+        let t1 = [
+            (max_x - eye[0]) * inv[0],
+            (max_y - eye[1]) * inv[1],
+            (max_z - eye[2]) * inv[2],
+        ];
+        let t_near = t0[0].min(t1[0]).max(t0[1].min(t1[1])).max(t0[2].min(t1[2]));
+        let t_far = t0[0].max(t1[0]).min(t0[1].max(t1[1])).min(t0[2].max(t1[2]));
+        let start = t_near.max(0.0);
+        let background = mix3([0.005, 0.008, 0.02], [0.02, 0.015, 0.05], at[1]);
+        if t_far <= start {
+            return Ok([background[0], background[1], background[2], 1.0]);
+        }
+        let dt = (t_far - start) / self.steps as f32;
+        let mut t = start + 0.5 * dt;
+        let mut acc = [0.0f32; 3];
+        let mut trans = 1.0f32;
+        for _ in 0..self.steps {
+            let sample = [eye[0] + rd[0] * t, eye[1] + rd[1] * t, eye[2] + rd[2] * t];
+            let v = (field.at)(&sample)[0];
+            let raw = ((v - low) / span).clamp(0.0, 1.0);
+            let q = smoothstep(0.35, 0.85, raw);
+            let density = q * q * self.density * dt;
+            let alpha = 1.0 - (-density).exp();
+            let azimuth = sample[2].atan2(sample[0]) / core::f32::consts::TAU + 0.5;
+            let hue = (azimuth + self.palette.turn + self.palette.rings * q + 0.02 * time).fract();
+            let rgb = crate::gl::zeta::hsv(hue, self.palette.saturation, 0.35 + 0.65 * q);
+            acc[0] += trans * alpha * rgb.x;
+            acc[1] += trans * alpha * rgb.y;
+            acc[2] += trans * alpha * rgb.z;
+            trans *= 1.0 - alpha;
+            t += dt;
+            if trans < 0.01 {
+                break;
+            }
+        }
+        Ok([
+            acc[0] + trans * background[0],
+            acc[1] + trans * background[1],
+            acc[2] + trans * background[2],
+            1.0,
+        ])
+    }
+
+    /// The root, after checking that it is a `V3 -> f32` field and every literal is writable.
+    fn checked(&self) -> Result<&'static WgslNode, String> {
+        let node = wgsl_nodes()
+            .find(|node| node.name == self.field)
+            .ok_or_else(|| format!("no WGSL node `{}`", self.field))?;
+        let signature = node
+            .signature
+            .ok_or_else(|| format!("`{}` has no signature to bind", self.field))?;
+        if signature.inputs.len() != 1 || signature.inputs[0].shape != "V3" {
+            return Err(format!(
+                "`{}` is not a field over space: it takes {} socket(s)",
+                self.field,
+                signature.inputs.len()
+            ));
+        }
+        if signature.output != "f32" {
+            return Err(format!(
+                "`{}` returns `{}`, not a real value",
+                self.field, signature.output
+            ));
+        }
+        let Bounds { min, max } = self.bounds;
+        for axis in 0..3 {
+            if !(min[axis] < max[axis]) {
+                return Err("the volume bounds are empty".to_string());
+            }
+            literal(min[axis])?;
+            literal(max[axis])?;
+        }
+        let [low, high] = self.range;
+        if !(low < high) {
+            return Err(format!("`{}` has an empty scalar range", self.field));
+        }
+        literal(low)?;
+        literal(high - low)?;
+        if self.steps == 0 || self.steps > 512 {
+            return Err("the step count is outside 1..=512".to_string());
+        }
+        if !(self.density > 0.0) {
+            return Err("the density is not positive".to_string());
+        }
+        literal(self.density)?;
+        if !(0.0..=1.0).contains(&self.palette.saturation) {
+            return Err("saturation is outside [0, 1]".to_string());
+        }
+        if !(self.palette.rings > 0.0) {
+            return Err("the ring count is not positive".to_string());
+        }
+        let Camera {
+            yaw,
+            pitch,
+            distance,
+            fov,
+            spin,
+        } = self.camera;
+        for value in [yaw, pitch, distance, fov, spin] {
+            literal(value)?;
+        }
+        if !(distance > 0.0) {
+            return Err("the camera distance is not positive".to_string());
+        }
+        if !(0.0 < fov && fov < core::f32::consts::PI) {
+            return Err("the field of view is outside (0, pi)".to_string());
+        }
+        for value in [
+            self.palette.turn,
+            self.palette.saturation,
+            self.palette.rings,
+        ] {
+            literal(value)?;
+        }
+        Ok(node)
+    }
+}
+
+fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn normalize(v: [f32; 3]) -> [f32; 3] {
+    let length = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    [v[0] / length, v[1] / length, v[2] / length]
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
 /// A finite `f32` as a WGSL literal. `Debug` keeps the decimal point, which `Display` drops for `1.0`.
 fn literal(value: f32) -> Result<String, String> {
     if !value.is_finite() {
@@ -472,5 +857,61 @@ mod tests {
         work.window.max[0] = work.window.min[0];
         assert!(work.fragment().is_err());
         assert!(work.cpu([0.5, 0.5]).is_err());
+    }
+
+    #[test]
+    fn a_volume_emits_a_raymarch() {
+        let text = Volume::of("gluon")
+            .fragment()
+            .expect("gluon is a volume field");
+        for required in [
+            "fn march(uv: vec2<f32>, time: f32) -> vec4<f32>",
+            "for (var i: i32 = 0; i < 160; i = i + 1)",
+            "gluon(point)",
+            "hsv(hue, 0.85, 0.35 + 0.65 * q)",
+            "uniforms.resolution",
+            "uniforms.time",
+        ] {
+            assert!(text.contains(required), "missing `{required}`:\n{text}");
+        }
+    }
+
+    #[test]
+    fn a_volume_cpu_is_the_same_camera_and_transfer() {
+        let volume = Volume::of("gluon");
+        let pixel = volume.cpu([0.5, 0.5], 0.0).expect("gluon is a field");
+        assert!(pixel.iter().all(|value| value.is_finite()), "{pixel:?}");
+        assert_eq!(pixel[3], 1.0);
+        assert!(pixel[..3].iter().all(|value| (0.0..=1.0).contains(value)));
+    }
+
+    #[test]
+    fn a_volume_refuses_a_plane_field() {
+        assert!(Volume::of("zeta").fragment().is_err());
+        assert!(Volume::of("zeta").cpu([0.5, 0.5], 0.0).is_err());
+    }
+
+    #[test]
+    fn a_volume_refuses_an_empty_box() {
+        let mut volume = Volume::of("gluon");
+        volume.bounds.max[0] = volume.bounds.min[0];
+        assert!(volume.fragment().is_err());
+        assert!(volume.cpu([0.5, 0.5], 0.0).is_err());
+    }
+
+    #[test]
+    fn a_bevy_volume_marches_with_params_time() {
+        let text = Volume::of("gluon")
+            .bevy_fragment()
+            .expect("gluon has a Bevy volume module");
+        for required in [
+            "import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;",
+            "@group(constants::MATERIAL_BIND_GROUP) @binding(0)",
+            "fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32>",
+            "march(mesh.uv, params.x)",
+            "gluon(point)",
+        ] {
+            assert!(text.contains(required), "missing `{required}`:\n{text}");
+        }
     }
 }

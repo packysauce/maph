@@ -1,7 +1,8 @@
 # maph-play
 
-The fast loop: one [`Work`](../crates/maph/src/pipeline/work.rs) per idea, rendered on the CPU to a PNG, and
-the same idea emitted as a WGSL fragment for Bevy.
+The fast loop: one [`Work`](../crates/maph/src/pipeline/work.rs) or `Volume` per idea, rendered on the CPU to a
+PNG, and the same idea emitted as a WGSL fragment for Bevy. A `Volume` raymarches a 3D field; a `Work` samples a
+rectangle.
 
 The proof crate stays upstairs. This crate never runs `maph verify`; it renders.
 
@@ -13,10 +14,11 @@ cargo run -- check                # naga-validate every emitted fragment
 cargo run -- render               # every piece into ./out
 cargo run -- render zeta.domain --size 1600
 cargo run -- render phase --out strips
+cargo run -- render gluon.volume --size 512   # volume; capped at 512 on the CPU
 ```
 
-Each render calls `Work::cpu`, which uses the same `Field` row as the shader. The PNG and the fragment cannot
-disagree about the mathematics; only the float rounding differs.
+Each render calls `Work::cpu` or `Volume::cpu`, which use the same `Field` row as the shader. The PNG and the
+fragment cannot disagree about the mathematics; only the float rounding differs.
 
 ## Bevy
 
@@ -27,7 +29,7 @@ The host is `src/bevy_main.rs`: one `Camera2d`, one fullscreen `Material2d`, and
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked          # or the prebuilt release
 
-cargo run -- bevy-shader zeta.domain  # writes assets/play.wesl
+cargo run -- bevy-shader gluon.volume # writes assets/play.wesl; any piece works
 trunk serve --features bevy --port 8917
 # open http://127.0.0.1:8917/
 
@@ -42,9 +44,10 @@ trunk build --release --features bevy
 trunk serve --release --features bevy --port 8918
 ```
 
-`Work::bevy_fragment()` is the WESL emitter: it imports `VertexOutput`, uses
-`@group(constants::MATERIAL_BIND_GROUP) @binding(0)`, takes `mesh.uv`, and reads the time from `params.x`.
-`Work::fragment()` remains the standalone WGSL module with a `resolution`/`time` uniform.
+`Work::bevy_fragment()` and `Volume::bevy_fragment()` are the WESL emitters: they import `VertexOutput`, use
+`@group(constants::MATERIAL_BIND_GROUP) @binding(0)`, take `mesh.uv`, and read the time from `params.x`.
+`Work::fragment()` and `Volume::fragment()` remain the standalone WGSL modules with a `resolution`/`time` uniform.
+A volume's `params.x` also orbits the camera (`Camera::spin`).
 
 Two things this build found the hard way:
 
@@ -67,3 +70,4 @@ Two things this build found the hard way:
 | `log_derivative` | `log_derivative` | complex | `ζ′/ζ` |
 | `newton_flow` | `newton_flow` | complex | the direction a particle falls |
 | `log_potential` | `log_potential` | complex | `log ζ`, the principal branch |
+| `gluon.volume` | `gluon` | volume | a raymarched gyroid membrane: a gluon condensate |
