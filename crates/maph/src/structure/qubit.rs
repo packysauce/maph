@@ -1202,3 +1202,88 @@ fn the_bell_group_has_four_members() {
         }
     }
 }
+
+/// **The Clifford group cannot beat two.** Over the Bell pair, every CHSH arrangement of Pauli measurements gives
+/// `|S| <= 2`, and one attains it.
+///
+/// The Bell pair's group is `{I, XX, ZZ, XZ}`, so a product `A (x) B` of Pauli observables has expectation `±1` when it
+/// lands in the group and `0` when it does not -- there is nothing in between, because a stabiliser state has no
+/// fractional outcomes. So `S = |<A0B0>| + |<A0B1>| + |<A1B0>| + |<A1B1>|` is a sum of four values in `{0, 1}`, and
+/// the best arrangement gets two of them.
+///
+/// That is the classical bound, **reached rather than beaten**, and it is structural: the sum `S` is maximised by the
+/// measurements at `±pi/4`, and those are not Paulis. Their entries are `1/sqrt2`, which is not in `Z[ζ₈]` without a
+/// denominator -- so the four-bit label cannot hold them, and the exact engine needs a scale to say them at all. The
+/// gap between `2` and `2 sqrt2` is one non-Clifford gate, and that is the whole reason `T` matters.
+#[maph(subject = crate::subject::Algebra)]
+fn the_clifford_group_cannot_beat_two() {
+    let generators = [
+        crate::pauli::of(0b11, 0b00, 0),
+        crate::pauli::of(0b00, 0b11, 0),
+    ];
+    // the three Paulis per side, as labels: X is (1,0) on that qubit, Z is (0,1), Y is (1,1) with a phase
+    let ones = [
+        crate::pauli::of(0b01, 0b00, 0), // X
+        crate::pauli::of(0b00, 0b01, 0), // Z
+        crate::pauli::of(0b01, 0b01, 1), // Y
+    ];
+
+    let mut best = 0i64;
+    let mut alice0 = 0usize;
+    while alice0 < 3 {
+        let mut alice1 = 0usize;
+        while alice1 < 3 {
+            let mut bob0 = 0usize;
+            while bob0 < 3 {
+                let mut bob1 = 0usize;
+                while bob1 < 3 {
+                    let pairs = [
+                        (alice0, bob0),
+                        (alice0, bob1),
+                        (alice1, bob0),
+                        (alice1, bob1),
+                    ];
+                    // `S = <A0B0> + <A0B1> + <A1B0> - <A1B1>`, with the signs the arrangement fixes: the last term
+                    // is *subtracted*, which is the whole content of CHSH and not a free choice
+                    let mut total = 0i64;
+                    let mut index = 0usize;
+                    while index < 4 {
+                        let (a, b) = pairs[index];
+                        // `A (x) B`: the left qubit is the high bit, so the labels concatenate with a shift
+                        let product = crate::pauli::of(
+                            (crate::pauli::x_bits(ones[a].label) << 1)
+                                | crate::pauli::x_bits(ones[b].label),
+                            (crate::pauli::z_bits(ones[a].label) << 1)
+                                | crate::pauli::z_bits(ones[b].label),
+                            ones[a].phase + ones[b].phase,
+                        );
+                        let expectation = match crate::pauli::depends(&generators, &product) {
+                            Some(true) => 1i64,
+                            Some(false) => -1,
+                            None => 0,
+                        };
+                        // the fourth term is subtracted
+                        if index == 3 {
+                            total -= expectation;
+                        } else {
+                            total += expectation;
+                        }
+                        index += 1;
+                    }
+                    let magnitude = if total < 0 { -total } else { total };
+                    if magnitude > best {
+                        best = magnitude;
+                    }
+                    bob1 += 1;
+                }
+                bob0 += 1;
+            }
+            alice1 += 1;
+        }
+        alice0 += 1;
+    }
+    assert!(
+        best == 2,
+        "the best Pauli CHSH arrangement did not reach exactly two, so the bound is not what this claims"
+    );
+}
