@@ -142,7 +142,7 @@ pub use inventory;
 ///
 /// #[maph]
 /// fn the_borrowed_statement() {
-///     let _ = maph::symbol::GammaAtHalf::witness();
+///     let _ = maph::gamma_half::GammaAtHalf::witness();
 /// }
 ///
 /// #[maph]

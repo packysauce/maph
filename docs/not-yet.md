@@ -656,7 +656,7 @@ Lean development is the only proof.
 - **theta lifts and the seesaw identity.** Automorphic integrals, chains of unitary groups.
 - **Euler systems.** The denominator bound in Theorem C.
 - **the Chowla-Selberg period as a value** (`L'/L(1, chi) - gamma`). Its *shape* could be carried the
-  way [`symbol::Pi`](../crates/maph/src/analysis/symbol.rs) carries `pi` -- a symbol with rules and no
+  way [`symbol::Pi`](../crates/maph/src/number/circle/symbol.rs) carries `pi` -- a symbol with rules and no
   value -- but a symbol does not prove an identity.
 
 ### 🎯 the answer in one line

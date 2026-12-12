@@ -11,5 +11,5 @@ pub mod gon;
 pub mod sheaf;
 pub mod sphere;
 pub mod tube;
-pub mod turn;
+pub use crate::circle::turn;
 pub mod wavelet;
