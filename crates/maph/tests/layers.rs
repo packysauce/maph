@@ -38,73 +38,90 @@ const DOMAINS: &[(&str, u8)] = &[
     ("rungs", 9),
 ];
 
-/// Edges that still point upward, one row per (unit, domain) pair, each with why it is there and what would
-/// remove it. This is a **burn-down**: a new crossing fails the test, and so does a row that no longer describes
-/// anything — a whitelist that outlives its violation is the same lie as a check that cannot fail.
-const CROSSING: &[(&str, &str, &str)] = &[
+/// Edges that still point upward, one row per (unit, domain) pair: **how many** references cross, why they are
+/// there, and what would remove them.
+///
+/// This is a burn-down with a dial rather than a switch. A new crossing fails the test, and so does **any change in
+/// a count** — a pair that gained one is new debt, and one that lost one means the row is stale and the number
+/// should come down. That is what makes partial progress visible: moving `Frac` out of `analysis` took `number ->
+/// analysis` from 15 to 10 without emptying the pair.
+const CROSSING: &[(&str, &str, usize, &str)] = &[
     (
         "analysis",
         "geometry",
+        22,
         "`turn`, `cone` and `sheaf` are geometric vocabulary the symbolic layer borrows; `turn` is exact arithmetic and belongs below both",
     ),
     (
         "analysis",
         "logic",
+        2,
         "`expr` and `formula`: analysis writes its propositions in the symbol language",
     ),
     (
         "geometry",
         "analysis",
+        6,
         "`error`, `interval`, `exp`, `lemniscate`: bounds and constants, which are arithmetic and belong below geometry",
     ),
     (
         "logic",
         "analysis",
+        3,
         "`lemniscate` owns `Frac`; `moment` and `symbol` supply the registry's arithmetic vocabulary",
     ),
     (
         "logic",
         "pipeline",
+        8,
         "`derive` renders a tree through `pipeline::render`; the renderer is pipeline's, so the call points the wrong way",
     ),
     (
         "lower",
         "pipeline",
+        1,
         "`Dialect::lower` builds a `nodegraph::Graph`, which is a picture; that half belongs in pipeline",
     ),
     (
         "number",
         "analysis",
+        10,
         "`leibniz`, `limit`, `symbol`, `lemniscate`: the number tower borrows the analytic names for its claims",
     ),
     (
         "number",
         "logic",
+        3,
         "`foundation` and `typed`: the proof vocabulary the fixed-width numbers are described in",
     ),
     (
         "number",
         "structure",
+        3,
         "`character`, `kronecker`, `rotor`: the number tower speaks in carriers",
     ),
     (
         "structure",
         "analysis",
+        8,
         "`exp`, `symbol`, `lemniscate`: carriers borrow the analytic names for their claims",
     ),
     (
         "structure",
         "geometry",
+        2,
         "`turn`: a carrier uses the rotation vocabulary",
     ),
     (
         "structure",
         "logic",
+        5,
         "`registry`: the carriers register their functions",
     ),
     (
         "structure",
         "pipeline",
+        1,
         "`pipeline`, `forage`, `handoff`: a carrier builds a picture",
     ),
 ];
@@ -304,39 +321,46 @@ fn every_domain_imports_downward() {
         }
     }
 
-    let mut found: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut found: BTreeMap<(String, String), usize> = BTreeMap::new();
     for (from, to, _) in &crossings {
         let domain = to
             .rsplit_once('(')
             .map(|(_, rest)| rest.trim_end_matches(')'))
             .unwrap_or("");
-        found.insert((from.clone(), domain.to_string()));
+        *found.entry((from.clone(), domain.to_string())).or_default() += 1;
     }
-    let listed: BTreeSet<(String, String)> = CROSSING
+    let listed: BTreeMap<(String, String), usize> = CROSSING
         .iter()
-        .map(|(from, to, _)| (from.to_string(), to.to_string()))
+        .map(|(from, to, count, _)| ((from.to_string(), to.to_string()), *count))
         .collect();
-    let new: Vec<String> = found
-        .difference(&listed)
-        .map(|(from, to)| format!("  {from} -> {to}"))
-        .collect();
-    let healed: Vec<String> = listed
-        .difference(&found)
-        .map(|(from, to)| format!("  {from} -> {to}"))
-        .collect();
-    assert!(
-        new.is_empty() && healed.is_empty(),
-        "the crossings changed.\nnew (fix, or add a row with its reason):\n{}\nhealed (delete the row):\n{}",
-        if new.is_empty() {
-            "  none".to_string()
-        } else {
-            new.join("\n")
-        },
-        if healed.is_empty() {
-            "  none".to_string()
-        } else {
-            healed.join("\n")
+    let mut drifted: Vec<String> = Vec::new();
+    for (pair, count) in &found {
+        match listed.get(pair) {
+            None => drifted.push(format!("  new      {} -> {} ({count})", pair.0, pair.1)),
+            Some(listed) if listed != count => drifted.push(format!(
+                "  changed  {} -> {}: listed {listed}, found {count}",
+                pair.0, pair.1
+            )),
+            Some(_) => {}
         }
+    }
+    for (pair, listed) in &listed {
+        if !found.contains_key(pair) {
+            drifted.push(format!(
+                "  healed   {} -> {} (listed {listed})",
+                pair.0, pair.1
+            ));
+        }
+    }
+    if std::env::var("MAPH_LAYERS_REPORT").is_ok() {
+        for (from, to, at) in &crossings {
+            eprintln!("EDGE {from} -> {to} ({at})");
+        }
+    }
+    assert!(
+        drifted.is_empty(),
+        "the crossings changed; update CROSSING:\n{}",
+        drifted.join("\n")
     );
     assert!(
         leaf_edges.is_empty(),

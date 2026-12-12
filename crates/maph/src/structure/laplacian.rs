@@ -10,7 +10,7 @@
 //! and the padded determinant *is* the spanning-tree count by Kirchhoff's matrix-tree theorem. That is why
 //! `None` from [`Laplacian::resistance`] means "disconnected" and not "the arithmetic gave up".
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use crate::structure::linear::{solve, solve2};
 use crate::structure::matrix::{self, Matrix};
 

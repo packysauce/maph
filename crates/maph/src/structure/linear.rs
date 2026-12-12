@@ -2,7 +2,7 @@
 //!
 //! # Why this is heavy without being clever
 //!
-//! A linear system is where [`crate::signed`], [`crate::lemniscate::Frac`] and [`crate::interval`] all meet,
+//! A linear system is where [`crate::signed`], [`crate::frac::Frac`] and [`crate::interval`] all meet,
 //! and every statement about one is an **integer identity** once you clear denominators. So none of this needs
 //! a real number, an eigenvalue, or a limit -- three claims cover the whole of "what a square system does":
 //!
@@ -32,7 +32,7 @@
 //! assert_eq!(product, [[det, 0], [0, det]]);
 //! ```
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use crate::matrix::Matrix;
 use maph_macros::maph;
 
