@@ -631,6 +631,138 @@ impl<const Q: usize, const CEIL: usize> Real<Q, CEIL> {
     }
 }
 
+impl<F: CyclotomicField<CEIL>, const CEIL: usize> Elem<F, CEIL> {
+    /// The **field norm**: the product of every conjugate, `N(x) = prod_{a in (Z/q)^x} sigma_a(x)`.
+    ///
+    /// This is the whole reason [`galois`](Self::galois) was worth writing. `squared_modulus` is `x * sigma_{-1}(x)`,
+    /// which is the norm only when the Galois group has two elements; this is the norm, at every order, in
+    /// `phi(q) - 1` multiplies.
+    ///
+    /// ```
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// // a root of unity has norm one, and the integer two has norm 2^4 in the fifth roots
+    /// assert_eq!(Elem::<Root<5>>::root(1).norm().as_rational(), Some(1));
+    /// assert_eq!(Elem::<Root<5>>::one().scale(2).norm().as_rational(), Some(16));
+    /// ```
+    pub const fn norm(&self) -> Self {
+        let mut total = Self::one();
+        let mut a = 1usize;
+        while a < F::ORDER {
+            if shares_no_factor(a, F::ORDER) {
+                total = total.multiply(&self.galois(a));
+            }
+            a += 1;
+        }
+        total
+    }
+
+    /// The inverse of a **unit**, from its norm: `x^(-1) = N(x) * prod_{a != 1} sigma_a(x)`.
+    ///
+    /// The identity is one line. `x * prod_{a != 1} sigma_a(x)` is `prod_a sigma_a(x)`, which is `N(x)`; when
+    /// `N(x) = ±1` that product *is* the inverse, so no division is needed anywhere and the whole computation stays in
+    /// the ring.
+    ///
+    /// A non-unit is **refused by name**, because there is no inverse to give.
+    pub const fn inverse(&self) -> Self {
+        let norm = match self.norm().as_rational() {
+            Some(value) => value,
+            None => panic!(
+                "the norm was not a whole number, so this element is not in the field of fractions"
+            ),
+        };
+        assert!(
+            norm == 1 || norm == -1,
+            "the norm is not one or minus one, so this element is not a unit"
+        );
+        let mut others = Self::one();
+        let mut a = 1usize;
+        while a < F::ORDER {
+            if shares_no_factor(a, F::ORDER) && a % F::ORDER != 1 {
+                others = others.multiply(&self.galois(a));
+            }
+            a += 1;
+        }
+        others.scale(norm)
+    }
+}
+
+/// A **unit** of `Z[zeta_q]`: an element whose norm is one or minus one.
+///
+/// The wrapper exists for the same reason [`Real`] does, one level up. A unit's product is a unit and its inverse is a
+/// unit, so [`Unit::multiply`] and [`Unit::inverse`] carry no assertion -- the membership test is the only way in, and
+/// it is exact rather than heuristic: the norm of an algebraic integer is an integer, so `N(x) = ±1` is a decision
+/// procedure and not a search.
+///
+/// ```
+/// use maph::gauss::{Elem, Root, Unit};
+///
+/// // every root of unity is a unit; the integer two is not
+/// assert!(Unit::<5>::admitted(&Elem::<Root<5>>::root(2)).is_some());
+/// assert!(Unit::<5>::admitted(&Elem::<Root<5>>::one().scale(2)).is_none());
+/// ```
+pub struct Unit<const Q: usize, const CEIL: usize = DEFAULT_CEIL> {
+    value: Elem<Root<Q, CEIL>, CEIL>,
+}
+
+impl<const Q: usize, const CEIL: usize> Clone for Unit<Q, CEIL> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const Q: usize, const CEIL: usize> Copy for Unit<Q, CEIL> {}
+
+impl<const Q: usize, const CEIL: usize> Unit<Q, CEIL> {
+    /// The element, if its norm is one or minus one.
+    pub const fn admitted(value: &Elem<Root<Q, CEIL>, CEIL>) -> Option<Self> {
+        // `Some(1) | Some(-1)` as a pattern needs `PartialEq` in a `const fn`, which is not stable yet; reading the
+        // number out first is the same test without the trait.
+        let norm = match value.norm().as_rational() {
+            Some(norm) => norm,
+            None => return None,
+        };
+        if norm == 1 || norm == -1 {
+            Some(Self { value: *value })
+        } else {
+            None
+        }
+    }
+
+    /// The element, which is a unit by construction.
+    pub const fn value(&self) -> &Elem<Root<Q, CEIL>, CEIL> {
+        &self.value
+    }
+
+    /// The product, with **no assertion**: the norm is multiplicative, so the product of two units is one.
+    pub const fn multiply(&self, other: &Self) -> Self {
+        Self {
+            value: self.value.multiply(&other.value),
+        }
+    }
+
+    /// The inverse, with **no assertion**: [`Elem::inverse`] is defined by the norm, and admission proved the norm is
+    /// one or minus one.
+    pub const fn inverse(&self) -> Self {
+        Self {
+            value: self.value.inverse(),
+        }
+    }
+}
+
+/// The unit group as a node: `Z[zeta_q]^x = { x : N(x) = ±1 }`.
+#[maph(
+    subject = crate::subject::NumberTheory,
+    definition = r"\mathbb{Z}[\zeta_q]^{\times} = \{\, x : N(x) = \pm 1 \,\}",
+    definition_typst = "ZZ[zeta_q]^times = { x : N(x) = plus minus 1 }"
+)]
+pub const fn the_unit_group() -> TheUnitGroupAt {
+    TheUnitGroupAt(core::marker::PhantomData)
+}
+
+/// The step, known at compile time, as a node.
+impl crate::defined::Defined for TheUnitGroupAt {}
+
 /// The fixed points of one automorphism, as a node: `Z[zeta]^+ = { x : sigma_{-1}(x) = x }`.
 #[maph(
     subject = crate::subject::NumberTheory,
@@ -916,6 +1048,76 @@ fn the_galois_action_composes_and_is_faithful() {
     assert!(
         distinct == totient(8),
         "the action's image is not the size of the unit group"
+    );
+}
+
+/// The norm is a **whole number**, and it is multiplicative: `N(x y) = N(x) N(y)`.
+///
+/// The first half is why `Unit` can exist at all -- a norm that could be irrational would make `N(x) = ±1` a comparison
+/// between algebraic numbers rather than integers. The second is why the product of two units is a unit without a
+/// second check.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_norm_is_whole_and_multiplicative() {
+    the_unit_group();
+    let fifth_x = Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::root(3));
+    let fifth_y = Elem::<Root<5>>::root(2)
+        .add(&Elem::<Root<5>>::one())
+        .scale(3);
+    assert!(
+        fifth_x.norm().as_rational().is_some() && fifth_y.norm().as_rational().is_some(),
+        "a norm was not a whole number"
+    );
+    let left = match fifth_x.norm().as_rational() {
+        Some(value) => value,
+        None => panic!("the first norm was not whole"),
+    };
+    let right = match fifth_y.norm().as_rational() {
+        Some(value) => value,
+        None => panic!("the second norm was not whole"),
+    };
+    let product_norm = match fifth_x.multiply(&fifth_y).norm().as_rational() {
+        Some(value) => value,
+        None => panic!("the product's norm was not whole"),
+    };
+    assert!(
+        product_norm == left * right,
+        "the norm was not multiplicative"
+    );
+}
+
+/// A unit times its inverse is one, which is the claim the whole `inverse` construction rests on.
+///
+/// If this passed trivially -- if `x * x^-1` were one because `x^-1` had been *defined* that way -- it would prove
+/// nothing. It does not: `x^-1` is computed as `±prod_{a != 1} sigma_a(x)`, a product of conjugates with no division
+/// in it, so the identity is a real identity about the Galois orbit.
+#[maph(subject = crate::subject::NumberTheory)]
+fn a_unit_times_its_inverse_is_one() {
+    the_unit_group();
+    let one = Elem::<Root<5>>::one();
+    let candidates: [Elem<Root<5>>; 4] = [
+        Elem::<Root<5>>::root(1),
+        Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::one()),
+        Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::root(4)),
+        Elem::<Root<5>>::root(1)
+            .add(&Elem::<Root<5>>::root(2))
+            .add(&Elem::<Root<5>>::one()),
+    ];
+    let mut index = 0usize;
+    while index < candidates.len() {
+        let unit = match Unit::<5>::admitted(&candidates[index]) {
+            Some(value) => value,
+            None => panic!("a candidate was not a unit, so the list is wrong"),
+        };
+        assert!(
+            unit.value().multiply(unit.inverse().value()).same(&one),
+            "a unit times its computed inverse was not one"
+        );
+        index += 1;
+    }
+    // and the refusal is real: an integer above one is not a unit in the fifth roots
+    assert!(
+        Unit::<5>::admitted(&Elem::<Root<5>>::one().scale(2)).is_none(),
+        "two was admitted as a unit"
     );
 }
 
