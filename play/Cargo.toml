@@ -30,6 +30,9 @@ features = [
     "bevy_window",
     "webgl2",
     "png",
+    "bevy_post_process",
+    "tonemapping_luts",
+    "zstd_rust",
     "x11",
     "wayland",
 ]
