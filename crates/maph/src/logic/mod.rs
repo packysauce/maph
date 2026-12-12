@@ -6,6 +6,7 @@
 
 #[cfg(feature = "std")]
 pub mod answer;
+pub mod check;
 pub mod citation;
 #[cfg(feature = "registry")]
 pub mod claimgraph;

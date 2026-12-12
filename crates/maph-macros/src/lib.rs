@@ -462,6 +462,65 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let calls = calls_in(&function.block);
     let refs = types_in(&function.block);
 
+    // The checked form. A verdict already carries its arguments as types and its sound function as a value;
+    // the only missing piece is the receipt/refusal wrapper. `plain` never reaches this arm, so the opt-out
+    // is the existing one, and a generic function is left alone because its impl needs the same parameters.
+    let checked_impl = if !function.sig.generics.params.is_empty() {
+        quote!()
+    } else {
+        let check_args: Vec<syn::Ident> = (0..types.len())
+            .map(|index| {
+                syn::Ident::new(
+                    &format!("__maph_arg_{index}"),
+                    proc_macro2::Span::call_site(),
+                )
+            })
+            .collect();
+        let input = match types.len() {
+            0 => quote!(()),
+            1 => {
+                let only = &types[0];
+                quote!(#only)
+            }
+            _ => quote!((#(#types),*)),
+        };
+        let destructure = match types.len() {
+            0 => quote!(),
+            1 => {
+                let first = &check_args[0];
+                quote!(let #first = input.clone();)
+            }
+            _ => quote!(let ( #(#check_args),* ) = input.clone();),
+        };
+        quote! {
+            impl ::maph::check::Check<#input> for #holder
+            where
+                #input: ::core::clone::Clone,
+            {
+                type Certificate = ();
+
+                fn check(
+                    &self,
+                    proposal: ::maph::check::Proposal<#input>,
+                ) -> ::core::result::Result<
+                    ::maph::check::Receipt<#input, ()>,
+                    ::maph::check::Refusal,
+                > {
+                    let input = proposal.into_inner();
+                    #destructure
+                    if #name(#(#check_args),*) {
+                        ::core::result::Result::Ok(::maph::check::Receipt::new(input, ()))
+                    } else {
+                        ::core::result::Result::Err(::maph::check::Refusal::new(
+                            ::core::stringify!(#name),
+                            "returned false",
+                        ))
+                    }
+                }
+            }
+        }
+    };
+
     quote! {
         #function
 
@@ -491,6 +550,8 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             /// The sentence the claim says, when one was written.
             pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
         }
+
+        #checked_impl
 
         // **No `Claim` impls.** A claim is a proposition, and a function is its callable twin -- the crate's own doctrine
         // is that "a claim here is a type, and a type cannot be called". Emitting the claim impls from a `fn` would have
