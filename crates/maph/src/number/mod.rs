@@ -22,6 +22,7 @@ pub mod phasor;
 pub mod poly;
 pub mod progression;
 pub mod radix;
+pub mod ramification;
 pub mod ratio;
 pub mod real;
 pub mod ring;

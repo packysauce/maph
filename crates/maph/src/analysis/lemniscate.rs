@@ -703,7 +703,7 @@ impl TheBranchAccountingForSLBalances {
         // the defect the Euler characteristic forces: `chi(torus) = degree * chi(sphere) - defect`
         let required = degree * chi_sphere - chi_torus;
 
-        let over_sl = crate::cone::defect(&Self::BRANCH_INDICES);
+        let over_sl = crate::ramification::defect(&Self::BRANCH_INDICES);
         assert_eq_iz(
             chi_torus,
             degree * chi_sphere - over_sl as isize,
@@ -712,8 +712,8 @@ impl TheBranchAccountingForSLBalances {
 
         // and the count is forced: a three-point and a five-point all-double locus both miss the accounting, so the
         // declaration's four is the only number of double points that balances
-        let over_three = crate::cone::defect(&[2usize, 2, 2]);
-        let over_five = crate::cone::defect(&[2usize, 2, 2, 2, 2]);
+        let over_three = crate::ramification::defect(&[2usize, 2, 2]);
+        let over_five = crate::ramification::defect(&[2usize, 2, 2, 2, 2]);
         assert!(
             over_three as isize != required,
             "three double points would balance the torus, so the count is not forced"
@@ -724,7 +724,8 @@ impl TheBranchAccountingForSLBalances {
         );
 
         // and it is not the power map: two branch points, sphere domain, different Euler characteristic
-        let over_power_map = crate::cone::defect(&crate::cone::ramification_of_power_map(2));
+        let over_power_map =
+            crate::ramification::defect(&crate::ramification::ramification_of_power_map(2));
         assert!(
             over_sl != over_power_map,
             "the lemniscate's four branch points collapsed onto the power map's two"
