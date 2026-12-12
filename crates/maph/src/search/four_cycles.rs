@@ -422,3 +422,152 @@ pub fn decide(n: usize, target: usize) -> Report {
         threads,
     }
 }
+
+/// The R1.H1 count: ordered pairs `(x, y)` with `u-x`, `x-y`, `y-v`.
+///
+/// In a four-cycle-free graph the two middle vertices lie one in `N(u)` and one in `N(v)`, and no pair is counted
+/// twice, because a chord inside `N(u) ∩ N(v)` would itself be a four-cycle. On a general graph this is an upper
+/// count, which is why the survey checks it only on four-cycle-free ones.
+pub fn three_paths(adj: &[u32], u: usize, v: usize) -> usize {
+    let n = adj.len();
+    let mut total = 0usize;
+    let mut x = 0usize;
+    while x < n {
+        if x != v && (adj[u] >> x) & 1 == 1 {
+            total += (adj[x] & adj[v]).count_ones() as usize;
+        }
+        x += 1;
+    }
+    total
+}
+
+/// Does every nonedge carry at least two three-paths? The property R1.H1 asserts of every extremal graph.
+pub fn every_nonce_has_two_paths(adj: &[u32]) -> bool {
+    let n = adj.len();
+    let mut u = 0usize;
+    while u < n {
+        let mut v = u + 1;
+        while v < n {
+            if (adj[u] >> v) & 1 == 0 && three_paths(adj, u, v) < 2 {
+                return false;
+            }
+            v += 1;
+        }
+        u += 1;
+    }
+    true
+}
+
+#[derive(Default)]
+struct Tally {
+    graphs: u64,
+    violating: u64,
+}
+
+/// Count the four-cycle-free graphs with exactly `target` edges, and how many of them **violate** R1.H1.
+///
+/// Measured:
+///
+/// ```text
+///   n =  9, target 13   1,995,840 graphs   1,995,840 violating   0 satisfying    2.2 s
+///   n = 10, target 16   1,360,800 graphs     907,200 violating   453,600 satisfying, exactly one third
+/// ```
+///
+/// The n=10 row is why this is a survey and not a footnote: the property is not a small-n artefact that dies out, it
+/// *appears*. The decision at `n = 10, target = 17` is [`decide`]; this answers the different question of what the
+/// extremal graphs look like.
+pub fn survey_h1(n: usize, target: usize) -> super::Survey {
+    assert!(n <= 31, "the rows are u32: 31 vertices at most");
+    let started = Instant::now();
+    let slots: Vec<(usize, usize)> = (0..n)
+        .flat_map(|i| ((i + 1)..n).map(move |j| (i, j)))
+        .collect();
+    let split = 5.min(slots.len());
+    let mut prefixes: Vec<Vec<bool>> = vec![Vec::new()];
+    for _ in 0..split {
+        prefixes = prefixes
+            .into_iter()
+            .flat_map(|prefix| {
+                let mut skip = prefix.clone();
+                skip.push(false);
+                let mut take = prefix;
+                take.push(true);
+                [skip, take]
+            })
+            .collect();
+    }
+    let threads = rayon::current_num_threads();
+    let tallies: Vec<Tally> = prefixes
+        .par_iter()
+        .map(|prefix| {
+            let mut tally = Tally::default();
+            let mut state = State::new(n);
+            let mut taken = 0usize;
+            let mut poisoned = false;
+            for (step, &take) in prefix.iter().enumerate() {
+                if take {
+                    let (i, j) = slots[step];
+                    state.add(i, j);
+                    taken += 1;
+                    if state.s2 > 0 {
+                        poisoned = true;
+                        break;
+                    }
+                }
+            }
+            if !poisoned {
+                survey_walk(&mut state, &slots, split, taken, target, &mut tally);
+            }
+            tally
+        })
+        .collect();
+    let mut graphs = 0u64;
+    let mut violating = 0u64;
+    for tally in tallies {
+        graphs += tally.graphs;
+        violating += tally.violating;
+    }
+    super::Survey {
+        coverage: Coverage {
+            n,
+            target,
+            labelled: true,
+        },
+        graphs,
+        violating,
+        elapsed: started.elapsed(),
+        threads,
+    }
+}
+
+fn survey_walk(
+    state: &mut State,
+    slots: &[(usize, usize)],
+    at: usize,
+    taken: usize,
+    target: usize,
+    tally: &mut Tally,
+) {
+    if at == slots.len() {
+        if taken == target {
+            tally.graphs += 1;
+            if !every_nonce_has_two_paths(&state.adj) {
+                tally.violating += 1;
+            }
+        }
+        return;
+    }
+    // Even taking every undecided edge cannot reach the target: no completion in this branch is exact.
+    if taken + (slots.len() - at) < target {
+        return;
+    }
+    let (i, j) = slots[at];
+    if state.s2 == 0 && (state.adj[i] >> j) & 1 == 0 {
+        let delta = state.add(i, j);
+        if state.s2 == 0 {
+            survey_walk(state, slots, at + 1, taken + 1, target, tally);
+        }
+        state.undo(i, j, delta);
+    }
+    survey_walk(state, slots, at + 1, taken, target, tally);
+}

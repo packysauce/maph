@@ -20,17 +20,21 @@
 
 use std::time::Duration;
 
-use maph::search::four_cycles::decide;
-use maph::search::{Report, Verdict};
+use maph::search::four_cycles::{decide, survey_h1};
+use maph::search::{Report, Survey, Verdict};
 
 /// Every family the verb knows, in the order the list prints.
-const FAMILIES: &[&str] = &["four-cycles"];
+const FAMILIES: &[&str] = &["four-cycles", "four-cycles-h1"];
 
 /// The question a family answers, with the decision's own numbers in it.
 fn question(family: &str, n: usize, target: usize) -> String {
     match family {
         "four-cycles" => format!(
             "is there a graph on {n} vertices with no four-cycle and at least {target} edge(s)?"
+        ),
+        "four-cycles-h1" => format!(
+            "of the four-cycle-free graphs on {n} vertices with exactly {target} edge(s), how many carry \
+             two three-paths on every nonedge?"
         ),
         other => format!("(no question written for `{other}`)"),
     }
@@ -41,7 +45,12 @@ pub fn search(family: Option<&str>, n: usize, target: Option<usize>) -> Result<(
     let Some(family) = family else {
         println!("search families (the space and the census are part of every answer):");
         for name in FAMILIES {
-            println!("  {name:<14} {}", question(name, 10, 17));
+            // The listing shows each family at the sizes it was measured on.
+            let (example_n, example_target) = match *name {
+                "four-cycles-h1" => (10, 16),
+                _ => (10, 17),
+            };
+            println!("  {name:<16} {}", question(name, example_n, example_target));
         }
         println!();
         println!("run one: maph search <family> --n <vertices> --target <edges>");
@@ -61,6 +70,10 @@ pub fn search(family: Option<&str>, n: usize, target: Option<usize>) -> Result<(
     };
     let report = match family {
         "four-cycles" => decide(n, target),
+        "four-cycles-h1" => {
+            print_survey(&question(family, n, target), &survey_h1(n, target));
+            return Ok(());
+        }
         other => unreachable!("families are checked above: {other}"),
     };
     print(&question(family, n, target), &report);
@@ -120,4 +133,21 @@ fn seconds(elapsed: Duration) -> String {
     } else {
         format!("{total:.1} s")
     }
+}
+
+/// A survey: the space, the count, and the split.
+fn print_survey(question: &str, survey: &Survey) {
+    println!("search: {question}");
+    println!("coverage   {}", survey.sentence());
+    println!("graphs     {}", group(survey.graphs));
+    println!(
+        "violating  {} (a nonedge with fewer than two three-paths)",
+        group(survey.violating)
+    );
+    println!("satisfying {}", group(survey.satisfying()));
+    println!(
+        "elapsed    {} on {} thread(s)",
+        seconds(survey.elapsed),
+        survey.threads
+    );
 }

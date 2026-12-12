@@ -157,3 +157,43 @@ impl Report {
         }
     }
 }
+
+/// A count over a space, with no target to meet.
+///
+/// The decision asks *is there one*; a survey asks *how many, and what do they look like*. It has no [`Verdict`],
+/// because there is nothing to be right about -- only a space, a count, and a property the count is split by.
+/// The coverage obligation is the same: the sentence says exactly which space was counted.
+#[derive(Debug, Clone)]
+pub struct Survey {
+    /// The space that was counted.
+    pub coverage: Coverage,
+    /// How many graphs in it.
+    pub graphs: u64,
+    /// How many of them carry the property the survey was split by (for `four_cycles::survey_h1`: violate it).
+    pub violating: u64,
+    /// Wall time.
+    pub elapsed: Duration,
+    /// Threads that split the root.
+    pub threads: usize,
+}
+
+impl Survey {
+    /// The count on the other side of the split.
+    pub fn satisfying(&self) -> u64 {
+        self.graphs - self.violating
+    }
+}
+
+impl Survey {
+    /// The sentence a survey carries: which space was counted, and that it is the *four-cycle-free* part of it.
+    ///
+    /// A decision covers every graph and refuses the ones with a copy as it goes; a survey never visits those, so a
+    /// sentence that said "every labelled graph" would overclaim the space.
+    pub fn sentence(&self) -> String {
+        format!(
+            "every labelled four-cycle-free graph on {} vertices with exactly {} edge(s), counted by \
+             enumeration over edge decisions in lex order",
+            self.coverage.n, self.coverage.target
+        )
+    }
+}

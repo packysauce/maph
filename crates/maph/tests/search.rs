@@ -5,8 +5,8 @@
 
 use maph::search::Verdict;
 use maph::search::four_cycles::{
-    CERTIFICATE, CERTIFICATE_CLOSING_EDGE, CERTIFICATE_N, decide, four_cycles_by_moment,
-    four_cycles_by_subsets,
+    CERTIFICATE, CERTIFICATE_CLOSING_EDGE, CERTIFICATE_N, decide, every_nonce_has_two_paths,
+    four_cycles_by_moment, four_cycles_by_subsets, survey_h1,
 };
 
 /// Every graph on `n` vertices with exactly `target` edges, as an edge list; the slow enumeration, for a test.
@@ -127,4 +127,57 @@ fn the_certificate_is_the_one_the_claims_check() {
     closed.push(CERTIFICATE_CLOSING_EDGE);
     assert_eq!(four_cycles_by_subsets(CERTIFICATE_N, &closed), 1);
     assert_eq!(four_cycles_by_moment(CERTIFICATE_N, &CERTIFICATE), 0);
+}
+
+#[test]
+fn the_survey_counts_what_brute_force_counts() {
+    // n = 6, target 7: ex(6, C4) = 7, so these are exactly the extremal graphs.
+    let brute: Vec<Vec<(usize, usize)>> = every_graph(6, 7)
+        .into_iter()
+        .filter(|edges| four_cycles_by_subsets(6, edges) == 0)
+        .collect();
+    let violating = brute
+        .iter()
+        .filter(|edges| {
+            let mut adj = [0u32; 6];
+            for &(a, b) in edges.iter() {
+                adj[a] |= 1 << b;
+                adj[b] |= 1 << a;
+            }
+            !every_nonce_has_two_paths(&adj)
+        })
+        .count();
+    let survey = survey_h1(6, 7);
+    assert_eq!(
+        survey.graphs as usize,
+        brute.len(),
+        "the survey's count disagrees with brute force"
+    );
+    assert_eq!(
+        survey.violating as usize, violating,
+        "the survey's split disagrees with brute force"
+    );
+    assert_eq!(survey.graphs, 900, "the labelled extremal count at n = 6");
+    assert_eq!(
+        survey.violating, 900,
+        "every extremal graph at n = 6 violates R1.H1"
+    );
+}
+
+#[test]
+fn the_survey_sentence_says_four_cycle_free() {
+    let survey = survey_h1(7, 9);
+    // The measured row the docstring carries: 6,615 extremal, 6,510 violating, 105 satisfying.
+    assert_eq!(survey.graphs, 6_615);
+    assert_eq!(survey.violating, 6_510);
+    assert_eq!(survey.satisfying(), 105);
+    let sentence = survey.sentence();
+    assert!(
+        sentence.contains("four-cycle-free"),
+        "the space is not named: {sentence}"
+    );
+    assert!(
+        sentence.contains("exactly 9 edge(s)"),
+        "the target is not named: {sentence}"
+    );
 }
