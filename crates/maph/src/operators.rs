@@ -482,11 +482,9 @@ pub struct OpSpec {
     pub inputs: &'static [&'static str],
     /// The result type.
     pub output: &'static str,
-    /// The GLSL spelling, when a shader can render it.
-    pub glsl: Option<&'static str>,
-    /// The Blender idname/group, when the graph can render it.
-    pub blender: Option<&'static str>,
     /// A compile-time check that the trait pair exists.
+    ///
+    /// The target spellings are not columns here; [`operation_targets`] resolves this key to its marker rows.
     pub witness: fn(),
 }
 
@@ -705,12 +703,12 @@ fn matrix_scale() {
 }
 
 /// The target rows an operation marker carries.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OperationTargets {
-    /// The GLSL function row.
-    pub glsl: Option<crate::ir::ShaderNode>,
-    /// The WGSL function row.
-    pub wgsl: Option<crate::ir::WgslNode>,
+    /// The GLSL spelling.
+    pub glsl: Option<&'static str>,
+    /// The WGSL spelling.
+    pub wgsl: Option<&'static str>,
     /// The Blender node or group.
     pub blender: Option<crate::ir::BlenderNode>,
 }
@@ -725,24 +723,173 @@ impl OperationTargets {
             + crate::ir::ToBlenderNode,
     {
         Self {
-            glsl: Some(<O as crate::ir::ToShaderNode>::NODE),
-            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE),
+            glsl: Some(<O as crate::ir::ToShaderNode>::NODE.name),
+            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.name),
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
+        }
+    }
+
+    /// A spelling that is not backed by a generated shader row: a built-in, a matrix form, or a missing target.
+    pub const fn spelling(
+        glsl: Option<&'static str>,
+        wgsl: Option<&'static str>,
+        blender: Option<crate::ir::BlenderNode>,
+    ) -> Self {
+        Self {
+            glsl,
+            wgsl,
+            blender,
+        }
+    }
+
+    /// The Blender idname or group name, if the target has one.
+    pub const fn blender_name(&self) -> Option<&'static str> {
+        match self.blender {
+            Some(crate::ir::BlenderNode::Native(idname)) => Some(idname),
+            Some(crate::ir::BlenderNode::Group(group)) => Some(group),
+            None => None,
         }
     }
 }
 
+/// Compare two strings during const evaluation. `match` on `str` is not const, so the target table expands its
+/// literal keys into these comparisons.
+const fn same(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0usize;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// A const-compatible spelling of `match (algebra, name)` with string-literal keys.
+macro_rules! target_match {
+    ($algebra:expr, $name:expr, { $(($a:literal, $n:literal) => $value:expr,)* _ => $fallback:expr $(,)? }) => {{
+        $(
+            if same($algebra, $a) && same($name, $n) {
+                return $value;
+            }
+        )*
+        $fallback
+    }};
+}
+
 /// Resolve an operation key to its marker rows.
 ///
-/// The `OpSpec` table still carries the old string columns as a fallback while the rows are migrated; this function is
-/// the key resolver those columns are being replaced by.
-pub fn operation_targets(algebra: &str, name: &str) -> Option<OperationTargets> {
-    match (algebra, name) {
+/// This is the single spelling table now: the `OpSpec` row names the operation and its types, and this function names
+/// what the backends know how to write for it. An operation with no entry is a missing row, not an empty fallback.
+pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTargets> {
+    target_match!(algebra, name, {
+        ("Graph", "var") => Some(OperationTargets::spelling(None, None, None)),
+        ("Graph", "zero") => Some(OperationTargets::spelling(None, None, None)),
+        ("Graph", "one") => Some(OperationTargets::spelling(None, None, None)),
+        ("Graph", "add") => Some(OperationTargets::spelling(Some("+"), Some("+"), None)),
+        ("Graph", "mul") => Some(OperationTargets::spelling(Some("*"), Some("*"), None)),
+        ("Graph", "neg") => Some(OperationTargets::spelling(Some("-"), Some("-"), None)),
+        ("Complex2", "compose") => Some(OperationTargets::spelling(
+            Some("cmul"),
+            Some("cmul"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
+        )),
+        ("Complex2", "act") => Some(OperationTargets::spelling(
+            Some("cmul"),
+            Some("cmul"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
+        )),
+        ("Complex2", "reverse") => Some(OperationTargets::spelling(
+            Some("cdiv"),
+            Some("cdiv"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Complex2", "norm") => Some(OperationTargets::spelling(
+            Some("length"),
+            Some("length"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Complex2", "normalize") => Some(OperationTargets::spelling(
+            Some("normalize"),
+            Some("normalize"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Complex2", "inverse") => Some(OperationTargets::spelling(
+            Some("cdiv"),
+            Some("cdiv"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
+        )),
+        ("Complex2", "exp") => Some(OperationTargets::spelling(
+            Some("cexp"),
+            Some("cexp"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
+        )),
+        ("Complex2", "log") => Some(OperationTargets::spelling(
+            Some("clog"),
+            Some("clog"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
+        )),
+        ("Complex2", "inner") => Some(OperationTargets::spelling(
+            Some("dot"),
+            Some("dot"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Complex2", "wedge") => Some(OperationTargets::spelling(None, None, None)),
         ("Quaternion", "compose") => Some(OperationTargets::of::<QuaternionMul>()),
         ("Quaternion", "act") => Some(OperationTargets::of::<QuaternionAct>()),
         ("Quaternion", "reverse") => Some(OperationTargets::of::<QuaternionReverse>()),
+        ("Quaternion", "norm") => Some(OperationTargets::spelling(
+            Some("length"),
+            Some("length"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeMath")),
+        )),
+        ("Quaternion", "normalize") => Some(OperationTargets::spelling(
+            Some("normalize"),
+            Some("normalize"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Quaternion", "inverse") => Some(OperationTargets::spelling(
+            Some("qconj"),
+            Some("qconj"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group")),
+        )),
+        ("Quaternion", "gproduct") => Some(OperationTargets::spelling(
+            Some("qmul"),
+            Some("qmul"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group")),
+        )),
+        ("Quaternion", "inner") => Some(OperationTargets::spelling(
+            Some("dot"),
+            Some("dot"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Rotor", "turn") => Some(OperationTargets::spelling(
+            Some("float"),
+            Some("f32"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeMath")),
+        )),
+        ("Matrix", "mul_matrix") => Some(OperationTargets::spelling(
+            Some("matN"),
+            Some("matN"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeMatrix")),
+        )),
+        ("Matrix", "mul_vector") => Some(OperationTargets::spelling(
+            Some("matN"),
+            Some("matN"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Matrix", "scale") => Some(OperationTargets::spelling(
+            Some("matN"),
+            Some("matN"),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
         _ => None,
-    }
+    })
 }
 
 /// Every declared operation. The row is the reader-facing declaration; the witness is the compiler's.
@@ -752,8 +899,6 @@ pub const OPS: &[OpSpec] = &[
         name: "compose",
         inputs: &["Complex2", "Complex2"],
         output: "Complex2",
-        glsl: Some("cmul"),
-        blender: Some("ShaderNodeVectorMath/Group"),
         witness: v2_compose,
     },
     OpSpec {
@@ -761,8 +906,6 @@ pub const OPS: &[OpSpec] = &[
         name: "act",
         inputs: &["Complex2", "Complex2"],
         output: "Complex2",
-        glsl: Some("cmul"),
-        blender: Some("ShaderNodeVectorMath/Group"),
         witness: v2_act,
     },
     OpSpec {
@@ -770,8 +913,6 @@ pub const OPS: &[OpSpec] = &[
         name: "reverse",
         inputs: &["Complex2"],
         output: "Complex2",
-        glsl: Some("cdiv"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: v2_reverse,
     },
     OpSpec {
@@ -779,8 +920,6 @@ pub const OPS: &[OpSpec] = &[
         name: "norm",
         inputs: &["Complex2"],
         output: "Real",
-        glsl: Some("length"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: v2_norm,
     },
     OpSpec {
@@ -788,8 +927,6 @@ pub const OPS: &[OpSpec] = &[
         name: "normalize",
         inputs: &["Complex2"],
         output: "Complex2",
-        glsl: Some("normalize"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: v2_normalize,
     },
     OpSpec {
@@ -797,8 +934,6 @@ pub const OPS: &[OpSpec] = &[
         name: "inverse",
         inputs: &["Complex2"],
         output: "Complex2",
-        glsl: Some("cdiv"),
-        blender: Some("ShaderNodeVectorMath/Group"),
         witness: v2_inverse,
     },
     OpSpec {
@@ -806,8 +941,6 @@ pub const OPS: &[OpSpec] = &[
         name: "exp",
         inputs: &["Complex2"],
         output: "Complex2",
-        glsl: Some("cexp"),
-        blender: Some("ShaderNodeVectorMath/Group"),
         witness: v2_exp,
     },
     OpSpec {
@@ -815,8 +948,6 @@ pub const OPS: &[OpSpec] = &[
         name: "log",
         inputs: &["Complex2"],
         output: "Complex2",
-        glsl: Some("clog"),
-        blender: Some("ShaderNodeVectorMath/Group"),
         witness: v2_log,
     },
     OpSpec {
@@ -824,8 +955,6 @@ pub const OPS: &[OpSpec] = &[
         name: "inner",
         inputs: &["Complex2", "Complex2"],
         output: "Real",
-        glsl: Some("dot"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: v2_inner,
     },
     OpSpec {
@@ -833,8 +962,6 @@ pub const OPS: &[OpSpec] = &[
         name: "wedge",
         inputs: &["Complex2", "Complex2"],
         output: "Real",
-        glsl: None,
-        blender: None,
         witness: v2_wedge,
     },
     OpSpec {
@@ -842,8 +969,6 @@ pub const OPS: &[OpSpec] = &[
         name: "compose",
         inputs: &["Quaternion", "Quaternion"],
         output: "Quaternion",
-        glsl: Some("qmul"),
-        blender: Some("ShaderNodeCombineXYZ/Group"),
         witness: quaternion_compose,
     },
     OpSpec {
@@ -851,8 +976,6 @@ pub const OPS: &[OpSpec] = &[
         name: "act",
         inputs: &["Quaternion", "Vector3/Quaternion"],
         output: "Vector3/Quaternion",
-        glsl: Some("qrot"),
-        blender: Some("ShaderNodeRotation/Group"),
         witness: quaternion_act,
     },
     OpSpec {
@@ -860,8 +983,6 @@ pub const OPS: &[OpSpec] = &[
         name: "reverse",
         inputs: &["Quaternion"],
         output: "Quaternion",
-        glsl: Some("qconj"),
-        blender: Some("ShaderNodeCombineXYZ/Group"),
         witness: quaternion_reverse,
     },
     OpSpec {
@@ -869,8 +990,6 @@ pub const OPS: &[OpSpec] = &[
         name: "norm",
         inputs: &["Quaternion"],
         output: "Real",
-        glsl: Some("length"),
-        blender: Some("ShaderNodeMath"),
         witness: quaternion_norm,
     },
     OpSpec {
@@ -878,8 +997,6 @@ pub const OPS: &[OpSpec] = &[
         name: "normalize",
         inputs: &["Quaternion"],
         output: "Quaternion",
-        glsl: Some("normalize"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: quaternion_normalize,
     },
     OpSpec {
@@ -887,8 +1004,6 @@ pub const OPS: &[OpSpec] = &[
         name: "inverse",
         inputs: &["Quaternion"],
         output: "Quaternion",
-        glsl: Some("qconj"),
-        blender: Some("ShaderNodeCombineXYZ/Group"),
         witness: quaternion_inverse,
     },
     OpSpec {
@@ -896,8 +1011,6 @@ pub const OPS: &[OpSpec] = &[
         name: "gproduct",
         inputs: &["Quaternion", "Quaternion"],
         output: "Quaternion",
-        glsl: Some("qmul"),
-        blender: Some("ShaderNodeCombineXYZ/Group"),
         witness: quaternion_gproduct,
     },
     OpSpec {
@@ -905,8 +1018,6 @@ pub const OPS: &[OpSpec] = &[
         name: "inner",
         inputs: &["Quaternion", "Quaternion"],
         output: "Real",
-        glsl: Some("dot"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: quaternion_inner,
     },
     OpSpec {
@@ -914,8 +1025,6 @@ pub const OPS: &[OpSpec] = &[
         name: "turn",
         inputs: &[],
         output: "Turn",
-        glsl: Some("float"),
-        blender: Some("ShaderNodeMath"),
         witness: rotor_turn,
     },
     OpSpec {
@@ -923,8 +1032,6 @@ pub const OPS: &[OpSpec] = &[
         name: "mul_matrix",
         inputs: &["Matrix<M, N>", "Matrix<N, P>"],
         output: "Matrix<M, P>",
-        glsl: Some("matN"),
-        blender: Some("ShaderNodeMatrix"),
         witness: matrix_mul,
     },
     OpSpec {
@@ -932,8 +1039,6 @@ pub const OPS: &[OpSpec] = &[
         name: "mul_vector",
         inputs: &["Matrix<M, N>", "Vector<N>"],
         output: "Vector<M>",
-        glsl: Some("matN"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: matrix_vector,
     },
     OpSpec {
@@ -941,8 +1046,6 @@ pub const OPS: &[OpSpec] = &[
         name: "scale",
         inputs: &["Matrix<M, N>", "Real"],
         output: "Matrix<M, N>",
-        glsl: Some("matN"),
-        blender: Some("ShaderNodeVectorMath"),
         witness: matrix_scale,
     },
 ];
@@ -958,6 +1061,18 @@ mod tests {
         }
         assert!(!OPS.is_empty());
         assert!(!ALGEBRAS.is_empty());
+    }
+
+    #[test]
+    fn every_op_has_a_target_row() {
+        for operation in OPS {
+            assert!(
+                operation_targets(operation.algebra, operation.name).is_some(),
+                "`{}/{}` has no target row",
+                operation.algebra,
+                operation.name
+            );
+        }
     }
 
     #[test]
