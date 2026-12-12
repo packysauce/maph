@@ -8,6 +8,12 @@ The proof crate stays upstairs. This crate never runs `maph verify`; it renders.
 
 ## Use
 
+**Run these from `play/`.** This crate declares its own `[workspace]`, so it is not a member of the repository's
+workspace and `--features bevy` from the root is read against `maph` and its siblings, which have no such feature
+(`none of the selected packages contains this feature: bevy`). From the root, pass the manifest:
+`cargo run --manifest-path play/Cargo.toml --features bevy --bin bevy-graph`. Output paths (`out/`, `--screenshot`)
+are relative to the directory you run in, so run from `play/` to keep them in its gitignored `out/`.
+
 ```sh
 cargo run -- list                 # the pieces and their plots
 cargo run -- check                # naga-validate every emitted fragment
