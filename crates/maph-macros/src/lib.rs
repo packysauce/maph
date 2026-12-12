@@ -1249,13 +1249,15 @@ struct CiteArgs {
 /// Two shapes, and the definition is the better one:
 ///
 /// ```text
-/// #[maph(node(kind = "add", sockets = "A; B; Value", blender = "ShaderNodeMath"))]
+/// #[maph(node(kind = "add", sockets = "A; B; Value"))]
 /// pub fn add(a: f32, b: f32) -> f32 { a + b }        // types derived from the signature
 ///
-/// #[maph(node(kind = "differentiate", inputs = "Value:Float", outputs = "Value:Float",
-///             blender = "FunctionNodeDifferentiate"))]
+/// #[maph(node(kind = "differentiate", inputs = "Value:Float", outputs = "Value:Float"))]
 /// pub struct Differentiate;                          // no body exists, so the row is written out
 /// ```
+///
+/// **No target.** What Blender builds is `impl ToBlenderNode for Add`, beside the marker — the macro writes the
+/// protocol row and nothing about any dialect.
 ///
 /// Either way the attribute emits `ToNodeKind`, the row, and the compile-time check, and nothing that claims
 /// anything.
@@ -1276,12 +1278,6 @@ struct NodeArgs {
     /// Blender's math node calls its sockets `A`, `B` and `Value`).
     #[darling(default)]
     sockets: Option<String>,
-    /// The native Blender idname, when the target is a node.
-    #[darling(default)]
-    blender: Option<String>,
-    /// The Blender node group this crate builds, when the target is a group rather than a node.
-    #[darling(default)]
-    blender_group: Option<String>,
 }
 
 /// A `lean(prop = "...", by = "...", body = "...")` declaration: a proposition in Lean syntax, the tactic that
@@ -1593,10 +1589,6 @@ fn node_kind(item: syn::ItemStruct, args: &NodeArgs) -> proc_macro2::TokenStream
         Ok(sockets) => sockets,
         Err(error) => return error.to_compile_error().into(),
     };
-    let blender = match blender_target(args) {
-        Ok(blender) => blender,
-        Err(error) => return error.to_compile_error().into(),
-    };
     quote! {
         #item
 
@@ -1605,7 +1597,6 @@ fn node_kind(item: syn::ItemStruct, args: &NodeArgs) -> proc_macro2::TokenStream
                 name: #kind,
                 inputs: &[ #( #inputs ),* ],
                 outputs: &[ #( #outputs ),* ],
-                blender: #blender,
             };
         }
 
@@ -1710,10 +1701,6 @@ fn node_definition(function: syn::ItemFn, args: &NodeArgs) -> proc_macro2::Token
         .map(|(index, connector)| socket(index, &parameters[index], connector))
         .collect();
     let output = socket(connectors.len(), "Value", &output);
-    let blender = match blender_target(args) {
-        Ok(blender) => blender,
-        Err(error) => return error.to_compile_error().into(),
-    };
     let marker = syn::Ident::new(&pascal_case(&name.to_string()), span);
     quote! {
         #function
@@ -1727,7 +1714,6 @@ fn node_definition(function: syn::ItemFn, args: &NodeArgs) -> proc_macro2::Token
                 name: #kind,
                 inputs: &[ #( #inputs ),* ],
                 outputs: &[ #output ],
-                blender: #blender,
             };
         }
 
@@ -1736,25 +1722,6 @@ fn node_definition(function: syn::ItemFn, args: &NodeArgs) -> proc_macro2::Token
         );
     }
     .into()
-}
-
-/// The target column: a native idname or a group, and never both.
-fn blender_target(args: &NodeArgs) -> Result<proc_macro2::TokenStream, syn::Error> {
-    Ok(match (&args.blender, &args.blender_group) {
-        (Some(idname), None) => {
-            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Native(#idname)))
-        }
-        (None, Some(group)) => {
-            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Group(#group)))
-        }
-        (None, None) => quote!(::core::option::Option::None),
-        (Some(_), Some(_)) => {
-            return Err(syn::Error::new(
-                proc_macro2::Span::call_site(),
-                "a kind has one Blender target: write `blender` or `blender_group`, not both",
-            ));
-        }
-    })
 }
 
 /// The connector a Rust shape carries, when this crate can name it.
@@ -3057,7 +3024,6 @@ mod tests {
                 kind = "add",
                 inputs = "A:Float; B:Float",
                 outputs = "Value:Float",
-                blender = "ShaderNodeMath",
             )))
             .expect("an attribute"),
         )
@@ -3069,7 +3035,6 @@ mod tests {
         assert!(emitted.contains("\"add\""), "{emitted}");
         assert!(emitted.contains("\"A\""), "{emitted}");
         assert!(emitted.contains("Connector :: Float"), "{emitted}");
-        assert!(emitted.contains("\"ShaderNodeMath\""), "{emitted}");
         assert!(emitted.contains("check_kind"), "{emitted}");
     }
 
@@ -3091,7 +3056,6 @@ mod tests {
             &darling::ast::NestedMeta::parse_meta_list(quote!(node(
                 kind = "add",
                 sockets = "A; B; Value",
-                blender = "ShaderNodeMath",
             )))
             .expect("an attribute"),
         )
@@ -3120,7 +3084,6 @@ mod tests {
             &darling::ast::NestedMeta::parse_meta_list(quote!(node(
                 kind = "add",
                 sockets = "A; Value",
-                blender = "ShaderNodeMath",
             )))
             .expect("an attribute"),
         )

@@ -816,11 +816,11 @@ impl Socket {
     }
 }
 
-/// A node kind the picture can draw: a protocol name, its sockets, and the targets that can build it.
+/// A node kind the picture can draw: a protocol name and its sockets. Nothing about a target.
 ///
-/// The kind is *not* a Blender fact. [`NodeKind::name`] is what a [`Graph`] stores, `inputs`/`outputs` are what a
-/// drop and a drag read, and `blender` is a **dialect column** — the same shape [`crate::operators::OpSpec`] uses
-/// for its `glsl`/`blender` columns — so a second target is a column and a spelling function, not a second kind.
+/// [`NodeKind::name`] is what a [`Graph`] stores, `inputs`/`outputs` are what a drop and a drag read. What Blender
+/// builds for a kind is a fact about the **marker** — `impl ToBlenderNode for Add` — and [`blender::idname`] is the
+/// visitor that reads it, the same split `ir::ToBlenderNode` gives the operation markers.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NodeKind {
     /// The protocol name, which is what a graph stores as a node's kind.
@@ -829,8 +829,6 @@ pub struct NodeKind {
     pub inputs: &'static [Socket],
     /// The sockets a drag can leave from.
     pub outputs: &'static [Socket],
-    /// The Blender node, when Blender can build this kind.
-    pub blender: Option<crate::ir::BlenderNode>,
 }
 
 impl NodeKind {
@@ -898,10 +896,37 @@ pub const fn check_kind(kind: NodeKind) {
 /// Everything in this module is a fact about Blender. Nothing outside it needs one: a graph stores protocol names,
 /// and [`Graph::spelled`] applies this module at the boundary.
 pub mod blender {
-    use super::{Connector, NodeKind};
-    use crate::ir::BlenderNode;
+    use super::{Add, Connector, Differentiate, Multiply, NodeKind};
+    use crate::ir::{BlenderNode, ToBlenderNode};
 
-    /// The `idname` `nodes.new()` takes, or the node group's name, when Blender can build the kind.
+    /// Differentiate has no Rust body, so its target is named here, at the marker, like every other target.
+    impl ToBlenderNode for Differentiate {
+        const NODE: BlenderNode = BlenderNode::Native("FunctionNodeDifferentiate");
+    }
+
+    // The two arithmetic kinds are the same Blender node with a different operation setting; that the idname cannot
+    // tell them apart is why the graph stores the protocol name instead.
+    impl ToBlenderNode for Add {
+        const NODE: BlenderNode = BlenderNode::Native("ShaderNodeMath");
+    }
+
+    impl ToBlenderNode for Multiply {
+        const NODE: BlenderNode = BlenderNode::Native("ShaderNodeMath");
+    }
+
+    /// The node a marker says Blender builds for it: an idname or a group's name.
+    pub const fn name_of(node: BlenderNode) -> &'static str {
+        match node {
+            BlenderNode::Native(idname) => idname,
+            BlenderNode::Group(group) => group,
+        }
+    }
+
+    /// **The visitor**: a protocol kind to the node Blender builds for it.
+    ///
+    /// The row carries no target — the marker does — so this is the one place the two meet. A kind with no arm here
+    /// is a kind Blender cannot build, and `AnOperationDeclaresWhatItProduces` fails the build rather than letting
+    /// the export drop it.
     ///
     /// ```
     /// use maph::nodegraph::{Differentiate, ToNodeKind, blender};
@@ -912,10 +937,14 @@ pub mod blender {
     /// );
     /// ```
     pub const fn idname(kind: &NodeKind) -> Option<&'static str> {
-        match kind.blender {
-            Some(BlenderNode::Native(idname)) => Some(idname),
-            Some(BlenderNode::Group(group)) => Some(group),
-            None => None,
+        if super::same_text(kind.name, "differentiate") {
+            Some(name_of(<Differentiate as ToBlenderNode>::NODE))
+        } else if super::same_text(kind.name, "add") {
+            Some(name_of(<Add as ToBlenderNode>::NODE))
+        } else if super::same_text(kind.name, "multiply") {
+            Some(name_of(<Multiply as ToBlenderNode>::NODE))
+        } else {
+            None
         }
     }
 
@@ -978,7 +1007,6 @@ pub fn kind(name: &str) -> Option<NodeKind> {
     kind = "differentiate",
     inputs = "Value:Float",
     outputs = "Value:Float",
-    blender = "FunctionNodeDifferentiate",
 ))]
 pub struct Differentiate;
 
@@ -987,13 +1015,13 @@ pub struct Differentiate;
 /// The body **is** the definition, and the row is derived from it — the parameters are the input sockets and the
 /// return is the output, so `A:Float` cannot drift from `a: f32`. `sockets` names the target's sockets, which is the
 /// one fact `a + b` cannot say: Blender's math node calls them `A`, `B` and `Value`.
-#[maph(node(kind = "add", sockets = "A; B; Value", blender = "ShaderNodeMath"))]
+#[maph(node(kind = "add", sockets = "A; B; Value"))]
 pub fn add(a: f32, b: f32) -> f32 {
     a + b
 }
 
 /// Multiplication, the canvas's own math node.
-#[maph(node(kind = "multiply", sockets = "A; B; Value", blender = "ShaderNodeMath"))]
+#[maph(node(kind = "multiply", sockets = "A; B; Value"))]
 pub fn multiply(a: f32, b: f32) -> f32 {
     a * b
 }

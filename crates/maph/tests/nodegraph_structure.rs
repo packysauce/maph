@@ -170,6 +170,27 @@ fn the_row_is_derived_from_the_definition() {
     assert_eq!(add.outputs[0], Socket::new("Value", Connector::Float));
 }
 
+/// The target lives on the **marker**, not on the row: the two arithmetic kinds are the same Blender node, and the
+/// visitor is the one place a protocol name becomes one.
+#[test]
+fn the_marker_carries_the_target() {
+    use maph::ir::{BlenderNode, ToBlenderNode};
+
+    assert_eq!(
+        <Differentiate as ToBlenderNode>::NODE,
+        BlenderNode::Native("FunctionNodeDifferentiate")
+    );
+    assert_eq!(
+        <Add as ToBlenderNode>::NODE,
+        BlenderNode::Native("ShaderNodeMath")
+    );
+    assert_eq!(
+        <Multiply as ToBlenderNode>::NODE,
+        BlenderNode::Native("ShaderNodeMath")
+    );
+    assert_eq!(blender::idname(&Add::KIND), Some("ShaderNodeMath"));
+}
+
 #[test]
 fn the_connector_set_is_closed_and_distinct() {
     let mut names: Vec<&str> = maph::nodegraph::Connector::ALL
