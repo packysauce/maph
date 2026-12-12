@@ -1446,18 +1446,13 @@ pub const fn identity_elem<
 
 /// Are two elements of a cyclotomic field the same? `==` is not available in a `const fn`, so the coefficients are
 /// compared one by one.
+///
+/// The comparison itself moved onto [`crate::gauss::Elem::same`], because this was the second copy of it.
 pub const fn same_elem<F: crate::gauss::CyclotomicField<CEIL> + Copy, const CEIL: usize>(
     left: &crate::gauss::Elem<F, CEIL>,
     right: &crate::gauss::Elem<F, CEIL>,
 ) -> bool {
-    let mut index = 0usize;
-    while index < F::DEGREE {
-        if left.coefficient(index) != right.coefficient(index) {
-            return false;
-        }
-        index += 1;
-    }
-    true
+    left.same(right)
 }
 
 /// Is the matrix unitary over its field: `M† M = I`, at compile time.
