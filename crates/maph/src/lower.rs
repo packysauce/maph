@@ -613,6 +613,27 @@ mod emit {
         }
 
         #[test]
+        fn a_zeta_graph_emits_the_registered_zeta() {
+            let zeta = OPS
+                .iter()
+                .find(|op| op.name == "zeta" && op.algebra == "Complex2")
+                .expect("the zeta value");
+            let mut graph = BodyGraph::new();
+            graph.output = graph.add_node(zeta, vec![Source::Fixed(1)]);
+            let text = Wgsl.emit(&graph).expect("the zeta value is writable");
+            for required in [
+                "fn zeta(",
+                "fn zeta_series(",
+                "fn chi(",
+                "let n0 = zeta(vec2<f32>(1.0, 0.0));",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+            let text = Glsl.emit(&graph).expect("the zeta value is writable");
+            assert!(text.contains("vec2 n0 = zeta(vec2(1.0, 0.0));"), "{text}");
+        }
+
+        #[test]
         fn a_quaternion_graph_emits_the_registered_qmul() {
             let compose = OPS
                 .iter()

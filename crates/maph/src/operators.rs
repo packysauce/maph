@@ -11,6 +11,10 @@
 //! is a **turn** (`K/(2N)`), not a quaternion.
 
 use crate::gl::quaternion::{QuaternionAct, QuaternionMul, QuaternionReverse, qconj, qmul, qrot};
+use crate::gl::zeta::{
+    ComplexExp, ComplexLog, ComplexMul, ComplexPowr, ComplexSin, GammaValue, ZetaChi, ZetaPrime,
+    ZetaSeries, ZetaValue,
+};
 use crate::gl::{V2, V3, V4, atan, cos, exp, log, sin, sqrt};
 use crate::structure::quaternion::{Component, Quaternion};
 use crate::structure::rotor::Rotor;
@@ -573,6 +577,34 @@ fn v2_wedge() {
     let _: f32 = V2 { x: 1.0, y: 0.0 }.wedge(V2 { x: 0.0, y: 1.0 });
 }
 
+fn complex_sin() {
+    let _ = crate::gl::zeta::csin(V2 { x: 0.0, y: 0.0 });
+}
+
+fn complex_powr() {
+    let _ = crate::gl::zeta::cpowr(2.0, V2 { x: 0.0, y: 0.0 });
+}
+
+fn gamma_value() {
+    let _ = crate::gl::zeta::cgamma(V2 { x: 2.0, y: 0.0 });
+}
+
+fn zeta_series_value() {
+    let _ = crate::gl::zeta::zeta_series(V2 { x: 2.0, y: 0.0 });
+}
+
+fn zeta_chi_value() {
+    let _ = crate::gl::zeta::chi(V2 { x: 2.0, y: 0.0 });
+}
+
+fn zeta_value() {
+    let _ = crate::gl::zeta::zeta(V2 { x: 2.0, y: 0.0 });
+}
+
+fn zeta_prime_value() {
+    let _ = crate::gl::zeta::zeta_prime(V2 { x: 2.0, y: 0.0 });
+}
+
 fn quaternion_compose() {
     let _ = Quaternion::one().compose(Quaternion::one());
     let _ = V4 {
@@ -794,11 +826,7 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Graph", "add") => Some(OperationTargets::spelling(Some("+"), Some("+"), None)),
         ("Graph", "mul") => Some(OperationTargets::spelling(Some("*"), Some("*"), None)),
         ("Graph", "neg") => Some(OperationTargets::spelling(Some("-"), Some("-"), None)),
-        ("Complex2", "compose") => Some(OperationTargets::spelling(
-            Some("cmul"),
-            Some("cmul"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
+        ("Complex2", "compose") => Some(OperationTargets::of::<ComplexMul>()),
         ("Complex2", "act") => Some(OperationTargets::spelling(
             Some("cmul"),
             Some("cmul"),
@@ -824,16 +852,15 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
             Some("cdiv"),
             Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
         )),
-        ("Complex2", "exp") => Some(OperationTargets::spelling(
-            Some("cexp"),
-            Some("cexp"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
-        ("Complex2", "log") => Some(OperationTargets::spelling(
-            Some("clog"),
-            Some("clog"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
+        ("Complex2", "exp") => Some(OperationTargets::of::<ComplexExp>()),
+        ("Complex2", "log") => Some(OperationTargets::of::<ComplexLog>()),
+        ("Complex2", "sin") => Some(OperationTargets::of::<ComplexSin>()),
+        ("Complex2", "powr") => Some(OperationTargets::of::<ComplexPowr>()),
+        ("Complex2", "gamma") => Some(OperationTargets::of::<GammaValue>()),
+        ("Complex2", "zeta_series") => Some(OperationTargets::of::<ZetaSeries>()),
+        ("Complex2", "chi") => Some(OperationTargets::of::<ZetaChi>()),
+        ("Complex2", "zeta") => Some(OperationTargets::of::<ZetaValue>()),
+        ("Complex2", "zeta_prime") => Some(OperationTargets::of::<ZetaPrime>()),
         ("Complex2", "inner") => Some(OperationTargets::spelling(
             Some("dot"),
             Some("dot"),
@@ -963,6 +990,55 @@ pub const OPS: &[OpSpec] = &[
         inputs: &["Complex2", "Complex2"],
         output: "Real",
         witness: v2_wedge,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "sin",
+        inputs: &["Complex2"],
+        output: "Complex2",
+        witness: complex_sin,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "powr",
+        inputs: &["Real", "Complex2"],
+        output: "Complex2",
+        witness: complex_powr,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "gamma",
+        inputs: &["Complex2"],
+        output: "Complex2",
+        witness: gamma_value,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "zeta_series",
+        inputs: &["Complex2"],
+        output: "Complex2",
+        witness: zeta_series_value,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "chi",
+        inputs: &["Complex2"],
+        output: "Complex2",
+        witness: zeta_chi_value,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "zeta",
+        inputs: &["Complex2"],
+        output: "Complex2",
+        witness: zeta_value,
+    },
+    OpSpec {
+        algebra: "Complex2",
+        name: "zeta_prime",
+        inputs: &["Complex2"],
+        output: "Complex2",
+        witness: zeta_prime_value,
     },
     OpSpec {
         algebra: "Quaternion",
