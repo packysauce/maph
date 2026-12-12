@@ -18,6 +18,10 @@
 
 use maph_macros::{glsl, wgsl};
 
+use crate::ir::{
+    BlenderNode, Operation, ShaderNode, ToBlenderNode, ToShaderNode, ToWgslNode, WgslNode,
+};
+
 use super::{
     V2, V3, abs, atan, clamp, cos, dot, exp, floor, fract, length, log, mix_vec, pow, sin,
     smoothstep, sqrt, vec2, vec3,
@@ -386,4 +390,368 @@ pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
 pub fn emission(distance: f32, delta: f32) -> f32 {
     let x: f32 = distance / delta;
     exp(-x * x)
+}
+
+// The operation markers. The bodies above are the target rows; these name the algebra operation each one is, so the
+// lowering table can resolve a key to the same body in GLSL, WGSL, and Blender. The marker carries the row, not the
+// carrier: `cmul` is `Complex2/compose`, `zeta` is a function on the complex carrier, and both lower the same way.
+
+/// The complex product, `Complex2/compose`.
+pub struct ComplexMul;
+
+impl Operation for ComplexMul {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "compose";
+}
+
+impl ToShaderNode for ComplexMul {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cmul",
+        node: None,
+        root: &GLSL_CMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexMul {
+    const NODE: WgslNode = WgslNode {
+        name: "cmul",
+        node: None,
+        root: &WGSL_CMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexMul {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cmul");
+}
+
+/// The complex exponential, `Complex2/exp`.
+pub struct ComplexExp;
+
+impl Operation for ComplexExp {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "exp";
+}
+
+impl ToShaderNode for ComplexExp {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cexp",
+        node: Some("exponential"),
+        root: &GLSL_CEXP,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexExp {
+    const NODE: WgslNode = WgslNode {
+        name: "cexp",
+        node: Some("exponential"),
+        root: &WGSL_CEXP,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexExp {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cexp");
+}
+
+/// The principal complex logarithm, `Complex2/log`.
+pub struct ComplexLog;
+
+impl Operation for ComplexLog {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "log";
+}
+
+impl ToShaderNode for ComplexLog {
+    const NODE: ShaderNode = ShaderNode {
+        name: "clog",
+        node: Some("logarithm"),
+        root: &GLSL_CLOG,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexLog {
+    const NODE: WgslNode = WgslNode {
+        name: "clog",
+        node: Some("logarithm"),
+        root: &WGSL_CLOG,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexLog {
+    const NODE: BlenderNode = BlenderNode::Group("maph.clog");
+}
+
+/// The complex sine, `Complex2/sin`.
+pub struct ComplexSin;
+
+impl Operation for ComplexSin {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "sin";
+}
+
+impl ToShaderNode for ComplexSin {
+    const NODE: ShaderNode = ShaderNode {
+        name: "csin",
+        node: Some("sine"),
+        root: &GLSL_CSIN,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexSin {
+    const NODE: WgslNode = WgslNode {
+        name: "csin",
+        node: Some("sine"),
+        root: &WGSL_CSIN,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexSin {
+    const NODE: BlenderNode = BlenderNode::Group("maph.csin");
+}
+
+/// A real base to a complex power, `Complex2/powr`.
+pub struct ComplexPowr;
+
+impl Operation for ComplexPowr {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "powr";
+}
+
+impl ToShaderNode for ComplexPowr {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cpowr",
+        node: None,
+        root: &GLSL_CPOWR,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexPowr {
+    const NODE: WgslNode = WgslNode {
+        name: "cpowr",
+        node: None,
+        root: &WGSL_CPOWR,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexPowr {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cpowr");
+}
+
+/// The complex gamma, `Complex2/gamma`.
+pub struct GammaValue;
+
+impl Operation for GammaValue {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "gamma";
+}
+
+impl ToShaderNode for GammaValue {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cgamma",
+        node: Some("gamma"),
+        root: &GLSL_CGAMMA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for GammaValue {
+    const NODE: WgslNode = WgslNode {
+        name: "cgamma",
+        node: Some("gamma"),
+        root: &WGSL_CGAMMA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for GammaValue {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cgamma");
+}
+
+/// The Dirichlet series with Euler–Maclaurin corrections, `Complex2/zeta_series`.
+pub struct ZetaSeries;
+
+impl Operation for ZetaSeries {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "zeta_series";
+}
+
+impl ToShaderNode for ZetaSeries {
+    const NODE: ShaderNode = ShaderNode {
+        name: "zeta_series",
+        node: None,
+        root: &GLSL_ZETA_SERIES,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaSeries {
+    const NODE: WgslNode = WgslNode {
+        name: "zeta_series",
+        node: None,
+        root: &WGSL_ZETA_SERIES,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaSeries {
+    const NODE: BlenderNode = BlenderNode::Group("maph.zeta_series");
+}
+
+/// The completed zeta factor `chi(s)`, `Complex2/chi`.
+pub struct ZetaChi;
+
+impl Operation for ZetaChi {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "chi";
+}
+
+impl ToShaderNode for ZetaChi {
+    const NODE: ShaderNode = ShaderNode {
+        name: "chi",
+        node: Some("archimedean_factor"),
+        root: &GLSL_CHI,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaChi {
+    const NODE: WgslNode = WgslNode {
+        name: "chi",
+        node: Some("archimedean_factor"),
+        root: &WGSL_CHI,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaChi {
+    const NODE: BlenderNode = BlenderNode::Group("maph.chi");
+}
+
+/// The zeta value, `Complex2/zeta`.
+pub struct ZetaValue;
+
+impl Operation for ZetaValue {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "zeta";
+}
+
+impl ToShaderNode for ZetaValue {
+    const NODE: ShaderNode = ShaderNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &GLSL_ZETA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaValue {
+    const NODE: WgslNode = WgslNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &WGSL_ZETA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaValue {
+    const NODE: BlenderNode = BlenderNode::Group("maph.zeta");
+}
+
+/// The finite-difference derivative, `Complex2/zeta_prime`.
+pub struct ZetaPrime;
+
+impl Operation for ZetaPrime {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "zeta_prime";
+}
+
+impl ToShaderNode for ZetaPrime {
+    const NODE: ShaderNode = ShaderNode {
+        name: "zeta_prime",
+        node: None,
+        root: &GLSL_ZETA_PRIME,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaPrime {
+    const NODE: WgslNode = WgslNode {
+        name: "zeta_prime",
+        node: None,
+        root: &WGSL_ZETA_PRIME,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaPrime {
+    const NODE: BlenderNode = BlenderNode::Group("maph.zeta_prime");
 }

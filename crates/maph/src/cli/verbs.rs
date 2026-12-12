@@ -1763,7 +1763,7 @@ pub const GLSL_END: &str = "// END GENERATED glsl";
 /// ordered by their calls. Nothing here decides what the shader says.
 /// `maph algebra`: the declared algebras and operations, and the trait witnesses that enforce them.
 pub fn algebra(check: bool) -> Result<(), String> {
-    use maph::operators::{ALGEBRAS, OPS};
+    use maph::operators::{ALGEBRAS, OPS, operation_targets};
 
     if check {
         for operation in OPS {
@@ -1797,14 +1797,19 @@ pub fn algebra(check: bool) -> Result<(), String> {
         "algebra", "op", "inputs", "output"
     );
     for operation in OPS {
+        let targets = operation_targets(operation.algebra, operation.name);
+        let glsl = targets.and_then(|targets| targets.glsl).unwrap_or("-");
+        let blender = targets
+            .and_then(|targets| targets.blender_name())
+            .unwrap_or("-");
         println!(
             "{:<12} {:<14} {:<34} {:<20} {} / {}",
             operation.algebra,
             operation.name,
             operation.inputs.join(", "),
             operation.output,
-            operation.glsl.unwrap_or("-"),
-            operation.blender.unwrap_or("-"),
+            glsl,
+            blender,
         );
     }
     Ok(())

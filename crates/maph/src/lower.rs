@@ -6,9 +6,9 @@
 //! place where a cycle stops being a warning and becomes a refusal with a name.
 //!
 //! The second disagreement is vocabulary. A `BodyGraph` node is a `&'static OpSpec`; a target can spell some of
-//! those and not others. [`OpSpec::glsl`] and [`OpSpec::blender`] are the columns, and an operation with an empty
-//! column is refused by **both** halves -- `op` and `target` -- because either alone is not a finding a reader can
-//! act on.
+//! those and not others. [`crate::operators::operation_targets`] is the key-to-target table, and an operation with
+//! an empty column is refused by **both** halves -- `op` and `target` -- because either alone is not a finding a
+//! reader can act on.
 //!
 //! # What this does not decide
 //!
@@ -30,10 +30,11 @@ use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 
 /// Every operation the shader can spell, a node tree can spell too.
 ///
-/// The two columns are filled together: 21 of 22 rows carry both a GLSL and a Blender spelling, and `wedge` carries
-/// neither. A row that filled one and not the other would make the Blender target quietly narrower than the shader
-/// target -- a dialect refusing an operation the picture could have drawn -- and this is the check that would notice.
-/// WGSL is derived from the shader column (see [`Wgsl`]), so it inherits the same population by construction.
+/// The two target columns are filled together: 21 of 22 rows carry both a GLSL and a Blender spelling, and `wedge`
+/// carries neither. A row that filled one and not the other would make the Blender target quietly narrower than the
+/// shader target -- a dialect refusing an operation the picture could have drawn -- and this is the check that would
+/// notice. WGSL is a separate spelling (see [`Wgsl`]), and every target reads the resolver rather than a fallback.
+/// A row with no target entry is also a failure: the spelling table, not an empty fallback, is what a target reads.
 ///
 /// The walk is a slice pattern and not a `for`, because `for` over a slice is not const and this has to be: `#[maph]`
 /// on a `fn()` emits `const _: () = name();`, so the body runs at compile time or it does not run at all. `while let
@@ -42,8 +43,12 @@ use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 const fn the_two_columns_are_filled_together() {
     let mut rest: &[OpSpec] = crate::operators::OPS;
     while let [head, tail @ ..] = rest {
+        let targets = match crate::operators::operation_targets(head.algebra, head.name) {
+            Some(targets) => targets,
+            None => panic!("an operation has no target row"),
+        };
         assert!(
-            head.glsl.is_some() == head.blender.is_some(),
+            targets.glsl.is_some() == targets.blender.is_some(),
             "an operation is spelled in one target and not the other"
         );
         rest = tail;
@@ -76,13 +81,8 @@ impl Dialect for Glsl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        if let Some(targets) =
-            crate::operators::operation_targets(operation.algebra, operation.name)
-            && let Some(node) = targets.glsl
-        {
-            return Some(node.name);
-        }
-        operation.glsl
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.glsl)
     }
 }
 
@@ -92,25 +92,17 @@ impl Dialect for Blender {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        if let Some(targets) =
-            crate::operators::operation_targets(operation.algebra, operation.name)
-            && let Some(node) = targets.blender
-        {
-            return Some(match node {
-                crate::ir::BlenderNode::Native(idname) => idname,
-                crate::ir::BlenderNode::Group(group) => group,
-            });
-        }
-        operation.blender
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.blender_name())
     }
 }
 
 /// The WGSL spelling.
 ///
-/// WGSL and GLSL share the helper names (`cmul`, `qmul`, `length`), and differ in the type token: GLSL's
-/// `float` is WGSL's `f32`. The column is therefore **derived** from the shader column, with the one
-/// translation named here. The day an operation needs a different function — an `atan2` where GLSL says
-/// `atan`, say — it gets its own column and this stops being a translation.
+/// WGSL shares the helper names with GLSL (`cmul`, `qmul`, `length`) and spells its scalar type `f32` where GLSL
+/// says `float`. The resolver carries the WGSL spelling explicitly: generated bodies keep their row name, and a
+/// built-in such as `float` is written as WGSL's `f32`. The day an operation needs a different function — an
+/// `atan2` where GLSL says `atan`, say — it gets its own row and this stops being a translation.
 pub struct Wgsl;
 
 impl Dialect for Wgsl {
@@ -119,16 +111,8 @@ impl Dialect for Wgsl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        if let Some(targets) =
-            crate::operators::operation_targets(operation.algebra, operation.name)
-            && let Some(node) = targets.wgsl
-        {
-            return Some(node.name);
-        }
-        operation.glsl.map(|spelling| match spelling {
-            "float" => "f32",
-            other => other,
-        })
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.wgsl)
     }
 }
 
@@ -144,16 +128,8 @@ impl Dialect for Wesl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        if let Some(targets) =
-            crate::operators::operation_targets(operation.algebra, operation.name)
-            && let Some(node) = targets.wgsl
-        {
-            return Some(node.name);
-        }
-        operation.glsl.map(|spelling| match spelling {
-            "float" => "f32",
-            other => other,
-        })
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.wgsl)
     }
 }
 
@@ -634,6 +610,27 @@ mod emit {
                 crate::lower::Blender.spell(act),
                 Some("ShaderNodeVectorRotate")
             );
+        }
+
+        #[test]
+        fn a_zeta_graph_emits_the_registered_zeta() {
+            let zeta = OPS
+                .iter()
+                .find(|op| op.name == "zeta" && op.algebra == "Complex2")
+                .expect("the zeta value");
+            let mut graph = BodyGraph::new();
+            graph.output = graph.add_node(zeta, vec![Source::Fixed(1)]);
+            let text = Wgsl.emit(&graph).expect("the zeta value is writable");
+            for required in [
+                "fn zeta(",
+                "fn zeta_series(",
+                "fn chi(",
+                "let n0 = zeta(vec2<f32>(1.0, 0.0));",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+            let text = Glsl.emit(&graph).expect("the zeta value is writable");
+            assert!(text.contains("vec2 n0 = zeta(vec2(1.0, 0.0));"), "{text}");
         }
 
         #[test]

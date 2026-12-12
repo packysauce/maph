@@ -631,8 +631,6 @@ const VAR: OpSpec = OpSpec {
     name: "var",
     inputs: &[],
     output: "Real",
-    glsl: None,
-    blender: None,
     witness: noop,
 };
 const ZERO: OpSpec = OpSpec {
@@ -640,8 +638,6 @@ const ZERO: OpSpec = OpSpec {
     name: "zero",
     inputs: &[],
     output: "Real",
-    glsl: None,
-    blender: None,
     witness: noop,
 };
 const ONE: OpSpec = OpSpec {
@@ -649,8 +645,6 @@ const ONE: OpSpec = OpSpec {
     name: "one",
     inputs: &[],
     output: "Real",
-    glsl: None,
-    blender: None,
     witness: noop,
 };
 const ADD: OpSpec = OpSpec {
@@ -658,8 +652,6 @@ const ADD: OpSpec = OpSpec {
     name: "add",
     inputs: &["Real", "Real"],
     output: "Real",
-    glsl: Some("+"),
-    blender: None,
     witness: noop,
 };
 const MUL: OpSpec = OpSpec {
@@ -667,8 +659,6 @@ const MUL: OpSpec = OpSpec {
     name: "mul",
     inputs: &["Real", "Real"],
     output: "Real",
-    glsl: Some("*"),
-    blender: None,
     witness: noop,
 };
 const NEG: OpSpec = OpSpec {
@@ -676,8 +666,6 @@ const NEG: OpSpec = OpSpec {
     name: "neg",
     inputs: &["Real"],
     output: "Real",
-    glsl: Some("-"),
-    blender: None,
     witness: noop,
 };
 
