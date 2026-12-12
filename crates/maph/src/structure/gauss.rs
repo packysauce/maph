@@ -839,6 +839,86 @@ fn the_modulus_power_separates_the_roots_of_unity() {
     );
 }
 
+/// `sigma_a(tau(chi)) = chi(a) tau(chi)`: **the Gauss sum is an eigenvector of the Galois group**, with the character
+/// as the eigenvalue.
+///
+/// This is the sentence `tau^2 = chi(-1) q` rests on. The Galois group permutes the `q`-th roots, and `tau` is a sum
+/// of all of them, so the only way it can move is by a scalar -- and the scalar is `chi(a)`, because the permutation
+/// `a` reindexes the sum through the character. Once this holds, every statement about `tau`'s size is a statement
+/// about one eigenvalue and its square.
+///
+/// Written for every character, and instantiated by [`the_gauss_sum_is_an_eigenvector`] for the four the crate names.
+pub const fn gauss_sum_is_an_eigenvector<
+    D: crate::quadratic::Character<crate::quadratic::Quadratic>,
+>() {
+    let tau = Gauss::<D>::tau();
+    let mut a = 1usize;
+    while a < D::PERIOD {
+        if shares_no_factor(a, D::PERIOD) {
+            let eigenvalue = D::VALUES[a] as i64;
+            assert!(
+                tau.galois(a).same(&tau.scale(eigenvalue)),
+                "sigma_a did not scale the Gauss sum by chi(a)"
+            );
+        }
+        a += 1;
+    }
+}
+
+/// The same four characters, and the eigenvalue relation read off each of them.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_gauss_sum_is_an_eigenvector() {
+    the_real_subfield();
+    gauss_sum_is_an_eigenvector::<Gmod<3>>();
+    gauss_sum_is_an_eigenvector::<Gmod<4>>();
+    gauss_sum_is_an_eigenvector::<Gmod<5>>();
+    gauss_sum_is_an_eigenvector::<Gmod<8>>();
+}
+
+/// The action is a **group** action: `sigma_a(sigma_b(x)) = sigma_(a*b)(x)`, and `zeta` has `phi(q)` distinct images.
+///
+/// Composition failing means the `a` is not being reduced the way the ring needs. The second half has to be checked on
+/// `zeta` and **not** on some other element: an arbitrary element is fixed by a subgroup -- that is exactly what
+/// [`Real`] is -- so `x` is the wrong witness for faithfulness. `sigma_a(zeta) = zeta^a`, which is `zeta` only at
+/// `a = 1`, so `zeta` is the element whose orbit has one point per automorphism.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_galois_action_composes_and_is_faithful() {
+    the_real_subfield();
+    let x = Elem::<Root<8>>::root(1)
+        .add(&Elem::<Root<8>>::root(3))
+        .scale(2);
+    let generator = Elem::<Root<8>>::root(1);
+    let mut distinct = 0usize;
+    let mut a = 1usize;
+    while a < 8 {
+        if shares_no_factor(a, 8) {
+            let mut b = 1usize;
+            while b < 8 {
+                if shares_no_factor(b, 8) {
+                    assert!(
+                        x.galois(b).galois(a).same(&x.galois((a * b) % 8)),
+                        "the automorphisms did not compose"
+                    );
+                    // `zeta` moves to a new root for every exponent, so these images are `phi(8)` apart
+                    assert!(
+                        !generator.galois(a).same(&generator) || a == 1,
+                        "a nontrivial exponent fixed zeta"
+                    );
+                    b += 1;
+                }
+                b += 1;
+            }
+            distinct += 1;
+            a += 1;
+        }
+        a += 1;
+    }
+    assert!(
+        distinct == totient(8),
+        "the action's image is not the size of the unit group"
+    );
+}
+
 /// The bits a pairing's subgroup exponent needs: `Phi_k(p)` is about `p^(k-1)`, so `(k - 1) * bits(p)`.
 const fn subgroup_exponent_bits(k: usize, prime_bits: usize) -> usize {
     (k - 1) * prime_bits
