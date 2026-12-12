@@ -498,8 +498,8 @@ mod shader_tests {
             let function = crate::registry::functions()
                 .find(|function| function.name == name)
                 .unwrap_or_else(|| panic!("function `{name}` is not registered"));
-            let shader = function
-                .shader()
+            let shader = crate::ir::shader_nodes()
+                .find(|node| node.node == Some(name))
                 .unwrap_or_else(|| panic!("function `{name}` has no shader body"));
             assert_eq!(shader.name, name);
         }

@@ -98,6 +98,7 @@ pub mod rungs;
 /// because it is the one module that needs threads.
 #[cfg(feature = "search")]
 pub mod search;
+pub mod statistics;
 pub mod structure;
 
 /// The registries as JSON, for every reader that is not a person reading a table.
@@ -109,6 +110,7 @@ pub use geometry::*;
 pub use logic::*;
 pub use number::*;
 pub use pipeline::*;
+pub use statistics::*;
 pub use structure::*;
 
 // The exact rational is general -- twenty-eight files use it, and only one of them is the

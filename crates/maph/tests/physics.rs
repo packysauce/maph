@@ -82,7 +82,7 @@ fn every_rung_is_one_power_of_time_below_the_last() {
 
 #[test]
 fn the_ladder_emits_a_real_blender_graph() {
-    let (graph, dim) = maph::physics::ladder::<maph::units::Metres>(3);
+    let (graph, dim) = maph::nodegraph::ladder::<maph::units::Metres>(3);
     assert_eq!(graph.nodes().len(), 3, "three differentiating nodes");
     // an input each, and the declared sockets come with the operation
     assert_eq!(graph.links(), 3, "one input per differentiating node");
