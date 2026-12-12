@@ -18,6 +18,8 @@ pub mod log2;
 pub mod monomial;
 pub mod order;
 pub mod phasor;
+#[cfg(feature = "std")]
+pub mod poly;
 pub mod progression;
 pub mod radix;
 pub mod ratio;
