@@ -114,7 +114,7 @@ fn a_graph_built_from_kinds_can_answer_the_question() {
     graph
         .feed(
             second,
-            "A",
+            "a",
             Source::Back {
                 node: first,
                 port: 0,
@@ -164,10 +164,10 @@ fn the_row_is_derived_from_the_definition() {
 
     let add = Add::KIND;
     assert_eq!(add.inputs.len(), 2);
-    assert_eq!(add.inputs[0], Socket::new("A", Connector::Float));
-    assert_eq!(add.inputs[1], Socket::new("B", Connector::Float));
+    assert_eq!(add.inputs[0], Socket::new("a", Connector::Float));
+    assert_eq!(add.inputs[1], Socket::new("b", Connector::Float));
     assert_eq!(add.outputs.len(), 1);
-    assert_eq!(add.outputs[0], Socket::new("Value", Connector::Float));
+    assert_eq!(add.outputs[0], Socket::new("value", Connector::Float));
 }
 
 /// The target lives on the **marker**, not on the row: the two arithmetic kinds are the same Blender node, and the

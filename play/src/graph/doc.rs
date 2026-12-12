@@ -51,7 +51,7 @@ pub struct Link {
 ///
 /// One table, read by the builder and by the statement below — a second copy of the edges is how a claim comes to
 /// describe a graph nobody draws.
-pub const DEMO_LINKS: [(u32, u32, &str); 3] = [(0, 2, "A"), (1, 2, "B"), (2, 3, "A")];
+pub const DEMO_LINKS: [(u32, u32, &str); 3] = [(0, 2, "a"), (1, 2, "b"), (2, 3, "a")];
 
 /// A canvas link is writable exactly when it points backwards.
 ///
@@ -276,7 +276,7 @@ mod tests {
         let before = doc.graph.clone();
         let revision = doc.revision;
 
-        assert!(!doc.connect(3, 0, "Value"));
+        assert!(!doc.connect(3, 0, "value"));
         assert_eq!(doc.graph, before, "a refusal must not touch the graph");
         assert_eq!(doc.revision, revision, "a refusal is not an edit");
         assert!(doc.status.starts_with("refused"));
@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn a_same_node_link_is_refused() {
         let mut doc = Doc::demo();
-        assert!(!doc.connect(2, 2, "A"));
+        assert!(!doc.connect(2, 2, "a"));
         assert!(doc.status.starts_with("refused"));
     }
 
@@ -294,14 +294,14 @@ mod tests {
         let mut doc = Doc::demo();
         let revision = doc.revision;
 
-        assert!(doc.connect(1, 3, "B"));
+        assert!(doc.connect(1, 3, "b"));
         assert_eq!(doc.revision, revision + 1);
         assert!(
             doc.links()
                 .iter()
-                .any(|link| link.from == 1 && link.to == 3 && link.socket == "B")
+                .any(|link| link.from == 1 && link.to == 3 && link.socket == "b")
         );
-        assert_eq!(doc.row_of(3, "B"), Some(1));
+        assert_eq!(doc.row_of(3, "b"), Some(1));
     }
 
     #[test]

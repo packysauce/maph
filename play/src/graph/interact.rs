@@ -369,7 +369,7 @@ mod wiring {
             .world_mut()
             .spawn(Port {
                 node: 3,
-                socket: "B".into(),
+                socket: "b".into(),
                 row: Some(1),
             })
             .id();
@@ -393,12 +393,12 @@ mod wiring {
         assert!(
             doc.links()
                 .iter()
-                .any(|link| link.from == 1 && link.to == 3 && link.socket == "B"),
+                .any(|link| link.from == 1 && link.to == 3 && link.socket == "b"),
             "the drop did not wire the socket: {:?}",
             doc.links()
         );
         assert_eq!(
-            doc.status, "linked #1 → #3 · B",
+            doc.status, "linked #1 → #3 · b",
             "the status line should say what landed"
         );
         assert_eq!(
@@ -413,16 +413,16 @@ mod wiring {
     fn only_an_input_takes_a_dropped_wire() {
         let input = Port {
             node: 3,
-            socket: "B".into(),
+            socket: "b".into(),
             row: Some(1),
         };
         let output = Port {
             node: 3,
-            socket: "Value".into(),
+            socket: "value".into(),
             row: None,
         };
 
-        assert_eq!(dropped_link(&input, Some(1)), Some((1, 3, "B")));
+        assert_eq!(dropped_link(&input, Some(1)), Some((1, 3, "b")));
         assert_eq!(dropped_link(&input, None), None);
         assert_eq!(dropped_link(&output, Some(1)), None);
     }

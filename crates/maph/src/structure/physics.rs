@@ -369,14 +369,14 @@ where
         if let Some(from) = previous {
             let _: Result<(), NotABackwardLink> = graph.feed(
                 index,
-                "Value",
+                "value",
                 Source::Back {
                     node: from,
                     port: 0,
                 },
             );
         } else {
-            let _ = graph.feed(index, "Value", Source::Fixed(0));
+            let _ = graph.feed(index, "value", Source::Fixed(0));
         }
         previous = Some(index);
         dim = multiply(dim, PerSecond::DIM);

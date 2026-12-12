@@ -118,8 +118,12 @@ Two things the editor has to know that the graph does not carry:
 
 - **positions** — layout is editor state, kept beside the graph because the graph's indices are evaluation order;
 - **kinds** — a graph stores the kind's **protocol name** (`add`, `multiply`), not a Blender idname; the idnames live
-  in `maph::nodegraph::blender` and are applied by `Graph::spelled` when the file is written for `maph-py`. `Add` and
-  `Multiply` are both `ShaderNodeMath` in Blender, which is exactly why the idname cannot be the identity.
+  on marker types (`impl ToBlenderNode for Add`) and `Graph::spelled(maph::nodegraph::blender::idname)` applies them
+  when the file is written for `maph-py`. `Add` and `Multiply` are both `ShaderNodeMath` in Blender, which is exactly
+  why the idname cannot be the identity.
+- **sockets** — the protocol's socket names are the definition's parameter names (`a`, `b`, `value`), so a kind is
+  `#[maph(node)] pub fn add(a: f32, b: f32) -> f32 { a + b }` and nothing is repeated. Blender's own socket names are
+  its business: `maph-py` wires inputs by position, which is the order both sides already share.
 
 ### The claim behind it
 

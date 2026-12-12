@@ -1003,25 +1003,20 @@ pub fn kind(name: &str) -> Option<NodeKind> {
 ///
 /// There is no Rust definition of a derivative here: Blender's node **is** the definition, so the row is written out
 /// rather than derived. That is the reason to prefer the definition form — a body cannot disagree with itself.
-#[maph(node(
-    kind = "differentiate",
-    inputs = "Value:Float",
-    outputs = "Value:Float",
-))]
+#[maph(node, inputs = "value:Float", outputs = "value:Float")]
 pub struct Differentiate;
 
 /// Addition, the canvas's own math node: two numbers in, one out.
 ///
-/// The body **is** the definition, and the row is derived from it — the parameters are the input sockets and the
-/// return is the output, so `A:Float` cannot drift from `a: f32`. `sockets` names the target's sockets, which is the
-/// one fact `a + b` cannot say: Blender's math node calls them `A`, `B` and `Value`.
-#[maph(node(kind = "add", sockets = "A; B; Value"))]
+/// The body **is** the definition, and the row is derived from it — the name is the kind, the parameters are the
+/// input sockets (names and types), and the return is the output. The attribute carries nothing at all.
+#[maph(node)]
 pub fn add(a: f32, b: f32) -> f32 {
     a + b
 }
 
 /// Multiplication, the canvas's own math node.
-#[maph(node(kind = "multiply", sockets = "A; B; Value"))]
+#[maph(node)]
 pub fn multiply(a: f32, b: f32) -> f32 {
     a * b
 }

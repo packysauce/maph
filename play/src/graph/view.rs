@@ -280,6 +280,11 @@ pub fn rebuild(
         }
 
         let centre = doc::output_anchor(at);
+        let output_name = doc
+            .kind(index)
+            .and_then(|kind| kind.outputs.first())
+            .map(|socket| socket.name)
+            .unwrap_or("value");
         commands.spawn((
             Node {
                 position_type: PositionType::Absolute,
@@ -287,7 +292,7 @@ pub fn rebuild(
                 top: px(doc::PORT_Y - 9.0),
                 ..default()
             },
-            Text::new("Value"),
+            Text::new(output_name),
             TextFont {
                 font_size: FontSize::Px(11.5),
                 ..default()
@@ -306,7 +311,7 @@ pub fn rebuild(
                 ChildOf(content),
                 Port {
                     node: index,
-                    socket: "Value".into(),
+                    socket: output_name.into(),
                     row: None,
                 },
                 AccessibleLabel::new(format!("#{index} · Value output")),
