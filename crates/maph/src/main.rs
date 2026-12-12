@@ -13,6 +13,8 @@ use cli::report::{Format, flow, report};
 use cli::reporting::toolbox_graph;
 use cli::schema::schema;
 use cli::shapes::shapes;
+
+use cli::portfolio::portfolio;
 use cli::site::site;
 use cli::verbs::*;
 
@@ -106,6 +108,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
         Verb::Site { check } => site(check),
+        Verb::Portfolio { write, check } => portfolio(write.as_deref(), check),
         Verb::Function {
             name,
             tex,
