@@ -17,7 +17,7 @@ required-features = ["cli"]
 # `registry` is on by default because `#[math]` is the whole interface: a reader throwing it on a type expects the
 # type to turn up in `maph claims` and in the graph, and an opt-in that fails silently is how a tool looks broken.
 # `--no-default-features` is the core-only build, and the `core only` gate runs it on every verify.
-default = ["std", "registry", "cli"]
+default = ["std", "registry", "cli", "search"]
 # The meat: claims, numbers, and the ordering bridge need nothing at all.
 # Everything below `std` is a party mode — renderers, transcribers, files.
 std = ["dep:serde", "dep:serde_json"]# Link-time registration of the claims, the tools and the type graph, so no central list exists to drift.
@@ -36,6 +36,9 @@ fuzz = ["registry", "dep:maph-tactic", "maph-tactic/arbitrary"]
 # The binary and its conveniences. Kept off the library's path on purpose: a claim is checked by the compiler and
 # must not drag a CLI framework, an error wrapper and a subscriber into a `core`-only build. `--no-default-features`
 # still builds the crate with no dependencies at all, which is what the `core only` gate proves.
+# A decision search: exhaust a space for a target, in parallel, with a census of why nodes died.
+# It owns no mathematics -- the claims it serves are in `search::four_cycles` -- so it sits here as tooling.
+search = ["std", "dep:rayon"]
 cli = ["std", "registry", "dep:clap", "dep:anyhow", "dep:tracing", "dep:tracing-subscriber", "dep:syn", "dep:prettyplease", "dep:quote", "dep:proc-macro2"]
 
 [dependencies]
@@ -44,6 +47,7 @@ serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 inventory = { version = "0.3", optional = true }
 maph-tactic = { path = "../maph-tactic", optional = true }
+rayon = { version = "1", optional = true }
 # --- the binary only; none of these is reachable from a claim ---
 clap = { version = "4", features = ["derive"], optional = true }
 anyhow = { version = "1", optional = true }

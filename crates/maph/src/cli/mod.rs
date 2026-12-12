@@ -38,6 +38,7 @@ pub mod prove;
 pub mod report;
 pub mod reporting;
 pub mod schema;
+pub mod search;
 pub mod shapes;
 pub mod site;
 pub mod tool;
@@ -192,6 +193,17 @@ pub enum Verb {
         /// print the patch instead of writing it
         #[arg(long)]
         dry_run: bool,
+    },
+    /// a decision search: exhaust a space for a target, in parallel, with a census of why nodes died
+    Search {
+        /// the family to run (`four-cycles`); omit to list the families
+        family: Option<String>,
+        /// the number of vertices
+        #[arg(long, default_value_t = 10)]
+        n: usize,
+        /// the edge count to decide
+        #[arg(long)]
+        target: Option<usize>,
     },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]

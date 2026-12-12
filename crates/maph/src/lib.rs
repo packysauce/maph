@@ -94,6 +94,10 @@ pub mod pipeline;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod rewrite;
 pub mod rungs;
+/// A decision search: a target, a certificate, and a census of why nodes died. Off unless the `search` feature is on,
+/// because it is the one module that needs threads.
+#[cfg(feature = "search")]
+pub mod search;
 pub mod structure;
 
 /// The registries as JSON, for every reader that is not a person reading a table.
