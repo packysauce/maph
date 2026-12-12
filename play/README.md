@@ -106,9 +106,9 @@ cargo run --features bevy --bin bevy-graph -- --screenshot out/graph.png   # one
 ```
 
 Drag a card to move it, drag from an output dot onto an input to wire it, scroll to zoom, **F** frame, **E** export,
-**Esc** deselect. The inspector appends operations, describes the selection, and carries the export button. The palette is generated
-from `maph::nodegraph::Operation::ALL`, and the caption and the card header come from one `label` table — a kind the
-crate adds lands as a button with no edit here.
+**Esc** deselect. The inspector appends kinds, describes the selection, and carries the export button. The palette is generated from
+`maph::nodegraph::kinds()` — the rows `#[maph(node(..))]` emits — so a kind the crate declares lands as a button with
+no edit here, captioned by the same protocol name the card header prints.
 
 The rule is the crate's, not the canvas's: `Graph::feed` refuses a link whose source is not **strictly before** its
 target, so a cycle is unwritable rather than merely refused. A refused drop writes the reason into the status line
@@ -117,8 +117,9 @@ and leaves the graph untouched.
 Two things the editor has to know that the graph does not carry:
 
 - **positions** — layout is editor state, kept beside the graph because the graph's indices are evaluation order;
-- **kinds** — `Graph` records the Blender idname, and `Add` and `Multiply` are both `ShaderNodeMath`, so the operation
-  a node was appended with is remembered next to the layout (`Doc::kinds`) instead of being recovered from the string.
+- **kinds** — a graph stores the kind's **protocol name** (`add`, `multiply`), not a Blender idname; the idnames live
+  in `maph::nodegraph::blender` and are applied by `Graph::spelled` when the file is written for `maph-py`. `Add` and
+  `Multiply` are both `ShaderNodeMath` in Blender, which is exactly why the idname cannot be the identity.
 
 ### The claim behind it
 

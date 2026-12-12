@@ -330,7 +330,10 @@ mod tests {
         let text = std::fs::read_to_string(BLENDER_JSON).expect("the export exists");
         let read_back: maph::nodegraph::Graph =
             serde_json::from_str(&text).expect("the export is a graph");
-        assert_eq!(read_back, doc.graph);
+        // the document holds protocol names; the file holds the target's spellings, which is what `maph-py` calls
+        // `nodes.new` with
+        assert_eq!(doc.graph.nodes()[0].kind, "differentiate");
+        assert_eq!(read_back.nodes()[0].kind, "FunctionNodeDifferentiate");
     }
 }
 

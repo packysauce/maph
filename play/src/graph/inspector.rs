@@ -12,9 +12,9 @@ use bevy::feathers::{
 };
 use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
-use maph::nodegraph::{Operation, Source};
+use maph::nodegraph::{NodeKind, Source, ToNodeKind, blender, kinds};
 
-use super::doc::{Doc, label as kind_label};
+use super::doc::Doc;
 
 /// Which label an entity is. One component with a case per slot beats four marker types.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Default)]
@@ -28,11 +28,11 @@ pub enum Slot {
 
 /// The operation a button appends.
 #[derive(Component, Clone, Copy)]
-pub struct AddOp(pub Operation);
+pub struct AddOp(pub NodeKind);
 
 impl Default for AddOp {
     fn default() -> Self {
-        Self(Operation::Add)
+        Self(maph::nodegraph::Add::KIND)
     }
 }
 
@@ -105,25 +105,25 @@ pub fn panel() -> impl Scene {
     }
 }
 
-/// One button per kind in [`Operation::ALL`], so a kind `maph` adds appears in the palette with no editor edit.
+/// One button per kind `maph` declares, so a kind the crate adds appears in the palette with no editor edit.
 ///
-/// The palette is generated from the same array `Graph::push_operation` is called with, and each button's caption is
-/// [`label`], the same function the card header uses — one spelling per kind, in one place.
+/// The palette is generated from the same rows `Doc::add` takes, and each caption is the kind's own protocol name —
+/// the same name the card header prints, so a button and the card it appends cannot disagree.
 pub fn palette_buttons(added: On<Add<Palette>>, mut commands: Commands) {
     let palette = added.event_target();
-    for operation in Operation::ALL {
+    for kind in kinds() {
         commands.queue_spawn_scene(bsn! {
             @FeathersButton
-            Children [ @caption(kind_label(operation)) ]
-            AddOp(operation)
+            Children [ @caption(kind.name) ]
+            AddOp(kind)
             ChildOf(palette)
         });
     }
 }
 
 pub fn add_operation(activate: On<Activate>, mut doc: ResMut<Doc>, buttons: Query<&AddOp>) {
-    if let Ok(AddOp(operation)) = buttons.get(activate.event_target()) {
-        doc.add(*operation);
+    if let Ok(AddOp(kind)) = buttons.get(activate.event_target()) {
+        doc.add(*kind);
     }
 }
 
@@ -170,10 +170,17 @@ pub fn refresh(
 
 fn describe(doc: &Doc, node: u32) -> (String, String) {
     let entry = &doc.graph.nodes()[node as usize];
-    let operation = doc.operation(node);
+    let kind = doc.kind(node);
 
+    // The protocol name is the identity; the Blender idname is the target, and the inspector is the one place a
+    // reader can see both — `Add` and `Multiply` share the second and differ in the first.
     let mut body = entry.kind.clone();
     body.push('\n');
+    if let Some(kind) = kind
+        && let Some(idname) = blender::idname(&kind)
+    {
+        body.push_str(&format!("Blender  {idname}\n"));
+    }
     for input in &entry.inputs {
         match input.source {
             Source::Back { node, port } => {
@@ -184,12 +191,12 @@ fn describe(doc: &Doc, node: u32) -> (String, String) {
             }
         }
     }
-    if let Some(operation) = operation {
-        for output in operation.outputs() {
+    if let Some(kind) = kind {
+        for output in kind.outputs {
             body.push_str(&format!(
                 "{}  -> {}\n",
                 output.name,
-                output.connector.socket_type()
+                blender::socket(output.connector)
             ));
         }
     }

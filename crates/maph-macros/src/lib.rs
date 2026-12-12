@@ -1111,6 +1111,12 @@ struct MathArgs {
     /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
     #[darling(default)]
     tool: Option<ToolArgs>,
+    /// Declares the type as a **node kind** rather than a claim.
+    ///
+    /// The protocol row is a name and two socket lists; the target is a column. The macro emits `ToNodeKind` and a
+    /// compile-time check of the row, so a kind that produces nothing fails the build rather than a drag.
+    #[darling(default)]
+    node: Option<NodeArgs>,
     /// Emit this function's **shader rows** as well: `shader(node = "…", error = "…", ceil = 1024, deps = "PI")`.
     ///
     /// The same rendering `#[glsl]` does, from the same [`crate::glsl::fn_rows`], so a body that carries both does not
@@ -1235,6 +1241,30 @@ struct CiteArgs {
     title: String,
     #[darling(default)]
     venue: Option<String>,
+}
+
+/// A `node(kind = "…", inputs = ["A:Float"], outputs = ["Value:Float"], blender = "ShaderNodeMath")`
+/// declaration: a node kind's **protocol** row and the one target that spells it.
+///
+/// The presence of `node(..)` switches the emission, like `tool(..)`: a unit struct named after the kind becomes a
+/// `ToNodeKind` marker, and the attribute emits the row, the compile-time check, and nothing that claims anything.
+#[derive(darling::FromMeta)]
+struct NodeArgs {
+    /// The protocol name a graph stores.
+    kind: String,
+    /// The sockets a drop can land on: `Name:Connector`, separated by `;` — the same shape `tool(needs = "a;b")`
+    /// uses, because an attribute is meta and not a Rust expression.
+    #[darling(default)]
+    inputs: Option<String>,
+    /// The sockets a drag can leave from, `Name:Connector` separated by `;`.
+    #[darling(default)]
+    outputs: Option<String>,
+    /// The native Blender idname, when the target is a node.
+    #[darling(default)]
+    blender: Option<String>,
+    /// The Blender node group this crate builds, when the target is a group rather than a node.
+    #[darling(default)]
+    blender_group: Option<String>,
 }
 
 /// A `lean(prop = "...", by = "...", body = "...")` declaration: a proposition in Lean syntax, the tactic that
@@ -1520,6 +1550,105 @@ fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
     Some(plain.trim().to_string())
 }
 
+/// A node kind: the protocol row, emitted from the declaration, and the compile-time check that reads it.
+///
+/// The row is the whole of the protocol — a name, the sockets a drop lands on, the sockets a drag leaves from — and
+/// `blender`/`blender_group` is the target column, the same shape `OpSpec` carries. The `const _` under the impl is
+/// what makes a kind with an empty side fail the build: a card with nothing to drag from is not a kind.
+fn node_kind(item: syn::ItemStruct, args: &NodeArgs) -> proc_macro2::TokenStream {
+    let name = &item.ident;
+    let span = name.span();
+    let kind = &args.kind;
+    let inputs = match node_sockets(args.inputs.as_deref(), span, "input") {
+        Ok(sockets) => sockets,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let outputs = match node_sockets(args.outputs.as_deref(), span, "output") {
+        Ok(sockets) => sockets,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let blender = match (&args.blender, &args.blender_group) {
+        (Some(idname), None) => {
+            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Native(#idname)))
+        }
+        (None, Some(group)) => {
+            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Group(#group)))
+        }
+        (None, None) => quote!(::core::option::Option::None),
+        (Some(_), Some(_)) => {
+            return syn::Error::new_spanned(
+                &item,
+                "a kind has one Blender target: write `blender` or `blender_group`, not both",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+    quote! {
+        #item
+
+        impl ::maph::nodegraph::ToNodeKind for #name {
+            const KIND: ::maph::nodegraph::NodeKind = ::maph::nodegraph::NodeKind {
+                name: #kind,
+                inputs: &[ #( #inputs ),* ],
+                outputs: &[ #( #outputs ),* ],
+                blender: #blender,
+            };
+        }
+
+        // The row is checked while the crate compiles: an empty side has nothing to drag from or drop on.
+        const _: () = ::maph::nodegraph::check_kind(
+            <#name as ::maph::nodegraph::ToNodeKind>::KIND
+        );
+    }
+    .into()
+}
+
+/// `"A:Float"` becomes `Socket::new("A", Connector::Float)`, or an error naming the vocabulary.
+fn node_sockets(
+    list: Option<&str>,
+    span: proc_macro2::Span,
+    side: &str,
+) -> Result<Vec<proc_macro2::TokenStream>, syn::Error> {
+    let mut sockets = Vec::new();
+    for entry in list.unwrap_or_default().split(';') {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let Some((socket, family)) = entry.split_once(':') else {
+            return Err(syn::Error::new(
+                span,
+                format!(
+                    "`{entry}` is not a {side} socket: write `Name:Connector`, as in `Value:Float`"
+                ),
+            ));
+        };
+        let connector = match family.trim() {
+            "Float" => quote!(::maph::nodegraph::Connector::Float),
+            "Int" => quote!(::maph::nodegraph::Connector::Int),
+            "Vector" => quote!(::maph::nodegraph::Connector::Vector),
+            "Geometry" => quote!(::maph::nodegraph::Connector::Geometry),
+            "Closure" => quote!(::maph::nodegraph::Connector::Closure),
+            "Bundle" => quote!(::maph::nodegraph::Connector::Bundle),
+            other => {
+                return Err(syn::Error::new(
+                    span,
+                    format!(
+                        "`{other}` is not a connector: the closed set is Float, Int, Vector, Geometry, Closure, \
+                         Bundle"
+                    ),
+                ));
+            }
+        };
+        let socket = socket.trim();
+        sockets.push(quote!(::maph::nodegraph::Socket::new(
+            #socket, #connector
+        )));
+    }
+    Ok(sockets)
+}
+
 /// A forage rider: a unit marker whose const parameters are the axis.
 ///
 /// The four names are the contract, and the compiler checks them: `LO`, `HI`, `BUDGET`,
@@ -1630,6 +1759,21 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             other => syn::Error::new_spanned(
                 other,
                 "`probe` belongs on a unit struct whose const parameters are LO, HI, BUDGET, STRIDE",
+            )
+            .to_compile_error()
+            .into(),
+        };
+    }
+
+    if let Some(node) = &args.node {
+        return match parsed {
+            syn::Item::Struct(item) if matches!(item.fields, syn::Fields::Unit) => {
+                node_kind(item, node).into()
+            }
+            other => syn::Error::new_spanned(
+                other,
+                "`node` belongs on a unit struct — `pub struct Add;` — because the struct is the marker a kind is \
+                 named by, and its declarations are the row",
             )
             .to_compile_error()
             .into(),
@@ -2722,6 +2866,41 @@ mod tests {
         assert!(doc.says.is_empty(), "an undocumented slot has no sentence");
         assert!(doc.source.is_empty());
         assert!(doc.links.is_empty());
+    }
+
+    /// A node kind's row is emitted from one declaration: the sockets as written and the target as its column.
+    #[test]
+    fn a_node_declaration_emits_its_row() {
+        let args = <MathArgs as FromMeta>::from_list(
+            &darling::ast::NestedMeta::parse_meta_list(quote!(node(
+                kind = "add",
+                inputs = "A:Float; B:Float",
+                outputs = "Value:Float",
+                blender = "ShaderNodeMath",
+            )))
+            .expect("an attribute"),
+        )
+        .expect("arguments");
+        let item: syn::ItemStruct = syn::parse_quote! { pub struct Add; };
+
+        let emitted = node_kind(item, args.node.as_ref().expect("a node")).to_string();
+
+        assert!(emitted.contains("\"add\""), "{emitted}");
+        assert!(emitted.contains("\"A\""), "{emitted}");
+        assert!(emitted.contains("Connector :: Float"), "{emitted}");
+        assert!(emitted.contains("\"ShaderNodeMath\""), "{emitted}");
+        assert!(emitted.contains("check_kind"), "{emitted}");
+    }
+
+    /// A socket without a colon or a connector outside the closed set is refused with both vocabularies named.
+    #[test]
+    fn a_bad_socket_is_refused_by_name() {
+        let span = proc_macro2::Span::call_site();
+        let unterminated = node_sockets(Some("Value"), span, "input").unwrap_err();
+        assert!(unterminated.to_string().contains("Name:Connector"));
+
+        let unknown = node_sockets(Some("Value:Quaternion"), span, "input").unwrap_err();
+        assert!(unknown.to_string().contains("not a connector"), "{unknown}");
     }
 
     fn statement_args(meta: Option<&str>) -> MathArgs {

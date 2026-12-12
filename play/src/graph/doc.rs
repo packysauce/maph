@@ -10,7 +10,7 @@
 //! disagree with the first.
 
 use bevy::prelude::*;
-use maph::nodegraph::{Graph, Operation, Source};
+use maph::nodegraph::{Add, Differentiate, Graph, Multiply, NodeKind, Source, ToNodeKind, blender};
 use maph_macros::maph;
 
 /// A node card's width, in graph units.
@@ -47,18 +47,6 @@ pub struct Link {
     pub socket: String,
 }
 
-/// What a kind is called on a card and in the palette.
-///
-/// One table, so a palette button and the card it appends cannot spell the same operation two ways. The palette is
-/// generated from [`Operation::ALL`], so a kind `maph` adds appears here with no edit to the editor beyond this name.
-pub const fn label(operation: Operation) -> &'static str {
-    match operation {
-        Operation::Differentiate => "d/dt",
-        Operation::Add => "add",
-        Operation::Multiply => "multiply",
-    }
-}
-
 /// The demo's wiring, as `(from, to, socket)`.
 ///
 /// One table, read by the builder and by the statement below — a second copy of the edges is how a claim comes to
@@ -91,12 +79,12 @@ fn a_canvas_link_is_writable_only_backwards() {
 #[derive(Resource)]
 pub struct Doc {
     pub graph: Graph,
-    /// The operation each node was appended with, one per node.
+    /// The kind each node was appended with, one per node, in evaluation order.
     ///
-    /// The graph records only the Blender **idname**, and `Add` and `Multiply` are both
-    /// `ShaderNodeMath` — so the idname cannot say which arithmetic node a row is. The canvas keeps
-    /// the operation beside the layout, and rebuilds both from the same append.
-    pub kinds: Vec<Operation>,
+    /// The graph stores a kind's **protocol name**, and a name is enough to find its row again — but the canvas
+    /// keeps the rows beside the layout anyway, so a card reads its sockets and its target without a lookup per
+    /// frame, and an append cannot disagree with the graph about what was appended.
+    pub kinds: Vec<NodeKind>,
     /// One position per node, indexed like [`Graph::nodes`].
     pub positions: Vec<Vec2>,
     pub selected: Option<u32>,
@@ -111,14 +99,14 @@ impl Doc {
     /// The graph the editor opens with: two derivatives added, then multiplied.
     pub fn demo() -> Self {
         let kinds = vec![
-            Operation::Differentiate,
-            Operation::Differentiate,
-            Operation::Add,
-            Operation::Multiply,
+            Differentiate::KIND,
+            Differentiate::KIND,
+            Add::KIND,
+            Multiply::KIND,
         ];
         let mut graph = Graph::default();
-        for operation in &kinds {
-            graph.push_operation(*operation);
+        for kind in &kinds {
+            graph.push_kind(*kind);
         }
         for (from, to, socket) in DEMO_LINKS {
             let _ = graph.feed(
@@ -147,16 +135,16 @@ impl Doc {
         }
     }
 
-    /// The operation a node was appended with.
-    pub fn operation(&self, node: u32) -> Option<Operation> {
+    /// The kind a node was appended with.
+    pub fn kind(&self, node: u32) -> Option<NodeKind> {
         self.kinds.get(node as usize).copied()
     }
 
-    /// A short label for the card header. The Blender idname is long enough to overflow a card, and
-    /// it is the inspector's job to be exact.
+    /// A short label for the card header. It is the kind's protocol name, and the inspector is where the Blender
+    /// spelling is shown exactly.
     pub fn title(&self, node: u32) -> String {
-        match self.operation(node) {
-            Some(operation) => label(operation).into(),
+        match self.kind(node) {
+            Some(kind) => kind.name.to_string(),
             None => self.graph.nodes()[node as usize].kind.clone(),
         }
     }
@@ -212,17 +200,17 @@ impl Doc {
         }
     }
 
-    /// Append an operation, put it somewhere free, and select it.
-    pub fn add(&mut self, operation: Operation) -> u32 {
-        let index = self.graph.push_operation(operation);
-        self.kinds.push(operation);
+    /// Append a kind, put it somewhere free, and select it.
+    pub fn add(&mut self, kind: NodeKind) -> u32 {
+        let index = self.graph.push_kind(kind);
+        self.kinds.push(kind);
         let slot = self.positions.len();
         self.positions.push(Vec2::new(
             150.0 + (slot % 3) as f32 * (CARD_W + 70.0),
             620.0 + (slot / 3) as f32 * 190.0,
         ));
         self.selected = Some(index);
-        self.status = format!("added {} as #{index}", operation.idname());
+        self.status = format!("added {} as #{index}", kind.name);
         self.revision += 1;
         index
     }
@@ -249,12 +237,14 @@ impl Doc {
         output_anchor(self.positions[node as usize])
     }
 
-    /// The graph as the JSON `maph-py` reads.
+    /// The graph as the JSON `maph-py` reads: the protocol graph, **spelled for Blender**.
     ///
-    /// `Graph` is the type the Blender extension deserialises, so this is the whole handoff: write the file, and in
-    /// Blender's console `maph.build(open(path).read())` builds the node tree the canvas is showing.
-    pub fn blender_json(&self) -> Result<String, serde_json::Error> {
-        serde_json::to_string_pretty(&self.graph)
+    /// The document stores protocol names; the extension calls `nodes.new(kind)`, so the target is applied here, at
+    /// the boundary. A kind Blender cannot build is refused by name instead of written as a phantom node.
+    pub fn blender_json(&self) -> Result<String, String> {
+        let spelled = self.graph.spelled(blender::idname)?;
+        serde_json::to_string_pretty(&spelled)
+            .map_err(|error| format!("the graph did not serialise: {error}"))
     }
 }
 
@@ -319,30 +309,35 @@ mod tests {
         let mut doc = Doc::demo();
         let nodes = doc.graph.nodes().len();
 
-        let index = doc.add(Operation::Multiply);
+        let index = doc.add(Multiply::KIND);
 
         assert_eq!(index as usize, nodes);
         assert_eq!(doc.positions.len(), nodes + 1);
         assert_eq!(doc.kinds.len(), nodes + 1);
         assert_eq!(doc.selected, Some(index));
-        assert_eq!(doc.graph.nodes()[index as usize].kind, "ShaderNodeMath");
+        assert_eq!(doc.graph.nodes()[index as usize].kind, "multiply");
         assert_eq!(doc.graph.nodes()[index as usize].inputs.len(), 2);
     }
 
-    /// `Add` and `Multiply` share the idname `ShaderNodeMath`, so a lookup by kind cannot tell them
-    /// apart — the ids the editor appended have to be the ones it reports back.
+    /// `Add` and `Multiply` are both `ShaderNodeMath` in Blender, so the *target* cannot tell them apart. The graph
+    /// stores the protocol name, which can — and the rows the editor kept are the ones it appended.
     #[test]
-    fn arithmetic_nodes_keep_the_operation_they_were_appended_with() {
+    fn arithmetic_nodes_keep_the_kind_they_were_appended_with() {
         let doc = Doc::demo();
-        assert_eq!(doc.graph.nodes()[2].kind, doc.graph.nodes()[3].kind);
-        assert_eq!(doc.operation(2), Some(Operation::Add));
-        assert_eq!(doc.operation(3), Some(Operation::Multiply));
+        let add = blender::idname(&Add::KIND);
+        let multiply = blender::idname(&Multiply::KIND);
+        assert_eq!(
+            add, multiply,
+            "the two are the same Blender node, which is why the name is not the idname"
+        );
+        assert_eq!(doc.kind(2).map(|kind| kind.name), Some("add"));
+        assert_eq!(doc.kind(3).map(|kind| kind.name), Some("multiply"));
         assert_eq!(doc.title(2), "add");
         assert_eq!(doc.title(3), "multiply");
 
         let mut doc = doc;
-        let index = doc.add(Operation::Multiply);
-        assert_eq!(doc.operation(index), Some(Operation::Multiply));
+        let index = doc.add(Multiply::KIND);
+        assert_eq!(doc.kind(index).map(|kind| kind.name), Some("multiply"));
     }
 
     /// The Blender handoff is `Graph`'s own serialisation, so the only thing to check is that what the editor writes
@@ -354,7 +349,13 @@ mod tests {
         let json = doc.blender_json().expect("a graph writes");
 
         let read_back: Graph = serde_json::from_str(&json).expect("a graph reads");
-        assert_eq!(read_back, doc.graph);
+        // the file is the **spelled** graph: protocol names become the idnames `nodes.new` takes
+        let spelled = doc
+            .graph
+            .spelled(blender::idname)
+            .expect("Blender builds it");
+        assert_eq!(read_back, spelled);
+        assert_eq!(read_back.nodes()[0].kind, "FunctionNodeDifferentiate");
         assert!(json.contains("ShaderNodeMath"), "{json}");
     }
 

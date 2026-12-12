@@ -62,7 +62,8 @@ fn five_of_the_sixteen_wirings_are_free() {
 }
 
 use maph::nodegraph::{
-    AnOperationDeclaresWhatItProduces, Connector, Graph, Operation, compatible_from,
+    Add, AnOperationDeclaresWhatItProduces, Differentiate, Graph, KINDS, Multiply, Source,
+    ToNodeKind, blender, compatible_from, kind,
 };
 
 const DRAGS: AnOperationDeclaresWhatItProduces = AnOperationDeclaresWhatItProduces::witness();
@@ -73,48 +74,40 @@ fn the_drag_filter_claim_evaluates() {
 }
 
 #[test]
-fn every_operation_declares_both_sides_of_every_socket() {
-    for operation in Operation::ALL {
-        assert!(
-            !operation.outputs().is_empty(),
-            "{operation:?} produces nothing"
-        );
-        assert!(
-            !operation.accepts().is_empty(),
-            "{operation:?} accepts nothing"
-        );
-        assert!(
-            operation.idname().starts_with("FunctionNode")
-                || operation.idname().starts_with("ShaderNode")
-        );
-        // every declared connector names a Blender socket type
-        for output in operation.outputs() {
-            assert!(output.connector.socket_type().starts_with("NodeSocket"));
-            assert!(!output.name.is_empty());
-        }
-        for (name, connector) in operation.accepts() {
-            assert!(!name.is_empty());
-            assert!(connector.socket_type().starts_with("NodeSocket"));
+fn every_kind_declares_both_sides_of_every_socket() {
+    for kind in KINDS {
+        assert!(!kind.outputs.is_empty(), "{} produces nothing", kind.name);
+        assert!(!kind.inputs.is_empty(), "{} accepts nothing", kind.name);
+        // the Blender target is a node family this crate has checked
+        let idname = blender::idname(&kind).expect("every declared kind draws in Blender");
+        assert!(idname.starts_with("FunctionNode") || idname.starts_with("ShaderNode"));
+        for socket in kind.inputs.iter().chain(kind.outputs) {
+            assert!(
+                !socket.name.is_empty(),
+                "{} has an unnamed socket",
+                kind.name
+            );
+            assert!(blender::socket(socket.connector).starts_with("NodeSocket"));
         }
     }
 }
 
 #[test]
-fn dragging_off_a_number_offers_every_arithmetic_node() {
-    let offered = compatible_from(Operation::Differentiate);
-    assert!(offered.contains(&Operation::Add));
-    assert!(offered.contains(&Operation::Multiply));
-    // and the menu is not everything: a closure output would not feed arithmetic
-    assert!(Operation::Differentiate.feeds(Operation::Add));
-    assert_eq!(offered.len(), Operation::ALL.len());
+fn dragging_off_a_number_offers_every_kind() {
+    let offered = compatible_from(Differentiate::KIND);
+
+    assert!(offered.contains(&Add::KIND));
+    assert!(offered.contains(&Multiply::KIND));
+    assert!(Differentiate::KIND.feeds(Add::KIND));
+    assert_eq!(offered.len(), KINDS.len());
 }
 
 #[test]
-fn a_graph_built_from_operations_can_answer_the_question() {
+fn a_graph_built_from_kinds_can_answer_the_question() {
     let mut graph = Graph::default();
-    let first = graph.push_operation(Operation::Differentiate);
-    let second = graph.push_operation(Operation::Add);
-    assert!(graph.compatible_after(first).contains(&Operation::Add));
+    let first = graph.push_kind(Differentiate::KIND);
+    let second = graph.push_kind(Add::KIND);
+    assert!(graph.compatible_after(first).contains(&Add::KIND));
     // the node carries its declared socket, so the list has one entry and not two
     assert_eq!(graph.nodes()[first as usize].inputs.len(), 1);
     // wiring sets the source rather than adding a socket
@@ -122,7 +115,7 @@ fn a_graph_built_from_operations_can_answer_the_question() {
         .feed(
             second,
             "A",
-            maph::nodegraph::Source::Back {
+            Source::Back {
                 node: first,
                 port: 0,
             },
@@ -135,18 +128,43 @@ fn a_graph_built_from_operations_can_answer_the_question() {
     );
     assert!(matches!(
         graph.nodes()[second as usize].inputs[0].source,
-        maph::nodegraph::Source::Back { .. }
+        Source::Back { .. }
     ));
+}
+
+/// The graph stores the **protocol** name; the target is applied at the boundary, so a second dialect is a spelling
+/// function and not a second kind.
+#[test]
+fn the_graph_is_protocol_and_the_export_is_the_target() {
+    let mut graph = Graph::default();
+    graph.push_kind(Differentiate::KIND);
+    assert_eq!(graph.nodes()[0].kind, "differentiate");
+    assert_eq!(
+        kind("differentiate").map(|kind| kind.name),
+        Some("differentiate")
+    );
+
+    let spelled = graph.spelled(blender::idname).expect("Blender builds this");
+    assert_eq!(spelled.nodes()[0].kind, "FunctionNodeDifferentiate");
+
+    // a kind nobody declares is refused by name rather than written as a phantom node
+    let mut odd = Graph::default();
+    odd.push("imaginary");
+    let refused = odd.spelled(blender::idname).unwrap_err();
+    assert!(refused.contains("imaginary"), "{refused}");
 }
 
 #[test]
 fn the_connector_set_is_closed_and_distinct() {
-    let mut names: Vec<&str> = Connector::ALL.iter().map(|c| c.socket_type()).collect();
+    let mut names: Vec<&str> = maph::nodegraph::Connector::ALL
+        .iter()
+        .map(|connector| blender::socket(*connector))
+        .collect();
     names.sort_unstable();
     names.dedup();
     assert_eq!(
         names.len(),
-        Connector::ALL.len(),
+        maph::nodegraph::Connector::ALL.len(),
         "two connectors share a socket type"
     );
 }
