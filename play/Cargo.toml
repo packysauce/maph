@@ -9,8 +9,10 @@ default-run = "maph-play"
 
 [dependencies]
 maph = { path = "../crates/maph", default-features = false, features = ["std", "registry"] }
+maph-macros = { path = "../crates/maph-macros" }
 naga = { version = "30", features = ["wgsl-in"] }
 png = "0.18"
+serde_json = "1"
 
 [dependencies.bevy]
 version = "0.20"
@@ -33,9 +35,13 @@ features = [
 ]
 
 [features]
-default = []
+# `#[maph]` writes its registry rows behind `#[cfg(feature = "registry")]`, and that cfg is read in the crate that
+# *writes* the claim, not in `maph`. Declaring it here is what makes the editor's statement a row in this binary's
+# registry; without it the statement is still a compile-time check and a test, and the row is silently absent.
+default = ["registry"]
 bevy = ["dep:bevy"]
 glyphs = ["bevy", "bevy/3d_bevy_render"]
+registry = []
 
 # From the bevy-wasm-webgpu skill: WASM is bandwidth-bound, so size beats speed.
 [profile.release]
@@ -58,3 +64,8 @@ required-features = ["bevy"]
 name = "bevy-glyphs"
 path = "src/bevy_glyphs.rs"
 required-features = ["glyphs"]
+
+[[bin]]
+name = "bevy-graph"
+path = "src/bevy_graph_main.rs"
+required-features = ["bevy"]

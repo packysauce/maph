@@ -599,7 +599,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 /// - `#[test] fn name() { body }` is the same body under the sentence's name, so `cargo test name` finds it.
 ///
 /// One body, two renderings -- the same shape as `maph flow`'s text/JSON/HTML, applied to the language itself.
-fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+fn statement_test(args: &MathArgs, function: syn::ItemFn) -> proc_macro2::TokenStream {
     let name = &function.sig.ident;
     let body = &function.block;
     // A statement is `const _: () = name();`, so an empty body is a build success and a registered check that
@@ -669,6 +669,15 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         )),
         None => quote!(::core::option::Option::None),
     };
+    // A statement is a proposition like any other, so it carries the mirror the same way. Dropping this slot is what
+    // kept `maph lean` from ever seeing a sentence's own theorem, even though the attribute accepted one.
+    let lean = match &args.lean {
+        Some(lean) => {
+            let (prop, by, body) = (&lean.prop, &lean.by, &lean.body);
+            quote!(::core::option::Option::Some((#prop, #by, #body)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
 
     quote! {
         // The author's own function, as a `const fn`: the body IS the statement, and `const` is what lets it be
@@ -710,6 +719,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
                 module: ::core::module_path!(),
                 needs: &[],
                 citation: #citation,
+                lean: #lean,
             }
         }
 
@@ -747,7 +757,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 /// arithmetic. That is allowed but it has to say `marker = true`, because a bodiless trait on its own asserts nothing.
 /// The bound is still worth having — `where GammaAtWhole<N>: WholeGammaAt` is `E0277` when the impl is missing, which
 /// no string in a `needs` list can give you — but the proof is in the impl and the source should say so.
-fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
+fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> proc_macro2::TokenStream {
     let name = item.ident.clone();
     let carries_arithmetic = !item.items.is_empty();
     if !carries_arithmetic && !args.marker {
@@ -781,6 +791,13 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
         }
         None => quote!(::core::option::Option::None),
     };
+    let lean = match &args.lean {
+        Some(lean) => {
+            let (prop, by, body) = (&lean.prop, &lean.by, &lean.body);
+            quote!(::core::option::Option::Some((#prop, #by, #body)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
     quote! {
         #item
 
@@ -793,6 +810,7 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
                 module: ::core::module_path!(),
                 needs: &[ #( #needs ),* ],
                 citation: #citation,
+                lean: #lean,
             }
         }
     }
@@ -1630,7 +1648,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             item.attrs.clone(),
         ),
         syn::Item::Fn(function) if takes_nothing_and_returns_nothing(function) => {
-            return statement_test(&args, function.clone());
+            return statement_test(&args, function.clone()).into();
         }
         // `plain` wins over the verdict reading: a bool-returning helper is a function in the graph, not a claim with
         // a fuzzer target. Without this arm `plain = true` on `fn is_prime(..) -> bool` was silently ignored, and the
@@ -1648,7 +1666,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             return function_node(&args, function.clone());
         }
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
-        syn::Item::Trait(item_trait) => return trait_law(&args, item_trait.clone()),
+        syn::Item::Trait(item_trait) => return trait_law(&args, item_trait.clone()).into(),
         syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
             return syn::Error::new_spanned(
@@ -2704,6 +2722,71 @@ mod tests {
         assert!(doc.says.is_empty(), "an undocumented slot has no sentence");
         assert!(doc.source.is_empty());
         assert!(doc.links.is_empty());
+    }
+
+    fn statement_args(meta: Option<&str>) -> MathArgs {
+        let list = match meta {
+            Some(meta) => vec![darling::ast::NestedMeta::Meta(
+                syn::parse_str::<syn::Meta>(meta).expect("an argument list"),
+            )],
+            None => Vec::new(),
+        };
+        <MathArgs as FromMeta>::from_list(&list).expect("arguments")
+    }
+
+    /// A `#[maph] fn` is a proposition, so `lean(...)` on one has to reach the registry row. It used to parse,
+    /// compile, and vanish: `statement_test` never read the slot, and `SentenceSpec` had nowhere to put it.
+    #[test]
+    fn a_statement_carries_its_lean_mirror() {
+        let function: syn::ItemFn = syn::parse_quote! {
+            fn a_statement() {
+                assert!(1 + 1 == 2);
+            }
+        };
+        let mirrored = statement_test(
+            &statement_args(Some(r#"lean(prop = "True", by = "trivial")"#)),
+            function.clone(),
+        )
+        .to_string();
+        assert!(
+            mirrored.contains("\"True\""),
+            "the proposition was dropped: {mirrored}"
+        );
+        assert!(
+            mirrored.contains("\"trivial\""),
+            "the tactic was dropped: {mirrored}"
+        );
+
+        let bare = statement_test(&statement_args(None), function).to_string();
+        assert!(
+            !bare.contains("\"True\""),
+            "a statement with no mirror emitted one: {bare}"
+        );
+    }
+
+    /// The trait law registers a `SentenceSpec` too, so it reads the same slot.
+    #[test]
+    fn a_trait_law_carries_its_lean_mirror() {
+        let item: syn::ItemTrait = syn::parse_quote! {
+            trait GammaAtHalf {
+                const VALUE: f32;
+            }
+        };
+        let mirrored = trait_law(
+            &statement_args(Some(r#"lean(prop = "True", by = "trivial")"#)),
+            item.clone(),
+        )
+        .to_string();
+        assert!(
+            mirrored.contains("\"True\"") && mirrored.contains("\"trivial\""),
+            "the law's Lean slot was dropped: {mirrored}"
+        );
+
+        let bare = trait_law(&statement_args(None), item).to_string();
+        assert!(
+            !bare.contains("\"True\""),
+            "a law with no mirror emitted one: {bare}"
+        );
     }
 
     fn block(source: &str) -> syn::Block {
