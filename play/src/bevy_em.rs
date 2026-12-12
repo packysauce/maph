@@ -11,6 +11,7 @@ use std::borrow::Cow;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
 use bevy::core_pipeline::schedule::camera_driver;
+use bevy::core_pipeline::tonemapping::DebandDither;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
@@ -24,6 +25,8 @@ use bevy::render::render_resource::{
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::texture::GpuImage;
+use bevy::camera::Hdr;
+use bevy::post_process::bloom::Bloom;
 use bevy::render::view::Tonemapping;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
@@ -57,8 +60,7 @@ fn main() {
             .set(AssetPlugin {
                 meta_check: AssetMetaCheck::Never,
                 ..default()
-            })
-            .set(ImagePlugin::default_nearest()),
+            }),
         FeathersPlugins,
         EmComputePlugin,
     ))
@@ -126,7 +128,7 @@ fn setup(
     mut shaders: ResMut<Assets<Shader>>,
     assets: Res<AssetServer>,
 ) {
-    let mut image = Image::new_target_texture(PIXELS, PIXELS, TextureFormat::Rgba8Unorm, None);
+    let mut image = Image::new_target_texture(PIXELS, PIXELS, TextureFormat::Rgba16Float, None);
     image.asset_usage = RenderAssetUsages::RENDER_WORLD;
     image.texture_descriptor.usage =
         TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING;
@@ -138,7 +140,18 @@ fn setup(
     commands.insert_resource(EmShader(shader));
     commands.insert_resource(EmPlot(plot.clone()));
 
-    commands.spawn((Camera2d, Tonemapping::Linear));
+    // The field is emission, not paint: the kernel writes above one, AgX keeps the hues apart instead of clipping
+    // them to white, and bloom supplies the glare the Blender scene gets from Cycles.
+    commands.spawn((
+        Camera2d,
+        Hdr,
+        Tonemapping::AgX,
+        Bloom {
+            intensity: 0.22,
+            ..default()
+        },
+        DebandDither::Enabled,
+    ));
     commands.spawn((
         Sprite {
             image: plot,
@@ -340,7 +353,7 @@ fn init_pipeline(
                 storage_buffer::<f32>(false),
                 storage_buffer::<f32>(false),
                 storage_buffer::<f32>(false),
-                texture_storage_2d(TextureFormat::Rgba8Unorm, StorageTextureAccess::WriteOnly),
+                texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
                 uniform_buffer::<Params>(false),
             ),
         ),

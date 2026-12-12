@@ -292,16 +292,21 @@ struct Params {
 @group(0) @binding(0) var<storage, read_write> ez_values: array<f32>;
 @group(0) @binding(1) var<storage, read_write> hx_values: array<f32>;
 @group(0) @binding(2) var<storage, read_write> hy_values: array<f32>;
-@group(0) @binding(3) var plot: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(3) var plot: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(4) var<uniform> params: Params;
 
+/// The plot writes **emission** over a near-black ground: the field glows, the ground does not.
+///
+/// The strength is the Blender scene's, and it multiplies the ink and not the base — an emissive object against a
+/// black world, not a bright photograph of both. The target is `rgba16float`, so the values above one survive to the
+/// tonemapper and the bloom.
 fn plot_colour(value: f32) -> vec4<f32> {
     let level = clamp(value / 0.6, -1.0, 1.0);
     let weight = pow(abs(level), 0.55);
-    var ink = vec3<f32>(0.28, 0.72, 1.0);
-    if level >= 0.0 { ink = vec3<f32>(1.0, 0.55, 0.22); }
-    let base = vec3<f32>(0.035, 0.04, 0.05);
-    return vec4<f32>(base + (ink - base) * weight, 1.0);
+    var ink = vec3<f32>(0.30, 0.72, 1.0);
+    if level >= 0.0 { ink = vec3<f32>(1.0, 0.52, 0.18); }
+    let ground = vec3<f32>(0.004, 0.005, 0.007);
+    return vec4<f32>(ground + ink * weight * 2.6, 1.0);
 }
 
 @compute @workgroup_size(8, 8, 1)
