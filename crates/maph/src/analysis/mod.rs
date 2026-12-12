@@ -13,6 +13,7 @@ pub mod circulation;
 pub mod contour;
 pub mod converge;
 pub mod count;
+pub mod distance;
 pub mod eighth;
 pub mod error;
 pub mod euler;
