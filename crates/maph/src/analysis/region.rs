@@ -66,6 +66,14 @@ pub const fn as_a_square() -> [i64; 3] {
 /// Coefficients agree one by one, the leading one is positive, and the roots coincide
 /// — so the polynomial is non-negative everywhere and zero in exactly one place.
 ///
+/// # What this can and cannot see
+///
+/// It compares two lists **in `c = cos theta`**, so the step from `cos 2 theta` to `2c^2 - 1` is outside it: that
+/// substitution is what the two lists being equal *means*, and it was a comment here until
+/// [`the_three_four_one_is_a_square_in_the_real_subfield`](crate::gauss::the_three_four_one_is_a_square_in_the_real_subfield)
+/// checked it in `Z[zeta]^+`. That claim is the derivation; this one is the coefficient-level fingerprint of it, kept
+/// because it refuses an edit to either list.
+///
 /// # It cannot refuse
 ///
 /// Every clause is true of the two coefficient lists as written, so nothing makes this
