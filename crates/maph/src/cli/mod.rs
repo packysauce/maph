@@ -34,6 +34,7 @@ pub mod codegen;
 pub mod contribute;
 pub mod errors;
 pub mod pieces;
+pub mod portfolio;
 pub mod prove;
 pub mod report;
 pub mod reporting;
@@ -208,6 +209,15 @@ pub enum Verb {
     /// gather `web/` and the report into `public/`, the directory GitHub Pages serves
     Site {
         /// compare the generated index instead of writing it
+        #[arg(long)]
+        check: bool,
+    },
+    /// every picture in one page, generated from `cli::portfolio::SCENES`
+    Portfolio {
+        /// the file to write; omit to print it
+        #[arg(long)]
+        write: Option<String>,
+        /// compare the file instead of writing it
         #[arg(long)]
         check: bool,
     },
