@@ -64,8 +64,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 504</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 504</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 511</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 511</td><td class="ok">ok</td></tr>
 <tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>19 of 236</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
@@ -231,6 +231,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>index</td><td>the book&#39;s table of contents: one subject or module, its claims, and the gaps</td></tr>
 <tr><td>context</td><td>one call, the whole neighbourhood of a name: claim, edges, rules, type, route</td></tr>
 <tr><td>new</td><td>scaffold a contribution from `maph shapes`, in the right module, with its metadata</td></tr>
+<tr><td>search</td><td>a decision search: exhaust a space for a target, in parallel, with a census of why nodes died</td></tr>
 <tr><td>prove</td><td>one claim or one idea, handed to Lean</td></tr>
 <tr><td>report</td><td>write `docs/report.html`; `--check` compares instead</td></tr>
 <tr><td>site</td><td>gather `web/` and the report into `public/`, the directory GitHub Pages serves</td></tr>
@@ -478,6 +479,9 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_bell_pair_is_fixed_by_its_stabilisers"><td>the_bell_pair_is_fixed_by_its_stabilisers</td><td></td><td>()</td><td>-</td><td>The Bell pair is fixed by XX and ZZ, and by nothing else in the set of two-qubit Paulis.</td></tr>
 <tr id="the_bell_states_fill_the_range"><td>the_bell_states_fill_the_range</td><td></td><td>()</td><td>-</td><td>The four Bell states are maximally entangled: 4 |det|^2 = ||M||^4.</td></tr>
 <tr id="the_bracketing_matters"><td>the_bracketing_matters</td><td></td><td>()</td><td>-</td><td>The licence behind Hurwitz, stated as impls rather than as a dimension list.</td></tr>
+<tr id="the_certificate_closed_has_exactly_one_copy"><td>the_certificate_closed_has_exactly_one_copy</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_certificate_has_a_single_path_nonce"><td>the_certificate_has_a_single_path_nonce</td><td></td><td>()</td><td>-</td><td>The search&#39;s target: the certificate has a nonedge with exactly one three-path through it.</td></tr>
+<tr id="the_certificate_is_four_cycle_free"><td>the_certificate_is_four_cycle_free</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_character_telescopes_like_the_zeta"><td>the_character_telescopes_like_the_zeta</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_chowla_selberg_period_step"><td>the_chowla_selberg_period_step</td><td></td><td>()</td><td>-</td><td>The Chowla–Selberg period as a symbol with rules: positive, and it cancels from both sides.</td></tr>
 <tr id="the_classification_is_a_partition"><td>the_classification_is_a_partition</td><td></td><td>()</td><td>-</td><td>-</td></tr>
@@ -601,6 +605,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_logs_add"><td>the_logs_add</td><td></td><td>()</td><td>-</td><td>The claim that base-two logarithms add when their arguments multiply.</td></tr>
 <tr id="the_logs_invert"><td>the_logs_invert</td><td></td><td>()</td><td>-</td><td>The claim that log2(1/2^K) = -K, as a signed exponent.</td></tr>
 <tr id="the_matrix_and_the_action_agree"><td>the_matrix_and_the_action_agree</td><td></td><td>()</td><td>-</td><td>The matrix and the state action are the same gate, computed two ways.</td></tr>
+<tr id="the_membership_test_is_the_expectation"><td>the_membership_test_is_the_expectation</td><td></td><td>()</td><td>-</td><td>The membership test is the expectation. For every Hermitian Pauli on the Bell pair, depends and the amplitudes give the same answer, and one of them is four bits.</td></tr>
 <tr id="the_mermin_square_has_no_signing"><td>the_mermin_square_has_no_signing</td><td></td><td>()</td><td>-</td><td>The Mermin square: nine two-qubit observables that admit no value assignment consistent with their products.</td></tr>
 <tr id="the_minimum_is_the_distance_and_the_maximum_is_only_a_bound"><td>the_minimum_is_the_distance_and_the_maximum_is_only_a_bound</td><td></td><td>()</td><td>-</td><td>The union&#39;s distance is the smaller one; the intersection&#39;s is not the larger.</td></tr>
 <tr id="the_mirror_flips_the_offset"><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td><td>The mirror keeps the centre and flips the offset, everywhere.</td></tr>
@@ -664,6 +669,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_rotation_table_meets_its_target"><td>the_rotation_table_meets_its_target</td><td></td><td>()</td><td>-</td><td>The table&#39;s error is inside the target it was built for.</td></tr>
 <tr id="the_rotor"><td>the_rotor</td><td></td><td>TheRotorAt</td><td>the_point</td><td>R = \exp\!\left(-B\,\frac{K}{2N}\right)</td></tr>
 <tr id="the_rule_is_right_on_either_qubit"><td>the_rule_is_right_on_either_qubit</td><td></td><td>()</td><td>-</td><td>[crate::pauli::conjugate_at] is the matrix rule, on either qubit, for all sixteen Paulis.</td></tr>
+<tr id="the_sampler_buys_a_cycle_a_permutation_cannot_have"><td>the_sampler_buys_a_cycle_a_permutation_cannot_have</td><td></td><td>()</td><td>-</td><td>The sampler buys behaviour a permutation cannot have: at beats 3, 5, 7, 9, 11 and 13 the map has a cycle whose length does not divide sixteen.</td></tr>
 <tr id="the_second_moment_fills_the_target"><td>the_second_moment_fills_the_target</td><td></td><td>()</td><td>the_second_moment_step, the_twisted_zero_density</td><td>The second moment fills (1 - 4/b^2) of the target.</td></tr>
 <tr id="the_second_moment_step"><td>the_second_moment_step</td><td></td><td>()</td><td>-</td><td>The second moment as the bridge from an average to a count; Parseval is the same fact twice.</td></tr>
 <tr id="the_sedenions"><td>the_sedenions</td><td></td><td>TheSedenionsAt</td><td>the_octonions</td><td>\mathbb{S} = \mathbb{O}[\ell],\quad \text{not a division algebra}</td></tr>
@@ -717,6 +723,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_two_by_one_lattice_agrees_with_its_character_sum"><td>the_two_by_one_lattice_agrees_with_its_character_sum</td><td></td><td>()</td><td>-</td><td>The two-by-one lattice agrees with its character sum, coefficient by coefficient.</td></tr>
 <tr id="the_two_canons_are_one_rule"><td>the_two_canons_are_one_rule</td><td></td><td>()</td><td>count</td><td>-</td></tr>
 <tr id="the_two_columns_are_filled_together"><td>the_two_columns_are_filled_together</td><td></td><td>()</td><td>-</td><td>Every operation the shader can spell, a node tree can spell too.</td></tr>
+<tr id="the_two_counts_agree_on_the_certificate"><td>the_two_counts_agree_on_the_certificate</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_two_forms_are_one_group"><td>the_two_forms_are_one_group</td><td></td><td>()</td><td>-</td><td>The four signs are one group, whichever namespace they are read in.</td></tr>
 <tr id="the_two_fraction_spellings_agree"><td>the_two_fraction_spellings_agree</td><td></td><td>()</td><td>-</td><td>The two spellings of an exact fraction agree.</td></tr>
 <tr id="the_two_fraction_spellings_agree_above"><td>the_two_fraction_spellings_agree_above</td><td></td><td>()</td><td>-</td><td>The same sweep, the upper half: 257 ..= 512.</td></tr>
@@ -741,6 +748,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_zero_count_step"><td>the_zero_count_step</td><td></td><td>()</td><td>the_re_log_step, the_argument_principle_step</td><td>N(T): the argument principle and the real part of the log.</td></tr>
 <tr id="the_zero_density"><td>the_zero_density</td><td></td><td>()</td><td>the_zero_count_step, the_explicit_formula_step</td><td>A zero-density estimate: the explicit formula summed over zeros.</td></tr>
 <tr id="the_zeros_are_on_the_critical_line"><td>the_zeros_are_on_the_critical_line</td><td></td><td>TheZerosAreOnTheCriticalLineAt&lt;RN, RD, IN, ID&gt;</td><td>the_half_turn_fixes_exactly_the_critical_line, the_reflection_is_an_involution_that_fixes_only_the_half, zeta</td><td>\zeta(\rho) = 0,\ \rho \ne 1,\ \rho \notin \{-2, -4, \ldots\} \implies \Re \rho = \tfrac{1}{2}</td></tr>
+<tr id="three_quarters_of_the_observables_are_indeterminate"><td>three_quarters_of_the_observables_are_indeterminate</td><td></td><td>()</td><td>-</td><td>Twelve of the sixteen are indeterminate, and the four that are not are exactly the group.</td></tr>
 <tr id="times_local_factor"><td>times_local_factor</td><td>coefficients, p, c</td><td>Series</td><td>-</td><td>Multiply by the local factor 1 / (1 - c p^(-s)), which is the geometric series sum over k of c^k p^(-ks).</td></tr>
 <tr id="u1_vertex"><td>u1_vertex</td><td>turn</td><td>U1VertexAt&lt;N, D&gt;</td><td>sine, cosine, the_quarter_turns_are_exact, exponential</td><td>U(1) = \{e^{i\theta}\}</td></tr>
 <tr id="unit"><td>unit</td><td></td><td>Series</td><td>-</td><td>The series with a single 1 at n = 1: the multiplicative identity, and the empty Euler product.</td></tr>

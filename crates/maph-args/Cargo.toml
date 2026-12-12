@@ -1,0 +1,13 @@
+[package]
+name = "maph-args"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The #[maph] attribute grammar, as values the macro and the binary can both read."
+
+[dependencies]
+# The same parsers the proc-macro crate uses; this crate exists because a `proc-macro = true` crate can export
+# macros and nothing else, so the grammar had no way to reach the binary that scaffolds items.
+darling = "0.24"
+syn = { version = "3", features = ["full"] }
+quote = "1"

@@ -33,6 +33,7 @@ pub mod quaternion;
 pub mod qubit;
 pub mod rotor;
 pub mod standard_model;
+pub mod strobe;
 pub mod su3;
 pub mod unitary;
 pub mod units;
