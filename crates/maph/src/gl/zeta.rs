@@ -16,7 +16,11 @@
 // the attribute can render it; a rounded `f32` would change the emitted GLSL.
 #![allow(clippy::approx_constant, clippy::excessive_precision)]
 
-use maph_macros::glsl;
+use maph_macros::{glsl, wgsl};
+
+use crate::ir::{
+    BlenderNode, Operation, ShaderNode, ToBlenderNode, ToShaderNode, ToWgslNode, WgslNode,
+};
 
 use super::{
     V2, V3, abs, atan, clamp, cos, dot, exp, floor, fract, length, log, mix_vec, pow, sin,
@@ -25,26 +29,32 @@ use super::{
 
 /// π, to the precision a `float` can carry.
 #[glsl(node = "pi", domain = "a float constant")]
+#[wgsl(node = "pi", domain = "a float constant")]
 pub const PI: f32 = 3.141592653589793;
 
 /// Where the Dirichlet series stops being the definition in force: `Re s = 1`.
 #[glsl]
+#[wgsl]
 pub const SERIES_BOUNDARY: f32 = 1.0;
 
 /// The critical line: `Re s = 1/2`.
 #[glsl]
+#[wgsl]
 pub const CRITICAL_LINE: f32 = 0.5;
 
 /// The palette's fixed turn, so the hue at `s = 1/2` is not a special direction.
 #[glsl]
+#[wgsl]
 pub const DOMAIN_HUE: f32 = 0.32;
 
 /// The term count [`zeta_series`] starts at, and the floor of the ramp in `|t|`.
 #[glsl]
+#[wgsl]
 pub const SERIES_TERMS: f32 = 48.0;
 
 /// How many extra terms each unit of `|t|` buys.
 #[glsl]
+#[wgsl]
 pub const SERIES_SLOPE: f32 = 3.0;
 
 /// The ceiling the `float` loop can afford, as the loop bound itself.
@@ -54,11 +64,13 @@ pub const SERIES_SLOPE: f32 = 3.0;
 /// **budget radius**, and a page that wants to admit where its picture stops being ζ asks for it instead of typing a
 /// number.
 #[glsl]
+#[wgsl]
 pub const SERIES_TERM_CEILING: i32 = 200;
 
 /// The same ceiling as a `float`, for the clamp. Two spellings of one budget; the assertion below is the identity
 /// between them, because a GLSL constant must be a literal and cannot be derived.
 #[glsl]
+#[wgsl]
 pub const SERIES_TERM_LIMIT: f32 = 200.0;
 
 const _: () = assert!(
@@ -75,6 +87,7 @@ const _: () = assert!(
 /// and `R = 34` is 28%. The reach below is that measurement, not a guess, and a chart that wants a rim asks for
 /// the minimum of the two budgets rather than either one alone.
 #[glsl]
+#[wgsl]
 pub const REFLECTION_REACH: f32 = 30.0;
 
 /// Which half of the plane the definition is in.
@@ -116,12 +129,14 @@ const _: () = assert!(matches!(state_of::<1, 2>(), State::Reflected));
 
 /// Complex multiplication.
 #[glsl]
+#[wgsl]
 pub fn cmul(a: V2, b: V2) -> V2 {
     vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x)
 }
 
 /// Complex division.
 #[glsl]
+#[wgsl]
 pub fn cdiv(a: V2, b: V2) -> V2 {
     let d: f32 = dot(b, b);
     vec2((a.x * b.x + a.y * b.y) / d, (a.y * b.x - a.x * b.y) / d)
@@ -129,6 +144,7 @@ pub fn cdiv(a: V2, b: V2) -> V2 {
 
 /// Complex exponential.
 #[glsl(node = "exponential", domain = "the complex exponential")]
+#[wgsl(node = "exponential", domain = "the complex exponential")]
 pub fn cexp(z: V2) -> V2 {
     let e: f32 = exp(z.x);
     vec2(e * cos(z.y), e * sin(z.y))
@@ -139,18 +155,24 @@ pub fn cexp(z: V2) -> V2 {
     node = "logarithm",
     domain = "the principal branch of the complex logarithm"
 )]
+#[wgsl(
+    node = "logarithm",
+    domain = "the principal branch of the complex logarithm"
+)]
 pub fn clog(z: V2) -> V2 {
     vec2(log(length(z)), atan(z.y, z.x))
 }
 
 /// A real base to a complex power.
 #[glsl]
+#[wgsl]
 pub fn cpowr(base: f32, z: V2) -> V2 {
     cexp(cmul(vec2(log(base), 0.0), z))
 }
 
 /// The complex sine, without recursion.
 #[glsl(node = "sine", domain = "the complex sine")]
+#[wgsl(node = "sine", domain = "the complex sine")]
 pub fn csin(z: V2) -> V2 {
     let eb: f32 = exp(z.y);
     let ch: f32 = 0.5 * (eb + 1.0 / eb);
@@ -160,6 +182,7 @@ pub fn csin(z: V2) -> V2 {
 
 /// The Lanczos gamma, `g = 7`, coefficients unrolled because GLSL has no recursion.
 #[glsl(deps(PI))]
+#[wgsl(deps(PI))]
 pub fn cgamma_lanczos(z: V2) -> V2 {
     let zz: V2 = vec2(z.x - 1.0, z.y);
     let mut x: V2 = vec2(0.99999999999980993, 0.0);
@@ -184,6 +207,12 @@ pub fn cgamma_lanczos(z: V2) -> V2 {
     domain = "Lanczos with the reflection branch for Re z < 0.5",
     error = "Lanczos is a float approximation"
 )]
+#[wgsl(
+    deps(PI),
+    node = "gamma",
+    domain = "Lanczos with the reflection branch for Re z < 0.5",
+    error = "Lanczos is a float approximation"
+)]
 pub fn cgamma(z: V2) -> V2 {
     if z.x < 0.5 {
         let s: V2 = csin(cmul(vec2(PI, 0.0), z));
@@ -201,6 +230,7 @@ pub fn cgamma(z: V2) -> V2 {
 /// so the sum has to be cut later. [`SERIES_TERM_CEILING`] is the ceiling the `float` loop can afford, and it is the
 /// loop bound as well as the clamp, so the two cannot disagree.
 #[glsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
+#[wgsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
 pub fn zeta_series(s: V2) -> V2 {
     let terms: i32 = clamp(
         SERIES_TERMS + SERIES_SLOPE * abs(s.y),
@@ -241,6 +271,12 @@ pub fn zeta_series(s: V2) -> V2 {
     domain = "the completed zeta factor chi",
     error = "composed from the float gamma"
 )]
+#[wgsl(
+    deps(PI),
+    node = "archimedean_factor",
+    domain = "the completed zeta factor chi",
+    error = "composed from the float gamma"
+)]
 pub fn chi(s: V2) -> V2 {
     let one: V2 = vec2(1.0, 0.0);
     let halfway: V2 = vec2(0.5, 0.0);
@@ -262,6 +298,12 @@ pub fn chi(s: V2) -> V2 {
     domain = "the Dirichlet series for Re s > 1; the reflection below it",
     error = "the series is truncated and the strip is blended on the render scale"
 )]
+#[wgsl(
+    deps(SERIES_BOUNDARY, CRITICAL_LINE),
+    node = "zeta",
+    domain = "the Dirichlet series for Re s > 1; the reflection below it",
+    error = "the series is truncated and the strip is blended on the render scale"
+)]
 pub fn zeta(s: V2) -> V2 {
     if s.x >= SERIES_BOUNDARY {
         return zeta_series(s);
@@ -276,6 +318,7 @@ pub fn zeta(s: V2) -> V2 {
 
 /// The HSV-to-RGB conversion the palette uses.
 #[glsl]
+#[wgsl]
 pub fn hsv(h: f32, s: f32, v: f32) -> V3 {
     let i: f32 = floor(h * 6.0);
     let f: f32 = h * 6.0 - i;
@@ -306,6 +349,10 @@ pub fn hsv(h: f32, s: f32, v: f32) -> V3 {
     domain = "a finite difference of zeta",
     error = "the finite-difference step is 0.01 in the real direction"
 )]
+#[wgsl(
+    domain = "a finite difference of zeta",
+    error = "the finite-difference step is 0.01 in the real direction"
+)]
 pub fn zeta_prime(s: V2) -> V2 {
     let e: f32 = 0.01;
     let right: V2 = zeta(vec2(s.x + e, s.y));
@@ -315,6 +362,7 @@ pub fn zeta_prime(s: V2) -> V2 {
 
 /// The domain colouring: hue is the argument, brightness is the magnitude, and the drift keeps the phase turning.
 #[glsl(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
+#[wgsl(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
 pub fn domain_colour(s: V2, t: f32) -> V3 {
     let z: V2 = zeta(s);
     let mag: f32 = length(z);
@@ -326,6 +374,7 @@ pub fn domain_colour(s: V2, t: f32) -> V3 {
 
 /// An `order`-spoked rosette at `centre`: the eye counts the spokes, so the order of a zero is a thing you can see.
 #[glsl(domain = "the render helper")]
+#[wgsl(domain = "the render helper")]
 pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
     let d: V2 = p - centre;
     let r: f32 = length(d);
@@ -337,7 +386,372 @@ pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
 
 /// The cross-section of an emitter of half-width `delta`: a Gaussian in the distance from the critical line.
 #[glsl(domain = "the render helper")]
+#[wgsl(domain = "the render helper")]
 pub fn emission(distance: f32, delta: f32) -> f32 {
     let x: f32 = distance / delta;
     exp(-x * x)
+}
+
+// The operation markers. The bodies above are the target rows; these name the algebra operation each one is, so the
+// lowering table can resolve a key to the same body in GLSL, WGSL, and Blender. The marker carries the row, not the
+// carrier: `cmul` is `Complex2/compose`, `zeta` is a function on the complex carrier, and both lower the same way.
+
+/// The complex product, `Complex2/compose`.
+pub struct ComplexMul;
+
+impl Operation for ComplexMul {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "compose";
+}
+
+impl ToShaderNode for ComplexMul {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cmul",
+        node: None,
+        root: &GLSL_CMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexMul {
+    const NODE: WgslNode = WgslNode {
+        name: "cmul",
+        node: None,
+        root: &WGSL_CMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexMul {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cmul");
+}
+
+/// The complex exponential, `Complex2/exp`.
+pub struct ComplexExp;
+
+impl Operation for ComplexExp {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "exp";
+}
+
+impl ToShaderNode for ComplexExp {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cexp",
+        node: Some("exponential"),
+        root: &GLSL_CEXP,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexExp {
+    const NODE: WgslNode = WgslNode {
+        name: "cexp",
+        node: Some("exponential"),
+        root: &WGSL_CEXP,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexExp {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cexp");
+}
+
+/// The principal complex logarithm, `Complex2/log`.
+pub struct ComplexLog;
+
+impl Operation for ComplexLog {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "log";
+}
+
+impl ToShaderNode for ComplexLog {
+    const NODE: ShaderNode = ShaderNode {
+        name: "clog",
+        node: Some("logarithm"),
+        root: &GLSL_CLOG,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexLog {
+    const NODE: WgslNode = WgslNode {
+        name: "clog",
+        node: Some("logarithm"),
+        root: &WGSL_CLOG,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexLog {
+    const NODE: BlenderNode = BlenderNode::Group("maph.clog");
+}
+
+/// The complex sine, `Complex2/sin`.
+pub struct ComplexSin;
+
+impl Operation for ComplexSin {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "sin";
+}
+
+impl ToShaderNode for ComplexSin {
+    const NODE: ShaderNode = ShaderNode {
+        name: "csin",
+        node: Some("sine"),
+        root: &GLSL_CSIN,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexSin {
+    const NODE: WgslNode = WgslNode {
+        name: "csin",
+        node: Some("sine"),
+        root: &WGSL_CSIN,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexSin {
+    const NODE: BlenderNode = BlenderNode::Group("maph.csin");
+}
+
+/// A real base to a complex power, `Complex2/powr`.
+pub struct ComplexPowr;
+
+impl Operation for ComplexPowr {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "powr";
+}
+
+impl ToShaderNode for ComplexPowr {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cpowr",
+        node: None,
+        root: &GLSL_CPOWR,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ComplexPowr {
+    const NODE: WgslNode = WgslNode {
+        name: "cpowr",
+        node: None,
+        root: &WGSL_CPOWR,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ComplexPowr {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cpowr");
+}
+
+/// The complex gamma, `Complex2/gamma`.
+pub struct GammaValue;
+
+impl Operation for GammaValue {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "gamma";
+}
+
+impl ToShaderNode for GammaValue {
+    const NODE: ShaderNode = ShaderNode {
+        name: "cgamma",
+        node: Some("gamma"),
+        root: &GLSL_CGAMMA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for GammaValue {
+    const NODE: WgslNode = WgslNode {
+        name: "cgamma",
+        node: Some("gamma"),
+        root: &WGSL_CGAMMA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for GammaValue {
+    const NODE: BlenderNode = BlenderNode::Group("maph.cgamma");
+}
+
+/// The Dirichlet series with Euler–Maclaurin corrections, `Complex2/zeta_series`.
+pub struct ZetaSeries;
+
+impl Operation for ZetaSeries {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "zeta_series";
+}
+
+impl ToShaderNode for ZetaSeries {
+    const NODE: ShaderNode = ShaderNode {
+        name: "zeta_series",
+        node: None,
+        root: &GLSL_ZETA_SERIES,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaSeries {
+    const NODE: WgslNode = WgslNode {
+        name: "zeta_series",
+        node: None,
+        root: &WGSL_ZETA_SERIES,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaSeries {
+    const NODE: BlenderNode = BlenderNode::Group("maph.zeta_series");
+}
+
+/// The completed zeta factor `chi(s)`, `Complex2/chi`.
+pub struct ZetaChi;
+
+impl Operation for ZetaChi {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "chi";
+}
+
+impl ToShaderNode for ZetaChi {
+    const NODE: ShaderNode = ShaderNode {
+        name: "chi",
+        node: Some("archimedean_factor"),
+        root: &GLSL_CHI,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaChi {
+    const NODE: WgslNode = WgslNode {
+        name: "chi",
+        node: Some("archimedean_factor"),
+        root: &WGSL_CHI,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaChi {
+    const NODE: BlenderNode = BlenderNode::Group("maph.chi");
+}
+
+/// The zeta value, `Complex2/zeta`.
+pub struct ZetaValue;
+
+impl Operation for ZetaValue {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "zeta";
+}
+
+impl ToShaderNode for ZetaValue {
+    const NODE: ShaderNode = ShaderNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &GLSL_ZETA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaValue {
+    const NODE: WgslNode = WgslNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &WGSL_ZETA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaValue {
+    const NODE: BlenderNode = BlenderNode::Group("maph.zeta");
+}
+
+/// The finite-difference derivative, `Complex2/zeta_prime`.
+pub struct ZetaPrime;
+
+impl Operation for ZetaPrime {
+    const ALGEBRA: &'static str = "Complex2";
+    const NAME: &'static str = "zeta_prime";
+}
+
+impl ToShaderNode for ZetaPrime {
+    const NODE: ShaderNode = ShaderNode {
+        name: "zeta_prime",
+        node: None,
+        root: &GLSL_ZETA_PRIME,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaPrime {
+    const NODE: WgslNode = WgslNode {
+        name: "zeta_prime",
+        node: None,
+        root: &WGSL_ZETA_PRIME,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaPrime {
+    const NODE: BlenderNode = BlenderNode::Group("maph.zeta_prime");
 }

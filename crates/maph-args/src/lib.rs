@@ -65,6 +65,20 @@ pub struct MathArgs {
     /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
     #[darling(default)]
     pub tool: Option<ToolArgs>,
+    /// A unit struct's input sockets, `Name:Connector` separated by `;`.
+    ///
+    /// Writing them **is** the declaration: a claim has no sockets, so a unit struct carrying `inputs`/`outputs` is
+    /// a node kind with no body to derive from. A function definition needs neither -- its parameters and return are
+    /// the sockets -- so it is a node kind by its shape alone.
+    #[darling(default)]
+    pub inputs: Option<String>,
+    /// A unit struct's output sockets, `Name:Connector` separated by `;`.
+    ///
+    /// Writing them **is** the declaration: a claim has no sockets, so a unit struct carrying `inputs`/`outputs` is
+    /// a node kind with no body to derive from. A function definition needs neither -- its parameters and return are
+    /// the sockets -- so it is a node kind by its shape alone.
+    #[darling(default)]
+    pub outputs: Option<String>,
     /// Emit this function's **shader rows** as well: `shader(node = "…", error = "…", ceil = 1024, deps = "PI")`.
     ///
     /// The same rendering `#[glsl]` does, from the same [`crate::glsl::fn_rows`], so a body that carries both does not

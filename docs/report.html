@@ -41,32 +41,32 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <section class="figures">
 <div class="stat"><span class="n">97</span><span class="l">claims checked (callable)</span></div>
 <div class="stat"><span class="n">4</span><span class="l">claims reaching Lean</span></div>
-<div class="stat"><span class="n">234</span><span class="l">claims registered</span></div>
-<div class="stat"><span class="n">4</span><span class="l">composed types</span></div>
-<div class="stat"><span class="n">0 of 18</span><span class="l">crate mirrors in the committed report</span></div>
+<div class="stat"><span class="n">236</span><span class="l">claims registered</span></div>
+<div class="stat"><span class="n">5</span><span class="l">composed types</span></div>
+<div class="stat"><span class="n">0 of 19</span><span class="l">crate mirrors in the committed report</span></div>
 <div class="stat"><span class="n">2: HasPrimeBetween, has_prime_between (attribute)</span><span class="l">example mirrors in the committed report</span></div>
-<div class="stat"><span class="n">114</span><span class="l">generic, checked where instantiated</span></div>
-<div class="stat"><span class="n">18</span><span class="l">mirrors registered</span></div>
+<div class="stat"><span class="n">115</span><span class="l">generic, checked where instantiated</span></div>
+<div class="stat"><span class="n">19</span><span class="l">mirrors registered</span></div>
 <div class="stat"><span class="n">6</span><span class="l">refused on purpose</span></div>
 <div class="stat"><span class="n">0</span><span class="l">silent holes</span></div>
 <div class="stat"><span class="n">37</span><span class="l">types in the graph</span></div>
 <div class="stat"><span class="n">66</span><span class="l">unit products implemented</span></div>
 <div class="stat"><span class="n">2</span><span class="l">unnamed gaps</span></div>
-<div class="stat"><span class="n">17</span><span class="l">verdict mirrors (function claims)</span></div>
+<div class="stat"><span class="n">18</span><span class="l">verdict mirrors (function claims)</span></div>
 <div class="stat"><span class="n">6</span><span class="l">vocabulary, not checks</span></div>
 </section>
 <h2>Quick hits</h2>
 <div class="panel"><table>
 <thead><tr><th scope="col">check</th><th scope="col">target</th><th scope="col">now</th><th scope="col">state</th></tr></thead>
 <tbody>
-<tr><td>claims say what they are</td><td>every one</td><td>234</td><td class="ok">ok</td></tr>
-<tr><td>fields say what they are</td><td>all</td><td>19 of 19</td><td class="ok">ok</td></tr>
+<tr><td>claims say what they are</td><td>every one</td><td>236</td><td class="ok">ok</td></tr>
+<tr><td>fields say what they are</td><td>all</td><td>21 of 21</td><td class="ok">ok</td></tr>
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 494</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 494</td><td class="ok">ok</td></tr>
-<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>18 of 234</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 511</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 511</td><td class="ok">ok</td></tr>
+<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>19 of 236</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
 <h2>Burndown</h2>
@@ -173,7 +173,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>Axis</td><td>-</td><td>NoAnswer.Elsewhere.axis -- Which axis the answer went out along.</td><td class="muted">atom</td></tr>
 <tr><td>Channel</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Complex</td><td>i64</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Connector</td><td>-</td><td>Output.connector -- What it presents.</td><td class="muted">atom</td></tr>
+<tr><td>Connector</td><td>-</td><td>Socket.connector -- What it presents.</td><td class="muted">atom</td></tr>
 <tr><td>Dim</td><td>i8</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Frac</td><td>i128</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Input</td><td>Source</td><td>Node.inputs -- Its inputs.</td><td>composite</td></tr>
@@ -183,9 +183,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>Metres</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>NoAnswer</td><td>Axis</td><td>-</td><td>composite</td></tr>
 <tr><td>Node</td><td>Input</td><td>-</td><td>composite</td></tr>
+<tr><td>NodeKind</td><td>Socket</td><td>-</td><td>composite</td></tr>
 <tr><td>Octave</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Operation</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
-<tr><td>Output</td><td>Connector</td><td>-</td><td>composite</td></tr>
 <tr><td>PerSecond</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Period</td><td>i64</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Plane</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
@@ -196,6 +195,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>Rotor</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Seconds</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Shape</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
+<tr><td>Socket</td><td>Connector</td><td>NodeKind.inputs -- The sockets a drop can land on., NodeKind.outputs -- The sockets a drag can leave from.</td><td>composite</td></tr>
 <tr><td>SocketSpec</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Solid</td><td>-</td><td>-</td><td class="muted">atom</td></tr>
 <tr><td>Source</td><td>i64, u32, u8</td><td>Input.source -- Its source.</td><td class="muted">atom</td></tr>
@@ -242,11 +242,12 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>conserved</td><td>the conservation laws the crate states, and what each conserves over what</td></tr>
 <tr><td>ledger</td><td>what the receipts stand on</td></tr>
 <tr><td>glsl</td><td>the mathematics, as GLSL; `--write &lt;file&gt;` replaces the block between the markers</td></tr>
+<tr><td>wgsl</td><td>the mathematics, as WGSL; `--node &lt;name&gt;` prints one body with its dependencies</td></tr>
 <tr><td>algebra</td><td>the algebra/operator table, and its trait witnesses</td></tr>
 <tr><td>rewrite</td><td>graph → graph rewriting: run a rule or a combinator pass</td></tr>
 <tr><td>bounds</td><td>the `where` clauses the compiler infers; `--check` gates, `--write` adds</td></tr>
 <tr><td>lean</td><td>the tree, as a Lean module</td></tr>
-<tr><td>verify</td><td>all twelve gates</td></tr>
+<tr><td>verify</td><td>the gates; `--only` runs a named subset</td></tr>
 <tr><td>all</td><td>write, check, claims, nodes</td></tr>
 </tbody>
 </table></div>
@@ -275,11 +276,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">subject</th><th scope="col">claims</th><th scope="col">modules</th></tr></thead>
 <tbody>
-<tr><td>Number theory</td><td>57</td><td>14</td></tr>
+<tr><td>Number theory</td><td>58</td><td>15</td></tr>
 <tr><td>Analysis</td><td>51</td><td>18</td></tr>
 <tr><td>Algebra</td><td>41</td><td>16</td></tr>
 <tr><td>Geometry</td><td>30</td><td>7</td></tr>
-<tr><td>Numbers</td><td>29</td><td>10</td></tr>
+<tr><td>Numbers</td><td>30</td><td>10</td></tr>
 <tr><td>Picture &amp; tooling</td><td>17</td><td>5</td></tr>
 <tr><td>Proof machinery</td><td>5</td><td>4</td></tr>
 <tr><td>Units &amp; physics</td><td>4</td><td>2</td></tr>
@@ -312,6 +313,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr><td>the_cosine_law_gives_the_step_rule</td><td>1</td><td>a walk the half-turn test accepts is a walk this one accepts</td></tr>
 <tr><td>the_half_turn_fixes_exactly_the_critical_line</td><td>1</td><td>every point at or below the half is fixed</td></tr>
 <tr><td>the_half_turn_test_certifies_the_count</td><td>1</td><td>a walk that agrees is a walk that was certified</td></tr>
+<tr><td>the_hypothesis_is_worth_the_levels_of_the_level</td><td>1</td><td>the gap is one level</td></tr>
 <tr><td>the_odd_line_is_what_empties_the_search</td><td>1</td><td>one negative line is not what empties it</td></tr>
 <tr><td>the_skirt_is_short_by_the_levels_of_the_levels</td><td>1</td><td>the shortfall stays put as the height grows</td></tr>
 <tr><td>the_solution_set_has_the_size_the_rate_names</td><td>1</td><td>the mirror bound left out</td></tr>
@@ -419,6 +421,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="a_split_returns_the_ask"><td>a_split_returns_the_ask</td><td></td><td>()</td><td>-</td><td>A split returns the ask: whatever the conductances are, the shares plus the remainder are the load that arrived.</td></tr>
 <tr id="a_tenth_and_a_fifth_are_not_a_third"><td>a_tenth_and_a_fifth_are_not_a_third</td><td></td><td>()</td><td>-</td><td>A tenth plus a fifth is not three tenths.</td></tr>
 <tr id="a_third_is_never_representable"><td>a_third_is_never_representable</td><td></td><td>()</td><td>-</td><td>A third is never representable, at any scale.</td></tr>
+<tr id="a_unit_times_its_inverse_is_one"><td>a_unit_times_its_inverse_is_one</td><td></td><td>()</td><td>the_unit_group</td><td>A unit times its inverse is one, which is the claim the whole inverse construction rests on.</td></tr>
 <tr id="addition_at_one_scale_is_exact"><td>addition_at_one_scale_is_exact</td><td></td><td>()</td><td>-</td><td>Addition at one scale is exact, which is what a fixed point is for.</td></tr>
 <tr id="addition_is_not_associative"><td>addition_is_not_associative</td><td></td><td>()</td><td>-</td><td>Addition of doubles is not associative.</td></tr>
 <tr id="an_integer_volume_is_at_least_one"><td>an_integer_volume_is_at_least_one</td><td>a, b, c, d, signs</td><td>bool</td><td>-</td><td>An integer volume is zero exactly when the rows are dependent, and otherwise at least one — for every matrix the predicate is handed.</td></tr>
@@ -451,6 +454,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="multiplication_keeps_the_third"><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td><td>The third, times three, comes back one ulp short — and the rounding is named.</td></tr>
 <tr id="nan_is_not_equal_to_itself"><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td><td>NaN is not equal to itself, which is why f64 is refused as a const parameter.</td></tr>
 <tr id="newton_flow"><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td><td>\frac{ds}{dt} = -\frac{\zeta(s)}{\zeta&#39;(s)} \quad\Longrightarrow\quad \zeta(t) = \zeta(0)e^{-t}</td></tr>
+<tr id="on_a_root_of_unity_the_conjugate_is_the_inverse"><td>on_a_root_of_unity_the_conjugate_is_the_inverse</td><td></td><td>()</td><td>the_real_subfield</td><td>On a root of unity the conjugate is the inverse, which is the relation that makes mu_q a subgroup of units.</td></tr>
 <tr id="partial_sums_clear"><td>partial_sums_clear</td><td>terms</td><td>bool</td><td>-</td><td>Does the partial sum after terms terms clear a half?</td></tr>
 <tr id="phase"><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td><td>\arg\zeta(s) = \Im \log\zeta(s)</td></tr>
 <tr id="pi"><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td><td>e^{2\pi i} = 1</td></tr>
@@ -491,6 +495,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_commutator_sum_is_the_order_over_the_dimension"><td>the_commutator_sum_is_the_order_over_the_dimension</td><td></td><td>()</td><td>-</td><td>The commutator sum is the order over the dimension: sum over the pairs of chi_lambda([U,V]) = N^2 / d_lambda.</td></tr>
 <tr id="the_complementary_turn_swaps_the_coordinates"><td>the_complementary_turn_swaps_the_coordinates</td><td></td><td>TheComplementaryTurnSwapsTheCoordinatesAt</td><td>the_quarter_turns_are_exact, sine, cosine</td><td>\cos(\tfrac14 - t) = \sin t,\quad \sin(\tfrac14 - t) = \cos t</td></tr>
 <tr id="the_complexes"><td>the_complexes</td><td></td><td>TheComplexesAt</td><td>the_reals</td><td>\mathbb{C} = \mathbb{R}[i]/(i^2 + 1)</td></tr>
+<tr id="the_conjugate_does_nothing_on_the_real_subfield"><td>the_conjugate_does_nothing_on_the_real_subfield</td><td></td><td>()</td><td>the_real_subfield</td><td>The conjugate is the identity on the real subfield, and so squared_modulus is a square there, not a norm.</td></tr>
 <tr id="the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet"><td>the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet</td><td></td><td>()</td><td>-</td><td>The conjugate of the quark doublet is the anti-quark doublet: color 3bar, hypercharge -1/6.</td></tr>
 <tr id="the_conjugate_pairing_is_invariant"><td>the_conjugate_pairing_is_invariant</td><td></td><td>()</td><td>-</td><td>The anti-triplet action is the conjugate, and the pairing with the triplet is invariant.</td></tr>
 <tr id="the_constant_is_the_one_thing_a_curve_cannot_show"><td>the_constant_is_the_one_thing_a_curve_cannot_show</td><td></td><td>()</td><td>-</td><td>-</td></tr>
@@ -538,9 +543,12 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_functional_equation_holds_on_the_non_positive_integers"><td>the_functional_equation_holds_on_the_non_positive_integers</td><td></td><td>()</td><td>-</td><td>The functional equation, checked at every non-positive integer where Euler–Maclaurin is exact.</td></tr>
 <tr id="the_functional_equation_squared_is_the_identity"><td>the_functional_equation_squared_is_the_identity</td><td></td><td>()</td><td>-</td><td>The functional equation, applied twice, is the identity -- and that is arithmetic, not a restatement.</td></tr>
 <tr id="the_fusion_identity_collapses_a_shared_link"><td>the_fusion_identity_collapses_a_shared_link</td><td></td><td>()</td><td>-</td><td>The fusion identity: summing one link out of two loops merges them and costs a dimension.</td></tr>
+<tr id="the_galois_action_composes_and_is_faithful"><td>the_galois_action_composes_and_is_faithful</td><td></td><td>()</td><td>the_real_subfield</td><td>The action is a group action: sigma_a(sigma_b(x)) = sigma_(a*b)(x), and zeta has phi(q) distinct images.</td></tr>
+<tr id="the_galois_action_is_multiplicative_and_moves_the_root"><td>the_galois_action_is_multiplicative_and_moves_the_root</td><td></td><td>()</td><td>the_real_subfield</td><td>-</td></tr>
 <tr id="the_gate_maps_are_adders"><td>the_gate_maps_are_adders</td><td></td><td>()</td><td>-</td><td>A gate multiplies by a constant, so each one is a fixed integer map on four coefficients and none of them multiplies.</td></tr>
 <tr id="the_gauge_bosons_are_the_adjoints"><td>the_gauge_bosons_are_the_adjoints</td><td></td><td>()</td><td>-</td><td>The gauge bosons are the adjoints: 8 + 3 + 1.</td></tr>
 <tr id="the_gauss_sum"><td>the_gauss_sum</td><td></td><td>TheGaussSumAt</td><td>the_point_value</td><td>\tau(\chi) = \sum_{a \bmod q} \chi(a)\,\zeta_q^{a}</td></tr>
+<tr id="the_gauss_sum_is_an_eigenvector"><td>the_gauss_sum_is_an_eigenvector</td><td></td><td>()</td><td>the_real_subfield</td><td>The same four characters, and the eigenvalue relation read off each of them.</td></tr>
 <tr id="the_gaussians"><td>the_gaussians</td><td></td><td>TheGaussiansAt</td><td>the_point</td><td>\mathbb{Z}[i]</td></tr>
 <tr id="the_generators_fix_the_exact_state_across_every_word"><td>the_generators_fix_the_exact_state_across_every_word</td><td></td><td>()</td><td>-</td><td>The sweep. Every word of depth two over nine gates: the beano&#39;s generators fix the exact state, on the nose.</td></tr>
 <tr id="the_generators_of_the_matrix_group_are_unitary_and_special"><td>the_generators_of_the_matrix_group_are_unitary_and_special</td><td></td><td>()</td><td>-</td><td>The instances are the claim.</td></tr>
@@ -561,6 +569,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_hecke_and_euler_systems"><td>the_hecke_and_euler_systems</td><td></td><td>()</td><td>the_l_series_step</td><td>Hecke values and Euler systems: the denominator bound.</td></tr>
 <tr id="the_hemisphere_is_the_half_plane"><td>the_hemisphere_is_the_half_plane</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_hypercharges_are_whole_sixths"><td>the_hypercharges_are_whole_sixths</td><td></td><td>()</td><td>-</td><td>The hypercharges are whole sixths, with the signs the table requires.</td></tr>
+<tr id="the_hypothesis_is_worth_the_levels_of_the_level"><td>the_hypothesis_is_worth_the_levels_of_the_level</td><td>levels</td><td>bool</td><td>-</td><td>The hypothesis is worth the levels of the level: the gap between what is known and what it would give is not a constant, it is a beano rung applied to the level itself, so it grows.</td></tr>
 <tr id="the_identity_holds_for_any_pair_of_polynomials"><td>the_identity_holds_for_any_pair_of_polynomials</td><td></td><td>()</td><td>-</td><td>The identity for any pair of polynomials, not one pair.</td></tr>
 <tr id="the_increment_is_the_alternating_sum"><td>the_increment_is_the_alternating_sum</td><td></td><td>()</td><td>-</td><td>The logarithmic unit, bracketed rather than named.</td></tr>
 <tr id="the_index_bound"><td>the_index_bound</td><td></td><td>()</td><td>the_seesaw_identity, the_lift_budget_step</td><td>The short forms have an index at most |T| dim S 2 fa(log b)^3.</td></tr>
@@ -598,18 +607,22 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_matrix_and_the_action_agree"><td>the_matrix_and_the_action_agree</td><td></td><td>()</td><td>-</td><td>The matrix and the state action are the same gate, computed two ways.</td></tr>
 <tr id="the_membership_test_is_the_expectation"><td>the_membership_test_is_the_expectation</td><td></td><td>()</td><td>-</td><td>The membership test is the expectation. For every Hermitian Pauli on the Bell pair, depends and the amplitudes give the same answer, and one of them is four bits.</td></tr>
 <tr id="the_mermin_square_has_no_signing"><td>the_mermin_square_has_no_signing</td><td></td><td>()</td><td>-</td><td>The Mermin square: nine two-qubit observables that admit no value assignment consistent with their products.</td></tr>
+<tr id="the_minimum_is_the_distance_and_the_maximum_is_only_a_bound"><td>the_minimum_is_the_distance_and_the_maximum_is_only_a_bound</td><td></td><td>()</td><td>-</td><td>The union&#39;s distance is the smaller one; the intersection&#39;s is not the larger.</td></tr>
 <tr id="the_mirror_flips_the_offset"><td>the_mirror_flips_the_offset</td><td></td><td>()</td><td>-</td><td>The mirror keeps the centre and flips the offset, everywhere.</td></tr>
 <tr id="the_modulus_forgets_the_phase"><td>the_modulus_forgets_the_phase</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_modulus_power_separates_the_roots_of_unity"><td>the_modulus_power_separates_the_roots_of_unity</td><td></td><td>()</td><td>-</td><td>x^q = 1 really does separate the roots of unity, which is the whole reason power exists.</td></tr>
 <tr id="the_monomial"><td>the_monomial</td><td></td><td>TheMonomialAt</td><td>the_point</td><td>M = P\,\mathrm{diag}(w^{s}),\quad w^3 = 1</td></tr>
 <tr id="the_monomial_inverse_is_two_sided"><td>the_monomial_inverse_is_two_sided</td><td></td><td>()</td><td>-</td><td>The monomial inverse is two-sided, and the conjugate is a different element when the permutation is not its own inverse.</td></tr>
 <tr id="the_norm_is_multiplicative"><td>the_norm_is_multiplicative</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_norm_is_the_hadamard_count"><td>the_norm_is_the_hadamard_count</td><td></td><td>()</td><td>-</td><td>Every word of depth up to three keeps the state exact: a ā + b b̄ = 4^h, where h is the Hadamard count.</td></tr>
+<tr id="the_norm_is_whole_and_multiplicative"><td>the_norm_is_whole_and_multiplicative</td><td></td><td>()</td><td>the_unit_group</td><td>The norm is a whole number, and it is multiplicative: N(x y) = N(x) N(y).</td></tr>
 <tr id="the_nth_roots_are_distinct"><td>the_nth_roots_are_distinct</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_numbers_come_from_n"><td>the_numbers_come_from_n</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_octonions"><td>the_octonions</td><td></td><td>TheOctonionsAt</td><td>the_quaternions</td><td>\mathbb{O} = \mathbb{H}[\ell],\quad \ell^2 = -1,\quad (ab)c \ne a(bc)</td></tr>
 <tr id="the_odd_line_is_what_empties_the_search"><td>the_odd_line_is_what_empties_the_search</td><td>odd</td><td>bool</td><td>-</td><td>The odd line is what empties the search: five +1 and one -1 admit nothing, six +1 admit something.</td></tr>
 <tr id="the_one_plaquette_partition_function_counts_729"><td>the_one_plaquette_partition_function_counts_729</td><td></td><td>()</td><td>-</td><td>The partition function is a finite polynomial with 729 terms.</td></tr>
 <tr id="the_order_of_quantifiers_is_the_theorem"><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_pairing_exponent_is_wider_than_the_word"><td>the_pairing_exponent_is_wider_than_the_word</td><td></td><td>()</td><td>-</td><td>The boundary, as arithmetic: a sixth-degree pairing exponent is wider than the word, and a fourth-degree one at the same prime is not.</td></tr>
 <tr id="the_partial_sum_is_a_boundary_term"><td>the_partial_sum_is_a_boundary_term</td><td></td><td>()</td><td>-</td><td>Abel summation on the Dirichlet series: a partial sum of n^-s is a boundary term plus a weighted difference.</td></tr>
 <tr id="the_particle_borrows_its_generators_from_the_representation"><td>the_particle_borrows_its_generators_from_the_representation</td><td></td><td>()</td><td>-</td><td>A particle does not own its gauge structure: it borrows the generators from its representation.</td></tr>
 <tr id="the_partition_function_by_characters_agrees"><td>the_partition_function_by_characters_agrees</td><td></td><td>()</td><td>-</td><td>The partition function by characters equals the one by pairs, coefficient by coefficient.</td></tr>
@@ -624,6 +637,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_poisson_step"><td>the_poisson_step</td><td></td><td>()</td><td>-</td><td>Finite Poisson duality: periodising samples the spectrum; decimating aliases it.</td></tr>
 <tr id="the_pole_at_one_is_simple"><td>the_pole_at_one_is_simple</td><td></td><td>()</td><td>-</td><td>The pole at one is simple — asked at residue one, so the claim is evaluated by the compiler.</td></tr>
 <tr id="the_pole_is_the_only_point_at_infinity"><td>the_pole_is_the_only_point_at_infinity</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_powers_add_and_the_roots_of_unity_wrap"><td>the_powers_add_and_the_roots_of_unity_wrap</td><td></td><td>()</td><td>-</td><td>x^(a + b) = x^a x^b, and the exponent wraps at the order for a root of unity.</td></tr>
 <tr id="the_prime_counting_error_step"><td>the_prime_counting_error_step</td><td></td><td>()</td><td>-</td><td>psi(x) - x: the root has half the bits of the range, checked as exact bit arithmetic.</td></tr>
 <tr id="the_product_collects_each_number_once"><td>the_product_collects_each_number_once</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_quark_determinant_is_derived"><td>the_quark_determinant_is_derived</td><td></td><td>()</td><td>-</td><td>The quark determinant is derived from the link matrix; the identity configuration gives 27.</td></tr>
@@ -637,6 +651,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_ratio"><td>the_ratio</td><td></td><td>TheRatioAt</td><td>-</td><td>\frac{N}{D}</td></tr>
 <tr id="the_re_log_step"><td>the_re_log_step</td><td></td><td>()</td><td>-</td><td>Re log z = log |z|: a size, not an argument.</td></tr>
 <tr id="the_real_part_of_a_log_is_the_log_of_a_modulus"><td>the_real_part_of_a_log_is_the_log_of_a_modulus</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_real_subfield"><td>the_real_subfield</td><td></td><td>TheRealSubfieldAt</td><td>-</td><td>\mathbb{Z}[\zeta_q]^{+} = \{\, x : \sigma_{-1}(x) = x \,\}</td></tr>
+<tr id="the_real_subfield_is_closed_under_the_product"><td>the_real_subfield_is_closed_under_the_product</td><td></td><td>()</td><td>the_real_subfield</td><td>The real subfield is closed under the product, which is what makes [Real::multiply] total.</td></tr>
 <tr id="the_reals"><td>the_reals</td><td></td><td>TheRealsAt</td><td>-</td><td>\mathbb{R}</td></tr>
 <tr id="the_reciprocal_beats_every_epsilon"><td>the_reciprocal_beats_every_epsilon</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_recurrence_needs_two_steps_of_the_exponent"><td>the_recurrence_needs_two_steps_of_the_exponent</td><td></td><td>()</td><td>-</td><td>One step in s moves the Gamma argument by half, and the recurrence needs a whole one.</td></tr>
@@ -669,6 +685,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_sine_vanishes_at_whole_turns"><td>the_sine_vanishes_at_whole_turns</td><td></td><td>()</td><td>sine, pi</td><td>-</td></tr>
 <tr id="the_singlet_is_the_determinant"><td>the_singlet_is_the_determinant</td><td></td><td>()</td><td>-</td><td>(A (x) A) psi = det(A) psi, so the singlet is the determinant&#39;s eigenvector.</td></tr>
 <tr id="the_six_minors_satisfy_one_relation"><td>the_six_minors_satisfy_one_relation</td><td></td><td>()</td><td>-</td><td>The six minors satisfy one relation, and it is the Plücker relation p01 p23 - p02 p13 + p03 p12 = 0.</td></tr>
+<tr id="the_size_is_the_norm_exactly_where_a_plane_exists"><td>the_size_is_the_norm_exactly_where_a_plane_exists</td><td></td><td>()</td><td>-</td><td>The ordinary size and the algebraic norm agree in exactly the rings that project to a plane.</td></tr>
 <tr id="the_skirt_is_short_by_the_levels_of_the_levels"><td>the_skirt_is_short_by_the_levels_of_the_levels</td><td>bits</td><td>bool</td><td>-</td><td>The skirt runs out, and the shortfall is the *levels of the levels*.</td></tr>
 <tr id="the_slider_breaks_the_guess_and_not_the_theorem"><td>the_slider_breaks_the_guess_and_not_the_theorem</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_slider_is_a_stairstep"><td>the_slider_is_a_stairstep</td><td></td><td>()</td><td>-</td><td>-</td></tr>
@@ -679,6 +696,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_squared_modulus_is_the_modulus"><td>the_squared_modulus_is_the_modulus</td><td></td><td>()</td><td>-</td><td>The characters this crate names, and nothing else: a modulus nobody lists is checked by nobody, which is the honest cost of D being a type rather than a value.</td></tr>
 <tr id="the_squares_stay_under_two"><td>the_squares_stay_under_two</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_squeeze_holds"><td>the_squeeze_holds</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_star_closes_exactly_when_the_exponent_is_coprime"><td>the_star_closes_exactly_when_the_exponent_is_coprime</td><td></td><td>()</td><td>-</td><td>Three conditions, and only the first is why [Elem::galois] refuses.</td></tr>
 <tr id="the_subtype_enum_also_stops_at_acceleration"><td>the_subtype_enum_also_stops_at_acceleration</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_sum_over_the_dual_index_is_the_main_term"><td>the_sum_over_the_dual_index_is_the_main_term</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_surd_is_a_denominator"><td>the_surd_is_a_denominator</td><td></td><td>()</td><td>-</td><td>The surd is a numerator, and the only division is by two.</td></tr>
@@ -689,6 +707,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_theta_lifts"><td>the_theta_lifts</td><td></td><td>()</td><td>the_theta_modularity_step</td><td>Theta lifts: the indefinite chain Y_0 -&gt; ...</td></tr>
 <tr id="the_theta_modularity_step"><td>the_theta_modularity_step</td><td></td><td>()</td><td>the_poisson_step, the_limit_step</td><td>Theta modularity, from Poisson duality and the limit machinery.</td></tr>
 <tr id="the_three_answers_are_told_apart_by_two_ranks"><td>the_three_answers_are_told_apart_by_two_ranks</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_three_four_one_is_a_square_in_the_real_subfield"><td>the_three_four_one_is_a_square_in_the_real_subfield</td><td></td><td>()</td><td>the_real_subfield</td><td>The same identity at the four orders the crate names.</td></tr>
 <tr id="the_topology_chooses_the_widget"><td>the_topology_chooses_the_widget</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_torus_skeleton_has_two_loops"><td>the_torus_skeleton_has_two_loops</td><td></td><td>()</td><td>-</td><td>The lattice 1-skeleton has E - V + 1 = 2 independent loops.</td></tr>
 <tr id="the_tower_computes_the_shift"><td>the_tower_computes_the_shift</td><td></td><td>()</td><td>count</td><td>The tower does the shift arithmetic that {N + D} cannot.</td></tr>
@@ -711,6 +730,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_two_minuses_are_different"><td>the_two_minuses_are_different</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_ui_vocabulary_stops_at_acceleration"><td>the_ui_vocabulary_stops_at_acceleration</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_uniform_conductor_step"><td>the_uniform_conductor_step</td><td></td><td>()</td><td>the_l_series_step</td><td>Uniformity in the conductor: q disappears from the answer, which is what bound checks.</td></tr>
+<tr id="the_unit_group"><td>the_unit_group</td><td></td><td>TheUnitGroupAt</td><td>-</td><td>\mathbb{Z}[\zeta_q]^{\times} = \{\, x : N(x) = \pm 1 \,\}</td></tr>
 <tr id="the_unit_quaternion_action_preserves_the_norm"><td>the_unit_quaternion_action_preserves_the_norm</td><td></td><td>()</td><td>-</td><td>A finite window of the SU(2) conservation law: every unit gauge preserves every state&#39;s norm.</td></tr>
 <tr id="the_unit_round_trips_and_the_value_does_not"><td>the_unit_round_trips_and_the_value_does_not</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_unknown_cancels"><td>the_unknown_cancels</td><td></td><td>()</td><td>-</td><td>-</td></tr>

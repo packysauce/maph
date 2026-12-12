@@ -15,6 +15,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+pub use crate::depgraph::Component;
+pub use crate::depgraph::Walk;
+use crate::depgraph::{DepGraph, DepNode, Text, Visitor, Walk as _};
 use crate::registry::{ClaimSpec, DeclKind, DeclSpec, SentenceSpec, inventory};
 
 /// One declaration and the declarations it needs.
@@ -30,30 +33,32 @@ pub struct Decl {
     pub root: bool,
 }
 
-/// A weak component of the declaration graph.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Component {
-    /// The names in the component, sorted.
-    pub names: Vec<&'static str>,
-    /// Does the component contain at least one root?
-    pub has_root: bool,
-}
-
 /// The declaration graph.
 #[derive(Clone, Debug, Default)]
 pub struct DeclGraph {
-    nodes: Vec<Decl>,
-    index: BTreeMap<&'static str, usize>,
+    inner: DepGraph<Decl>,
+}
+
+impl DepNode for Decl {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn needs(&self) -> &[&'static str] {
+        &self.needs
+    }
+
+    fn is_root(&self) -> bool {
+        self.root
+    }
 }
 
 impl DeclGraph {
     /// Build a graph from declarations.
     pub fn new(nodes: Vec<Decl>) -> Self {
-        let mut index = BTreeMap::new();
-        for (position, node) in nodes.iter().enumerate() {
-            index.insert(node.name, position);
+        Self {
+            inner: DepGraph::new(nodes),
         }
-        Self { nodes, index }
     }
 
     /// Build it from the linker registry.
@@ -167,156 +172,6 @@ impl DeclGraph {
         Self::new(by_name.into_values().collect())
     }
 
-    /// The declarations, in name order.
-    pub fn nodes(&self) -> &[Decl] {
-        &self.nodes
-    }
-
-    /// How many edges the graph has.
-    pub fn edges(&self) -> usize {
-        self.nodes.iter().map(|node| node.needs.len()).sum()
-    }
-
-    /// How many roots the graph has.
-    pub fn roots(&self) -> usize {
-        self.nodes.iter().filter(|node| node.root).count()
-    }
-
-    /// The edges that name a declaration which does not exist.
-    pub fn dangling(&self) -> Vec<(&'static str, &'static str)> {
-        let mut found = Vec::new();
-        for node in &self.nodes {
-            for need in &node.needs {
-                if !self.index.contains_key(need) {
-                    found.push((node.name, *need));
-                }
-            }
-        }
-        found
-    }
-
-    /// The declarations reachable from any root.
-    pub fn reachable(&self) -> Vec<bool> {
-        let mut seen = vec![false; self.nodes.len()];
-        let mut queue: VecDeque<usize> = self
-            .nodes
-            .iter()
-            .enumerate()
-            .filter(|(_, node)| node.root)
-            .map(|(position, _)| position)
-            .collect();
-        while let Some(position) = queue.pop_front() {
-            if seen[position] {
-                continue;
-            }
-            seen[position] = true;
-            for need in &self.nodes[position].needs {
-                if let Some(target) = self.index.get(need) {
-                    if !seen[*target] {
-                        queue.push_back(*target);
-                    }
-                }
-            }
-        }
-        seen
-    }
-
-    /// The declarations no root reaches, in name order.
-    pub fn orphans(&self) -> Vec<&'static str> {
-        let seen = self.reachable();
-        let mut names: Vec<&'static str> = self
-            .nodes
-            .iter()
-            .enumerate()
-            .filter(|(position, _)| !seen[*position])
-            .map(|(_, node)| node.name)
-            .collect();
-        names.sort_unstable();
-        names
-    }
-
-    /// Every weak component, with whether it contains a root.
-    pub fn components(&self) -> Vec<Component> {
-        let mut adjacent: Vec<Vec<usize>> = vec![Vec::new(); self.nodes.len()];
-        for (position, node) in self.nodes.iter().enumerate() {
-            for need in &node.needs {
-                if let Some(target) = self.index.get(need) {
-                    adjacent[position].push(*target);
-                    adjacent[*target].push(position);
-                }
-            }
-        }
-
-        let mut seen = vec![false; self.nodes.len()];
-        let mut components = Vec::new();
-        for start in 0..self.nodes.len() {
-            if seen[start] {
-                continue;
-            }
-            let mut queue = VecDeque::from([start]);
-            let mut names = Vec::new();
-            let mut has_root = false;
-            while let Some(position) = queue.pop_front() {
-                if seen[position] {
-                    continue;
-                }
-                seen[position] = true;
-                has_root |= self.nodes[position].root;
-                names.push(self.nodes[position].name);
-                for next in &adjacent[position] {
-                    if !seen[*next] {
-                        queue.push_back(*next);
-                    }
-                }
-            }
-            names.sort_unstable();
-            components.push(Component { names, has_root });
-        }
-        components.sort_by(|left, right| left.names.cmp(&right.names));
-        components
-    }
-
-    /// The components with no root.
-    pub fn disconnected(&self) -> Vec<Component> {
-        self.components()
-            .into_iter()
-            .filter(|component| !component.has_root)
-            .collect()
-    }
-
-    /// A topological order, or the nodes left when a cycle prevents one.
-    pub fn order(&self) -> Result<Vec<&'static str>, Vec<&'static str>> {
-        let mut remaining: BTreeSet<&'static str> =
-            self.nodes.iter().map(|node| node.name).collect();
-        let mut ordered = Vec::new();
-        loop {
-            let ready: Vec<&'static str> = remaining
-                .iter()
-                .copied()
-                .filter(|name| {
-                    self.index
-                        .get(name)
-                        .map(|position| {
-                            self.nodes[*position].needs.iter().all(|need| {
-                                !remaining.contains(need) || !self.index.contains_key(need)
-                            })
-                        })
-                        .unwrap_or(true)
-                })
-                .collect();
-            if ready.is_empty() {
-                break;
-            }
-            ordered.extend(ready.iter().copied());
-            remaining.retain(|name| !ready.contains(name));
-        }
-        if remaining.is_empty() {
-            Ok(ordered)
-        } else {
-            Err(remaining.into_iter().collect())
-        }
-    }
-
     /// The nodes left over when the graph is cyclic.
     pub fn cycle(&self) -> Option<Vec<&'static str>> {
         self.order().err()
@@ -328,7 +183,7 @@ impl DeclGraph {
     /// circular. The proof graph is the subgraph of claims and statements.
     pub fn claim_cycle(&self) -> Option<Vec<&'static str>> {
         let mut remaining: BTreeSet<&'static str> = self
-            .nodes
+            .nodes()
             .iter()
             .filter(|node| node.kind != DeclKind::Function)
             .map(|node| node.name)
@@ -338,18 +193,13 @@ impl DeclGraph {
                 .iter()
                 .copied()
                 .filter(|name| {
-                    self.index
-                        .get(name)
-                        .map(|position| {
-                            self.nodes[*position].needs.iter().all(|need| {
-                                match self.index.get(need) {
-                                    Some(target)
-                                        if self.nodes[*target].kind != DeclKind::Function =>
-                                    {
-                                        !remaining.contains(need)
-                                    }
-                                    _ => true,
+                    self.node(name)
+                        .map(|node| {
+                            node.needs.iter().all(|need| match self.node(need) {
+                                Some(target) if target.kind != DeclKind::Function => {
+                                    !remaining.contains(need)
                                 }
+                                _ => true,
                             })
                         })
                         .unwrap_or(true)
@@ -365,6 +215,37 @@ impl DeclGraph {
         } else {
             Some(remaining.into_iter().collect())
         }
+    }
+}
+
+impl From<DeclGraph> for DepGraph<Decl> {
+    fn from(graph: DeclGraph) -> Self {
+        graph.inner
+    }
+}
+
+impl Walk for DeclGraph {
+    type Node = Decl;
+
+    fn walk<V: Visitor<Decl>>(&self, visitor: &mut V) -> Result<V::Final, V::Error> {
+        self.inner.walk(visitor)
+    }
+}
+
+impl DeclGraph {
+    /// The same generic text traveller as the claim graph.
+    pub fn text(&self) -> Vec<String> {
+        let mut visitor = Text::of(self.clone());
+        let _ = self.walk(&mut visitor);
+        visitor.lines
+    }
+}
+
+impl core::ops::Deref for DeclGraph {
+    type Target = DepGraph<Decl>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner
     }
 }
 

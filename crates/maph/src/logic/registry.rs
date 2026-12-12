@@ -170,6 +170,12 @@ pub struct SentenceSpec {
     /// this behind once, so a `cite(...)` on a statement was parsed, accepted, and dropped on the floor. A citation
     /// that disappears without an error is worse than one that fails to compile.
     pub citation: Option<&'static crate::citation::Citation>,
+    /// The sentence's **Lean statement**, when it named one.
+    ///
+    /// The same slot a claim type carries, and it was dropped the same way the citation was: `lean(prop, by, body)`
+    /// parsed on a `#[maph] fn`, compiled, and never reached the registry — so `maph lean` could not see a statement's
+    /// own theorem. A statement is a proposition like any other, and `maph lean` writes one theorem per annotated row.
+    pub lean: Option<(&'static str, &'static str, &'static str)>,
 }
 
 #[cfg(feature = "registry")]
@@ -883,6 +889,10 @@ pub fn claim_count() -> usize {
 }
 
 /// Every claim that carries a Lean statement, in a stable order.
+///
+/// Both forms are here: a claim type registers a `ClaimSpec`, a `#[maph] fn` registers a `SentenceSpec`, and a Lean
+/// statement is a property of the proposition either way. Walking only the first population is what let a statement's
+/// `lean(...)` vanish.
 #[cfg(feature = "registry")]
 pub fn lean_claims() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
     let mut found: Vec<(&'static str, &'static str, &'static str, &'static str)> =
@@ -891,6 +901,10 @@ pub fn lean_claims() -> Vec<(&'static str, &'static str, &'static str, &'static 
                 spec.lean
                     .map(|(prop, by, body)| (spec.name, prop, by, body))
             })
+            .chain(inventory::iter::<SentenceSpec>().filter_map(|spec| {
+                spec.lean
+                    .map(|(prop, by, body)| (spec.name, prop, by, body))
+            }))
             .collect();
     found.sort_unstable();
     found

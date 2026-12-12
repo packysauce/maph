@@ -135,21 +135,20 @@ impl Graph {
         index
     }
 
-    /// Add an **operation**, so its declared sockets come with it.
+    /// Add a node of `kind`, so its declared sockets come with it.
     ///
-    /// [`Graph::push`] takes a bare idname and records no sockets; this takes the operation and records what it
-    /// produces and what it accepts. A graph built this way can answer the question Blender asks when you drag --
-    /// *what accepts this output* -- because both halves of every connector are on the node rather than in a
-    /// comment.
-    pub fn push_operation(&mut self, operation: Operation) -> u32 {
+    /// [`Graph::push`] takes a bare name and records no sockets; this takes the kind and records what it produces
+    /// and what it accepts. A graph built this way can answer the question a drag filter asks -- *what accepts this
+    /// output* -- because both halves of every connector are on the node rather than in a comment.
+    pub fn push_kind(&mut self, kind: NodeKind) -> u32 {
         let index = self.nodes.len() as u32;
         self.nodes.push(Node {
-            kind: operation.idname().to_string(),
-            inputs: operation
-                .accepts()
+            kind: kind.name.to_string(),
+            inputs: kind
+                .inputs
                 .iter()
-                .map(|(name, _)| Input {
-                    name: (*name).to_string(),
+                .map(|socket| Input {
+                    name: socket.name.to_string(),
                     source: Source::Fixed(0),
                 })
                 .collect(),
@@ -157,25 +156,44 @@ impl Graph {
         index
     }
 
-    /// The menu Blender would offer when dragging off this node's output: the operations whose first input takes
-    /// what this node produces.
+    /// The menu a target would offer when dragging off this node's output: the kinds whose first input takes what
+    /// this node produces.
     ///
     /// ```
-    /// use maph::nodegraph::{Graph, Operation};
+    /// use maph::nodegraph::{Add, Differentiate, Graph, ToNodeKind};
     ///
     /// let mut graph = Graph::default();
-    /// graph.push_operation(Operation::Differentiate);
+    /// graph.push_kind(Differentiate::KIND);
     /// let offered = graph.compatible_after(0);
-    /// assert!(offered.contains(&Operation::Add));
+    /// assert!(offered.contains(&Add::KIND));
     /// ```
-    pub fn compatible_after(&self, node: u32) -> Vec<Operation> {
-        let kind = self.nodes[node as usize].kind.as_str();
-        Operation::ALL
-            .iter()
-            .copied()
-            .find(|operation| operation.idname() == kind)
-            .map(compatible_from)
-            .unwrap_or_default()
+    pub fn compatible_after(&self, node: u32) -> Vec<NodeKind> {
+        let name = self.nodes[node as usize].kind.as_str();
+        kind(name).map(compatible_from).unwrap_or_default()
+    }
+
+    /// A copy whose kinds are spelled by `spelling`, or the first kind it cannot spell.
+    ///
+    /// This is where a **target** is applied: the graph stores protocol names, and a builder that speaks one
+    /// dialect asks for the graph in that dialect rather than the graph knowing the dialect's strings.
+    pub fn spelled(
+        &self,
+        spelling: impl Fn(&NodeKind) -> Option<&'static str>,
+    ) -> Result<Graph, String> {
+        let mut spelled = Graph::default();
+        for node in &self.nodes {
+            let row = kind(&node.kind)
+                .ok_or_else(|| format!("`{}` is not a kind this crate declares", node.kind))?;
+            let name =
+                spelling(&row).ok_or_else(|| format!("the target cannot build `{}`", node.kind))?;
+            let index = spelled.push(name);
+            for input in &node.inputs {
+                // the same nodes in the same order, so a link that pointed backwards in the source points
+                // backwards here; the refusal cannot fire
+                let _ = spelled.feed(index, &input.name, input.source.clone());
+            }
+        }
+        Ok(spelled)
     }
 
     /// Feed an input socket, refusing a link that points forwards.
@@ -737,16 +755,20 @@ impl ABroadcastIsFreeAndASamplingIsNot {
 // Blender offers a filtered node menu when you drag a link off a socket, and the filter reads one thing: the
 // **type of the socket you are dragging from** against the type of each candidate's input. So a model that wants to
 // be browsable has to declare, per node, what it takes and what it produces -- and those types have to be
-// Blender's, not ours.
+// ---------------------------------------------------------------------------
+// The protocol: kinds and sockets, and one target that spells them
+// ---------------------------------------------------------------------------
 //
-// A claim does not appear here. What a claim decomposes into, on the canvas, is **a sequence of operations wired
-// together**, and the wiring is by node ID. The proposition is the crate's business; the canvas only ever sees
-// `Float` into `Float`.
+// A node kind is a **protocol** fact — a name, the sockets it takes, the sockets it produces — and a target is a
+// spelling of that fact. This section used to carry Blender's idname as the kind's *identity* and Blender's socket
+// strings on the connector, which made the model a Blender document rather than a graph. The split is the one
+// `OpSpec` and the shader markers already use: the row is protocol, the target is a column.
 
-/// A Blender socket type, as a closed set.
+/// What flows through a socket, as a closed set.
 ///
-/// An enum rather than a string because a misspelled `socket_type` is a node Blender cannot instantiate, and the
-/// crate would only find out at import. Here a wrong name does not compile.
+/// An enum rather than a string because a misspelled socket class is a node a target cannot instantiate, and this
+/// crate would only find out at import. `blender::socket` is what turns one of these into `NodeSocketFloat`, so the
+/// family is ours and the spelling is the target's.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Connector {
     /// A number.
@@ -764,38 +786,6 @@ pub enum Connector {
 }
 
 impl Connector {
-    /// The `socket_type` Blender wants.
-    ///
-    /// ```
-    /// use maph::nodegraph::Connector;
-    ///
-    /// assert_eq!(Connector::Float.socket_type(), "NodeSocketFloat");
-    /// assert_eq!(Connector::Geometry.socket_type(), "NodeSocketGeometry");
-    /// ```
-    pub const fn socket_type(self) -> &'static str {
-        match self {
-            Connector::Float => "NodeSocketFloat",
-            Connector::Int => "NodeSocketInt",
-            Connector::Vector => "NodeSocketVector",
-            Connector::Geometry => "NodeSocketGeometry",
-            Connector::Closure => "NodeSocketClosure",
-            Connector::Bundle => "NodeSocketBundle",
-        }
-    }
-
-    /// The `subtype` to assign afterwards, which is the second write. Empty means leave it alone.
-    ///
-    /// ```
-    /// use maph::nodegraph::Connector;
-    ///
-    /// // a direction and a plain triple are the same three floats and different widgets
-    /// assert_eq!(Connector::Vector.subtype(), "NONE");
-    /// assert_eq!(Connector::Float.subtype(), "NONE");
-    /// ```
-    pub const fn subtype(self) -> &'static str {
-        "NONE"
-    }
-
     /// Every connector.
     pub const ALL: [Connector; 6] = [
         Connector::Float,
@@ -807,103 +797,48 @@ impl Connector {
     ];
 }
 
-/// One output socket: a name, and the connector it presents.
+/// One socket of a kind: the name the target's socket carries, and what it carries.
 ///
-/// The pair is what the drag filter reads, and it is the pair this model never used to have -- a node declared its
-/// inputs and nothing else, so there was nothing to drag *from*.
+/// The pair is what the drag filter reads, and it is neutral: [`Connector`] names a family of values, not one
+/// program's socket class.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Output {
+pub struct Socket {
     /// The socket's name, as the target program expects it.
     pub name: &'static str,
     /// What it presents.
     pub connector: Connector,
 }
 
-impl Output {
-    /// An output socket.
+impl Socket {
+    /// A socket.
     pub const fn new(name: &'static str, connector: Connector) -> Self {
         Self { name, connector }
     }
 }
 
-/// An operation the canvas can hold: the node idname, and the sockets it presents.
+/// A node kind the picture can draw: a protocol name and its sockets. Nothing about a target.
 ///
-/// Written as an enum so the idname exists **once**. A string would let two call sites disagree, and a typo would be
-/// a node Blender cannot build -- the same phantom-node hazard the edge writer already refuses, one level down.
+/// [`NodeKind::name`] is what a [`Graph`] stores, `inputs`/`outputs` are what a drop and a drag read. What Blender
+/// builds for a kind is a fact about the **marker** — `impl ToBlenderNode for Add` — and [`blender::idname`] is the
+/// visitor that reads it, the same split `ir::ToBlenderNode` gives the operation markers.
 #[derive(Refs, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Operation {
-    /// Differentiate with respect to the circuit's own time. Blender has no such node, so the crate emits the
-    /// closest real one and records the intent; the point of naming it here is that the *name* is checked.
-    Differentiate,
-    /// The canvas's own math node.
-    Add,
-    /// The canvas's own multiply node.
-    Multiply,
+pub struct NodeKind {
+    /// The protocol name, which is what a graph stores as a node's kind.
+    pub name: &'static str,
+    /// The sockets a drop can land on.
+    pub inputs: &'static [Socket],
+    /// The sockets a drag can leave from.
+    pub outputs: &'static [Socket],
 }
 
-impl Operation {
-    /// The Blender idname, which is what `nodes.new()` takes.
-    ///
-    /// ```
-    /// use maph::nodegraph::Operation;
-    ///
-    /// assert_eq!(Operation::Add.idname(), "ShaderNodeMath");
-    /// assert_eq!(Operation::Multiply.idname(), "ShaderNodeMath");
-    /// ```
-    pub const fn idname(self) -> &'static str {
-        match self {
-            Operation::Differentiate => "FunctionNodeDifferentiate",
-            Operation::Add | Operation::Multiply => "ShaderNodeMath",
+impl NodeKind {
+    /// Whether this kind's output feeds that kind's first input — the question a drag filter asks.
+    pub const fn feeds(self, other: NodeKind) -> bool {
+        if self.outputs.is_empty() || other.inputs.is_empty() {
+            return false;
         }
-    }
-
-    /// What the node produces.
-    ///
-    /// ```
-    /// use maph::nodegraph::{Connector, Operation};
-    ///
-    /// let outputs = Operation::Multiply.outputs();
-    /// assert_eq!(outputs.len(), 1);
-    /// assert!(matches!(outputs[0].connector, Connector::Float));
-    /// ```
-    pub const fn outputs(self) -> &'static [Output] {
-        const VALUE: &[Output] = &[Output::new("Value", Connector::Float)];
-        match self {
-            Operation::Differentiate | Operation::Add | Operation::Multiply => VALUE,
-        }
-    }
-
-    /// What the node accepts, as (name, connector) pairs in socket order.
-    ///
-    /// ```
-    /// use maph::nodegraph::{Connector, Operation};
-    ///
-    /// // a differentiate node takes one number and produces one
-    /// let inputs = Operation::Differentiate.accepts();
-    /// assert_eq!(inputs, &[("Value", Connector::Float)]);
-    /// ```
-    pub const fn accepts(self) -> &'static [(&'static str, Connector)] {
-        const ONE_VALUE: &[(&str, Connector)] = &[("Value", Connector::Float)];
-        const TWO_VALUES: &[(&str, Connector)] =
-            &[("A", Connector::Float), ("B", Connector::Float)];
-        match self {
-            Operation::Differentiate => ONE_VALUE,
-            Operation::Add | Operation::Multiply => TWO_VALUES,
-        }
-    }
-
-    /// Whether this operation's output can feed that operation's first input -- the question Blender asks when it
-    /// filters the menu you are dragging into.
-    ///
-    /// ```
-    /// use maph::nodegraph::Operation;
-    ///
-    /// // a number feeds a number, so dragging from a differentiate node offers arithmetic
-    /// assert!(Operation::Differentiate.feeds(Operation::Add));
-    /// ```
-    pub const fn feeds(self, other: Operation) -> bool {
-        let produced = self.outputs()[0].connector;
-        let (_, wanted) = other.accepts()[0];
+        let produced = self.outputs[0].connector;
+        let wanted = other.inputs[0].connector;
         matches!(
             (produced, wanted),
             (Connector::Float, Connector::Float)
@@ -916,29 +851,189 @@ impl Operation {
                 | (Connector::Bundle, Connector::Bundle)
         )
     }
-
-    /// Every operation.
-    pub const ALL: [Operation; 3] = [
-        Operation::Differentiate,
-        Operation::Add,
-        Operation::Multiply,
-    ];
 }
 
-/// The menu Blender would offer, given what you are dragging from.
+/// A type that carries a node kind, the way [`crate::ir::ToBlenderNode`] carries a target.
+pub trait ToNodeKind {
+    /// The row.
+    const KIND: NodeKind;
+}
+
+/// Check a row **while the crate compiles**: both sides have sockets, and every socket is named.
 ///
-/// This is the whole point of declaring connectors: drag off a `Float` output and the canvas offers the operations
-/// whose first input is a `Float`, so a mathematician browses by type instead of by memory.
+/// `#[maph]` evaluates this under every kind's declaration, so a kind that produces nothing —
+/// and therefore has nothing to drag from — fails the build rather than the drag.
+pub const fn check_kind(kind: NodeKind) {
+    assert!(!kind.name.is_empty(), "a node kind has no name");
+    assert!(
+        !kind.outputs.is_empty(),
+        "a node kind produces nothing, so there is nothing to drag from"
+    );
+    assert!(
+        !kind.inputs.is_empty(),
+        "a node kind accepts nothing, so nothing can be dropped on it"
+    );
+    let mut index = 0usize;
+    while index < kind.inputs.len() {
+        assert!(
+            !kind.inputs[index].name.is_empty(),
+            "an input socket has no name"
+        );
+        index += 1;
+    }
+    let mut index = 0usize;
+    while index < kind.outputs.len() {
+        assert!(
+            !kind.outputs[index].name.is_empty(),
+            "an output socket has no name"
+        );
+        index += 1;
+    }
+}
+
+/// The Blender spelling of the protocol: idnames, socket classes, subtypes.
+///
+/// Everything in this module is a fact about Blender. Nothing outside it needs one: a graph stores protocol names,
+/// and [`Graph::spelled`] applies this module at the boundary.
+pub mod blender {
+    use super::{Add, Connector, Differentiate, Multiply, NodeKind};
+    use crate::ir::{BlenderNode, ToBlenderNode};
+
+    /// Differentiate has no Rust body, so its target is named here, at the marker, like every other target.
+    impl ToBlenderNode for Differentiate {
+        const NODE: BlenderNode = BlenderNode::Native("FunctionNodeDifferentiate");
+    }
+
+    // The two arithmetic kinds are the same Blender node with a different operation setting; that the idname cannot
+    // tell them apart is why the graph stores the protocol name instead.
+    impl ToBlenderNode for Add {
+        const NODE: BlenderNode = BlenderNode::Native("ShaderNodeMath");
+    }
+
+    impl ToBlenderNode for Multiply {
+        const NODE: BlenderNode = BlenderNode::Native("ShaderNodeMath");
+    }
+
+    /// The node a marker says Blender builds for it: an idname or a group's name.
+    pub const fn name_of(node: BlenderNode) -> &'static str {
+        match node {
+            BlenderNode::Native(idname) => idname,
+            BlenderNode::Group(group) => group,
+        }
+    }
+
+    /// **The visitor**: a protocol kind to the node Blender builds for it.
+    ///
+    /// The row carries no target — the marker does — so this is the one place the two meet. A kind with no arm here
+    /// is a kind Blender cannot build, and `AnOperationDeclaresWhatItProduces` fails the build rather than letting
+    /// the export drop it.
+    ///
+    /// ```
+    /// use maph::nodegraph::{Differentiate, ToNodeKind, blender};
+    ///
+    /// assert_eq!(
+    ///     blender::idname(&Differentiate::KIND),
+    ///     Some("FunctionNodeDifferentiate")
+    /// );
+    /// ```
+    pub const fn idname(kind: &NodeKind) -> Option<&'static str> {
+        if super::same_text(kind.name, "differentiate") {
+            Some(name_of(<Differentiate as ToBlenderNode>::NODE))
+        } else if super::same_text(kind.name, "add") {
+            Some(name_of(<Add as ToBlenderNode>::NODE))
+        } else if super::same_text(kind.name, "multiply") {
+            Some(name_of(<Multiply as ToBlenderNode>::NODE))
+        } else {
+            None
+        }
+    }
+
+    /// The `socket_type` a connector names.
+    ///
+    /// ```
+    /// use maph::nodegraph::{Connector, blender};
+    ///
+    /// assert_eq!(blender::socket(Connector::Float), "NodeSocketFloat");
+    /// assert_eq!(blender::socket(Connector::Geometry), "NodeSocketGeometry");
+    /// ```
+    pub const fn socket(connector: Connector) -> &'static str {
+        match connector {
+            Connector::Float => "NodeSocketFloat",
+            Connector::Int => "NodeSocketInt",
+            Connector::Vector => "NodeSocketVector",
+            Connector::Geometry => "NodeSocketGeometry",
+            Connector::Closure => "NodeSocketClosure",
+            Connector::Bundle => "NodeSocketBundle",
+        }
+    }
+
+    /// The `subtype` to assign afterwards, which is the second write. Empty means leave it alone.
+    ///
+    /// ```
+    /// use maph::nodegraph::{Connector, blender};
+    ///
+    /// // a direction and a plain triple are the same three floats and different widgets
+    /// assert_eq!(blender::subtype(Connector::Vector), "NONE");
+    /// assert_eq!(blender::subtype(Connector::Float), "NONE");
+    /// ```
+    pub const fn subtype(_connector: Connector) -> &'static str {
+        "NONE"
+    }
+}
+
+/// The kinds this crate can draw, in the order the picture numbers them.
+///
+/// Rows, not an enum: each one is generated by `#[maph]` from one declaration, so the sockets, the name
+/// and the target exist once. Adding a kind is adding a `pub struct`, not editing this list — and a list of
+/// *generated rows* is what keeps the const claim below able to walk every kind at compile time.
+pub const KINDS: [NodeKind; 3] = [Differentiate::KIND, Add::KIND, Multiply::KIND];
+
+/// Every kind, in evaluation order. A value, not a reference: a row is `Copy`, and a `const` array has no
+/// `'static` address to hand out — which is also what lets the claim below read the list while the crate compiles.
+pub fn kinds() -> impl Iterator<Item = NodeKind> {
+    KINDS.into_iter()
+}
+
+/// The kind named `name`, when this crate declares it.
+pub fn kind(name: &str) -> Option<NodeKind> {
+    KINDS.into_iter().find(|kind| kind.name == name)
+}
+
+/// Differentiate with respect to the circuit's own time.
+///
+/// There is no Rust definition of a derivative here: Blender's node **is** the definition, so the row is written out
+/// rather than derived. That is the reason to prefer the definition form — a body cannot disagree with itself.
+#[maph(inputs = "value:Float", outputs = "value:Float")]
+pub struct Differentiate;
+
+/// Addition, the canvas's own math node: two numbers in, one out.
+///
+/// The body **is** the definition, and the row is derived from it — the name is the kind, the parameters are the
+/// input sockets (names and types), and the return is the output. The attribute carries nothing at all.
+#[maph]
+pub fn add(a: f32, b: f32) -> f32 {
+    a + b
+}
+
+/// Multiplication, the canvas's own math node.
+#[maph]
+pub fn multiply(a: f32, b: f32) -> f32 {
+    a * b
+}
+
+/// The menu a target would offer, given what you are dragging from.
+///
+/// This is the whole point of declaring connectors: drag off a `Float` output and the canvas offers the kinds whose
+/// first input is a `Float`, so a mathematician browses by type instead of by memory.
 ///
 /// ```
-/// use maph::nodegraph::{Operation, compatible_from};
+/// use maph::nodegraph::{Differentiate, ToNodeKind, compatible_from};
 ///
-/// let offered = compatible_from(Operation::Differentiate);
-/// assert!(offered.contains(&Operation::Add));
-/// assert_eq!(offered.len(), 3, "a number feeds every operation here");
+/// let offered = compatible_from(Differentiate::KIND);
+/// assert_eq!(offered.len(), 3, "a number feeds every kind here");
 /// ```
-pub fn compatible_from(from: Operation) -> Vec<Operation> {
-    Operation::ALL
+pub fn compatible_from(from: NodeKind) -> Vec<NodeKind> {
+    KINDS
         .iter()
         .copied()
         .filter(|other| from.feeds(*other))
@@ -975,46 +1070,53 @@ pub struct AnOperationDeclaresWhatItProduces;
 impl AnOperationDeclaresWhatItProduces {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
+        assert!(
+            KINDS.len() >= 1,
+            "no kind is declared, so the drag filter has nothing to offer"
+        );
         let mut index = 0usize;
         let mut feeding = 0usize;
-        while index < Operation::ALL.len() {
-            let operation = Operation::ALL[index];
-            // every operation declares at least one output, which is what a drag needs
+        while index < KINDS.len() {
+            let kind = KINDS[index];
+            // the row's own completeness is also checked at its declaration by `check_kind`; walking the list the
+            // picture numbers is what catches a kind that never reached it
             assert!(
-                !operation.outputs().is_empty(),
-                "an operation produced nothing, so there is nothing to drag from"
+                !kind.outputs.is_empty(),
+                "a kind produced nothing, so there is nothing to drag from"
             );
-            // every operation declares at least one input, which is what a drop needs
             assert!(
-                !operation.accepts().is_empty(),
-                "an operation accepted nothing, so nothing can be dropped on it"
+                !kind.inputs.is_empty(),
+                "a kind accepted nothing, so nothing can be dropped on it"
             );
-            // the idname is one of the two Blender node families this crate uses, compared rather than matched
-            // because `starts_with` is not const
-            let idname = operation.idname();
+            // the Blender spelling is a fact about the **target**, and it is one this crate has checked; compared
+            // rather than matched because `starts_with` is not const
+            let idname = match blender::idname(&kind) {
+                Some(idname) => idname,
+                None => panic!("a kind has no Blender target, so the export would refuse it"),
+            };
             assert!(
                 same_text(idname, "FunctionNodeDifferentiate")
                     || same_text(idname, "ShaderNodeMath"),
-                "an operation's idname is not one this crate has checked"
+                "a kind's Blender target is not a node this crate has checked"
             );
             // and it feeds at least itself, so the menu is never empty
             assert!(
-                operation.feeds(operation),
-                "an operation could not feed its own output back round"
+                kind.feeds(kind),
+                "a kind could not feed its own output back round"
             );
             feeding += 1;
             index += 1;
         }
-        assert!(feeding == Operation::ALL.len(), "an operation was skipped");
+        assert!(feeding == KINDS.len(), "a kind was skipped");
         // the filter is not constant: something accepts a number and something would not
         assert!(
-            Operation::Differentiate.feeds(Operation::Add),
+            Differentiate::KIND.feeds(Add::KIND),
             "a number did not feed arithmetic"
         );
         // and the connector set is closed: every connector names a real Blender socket type
         let mut which = 0usize;
         while which < Connector::ALL.len() {
-            let socket = Connector::ALL[which].socket_type();
+            let socket = blender::socket(Connector::ALL[which]);
             assert!(
                 same_text(socket, "NodeSocketFloat")
                     || same_text(socket, "NodeSocketInt")

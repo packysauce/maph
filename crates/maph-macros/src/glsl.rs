@@ -162,7 +162,7 @@ impl syn::parse::Parse for GlslArgs {
     }
 }
 
-fn pascal_case(name: &str) -> String {
+pub(crate) fn pascal_case(name: &str) -> String {
     let mut out = String::new();
     for part in name.split('_') {
         let mut chars = part.chars();
@@ -591,7 +591,12 @@ fn definition(function: &syn::ItemFn, ceiling: Option<u32>) -> Result<String, sy
 }
 
 /// The functions a body calls, minus builtins and control-flow words. These become `GLSL_*` dependencies.
-fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
+pub(crate) fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
+    calls_marked(function, "GLSL")
+}
+
+/// The same walk, with the constant prefix the dialect uses: `GLSL_` or `WGSL_`.
+pub(crate) fn calls_marked(function: &syn::ItemFn, mark: &str) -> Vec<syn::Ident> {
     // the AST graph, not a token scan: `crate::ast` proves it finds the same names in the same order on every shader
     // body in this repository, and the five gated pages are the oracle for the emitted text
     let body = syn::Expr::Block(syn::ExprBlock {
@@ -614,8 +619,151 @@ fn calls(function: &syn::ItemFn) -> Vec<syn::Ident> {
         .called()
         .into_iter()
         .filter(|called| !is_builtin(called) && !is_keyword(called))
-        .map(|called| format_ident!("GLSL_{}", called.to_uppercase()))
+        .map(|called| format_ident!("{}_{}", mark, called.to_uppercase()))
         .collect()
+}
+
+/// The slots a shader type occupies in the flat field ABI: `f32` is one, `V2` is two, and so on.
+///
+/// `None` means the signature is outside the ABI. The node is still a shader; it is simply not a field.
+fn shape(ty: &syn::Type) -> Option<(&'static [&'static str], u8)> {
+    let syn::Type::Path(path) = ty else {
+        return None;
+    };
+    let name = path.path.segments.last()?.ident.to_string();
+    match name.as_str() {
+        "f32" => Some((&[], 1)),
+        "V2" => Some((&["x", "y"], 2)),
+        "V3" => Some((&["x", "y", "z"], 3)),
+        "V4" => Some((&["x", "y", "z", "w"], 4)),
+        _ => None,
+    }
+}
+
+/// The CPU evaluator for a shader body, from its signature.
+///
+/// Returns the shim item and the value of the row's `field`, or an empty item and `None` when the signature
+/// is outside the ABI. A refusal here is not an error: a shader may take an enum, a bool, or a reference and
+/// still be a perfectly good picture; it simply cannot be sampled by a flat slice.
+pub(crate) fn field_row(
+    function: &syn::ItemFn,
+    prefix: &str,
+) -> (proc_macro2::TokenStream, proc_macro2::TokenStream) {
+    let none = || (quote!(), quote!(::core::option::Option::None));
+    let mut cursor = 0u8;
+    let mut arguments = Vec::new();
+    for input in &function.sig.inputs {
+        let syn::FnArg::Typed(argument) = input else {
+            return none();
+        };
+        let ty = &*argument.ty;
+        let Some((fields, width)) = shape(ty) else {
+            return none();
+        };
+        if fields.is_empty() {
+            let index = syn::Index::from(cursor as usize);
+            arguments.push(quote!(__input[#index]));
+        } else {
+            let mut parts = Vec::new();
+            for (offset, field) in fields.iter().enumerate() {
+                let index = syn::Index::from(cursor as usize + offset);
+                let field = format_ident!("{}", field);
+                parts.push(quote!(#field: __input[#index]));
+            }
+            arguments.push(quote!(#ty { #(#parts),* }));
+        }
+        cursor = cursor.saturating_add(width);
+    }
+    let syn::ReturnType::Type(_, ty) = &function.sig.output else {
+        return none();
+    };
+    let Some((fields, outputs)) = shape(ty) else {
+        return none();
+    };
+    let name = &function.sig.ident;
+    let shim = format_ident!("__sample_{}_{}", prefix, name);
+    let pack = if fields.is_empty() {
+        quote!(out[0] = result;)
+    } else {
+        let mut stores = Vec::new();
+        for (index, field) in fields.iter().enumerate() {
+            let slot = syn::Index::from(index);
+            let field = format_ident!("{}", field);
+            stores.push(quote!(out[#slot] = result.#field;));
+        }
+        quote!(#(#stores)*)
+    };
+    let inputs = syn::LitInt::new(&cursor.to_string(), name.span());
+    let outputs = syn::LitInt::new(&outputs.to_string(), name.span());
+    let item = quote! {
+        /// The CPU evaluator for the shader body above, generated from its signature.
+        #[allow(dead_code)]
+        fn #shim(__input: &[f32]) -> [f32; 4] {
+            let result = #name(#(#arguments),*);
+            let mut out = [0.0f32; 4];
+            #pack
+            out
+        }
+    };
+    let value = quote! {
+        ::core::option::Option::Some(::maph::ir::Field {
+            at: #shim,
+            inputs: #inputs,
+            outputs: #outputs,
+        })
+    };
+    (item, value)
+}
+
+/// The signature of a shader body, as the row declares it.
+///
+/// `None` when the signature is outside the shape ABI: an enum return or a reference parameter is still a fine
+/// shader, but it is not a socket a renderer can bind by name.
+pub(crate) fn signature_row(function: &syn::ItemFn) -> proc_macro2::TokenStream {
+    let none = || quote!(::core::option::Option::None);
+    let mut ports = Vec::new();
+    for input in &function.sig.inputs {
+        let syn::FnArg::Typed(argument) = input else {
+            return none();
+        };
+        let syn::Pat::Ident(pattern) = &*argument.pat else {
+            return none();
+        };
+        let syn::Type::Path(path) = &*argument.ty else {
+            return none();
+        };
+        let Some((_, slots)) = shape(&argument.ty) else {
+            return none();
+        };
+        let Some(segment) = path.path.segments.last() else {
+            return none();
+        };
+        let name = syn::LitStr::new(&pattern.ident.to_string(), pattern.ident.span());
+        let shape = syn::LitStr::new(&segment.ident.to_string(), segment.ident.span());
+        let slots = syn::LitInt::new(&slots.to_string(), segment.ident.span());
+        ports.push(quote!(::maph::ir::Port { name: #name, shape: #shape, slots: #slots }));
+    }
+    let syn::ReturnType::Type(_, ty) = &function.sig.output else {
+        return none();
+    };
+    let syn::Type::Path(path) = &**ty else {
+        return none();
+    };
+    let Some((_, slots)) = shape(ty) else {
+        return none();
+    };
+    let Some(segment) = path.path.segments.last() else {
+        return none();
+    };
+    let output = syn::LitStr::new(&segment.ident.to_string(), segment.ident.span());
+    let slots = syn::LitInt::new(&slots.to_string(), segment.ident.span());
+    quote! {
+        ::core::option::Option::Some(::maph::ir::Signature {
+            inputs: &[ #(#ports),* ],
+            output: #output,
+            slots: #slots,
+        })
+    }
 }
 
 /// The rows one **function** emits: the rendered definition, the marker, the node row and the inventory submission.
@@ -652,6 +800,8 @@ pub(crate) fn fn_rows(
         let error_field = option_lit(args.error.clone(), name.span());
         let marker = format_ident!("{}Shader", pascal_case(&name.to_string()));
         let text = syn::LitStr::new(&text, name.span());
+        let (field_item, field_value) = field_row(function, "glsl");
+        let signature_value = signature_row(function);
         // `#[glsl]` owns the item, so it emits it. `#[maph(shader(..))]` already emitted it in the ordinary path,
         // and emitting it twice is a duplicate definition.
         let item = if emit_item {
@@ -661,6 +811,7 @@ pub(crate) fn fn_rows(
         };
         Ok(quote! {
             #item
+            #field_item
 
             /// The GLSL rendering of the function above, generated from its body.
             #[allow(dead_code)]
@@ -681,6 +832,8 @@ pub(crate) fn fn_rows(
                     root: &#constant,
                     domain: #domain_field,
                     error: #error_field,
+                    field: #field_value,
+                    signature: #signature_value,
                 };
             }
 
@@ -755,6 +908,8 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
                         root: &#constant,
                         domain: #domain_field,
                         error: #error_field,
+                        field: ::core::option::Option::None,
+                        signature: ::core::option::Option::None,
                     };
                 }
 

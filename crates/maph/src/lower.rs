@@ -6,9 +6,9 @@
 //! place where a cycle stops being a warning and becomes a refusal with a name.
 //!
 //! The second disagreement is vocabulary. A `BodyGraph` node is a `&'static OpSpec`; a target can spell some of
-//! those and not others. [`OpSpec::glsl`] and [`OpSpec::blender`] are the columns, and an operation with an empty
-//! column is refused by **both** halves -- `op` and `target` -- because either alone is not a finding a reader can
-//! act on.
+//! those and not others. [`crate::operators::operation_targets`] is the key-to-target table, and an operation with
+//! an empty column is refused by **both** halves -- `op` and `target` -- because either alone is not a finding a
+//! reader can act on.
 //!
 //! # What this does not decide
 //!
@@ -30,9 +30,11 @@ use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 
 /// Every operation the shader can spell, a node tree can spell too.
 ///
-/// The two columns are filled together: 21 of 22 rows carry both a GLSL and a Blender spelling, and `wedge` carries
-/// neither. A row that filled one and not the other would make the Blender target quietly narrower than the shader
-/// target -- a dialect refusing an operation the picture could have drawn -- and this is the check that would notice.
+/// The two target columns are filled together: 21 of 22 rows carry both a GLSL and a Blender spelling, and `wedge`
+/// carries neither. A row that filled one and not the other would make the Blender target quietly narrower than the
+/// shader target -- a dialect refusing an operation the picture could have drawn -- and this is the check that would
+/// notice. WGSL is a separate spelling (see [`Wgsl`]), and every target reads the resolver rather than a fallback.
+/// A row with no target entry is also a failure: the spelling table, not an empty fallback, is what a target reads.
 ///
 /// The walk is a slice pattern and not a `for`, because `for` over a slice is not const and this has to be: `#[maph]`
 /// on a `fn()` emits `const _: () = name();`, so the body runs at compile time or it does not run at all. `while let
@@ -41,8 +43,12 @@ use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 const fn the_two_columns_are_filled_together() {
     let mut rest: &[OpSpec] = crate::operators::OPS;
     while let [head, tail @ ..] = rest {
+        let targets = match crate::operators::operation_targets(head.algebra, head.name) {
+            Some(targets) => targets,
+            None => panic!("an operation has no target row"),
+        };
         assert!(
-            head.glsl.is_some() == head.blender.is_some(),
+            targets.glsl.is_some() == targets.blender.is_some(),
             "an operation is spelled in one target and not the other"
         );
         rest = tail;
@@ -50,32 +56,80 @@ const fn the_two_columns_are_filled_together() {
 }
 
 /// A target that the operator table can spell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dialect {
-    /// The shader spelling: a named function per operation.
-    Glsl,
-    /// The Blender spelling: the idname or node group a node tree shows.
-    Blender,
-}
-
-impl Dialect {
-    /// Every dialect, for a check that wants to be exhaustive.
-    pub const ALL: [Self; 2] = [Self::Glsl, Self::Blender];
-
+///
+/// A backend is a **spelling table**, not a branch in `lower`: adding one is an impl here and a column on
+/// [`OpSpec`], and the refusal path (`Uncovered`) already names both halves of a missing row. The trait is
+/// open on purpose; the three dialects below — GLSL, Blender, and WGSL — are the ones the repository ships,
+/// not the ones it permits.
+pub trait Dialect {
     /// The name a refusal prints.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Glsl => "glsl",
-            Self::Blender => "blender",
-        }
-    }
+    fn name(&self) -> &'static str;
 
     /// The target's spelling for this operation, when the table declares one.
-    pub const fn spell(self, operation: &OpSpec) -> Option<&'static str> {
-        match self {
-            Self::Glsl => operation.glsl,
-            Self::Blender => operation.blender,
-        }
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str>;
+}
+
+/// The shader spelling: a named function per operation.
+pub struct Glsl;
+
+/// The Blender spelling: the idname or node group a node tree shows.
+pub struct Blender;
+
+impl Dialect for Glsl {
+    fn name(&self) -> &'static str {
+        "glsl"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.glsl)
+    }
+}
+
+impl Dialect for Blender {
+    fn name(&self) -> &'static str {
+        "blender"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.blender_name())
+    }
+}
+
+/// The WGSL spelling.
+///
+/// WGSL shares the helper names with GLSL (`cmul`, `qmul`, `length`) and spells its scalar type `f32` where GLSL
+/// says `float`. The resolver carries the WGSL spelling explicitly: generated bodies keep their row name, and a
+/// built-in such as `float` is written as WGSL's `f32`. The day an operation needs a different function — an
+/// `atan2` where GLSL says `atan`, say — it gets its own row and this stops being a translation.
+pub struct Wgsl;
+
+impl Dialect for Wgsl {
+    fn name(&self) -> &'static str {
+        "wgsl"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.wgsl)
+    }
+}
+
+/// The WESL spelling: WGSL's function body, before Bevy's module imports and bindings.
+///
+/// WESL adds module syntax around a WGSL body; the operations and types are the WGSL ones. The runtime emitter
+/// emits the body; a host that needs Bevy's `VertexOutput` and material bind group wraps it, as `Volume` does.
+pub struct Wesl;
+
+impl Dialect for Wesl {
+    fn name(&self) -> &'static str {
+        "wesl"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::operation_targets(operation.algebra, operation.name)
+            .and_then(|targets| targets.wgsl)
     }
 }
 
@@ -108,6 +162,9 @@ pub enum NotLowerable {
     /// An edge whose type does not match the socket. The graph is the wrong shape before any dialect is chosen, so
     /// this is checked first.
     IllTyped(IllTyped),
+    /// A graph with a free parameter. A picture is closed — every socket is wired or a constant — and a *function*
+    /// takes arguments, which a node tree cannot hold. Emit it instead (`Step::wgsl`).
+    Open(NodeId),
 }
 
 impl From<Uncovered> for NotLowerable {
@@ -122,6 +179,10 @@ impl fmt::Display for NotLowerable {
             Self::Uncovered(why) => write!(f, "{why}"),
             Self::Cyclic(node) => write!(f, "node {node} closes a cycle, and no numbering exists"),
             Self::IllTyped(why) => write!(f, "{why}"),
+            Self::Open(node) => write!(
+                f,
+                "node {node} reads a parameter: a picture is closed, and a step with arguments is a function"
+            ),
         }
     }
 }
@@ -176,7 +237,7 @@ impl BodyGraph {
     ///
     /// The inputs are placed before the node that takes them, by construction, so [`Graph::feed`] cannot refuse a
     /// forward link here: the order *is* the proof that the picture is writable.
-    pub fn lower(&self, dialect: Dialect) -> Result<Graph, NotLowerable> {
+    pub fn lower<D: Dialect>(&self, dialect: D) -> Result<Graph, NotLowerable> {
         if let Some(why) = self.ill_typed() {
             return Err(NotLowerable::IllTyped(why));
         }
@@ -201,6 +262,8 @@ impl BodyGraph {
                     // a boundary value needs no placement, which is why it is the one case a graph can be closed
                     // with today: the operation table has no constant that any operation consumes
                     Source::Fixed(value) => Port::Fixed(value),
+                    // a parameter is an argument, and a picture is not a function
+                    Source::Parameter(_) => return Err(NotLowerable::Open(id)),
                 };
                 graph
                     .feed(at, &socket(index), source)
@@ -208,7 +271,7 @@ impl BodyGraph {
                     .map_err(|_| {
                         NotLowerable::Cyclic(match *input {
                             Source::Node(input) => input,
-                            Source::Fixed(_) => at,
+                            Source::Fixed(_) | Source::Parameter(_) => at,
                         })
                     })?;
             }
@@ -236,6 +299,460 @@ fn pair() -> BodyGraph {
     graph
 }
 
+#[cfg(feature = "std")]
+mod emit {
+    use super::{BodyGraph, Dialect, Glsl, Uncovered, Wesl, Wgsl};
+    use crate::rewrite::{NodeId, Source};
+    use core::fmt;
+
+    /// Emit a runtime [`BodyGraph`] as one function, with the helper definitions the graph calls.
+    ///
+    /// This is the runtime counterpart of the `#[glsl]` / `#[wgsl]` macros: the graph is data, the dialect is a
+    /// marker, the output is source. It is deliberately a **function**, not a complete shader: the entry point,
+    /// uniforms, and render-target wrapper still belong to the host.
+    pub trait Emit {
+        /// Emit one function for the graph, or say why the graph cannot be written.
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError>;
+    }
+
+    /// Why a graph could not be emitted.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum EmitError {
+        /// There is no node to write.
+        Empty,
+        /// The graph contains a cycle, so no evaluation order exists.
+        Cyclic(NodeId),
+        /// The target has no spelling for an operation.
+        Uncovered(Uncovered),
+        /// The graph uses an algebra the target's type table does not name.
+        Unsupported {
+            /// The algebra name on the operation.
+            algebra: &'static str,
+            /// The target that could not name it.
+            target: &'static str,
+        },
+        /// A nullary operation is a type token (`turn`), not a call this emitter can make.
+        Nullary {
+            /// The operation's name.
+            operation: &'static str,
+        },
+        /// A node reads parameter `index`, and the graph declares no such parameter.
+        UnboundParameter(u8),
+    }
+
+    impl fmt::Display for EmitError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match self {
+                Self::Empty => write!(f, "the graph has no output"),
+                Self::Cyclic(node) => write!(f, "node {node} closes a cycle"),
+                Self::Uncovered(why) => write!(f, "{why}"),
+                Self::Unsupported { algebra, target } => {
+                    write!(f, "`{algebra}` has no {target} type")
+                }
+                Self::Nullary { operation } => {
+                    write!(f, "`{operation}` is a type token, not a runtime call")
+                }
+                Self::UnboundParameter(index) => {
+                    write!(f, "parameter {index} is read but never declared")
+                }
+            }
+        }
+    }
+
+    impl From<Uncovered> for EmitError {
+        fn from(why: Uncovered) -> Self {
+            Self::Uncovered(why)
+        }
+    }
+
+    struct Spellings {
+        scalar: &'static str,
+        vec2: &'static str,
+        vec4: &'static str,
+    }
+
+    fn type_name<'a>(algebra: &str, spellings: &'a Spellings) -> Option<&'a str> {
+        match algebra {
+            "Real" | "Turn" => Some(spellings.scalar),
+            "Complex2" | "Complex" => Some(spellings.vec2),
+            "Quaternion" | "Rotor" | "Vector3/Quaternion" => Some(spellings.vec4),
+            _ => None,
+        }
+    }
+
+    /// A spelling that is an operator is written infix; anything else is a call.
+    ///
+    /// `operation_targets` spells the expression vocabulary `+`, `*` and `-`, because those are what a reader of the
+    /// generated source should see. A call emitter would write `+(a, b)`, so the spelling decides the form.
+    fn call_or_infix(spelling: &str, arguments: &[String]) -> String {
+        match (spelling, arguments) {
+            ("+", [left, right]) => format!("({left} + {right})"),
+            ("-", [left, right]) => format!("({left} - {right})"),
+            ("*", [left, right]) => format!("({left} * {right})"),
+            ("/", [left, right]) => format!("({left} / {right})"),
+            ("-", [only]) => format!("(-{only})"),
+            _ => format!("{spelling}({})", arguments.join(", ")),
+        }
+    }
+
+    fn literal(value: i64, algebra: &str, spellings: &Spellings) -> Option<String> {
+        let real = format!("{value}.0");
+        match algebra {
+            "Real" | "Turn" => Some(real),
+            // A boundary integer in a complex socket is on the real axis; in a quaternion socket it is the scalar.
+            "Complex2" | "Complex" => Some(format!("{}({real}, 0.0)", spellings.vec2)),
+            "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
+                Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4))
+            }
+            _ => None,
+        }
+    }
+
+    fn emit_graph<D: Dialect>(
+        dialect: &D,
+        graph: &BodyGraph,
+        spellings: &Spellings,
+        gpu_header: bool,
+        definitions: fn(&[&str]) -> String,
+    ) -> Result<String, EmitError> {
+        if graph.is_empty() {
+            return Err(EmitError::Empty);
+        }
+        let order = graph.evaluation_order().map_err(EmitError::Cyclic)?;
+        let mut lines = Vec::new();
+        let mut names = Vec::new();
+        for id in order {
+            let node = graph.node(id);
+            let node_type = type_name(node.op.output, spellings).ok_or(EmitError::Unsupported {
+                algebra: node.op.output,
+                target: dialect.name(),
+            })?;
+            // The expression vocabulary's leaves are not calls: a `var` is an argument, and the constants are
+            // literals. Everything else below is a call or an infix operator.
+            let leaf = match node.op.name {
+                "var" => match node.inputs.first() {
+                    Some(Source::Parameter(index)) => Some(
+                        graph
+                            .parameters
+                            .get(*index as usize)
+                            .map(|parameter| parameter.name.to_string())
+                            .ok_or(EmitError::UnboundParameter(*index))?,
+                    ),
+                    _ => None,
+                },
+                "zero" | "one" => {
+                    let value = i64::from(node.op.name == "one");
+                    Some(literal(value, node.op.output, spellings).ok_or(
+                        EmitError::Unsupported {
+                            algebra: node.op.output,
+                            target: dialect.name(),
+                        },
+                    )?)
+                }
+                _ => None,
+            };
+            if let Some(leaf) = leaf {
+                if node.op.name == "var" && node.inputs.is_empty() {
+                    return Err(EmitError::Nullary {
+                        operation: node.op.name,
+                    });
+                }
+                if gpu_header {
+                    lines.push(format!("    let n{id} = {leaf};"));
+                } else {
+                    lines.push(format!("    {node_type} n{id} = {leaf};"));
+                }
+                continue;
+            }
+            if node.inputs.is_empty() {
+                return Err(EmitError::Nullary {
+                    operation: node.op.name,
+                });
+            }
+            let spelling = dialect.spell(node.op).ok_or(Uncovered {
+                op: node.op.name,
+                target: dialect.name(),
+            })?;
+            names.push(spelling);
+            let mut arguments = Vec::with_capacity(node.inputs.len());
+            for (index, input) in node.inputs.iter().enumerate() {
+                let argument =
+                    match input {
+                        Source::Node(input) => format!("n{input}"),
+                        Source::Fixed(value) => {
+                            let algebra = node.op.inputs.get(index).copied().ok_or(
+                                EmitError::Unsupported {
+                                    algebra: node.op.name,
+                                    target: dialect.name(),
+                                },
+                            )?;
+                            literal(*value, algebra, spellings).ok_or(EmitError::Unsupported {
+                                algebra,
+                                target: dialect.name(),
+                            })?
+                        }
+                        Source::Parameter(index) => graph
+                            .parameters
+                            .get(*index as usize)
+                            .map(|parameter| parameter.name.to_string())
+                            .ok_or(EmitError::UnboundParameter(*index))?,
+                    };
+                arguments.push(argument);
+            }
+            let expression = call_or_infix(spelling, &arguments);
+            if gpu_header {
+                lines.push(format!("    let n{id} = {expression};"));
+            } else {
+                lines.push(format!("    {node_type} n{id} = {expression};"));
+            }
+        }
+
+        let algebra = graph.node(graph.output).op.output;
+        let return_type = type_name(algebra, spellings).ok_or(EmitError::Unsupported {
+            algebra,
+            target: dialect.name(),
+        })?;
+        let definitions = definitions(&names);
+        let mut text = String::new();
+        if !definitions.is_empty() {
+            text.push_str(&definitions);
+            text.push('\n');
+        }
+        let signature: Vec<String> = graph
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let ty = type_name(parameter.algebra, spellings).ok_or(EmitError::Unsupported {
+                    algebra: parameter.algebra,
+                    target: dialect.name(),
+                })?;
+                Ok(if gpu_header {
+                    format!("{}: {ty}", parameter.name)
+                } else {
+                    format!("{ty} {}", parameter.name)
+                })
+            })
+            .collect::<Result<Vec<_>, EmitError>>()?;
+        let arguments = signature.join(", ");
+        if gpu_header {
+            text.push_str(&format!("fn emitted({arguments}) -> {return_type} {{\n"));
+        } else {
+            text.push_str(&format!("{return_type} emitted({arguments}) {{\n"));
+        }
+        for line in lines {
+            text.push_str(&line);
+            text.push('\n');
+        }
+        text.push_str(&format!("    return n{};\n}}\n", graph.output));
+        Ok(text)
+    }
+
+    #[cfg(feature = "registry")]
+    fn wgsl_definitions(names: &[&str]) -> String {
+        let mut roots: Vec<&crate::ir::WgslFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::wgsl_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::wgsl_with_dependencies(&roots)
+    }
+
+    #[cfg(feature = "registry")]
+    fn glsl_definitions(names: &[&str]) -> String {
+        let mut roots: Vec<&crate::ir::GlslFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::shader_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::with_dependencies(&roots)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Wgsl {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "f32",
+                    vec2: "vec2<f32>",
+                    vec4: "vec4<f32>",
+                },
+                true,
+                wgsl_definitions,
+            )
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Wesl {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "f32",
+                    vec2: "vec2<f32>",
+                    vec4: "vec4<f32>",
+                },
+                true,
+                wgsl_definitions,
+            )
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Glsl {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "float",
+                    vec2: "vec2",
+                    vec4: "vec4",
+                },
+                false,
+                glsl_definitions,
+            )
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use crate::operators::OPS;
+
+        fn pair() -> BodyGraph {
+            let compose = OPS
+                .iter()
+                .find(|op| op.name == "compose" && op.algebra == "Complex2")
+                .expect("the complex product");
+            let norm = OPS
+                .iter()
+                .find(|op| op.name == "norm" && op.algebra == "Complex2")
+                .expect("the complex norm");
+            let mut graph = BodyGraph::new();
+            let product = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
+            graph.output = graph.add_node(norm, vec![Source::Node(product)]);
+            graph
+        }
+
+        #[test]
+        fn a_graph_emits_wgsl_with_its_helpers() {
+            let text = Wgsl.emit(&pair()).expect("the pair is writable");
+            for required in [
+                "fn emitted() -> f32",
+                "let n0 = cmul(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 0.0));",
+                "let n1 = length(n0);",
+                "return n1;",
+                "fn cmul(",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+        }
+
+        #[test]
+        fn a_graph_emits_glsl_with_its_helpers() {
+            let text = Glsl.emit(&pair()).expect("the pair is writable");
+            for required in [
+                "float emitted()",
+                "vec2 n0 = cmul(vec2(1.0, 0.0), vec2(0.0, 0.0));",
+                "float n1 = length(n0);",
+                "vec2 cmul(vec2 a, vec2 b)",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+        }
+
+        #[test]
+        fn wesl_uses_the_wgsl_body() {
+            let text = Wesl.emit(&pair()).expect("the pair is writable");
+            assert!(text.contains("fn emitted() -> f32"), "{text}");
+            assert!(text.contains("cmul(vec2<f32>(1.0, 0.0)"), "{text}");
+        }
+
+        #[test]
+        fn operation_keys_resolve_to_their_target_rows() {
+            let compose = OPS
+                .iter()
+                .find(|op| op.name == "compose" && op.algebra == "Quaternion")
+                .expect("the quaternion product");
+            let act = OPS
+                .iter()
+                .find(|op| op.name == "act" && op.algebra == "Quaternion")
+                .expect("the quaternion action");
+            assert_eq!(Glsl.spell(compose), Some("qmul"));
+            assert_eq!(Wgsl.spell(compose), Some("qmul"));
+            assert_eq!(Wesl.spell(compose), Some("qmul"));
+            assert_eq!(crate::lower::Blender.spell(compose), Some("maph.qmul"));
+            assert_eq!(
+                crate::lower::Blender.spell(act),
+                Some("ShaderNodeVectorRotate")
+            );
+        }
+
+        #[test]
+        fn a_zeta_graph_emits_the_registered_zeta() {
+            let zeta = OPS
+                .iter()
+                .find(|op| op.name == "zeta" && op.algebra == "Complex2")
+                .expect("the zeta value");
+            let mut graph = BodyGraph::new();
+            graph.output = graph.add_node(zeta, vec![Source::Fixed(1)]);
+            let text = Wgsl.emit(&graph).expect("the zeta value is writable");
+            for required in [
+                "fn zeta(",
+                "fn zeta_series(",
+                "fn chi(",
+                "let n0 = zeta(vec2<f32>(1.0, 0.0));",
+            ] {
+                assert!(text.contains(required), "missing `{required}`:\n{text}");
+            }
+            let text = Glsl.emit(&graph).expect("the zeta value is writable");
+            assert!(text.contains("vec2 n0 = zeta(vec2(1.0, 0.0));"), "{text}");
+        }
+
+        #[test]
+        fn a_quaternion_graph_emits_the_registered_qmul() {
+            let compose = OPS
+                .iter()
+                .find(|op| op.name == "compose" && op.algebra == "Quaternion")
+                .expect("the quaternion product");
+            let norm = OPS
+                .iter()
+                .find(|op| op.name == "norm" && op.algebra == "Quaternion")
+                .expect("the quaternion norm");
+            let mut graph = BodyGraph::new();
+            let product = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
+            graph.output = graph.add_node(norm, vec![Source::Node(product)]);
+            let text = Wgsl.emit(&graph).expect("the quaternion pair is writable");
+            assert!(text.contains("fn qmul("), "{text}");
+            assert!(
+                text.contains("qmul(vec4<f32>(1.0, 0.0, 0.0, 0.0), vec4<f32>(0.0, 0.0, 0.0, 0.0))"),
+                "{text}"
+            );
+            assert!(text.contains("length(n0)"), "{text}");
+        }
+
+        #[test]
+        fn an_unspellable_operation_is_refused() {
+            let wedge = OPS
+                .iter()
+                .find(|op| op.name == "wedge")
+                .expect("the unsellable operation");
+            let mut graph = BodyGraph::new();
+            graph.output = graph.add_node(wedge, vec![Source::Fixed(0), Source::Fixed(1)]);
+            assert!(matches!(Wgsl.emit(&graph), Err(EmitError::Uncovered(_))));
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+pub use emit::{Emit, EmitError};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -247,9 +764,7 @@ mod tests {
     /// counted separately and the spanning-tree arithmetic is over the edges the picture actually draws.
     #[test]
     fn lowering_drops_the_links_that_close_a_loop() {
-        let port = pair()
-            .lower(Dialect::Blender)
-            .expect("both operations spell");
+        let port = pair().lower(Blender).expect("both operations spell");
         let back = port
             .nodes()
             .iter()
@@ -271,12 +786,11 @@ mod tests {
     #[test]
     fn a_lowered_link_never_points_forwards() {
         let graph = pair();
-        let blender = graph
-            .lower(Dialect::Blender)
-            .expect("both operations spell");
-        let glsl = graph.lower(Dialect::Glsl).expect("both operations spell");
+        let blender = graph.lower(Blender).expect("both operations spell");
+        let glsl = graph.lower(Glsl).expect("both operations spell");
+        let wgsl = graph.lower(Wgsl).expect("both operations spell");
         assert!(
-            blender.nodes().len() == glsl.nodes().len(),
+            blender.nodes().len() == glsl.nodes().len() && glsl.nodes().len() == wgsl.nodes().len(),
             "the dialects disagreed about how many nodes the graph has"
         );
         for (index, node) in blender.nodes().iter().enumerate() {
@@ -291,6 +805,42 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// WGSL shares the shader helper names and translates the one type token; the table stays the source.
+    #[test]
+    fn the_wgsl_dialect_translates_the_type_token() {
+        let turn = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "turn")
+            .expect("the nullary operation");
+        let compose = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "compose" && op.algebra == "Complex2")
+            .expect("the complex product");
+        let wedge = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "wedge")
+            .expect("the unsellable operation");
+        assert_eq!(Wgsl.spell(turn), Some("f32"));
+        assert_eq!(Wgsl.spell(compose), Some("cmul"));
+        assert_eq!(Wgsl.spell(wedge), None);
+    }
+
+    #[test]
+    fn the_wgsl_dialect_refuses_with_its_own_name() {
+        let wedge = crate::operators::OPS
+            .iter()
+            .find(|op| op.name == "wedge")
+            .expect("the unsellable operation");
+        let mut graph = BodyGraph::new();
+        graph.output = graph.add_node(wedge, Vec::new());
+        let refused = graph.lower(Wgsl).unwrap_err();
+        let NotLowerable::Uncovered(why) = refused else {
+            panic!("a missing spelling was not reported as one: {refused}");
+        };
+        assert_eq!(why.op, "wedge");
+        assert_eq!(why.target, "wgsl");
     }
 
     /// An edge that feeds the wrong type is refused before any dialect is chosen, and the refusal names the pair.
@@ -310,7 +860,7 @@ mod tests {
         let mut graph = BodyGraph::new();
         let turn = graph.add_node(turn, Vec::new());
         graph.output = graph.add_node(compose, vec![Source::Node(turn), Source::Fixed(0)]);
-        let refused = graph.lower(Dialect::Glsl).unwrap_err();
+        let refused = graph.lower(Glsl).unwrap_err();
         let NotLowerable::IllTyped(why) = refused else {
             panic!("a wrong type was not reported as one: {refused}");
         };
@@ -331,7 +881,7 @@ mod tests {
             .expect("the operation with no spelling");
         let mut graph = BodyGraph::new();
         graph.output = graph.add_node(wedge, Vec::new());
-        let refused = graph.lower(Dialect::Blender).unwrap_err();
+        let refused = graph.lower(Blender).unwrap_err();
         let NotLowerable::Uncovered(why) = refused else {
             panic!("a missing spelling was not reported as one: {refused}");
         };
@@ -353,7 +903,7 @@ mod tests {
             .expect("the product");
         let mut graph = BodyGraph::new();
         graph.output = graph.add_node(compose, vec![Source::Fixed(1), Source::Fixed(0)]);
-        let port = graph.lower(Dialect::Blender).expect("compose spells");
+        let port = graph.lower(Blender).expect("compose spells");
         assert_eq!(port.nodes().len(), 1, "a boundary value became a node");
         assert!(matches!(port.nodes()[0].inputs[0].source, Port::Fixed(1)));
         assert!(matches!(port.nodes()[0].inputs[1].source, Port::Fixed(0)));
@@ -373,9 +923,6 @@ mod tests {
         graph.inputs.push(vec![Source::Node(0), Source::Node(0)]);
         graph.output = 1;
         assert!(!graph.is_acyclic(), "the test graph is not cyclic");
-        assert!(matches!(
-            graph.lower(Dialect::Glsl),
-            Err(NotLowerable::Cyclic(_))
-        ));
+        assert!(matches!(graph.lower(Glsl), Err(NotLowerable::Cyclic(_))));
     }
 }

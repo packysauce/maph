@@ -4,10 +4,15 @@
 //! and `qrot` into the generated block; the `#[cfg(test)]` module below runs the Rust twin.
 
 use crate::gl::{V3, V4, vec3, vec4};
-use maph_macros::glsl;
+use maph_macros::{glsl, wgsl};
+
+use crate::ir::{
+    BlenderNode, Operation, ShaderNode, ToBlenderNode, ToShaderNode, ToWgslNode, WgslNode,
+};
 
 /// The quaternion product, the even subalgebra's one product.
 #[glsl]
+#[wgsl]
 pub fn qmul(a: V4, b: V4) -> V4 {
     vec4(
         a.x * b.x - a.y * b.y - a.z * b.z - a.w * b.w,
@@ -19,16 +24,126 @@ pub fn qmul(a: V4, b: V4) -> V4 {
 
 /// The reverse/conjugate: `a + v` becomes `a - v`.
 #[glsl]
+#[wgsl]
 pub fn qconj(q: V4) -> V4 {
     vec4(q.x, -q.y, -q.z, -q.w)
 }
 
 /// Rotate a vector by a unit rotor: `q * (0, v) * q*`.
 #[glsl(domain = "unit quaternions; q v q* is the sandwich")]
+#[wgsl(domain = "unit quaternions; q v q* is the sandwich")]
 pub fn qrot(q: V4, v: V3) -> V3 {
     let p: V4 = vec4(0.0, v.x, v.y, v.z);
     let r: V4 = qmul(qmul(q, p), qconj(q));
     vec3(r.y, r.z, r.w)
+}
+
+/// The high-level quaternion product: users see `a * b`, lowering sees this marker.
+pub struct QuaternionMul;
+
+impl Operation for QuaternionMul {
+    const ALGEBRA: &'static str = "Quaternion";
+    const NAME: &'static str = "compose";
+}
+
+impl ToShaderNode for QuaternionMul {
+    const NODE: ShaderNode = ShaderNode {
+        name: "qmul",
+        node: None,
+        root: &GLSL_QMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for QuaternionMul {
+    const NODE: WgslNode = WgslNode {
+        name: "qmul",
+        node: None,
+        root: &WGSL_QMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for QuaternionMul {
+    const NODE: BlenderNode = BlenderNode::Group("maph.qmul");
+}
+
+/// The quaternion action: `q v q*`.
+pub struct QuaternionAct;
+
+impl Operation for QuaternionAct {
+    const ALGEBRA: &'static str = "Quaternion";
+    const NAME: &'static str = "act";
+}
+
+impl ToShaderNode for QuaternionAct {
+    const NODE: ShaderNode = ShaderNode {
+        name: "qrot",
+        node: None,
+        root: &GLSL_QROT,
+        domain: Some("unit quaternions; q v q* is the sandwich"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for QuaternionAct {
+    const NODE: WgslNode = WgslNode {
+        name: "qrot",
+        node: None,
+        root: &WGSL_QROT,
+        domain: Some("unit quaternions; q v q* is the sandwich"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for QuaternionAct {
+    const NODE: BlenderNode = BlenderNode::Native("ShaderNodeVectorRotate");
+}
+
+/// The quaternion reverse.
+pub struct QuaternionReverse;
+
+impl Operation for QuaternionReverse {
+    const ALGEBRA: &'static str = "Quaternion";
+    const NAME: &'static str = "reverse";
+}
+
+impl ToShaderNode for QuaternionReverse {
+    const NODE: ShaderNode = ShaderNode {
+        name: "qconj",
+        node: None,
+        root: &GLSL_QCONJ,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for QuaternionReverse {
+    const NODE: WgslNode = WgslNode {
+        name: "qconj",
+        node: None,
+        root: &WGSL_QCONJ,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for QuaternionReverse {
+    const NODE: BlenderNode = BlenderNode::Group("maph.qconj");
 }
 
 #[cfg(test)]
@@ -109,6 +224,17 @@ mod tests {
         assert!(close(left.z, right.z));
     }
 
+    #[cfg(feature = "registry")]
+    #[test]
+    fn the_quaternion_bodies_have_wgsl_rows() {
+        for name in ["qmul", "qconj", "qrot"] {
+            assert!(
+                maph::gl::wgsl_nodes().any(|node| node.name == name),
+                "`{name}` has no WGSL row"
+            );
+        }
+    }
+
     #[test]
     fn the_conjugate_negates_the_vector_part() {
         let q = V4 {
@@ -125,6 +251,26 @@ mod tests {
                 z: -3.0,
                 w: -4.0
             }
+        );
+    }
+    #[test]
+    fn quaternion_operations_carry_their_target_rows() {
+        use crate::ir::{ToBlenderNode, ToShaderNode, ToWgslNode};
+        assert_eq!(
+            (QuaternionMul::ALGEBRA, QuaternionMul::NAME),
+            ("Quaternion", "compose")
+        );
+        assert_eq!(<QuaternionMul as ToShaderNode>::NODE.root.name, "qmul");
+        assert_eq!(<QuaternionMul as ToShaderNode>::NODE.name, "qmul");
+        assert_eq!(<QuaternionAct as ToShaderNode>::NODE.root.name, "qrot");
+        assert_eq!(<QuaternionReverse as ToShaderNode>::NODE.root.name, "qconj");
+        assert_eq!(
+            <QuaternionMul as ToBlenderNode>::NODE,
+            BlenderNode::Group("maph.qmul")
+        );
+        assert_eq!(
+            <QuaternionAct as ToBlenderNode>::NODE,
+            BlenderNode::Native("ShaderNodeVectorRotate")
         );
     }
 }

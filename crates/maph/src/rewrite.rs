@@ -30,6 +30,21 @@ pub enum Source {
     Node(NodeId),
     /// A value from outside: carried, not computed.
     Fixed(i64),
+    /// A value the **caller** supplies, by index into [`BodyGraph::parameters`].
+    ///
+    /// The distinction from [`Source::Fixed`] is the whole of "a function": a fixed value is a literal the graph
+    /// closes over, and a parameter is an argument the graph is open over. A graph with parameters emits as
+    /// `fn(p0, p1, ..)`, and one without emits as `fn()` — which is why the closed form came first.
+    Parameter(u8),
+}
+
+/// One value the caller supplies: the name it reads under, and the algebra that types it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parameter {
+    /// The name in the emitted signature and in the body.
+    pub name: &'static str,
+    /// The algebra the value belongs to, which is what types it in a dialect.
+    pub algebra: &'static str,
 }
 
 /// One node, as a reader sees it: an operation and its inputs.
@@ -52,6 +67,8 @@ pub struct Node<'g> {
 /// pays for.
 #[derive(Clone, Debug, Default)]
 pub struct BodyGraph {
+    /// The values the caller supplies, in the order the emitted function takes them.
+    pub parameters: Vec<Parameter>,
     /// The operation on every node.
     pub op: Vec<&'static OpSpec>,
     /// Every node's inputs, in order.
@@ -64,10 +81,18 @@ impl BodyGraph {
     /// An empty graph. `output` is zero until a node is added.
     pub const fn new() -> Self {
         Self {
+            parameters: Vec::new(),
             op: Vec::new(),
             inputs: Vec::new(),
             output: 0,
         }
+    }
+
+    /// Declare a value the caller supplies, and get its index back.
+    pub fn add_parameter(&mut self, parameter: Parameter) -> u8 {
+        let index = self.parameters.len() as u8;
+        self.parameters.push(parameter);
+        index
     }
 
     /// How many nodes there are.
@@ -217,6 +242,14 @@ impl BodyGraph {
             match input {
                 Source::Node(input) => self.write_node(*input, f)?,
                 Source::Fixed(value) => write!(f, "{value}")?,
+                Source::Parameter(index) => write!(
+                    f,
+                    "{}",
+                    self.parameters
+                        .get(*index as usize)
+                        .map(|parameter| parameter.name)
+                        .unwrap_or("?")
+                )?,
             }
         }
         write!(f, ")")
@@ -352,8 +385,8 @@ impl Pattern {
                         .zip(node.inputs)
                         .all(|(pattern, input)| match input {
                             Source::Node(input) => pattern.matches(graph, *input, bindings),
-                            // a pattern matches nodes, and a boundary value is not one
-                            Source::Fixed(_) => false,
+                            // a pattern matches nodes, and a value from outside is not one
+                            Source::Fixed(_) | Source::Parameter(_) => false,
                         })
             }
         }
@@ -626,58 +659,50 @@ impl PassProgram {
 
 fn noop() {}
 
-const VAR: OpSpec = OpSpec {
+/// The expression vocabulary: a variable, the two constants, and the three operations.
+///
+/// These are rows rather than an enum, so `operation_targets` spells them and `BodyGraph::lower` places them — a
+/// step is written in this alphabet, and the alphabet is data.
+pub const VAR: OpSpec = OpSpec {
     algebra: "Graph",
     name: "var",
     inputs: &[],
     output: "Real",
-    glsl: None,
-    blender: None,
     witness: noop,
 };
-const ZERO: OpSpec = OpSpec {
+pub const ZERO: OpSpec = OpSpec {
     algebra: "Graph",
     name: "zero",
     inputs: &[],
     output: "Real",
-    glsl: None,
-    blender: None,
     witness: noop,
 };
-const ONE: OpSpec = OpSpec {
+pub const ONE: OpSpec = OpSpec {
     algebra: "Graph",
     name: "one",
     inputs: &[],
     output: "Real",
-    glsl: None,
-    blender: None,
     witness: noop,
 };
-const ADD: OpSpec = OpSpec {
+pub const ADD: OpSpec = OpSpec {
     algebra: "Graph",
     name: "add",
     inputs: &["Real", "Real"],
     output: "Real",
-    glsl: Some("+"),
-    blender: None,
     witness: noop,
 };
-const MUL: OpSpec = OpSpec {
+pub const MUL: OpSpec = OpSpec {
     algebra: "Graph",
     name: "mul",
     inputs: &["Real", "Real"],
     output: "Real",
-    glsl: Some("*"),
-    blender: None,
     witness: noop,
 };
-const NEG: OpSpec = OpSpec {
+pub const NEG: OpSpec = OpSpec {
     algebra: "Graph",
     name: "neg",
     inputs: &["Real"],
     output: "Real",
-    glsl: Some("-"),
-    blender: None,
     witness: noop,
 };
 

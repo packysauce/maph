@@ -1120,7 +1120,11 @@ pub fn write() -> Result<(), String> {
 ///
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
-pub fn verify() -> Result<(), String> {
+///
+/// `only` narrows the run to the steps named. It exists because **the twelve steps are not the cost**: warm, every
+/// `maph`-side step together is under two seconds, while `suite` and `lint` are 75s and 62s of compilation. So the
+/// useful narrowing is by name -- skip the two compiles while iterating on a doc, and run them once before a push.
+pub fn verify(only: &[String]) -> Result<(), String> {
     let steps: [(&str, &str, Vec<&str>); 12] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
@@ -1293,7 +1297,26 @@ pub fn verify() -> Result<(), String> {
 
     let mut failures = Vec::new();
     let mut results = Vec::new();
+    // A name nobody has is a typo, and running nothing while exiting zero is the failure this whole verb exists to
+    // refuse, so an unknown name is an error rather than a silent skip.
+    if !only.is_empty() {
+        for wanted in only {
+            if !steps.iter().any(|(name, _, _)| name == wanted) {
+                return Err(format!(
+                    "no step is called `{wanted}`; the steps are {}",
+                    steps
+                        .iter()
+                        .map(|(name, _, _)| *name)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+        }
+    }
     for (name, program, arguments) in steps {
+        if !only.is_empty() && !only.iter().any(|wanted| wanted == name) {
+            continue;
+        }
         let status = Command::new(program)
             .args(&arguments)
             .status()
@@ -1740,7 +1763,7 @@ pub const GLSL_END: &str = "// END GENERATED glsl";
 /// ordered by their calls. Nothing here decides what the shader says.
 /// `maph algebra`: the declared algebras and operations, and the trait witnesses that enforce them.
 pub fn algebra(check: bool) -> Result<(), String> {
-    use maph::operators::{ALGEBRAS, OPS};
+    use maph::operators::{ALGEBRAS, OPS, operation_targets};
 
     if check {
         for operation in OPS {
@@ -1774,14 +1797,19 @@ pub fn algebra(check: bool) -> Result<(), String> {
         "algebra", "op", "inputs", "output"
     );
     for operation in OPS {
+        let targets = operation_targets(operation.algebra, operation.name);
+        let glsl = targets.and_then(|targets| targets.glsl).unwrap_or("-");
+        let blender = targets
+            .and_then(|targets| targets.blender_name())
+            .unwrap_or("-");
         println!(
             "{:<12} {:<14} {:<34} {:<20} {} / {}",
             operation.algebra,
             operation.name,
             operation.inputs.join(", "),
             operation.output,
-            operation.glsl.unwrap_or("-"),
-            operation.blender.unwrap_or("-"),
+            glsl,
+            blender,
         );
     }
     Ok(())
@@ -1862,6 +1890,60 @@ pub fn rewrite(
     Ok(())
 }
 
+pub fn wgsl(node: Option<&str>, report: bool) -> Result<(), String> {
+    if report {
+        let nodes: Vec<_> = maph::gl::wgsl_nodes().collect();
+        let bound = nodes.iter().filter(|node| node.node.is_some()).count();
+        println!(
+            "WGSL nodes: {} ({bound} bound to a function, {} helper(s))",
+            nodes.len(),
+            nodes.len() - bound
+        );
+        println!();
+        println!(
+            "{:<22} {:<10} {:<20} {:<9} domain / error",
+            "node", "shader", "function", "field"
+        );
+        for shader in &nodes {
+            let field = shader
+                .field
+                .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                .unwrap_or_else(|| "-".to_string());
+            println!(
+                "{:<22} {:<10} {:<20} {:<9} {} / {}",
+                shader.name,
+                shader.root.name,
+                shader.node.unwrap_or("-"),
+                field,
+                shader.domain.unwrap_or("-"),
+                shader.error.unwrap_or("-"),
+            );
+        }
+        println!();
+        let spelled: Vec<&str> = nodes.iter().filter_map(|node| node.node).collect();
+        println!("functions with a GLSL body but no WGSL body:");
+        for function in maph::registry::functions() {
+            if function.shader().is_some() && !spelled.contains(&function.name) {
+                println!("  {}", function.name);
+            }
+        }
+        return Ok(());
+    }
+    if let Some(name) = node {
+        let Some(node) = maph::gl::wgsl_nodes().find(|node| node.name == name) else {
+            let available = maph::gl::wgsl_nodes()
+                .map(|node| node.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!("no WGSL node `{name}`; available: {available}"));
+        };
+        print!("{}", node.root.with_dependencies());
+        return Ok(());
+    }
+    print!("{}", maph::gl::wgsl_roots());
+    Ok(())
+}
+
 pub fn glsl(
     write: Option<&str>,
     check: bool,
@@ -1891,15 +1973,20 @@ pub fn glsl(
             );
             println!();
             println!(
-                "{:<22} {:<10} {:<20} domain / error",
-                "node", "shader", "function"
+                "{:<22} {:<10} {:<20} {:<9} domain / error",
+                "node", "shader", "function", "field"
             );
             for shader in &nodes {
+                let field = shader
+                    .field
+                    .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                    .unwrap_or_else(|| "-".to_string());
                 println!(
-                    "{:<22} {:<10} {:<20} {} / {}",
+                    "{:<22} {:<10} {:<20} {:<9} {} / {}",
                     shader.name,
                     shader.root.name,
                     shader.node.unwrap_or("-"),
+                    field,
                     shader.domain.unwrap_or("-"),
                     shader.error.unwrap_or("-"),
                 );

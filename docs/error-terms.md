@@ -222,3 +222,36 @@ about generic walks. It holds the *shape* of the implication and its constant, a
 estimate of `Re(zeta'/zeta)` at any height. Anyone reading `SpeedLimitsTheValue<40, 3>` as a bound on
 the wobble has read it backwards: the bound is the hypothesis, the value is the conclusion.
 
+## ⚖️ norms and sizes: the two things "bound" can mean here
+
+Every constant in this page is a bound on a **size** — an absolute value of a transcendental function, at a real
+height. The cyclotomic tower bounds something else: a **norm** — a whole number attached to an algebraic integer. The
+two are not the same kind of object, and knowing which one a claim is about is the difference between a checked
+statement and a wish.
+
+| | a size | a norm |
+| --- | --- | --- |
+| what it is | `\|f(z)\|` for a complex value | `∏_{a} σ_a(x)`, a product of conjugates |
+| what it lives in | the reals | the integers |
+| how maph gets one | `squared_modulus`, and only when that is rational | [`Elem::norm`](../crates/maph/src/structure/gauss.rs) |
+| what the clamped tower does | bounds it by a bracket, or cites a constant | computes it exactly |
+
+**The norm reaches cases the size cannot name.** `squared_modulus(1 − ζ_q)` is `2 − ζ_q − ζ_q⁻¹`, which is not
+rational, so it returns `None` — there is no size for the function to report. `norm(1 − ζ_q)` is `Φ_q(1)`, which is
+`p` when `q` is a power of `p` and `1` otherwise. That is the ramification of the prime, and it is arithmetic.
+
+**Where the two meet.** A root of unity is the one element whose size and norm agree in kind: `|ζ|² = 1` and
+`N(ζ) = 1`, both trivial, which is why `μ_q` is the subgroup the crate can already write. A Gauss sum is where they
+part: `|τ|² = q` is cited-and-checked as a squared modulus, and `N(τ)` is a power of `q` — the arithmetic height.
+Their ratio is a unit, and that is the whole content of "height bounds".
+
+**So the honest split, in one line each:**
+
+- the **positivity** half of a zero-free region is arithmetic, and the tower now checks it — `3 + 4cos θ + cos 2θ` is
+  a square in `Z[ζ]⁺`, so it cannot be negative for a reason that needs no ordering;
+- the **size** half is not, and the constants in the table at the top of this page stay cited, because
+  `0.1013 log t` is a bound on an absolute value and no norm produces it.
+
+A claim here that reads like a bound should say which of the two it is. `SampledMaxIsNotABound` is about sizes.
+`ThreeImpossibilitiesOneLaw` is about which of two sizes is absent. `Unit<Q>` is about a norm being `±1`.
+
