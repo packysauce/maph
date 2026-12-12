@@ -369,6 +369,77 @@ pub const fn wobble_typical(levels: usize) -> usize {
     levels_of(levels) / 2
 }
 
+/// The hypothesis is worth **the levels of the level**: the gap between what is known and what it would give is not
+/// a constant, it is a beano rung applied to the level itself, so it grows.
+///
+/// ```text
+///   known(levels) - if_hypothesis(levels)  =  levels_of(levels)  =  bit_length(levels) - 1
+/// ```
+///
+/// That is the whole quantitative content of the hypothesis, and it says something the ordering claim cannot: at
+/// height `2^8` the hypothesis is worth 7 levels, at `2^32` it is worth 31. **Looking higher buys more**, which is why
+/// a bound good enough near the origin is not good enough at height.
+///
+/// The fault is the reading that survives the small cases: at two and three levels the gap *is* one, so a sweep that
+/// stops early agrees with "the hypothesis is worth a level".
+///
+/// ```
+/// use maph::error::{levels_of, the_hypothesis_is_worth_the_levels_of_the_level, wobble_if_hypothesis, wobble_known};
+///
+/// // at two and three levels the gap is one: the fault's reading holds
+/// assert!(the_hypothesis_is_worth_the_levels_of_the_level(2));
+/// assert!(the_hypothesis_is_worth_the_levels_of_the_level(3));
+///
+/// // at thirty-two it is five, and it keeps growing
+/// assert_eq!(wobble_known(32) - wobble_if_hypothesis(32), 5);
+/// assert_eq!(levels_of(32), 5);
+/// assert_eq!(wobble_known(1 << 20) - wobble_if_hypothesis(1 << 20), 20);
+/// ```
+#[maph(
+    subject = crate::subject::Numbers,
+    fault("the gap is one level", the_gap_is_one_level)
+)]
+pub fn the_hypothesis_is_worth_the_levels_of_the_level(levels: usize) -> bool {
+    wobble_known(levels) - wobble_if_hypothesis(levels) == levels_of(levels)
+}
+
+/// The fault: the hypothesis is worth a fixed level, so looking higher buys nothing.
+fn the_gap_is_one_level(levels: usize) -> bool {
+    wobble_known(levels) - wobble_if_hypothesis(levels) == 1
+}
+
+/// The sweep, and the fault's boundary with it.
+///
+/// A verdict is a **runtime** claim: the macro generates `VARIANTS` and a harness that calls the variants, and the
+/// function is not `const`. So the author's part is a test, not a `const _` — and the boundary is the part worth
+/// writing down, because at two and three levels the gap really is one, which is why a short sweep agrees with the
+/// fault.
+#[cfg(test)]
+mod hypothesis_worth {
+    use super::*;
+
+    #[test]
+    fn the_gap_is_the_levels_of_the_level_and_the_fault_dies_at_four() {
+        let mut levels = 0usize;
+        while levels <= 4096 {
+            assert!(
+                the_hypothesis_is_worth_the_levels_of_the_level(levels),
+                "the gap was not the levels of the level, at {levels}"
+            );
+            levels += 1;
+        }
+        // the fault survives the small cases and dies at the first level where the gap is two
+        assert!(
+            the_gap_is_one_level(2) && the_gap_is_one_level(3),
+            "the fault did not survive where it is supposed to, so it is not the plausible slip"
+        );
+        assert!(
+            !the_gap_is_one_level(4),
+            "the fault survived past the level where the gap stops being one"
+        );
+    }
+}
+
 /// The claim that the three rungs are in order, at every height up to a stated one.
 ///
 /// ```text

@@ -27,6 +27,7 @@ pub use crate::ir::{shader_nodes, wgsl_nodes};
 pub use maph_macros::{glsl, wgsl};
 
 pub mod bonnet;
+pub mod cyclotomic;
 pub mod quaternion;
 pub mod vector;
 pub mod volume;

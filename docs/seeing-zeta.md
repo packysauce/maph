@@ -14,12 +14,6 @@ replaced, because it is persuasive.
 
 - `web/domain-coloring.html` — the plane, hue = argument, `|ζ|` halving rings, the
   critical line marked. Drag to pan, wheel to zoom.
-- `web/zeta-landscape.html` — `Re(s)` across, `Im(s)` away, height = `log(1+|ζ|)`.
-- `web/zeta-curtain.html` — `Im(s)` upward as the height, depth = `log(1+|ζ|)`, so
-  the zeros are the folds and the critical seam is the pale column.
-- `web/zeta-horizon.html` — an endless plane: drag to look, WASD to walk, wheel to
-  rise. Relief comes from screen-space derivatives, so the surface never leaves
-  the plane it is drawn on.
 - `web/zeta-emission.html` — the critical line as light. The critical line is an emitter whose
   half-width is the certified margin `δ` and whose brightness is the certified fraction
   `c`; `c` runs `0.416` (the August 2026 rank-inequality result) → `0.672` → `1.0` (the

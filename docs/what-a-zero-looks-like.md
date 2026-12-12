@@ -9,7 +9,7 @@ as a **pinwheel**: the colours go round once and meet themselves. That is the wr
 
 ## ⛰️ the tall picture
 
-`web/zeta-landscape.html` — height is `log(1 + |zeta|)`, hue is still the argument, and the bright
+`web/zeta-hologram.html` — height is `log(1 + |zeta|)`, hue is still the argument, and the bright
 ridge is `Re(s) = 1/2`. Along the ridge the surface dives to the floor at each zero: a row of
 notches, each one a valley with a wreath down inside it.
 

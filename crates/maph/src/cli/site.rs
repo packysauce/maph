@@ -49,20 +49,12 @@ const BLURBS: &[(&str, &str)] = &[
         "the critical line as light, with the certified margin as its width.",
     ),
     (
-        "zeta-curtain.html",
-        "height is Im s, depth is log(1+|ζ|): the zeros are the folds, the seam is the pale column.",
-    ),
-    (
-        "zeta-landscape.html",
-        "Re s across, Im s away, height is log(1+|ζ|).",
-    ),
-    (
-        "zeta-horizon.html",
-        "an endless plane you can walk: the relief comes from screen-space derivatives.",
-    ),
-    (
         "domain-coloring.html",
         "the plane, hue is the argument, halving rings for |ζ|, the line marked.",
+    ),
+    (
+        "galois-stars.html",
+        "σ_a on the q-gon: one float chooses the order and the automorphism, and the star is the orbit.",
     ),
     (
         "error-bound.html",

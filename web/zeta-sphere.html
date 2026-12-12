@@ -84,6 +84,7 @@ const float SERIES_SLOPE = 3.0;
 const float SERIES_TERMS = 48.0;
 const int SERIES_TERM_CEILING = 200;
 const float SERIES_TERM_LIMIT = 200.0;
+const float TAU = 6.283185307179586;
 vec2 cexp(vec2 z) {
     float e = exp(z.x);
     return vec2((e * cos(z.y)), (e * sin(z.y)));
@@ -252,6 +253,15 @@ float energy_density(vec2 s) {
 float frill(float phase, float spacing, float width) {
     float d = abs(sin(((PI * phase) / spacing)));
     return (1.0 - smoothstep(0.0, width, d));
+}
+
+vec2 root_point(float k, float q) {
+    float turn = (TAU * ((k / q)));
+    return vec2(cos(turn), sin(turn));
+}
+
+vec2 galois_point(float k, float a, float q) {
+    return root_point((q * fract((((a * k)) / q))), q);
 }
 
 vec2 i_times(vec2 z) {
