@@ -69,3 +69,8 @@ required-features = ["glyphs"]
 name = "bevy-graph"
 path = "src/bevy_graph_main.rs"
 required-features = ["bevy"]
+
+[[bin]]
+name = "bevy-em"
+path = "src/bevy_em.rs"
+required-features = ["bevy"]

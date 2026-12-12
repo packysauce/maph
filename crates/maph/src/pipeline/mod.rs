@@ -7,6 +7,8 @@
 #[cfg(feature = "std")]
 pub mod breakit;
 #[cfg(feature = "std")]
+pub mod em;
+#[cfg(feature = "std")]
 pub mod export;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod glyph;

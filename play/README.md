@@ -21,7 +21,6 @@ cargo run -- render               # every piece into ./out
 cargo run -- render zeta.domain --size 1600
 cargo run -- render phase --out strips
 cargo run -- render gyroid.volume --size 512   # volume; capped at 512 on the CPU
-cargo run -- em --steps 512 --cells 512        # Maxwell's equations, one graph step per iteration
 ```
 
 Each render calls `Work::cpu` or `Volume::cpu`, which use the same `Field` row as the shader. The PNG and the
@@ -152,24 +151,28 @@ which builds a `GeometryNodeTree`: one node per row, `Source::Back` becomes `lin
 into the socket's `default_value`. The writer is `maph-py`, already shipped with the extension — the editor only
 produces the document it reads.
 
-## An electromagnetic field, one graph step at a time
+## An electromagnetic field, live
 
-`cargo run -- em --steps 512 --cells 512` runs Maxwell's equations in one dimension **through the node graph**:
-every iteration evaluates `Graph` rows, and what it draws is a wave.
+```sh
+cargo run --features bevy --bin bevy-em
+cargo run --features bevy --bin bevy-em -- --screenshot out/em.png   # one frame, then exit
+```
 
-The graph is one *step*, never the loop. A `Graph` points backwards only, and
-`TheNumberingExistsExactlyWhenThereIsNoCycle` is the claim that a picture exists exactly when there is no cycle, so
-the repetition is the host's — the same split a shader has between its expression and its frame counter.
+Maxwell's equations in two dimensions (TMz) on a 160 × 160 Yee lattice, conducting walls, a Ricker wavelet at the
+centre. **Space** pauses, **R** restarts.
 
-| pass | arithmetic |
-| --- | --- |
-| B | `B[i] + (E[i+1] - E[i])` |
-| E | `E[i] + (B'[i] - B'[i-1])`, with the **new** `B` |
+The simulation is `maph::pipeline::em`, not this crate: the update is *one node shape* evaluated four times per cell
+per step —
 
-Both passes are the same three nodes — `multiply` by −1, `add`, `add` — and only the registers the host binds differ.
-The `E` pass reading the new `B` is what makes it a leapfrog; the simultaneous version of the same two differences is
-unconditionally unstable, which the first draft was, and `the_field_stays_bounded` is what caught it.
+```text
+previous + S * (next - here)
+```
 
-At Courant number 1 the scheme is exact: `a_pulse_moves_one_cell_per_step`. The picture is the space-time diagram —
-cell across, step down — so the fronts are 45° lines and the periodic boundary closes them into a lattice. `out/`
-gets `em_e.png`, `em_b.png`, and `em_step.json`: the same graph spelled for Blender, which the canvas opens.
+— as four nodes (`multiply` by −1, `add`, `multiply` by the Courant number, `add`), with the register bindings the
+only thing that changes between the Hx, Hy and two Ez passes. The Courant number is a register rather than a constant
+because a graph's constants are integers and `1/√2` is not. Two mirrors matter: `Hx` takes the difference negated and
+`Hy` the difference as-is; both flipped is anti-damping, and the lattice grows by ten orders of magnitude in forty
+steps.
+
+Bevy draws `em::Field::plot` into an `Image` — the same sampler any other surface would use — so there is no
+arithmetic in the window at all.
