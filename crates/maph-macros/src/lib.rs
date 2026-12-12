@@ -1052,6 +1052,23 @@ fn is_literal(expression: &syn::Expr) -> bool {
 ///
 /// The other `fn` with arguments is a **node** — shape in, shape out — and the return type is what tells them apart.
 /// A node returns its own application (`ZetaAt`), a claim returns the verdict.
+/// Does every parameter and the return name a connector?
+///
+/// This is a node kind's signature — `fn add(a: f32, b: f32) -> f32`. It is exclusive: a verdict returns `bool`,
+/// which is not a connector; a statement returns nothing; a function node is generic in a shape and returns a node.
+/// It is also the one reading where the function node's own rules (a `const fn`, generic in a shape, returning a
+/// type that mentions it) would refuse the item outright, so nothing that works today changes hands.
+fn names_only_connectors(function: &syn::ItemFn) -> bool {
+    !function.sig.inputs.is_empty()
+        && function.sig.inputs.iter().all(|argument| {
+            matches!(argument, syn::FnArg::Typed(argument) if connector_of(&argument.ty).is_some())
+        })
+        && matches!(
+            &function.sig.output,
+            syn::ReturnType::Type(_, ty) if connector_of(ty).is_some()
+        )
+}
+
 fn returns_a_verdict(function: &syn::ItemFn) -> bool {
     // a path named `bool`, not the string "bool": the token form would also have matched `fn bool()`, a type named
     // `bool` in some other namespace, and `&mut bool` written with spaces that `to_string` happened to normalise
@@ -1111,15 +1128,11 @@ struct MathArgs {
     /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
     #[darling(default)]
     tool: Option<ToolArgs>,
-    /// Declares the item as a **node kind** rather than a claim.
+    /// A unit struct's input sockets, `Name:Connector` separated by `;`.
     ///
-    /// The item's own name is the kind's name — `fn add` is `"add"`, `struct Differentiate` is `"differentiate"` —
-    /// and on a function definition the parameters and the return **are** the sockets, names included. A unit struct
-    /// has no signature, so its sockets are written out (`inputs`/`outputs`), for a kind with no body. The macro
-    /// emits `ToNodeKind` and a compile-time check of the row, so a kind that produces nothing fails the build.
-    #[darling(default)]
-    node: darling::util::Flag,
-    /// A unit struct's input sockets, `Name:Connector` separated by `;`. The definition form derives these.
+    /// Writing them **is** the declaration: a claim has no sockets, so a unit struct carrying `inputs`/`outputs` is
+    /// a node kind with no body to derive from. A function definition needs neither — its parameters and return are
+    /// the sockets — so it is a node kind by its shape alone.
     #[darling(default)]
     inputs: Option<String>,
     /// A unit struct's output sockets, `Name:Connector` separated by `;`.
@@ -1251,10 +1264,6 @@ struct CiteArgs {
     venue: Option<String>,
 }
 
-/// A `node(kind = "…", …)` declaration: a node kind's **protocol** row and the target that spells it.
-///
-/// Two shapes, and the definition is the better one:
-///
 /// A `lean(prop = "...", by = "...", body = "...")` declaration: a proposition in Lean syntax, the tactic that
 /// closes it, and — when the proposition names a function the crate defines — the Lean `def` itself.
 ///
@@ -1548,16 +1557,6 @@ fn node_kind(item: syn::ItemStruct, args: &MathArgs) -> proc_macro2::TokenStream
     let span = name.span();
     // The marker's own name is the kind's name; a struct has no signature, so the sockets are written.
     let kind = snake_case(&name.to_string());
-    if args.inputs.is_none() || args.outputs.is_none() {
-        return syn::Error::new_spanned(
-            &item,
-            "a unit struct has no signature, so its sockets have to be written: `inputs = \"value:Float\"` and \
-             `outputs = \"value:Float\"`. A definition — `pub fn differentiate(value: f32) -> f32` — would derive \
-             both",
-        )
-        .to_compile_error()
-        .into();
-    }
     let inputs = match node_sockets(args.inputs.as_deref(), span, "input") {
         Ok(sockets) => sockets,
         Err(error) => return error.to_compile_error().into(),
@@ -1878,23 +1877,21 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         };
     }
 
-    if args.node.is_present() {
-        return match parsed {
-            // A **definition** is the better form: the name, the sockets, their names and their types are all
-            // already written, so the attribute carries nothing at all.
-            syn::Item::Fn(function) => node_definition(function, &args).into(),
-            syn::Item::Struct(item) if matches!(item.fields, syn::Fields::Unit) => {
-                node_kind(item, &args).into()
-            }
-            other => syn::Error::new_spanned(
-                other,
-                "`node` belongs on a function definition — whose name and parameters are the kind and its sockets \
-                 — or on a unit struct, for a kind with no body. A definition is preferred: `pub fn add(a: f32, b: \
-                 f32) -> f32 { a + b }`",
+    // A unit struct that names its sockets is a node kind. No flag: a claim has no sockets, so the arguments are
+    // the declaration, and the item's own name is the kind's.
+    if let syn::Item::Struct(item) = &parsed
+        && (args.inputs.is_some() || args.outputs.is_some())
+    {
+        if !matches!(item.fields, syn::Fields::Unit) {
+            return syn::Error::new_spanned(
+                item,
+                "a node kind has no fields: its sockets are `inputs`/`outputs`, and its body — if it has one — is a \
+                 function definition",
             )
             .to_compile_error()
-            .into(),
-        };
+            .into();
+        }
+        return node_kind(item.clone(), &args).into();
     }
 
     let (name, generics, attrs) = match &parsed {
@@ -1922,6 +1919,11 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         // function with `tex` is an error instead of a claim that silently drops its LaTeX.
         syn::Item::Fn(function) if returns_a_verdict(function) && !args.declares_a_node() => {
             return function_claim(&args, function.clone());
+        }
+        // Every parameter and the return are connectors: that is a node kind's signature, and it is the only
+        // reading where the function node's rules — a `const fn`, generic in a shape — would be an error verbatim.
+        syn::Item::Fn(function) if names_only_connectors(function) => {
+            return node_definition(function.clone(), &args).into();
         }
         syn::Item::Fn(function) => {
             return function_node(&args, function.clone());
@@ -2991,7 +2993,6 @@ mod tests {
     fn a_node_declaration_emits_its_row() {
         let args = <MathArgs as FromMeta>::from_list(
             &darling::ast::NestedMeta::parse_meta_list(quote!(
-                node,
                 inputs = "value:Float",
                 outputs = "value:Float",
             ))
@@ -3019,18 +3020,32 @@ mod tests {
         assert!(unknown.to_string().contains("not a connector"), "{unknown}");
     }
 
-    /// A struct with no signature must write its sockets; the error says so instead of emitting an empty row.
+    /// The four function shapes are mutually exclusive, and only one of them is a node kind.
     #[test]
-    fn a_struct_without_sockets_is_refused() {
-        let args = <MathArgs as FromMeta>::from_list(
-            &darling::ast::NestedMeta::parse_meta_list(quote!(node)).expect("an attribute"),
-        )
-        .expect("arguments");
-        let item: syn::ItemStruct = syn::parse_quote! { pub struct Differentiate; };
+    fn a_connector_shaped_function_is_a_node_kind() {
+        let node: syn::ItemFn = syn::parse_quote! {
+            pub fn add(a: f32, b: f32) -> f32 { a + b }
+        };
+        let verdict: syn::ItemFn = syn::parse_quote! {
+            pub fn divides(n: usize) -> bool { n > 0 }
+        };
+        let statement: syn::ItemFn = syn::parse_quote! {
+            pub fn the_claim() {}
+        };
+        let shaped: syn::ItemFn = syn::parse_quote! {
+            pub const fn reaches<const N: usize>(x: V3) -> PointAt<N> { todo!() }
+        };
 
-        let refused = node_kind(item, &args).to_string();
-
-        assert!(refused.contains("has no signature"), "{refused}");
+        assert!(names_only_connectors(&node), "a node kind's signature");
+        assert!(!names_only_connectors(&verdict), "a verdict returns bool");
+        assert!(
+            !names_only_connectors(&statement),
+            "a statement returns nothing"
+        );
+        assert!(
+            !names_only_connectors(&shaped),
+            "a function node returns a node"
+        );
     }
 
     /// The definition form derives **everything** from the signature: the kind is the name, the sockets are the
@@ -3038,7 +3053,7 @@ mod tests {
     #[test]
     fn a_node_definition_derives_its_sockets() {
         let args = <MathArgs as FromMeta>::from_list(
-            &darling::ast::NestedMeta::parse_meta_list(quote!(node)).expect("an attribute"),
+            &darling::ast::NestedMeta::parse_meta_list(quote!()).expect("an attribute"),
         )
         .expect("arguments");
         let function: syn::ItemFn = syn::parse_quote! {
@@ -3064,7 +3079,6 @@ mod tests {
     fn a_definition_carrying_written_sockets_is_refused() {
         let args = <MathArgs as FromMeta>::from_list(
             &darling::ast::NestedMeta::parse_meta_list(quote!(
-                node,
                 inputs = "a:Float",
                 outputs = "value:Float",
             ))
