@@ -1120,7 +1120,11 @@ pub fn write() -> Result<(), String> {
 ///
 /// A single failing step does not stop the others: knowing that formatting and the
 /// Lean round trip both broke is more useful than knowing about whichever came first.
-pub fn verify() -> Result<(), String> {
+///
+/// `only` narrows the run to the steps named. It exists because **the twelve steps are not the cost**: warm, every
+/// `maph`-side step together is under two seconds, while `suite` and `lint` are 75s and 62s of compilation. So the
+/// useful narrowing is by name -- skip the two compiles while iterating on a doc, and run them once before a push.
+pub fn verify(only: &[String]) -> Result<(), String> {
     let steps: [(&str, &str, Vec<&str>); 12] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
@@ -1293,7 +1297,26 @@ pub fn verify() -> Result<(), String> {
 
     let mut failures = Vec::new();
     let mut results = Vec::new();
+    // A name nobody has is a typo, and running nothing while exiting zero is the failure this whole verb exists to
+    // refuse, so an unknown name is an error rather than a silent skip.
+    if !only.is_empty() {
+        for wanted in only {
+            if !steps.iter().any(|(name, _, _)| name == wanted) {
+                return Err(format!(
+                    "no step is called `{wanted}`; the steps are {}",
+                    steps
+                        .iter()
+                        .map(|(name, _, _)| *name)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+        }
+    }
     for (name, program, arguments) in steps {
+        if !only.is_empty() && !only.iter().any(|wanted| wanted == name) {
+            continue;
+        }
         let status = Command::new(program)
             .args(&arguments)
             .status()
