@@ -106,7 +106,9 @@ cargo run --features bevy --bin bevy-graph -- --screenshot out/graph.png   # one
 ```
 
 Drag a card to move it, drag from an output dot onto an input to wire it, scroll to zoom, **F** frame, **E** export,
-**Esc** deselect. The inspector appends operations, describes the selection, and carries the export button.
+**Esc** deselect. The inspector appends operations, describes the selection, and carries the export button. The palette is generated
+from `maph::nodegraph::Operation::ALL`, and the caption and the card header come from one `label` table — a kind the
+crate adds lands as a button with no edit here.
 
 The rule is the crate's, not the canvas's: `Graph::feed` refuses a link whose source is not **strictly before** its
 target, so a cycle is unwritable rather than merely refused. A refused drop writes the reason into the status line

@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
 use maph::nodegraph::{Operation, Source};
 
-use super::doc::Doc;
+use super::doc::{Doc, label as kind_label};
 
 /// Which label an entity is. One component with a case per slot beats four marker types.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Default)]
@@ -43,6 +43,10 @@ pub struct ResetGraph;
 /// The button that writes the graph where Blender can read it.
 #[derive(Component, Clone, Default)]
 pub struct ExportGraph;
+
+/// The empty row [`palette_buttons`] fills with one button per kind.
+#[derive(Component, Clone, Default)]
+pub struct Palette;
 
 /// The inspector pane, ready to be included in a `bsn!` scene.
 pub fn panel() -> impl Scene {
@@ -85,15 +89,11 @@ pub fn panel() -> impl Scene {
                 --
                 Node {
                     flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
                     column_gap: px(4),
+                    row_gap: px(4),
                 }
-                Children [
-                    @FeathersButton Children [ @caption("d/dt") ] AddOp(Operation::Differentiate)
-                    --
-                    @FeathersButton Children [ @caption("+") ] AddOp(Operation::Add)
-                    --
-                    @FeathersButton Children [ @caption("×") ] AddOp(Operation::Multiply)
-                ]
+                Palette
                 --
                 @FeathersButton Children [ @caption("reset demo graph") ] ResetGraph
                 --
@@ -102,6 +102,22 @@ pub fn panel() -> impl Scene {
                 @label_dim("the model appends and rewires: an input reads one earlier node, and the ordering is the identity")
             ]
         ]
+    }
+}
+
+/// One button per kind in [`Operation::ALL`], so a kind `maph` adds appears in the palette with no editor edit.
+///
+/// The palette is generated from the same array `Graph::push_operation` is called with, and each button's caption is
+/// [`label`], the same function the card header uses — one spelling per kind, in one place.
+pub fn palette_buttons(added: On<Add<Palette>>, mut commands: Commands) {
+    let palette = added.event_target();
+    for operation in Operation::ALL {
+        commands.queue_spawn_scene(bsn! {
+            @FeathersButton
+            Children [ @caption(kind_label(operation)) ]
+            AddOp(operation)
+            ChildOf(palette)
+        });
     }
 }
 
@@ -184,5 +200,6 @@ fn describe(doc: &Doc, node: u32) -> (String, String) {
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, refresh)
         .add_observer(add_operation)
-        .add_observer(reset_graph);
+        .add_observer(reset_graph)
+        .add_observer(palette_buttons);
 }

@@ -47,6 +47,18 @@ pub struct Link {
     pub socket: String,
 }
 
+/// What a kind is called on a card and in the palette.
+///
+/// One table, so a palette button and the card it appends cannot spell the same operation two ways. The palette is
+/// generated from [`Operation::ALL`], so a kind `maph` adds appears here with no edit to the editor beyond this name.
+pub const fn label(operation: Operation) -> &'static str {
+    match operation {
+        Operation::Differentiate => "d/dt",
+        Operation::Add => "add",
+        Operation::Multiply => "multiply",
+    }
+}
+
 /// The demo's wiring, as `(from, to, socket)`.
 ///
 /// One table, read by the builder and by the statement below — a second copy of the edges is how a claim comes to
@@ -144,9 +156,7 @@ impl Doc {
     /// it is the inspector's job to be exact.
     pub fn title(&self, node: u32) -> String {
         match self.operation(node) {
-            Some(Operation::Differentiate) => "differentiate".into(),
-            Some(Operation::Add) => "add".into(),
-            Some(Operation::Multiply) => "multiply".into(),
+            Some(operation) => label(operation).into(),
             None => self.graph.nodes()[node as usize].kind.clone(),
         }
     }
