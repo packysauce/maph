@@ -1387,7 +1387,7 @@ mod tests {
 /// The binding is by name, not an attribute: the `#[glsl]` function in `gl/zeta.rs` and the `#[maph]` function here
 /// are the same name, and this function is the one place the two tables are joined. It lives in `pipeline` because
 /// the join needs both, and `logic` needs neither.
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", feature = "registry"))]
 pub fn shader_for(
     function: &crate::registry::FunctionSpec,
 ) -> Option<&'static crate::gl::ShaderNode> {
