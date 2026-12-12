@@ -1111,10 +1111,11 @@ struct MathArgs {
     /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
     #[darling(default)]
     tool: Option<ToolArgs>,
-    /// Declares the type as a **node kind** rather than a claim.
+    /// Declares the item as a **node kind** rather than a claim.
     ///
-    /// The protocol row is a name and two socket lists; the target is a column. The macro emits `ToNodeKind` and a
-    /// compile-time check of the row, so a kind that produces nothing fails the build rather than a drag.
+    /// On a function definition the parameters and the return **are** the sockets; on a unit struct the sockets are
+    /// written out, for a kind with no body. The macro emits `ToNodeKind` and a compile-time check of the row, so a
+    /// kind that produces nothing fails the build rather than a drag.
     #[darling(default)]
     node: Option<NodeArgs>,
     /// Emit this function's **shader rows** as well: `shader(node = "…", error = "…", ceil = 1024, deps = "PI")`.
@@ -1243,22 +1244,38 @@ struct CiteArgs {
     venue: Option<String>,
 }
 
-/// A `node(kind = "…", inputs = ["A:Float"], outputs = ["Value:Float"], blender = "ShaderNodeMath")`
-/// declaration: a node kind's **protocol** row and the one target that spells it.
+/// A `node(kind = "…", …)` declaration: a node kind's **protocol** row and the target that spells it.
 ///
-/// The presence of `node(..)` switches the emission, like `tool(..)`: a unit struct named after the kind becomes a
-/// `ToNodeKind` marker, and the attribute emits the row, the compile-time check, and nothing that claims anything.
+/// Two shapes, and the definition is the better one:
+///
+/// ```text
+/// #[maph(node(kind = "add", sockets = "A; B; Value", blender = "ShaderNodeMath"))]
+/// pub fn add(a: f32, b: f32) -> f32 { a + b }        // types derived from the signature
+///
+/// #[maph(node(kind = "differentiate", inputs = "Value:Float", outputs = "Value:Float",
+///             blender = "FunctionNodeDifferentiate"))]
+/// pub struct Differentiate;                          // no body exists, so the row is written out
+/// ```
+///
+/// Either way the attribute emits `ToNodeKind`, the row, and the compile-time check, and nothing that claims
+/// anything.
 #[derive(darling::FromMeta)]
 struct NodeArgs {
     /// The protocol name a graph stores.
     kind: String,
     /// The sockets a drop can land on: `Name:Connector`, separated by `;` — the same shape `tool(needs = "a;b")`
-    /// uses, because an attribute is meta and not a Rust expression.
+    /// uses, because an attribute is meta and not a Rust expression. **The struct form only**: a definition derives
+    /// its types from the signature.
     #[darling(default)]
     inputs: Option<String>,
-    /// The sockets a drag can leave from, `Name:Connector` separated by `;`.
+    /// The sockets a drag can leave from, `Name:Connector` separated by `;`. The struct form only.
     #[darling(default)]
     outputs: Option<String>,
+    /// The target's socket **names**, in order — inputs first, the output last. **The definition form only**: the
+    /// types come from the signature, and a name is the one thing a body cannot say (`a + b` does not know that
+    /// Blender's math node calls its sockets `A`, `B` and `Value`).
+    #[darling(default)]
+    sockets: Option<String>,
     /// The native Blender idname, when the target is a node.
     #[darling(default)]
     blender: Option<String>,
@@ -1556,6 +1573,15 @@ fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
 /// `blender`/`blender_group` is the target column, the same shape `OpSpec` carries. The `const _` under the impl is
 /// what makes a kind with an empty side fail the build: a card with nothing to drag from is not a kind.
 fn node_kind(item: syn::ItemStruct, args: &NodeArgs) -> proc_macro2::TokenStream {
+    if args.sockets.is_some() {
+        return syn::Error::new_spanned(
+            &item,
+            "`sockets` belongs on a **definition**, which derives the types from its signature. A struct has no \
+             signature, so write `inputs = \"A:Float; B:Float\"` and `outputs = \"Value:Float\"`",
+        )
+        .to_compile_error()
+        .into();
+    }
     let name = &item.ident;
     let span = name.span();
     let kind = &args.kind;
@@ -1567,22 +1593,9 @@ fn node_kind(item: syn::ItemStruct, args: &NodeArgs) -> proc_macro2::TokenStream
         Ok(sockets) => sockets,
         Err(error) => return error.to_compile_error().into(),
     };
-    let blender = match (&args.blender, &args.blender_group) {
-        (Some(idname), None) => {
-            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Native(#idname)))
-        }
-        (None, Some(group)) => {
-            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Group(#group)))
-        }
-        (None, None) => quote!(::core::option::Option::None),
-        (Some(_), Some(_)) => {
-            return syn::Error::new_spanned(
-                &item,
-                "a kind has one Blender target: write `blender` or `blender_group`, not both",
-            )
-            .to_compile_error()
-            .into();
-        }
+    let blender = match blender_target(args) {
+        Ok(blender) => blender,
+        Err(error) => return error.to_compile_error().into(),
     };
     quote! {
         #item
@@ -1602,6 +1615,170 @@ fn node_kind(item: syn::ItemStruct, args: &NodeArgs) -> proc_macro2::TokenStream
         );
     }
     .into()
+}
+
+/// A node kind **derived from a definition**: the parameters are the input sockets, the return is the output, and
+/// `sockets` supplies the target's names in order.
+///
+/// This is the form the crate's other rows already use. `#[glsl]`/`#[wgsl]` read a body and derive the function
+/// rows, and `signature_row` derives a shader's ports from its parameters; a node kind is the same reading one level
+/// up. `fn add(a: f32, b: f32) -> f32` **is** "two floats in, one out", so the only thing left to write down is the
+/// target's spelling and its socket names — which no body can say.
+fn node_definition(function: syn::ItemFn, args: &NodeArgs) -> proc_macro2::TokenStream {
+    if args.inputs.is_some() || args.outputs.is_some() {
+        return syn::Error::new_spanned(
+            &function,
+            "a definition derives its socket **types** from the signature: write `sockets = \"A; B; Value\"` for \
+             the target's names instead of `inputs`/`outputs`",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let name = &function.sig.ident;
+    let span = name.span();
+    let kind = &args.kind;
+    let names: Vec<&str> = args
+        .sockets
+        .as_deref()
+        .map(|list| {
+            list.split(';')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut connectors = Vec::new();
+    let mut parameters = Vec::new();
+    for argument in &function.sig.inputs {
+        let syn::FnArg::Typed(argument) = argument else {
+            return syn::Error::new_spanned(
+                &function,
+                "a node kind's definition takes plain parameters: there is no `self` to name a socket after",
+            )
+            .to_compile_error()
+            .into();
+        };
+        let syn::Pat::Ident(pattern) = &*argument.pat else {
+            return syn::Error::new_spanned(
+                &argument.pat,
+                "a node kind's definition names its parameters, because each name is a socket's default name",
+            )
+            .to_compile_error()
+            .into();
+        };
+        let Some(connector) = connector_of(&argument.ty) else {
+            return connector_error(&argument.ty);
+        };
+        parameters.push(pattern.ident.to_string());
+        connectors.push(connector);
+    }
+    let output = match &function.sig.output {
+        syn::ReturnType::Type(_, ty) => match connector_of(ty) {
+            Some(connector) => connector,
+            None => return connector_error(ty),
+        },
+        syn::ReturnType::Default => {
+            return syn::Error::new_spanned(
+                &function,
+                "a node kind's definition returns the value its output socket carries, so it cannot return `()`",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+    if !names.is_empty() && names.len() != connectors.len() + 1 {
+        return syn::Error::new_spanned(
+            &function,
+            format!(
+                "`sockets` names {} sockets, but the definition has {} input(s) and one output",
+                names.len(),
+                connectors.len()
+            ),
+        )
+        .to_compile_error()
+        .into();
+    }
+    let socket = |index: usize, fallback: &str, connector: &proc_macro2::TokenStream| {
+        let spelled = names.get(index).copied().unwrap_or(fallback);
+        let spelled = syn::LitStr::new(spelled, span);
+        quote!(::maph::nodegraph::Socket::new(#spelled, #connector))
+    };
+    let inputs: Vec<proc_macro2::TokenStream> = connectors
+        .iter()
+        .enumerate()
+        .map(|(index, connector)| socket(index, &parameters[index], connector))
+        .collect();
+    let output = socket(connectors.len(), "Value", &output);
+    let blender = match blender_target(args) {
+        Ok(blender) => blender,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let marker = syn::Ident::new(&pascal_case(&name.to_string()), span);
+    quote! {
+        #function
+
+        /// The kind marker, named after the definition it was derived from.
+        #[allow(dead_code)]
+        pub struct #marker;
+
+        impl ::maph::nodegraph::ToNodeKind for #marker {
+            const KIND: ::maph::nodegraph::NodeKind = ::maph::nodegraph::NodeKind {
+                name: #kind,
+                inputs: &[ #( #inputs ),* ],
+                outputs: &[ #output ],
+                blender: #blender,
+            };
+        }
+
+        const _: () = ::maph::nodegraph::check_kind(
+            <#marker as ::maph::nodegraph::ToNodeKind>::KIND
+        );
+    }
+    .into()
+}
+
+/// The target column: a native idname or a group, and never both.
+fn blender_target(args: &NodeArgs) -> Result<proc_macro2::TokenStream, syn::Error> {
+    Ok(match (&args.blender, &args.blender_group) {
+        (Some(idname), None) => {
+            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Native(#idname)))
+        }
+        (None, Some(group)) => {
+            quote!(::core::option::Option::Some(::maph::ir::BlenderNode::Group(#group)))
+        }
+        (None, None) => quote!(::core::option::Option::None),
+        (Some(_), Some(_)) => {
+            return Err(syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "a kind has one Blender target: write `blender` or `blender_group`, not both",
+            ));
+        }
+    })
+}
+
+/// The connector a Rust shape carries, when this crate can name it.
+fn connector_of(ty: &syn::Type) -> Option<proc_macro2::TokenStream> {
+    let syn::Type::Path(path) = ty else {
+        return None;
+    };
+    let name = path.path.segments.last()?.ident.to_string();
+    Some(match name.as_str() {
+        "f32" | "f64" => quote!(::maph::nodegraph::Connector::Float),
+        "i32" | "i64" | "u32" | "usize" => quote!(::maph::nodegraph::Connector::Int),
+        "V2" | "V3" | "V4" => quote!(::maph::nodegraph::Connector::Vector),
+        _ => return None,
+    })
+}
+
+/// A shape outside the connector set is refused with the set named, rather than defaulted to a number.
+fn connector_error(ty: &syn::Type) -> proc_macro2::TokenStream {
+    syn::Error::new_spanned(
+        ty,
+        "this shape is not a connector: the closed set is `f32`/`f64` (Float), `i32`/`i64`/`u32`/`usize` (Int) and \
+         `V2`/`V3`/`V4` (Vector)",
+    )
+    .to_compile_error()
 }
 
 /// `"A:Float"` becomes `Socket::new("A", Connector::Float)`, or an error naming the vocabulary.
@@ -1770,10 +1947,14 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             syn::Item::Struct(item) if matches!(item.fields, syn::Fields::Unit) => {
                 node_kind(item, node).into()
             }
+            // A **definition** is the better form: the parameters are the input sockets and the return is the
+            // output, so only the target's names have to be written down.
+            syn::Item::Fn(function) => node_definition(function, node).into(),
             other => syn::Error::new_spanned(
                 other,
-                "`node` belongs on a unit struct — `pub struct Add;` — because the struct is the marker a kind is \
-                 named by, and its declarations are the row",
+                "`node` belongs on a unit struct — `pub struct Add;` — or on a function definition, whose \
+                 parameters and return are the sockets. A definition is preferred: `pub fn add(a: f32, b: f32) -> \
+                 f32 { a + b }`",
             )
             .to_compile_error()
             .into(),
@@ -2901,6 +3082,56 @@ mod tests {
 
         let unknown = node_sockets(Some("Value:Quaternion"), span, "input").unwrap_err();
         assert!(unknown.to_string().contains("not a connector"), "{unknown}");
+    }
+
+    /// The definition form derives the connector **types** from the signature; only the target's names are written.
+    #[test]
+    fn a_node_definition_derives_its_sockets() {
+        let args = <MathArgs as FromMeta>::from_list(
+            &darling::ast::NestedMeta::parse_meta_list(quote!(node(
+                kind = "add",
+                sockets = "A; B; Value",
+                blender = "ShaderNodeMath",
+            )))
+            .expect("an attribute"),
+        )
+        .expect("arguments");
+        let function: syn::ItemFn = syn::parse_quote! {
+            pub fn add(a: f32, b: f32) -> f32 { a + b }
+        };
+
+        let emitted = node_definition(function, args.node.as_ref().expect("a node")).to_string();
+
+        assert!(emitted.contains("\"A\""), "{emitted}");
+        assert!(emitted.contains("\"B\""), "{emitted}");
+        assert!(emitted.contains("\"Value\""), "{emitted}");
+        assert!(emitted.contains("Connector :: Float"), "{emitted}");
+        assert!(
+            emitted.contains("pub struct Add"),
+            "the marker is named after the definition: {emitted}"
+        );
+        assert!(emitted.contains("check_kind"), "{emitted}");
+    }
+
+    /// A name list that does not match the signature is refused instead of producing a row with a stray socket.
+    #[test]
+    fn a_definition_whose_sockets_do_not_fit_is_refused() {
+        let args = <MathArgs as FromMeta>::from_list(
+            &darling::ast::NestedMeta::parse_meta_list(quote!(node(
+                kind = "add",
+                sockets = "A; Value",
+                blender = "ShaderNodeMath",
+            )))
+            .expect("an attribute"),
+        )
+        .expect("arguments");
+        let function: syn::ItemFn = syn::parse_quote! {
+            pub fn add(a: f32, b: f32) -> f32 { a + b }
+        };
+
+        let refused = node_definition(function, args.node.as_ref().expect("a node")).to_string();
+
+        assert!(refused.contains("names 2 sockets"), "{refused}");
     }
 
     fn statement_args(meta: Option<&str>) -> MathArgs {

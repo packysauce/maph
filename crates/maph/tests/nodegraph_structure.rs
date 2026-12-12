@@ -62,8 +62,8 @@ fn five_of_the_sixteen_wirings_are_free() {
 }
 
 use maph::nodegraph::{
-    Add, AnOperationDeclaresWhatItProduces, Differentiate, Graph, KINDS, Multiply, Source,
-    ToNodeKind, blender, compatible_from, kind,
+    Add, AnOperationDeclaresWhatItProduces, Connector, Differentiate, Graph, KINDS, Multiply,
+    Socket, Source, ToNodeKind, add, blender, compatible_from, kind, multiply,
 };
 
 const DRAGS: AnOperationDeclaresWhatItProduces = AnOperationDeclaresWhatItProduces::witness();
@@ -152,6 +152,22 @@ fn the_graph_is_protocol_and_the_export_is_the_target() {
     odd.push("imaginary");
     let refused = odd.spelled(blender::idname).unwrap_err();
     assert!(refused.contains("imaginary"), "{refused}");
+}
+
+/// The row is **derived from the definition**: the parameters are the inputs, the return is the output, and the
+/// only thing written down is the target's socket names. If `add` changed its types, this would fail.
+#[test]
+fn the_row_is_derived_from_the_definition() {
+    // the body is the node's meaning, so it is worth checking on its own
+    assert_eq!(add(2.0, 3.0), 5.0);
+    assert_eq!(multiply(2.0, 3.0), 6.0);
+
+    let add = Add::KIND;
+    assert_eq!(add.inputs.len(), 2);
+    assert_eq!(add.inputs[0], Socket::new("A", Connector::Float));
+    assert_eq!(add.inputs[1], Socket::new("B", Connector::Float));
+    assert_eq!(add.outputs.len(), 1);
+    assert_eq!(add.outputs[0], Socket::new("Value", Connector::Float));
 }
 
 #[test]

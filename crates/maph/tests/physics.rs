@@ -94,8 +94,15 @@ fn the_ladder_emits_a_real_blender_graph() {
         );
         assert_eq!(node.inputs[0].name, "Value");
     }
-    // every node is the same operator, so the graph is the ladder and nothing else
+    // every node is the same operator, so the graph is the ladder and nothing else. The graph stores the protocol
+    // name; the target is applied where the file is written.
     for node in graph.nodes() {
+        assert_eq!(node.kind, "differentiate");
+    }
+    let spelled = graph
+        .spelled(maph::nodegraph::blender::idname)
+        .expect("Blender builds a differentiate node");
+    for node in spelled.nodes() {
         assert_eq!(node.kind, "FunctionNodeDifferentiate");
     }
     // and the unit that came out is the third rung

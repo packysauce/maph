@@ -972,8 +972,8 @@ pub fn kind(name: &str) -> Option<NodeKind> {
 
 /// Differentiate with respect to the circuit's own time.
 ///
-/// Blender has no such node, so the crate emits the closest real one and records the intent — the name is checked
-/// because the target is declared here, at the kind, and not recovered from a string.
+/// There is no Rust definition of a derivative here: Blender's node **is** the definition, so the row is written out
+/// rather than derived. That is the reason to prefer the definition form — a body cannot disagree with itself.
 #[maph(node(
     kind = "differentiate",
     inputs = "Value:Float",
@@ -982,23 +982,21 @@ pub fn kind(name: &str) -> Option<NodeKind> {
 ))]
 pub struct Differentiate;
 
-/// The canvas's own math node, addition.
-#[maph(node(
-    kind = "add",
-    inputs = "A:Float; B:Float",
-    outputs = "Value:Float",
-    blender = "ShaderNodeMath",
-))]
-pub struct Add;
+/// Addition, the canvas's own math node: two numbers in, one out.
+///
+/// The body **is** the definition, and the row is derived from it — the parameters are the input sockets and the
+/// return is the output, so `A:Float` cannot drift from `a: f32`. `sockets` names the target's sockets, which is the
+/// one fact `a + b` cannot say: Blender's math node calls them `A`, `B` and `Value`.
+#[maph(node(kind = "add", sockets = "A; B; Value", blender = "ShaderNodeMath"))]
+pub fn add(a: f32, b: f32) -> f32 {
+    a + b
+}
 
-/// The canvas's own math node, multiplication.
-#[maph(node(
-    kind = "multiply",
-    inputs = "A:Float; B:Float",
-    outputs = "Value:Float",
-    blender = "ShaderNodeMath",
-))]
-pub struct Multiply;
+/// Multiplication, the canvas's own math node.
+#[maph(node(kind = "multiply", sockets = "A; B; Value", blender = "ShaderNodeMath"))]
+pub fn multiply(a: f32, b: f32) -> f32 {
+    a * b
+}
 
 /// The menu a target would offer, given what you are dragging from.
 ///
