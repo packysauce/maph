@@ -19,7 +19,12 @@
 //!
 //! Socket names are positional (`in0`, `in1`) for the same reason: the target's own socket names are not in the
 //! table yet. The day an `OpSpec` names its sockets, this is the function that stops inventing them.
-
+//!
+//! # Why this is in `pipeline`
+//!
+//! It was a top-level file, and it reached into `nodegraph` to build a picture — the one `lower -> pipeline` edge the
+//! layers gate counted. Lowering *is* what leaves the crate: `BodyGraph` in, a port graph or a shader out. So it
+//! lives with the rest of the backends, and `crate::lower::…` still resolves through the re-export.
 use core::fmt;
 
 use maph_macros::maph;
