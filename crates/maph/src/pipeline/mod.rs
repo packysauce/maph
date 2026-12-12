@@ -6,6 +6,8 @@
 
 #[cfg(feature = "std")]
 pub mod breakit;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod cells;
 #[cfg(feature = "std")]
 pub mod em;
 #[cfg(feature = "std")]
