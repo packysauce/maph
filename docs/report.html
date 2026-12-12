@@ -41,11 +41,11 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <section class="figures">
 <div class="stat"><span class="n">97</span><span class="l">claims checked (callable)</span></div>
 <div class="stat"><span class="n">4</span><span class="l">claims reaching Lean</span></div>
-<div class="stat"><span class="n">234</span><span class="l">claims registered</span></div>
+<div class="stat"><span class="n">235</span><span class="l">claims registered</span></div>
 <div class="stat"><span class="n">4</span><span class="l">composed types</span></div>
 <div class="stat"><span class="n">0 of 18</span><span class="l">crate mirrors in the committed report</span></div>
 <div class="stat"><span class="n">2: HasPrimeBetween, has_prime_between (attribute)</span><span class="l">example mirrors in the committed report</span></div>
-<div class="stat"><span class="n">114</span><span class="l">generic, checked where instantiated</span></div>
+<div class="stat"><span class="n">115</span><span class="l">generic, checked where instantiated</span></div>
 <div class="stat"><span class="n">18</span><span class="l">mirrors registered</span></div>
 <div class="stat"><span class="n">6</span><span class="l">refused on purpose</span></div>
 <div class="stat"><span class="n">0</span><span class="l">silent holes</span></div>
@@ -59,14 +59,14 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">check</th><th scope="col">target</th><th scope="col">now</th><th scope="col">state</th></tr></thead>
 <tbody>
-<tr><td>claims say what they are</td><td>every one</td><td>234</td><td class="ok">ok</td></tr>
+<tr><td>claims say what they are</td><td>every one</td><td>235</td><td class="ok">ok</td></tr>
 <tr><td>fields say what they are</td><td>all</td><td>19 of 19</td><td class="ok">ok</td></tr>
 <tr><td>silent holes in the unit algebra</td><td>0</td><td>0</td><td class="ok">ok</td></tr>
 <tr><td>names the arithmetic cannot separate</td><td>declared, not discovered</td><td>1</td><td class="ok">ok</td></tr>
 <tr><td>theorems nobody has named</td><td>0</td><td>2</td><td class="bad">gap</td></tr>
-<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 487</td><td class="bad">gap</td></tr>
-<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 487</td><td class="ok">ok</td></tr>
-<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>18 of 234</td><td class="ok">ok</td></tr>
+<tr><td>claims a second kernel has seen</td><td>all of them</td><td>1 by attribute, 4 by hand, of 493</td><td class="bad">gap</td></tr>
+<tr><td>claims and statements that name a source</td><td>5 at least</td><td>15 of 493</td><td class="ok">ok</td></tr>
+<tr><td>claims with a damaged twin to fuzz</td><td>more than 2</td><td>18 of 235</td><td class="ok">ok</td></tr>
 </tbody>
 </table></div>
 <h2>Burndown</h2>
@@ -275,7 +275,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <div class="panel"><table>
 <thead><tr><th scope="col">subject</th><th scope="col">claims</th><th scope="col">modules</th></tr></thead>
 <tbody>
-<tr><td>Number theory</td><td>57</td><td>14</td></tr>
+<tr><td>Number theory</td><td>58</td><td>15</td></tr>
 <tr><td>Analysis</td><td>51</td><td>18</td></tr>
 <tr><td>Algebra</td><td>41</td><td>16</td></tr>
 <tr><td>Geometry</td><td>30</td><td>7</td></tr>
@@ -451,6 +451,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="multiplication_keeps_the_third"><td>multiplication_keeps_the_third</td><td></td><td>()</td><td>-</td><td>The third, times three, comes back one ulp short — and the rounding is named.</td></tr>
 <tr id="nan_is_not_equal_to_itself"><td>nan_is_not_equal_to_itself</td><td></td><td>()</td><td>-</td><td>NaN is not equal to itself, which is why f64 is refused as a const parameter.</td></tr>
 <tr id="newton_flow"><td>newton_flow</td><td>s</td><td>NewtonFlowAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_derivative</td><td>\frac{ds}{dt} = -\frac{\zeta(s)}{\zeta&#39;(s)} \quad\Longrightarrow\quad \zeta(t) = \zeta(0)e^{-t}</td></tr>
+<tr id="on_a_root_of_unity_the_conjugate_is_the_inverse"><td>on_a_root_of_unity_the_conjugate_is_the_inverse</td><td></td><td>()</td><td>the_real_subfield</td><td>On a root of unity the conjugate is the inverse, which is the relation that makes mu_q a subgroup of units.</td></tr>
 <tr id="partial_sums_clear"><td>partial_sums_clear</td><td>terms</td><td>bool</td><td>-</td><td>Does the partial sum after terms terms clear a half?</td></tr>
 <tr id="phase"><td>phase</td><td>s</td><td>PhaseAt&lt;RN, RD, IN, ID&gt;</td><td>zeta, log_potential, the_modulus_forgets_the_phase, the_winding_number_counts_the_zeros</td><td>\arg\zeta(s) = \Im \log\zeta(s)</td></tr>
 <tr id="pi"><td>pi</td><td></td><td>PiAt</td><td>sine, the_sine_vanishes_at_whole_turns</td><td>e^{2\pi i} = 1</td></tr>
@@ -488,6 +489,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_commutator_sum_is_the_order_over_the_dimension"><td>the_commutator_sum_is_the_order_over_the_dimension</td><td></td><td>()</td><td>-</td><td>The commutator sum is the order over the dimension: sum over the pairs of chi_lambda([U,V]) = N^2 / d_lambda.</td></tr>
 <tr id="the_complementary_turn_swaps_the_coordinates"><td>the_complementary_turn_swaps_the_coordinates</td><td></td><td>TheComplementaryTurnSwapsTheCoordinatesAt</td><td>the_quarter_turns_are_exact, sine, cosine</td><td>\cos(\tfrac14 - t) = \sin t,\quad \sin(\tfrac14 - t) = \cos t</td></tr>
 <tr id="the_complexes"><td>the_complexes</td><td></td><td>TheComplexesAt</td><td>the_reals</td><td>\mathbb{C} = \mathbb{R}[i]/(i^2 + 1)</td></tr>
+<tr id="the_conjugate_does_nothing_on_the_real_subfield"><td>the_conjugate_does_nothing_on_the_real_subfield</td><td></td><td>()</td><td>the_real_subfield</td><td>The conjugate is the identity on the real subfield, and so squared_modulus is a square there, not a norm.</td></tr>
 <tr id="the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet"><td>the_conjugate_of_the_quark_doublet_is_the_anti_quark_doublet</td><td></td><td>()</td><td>-</td><td>The conjugate of the quark doublet is the anti-quark doublet: color 3bar, hypercharge -1/6.</td></tr>
 <tr id="the_conjugate_pairing_is_invariant"><td>the_conjugate_pairing_is_invariant</td><td></td><td>()</td><td>-</td><td>The anti-triplet action is the conjugate, and the pairing with the triplet is invariant.</td></tr>
 <tr id="the_constant_is_the_one_thing_a_curve_cannot_show"><td>the_constant_is_the_one_thing_a_curve_cannot_show</td><td></td><td>()</td><td>-</td><td>-</td></tr>
@@ -535,6 +537,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_functional_equation_holds_on_the_non_positive_integers"><td>the_functional_equation_holds_on_the_non_positive_integers</td><td></td><td>()</td><td>-</td><td>The functional equation, checked at every non-positive integer where Euler–Maclaurin is exact.</td></tr>
 <tr id="the_functional_equation_squared_is_the_identity"><td>the_functional_equation_squared_is_the_identity</td><td></td><td>()</td><td>-</td><td>The functional equation, applied twice, is the identity -- and that is arithmetic, not a restatement.</td></tr>
 <tr id="the_fusion_identity_collapses_a_shared_link"><td>the_fusion_identity_collapses_a_shared_link</td><td></td><td>()</td><td>-</td><td>The fusion identity: summing one link out of two loops merges them and costs a dimension.</td></tr>
+<tr id="the_galois_action_is_multiplicative_and_moves_the_root"><td>the_galois_action_is_multiplicative_and_moves_the_root</td><td></td><td>()</td><td>the_real_subfield</td><td>-</td></tr>
 <tr id="the_gate_maps_are_adders"><td>the_gate_maps_are_adders</td><td></td><td>()</td><td>-</td><td>A gate multiplies by a constant, so each one is a fixed integer map on four coefficients and none of them multiplies.</td></tr>
 <tr id="the_gauge_bosons_are_the_adjoints"><td>the_gauge_bosons_are_the_adjoints</td><td></td><td>()</td><td>-</td><td>The gauge bosons are the adjoints: 8 + 3 + 1.</td></tr>
 <tr id="the_gauss_sum"><td>the_gauss_sum</td><td></td><td>TheGaussSumAt</td><td>the_point_value</td><td>\tau(\chi) = \sum_{a \bmod q} \chi(a)\,\zeta_q^{a}</td></tr>
@@ -606,6 +609,7 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_odd_line_is_what_empties_the_search"><td>the_odd_line_is_what_empties_the_search</td><td>odd</td><td>bool</td><td>-</td><td>The odd line is what empties the search: five +1 and one -1 admit nothing, six +1 admit something.</td></tr>
 <tr id="the_one_plaquette_partition_function_counts_729"><td>the_one_plaquette_partition_function_counts_729</td><td></td><td>()</td><td>-</td><td>The partition function is a finite polynomial with 729 terms.</td></tr>
 <tr id="the_order_of_quantifiers_is_the_theorem"><td>the_order_of_quantifiers_is_the_theorem</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_pairing_exponent_is_wider_than_the_word"><td>the_pairing_exponent_is_wider_than_the_word</td><td></td><td>()</td><td>-</td><td>The boundary, as arithmetic: a sixth-degree pairing exponent is wider than the word, and a fourth-degree one at the same prime is not.</td></tr>
 <tr id="the_partial_sum_is_a_boundary_term"><td>the_partial_sum_is_a_boundary_term</td><td></td><td>()</td><td>-</td><td>Abel summation on the Dirichlet series: a partial sum of n^-s is a boundary term plus a weighted difference.</td></tr>
 <tr id="the_particle_borrows_its_generators_from_the_representation"><td>the_particle_borrows_its_generators_from_the_representation</td><td></td><td>()</td><td>-</td><td>A particle does not own its gauge structure: it borrows the generators from its representation.</td></tr>
 <tr id="the_partition_function_by_characters_agrees"><td>the_partition_function_by_characters_agrees</td><td></td><td>()</td><td>-</td><td>The partition function by characters equals the one by pairs, coefficient by coefficient.</td></tr>
@@ -633,6 +637,8 @@ code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); f
 <tr id="the_ratio"><td>the_ratio</td><td></td><td>TheRatioAt</td><td>-</td><td>\frac{N}{D}</td></tr>
 <tr id="the_re_log_step"><td>the_re_log_step</td><td></td><td>()</td><td>-</td><td>Re log z = log |z|: a size, not an argument.</td></tr>
 <tr id="the_real_part_of_a_log_is_the_log_of_a_modulus"><td>the_real_part_of_a_log_is_the_log_of_a_modulus</td><td></td><td>()</td><td>-</td><td>-</td></tr>
+<tr id="the_real_subfield"><td>the_real_subfield</td><td></td><td>TheRealSubfieldAt</td><td>-</td><td>\mathbb{Z}[\zeta_q]^{+} = \{\, x : \sigma_{-1}(x) = x \,\}</td></tr>
+<tr id="the_real_subfield_is_closed_under_the_product"><td>the_real_subfield_is_closed_under_the_product</td><td></td><td>()</td><td>the_real_subfield</td><td>The real subfield is closed under the product, which is what makes [Real::multiply] total.</td></tr>
 <tr id="the_reals"><td>the_reals</td><td></td><td>TheRealsAt</td><td>-</td><td>\mathbb{R}</td></tr>
 <tr id="the_reciprocal_beats_every_epsilon"><td>the_reciprocal_beats_every_epsilon</td><td></td><td>()</td><td>-</td><td>-</td></tr>
 <tr id="the_recurrence_needs_two_steps_of_the_exponent"><td>the_recurrence_needs_two_steps_of_the_exponent</td><td></td><td>()</td><td>-</td><td>One step in s moves the Gamma argument by half, and the recurrence needs a whole one.</td></tr>
