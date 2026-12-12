@@ -8,7 +8,7 @@
 pub mod breakit;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod cells;
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", feature = "registry"))]
 pub mod em;
 #[cfg(feature = "std")]
 pub mod export;
