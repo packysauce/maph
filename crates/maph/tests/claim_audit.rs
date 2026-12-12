@@ -27,7 +27,8 @@ use maph::index::Index;
 use maph::interval::SignChange;
 use maph::leibniz::ShrinkingPair;
 use maph::ratio::RootBound;
-use maph::symbol::{EulerTurn, ExpTurn, GammaAtWhole, RootsSumToZero, TrivialZero, UnitModulus};
+use maph::roots::RootsSumToZero;
+use maph::symbol::{EulerTurn, ExpTurn, GammaAtWhole, TrivialZero, UnitModulus};
 
 fn refuses(body: impl FnOnce()) -> bool {
     let previous = std::panic::take_hook();

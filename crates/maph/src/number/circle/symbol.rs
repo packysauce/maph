@@ -320,60 +320,6 @@ impl<const N: usize, const K: usize> Clone for RootOfUnity<N, K> {
     }
 }
 
-/// The claim that the `N`-th roots of unity sum to zero.
-///
-/// The one non-trivial rule in the table, and the reason characters are
-/// orthogonal — the engine behind every `sum over chi` in the theory.
-///
-/// ```
-/// use maph::symbol::RootsSumToZero;
-///
-/// // the fourth roots cancel pairwise
-/// let cancel = RootsSumToZero::<4>::witness();
-/// # let _ = cancel;
-/// ```
-///
-/// ```compile_fail
-/// use maph::symbol::RootsSumToZero;
-/// // there is only one first root, and it is 1, which is not zero
-/// const ONE: RootsSumToZero<1> = RootsSumToZero::<1>::witness();
-/// ```
-#[maph(subject = crate::subject::NumberTheory)]
-pub struct RootsSumToZero<const N: usize>;
-
-impl<const N: usize> RootsSumToZero<N> {
-    /// Hand over the cancellation, or refuse.
-    ///
-    /// The sum itself: `1 + zeta + zeta^2 + ... + zeta^(N-1)` in `Z[zeta_N]`, which the geometric series sends to
-    /// zero because `zeta^N = 1` and `zeta != 1`.
-    pub const fn witness() -> Self {
-        assert!(N >= 2, "one root is just 1, which does not sum to zero");
-        let mut total = crate::gauss::Elem::<crate::gauss::Root<N>>::zero();
-        let mut k = 0usize;
-        while k < N {
-            total = total.add(&crate::gauss::Elem::<crate::gauss::Root<N>>::root(k));
-            k += 1;
-        }
-        assert!(
-            matches!(total.as_rational(), Some(0)),
-            "the N-th roots of unity did not sum to zero"
-        );
-        // The control: one root short, the sum is `-zeta^(N-1)`, which is not a whole number for `N >= 2`. So this
-        // is arithmetic and not a gate -- a body that summed the wrong number of roots would not pass.
-        let mut short = crate::gauss::Elem::<crate::gauss::Root<N>>::zero();
-        let mut k = 0usize;
-        while k + 1 < N {
-            short = short.add(&crate::gauss::Elem::<crate::gauss::Root<N>>::root(k));
-            k += 1;
-        }
-        assert!(
-            !matches!(short.as_rational(), Some(0)),
-            "a sum one root short also vanished, so the sweep is not doing the arithmetic"
-        );
-        Self
-    }
-}
-
 /// The claim that `sin(pi * s / 2)` vanishes at `s = -2K`, the trivial zeros.
 ///
 /// The derivation is one line and it is entirely about integers:
@@ -698,53 +644,6 @@ pub trait WholeGammaAt {
 
 impl<const N: usize> WholeGammaAt for GammaAtWhole<N> {
     const VALUE: usize = GammaAtWhole::<N>::from_recurrence();
-}
-
-/// Where `Gamma` and `pi` meet: the half-integer value.
-///
-/// `Gamma(1/2) = sqrt(pi)`, the third rule of [`Gamma::RULES`](crate::gamma::Gamma::RULES). Named here so that a
-/// statement about the completed zeta function can say what it is standing on at the
-/// one point where the two symbols touch.
-///
-/// ```
-/// use maph::gamma::Gamma;
-/// use maph::symbol::GammaAtHalf;
-///
-/// assert!(GammaAtHalf::rule().says.contains("square root of pi"));
-/// assert_eq!(GammaAtHalf::rule().status, Gamma::RULES[2].status);
-/// ```
-#[maph(subject = crate::subject::NumberTheory)]
-pub struct GammaAtHalf;
-
-impl GammaAtHalf {
-    /// Hand over the citation, or refuse.
-    ///
-    /// The mathematics is the Gaussian integral, which is analysis and not arithmetic, so what can be checked is the
-    /// *citation*: the rule exists, it names a source, and the source is not a decimal pretending to be a meaning.
-    pub const fn witness() -> Self {
-        let rule = Self::rule();
-        assert!(!rule.status.is_empty(), "a cited rule with no source");
-        assert!(
-            !has_decimal(rule.status),
-            "the source is a decimal, which is a number pretending to be a meaning"
-        );
-        Self
-    }
-
-    /// The rule this rests on, found by content rather than by index.
-    ///
-    /// The gamma table moved from a symbol to a function, and an index is a fact about a table's order.
-    pub const fn rule() -> Rule {
-        let mut index = 0usize;
-        while index < crate::gamma::Gamma::RULES.len() {
-            let rule = crate::gamma::Gamma::RULES[index];
-            if contains(rule.says, "square root of pi") {
-                return rule;
-            }
-            index += 1;
-        }
-        panic!("the half-integer rule is not in the gamma table")
-    }
 }
 
 /// Does a rule smuggle in a decimal approximation?

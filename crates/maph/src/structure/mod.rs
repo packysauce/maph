@@ -31,6 +31,7 @@ pub mod planes;
 pub mod quadratic;
 pub mod quaternion;
 pub mod qubit;
+pub mod roots;
 pub mod rotor;
 pub mod standard_model;
 pub mod strobe;

@@ -5,6 +5,7 @@
 //! claim, the claim is closed arithmetic.
 
 pub mod binary;
+pub mod circle;
 pub mod coins;
 pub mod divisors;
 pub mod double;

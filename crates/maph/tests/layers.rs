@@ -48,8 +48,8 @@ const CROSSING: &[(&str, &str, usize, &str)] = &[
     (
         "analysis",
         "geometry",
-        22,
-        "`turn`, `cone` and `sheaf` are geometric vocabulary the symbolic layer borrows; `turn` is exact arithmetic and belongs below both",
+        7,
+        "`cone` and `sheaf` are geometric vocabulary the symbolic layer borrows",
     ),
     (
         "analysis",
@@ -60,20 +60,20 @@ const CROSSING: &[(&str, &str, usize, &str)] = &[
     (
         "geometry",
         "analysis",
-        6,
-        "`error`, `interval`, `exp`, `lemniscate`: bounds and constants, which are arithmetic and belong below geometry",
+        3,
+        "`error`, `interval` and `lemniscate`: bounds and constants, which are arithmetic and belong below geometry",
     ),
     (
         "logic",
         "analysis",
-        3,
-        "`lemniscate` owns `Frac`; `moment` and `symbol` supply the registry's arithmetic vocabulary",
+        1,
+        "`moment`: the registry's arithmetic vocabulary",
     ),
     (
         "number",
         "analysis",
-        10,
-        "`leibniz`, `limit`, `symbol`, `lemniscate`: the number tower borrows the analytic names for its claims",
+        3,
+        "`leibniz` and `limit`: the number tower borrows the analytic names for its claims",
     ),
     (
         "number",
@@ -86,18 +86,6 @@ const CROSSING: &[(&str, &str, usize, &str)] = &[
         "structure",
         3,
         "`character`, `kronecker`, `rotor`: the number tower speaks in carriers",
-    ),
-    (
-        "structure",
-        "analysis",
-        8,
-        "`exp`, `symbol`, `lemniscate`: carriers borrow the analytic names for their claims",
-    ),
-    (
-        "structure",
-        "geometry",
-        2,
-        "`turn`: a carrier uses the rotation vocabulary",
     ),
     (
         "structure",
