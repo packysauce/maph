@@ -1381,3 +1381,15 @@ mod tests {
         assert_eq!(CARRIED[1], DEMAND, "a goal carries the whole ask");
     }
 }
+
+/// The shader body bound to a registered function, when the shader inventory names it.
+///
+/// The binding is by name, not an attribute: the `#[glsl]` function in `gl/zeta.rs` and the `#[maph]` function here
+/// are the same name, and this function is the one place the two tables are joined. It lives in `pipeline` because
+/// the join needs both, and `logic` needs neither.
+#[cfg(feature = "std")]
+pub fn shader_for(
+    function: &crate::registry::FunctionSpec,
+) -> Option<&'static crate::gl::ShaderNode> {
+    crate::gl::shader_nodes().find(|node| node.node == Some(function.name))
+}
