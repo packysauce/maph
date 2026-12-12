@@ -25,6 +25,7 @@ const DOMAINS: &[(&str, u8)] = &[
     ("analysis", 2),
     ("geometry", 2),
     ("logic", 2),
+    ("statistics", 3),
     ("gl", 3),
     ("operators", 4),
     ("rewrite", 5),
