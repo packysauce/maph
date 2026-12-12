@@ -9,6 +9,7 @@ pub mod coins;
 pub mod divisors;
 pub mod double;
 pub mod fix;
+pub mod frac;
 pub mod index;
 #[cfg(feature = "std")]
 pub mod inert;

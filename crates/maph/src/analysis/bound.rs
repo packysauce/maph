@@ -31,7 +31,7 @@
 //! assert!(!upper.ratio_cancelling(&lower).map(|_| true).unwrap_or(false) == false);
 //! ```
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use maph_macros::maph;
 
 /// A positive quantity this crate will not evaluate, carried by its name.

@@ -357,14 +357,14 @@ fn the_two_canons_are_one_rule() {
     let _: TwoMinusTwo = crate::binary::Zero;
     // this layer's canonical zero, from a denominator that wanted to sign it
     let (negative, magnitude, denominator) =
-        crate::limit::as_directed(crate::lemniscate::Frac::new(0, -7));
+        crate::limit::as_directed(crate::frac::Frac::new(0, -7));
     assert!(!negative, "a zero took a sign");
     assert!(
         magnitude == 0 && denominator == 1,
         "the zero was not canonical"
     );
     // the double negation, both ways
-    let folded = crate::lemniscate::Frac::new(-6, -8);
+    let folded = crate::frac::Frac::new(-6, -8);
     assert!(
         folded.numerator() == 3 && folded.denominator() == 4,
         "the double negation did not fold"

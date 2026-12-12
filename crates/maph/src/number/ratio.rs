@@ -50,7 +50,7 @@ pub const fn reduce(numerator: usize, denominator: usize) -> (usize, usize) {
 
 /// The two spellings of an exact fraction agree.
 ///
-/// [`reduce`] is the const-generic, unsigned spelling; [`crate::lemniscate::Frac`] is the runtime, signed one. Ten
+/// [`reduce`] is the const-generic, unsigned spelling; [`crate::frac::Frac`] is the runtime, signed one. Ten
 /// modules use one or the other, and nothing compared them until `maph function` showed the two files sharing no
 /// edge at all -- the map's own answer to "where is the connection nobody wrote down".
 ///
@@ -63,13 +63,13 @@ fn the_two_fraction_spellings_agree() {
         let mut numerator = 0usize;
         while numerator <= denominator {
             let (reduced_numerator, reduced_denominator) = reduce(numerator, denominator);
-            let frac = crate::lemniscate::Frac::new(numerator as i128, denominator as i128);
+            let frac = crate::frac::Frac::new(numerator as i128, denominator as i128);
             assert!(
                 frac.numerator() == reduced_numerator as i128
                     && frac.denominator() == reduced_denominator as i128,
                 "the two spellings reduced the same fraction differently"
             );
-            let negative = crate::lemniscate::Frac::new(-(numerator as i128), denominator as i128);
+            let negative = crate::frac::Frac::new(-(numerator as i128), denominator as i128);
             assert!(
                 negative.numerator() == -(reduced_numerator as i128)
                     && negative.denominator() == reduced_denominator as i128,
@@ -95,7 +95,7 @@ fn the_two_fraction_spellings_agree_above() {
         let mut numerator = 0usize;
         while numerator <= denominator {
             let (reduced_numerator, reduced_denominator) = reduce(numerator, denominator);
-            let frac = crate::lemniscate::Frac::new(numerator as i128, denominator as i128);
+            let frac = crate::frac::Frac::new(numerator as i128, denominator as i128);
             assert!(
                 frac.numerator() == reduced_numerator as i128
                     && frac.denominator() == reduced_denominator as i128,
