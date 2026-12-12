@@ -44,6 +44,12 @@ The difference matters at the boundary, and the macro decides it on the **signat
 | `#[maph(fault(…))] fn name(x) -> bool` | a verdict: a registry row, damaged siblings, a fuzz target | `false` |
 | `#[maph(model = true)] fn name(x) -> bool` | vocabulary: a row that is not a claim | `false` |
 | `#[maph(plain = true)] fn name(x) -> bool` | nothing: a helper the graph sees, not the registry | — |
+| `#[maph] fn name(a: f32, b: f32) -> f32` | a node kind: `ToNodeKind`, a checked row, the marker Blender builds | — |
+
+The last row is the only one read from the **signature alone**: every parameter and the return are connectors, which
+no claim, verdict, statement or function node is. Its name is the kind's name and its parameters are the sockets, so
+the attribute carries no arguments; a unit struct with `inputs`/`outputs` writes the row instead, for a kind with no
+body to derive from.
 
 `plain = true` is the escape hatch, and it is load-bearing: a `bool`-returning helper without it registers as a
 verdict **with an empty fault list**, which is a check with no way to be wrong. `maph shapes --skeleton verdict`

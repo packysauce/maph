@@ -6,12 +6,18 @@
 
 #[cfg(feature = "std")]
 pub mod breakit;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod cells;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod em;
 #[cfg(feature = "std")]
 pub mod export;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod glyph;
 pub mod graph;
 pub mod handoff;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod heat;
 #[cfg(feature = "std")]
 pub mod lean;
 #[cfg(feature = "std")]
@@ -23,6 +29,8 @@ pub mod nodegraph;
 pub mod preview;
 #[cfg(feature = "std")]
 pub mod render;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod step;
 pub mod toolbox;
 pub mod tools;
 #[cfg(feature = "std")]

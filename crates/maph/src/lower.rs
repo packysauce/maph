@@ -162,6 +162,9 @@ pub enum NotLowerable {
     /// An edge whose type does not match the socket. The graph is the wrong shape before any dialect is chosen, so
     /// this is checked first.
     IllTyped(IllTyped),
+    /// A graph with a free parameter. A picture is closed — every socket is wired or a constant — and a *function*
+    /// takes arguments, which a node tree cannot hold. Emit it instead (`Step::wgsl`).
+    Open(NodeId),
 }
 
 impl From<Uncovered> for NotLowerable {
@@ -176,6 +179,10 @@ impl fmt::Display for NotLowerable {
             Self::Uncovered(why) => write!(f, "{why}"),
             Self::Cyclic(node) => write!(f, "node {node} closes a cycle, and no numbering exists"),
             Self::IllTyped(why) => write!(f, "{why}"),
+            Self::Open(node) => write!(
+                f,
+                "node {node} reads a parameter: a picture is closed, and a step with arguments is a function"
+            ),
         }
     }
 }
@@ -255,6 +262,8 @@ impl BodyGraph {
                     // a boundary value needs no placement, which is why it is the one case a graph can be closed
                     // with today: the operation table has no constant that any operation consumes
                     Source::Fixed(value) => Port::Fixed(value),
+                    // a parameter is an argument, and a picture is not a function
+                    Source::Parameter(_) => return Err(NotLowerable::Open(id)),
                 };
                 graph
                     .feed(at, &socket(index), source)
@@ -262,7 +271,7 @@ impl BodyGraph {
                     .map_err(|_| {
                         NotLowerable::Cyclic(match *input {
                             Source::Node(input) => input,
-                            Source::Fixed(_) => at,
+                            Source::Fixed(_) | Source::Parameter(_) => at,
                         })
                     })?;
             }
@@ -327,6 +336,8 @@ mod emit {
             /// The operation's name.
             operation: &'static str,
         },
+        /// A node reads parameter `index`, and the graph declares no such parameter.
+        UnboundParameter(u8),
     }
 
     impl fmt::Display for EmitError {
@@ -340,6 +351,9 @@ mod emit {
                 }
                 Self::Nullary { operation } => {
                     write!(f, "`{operation}` is a type token, not a runtime call")
+                }
+                Self::UnboundParameter(index) => {
+                    write!(f, "parameter {index} is read but never declared")
                 }
             }
         }
@@ -363,6 +377,21 @@ mod emit {
             "Complex2" | "Complex" => Some(spellings.vec2),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => Some(spellings.vec4),
             _ => None,
+        }
+    }
+
+    /// A spelling that is an operator is written infix; anything else is a call.
+    ///
+    /// `operation_targets` spells the expression vocabulary `+`, `*` and `-`, because those are what a reader of the
+    /// generated source should see. A call emitter would write `+(a, b)`, so the spelling decides the form.
+    fn call_or_infix(spelling: &str, arguments: &[String]) -> String {
+        match (spelling, arguments) {
+            ("+", [left, right]) => format!("({left} + {right})"),
+            ("-", [left, right]) => format!("({left} - {right})"),
+            ("*", [left, right]) => format!("({left} * {right})"),
+            ("/", [left, right]) => format!("({left} / {right})"),
+            ("-", [only]) => format!("(-{only})"),
+            _ => format!("{spelling}({})", arguments.join(", ")),
         }
     }
 
@@ -394,6 +423,47 @@ mod emit {
         let mut names = Vec::new();
         for id in order {
             let node = graph.node(id);
+            let node_type = type_name(node.op.output, spellings).ok_or(EmitError::Unsupported {
+                algebra: node.op.output,
+                target: dialect.name(),
+            })?;
+            // The expression vocabulary's leaves are not calls: a `var` is an argument, and the constants are
+            // literals. Everything else below is a call or an infix operator.
+            let leaf = match node.op.name {
+                "var" => match node.inputs.first() {
+                    Some(Source::Parameter(index)) => Some(
+                        graph
+                            .parameters
+                            .get(*index as usize)
+                            .map(|parameter| parameter.name.to_string())
+                            .ok_or(EmitError::UnboundParameter(*index))?,
+                    ),
+                    _ => None,
+                },
+                "zero" | "one" => {
+                    let value = i64::from(node.op.name == "one");
+                    Some(literal(value, node.op.output, spellings).ok_or(
+                        EmitError::Unsupported {
+                            algebra: node.op.output,
+                            target: dialect.name(),
+                        },
+                    )?)
+                }
+                _ => None,
+            };
+            if let Some(leaf) = leaf {
+                if node.op.name == "var" && node.inputs.is_empty() {
+                    return Err(EmitError::Nullary {
+                        operation: node.op.name,
+                    });
+                }
+                if gpu_header {
+                    lines.push(format!("    let n{id} = {leaf};"));
+                } else {
+                    lines.push(format!("    {node_type} n{id} = {leaf};"));
+                }
+                continue;
+            }
             if node.inputs.is_empty() {
                 return Err(EmitError::Nullary {
                     operation: node.op.name,
@@ -404,10 +474,6 @@ mod emit {
                 target: dialect.name(),
             })?;
             names.push(spelling);
-            let node_type = type_name(node.op.output, spellings).ok_or(EmitError::Unsupported {
-                algebra: node.op.output,
-                target: dialect.name(),
-            })?;
             let mut arguments = Vec::with_capacity(node.inputs.len());
             for (index, input) in node.inputs.iter().enumerate() {
                 let argument =
@@ -425,19 +491,19 @@ mod emit {
                                 target: dialect.name(),
                             })?
                         }
+                        Source::Parameter(index) => graph
+                            .parameters
+                            .get(*index as usize)
+                            .map(|parameter| parameter.name.to_string())
+                            .ok_or(EmitError::UnboundParameter(*index))?,
                     };
                 arguments.push(argument);
             }
+            let expression = call_or_infix(spelling, &arguments);
             if gpu_header {
-                lines.push(format!(
-                    "    let n{id} = {spelling}({});",
-                    arguments.join(", ")
-                ));
+                lines.push(format!("    let n{id} = {expression};"));
             } else {
-                lines.push(format!(
-                    "    {node_type} n{id} = {spelling}({});",
-                    arguments.join(", ")
-                ));
+                lines.push(format!("    {node_type} n{id} = {expression};"));
             }
         }
 
@@ -452,10 +518,26 @@ mod emit {
             text.push_str(&definitions);
             text.push('\n');
         }
+        let signature: Vec<String> = graph
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let ty = type_name(parameter.algebra, spellings).ok_or(EmitError::Unsupported {
+                    algebra: parameter.algebra,
+                    target: dialect.name(),
+                })?;
+                Ok(if gpu_header {
+                    format!("{}: {ty}", parameter.name)
+                } else {
+                    format!("{ty} {}", parameter.name)
+                })
+            })
+            .collect::<Result<Vec<_>, EmitError>>()?;
+        let arguments = signature.join(", ");
         if gpu_header {
-            text.push_str(&format!("fn emitted() -> {return_type} {{\n"));
+            text.push_str(&format!("fn emitted({arguments}) -> {return_type} {{\n"));
         } else {
-            text.push_str(&format!("{return_type} emitted() {{\n"));
+            text.push_str(&format!("{return_type} emitted({arguments}) {{\n"));
         }
         for line in lines {
             text.push_str(&line);

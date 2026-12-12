@@ -56,3 +56,7 @@ syn = { version = "2", features = ["full", "printing"], optional = true }
 prettyplease = { version = "0.2", optional = true }
 quote = { version = "1", optional = true }
 proc-macro2 = { version = "1", features = ["span-locations"], optional = true }
+
+[dev-dependencies]
+# The emitted WGSL is checked by a parser, not by hope: `Step::wgsl` writes text, and naga says whether it parses.
+naga = { version = "30", features = ["wgsl-in"] }

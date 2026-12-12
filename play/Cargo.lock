@@ -3677,8 +3677,10 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "maph",
+ "maph-macros",
  "naga",
  "png",
+ "serde_json",
  "wasm-bindgen",
  "web-sys",
 ]
