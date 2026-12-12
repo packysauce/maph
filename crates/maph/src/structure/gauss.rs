@@ -1267,7 +1267,9 @@ fn the_star_closes_exactly_when_the_exponent_is_coprime() {
             if shares_no_factor(a, q) {
                 let length = match orbit {
                     Some(length) => length,
-                    None => panic!("a coprime exponent never returned to one, so the walk never closes"),
+                    None => {
+                        panic!("a coprime exponent never returned to one, so the walk never closes")
+                    }
                 };
                 assert!(
                     totient(q) % length == 0,

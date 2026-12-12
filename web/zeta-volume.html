@@ -120,6 +120,7 @@ const float SERIES_SLOPE = 3.0;
 const float SERIES_TERMS = 48.0;
 const int SERIES_TERM_CEILING = 200;
 const float SERIES_TERM_LIMIT = 200.0;
+const float TAU = 6.283185307179586;
 vec2 cexp(vec2 z) {
     float e = exp(z.x);
     return vec2((e * cos(z.y)), (e * sin(z.y)));
@@ -291,7 +292,7 @@ float frill(float phase, float spacing, float width) {
 }
 
 vec2 root_point(float k, float q) {
-    float turn = (6.283185307179586 * ((k / q)));
+    float turn = (TAU * ((k / q)));
     return vec2(cos(turn), sin(turn));
 }
 

@@ -9,14 +9,23 @@
 //! are the same condition, and [`crate::gauss::the_star_closes_exactly_when_the_exponent_is_coprime`] is that
 //! sentence with a build behind it.
 
-use super::{cos, fract, sin, vec2, V2};
+// The constant is the full-precision value a shader should carry, and it is deliberately written as a literal so the
+// attribute can render it; a rounded `f32` would change the emitted GLSL.
+#![allow(clippy::approx_constant, clippy::excessive_precision)]
+
+use super::{V2, cos, fract, sin, vec2};
 use maph_macros::{glsl, wgsl};
+
+/// **τ**, to the precision a `float` can carry: the whole turn the roots are counted in.
+#[glsl]
+#[wgsl]
+pub const TAU: f32 = 6.283185307179586;
 
 /// `zeta_q^k` as a point on the unit circle, anticlockwise from one.
 #[glsl(domain = "the q-th roots of unity")]
 #[wgsl(domain = "the q-th roots of unity")]
 pub fn root_point(k: f32, q: f32) -> V2 {
-    let turn: f32 = 6.283185307179586 * (k / q);
+    let turn: f32 = TAU * (k / q);
     vec2(cos(turn), sin(turn))
 }
 

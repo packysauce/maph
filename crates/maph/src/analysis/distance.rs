@@ -30,7 +30,6 @@
 
 use crate::error::isqrt;
 use crate::gauss::{Elem, Root};
-use crate::subject::{Algebra, NumberTheory};
 use maph_macros::maph;
 
 /// The exact distance between two integer points, when the squared distance is a perfect square.
@@ -63,7 +62,7 @@ const fn distance(ax: i64, ay: i64, bx: i64, by: i64) -> Option<i64> {
 /// ```
 ///
 /// The two answers agreeing by accident would prove nothing, which is why the third line is the claim.
-#[maph(subject = Algebra)]
+#[maph(subject = crate::subject::Algebra)]
 fn the_minimum_is_the_distance_and_the_maximum_is_only_a_bound() {
     let (radius, centre) = (3i64, 3i64);
     let (probe_x, probe_y) = (0i64, 4i64);
@@ -136,7 +135,7 @@ const fn norm_of<const Q: usize>(x: &Elem<Root<Q>>) -> i64 {
 /// At `Z[zeta_8]` they part: `|1 + i|^2 = 2` and `N(1 + i) = 4`. **Both are whole numbers**, so this is not the
 /// `Option` refusing -- the size is a real quantity and it is simply not the norm. That is the line the earlier
 /// `squared_modulus` doc was reaching for, and it is the same line `phi(q) = 2` draws: `q` in `{3, 4, 6}`.
-#[maph(subject = NumberTheory)]
+#[maph(subject = crate::subject::NumberTheory)]
 fn the_size_is_the_norm_exactly_where_a_plane_exists() {
     // Z[i]: the Gaussian integers, where the plane is the ring itself
     let gaussian = Elem::<Root<4>>::root(1).add(&Elem::<Root<4>>::one().scale(2));
