@@ -363,6 +363,39 @@ impl<F: CyclotomicField<CEIL>, const CEIL: usize> Elem<F, CEIL> {
         }
     }
 
+    /// `self^n`, by squaring: `log2(n)` multiplies rather than `n`.
+    ///
+    /// This is the operation the subgroup tests need and the crate did not have. `x^q = 1` decides membership in
+    /// `mu_q`, and `x^m = 1` is what the pairing's cyclotomic subgroup would need -- except `m` is too wide to write,
+    /// which [`TheSubgroupExponentDoesNotFit`] refuses by name.
+    ///
+    /// ```
+    /// use maph::gauss::{Elem, Root};
+    ///
+    /// // every root of unity is one to the modulus, and a power of a root is a root
+    /// assert!(Elem::<Root<5>>::root(2).power(5).same(&Elem::<Root<5>>::one()));
+    /// assert!(Elem::<Root<5>>::root(2).power(3).same(&Elem::<Root<5>>::root(6)));
+    /// ```
+    pub const fn power(&self, mut exponent: usize) -> Self {
+        let mut result = Self::one();
+        // `*self` is not available: `Copy` on `Elem` is derived and therefore requires `F: Copy`, which
+        // `CyclotomicField` does not promise. The coefficients are all this needs.
+        // `*self` is not available: `Copy` on `Elem` is derived and therefore requires `F: Copy`, which
+        // `CyclotomicField` does not promise. The coefficients are all this needs.
+        let mut base = Self {
+            coefficients: self.coefficients,
+            field: core::marker::PhantomData,
+        };
+        while exponent > 0 {
+            if exponent & 1 == 1 {
+                result = result.multiply(&base);
+            }
+            base = base.multiply(&base);
+            exponent >>= 1;
+        }
+        result
+    }
+
     /// Times, with the product reduced by the cyclotomic polynomial.
     pub const fn multiply(&self, other: &Self) -> Self {
         let mut raw = [0i64; CEIL];
@@ -741,11 +774,75 @@ fn on_a_root_of_unity_the_conjugate_is_the_inverse() {
     }
 }
 
+/// `x^(a + b) = x^a x^b`, and the exponent wraps at the order for a root of unity.
+///
+/// The homomorphism property is what makes `power` a decision procedure rather than a loop: `x^q = 1` separates the
+/// `q` roots of unity from everything else, and this claim is what lets the tests below use it.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_powers_add_and_the_roots_of_unity_wrap() {
+    let base = Elem::<Root<5>>::root(2).add(&Elem::<Root<5>>::one());
+    let mut a = 0usize;
+    while a < 4 {
+        let mut b = 0usize;
+        while b < 4 {
+            assert!(
+                base.power(a + b)
+                    .same(&base.power(a).multiply(&base.power(b))),
+                "the powers did not add"
+            );
+            b += 1;
+        }
+        a += 1;
+    }
+    // and at the order, the exponent wraps: `root(k)^n` is `root(k*n)`, which is `one` at a multiple of `q`
+    let mut k = 0usize;
+    while k < 5 {
+        let root = Elem::<Root<5>>::root(k);
+        assert!(
+            root.power(5).same(&Elem::<Root<5>>::one()),
+            "a root of unity to the modulus was not one"
+        );
+        assert!(
+            root.power(3).same(&Elem::<Root<5>>::root(3 * k)),
+            "a power of a root was not the root the exponent names"
+        );
+        k += 1;
+    }
+}
+
+/// `x^q = 1` really does separate the roots of unity, which is the whole reason `power` exists.
+///
+/// A test that every root passes is half a test: the elements that are *not* roots of unity have to fail it, or the
+/// predicate answers `true` for everything and `mu_q` membership means nothing. Both sides are checked here.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_modulus_power_separates_the_roots_of_unity() {
+    let one = Elem::<Root<5>>::one();
+    // every one of the five passes
+    let mut k = 0usize;
+    while k < 5 {
+        assert!(
+            Elem::<Root<5>>::root(k).power(5).same(&one),
+            "a root of unity failed its own modulus test"
+        );
+        k += 1;
+    }
+    // and these do not: a real unit that is not a root, and an element with no reason to be one
+    let golden = Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::root(4));
+    assert!(
+        !golden.power(5).same(&one),
+        "zeta + zeta^-1 passed the test, so the test does not separate anything"
+    );
+    let shifted = Elem::<Root<5>>::root(1).add(&Elem::<Root<5>>::one());
+    assert!(
+        !shifted.power(5).same(&one),
+        "1 + zeta passed the test, so the test does not separate anything"
+    );
+}
+
 /// The bits a pairing's subgroup exponent needs: `Phi_k(p)` is about `p^(k-1)`, so `(k - 1) * bits(p)`.
 const fn subgroup_exponent_bits(k: usize, prime_bits: usize) -> usize {
     (k - 1) * prime_bits
 }
-
 /// The subgroup `{ x : x^m = 1 }` for a pairing's `m` is **refused, by name**, because `m` does not fit a `usize`.
 ///
 /// The pairing literature works in the cyclotomic subgroup `G_{Phi_k(p)}` of `F_(p^k)^*`. The membership test is
