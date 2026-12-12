@@ -1,21 +1,25 @@
-//! An electromagnetic field, stepped **through the node graph**.
+//! An electromagnetic field, stepped through a maph **step**.
 //!
-//! # One shape, four evaluations
+//! # The step
 //!
-//! The whole simulation is `previous + S * (next - here)`, and that is four nodes:
+//! The whole simulation is `previous + S * (next - here)`, written in the expression vocabulary — `var`, `add`,
+//! `mul`, `neg` — with four parameters:
 //!
 //! ```text
-//! 0 multiply  a ← here,     b ← -1        -> -here
-//! 1 add       a ← next,     b ← 0         -> next - here
-//! 2 multiply  a ← 1,        b ← S         -> S * (next - here)
-//! 3 add       a ← previous, b ← 2         -> previous + S * (next - here)
+//! here       this cell's value
+//! next       the neighbour the difference reaches for
+//! previous   the field being advanced
+//! courant    the lattice constant
 //! ```
 //!
-//! `here`, `next` and `previous` are the host's registers — which array feeds them is the only thing that changes —
-//! and `S` is the Courant number, also a register, because the graph's constants are integers and a lattice constant
-//! is not.
+//! A lattice constant is a parameter rather than a literal because the vocabulary's constants are integers, and
+//! `1/sqrt(2)` is not. One step, three dialects: [`Advance::STEP`] evaluates here ([`Step::evaluate`]), and
+//! [`Step::wgsl`] writes the same graph as a shader function — the emitter resolves `+` and `*` infix and a `var`
+//! leaf as the argument it names.
 //!
-//! A step on a Yee lattice (TMz) is that shape four times per cell:
+//! # The schedule
+//!
+//! A step does not know what a lattice is; this module does. A Yee step is four evaluations with different bindings:
 //!
 //! ```text
 //! Hx[i,j] += S * (Ez[i,j+1] - Ez[i,j])
@@ -24,17 +28,16 @@
 //! Ez[i,j] = t       + S * (Hx[i,j-1] - Hx[i,j])  and again, swapped
 //! ```
 //!
+//! The nesting — H first from the old E, then E from the **new** H — is the leapfrog, and it is the reason the scheme
+//! is stable. None of that ordering is a graph: a graph cannot carry a cycle, and a leapfrog is exactly a cycle in
+//! time. The schedule is the host's, and this is the host.
+//!
 //! The boundaries are perfectly conducting (`Ez = 0` on the rim), and the source is a Ricker wavelet — the derivative
 //! of a Gaussian, so it has no DC offset and dies away.
-//!
-//! # Why the loop is not in the graph
-//!
-//! A [`Graph`] can only point backwards, and `TheNumberingExistsExactlyWhenThereIsNoCycle` is the claim that a
-//! picture exists exactly when there is no cycle. A field that evolves is the loop outside the picture; the *step*
-//! is the picture.
 
 use crate::gl::exp;
-use crate::nodegraph::{Add, Graph, Multiply, Source, ToNodeKind};
+use crate::rewrite::{ADD, BodyGraph, MUL, NEG, Parameter, Source, VAR};
+use crate::step::{Step, ToStep};
 
 /// The Courant number. Two dimensions need `S <= 1/sqrt(2)`; this is the limit.
 pub const COURANT: f32 = core::f32::consts::FRAC_1_SQRT_2;
@@ -46,91 +49,51 @@ pub const SIZE: usize = 160;
 const FREQUENCY: f32 = 0.055;
 const PEAK: f32 = 30.0;
 
-/// `previous + courant * (next - here)`: the whole simulation, as four nodes.
-pub fn advance() -> Graph {
-    let mut graph = Graph::default();
-    let negate = graph.push_kind(Multiply::KIND);
-    let difference = graph.push_kind(Add::KIND);
-    let scaled = graph.push_kind(Multiply::KIND);
-    let result = graph.push_kind(Add::KIND);
-    // The negation reads its operand from a register, so only the constant is written here.
+/// `previous + courant * (next - here)` — the step every pass of the lattice is.
+pub struct Advance;
+
+impl ToStep for Advance {
+    const STEP: Step = Step {
+        name: "em.advance",
+        build: build,
+    };
+}
+
+#[cfg(feature = "registry")]
+inventory::submit! {
+    <Advance as ToStep>::STEP
+}
+
+/// The graph: four leaves, a negation, a difference, a scaling, and a sum.
+fn build() -> BodyGraph {
+    let mut graph = BodyGraph::new();
+    let here = graph.add_parameter(Parameter {
+        name: "here",
+        algebra: "Real",
+    });
+    let next = graph.add_parameter(Parameter {
+        name: "next",
+        algebra: "Real",
+    });
+    let previous = graph.add_parameter(Parameter {
+        name: "previous",
+        algebra: "Real",
+    });
+    let courant = graph.add_parameter(Parameter {
+        name: "courant",
+        algebra: "Real",
+    });
+    let read =
+        |graph: &mut BodyGraph, index: u8| graph.add_node(&VAR, vec![Source::Parameter(index)]);
+    let h = read(&mut graph, here);
+    let n = read(&mut graph, next);
+    let p = read(&mut graph, previous);
+    let s = read(&mut graph, courant);
+    let negated = graph.add_node(&NEG, vec![Source::Node(h)]);
+    let difference = graph.add_node(&ADD, vec![Source::Node(n), Source::Node(negated)]);
+    let scaled = graph.add_node(&MUL, vec![Source::Node(s), Source::Node(difference)]);
+    graph.output = graph.add_node(&ADD, vec![Source::Node(p), Source::Node(scaled)]);
     graph
-        .feed(negate, "b", Source::Fixed(-1))
-        .expect("a constant is not a link");
-    for (to, from) in [(difference, negate), (scaled, difference), (result, scaled)] {
-        graph
-            .feed(
-                to,
-                "b",
-                Source::Back {
-                    node: from,
-                    port: 0,
-                },
-            )
-            .expect("a step is a chain, so every link points backwards");
-    }
-    graph
-}
-
-/// What one evaluation reads: the two fields the difference reaches for, the field being advanced, and the lattice
-/// constant.
-#[derive(Clone, Copy, Default)]
-pub struct Registers {
-    /// This cell's own value.
-    pub here: f32,
-    /// The neighbour the difference reaches for.
-    pub next: f32,
-    /// The field being advanced.
-    pub previous: f32,
-    /// The Courant number.
-    pub courant: f32,
-}
-
-/// The host's half of the interface: which register each free socket reads.
-fn register(node: u32, socket: &str, registers: Registers) -> Option<f32> {
-    Some(match (node, socket) {
-        (0, "a") => registers.here,
-        (1, "a") => registers.next,
-        // The scaling node's *difference* is its `b` link, so the lattice constant is its `a`.
-        (2, "a") => registers.courant,
-        (3, "a") => registers.previous,
-        _ => return None,
-    })
-}
-
-/// Evaluate the graph for one cell, in numbered order, into `values`.
-///
-/// The scratch buffer is the caller's: a step is four evaluations per cell, and a `Vec` per evaluation would be the
-/// simulation's whole cost.
-pub fn evaluate(graph: &Graph, registers: Registers, values: &mut Vec<f32>) -> f32 {
-    values.clear();
-    for (index, node) in graph.nodes().iter().enumerate() {
-        let index = index as u32;
-        let value = {
-            let operand = |socket: &str| -> f32 {
-                if let Some(value) = register(index, socket, registers) {
-                    return value;
-                }
-                match node
-                    .inputs
-                    .iter()
-                    .find(|input| input.name == socket)
-                    .map(|input| &input.source)
-                {
-                    Some(Source::Back { node, .. }) => values[*node as usize],
-                    Some(Source::Fixed(value)) => *value as f32,
-                    None => 0.0,
-                }
-            };
-            match node.kind.as_str() {
-                "add" => operand("a") + operand("b"),
-                "multiply" => operand("a") * operand("b"),
-                other => panic!("this host does not evaluate `{other}`"),
-            }
-        };
-        values.push(value);
-    }
-    *values.last().expect("a step has a last node")
 }
 
 /// A TMz field on a square lattice with conducting walls.
@@ -140,24 +103,18 @@ pub struct Field {
     hx: Vec<f32>,
     hy: Vec<f32>,
     steps: usize,
-    graph: Graph,
-    values: Vec<f32>,
 }
 
 impl Field {
     /// An empty lattice of `size × size` cells, at rest.
     pub fn new(size: usize) -> Self {
         assert!(size >= 8, "a lattice needs at least eight cells a side");
-        let graph = advance();
-        let values = Vec::with_capacity(graph.nodes().len());
         Self {
             size,
             ez: vec![0.0; size * size],
             hx: vec![0.0; size * size],
             hy: vec![0.0; size * size],
             steps: 0,
-            graph,
-            values,
         }
     }
 
@@ -183,23 +140,14 @@ impl Field {
             ez,
             hx,
             hy,
-            graph,
-            values,
             ..
         } = self;
         let n = *n;
-        let courant = COURANT;
+        let advance = <Advance as ToStep>::STEP;
         let mut evaluate = |here, next, previous| {
-            super::em::evaluate(
-                graph,
-                Registers {
-                    here,
-                    next,
-                    previous,
-                    courant,
-                },
-                values,
-            )
+            advance
+                .evaluate(&[here, next, previous, COURANT])
+                .expect("the lattice step is this crate's own graph, so it evaluates")
         };
         // Hx from the old Ez, with the pair swapped: `-S * (Ez[i,j+1] - Ez[i,j])`.
         for j in 0..n - 1 {
@@ -310,25 +258,18 @@ mod tests {
 
     use super::*;
 
-    /// The step is a chain: every link points backwards, which is the condition under which a picture exists.
+    /// The step is a row: registered by its marker, and drilled with the four parameters the lattice binds.
+    #[cfg(feature = "registry")]
     #[test]
-    fn the_step_is_a_chain() {
-        let graph = advance();
-        let links: Vec<(u32, u32)> = graph
-            .nodes()
-            .iter()
-            .enumerate()
-            .flat_map(|(to, node)| {
-                node.inputs
-                    .iter()
-                    .filter_map(move |input| match &input.source {
-                        Source::Back { node: from, .. } => Some((*from, to as u32)),
-                        Source::Fixed(_) => None,
-                    })
-            })
-            .collect();
-        assert_eq!(links.len(), 3, "three links: negate, difference, sum");
-        assert!(points_backwards(&links), "a forward link: {links:?}");
+    fn the_step_registered_itself() {
+        let names: Vec<&str> = crate::step::steps().map(|step| step.name).collect();
+        assert!(names.contains(&"em.advance"), "{names:?}");
+
+        let wgsl = <Advance as ToStep>::STEP.wgsl().expect("a shader");
+        assert!(
+            wgsl.contains("(here: f32, next: f32, previous: f32, courant: f32)"),
+            "{wgsl}"
+        );
     }
 
     /// The run is bounded, which is what the Courant number is for.
