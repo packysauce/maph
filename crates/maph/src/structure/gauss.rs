@@ -1232,6 +1232,72 @@ fn the_three_four_one_is_a_square_in_the_real_subfield() {
     three_four_one_holds_in::<8>();
 }
 
+/// The length of the walk `1 -> a -> a^2 -> ...` modulo `q`, or `None` if it never returns to one.
+const fn orbit_length(q: usize, a: usize) -> Option<usize> {
+    let mut steps = 1usize;
+    let mut k = a % q;
+    while k != 1 {
+        if steps > q {
+            return None;
+        }
+        k = (a * k) % q;
+        steps += 1;
+    }
+    Some(steps)
+}
+
+/// Three conditions, and only the first is why [`Elem::galois`] refuses.
+///
+/// The first version of this claim said a coprime `a` walks **every** vertex of the `q`-gon, and the build refused
+/// it: `sigma_a` walks the *powers of `a`*, so the orbit has `ord_q(a)` elements, and that divides `phi(q)` rather
+/// than being `q`. So there are three facts and conflating them is the error:
+///
+/// - **coprime is what closes the loop.** Sharing a factor makes the walk fall into a fixed point or into zero and
+///   never return to one, which is why `galois` refuses it rather than drawing a smaller figure.
+/// - **the orbit length divides `phi(q)`.** It is the multiplicative order.
+/// - **every primitive root is visited only when `a` is a primitive root**, which is a different and stronger
+///   condition -- `a = 4` on the fifth roots closes after two steps and is still a valid automorphism.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_star_closes_exactly_when_the_exponent_is_coprime() {
+    let mut q = 3usize;
+    while q <= 9 {
+        let mut a = 1usize;
+        while a < q {
+            let orbit = orbit_length(q, a);
+            if shares_no_factor(a, q) {
+                let length = match orbit {
+                    Some(length) => length,
+                    None => panic!("a coprime exponent never returned to one, so the walk never closes"),
+                };
+                assert!(
+                    totient(q) % length == 0,
+                    "the orbit length did not divide phi(q), so it is not a multiplicative order"
+                );
+            } else {
+                assert!(
+                    orbit.is_none(),
+                    "an exponent sharing a factor returned to one, so the refusal is wrong"
+                );
+            }
+            a += 1;
+        }
+        q += 1;
+    }
+
+    // and the third condition is strictly stronger than the first: both of these are units on the fifth roots,
+    // and only one of them visits every primitive root
+    let two = match orbit_length(5, 2) {
+        Some(length) => length,
+        None => panic!("two never returned to one modulo five"),
+    };
+    let four = match orbit_length(5, 4) {
+        Some(length) => length,
+        None => panic!("four never returned to one modulo five"),
+    };
+    assert!(two == 4, "two was not a primitive root modulo five");
+    assert!(four == 2, "four did not close after two steps");
+}
+
 /// The bits a pairing's subgroup exponent needs: `Phi_k(p)` is about `p^(k-1)`, so `(k - 1) * bits(p)`.
 const fn subgroup_exponent_bits(k: usize, prime_bits: usize) -> usize {
     (k - 1) * prime_bits

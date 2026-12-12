@@ -254,6 +254,15 @@ float frill(float phase, float spacing, float width) {
     return (1.0 - smoothstep(0.0, width, d));
 }
 
+vec2 root_point(float k, float q) {
+    float turn = (6.283185307179586 * ((k / q)));
+    return vec2(cos(turn), sin(turn));
+}
+
+vec2 galois_point(float k, float a, float q) {
+    return root_point((q * fract((((a * k)) / q))), q);
+}
+
 vec2 i_times(vec2 z) {
     return vec2((-z.y), z.x);
 }

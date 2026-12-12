@@ -45,94 +45,253 @@ uniform vec2  u_res;
 uniform vec2  u_center;
 uniform float u_span;
 
+// BEGIN GENERATED glsl (maph glsl)
+const float CRITICAL_LINE = 0.5;
+const float DOMAIN_HUE = 0.32;
 const float PI = 3.141592653589793;
-
-vec2 cmul(vec2 a, vec2 b) { return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
-vec2 cdiv(vec2 a, vec2 b) { float d = dot(b, b); return vec2(a.x*b.x + a.y*b.y, a.y*b.x - a.x*b.y) / d; }
-vec2 cexp(vec2 z) { float e = exp(z.x); return vec2(e*cos(z.y), e*sin(z.y)); }
-vec2 csin(vec2 z) {
-  float eb = exp(z.y), rb = 1.0 / eb;
-  float ch = 0.5 * (eb + rb);
-  float sh = 0.5 * (eb - rb);
-  return vec2(sin(z.x) * ch, cos(z.x) * sh);
+const int PRIME_TRIAL_LIMIT = 1024;
+const float REFLECTION_REACH = 30.0;
+const float SERIES_BOUNDARY = 1.0;
+const float SERIES_SLOPE = 3.0;
+const float SERIES_TERMS = 48.0;
+const int SERIES_TERM_CEILING = 200;
+const float SERIES_TERM_LIMIT = 200.0;
+vec2 cexp(vec2 z) {
+    float e = exp(z.x);
+    return vec2((e * cos(z.y)), (e * sin(z.y)));
 }
-vec2 clog(vec2 z) { return vec2(log(length(z)), atan(z.y, z.x)); }
 
-vec2 cpowr(float base, vec2 z) { return cexp(cmul(vec2(log(base), 0.0), z)); }
+vec2 cmul(vec2 a, vec2 b) {
+    return vec2(((a.x * b.x) - (a.y * b.y)), ((a.x * b.y) + (a.y * b.x)));
+}
 
-// Lanczos, g = 7, coefficients unrolled for GLSL ES 1.0.
-// GLSL ES forbids recursion, so the reflection is a separate entry point.
+vec2 cdiv(vec2 a, vec2 b) {
+    float d = dot(b, b);
+    return vec2(((((a.x * b.x) + (a.y * b.y))) / d), ((((a.y * b.x) - (a.x * b.y))) / d));
+}
+
+vec2 zeta_series(vec2 s) {
+    int terms = int(clamp((SERIES_TERMS + (SERIES_SLOPE * abs(s.y))), SERIES_TERMS, SERIES_TERM_LIMIT));
+    vec2 sum = vec2(0.0, 0.0);
+    for (int n = 1; n < SERIES_TERM_CEILING; n++) {
+        if ((n >= terms)) {
+            break;
+        }
+        float ln = log(float(n));
+        float mag = exp(((-s.x) * ln));
+        sum = (sum + (mag * vec2(cos(((-s.y) * ln)), sin(((-s.y) * ln)))));
+    }
+    float nf = float(terms);
+    vec2 nms = cexp(cmul(vec2((-log(nf)), 0.0), s));
+    vec2 n1ms = (nms * nf);
+    vec2 t1 = cdiv(n1ms, vec2((s.x - 1.0), s.y));
+    vec2 t2 = (0.5 * nms);
+    vec2 nms1 = (nms / nf);
+    vec2 t3 = cmul((s * ((1.0 / 12.0))), nms1);
+    vec2 p = cmul(cmul(s, vec2((s.x + 1.0), s.y)), vec2((s.x + 2.0), s.y));
+    vec2 t4 = cmul(vec2(((-p.x) / 720.0), ((-p.y) / 720.0)), (nms1 / ((nf * nf))));
+    vec2 q = cmul(p, cmul(vec2((s.x + 3.0), s.y), vec2((s.x + 4.0), s.y)));
+    vec2 t5 = cmul(vec2((q.x / 30240.0), (q.y / 30240.0)), (nms1 / ((((nf * nf) * nf) * nf))));
+    return (((((sum + t1) + t2) + t3) + t4) + t5);
+}
+
+vec2 cpowr(float base, vec2 z) {
+    return cexp(cmul(vec2(log(base), 0.0), z));
+}
+
+vec2 csin(vec2 z) {
+    float eb = exp(z.y);
+    float ch = (0.5 * ((eb + (1.0 / eb))));
+    float sh = (0.5 * ((eb - (1.0 / eb))));
+    return vec2((sin(z.x) * ch), (cos(z.x) * sh));
+}
+
+vec2 clog(vec2 z) {
+    return vec2(log(length(z)), atan(z.y, z.x));
+}
+
 vec2 cgamma_lanczos(vec2 z) {
-  z -= vec2(1.0, 0.0);
-  vec2 x = vec2(0.99999999999980993, 0.0);
-  x += cdiv(vec2(676.5203681218851, 0.0),   z + vec2(1.0, 0.0));
-  x += cdiv(vec2(-1259.1392167224028, 0.0), z + vec2(2.0, 0.0));
-  x += cdiv(vec2(771.32342877765313, 0.0),  z + vec2(3.0, 0.0));
-  x += cdiv(vec2(-176.61502916214059, 0.0), z + vec2(4.0, 0.0));
-  x += cdiv(vec2(12.507343278686905, 0.0),  z + vec2(5.0, 0.0));
-  x += cdiv(vec2(-0.13857109526572012, 0.0),z + vec2(6.0, 0.0));
-  x += cdiv(vec2(9.9843695780195716e-6, 0.0), z + vec2(7.0, 0.0));
-  x += cdiv(vec2(1.5056327351493116e-7, 0.0), z + vec2(8.0, 0.0));
-  vec2 t = z + vec2(7.5, 0.0);
-  vec2 halfz = z + vec2(0.5, 0.0);
-  // t^(z-1/2) * e^-t, both complex. log(t.x) and exp(-t.x) throw away
-  // the imaginary part and are 168x wrong by |t| = 6.
-  vec2 w = cexp(cmul(halfz, clog(t)) - t);
-  return vec2(sqrt(2.0 * PI), 0.0) * cmul(w, x);
+    vec2 zz = vec2((z.x - 1.0), z.y);
+    vec2 x = vec2(0.99999999999980993, 0.0);
+    x = (x + cdiv(vec2(676.5203681218851, 0.0), vec2((zz.x + 1.0), zz.y)));
+    x = (x + cdiv(vec2((-1259.1392167224028), 0.0), vec2((zz.x + 2.0), zz.y)));
+    x = (x + cdiv(vec2(771.32342877765313, 0.0), vec2((zz.x + 3.0), zz.y)));
+    x = (x + cdiv(vec2((-176.61502916214059), 0.0), vec2((zz.x + 4.0), zz.y)));
+    x = (x + cdiv(vec2(12.507343278686905, 0.0), vec2((zz.x + 5.0), zz.y)));
+    x = (x + cdiv(vec2((-0.13857109526572012), 0.0), vec2((zz.x + 6.0), zz.y)));
+    x = (x + cdiv(vec2(9.9843695780195716e-6, 0.0), vec2((zz.x + 7.0), zz.y)));
+    x = (x + cdiv(vec2(1.5056327351493116e-7, 0.0), vec2((zz.x + 8.0), zz.y)));
+    vec2 t = vec2((zz.x + 7.5), zz.y);
+    vec2 halfway = vec2((zz.x + 0.5), zz.y);
+    vec2 w = cexp((cmul(halfway, clog(t)) - t));
+    return cmul(vec2(sqrt((2.0 * PI)), 0.0), cmul(w, x));
 }
 
 vec2 cgamma(vec2 z) {
-  if (z.x < 0.5) {
-    vec2 s = csin(cmul(vec2(PI, 0.0), z));
-    return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2(1.0, 0.0) - z)));
-  }
-  return cgamma_lanczos(z);
+    if ((z.x < 0.5)) {
+        vec2 s = csin(cmul(vec2(PI, 0.0), z));
+        return cdiv(vec2(PI, 0.0), cmul(s, cgamma_lanczos(vec2((1.0 - z.x), (-z.y)))));
+    }
+    return cgamma_lanczos(z);
 }
 
-// Euler–Maclaurin, valid (as an asymptotic series) across the strip.
-vec2 zeta_em(vec2 s) {
-  int N = int(clamp(48.0 + 3.0 * abs(s.y), 48.0, 200.0));
-  vec2 sum = vec2(0.0, 0.0);
-  for (int n = 1; n <= 200; n++) {
-    if (n >= N) break;
-    float ln = log(float(n));
-    float mag = exp(-s.x * ln);
-    sum += mag * vec2(cos(-s.y * ln), sin(-s.y * ln));
-  }
-  float Nf = float(N);
-  vec2 nms = cexp(cmul(vec2(-log(Nf), 0.0), s)); // N^{-s}, complex multiply
-  vec2 n1ms = nms * Nf;                          // N^{1-s}
-  vec2 t1 = cdiv(n1ms, s - vec2(1.0, 0.0));
-  vec2 t2 = 0.5 * nms;
-  vec2 nms1 = nms / Nf;
-  vec2 t3 = cmul(s / 12.0, nms1);
-  vec2 p = cmul(cmul(s, s + vec2(1.0, 0.0)), s + vec2(2.0, 0.0));
-  vec2 t4 = cmul(-p / 720.0, nms1 / (Nf * Nf));
-  vec2 q = cmul(p, cmul(s + vec2(3.0, 0.0), s + vec2(4.0, 0.0)));
-  vec2 t5 = cmul(q / 30240.0, nms1 / (Nf * Nf * Nf * Nf));
-  return sum + t1 + t2 + t3 + t4 + t5;
+vec2 chi(vec2 s) {
+    vec2 one = vec2(1.0, 0.0);
+    vec2 halfway = vec2(0.5, 0.0);
+    return cmul(cpowr(PI, (s - halfway)), cdiv(cgamma((((one - s)) * 0.5)), cgamma((s * 0.5))));
 }
 
 vec2 zeta(vec2 s) {
-  if (s.x < 0.5) {
-    vec2 one = vec2(1.0, 0.0);
-    vec2 halfv = vec2(0.5, 0.0);
-    // chi(s) = pi^(s - 1/2) * Gamma((1-s)/2) / Gamma(s/2).
-    // The gamma ratio is far better conditioned in float32 than
-    // sin(pi s / 2) * Gamma(1 - s), whose factors run to e^(pi t / 2).
-    vec2 chi = cmul(
-      cpowr(PI, s - halfv),
-      cdiv(cgamma((one - s) * 0.5), cgamma(s * 0.5))
-    );
-    return cmul(chi, zeta_em(one - s));
-  }
-  return zeta_em(s);
+    if ((s.x >= SERIES_BOUNDARY)) {
+        return zeta_series(s);
+    }
+    vec2 reflected = cmul(chi(s), zeta_series(vec2((1.0 - s.x), (-s.y))));
+    if ((s.x < CRITICAL_LINE)) {
+        return reflected;
+    }
+    float w = smoothstep(CRITICAL_LINE, SERIES_BOUNDARY, s.x);
+    return mix(reflected, zeta_series(s), w);
 }
 
-vec3 hsv(vec3 c) {
-  vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0);
-  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+float arg_zeta(vec2 s) {
+    vec2 z = zeta(s);
+    return atan(z.y, z.x);
 }
+
+vec2 cconj(vec2 z) {
+    return vec2(z.x, (-z.y));
+}
+
+vec2 clog_zeta(vec2 s) {
+    return clog(zeta(s));
+}
+
+vec3 hsv(float h, float s, float v) {
+    float i = floor((h * 6.0));
+    float f = ((h * 6.0) - i);
+    float p = (v * ((1.0 - s)));
+    float q = (v * ((1.0 - (f * s))));
+    float u = (v * ((1.0 - (((1.0 - f)) * s))));
+    int k = int(i);
+    if ((k == 0)) {
+        return vec3(v, q, p);
+    }
+    if ((k == 1)) {
+        return vec3(u, v, p);
+    }
+    if ((k == 2)) {
+        return vec3(p, v, u);
+    }
+    if ((k == 3)) {
+        return vec3(p, q, v);
+    }
+    if ((k == 4)) {
+        return vec3(u, p, v);
+    }
+    return vec3(v, p, q);
+}
+
+vec3 domain_colour(vec2 s, float t) {
+    vec2 z = zeta(s);
+    float mag = length(z);
+    float phase = atan(z.y, z.x);
+    float hue = fract(((((phase / ((2.0 * PI))) + 0.5) + (0.02 * t)) + DOMAIN_HUE));
+    float ring = (0.82 + (0.18 * cos((((2.0 * PI) * log((mag + 1.0e-12))) * 1.5))));
+    return hsv(hue, 0.86, ring);
+}
+
+float emission(float distance, float delta) {
+    float x = (distance / delta);
+    return exp(((-x) * x));
+}
+
+vec2 zeta_prime(vec2 s) {
+    float e = 0.01;
+    vec2 right = zeta(vec2((s.x + e), s.y));
+    vec2 left = zeta(vec2((s.x - e), s.y));
+    return cdiv((right - left), vec2((2.0 * e), 0.0));
+}
+
+vec2 log_derivative(vec2 s) {
+    return cdiv(zeta_prime(s), zeta(s));
+}
+
+float energy_density(vec2 s) {
+    vec2 f = log_derivative(s);
+    return dot(f, f);
+}
+
+float frill(float phase, float spacing, float width) {
+    float d = abs(sin(((PI * phase) / spacing)));
+    return (1.0 - smoothstep(0.0, width, d));
+}
+
+vec2 root_point(float k, float q) {
+    float turn = (6.283185307179586 * ((k / q)));
+    return vec2(cos(turn), sin(turn));
+}
+
+vec2 galois_point(float k, float a, float q) {
+    return root_point((q * fract((((a * k)) / q))), q);
+}
+
+vec2 i_times(vec2 z) {
+    return vec2((-z.y), z.x);
+}
+
+bool is_prime(int n) {
+    if ((n < 2)) {
+        return false;
+    }
+    int divisor = 2;
+    for (int _loop0 = 0; _loop0 < 1024; _loop0++) {
+        if (!(divisor < PRIME_TRIAL_LIMIT)) { break; }
+        if (((divisor * divisor) > n)) {
+            break;
+        }
+        if (((((n / divisor)) * divisor) == n)) {
+            return false;
+        }
+        divisor = (divisor + 1);
+    }
+    return true;
+}
+
+vec2 log_gradient(vec2 s) {
+    return cconj(log_derivative(s));
+}
+
+vec2 newton_flow(vec2 s) {
+    return (-cdiv(zeta(s), zeta_prime(s)));
+}
+
+vec2 phase_gradient(vec2 s) {
+    return i_times(cconj(log_derivative(s)));
+}
+
+vec4 qconj(vec4 q) {
+    return vec4(q.x, (-q.y), (-q.z), (-q.w));
+}
+
+vec4 qmul(vec4 a, vec4 b) {
+    return vec4(((((a.x * b.x) - (a.y * b.y)) - (a.z * b.z)) - (a.w * b.w)), ((((a.x * b.y) + (a.y * b.x)) + (a.z * b.w)) - (a.w * b.z)), ((((a.x * b.z) - (a.y * b.w)) + (a.z * b.x)) + (a.w * b.y)), ((((a.x * b.w) + (a.y * b.z)) - (a.z * b.y)) + (a.w * b.x)));
+}
+
+vec3 qrot(vec4 q, vec3 v) {
+    vec4 p = vec4(0.0, v.x, v.y, v.z);
+    vec4 r = qmul(qmul(q, p), qconj(q));
+    return vec3(r.y, r.z, r.w);
+}
+
+float rosette(float order, vec2 p, vec2 centre) {
+    vec2 d = (p - centre);
+    float r = length(d);
+    float angle = atan(d.y, d.x);
+    float spokes = (0.5 + (0.5 * cos((order * angle))));
+    float ring = clamp((1.0 - (r / 0.14)), 0.0, 1.0);
+    return (pow(spokes, 6.0) * ring);
+}
+// END GENERATED glsl
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.x;
