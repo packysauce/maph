@@ -8,7 +8,6 @@ pub mod camera;
 pub mod cone;
 pub mod cover;
 pub mod gon;
-pub mod sheaf;
 pub mod sphere;
 pub mod tube;
 pub use crate::circle::turn;

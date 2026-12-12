@@ -40,6 +40,7 @@ pub mod region;
 pub mod relog;
 pub mod rh_map;
 pub mod seesaw;
+pub mod sheaf;
 pub mod spectrum;
 pub use crate::circle::symbol;
 pub mod wobble;

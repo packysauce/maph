@@ -23,7 +23,7 @@ const DOMAINS: &[(&str, u8)] = &[
     ("ir", 0),
     ("structure", 1),
     ("analysis", 2),
-    ("geometry", 2),
+    ("geometry", 3),
     ("logic", 2),
     ("statistics", 3),
     ("gl", 3),
@@ -47,21 +47,9 @@ const DOMAINS: &[(&str, u8)] = &[
 const CROSSING: &[(&str, &str, usize, &str)] = &[
     (
         "analysis",
-        "geometry",
-        7,
-        "`cone` and `sheaf` are geometric vocabulary the symbolic layer borrows",
-    ),
-    (
-        "analysis",
         "logic",
         2,
         "`expr` and `formula`: analysis writes its propositions in the symbol language",
-    ),
-    (
-        "geometry",
-        "analysis",
-        3,
-        "`error`, `interval` and `lemniscate`: bounds and constants, which are arithmetic and belong below geometry",
     ),
     (
         "logic",
