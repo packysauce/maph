@@ -29,7 +29,6 @@ const DOMAINS: &[(&str, u8)] = &[
     ("gl", 3),
     ("operators", 4),
     ("rewrite", 5),
-    ("lower", 6),
     ("search", 7),
     ("pipeline", 7),
     ("query", 7),
@@ -69,18 +68,6 @@ const CROSSING: &[(&str, &str, usize, &str)] = &[
         "analysis",
         3,
         "`lemniscate` owns `Frac`; `moment` and `symbol` supply the registry's arithmetic vocabulary",
-    ),
-    (
-        "logic",
-        "pipeline",
-        8,
-        "`derive` renders a tree through `pipeline::render`; the renderer is pipeline's, so the call points the wrong way",
-    ),
-    (
-        "lower",
-        "pipeline",
-        1,
-        "`Dialect::lower` builds a `nodegraph::Graph`, which is a picture; that half belongs in pipeline",
     ),
     (
         "number",

@@ -24,11 +24,11 @@ pub mod lean;
 pub mod lean_expr;
 #[cfg(feature = "std")]
 pub mod ledger;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod lower;
 #[cfg(feature = "std")]
 pub mod nodegraph;
 pub mod preview;
-#[cfg(feature = "std")]
-pub mod render;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod step;
 pub mod toolbox;

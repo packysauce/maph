@@ -37,6 +37,8 @@ pub mod provenance;
 #[cfg(feature = "registry")]
 pub mod registry;
 #[cfg(feature = "std")]
+pub mod render;
+#[cfg(feature = "std")]
 pub mod sheet;
 pub mod specs;
 #[cfg(feature = "std")]
