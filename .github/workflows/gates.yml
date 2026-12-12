@@ -102,26 +102,33 @@ jobs:
           cargo clippy --workspace --all-features --
           -D clippy::eq_op -D clippy::identity_op
 
+      # One build, then the binary. Each of the six steps below was a `cargo run` with its own feature set, so the
+      # crate was compiled five times in this job: `registry` for `pipeline`/`codegen`/`site`/`bounds`/`glsl`, and
+      # `registry,fuzz` for `report`. Measured, those steps cost 186s, 63s and 59s each as `cargo run` and about a
+      # second each as a built binary. `fuzz` is additive, so one binary covers all of them.
+      - name: build the checker
+        run: cargo build -q -p maph --bin maph --features registry,fuzz
+
       - name: pipeline
-        run: cargo run -q -p maph --bin maph --features registry -- all
+        run: ./target/debug/maph all
 
       - name: codegen
-        run: cargo run -q -p maph --bin maph --features registry -- codegen-check
+        run: ./target/debug/maph codegen-check
 
       - name: report
-        run: cargo run -q -p maph --bin maph --features registry,fuzz -- report --check
+        run: ./target/debug/maph report --check
 
       - name: site generates
-        run: cargo run -q -p maph --bin maph --features registry -- site
+        run: ./target/debug/maph site
 
       - name: site
-        run: cargo run -q -p maph --bin maph --features registry -- site --check
+        run: ./target/debug/maph site --check
 
       - name: bounds
-        run: cargo run -q -p maph --bin maph --features registry -- bounds --check
+        run: ./target/debug/maph bounds --check
 
       - name: glsl
-        run: cargo run -q -p maph --bin maph --features registry -- glsl --check
+        run: ./target/debug/maph glsl --check
 
   lean:
     runs-on: ubuntu-latest

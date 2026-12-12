@@ -306,8 +306,12 @@ pub enum Verb {
     },
     /// the tree, as a Lean module
     Lean,
-    /// all twelve gates
-    Verify,
+    /// the gates; `--only` runs a named subset
+    Verify {
+        /// a step to run, by name; repeatable. Omit to run every step
+        #[arg(long)]
+        only: Vec<String>,
+    },
     /// write, check, claims, nodes
     All,
 }
