@@ -139,7 +139,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
         } => rewrite(rule.as_deref(), pass.as_deref(), check, report, explain),
         Verb::Bounds { name, write, check } => bounds(name.as_deref(), write, check),
         Verb::Lean => lean(),
-        Verb::Verify => verify(),
+        Verb::Verify { only } => verify(&only),
         Verb::All => {
             write()?;
             check()?;

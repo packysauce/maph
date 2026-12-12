@@ -141,9 +141,15 @@ that is the wrong way round.
 
 ```sh
 cargo run -p maph -- verify
+cargo run -p maph -- verify --only report --only bounds    # named steps, and a typo is an error
 ```
 
-Five steps, each one a claim about the repository, each able to fail alone:
+**The steps are not what costs.** Warm on a laptop, `suite` (75s) and `lint` (62s) are 137
+of the 140 seconds; every `maph`-side step together — `pipeline`, `codegen`, `report`,
+`site`, `bounds`, `glsl` — is under three. So `--only` earns its place while iterating: skip
+the two compiles on a docs or registry change, and run the whole table once before pushing.
+
+Twelve steps, each a claim about the repository and each able to fail alone:
 
 | step | what it says |
 |---|---|
