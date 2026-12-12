@@ -167,6 +167,75 @@ impl TheNSquaredDenominatorIsBiased {
     }
 }
 
+/// The **empirical** Chebyshev bound: in any finite sample, the fraction of entries further than `k` empirical
+/// standard deviations from the sample mean is at most `1/k²`.
+///
+/// This is the statement people reach for Monte Carlo to illustrate, and it does not need a coin: applied to the
+/// uniform measure on the `n` sample values, Markov's inequality *is* the estimate, so every one of the `2^n`
+/// sequences satisfies it exactly. The check is the same enumeration the other claims use, with the comparison
+/// squared so no square root is needed.
+///
+/// ```
+/// use maph::statistics::TheEmpiricalTailIsAtMostOneOverKSquared;
+///
+/// let _ = TheEmpiricalTailIsAtMostOneOverKSquared::witness();
+/// ```
+#[maph(subject = crate::subject::Statistics, const_check = true)]
+pub struct TheEmpiricalTailIsAtMostOneOverKSquared;
+
+impl TheEmpiricalTailIsAtMostOneOverKSquared {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut n = 2usize;
+        while n <= 8 {
+            let mut code = 0usize;
+            while code < sequences(n) {
+                // the sample, and its sum
+                let mut sum = 0i128;
+                let mut bit = 0usize;
+                while bit < n {
+                    sum += if code & (1 << bit) == 0 { 1 } else { -1 };
+                    bit += 1;
+                }
+                // D = Σ (n·x_i − S)², so the empirical variance is D/n³ and the tail condition is
+                // n(n·x_i − S)² ≥ k²D — every quantity an integer.
+                let mut deviation = 0i128;
+                let mut bit = 0usize;
+                while bit < n {
+                    let x = if code & (1 << bit) == 0 { 1i128 } else { -1 };
+                    let scaled = (n as i128) * x - sum;
+                    deviation += scaled * scaled;
+                    bit += 1;
+                }
+                let mut k = 2usize;
+                while k <= 4 {
+                    let mut beyond = 0i128;
+                    let mut bit = 0usize;
+                    while bit < n {
+                        let x = if code & (1 << bit) == 0 { 1i128 } else { -1 };
+                        let scaled = (n as i128) * x - sum;
+                        // the squared comparison, **strict**: (n·x_i − S)² > k²·D/n scaled by n. Non-strict would
+                        // count every entry of a constant sample (D = 0), where the tail is empty by definition.
+                        if (n as i128) * scaled * scaled > (k * k) as i128 * deviation {
+                            beyond += 1;
+                        }
+                        bit += 1;
+                    }
+                    // beyond/n ≤ 1/k², cross-multiplied: beyond·k² ≤ n
+                    assert!(
+                        beyond * (k * k) as i128 <= n as i128,
+                        "the empirical tail beat Chebyshev"
+                    );
+                    k += 1;
+                }
+                code += 1;
+            }
+            n += 1;
+        }
+        Self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,6 +246,7 @@ mod tests {
     fn the_claims_evaluate() {
         let _ = TheSampleMeanIsUnbiased::witness();
         let _ = TheNSquaredDenominatorIsBiased::witness();
+        let _ = TheEmpiricalTailIsAtMostOneOverKSquared::witness();
     }
 
     /// The three sums are the values the claims rest on, checked once against their closed forms.
