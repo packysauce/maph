@@ -39,7 +39,7 @@ fuzz = ["registry", "dep:maph-tactic", "maph-tactic/arbitrary"]
 # A decision search: exhaust a space for a target, in parallel, with a census of why nodes died.
 # It owns no mathematics -- the claims it serves are in `search::four_cycles` -- so it sits here as tooling.
 search = ["std", "dep:rayon"]
-cli = ["std", "registry", "dep:clap", "dep:anyhow", "dep:tracing", "dep:tracing-subscriber", "dep:syn", "dep:prettyplease", "dep:quote", "dep:proc-macro2"]
+cli = ["std", "registry", "dep:maph-args", "dep:clap", "dep:anyhow", "dep:tracing", "dep:tracing-subscriber", "dep:syn", "dep:prettyplease", "dep:quote", "dep:proc-macro2"]
 
 [dependencies]
 maph-macros = { path = "../maph-macros" }
@@ -47,6 +47,8 @@ serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 inventory = { version = "0.3", optional = true }
 maph-tactic = { path = "../maph-tactic", optional = true }
+# The `#[maph]` grammar as values: the binary parses skeletons with the same structs the macro uses.
+maph-args = { path = "../maph-args", optional = true }
 rayon = { version = "1", optional = true }
 # --- the binary only; none of these is reachable from a claim ---
 clap = { version = "4", features = ["derive"], optional = true }

@@ -455,6 +455,7 @@ dependencies = [
  "anyhow",
  "clap",
  "inventory",
+ "maph-args",
  "maph-macros",
  "maph-tactic",
  "prettyplease",
@@ -469,10 +470,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "maph-args"
+version = "0.1.0"
+dependencies = [
+ "darling",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "maph-macros"
 version = "0.1.0"
 dependencies = [
  "darling",
+ "maph-args",
  "proc-macro2",
  "quote",
  "syn 3.0.10",

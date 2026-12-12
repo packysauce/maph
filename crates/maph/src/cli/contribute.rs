@@ -279,6 +279,12 @@ pub fn new(
         body: Some(body.unwrap_or("panic!(\"TODO: the statement, as arithmetic\")")),
     });
 
+    // The grammer's own reader, before anything is written: a scaffold the macro would refuse is refused here,
+    // where the message can say which shape and why, instead of at the next build.
+    maph_args::check_attribute(&item).map_err(|why| {
+        format!("`maph new {shape} {name}` would write an item the macro refuses: {why}")
+    })?;
+
     let target = PathBuf::from(format!("crates/maph/src/{module}.rs"));
     let before = std::fs::read_to_string(&target).unwrap_or_default();
     if before.contains(&format!("fn {name}")) || before.contains(&format!("struct {name}")) {

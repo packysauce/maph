@@ -17,3 +17,5 @@ proc-macro2 = "1"
 # and `#[math]` has to work on items that are not derives.
 #
 darling = "0.24"
+# The grammar itself, as values: this crate is a proc-macro crate and cannot export them.
+maph-args = { path = "../maph-args" }
