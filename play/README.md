@@ -151,7 +151,7 @@ which builds a `GeometryNodeTree`: one node per row, `Source::Back` becomes `lin
 into the socket's `default_value`. The writer is `maph-py`, already shipped with the extension — the editor only
 produces the document it reads.
 
-## An electromagnetic field, live
+## An electromagnetic field, on the GPU
 
 ```sh
 cargo run --features bevy --bin bevy-em
@@ -161,18 +161,17 @@ cargo run --features bevy --bin bevy-em -- --screenshot out/em.png   # one frame
 Maxwell's equations in two dimensions (TMz) on a 160 × 160 Yee lattice, conducting walls, a Ricker wavelet at the
 centre. **Space** pauses, **R** restarts.
 
-The simulation is `maph::pipeline::em`, not this crate: the update is *one node shape* evaluated four times per cell
-per step —
+The kernel is emitted by `maph::pipeline::em::kernel`, and `bevy_em.rs` contains no shader text: three storage
+buffers, one uniform, a bind group, and two `dispatch_workgroups` per step — H from the old E, then E from the new H.
+The module itself is the generated step function
 
-```text
-previous + S * (next - here)
+```wgsl
+fn emitted(here: f32, next: f32, previous: f32, courant: f32) -> f32
 ```
 
-— as four nodes (`multiply` by −1, `add`, `multiply` by the Courant number, `add`), with the register bindings the
-only thing that changes between the Hx, Hy and two Ez passes. The Courant number is a register rather than a constant
-because a graph's constants are integers and `1/√2` is not. Two mirrors matter: `Hx` takes the difference negated and
-`Hy` the difference as-is; both flipped is anti-damping, and the lattice grows by ten orders of magnitude in forty
-steps.
+with the schedule around it: which buffer a neighbour comes from, the wall, the source (a float from a uniform, so the
+shader never needs `exp`), and the colour rule for the plot. naga parses and validates the whole module in a maph
+test, so "it compiles" is a parser's word.
 
-Bevy draws `em::Field::plot` into an `Image` — the same sampler any other surface would use — so there is no
-arithmetic in the window at all.
+The CPU twin is `maph::pipeline::em::Field` — the same step, evaluated in Rust, and slow enough to be an oracle rather
+than a renderer.
