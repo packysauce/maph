@@ -629,6 +629,53 @@ impl<const Q: usize, const CEIL: usize> Real<Q, CEIL> {
     pub const fn conjugate(&self) -> Self {
         *self
     }
+
+    /// Zero, which is real.
+    pub const fn zero() -> Self {
+        Self {
+            value: Elem::<Root<Q, CEIL>, CEIL>::zero(),
+        }
+    }
+
+    /// One, which is real.
+    pub const fn one() -> Self {
+        Self {
+            value: Elem::<Root<Q, CEIL>, CEIL>::one(),
+        }
+    }
+
+    /// An **integer**, as a real element: the fixed points contain the rationals.
+    pub const fn integer(times: i64) -> Self {
+        Self {
+            value: Elem::<Root<Q, CEIL>, CEIL>::one().scale(times),
+        }
+    }
+
+    /// The sum, with **no assertion**: the fixed points of an automorphism are closed under addition.
+    pub const fn add(&self, other: &Self) -> Self {
+        Self {
+            value: self.value.add(&other.value),
+        }
+    }
+
+    /// The difference.
+    pub const fn sub(&self, other: &Self) -> Self {
+        self.add(&other.neg())
+    }
+
+    /// The negative.
+    pub const fn neg(&self) -> Self {
+        Self {
+            value: self.value.neg(),
+        }
+    }
+
+    /// Times an integer.
+    pub const fn scale(&self, times: i64) -> Self {
+        Self {
+            value: self.value.scale(times),
+        }
+    }
 }
 
 impl<F: CyclotomicField<CEIL>, const CEIL: usize> Elem<F, CEIL> {
@@ -1119,6 +1166,70 @@ fn a_unit_times_its_inverse_is_one() {
         Unit::<5>::admitted(&Elem::<Root<5>>::one().scale(2)).is_none(),
         "two was admitted as a unit"
     );
+}
+
+/// The **3-4-1 inequality**, as an identity in `Z[zeta]^+` rather than a coefficient list.
+///
+/// Put `s = zeta + zeta^(-1)`, which is `2 cos(theta)`. Then two facts, both checked in the ring:
+///
+/// ```text
+///   cos 2 theta as a ring element   zeta^2 + zeta^-2  =  s^2 - 2      the double angle, derived
+///   the square                       (s + 2)^2        =  6 + 4s + (s^2 - 2)
+/// ```
+///
+/// Substituting `s = 2c` in the second gives `4c^2 + 8c + 4 = 4(c + 1)^2`, so `3 + 4c + cos 2 theta = 2(c + 1)^2`.
+/// That is the polynomial [`crate::region::IsASquare`] compares, and until this claim existed the step from `cos 2
+/// theta` to `2c^2 - 1` was an expansion written in a comment with nothing checking it.
+///
+/// The point of doing it here is that the non-negativity is now **the triviality that a square is a square**: no
+/// ordering on the reals, no bracket, no absolute value. Positivity is what excludes zeros from the horn, and
+/// positivity now has a type.
+///
+/// Generic over the order, so it is one identity instantiated at each `q` rather than four expansions.
+pub const fn three_four_one_holds_in<const Q: usize>() {
+    let zeta = Elem::<Root<Q>>::root(1);
+    let s_element = zeta.add(&zeta.conjugate());
+    let twice_angle = zeta.power(2).add(&zeta.power(2).conjugate());
+    let s = match Real::<Q>::admitted(&s_element) {
+        Some(value) => value,
+        None => panic!("zeta + zeta^-1 was not real"),
+    };
+    let t = match Real::<Q>::admitted(&twice_angle) {
+        Some(value) => value,
+        None => panic!("zeta^2 + zeta^-2 was not real"),
+    };
+
+    // the double angle, derived: `zeta^2 + zeta^-2` is `s^2 - 2`, not an expansion written down by hand
+    let double_angle = s.multiply(&s).sub(&Real::<Q>::integer(2));
+    assert!(
+        t.value().same(double_angle.value()),
+        "cos 2 theta was not s squared minus two, so the double angle is wrong"
+    );
+
+    // and the square: `(s + 2)^2 = 6 + 4s + (s^2 - 2)`
+    let shifted = s.add(&Real::<Q>::integer(2));
+    let square = shifted.multiply(&shifted);
+    let expanded = Real::<Q>::integer(6).add(&s.scale(4)).add(&t);
+    assert!(
+        square.value().same(expanded.value()),
+        "the trigonometric polynomial was not a square in the real subfield"
+    );
+
+    // and the RHS is `2 (3 + 4 cos + cos 2 theta)`, which is positive for the only reason a square is
+    assert!(
+        square.value().norm().as_rational().is_some(),
+        "the square's norm was not whole, so it is not an algebraic integer here"
+    );
+}
+
+/// The same identity at the four orders the crate names.
+#[maph(subject = crate::subject::NumberTheory)]
+fn the_three_four_one_is_a_square_in_the_real_subfield() {
+    the_real_subfield();
+    three_four_one_holds_in::<3>();
+    three_four_one_holds_in::<4>();
+    three_four_one_holds_in::<5>();
+    three_four_one_holds_in::<8>();
 }
 
 /// The bits a pairing's subgroup exponent needs: `Phi_k(p)` is about `p^(k-1)`, so `(k - 1) * bits(p)`.
