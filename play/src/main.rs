@@ -1,5 +1,6 @@
 //! The playground: render a piece now, emit the shader Bevy will run later.
 
+mod em3;
 mod render;
 mod shader;
 mod works;
@@ -18,6 +19,10 @@ fn main() {
 fn run() -> Result<(), String> {
     let mut arguments = std::env::args().skip(1);
     let command = arguments.next().unwrap_or_else(|| "render".to_string());
+    // `em3` has its own flags (`--steps`, `--cells`), so it reads the rest itself.
+    if command == "em3" {
+        return em3::command(arguments.collect());
+    }
     let mut filter = String::new();
     let mut size = 1024u32;
     let mut out = PathBuf::from("out");
@@ -39,7 +44,7 @@ fn run() -> Result<(), String> {
             }
             other if other.starts_with('-') => {
                 return Err(format!(
-                    "unknown option `{other}`; try `list`, `render`, `check`"
+                    "unknown option `{other}`; try `list`, `render`, `check`, `em3`"
                 ));
             }
             other => filter = other.to_string(),
@@ -189,7 +194,7 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         other => Err(format!(
-            "unknown command `{other}`; try `list`, `render`, `check`, `shader`, `probe` or `bevy-shader`"
+            "unknown command `{other}`; try `list`, `render`, `check`, `em3`, `shader`, `probe` or `bevy-shader`"
         )),
     }
 }
