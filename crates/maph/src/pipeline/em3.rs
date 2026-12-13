@@ -24,6 +24,7 @@
 //! the oracle: it runs the schedule and asserts that a point source becomes a **sphere**, which is a property the
 //! sign error destroys.
 
+use crate::lower::EmitError;
 use crate::step::{Evaluator, ToStep};
 
 use super::em::Advance;
@@ -179,9 +180,169 @@ impl Field {
     }
 }
 
+/// The whole compute module: the step, the six components, and the raymarch.
+///
+/// The arithmetic is [`Advance`]'s, emitted by `#[maph]`; everything here is the **schedule** — which neighbour a
+/// difference reaches for, which pass runs first, and what the picture does. The backward E pass is the one line that
+/// matters: it is the alternation [`crate::stability`] says the scheme needs.
+pub fn kernel() -> Result<String, EmitError> {
+    let step = <Advance as ToStep>::STEP.wgsl()?;
+    Ok(format!("{step}\n{WRAPPER}"))
+}
+
+/// The schedule and the plot. No arithmetic of the update is here.
+const WRAPPER: &str = r#"
+struct Params {
+    size: u32,
+    courant: f32,
+    yaw: f32,
+    pad: f32,
+};
+
+@group(0) @binding(0) var<storage, read_write> ex: array<f32>;
+@group(0) @binding(1) var<storage, read_write> ey: array<f32>;
+@group(0) @binding(2) var<storage, read_write> ez: array<f32>;
+@group(0) @binding(3) var<storage, read_write> hx: array<f32>;
+@group(0) @binding(4) var<storage, read_write> hy: array<f32>;
+@group(0) @binding(5) var<storage, read_write> hz: array<f32>;
+@group(0) @binding(6) var plot: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(7) var<uniform> params: Params;
+
+fn at(i: u32, j: u32, k: u32) -> u32 {
+    return i + params.size * (j + params.size * k);
+}
+
+/// H from the old E: forward differences, per `curl E`.
+@compute @workgroup_size(4, 4, 4)
+fn step_h(@builtin(global_invocation_id) id: vec3<u32>) {
+    let n = params.size;
+    if id.x >= n || id.y >= n || id.z >= n { return; }
+    let i = id.x;
+    let j = id.y;
+    let k = id.z;
+    let i1 = (i + 1u) % n;
+    let j1 = (j + 1u) % n;
+    let k1 = (k + 1u) % n;
+    let cell = at(i, j, k);
+    let s = params.courant;
+
+    var a = emitted(ey[cell], ey[at(i, j, k1)], hx[cell], s);
+    hx[cell] = emitted(ez[at(i, j1, k)], ez[cell], a, s);
+
+    var b = emitted(ez[cell], ez[at(i1, j, k)], hy[cell], s);
+    hy[cell] = emitted(ex[at(i, j, k1)], ex[cell], b, s);
+
+    var c = emitted(ex[cell], ex[at(i, j1, k)], hz[cell], s);
+    hz[cell] = emitted(ey[at(i1, j, k)], ey[cell], c, s);
+}
+
+/// E from the **new** H: backward differences. Both forward decouples the subgrids; see `stability`.
+@compute @workgroup_size(4, 4, 4)
+fn step_e(@builtin(global_invocation_id) id: vec3<u32>) {
+    let n = params.size;
+    if id.x >= n || id.y >= n || id.z >= n { return; }
+    let i = id.x;
+    let j = id.y;
+    let k = id.z;
+    let i0 = (i + n - 1u) % n;
+    let j0 = (j + n - 1u) % n;
+    let k0 = (k + n - 1u) % n;
+    let cell = at(i, j, k);
+    let s = params.courant;
+
+    var a = emitted(hz[at(i, j0, k)], hz[cell], ex[cell], s);
+    ex[cell] = emitted(hy[cell], hy[at(i, j, k0)], a, s);
+
+    var b = emitted(hx[at(i, j, k0)], hx[cell], ey[cell], s);
+    ey[cell] = emitted(hz[cell], hz[at(i0, j, k)], b, s);
+
+    var c = emitted(hy[at(i0, j, k)], hy[cell], ez[cell], s);
+    ez[cell] = emitted(hx[cell], hx[at(i, j0, k)], c, s);
+}
+
+fn ez_at(cell: vec3<i32>) -> f32 {
+    let n = i32(params.size) - 1;
+    let c = clamp(cell, vec3<i32>(0), vec3<i32>(n));
+    return ez[u32(c.x) + params.size * (u32(c.y) + params.size * u32(c.z))];
+}
+
+/// Trilinear `Ez` at a point in the unit cube.
+fn sample_ez(p: vec3<f32>) -> f32 {
+    let n = f32(params.size) - 1.0;
+    let q = clamp(p, vec3<f32>(0.0), vec3<f32>(1.0)) * n;
+    let base = vec3<i32>(floor(q));
+    let f = q - floor(q);
+    let c00 = mix(ez_at(base), ez_at(base + vec3<i32>(1, 0, 0)), f.x);
+    let c10 = mix(ez_at(base + vec3<i32>(0, 1, 0)), ez_at(base + vec3<i32>(1, 1, 0)), f.x);
+    let c01 = mix(ez_at(base + vec3<i32>(0, 0, 1)), ez_at(base + vec3<i32>(1, 0, 1)), f.x);
+    let c11 = mix(ez_at(base + vec3<i32>(0, 1, 1)), ez_at(base + vec3<i32>(1, 1, 1)), f.x);
+    return mix(mix(c00, c10, f.y), mix(c01, c11, f.y), f.z);
+}
+
+/// The picture: raymarch `|Ez|` through the cube, emission over black.
+@compute @workgroup_size(8, 8, 1)
+fn plot_volume(@builtin(global_invocation_id) id: vec3<u32>) {
+    let dims = textureDimensions(plot);
+    if id.x >= dims.x || id.y >= dims.y { return; }
+    let uv = (vec2<f32>(f32(id.x), f32(id.y)) + 0.5) / vec2<f32>(f32(dims.x), f32(dims.y)) - 0.5;
+    let turn = params.yaw;
+    let c = cos(turn);
+    let s = sin(turn);
+    let forward = normalize(vec3<f32>(uv.x, -uv.y, 1.6));
+    let dir = vec3<f32>(forward.x * c + forward.z * s, forward.y, -forward.x * s + forward.z * c);
+    var p = vec3<f32>(0.5) - dir * 1.9;
+    var acc = vec3<f32>(0.0);
+    for (var march = 0; march < 96; march = march + 1) {
+        p = p + dir * (3.8 / 96.0);
+        if all(p > vec3<f32>(0.0)) && all(p < vec3<f32>(1.0)) {
+            let value = sample_ez(p);
+            let density = clamp(abs(value) * 6.0 - 0.15, 0.0, 1.0);
+            var ink = vec3<f32>(0.30, 0.72, 1.0);
+            if value >= 0.0 { ink = vec3<f32>(1.0, 0.52, 0.18); }
+            acc = acc + ink * density * 0.05;
+        }
+    }
+    let ground = vec3<f32>(0.004, 0.005, 0.007);
+    textureStore(plot, vec2<i32>(i32(id.x), i32(id.y)), vec4<f32>(ground + acc, 1.0));
+}
+"#;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The module parses and validates: six buffers, the plot texture, three entry points.
+    #[test]
+    fn the_kernel_is_a_valid_module() {
+        let kernel = kernel().expect("a kernel");
+        let module = naga::front::wgsl::parse_str(&kernel).expect("the kernel parses");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("the kernel validates");
+        for entry in ["step_h", "step_e", "plot_volume"] {
+            assert!(
+                kernel.contains(&format!("fn {entry}(")),
+                "`{entry}` is missing"
+            );
+        }
+    }
+
+    /// The kernel's E pass is the **backward** one, which is the line the stability criterion asks for.
+    #[test]
+    fn the_kernel_alternates_the_difference() {
+        let kernel = kernel().expect("a kernel");
+        assert!(
+            kernel.contains("let i0 = (i + n - 1u) % n;"),
+            "the E pass is not backward"
+        );
+        assert!(
+            kernel.contains("let i1 = (i + 1u) % n;"),
+            "the H pass is not forward"
+        );
+    }
 
     /// The front **travels**, at the Courant number: ten more steps carry it ten steps' worth of cells.
     ///
