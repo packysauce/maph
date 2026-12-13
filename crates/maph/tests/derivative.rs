@@ -5,9 +5,9 @@
 
 use maph::binary::number;
 use maph::derivative::{
-    Across, Composed, Constant, Cosine, Exponent, Exponential, Identity, Multiplier, Power,
-    Primitive, PrimitiveOf, Product, Scaled, Summed, ThePowerRuleIsTheType,
-    ThePrimitiveDifferentiatesBack, TwoConstantsOneDerivative, up,
+    Across, Composed, Constant, Cosine, Exponent, Exponential, Identity, MinusCosine, MinusSine,
+    Multiplier, Power, Primitive, PrimitiveOf, Product, Scaled, Sine, Summed,
+    ThePowerRuleIsTheType, ThePrimitiveDifferentiatesBack, TwoConstantsOneDerivative, up,
 };
 
 const POWER: ThePowerRuleIsTheType = ThePowerRuleIsTheType::witness();
@@ -136,4 +136,28 @@ fn the_chain_rule_reaches_a_circle_leaf() {
     // and the exponential composed with a sum differentiates without help
     type Wrapped = Composed<Exponential, Inner>;
     same::<Across<Wrapped>, Product<Composed<Exponential, Inner>, Across<Inner>>>();
+}
+
+#[test]
+fn the_quarter_turn_is_the_fourth_root_of_unity() {
+    use maph::derivative::{TheDerivativeStaysInTheTower, TheQuarterTurnIsTheFourthRoot};
+    let _ = TheQuarterTurnIsTheFourthRoot::witness();
+    let _ = TheDerivativeStaysInTheTower::witness();
+    assert!(TheQuarterTurnIsTheFourthRoot::holds());
+    assert!(TheDerivativeStaysInTheTower::holds());
+}
+
+#[test]
+fn the_states_are_one_family_indexed_by_z_over_four() {
+    use maph::derivative::Quarter;
+    // the cycle is the tower's successor and then its remainder mod four: 3 + 1 = 4, and 4 mod 4 = 0
+    same::<Across<Quarter<number!(0)>>, Quarter<number!(1)>>();
+    same::<Across<Quarter<number!(1)>>, Quarter<number!(2)>>();
+    same::<Across<Quarter<number!(2)>>, Quarter<number!(3)>>();
+    same::<Across<Quarter<number!(3)>>, Quarter<number!(0)>>();
+    // and the aliases name the same four types, so the family is the circle rather than a parallel one
+    same::<Quarter<number!(0)>, Sine>();
+    same::<Quarter<number!(1)>, Cosine>();
+    same::<Quarter<number!(2)>, MinusSine>();
+    same::<Quarter<number!(3)>, MinusCosine>();
 }

@@ -69,12 +69,31 @@
 //! same_derivative::<Primitive<Constant<1>, 0>>();
 //! ```
 //!
-//! # The circle, and the unit the derivative is taken in
+//! # The circle is `Z/4`, and the derivative is the quarter turn
 //!
-//! `Sine`, `Cosine`, `MinusSine`, `MinusCosine` are four leaves rather than one leaf and a negation, because the
-//! derivative turns the circle by a quarter: four impls, four types, and `sin -> cos -> -sin -> -cos -> sin` closes.
-//! Written as a `Negated` wrapper the fourth step would land on four nested negations, and no associated type can
-//! normalise that away.
+//! Differentiating the circle multiplies the **phase** by `i`, which is the regular action `k -> k + 1` on the four
+//! states. So the states are one family, [`Quarter<K>`], and the whole rule is one impl:
+//!
+//! ```text
+//!   sine = Quarter<0>  ->  Quarter<1> = cosine  ->  Quarter<2> = -sine  ->  Quarter<3> = -cosine  ->  Quarter<0>
+//! ```
+//!
+//! The `+1` is the tower's own [`crate::binary::Next`] and the `mod 4` is [`crate::binary::DivMod`]'s remainder, so
+//! `3 + 1 = 4` wraps to `0` through the crate's division rather than a fourth case somebody typed. Four separate
+//! leaves would have been four statements of one fact -- and a `Negated` wrapper would not close at all, because the
+//! fourth step would land on four nested negations and an associated type cannot normalise that away.
+//!
+//! The group is already in the crate twice: [`crate::symbol::RootOfUnity`]`<4, _>` has `multiply` as angle addition,
+//! and `Z[zeta_4]` in [`crate::gauss`] holds `i` with `i^2 = -1` and `i^4 = 1`
+//! ([`TheQuarterTurnIsTheFourthRoot`]). The derivative is **not** a Galois action: `Gal(Q(zeta_4)/Q)` has two
+//! elements and sends `i` to `-i`, while the derivative acts on four.
+//!
+//! # Staying in the tower is what makes the values compose
+//!
+//! [`TheDerivativeStaysInTheTower`] is the consequence that matters: `i` is a power of the root at every level
+//! (`zeta_4` itself, `zeta_8^2`, ...), so multiplying an exact turn value by the quarter turn is another exact turn
+//! value at the same level. Differentiation does not leave the cyclotomic field, so exactness survives it -- and
+//! that is also why a primitive can be *declared* for these functions and cannot be for something like `e^{-x^2}`.
 //!
 //! The angle is in **radians**. In turns the derivative would be `2 pi cos`, and `pi` is a symbol with rules rather
 //! than a number, so a claim saying "the derivative of sine is cosine" about turns would be silently wrong by a
@@ -439,50 +458,55 @@ where
 // The circle: four leaves, because the derivative turns by a quarter
 // ---------------------------------------------------------------------------------------------------------------
 
-/// The sine of the angle: `θ ↦ sin θ`, with the angle in **radians**.
+/// A state of the circle: `θ ↦ sin(θ + k/4 turn)`, with `k` a number in `Z/4`.
 ///
-/// Radians, because that is the unit in which the derivative is the plain cosine and in which the exponential is
-/// its own derivative. In *turns* the derivative would be `2 pi cos`, and `pi` is a symbol with rules
-/// ([`crate::symbol`]) -- so the turn-scaled version is a `Scaled` by a quantity this module does not have, and
-/// saying "the derivative is the cosine" about turns would be a factor of `2 pi` wrong. Units are not notation.
-pub struct Sine;
-
-/// The cosine of the angle: `θ ↦ cos θ`, in radians, on the same terms as [`Sine`].
-pub struct Cosine;
-
-/// Minus the sine: `θ ↦ -sin θ`.
+/// # One family, not four leaves
 ///
-/// A leaf and not a `Negated<Sine>`, and the reason is the claim below: the derivative turns the circle by a
-/// quarter, so the four functions `sin`, `cos`, `-sin`, `-cos` are the four states of one rotation. Written with a
-/// negation wrapper, the fourth step would land on `Negated<Negated<Negated<Negated<Sine>>>` and the cycle would
-/// not close -- the type would be right and unreadable, and no impl could collapse it, because an associated type
-/// cannot normalise. Four types with four impls is the same mathematics with the cycle closed.
-pub struct MinusSine;
+/// The derivative of the circle is the **quarter turn**: it multiplies the phase by `i`, which in `Z/4` is the
+/// regular action `k ↦ k + 1`. So the four functions `sin`, `cos`, `-sin`, `-cos` are one family indexed by `Z/4`,
+/// and the crate already has that group twice — as [`crate::symbol::RootOfUnity<4, _>`], whose `multiply` is angle
+/// addition, and as [`crate::gauss::Elem`] in `Z[zeta_4]`, where `zeta_4^2 = -1` and `zeta_4^4 = 1`
+/// (see [`TheQuarterTurnIsTheFourthRoot`]).
+///
+/// # Why the index is a tower number and the step is a trait
+///
+/// `k + 1 mod 4` is not writable as a const-generic expression on stable (`generic_const_exprs`), which is the same
+/// wall [`crate::sign`] hit for the Klein four-group: a group law with an **associated** output is impls, not
+/// arithmetic. The wrap comes from the tower's own `Next` followed by `DivMod<4>`'s remainder, so `3 + 1 = 4` and
+/// `4 mod 4 = 0` are the crate's division rather than a fourth case somebody typed.
+pub struct Quarter<K>(PhantomData<K>);
 
-/// Minus the cosine: `θ ↦ -cos θ`.
-pub struct MinusCosine;
+/// The sine: the state at `k = 0`. In **radians**, the unit in which the exponential is its own derivative.
+///
+/// In *turns* the derivative would be `2 pi cos`, and `pi` is a symbol with rules ([`crate::symbol`]) rather than a
+/// number -- so "the derivative of sine is cosine" is only true in the unit where the phase is the angle. A
+/// turn-scaled state would be a `Scaled` by a quantity this module does not have. Units are not notation.
+pub type Sine = Quarter<crate::binary::Zero>;
+
+/// The cosine: the state at `k = 1`.
+pub type Cosine = Quarter<number!(1)>;
+
+/// Minus the sine: the state at `k = 2`, which is the phase multiplied by `zeta_4^2 = -1`.
+pub type MinusSine = Quarter<number!(2)>;
+
+/// Minus the cosine: the state at `k = 3`.
+pub type MinusCosine = Quarter<number!(3)>;
 
 /// The exponential of a real argument: `x ↦ e^x`, the one function that is its own derivative.
 pub struct Exponential;
 
-/// `d/dθ sin θ = cos θ`.
-impl Differentiate for Sine {
-    type Derivative = Cosine;
-}
-
-/// `d/dθ cos θ = -sin θ`.
-impl Differentiate for Cosine {
-    type Derivative = MinusSine;
-}
-
-/// `d/dθ -sin θ = -cos θ`.
-impl Differentiate for MinusSine {
-    type Derivative = MinusCosine;
-}
-
-/// `d/dθ -cos θ = sin θ`, and the cycle closes.
-impl Differentiate for MinusCosine {
-    type Derivative = Sine;
+/// `d/dθ sin(θ + k/4) = sin(θ + (k+1)/4)`: one impl for the whole family, and the wrap is the tower's division.
+///
+/// The derivative **is** the quarter turn, so this is the only rule the circle needs: the `k+1` is multiplication by
+/// `zeta_4`, and the `mod 4` is the fact that four quarters come back.
+impl<K> Differentiate for Quarter<K>
+where
+    K: crate::binary::Next,
+    <K as crate::binary::Next>::Output: crate::binary::DivMod<number!(4)>,
+{
+    type Derivative = Quarter<
+        <<K as crate::binary::Next>::Output as crate::binary::DivMod<number!(4)>>::Remainder,
+    >;
 }
 
 /// `d/dx e^x = e^x`: the exponential is the eigenvector of differentiation with eigenvalue one, which is what makes
@@ -604,4 +628,123 @@ const fn pair<const N: usize, const D: usize>() -> (i64, i64) {
         crate::turn::quarter_value(crate::turn::CosineAt::<N, D>::exact()),
         crate::turn::quarter_value(crate::turn::SineAt::<N, D>::exact()),
     )
+}
+
+/// The claim that **the quarter turn is the fourth root of unity**, so "four quarter turns come back" and "two
+/// quarter turns is a sign flip" are one fact about `i` rather than two facts about sine.
+///
+/// In `Z[zeta_4]`, with `i = zeta_4`:
+///
+/// ```text
+///   i^1 =  i        the quarter turn        d sin  =  cos
+///   i^2 = -1        the sign flip           d cos  = -sin
+///   i^3 = -i        the other sign flip     d -sin = -cos
+///   i^4 =  1        the whole turn          d -cos =  sin
+/// ```
+///
+/// The derivative multiplies the **phase** by `i`, so the four states of the circle are the four powers of `i` and
+/// the cycle closing is `i^4 = 1`. This is not a Galois action: `Gal(Q(zeta_4)/Q)` has two elements and sends
+/// `i` to `-i` (which is conjugation, see [`crate::gauss::Elem::galois`]), while the derivative acts as the
+/// **regular** action `k ↦ k + 1` on four elements. Conflating the two is the easy mistake here.
+///
+/// ```
+/// use maph::derivative::TheQuarterTurnIsTheFourthRoot;
+///
+/// let _ = TheQuarterTurnIsTheFourthRoot::witness();
+/// assert!(TheQuarterTurnIsTheFourthRoot::holds());
+/// ```
+#[maph(subject = crate::subject::Analysis, const_check = true)]
+pub struct TheQuarterTurnIsTheFourthRoot;
+
+impl TheQuarterTurnIsTheFourthRoot {
+    /// Are the four powers of `i` distinct, do they cycle at four, and does the second one flip the sign?
+    pub const fn holds() -> bool {
+        let i = crate::gauss::Elem::<crate::gauss::Root<4>>::root(1);
+        let one = crate::gauss::Elem::<crate::gauss::Root<4>>::one();
+        let minus_one = crate::gauss::Elem::<crate::gauss::Root<4>>::scale(&one, -1);
+        // i^2 = -1: two quarter turns is the minus sign the cosine's derivative carries
+        if !i.power(2).same(&minus_one) {
+            return false;
+        }
+        // i^4 = 1: the cycle closes
+        if !i.power(4).same(&one) {
+            return false;
+        }
+        // and the four states are four different functions, so the cycle is not a rename
+        if i.same(&one) || i.power(2).same(&one) || i.power(3).same(&one) {
+            return false;
+        }
+        if i.power(2).same(&i) {
+            return false;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::holds(),
+            "the fourth root of unity did not cycle at four, or did not square to minus one"
+        );
+        Self
+    }
+}
+
+/// The claim that **the derivative stays inside the cyclotomic tower**: multiplying by the quarter turn is a power
+/// of the root, at every level the crate can carry.
+///
+/// This is what makes the exact values compose with differentiation. `Z[zeta_4]` holds the quarter turns, `Z[zeta_8]`
+/// holds the eighth, `Z[zeta_16]` the sixteenth, and `i` is in all of them -- so `i` times an exact value at a turn
+/// is an exact value at a turn, at the same level, with no new field and no approximation. A turn index shifted by a
+/// quarter stays a turn index.
+///
+/// ```
+/// use maph::derivative::TheDerivativeStaysInTheTower;
+///
+/// let _ = TheDerivativeStaysInTheTower::witness();
+/// assert!(TheDerivativeStaysInTheTower::holds());
+/// ```
+#[maph(subject = crate::subject::Analysis, const_check = true)]
+pub struct TheDerivativeStaysInTheTower;
+
+impl TheDerivativeStaysInTheTower {
+    /// Is the quarter turn a power of the root, and is the product a power of the root, in `Z[zeta_4]` and `Z[zeta_8]`?
+    pub const fn holds() -> bool {
+        // zeta_4: the quarter turn is the root itself, and the four states are its four powers
+        let i4 = crate::gauss::Elem::<crate::gauss::Root<4>>::root(1);
+        let mut k = 0usize;
+        while k < 4 {
+            let state = crate::gauss::Elem::<crate::gauss::Root<4>>::root(k);
+            if !i4
+                .multiply(&state)
+                .same(&crate::gauss::Elem::<crate::gauss::Root<4>>::root(k + 1))
+            {
+                return false;
+            }
+            k += 1;
+        }
+        // zeta_8: the quarter turn is zeta_8 squared, and shifting the index by two stays in the field
+        let i8 = crate::gauss::Elem::<crate::gauss::Root<8>>::root(2);
+        let mut j = 0usize;
+        while j < 8 {
+            let state = crate::gauss::Elem::<crate::gauss::Root<8>>::root(j);
+            if !i8
+                .multiply(&state)
+                .same(&crate::gauss::Elem::<crate::gauss::Root<8>>::root(j + 2))
+            {
+                return false;
+            }
+            j += 1;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::holds(),
+            "the quarter turn did not stay a power of the root in Z[zeta_4] or Z[zeta_8]"
+        );
+        Self
+    }
 }
