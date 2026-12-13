@@ -65,6 +65,57 @@ pub fn steps() -> impl Iterator<Item = &'static Step> {
     inventory::iter::<Step>()
 }
 
+/// A step **held ready to run**: the graph, its evaluation order, and the scratch values, built once.
+///
+/// [`evaluate`] walks the graph and allocates its order and values on every call, which is right for one value and
+/// fatal for a lattice: a 3D field is twelve evaluations per cell per step, and rebuilding the order each time is
+/// most of the run. This is the same arithmetic with the scaffolding kept.
+pub struct Evaluator {
+    graph: BodyGraph,
+    values: Vec<f32>,
+}
+
+impl Evaluator {
+    /// Build the scoring once.
+    pub fn new(step: &Step) -> Self {
+        Self {
+            graph: step.graph(),
+            values: Vec::with_capacity(4),
+        }
+    }
+
+    /// One value out, from one value per declared parameter.
+    pub fn value(&mut self, reads: &[f32]) -> Result<f32, String> {
+        self.values.clear();
+        self.values.resize(self.graph.len(), 0.0);
+        for index in 0..self.graph.len() {
+            let node = self.graph.node(index as u32);
+            let read = |at: usize, values: &[f32]| -> Result<f32, String> {
+                match node.inputs.get(at) {
+                    Some(Source::Node(input)) => Ok(values[*input as usize]),
+                    Some(Source::Fixed(value)) => Ok(*value as f32),
+                    Some(Source::Parameter(index)) => reads
+                        .get(*index as usize)
+                        .copied()
+                        .ok_or_else(|| format!("parameter {index} was not supplied")),
+                    None => Err(format!("`{}` is missing input {at}", node.op.name)),
+                }
+            };
+            let values = &self.values;
+            self.values[index] = match node.op.name {
+                "zero" => 0.0,
+                "one" => 1.0,
+                "var" => read(0, values)?,
+                "add" => read(0, values)? + read(1, values)?,
+                "mul" => read(0, values)? * read(1, values)?,
+                "neg" => -read(0, values)?,
+                other => return Err(format!("this evaluator does not know `{other}`")),
+            };
+        }
+        Ok(self.values[self.graph.output as usize])
+    }
+}
+
 /// The CPU reading of the expression vocabulary, in evaluation order.
 ///
 /// An operation this interpreter does not know is refused by name rather than defaulted: a step written in an
