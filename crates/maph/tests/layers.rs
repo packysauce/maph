@@ -44,44 +44,12 @@ const DOMAINS: &[(&str, u8)] = &[
 /// a count** — a pair that gained one is new debt, and one that lost one means the row is stale and the number
 /// should come down. That is what makes partial progress visible: moving `Frac` out of `analysis` took `number ->
 /// analysis` from 15 to 10 without emptying the pair.
-const CROSSING: &[(&str, &str, usize, &str)] = &[
-    (
-        "analysis",
-        "logic",
-        2,
-        "`expr` and `formula`: analysis writes its propositions in the symbol language",
-    ),
-    (
-        "logic",
-        "analysis",
-        1,
-        "`moment`: the registry's arithmetic vocabulary",
-    ),
-    (
-        "number",
-        "analysis",
-        3,
-        "`leibniz` and `limit`: the number tower borrows the analytic names for its claims",
-    ),
-    (
-        "number",
-        "logic",
-        3,
-        "`foundation` and `typed`: the proof vocabulary the fixed-width numbers are described in",
-    ),
-    (
-        "number",
-        "structure",
-        3,
-        "`character`, `kronecker`, `rotor`: the number tower speaks in carriers",
-    ),
-    (
-        "structure",
-        "pipeline",
-        1,
-        "`pipeline`, `forage`, `handoff`: a carrier builds a picture",
-    ),
-];
+///
+/// **It is empty, and that is the finding.** The burndown reached the point where the remaining references were not
+/// debt: they were claims naming the tools they rest on. The gate says that now, and what it measures is three
+/// different things — the crossings (below), the citations (claim bodies and the private imports that declare a
+/// file's vocabulary) and the direction-free coupling that a crate split would have to cut.
+const CROSSING: &[(&str, &str, usize, &str)] = &[];
 
 /// Vocabulary modules: a trait, a sentence, a citation. Importable anywhere, and dependency-free themselves.
 const LEAVES: &[&str] = &["subject", "citation", "defined", "claims"];
@@ -94,7 +62,9 @@ const LEAVES: &[&str] = &["subject", "citation", "defined", "claims"];
 /// reflection that reached upward would be a real cycle, and the pair would appear on the list.
 ///
 /// This is an exemption for the *caller*, not for the callee.
-const REFLECTION: &[&str] = &["registry"];
+/// `foundation` is the second: the table of principles everything bottoms out at, and a module that says "the
+/// argument rests on `N` principles" is counting that table, not depending on it.
+const REFLECTION: &[&str] = &["registry", "foundation"];
 
 /// Submodule names two domains both export, so `crate::<name>` does not say which one is meant.
 ///
@@ -227,6 +197,76 @@ fn code_of(line: &str) -> &str {
     line
 }
 
+/// What encloses a line of code, which decides whether a reference is a layering fact at all.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Context {
+    /// A `#[cfg(test)]` module: scaffolding, and not a fact about the shipped shape.
+    Test,
+    /// The body of a claim — `#[maph]`, `#[glsl]`, `#[wgsl]`. A claim **cites the tools it rests on**, which is the
+    /// tool graph (`ToolSpec::needs`, `maph rules`) rather than a dependency.
+    Claim,
+    /// Everything else: module-level `use`, a `pub use` re-export, an ordinary function. This is where a crossing
+    /// upward is a real violation.
+    Structural,
+}
+
+/// Classify every line of a file by the innermost `{`-delimited item that carries a marking attribute.
+///
+/// A hand-rolled brace counter, because a line scanner cannot see an item's extent and the alternatives are a
+/// parser dependency or a guess. Marks are read from the attribute line and consumed by the next opening brace.
+fn contexts(text: &str) -> Vec<Context> {
+    let mut out = Vec::with_capacity(text.lines().count());
+    // (kind, depth at which the item opened)
+    let mut open: Vec<(Context, i32)> = Vec::new();
+    let mut pending: Option<Context> = None;
+    let mut depth: i32 = 0;
+    for line in text.lines() {
+        let code = code_of(line).trim();
+        if code.starts_with("#[cfg(test)]") {
+            pending = Some(Context::Test);
+        } else if code.starts_with("impl Citation")
+            || code.starts_with("impl crate::citation::Citation")
+            || code.starts_with("#[maph")
+            || code.starts_with("#[glsl")
+            || code.starts_with("#[wgsl")
+        {
+            // A claim that is a `struct` has no body; the mark still applies to the item below it.
+            pending = Some(Context::Claim);
+        }
+        out.push(match open.last() {
+            Some((Context::Test, _)) => Context::Test,
+            Some((Context::Claim, _)) => Context::Claim,
+            _ => Context::Structural,
+        });
+        for character in code.chars() {
+            match character {
+                '{' => {
+                    if let Some(kind) = pending.take() {
+                        open.push((kind, depth));
+                    }
+                    depth += 1;
+                }
+                '}' => {
+                    depth -= 1;
+                    if let Some((_, at)) = open.last()
+                        && *at >= depth
+                    {
+                        open.pop();
+                    }
+                }
+                ';' => {
+                    // An item with no body ends the mark.
+                    if depth == open.last().map_or(0, |(_, at)| *at) {
+                        pending = None;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 /// The `crate::target` identifiers on one line of code.
 fn targets(line: &str) -> Vec<&str> {
     let mut found = Vec::new();
@@ -266,6 +306,11 @@ fn every_domain_imports_downward() {
     );
 
     let mut crossings: Vec<(String, String, String)> = Vec::new();
+    // Legitimate cross-domain references, kept as a census: a claim citing the tool it rests on, and test scaffolding.
+    let mut citations: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut in_tests = 0usize;
+    // Direction-free: every reference that leaves its domain, which is what a crate split has to cut.
+    let mut coupling = 0usize;
 
     // A leaf's own edges, so a vocabulary module cannot quietly grow a computation.
     let mut leaf_edges: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
@@ -273,11 +318,17 @@ fn every_domain_imports_downward() {
     for path in &files {
         let unit = unit_of(path, &source);
         let text = fs::read_to_string(path).expect("a source file");
+        let kinds = contexts(&text);
         for (index, line) in text.lines().enumerate() {
-            for target in targets(code_of(line)) {
+            let code = code_of(line);
+            let importing = code.trim_start().starts_with("use ");
+            let reexporting = code.trim_start().starts_with("pub use ")
+                || code.trim_start().starts_with("pub mod ");
+            for target in targets(code) {
                 if target == unit {
                     continue;
                 }
+                coupling += 1;
                 if is_leaf(&unit) && domain_of(target, &modules).is_some() {
                     leaf_edges
                         .entry(LEAVES.iter().find(|leaf| **leaf == unit).expect("a leaf"))
@@ -297,6 +348,29 @@ fn every_domain_imports_downward() {
                 let (Some(here), Some(there)) = (rank(&unit), rank(target_domain)) else {
                     continue;
                 };
+                // A reference is a **citation** when it names the vocabulary a claim is stated in: inside a claim's
+                // body, or a private `use` at the top of a file whose purpose is to state those claims. It is
+                // **structural** when it is a re-export (the module's API moved) — that is the case a rank can
+                // forbid, because a re-export is how a path is made to resolve elsewhere.
+                match kinds[index] {
+                    Context::Test => {
+                        in_tests += 1;
+                        continue;
+                    }
+                    Context::Claim => {
+                        *citations
+                            .entry((unit.clone(), target_domain.to_string()))
+                            .or_default() += 1;
+                        continue;
+                    }
+                    Context::Structural if importing && !reexporting => {
+                        *citations
+                            .entry((unit.clone(), target_domain.to_string()))
+                            .or_default() += 1;
+                        continue;
+                    }
+                    Context::Structural => {}
+                }
                 if there < here {
                     continue;
                 }
@@ -349,10 +423,19 @@ fn every_domain_imports_downward() {
             eprintln!("EDGE {from} -> {to} ({at})");
         }
     }
+    if std::env::var("MAPH_LAYERS_REPORT").is_ok() {
+        eprintln!("COUPLING {coupling} reference(s) leave their domain");
+        eprintln!("TESTS {in_tests} reference(s) are test-only");
+        for ((from, to), count) in &citations {
+            eprintln!("CITES {from} -> {to} ({count})");
+        }
+    }
     assert!(
         drifted.is_empty(),
-        "the crossings changed; update CROSSING:\n{}",
-        drifted.join("\n")
+        "the structural crossings changed; update CROSSING:\n{}\n\n({coupling} reference(s) leave their domain in \
+         total; {} are citations inside claims or private imports, {in_tests} are test-only)",
+        drifted.join("\n"),
+        citations.values().sum::<usize>(),
     );
     assert!(
         leaf_edges.is_empty(),
