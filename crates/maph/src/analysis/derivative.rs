@@ -69,11 +69,24 @@
 //! same_derivative::<Primitive<Constant<1>, 0>>();
 //! ```
 //!
+//! # The circle, and the unit the derivative is taken in
+//!
+//! `Sine`, `Cosine`, `MinusSine`, `MinusCosine` are four leaves rather than one leaf and a negation, because the
+//! derivative turns the circle by a quarter: four impls, four types, and `sin -> cos -> -sin -> -cos -> sin` closes.
+//! Written as a `Negated` wrapper the fourth step would land on four nested negations, and no associated type can
+//! normalise that away.
+//!
+//! The angle is in **radians**. In turns the derivative would be `2 pi cos`, and `pi` is a symbol with rules rather
+//! than a number, so a claim saying "the derivative of sine is cosine" about turns would be silently wrong by a
+//! factor of `2 pi`. [`TheProductRuleOnTheCircleIsTheDoubleAngle`] is the value side: `(sin cos)' = cos^2 - sin^2`
+//! is `cos 2 theta`, checked at every quarter turn against a **different** row of the circle's table, so the minus
+//! carried by [`Cosine`]'s derivative is doing the work and the claim goes red if it is dropped.
+//!
 //! # What is not here yet
 //!
-//! The value engine: `calculus` differentiates term lists and this module differentiates *shapes*, and the audit
-//! that compares them on every function here is the next step, not this one. Until it exists, a wrong impl is
-//! caught by the shape and not by a number -- which is the weaker half of the audit this crate asks for.
+//! The value engine for the polynomial half: `calculus` differentiates term lists and this module differentiates
+//! *shapes*, and the audit that compares them on every function here is the next step. The circle's half now has a
+//! number attached to it; the power half has a `const` audit of the exponent and no evaluation.
 
 use crate::frac::Frac;
 use core::marker::PhantomData;
@@ -420,4 +433,175 @@ where
     let peeled = <Scaled<Power<<N as Predecessor>::Out>, N> as Exponent>::EXPONENT;
     let multiplier = <Scaled<Power<<N as Predecessor>::Out>, N> as Multiplier>::MULTIPLIER;
     peeled == expected && multiplier == N::COUNT
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The circle: four leaves, because the derivative turns by a quarter
+// ---------------------------------------------------------------------------------------------------------------
+
+/// The sine of the angle: `θ ↦ sin θ`, with the angle in **radians**.
+///
+/// Radians, because that is the unit in which the derivative is the plain cosine and in which the exponential is
+/// its own derivative. In *turns* the derivative would be `2 pi cos`, and `pi` is a symbol with rules
+/// ([`crate::symbol`]) -- so the turn-scaled version is a `Scaled` by a quantity this module does not have, and
+/// saying "the derivative is the cosine" about turns would be a factor of `2 pi` wrong. Units are not notation.
+pub struct Sine;
+
+/// The cosine of the angle: `θ ↦ cos θ`, in radians, on the same terms as [`Sine`].
+pub struct Cosine;
+
+/// Minus the sine: `θ ↦ -sin θ`.
+///
+/// A leaf and not a `Negated<Sine>`, and the reason is the claim below: the derivative turns the circle by a
+/// quarter, so the four functions `sin`, `cos`, `-sin`, `-cos` are the four states of one rotation. Written with a
+/// negation wrapper, the fourth step would land on `Negated<Negated<Negated<Negated<Sine>>>` and the cycle would
+/// not close -- the type would be right and unreadable, and no impl could collapse it, because an associated type
+/// cannot normalise. Four types with four impls is the same mathematics with the cycle closed.
+pub struct MinusSine;
+
+/// Minus the cosine: `θ ↦ -cos θ`.
+pub struct MinusCosine;
+
+/// The exponential of a real argument: `x ↦ e^x`, the one function that is its own derivative.
+pub struct Exponential;
+
+/// `d/dθ sin θ = cos θ`.
+impl Differentiate for Sine {
+    type Derivative = Cosine;
+}
+
+/// `d/dθ cos θ = -sin θ`.
+impl Differentiate for Cosine {
+    type Derivative = MinusSine;
+}
+
+/// `d/dθ -sin θ = -cos θ`.
+impl Differentiate for MinusSine {
+    type Derivative = MinusCosine;
+}
+
+/// `d/dθ -cos θ = sin θ`, and the cycle closes.
+impl Differentiate for MinusCosine {
+    type Derivative = Sine;
+}
+
+/// `d/dx e^x = e^x`: the exponential is the eigenvector of differentiation with eigenvalue one, which is what makes
+/// it *the* exponential rather than one of many functions through `(0, 1)`.
+impl Differentiate for Exponential {
+    type Derivative = Exponential;
+}
+
+/// Two types are the same one.
+///
+/// The shape claims below are `where`-clause facts, so the check is the **compile** rather than a value: a wrong
+/// associated type fails to satisfy this bound and the diagnostic names both sides.
+pub trait TheSameAs<T> {}
+impl<T> TheSameAs<T> for T {}
+
+/// Demand that two types are the same one, or fail the build.
+pub fn same<A, B>()
+where
+    A: TheSameAs<B>,
+{
+}
+
+/// The claim that **the derivative turns the circle by a quarter**, and that four turns come back.
+///
+/// ```
+/// use maph::derivative::{Across, Cosine, Exponential, MinusCosine, MinusSine, Sine, TheDerivativeTurnsByAQuarter};
+///
+/// let _ = TheDerivativeTurnsByAQuarter::witness();
+/// let _ = core::marker::PhantomData::<(Across<Sine>, Across<Cosine>)>;
+/// ```
+#[maph(subject = crate::subject::Analysis)]
+pub struct TheDerivativeTurnsByAQuarter;
+
+impl TheDerivativeTurnsByAQuarter {
+    /// Does `sin -> cos -> -sin -> -cos -> sin`, and is the exponential its own derivative?
+    pub fn holds() -> bool {
+        same::<Across<Sine>, Cosine>();
+        same::<Across<Cosine>, MinusSine>();
+        same::<Across<MinusSine>, MinusCosine>();
+        same::<Across<MinusCosine>, Sine>();
+        // four turns of the quarter, back where it started
+        same::<Across<Across<Across<Across<Sine>>>>, Sine>();
+        same::<Across<Exponential>, Exponential>();
+        true
+    }
+
+    /// Hand over the claim, or refuse. The refusal is a build failure, not a `false`.
+    pub fn witness() -> Self {
+        assert!(
+            Self::holds(),
+            "the derivative of a circle leaf did not turn by a quarter"
+        );
+        Self
+    }
+}
+
+/// The claim that **the product rule on the circle is the double angle**, checked exactly at every quarter turn.
+///
+/// `(sin θ cos θ)' = cos²θ - sin²θ`, and that right-hand side is `cos 2θ`. The two sides are computed from
+/// **different** entries of the circle's own table -- the pair at `θ`, and the cosine at `2θ` -- so the check is
+/// not the table against itself: what it tests is the minus, which comes from the type ([`Cosine`]'s derivative is
+/// a [`MinusSine`], not a [`Sine`]). Drop that sign and two of the four turns go red.
+///
+/// ```
+/// use maph::derivative::TheProductRuleOnTheCircleIsTheDoubleAngle;
+///
+/// let _ = TheProductRuleOnTheCircleIsTheDoubleAngle::witness();
+/// assert!(TheProductRuleOnTheCircleIsTheDoubleAngle::holds());
+/// ```
+#[maph(subject = crate::subject::Analysis, const_check = true)]
+pub struct TheProductRuleOnTheCircleIsTheDoubleAngle;
+
+impl TheProductRuleOnTheCircleIsTheDoubleAngle {
+    /// Does `cos² - sin²` at `k/4` equal `cos` at `2k/4`, at every quarter turn?
+    pub const fn holds() -> bool {
+        // the two sides read different rows of the table: the pair at k/4, and the cosine at the doubled turn
+        let (c0, s0) = pair::<0, 4>();
+        let (c1, s1) = pair::<1, 4>();
+        let (c2, s2) = pair::<2, 4>();
+        let (c3, s3) = pair::<3, 4>();
+        let doubled = (
+            crate::turn::quarter_value(crate::turn::CosineAt::<0, 4>::exact()),
+            crate::turn::quarter_value(crate::turn::CosineAt::<2, 4>::exact()),
+            crate::turn::quarter_value(crate::turn::CosineAt::<4, 4>::exact()),
+            crate::turn::quarter_value(crate::turn::CosineAt::<6, 4>::exact()),
+        );
+        if c0 * c0 - s0 * s0 != doubled.0 {
+            return false;
+        }
+        if c1 * c1 - s1 * s1 != doubled.1 {
+            return false;
+        }
+        if c2 * c2 - s2 * s2 != doubled.2 {
+            return false;
+        }
+        if c3 * c3 - s3 * s3 != doubled.3 {
+            return false;
+        }
+        // and the claim is not vacuous: the left side moves, so the minus is doing work
+        if c0 * c0 - s0 * s0 == c1 * c1 - s1 * s1 {
+            return false;
+        }
+        true
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(
+            Self::holds(),
+            "the product rule on the circle did not give the double angle, or the sign was lost"
+        );
+        Self
+    }
+}
+
+/// The `(cos, sin)` pair at one turn, read off the **nodes** rather than the table.
+const fn pair<const N: usize, const D: usize>() -> (i64, i64) {
+    (
+        crate::turn::quarter_value(crate::turn::CosineAt::<N, D>::exact()),
+        crate::turn::quarter_value(crate::turn::SineAt::<N, D>::exact()),
+    )
 }

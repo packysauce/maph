@@ -5,9 +5,9 @@
 
 use maph::binary::number;
 use maph::derivative::{
-    Across, Composed, Constant, Exponent, Identity, Multiplier, Power, Primitive, PrimitiveOf,
-    Product, Scaled, Summed, ThePowerRuleIsTheType, ThePrimitiveDifferentiatesBack,
-    TwoConstantsOneDerivative, up,
+    Across, Composed, Constant, Cosine, Exponent, Exponential, Identity, Multiplier, Power,
+    Primitive, PrimitiveOf, Product, Scaled, Summed, ThePowerRuleIsTheType,
+    ThePrimitiveDifferentiatesBack, TwoConstantsOneDerivative, up,
 };
 
 const POWER: ThePowerRuleIsTheType = ThePowerRuleIsTheType::witness();
@@ -96,4 +96,44 @@ fn an_antiderivative_is_a_constructor_and_the_constant_is_the_choice() {
     // and the declared primitive is the one the forward direction agrees with
     same::<Across<<Constant<1> as PrimitiveOf>::Primitive>, Constant<1>>();
     assert!(TwoConstantsOneDerivative::the_gap_is_the_constant());
+}
+
+#[test]
+fn the_derivative_turns_the_circle_by_a_quarter() {
+    use maph::derivative::{MinusCosine, MinusSine, Sine, TheDerivativeTurnsByAQuarter};
+    let _ = TheDerivativeTurnsByAQuarter::witness();
+    same::<Across<Sine>, Cosine>();
+    same::<Across<Cosine>, MinusSine>();
+    same::<Across<MinusSine>, MinusCosine>();
+    same::<Across<MinusCosine>, Sine>();
+    // four quarters is a whole turn, and the type says so
+    same::<Across<Across<Across<Across<Sine>>>>, Sine>();
+}
+
+#[test]
+fn the_exponential_is_its_own_derivative() {
+    use maph::derivative::{Exponential, TheDerivativeTurnsByAQuarter};
+    let _ = TheDerivativeTurnsByAQuarter::witness();
+    same::<Across<Exponential>, Exponential>();
+    // and so is the derivative of the derivative: the eigenvector is not a first-derivative accident
+    same::<Across<Across<Exponential>>, Exponential>();
+}
+
+#[test]
+fn the_product_rule_on_the_circle_is_the_double_angle() {
+    use maph::derivative::TheProductRuleOnTheCircleIsTheDoubleAngle;
+    let _ = TheProductRuleOnTheCircleIsTheDoubleAngle::witness();
+    assert!(TheProductRuleOnTheCircleIsTheDoubleAngle::holds());
+}
+
+#[test]
+fn the_chain_rule_reaches_a_circle_leaf() {
+    // d/dx cos(x^2 + 1) = (-sin(x^2 + 1)) * (2x)
+    use maph::derivative::MinusSine;
+    type Inner = Summed<Power<number!(2)>, Constant<1>>;
+    type Both = Composed<Cosine, Inner>;
+    same::<Across<Both>, Product<Composed<MinusSine, Inner>, Across<Inner>>>();
+    // and the exponential composed with a sum differentiates without help
+    type Wrapped = Composed<Exponential, Inner>;
+    same::<Across<Wrapped>, Product<Composed<Exponential, Inner>, Across<Inner>>>();
 }
