@@ -286,23 +286,31 @@ fn plot_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     if id.x >= dims.x || id.y >= dims.y { return; }
     let uv = (vec2<f32>(f32(id.x), f32(id.y)) + 0.5) / vec2<f32>(f32(dims.x), f32(dims.y)) - 0.5;
     let turn = params.yaw;
-    let c = cos(turn);
-    let s = sin(turn);
-    let forward = normalize(vec3<f32>(uv.x, -uv.y, 1.6));
-    let dir = vec3<f32>(forward.x * c + forward.z * s, forward.y, -forward.x * s + forward.z * c);
-    var p = vec3<f32>(0.5) - dir * 1.9;
-    var acc = vec3<f32>(0.0);
-    for (var march = 0; march < 96; march = march + 1) {
-        p = p + dir * (3.8 / 96.0);
+    // An **orthographic** camera: the ray direction is the view axis, and each pixel starts laterally offset from the
+    // cube's centre. The first version started every ray at `centre - dir * 1.9`, which put them all through the
+    // centre of the lattice — one pixel of structure and a fog of the peak in every other.
+    let forward = vec3<f32>(-sin(turn), 0.0, cos(turn));
+    let right = vec3<f32>(cos(turn), 0.0, sin(turn));
+    let up = vec3<f32>(0.0, 1.0, 0.0);
+    let dir = forward;
+    var p = vec3<f32>(0.5) - forward * 1.9 + right * uv.x * 1.6 - up * uv.y * 1.6;
+    var best = 0.0;
+    var best_size = 0.0;
+    let ds = 3.8 / 128.0;
+    for (var march = 0; march < 128; march = march + 1) {
+        p = p + dir * ds;
         if all(p > vec3<f32>(0.0)) && all(p < vec3<f32>(1.0)) {
             let value = sample_ez(p);
-            let density = clamp(abs(value) * 6.0 - 0.15, 0.0, 1.0);
-            var ink = vec3<f32>(0.30, 0.72, 1.0);
-            if value >= 0.0 { ink = vec3<f32>(1.0, 0.52, 0.18); }
-            acc = acc + ink * density * 0.05;
+            if abs(value) > best_size {
+                best_size = abs(value);
+                best = value;
+            }
         }
     }
+    var ink = vec3<f32>(0.30, 0.72, 1.0);
+    if best >= 0.0 { ink = vec3<f32>(1.0, 0.52, 0.18); }
     let ground = vec3<f32>(0.004, 0.005, 0.007);
+    let acc = ink * pow(best_size, 0.55) * 2.6;
     textureStore(plot, vec2<i32>(i32(id.x), i32(id.y)), vec4<f32>(ground + acc, 1.0));
 }
 "#;

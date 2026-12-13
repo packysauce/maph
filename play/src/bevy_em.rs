@@ -10,9 +10,11 @@
 use std::borrow::Cow;
 
 use bevy::asset::{AssetMetaCheck, AssetPlugin, RenderAssetUsages};
+use bevy::camera::Hdr;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::core_pipeline::tonemapping::DebandDither;
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};
+use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
@@ -25,8 +27,6 @@ use bevy::render::render_resource::{
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
 use bevy::render::texture::GpuImage;
-use bevy::camera::Hdr;
-use bevy::post_process::bloom::Bloom;
 use bevy::render::view::Tonemapping;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
