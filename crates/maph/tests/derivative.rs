@@ -1,0 +1,99 @@
+//! Derivatives as types, and the constant of integration as a type parameter.
+//!
+//! The claims are the same two the module states, reached from **outside** the crate: a public item is only public
+//! if a dependent can name it, and the shapes are the part a `pub(crate)` path would hide.
+
+use maph::binary::number;
+use maph::derivative::{
+    Across, Composed, Constant, Exponent, Identity, Multiplier, Power, Primitive, PrimitiveOf,
+    Product, Scaled, Summed, ThePowerRuleIsTheType, ThePrimitiveDifferentiatesBack,
+    TwoConstantsOneDerivative, up,
+};
+
+const POWER: ThePowerRuleIsTheType = ThePowerRuleIsTheType::witness();
+const LOSS: TwoConstantsOneDerivative = TwoConstantsOneDerivative::witness();
+
+/// Two types are the same one.
+fn same<A, B>()
+where
+    A: SameAs<B>,
+{
+}
+
+/// The equality, as a trait, so a claim can demand it in a `where` clause.
+trait SameAs<T> {}
+impl<T> SameAs<T> for T {}
+
+#[test]
+fn the_claims_hold() {
+    let _ = (POWER, LOSS);
+    assert!(ThePowerRuleIsTheType::holds());
+    assert!(TwoConstantsOneDerivative::the_gap_is_the_constant());
+    <Constant<1> as ThePrimitiveDifferentiatesBack>::witness();
+}
+
+#[test]
+fn the_power_loses_one_exponent_and_keeps_the_old_one_as_its_coefficient() {
+    // d/dx x^3 = 3 x^2, and the numbers are read back off the derived type
+    type Cube = Power<number!(3)>;
+    type TheSlope = Across<Cube>;
+    assert_eq!(<TheSlope as Exponent>::EXPONENT, 2);
+    assert_eq!(<TheSlope as Multiplier>::MULTIPLIER, 3);
+    same::<TheSlope, Scaled<Power<number!(2)>, number!(3)>>();
+
+    // an even exponent has to halve before it peels: d/dx x^4 = 4 x^3
+    type Fourth = Power<number!(4)>;
+    type FourthSlope = Across<Fourth>;
+    assert_eq!(<FourthSlope as Exponent>::EXPONENT, 3);
+    assert_eq!(<FourthSlope as Multiplier>::MULTIPLIER, 4);
+
+    // x^8 is even twice over: 8 - 1 = 7, and 7 is what the peel has to produce
+    type Eighth = Power<number!(8)>;
+    type EighthSlope = Across<Eighth>;
+    assert_eq!(<EighthSlope as Exponent>::EXPONENT, 7);
+    assert_eq!(<EighthSlope as Multiplier>::MULTIPLIER, 8);
+}
+
+#[test]
+fn a_constant_multiple_keeps_both_factors_written() {
+    // d/dx (3 x^2) = 3 (2 x), and zero arithmetic happens in the type: the two multipliers nest
+    type Square = Power<number!(2)>;
+    type ThreeSquares = Scaled<Square, number!(3)>;
+    type TheSlope = Across<ThreeSquares>;
+    // (n f)' = n f', so the multiple is outside the derivative as well as inside it
+    same::<TheSlope, Scaled<Across<Square>, number!(3)>>();
+    assert_eq!(<TheSlope as Exponent>::EXPONENT, 1);
+    assert_eq!(<TheSlope as Multiplier>::MULTIPLIER, 3);
+}
+
+#[test]
+fn the_product_rule_is_the_type_of_the_derivative() {
+    // f = x^2 + 1, g = x + 2: (fg)' = f'g + fg', and nothing applies the rule
+    type F = Summed<Power<number!(2)>, Constant<1>>;
+    type G = Summed<Identity, Constant<2>>;
+    // the derivative of a product IS a sum of two products, by the impl and not by a case
+    same::<Across<Product<F, G>>, Summed<Product<Across<F>, G>, Product<F, Across<G>>>>();
+}
+
+#[test]
+fn the_chain_rule_composes_with_itself() {
+    // (o after i)' = (o' after i) * i'
+    type Outer = Power<number!(2)>;
+    type Inner = Summed<Identity, Constant<1>>;
+    type Both = Composed<Outer, Inner>;
+    same::<Across<Both>, Product<Composed<Across<Outer>, Inner>, Across<Inner>>>();
+}
+
+#[test]
+fn an_antiderivative_is_a_constructor_and_the_constant_is_the_choice() {
+    // the primitive of the constant one, at two constants: different types, one derivative
+    let with_none = up::<Constant<1>, 0>();
+    let with_seven = up::<Constant<1>, 7>();
+    let _ = with_none;
+    let _ = with_seven;
+    same::<Across<Primitive<Constant<1>, 0>>, Constant<1>>();
+    same::<Across<Primitive<Constant<1>, 7>>, Constant<1>>();
+    // and the declared primitive is the one the forward direction agrees with
+    same::<Across<<Constant<1> as PrimitiveOf>::Primitive>, Constant<1>>();
+    assert!(TwoConstantsOneDerivative::the_gap_is_the_constant());
+}
