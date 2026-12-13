@@ -10,6 +10,8 @@ pub mod breakit;
 pub mod cells;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod em;
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod em3;
 #[cfg(feature = "std")]
 pub mod export;
 #[cfg(all(feature = "std", feature = "registry"))]
@@ -29,6 +31,7 @@ pub mod lower;
 #[cfg(feature = "std")]
 pub mod nodegraph;
 pub mod preview;
+pub mod stability;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod step;
 pub mod toolbox;
