@@ -77,12 +77,6 @@ const CROSSING: &[(&str, &str, usize, &str)] = &[
     ),
     (
         "structure",
-        "logic",
-        5,
-        "`registry`: the carriers register their functions",
-    ),
-    (
-        "structure",
         "pipeline",
         1,
         "`pipeline`, `forage`, `handoff`: a carrier builds a picture",
@@ -91,6 +85,16 @@ const CROSSING: &[(&str, &str, usize, &str)] = &[
 
 /// Vocabulary modules: a trait, a sentence, a citation. Importable anywhere, and dependency-free themselves.
 const LEAVES: &[&str] = &["subject", "citation", "defined", "claims"];
+
+/// Modules anyone may call, at any rank: the crate **reflecting on itself**.
+///
+/// The registry is a link-time census — `markers()`, `products()`, `functions()` — and a census that says "every
+/// unit has a marker" has to see every unit, so it cannot live below them. A domain reading it is asking the crate
+/// about itself, which is reflection rather than dependency. The registry's **own** imports are still counted: a
+/// reflection that reached upward would be a real cycle, and the pair would appear on the list.
+///
+/// This is an exemption for the *caller*, not for the callee.
+const REFLECTION: &[&str] = &["registry"];
 
 /// Submodule names two domains both export, so `crate::<name>` does not say which one is meant.
 ///
@@ -104,31 +108,53 @@ const AMBIGUOUS: &[&str] = &["bonnet", "quaternion", "zeta"];
 fn submodules(source: &Path) -> BTreeMap<String, Vec<&'static str>> {
     let mut found: BTreeMap<String, Vec<&'static str>> = BTreeMap::new();
     for (domain, _) in DOMAINS {
-        let Ok(text) = fs::read_to_string(source.join(domain).join("mod.rs")) else {
-            continue;
-        };
-        for line in text.lines() {
-            let line = code_of(line).trim();
-            let Some(rest) = line.strip_prefix("pub mod ") else {
+        // Every `mod.rs` under the domain, not just its own: `number/circle/symbol.rs` declares `symbol`, and a
+        // scan that stopped at the top level would stop seeing `crate::symbol::…` from any domain at all — a check
+        // that cannot fail, which is the one thing this gate exists to avoid.
+        let mut manifests = Vec::new();
+        every_mod_file(&source.join(domain), &mut manifests);
+        for manifest in manifests {
+            let Ok(text) = fs::read_to_string(&manifest) else {
                 continue;
             };
-            let Some(name) = rest.strip_suffix(';') else {
-                continue;
-            };
-            let name = name.trim();
-            if name.is_empty() {
-                continue;
-            }
-            found.entry(name.to_string()).or_default().push(
-                DOMAINS
-                    .iter()
-                    .find(|(d, _)| d == domain)
-                    .expect("a domain")
-                    .0,
-            );
+            submodules_of(&text, domain, &mut found);
         }
     }
     found
+}
+
+fn every_mod_file(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            every_mod_file(&path, out);
+        } else if path.file_name().is_some_and(|name| name == "mod.rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn submodules_of(
+    text: &str,
+    domain: &'static str,
+    found: &mut BTreeMap<String, Vec<&'static str>>,
+) {
+    for line in text.lines() {
+        let line = code_of(line).trim();
+        let Some(rest) = line.strip_prefix("pub mod ") else {
+            continue;
+        };
+        let Some(name) = rest.strip_suffix(';') else {
+            continue;
+        };
+        let name = name.trim();
+        if !name.is_empty() {
+            found.entry(name.to_string()).or_default().push(domain);
+        }
+    }
 }
 
 /// The domain a `crate::name` belongs to: the name itself, or the one domain that declares it.
@@ -257,6 +283,9 @@ fn every_domain_imports_downward() {
                         .entry(LEAVES.iter().find(|leaf| **leaf == unit).expect("a leaf"))
                         .or_default()
                         .insert(target.to_string());
+                }
+                if REFLECTION.contains(&target) {
+                    continue;
                 }
                 let Some(target_domain) = domain_of(target, &modules) else {
                     continue;
