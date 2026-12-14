@@ -7,9 +7,15 @@
 //!
 //! # Euler's formula is the definition, not an evaluation
 //!
-//! `e^(i theta) = cos(theta) + i sin(theta)` is what the function *is*. Writing a body that computed it would need a
-//! series, a truncation, and an error term -- three things that are not the exponential. So the body is `todo!()`, and
-//! the definition lives in [`Exponential::RULES`].
+//! `e^(i theta) = cos(theta) + i sin(theta)` is what the function *is*, and the two coordinates are **projections** of
+//! it rather than series: the point at a turn already holds both readings, so `real` and `imaginary` hand back the
+//! node at that turn and nothing is computed. The definition still lives in [`Exponential::RULES`], because a
+//! *numeric* reading is exactly what the crate refuses -- a series, a truncation and an error term are three things
+//! that are not the exponential, and the projections need none of them.
+//!
+//! The type system is what keeps the two readings apart: `real` returns a [`CosineAt`] and `imaginary` a [`SineAt`],
+//! so a caller cannot read the vertical coordinate down the horizontal axis. That check needs no claim because it
+//! cannot compile the wrong way round.
 //!
 //! # What is exact
 //!
@@ -18,7 +24,7 @@
 
 use crate::defined::Defined;
 use crate::ratio::Ratio;
-use crate::turn::{CosineAt, SineAt};
+use crate::turn::{CosineAt, SineAt, quarter_value};
 use core::marker::PhantomData;
 use maph_macros::maph;
 
@@ -195,13 +201,150 @@ fn the_turns_add_on_the_circle() {
 
 impl<const N: usize, const D: usize> ExponentialAt<N, D> {
     /// The point's horizontal coordinate, which is `cos`.
+    ///
+    /// A projection, not a computation: the node at turn `N/D` *is* the pair, and this reads the first of the two. The
+    /// value, where there is one, comes from [`CosineAt::exact`] -- which is a quarter turn or nothing.
     pub const fn real(&self) -> CosineAt<N, D> {
-        todo!()
+        CosineAt(PhantomData)
     }
 
     /// The point's vertical coordinate, which is `sin`.
     pub const fn imaginary(&self) -> SineAt<N, D> {
-        todo!()
+        SineAt(PhantomData)
+    }
+}
+
+/// `(cos, sin)` at the turn `N/4`, reached **through the exponential's own projections**.
+///
+/// The two annotations are the check that the projections are the ones they claim: `real` must hand back a
+/// [`CosineAt`] and `imaginary` a [`SineAt`], and the wrong way round does not compile. `exact` carries no receiver,
+/// so the value is read by type -- the node names the turn, and the turn names the value.
+const fn pair_at<const N: usize>() -> (i64, i64) {
+    let point = ExponentialAt::<N, 4>(PhantomData);
+    let horizontal: CosineAt<N, 4> = point.real();
+    let vertical: SineAt<N, 4> = point.imaginary();
+    let _ = (horizontal, vertical);
+    (
+        quarter_value(CosineAt::<N, 4>::exact()),
+        quarter_value(SineAt::<N, 4>::exact()),
+    )
+}
+
+/// The cosine of the turn `N/4`.
+const fn read_cosine<const N: usize>() -> i64 {
+    pair_at::<N>().0
+}
+
+/// The sine of the turn `N/4`, the same way.
+const fn read_sine<const N: usize>() -> i64 {
+    pair_at::<N>().1
+}
+
+/// Do two coordinate pairs add the way their angles do?
+const fn adds_like_the_angle(
+    cos_p: i64,
+    sin_p: i64,
+    cos_q: i64,
+    sin_q: i64,
+    cos_sum: i64,
+    sin_sum: i64,
+) -> bool {
+    cos_sum == cos_p * cos_q - sin_p * sin_q && sin_sum == sin_p * cos_q + cos_p * sin_q
+}
+
+/// **The two readings compose the way the angles add** -- the payoff of the projections being projections.
+///
+/// `exp` turns addition of turns into composition of points, which the exponential's own claim already states. Reading
+/// that composition through the two coordinates gives the addition formulae, and they are a **different computation**
+/// from the one the homomorphism claim makes: there the turns add and the points compose, here five separate exact
+/// values multiply and subtract. The two paths agreeing is the content.
+///
+/// ```text
+///   cos(p + q) = cos p cos q - sin p sin q
+///   sin(p + q) = sin p cos q + cos p sin q
+/// ```
+///
+/// Both are checked at quarter turns, where the crate has exact values, and both are checked on the readings that
+/// [`ExponentialAt::real`] and [`ExponentialAt::imaginary`] hand back. The signs are what a wrong reading breaks: a
+/// sum where the difference belongs fails on the first case that has a nonzero product, which is `q` and `q`.
+#[maph(subject = crate::subject::Geometry, const_check = true)]
+pub struct TheReadsComposeLikeTheAngleAdds;
+
+impl TheReadsComposeLikeTheAngleAdds {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // quarter plus quarter is the half turn: the one case where the minus sign has work to do
+        assert!(
+            adds_like_the_angle(
+                read_cosine::<1>(),
+                read_sine::<1>(),
+                read_cosine::<1>(),
+                read_sine::<1>(),
+                read_cosine::<2>(),
+                read_sine::<2>()
+            ),
+            "a quarter plus a quarter is not the half turn, so the coordinates do not add like the angle"
+        );
+        // quarter plus half is three quarters
+        assert!(
+            adds_like_the_angle(
+                read_cosine::<1>(),
+                read_sine::<1>(),
+                read_cosine::<2>(),
+                read_sine::<2>(),
+                read_cosine::<3>(),
+                read_sine::<3>()
+            ),
+            "a quarter plus a half is not three quarters"
+        );
+        // three quarters plus a quarter is the whole turn, where the pair comes home to one
+        assert!(
+            adds_like_the_angle(
+                read_cosine::<3>(),
+                read_sine::<3>(),
+                read_cosine::<1>(),
+                read_sine::<1>(),
+                read_cosine::<4>(),
+                read_sine::<4>()
+            ),
+            "three quarters plus a quarter did not come home to one"
+        );
+        // half plus half is the whole turn: a square, and the minus sign again
+        assert!(
+            adds_like_the_angle(
+                read_cosine::<2>(),
+                read_sine::<2>(),
+                read_cosine::<2>(),
+                read_sine::<2>(),
+                read_cosine::<4>(),
+                read_sine::<4>()
+            ),
+            "a half turn plus a half turn is not the whole turn"
+        );
+        // and with no angle at all the pair is untouched, which is the identity element
+        assert!(
+            adds_like_the_angle(
+                read_cosine::<0>(),
+                read_sine::<0>(),
+                read_cosine::<2>(),
+                read_sine::<2>(),
+                read_cosine::<2>(),
+                read_sine::<2>()
+            ),
+            "adding no angle moved the point"
+        );
+        // the size is one at every quarter turn, read through the same two projections
+        assert!(
+            read_cosine::<0>() * read_cosine::<0>() + read_sine::<0>() * read_sine::<0>() == 1
+                && read_cosine::<1>() * read_cosine::<1>() + read_sine::<1>() * read_sine::<1>()
+                    == 1
+                && read_cosine::<2>() * read_cosine::<2>() + read_sine::<2>() * read_sine::<2>()
+                    == 1
+                && read_cosine::<3>() * read_cosine::<3>() + read_sine::<3>() * read_sine::<3>()
+                    == 1,
+            "a quarter turn is not on the unit circle, so the two readings do not describe one point"
+        );
+        Self
     }
 }
 
