@@ -31,6 +31,7 @@
 //!   the numbers small for the scenarios here; where it would not, `checked_*` refuses rather than wrapping.
 
 use crate::Frac;
+use rayon::prelude::*;
 
 /// Words in a zero-set bit mask. Eight words hold 512 rows; the `(2, 2, 4, 4)` vertex count is 256.
 const WORDS: usize = 8;
@@ -327,54 +328,67 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
             }
             next_masks.push(mask);
         }
-        for tp in &positive {
-            for tn in &negative {
-                let mut inter = [0u64; WORDS];
-                for word in 0..WORDS {
-                    inter[word] = masks[*tp][word] & masks[*tn][word];
-                }
-                // adjacent iff no third ray vanishes on everything both vanish on
-                let mut adjacent = true;
-                for other in 0..rays.len() {
-                    if other != *tp && other != *tn && contains(&masks[other], &inter) {
-                        adjacent = false;
-                        break;
+        // The pair search is independent per `tp`, so it is a parallel map. Collection keeps the order
+        // of `positive`, so the ray list comes out in the same order the sequential loop would give:
+        // parallelism here is not allowed to change the answer.
+        let produced: Vec<Vec<(Vec<i128>, [u64; WORDS])>> = positive
+            .par_iter()
+            .map(|tp| {
+                let mut out: Vec<(Vec<i128>, [u64; WORDS])> = Vec::new();
+                for tn in &negative {
+                    let mut inter = [0u64; WORDS];
+                    for word in 0..WORDS {
+                        inter[word] = masks[*tp][word] & masks[*tn][word];
                     }
-                }
-                if !adjacent {
-                    continue;
-                }
-                let sp = signs[*tp] as i128;
-                let sn = signs[*tn] as i128;
-                let mut fresh = vec![0i128; dim];
-                for k in 0..dim {
-                    fresh[k] = sp
-                        .checked_mul(rays[*tn][k])
-                        .and_then(|left| {
-                            sn.checked_mul(rays[*tp][k])
-                                .and_then(|right| left.checked_sub(right))
-                        })
-                        .expect("a new ray overflowed i128");
-                }
-                let divisor = {
-                    let mut g = 0i128;
-                    for x in &fresh {
-                        g = gcd(g, *x);
+                    // adjacent iff no third ray vanishes on everything both vanish on
+                    let mut adjacent = true;
+                    for other in 0..rays.len() {
+                        if other != *tp && other != *tn && contains(&masks[other], &inter) {
+                            adjacent = false;
+                            break;
+                        }
                     }
-                    g
-                };
-                if divisor > 1 {
-                    for x in &mut fresh {
-                        *x /= divisor;
+                    if !adjacent {
+                        continue;
                     }
+                    let sp = signs[*tp] as i128;
+                    let sn = signs[*tn] as i128;
+                    let mut fresh = vec![0i128; dim];
+                    for k in 0..dim {
+                        fresh[k] = sp
+                            .checked_mul(rays[*tn][k])
+                            .and_then(|left| {
+                                sn.checked_mul(rays[*tp][k])
+                                    .and_then(|right| left.checked_sub(right))
+                            })
+                            .expect("a new ray overflowed i128");
+                    }
+                    let divisor = {
+                        let mut g = 0i128;
+                        for x in &fresh {
+                            g = gcd(g, *x);
+                        }
+                        g
+                    };
+                    if divisor > 1 {
+                        for x in &mut fresh {
+                            *x /= divisor;
+                        }
+                    }
+                    let mut mask = inter;
+                    set_bit(&mut mask, i);
+                    out.push((fresh, mask));
                 }
+                out
+            })
+            .collect();
+        for group in produced {
+            for (fresh, mask) in group {
                 if seen.contains(&fresh) {
                     continue;
                 }
                 seen.push(fresh.clone());
                 next_rays.push(fresh);
-                let mut mask = inter;
-                set_bit(&mut mask, i);
                 next_masks.push(mask);
             }
         }
