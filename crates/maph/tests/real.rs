@@ -1,8 +1,9 @@
 //! What the crate takes from the reals, and what it refuses.
 
 use maph::real::{
-    ARITHMETIC_ROWS, AnsweredBy, CITATION_ROWS, DEMANDS, Demand, NEVER_ROWS, Supplier,
-    TheLimitIsNotAmongTheRationals, depth_excluding, reason, report, root_two_ladder, supplier,
+    ARITHMETIC_ROWS, AnsweredBy, CITATION_ROWS, CONSTRUCTION_ROWS, DEMANDS, Demand, NEVER_ROWS,
+    Supplier, TheLimitIsNotAmongTheRationals, depth_excluding, reason, report, root_two_ladder,
+    supplier,
 };
 
 #[test]
@@ -11,10 +12,13 @@ fn only_limits_are_irreducibly_real() {
     assert_eq!(supplier(Demand::OrderedField), Supplier::Arithmetic);
     assert_eq!(supplier(Demand::Density), Supplier::Arithmetic);
 
-    // the limit rows are the only cited ones, and they are the same fact twice
-    assert_eq!(supplier(Demand::Completeness), Supplier::Citation);
-    assert_eq!(supplier(Demand::InfiniteSum), Supplier::Citation);
-    assert!(reason(Demand::InfiniteSum).contains("completeness"));
+    // the limit rows are the same fact twice, and they are built rather than cited now: a real is a ladder
+    assert_eq!(supplier(Demand::Completeness), Supplier::Construction);
+    assert_eq!(supplier(Demand::InfiniteSum), Supplier::Construction);
+    assert!(reason(Demand::Completeness).contains("ladder"));
+    assert!(reason(Demand::InfiniteSum).contains("ladder"));
+    // and nothing is cited any more: the crate either pays or builds
+    assert_eq!(CITATION_ROWS, 0);
 
     // and the two things that must never be assumed
     assert_eq!(supplier(Demand::DecimalTabulation), Supplier::Never);
@@ -34,10 +38,15 @@ fn only_limits_are_irreducibly_real() {
         .iter()
         .filter(|d| supplier(**d) == Supplier::Never)
         .count();
+    let built = DEMANDS
+        .iter()
+        .filter(|d| supplier(**d) == Supplier::Construction)
+        .count();
     assert_eq!(arithmetic, ARITHMETIC_ROWS);
     assert_eq!(citations, CITATION_ROWS);
     assert_eq!(never, NEVER_ROWS);
-    assert_eq!(arithmetic + citations + never, DEMANDS.len());
+    assert_eq!(built, CONSTRUCTION_ROWS);
+    assert_eq!(arithmetic + citations + never + built, DEMANDS.len());
 }
 
 #[test]
@@ -52,16 +61,19 @@ fn the_table_refuses_a_wrong_supplier() {
         answer
     }
 
-    // ordering is arithmetic (row 0, supplier 0) and completeness is a citation (2, 1)
+    // ordering is arithmetic (row 0, supplier 0) and completeness is constructed (2, 3)
     assert!(!refuses(|| {
         AnsweredBy::<0, 0>::witness();
     }));
     assert!(!refuses(|| {
-        AnsweredBy::<2, 1>::witness();
+        AnsweredBy::<2, 3>::witness();
     }));
-    // claiming completeness is arithmetic is refused
+    // claiming completeness is arithmetic is refused, and so is claiming it is merely cited now
     assert!(refuses(|| {
         AnsweredBy::<2, 0>::witness();
+    }));
+    assert!(refuses(|| {
+        AnsweredBy::<2, 1>::witness();
     }));
     // and so is claiming decimal tabulation is anything but refused
     assert!(refuses(|| {
@@ -81,7 +93,9 @@ fn the_report_prints_the_table() {
     let text = report();
     assert!(text.contains("demand"));
     assert!(text.contains("that a limit exists"));
-    assert!(text.contains("citation"));
+    // the limit rows are built now, and nothing is cited: the word does not appear at all
+    assert!(text.contains("constructed"));
+    assert!(!text.contains("citation"), "a cited row came back: {text}");
     assert!(text.contains("decidable equality"));
     // six rows, plus the header
     assert_eq!(text.lines().count(), 7, "the table should have six rows");

@@ -24,7 +24,18 @@
 //! needs; the zero-free margin is generated from a height. So the real numbers are needed
 //! as a place for limits to live, not as a set of values to read off.
 //!
-//! # The citation is demanded, not assumed
+//! # The row is built, not assumed
+//!
+//! The crate grew a type for the infinite: [`crate::analysis::ladder`] names a real by a **tag** -- a finite rule that
+//! gives a whole-number reading at every depth. A ladder is not a sequence converging to something else; it is the real
+//! number, so "a limit exists" is no longer a fact borrowed from outside. It is what the type is for.
+//!
+//! That does not prove completeness, and it would be dishonest to say so. It **replaces the question**: there is no
+//! gap between the number and its name, because the name is the reading and the reading is exact integers at every
+//! depth. The row moves out of the cited column into a construction, and the price is stated in the same place --
+//! `DecidableEquality` stays in the **never** column, since two names are never decided to be one number.
+//!
+//! # And the citation is still demanded, not assumed
 //!
 //! A cited row would be a hole if it were merely written down. What can be proved is the **necessity**: run the
 //! crate's own bracket machinery on the square root of two, halving forever. The brackets nest at every depth, each
@@ -74,6 +85,8 @@ pub enum Supplier {
     Arithmetic,
     /// A named theorem, cited rather than reproduced.
     Citation,
+    /// A type this crate carries: the thing is built, so the demand is met by what its values *are*.
+    Construction,
     /// Nothing should supply it, and assuming it is a mistake.
     Never,
 }
@@ -84,6 +97,7 @@ impl Supplier {
         match self {
             Supplier::Arithmetic => "arithmetic",
             Supplier::Citation => "citation",
+            Supplier::Construction => "constructed",
             Supplier::Never => "never",
         }
     }
@@ -108,8 +122,8 @@ pub const fn supplier(demand: Demand) -> Supplier {
     match demand {
         Demand::OrderedField => Supplier::Arithmetic,
         Demand::Density => Supplier::Arithmetic,
-        Demand::Completeness => Supplier::Citation,
-        Demand::InfiniteSum => Supplier::Citation,
+        Demand::Completeness => Supplier::Construction,
+        Demand::InfiniteSum => Supplier::Construction,
         Demand::DecimalTabulation => Supplier::Never,
         Demand::DecidableEquality => Supplier::Never,
     }
@@ -121,10 +135,14 @@ pub const fn reason(demand: Demand) -> &'static str {
         Demand::OrderedField => "Ratio compares by cross-multiplication, exactly, in integers",
         Demand::Density => "Bracket holds two rationals and contains decides what lies between",
         Demand::Completeness => {
-            "a least upper bound is a theorem about the reals, not arithmetic; the ladder proves nothing in this \
-             crate can supply it (TheLimitIsNotAmongTheRationals)"
+            "a real is a ladder (analysis::ladder): a tag with a whole-number reading at every depth, so a limit is \
+             named rather than proved -- and nothing in arithmetic could have named it \
+             (TheLimitIsNotAmongTheRationals)"
         }
-        Demand::InfiniteSum => "monotone convergence, which is completeness in another dress",
+        Demand::InfiniteSum => {
+            "the ladder again, read at more depths: a sum of ladders is a ladder costing one bit of depth per \
+             addition (ComparisonRefusesRatherThanAssertingEquality)"
+        }
         Demand::DecimalTabulation => {
             "digits are a projection onto a coordinate line, and a decidable one"
         }
@@ -143,8 +161,8 @@ pub const fn reason(demand: Demand) -> &'static str {
 ///
 /// // ordering is ours
 /// let _ = AnsweredBy::<0, 0>::witness();
-/// // completeness is not
-/// let _ = AnsweredBy::<2, 1>::witness();
+/// // completeness is built, not borrowed: index 3 is `Construction`
+/// let _ = AnsweredBy::<2, 3>::witness();
 /// ```
 ///
 /// ```compile_fail
@@ -163,7 +181,8 @@ impl<const DEMAND: usize, const SUPPLIER: usize> AnsweredBy<DEMAND, SUPPLIER> {
         let claimed = match SUPPLIER {
             0 => Supplier::Arithmetic,
             1 => Supplier::Citation,
-            _ => Supplier::Never,
+            2 => Supplier::Never,
+            _ => Supplier::Construction,
         };
         let actual = supplier(DEMANDS[DEMAND]);
         assert!(
@@ -172,6 +191,7 @@ impl<const DEMAND: usize, const SUPPLIER: usize> AnsweredBy<DEMAND, SUPPLIER> {
                 (Supplier::Arithmetic, Supplier::Arithmetic)
                     | (Supplier::Citation, Supplier::Citation)
                     | (Supplier::Never, Supplier::Never)
+                    | (Supplier::Construction, Supplier::Construction)
             ),
             "that demand is not answered that way"
         );
@@ -327,7 +347,9 @@ impl TheLimitIsNotAmongTheRationals {
 
 /// How many rows this crate pays for itself, and how many it cites.
 pub const ARITHMETIC_ROWS: usize = 2;
-/// See [`ARITHMETIC_ROWS`].
-pub const CITATION_ROWS: usize = 2;
+/// See [`ARITHMETIC_ROWS`] -- there are none left: the limit rows moved to [`CONSTRUCTION_ROWS`].
+pub const CITATION_ROWS: usize = 0;
 /// See [`ARITHMETIC_ROWS`].
 pub const NEVER_ROWS: usize = 2;
+/// See [`ARITHMETIC_ROWS`]: rows met by a type the crate carries, which is where the two limit rows went.
+pub const CONSTRUCTION_ROWS: usize = 2;
