@@ -1,7 +1,10 @@
 //! The knot of transcendentals, taken from outside the crate: the circle's order, its two distinguished
 //! points, and the identity that ties additive to multiplicative.
 
-use maph::exp::{TheExponentialReturnsAtWholeTurns, every_turn_returns_at_whole_turns};
+use maph::exp::{
+    TheExponentialReturnsAtWholeTurns, TheReadsComposeLikeTheAngleAdds,
+    every_turn_returns_at_whole_turns,
+};
 use maph::symbol::{
     APointTimesItsReflectionIsTheIdentity, EulerIdentity, ExpTurn, HalfTurn, TheOrderIsTheQuotient,
     TwoTorsion, every_point_and_its_reflection_meet_at_the_identity,
@@ -17,6 +20,8 @@ const MAGNITUDE: APointTimesItsReflectionIsTheIdentity<4, 1> =
 // the knot: a whole turn is the identity, a quarter is not, an eighth is not even exact
 const WHOLE: TheExponentialReturnsAtWholeTurns<2, 1> =
     TheExponentialReturnsAtWholeTurns::<2, 1>::witness();
+// the two readings of the point compose the way the angles add
+const READS: TheReadsComposeLikeTheAngleAdds = TheReadsComposeLikeTheAngleAdds::witness();
 const QUARTER: TheExponentialReturnsAtWholeTurns<1, 4> =
     TheExponentialReturnsAtWholeTurns::<1, 4>::witness();
 const EIGHTH_UNREADABLE: TheExponentialReturnsAtWholeTurns<1, 8> =
@@ -112,4 +117,19 @@ fn a_point_times_its_reflection_is_one() {
     );
     // and every point on every circle up to twelve agrees
     assert!(every_point_and_its_reflection_meet_at_the_identity(12));
+}
+
+/// The projections, read from outside: the exponential at a quarter turn has cosine 0 and sine 1.
+#[test]
+fn the_two_reads_are_the_two_axes() {
+    let _ = READS;
+    use maph::turn::{CosineAt, SineAt};
+    // the quarter turn, whose pair is (0, 1)
+    assert_eq!(CosineAt::<1, 4>::exact(), Some(0));
+    assert_eq!(SineAt::<1, 4>::exact(), Some(1));
+    // no turn at all, whose pair is (1, 0)
+    assert_eq!(CosineAt::<0, 4>::exact(), Some(1));
+    assert_eq!(SineAt::<0, 4>::exact(), Some(0));
+    // and an eighth of a turn has no exact value, which is where the knot stops
+    assert_eq!(CosineAt::<1, 8>::exact(), None);
 }
