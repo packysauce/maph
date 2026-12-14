@@ -533,3 +533,65 @@ fn the_rate_chain_is_ordered_in_windows() {
         "the wobble and the counting error stopped being far apart"
     );
 }
+
+/// The claim that **the chain fits in one word**.
+///
+/// The tower packs a coefficient and an exponent into one integer by interleaving their bits — the Morton code — so
+/// that a pair becomes one number whose halves can be read back with a stride of two. The square-root trade of
+/// [`QuadraticCostMeetsBudget`] is exactly that kind of pair: a chain of `m` lifts costs `m²`, so `(m, m²)` is a
+/// small number and a big one, and the interleaved word orders the chain by cost **without a multiplication**:
+///
+/// ```text
+///   fits(m, budget)  <=>  interleave(m, m*m) <= interleave(isqrt(budget), budget)
+/// ```
+///
+/// The sweep checks the two spellings agree for every chain up to sixty-four steps against every budget below
+/// five hundred and twelve, and that the words are strictly increasing along the chain, which is what lets a
+/// comparison stand in for the product.
+///
+/// What it does not do: the word is two thirty-two-bit fields, so it holds a bounded chain. The skirt's shortfall
+/// ([`crate::sphere::the_skirt_is_short_by_the_levels_of_the_levels`]) has no ceiling, so this encoding buys the
+/// near field and no more.
+#[maph(subject = crate::subject::Analysis)]
+pub struct TheChainFitsInOneWord;
+
+impl TheChainFitsInOneWord {
+    /// The word for a chain of `steps` lifts: the steps on the even bits, their cost on the odd ones.
+    pub const fn word(steps: usize) -> u64 {
+        crate::number::tower::interleave(steps as u32, (steps * steps) as u32)
+    }
+
+    /// The word a budget allows: the longest chain it permits, and the budget itself.
+    pub const fn allowance_word(budget: usize) -> u64 {
+        crate::number::tower::interleave(crate::error::isqrt(budget) as u32, budget as u32)
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // strictly increasing along the chain, so the word carries the order
+        let mut steps = 1usize;
+        while steps < 64 {
+            assert!(
+                Self::word(steps) < Self::word(steps + 1),
+                "the words stopped increasing along the chain, so the order is not carried"
+            );
+            steps += 1;
+        }
+
+        // and the fit test is one comparison, for every chain against every budget in reach
+        let mut budget = 1usize;
+        while budget <= 512 {
+            let allowance = Self::allowance_word(budget);
+            let mut chain = 1usize;
+            while chain <= 64 {
+                assert!(
+                    (chain * chain <= budget) == (Self::word(chain) <= allowance),
+                    "the comparison and the product disagree about whether the chain fits"
+                );
+                chain += 1;
+            }
+            budget += 1;
+        }
+        Self
+    }
+}

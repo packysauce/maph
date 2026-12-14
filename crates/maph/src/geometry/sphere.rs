@@ -1093,6 +1093,57 @@ impl<const SPAN: usize, const SEPARATION: usize> ASeparationCapsTheCount<SPAN, S
     }
 }
 
+/// The claim that **the skirt is cheaper to hold than the tower**.
+///
+/// The skirt's room is `log t + log log t`, which in bits is `bits + levels_of(bits)`. A Morton interleave of two
+/// `bits`-wide fields costs `2 * bits`. For every height the skirt is stated at, the first is strictly smaller,
+/// because `levels_of(bits) < bits` for every width above one:
+///
+/// ```text
+///   bits + levels_of(bits)  <  2 * bits
+///   1034 at a height of 2^1024       against 2048 for an interleave
+/// ```
+///
+/// That is why the chain and the skirt want different words: the chain's pair wants a stride of two, while the
+/// skirt's shortfall needs one more bit each time the *bit width* doubles — ten bits at `2^1024`, where an
+/// interleave would want a thousand and twenty-four. A word sized for the tower wastes most of what the skirt
+/// actually needs.
+#[maph(subject = crate::subject::Geometry)]
+pub struct TheSkirtCostsLessThanTheTower;
+
+impl TheSkirtCostsLessThanTheTower {
+    /// The room the count needs, in bits.
+    pub const fn skirt_room(bits: usize) -> usize {
+        bits + crate::error::levels_of(bits)
+    }
+
+    /// The room an interleave of two `bits`-wide fields needs.
+    pub const fn tower_room(bits: usize) -> usize {
+        2 * bits
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut bits = 4usize;
+        while bits <= 1024 {
+            assert!(
+                Self::skirt_room(bits) < Self::tower_room(bits),
+                "the skirt wanted as much room as the tower, so the two words are one"
+            );
+            assert!(
+                Self::skirt_room(bits) - bits == crate::error::levels_of(bits),
+                "the skirt's overhead is not the levels of the levels"
+            );
+            bits *= 2;
+        }
+        assert!(
+            Self::skirt_room(1024) == 1034,
+            "ten bits of overhead at a height of a thousand and twenty-four is the claim"
+        );
+        Self
+    }
+}
+
 /// The refusal: no arc holds the zeros, so no compactification carries the function.
 ///
 /// `ZEROS` points separated by `SEPARATION` need an arc of `(ZEROS - 1) * SEPARATION`. Each extra

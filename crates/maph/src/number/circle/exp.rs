@@ -204,3 +204,128 @@ impl<const N: usize, const D: usize> ExponentialAt<N, D> {
         todo!()
     }
 }
+
+/// The claim that **the exponential returns to one exactly at whole turns**.
+///
+/// This is the knot tied. Three strands that were neighbours become one statement:
+///
+/// - [`ExponentialAt`] is the point `e^(i theta)`, read through its two projections.
+/// - [`TwoTorsion`](crate::symbol::TwoTorsion) says the half turn is the only order-two point besides standing still,
+///   so the period is **not** half a turn.
+/// - [`TheOrderIsTheQuotient`](crate::symbol::TheOrderIsTheQuotient) says the return steps are exactly the multiples
+///   of an order, so the period is not a proper divisor either.
+///
+/// Together: `e^(i theta) = 1` **iff** `theta` is a whole number of turns, and one turn is the generator. That is what
+/// makes `2 pi` the period rather than a period, and it is the same sentence as `pi` being half of it — `pi` is where
+/// the exponential has gone as far as it can without coming back.
+///
+/// Everything here is a count. The point is a reduced pair of integers, the return is divisibility, and the value is
+/// read from the four quarter turns; nothing is approximated, and a turn the crate cannot evaluate is a `None` rather
+/// than a guess.
+///
+/// ```
+/// use maph::exp::TheExponentialReturnsAtWholeTurns;
+///
+/// // two whole turns is the identity
+/// let _ = TheExponentialReturnsAtWholeTurns::<2, 1>::witness();
+/// assert_eq!(
+///     TheExponentialReturnsAtWholeTurns::<2, 1>::reads_one(),
+///     Some(true)
+/// );
+/// // a quarter turn is not, and it is still exact enough to say so
+/// let _ = TheExponentialReturnsAtWholeTurns::<1, 4>::witness();
+/// assert_eq!(
+///     TheExponentialReturnsAtWholeTurns::<1, 4>::reads_one(),
+///     Some(false)
+/// );
+/// // and an eighth is exact at nothing: the crate names the point and cannot evaluate it
+/// let _ = TheExponentialReturnsAtWholeTurns::<1, 8>::witness();
+/// assert_eq!(TheExponentialReturnsAtWholeTurns::<1, 8>::reads_one(), None);
+/// ```
+///
+/// ```compile_fail
+/// use maph::exp::TheExponentialReturnsAtWholeTurns;
+/// // a turn divided into no parts is not a turn
+/// const NONE: TheExponentialReturnsAtWholeTurns<1, 0> = TheExponentialReturnsAtWholeTurns::<1, 0>::witness();
+/// ```
+#[maph(subject = crate::subject::Geometry)]
+pub struct TheExponentialReturnsAtWholeTurns<const N: usize, const D: usize>;
+
+impl<const N: usize, const D: usize> TheExponentialReturnsAtWholeTurns<N, D> {
+    /// The point the turn reaches, reduced: `1` is `(0, 1)`.
+    pub const fn point() -> (usize, usize) {
+        Exponential::at_turn(N, D)
+    }
+
+    /// Does the exponential read one here? `None` when the turn is not one the crate can evaluate.
+    ///
+    /// One is the pair `(cos, sin) = (1, 0)`: size one, pointing along the axis. Any other exact pair is a different
+    /// point, and a turn off the quarter grid has no pair at all.
+    pub const fn reads_one() -> Option<bool> {
+        match (CosineAt::<N, D>::exact(), SineAt::<N, D>::exact()) {
+            (Some(cosine), Some(sine)) => Some(cosine == 1 && sine == 0),
+            (_, _) => None,
+        }
+    }
+
+    /// Is this a whole number of turns, by the arithmetic of the turn itself?
+    pub const fn is_a_whole_turn() -> bool {
+        assert!(D >= 1, "a turn needs at least one division");
+        N % D == 0
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let whole = Self::is_a_whole_turn();
+        match Self::reads_one() {
+            // where the pair is exact it must agree with the turn arithmetic
+            Some(read) => assert!(
+                read == whole,
+                "the exact pair and the turn arithmetic disagree about whether this turn is whole"
+            ),
+            // and a whole turn is always exact, because it is the zeroth quarter turn
+            None => assert!(
+                !whole,
+                "a whole turn had no exact value, so the identity is not being read off the circle"
+            ),
+        }
+        // the kernel over a grid, so the claim is not one point agreeing with itself
+        assert!(
+            every_turn_returns_at_whole_turns(12),
+            "some turn returned at one that is not a whole number of turns"
+        );
+        // and the generator is a whole turn, not a half: the half turn is minus one, not one.
+        // Tuple `==` is not const, so the pair is matched rather than compared.
+        let half = (SineAt::<1, 2>::exact(), CosineAt::<1, 2>::exact());
+        let half_is_the_identity = match half {
+            (Some(sine), Some(cosine)) => sine == 0 && cosine == 1,
+            (_, _) => false,
+        };
+        assert!(
+            !half_is_the_identity,
+            "the half turn read as the identity, so the period is not one turn"
+        );
+        Self
+    }
+}
+
+/// Does every turn up to `bound` divisions return to one at exactly its whole turns?
+///
+/// The sweep behind the claim: `n` over `d`, the point reduced, and the return compared with `d | n`. Both directions
+/// — a whole turn returns, and nothing else does.
+pub const fn every_turn_returns_at_whole_turns(bound: usize) -> bool {
+    let mut d = 1usize;
+    while d <= bound {
+        let mut n = 0usize;
+        while n <= 2 * d {
+            let point = Exponential::at_turn(n, d);
+            let returned = point.0 == 0 && point.1 == 1;
+            if returned != (n % d == 0) {
+                return false;
+            }
+            n += 1;
+        }
+        d += 1;
+    }
+    true
+}
