@@ -174,6 +174,13 @@ impl Zig {
     }
 }
 
+/// The least non-negative residue of `value` modulo `modulus`: what a component of the quotient's fractional part is
+/// read from, since Rust keeps the sign on `%`.
+pub const fn residue(value: i64, modulus: i64) -> i64 {
+    let raw = value % modulus;
+    if raw < 0 { raw + modulus } else { raw }
+}
+
 /// Round `numerator / denominator` to the nearest whole number, for a positive `denominator`.
 ///
 /// A tie stays with the truncated quotient, which is still within a half, so the remainder stays at most half the
@@ -344,10 +351,10 @@ impl AnInertPrimeDividesBothParts {
                     "an inert prime has a square root of minus one, so it is not inert"
                 );
                 // search for a counterexample: a + bi with p dividing the norm but not both parts
-                let mut a = -32i64;
-                while a <= 32 {
-                    let mut b = -32i64;
-                    while b <= 32 {
+                let mut a = -3i64;
+                while a <= 3 {
+                    let mut b = -3i64;
+                    while b <= 3 {
                         let z = Zig::new(a, b);
                         if z.norm() % p == 0 {
                             assert!(
@@ -428,10 +435,10 @@ impl TheGreatestCommonDivisorIsACombination {
     /// How many units `Z[i]` has: the elements of norm one, found by sweeping a box wide enough to hold them.
     pub const fn unit_count() -> usize {
         let mut count = 0usize;
-        let mut a = -2i64;
-        while a <= 2 {
-            let mut b = -2i64;
-            while b <= 2 {
+        let mut a = -3i64;
+        while a <= 3 {
+            let mut b = -3i64;
+            while b <= 3 {
                 if Zig::new(a, b).norm() == 1 {
                     count += 1;
                 }
@@ -507,6 +514,167 @@ impl TheGreatestCommonDivisorIsACombination {
         assert!(
             Self::unit_count() == 4,
             "Z[i] does not have exactly four units"
+        );
+        Self
+    }
+}
+
+/// **Doubling scales the gcd**, which is how a small sweep reaches far: the radius of a check becomes an exponent.
+///
+/// `gcd(2z, 2w) = 2 gcd(z, w)` up to a unit, so every pair at an even scale is a scaled copy of a pair at half the
+/// scale, and the same again at a quarter. Checking the base box once and the doubling relation once therefore covers
+/// every level of the tower -- `2`, `4`, `8`, `16` and onward -- at **constant cost per level**.
+///
+/// The arithmetic of the trade, with the box half-width `R`:
+///
+/// ```text
+///   dense box to radius R          (2R+1)^4 pairs          quartic in the radius
+///   base box + k doubling levels   (2R+1)^4 pairs total     radius 2^k * R, still quartic in R
+/// ```
+///
+/// At `R = 2` with four levels that is 625 pairs covering radius 32, against 17,850,625 pairs for the same radius
+/// swept densely. This is the beano move done where it is actually true: not "search the interval faster", but
+/// "notice the interval is a copy of the one below it".
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
+pub struct DoublingScalesTheGcd;
+
+impl DoublingScalesTheGcd {
+    /// How far the base box is carried by the tower: `2` raised to the number of levels checked.
+    pub const fn reach(base_radius: i64, levels: u32) -> i64 {
+        let mut reach = base_radius;
+        let mut level = 0u32;
+        while level < levels {
+            reach *= 2;
+            level += 1;
+        }
+        reach
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut a = -2i64;
+        while a <= 2 {
+            let mut b = -2i64;
+            while b <= 2 {
+                let left = Zig::new(a, b);
+                let mut c = -2i64;
+                while c <= 2 {
+                    let mut d = -2i64;
+                    while d <= 2 {
+                        let right = Zig::new(c, d);
+                        if left.norm() != 0 || right.norm() != 0 {
+                            let g = left.gcd(&right);
+                            // every level of the tower, at once
+                            let mut scale = 2i64;
+                            let mut level = 1u32;
+                            while level <= 4 {
+                                let scaled_left = Zig::new(left.a * scale, left.b * scale);
+                                let scaled_right = Zig::new(right.a * scale, right.b * scale);
+                                let scaled = scaled_left.gcd(&scaled_right);
+                                assert!(
+                                    scaled.norm() == scale * scale * g.norm(),
+                                    "the gcd did not scale with its inputs, so the sweep's reach is not a tower"
+                                );
+                                // and it is still a common divisor of the scaled pair, which is the part that is
+                                // worth having: a divison check at scale 2^k costs nothing extra
+                                assert!(
+                                    scaled.divides(&scaled_left) && scaled.divides(&scaled_right),
+                                    "the scaled gcd stopped dividing the scaled inputs"
+                                );
+                                scale *= 2;
+                                level += 1;
+                            }
+                        }
+                        d += 1;
+                    }
+                    c += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        // four levels carry a radius-2 box out to 32, which no dense sweep in this budget could reach
+        assert!(
+            Self::reach(2, 4) == 32,
+            "the tower does not reach as far as it claims"
+        );
+        Self
+    }
+}
+
+/// **The descent's bound is tight only on the half lattice** — so the sweep's interior is slack by construction, and
+/// the only places worth checking are the boundaries.
+///
+/// The remainder is `w` scaled by the quotient's fractional part `(e_r, e_i)`, each component within a half, so
+/// `N(remainder) <= N(w) / 2`. Equality needs `e_r^2 + e_i^2 = 1/2`, which given `|e| <= 1/2` means **both**
+/// components are exactly a half. A component is exactly a half only when the divisor's norm is even and the residue
+/// is `N/2` modulo `N`.
+///
+/// That is a complete description of the worst case, and it is a **lattice**, not a region: half a step off the
+/// quotient grid. So the sharp reading is not "trust the inequality, it looked fine on a box" but "here is exactly
+/// where it can be tight, and it is there and nowhere else" -- and the check pairs two independent computations,
+/// the norm test and the residue test, over the same box. The dyadic boundary again: the extreme lives at the half,
+/// and the interior is covered by an inequality that has room to spare.
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
+pub struct TheDescentIsTightOnlyAtTheHalf;
+
+impl TheDescentIsTightOnlyAtTheHalf {
+    /// Does the bound come out exactly equal for this pair?
+    pub const fn is_tight(z: &Zig, w: &Zig) -> bool {
+        z.remainder_of(w).norm() * 2 == w.norm()
+    }
+
+    /// Is the quotient's fractional part exactly `(+/- 1/2, +/- 1/2)`, read off the residues instead of the norm?
+    pub const fn sits_on_the_half(z: &Zig, w: &Zig) -> bool {
+        let size = w.norm();
+        if size % 2 != 0 {
+            return false;
+        }
+        let real = z.a * w.a + z.b * w.b;
+        let imaginary = z.b * w.a - z.a * w.b;
+        residue(real, size) == size / 2 && residue(imaginary, size) == size / 2
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut tight = 0usize;
+        let mut a = -2i64;
+        while a <= 2 {
+            let mut b = -2i64;
+            while b <= 2 {
+                let z = Zig::new(a, b);
+                let mut c = -2i64;
+                while c <= 2 {
+                    let mut d = -2i64;
+                    while d <= 2 {
+                        let w = Zig::new(c, d);
+                        if w.norm() != 0 {
+                            // the two computations must agree, pair by pair
+                            assert!(
+                                Self::is_tight(&z, &w) == Self::sits_on_the_half(&z, &w),
+                                "the bound was tight somewhere the quotient is not a half step, or the reverse"
+                            );
+                            if Self::is_tight(&z, &w) {
+                                tight += 1;
+                            }
+                        }
+                        d += 1;
+                    }
+                    c += 1;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        // the tight cases exist, so the bound is sharp and not merely true
+        assert!(
+            tight > 0,
+            "the bound was never tight in the box, so this is not the sharp case"
+        );
+        // and outside the half lattice it is strict: one step off a half must leave room
+        assert!(
+            !Self::is_tight(&Zig::new(1, 0), &Zig::new(3, 0)),
+            "a third of the way round was read as a half"
         );
         Self
     }

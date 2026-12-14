@@ -1,13 +1,17 @@
 //! The Gaussian integer claims, evaluated.
 
 use maph::gaussian_integers::{
-    AnInertPrimeDividesBothParts, TheGreatestCommonDivisorIsACombination,
-    TheSplitPrimesAreTheSumsOfTwoSquares, Zig, sqrt_of_minus_one, sum_of_two_squares,
+    AnInertPrimeDividesBothParts, DoublingScalesTheGcd, TheDescentIsTightOnlyAtTheHalf,
+    TheGreatestCommonDivisorIsACombination, TheSplitPrimesAreTheSumsOfTwoSquares, Zig,
+    sqrt_of_minus_one, sum_of_two_squares,
 };
 
 // the claim evaluated at const time, so the sweep in the witness runs in the compiler and not in the test binary
 const GCD: TheGreatestCommonDivisorIsACombination =
     TheGreatestCommonDivisorIsACombination::witness();
+// the beano pair: the tower that extends the sweep's reach, and the boundary that says where the sweep is sharp
+const TOWER: DoublingScalesTheGcd = DoublingScalesTheGcd::witness();
+const SHARP: TheDescentIsTightOnlyAtTheHalf = TheDescentIsTightOnlyAtTheHalf::witness();
 
 #[test]
 fn every_gaussian_claim_is_evaluated() {
@@ -15,6 +19,8 @@ fn every_gaussian_claim_is_evaluated() {
         TheSplitPrimesAreTheSumsOfTwoSquares::witness(),
         AnInertPrimeDividesBothParts::witness(),
         TheGreatestCommonDivisorIsACombination::witness(),
+        DoublingScalesTheGcd::witness(),
+        TheDescentIsTightOnlyAtTheHalf::witness(),
     );
 }
 
