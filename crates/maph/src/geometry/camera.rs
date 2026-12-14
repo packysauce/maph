@@ -1,18 +1,17 @@
-//! A camera in types: a viewpoint, a ray, and the nearest wall it can actually see.
+//! A camera in types: a viewpoint, a ray, and the nearest wall it can actually see, in `N` dimensions.
 //!
 //! Not a renderer. What a type system can carry is the part of a raycaster that is *decidable*: given
-//! a grid of walls, a position and a direction, which wall is nearest along that ray, and how tall it
-//! projects. Every number below is an exact fraction -- no floats, no square roots except where a
-//! Pythagorean triple makes one an integer.
+//! a set of solid cells, a position and a direction, which cell is nearest along that ray. Every number
+//! below is exact — no floats, no square roots except where a Pythagorean tuple makes one an integer.
 //!
 //! # The trick that makes distance rational
 //!
 //! Distance along a ray is a square root in general. Restrict the camera's direction to a
-//! **Pythagorean** pair -- `(3, 4)`, `(5, 12)`, `(8, 15)` -- and the norm `dx^2 + dy^2` is a perfect
-//! square, so `|dir|` is an *integer*. Then for a wall at `w`,
+//! **Pythagorean** tuple — `(3, 4)`, `(5, 12, 0, 0)`, `(1, 2, 2)` — and `|dir|²` is a perfect square, so
+//! `|dir|` is an *integer*. Then for a solid cell at `w`,
 //!
 //! ```text
-//!   on the ray    <=>  (w - pos) x dir = 0   and   (w - pos) . dir > 0
+//!   on the ray    <=>  |w - pos|² |dir|² - ((w - pos) . dir)² = 0   and   (w - pos) . dir > 0
 //!   distance      =    (w - pos) . dir  /  |dir|        a rational, exactly
 //!   nearest       <=>  the smallest such numerator       |dir| never changes
 //! ```
@@ -20,25 +19,34 @@
 //! That is a Wolfenstein-style raycast with the floats removed: the ray is a lattice ray, the hit test
 //! is a determinant, and the ordering is an integer comparison.
 //!
-//! The cost of that restriction is honest and worth stating: a lattice ray is a **sparse fan**. It
-//! visits the cells exactly on its line, so a direction whose line leaves the grid between cells sees
-//! nothing at all -- and [`Sight::look`] refuses rather than inventing a hit. A real renderer marches
-//! every column at every pixel; this one can only speak about the lines it can name.
+//! # Which way is a side? Dimension two only
+//!
+//! In two dimensions the hit test is the cross product `(w - pos) x dir`, and it does two jobs at once:
+//! it vanishes on the line *and* its sign says which side of it a point lies. Those are different facts,
+//! and dimension is what separates them.
+//!
+//! The general test is the **Gram determinant** `|a|²|b|² - (a · b)²`, which is the squared area of the
+//! parallelogram — the bivector `a ∧ b` squared. It vanishes exactly when the points are collinear with
+//! the camera, in every dimension, and it is never negative. So collinearity generalises and *the sign
+//! does not*: a side is only definable relative to a chosen plane, which is why
+//! [`cross_to`](Camera::cross_to) exists for `N = 2` alone. Asking for a side in four dimensions is not a
+//! missing method, it is a missing choice of plane.
 //!
 //! # And the height is a bracket
 //!
-//! Projected height is `scale / distance`, so it is a rational divided by a rational -- exactly what
+//! Projected height is `scale / distance`, so it is a rational divided by a rational — exactly what
 //! [`crate::interval::Bracket::divide_by_positive`] was built for. A `Sight` therefore carries a
-//! *bracket* on the height rather than a number, and the number of things that can go wrong between a
-//! camera and a pixel drops to the things that can go wrong in arithmetic.
+//! *bracket* on the height rather than a number. Height is a statement about a picture, so it lives on
+//! the two-dimensional sight: in `N` dimensions the picture is `(N-1)`-dimensional and this type does not
+//! claim to draw it.
 //!
 //! ```
 //! use maph::camera::{Camera, Grid, Sight, CORRIDOR};
 //!
 //! let grid = Grid::<8, 8>::new(CORRIDOR);
 //! // standing at (1, 1) looking along (3, 4)
-//! let camera = Camera::new(1, 1, 3, 4);
-//! let sight = Sight::<8, 8>::look(&grid, camera);
+//! let camera = Camera::new([1, 1], [3, 4]);
+//! let sight = Sight::<2>::look_grid(&grid, camera);
 //! // one step of (3, 4) from (1, 1) reaches the spur at (4, 5)
 //! assert_eq!(sight.wall(), (4, 5));
 //! // the numerator is (3, 4) . (3, 4) = 25, and the norm is 5
@@ -47,9 +55,18 @@
 //! // so the distance is 25/5 = 5, which is 80 sixteenths
 //! assert_eq!(sight.distance_in_sixteenths(), 80);
 //! ```
-
+//!
+//! # The cost of the lattice
+//!
+//! A lattice ray is a **sparse fan**. It visits the cells exactly on its line, so a direction whose line
+//! leaves the room between cells sees nothing at all — and [`Sight::cast`] refuses rather than inventing
+//! a hit. A real renderer marches every column at every pixel; this one can only speak about the lines it
+//! can name. The two fast marches ([`look_bresenham`], [`look_supercover`]) are two-dimensional by
+//! nature — Bresenham's line is a two-dimensional algorithm — so they are stated for `N = 2` and the
+//! general cast is the brute scan, which is sound because it skips nothing.
 use maph_macros::maph;
-/// A grid of walls, one row per line, one bit per cell.
+
+/// A grid of walls, one row per line, one bit per cell. The two-dimensional room, in a bitmask.
 pub struct Grid<const W: usize, const H: usize> {
     rows: [u64; H],
 }
@@ -77,33 +94,118 @@ impl<const W: usize, const H: usize> Clone for Grid<W, H> {
     }
 }
 
-/// Where the camera stands and which way it looks. The direction must be Pythagorean.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Camera {
-    position_x: i64,
-    position_y: i64,
-    direction_x: i64,
-    direction_y: i64,
+/// A room in `N` dimensions: a box of extent, plus the cells that are solid.
+///
+/// The box is what makes a ray stop: anything outside the extent counts as solid, so a direction with a
+/// zero component cannot slip out through a flat side.
+pub struct Room<const N: usize> {
+    extent: [i64; N],
+    cells: &'static [[i64; N]],
 }
 
-impl Camera {
-    /// A camera at a lattice point, looking along an integer direction.
-    pub const fn new(position_x: i64, position_y: i64, direction_x: i64, direction_y: i64) -> Self {
-        assert!(
-            direction_x != 0 || direction_y != 0,
-            "a camera needs a direction"
-        );
-        Self {
-            position_x,
-            position_y,
-            direction_x,
-            direction_y,
+impl<const N: usize> Room<N> {
+    /// A box of this extent, with these cells solid.
+    pub const fn new(extent: [i64; N], cells: &'static [[i64; N]]) -> Self {
+        let mut axis = 0usize;
+        while axis < N {
+            assert!(
+                extent[axis] > 0,
+                "a room needs an extent in every direction"
+            );
+            axis += 1;
         }
+        Self { extent, cells }
+    }
+
+    /// The extent of the box.
+    pub const fn extent(&self) -> [i64; N] {
+        self.extent
+    }
+
+    /// The solid cells, as listed.
+    pub const fn cells(&self) -> &'static [[i64; N]] {
+        self.cells
+    }
+
+    /// Is this cell solid? Outside the box is solid; inside, the list decides.
+    pub const fn solid(&self, at: [i64; N]) -> bool {
+        let mut axis = 0usize;
+        while axis < N {
+            if at[axis] < 0 || at[axis] >= self.extent[axis] {
+                return true;
+            }
+            axis += 1;
+        }
+        let mut index = 0usize;
+        while index < self.cells.len() {
+            let mut same = true;
+            let mut inner = 0usize;
+            while inner < N {
+                if self.cells[index][inner] != at[inner] {
+                    same = false;
+                }
+                inner += 1;
+            }
+            if same {
+                return true;
+            }
+            index += 1;
+        }
+        false
+    }
+}
+
+impl<const N: usize> Copy for Room<N> {}
+impl<const N: usize> Clone for Room<N> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+/// Where the camera stands and which way it looks, in `N` dimensions.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Camera<const N: usize> {
+    position: [i64; N],
+    direction: [i64; N],
+}
+
+impl<const N: usize> Camera<N> {
+    /// A camera at a lattice point, looking along an integer direction.
+    pub const fn new(position: [i64; N], direction: [i64; N]) -> Self {
+        let mut axis = 0usize;
+        let mut pointing = false;
+        while axis < N {
+            if direction[axis] != 0 {
+                pointing = true;
+            }
+            axis += 1;
+        }
+        assert!(pointing, "a camera needs a direction");
+        Self {
+            position,
+            direction,
+        }
+    }
+
+    /// Where it stands.
+    pub const fn position(&self) -> [i64; N] {
+        self.position
+    }
+
+    /// Which way it looks.
+    pub const fn direction(&self) -> [i64; N] {
+        self.direction
     }
 
     /// The squared length of the direction.
     pub const fn norm_squared(&self) -> i64 {
-        self.direction_x * self.direction_x + self.direction_y * self.direction_y
+        let mut total = 0i64;
+        let mut axis = 0usize;
+        while axis < N {
+            total += self.direction[axis] * self.direction[axis];
+            axis += 1;
+        }
+        total
     }
 
     /// The length of the direction, if it is Pythagorean.
@@ -119,56 +221,149 @@ impl Camera {
         None
     }
 
-    /// The signed area `(w - pos) x dir`: zero exactly when the wall is on the ray's line.
-    pub const fn cross_to(&self, x: i64, y: i64) -> i64 {
-        (x - self.position_x) * self.direction_y - (y - self.position_y) * self.direction_x
+    /// The dot product `(point - pos) . dir`: the numerator of the distance, times `|dir|`.
+    pub const fn dot_to(&self, point: [i64; N]) -> i64 {
+        let mut total = 0i64;
+        let mut axis = 0usize;
+        while axis < N {
+            total += (point[axis] - self.position[axis]) * self.direction[axis];
+            axis += 1;
+        }
+        total
     }
 
-    /// The dot product `(w - pos) . dir`: the numerator of the distance, times `|dir|`.
-    pub const fn dot_to(&self, x: i64, y: i64) -> i64 {
-        (x - self.position_x) * self.direction_x + (y - self.position_y) * self.direction_y
+    /// The signed area `(w - pos) x dir` in the plane. **Dimension two only.**
+    ///
+    /// The sign is the half of the two-dimensional answer that does not generalise: it names a side of
+    /// the ray's line, and a side needs a plane. In `N` dimensions the same determinant is
+    /// [`area_squared_to`](Camera::area_squared_to), which cannot be negative.
+    pub const fn cross_to(&self, point: [i64; 2]) -> i64 {
+        // the side of the ray that a point is on: the same determinant the crossings use
+        crate::geometry::twice_area(
+            [self.position[0], self.position[1]],
+            point,
+            [
+                self.position[0] + self.direction[0],
+                self.position[1] + self.direction[1],
+            ],
+        )
+    }
+
+    /// The squared area of the parallelogram on the direction and `point - pos`: the Gram determinant.
+    ///
+    /// This is `|a|²|b|² - (a·b)²`, which is Cauchy-Schwarz's left side and therefore never negative, and
+    /// it vanishes exactly when the three points are collinear. In one dimension it is always zero and
+    /// every point is on the ray; in two it is the square of the cross product; in `N` it is the squared
+    /// area of the bivector, which is the honest generalisation.
+    pub const fn area_squared_to(&self, point: [i64; N]) -> i64 {
+        let mut a_squared = 0i64;
+        let mut b_squared = 0i64;
+        let mut a_dot_b = 0i64;
+        let mut axis = 0usize;
+        while axis < N {
+            let a = self.direction[axis];
+            let b = point[axis] - self.position[axis];
+            a_squared += a * a;
+            b_squared += b * b;
+            a_dot_b += a * b;
+            axis += 1;
+        }
+        a_squared * b_squared - a_dot_b * a_dot_b
+    }
+
+    /// Is this cell on the ray, ahead of the camera?
+    pub const fn on_the_ray(&self, point: [i64; N]) -> bool {
+        self.area_squared_to(point) == 0 && self.dot_to(point) > 0
+    }
+}
+
+/// Are two cells the same lattice point? Component-wise, because array `==` is not const.
+pub const fn same_cell<const N: usize>(a: [i64; N], b: [i64; N]) -> bool {
+    let mut axis = 0usize;
+    while axis < N {
+        if a[axis] != b[axis] {
+            return false;
+        }
+        axis += 1;
+    }
+    true
+}
+
+impl Camera<2> {
+    /// Where it stands, coordinate by coordinate, for the two-dimensional marches.
+    pub const fn position_x(&self) -> i64 {
+        self.position[0]
+    }
+
+    /// Where it stands, coordinate by coordinate.
+    pub const fn position_y(&self) -> i64 {
+        self.position[1]
+    }
+
+    /// Which way it looks, coordinate by coordinate.
+    pub const fn direction_x(&self) -> i64 {
+        self.direction[0]
+    }
+
+    /// Which way it looks, coordinate by coordinate.
+    pub const fn direction_y(&self) -> i64 {
+        self.direction[1]
     }
 }
 
 /// What the camera can see through one ray.
-pub struct Sight<const W: usize, const H: usize> {
-    wall: (usize, usize),
+pub struct Sight<const N: usize> {
+    cell: [i64; N],
     numerator: i64,
     norm: i64,
 }
 
-impl<const W: usize, const H: usize> Sight<W, H> {
-    /// Cast the ray and find the nearest wall on it.
+impl<const N: usize> Sight<N> {
+    /// Cast the ray through a room and keep the nearest solid cell on the line.
     ///
-    /// Panics when the ray sees nothing, because a sight that sees nothing is not a sight -- the
-    /// honest answer there is a different type, not a zero.
-    pub const fn look(grid: &Grid<W, H>, camera: Camera) -> Self {
+    /// The scan is an odometer over the whole box — every cell, decoded from one index — which is what
+    /// lets one function serve every `N`. It is sound because it skips nothing, and it is slow for the
+    /// same reason. Panics when the ray sees nothing, because a sight that sees nothing is not a sight:
+    /// the honest answer there is a different type, not a zero.
+    pub const fn cast(room: &Room<N>, camera: Camera<N>) -> Self {
         let norm = match camera.norm() {
             Some(norm) => norm,
             None => panic!("the camera's direction is not Pythagorean"),
         };
-        let mut best: Option<(usize, usize)> = None;
-        let mut best_dot = i64::MAX;
-        let mut y = 0usize;
-        while y < H {
-            let mut x = 0usize;
-            while x < W {
-                if grid.wall(x, y) {
-                    let on_the_line = camera.cross_to(x as i64, y as i64) == 0;
-                    let ahead = camera.dot_to(x as i64, y as i64) > 0;
-                    let dot = camera.dot_to(x as i64, y as i64);
-                    if on_the_line && ahead && dot < best_dot {
-                        best_dot = dot;
-                        best = Some((x, y));
-                    }
-                }
-                x += 1;
-            }
-            y += 1;
+        let extent = room.extent();
+        let mut total = 1usize;
+        let mut axis = 0usize;
+        while axis < N {
+            total *= extent[axis] as usize;
+            axis += 1;
         }
+
+        let mut best: Option<[i64; N]> = None;
+        let mut best_dot = i64::MAX;
+        let mut index = 0usize;
+        while index < total {
+            let mut at = [0i64; N];
+            let mut rest = index;
+            let mut room_axis = 0usize;
+            while room_axis < N {
+                let span = extent[room_axis] as usize;
+                at[room_axis] = (rest % span) as i64;
+                rest /= span;
+                room_axis += 1;
+            }
+            if room.solid(at) {
+                let dot = camera.dot_to(at);
+                if camera.on_the_ray(at) && dot < best_dot {
+                    best_dot = dot;
+                    best = Some(at);
+                }
+            }
+            index += 1;
+        }
+
         match best {
-            Some(wall) => Self {
-                wall,
+            Some(cell) => Self {
+                cell,
                 numerator: best_dot,
                 norm,
             },
@@ -176,12 +371,12 @@ impl<const W: usize, const H: usize> Sight<W, H> {
         }
     }
 
-    /// The wall the ray reaches.
-    pub const fn wall(&self) -> (usize, usize) {
-        self.wall
+    /// The cell the ray reaches.
+    pub const fn cell(&self) -> [i64; N] {
+        self.cell
     }
 
-    /// The numerator of the distance: `(w - pos) . dir`.
+    /// The numerator of the distance: `(cell - pos) . dir`.
     pub const fn numerator(&self) -> i64 {
         self.numerator
     }
@@ -194,6 +389,50 @@ impl<const W: usize, const H: usize> Sight<W, H> {
     /// The distance in `sixteenths`, exactly: `16 * numerator / norm`.
     pub const fn distance_in_sixteenths(&self) -> i64 {
         16 * self.numerator / self.norm
+    }
+}
+
+impl Sight<2> {
+    /// Cast the ray through a two-dimensional `Grid`, which is the same cast over a bitmask room.
+    pub const fn look_grid<const W: usize, const H: usize>(
+        grid: &Grid<W, H>,
+        camera: Camera<2>,
+    ) -> Self {
+        let norm = match camera.norm() {
+            Some(norm) => norm,
+            None => panic!("the camera's direction is not Pythagorean"),
+        };
+        let mut best: Option<(i64, i64)> = None;
+        let mut best_dot = i64::MAX;
+        let mut y = 0usize;
+        while y < H {
+            let mut x = 0usize;
+            while x < W {
+                if grid.wall(x, y) {
+                    let at = [x as i64, y as i64];
+                    let dot = camera.dot_to(at);
+                    if camera.on_the_ray(at) && dot < best_dot {
+                        best_dot = dot;
+                        best = Some((x as i64, y as i64));
+                    }
+                }
+                x += 1;
+            }
+            y += 1;
+        }
+        match best {
+            Some((x, y)) => Self {
+                cell: [x, y],
+                numerator: best_dot,
+                norm,
+            },
+            None => panic!("this ray sees no wall"),
+        }
+    }
+
+    /// The wall the ray reaches, as a pair — the two-dimensional spelling of [`cell`](Sight::cell).
+    pub const fn wall(&self) -> (usize, usize) {
+        (self.cell[0] as usize, self.cell[1] as usize)
     }
 
     /// The projected height at a scale, as an exact fraction `(numerator, denominator)`.
@@ -214,10 +453,15 @@ impl<const W: usize, const H: usize> Sight<W, H> {
         let (numerator, denominator) = self.height_at(scale);
         low * denominator <= numerator * low_den && numerator * high_den < high * denominator
     }
+
+    /// The number of cells the brute scan examines: the whole grid, whatever the direction.
+    pub const fn cells_examined<const W: usize, const H: usize>() -> usize {
+        W * H
+    }
 }
 
-impl<const W: usize, const H: usize> Copy for Sight<W, H> {}
-impl<const W: usize, const H: usize> Clone for Sight<W, H> {
+impl<const N: usize> Copy for Sight<N> {}
+impl<const N: usize> Clone for Sight<N> {
     fn clone(&self) -> Self {
         *self
     }
@@ -249,7 +493,7 @@ pub const CORRIDOR: [u64; 8] = [
 /// The claim that **this camera sees that wall, and no wall is nearer**.
 ///
 /// `(1, 1)` looking along `(3, 4)`: the ray is the lattice line through `(1,1)`, `(4,5)`, `(7,9)`, so
-/// the nearest wall is `(4, 5)` -- the pillar -- at dot product `3*3 + 4*4 = 25`.
+/// the nearest wall is `(4, 5)` — the pillar — at dot product `3*3 + 4*4 = 25`.
 ///
 /// ```
 /// use maph::camera::{Camera, Grid, NearestWallIsCertified, CORRIDOR};
@@ -268,35 +512,41 @@ impl NearestWallIsCertified {
     }
 
     /// The camera.
-    pub const fn camera() -> Camera {
-        Camera::new(1, 1, 3, 4)
+    pub const fn camera() -> Camera<2> {
+        Camera::new([1, 1], [3, 4])
     }
 
     /// The nearest wall on the ray.
     pub const fn nearest() -> (usize, usize) {
-        Sight::<8, 8>::look(&Self::grid(), Self::camera()).wall()
+        Sight::<2>::look_grid(&Self::grid(), Self::camera()).wall()
     }
 
     /// The numerator of its distance.
     pub const fn numerator() -> i64 {
-        Sight::<8, 8>::look(&Self::grid(), Self::camera()).numerator()
+        Sight::<2>::look_grid(&Self::grid(), Self::camera()).numerator()
     }
 
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        let sight = Sight::<8, 8>::look(&Self::grid(), Self::camera());
-        // the sight really is on the ray, ahead of the camera, and a wall
+        let sight = Sight::<2>::look_grid(&Self::grid(), Self::camera());
+        let at = [sight.wall().0 as i64, sight.wall().1 as i64];
+        // the sight really is on the ray's line, ahead of the camera, and a wall
         assert!(
-            Self::camera().cross_to(sight.wall().0 as i64, sight.wall().1 as i64) == 0,
+            Self::camera().cross_to(at) == 0,
             "the sight is not on the ray's line"
         );
         assert!(
-            Self::camera().dot_to(sight.wall().0 as i64, sight.wall().1 as i64) > 0,
+            Self::camera().dot_to(at) > 0,
             "the sight is behind the camera"
         );
         assert!(
             Self::grid().wall(sight.wall().0, sight.wall().1),
             "the sight is not a wall"
+        );
+        // and the two spellings of collinearity agree where both are defined
+        assert!(
+            Self::camera().area_squared_to(at) == 0,
+            "the Gram determinant does not vanish where the cross product does"
         );
         // and nothing on the ray is nearer: look() already scanned every cell, so this is the check
         // that the scan was not vacuous
@@ -308,27 +558,89 @@ impl NearestWallIsCertified {
     }
 }
 
-/// The brute-force sight: scan **every** cell of the grid and keep those on the ray's line.
+/// Two cells, one in each layer of a two-layer room.
 ///
-/// This is `Sight::look`, and it is O(width x height) for a single ray. Its virtue is that it is
-/// obviously sound: nothing on the line can be missed, because nothing is skipped.
-impl<const W: usize, const H: usize> Sight<W, H> {
-    /// The number of cells this sight examined. The scan does not depend on direction, only on the
-    /// size of the world.
-    pub const fn cells_examined() -> usize {
-        W * H
-    }
-}
+/// The ray below has a zero in its third and fourth components, so it can only ever see the first layer's
+/// cell — even though both are solid and both are inside the box.
+pub const TWO_LAYERS: [[i64; 4]; 2] = [[4, 5, 0, 0], [4, 5, 1, 0]];
 
-/// Where a march stopped, and how many steps it took to get there.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Stop {
-    /// The cell the march stopped in.
-    pub cell: (usize, usize),
-    /// The number of steps taken.
-    pub steps: usize,
-    /// Did it stop by crossing a corner?
-    pub corner: bool,
+/// The claim that **the cast is the same in four dimensions**.
+///
+/// Same courtyard ray — from `(1, 1)` along `(3, 4)` — but placed in a four-dimensional room whose
+/// extent is `8 x 8 x 2 x 1`. The nearest solid cell on the ray is `(4, 5, 0, 0)`, at numerator `25` and
+/// norm `5`: *the same numbers the two-dimensional claim produces*, which is the point. A generalisation
+/// that quietly changed the answer would be a second implementation, not a general one.
+///
+/// The layers are what make the claim a check rather than a restatement: `(4, 5, 1, 0)` is solid and
+/// inside the box, and the ray passes alongside it, so the extra axes are live and are correctly not
+/// seen.
+///
+/// ```
+/// use maph::camera::{Camera, Room, Sight, TheCastIsTheSameInFourDimensions, TWO_LAYERS};
+///
+/// let _ = TheCastIsTheSameInFourDimensions::witness();
+/// assert_eq!(TheCastIsTheSameInFourDimensions::nearest(), [4, 5, 0, 0]);
+/// assert_eq!(TheCastIsTheSameInFourDimensions::numerator(), 25);
+/// ```
+#[maph(subject = crate::subject::Picture, const_check = true)]
+pub struct TheCastIsTheSameInFourDimensions;
+
+impl TheCastIsTheSameInFourDimensions {
+    /// The room: eight by eight by two by one.
+    pub const fn room() -> Room<4> {
+        Room::<4>::new([8, 8, 2, 1], &TWO_LAYERS)
+    }
+
+    /// The camera: the courtyard's ray, with two axes switched off.
+    pub const fn camera() -> Camera<4> {
+        Camera::new([1, 1, 0, 0], [3, 4, 0, 0])
+    }
+
+    /// The nearest solid cell on the ray.
+    pub const fn nearest() -> [i64; 4] {
+        Sight::<4>::cast(&Self::room(), Self::camera()).cell()
+    }
+
+    /// The numerator of its distance.
+    pub const fn numerator() -> i64 {
+        Sight::<4>::cast(&Self::room(), Self::camera()).numerator()
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let sight = Sight::<4>::cast(&Self::room(), Self::camera());
+        let cell = sight.cell();
+
+        assert!(
+            same_cell(cell, [4, 5, 0, 0]),
+            "the four-dimensional cast found a different cell from the two-dimensional one"
+        );
+        assert!(
+            sight.numerator() == NearestWallIsCertified::numerator(),
+            "the distance changed when the dimension did, so the generalisation is not general"
+        );
+        assert!(
+            sight.norm() == NearestWallIsCertified::camera().norm().unwrap(),
+            "the denominator changed with the dimension"
+        );
+
+        // the second layer really is solid, so the axis is live
+        assert!(
+            Self::room().solid([4, 5, 1, 0]),
+            "the cell in the second layer is not solid, so nothing was actually excluded"
+        );
+        // and the ray is not on its line: the extra axes are doing work
+        assert!(
+            Self::camera().area_squared_to([4, 5, 1, 0]) > 0,
+            "the ray claims to be collinear with a cell in another layer"
+        );
+        // the cell behind the camera is on the line and is still not seen
+        assert!(
+            Self::camera().on_the_ray([-2, -3, 0, 0]) == false,
+            "a cell behind the camera counts as on the ray"
+        );
+        Self
+    }
 }
 
 /// **Bresenham's line**, marched until it hits something: one cell per step, and on a perfect
@@ -336,14 +648,15 @@ pub struct Stop {
 ///
 /// O(steps) instead of the brute scan's O(width x height), and **unsound for occlusion**: when the
 /// ideal line passes exactly through a corner it steps to the far cell, and the two cells that touch
-/// that corner are never examined. [`BresenhamSlipsThroughCorners`] exhibits the gap.
+/// that corner are never examined. [`BresenhamSlipsThroughCorners`] exhibits the gap. Two-dimensional
+/// by nature: Bresenham's line is a two-dimensional algorithm, so it has no `N`.
 pub const fn look_bresenham<const W: usize, const H: usize>(
     grid: &Grid<W, H>,
-    camera: Camera,
+    camera: Camera<2>,
     max_steps: usize,
 ) -> Option<Stop> {
-    let dx = camera.direction_x;
-    let dy = camera.direction_y;
+    let dx = camera.direction_x();
+    let dy = camera.direction_y();
     let step_x: i64 = if dx > 0 {
         1
     } else if dx < 0 {
@@ -361,8 +674,8 @@ pub const fn look_bresenham<const W: usize, const H: usize>(
     let dx_abs = if dx < 0 { -dx } else { dx };
     let dy_abs = if dy < 0 { -dy } else { dy };
 
-    let mut x = camera.position_x;
-    let mut y = camera.position_y;
+    let mut x = camera.position_x();
+    let mut y = camera.position_y();
     let mut error: i64 = 0;
     let mut taken = 0usize;
     while taken < max_steps {
@@ -406,11 +719,11 @@ pub const fn look_bresenham<const W: usize, const H: usize>(
 /// *is* the corner and there is no rounding anywhere.
 pub const fn look_supercover<const W: usize, const H: usize>(
     grid: &Grid<W, H>,
-    camera: Camera,
+    camera: Camera<2>,
     max_steps: usize,
 ) -> Option<Stop> {
-    let dx = camera.direction_x;
-    let dy = camera.direction_y;
+    let dx = camera.direction_x();
+    let dy = camera.direction_y();
     let step_x: i64 = if dx > 0 {
         1
     } else if dx < 0 {
@@ -428,8 +741,8 @@ pub const fn look_supercover<const W: usize, const H: usize>(
     let dx_abs = if dx < 0 { -dx } else { dx };
     let dy_abs = if dy < 0 { -dy } else { dy };
 
-    let mut x = camera.position_x;
-    let mut y = camera.position_y;
+    let mut x = camera.position_x();
+    let mut y = camera.position_y();
     // the next vertical crossing in units of 1/dx_abs, the next horizontal in units of 1/dy_abs
     let mut cross_x: i64 = dy_abs;
     let mut cross_y: i64 = dx_abs;
@@ -493,6 +806,17 @@ pub const fn look_supercover<const W: usize, const H: usize>(
     None
 }
 
+/// Where a march stopped, and how many steps it took to get there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stop {
+    /// The cell the march stopped in.
+    pub cell: (usize, usize),
+    /// The number of steps taken.
+    pub steps: usize,
+    /// Did it stop by crossing a corner?
+    pub corner: bool,
+}
+
 /// The grid with a **diagonal gap**: two walls meeting only at a shared corner.
 ///
 /// ```text
@@ -527,8 +851,8 @@ impl BresenhamSlipsThroughCorners {
     }
 
     /// The camera.
-    pub const fn camera() -> Camera {
-        Camera::new(1, 1, 1, 1)
+    pub const fn camera() -> Camera<2> {
+        Camera::new([1, 1], [1, 1])
     }
 
     /// Where Bresenham's march stops.

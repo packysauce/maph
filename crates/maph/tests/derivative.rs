@@ -5,9 +5,9 @@
 
 use maph::binary::number;
 use maph::derivative::{
-    Across, Composed, Constant, Exponent, Identity, Multiplier, Power, Primitive, PrimitiveOf,
-    Product, Scaled, Summed, ThePowerRuleIsTheType, ThePrimitiveDifferentiatesBack,
-    TwoConstantsOneDerivative, up,
+    Across, Composed, Constant, Cosine, Exponent, Exponential, Identity, MinusCosine, MinusSine,
+    Multiplier, Power, Primitive, PrimitiveOf, Product, Scaled, Sine, Summed,
+    ThePowerRuleIsTheType, ThePrimitiveDifferentiatesBack, TwoConstantsOneDerivative, up,
 };
 
 const POWER: ThePowerRuleIsTheType = ThePowerRuleIsTheType::witness();
@@ -96,4 +96,107 @@ fn an_antiderivative_is_a_constructor_and_the_constant_is_the_choice() {
     // and the declared primitive is the one the forward direction agrees with
     same::<Across<<Constant<1> as PrimitiveOf>::Primitive>, Constant<1>>();
     assert!(TwoConstantsOneDerivative::the_gap_is_the_constant());
+}
+
+#[test]
+fn the_derivative_turns_the_circle_by_a_quarter() {
+    use maph::derivative::{MinusCosine, MinusSine, Sine, TheDerivativeTurnsByAQuarter};
+    let _ = TheDerivativeTurnsByAQuarter::witness();
+    same::<Across<Sine>, Cosine>();
+    same::<Across<Cosine>, MinusSine>();
+    same::<Across<MinusSine>, MinusCosine>();
+    same::<Across<MinusCosine>, Sine>();
+    // four quarters is a whole turn, and the type says so
+    same::<Across<Across<Across<Across<Sine>>>>, Sine>();
+}
+
+#[test]
+fn the_exponential_is_its_own_derivative() {
+    use maph::derivative::{Exponential, TheDerivativeTurnsByAQuarter};
+    let _ = TheDerivativeTurnsByAQuarter::witness();
+    same::<Across<Exponential>, Exponential>();
+    // and so is the derivative of the derivative: the eigenvector is not a first-derivative accident
+    same::<Across<Across<Exponential>>, Exponential>();
+}
+
+#[test]
+fn the_product_rule_on_the_circle_is_the_double_angle() {
+    use maph::derivative::TheProductRuleOnTheCircleIsTheDoubleAngle;
+    let _ = TheProductRuleOnTheCircleIsTheDoubleAngle::witness();
+    assert!(TheProductRuleOnTheCircleIsTheDoubleAngle::holds());
+}
+
+#[test]
+fn the_chain_rule_reaches_a_circle_leaf() {
+    // d/dx cos(x^2 + 1) = (-sin(x^2 + 1)) * (2x)
+    use maph::derivative::MinusSine;
+    type Inner = Summed<Power<number!(2)>, Constant<1>>;
+    type Both = Composed<Cosine, Inner>;
+    same::<Across<Both>, Product<Composed<MinusSine, Inner>, Across<Inner>>>();
+    // and the exponential composed with a sum differentiates without help
+    type Wrapped = Composed<Exponential, Inner>;
+    same::<Across<Wrapped>, Product<Composed<Exponential, Inner>, Across<Inner>>>();
+}
+
+#[test]
+fn the_quarter_turn_is_the_fourth_root_of_unity() {
+    use maph::derivative::{TheDerivativeStaysInTheTower, TheQuarterTurnIsTheFourthRoot};
+    let _ = TheQuarterTurnIsTheFourthRoot::witness();
+    let _ = TheDerivativeStaysInTheTower::witness();
+    assert!(TheQuarterTurnIsTheFourthRoot::holds());
+    assert!(TheDerivativeStaysInTheTower::holds());
+}
+
+#[test]
+fn the_states_are_one_family_indexed_by_z_over_four() {
+    use maph::derivative::Quarter;
+    // the cycle is the tower's successor and then its remainder mod four: 3 + 1 = 4, and 4 mod 4 = 0
+    same::<Across<Quarter<number!(0)>>, Quarter<number!(1)>>();
+    same::<Across<Quarter<number!(1)>>, Quarter<number!(2)>>();
+    same::<Across<Quarter<number!(2)>>, Quarter<number!(3)>>();
+    same::<Across<Quarter<number!(3)>>, Quarter<number!(0)>>();
+    // and the aliases name the same four types, so the family is the circle rather than a parallel one
+    same::<Quarter<number!(0)>, Sine>();
+    same::<Quarter<number!(1)>, Cosine>();
+    same::<Quarter<number!(2)>, MinusSine>();
+    same::<Quarter<number!(3)>, MinusCosine>();
+}
+
+#[test]
+fn a_child_may_call_them_bert_and_ernie() {
+    // The game this crate is playing: the names are yours. Nothing below uses the word "sine".
+    use maph::derivative::{
+        Composed, Constant, Cosine, Differentiate, Power, Product, Summed,
+        TheProductRuleOnTheCircleIsTheDoubleAngle, TheSameAs,
+    };
+    use maph::derivative::{MinusCosine, MinusSine, Sine};
+
+    type Bert = Sine; // the child's name for the first one
+    type Ernie = Cosine; // and the second
+    type NotBert = MinusSine; // the third is the first, turned over
+    type NotErnie = MinusCosine; // the fourth is the second, turned over
+
+    // the four rules, stated only in the child's names
+    same::<Across<Bert>, Ernie>();
+    same::<Across<Ernie>, NotBert>();
+    same::<Across<NotBert>, NotErnie>();
+    same::<Across<NotErnie>, Bert>();
+    // four turns is where you started
+    same::<Across<Across<Across<Across<Bert>>>>, Bert>();
+
+    // and the compound one: the derivative of Bert-with-Ernie is the difference of the
+    // squares, which the table still confirms at every quarter turn
+    fn the_product_rule_holds<T, U>()
+    where
+        T: Differentiate,
+        U: Differentiate,
+        Across<Product<T, U>>: TheSameAs<Summed<Product<Across<T>, U>, Product<T, Across<U>>>>,
+    {
+    }
+    the_product_rule_holds::<Bert, Ernie>();
+    assert!(TheProductRuleOnTheCircleIsTheDoubleAngle::holds());
+
+    // a composition still differentiates, in whichever names the composition was written
+    type Inner = Summed<Power<number!(2)>, Constant<1>>;
+    same::<Across<Composed<Bert, Inner>>, Product<Composed<Ernie, Inner>, Across<Inner>>>();
 }

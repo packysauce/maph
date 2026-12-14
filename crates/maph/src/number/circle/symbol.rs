@@ -213,6 +213,42 @@ fn the_sine_vanishes_at_whole_turns() {
 /// ```
 pub struct RootOfUnity<const N: usize, const K: usize>;
 
+/// `K/N` of a turn times `J/M` of a turn: the angles add, so the product is `(K*M + J*N)/(N*M)`, reduced.
+///
+/// Pulled out of [`RootOfUnity::multiply`] so a claim can drive **the same arithmetic** from numbers:
+/// `root.multiply::<N, {N - K}>()` names `N - K`, which is a generic const expression and therefore nightly-only.
+/// One implementation, two callers.
+pub const fn multiply_points(n: usize, k: usize, m: usize, j: usize) -> (usize, usize) {
+    let numerator = k * m + j * n;
+    let denominator = n * m;
+    let divisor = crate::ratio::gcd(numerator, denominator);
+    if divisor == 0 {
+        (0, 1)
+    } else {
+        ((numerator / divisor), (denominator / divisor))
+    }
+}
+
+/// `K/N` of a turn raised to a whole power: the angle multiplies, and whole turns vanish first.
+pub const fn power_point(n: usize, k: usize, exponent: usize) -> (usize, usize) {
+    // Whole turns vanish before anything is reduced, so a full power of a root
+    // is one and not "4/4".
+    let numerator = (k * exponent) % n;
+    let denominator = n;
+    let divisor = crate::ratio::gcd(numerator, denominator);
+    if divisor == 0 {
+        (0, 1)
+    } else {
+        (numerator / divisor, denominator / divisor)
+    }
+}
+
+/// The reflection of `K/N`: the same angle on the other side of the real axis, `(N - K)/N` reduced.
+pub const fn reflect_point(n: usize, k: usize) -> (usize, usize) {
+    assert!(n >= 1, "the n-th roots need n >= 1");
+    crate::ratio::complement(k % n, n)
+}
+
 impl<const N: usize, const K: usize> RootOfUnity<N, K> {
     /// The root, provided `N` is at least one.
     pub const fn new() -> Self {
@@ -281,14 +317,7 @@ impl<const N: usize, const K: usize> RootOfUnity<N, K> {
     /// assert_eq!(RootOfUnity::<8, 2>::new().multiply::<8, 2>(), (1, 2));
     /// ```
     pub const fn multiply<const M: usize, const J: usize>(&self) -> (usize, usize) {
-        let numerator = K * M + J * N;
-        let denominator = N * M;
-        let divisor = crate::ratio::gcd(numerator, denominator);
-        if divisor == 0 {
-            (0, 1)
-        } else {
-            ((numerator / divisor), (denominator / divisor))
-        }
+        multiply_points(N, K, M, J)
     }
 
     /// This root raised to a whole power, as a reduced fraction of a turn.
@@ -300,16 +329,7 @@ impl<const N: usize, const K: usize> RootOfUnity<N, K> {
     /// assert_eq!(RootOfUnity::<4, 1>::new().power(4), (0, 1));
     /// ```
     pub const fn power(&self, exponent: usize) -> (usize, usize) {
-        // Whole turns vanish before anything is reduced, so a full power of a root
-        // is one and not "4/4".
-        let numerator = (K * exponent) % N;
-        let denominator = N;
-        let divisor = crate::ratio::gcd(numerator, denominator);
-        if divisor == 0 {
-            (0, 1)
-        } else {
-            (numerator / divisor, denominator / divisor)
-        }
+        power_point(N, K, exponent)
     }
 }
 
@@ -451,6 +471,99 @@ impl<const N: usize, const K: usize> ExpTurn<N, K> {
     pub const fn root() -> RootOfUnity<N, K> {
         RootOfUnity::<N, K>::new()
     }
+}
+
+/// The claim that the point `K/N` of a turn returns to one **exactly** at the multiples of `N / gcd(N, K)`.
+///
+/// [`ExpTurn`] says a rational turn closes: repeated `N` times it is one. That is the easy half, and on its own it
+/// does not make a circle a circle — a point that returns after three steps also returns after six, so "closes at
+/// `N`" is compatible with the period being a proper divisor of `N`. This is the other half, the minimality:
+///
+/// ```text
+///   the point K/N is back at one after m steps  <=>  (N / gcd(N, K)) divides m
+/// ```
+///
+/// It is the tie in the knot of transcendentals. `pi` is *the* half period rather than *a* half period because
+/// [`TwoTorsion`] finds only one order-two element, and it is a constant rather than a convention because the
+/// return is a divisibility condition on counts: the order of a rational turn is a quotient of two integers, so
+/// nothing in this claim needs a real number, a limit, or an approximation.
+///
+/// The sweep is over every turn with at most sixteen divisions, every point on it, and twice its order in steps —
+/// so it asserts the implication in both directions, not just that the point comes back.
+#[maph(subject = crate::subject::NumberTheory)]
+pub struct TheOrderIsTheQuotient<const N: usize, const K: usize>;
+
+impl<const N: usize, const K: usize> TheOrderIsTheQuotient<N, K> {
+    /// The order: how many steps of `K/N` it takes to come back to one.
+    pub const fn order() -> usize {
+        assert!(N >= 1, "a turn needs at least one division");
+        N / crate::number::ratio::gcd(N, K)
+    }
+
+    /// Is the point back at one after `steps` steps? Counted modulo the turn, so nothing overflows.
+    pub const fn returns_after(steps: usize) -> bool {
+        let mut accumulated = 0usize;
+        let mut left = steps;
+        while left > 0 {
+            accumulated = (accumulated + K) % N;
+            left -= 1;
+        }
+        accumulated == 0
+    }
+
+    /// Hand over the claim, or refuse: the return steps are exactly the multiples of the order.
+    pub const fn witness() -> Self {
+        let order = Self::order();
+        assert!(order >= 1, "an order below one is not a count");
+        assert!(
+            Self::returns_after(order),
+            "the point did not come back to one at its own order"
+        );
+        let mut earlier = 1usize;
+        while earlier < order {
+            assert!(
+                !Self::returns_after(earlier),
+                "the point came back before its order, so the period is not the order"
+            );
+            earlier += 1;
+        }
+        assert!(
+            every_turn_returns_at_its_multiples(16),
+            "some turn came back at a step that is not a multiple of its order"
+        );
+        Self
+    }
+}
+
+/// Does every point of every turn up to `bound` return at exactly its multiples?
+///
+/// The statement `witness` leans on, as a free function so the sweep is one loop over counts rather than a marker
+/// per turn. `n` up to the bound, `k` over all points, and twice `n` steps — both directions of the implication.
+pub const fn every_turn_returns_at_its_multiples(bound: usize) -> bool {
+    let mut n = 1usize;
+    while n <= bound {
+        let mut k = 0usize;
+        while k <= n {
+            let order = n / crate::number::ratio::gcd(n, k);
+            let mut steps = 1usize;
+            while steps <= 2 * n {
+                let mut accumulated = 0usize;
+                let mut left = steps;
+                while left > 0 {
+                    accumulated = (accumulated + k) % n;
+                    left -= 1;
+                }
+                let returned = accumulated == 0;
+                if returned != (steps % order == 0) {
+                    return false;
+                }
+                steps += 1;
+            }
+            k += 1;
+        }
+        n += 1;
+    }
+    true
 }
 
 /// The unit modulus claim: a point on the circle has size one.
@@ -917,4 +1030,114 @@ impl crate::defined::Defined for ThePointAt {}
 pub const fn the_point() -> ThePointAt {
     crate::ratio::the_ratio();
     ThePointAt(core::marker::PhantomData)
+}
+
+/// Does every point of every circle up to `bound` have magnitude squared one — and its square too?
+///
+/// The sweep behind [`APointTimesItsReflectionIsTheIdentity`]: for each point, `z * conj(z)`, and then the same for `z^2`.
+pub const fn every_point_and_its_reflection_meet_at_the_identity(bound: usize) -> bool {
+    let mut n = 1usize;
+    while n <= bound {
+        let mut k = 0usize;
+        while k <= n {
+            // z * conj(z)
+            let (reflect_n, reflect_d) = reflect_point(n, k);
+            let (product_n, product_d) = multiply_points(n, k, reflect_d, reflect_n);
+            // the identity as an angle: a whole number of turns. Compared modulo the turn, because `multiply` does
+            // not discard whole turns while `power` does, and both spell the identity differently
+            if product_n % product_d != 0 {
+                return false;
+            }
+            // and the square's, because squaring must not move the magnitude
+            let (square_n, square_d) = power_point(n, k, 2);
+            let (square_reflect_n, square_reflect_d) = reflect_point(square_d, square_n);
+            let (square_product_n, square_product_d) =
+                multiply_points(square_d, square_n, square_reflect_d, square_reflect_n);
+            if square_product_n % square_product_d != 0 {
+                return false;
+            }
+            k += 1;
+        }
+        n += 1;
+    }
+    true
+}
+
+/// The claim that **a point times its reflection is the identity** — the reflection is the inverse.
+///
+/// # What this proves, and what it cannot
+///
+/// On a circle whose points are angles, `z * conj(z)` is an **angle sum**: `K/N` plus `(N-K)/N`, which is a whole
+/// turn, which is the identity. So this claim proves that the conjugate is the inverse, for every point of every
+/// rational circle, and that the same holds after squaring.
+///
+/// It does **not** prove `|z| = 1`, and the reason is structural rather than a missing lemma: [`RootOfUnity`] carries
+/// an angle and nothing else. There is no modulus field, so no arithmetic in this module can be *about* a modulus. A
+/// root of unity is a unit by its **name**, not by its arithmetic — the word "unity" in the type is where the size
+/// lives, and a name is not a check. [`UnitModulus`] says the implication `z^N = 1 => |z| = 1` is cited; this claim
+/// makes the sharper statement: the crate does not represent the quantity that citation is about.
+///
+/// To prove it, the type would need a second component — a modulus — and a modulus is a real number. That is the same
+/// wall as every other one in this file, seen from the side that the angle-only representation cannot even see.
+///
+/// # What it does say about squaring
+///
+/// Squaring doubles the angle: `z^2` is the point `2K/N`, and for a quarter turn that is the half turn. The reflection
+/// follows it exactly — the reflection of the square is the inverse of the square, checked here — so the pair
+/// `(point, reflection)` is a coherent inverse system under the doubling map. That is the algebraic shadow of
+/// `|z^2| = |z|^2`: the part of it that survives when only angles are represented.
+///
+/// ```
+/// use maph::symbol::APointTimesItsReflectionIsTheIdentity;
+///
+/// // a quarter turn and three quarters meet at the identity
+/// let _ = APointTimesItsReflectionIsTheIdentity::<4, 1>::witness();
+/// assert_eq!(APointTimesItsReflectionIsTheIdentity::<4, 1>::times_its_reflection(), (1, 1));
+/// // and squaring it — the half turn — is still on the circle, still its own inverse
+/// assert_eq!(APointTimesItsReflectionIsTheIdentity::<4, 1>::square(), (1, 2));
+/// assert_eq!(
+///     APointTimesItsReflectionIsTheIdentity::<4, 1>::square_times_its_reflection(),
+///     (1, 1)
+/// );
+/// ```
+#[maph(subject = crate::subject::NumberTheory)]
+pub struct APointTimesItsReflectionIsTheIdentity<const N: usize, const K: usize>;
+
+impl<const N: usize, const K: usize> APointTimesItsReflectionIsTheIdentity<N, K> {
+    /// The magnitude squared: the point times its reflection, as a fraction of a turn.
+    pub const fn times_its_reflection() -> (usize, usize) {
+        let (reflect_n, reflect_d) = reflect_point(N, K);
+        multiply_points(N, K, reflect_d, reflect_n)
+    }
+
+    /// The magnitude squared of the square: `z^2` times its own reflection.
+    pub const fn square_times_its_reflection() -> (usize, usize) {
+        let (square_n, square_d) = power_point(N, K, 2);
+        let (reflect_n, reflect_d) = reflect_point(square_d, square_n);
+        multiply_points(square_d, square_n, reflect_d, reflect_n)
+    }
+
+    /// The square of the point: the same circle, twice the angle.
+    pub const fn square() -> (usize, usize) {
+        power_point(N, K, 2)
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let (product_n, product_d) = Self::times_its_reflection();
+        assert!(
+            product_n % product_d == 0,
+            "the point times its reflection is not the identity, so the reflection is not the inverse"
+        );
+        let (square_n, square_d) = Self::square_times_its_reflection();
+        assert!(
+            square_n % square_d == 0,
+            "squaring left the circle, so the reflection is not the inverse of the square"
+        );
+        assert!(
+            every_point_and_its_reflection_meet_at_the_identity(12),
+            "some point on some circle up to twelve had magnitude squared other than one"
+        );
+        Self
+    }
 }

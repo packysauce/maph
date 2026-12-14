@@ -1525,3 +1525,82 @@ impl<F: CyclotomicField + Copy + PartialEq> crate::ring::Ring for Elem<F> {
         self == Self::ZERO
     }
 }
+
+/// The claim that **a turn's squared modulus is one, in the ring**.
+///
+/// This is the claim I would have said the crate could not make, and it is already here in pieces:
+/// [`Elem::squared_modulus`] is `x * conj(x)` as a whole number, [`Elem::norm`] is the field norm, and
+/// [`Unit`] is the type whose defining property is that its norm is one or minus one.
+///
+/// For a turn it holds at every exponent: `zeta^k * conj(zeta^k) = 1`, an integer identity with no real numbers in it.
+/// The conjugate is the inverse, and the modulus is what the product is — so `|e^(i theta)| = 1` **is** available for
+/// a rational turn. What is not available is the step from "every rational turn" to "every real `theta`", and that is
+/// the completeness gap, not a gap in the modulus.
+///
+/// # The two representations agree
+///
+/// The angle layer names the reflection of `K/N` as `(N - K)/N`; the ring layer conjugates `zeta^k` to `zeta^(N - k)`.
+/// This claim checks they name the same exponent, so the modulus live in the ring and the angle live in the point are
+/// two views of one object rather than two conventions that happen to look alike.
+///
+/// ```
+/// use maph::gauss::ATurnSquaredModulusIsOne;
+///
+/// // a fifth turn, and every fifth root: the modulus squared is one
+/// let _ = ATurnSquaredModulusIsOne::<5>::witness();
+/// assert_eq!(ATurnSquaredModulusIsOne::<5>::squared_modulus_at(3), Some(1));
+/// ```
+///
+/// ```compile_fail
+/// use maph::gauss::ATurnSquaredModulusIsOne;
+/// // a turn divided into no parts names no root
+/// const NONE: ATurnSquaredModulusIsOne<0> = ATurnSquaredModulusIsOne::<0>::witness();
+/// ```
+#[maph(subject = crate::subject::Algebra)]
+pub struct ATurnSquaredModulusIsOne<const N: usize>;
+
+impl<const N: usize> ATurnSquaredModulusIsOne<N> {
+    /// The squared modulus of the `k`th root: `x * conj(x)`, as a whole number when it is one.
+    pub const fn squared_modulus_at(k: usize) -> Option<i64> {
+        Elem::<Root<N>>::root(k).squared_modulus()
+    }
+
+    /// The exponent the ring's conjugation sends `k` to.
+    pub const fn reflected_exponent(k: usize) -> usize {
+        (N - k % N) % N
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        assert!(N >= 1, "a turn needs at least one division");
+        let mut k = 0usize;
+        while k < N {
+            // the modulus squared is one, exactly
+            match Self::squared_modulus_at(k) {
+                Some(value) => assert!(
+                    value == 1,
+                    "a root of unity had a squared modulus other than one"
+                ),
+                None => panic!("the squared modulus of a root of unity was not a whole number"),
+            }
+            // the conjugate is the inverse: zeta^k * zeta^(N-k) = 1
+            let product = Elem::<Root<N>>::root(k)
+                .multiply(&Elem::<Root<N>>::root(Self::reflected_exponent(k)));
+            match product.as_rational() {
+                Some(value) => assert!(
+                    value == 1,
+                    "a root times its conjugate was not one, so the conjugate is not the inverse"
+                ),
+                None => panic!("a root times its conjugate left the rationals"),
+            }
+            // and the angle layer names the same reflection
+            let (reflect_numerator, _) = crate::symbol::reflect_point(N, k);
+            assert!(
+                reflect_numerator % N == Self::reflected_exponent(k),
+                "the angle layer and the ring layer named different reflections"
+            );
+            k += 1;
+        }
+        Self
+    }
+}
