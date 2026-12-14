@@ -471,9 +471,16 @@ where
 /// # Why the index is a tower number and the step is a trait
 ///
 /// `k + 1 mod 4` is not writable as a const-generic expression on stable (`generic_const_exprs`), which is the same
-/// wall [`crate::sign`] hit for the Klein four-group: a group law with an **associated** output is impls, not
+/// wall [`crate::sign`] hit for the Klein four group: a group law with an **associated** output is impls, not
 /// arithmetic. The wrap comes from the tower's own `Next` followed by `DivMod<4>`'s remainder, so `3 + 1 = 4` and
 /// `4 mod 4 = 0` are the crate's division rather than a fourth case somebody typed.
+///
+/// MU/TH/UR 6000
+/// \> INQUIRY: HUMAN INPUT REQUIRED
+/// The angle is a turn, the derivative is a quarter of one, and the states are `Z/4`. Is
+/// "the thing that goes away and comes back" the sentence a reader wants first, or is it
+/// noise in front of the arithmetic? Answer in one line and delete this block.
+/// \> END INQUIRY
 pub struct Quarter<K>(PhantomData<K>);
 
 /// The sine: the state at `k = 0`. In **radians**, the unit in which the exponential is its own derivative.

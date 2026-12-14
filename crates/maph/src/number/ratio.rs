@@ -510,6 +510,66 @@ pub const fn the_lower_bound_alone(numerator: usize, denominator: usize) -> bool
     numerator <= denominator / 2
 }
 
+/// The claim that **the twining is a reflection, and the line is its mirror**.
+///
+/// The functional equation pairs a zero with `1 - conj(rho)`. Writing `rho = N/D + i t`, the twin is
+/// `(D - N)/D + i t` — the height is untouched and only the real part moves. So the pairing
+///
+/// ```text
+///   twin(N, D) = (D - N, D)      twice is the identity      fixed  <=>  D = 2 N
+/// ```
+///
+/// is an **involution** whose fixed points are exactly the critical line, and `D == 2N` is the same integer
+/// [`TheRatePinsTheLine`] arrives at from the bounds. Two spellings of one mirror: the rate pins the line by
+/// squeezing it between two estimates, and the twining fixes it by reflection. Off the mirror, a point and its twin
+/// sit on opposite sides.
+#[maph(subject = crate::subject::Numbers)]
+pub struct TheTwiningIsAReflection;
+
+impl TheTwiningIsAReflection {
+    /// The twin's numerator, over the same denominator.
+    pub const fn twin(numerator: usize, denominator: usize) -> usize {
+        denominator - numerator
+    }
+
+    /// Is the point on the mirror? `D = 2N`.
+    pub const fn on_the_mirror(numerator: usize, denominator: usize) -> bool {
+        denominator == 2 * numerator
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let mut denominator = 2usize;
+        while denominator <= 64 {
+            let mut numerator = 0usize;
+            while numerator <= denominator {
+                let once = Self::twin(numerator, denominator);
+                let twice = Self::twin(once, denominator);
+                // an involution
+                assert!(
+                    twice == numerator,
+                    "twice the twining is not the identity, so it is not a reflection"
+                );
+                // fixed exactly on the mirror, and nowhere else
+                assert!(
+                    (once == numerator) == Self::on_the_mirror(numerator, denominator),
+                    "the fixed points are not exactly the line"
+                );
+                // and off the mirror the twin is on the other side
+                if numerator * 2 != denominator {
+                    assert!(
+                        (numerator * 2 < denominator) != (once * 2 < denominator),
+                        "a point and its twin were on the same side of the mirror"
+                    );
+                }
+                numerator += 1;
+            }
+            denominator += 1;
+        }
+        Self
+    }
+}
+
 /// The **count of reduced zeros** `r = RN/RD` with `RD <= D` that satisfy both bounds of a rate `N/D`.
 ///
 /// The two bounds are `r <= N/D` and `1 - r <= N/D`, cross-multiplied so no division is needed. Counting **reduced**

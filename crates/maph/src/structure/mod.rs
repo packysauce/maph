@@ -5,6 +5,7 @@
 //! different scales: a free abelian group, a finite group, and a ring of entries.
 
 pub mod algebra;
+pub mod braid;
 pub mod character;
 pub mod complex;
 pub mod contextuality;
@@ -16,6 +17,7 @@ pub mod forage;
 pub mod gauge;
 pub mod gauss;
 pub mod gaussian_integers;
+pub mod hopf;
 pub mod kronecker;
 pub mod laplacian;
 pub mod lattice_qcd;

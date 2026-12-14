@@ -161,3 +161,42 @@ fn the_states_are_one_family_indexed_by_z_over_four() {
     same::<Quarter<number!(2)>, MinusSine>();
     same::<Quarter<number!(3)>, MinusCosine>();
 }
+
+#[test]
+fn a_child_may_call_them_bert_and_ernie() {
+    // The game this crate is playing: the names are yours. Nothing below uses the word "sine".
+    use maph::derivative::{
+        Composed, Constant, Cosine, Differentiate, Power, Product, Summed,
+        TheProductRuleOnTheCircleIsTheDoubleAngle, TheSameAs,
+    };
+    use maph::derivative::{MinusCosine, MinusSine, Sine};
+
+    type Bert = Sine; // the child's name for the first one
+    type Ernie = Cosine; // and the second
+    type NotBert = MinusSine; // the third is the first, turned over
+    type NotErnie = MinusCosine; // the fourth is the second, turned over
+
+    // the four rules, stated only in the child's names
+    same::<Across<Bert>, Ernie>();
+    same::<Across<Ernie>, NotBert>();
+    same::<Across<NotBert>, NotErnie>();
+    same::<Across<NotErnie>, Bert>();
+    // four turns is where you started
+    same::<Across<Across<Across<Across<Bert>>>>, Bert>();
+
+    // and the compound one: the derivative of Bert-with-Ernie is the difference of the
+    // squares, which the table still confirms at every quarter turn
+    fn the_product_rule_holds<T, U>()
+    where
+        T: Differentiate,
+        U: Differentiate,
+        Across<Product<T, U>>: TheSameAs<Summed<Product<Across<T>, U>, Product<T, Across<U>>>>,
+    {
+    }
+    the_product_rule_holds::<Bert, Ernie>();
+    assert!(TheProductRuleOnTheCircleIsTheDoubleAngle::holds());
+
+    // a composition still differentiates, in whichever names the composition was written
+    type Inner = Summed<Power<number!(2)>, Constant<1>>;
+    same::<Across<Composed<Bert, Inner>>, Product<Composed<Ernie, Inner>, Across<Inner>>>();
+}
