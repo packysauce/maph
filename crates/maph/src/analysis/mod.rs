@@ -13,6 +13,7 @@ pub mod circulation;
 pub mod contour;
 pub mod converge;
 pub mod count;
+pub mod cut;
 pub mod derivative;
 pub mod distance;
 pub mod eighth;
