@@ -16,6 +16,7 @@ pub mod flow;
 pub mod forage;
 pub mod gauge;
 pub mod gauss;
+pub mod gaussian_binomial;
 pub mod gaussian_integers;
 pub mod hopf;
 pub mod kronecker;
