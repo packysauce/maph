@@ -38,7 +38,7 @@
 //! assert!(nest.contains(Frac::one()));
 //! ```
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use maph_macros::maph;
 
 /// Is `a <= b`, exactly?

@@ -41,15 +41,23 @@ fn render_pixels(
             pixels.push(255);
         }
     }
+    write_png(size, size, &pixels, path)
+}
+
+/// Write an RGBA buffer as a PNG, creating the directory it lands in.
+pub fn write_png(width: u32, height: u32, pixels: &[u8], path: &Path) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|why| format!("{}: {why}", parent.display()))?;
+    }
     let file = File::create(path).map_err(|why| format!("{}: {why}", path.display()))?;
-    let mut encoder = png::Encoder::new(BufWriter::new(file), size, size);
+    let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder
         .write_header()
         .map_err(|why| format!("{}: {why}", path.display()))?;
     writer
-        .write_image_data(&pixels)
+        .write_image_data(pixels)
         .map_err(|why| format!("{}: {why}", path.display()))?;
     Ok(())
 }

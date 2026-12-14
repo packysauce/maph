@@ -39,7 +39,7 @@
 //! assert_eq!(converges(RECIPROCAL, Target::ZERO, 5), Some(6));
 //! ```
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use maph_macros::maph;
 
 /// A sequence of rationals sharing a denominator: `values[n] / scale`.

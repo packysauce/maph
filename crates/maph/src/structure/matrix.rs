@@ -1104,7 +1104,7 @@ pub const SAMPLES: [&[&[i64]]; 5] = [
 // generically, and the `i64` versions above call them with `R = i64`. One algorithm, two scalars, no second copy to
 // drift.
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use crate::ring::Ring;
 use maph_macros::maph;
 

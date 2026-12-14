@@ -6,6 +6,7 @@
 
 #[cfg(feature = "std")]
 pub mod answer;
+pub mod check;
 pub mod citation;
 #[cfg(feature = "registry")]
 pub mod claimgraph;
@@ -36,6 +37,8 @@ pub mod proof_graph;
 pub mod provenance;
 #[cfg(feature = "registry")]
 pub mod registry;
+#[cfg(feature = "std")]
+pub mod render;
 #[cfg(feature = "std")]
 pub mod sheet;
 pub mod specs;

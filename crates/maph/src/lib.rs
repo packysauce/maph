@@ -85,8 +85,6 @@ pub mod geometry;
 pub mod gl;
 pub mod ir;
 pub mod logic;
-#[cfg(all(feature = "std", feature = "registry"))]
-pub mod lower;
 pub mod number;
 #[cfg(feature = "std")]
 pub mod operators;
@@ -94,6 +92,11 @@ pub mod pipeline;
 #[cfg(all(feature = "std", feature = "registry"))]
 pub mod rewrite;
 pub mod rungs;
+/// A decision search: a target, a certificate, and a census of why nodes died. Off unless the `search` feature is on,
+/// because it is the one module that needs threads.
+#[cfg(feature = "search")]
+pub mod search;
+pub mod statistics;
 pub mod structure;
 
 /// The registries as JSON, for every reader that is not a person reading a table.
@@ -105,12 +108,12 @@ pub use geometry::*;
 pub use logic::*;
 pub use number::*;
 pub use pipeline::*;
+pub use statistics::*;
 pub use structure::*;
 
-// The exact rational is general -- twenty-eight files use it, and only one of them is the
-// lemniscate. It keeps its home there because that is where its first user was, so the clean path
-// is offered at the root rather than moving five hundred and thirty-eight references.
-pub use analysis::lemniscate::Frac;
+// The exact rational is arithmetic, so it lives in `number` and `analysis::lemniscate` re-exports it: the old
+// path keeps working, and the layers gate no longer sees every fraction user reaching into analysis for it.
+pub use number::frac::Frac;
 
 extern crate self as maph;
 

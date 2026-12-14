@@ -1,4 +1,5 @@
 use darling::FromMeta;
+use maph_args::MathArgs;
 use proc_macro::TokenStream;
 use quote::{ToTokens, quote};
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
@@ -461,6 +462,65 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
     let calls = calls_in(&function.block);
     let refs = types_in(&function.block);
 
+    // The checked form. A verdict already carries its arguments as types and its sound function as a value;
+    // the only missing piece is the receipt/refusal wrapper. `plain` never reaches this arm, so the opt-out
+    // is the existing one, and a generic function is left alone because its impl needs the same parameters.
+    let checked_impl = if !function.sig.generics.params.is_empty() {
+        quote!()
+    } else {
+        let check_args: Vec<syn::Ident> = (0..types.len())
+            .map(|index| {
+                syn::Ident::new(
+                    &format!("__maph_arg_{index}"),
+                    proc_macro2::Span::call_site(),
+                )
+            })
+            .collect();
+        let input = match types.len() {
+            0 => quote!(()),
+            1 => {
+                let only = &types[0];
+                quote!(#only)
+            }
+            _ => quote!((#(#types),*)),
+        };
+        let destructure = match types.len() {
+            0 => quote!(),
+            1 => {
+                let first = &check_args[0];
+                quote!(let #first = input.clone();)
+            }
+            _ => quote!(let ( #(#check_args),* ) = input.clone();),
+        };
+        quote! {
+            impl ::maph::check::Check<#input> for #holder
+            where
+                #input: ::core::clone::Clone,
+            {
+                type Certificate = ();
+
+                fn check(
+                    &self,
+                    proposal: ::maph::check::Proposal<#input>,
+                ) -> ::core::result::Result<
+                    ::maph::check::Receipt<#input, ()>,
+                    ::maph::check::Refusal,
+                > {
+                    let input = proposal.into_inner();
+                    #destructure
+                    if #name(#(#check_args),*) {
+                        ::core::result::Result::Ok(::maph::check::Receipt::new(input, ()))
+                    } else {
+                        ::core::result::Result::Err(::maph::check::Refusal::new(
+                            ::core::stringify!(#name),
+                            "returned false",
+                        ))
+                    }
+                }
+            }
+        }
+    };
+
     quote! {
         #function
 
@@ -490,6 +550,8 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
             /// The sentence the claim says, when one was written.
             pub const MATH_SAYS: ::core::option::Option<&'static str> = #says;
         }
+
+        #checked_impl
 
         // **No `Claim` impls.** A claim is a proposition, and a function is its callable twin -- the crate's own doctrine
         // is that "a claim here is a type, and a type cannot be called". Emitting the claim impls from a `fn` would have
@@ -599,7 +661,7 @@ fn function_claim(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 /// - `#[test] fn name() { body }` is the same body under the sentence's name, so `cargo test name` finds it.
 ///
 /// One body, two renderings -- the same shape as `maph flow`'s text/JSON/HTML, applied to the language itself.
-fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
+fn statement_test(args: &MathArgs, function: syn::ItemFn) -> proc_macro2::TokenStream {
     let name = &function.sig.ident;
     let body = &function.block;
     // A statement is `const _: () = name();`, so an empty body is a build success and a registered check that
@@ -669,6 +731,15 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
         )),
         None => quote!(::core::option::Option::None),
     };
+    // A statement is a proposition like any other, so it carries the mirror the same way. Dropping this slot is what
+    // kept `maph lean` from ever seeing a sentence's own theorem, even though the attribute accepted one.
+    let lean = match &args.lean {
+        Some(lean) => {
+            let (prop, by, body) = (&lean.prop, &lean.by, &lean.body);
+            quote!(::core::option::Option::Some((#prop, #by, #body)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
 
     quote! {
         // The author's own function, as a `const fn`: the body IS the statement, and `const` is what lets it be
@@ -710,6 +781,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
                 module: ::core::module_path!(),
                 needs: &[],
                 citation: #citation,
+                lean: #lean,
             }
         }
 
@@ -747,7 +819,7 @@ fn statement_test(args: &MathArgs, function: syn::ItemFn) -> TokenStream {
 /// arithmetic. That is allowed but it has to say `marker = true`, because a bodiless trait on its own asserts nothing.
 /// The bound is still worth having — `where GammaAtWhole<N>: WholeGammaAt` is `E0277` when the impl is missing, which
 /// no string in a `needs` list can give you — but the proof is in the impl and the source should say so.
-fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
+fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> proc_macro2::TokenStream {
     let name = item.ident.clone();
     let carries_arithmetic = !item.items.is_empty();
     if !carries_arithmetic && !args.marker {
@@ -781,6 +853,13 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
         }
         None => quote!(::core::option::Option::None),
     };
+    let lean = match &args.lean {
+        Some(lean) => {
+            let (prop, by, body) = (&lean.prop, &lean.by, &lean.body);
+            quote!(::core::option::Option::Some((#prop, #by, #body)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
     quote! {
         #item
 
@@ -793,6 +872,7 @@ fn trait_law(args: &MathArgs, item: syn::ItemTrait) -> TokenStream {
                 module: ::core::module_path!(),
                 needs: &[ #( #needs ),* ],
                 citation: #citation,
+                lean: #lean,
             }
         }
     }
@@ -1034,6 +1114,23 @@ fn is_literal(expression: &syn::Expr) -> bool {
 ///
 /// The other `fn` with arguments is a **node** — shape in, shape out — and the return type is what tells them apart.
 /// A node returns its own application (`ZetaAt`), a claim returns the verdict.
+/// Does every parameter and the return name a connector?
+///
+/// This is a node kind's signature — `fn add(a: f32, b: f32) -> f32`. It is exclusive: a verdict returns `bool`,
+/// which is not a connector; a statement returns nothing; a function node is generic in a shape and returns a node.
+/// It is also the one reading where the function node's own rules (a `const fn`, generic in a shape, returning a
+/// type that mentions it) would refuse the item outright, so nothing that works today changes hands.
+fn names_only_connectors(function: &syn::ItemFn) -> bool {
+    !function.sig.inputs.is_empty()
+        && function.sig.inputs.iter().all(|argument| {
+            matches!(argument, syn::FnArg::Typed(argument) if connector_of(&argument.ty).is_some())
+        })
+        && matches!(
+            &function.sig.output,
+            syn::ReturnType::Type(_, ty) if connector_of(ty).is_some()
+        )
+}
+
 fn returns_a_verdict(function: &syn::ItemFn) -> bool {
     // a path named `bool`, not the string "bool": the token form would also have matched `fn bool()`, a type named
     // `bool` in some other namespace, and `&mut bool` written with spaces that `to_string` happened to normalise
@@ -1044,271 +1141,6 @@ fn returns_a_verdict(function: &syn::ItemFn) -> bool {
     )
 }
 
-/// The `shader(..)` group: the facts a GLSL row needs that the body does not carry.
-#[derive(darling::FromMeta)]
-struct ShaderArgs {
-    /// The registry row this body belongs to. Defaults to the item's own name, which is what a merged node wants.
-    #[darling(default)]
-    node: Option<String>,
-    /// The approximation bound, when the body is the numeric definition rather than a restatement of one.
-    #[darling(default)]
-    error: Option<String>,
-    /// The ceiling a `while` renders as, since GLSL ES 1.00 has no `while` and every `for` needs a constant bound.
-    #[darling(default)]
-    ceil: Option<u32>,
-    /// Names of `#[glsl]` constants this body uses, which the call walk cannot see. `deps = "PI"`.
-    #[darling(default, multiple)]
-    deps: Vec<String>,
-}
-
-/// The arguments of `#[maph]`.
-///
-/// Parsed with `darling`'s `FromMeta`, which is the **attribute** entry point. `FromDeriveInput` would be
-/// derive-only, and `#[maph]` has to sit on items that are not derives.
-///
-/// Unknown keys are an error on purpose: an argument that arrives before the stage that reads it should fail
-/// loudly rather than be silently ignored.
-#[derive(darling::FromMeta)]
-struct MathArgs {
-    /// A **plain function** gets a registry row and no shape of its own: `#[maph(plain = true)]` on an ordinary
-    /// `const fn` puts it in the function graph, so calls to it are edges, without inventing an `At` type it does not
-    /// return.
-    #[darling(default)]
-    plain: Option<bool>,
-    /// A **conservation law** stated by this claim: `conserved(quantity = "...", over = "...", equals = "...")`.
-    #[darling(default)]
-    conserved: Option<ConservedArgs>,
-    /// The sentence the claim says, for the generated tables.
-    #[darling(default)]
-    says: Option<String>,
-    /// The claim's name, when it differs from the type's.
-    #[darling(default)]
-    name: Option<String>,
-    /// Damaged siblings of a function-shaped claim, each of which should be caught.
-    #[darling(default, multiple, rename = "fault")]
-    faults: Vec<FaultArgs>,
-    /// Declares the type as a **tool** rather than a claim.
-    ///
-    /// The presence of `tool(..)` switches the emission: a tool is a marker type, not a proposition, so it gets a
-    /// registry entry instead of the four claim impls. One macro, two modes, decided by what the caller wrote.
-    #[darling(default)]
-    tool: Option<ToolArgs>,
-    /// Emit this function's **shader rows** as well: `shader(node = "…", error = "…", ceil = 1024, deps = "PI")`.
-    ///
-    /// The same rendering `#[glsl]` does, from the same [`crate::glsl::fn_rows`], so a body that carries both does not
-    /// get two implementations. `node` defaults to the function's own name -- the row already knows which item it
-    /// belongs to -- and `domain` is gone: a numeric range is a **bound**, and Rust cannot put one on a value
-    /// parameter, so a range that matters is pinned by a claim instead of claimed by a string.
-    #[darling(default)]
-    shader: Option<ShaderArgs>,
-    /// Declares the type as a **forage rider** rather than a claim.
-    ///
-    /// The axis is read from the marker's const parameters, not from this attribute:
-    /// `struct Nv0073<const LO: u32 = 0x730000, const HI: u32 = 0x7317ff, const BUDGET: u64 = 4096, const STRIDE: u32 = 32>;`
-    /// emits `impl Probe` and one `ProbeSpec` row so `maph forage nv0073` can construct and run it.
-    #[darling(default)]
-    probe: darling::util::Flag,
-    /// The claim's **Lean statement**, and the proof term that discharges it.
-    #[darling(default)]
-    lean: Option<LeanArgs>,
-    /// The source this claim rests on, when it has one.
-    #[darling(default)]
-    cite: Option<CiteArgs>,
-    /// Evaluate the claim **while the crate compiles**, so a false claim fails the build rather than a test.
-    ///
-    /// Only possible for a claim with no generic parameters: `X::witness()` needs a concrete `X`. A generic claim is
-    /// evaluated wherever it is instantiated, which is what the `const` items in its doctests do.
-    ///
-    /// **The struct form only.** A `#[maph] fn` statement emits `const _: () = name();` under every body without asking,
-    /// so this flag is a no-op there and is deleted as each claim moves (`docs/style.md`, "the retired form"). A
-    /// generic claim carrying it is an error, not a silent no-op: there is no `X` for the `const` item to name.
-    ///
-    /// Why the default is not `true`: the check needs a `const fn witness`, and four claims evaluate runtime
-    /// arithmetic (a convolution in `lseries`, a matrix product in `su3`). Refusing them would be an unrelated edit
-    /// to a claim's arithmetic, so the flag stays the author's statement and `maph claims` reports the population
-    /// it covers.
-    #[darling(default)]
-    const_check: bool,
-    /// This is **vocabulary**, not a claim: it has operations and a name but no `witness()` to check.
-    ///
-    /// A registered type with no witness looks exactly like a checked claim in the registry, and that is a lie of
-    /// presentation. Marking it a model makes `maph claims` able to count the difference.
-    #[darling(default)]
-    model: bool,
-    /// This trait is a **marker**: it names a property and carries no associated item, so its impls are the arithmetic.
-    ///
-    /// Required on a bodiless trait and refused on one with items, because the two are different objects and the crate's
-    /// rule is that a check which cannot fail is decoration. A marker bound is still worth having — `where
-    /// GammaAtWhole<N>: WholeGammaAt` is `E0277` when the impl is missing, which no string can give you — but it must
-    /// say out loud that the proof is in the impl.
-    #[darling(default)]
-    marker: bool,
-    /// What the claim is about, as a **marker type** (`subject = Physics`).
-    ///
-    /// A type rather than a string, so a wrong subject is a compile error and `Metadata<Domain = Physics>` is a bound
-    /// somebody can actually write. The default is the module's subject, supplied by the report; the mark is for the
-    /// claims that disagree with their neighbours.
-    #[darling(default)]
-    subject: Option<syn::Path>,
-    /// An implemented product that the crate deliberately does **not** name.
-    ///
-    /// A refusal is a judgement, but it belongs on the impl it is about rather than in a table elsewhere: the product
-    /// exists, the crate declines to give it a second name, and one attribute says both.
-    #[darling(default)]
-    refused: bool,
-    // --- the function node's arguments, folded in from the retired `#[maph]` ---
-    //
-    // One attribute, and the **item's shape** decides which half of these it may use: a `fn` with arguments and a
-    // return is a node and reads all five, a struct is a claim and reads none of them. `tex` on a struct is an error,
-    // not a field nobody reads.
-    /// The function as LaTeX. Defaults to `\operatorname{name}(args)`.
-    #[darling(default)]
-    tex: Option<String>,
-    /// The function as Typst. Defaults to `op("name")(args)`.
-    #[darling(default)]
-    typst: Option<String>,
-    /// The equation that defines it, as LaTeX. Empty means the node prints as its application.
-    #[darling(default)]
-    definition: Option<String>,
-    /// The same equation as Typst.
-    #[darling(default)]
-    definition_typst: Option<String>,
-    /// The rules that define a function node.
-    #[darling(default, multiple, rename = "rule")]
-    rules: Vec<RuleArgs>,
-}
-
-impl MathArgs {
-    /// Did the caller write an argument only a **node** understands?
-    ///
-    /// The shape of the item decides most of the dispatch, but these five are unambiguous: a claim has no rendering
-    /// and no rules, so seeing one is the author telling us which reading they meant.
-    fn declares_a_node(&self) -> bool {
-        self.tex.is_some()
-            || self.typst.is_some()
-            || self.definition.is_some()
-            || self.definition_typst.is_some()
-            || !self.rules.is_empty()
-    }
-
-    /// And the reverse, so a struct carrying `tex` is refused rather than silently ignored.
-    fn node_arguments(&self) -> Option<&'static str> {
-        if self.tex.is_some() {
-            Some("tex")
-        } else if self.typst.is_some() {
-            Some("typst")
-        } else if self.definition.is_some() {
-            Some("definition")
-        } else if self.definition_typst.is_some() {
-            Some("definition_typst")
-        } else if !self.rules.is_empty() {
-            Some("rule")
-        } else {
-            None
-        }
-    }
-}
-
-/// A `cite(authors = "...", year = "...", title = "...", venue = "...")` declaration.
-#[derive(darling::FromMeta)]
-struct CiteArgs {
-    authors: String,
-    year: String,
-    title: String,
-    #[darling(default)]
-    venue: Option<String>,
-}
-
-/// A `lean(prop = "...", by = "...", body = "...")` declaration: a proposition in Lean syntax, the tactic that
-/// closes it, and — when the proposition names a function the crate defines — the Lean `def` itself.
-///
-/// `body` is not the `definition` slot: that one holds the TeX a page prints, and 34 nodes use it. A statement about
-/// a computation needs the computation *in the file the kernel reads*, which is this.
-#[derive(darling::FromMeta)]
-struct LeanArgs {
-    prop: String,
-    by: String,
-    #[darling(default)]
-    body: String,
-}
-
-/// A `conserved(quantity = "...", over = "...", equals = "...")` declaration.
-#[derive(darling::FromMeta)]
-struct ConservedArgs {
-    quantity: String,
-    over: String,
-    equals: String,
-}
-
-/// A `tool(name = "...", have = "...", needs = [..])` declaration.
-#[derive(darling::FromMeta)]
-struct ToolArgs {
-    name: String,
-    have: String,
-    /// `needs = ["a", "b"]`. Darling has no `FromMeta` for a `Vec`, so the list is read as a single string and
-    /// split here -- one place, and it refuses a name containing the separator rather than guessing.
-    #[darling(default)]
-    needs: Option<String>,
-    /// This tool has **no name yet**: the result it needs is not known, only that it is needed.
-    ///
-    /// "Theorems A and B" is not a title, it is a placeholder for a result nobody has named. Saying so is
-    /// information: the map is then reporting that the mathematics is missing, not that the work is unstarted.
-    #[darling(default)]
-    unnamed: bool,
-}
-/// One `fault("label", path)` entry: a sibling that should fail where the statement holds.
-///
-/// Parsed by hand rather than derived, because the form is **positional** -- a label then a path -- and `darling`'s
-/// derive reads named fields. Both halves are held as text: the label as written, and the path as its token
-/// spelling, which is parsed once where the token stream is built. Making `syn::Path` a `darling` type for one
-/// position would be a dependency the rest of this file does not need.
-struct FaultArgs {
-    label: String,
-    path: String,
-}
-
-impl darling::FromMeta for FaultArgs {
-    fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
-        let [label, path] = items else {
-            return Err(darling::Error::custom(
-                "a fault takes exactly two arguments: a label and a path",
-            ));
-        };
-        let label = match label {
-            darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => text.value(),
-            other => {
-                return Err(darling::Error::custom(
-                    "the first argument of a fault is its label, as a string",
-                )
-                .with_span(other));
-            }
-        };
-        let path = match path {
-            darling::ast::NestedMeta::Meta(syn::Meta::Path(path)) => quote!(#path).to_string(),
-            other => {
-                return Err(darling::Error::custom(
-                    "the second argument of a fault is the sibling's path",
-                )
-                .with_span(other));
-            }
-        };
-        Ok(Self { label, path })
-    }
-}
-
-/// One attribute, on every top-level item kind: the claim plumbing, and the records the tables read.
-///
-/// ```ignore
-/// #[maph(says = "the lift doubles then stops")]
-/// pub struct TheLiftDoublesThenStops;
-/// ```
-///
-/// A claim is a **type**, and the type system needs four impls before it counts as one: `Copy`, `Clone`, the
-/// private `Sealed` marker, and `Claim` itself. Those four are the same for all 155 claims in this crate, so they
-/// are the macro's job rather than a reader's.
-///
-/// The item kinds are dispatched rather than assumed, because the crate writes claims four ways: as a `struct`,
-/// as an `enum` with carriers, as an `impl` block holding the `witness`, and as a plain `fn`.
 /// What a doc comment carries: the sentence, the citation, and the names it points at.
 ///
 /// The doc comment is the one place a field's *meaning* is written, so the registry reads it instead of asking for
@@ -1502,6 +1334,220 @@ fn sentence_of(attrs: &[syn::Attribute]) -> Option<String> {
     Some(plain.trim().to_string())
 }
 
+/// A node kind: the protocol row, emitted from the declaration, and the compile-time check that reads it.
+///
+/// The row is the whole of the protocol — a name, the sockets a drop lands on, the sockets a drag leaves from — and
+/// `blender`/`blender_group` is the target column, the same shape `OpSpec` carries. The `const _` under the impl is
+/// what makes a kind with an empty side fail the build: a card with nothing to drag from is not a kind.
+fn node_kind(item: syn::ItemStruct, args: &MathArgs) -> proc_macro2::TokenStream {
+    let name = &item.ident;
+    let span = name.span();
+    // The marker's own name is the kind's name; a struct has no signature, so the sockets are written.
+    let kind = snake_case(&name.to_string());
+    let inputs = match node_sockets(args.inputs.as_deref(), span, "input") {
+        Ok(sockets) => sockets,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let outputs = match node_sockets(args.outputs.as_deref(), span, "output") {
+        Ok(sockets) => sockets,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    quote! {
+        #item
+
+        impl ::maph::nodegraph::ToNodeKind for #name {
+            const KIND: ::maph::nodegraph::NodeKind = ::maph::nodegraph::NodeKind {
+                name: #kind,
+                inputs: &[ #( #inputs ),* ],
+                outputs: &[ #( #outputs ),* ],
+            };
+        }
+
+        // The row is checked while the crate compiles: an empty side has nothing to drag from or drop on.
+        const _: () = ::maph::nodegraph::check_kind(
+            <#name as ::maph::nodegraph::ToNodeKind>::KIND
+        );
+    }
+    .into()
+}
+
+/// A node kind **derived from a definition**: the function's name is the kind, its parameters are the input sockets
+/// (names and types), and its return is the output.
+///
+/// This is the form the crate's other rows already use. `#[glsl]`/`#[wgsl]` read a body and derive the function
+/// rows, and `signature_row` derives a shader's ports from its parameters; a node kind is the same reading one level
+/// up. `fn add(a: f32, b: f32) -> f32` **is** "two floats in, one out" — nothing in the attribute repeats it.
+fn node_definition(function: syn::ItemFn, args: &MathArgs) -> proc_macro2::TokenStream {
+    if args.inputs.is_some() || args.outputs.is_some() {
+        return syn::Error::new_spanned(
+            &function,
+            "a definition derives its sockets from the signature: drop `inputs`/`outputs`, which belong on a unit \
+             struct with no body",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let name = &function.sig.ident;
+    let span = name.span();
+    let kind = name.to_string();
+
+    let mut connectors = Vec::new();
+    let mut parameters = Vec::new();
+    for argument in &function.sig.inputs {
+        let syn::FnArg::Typed(argument) = argument else {
+            return syn::Error::new_spanned(
+                &function,
+                "a node kind's definition takes plain parameters: there is no `self` to name a socket after",
+            )
+            .to_compile_error()
+            .into();
+        };
+        let syn::Pat::Ident(pattern) = &*argument.pat else {
+            return syn::Error::new_spanned(
+                &argument.pat,
+                "a node kind's definition names its parameters, because each name is a socket's name",
+            )
+            .to_compile_error()
+            .into();
+        };
+        let Some(connector) = connector_of(&argument.ty) else {
+            return connector_error(&argument.ty);
+        };
+        parameters.push(syn::LitStr::new(
+            &pattern.ident.to_string(),
+            pattern.ident.span(),
+        ));
+        connectors.push(connector);
+    }
+    let output = match &function.sig.output {
+        syn::ReturnType::Type(_, ty) => match connector_of(ty) {
+            Some(connector) => connector,
+            None => return connector_error(ty),
+        },
+        syn::ReturnType::Default => {
+            return syn::Error::new_spanned(
+                &function,
+                "a node kind's definition returns the value its output socket carries, so it cannot return `()`",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+    let inputs: Vec<proc_macro2::TokenStream> = parameters
+        .iter()
+        .zip(&connectors)
+        .map(|(socket, connector)| quote!(::maph::nodegraph::Socket::new(#socket, #connector)))
+        .collect();
+    let output_name = syn::LitStr::new("value", span);
+    let output = quote!(::maph::nodegraph::Socket::new(#output_name, #output));
+    let marker = syn::Ident::new(&pascal_case(&name.to_string()), span);
+    quote! {
+        #function
+
+        /// The kind marker, named after the definition it was derived from.
+        #[allow(dead_code)]
+        pub struct #marker;
+
+        impl ::maph::nodegraph::ToNodeKind for #marker {
+            const KIND: ::maph::nodegraph::NodeKind = ::maph::nodegraph::NodeKind {
+                name: #kind,
+                inputs: &[ #( #inputs ),* ],
+                outputs: &[ #output ],
+            };
+        }
+
+        const _: () = ::maph::nodegraph::check_kind(
+            <#marker as ::maph::nodegraph::ToNodeKind>::KIND
+        );
+    }
+    .into()
+}
+
+/// `Differentiate` becomes `differentiate`, `SimpleNode` becomes `simple_node`: the protocol's name for a marker.
+fn snake_case(spelled: &str) -> String {
+    let mut out = String::new();
+    for (index, character) in spelled.chars().enumerate() {
+        if character.is_uppercase() {
+            if index != 0 {
+                out.push('_');
+            }
+            out.extend(character.to_lowercase());
+        } else {
+            out.push(character);
+        }
+    }
+    out
+}
+
+/// `"A:Float"` becomes `Socket::new("A", Connector::Float)`, or an error naming the vocabulary.
+fn node_sockets(
+    list: Option<&str>,
+    span: proc_macro2::Span,
+    side: &str,
+) -> Result<Vec<proc_macro2::TokenStream>, syn::Error> {
+    let mut sockets = Vec::new();
+    for entry in list.unwrap_or_default().split(';') {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let Some((socket, family)) = entry.split_once(':') else {
+            return Err(syn::Error::new(
+                span,
+                format!(
+                    "`{entry}` is not a {side} socket: write `Name:Connector`, as in `Value:Float`"
+                ),
+            ));
+        };
+        let connector = match family.trim() {
+            "Float" => quote!(::maph::nodegraph::Connector::Float),
+            "Int" => quote!(::maph::nodegraph::Connector::Int),
+            "Vector" => quote!(::maph::nodegraph::Connector::Vector),
+            "Geometry" => quote!(::maph::nodegraph::Connector::Geometry),
+            "Closure" => quote!(::maph::nodegraph::Connector::Closure),
+            "Bundle" => quote!(::maph::nodegraph::Connector::Bundle),
+            other => {
+                return Err(syn::Error::new(
+                    span,
+                    format!(
+                        "`{other}` is not a connector: the closed set is Float, Int, Vector, Geometry, Closure, \
+                         Bundle"
+                    ),
+                ));
+            }
+        };
+        let socket = socket.trim();
+        sockets.push(quote!(::maph::nodegraph::Socket::new(
+            #socket, #connector
+        )));
+    }
+    Ok(sockets)
+}
+
+/// The connector a Rust shape carries, when this crate can name it.
+fn connector_of(ty: &syn::Type) -> Option<proc_macro2::TokenStream> {
+    let syn::Type::Path(path) = ty else {
+        return None;
+    };
+    let name = path.path.segments.last()?.ident.to_string();
+    Some(match name.as_str() {
+        "f32" | "f64" => quote!(::maph::nodegraph::Connector::Float),
+        "i32" | "i64" | "u32" | "usize" => quote!(::maph::nodegraph::Connector::Int),
+        "V2" | "V3" | "V4" => quote!(::maph::nodegraph::Connector::Vector),
+        _ => return None,
+    })
+}
+
+/// A shape outside the connector set is refused with the set named, rather than defaulted to a number.
+fn connector_error(ty: &syn::Type) -> proc_macro2::TokenStream {
+    syn::Error::new_spanned(
+        ty,
+        "this shape is not a connector: the closed set is `f32`/`f64` (Float), `i32`/`i64`/`u32`/`usize` (Int) and \
+         `V2`/`V3`/`V4` (Vector)",
+    )
+    .to_compile_error()
+}
+
 /// A forage rider: a unit marker whose const parameters are the axis.
 ///
 /// The four names are the contract, and the compiler checks them: `LO`, `HI`, `BUDGET`,
@@ -1618,6 +1664,23 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         };
     }
 
+    // A unit struct that names its sockets is a node kind. No flag: a claim has no sockets, so the arguments are
+    // the declaration, and the item's own name is the kind's.
+    if let syn::Item::Struct(item) = &parsed
+        && (args.inputs.is_some() || args.outputs.is_some())
+    {
+        if !matches!(item.fields, syn::Fields::Unit) {
+            return syn::Error::new_spanned(
+                item,
+                "a node kind has no fields: its sockets are `inputs`/`outputs`, and its body — if it has one — is a \
+                 function definition",
+            )
+            .to_compile_error()
+            .into();
+        }
+        return node_kind(item.clone(), &args).into();
+    }
+
     let (name, generics, attrs) = match &parsed {
         syn::Item::Struct(item) => (
             item.ident.clone(),
@@ -1630,7 +1693,7 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
             item.attrs.clone(),
         ),
         syn::Item::Fn(function) if takes_nothing_and_returns_nothing(function) => {
-            return statement_test(&args, function.clone());
+            return statement_test(&args, function.clone()).into();
         }
         // `plain` wins over the verdict reading: a bool-returning helper is a function in the graph, not a claim with
         // a fuzzer target. Without this arm `plain = true` on `fn is_prime(..) -> bool` was silently ignored, and the
@@ -1644,11 +1707,16 @@ pub fn maph(attributes: TokenStream, item: TokenStream) -> TokenStream {
         syn::Item::Fn(function) if returns_a_verdict(function) && !args.declares_a_node() => {
             return function_claim(&args, function.clone());
         }
+        // Every parameter and the return are connectors: that is a node kind's signature, and it is the only
+        // reading where the function node's rules — a `const fn`, generic in a shape — would be an error verbatim.
+        syn::Item::Fn(function) if names_only_connectors(function) => {
+            return node_definition(function.clone(), &args).into();
+        }
         syn::Item::Fn(function) => {
             return function_node(&args, function.clone());
         }
         syn::Item::Impl(item_impl) => return product_edge(&args, item_impl.clone()),
-        syn::Item::Trait(item_trait) => return trait_law(&args, item_trait.clone()),
+        syn::Item::Trait(item_trait) => return trait_law(&args, item_trait.clone()).into(),
         syn::Item::Mod(_) | syn::Item::Type(_) => {
             // staged: the witness half, the function form, the module records and the alias each land later
             return syn::Error::new_spanned(
@@ -2532,38 +2600,6 @@ fn mentions(ty: &syn::Type, names: &[&str]) -> bool {
     found.seen
 }
 
-/// One `rule("…", "…")` or `rule("…", "…", "ClaimName")` inside a `#[maph]`.
-///
-/// The third argument names the **claim** that checks the formula. Two arguments means the rule is still prose, and
-/// that is a fact worth being able to count.
-struct RuleArgs {
-    says: String,
-    status: String,
-    claim: Option<String>,
-}
-
-impl darling::FromMeta for RuleArgs {
-    fn from_list(items: &[darling::ast::NestedMeta]) -> darling::Result<Self> {
-        if items.len() < 2 || items.len() > 3 {
-            return Err(darling::Error::custom(
-                "a rule takes two or three arguments: what it says, who vouches for it, and the claim that checks it",
-            ));
-        }
-        let text = |meta: &darling::ast::NestedMeta| match meta {
-            darling::ast::NestedMeta::Lit(syn::Lit::Str(text)) => Ok(text.value()),
-            other => Err(darling::Error::custom("a rule argument is a string").with_span(other)),
-        };
-        Ok(Self {
-            says: text(&items[0])?,
-            status: text(&items[1])?,
-            claim: match items.get(2) {
-                Some(meta) => Some(text(meta)?),
-                None => None,
-            },
-        })
-    }
-}
-
 #[proc_macro_derive(Refs)]
 pub fn derive_refs(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);
@@ -2704,6 +2740,181 @@ mod tests {
         assert!(doc.says.is_empty(), "an undocumented slot has no sentence");
         assert!(doc.source.is_empty());
         assert!(doc.links.is_empty());
+    }
+
+    /// A struct form: the item's name is the kind, and its sockets are written because a unit struct has no
+    /// signature.
+    #[test]
+    fn a_node_declaration_emits_its_row() {
+        let args = <MathArgs as FromMeta>::from_list(
+            &darling::ast::NestedMeta::parse_meta_list(quote!(
+                inputs = "value:Float",
+                outputs = "value:Float",
+            ))
+            .expect("an attribute"),
+        )
+        .expect("arguments");
+        let item: syn::ItemStruct = syn::parse_quote! { pub struct Differentiate; };
+
+        let emitted = node_kind(item, &args).to_string();
+
+        assert!(emitted.contains("\"differentiate\""), "{emitted}");
+        assert!(emitted.contains("\"value\""), "{emitted}");
+        assert!(emitted.contains("Connector :: Float"), "{emitted}");
+        assert!(emitted.contains("check_kind"), "{emitted}");
+    }
+
+    /// A socket without a colon or a connector outside the closed set is refused with both vocabularies named.
+    #[test]
+    fn a_bad_socket_is_refused_by_name() {
+        let span = proc_macro2::Span::call_site();
+        let unterminated = node_sockets(Some("Value"), span, "input").unwrap_err();
+        assert!(unterminated.to_string().contains("Name:Connector"));
+
+        let unknown = node_sockets(Some("Value:Quaternion"), span, "input").unwrap_err();
+        assert!(unknown.to_string().contains("not a connector"), "{unknown}");
+    }
+
+    /// The four function shapes are mutually exclusive, and only one of them is a node kind.
+    #[test]
+    fn a_connector_shaped_function_is_a_node_kind() {
+        let node: syn::ItemFn = syn::parse_quote! {
+            pub fn add(a: f32, b: f32) -> f32 { a + b }
+        };
+        let verdict: syn::ItemFn = syn::parse_quote! {
+            pub fn divides(n: usize) -> bool { n > 0 }
+        };
+        let statement: syn::ItemFn = syn::parse_quote! {
+            pub fn the_claim() {}
+        };
+        let shaped: syn::ItemFn = syn::parse_quote! {
+            pub const fn reaches<const N: usize>(x: V3) -> PointAt<N> { todo!() }
+        };
+
+        assert!(names_only_connectors(&node), "a node kind's signature");
+        assert!(!names_only_connectors(&verdict), "a verdict returns bool");
+        assert!(
+            !names_only_connectors(&statement),
+            "a statement returns nothing"
+        );
+        assert!(
+            !names_only_connectors(&shaped),
+            "a function node returns a node"
+        );
+    }
+
+    /// The definition form derives **everything** from the signature: the kind is the name, the sockets are the
+    /// parameters and the return, and the attribute carries no arguments at all.
+    #[test]
+    fn a_node_definition_derives_its_sockets() {
+        let args = <MathArgs as FromMeta>::from_list(
+            &darling::ast::NestedMeta::parse_meta_list(quote!()).expect("an attribute"),
+        )
+        .expect("arguments");
+        let function: syn::ItemFn = syn::parse_quote! {
+            pub fn add(a: f32, b: f32) -> f32 { a + b }
+        };
+
+        let emitted = node_definition(function, &args).to_string();
+
+        assert!(emitted.contains("\"add\""), "{emitted}");
+        assert!(emitted.contains("\"a\""), "{emitted}");
+        assert!(emitted.contains("\"b\""), "{emitted}");
+        assert!(emitted.contains("\"value\""), "{emitted}");
+        assert!(emitted.contains("Connector :: Float"), "{emitted}");
+        assert!(
+            emitted.contains("pub struct Add"),
+            "the marker is named after the definition: {emitted}"
+        );
+        assert!(emitted.contains("check_kind"), "{emitted}");
+    }
+
+    /// A definition carrying the struct form's sockets is refused: the signature already said it.
+    #[test]
+    fn a_definition_carrying_written_sockets_is_refused() {
+        let args = <MathArgs as FromMeta>::from_list(
+            &darling::ast::NestedMeta::parse_meta_list(quote!(
+                inputs = "a:Float",
+                outputs = "value:Float",
+            ))
+            .expect("an attribute"),
+        )
+        .expect("arguments");
+        let function: syn::ItemFn = syn::parse_quote! {
+            pub fn add(a: f32, b: f32) -> f32 { a + b }
+        };
+
+        let refused = node_definition(function, &args).to_string();
+
+        assert!(
+            refused.contains("derives its sockets from the signature"),
+            "{refused}"
+        );
+    }
+
+    fn statement_args(meta: Option<&str>) -> MathArgs {
+        let list = match meta {
+            Some(meta) => vec![darling::ast::NestedMeta::Meta(
+                syn::parse_str::<syn::Meta>(meta).expect("an argument list"),
+            )],
+            None => Vec::new(),
+        };
+        <MathArgs as FromMeta>::from_list(&list).expect("arguments")
+    }
+
+    /// A `#[maph] fn` is a proposition, so `lean(...)` on one has to reach the registry row. It used to parse,
+    /// compile, and vanish: `statement_test` never read the slot, and `SentenceSpec` had nowhere to put it.
+    #[test]
+    fn a_statement_carries_its_lean_mirror() {
+        let function: syn::ItemFn = syn::parse_quote! {
+            fn a_statement() {
+                assert!(1 + 1 == 2);
+            }
+        };
+        let mirrored = statement_test(
+            &statement_args(Some(r#"lean(prop = "True", by = "trivial")"#)),
+            function.clone(),
+        )
+        .to_string();
+        assert!(
+            mirrored.contains("\"True\""),
+            "the proposition was dropped: {mirrored}"
+        );
+        assert!(
+            mirrored.contains("\"trivial\""),
+            "the tactic was dropped: {mirrored}"
+        );
+
+        let bare = statement_test(&statement_args(None), function).to_string();
+        assert!(
+            !bare.contains("\"True\""),
+            "a statement with no mirror emitted one: {bare}"
+        );
+    }
+
+    /// The trait law registers a `SentenceSpec` too, so it reads the same slot.
+    #[test]
+    fn a_trait_law_carries_its_lean_mirror() {
+        let item: syn::ItemTrait = syn::parse_quote! {
+            trait GammaAtHalf {
+                const VALUE: f32;
+            }
+        };
+        let mirrored = trait_law(
+            &statement_args(Some(r#"lean(prop = "True", by = "trivial")"#)),
+            item.clone(),
+        )
+        .to_string();
+        assert!(
+            mirrored.contains("\"True\"") && mirrored.contains("\"trivial\""),
+            "the law's Lean slot was dropped: {mirrored}"
+        );
+
+        let bare = trait_law(&statement_args(None), item).to_string();
+        assert!(
+            !bare.contains("\"True\""),
+            "a law with no mirror emitted one: {bare}"
+        );
     }
 
     fn block(source: &str) -> syn::Block {

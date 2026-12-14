@@ -50,7 +50,7 @@ const fn only_for_positives(value: usize) -> bool {
 /// ```
 #[maph(subject = crate::subject::Numbers, fault("add one to the top", one_to_the_top))]
 pub fn ratio_plus_one(top: usize, bottom: usize) -> bool {
-    use crate::lemniscate::Frac;
+    use crate::frac::Frac;
     let bottom = (bottom % 20 + 1) as i128;
     let top = (top % 20) as i128;
     let value = Frac::new(top, bottom);
@@ -61,7 +61,7 @@ pub fn ratio_plus_one(top: usize, bottom: usize) -> bool {
 
 /// The statement, damaged: it adds one to the numerator and leaves the denominator alone.
 fn one_to_the_top(top: usize, bottom: usize) -> bool {
-    use crate::lemniscate::Frac;
+    use crate::frac::Frac;
     let bottom = (bottom % 20 + 1) as i128;
     let top = (top % 20) as i128;
     let value = Frac::new(top, bottom);

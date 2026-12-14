@@ -42,6 +42,7 @@ subjects! {
     NumberTheory => "Number theory",
     Algebra => "Algebra",
     Analysis => "Analysis",
+    Statistics => "Statistics",
     Geometry => "Geometry",
     UnitsPhysics => "Units & physics",
     Picture => "Picture & tooling",

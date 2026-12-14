@@ -68,7 +68,7 @@
 
 use crate::binary::AtMost;
 use crate::complex::Complex;
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use crate::lseries::l_series;
 use core::marker::PhantomData;
 use maph_macros::{maph, number};

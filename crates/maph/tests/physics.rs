@@ -82,7 +82,7 @@ fn every_rung_is_one_power_of_time_below_the_last() {
 
 #[test]
 fn the_ladder_emits_a_real_blender_graph() {
-    let (graph, dim) = maph::physics::ladder::<maph::units::Metres>(3);
+    let (graph, dim) = maph::nodegraph::ladder::<maph::units::Metres>(3);
     assert_eq!(graph.nodes().len(), 3, "three differentiating nodes");
     // an input each, and the declared sockets come with the operation
     assert_eq!(graph.links(), 3, "one input per differentiating node");
@@ -92,10 +92,17 @@ fn the_ladder_emits_a_real_blender_graph() {
             1,
             "a differentiate node accepts one value"
         );
-        assert_eq!(node.inputs[0].name, "Value");
+        assert_eq!(node.inputs[0].name, "value");
     }
-    // every node is the same operator, so the graph is the ladder and nothing else
+    // every node is the same operator, so the graph is the ladder and nothing else. The graph stores the protocol
+    // name; the target is applied where the file is written.
     for node in graph.nodes() {
+        assert_eq!(node.kind, "differentiate");
+    }
+    let spelled = graph
+        .spelled(maph::nodegraph::blender::idname)
+        .expect("Blender builds a differentiate node");
+    for node in spelled.nodes() {
         assert_eq!(node.kind, "FunctionNodeDifferentiate");
     }
     // and the unit that came out is the third rung
@@ -114,7 +121,7 @@ fn a_wire_that_points_forwards_is_refused_by_the_graph_itself() {
         graph
             .feed(
                 second,
-                "Value",
+                "value",
                 Source::Back {
                     node: first,
                     port: 0
@@ -127,7 +134,7 @@ fn a_wire_that_points_forwards_is_refused_by_the_graph_itself() {
         graph
             .feed(
                 first,
-                "Value",
+                "value",
                 Source::Back {
                     node: second,
                     port: 0
@@ -139,7 +146,7 @@ fn a_wire_that_points_forwards_is_refused_by_the_graph_itself() {
         graph
             .feed(
                 first,
-                "Value",
+                "value",
                 Source::Back {
                     node: first,
                     port: 0

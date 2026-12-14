@@ -39,7 +39,7 @@
 //! assert!(has_a_single_constant([2, 4, 6], [1, 2, 4]).is_none());
 //! ```
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use maph_macros::maph;
 
 /// Is there **one** constant `c` with `I(m) = c D(m)` for every `m`, and what is it?

@@ -50,9 +50,9 @@
 //! the same object as a value, and it is what [`crate::Ring`] can actually add. Three layers, one
 //! object.
 
+pub use crate::frac::Frac;
 pub use crate::gauss::{Elem, Gauss};
 pub use crate::gaussian_integers::Zig;
-pub use crate::lemniscate::Frac;
 pub use crate::octonion::Octonion;
 pub use crate::quaternion::Quaternion;
 pub use crate::ratio::Ratio;

@@ -8,6 +8,12 @@ The proof crate stays upstairs. This crate never runs `maph verify`; it renders.
 
 ## Use
 
+**Run these from `play/`.** This crate declares its own `[workspace]`, so it is not a member of the repository's
+workspace and `--features bevy` from the root is read against `maph` and its siblings, which have no such feature
+(`none of the selected packages contains this feature: bevy`). From the root, pass the manifest:
+`cargo run --manifest-path play/Cargo.toml --features bevy --bin bevy-graph`. Output paths (`out/`, `--screenshot`)
+are relative to the directory you run in, so run from `play/` to keep them in its gitignored `out/`.
+
 ```sh
 cargo run -- list                 # the pieces and their plots
 cargo run -- check                # naga-validate every emitted fragment
@@ -88,3 +94,84 @@ cargo run --features glyphs --bin bevy-glyphs
 
 `glyphs` is `bevy` plus `bevy/3d_bevy_render`; the volume web build stays 2D. The demo is `abc.flow`:
 `v = (sin z + cos y, sin x + cos z, sin y + cos x)`, sampled at 6³ cell centres. Length and colour are speed.
+
+## The node graph editor
+
+`src/bevy_graph_main.rs` and `src/graph/` edit a [`maph::nodegraph::Graph`] — the same type the Blender extension
+deserialises — so the canvas and the node tree Blender builds read one model.
+
+```sh
+cargo run --features bevy --bin bevy-graph
+cargo run --features bevy --bin bevy-graph -- --screenshot out/graph.png   # one frame, then exit
+```
+
+Drag a card to move it, drag from an output dot onto an input to wire it, scroll to zoom, **F** frame, **E** export,
+**Esc** deselect. The inspector appends kinds, describes the selection, and carries the export button. The palette is generated from
+`maph::nodegraph::kinds()` — the rows `#[maph(node(..))]` emits — so a kind the crate declares lands as a button with
+no edit here, captioned by the same protocol name the card header prints.
+
+The rule is the crate's, not the canvas's: `Graph::feed` refuses a link whose source is not **strictly before** its
+target, so a cycle is unwritable rather than merely refused. A refused drop writes the reason into the status line
+and leaves the graph untouched.
+
+Two things the editor has to know that the graph does not carry:
+
+- **positions** — layout is editor state, kept beside the graph because the graph's indices are evaluation order;
+- **kinds** — a graph stores the kind's **protocol name** (`add`, `multiply`), not a Blender idname; the idnames live
+  on marker types (`impl ToBlenderNode for Add`) and `Graph::spelled(maph::nodegraph::blender::idname)` applies them
+  when the file is written for `maph-py`. `Add` and `Multiply` are both `ShaderNodeMath` in Blender, which is exactly
+  why the idname cannot be the identity.
+- **sockets** — the protocol's socket names are the definition's parameter names (`a`, `b`, `value`), so a kind is
+  `#[maph(node)] pub fn add(a: f32, b: f32) -> f32 { a + b }` and nothing is repeated. Blender's own socket names are
+  its business: `maph-py` wires inputs by position, which is the order both sides already share.
+
+### The claim behind it
+
+`src/graph/doc.rs` states the editor's rule with `#[maph]`:
+
+- `const _: () = a_canvas_link_is_writable_only_backwards();` runs while the crate compiles, so a demo table with a
+  forward link fails the **build** (`E0080` with the sentence's own message), and `cargo test --bin bevy-graph` runs
+  the same body under the statement's name;
+- the demo's edges are one `const DEMO_LINKS` read by the builder *and* the statement, so the claim cannot describe a
+  graph nobody draws; the two refusals in the body are the check saying it can fail;
+- `registry` is a feature **of this crate**: the macro writes its rows behind `#[cfg(feature = "registry")]`, and that
+  cfg is read where the claim is written. With it on — the default — `the_editors_statement_registered_itself` finds
+  the `SentenceSpec` and the function-graph node the attribute generated.
+
+### Blender
+
+**E** (or `export blender json`) writes `out/graph.json`. In Blender's console, with the `maph` extension installed:
+
+```python
+import maph, pathlib
+maph.build(pathlib.Path("out/graph.json").read_text())
+```
+
+which builds a `GeometryNodeTree`: one node per row, `Source::Back` becomes `links.new`, and `Source::Fixed` is written
+into the socket's `default_value`. The writer is `maph-py`, already shipped with the extension — the editor only
+produces the document it reads.
+
+## An electromagnetic field, on the GPU
+
+```sh
+cargo run --features bevy --bin bevy-em
+cargo run --features bevy --bin bevy-em -- --screenshot out/em.png   # one frame, then exit
+```
+
+Maxwell's equations in two dimensions (TMz) on a 160 × 160 Yee lattice, conducting walls, a Ricker wavelet at the
+centre. **Space** pauses, **R** restarts.
+
+The kernel is emitted by `maph::pipeline::em::kernel`, and `bevy_em.rs` contains no shader text: three storage
+buffers, one uniform, a bind group, and two `dispatch_workgroups` per step — H from the old E, then E from the new H.
+The module itself is the generated step function
+
+```wgsl
+fn emitted(here: f32, next: f32, previous: f32, courant: f32) -> f32
+```
+
+with the schedule around it: which buffer a neighbour comes from, the wall, the source (a float from a uniform, so the
+shader never needs `exp`), and the colour rule for the plot. naga parses and validates the whole module in a maph
+test, so "it compiles" is a parser's word.
+
+The CPU twin is `maph::pipeline::em::Field` — the same step, evaluated in Rust, and slow enough to be an oracle rather
+than a renderer.

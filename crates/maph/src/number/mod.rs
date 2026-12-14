@@ -5,10 +5,12 @@
 //! claim, the claim is closed arithmetic.
 
 pub mod binary;
+pub mod circle;
 pub mod coins;
 pub mod divisors;
 pub mod double;
 pub mod fix;
+pub mod frac;
 pub mod index;
 #[cfg(feature = "std")]
 pub mod inert;
@@ -16,8 +18,11 @@ pub mod log2;
 pub mod monomial;
 pub mod order;
 pub mod phasor;
+#[cfg(feature = "std")]
+pub mod poly;
 pub mod progression;
 pub mod radix;
+pub mod ramification;
 pub mod ratio;
 pub mod real;
 pub mod ring;

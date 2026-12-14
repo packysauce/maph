@@ -129,6 +129,7 @@ tools! {
     Context => "context", "Context", Proofs, Json, false, false, true, false;
     New => "new", "New", Proofs, Text, true, false, false, false;
     Prove => "prove", "Prove", Proofs, Text, true, true, true, true;
+    Search => "search", "Decision search", Proofs, Text, false, true, true, false;
     Report => "report", "Report", Picture, Text, true, false, true, false;
     Site => "site", "Site", Picture, Text, true, false, true, false;
     Function => "function", "Functions", Proofs, Json, false, false, true, false;

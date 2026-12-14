@@ -132,8 +132,11 @@ fn build(py: Python<'_>, graph_json: &str, name: &str) -> PyResult<String> {
             ))
         })?;
         built.setattr("location", (index as f64 * 180.0, 0.0))?;
-        for input in &node.inputs {
-            let into = built.getattr("inputs")?.get_item(input.name.as_str())?;
+        // Sockets are wired by **position**: the protocol's names are the definition's parameter names (`a`, `b`)
+        // and Blender's are Blender's (`A`, `B`), so translating would need a table per node kind. The declaration
+        // order is the contract both sides already share.
+        for (slot, input) in node.inputs.iter().enumerate() {
+            let into = built.getattr("inputs")?.get_item(slot)?;
             match input.source {
                 Source::Back { node: from, port } => {
                     let source = made.get(from as usize).ok_or_else(|| {

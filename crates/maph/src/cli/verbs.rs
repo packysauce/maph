@@ -1942,7 +1942,7 @@ pub fn wgsl(node: Option<&str>, report: bool) -> Result<(), String> {
         let spelled: Vec<&str> = nodes.iter().filter_map(|node| node.node).collect();
         println!("functions with a GLSL body but no WGSL body:");
         for function in maph::registry::functions() {
-            if function.shader().is_some() && !spelled.contains(&function.name) {
+            if maph::toolbox::shader_for(function).is_some() && !spelled.contains(&function.name) {
                 println!("  {}", function.name);
             }
         }
@@ -1981,7 +1981,9 @@ pub fn glsl(
             let functions: Vec<_> = maph::registry::functions().collect();
             let bound: Vec<_> = functions
                 .iter()
-                .filter_map(|function| function.shader().map(|shader| (function.name, shader)))
+                .filter_map(|function| {
+                    maph::toolbox::shader_for(function).map(|shader| (function.name, shader))
+                })
                 .collect();
             let nodes: Vec<_> = maph::gl::shader_nodes().collect();
             let helpers = nodes.iter().filter(|shader| shader.node.is_none()).count();
@@ -2018,7 +2020,7 @@ pub fn glsl(
             );
             println!("functions without one:");
             for function in &functions {
-                if function.shader().is_none() {
+                if maph::toolbox::shader_for(function).is_none() {
                     println!("  {}", function.name);
                 }
             }

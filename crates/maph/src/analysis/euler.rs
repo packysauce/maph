@@ -64,7 +64,7 @@
 //! ```
 
 use crate::binary::{AtMost, Shape, count};
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use maph_macros::{maph, number};
 
 /// The primes the window is built on: enough of them to say something, few enough to enumerate.

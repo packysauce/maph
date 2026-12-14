@@ -152,3 +152,47 @@ fn the_operators_are_the_methods() {
     assert!((a + b).same(&(b + a)), "addition did not commute");
     assert!((a * b).same(&(b * a)), "multiplication did not commute");
 }
+
+#[test]
+fn a_fraction_that_does_not_fit_is_refused_rather_than_wrapped() {
+    use maph::Frac;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    fn refuses(body: impl FnOnce() -> Frac) -> bool {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let answer = catch_unwind(AssertUnwindSafe(body)).is_err();
+        std::panic::set_hook(previous);
+        answer
+    }
+
+    // a wrapped fraction is a plausible number, so each of these used to be a wrong answer that still reduced
+    let largest = Frac::new(i128::MAX, 1);
+    let smallest = Frac::new(i128::MIN, 1);
+    assert!(
+        refuses(|| largest.mul(&largest)),
+        "a product that left i128 was kept"
+    );
+    assert!(
+        refuses(|| largest.add(&largest)),
+        "a sum that left i128 was kept"
+    );
+    assert!(
+        refuses(|| smallest.neg()),
+        "a negation that left i128 was kept"
+    );
+    let huge = Frac::new(1, i128::MAX);
+    assert!(
+        refuses(|| huge.over(i128::MAX)),
+        "a denominator that left i128 was kept"
+    );
+    assert!(
+        refuses(|| Frac::new(i128::MIN, -1)),
+        "a fraction whose sign left i128 was kept"
+    );
+
+    // the same window, one step inside it, still answers
+    assert_eq!(largest.sub(&largest), Frac::zero());
+    assert_eq!(huge.over(1), huge);
+    assert_eq!(Frac::new(i128::MIN, -2), Frac::new(1 << 126, 1));
+}

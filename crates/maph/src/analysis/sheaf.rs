@@ -1,5 +1,12 @@
 //! Sheaves, in the only form this crate can check: does the local data glue?
 //!
+//! # Why this is in `analysis`
+//!
+//! It was in `geometry` and its claims were marked `Algebra`, and neither was right. The three items are the
+//! **argument principle**: `Winding` is the monodromy of the logarithm, `Branch` is the cut that makes it a
+//! function, and `Glue` is the obstruction to patching sections across it. A loop that goes round a hole once adds
+//! one turn to the argument — the same circle `crate::turn` is made of, not a shape in space.
+//!
 //! A sheaf is data on regions plus a rule for restricting it, with one extra promise: **if the
 //! pieces agree where they overlap, they come from exactly one thing.** Strip the category
 //! theory and that is a statement about merging config — which is why it reads so naturally
@@ -79,7 +86,7 @@ impl<const TURNS: usize> Winding<TURNS> {
 /// // a branch that winds once cannot be glued into a single value
 /// const LOG: Branch<1> = Branch::<1>::witness();
 /// ```
-#[maph(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct Branch<const TURNS: usize>;
 
 impl<const TURNS: usize> Branch<TURNS> {
@@ -110,7 +117,7 @@ impl<const TURNS: usize> Branch<TURNS> {
 /// let _ = Glue::<0>::witness();
 /// assert_eq!(Glue::<0>::sections(), 1);
 /// ```
-#[maph(subject = crate::subject::Algebra)]
+#[maph(subject = crate::subject::Analysis)]
 pub struct Glue<const TURNS: usize>;
 
 impl<const TURNS: usize> Glue<TURNS> {

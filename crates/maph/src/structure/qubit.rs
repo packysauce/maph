@@ -1630,3 +1630,93 @@ fn the_sign_form_is_the_phase_form() {
         x += 1;
     }
 }
+
+/// **The membership test is the expectation.** For every Hermitian Pauli on the Bell pair, `depends` and the amplitudes
+/// give the same answer, and one of them is four bits.
+///
+/// A stabiliser state has no fractional outcomes: `⟨P⟩` is `+1` when `P` is in the group, `-1` when it is minus a
+/// member, and `0` when it is independent. So the four-bit question and the `Z[ζ₈]` sandwich must agree on every one of
+/// the sixteen -- and they do, exactly, as rationals rather than within a tolerance.
+///
+/// That is the whole of deterministic measurement. The random case is where the answer is a coin: an independent
+/// `P` has expectation zero, the outcome is a fresh bit, and the generator it replaces is the update rule -- one more
+/// step, and one that needs a bit nobody can compute.
+#[maph(subject = crate::subject::Algebra)]
+fn the_membership_test_is_the_expectation() {
+    let bell = cnot(&hadamard_on(&PAIR_ZERO, 0));
+    let a = bell.amplitudes;
+    let generators = [
+        crate::pauli::of(0b11, 0b00, 0),
+        crate::pauli::of(0b00, 0b11, 0),
+    ];
+
+    let mut x = 0u32;
+    while x < 4 {
+        let mut z = 0u32;
+        while z < 4 {
+            // the Hermitian Pauli for this label, with the phase its label implies
+            let label = crate::pauli::of(x, z, 0).label;
+            let pauli = Pauli {
+                label,
+                phase: crate::pauli::canonical_phase(label),
+            };
+
+            // the amplitudes: a+ P a, which the scale of one turns into an expectation by dividing by 4
+            let acted = apply_four(&generator_matrix(&pauli), &a);
+            let mut total = Amplitude::zero();
+            let mut at = 0usize;
+            while at < 4 {
+                total = total.add(&a[at].conjugate().multiply(&acted[at]));
+                at += 1;
+            }
+            let scaled = match total.as_rational() {
+                Some(value) => value,
+                None => panic!("a Pauli's expectation on the Bell pair is not a real number"),
+            };
+
+            let expected = match crate::pauli::depends(&generators, &pauli) {
+                Some(true) => 4,
+                Some(false) => -4,
+                None => 0,
+            };
+            assert!(
+                scaled == expected,
+                "the membership test and the amplitudes disagree about a Pauli's expectation"
+            );
+            z += 1;
+        }
+        x += 1;
+    }
+}
+
+/// Twelve of the sixteen are **indeterminate**, and the four that are not are exactly the group.
+///
+/// That is the measurement statement: on the Bell pair, three quarters of the Pauli observables have no definite value,
+/// so a measurement of one returns a fresh bit. It is the same fact as the CHSH bound -- a state with fractional
+/// outcomes everywhere would be classical -- said as a count.
+#[maph(subject = crate::subject::Algebra)]
+fn three_quarters_of_the_observables_are_indeterminate() {
+    let generators = [
+        crate::pauli::of(0b11, 0b00, 0),
+        crate::pauli::of(0b00, 0b11, 0),
+    ];
+    let mut definite = 0usize;
+    let mut indeterminate = 0usize;
+    let mut x = 0u32;
+    while x < 4 {
+        let mut z = 0u32;
+        while z < 4 {
+            let pauli = crate::pauli::of(x, z, 0);
+            match crate::pauli::depends(&generators, &pauli) {
+                Some(_) => definite += 1,
+                None => indeterminate += 1,
+            }
+            z += 1;
+        }
+        x += 1;
+    }
+    assert!(
+        definite == 4 && indeterminate == 12,
+        "the Bell pair does not have four definite and twelve indeterminate Paulis"
+    );
+}

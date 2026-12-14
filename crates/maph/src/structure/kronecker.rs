@@ -303,7 +303,7 @@ impl ATwistOfTwoCharactersIsACharacter {
 /// The period is a product of `Gamma` at rational arguments with rational exponents. It is transcendental:
 /// not rational, not a cyclotomic integer, not algebraic by any argument this crate can make. What is exact
 /// about it is always a **ratio** -- ratios of periods are algebraic for suitable pairs -- and this crate
-/// has a type for rationals ([`crate::lemniscate::Frac`]) and a type for cyclotomic integers
+/// has a type for rationals ([`crate::frac::Frac`]) and a type for cyclotomic integers
 /// ([`crate::gauss::CyclotomicField`]), and neither holds an algebraic number that is not rational.
 ///
 /// So the honest row is a **refusal with a name**, like `claims::False`: this type is uninhabited, there is

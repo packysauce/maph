@@ -26,6 +26,7 @@ these read it:
 | `maph claims [phrase]` | every registered claim, filtered |
 | `maph function <name>` | one node: signature, its `definition`, and each rule with the claim that checks it |
 | `maph formula <phrase>` | the equations, searched by their **text** — `maph formula diag` finds `the_monomial` |
+| `maph search <family> --n --target` | a decision: exhaust a space for a target, in parallel, with a census of why each node died |
 | [`report.html`](report.html) | the whole inventory as a generated page, which `maph report --check` keeps current |
 
 This page is the grammar, not the list. The grammar changes when the language does; the list changes every day, and

@@ -47,25 +47,3 @@ impl Ring for i64 {
         self == 0
     }
 }
-
-impl<F: crate::gauss::CyclotomicField + Copy + PartialEq> Ring for crate::gauss::Elem<F> {
-    const ZERO: Self = crate::gauss::Elem::<F>::zero();
-    const ONE: Self = crate::gauss::Elem::<F>::one();
-
-    fn plus(self, other: Self) -> Self {
-        self.add(&other)
-    }
-
-    /// `a - b`, spent as `a + (-b)`.
-    fn minus(self, other: Self) -> Self {
-        self.add(&other.neg())
-    }
-
-    fn times(self, other: Self) -> Self {
-        self.multiply(&other)
-    }
-
-    fn is_zero(self) -> bool {
-        self == Self::ZERO
-    }
-}

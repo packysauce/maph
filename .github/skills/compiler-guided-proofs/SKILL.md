@@ -69,6 +69,7 @@ test is there so the same body also runs under the harness.
 cargo build -p maph                   # a build that succeeds has run the proofs
 cargo run --bin maph -- function sine # the signature, the rules, the claims
 cargo run --bin maph -- verify        # all twelve gates, with a table at the end
+cargo run --release --bin maph -- search four-cycles --n 10 --target 17  # a decision, its coverage, its census
 ```
 
 That is the loop. Nothing here needs a test run to have happened: the proofs are `const` items, so compiling is

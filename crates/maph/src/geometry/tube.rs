@@ -61,7 +61,7 @@
 
 use crate::binary::bit_length;
 use crate::error::isqrt;
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use maph_macros::maph;
 
 /// The term a term comes back as: `HEIGHT / (DENSITY * n)`.

@@ -163,7 +163,7 @@
 //! assert!(project(&maph::sphere::north_pole()).0.is_none());
 //! ```
 
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use crate::quaternion::{Component, Flip, Magnitude, Quaternion};
 use maph_macros::maph;
 

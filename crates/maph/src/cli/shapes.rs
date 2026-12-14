@@ -6,10 +6,14 @@
 //! readable by the compiler -- an agent or a person who wants to *add* a claim has to guess the spelling that
 //! selects the arm they meant.
 //!
-//! This module is the same table as values. It is deliberately hand-written rather than derived from the macro,
-//! and the reason is honest: a proc macro cannot be read at runtime, so any attempt to generate this from the
-//! macro would be a second transcription that can drift. [`the_shapes_match_the_macro`] is the guard against
-//! exactly that -- it names each arm the macro actually has, and a new arm with no row here fails the test.
+//! This module is the same table as values: the *placement* half -- which item, which subject, which module -- stays
+//! hand-written, because a proc macro cannot describe where a file goes.
+//!
+//! The *attribute grammar* half used to be unavailable for a harder reason: a `proc-macro = true` crate may export
+//! macros and nothing else, so `MathArgs` could not be reached from this binary at all. It lives in `maph-args` now,
+//! and [`check_attribute`] runs the macro's own parser over each skeleton before it is printed or written --
+//! [`every_skeleton_parses_with_the_macro_grammar`] is the gate. [`the_shapes_match_the_macro`] keeps the coarser
+//! `include_str!` guard on the item arms, which the grammar crate does not see.
 //!
 //! ```text
 //! let node = Shape::Node { name: "factorial_of", params: "const N: usize", returns: "FactorialOfAt<N>" };
@@ -284,13 +288,17 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
         let rows: Vec<serde_json::Value> = chosen
             .iter()
             .map(|shape| {
-                serde_json::json!({
+                let skeleton = shape.skeleton();
+                maph_args::check_attribute(&skeleton).map_err(|why| {
+                    format!("the `{}` skeleton does not parse: {why}", shape.key())
+                })?;
+                Ok(serde_json::json!({
                     "key": shape.key(),
                     "emission": shape.emission(),
-                    "skeleton": shape.skeleton(),
-                })
+                    "skeleton": skeleton,
+                }))
             })
-            .collect();
+            .collect::<Result<Vec<serde_json::Value>, String>>()?;
         println!(
             "{}",
             super::envelope("shapes", true, serde_json::json!({"shapes": rows}), None)
@@ -299,8 +307,11 @@ pub fn shapes(which: Option<&str>, skeleton: bool, json: bool) -> Result<(), Str
     }
     if skeleton {
         for shape in &chosen {
+            let text = shape.skeleton();
+            maph_args::check_attribute(&text)
+                .map_err(|why| format!("the `{}` skeleton does not parse: {why}", shape.key()))?;
             println!("--- {} ---", shape.key());
-            println!("{}", shape.skeleton());
+            println!("{text}");
             println!();
         }
         return Ok(());
@@ -405,5 +416,39 @@ mod checks {
             "the verdict skeleton has no fault, so a copied skeleton is a check that cannot fail"
         );
         assert!(text.contains("-> bool"));
+    }
+}
+
+#[cfg(test)]
+mod grammar {
+    use super::*;
+
+    /// Every skeleton the verb prints parses with the macro's own grammar.
+    ///
+    /// This is what the `include_str!` guard could not do: it searched the macro's *source* for arm names, while this
+    /// runs the parser the macro runs. A skeleton that drifts from the attribute grammar now fails here instead of
+    /// in the build of whatever crate copied it.
+    #[test]
+    fn every_skeleton_parses_with_the_macro_grammar() {
+        for shape in all() {
+            let text = shape.skeleton();
+            maph_args::check_attribute(&text).unwrap_or_else(|why| {
+                panic!(
+                    "the `{}` skeleton does not parse: {why}\n{text}",
+                    shape.key()
+                )
+            });
+        }
+    }
+
+    /// The check can fail: an unknown key is exactly what `MathArgs` refuses.
+    #[test]
+    fn an_unknown_key_is_refused() {
+        let item = "#[maph(subject = crate::subject::Numbers, tex_typo = \"x\")]\npub struct Nope;";
+        let why = maph_args::check_attribute(item).expect_err("an unknown key must be refused");
+        assert!(
+            why.contains("tex_typo") || why.contains("Unknown field"),
+            "{why}"
+        );
     }
 }

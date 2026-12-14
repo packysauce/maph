@@ -68,156 +68,8 @@
 //! assert_eq!(derivative_at_zero(9) % 7, 0);
 //! ```
 
-use maph_macros::{Refs, maph};
-/// A signed exact fraction, reduced, with the denominator positive.
-#[derive(Refs, Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Frac {
-    /// The top, which carries the sign.
-    numerator: i128,
-    /// The bottom, which is positive: the sign lives in the numerator, not here.
-    denominator: i128,
-}
-
-/// The greatest common divisor of two magnitudes.
-const fn gcd(a: i128, b: i128) -> i128 {
-    let mut x = if a < 0 { -a } else { a };
-    let mut y = if b < 0 { -b } else { b };
-    while y != 0 {
-        let remainder = x % y;
-        x = y;
-        y = remainder;
-    }
-    x
-}
-
-impl Frac {
-    /// The fraction, reduced, with a positive denominator.
-    pub const fn new(numerator: i128, denominator: i128) -> Self {
-        assert!(denominator != 0, "a fraction needs a denominator");
-        let sign = if denominator < 0 { -1 } else { 1 };
-        let divisor = gcd(numerator, denominator);
-        let divisor = if divisor == 0 { 1 } else { divisor };
-        Self {
-            numerator: sign * numerator / divisor,
-            denominator: sign * denominator / divisor,
-        }
-    }
-
-    /// Zero.
-    pub const fn zero() -> Self {
-        Self::new(0, 1)
-    }
-
-    /// One.
-    pub const fn one() -> Self {
-        Self::new(1, 1)
-    }
-
-    /// The top.
-    pub const fn numerator(&self) -> i128 {
-        self.numerator
-    }
-
-    /// The bottom.
-    pub const fn denominator(&self) -> i128 {
-        self.denominator
-    }
-
-    /// Is this exactly zero?
-    pub const fn is_zero(&self) -> bool {
-        self.numerator == 0
-    }
-
-    /// Plus.
-    pub const fn add(&self, other: &Self) -> Self {
-        Self::new(
-            self.numerator * other.denominator + other.numerator * self.denominator,
-            self.denominator * other.denominator,
-        )
-    }
-
-    /// Minus.
-    pub const fn sub(&self, other: &Self) -> Self {
-        Self::new(
-            self.numerator * other.denominator - other.numerator * self.denominator,
-            self.denominator * other.denominator,
-        )
-    }
-
-    /// Times.
-    pub const fn mul(&self, other: &Self) -> Self {
-        Self::new(
-            self.numerator * other.numerator,
-            self.denominator * other.denominator,
-        )
-    }
-
-    /// Divided by a whole number.
-    pub const fn over(&self, divisor: i128) -> Self {
-        assert!(divisor != 0, "cannot divide a fraction by zero");
-        Self::new(self.numerator, self.denominator * divisor)
-    }
-
-    /// Divided by another fraction.
-    pub const fn div(&self, other: &Self) -> Self {
-        assert!(other.numerator != 0, "cannot divide by a zero fraction");
-        Self::new(
-            self.numerator * other.denominator,
-            self.denominator * other.numerator,
-        )
-    }
-
-    /// Negated.
-    pub const fn neg(&self) -> Self {
-        Self::new(-self.numerator, self.denominator)
-    }
-
-    /// The same quantity, as a `const fn`.
-    ///
-    /// `==` is `PartialEq`, a trait method, and const trait impls are unstable — so a `const fn` that has to compare
-    /// fractions spells the fields out. This is the `Camera` pattern: every trait-shaped operation gets an inherent
-    /// twin the compiler can evaluate, and the trait stays for ergonomics at live call sites only.
-    pub const fn same(&self, other: &Self) -> bool {
-        self.numerator == other.numerator && self.denominator == other.denominator
-    }
-}
-
-// The operators are the methods. A fraction is a value, so the arithmetic traits are the natural spelling at a call
-// site, and every one of them delegates: there is one reduction, in `new`, and these add no arithmetic.
-impl core::ops::Add for Frac {
-    type Output = Frac;
-    fn add(self, rhs: Frac) -> Frac {
-        Frac::add(&self, &rhs)
-    }
-}
-
-impl core::ops::Sub for Frac {
-    type Output = Frac;
-    fn sub(self, rhs: Frac) -> Frac {
-        Frac::sub(&self, &rhs)
-    }
-}
-
-impl core::ops::Mul for Frac {
-    type Output = Frac;
-    fn mul(self, rhs: Frac) -> Frac {
-        Frac::mul(&self, &rhs)
-    }
-}
-
-impl core::ops::Div for Frac {
-    type Output = Frac;
-    fn div(self, rhs: Frac) -> Frac {
-        Frac::div(&self, &rhs)
-    }
-}
-
-impl core::ops::Neg for Frac {
-    type Output = Frac;
-    fn neg(self) -> Frac {
-        Frac::neg(&self)
-    }
-}
+pub use crate::frac::Frac;
+use maph_macros::maph;
 
 /// The fractions distribute, through the methods.
 ///
@@ -851,7 +703,7 @@ impl TheBranchAccountingForSLBalances {
         // the defect the Euler characteristic forces: `chi(torus) = degree * chi(sphere) - defect`
         let required = degree * chi_sphere - chi_torus;
 
-        let over_sl = crate::cone::defect(&Self::BRANCH_INDICES);
+        let over_sl = crate::ramification::defect(&Self::BRANCH_INDICES);
         assert_eq_iz(
             chi_torus,
             degree * chi_sphere - over_sl as isize,
@@ -860,8 +712,8 @@ impl TheBranchAccountingForSLBalances {
 
         // and the count is forced: a three-point and a five-point all-double locus both miss the accounting, so the
         // declaration's four is the only number of double points that balances
-        let over_three = crate::cone::defect(&[2usize, 2, 2]);
-        let over_five = crate::cone::defect(&[2usize, 2, 2, 2, 2]);
+        let over_three = crate::ramification::defect(&[2usize, 2, 2]);
+        let over_five = crate::ramification::defect(&[2usize, 2, 2, 2, 2]);
         assert!(
             over_three as isize != required,
             "three double points would balance the torus, so the count is not forced"
@@ -872,7 +724,8 @@ impl TheBranchAccountingForSLBalances {
         );
 
         // and it is not the power map: two branch points, sphere domain, different Euler characteristic
-        let over_power_map = crate::cone::defect(&crate::cone::ramification_of_power_map(2));
+        let over_power_map =
+            crate::ramification::defect(&crate::ramification::ramification_of_power_map(2));
         assert!(
             over_sl != over_power_map,
             "the lemniscate's four branch points collapsed onto the power map's two"

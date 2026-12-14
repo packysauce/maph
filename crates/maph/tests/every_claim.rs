@@ -35,5 +35,5 @@ fn the_two_coin_gap_holds() {
 #[test]
 fn the_gamma_rules_hold() {
     let _ = maph::symbol::GammaAtWhole::<0>::witness();
-    let _ = maph::symbol::GammaAtHalf::witness();
+    let _ = maph::gamma_half::GammaAtHalf::witness();
 }

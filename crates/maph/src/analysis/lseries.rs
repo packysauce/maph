@@ -29,7 +29,7 @@
 
 use crate::character::ModFour;
 use crate::complex::Complex;
-use crate::lemniscate::Frac;
+use crate::frac::Frac;
 use crate::logarithm::logarithm;
 use crate::quadratic::Chi;
 use core::marker::PhantomData;

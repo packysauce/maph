@@ -4,7 +4,8 @@
 #![allow(clippy::assertions_on_constants)]
 use maph::claims::Claim;
 use maph::index::Index;
-use maph::symbol::{EulerTurn, Pi, RootOfUnity, RootsSumToZero, TrivialZero};
+use maph::roots::RootsSumToZero;
+use maph::symbol::{EulerTurn, Pi, RootOfUnity, TrivialZero};
 
 #[test]
 fn two_names_for_one_point_of_the_circle() {
@@ -120,7 +121,8 @@ fn every_prime_has_its_lattice() {
 #[test]
 fn gamma_is_the_factorial_on_whole_numbers_and_meets_pi_at_a_half() {
     use maph::gamma::Gamma;
-    use maph::symbol::{GammaAtHalf, GammaAtWhole};
+    use maph::gamma_half::GammaAtHalf;
+    use maph::symbol::GammaAtWhole;
 
     // every index up to here, both loops and the recurrence
     for n in 0..12usize {

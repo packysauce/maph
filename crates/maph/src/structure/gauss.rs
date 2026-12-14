@@ -1500,3 +1500,28 @@ pub const fn the_gauss_sum() -> TheGaussSumAt {
     the_point_value();
     TheGaussSumAt(core::marker::PhantomData)
 }
+
+// The `Ring` impl lives here, not in `number`: the trait is `number`'s and the type is this module's, and an impl
+// is allowed beside the type. In `number` it was a downward edge (a carrier importing a carrier's carrier), which
+// is the one direction the layers gate refuses.
+impl<F: CyclotomicField + Copy + PartialEq> crate::ring::Ring for Elem<F> {
+    const ZERO: Self = Elem::<F>::zero();
+    const ONE: Self = Elem::<F>::one();
+
+    fn plus(self, other: Self) -> Self {
+        self.add(&other)
+    }
+
+    /// `a - b`, spent as `a + (-b)`.
+    fn minus(self, other: Self) -> Self {
+        self.add(&other.neg())
+    }
+
+    fn times(self, other: Self) -> Self {
+        self.multiply(&other)
+    }
+
+    fn is_zero(self) -> bool {
+        self == Self::ZERO
+    }
+}

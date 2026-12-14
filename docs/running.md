@@ -239,6 +239,37 @@ Measured on this tree: `rust_symbols` 2.7 s on the first call (the crate graph l
 `candidates`, never as a guess. `rust_ssr_preview` — the dry run `ssr` does not have — is still to do; applying a
 rewrite stays a `bash` call so no tool rewrites source.
 
+### `ssr` and `search` cannot be used here, and the reasons are two
+
+Measured on 2026-12-12, on `rustc 1.100`'s bundled `rust-analyzer`, against this workspace:
+
+| pattern | result |
+| --- | --- |
+| `crate::render::proof($a)` | `Failed to resolve path` |
+| `crate::frac::Frac`, `crate::turn::SineAt` | `Failed to resolve path` |
+| `maph::frac::Frac`, `maph::turn::sine($a)` | **resolves** |
+| `maph::frac::Frac::new($a, $b)` | resolves, then **panics** |
+
+`crate::` never resolves: `search`/`ssr` run over the whole workspace, where `crate` has no single meaning. The
+crate-name form resolves but is the wrong spelling for the replacement text — an intra-crate call site says
+`crate::…`, and that is the form the tool cannot read.
+
+The second reason is fatal on its own. A pattern that needs inference — an associated function, a `let` — panics
+before matching anything:
+
+```text
+panicked at hir-ty/src/next_solver/interner.rs:2487:42:
+Try to use attached db, but not db is attached
+   InferenceContext::resolve_variant
+   InferenceContext::infer_pat
+   InferenceContext::infer_let
+```
+
+So a rename here is `rg -l` for the files, then one `edit` per file with the count printed — which is what the
+`Frac` move did, and its totals went into the pull request. Do not spend a second attempt on `ssr`: the two limits are
+independently disqualifying, and the first was mistaken for a working tool twice in one sitting by reading output that
+had been piped through a filter.
+
 ## Adding a shape is one walk
 
 The written form's six shapes used to be spelled out three times — as Rust types, as
