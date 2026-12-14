@@ -1125,7 +1125,7 @@ pub fn write() -> Result<(), String> {
 /// `maph`-side step together is under two seconds, while `suite` and `lint` are 75s and 62s of compilation. So the
 /// useful narrowing is by name -- skip the two compiles while iterating on a doc, and run them once before a push.
 pub fn verify(only: &[String]) -> Result<(), String> {
-    let steps: [(&str, &str, Vec<&str>); 12] = [
+    let steps: [(&str, &str, Vec<&str>); 13] = [
         ("format", "cargo", vec!["fmt", "--all", "--", "--check"]),
         (
             "core only",
@@ -1290,6 +1290,25 @@ pub fn verify(only: &[String]) -> Result<(), String> {
                 "registry",
                 "--",
                 "glsl",
+                "--check",
+            ],
+        ),
+        (
+            // The portfolio is generated from `cli::portfolio::SCENES`, so a scene edited in Rust and not
+            // regenerated is a page that describes the old table. Same class as the shader blocks above.
+            "portfolio",
+            "cargo",
+            vec![
+                "run",
+                "-q",
+                "-p",
+                "maph",
+                "--bin",
+                "maph",
+                "--features",
+                "registry",
+                "--",
+                "portfolio",
                 "--check",
             ],
         ),

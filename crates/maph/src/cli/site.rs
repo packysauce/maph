@@ -53,8 +53,8 @@ const BLURBS: &[(&str, &str)] = &[
         "the plane, hue is the argument, halving rings for |ζ|, the line marked.",
     ),
     (
-        "galois-stars.html",
-        "σ_a on the q-gon: one float chooses the order and the automorphism, and the star is the orbit.",
+        "portfolio.html",
+        "the pictures, in one page: entries generated from `cli::portfolio::SCENES`, one float each.",
     ),
     (
         "error-bound.html",
@@ -310,6 +310,21 @@ pub fn site(check: bool) -> Result<(), String> {
         }
         println!("{OUTPUT}/{THUMBS}/: {stills} still(s)");
     }
+    // assets travel with the pages: anything in `web/` that is not a page and not a still is shared code a page
+    // names, and `public/` is served from a different directory, so a page that says `src="view.js"` finds it only
+    // if it was copied. The population is the directory, for the same reason `pages()` is.
+    let mut assets = 0usize;
+    for entry in std::fs::read_dir(&root.join(WEB)).map_err(|why| format!("{WEB}/: {why}"))? {
+        let entry = entry.map_err(|why| format!("{WEB}/: {why}"))?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        let is_page = name.ends_with(".html");
+        let is_still = name == THUMBS;
+        if !is_page && !is_still && entry.path().is_file() {
+            std::fs::copy(entry.path(), out.join(&name))
+                .map_err(|why| format!("{WEB}/{name}: {why}"))?;
+            assets += 1;
+        }
+    }
     let report = root.join(REPORT);
     if report.exists() {
         let to = out.join("report.html");
@@ -317,8 +332,9 @@ pub fn site(check: bool) -> Result<(), String> {
     }
     std::fs::write(&index_path, &wanted).map_err(|why| format!("{OUTPUT}/index.html: {why}"))?;
     println!(
-        "{OUTPUT}/: {} page(s), the report, and index.html ({} bytes)",
+        "{OUTPUT}/: {} page(s), {} asset(s), the report, and index.html ({} bytes)",
         pages.len(),
+        assets,
         wanted.len()
     );
     Ok(())
