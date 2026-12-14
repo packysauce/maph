@@ -23,10 +23,12 @@ pub mod kronecker;
 pub mod laplacian;
 pub mod lattice_qcd;
 pub mod linear;
+pub mod local_polytope;
 pub mod matrix;
 #[cfg(feature = "probes")]
 pub mod nv0073;
 pub mod octonion;
+pub mod orbit;
 pub mod pair;
 pub mod pauli;
 pub mod physics;
