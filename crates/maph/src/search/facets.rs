@@ -235,8 +235,9 @@ fn set_bit(mask: &mut [u64; WORDS], index: usize) {
     mask[index / 64] |= 1u64 << (index % 64);
 }
 
-fn contains(outer: &[u64; WORDS], inner: &[u64; WORDS]) -> bool {
-    for word in 0..WORDS {
+/// The same test over only the words that can hold a bit so far: bits past the row being processed are never set.
+fn contains_words(outer: &[u64; WORDS], inner: &[u64; WORDS], words: usize) -> bool {
+    for word in 0..words {
         if inner[word] & outer[word] != inner[word] {
             return false;
         }
@@ -300,14 +301,22 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
     }
 
     let mut processed = vec![false; rows.len()];
+    let mut chosen_max = 0usize;
     for i in &chosen {
         processed[*i] = true;
+        if *i > chosen_max {
+            chosen_max = *i;
+        }
     }
     for i in 0..rows.len() {
         if processed[i] {
             continue;
         }
         let a = &integer_rows[i];
+        // the words that can hold a bit: any row index already processed, including the initial `chosen` rows,
+        // whose indices are not bounded by `i`
+        let top = if i > chosen_max { i } else { chosen_max };
+        let words_used = top / 64 + 1;
         let signs: Vec<i8> = rays.iter().map(|r| sign_of(dot_integers(a, r))).collect();
         let positive: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] > 0).collect();
         let negative: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] < 0).collect();
@@ -331,19 +340,35 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
         // The pair search is independent per `tp`, so it is a parallel map. Collection keeps the order
         // of `positive`, so the ray list comes out in the same order the sequential loop would give:
         // parallelism here is not allowed to change the answer.
+        //
+        // A posting-list index over the bits (`incidence[b]` = the rays whose zero set contains row b, so the
+        // answer is an intersection of list) was tried and is WORSE here: intersecting ~dim-2 lists of
+        // m/64 words costs thousands of word operations per pair, where the early-exit scan below usually finds
+        // its witness in tens of rays. Measured (2,2,4,3): 2.7s with the scan, 23.7s with the index.
         let produced: Vec<Vec<(Vec<i128>, [u64; WORDS])>> = positive
             .par_iter()
             .map(|tp| {
                 let mut out: Vec<(Vec<i128>, [u64; WORDS])> = Vec::new();
                 for tn in &negative {
                     let mut inter = [0u64; WORDS];
-                    for word in 0..WORDS {
+                    let mut shared = 0u32;
+                    for word in 0..words_used {
                         inter[word] = masks[*tp][word] & masks[*tn][word];
+                        shared += inter[word].count_ones();
+                    }
+                    // Adjacency needs the common zero set to have rank dim - 2, and the rank cannot exceed the
+                    // number of rows in it: a pair sharing fewer rows than that is definitely not adjacent, and
+                    // this costs a popcount rather than a scan of every ray.
+                    if (shared as usize) < dim - 2 {
+                        continue;
                     }
                     // adjacent iff no third ray vanishes on everything both vanish on
                     let mut adjacent = true;
                     for other in 0..rays.len() {
-                        if other != *tp && other != *tn && contains(&masks[other], &inter) {
+                        if other != *tp
+                            && other != *tn
+                            && contains_words(&masks[other], &inter, words_used)
+                        {
                             adjacent = false;
                             break;
                         }
