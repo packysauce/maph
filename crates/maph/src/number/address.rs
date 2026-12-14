@@ -241,6 +241,37 @@ pub const fn worst_span(bits: u32, unit_steps: bool, length: usize) -> i64 {
     worst
 }
 
+/// The addresses that name one `depth`-deep cell, as `(start, length)` of a run.
+///
+/// This is the whole algorithmic content of the interleaved order: a cell is `4^(bits - depth)` consecutive
+/// addresses, so **skipping a cell is skipping a range** and the search space is a dyadic interval tree on the linear
+/// order.
+pub const fn cell_run(bits: u32, depth: u32, cell: i64) -> (usize, usize) {
+    let shift = 2 * (bits - depth);
+    ((cell as usize) << shift, 1usize << shift)
+}
+
+/// Is the set of addresses whose label has `bit` set a single run? Only the highest bit is.
+pub const fn bit_is_a_run(bits: u32, bit: u32) -> bool {
+    let cells = 1usize << (2 * bits);
+    let half = cells / 2;
+    let mut first = cells;
+    let mut last = 0usize;
+    let mut count = 0usize;
+    let mut address = 0usize;
+    while address < cells {
+        if (address >> bit) & 1 == 1 {
+            if address < first {
+                first = address;
+            }
+            last = address;
+            count += 1;
+        }
+        address += 1;
+    }
+    count == half && last - first + 1 == count
+}
+
 /// How many of the top `2k`-bit groups two addresses share: the depth at which they first sit in different cells.
 pub const fn shared_groups(bits: u32, left: u64, right: u64) -> u32 {
     let mut shared = 0u32;
@@ -373,6 +404,83 @@ impl ARunOfAddressesStaysInASmallBox {
             worst_span(bits, false, 2) > 2 * ceiling_sqrt(2) - 1,
             "the interleaved order kept two consecutive addresses in a small box, so it has locality after all"
         );
+        Self
+    }
+}
+
+/// **A cell is one run of addresses** -- so the search space is a tree of intervals, and a subtree can be skipped by
+/// skipping a range.
+///
+/// A `k`-deep cell is `4^(bits - k)` consecutive addresses, starting at `q * 4^(bits - k)`, where `q` is the cell's
+/// **prefix** -- and the cell that prefix names is `interleave(q)`, the prefix read through the same shuffle. The order
+/// is self-similar: the address of a cell and the address of a point inside it use one rule.
+///
+/// That is checked as a **bijection**: every address in the run names the cell its prefix names, and the runs at one
+/// depth partition the whole address space -- so a run can neither leak out of its cell nor miss part of it.
+///
+/// This is the algorithmic consequence of [`TheAddressIsAnUltrametricNotAMetric`], and the reason the interleaved
+/// order is worth using at all: skipping a subtree is skipping an interval, and the cells of a quadtree are the nodes
+/// of a quadtree on the array.
+///
+/// # What is *not* a run
+///
+/// A test on **one label bit** is not a run, except for the highest bit. `bit_is_a_run` finds that the low bits split
+/// the array into a checkerboard: the label is `interleave(x, z)`, so the lowest bit is the **first qubit's** `X`, and
+/// "the first qubit acts as `X`" names every other address. Half the array, spread everywhere.
+///
+/// So "if the first bit is `1`, larger addresses cannot help" is false in this order, and it is false for a precise
+/// reason: the low bits are the low qubits, not magnitudes. An implementation that wants single-qubit tests to be
+/// cutoffs must reverse the label's bits first, which puts qubit zero in the high bits and makes its test an interval.
+#[maph(subject = crate::subject::NumberTheory, const_check = true)]
+pub struct ACellIsOneRunOfAddresses;
+
+impl ACellIsOneRunOfAddresses {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let bits = BITS_CEILING;
+        let cells = 1usize << (2 * bits);
+        let order = visit_order(bits, false);
+        let mut depth = 1u32;
+        while depth <= bits {
+            let blocks = 1i64 << (2 * depth);
+            let mut cell = 0i64;
+            let mut covered = 0usize;
+            while cell < blocks {
+                let (start, length) = cell_run(bits, depth, cell);
+                // the prefix, read through the same shuffle, names the cell the run must stay inside
+                let named = interleaved(depth, cell as u64);
+                let mut address = start;
+                while address < start + length {
+                    assert!(
+                        cell_at(bits, order[address], depth) == named,
+                        "an address in a cell's run named a different cell, so the run does not fit its cell"
+                    );
+                    address += 1;
+                }
+                covered += length;
+                cell += 1;
+            }
+            // and the runs tile the address space exactly once, so nothing of a cell is left outside its run
+            assert!(
+                covered == cells,
+                "the runs at one depth did not tile the address space, so a cell is split between runs"
+            );
+            depth += 1;
+        }
+        // the highest label bit is a run: the top qubit's X is the far half of the array
+        assert!(
+            bit_is_a_run(bits, 2 * bits - 1),
+            "the highest label bit is not a run, so even the top qubit cannot be pruned"
+        );
+        // and no lower bit is, which is why a single-qubit test is a checkerboard rather than a cutoff
+        let mut bit = 0u32;
+        while bit + 1 < 2 * bits {
+            assert!(
+                !bit_is_a_run(bits, bit),
+                "a low label bit formed a run, so a single-qubit test would prune after all"
+            );
+            bit += 1;
+        }
         Self
     }
 }
