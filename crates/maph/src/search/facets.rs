@@ -1,0 +1,504 @@
+//! Facets of a polytope by **double description** -- the enumerator, at run time, with a certificate.
+//!
+//! The compile-time claims in [`crate`] are bounded sweeps: they check what is small enough to check in the compiler.
+//! Deciding the facet list of a polytope is not that. It is a search over the polytope's structure whose answer is a
+//! set of inequalities, and the search belongs where the crate's other run-time searches live -- this module -- with
+//! its own receipt: the inequalities, checked against the vertices, and the rank that says each one is a facet.
+//!
+//! # The algorithm
+//!
+//! A polytope is given by its **vertices**. Homogenise them (`(v, 1)` in one more dimension) and the facets of the
+//! polytope are the extreme rays of the dual cone `{ y : y . (v, 1) >= 0 for every vertex v }`. Double description
+//! computes those rays one inequality at a time:
+//!
+//! 1. Start from `d + 1` independent vertices: their dual cone is simplicial, and its `d + 1` rays are a basis of
+//!    solutions of `d` of the inequalities picked out one at a time.
+//! 2. Add the remaining vertices one at a time. A ray with `a . r > 0` survives; one with `< 0` dies; one with `= 0`
+//!    survives and gains `a` in its zero set. Each **adjacent** pair `(p, q)` of opposite sign produces a new ray on
+//!    the cutting hyperplane: `a.p * q - a.q * p`.
+//! 3. Adjacency is combinatorial: `p` and `q` are adjacent when **no other ray vanishes on every row both vanish on**.
+//!    That is a set-containment test on bit masks, not a rank computation, which is what makes the sweep affordable.
+//!    The algebraic test (the rank of the common zero set is `d - 2`) says the same thing and costs a determinant
+//!    per pair.
+//!
+//! # Two traps that cost a build
+//!
+//! - A ray is **directed**. Normalising a ray by its gcd is fine; also flipping its sign to a canonical one is not --
+//!   it turns a facet `x <= 1` into its opposite and the sweep then misses facets without reporting anything wrong.
+//!   The prototype this module replaces lost the whole `x <= 1` side of a square cube this way (a cube in two
+//!   dimensions came out with three rays).
+//! - The arithmetic is done in `i128` integers, and every ray is divided by its gcd after it is built. That keeps
+//!   the numbers small for the scenarios here; where it would not, `checked_*` refuses rather than wrapping.
+
+use crate::Frac;
+
+/// Words in a zero-set bit mask. Eight words hold 512 rows; the `(2, 2, 4, 4)` vertex count is 256.
+const WORDS: usize = 8;
+
+/// Rows a bit mask can name. The guard in [`extreme_rays`] refuses more.
+pub const CAPACITY: usize = WORDS * 64;
+
+/// What an enumeration returns: the certificate, not just a count.
+#[derive(Debug, Clone)]
+pub struct Enumeration {
+    /// How many deterministic behaviours there were.
+    pub vertex_count: usize,
+    /// The affine dimension of their convex hull.
+    pub affine_dimension: usize,
+    /// The facets, each an integer covector `(n, c)` in the affine coordinates, primitive and directed, so that
+    /// `n . x + c >= 0` on every vertex. The list is not deduplicated by symmetry: it is every facet.
+    pub facets: Vec<Vec<i128>>,
+}
+
+/// The sign of a fraction: `-1`, `0` or `1`. Denominators are positive by construction, so the numerator decides.
+fn sign(value: &Frac) -> i8 {
+    let n = value.numerator();
+    if n == 0 {
+        0
+    } else if n > 0 {
+        1
+    } else {
+        -1
+    }
+}
+
+fn gcd(mut a: i128, mut b: i128) -> i128 {
+    if a < 0 {
+        a = -a;
+    }
+    if b < 0 {
+        b = -b;
+    }
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
+
+/// The deterministic behaviours of the scenario as rows over the full table `p(a, b | x, y)`.
+///
+/// Alice has `settings_a` settings with `outcomes_a` outcomes, Bob `settings_b` and `outcomes_b`; a deterministic
+/// behaviour answers every setting with one outcome, so there are `outcomes_a^settings_a * outcomes_b^settings_b` of
+/// them. Vertex order is Alice's answer function in the low-order mixed radix, then Bob's: with two settings and two
+/// outcomes each this is `4 * f + g`, the numbering [`crate::local_polytope`] uses.
+pub fn behaviours(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<Vec<i128>> {
+    let fibres_a = outcomes_a.pow(settings_a as u32);
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let dim = settings_a * settings_b * outcomes_a * outcomes_b;
+    let mut out = Vec::with_capacity(fibres_a * fibres_b);
+    for fa in 0..fibres_a {
+        let answers_a: Vec<usize> = (0..settings_a)
+            .map(|x| (fa / outcomes_a.pow(x as u32)) % outcomes_a)
+            .collect();
+        for fb in 0..fibres_b {
+            let answers_b: Vec<usize> = (0..settings_b)
+                .map(|y| (fb / outcomes_b.pow(y as u32)) % outcomes_b)
+                .collect();
+            let mut row = vec![0i128; dim];
+            for x in 0..settings_a {
+                for y in 0..settings_b {
+                    let cell = ((x * settings_b + y) * outcomes_a + answers_a[x]) * outcomes_b
+                        + answers_b[y];
+                    row[cell] = 1;
+                }
+            }
+            out.push(row);
+        }
+    }
+    out
+}
+
+/// The rank of a matrix over the rationals, by elimination.
+pub fn rank(rows: &[Vec<Frac>]) -> usize {
+    let mut m: Vec<Vec<Frac>> = rows.to_vec();
+    if m.is_empty() {
+        return 0;
+    }
+    let columns = m[0].len();
+    let mut pivot_row = 0usize;
+    for column in 0..columns {
+        let mut pivot = None;
+        for r in pivot_row..m.len() {
+            if !m[r][column].is_zero() {
+                pivot = Some(r);
+                break;
+            }
+        }
+        let Some(p) = pivot else { continue };
+        m.swap(pivot_row, p);
+        let pivot_value = m[pivot_row][column].clone();
+        for c in 0..columns {
+            m[pivot_row][c] = m[pivot_row][c].div(&pivot_value);
+        }
+        for r in 0..m.len() {
+            if r != pivot_row && !m[r][column].is_zero() {
+                let factor = m[r][column].clone();
+                for c in 0..columns {
+                    m[r][c] = m[r][c].sub(&factor.mul(&m[pivot_row][c]));
+                }
+            }
+        }
+        pivot_row += 1;
+        if pivot_row == m.len() {
+            break;
+        }
+    }
+    pivot_row
+}
+
+/// A vector in the null space of `rows`, for the case that the space is one-dimensional.
+fn null_vector(rows: &[Vec<Frac>], dim: usize) -> Vec<Frac> {
+    let mut m: Vec<Vec<Frac>> = rows.to_vec();
+    let mut pivots: Vec<usize> = Vec::new();
+    let mut r = 0usize;
+    for column in 0..dim {
+        let mut pivot = None;
+        for row in r..m.len() {
+            if !m[row][column].is_zero() {
+                pivot = Some(row);
+                break;
+            }
+        }
+        let Some(p) = pivot else { continue };
+        m.swap(r, p);
+        let value = m[r][column].clone();
+        for c in 0..dim {
+            m[r][c] = m[r][c].div(&value);
+        }
+        for row in 0..m.len() {
+            if row != r && !m[row][column].is_zero() {
+                let factor = m[row][column].clone();
+                for c in 0..dim {
+                    m[row][c] = m[row][c].sub(&factor.mul(&m[r][c]));
+                }
+            }
+        }
+        pivots.push(column);
+        r += 1;
+        if r == m.len() {
+            break;
+        }
+    }
+    let free: Vec<usize> = (0..dim).filter(|c| !pivots.contains(c)).collect();
+    // one free column: set it to 1 and read the pivots back
+    let mut out = vec![Frac::zero(); dim];
+    let chosen = free[0];
+    out[chosen] = Frac::one();
+    for (i, column) in pivots.iter().enumerate() {
+        out[*column] = m[i][chosen].neg();
+    }
+    out
+}
+
+/// Scale a rational vector by a *positive* rational to a primitive integer vector. Direction is preserved: this is
+/// the only normalisation a ray may have.
+fn integer_ray(vector: &[Frac]) -> Vec<i128> {
+    let mut common = 1i128;
+    for x in vector {
+        common = common / gcd(common, x.denominator()) * x.denominator();
+    }
+    let mut integers: Vec<i128> = vector
+        .iter()
+        .map(|x| x.numerator() * (common / x.denominator()))
+        .collect();
+    let mut divisor = 0i128;
+    for x in &integers {
+        divisor = gcd(divisor, *x);
+    }
+    if divisor > 1 {
+        for x in &mut integers {
+            *x /= divisor;
+        }
+    }
+    integers
+}
+
+fn dot_integers(a: &[i128], b: &[i128]) -> i128 {
+    let mut total = 0i128;
+    for (x, y) in a.iter().zip(b.iter()) {
+        total = total
+            .checked_add(x.checked_mul(*y).expect("a ray overflowed i128"))
+            .expect("a dot product overflowed i128");
+    }
+    total
+}
+
+fn set_bit(mask: &mut [u64; WORDS], index: usize) {
+    mask[index / 64] |= 1u64 << (index % 64);
+}
+
+fn contains(outer: &[u64; WORDS], inner: &[u64; WORDS]) -> bool {
+    for word in 0..WORDS {
+        if inner[word] & outer[word] != inner[word] {
+            return false;
+        }
+    }
+    true
+}
+
+/// The extreme rays of `{ y : a . y >= 0 for every row a }`, by double description.
+///
+/// `rows` must span their space: pass homogenised vertices `(x, 1)` in the affine coordinates, whose rank is
+/// `affine_dimension + 1` by construction.
+pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
+    assert!(!rows.is_empty(), "no rows to enumerate");
+    assert!(
+        rows.len() <= CAPACITY,
+        "the zero-set masks hold {CAPACITY} rows, and this polytope has {}",
+        rows.len()
+    );
+    let dim = rows[0].len();
+    let integer_rows: Vec<Vec<i128>> = rows.iter().map(|r| integer_ray(r)).collect();
+
+    // d independent rows to start from
+    let mut chosen: Vec<usize> = Vec::new();
+    let mut span: Vec<Vec<Frac>> = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let mut candidate = span.clone();
+        candidate.push(row.clone());
+        if rank(&candidate) > span.len() {
+            span.push(row.clone());
+            chosen.push(i);
+            if span.len() == dim {
+                break;
+            }
+        }
+    }
+    assert!(
+        span.len() == dim,
+        "the rows span only {} of {dim} dimensions",
+        span.len()
+    );
+
+    let mut rays: Vec<Vec<i128>> = Vec::new();
+    let mut masks: Vec<[u64; WORDS]> = Vec::new();
+    for j in 0..dim {
+        let others: Vec<Vec<Frac>> = (0..dim)
+            .filter(|t| *t != j)
+            .map(|t| rows[chosen[t]].clone())
+            .collect();
+        let mut y = null_vector(&others, dim);
+        if sign(&fold(&rows[chosen[j]], &y)) < 0 {
+            y = y.iter().map(|x| x.neg()).collect();
+        }
+        rays.push(integer_ray(&y));
+        let mut mask = [0u64; WORDS];
+        for t in 0..dim {
+            if t != j {
+                set_bit(&mut mask, chosen[t]);
+            }
+        }
+        masks.push(mask);
+    }
+
+    let mut processed = vec![false; rows.len()];
+    for i in &chosen {
+        processed[*i] = true;
+    }
+    for i in 0..rows.len() {
+        if processed[i] {
+            continue;
+        }
+        let a = &integer_rows[i];
+        let signs: Vec<i8> = rays.iter().map(|r| sign_of(dot_integers(a, r))).collect();
+        let positive: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] > 0).collect();
+        let negative: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] < 0).collect();
+        let zero: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] == 0).collect();
+
+        let mut next_rays: Vec<Vec<i128>> = Vec::new();
+        let mut next_masks: Vec<[u64; WORDS]> = Vec::new();
+        let mut seen: Vec<Vec<i128>> = Vec::new();
+        for t in positive.iter().chain(zero.iter()) {
+            if seen.contains(&rays[*t]) {
+                continue;
+            }
+            seen.push(rays[*t].clone());
+            next_rays.push(rays[*t].clone());
+            let mut mask = masks[*t];
+            if signs[*t] == 0 {
+                set_bit(&mut mask, i);
+            }
+            next_masks.push(mask);
+        }
+        for tp in &positive {
+            for tn in &negative {
+                let mut inter = [0u64; WORDS];
+                for word in 0..WORDS {
+                    inter[word] = masks[*tp][word] & masks[*tn][word];
+                }
+                // adjacent iff no third ray vanishes on everything both vanish on
+                let mut adjacent = true;
+                for other in 0..rays.len() {
+                    if other != *tp && other != *tn && contains(&masks[other], &inter) {
+                        adjacent = false;
+                        break;
+                    }
+                }
+                if !adjacent {
+                    continue;
+                }
+                let sp = signs[*tp] as i128;
+                let sn = signs[*tn] as i128;
+                let mut fresh = vec![0i128; dim];
+                for k in 0..dim {
+                    fresh[k] = sp
+                        .checked_mul(rays[*tn][k])
+                        .and_then(|left| {
+                            sn.checked_mul(rays[*tp][k])
+                                .and_then(|right| left.checked_sub(right))
+                        })
+                        .expect("a new ray overflowed i128");
+                }
+                let divisor = {
+                    let mut g = 0i128;
+                    for x in &fresh {
+                        g = gcd(g, *x);
+                    }
+                    g
+                };
+                if divisor > 1 {
+                    for x in &mut fresh {
+                        *x /= divisor;
+                    }
+                }
+                if seen.contains(&fresh) {
+                    continue;
+                }
+                seen.push(fresh.clone());
+                next_rays.push(fresh);
+                let mut mask = inter;
+                set_bit(&mut mask, i);
+                next_masks.push(mask);
+            }
+        }
+        rays = next_rays;
+        masks = next_masks;
+    }
+    rays
+}
+
+fn sign_of(value: i128) -> i8 {
+    if value == 0 {
+        0
+    } else if value > 0 {
+        1
+    } else {
+        -1
+    }
+}
+
+fn fold(a: &[Frac], b: &[Frac]) -> Frac {
+    let mut total = Frac::zero();
+    for (x, y) in a.iter().zip(b.iter()) {
+        total = total.add(&x.mul(y));
+    }
+    total
+}
+
+/// The affine coordinates of the vertices: full dimensional, exact, in `Q^k`.
+///
+/// Returns the coordinates and `k`. Vertices are mapped by picking an affine basis among them and reading each
+/// vertex in that basis; the map is a bijection on the affine hull, so the facet count is the polytope's own.
+pub fn affine_coordinates(vertices: &[Vec<i128>]) -> (Vec<Vec<Frac>>, usize) {
+    let ambient = vertices[0].len();
+    let base = &vertices[0];
+    let mut basis: Vec<Vec<Frac>> = Vec::new();
+    for v in &vertices[1..] {
+        let difference: Vec<Frac> = (0..ambient).map(|j| Frac::new(v[j] - base[j], 1)).collect();
+        if difference.iter().all(|x| x.is_zero()) {
+            continue;
+        }
+        let mut candidate = basis.clone();
+        candidate.push(difference.clone());
+        if rank(&candidate) > basis.len() {
+            basis.push(difference);
+            if basis.len() == ambient {
+                break;
+            }
+        }
+    }
+    let k = basis.len();
+    // k columns of the basis matrix that are independent
+    let mut columns: Vec<usize> = Vec::new();
+    for column in 0..ambient {
+        let mut probe: Vec<Vec<Frac>> = basis.iter().map(|row| vec![row[column].clone()]).collect();
+        let _ = &mut probe;
+        columns.push(column);
+        let sub: Vec<Vec<Frac>> = (0..k)
+            .map(|r| columns.iter().map(|c| basis[r][*c].clone()).collect())
+            .collect();
+        if rank(&sub) < columns.len() {
+            columns.pop();
+        }
+        if columns.len() == k {
+            break;
+        }
+    }
+    assert_eq!(columns.len(), k, "no independent block of columns");
+
+    let mut out: Vec<Vec<Frac>> = Vec::with_capacity(vertices.len());
+    for v in vertices {
+        // solve sum_r x_r basis[r][c] = v[c] - base[c] for the chosen columns
+        let mut m: Vec<Vec<Frac>> = (0..k)
+            .map(|c_index| {
+                let column = columns[c_index];
+                let mut row: Vec<Frac> = (0..k).map(|r| basis[r][column].clone()).collect();
+                row.push(Frac::new(v[column] - base[column], 1));
+                row
+            })
+            .collect();
+        for c in 0..k {
+            let pivot = (c..k)
+                .find(|r| !m[*r][c].is_zero())
+                .expect("singular basis");
+            m.swap(c, pivot);
+            let value = m[c][c].clone();
+            for j in 0..=k {
+                m[c][j] = m[c][j].div(&value);
+            }
+            for r in 0..k {
+                if r != c && !m[r][c].is_zero() {
+                    let factor = m[r][c].clone();
+                    for j in 0..=k {
+                        m[r][j] = m[r][j].sub(&factor.mul(&m[c][j]));
+                    }
+                }
+            }
+        }
+        out.push((0..k).map(|r| m[r][k].clone()).collect());
+    }
+    (out, k)
+}
+
+/// Enumerate the facets of the local polytope of the scenario: the whole run, with its receipt.
+pub fn enumerate(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Enumeration {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let vertex_count = vertices.len();
+    let (coordinates, dimension) = affine_coordinates(&vertices);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut row = x.clone();
+            row.push(Frac::one());
+            row
+        })
+        .collect();
+    let facets = extreme_rays(&rows);
+    Enumeration {
+        vertex_count,
+        affine_dimension: dimension,
+        facets,
+    }
+}
