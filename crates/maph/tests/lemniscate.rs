@@ -2,13 +2,16 @@
 
 use maph::lemniscate::{
     Frac, InertPrimesDivideTheDerivatives, TheProductOfDistancesIsAHalf,
-    TheSquaredDistanceProductIsAQuarter, coefficient, derivative_at_zero, distance_product_squared,
-    on_the_curve, point_at, the_squared_distance_product_is_a_quarter,
+    TheSquaredDistanceProductIsAQuarter, TheTwoTorsionIsASquare, coefficient, derivative_at_zero,
+    distance_product_squared, is_nontrivial_two_torsion, on_the_curve, point_at,
+    rational_two_torsion_points, the_squared_distance_product_is_a_quarter,
 };
 
 const HURWITZ: InertPrimesDivideTheDerivatives<21> =
     InertPrimesDivideTheDerivatives::<21>::witness();
 const CASSINI: TheProductOfDistancesIsAHalf<4> = TheProductOfDistancesIsAHalf::<4>::witness();
+// the two-torsion over Z[i]: four points, three not the identity, one visible to the rationals
+const SQUARE: TheTwoTorsionIsASquare = TheTwoTorsionIsASquare::witness();
 
 #[test]
 fn the_series_of_sl_comes_out_of_the_differential_equation() {
@@ -195,4 +198,24 @@ fn a_fraction_that_does_not_fit_is_refused_rather_than_wrapped() {
     assert_eq!(largest.sub(&largest), Frac::zero());
     assert_eq!(huge.over(1), huge);
     assert_eq!(Frac::new(i128::MIN, -2), Frac::new(1 << 126, 1));
+}
+
+#[test]
+fn the_two_torsion_is_a_square() {
+    let _ = SQUARE;
+    // four points killed by doubling: the norm of the Gaussian integer two
+    assert_eq!(TheTwoTorsionIsASquare::count(), 4);
+    assert_eq!(TheTwoTorsionIsASquare::non_identity(), 3);
+    // a cyclic group never has more than one
+    assert_eq!(TheTwoTorsionIsASquare::cyclic_non_identity(), 1);
+    // (0, -1) is the one the rationals reach
+    let zero = Frac::zero();
+    let one = Frac::one();
+    assert!(is_nontrivial_two_torsion(zero, one.neg()));
+    // and (1, 0), (-1, 0) are of order four, not two
+    assert!(!is_nontrivial_two_torsion(one, zero));
+    assert!(!is_nontrivial_two_torsion(one.neg(), zero));
+    // the identity itself is not counted
+    assert!(!is_nontrivial_two_torsion(zero, one));
+    assert_eq!(rational_two_torsion_points(), 1);
 }

@@ -792,3 +792,134 @@ pub const fn the_fraction() -> TheFractionAt {
     crate::ratio::the_ratio();
     TheFractionAt(core::marker::PhantomData)
 }
+
+/// Is `(x, y)` a point of order **two** that is not the identity?
+///
+/// Order two means doubling lands on the identity, `(0, 1)`. The point `(0, 1)` itself doubles to itself, so it
+/// satisfies the first test and must be excluded — an order-two point that is the identity is the trivial one, and
+/// counting it would make every group's torsion at least one instead of at least zero.
+pub const fn is_nontrivial_two_torsion(x: Frac, y: Frac) -> bool {
+    let one = Frac::one();
+    let zero = Frac::zero();
+    let (doubled_x, doubled_y) = double_point(x, y);
+    let doubles_to_identity = doubled_x.same(&zero) && doubled_y.same(&one);
+    let is_identity = x.same(&zero) && y.same(&one);
+    doubles_to_identity && !is_identity
+}
+
+/// How many of the four points with coordinates in `{-1, 0, 1}` are nontrivial points of order two?
+///
+/// These are the points the **rational** parametrisation can reach. The answer is not the size of the two-torsion:
+/// it is how much of it the rational model sees.
+pub const fn rational_two_torsion_points() -> usize {
+    let one = Frac::one();
+    let zero = Frac::zero();
+    let minus_one = one.neg();
+    let mut count = 0usize;
+    if is_nontrivial_two_torsion(zero, one) {
+        count += 1;
+    }
+    if is_nontrivial_two_torsion(zero, minus_one) {
+        count += 1;
+    }
+    if is_nontrivial_two_torsion(one, zero) {
+        count += 1;
+    }
+    if is_nontrivial_two_torsion(minus_one, zero) {
+        count += 1;
+    }
+    count
+}
+
+/// The claim that **the lemniscate's two-torsion is a square** — four points, three of them not the identity.
+///
+/// The period lattice is `Z[i]` scaled, so the points killed by doubling are `L / 2L`, and the size of that quotient
+/// is the **norm of the Gaussian integer two**, which is four. Subtracting the identity leaves three points of order
+/// two.
+///
+/// This is the one place the lemniscate and the circle disagree in kind rather than in size, and it is the answer to
+/// what squaring does to a unit:
+///
+/// | group | nontrivial points of order two | so squaring has |
+/// |---|---|---|
+/// | `Z/N`, the circle ([`crate::symbol::TwoTorsion`]) | exactly **one**, for every `N` | at most two preimages of a point |
+/// | `Z[i] / 2Z[i]`, the lemniscate | **three** | four |
+///
+/// Three nontrivial square roots of one, on a curve whose periods are the Gaussian integers.
+///
+/// # Why two of the three are invisible here
+///
+/// The rational parametrisation reaches one of the three: `(0, -1)` doubles to the identity, while `(1, 0)` and
+/// `(-1, 0)` double to `(0, -1)` and are therefore points of order **four**. The other two are the half periods
+/// along `i w` and `(1 + i) w`, and they need `i` and `sqrt 2` — which is exactly what `Z[zeta_8]` already carries in
+/// [`crate::eighth`], where `(zeta_8 + zeta_8^-1)^2 = 2`. The field for them is here; nothing yet spends it on this.
+///
+/// ```
+/// use maph::lemniscate::TheTwoTorsionIsASquare;
+///
+/// let _ = TheTwoTorsionIsASquare::witness();
+/// // four points killed by doubling: the norm of the Gaussian integer two
+/// assert_eq!(TheTwoTorsionIsASquare::count(), 4);
+/// assert_eq!(TheTwoTorsionIsASquare::non_identity(), 3);
+/// // and the rational model reaches one of the three
+/// assert_eq!(TheTwoTorsionIsASquare::reached_by_rationals(), 1);
+/// ```
+#[maph(subject = crate::subject::NumberTheory)]
+pub struct TheTwoTorsionIsASquare;
+
+impl TheTwoTorsionIsASquare {
+    /// The size of the two-torsion: the index of `2 Z[i]` in `Z[i]`, which is the norm of the Gaussian integer two.
+    pub const fn count() -> i64 {
+        let two = crate::gauss::Elem::<crate::gauss::Root<4>>::one().scale(2);
+        match two.norm().as_rational() {
+            Some(value) => value,
+            None => panic!("the norm of the Gaussian integer two left the rationals"),
+        }
+    }
+
+    /// The points of order two that are not the identity.
+    pub const fn non_identity() -> i64 {
+        Self::count() - 1
+    }
+
+    /// What a **cyclic** group has: one nontrivial point of order two, for every order.
+    pub const fn cyclic_non_identity() -> i64 {
+        1
+    }
+
+    /// How many of the three the rational parametrisation can see.
+    pub const fn reached_by_rationals() -> usize {
+        rational_two_torsion_points()
+    }
+
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        // the lattice quotient has four points
+        assert!(
+            Self::count() == 4,
+            "the two-torsion of the Gaussian lattice is not four points"
+        );
+        // three of them are not the identity
+        assert!(
+            Self::non_identity() == 3,
+            "the non-identity part of the two-torsion is not three"
+        );
+        // and that is strictly more than a cyclic group ever has: the contrast, stated
+        assert!(
+            Self::non_identity() > Self::cyclic_non_identity(),
+            "the lemniscate's two-torsion is no bigger than the circle's, so there is nothing here to say"
+        );
+        // two is a square in Z[zeta_8], which is why the points the rationals miss are nameable there
+        let doubled_cosine = crate::eighth::twice_cosine();
+        assert!(
+            crate::eighth::whole_square(doubled_cosine) == 2,
+            "2 is not a square in Z[zeta_8], so the missing half periods would have no field"
+        );
+        // and the rational model reaches exactly one of the three
+        assert!(
+            Self::reached_by_rationals() == 1,
+            "the rational model does not reach exactly one nontrivial two-torsion point"
+        );
+        Self
+    }
+}
