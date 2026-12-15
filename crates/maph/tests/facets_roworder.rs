@@ -33,7 +33,9 @@ fn structured_orders() {
     let identity: Vec<usize> = (0..n).collect();
     let reversed: Vec<usize> = (0..n).rev().collect();
     // g-major instead of f-major
-    let swapped: Vec<usize> = (0..n).map(|i| (i % f_count) * f_count + (i / f_count)).collect();
+    let swapped: Vec<usize> = (0..n)
+        .map(|i| (i % f_count) * f_count + (i / f_count))
+        .collect();
     println!("identity  {:?}", time_order(scenario, &identity));
     println!("reversed  {:?}", time_order(scenario, &reversed));
     println!("swapped   {:?}", time_order(scenario, &swapped));
