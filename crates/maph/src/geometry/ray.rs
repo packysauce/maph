@@ -196,6 +196,264 @@ pub const fn inside(weights: &[Frac; 3]) -> bool {
     weights[0].numerator() > 0 && weights[1].numerator() > 0 && weights[2].numerator() > 0
 }
 
+/// Is `a` strictly less than `b`? Compared by subtraction, so the fraction arithmetic checks the range.
+const fn less(a: &Frac, b: &Frac) -> bool {
+    a.sub(b).numerator() < 0
+}
+
+/// An axis-aligned block: two corners, inclusive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Block {
+    lo: [i64; 3],
+    hi: [i64; 3],
+}
+
+impl Block {
+    /// The block spanned by the low and high corners; every `lo` must be at most `hi`.
+    pub const fn new(lo: [i64; 3], hi: [i64; 3]) -> Self {
+        assert!(
+            lo[0] <= hi[0] && lo[1] <= hi[1] && lo[2] <= hi[2],
+            "a block needs lo <= hi on every axis"
+        );
+        Self { lo, hi }
+    }
+
+    /// The low corner.
+    pub const fn lo(&self) -> [i64; 3] {
+        self.lo
+    }
+
+    /// The high corner.
+    pub const fn hi(&self) -> [i64; 3] {
+        self.hi
+    }
+
+    /// Is the homogeneous point inside the block (boundary included)?
+    pub const fn holds(&self, at: &Pga) -> bool {
+        let mut c = coordinates(at);
+        let mut w = c[3];
+        if w == 0 {
+            return false;
+        }
+        if w < 0 {
+            w = -w;
+            c[0] = -c[0];
+            c[1] = -c[1];
+            c[2] = -c[2];
+        }
+        let w = w as i128;
+        let mut axis = 0usize;
+        while axis < 3 {
+            let value = c[axis] as i128;
+            if value < self.lo[axis] as i128 * w || value > self.hi[axis] as i128 * w {
+                return false;
+            }
+            axis += 1;
+        }
+        true
+    }
+
+    /// Is the homogeneous point on the surface of the block: at least one coordinate on a face?
+    pub const fn on_face(&self, at: &Pga) -> bool {
+        let mut c = coordinates(at);
+        let mut w = c[3];
+        if w == 0 {
+            return false;
+        }
+        if w < 0 {
+            w = -w;
+            c[0] = -c[0];
+            c[1] = -c[1];
+            c[2] = -c[2];
+        }
+        let w = w as i128;
+        let mut axis = 0usize;
+        while axis < 3 {
+            let value = c[axis] as i128;
+            if value == self.lo[axis] as i128 * w || value == self.hi[axis] as i128 * w {
+                return true;
+            }
+            axis += 1;
+        }
+        false
+    }
+}
+
+/// Why a ray does not cross a block: the slab that refused, as a certificate a third party re-checks without
+/// repeating the sweep.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Miss {
+    /// The direction is parallel to that axis and the origin lies outside that slab.
+    Parallel {
+        /// Which axis (`0`, `1`, `2`).
+        axis: usize,
+    },
+    /// The latest entry comes after the earliest exit: the three slab intervals do not overlap.
+    Disjoint {
+        /// The axis whose entry is latest.
+        enter_axis: usize,
+        /// The axis whose exit is earliest.
+        exit_axis: usize,
+        /// The latest entry parameter.
+        enter: Frac,
+        /// The earliest exit parameter.
+        exit: Frac,
+    },
+}
+
+impl Miss {
+    /// Re-check the certificate: the parallel axis is really parallel and outside, or the entry really comes
+    /// after the exit.
+    pub const fn holds(&self, ray: &Ray, block: &Block) -> bool {
+        match self {
+            Miss::Parallel { axis } => {
+                let a = *axis;
+                ray.direction()[a] == 0
+                    && (ray.origin()[a] < block.lo()[a] || ray.origin()[a] > block.hi()[a])
+            }
+            Miss::Disjoint { enter, exit, .. } => less(exit, enter),
+        }
+    }
+}
+
+/// The parameter interval over which the ray is inside the block: `[enter, exit]`, or the axis that refused.
+///
+/// Each axis with a nonzero direction component gives the two parameters where the ray crosses that axis's
+/// faces; the block's interval is the intersection of the three, `max(ends) <= min(ends)`. A zero component is
+/// parallel to the slab: inside the slab's bounds it imposes nothing, outside them it is a [`Miss::Parallel`].
+/// When the intersection is empty the latest entry and its axis, and the earliest exit and its axis, are the
+/// certificate — the claim checks every [`Result`] against the geometry of the block.
+pub const fn slab(ray: &Ray, block: &Block) -> Result<[Frac; 2], Miss> {
+    let origin = ray.origin();
+    let heading = ray.direction();
+    let lo = block.lo();
+    let hi = block.hi();
+    let mut has_interval = false;
+    let mut enter = Frac::zero();
+    let mut exit = Frac::zero();
+    let mut enter_axis = 0usize;
+    let mut exit_axis = 0usize;
+    let mut axis = 0usize;
+    while axis < 3 {
+        let step = heading[axis];
+        if step == 0 {
+            if origin[axis] < lo[axis] || origin[axis] > hi[axis] {
+                return Err(Miss::Parallel { axis });
+            }
+        } else {
+            let low = Frac::new((lo[axis] - origin[axis]) as i128, step as i128);
+            let high = Frac::new((hi[axis] - origin[axis]) as i128, step as i128);
+            let near = if less(&low, &high) { low } else { high };
+            let far = if less(&low, &high) { high } else { low };
+            if !has_interval {
+                enter = near;
+                exit = far;
+                enter_axis = axis;
+                exit_axis = axis;
+                has_interval = true;
+            } else {
+                if less(&enter, &near) {
+                    enter = near;
+                    enter_axis = axis;
+                }
+                if less(&far, &exit) {
+                    exit = far;
+                    exit_axis = axis;
+                }
+            }
+        }
+        axis += 1;
+    }
+    // a nonzero direction has at least one non-parallel axis, so the interval exists
+    if less(&exit, &enter) {
+        return Err(Miss::Disjoint {
+            enter_axis,
+            exit_axis,
+            enter,
+            exit,
+        });
+    }
+    Ok([enter, exit])
+}
+
+/// A crossing block spans the parameters its entry and exit name: both endpoints lie on the block's surface,
+/// the midpoint is inside, a point one step before the entry and one step after the exit are outside, and
+/// every miss carries a certificate that re-checks.
+#[maph(subject = crate::subject::Geometry)]
+fn the_slab_interval_has_its_ends_on_the_blocks_faces() {
+    const RAYS: [([i64; 3], [i64; 3]); 3] = [
+        ([0, 0, 0], [1, 1, 1]),
+        ([0, 0, 0], [1, 0, 0]),
+        ([0, 0, 0], [0, 1, 0]),
+    ];
+    const BLOCKS: [[[i64; 3]; 2]; 3] = [
+        [[1, 1, 1], [3, 3, 3]],
+        [[-3, 0, 0], [-1, 3, 3]],
+        [[1, -1, -1], [3, 1, 1]],
+    ];
+    let mut r = 0usize;
+    while r < RAYS.len() {
+        let (origin, heading) = RAYS[r];
+        let ray = Ray::new(origin, heading);
+        let mut b = 0usize;
+        while b < BLOCKS.len() {
+            let [lo, hi] = BLOCKS[b];
+            let block = Block::new(lo, hi);
+            match slab(&ray, &block) {
+                Ok([enter, exit]) => {
+                    assert!(
+                        !less(&exit, &enter),
+                        "a returned interval ends before it starts"
+                    );
+                    let entry = ray.at(&enter);
+                    let leave = ray.at(&exit);
+                    assert!(
+                        block.on_face(&entry),
+                        "the entry is not on a face of the block"
+                    );
+                    assert!(
+                        block.on_face(&leave),
+                        "the exit is not on a face of the block"
+                    );
+                    let middle = enter.add(&exit).over(2);
+                    assert!(
+                        block.holds(&ray.at(&middle)),
+                        "the midpoint of the interval is outside the block"
+                    );
+                    assert!(
+                        !block.holds(&ray.at(&enter.sub(&Frac::one()))),
+                        "a point before the entry is already inside"
+                    );
+                    assert!(
+                        !block.holds(&ray.at(&exit.add(&Frac::one()))),
+                        "a point after the exit is still inside"
+                    );
+                }
+                Err(miss) => {
+                    assert!(
+                        miss.holds(&ray, &block),
+                        "the miss certificate does not re-check against the ray and the block"
+                    );
+                    match miss {
+                        Miss::Parallel { axis } => assert!(
+                            heading[axis] == 0,
+                            "a parallel miss names an axis the ray is not parallel to"
+                        ),
+                        Miss::Disjoint { enter, exit, .. } => {
+                            assert!(
+                                less(&exit, &enter),
+                                "a disjoint miss has the entry before the exit"
+                            );
+                        }
+                    }
+                }
+            }
+            b += 1;
+        }
+        r += 1;
+    }
+}
+
 /// A plane meet lands at the ray's parameter: `t = −(a o + d) / (a · direction)` is what `parameter` reads off
 /// the meet, and `at` of that parameter is proportional to the meet.
 ///

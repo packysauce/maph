@@ -65,3 +65,51 @@ fn coordinates_round_trip_the_point_constructor() {
     assert_eq!(coordinates(&at), [3, -4, 5, 2]);
     assert_eq!(coordinates(&point(1, 2, 3)), [1, 2, 3, 1]);
 }
+
+/// The slab: the diagonal through the unit cube enters at (1,1,1) and leaves at (3,3,3).
+#[test]
+fn a_diagonal_ray_crosses_a_block_on_its_faces() {
+    use maph::ray::{Block, slab};
+    let block = Block::new([1, 1, 1], [3, 3, 3]);
+    let ray = Ray::new([0, 0, 0], [1, 1, 1]);
+    let [enter, exit] = slab(&ray, &block).expect("the ray crosses the box");
+    assert!(enter.same(&Frac::new(1, 1)));
+    assert!(exit.same(&Frac::new(3, 1)));
+    assert!(block.on_face(&ray.at(&enter)));
+    assert!(block.holds(&ray.at(&Frac::new(2, 1))));
+}
+
+/// A ray parallel to a slab and outside it misses with the axis as its certificate.
+#[test]
+fn a_parallel_miss_names_its_axis() {
+    use maph::ray::{Block, Miss, slab};
+    let block = Block::new([1, 1, 1], [3, 3, 3]);
+    let ray = Ray::new([0, 0, 0], [1, 0, 0]);
+    match slab(&ray, &block) {
+        Err(Miss::Parallel { axis }) => assert_eq!(axis, 1),
+        other => panic!("expected a parallel miss on y, got {other:?}"),
+    }
+}
+
+/// A ray that passes the block on two axes enters after it has already left: a disjoint certificate.
+#[test]
+fn a_disjoint_miss_carries_the_entry_and_exit() {
+    use maph::ray::{Block, Miss, slab};
+    // t in [1, 2] on x and [3, 4] on y: the y entry (3) is after the x exit (2)
+    let block = Block::new([1, 3, -5], [2, 4, 5]);
+    let ray = Ray::new([0, 0, 0], [1, 1, 0]);
+    match slab(&ray, &block) {
+        Err(Miss::Disjoint {
+            enter_axis,
+            exit_axis,
+            enter,
+            exit,
+        }) => {
+            assert_eq!(enter_axis, 1);
+            assert_eq!(exit_axis, 0);
+            assert!(enter.same(&Frac::new(3, 1)));
+            assert!(exit.same(&Frac::new(2, 1)));
+        }
+        other => panic!("expected a disjoint miss, got {other:?}"),
+    }
+}
