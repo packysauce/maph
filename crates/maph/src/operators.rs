@@ -16,6 +16,7 @@ use crate::gl::zeta::{
     ZetaSeries, ZetaValue,
 };
 use crate::gl::{V2, V3, V4, atan, cos, exp, log, sin, sqrt};
+use crate::structure::pga::Pga;
 use crate::structure::quaternion::{Component, Quaternion};
 use crate::structure::rotor::Rotor;
 use core::ops::Mul;
@@ -66,6 +67,17 @@ pub trait Reverse {
     type Output;
     /// Reverse.
     fn reverse(self) -> Self::Output;
+}
+
+/// The Poincaré dual: a blade's complement, signed so that `a ∧ dual(a) = I` on the pseudoscalar.
+///
+/// `dual` is not the product with the pseudoscalar: in `Cl(3,0,1)` the pseudoscalar is null (`e0² = 0`), so
+/// multiplication by `I` kills every blade that contains `e0`. The complement characterises it instead.
+pub trait Dual {
+    /// The dual's blade.
+    type Output;
+    /// Take the dual.
+    fn dual(self) -> Self::Output;
 }
 
 /// The norm. The exact quaternion returns the squared norm; there are no square roots in the exact tower.
@@ -381,6 +393,34 @@ impl Inner<V4> for V4 {
     }
 }
 
+impl Wedge<Pga> for Pga {
+    type Output = Pga;
+    fn wedge(self, rhs: Pga) -> Pga {
+        Pga::wedge(&self, &rhs)
+    }
+}
+
+impl Inner<Pga> for Pga {
+    type Output = Pga;
+    fn inner(self, rhs: Pga) -> Pga {
+        Pga::inner(&self, &rhs)
+    }
+}
+
+impl Reverse for Pga {
+    type Output = Pga;
+    fn reverse(self) -> Pga {
+        Pga::reverse(&self)
+    }
+}
+
+impl Dual for Pga {
+    type Output = Pga;
+    fn dual(self) -> Pga {
+        Pga::dual(&self)
+    }
+}
+
 /// A rectangular matrix of whole numbers, with the two dimensions in the type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Matrix<const M: usize, const N: usize>(pub [[i64; N]; M]);
@@ -534,6 +574,11 @@ pub const ALGEBRAS: &[AlgebraSpec] = &[
         name: "Series",
         dimension: None,
         representations: &["[i64; N]", "array"],
+    },
+    AlgebraSpec {
+        name: "PGA3",
+        dimension: Some(4),
+        representations: &["Pga"],
     },
 ];
 
@@ -734,6 +779,67 @@ fn matrix_scale() {
     let _ = left * 2i64;
 }
 
+fn pga_wedge_plane_plane() {
+    let line = Wedge::wedge(
+        crate::structure::pga::plane(1, 0, 0, 0),
+        crate::structure::pga::plane(0, 1, 0, 0),
+    );
+    assert!(line.is_grade(2), "a plane wedge a plane is not a line");
+}
+
+fn pga_wedge_line_plane() {
+    let line = crate::structure::pga::point(0, 0, 0).join(&crate::structure::pga::point(1, 2, 3));
+    let hit = Wedge::wedge(line, crate::structure::pga::plane(0, 0, 1, 0));
+    assert!(hit.is_grade(3), "a line wedge a plane is not a point");
+}
+
+fn pga_wedge_plane_point() {
+    let side = Wedge::wedge(
+        crate::structure::pga::plane(1, 2, 3, 4),
+        crate::structure::pga::point(1, 0, 1),
+    );
+    assert_eq!(
+        side.coefficient(crate::structure::pga::PSEUDOSCALAR),
+        8,
+        "the side is not the plane's equation read at the point"
+    );
+}
+
+fn pga_dual_point() {
+    let plane = <Pga as Dual>::dual(crate::structure::pga::point(1, 2, 3));
+    assert!(plane.is_grade(1), "the dual of a point is not a plane");
+}
+
+fn pga_dual_plane() {
+    let point = <Pga as Dual>::dual(crate::structure::pga::plane(1, 2, 3, 4));
+    assert!(point.is_grade(3), "the dual of a plane is not a point");
+}
+
+fn pga_reverse_line() {
+    let line = crate::structure::pga::point(0, 0, 0).join(&crate::structure::pga::point(0, 0, 1));
+    let reversed = <Pga as Reverse>::reverse(line);
+    assert!(
+        reversed.same(&line.scale(-1)),
+        "the reverse of a line is not minus the line"
+    );
+}
+
+fn pga_inner_planes() {
+    let dot = Inner::inner(
+        crate::structure::pga::plane(1, 2, 3, 0),
+        crate::structure::pga::plane(1, 1, 1, 5),
+    );
+    assert!(
+        dot.is_grade(0),
+        "the inner product of two planes is not a scalar"
+    );
+    assert_eq!(
+        dot.scalar_part(),
+        6,
+        "the inner product is not the normals' dot"
+    );
+}
+
 /// The target rows an operation marker carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OperationTargets {
@@ -915,6 +1021,12 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
             Some("matN"),
             Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
         )),
+        // PGA3 has no shader spelling yet: the rows name the graded types, the emitter refuses an
+        // unspelled row as `Uncovered` until these arms grow targets.
+        ("PGA3", "wedge") => Some(OperationTargets::spelling(None, None, None)),
+        ("PGA3", "dual") => Some(OperationTargets::spelling(None, None, None)),
+        ("PGA3", "reverse") => Some(OperationTargets::spelling(None, None, None)),
+        ("PGA3", "inner") => Some(OperationTargets::spelling(None, None, None)),
         _ => None,
     })
 }
@@ -1123,6 +1235,57 @@ pub const OPS: &[OpSpec] = &[
         inputs: &["Matrix<M, N>", "Real"],
         output: "Matrix<M, N>",
         witness: matrix_scale,
+    },
+    // PGA3: projective geometric algebra in three dimensions. The types are graded blades; `wedge` is both
+    // the meet and the side, told apart by its signature.
+    OpSpec {
+        algebra: "PGA3",
+        name: "wedge",
+        inputs: &["PGA3:v", "PGA3:v"],
+        output: "PGA3:b",
+        witness: pga_wedge_plane_plane,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "wedge",
+        inputs: &["PGA3:b", "PGA3:v"],
+        output: "PGA3:t",
+        witness: pga_wedge_line_plane,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "wedge",
+        inputs: &["PGA3:v", "PGA3:t"],
+        output: "PGA3:ss",
+        witness: pga_wedge_plane_point,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "dual",
+        inputs: &["PGA3:t"],
+        output: "PGA3:v",
+        witness: pga_dual_point,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "dual",
+        inputs: &["PGA3:v"],
+        output: "PGA3:t",
+        witness: pga_dual_plane,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "reverse",
+        inputs: &["PGA3:b"],
+        output: "PGA3:b",
+        witness: pga_reverse_line,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "inner",
+        inputs: &["PGA3:v", "PGA3:v"],
+        output: "PGA3:s",
+        witness: pga_inner_planes,
     },
 ];
 
