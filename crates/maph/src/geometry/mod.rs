@@ -19,6 +19,7 @@ pub const fn twice_area(origin: [i64; 2], left: [i64; 2], right: [i64; 2]) -> i6
 }
 pub mod gon;
 pub mod link;
+pub mod ray;
 pub mod sphere;
 pub mod tube;
 pub use crate::circle::turn;
