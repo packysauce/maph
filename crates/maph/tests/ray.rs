@@ -113,3 +113,67 @@ fn a_disjoint_miss_carries_the_entry_and_exit() {
         other => panic!("expected a disjoint miss, got {other:?}"),
     }
 }
+
+/// A triangle hit from either side: the parameter is the plane's root, the weights are the barycentrics, and
+/// the front flag follows the winding. Swapping two vertices keeps the hit and flips the flag.
+#[test]
+fn a_ray_hits_a_triangle_from_either_side() {
+    use maph::ray::Triangle;
+    let tri = Triangle::new(point(0, 0, 0), point(3, 0, 0), point(0, 3, 0));
+    let from_front = tri
+        .hit(&Ray::new([1, 1, 5], [0, 0, -1]))
+        .expect("a front hit");
+    assert!(from_front.t().same(&Frac::new(5, 1)));
+    assert!(from_front.front());
+    assert!(from_front.weights()[0].same(&Frac::new(1, 3)));
+    assert!(from_front.weights()[1].same(&Frac::new(1, 3)));
+    assert!(from_front.weights()[2].same(&Frac::new(1, 3)));
+    let from_back = tri
+        .hit(&Ray::new([1, 1, -5], [0, 0, 1]))
+        .expect("a back hit");
+    assert!(from_back.t().same(&Frac::new(5, 1)));
+    assert!(!from_back.front());
+    assert!(from_back.weights()[0].same(&Frac::new(1, 3)));
+    let flipped = Triangle::new(point(0, 0, 0), point(0, 3, 0), point(3, 0, 0));
+    let h = flipped
+        .hit(&Ray::new([1, 1, 5], [0, 0, -1]))
+        .expect("a hit");
+    assert!(h.t().same(&Frac::new(5, 1)));
+    assert!(!h.front());
+    assert!(h.weights()[0].same(&Frac::new(1, 3)));
+    assert!(h.weights()[1].same(&Frac::new(1, 3)));
+}
+
+/// The five refusals: an edge, a vertex, a parallel ray, a hit behind the origin, and a collinear triple.
+#[test]
+fn a_ray_that_misses_the_triangle_returns_none() {
+    use maph::ray::Triangle;
+    let tri = Triangle::new(point(0, 0, 0), point(3, 0, 0), point(0, 3, 0));
+    assert!(
+        tri.hit(&Ray::new([1, 2, 5], [0, 0, -1])).is_none(),
+        "a point on the hypotenuse is not a hit"
+    );
+    assert!(
+        tri.hit(&Ray::new([0, 0, 5], [0, 0, -1])).is_none(),
+        "a vertex is not a hit"
+    );
+    assert!(
+        tri.hit(&Ray::new([1, 1, 1], [1, 0, 0])).is_none(),
+        "a parallel ray is not a hit"
+    );
+    assert!(
+        tri.hit(&Ray::new([1, 1, 5], [0, 0, 1])).is_none(),
+        "a hit behind the origin is not a hit"
+    );
+    let flat = Triangle::new(point(0, 0, 0), point(1, 0, 0), point(2, 0, 0));
+    assert!(
+        flat.hit(&Ray::new([1, 0, 5], [0, 0, -1])).is_none(),
+        "a collinear triangle is not a hit"
+    );
+}
+
+/// The triangle claim holds.
+#[test]
+fn the_triangle_claim_holds() {
+    maph::ray::the_triangle_hit_lies_on_the_ray_inside_and_faces_with_the_winding();
+}

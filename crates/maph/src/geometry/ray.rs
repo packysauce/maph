@@ -17,7 +17,7 @@ use maph_macros::maph;
 use crate::frac::Frac;
 use crate::matrix::determinant_bareiss;
 use crate::structure::pga::{
-    E1, E2, E3, E012, E013, E023, E123, Pga, direction, homogeneous, point,
+    E1, E2, E3, E012, E013, E023, E123, PSEUDOSCALAR, Pga, direction, homogeneous, point,
 };
 
 /// Read a point's homogeneous coordinates `(x, y, z, w)` off its trivector coefficients.
@@ -376,6 +376,95 @@ pub const fn slab(ray: &Ray, block: &Block) -> Result<[Frac; 2], Miss> {
     Ok([enter, exit])
 }
 
+/// A triangle: three vertices in winding order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Triangle {
+    a: Pga,
+    b: Pga,
+    c: Pga,
+}
+
+/// What a ray hit on a triangle carries: the parameter along the ray, the three barycentric weights, and
+/// which face of the winding the ray arrives on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TriangleHit {
+    t: Frac,
+    weights: [Frac; 3],
+    front: bool,
+}
+
+impl Triangle {
+    /// The triangle with vertices `a`, `b`, `c` in winding order.
+    pub const fn new(a: Pga, b: Pga, c: Pga) -> Self {
+        Self { a, b, c }
+    }
+
+    /// The three vertices.
+    pub const fn vertices(&self) -> [Pga; 3] {
+        [self.a, self.b, self.c]
+    }
+
+    /// The face plane `join(join(a, b), c)`; zero when the vertices are collinear.
+    pub const fn face(&self) -> Pga {
+        self.a.join(&self.b).join(&self.c)
+    }
+
+    /// The ray's hit on the triangle, if there is one.
+    ///
+    /// A hit is strictly in front of the origin (`t > 0`) and strictly inside the triangle (all three weights
+    /// positive): an edge, a vertex, a parallel ray, a hit behind the origin and a collinear triple are all
+    /// `None`. `front` is true when the face's equation rises along the ray, the pseudoscalar coefficient of
+    /// `Π ∧ D` positive: for a right-handed winding (counter-clockwise seen from its normal) that is a ray
+    /// arriving from the normal's side. Swapping two vertices flips it.
+    pub const fn hit(&self, ray: &Ray) -> Option<TriangleHit> {
+        let face = self.face();
+        if face.is_zero() {
+            return None;
+        }
+        let meet = ray.meet_plane(&face);
+        let t = match ray.parameter(&meet) {
+            Some(t) => t,
+            None => return None,
+        };
+        if t.numerator() <= 0 {
+            return None;
+        }
+        let weights = match barycentric(&self.a, &self.b, &self.c, &meet) {
+            Some(weights) => weights,
+            None => return None,
+        };
+        if !inside(&weights) {
+            return None;
+        }
+        let d = ray.direction();
+        let along = face
+            .wedge(&direction(d[0], d[1], d[2]))
+            .coefficient(PSEUDOSCALAR);
+        Some(TriangleHit {
+            t,
+            weights,
+            front: along > 0,
+        })
+    }
+}
+
+impl TriangleHit {
+    /// The ray's parameter at the hit.
+    pub const fn t(&self) -> &Frac {
+        &self.t
+    }
+
+    /// The three barycentric weights: positive, adding to one, of `p0`, `p1`, `p2` in the triangle's order.
+    pub const fn weights(&self) -> &[Frac; 3] {
+        &self.weights
+    }
+
+    /// Did the ray arrive on the winding's front face?
+    pub const fn front(&self) -> bool {
+        self.front
+    }
+}
+
 /// A crossing block spans the parameters its entry and exit name: both endpoints lie on the block's surface,
 /// the midpoint is inside, a point one step before the entry and one step after the exit are outside, and
 /// every miss carries a certificate that re-checks.
@@ -596,5 +685,130 @@ fn the_barycentric_weights_reconstruct_the_point() {
             );
         }
         None => assert!(false, "a point on the unit triangle gave no weights"),
+    }
+}
+
+/// A triangle hit lies on the ray at its parameter, inside the triangle, and its face flag is the right
+/// sign of `Π ∧ D`; a refusal has one of four reasons.
+///
+/// Swept over triangles and rays. For every hit: the point at `t` is proportional to the plane meet and lies
+/// on the face, all three weights are positive and add to one, and `front` agrees with `Π ∧ D`. For every
+/// `None`: the face is flat, the ray is parallel to it, the meet is behind the origin, or the weights are not
+/// strictly positive — one of those four holds. Swapping two vertices leaves the hit at the same `t` with the
+/// two weights swapped and flips `front`.
+#[maph(subject = crate::subject::Geometry)]
+fn the_triangle_hit_lies_on_the_ray_inside_and_faces_with_the_winding() {
+    const TRIANGLES: [[[i64; 3]; 3]; 4] = [
+        [[0, 0, 0], [3, 0, 0], [0, 3, 0]],
+        [[1, 1, 1], [4, 1, 1], [1, 4, 1]],
+        [[0, 0, 0], [2, 0, 0], [0, 0, 2]],
+        [[0, 0, 0], [1, 1, 1], [2, 2, 2]],
+    ];
+    const RAYS: [([i64; 3], [i64; 3]); 9] = [
+        ([1, 1, 5], [0, 0, -1]),
+        ([1, 1, -5], [0, 0, 1]),
+        ([1, 1, 5], [0, 0, 1]),
+        ([1, 1, 1], [1, 0, 0]),
+        ([1, 2, 5], [0, 0, -1]),
+        ([0, 0, 5], [0, 0, -1]),
+        ([1, 1, 3], [0, 0, -1]),
+        ([1, 1, 1], [0, 0, 1]),
+        ([1, 3, 2], [0, -1, 0]),
+    ];
+    let mut t = 0usize;
+    while t < TRIANGLES.len() {
+        let [a, b, c] = TRIANGLES[t];
+        let p0 = point(a[0], a[1], a[2]);
+        let p1 = point(b[0], b[1], b[2]);
+        let p2 = point(c[0], c[1], c[2]);
+        let triangle = Triangle::new(p0, p1, p2);
+        let face = triangle.face();
+        let mut r = 0usize;
+        while r < RAYS.len() {
+            let (origin, heading) = RAYS[r];
+            let ray = Ray::new(origin, heading);
+            let along = face
+                .wedge(&direction(heading[0], heading[1], heading[2]))
+                .coefficient(PSEUDOSCALAR);
+            match triangle.hit(&ray) {
+                Some(hit) => {
+                    assert!(!face.is_zero(), "a hit on a flat triangle");
+                    assert!(hit.t().numerator() > 0, "a hit behind the origin");
+                    let at = ray.at(hit.t());
+                    let meet = ray.meet_plane(&face);
+                    assert!(
+                        at.proportional(&meet),
+                        "the point at the parameter is not the plane meet"
+                    );
+                    assert!(face.wedge(&at).is_zero(), "the hit is not on the face");
+                    let w = hit.weights();
+                    assert!(inside(w), "the weights of a hit are not strictly positive");
+                    assert!(
+                        w[0].add(&w[1]).add(&w[2]).same(&Frac::one()),
+                        "the weights of a hit do not add to one"
+                    );
+                    assert!(
+                        hit.front() == (along > 0),
+                        "the front flag disagrees with the plane's equation along the direction"
+                    );
+                }
+                None => {
+                    let mut refused = false;
+                    if face.is_zero() {
+                        refused = true;
+                    } else if along == 0 {
+                        refused = true;
+                    } else {
+                        let meet = ray.meet_plane(&face);
+                        match ray.parameter(&meet) {
+                            Some(parameter) => {
+                                if parameter.numerator() <= 0 {
+                                    refused = true;
+                                } else {
+                                    match barycentric(&p0, &p1, &p2, &meet) {
+                                        Some(w) => {
+                                            assert!(
+                                                !inside(&w),
+                                                "a miss was refused but its weights are strictly inside"
+                                            );
+                                            refused = true;
+                                        }
+                                        None => assert!(
+                                            false,
+                                            "a non-flat face with a finite meet gave no weights"
+                                        ),
+                                    }
+                                }
+                            }
+                            None => refused = true,
+                        }
+                    }
+                    assert!(
+                        refused,
+                        "a triangle miss was refused for none of the four reasons"
+                    );
+                }
+            }
+            let flipped = Triangle::new(p0, p2, p1);
+            match (triangle.hit(&ray), flipped.hit(&ray)) {
+                (Some(one), Some(two)) => {
+                    assert!(one.t().same(two.t()), "swapping two vertices moved the hit");
+                    assert!(
+                        one.weights()[0].same(&two.weights()[0])
+                            && one.weights()[1].same(&two.weights()[2])
+                            && one.weights()[2].same(&two.weights()[1]),
+                        "swapping two vertices did not swap the weights"
+                    );
+                    assert!(
+                        one.front() == !two.front(),
+                        "swapping two vertices did not flip the front"
+                    );
+                }
+                (None, None) => {}
+                _ => assert!(false, "a hit depended on the winding"),
+            }
+            r += 1;
+        }
+        t += 1;
     }
 }
