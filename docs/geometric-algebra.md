@@ -224,17 +224,18 @@ disagree (two hits an ulp apart is the classic one).
 | --- | --- | --- |
 | `PGA3` in `ALGEBRAS` (dim 4, reps `i64`, `Frac`, `f32`) | `operators.rs` | **done** (rep `Pga`) |
 | graded types `PGA3:s/v/b/t/ss` and graded `wedge`, `dual`, `reverse`, `inner` rows | `operators.rs`, `structure/pga.rs` | **done**; `PGA3:even`, `act`, `compose`, `norm` still to add |
-| target lookup keyed by the row signature, not `(algebra, name)` | `operators.rs`, `ir.rs::Operation` | change — needed once two grade signatures of one op have different spellings |
+| target lookup keyed by the row signature, not `(algebra, name)` | `operators.rs`, `ir.rs::Operation` | **done**: `targets_of(&OpSpec)` reads `(algebra, name, output)`; `operation_targets(algebra, name)` remains for ungraded algebras |
 | `ill_typed` checks `Source::Parameter` against `Parameter.algebra` | `rewrite.rs` | change (one comparison) |
 | blade literal constructor (`point`, `plane`, `direction`) — `Source::Fixed(i64)` is one scalar | `operators.rs`, `rewrite.rs` | Rust constructors are in `structure/pga.rs`; the table row is still **add** |
-| `apply: fn(&[Value]) -> Value` per row (or per algebra) | `operators.rs` / `structure/pga.rs` | the exact operations exist as const fns; the `BodyGraph` evaluator hook is **add** |
+| `apply: fn(&[Value]) -> Value` per row (or per algebra) | `operators.rs` / `structure/pga.rs` | the exact operations exist as const fns; `pipeline::body::evaluate` is the `BodyGraph` evaluator hook (PGA3) |
+| GLSL/WGSL spellings for the plane/point subset (`pga_coords`, `pga_side`, `pga_inner`, `pga_dual_to_point`, `pga_dual_to_plane`) | `gl/projective.rs` | **done** — a plane is `(a,b,c,d)`, a point is homogeneous `(x,y,z,w)`, both `vec4`; line-valued rows (`PGA3:b`) are still refused as `Unsupported` |
 | emitter type table as data, not a `match` | `pipeline/lower.rs::type_name` | change |
-| builder handle (`Value<A>` over `NodeId`) | `geometry/query.rs` (or `pipeline/`) | add |
-| `intersect(mode)`, `window`, `advance`, `miss`, hit record | `geometry/query.rs` | add |
+| builder handle (`Value<A>` over `NodeId`) | `geometry/query.rs` (or `pipeline/`) | **done** in `pipeline/body.rs` |
+| `intersect(mode)`, `window`, `advance` (query ops) | `geometry/query.rs` | add |
 | `Ray`, `parameter`, `at`, `barycentric`, `inside` (meet a plane, read `t` as `Frac`, weights by Cramer) | `geometry/ray.rs` | **done** |
 | `Block`, `slab` → `[enter, exit]`, `Miss` certificate (`Parallel`, `Disjoint`) re-checked by `holds` | `geometry/ray.rs` | **done**; `intersect(mode)`, `window`, `advance` still **add** |
 | `Metal` dialect, MSL visitor, `intersector` template | `pipeline/lower.rs`, `maph-macros` | add |
-| `wedge` spelling | `operation_targets` — the one *algebra* op with no target spelling in any dialect (`Graph`'s `var`/`zero`/`one` are the expression vocabulary, not algebra ops) | fill once PGA rows exist |
+| `wedge` spelling | `operation_targets` — the one *algebra* op with no target spelling in any dialect (`Graph`'s `var`/`zero`/`one` are the expression vocabulary, not algebra ops) | the PGA3 plane∧point→side spelling is in (`pga_side`); the line-valued `wedge` rows still have none |
 
 Traps this path will pay for once: do not normalise before an incidence test (it takes `Frac` to a root for nothing);
 a box is six planes and a hit is four scalars, so the record/bundle has to exist before `accept`/`advance` compose;

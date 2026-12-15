@@ -266,6 +266,26 @@ vec2 newton_flow(vec2 s) {
     return (-cdiv(zeta(s), zeta_prime(s)));
 }
 
+vec4 pga_coords(float a, float b, float c, float d) {
+    return vec4(a, b, c, d);
+}
+
+vec4 pga_dual_to_plane(vec4 at) {
+    return vec4((-at.x), (-at.y), (-at.z), (-at.w));
+}
+
+vec4 pga_dual_to_point(vec4 plane) {
+    return vec4(plane.x, plane.y, plane.z, plane.w);
+}
+
+float pga_inner(vec4 left, vec4 right) {
+    return (((left.x * right.x) + (left.y * right.y)) + (left.z * right.z));
+}
+
+float pga_side(vec4 wall, vec4 at) {
+    return ((((wall.x * at.x) + (wall.y * at.y)) + (wall.z * at.z)) + (wall.w * at.w));
+}
+
 vec2 phase_gradient(vec2 s) {
     return i_times(cconj(log_derivative(s)));
 }

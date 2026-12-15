@@ -528,7 +528,8 @@ pub struct OpSpec {
     pub output: &'static str,
     /// A compile-time check that the trait pair exists.
     ///
-    /// The target spellings are not columns here; [`operation_targets`] resolves this key to its marker rows.
+    /// The target spellings are not columns here; [`targets_of`] resolves this row (by signature) to its marker
+    /// rows.
     pub witness: fn(),
 }
 
@@ -1040,16 +1041,39 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
             Some("matN"),
             Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
         )),
-        // PGA3 has no shader spelling yet: the rows name the graded types, the emitter refuses an
-        // unspelled row as `Uncovered` until these arms grow targets.
-        ("PGA3", "wedge") => Some(OperationTargets::spelling(None, None, None)),
-        ("PGA3", "dual") => Some(OperationTargets::spelling(None, None, None)),
-        ("PGA3", "reverse") => Some(OperationTargets::spelling(None, None, None)),
-        ("PGA3", "inner") => Some(OperationTargets::spelling(None, None, None)),
-        ("PGA3", "plane") => Some(OperationTargets::spelling(None, None, None)),
-        ("PGA3", "point") => Some(OperationTargets::spelling(None, None, None)),
         _ => None,
     })
+}
+
+/// Resolve one row to its target spellings **by signature**.
+///
+/// A graded algebra has several rows with one name — `PGA3/wedge` is the meet of two planes, the meet of a line
+/// and a plane, and the side at a point — so the name alone is not a key. This is what every dialect and the
+/// table checks read; [`operation_targets`] remains for the algebras where a name is unique.
+pub const fn targets_of(operation: &OpSpec) -> Option<OperationTargets> {
+    if same(operation.algebra, "PGA3") {
+        if same(operation.name, "point") {
+            return Some(OperationTargets::of::<crate::gl::projective::PgaPoint>());
+        }
+        if same(operation.name, "plane") {
+            return Some(OperationTargets::of::<crate::gl::projective::PgaPlane>());
+        }
+        if same(operation.name, "inner") {
+            return Some(OperationTargets::of::<crate::gl::projective::PgaInner>());
+        }
+        if same(operation.name, "wedge") && same(operation.output, "PGA3:ss") {
+            return Some(OperationTargets::of::<crate::gl::projective::PgaSide>());
+        }
+        if same(operation.name, "dual") && same(operation.output, "PGA3:t") {
+            return Some(OperationTargets::of::<crate::gl::projective::PgaDualToPoint>());
+        }
+        if same(operation.name, "dual") && same(operation.output, "PGA3:v") {
+            return Some(OperationTargets::of::<crate::gl::projective::PgaDualToPlane>());
+        }
+        // the rows with no spelling yet (line meets, line dual, reverse) are refused by the emitter as Uncovered
+        return Some(OperationTargets::spelling(None, None, None));
+    }
+    operation_targets(operation.algebra, operation.name)
 }
 
 /// Every declared operation. The row is the reader-facing declaration; the witness is the compiler's.
@@ -1348,7 +1372,7 @@ mod tests {
     fn every_op_has_a_target_row() {
         for operation in OPS {
             assert!(
-                operation_targets(operation.algebra, operation.name).is_some(),
+                targets_of(operation).is_some(),
                 "`{}/{}` has no target row",
                 operation.algebra,
                 operation.name
