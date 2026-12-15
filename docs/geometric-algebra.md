@@ -225,7 +225,7 @@ disagree (two hits an ulp apart is the classic one).
 | `PGA3` in `ALGEBRAS` (dim 4, reps `i64`, `Frac`, `f32`) | `operators.rs` | **done** (rep `Pga`) |
 | graded types `PGA3:s/v/b/t/ss` and graded `wedge`, `dual`, `reverse`, `inner` rows | `operators.rs`, `structure/pga.rs` | **done**; `PGA3:even`, `act`, `compose`, `norm` still to add |
 | target lookup keyed by the row signature, not `(algebra, name)` | `operators.rs`, `ir.rs::Operation` | **done**: `targets_of(&OpSpec)` reads `(algebra, name, output)`; `operation_targets(algebra, name)` remains for ungraded algebras |
-| `ill_typed` checks `Source::Parameter` against `Parameter.algebra` | `rewrite.rs` | change (one comparison) |
+| `ill_typed` checks `Source::Parameter` against `Parameter.algebra` | `rewrite.rs` | **done** (and `VAR` now declares its `Real` input socket) |
 | blade literal constructor (`point`, `plane`, `direction`) — `Source::Fixed(i64)` is one scalar | `operators.rs`, `rewrite.rs` | Rust constructors are in `structure/pga.rs`; the table row is still **add** |
 | `apply: fn(&[Value]) -> Value` per row (or per algebra) | `operators.rs` / `structure/pga.rs` | the exact operations exist as const fns; `pipeline::body::evaluate` is the `BodyGraph` evaluator hook (PGA3) |
 | GLSL/WGSL spellings for the plane/point subset (`pga_coords`, `pga_side`, `pga_inner`, `pga_dual_to_point`, `pga_dual_to_plane`) | `gl/projective.rs` | **done** — a plane is `(a,b,c,d)`, a point is homogeneous `(x,y,z,w)`, both `vec4`; line-valued rows (`PGA3:b`) are still refused as `Unsupported` |

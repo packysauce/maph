@@ -141,24 +141,33 @@ impl BodyGraph {
     /// the node produces. Nothing compared them until this existed, and the reason was not laziness -- without
     /// [`Source::Fixed`] no graph over this crate's table could be closed at all, so the check refused everything.
     ///
-    /// A boundary value is **not** checked: it has no declared type here, and which type it supplies is the caller's
-    /// statement rather than the graph's. That is the one place this function can be satisfied vacuously.
+    /// A **parameter** is checked against the socket it feeds, because [`Parameter`] declares its `algebra` — a
+    /// named input whose type disagrees with its socket is the same error as a mismatched edge. A literal
+    /// [`Source::Fixed`] is still unchecked: it carries a number, not a declared type, and which algebra it supplies
+    /// is the caller's statement rather than the graph's.
     pub fn ill_typed(&self) -> Option<IllTyped> {
         for (id, inputs) in self.inputs.iter().enumerate() {
             let wants = self.op[id].inputs;
             for (index, input) in inputs.iter().enumerate() {
-                let Source::Node(source) = input else {
-                    continue;
+                let gets = match input {
+                    Source::Node(source) => self.op[*source as usize].output,
+                    Source::Parameter(parameter) => {
+                        match self.parameters.get(*parameter as usize) {
+                            Some(parameter) => parameter.algebra,
+                            None => "a parameter that was never declared",
+                        }
+                    }
+                    // a literal boundary has no declared type; the caller states which algebra it supplies
+                    Source::Fixed(_) => continue,
                 };
                 let Some(wants) = wants.get(index) else {
                     return Some(IllTyped {
                         at: id as NodeId,
                         input: index,
                         wants: "nothing: the operation has no such socket",
-                        gets: self.op[*source as usize].output,
+                        gets,
                     });
                 };
-                let gets = self.op[*source as usize].output;
                 if *wants != gets {
                     return Some(IllTyped {
                         at: id as NodeId,
@@ -666,7 +675,7 @@ fn noop() {}
 pub const VAR: OpSpec = OpSpec {
     algebra: "Graph",
     name: "var",
-    inputs: &[],
+    inputs: &["Real"],
     output: "Real",
     witness: noop,
 };
