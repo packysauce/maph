@@ -3,7 +3,10 @@
 use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, extreme_rays, rank};
 
-fn rays_of(scenario: (usize, usize, usize, usize), order: &[usize]) -> (Vec<Vec<Frac>>, Vec<Vec<i128>>) {
+fn rays_of(
+    scenario: (usize, usize, usize, usize),
+    order: &[usize],
+) -> (Vec<Vec<Frac>>, Vec<Vec<i128>>) {
     let vertices = behaviours(scenario.0, scenario.1, scenario.2, scenario.3);
     let permuted: Vec<Vec<i128>> = order.iter().map(|i| vertices[*i].clone()).collect();
     let (coordinates, _dim) = affine_coordinates(&permuted);
@@ -20,7 +23,9 @@ fn rays_of(scenario: (usize, usize, usize, usize), order: &[usize]) -> (Vec<Vec<
 }
 
 fn shuffled(n: usize, seed: u64) -> Vec<usize> {
-    let mut state = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut state = seed
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
     let mut order: Vec<usize> = (0..n).collect();
     for i in (1..n).rev() {
         state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
@@ -36,7 +41,11 @@ fn orders() {
     let scenario = (2usize, 2, 3, 2); // 32 vertices, dim 11 (rows length 12), 48 facets
     let n = behaviours(scenario.0, scenario.1, scenario.2, scenario.3).len();
     for seed in 0..=3u64 {
-        let order: Vec<usize> = if seed == 0 { (0..n).collect() } else { shuffled(n, seed) };
+        let order: Vec<usize> = if seed == 0 {
+            (0..n).collect()
+        } else {
+            shuffled(n, seed)
+        };
         let (rows, rays) = rays_of(scenario, &order);
         let dim = rows[0].len();
         let mut tight_ranks = std::collections::BTreeMap::new();
@@ -54,6 +63,10 @@ fn orders() {
                 .collect();
             *tight_ranks.entry(rank(&tight)).or_insert(0usize) += 1;
         }
-        println!("seed {seed}: {} rays, dim {dim}, tight-set rank histogram {:?}", rays.len(), tight_ranks);
+        println!(
+            "seed {seed}: {} rays, dim {dim}, tight-set rank histogram {:?}",
+            rays.len(),
+            tight_ranks
+        );
     }
 }
