@@ -34,7 +34,7 @@ use crate::Frac;
 use rayon::prelude::*;
 
 /// Words in a zero-set bit mask. Eight words hold 512 rows; the `(2, 2, 4, 4)` vertex count is 256.
-const WORDS: usize = 8;
+pub const WORDS: usize = 8;
 
 /// Rows a bit mask can name. The guard in [`extreme_rays`] refuses more.
 pub const CAPACITY: usize = WORDS * 64;
@@ -250,6 +250,19 @@ fn contains_words(outer: &[u64; WORDS], inner: &[u64; WORDS], words: usize) -> b
 /// `rows` must span their space: pass homogenised vertices `(x, 1)` in the affine coordinates, whose rank is
 /// `affine_dimension + 1` by construction.
 pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
+    let (rays, _masks, _done) = sweep(rows, usize::MAX);
+    rays
+}
+
+/// One pass of the sweep, stopped once `stop_after` rows have been added.
+///
+/// Returns the rays, their zero-set masks, and which rows had been processed. The point of stopping early is
+/// diagnostics: the state after `stop_after` rows is invariant under the stabiliser of the processed rows,
+/// so it can be counted up to that symmetry.
+pub fn sweep(
+    rows: &[Vec<Frac>],
+    stop_after: usize,
+) -> (Vec<Vec<i128>>, Vec<[u64; WORDS]>, Vec<usize>) {
     assert!(!rows.is_empty(), "no rows to enumerate");
     assert!(
         rows.len() <= CAPACITY,
@@ -301,6 +314,7 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
         masks.push(mask);
     }
 
+    let mut done: Vec<usize> = chosen.clone();
     let mut processed = vec![false; rows.len()];
     let mut chosen_max = 0usize;
     for i in &chosen {
@@ -451,8 +465,12 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
         }
         rays = next_rays;
         masks = next_masks;
+        done.push(i);
+        if done.len() >= stop_after {
+            break;
+        }
     }
-    rays
+    (rays, masks, done)
 }
 
 fn sign_of(value: i128) -> i8 {
