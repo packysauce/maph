@@ -6,7 +6,8 @@
 //! place where a cycle stops being a warning and becomes a refusal with a name.
 //!
 //! The second disagreement is vocabulary. A `BodyGraph` node is a `&'static OpSpec`; a target can spell some of
-//! those and not others. [`crate::operators::operation_targets`] is the key-to-target table, and an operation with
+//! those and not others. [`crate::operators::targets_of`] is the key-to-target table (by row signature), and an
+//! operation with
 //! an empty column is refused by **both** halves -- `op` and `target` -- because either alone is not a finding a
 //! reader can act on.
 //!
@@ -48,7 +49,7 @@ use crate::rewrite::{BodyGraph, IllTyped, NodeId, Source};
 const fn the_two_columns_are_filled_together() {
     let mut rest: &[OpSpec] = crate::operators::OPS;
     while let [head, tail @ ..] = rest {
-        let targets = match crate::operators::operation_targets(head.algebra, head.name) {
+        let targets = match crate::operators::targets_of(head) {
             Some(targets) => targets,
             None => panic!("an operation has no target row"),
         };
@@ -86,8 +87,7 @@ impl Dialect for Glsl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        crate::operators::operation_targets(operation.algebra, operation.name)
-            .and_then(|targets| targets.glsl)
+        crate::operators::targets_of(operation).and_then(|targets| targets.glsl)
     }
 }
 
@@ -97,8 +97,7 @@ impl Dialect for Blender {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        crate::operators::operation_targets(operation.algebra, operation.name)
-            .and_then(|targets| targets.blender_name())
+        crate::operators::targets_of(operation).and_then(|targets| targets.blender_name())
     }
 }
 
@@ -116,8 +115,7 @@ impl Dialect for Wgsl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        crate::operators::operation_targets(operation.algebra, operation.name)
-            .and_then(|targets| targets.wgsl)
+        crate::operators::targets_of(operation).and_then(|targets| targets.wgsl)
     }
 }
 
@@ -133,8 +131,7 @@ impl Dialect for Wesl {
     }
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
-        crate::operators::operation_targets(operation.algebra, operation.name)
-            .and_then(|targets| targets.wgsl)
+        crate::operators::targets_of(operation).and_then(|targets| targets.wgsl)
     }
 }
 
@@ -381,6 +378,10 @@ mod emit {
             "Real" | "Turn" => Some(spellings.scalar),
             "Complex2" | "Complex" => Some(spellings.vec2),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => Some(spellings.vec4),
+            // PGA3: a plane `(a,b,c,d)` and a point `(x,y,z,w)` are four floats; the side and the inner product
+            // are scalars. Lines have six coefficients and have no spelling yet.
+            "PGA3:v" | "PGA3:t" => Some(spellings.vec4),
+            "PGA3:s" | "PGA3:ss" => Some(spellings.scalar),
             _ => None,
         }
     }
@@ -403,7 +404,7 @@ mod emit {
     fn literal(value: i64, algebra: &str, spellings: &Spellings) -> Option<String> {
         let real = format!("{value}.0");
         match algebra {
-            "Real" | "Turn" => Some(real),
+            "Real" | "Turn" | "PGA3:s" | "PGA3:ss" => Some(real),
             // A boundary integer in a complex socket is on the real axis; in a quaternion socket it is the scalar.
             "Complex2" | "Complex" => Some(format!("{}({real}, 0.0)", spellings.vec2)),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
