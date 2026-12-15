@@ -18,7 +18,9 @@
 //! step, not an LP.
 
 use crate::Frac;
-use crate::search::facets::{affine_coordinates, behaviours, extreme_rays};
+use crate::search::facets::{
+    affine_coordinates, behaviours, extreme_rays, orbit_of_mask, tight_mask, vertex_generators,
+};
 use std::collections::{HashSet, VecDeque};
 
 fn dot(a: &[Frac], b: &[Frac]) -> Frac {
@@ -259,6 +261,79 @@ pub fn gift_wrap(
         for ridge in ridges(&tight, &vertices) {
             let next = neighbour(&ridge, &rows, &ray, d);
             if seen.insert(next.clone()) {
+                queue.push_back(next);
+            }
+        }
+    }
+    out
+}
+/// The facets **up to symmetry**: walk class representatives only.
+///
+/// Every facet is a swing away -- but the swings out of one facet are permuted by the stabiliser of that facet,
+/// and the facets of a class are images of one another, so the ridges of a representative reach every class that
+/// any facet of the class can reach. Walking representatives does `#classes` facets with `#ridges` swings each
+/// instead of `#facets`.
+pub fn gift_wrap_classes(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<Vec<i128>> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let d = dim + 1;
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let class_of = |ray: &[i128]| -> Vec<u64> {
+        let mask = tight_mask(ray, &coordinates);
+        let orbit = orbit_of_mask(&mask, &generators, n);
+        orbit[0].clone()
+    };
+
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let tight_seed: Vec<usize> = (0..n)
+        .filter(|i| {
+            let fa = *i / fibres_b;
+            let g = *i % fibres_b;
+            !(fa % outcomes_a == 0 && g % outcomes_b == 0)
+        })
+        .collect();
+    let seed_rows: Vec<Vec<Frac>> = tight_seed.iter().map(|i| rows[*i].clone()).collect();
+    let seed_nullity = null_basis(&seed_rows, d);
+    assert!(
+        seed_nullity.len() == 1,
+        "the positivity tight set should leave a 1-dimensional null space, got {}",
+        seed_nullity.len()
+    );
+    let mut seed = primitive(&seed_nullity[0]);
+    if rows
+        .iter()
+        .any(|row| dot(row, &to_frac(&seed)).numerator() < 0)
+    {
+        seed = seed.iter().map(|x| -x).collect();
+    }
+
+    let mut seen: HashSet<Vec<u64>> = HashSet::new();
+    let mut queue: VecDeque<Vec<i128>> = VecDeque::new();
+    let mut out: Vec<Vec<i128>> = Vec::new();
+    seen.insert(class_of(&seed));
+    queue.push_back(seed);
+    while let Some(ray) = queue.pop_front() {
+        out.push(ray.clone());
+        let y = to_frac(&ray);
+        let tight = tight_of(&y, &rows);
+        for ridge in ridges(&tight, &vertices) {
+            let next = neighbour(&ridge, &rows, &ray, d);
+            let key = class_of(&next);
+            if seen.insert(key) {
                 queue.push_back(next);
             }
         }

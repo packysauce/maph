@@ -716,7 +716,11 @@ pub fn vertex_generators(
 ///
 /// A mask holds one bit per vertex. The least mask in this list is the class's canonical name, so this is the
 /// canonical form of a subset under the group.
-fn orbit_of_mask(mask: &[u64], generators: &[Vec<usize>], vertex_count: usize) -> Vec<Vec<u64>> {
+pub(crate) fn orbit_of_mask(
+    mask: &[u64],
+    generators: &[Vec<usize>],
+    vertex_count: usize,
+) -> Vec<Vec<u64>> {
     let apply = |m: &[u64], g: &[usize]| -> Vec<u64> {
         let mut out = vec![0u64; m.len()];
         for i in 0..vertex_count {
@@ -744,7 +748,7 @@ fn orbit_of_mask(mask: &[u64], generators: &[Vec<usize>], vertex_count: usize) -
 }
 
 /// The tight vertex set of a facet, as a bit mask: the vertices where its affine form vanishes.
-fn tight_mask(ray: &[i128], coordinates: &[Vec<Frac>]) -> Vec<u64> {
+pub(crate) fn tight_mask(ray: &[i128], coordinates: &[Vec<Frac>]) -> Vec<u64> {
     let mut mask = vec![0u64; coordinates.len().div_ceil(64)];
     let constant = *ray.last().expect("a ray has a constant term");
     for (i, point) in coordinates.iter().enumerate() {

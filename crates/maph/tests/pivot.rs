@@ -2,7 +2,7 @@
 
 use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, enumerate};
-use maph::search::pivot::gift_wrap;
+use maph::search::pivot::{gift_wrap, gift_wrap_classes};
 
 fn rows_of(
     settings_a: usize,
@@ -88,6 +88,43 @@ fn swing_timing() {
         println!(
             "{scenario:?}: {} facets by gift wrapping in {:.2}s",
             gw.len(),
+            start.elapsed().as_secs_f64()
+        );
+    }
+}
+#[test]
+fn the_class_walk_agrees_with_the_double_description_classes() {
+    use maph::search::facets::facet_orbits;
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 3, 2), (2, 3, 2, 2), (2, 4, 2, 2)] {
+        let classes = gift_wrap_classes(scenario.0, scenario.1, scenario.2, scenario.3);
+        let sizes = facet_orbits(scenario.0, scenario.1, scenario.2, scenario.3);
+        assert_eq!(
+            classes.len(),
+            sizes.len(),
+            "the class walk found {} classes, the double description {sizes:?} for {scenario:?}",
+            classes.len()
+        );
+    }
+}
+
+#[test]
+#[ignore]
+fn class_walk_timing() {
+    for scenario in [
+        (2usize, 2, 2, 2),
+        (2, 2, 3, 2),
+        (2, 3, 2, 2),
+        (2, 4, 2, 2),
+        (2, 2, 3, 3),
+        (2, 3, 2, 3),
+        (2, 2, 4, 3),
+        (2, 3, 2, 4),
+    ] {
+        let start = std::time::Instant::now();
+        let classes = gift_wrap_classes(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!(
+            "{scenario:?}: {} classes by the class walk in {:.2}s",
+            classes.len(),
             start.elapsed().as_secs_f64()
         );
     }
