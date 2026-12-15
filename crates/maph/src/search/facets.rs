@@ -317,10 +317,13 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
         // whose indices are not bounded by `i`
         let top = if i > chosen_max { i } else { chosen_max };
         let words_used = top / 64 + 1;
-        let signs: Vec<i8> = rays.iter().map(|r| sign_of(dot_integers(a, r))).collect();
-        let positive: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] > 0).collect();
-        let negative: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] < 0).collect();
-        let zero: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] == 0).collect();
+        // The values a . r, not their signs: the new ray is a . p * q - a . q * p, so the magnitudes matter.
+        // Using only the signs (that is, +-1 in place of a . p and a . q) gives q + p, which is on the cutting
+        // hyperplane only when |a . p| == |a . q| -- an order-dependent bug.
+        let dots: Vec<i128> = rays.iter().map(|r| dot_integers(a, r)).collect();
+        let positive: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] > 0).collect();
+        let negative: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] < 0).collect();
+        let zero: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] == 0).collect();
 
         let mut next_rays: Vec<Vec<i128>> = Vec::new();
         let mut next_masks: Vec<[u64; WORDS]> = Vec::new();
@@ -328,7 +331,7 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
             std::collections::HashMap::new();
         for t in positive.iter().chain(zero.iter()) {
             let mut mask = masks[*t];
-            if signs[*t] == 0 {
+            if dots[*t] == 0 {
                 set_bit(&mut mask, i);
             }
             match position_of.get(&rays[*t]) {
@@ -383,14 +386,14 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
                     if !adjacent {
                         continue;
                     }
-                    let sp = signs[*tp] as i128;
-                    let sn = signs[*tn] as i128;
+                    let dp = dots[*tp];
+                    let dq = dots[*tn];
                     let mut fresh = vec![0i128; dim];
                     for k in 0..dim {
-                        fresh[k] = sp
+                        fresh[k] = dp
                             .checked_mul(rays[*tn][k])
                             .and_then(|left| {
-                                sn.checked_mul(rays[*tp][k])
+                                dq.checked_mul(rays[*tp][k])
                                     .and_then(|right| left.checked_sub(right))
                             })
                             .expect("a new ray overflowed i128");
@@ -558,4 +561,209 @@ pub fn enumerate(
         affine_dimension: dimension,
         facets,
     }
+}
+// --- the symmetry group on the vertices, and the facets up to symmetry ------------------------------
+
+use std::collections::HashSet;
+
+/// Read one setting's answer out of a mixed-radix answer function.
+fn answer_at(number: usize, outcomes: usize, setting: usize) -> usize {
+    (number / outcomes.pow(setting as u32)) % outcomes
+}
+
+/// The same answer function with one setting's answer replaced.
+fn with_answer(number: usize, outcomes: usize, setting: usize, value: usize) -> usize {
+    let place = outcomes.pow(setting as u32);
+    let current = answer_at(number, outcomes, setting);
+    if value >= current {
+        number + (value - current) * place
+    } else {
+        number - (current - value) * place
+    }
+}
+
+/// Generators of the scenario's symmetry group, as permutations of the vertex indices.
+///
+/// Three families: swapping two adjacent outcomes of one setting (adjacent swaps generate that setting's full
+/// symmetric group), swapping two adjacent settings of one party, and exchanging the two parties when the
+/// scenario is the same on both sides. Vertex order is [`behaviours`]'.
+pub fn vertex_generators(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<Vec<usize>> {
+    let fibres_a = outcomes_a.pow(settings_a as u32);
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let n = fibres_a * fibres_b;
+    let index = |f: usize, b: usize| f * fibres_b + b;
+    let swap = |value: usize, k: usize| {
+        if value == k {
+            k + 1
+        } else if value == k + 1 {
+            k
+        } else {
+            value
+        }
+    };
+    let mut gens: Vec<Vec<usize>> = Vec::new();
+
+    // Alice's outcome relabels, one setting at a time.
+    for x in 0..settings_a {
+        for k in 0..outcomes_a.saturating_sub(1) {
+            let mut g = vec![0usize; n];
+            for f in 0..fibres_a {
+                let image = with_answer(f, outcomes_a, x, swap(answer_at(f, outcomes_a, x), k));
+                for b in 0..fibres_b {
+                    g[index(f, b)] = index(image, b);
+                }
+            }
+            gens.push(g);
+        }
+    }
+    // Bob's outcome relabels.
+    for y in 0..settings_b {
+        for k in 0..outcomes_b.saturating_sub(1) {
+            let mut g = vec![0usize; n];
+            for f in 0..fibres_a {
+                for b in 0..fibres_b {
+                    let image = with_answer(b, outcomes_b, y, swap(answer_at(b, outcomes_b, y), k));
+                    g[index(f, b)] = index(f, image);
+                }
+            }
+            gens.push(g);
+        }
+    }
+    // Alice's setting relabels: adjacent setting swaps.
+    for x in 0..settings_a.saturating_sub(1) {
+        let mut g = vec![0usize; n];
+        for f in 0..fibres_a {
+            let first = answer_at(f, outcomes_a, x);
+            let second = answer_at(f, outcomes_a, x + 1);
+            let image = with_answer(
+                with_answer(f, outcomes_a, x, second),
+                outcomes_a,
+                x + 1,
+                first,
+            );
+            for b in 0..fibres_b {
+                g[index(f, b)] = index(image, b);
+            }
+        }
+        gens.push(g);
+    }
+    // Bob's setting relabels.
+    for y in 0..settings_b.saturating_sub(1) {
+        let mut g = vec![0usize; n];
+        for f in 0..fibres_a {
+            for b in 0..fibres_b {
+                let first = answer_at(b, outcomes_b, y);
+                let second = answer_at(b, outcomes_b, y + 1);
+                let image = with_answer(
+                    with_answer(b, outcomes_b, y, second),
+                    outcomes_b,
+                    y + 1,
+                    first,
+                );
+                g[index(f, b)] = index(f, image);
+            }
+        }
+        gens.push(g);
+    }
+    // Parties exchanged, when the scenario is the same on both sides.
+    if settings_a == settings_b && outcomes_a == outcomes_b {
+        let mut g = vec![0usize; n];
+        for f in 0..fibres_a {
+            for b in 0..fibres_b {
+                g[index(f, b)] = index(b, f);
+            }
+        }
+        gens.push(g);
+    }
+    gens
+}
+
+/// The orbit of a vertex mask under the generators: every image the group reaches, sorted.
+///
+/// A mask holds one bit per vertex. The least mask in this list is the class's canonical name, so this is the
+/// canonical form of a subset under the group.
+fn orbit_of_mask(mask: &[u64], generators: &[Vec<usize>], vertex_count: usize) -> Vec<Vec<u64>> {
+    let apply = |m: &[u64], g: &[usize]| -> Vec<u64> {
+        let mut out = vec![0u64; m.len()];
+        for i in 0..vertex_count {
+            if (m[i / 64] >> (i % 64)) & 1 == 1 {
+                let image = g[i];
+                out[image / 64] |= 1u64 << (image % 64);
+            }
+        }
+        out
+    };
+    let mut seen: HashSet<Vec<u64>> = HashSet::new();
+    let mut stack: Vec<Vec<u64>> = vec![mask.to_vec()];
+    seen.insert(mask.to_vec());
+    while let Some(current) = stack.pop() {
+        for g in generators {
+            let image = apply(&current, g);
+            if seen.insert(image.clone()) {
+                stack.push(image);
+            }
+        }
+    }
+    let mut orbit: Vec<Vec<u64>> = seen.into_iter().collect();
+    orbit.sort();
+    orbit
+}
+
+/// The tight vertex set of a facet, as a bit mask: the vertices where its affine form vanishes.
+fn tight_mask(ray: &[i128], coordinates: &[Vec<Frac>]) -> Vec<u64> {
+    let mut mask = vec![0u64; coordinates.len().div_ceil(64)];
+    let constant = *ray.last().expect("a ray has a constant term");
+    for (i, point) in coordinates.iter().enumerate() {
+        let mut side = Frac::new(constant, 1);
+        for (n, x) in ray[..point.len()].iter().zip(point.iter()) {
+            side = side.add(&Frac::new(*n, 1).mul(x));
+        }
+        assert!(
+            side.numerator() >= 0,
+            "an enumerated facet was violated by a vertex"
+        );
+        if side.numerator() == 0 {
+            mask[i / 64] |= 1u64 << (i % 64);
+        }
+    }
+    mask
+}
+
+/// The facet classes of the local polytope: the enumerated facets grouped under the symmetry group, as orbit
+/// sizes, biggest first.
+///
+/// A facet is determined by its tight vertex set -- those vertices span it -- and the group carries tight sets
+/// to tight sets, so the classes are the orbits of those masks. Two facets are in the same class iff a
+/// symmetry carries one onto the other; this is the classification the site's facet-class question asks for.
+pub fn facet_orbits(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<usize> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, _) = affine_coordinates(&vertices);
+    let run = enumerate(settings_a, outcomes_a, settings_b, outcomes_b);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+
+    let mut remaining: HashSet<Vec<u64>> = run
+        .facets
+        .iter()
+        .map(|ray| tight_mask(ray, &coordinates))
+        .collect();
+    let mut sizes: Vec<usize> = Vec::new();
+    while let Some(start) = remaining.iter().next().cloned() {
+        let orbit = orbit_of_mask(&start, &generators, vertices.len());
+        for mask in &orbit {
+            remaining.remove(mask);
+        }
+        sizes.push(orbit.len());
+    }
+    sizes.sort_unstable_by(|a, b| b.cmp(a));
+    sizes
 }

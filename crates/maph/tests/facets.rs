@@ -2,7 +2,7 @@
 
 use maph::Frac;
 use maph::local_polytope;
-use maph::search::facets::{affine_coordinates, behaviours, enumerate};
+use maph::search::facets::{affine_coordinates, behaviours, enumerate, extreme_rays};
 
 /// `n . x + c`, the affine form a ray carries: its last entry is the constant.
 fn value_at(ray: &[i128], point: &[Frac]) -> Frac {
@@ -63,6 +63,44 @@ fn the_next_rung() {
 }
 
 /// One step wider in the outcome direction: Alice 2 settings 3 outcomes, Bob 2 settings 2 outcomes.
+/// The facet list is a property of the polytope, not of the order its vertices are listed in.
+///
+/// Regression test for a real bug: the new-ray formula used the SIGN of each dot product where it needed the
+/// dot product, so the new ray was on the cutting hyperplane only when |a.p| == |a.q|. Shuffling the rows of
+/// (2,2,3,2) then gave 49, 50, 51, 52 or 55 facets instead of 48.
+#[test]
+fn the_facet_count_does_not_depend_on_the_row_order() {
+    let scenario = (2usize, 2, 3, 2); // 32 vertices, dim 11, 48 facets
+    let vertices = behaviours(scenario.0, scenario.1, scenario.2, scenario.3);
+    let n = vertices.len();
+    let count = |order: &[usize]| -> usize {
+        let permuted: Vec<Vec<i128>> = order.iter().map(|i| vertices[*i].clone()).collect();
+        let (coordinates, _) = affine_coordinates(&permuted);
+        let rows: Vec<Vec<Frac>> = coordinates
+            .iter()
+            .map(|x| {
+                let mut row = x.clone();
+                row.push(Frac::one());
+                row
+            })
+            .collect();
+        extreme_rays(&rows).len()
+    };
+    assert_eq!(count(&(0..n).collect::<Vec<_>>()), 48);
+    for seed in 1..=8u64 {
+        let mut state = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let mut order: Vec<usize> = (0..n).collect();
+        for i in (1..n).rev() {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            let j = (state >> 33) as usize % (i + 1);
+            order.swap(i, j);
+        }
+        assert_eq!(count(&order), 48, "seed {seed}");
+    }
+}
+
 #[test]
 fn the_third_rung() {
     let run = enumerate(2, 3, 2, 2);
