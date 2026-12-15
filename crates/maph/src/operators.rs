@@ -840,6 +840,25 @@ fn pga_inner_planes() {
     );
 }
 
+fn pga_plane_constructor() {
+    let wall = crate::structure::pga::plane(1, 2, 3, 4);
+    assert!(wall.is_grade(1), "a plane is not a 1-vector");
+    assert_eq!(wall.coefficient(crate::structure::pga::E1), 1);
+    assert_eq!(wall.coefficient(crate::structure::pga::E0), 4);
+}
+
+fn pga_point_constructor() {
+    let at = crate::structure::pga::homogeneous(1, 2, 3, 1);
+    assert!(at.is_grade(3), "a point is not a 3-vector");
+    assert!(at.proportional(&crate::structure::pga::point(1, 2, 3)));
+}
+
+fn pga_dual_line() {
+    let line = crate::structure::pga::point(0, 0, 0).join(&crate::structure::pga::point(1, 2, 3));
+    let dual = <Pga as Dual>::dual(line);
+    assert!(dual.is_grade(2), "the dual of a line is not a line");
+}
+
 /// The target rows an operation marker carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OperationTargets {
@@ -1027,6 +1046,8 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("PGA3", "dual") => Some(OperationTargets::spelling(None, None, None)),
         ("PGA3", "reverse") => Some(OperationTargets::spelling(None, None, None)),
         ("PGA3", "inner") => Some(OperationTargets::spelling(None, None, None)),
+        ("PGA3", "plane") => Some(OperationTargets::spelling(None, None, None)),
+        ("PGA3", "point") => Some(OperationTargets::spelling(None, None, None)),
         _ => None,
     })
 }
@@ -1286,6 +1307,27 @@ pub const OPS: &[OpSpec] = &[
         inputs: &["PGA3:v", "PGA3:v"],
         output: "PGA3:s",
         witness: pga_inner_planes,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "plane",
+        inputs: &["PGA3:s", "PGA3:s", "PGA3:s", "PGA3:s"],
+        output: "PGA3:v",
+        witness: pga_plane_constructor,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "point",
+        inputs: &["PGA3:s", "PGA3:s", "PGA3:s", "PGA3:s"],
+        output: "PGA3:t",
+        witness: pga_point_constructor,
+    },
+    OpSpec {
+        algebra: "PGA3",
+        name: "dual",
+        inputs: &["PGA3:b"],
+        output: "PGA3:b",
+        witness: pga_dual_line,
     },
 ];
 
