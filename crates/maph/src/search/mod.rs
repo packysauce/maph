@@ -31,6 +31,7 @@
 
 pub mod facets;
 pub mod four_cycles;
+pub mod pivot;
 
 use std::fmt;
 use std::time::Duration;

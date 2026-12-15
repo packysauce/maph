@@ -1,0 +1,267 @@
+//! Facets by **gift wrapping**: walk the facet graph across ridges instead of intersecting half-spaces one row
+//! at a time.
+//!
+//! Why: the double description in [`crate::search::facets`] keeps every extreme ray of every intermediate cone,
+//! and the state grows by a factor of about 1.105 per row (measured: `FACETS_TRACE` on the 48-dimensional target
+//! gives 122,331 rays at row 161 of 256, 246 s for that row). The wall is the *intermediate* state; the answer
+//! is only the facet classes. Here the state is the current facet's tight vertex set plus a queue, so memory is
+//! the answer and not the intermediates.
+//!
+//! # The moves
+//!
+//! A facet of the polytope is its **tight vertex set** `T` (the vertices on it), with the rows `(x_i, 1)` of
+//! `T` having rank `D - 1` in `D = d + 1` homogenised coordinates. Its **ridges** are the facets of the facet
+//! polytope `conv(T)` -- a double description on the facet's own vertices, which is a small problem for the
+//! small rungs. Across a ridge `R` (rank `D - 2`) the two facets sharing it are the two extreme rays of the
+//! 2-dimensional cone `{y : a_r . y = 0 for r in R} cap C`; both are found by testing the boundary directions
+//! `(q_j, -p_j)` of the two-dimensional system `p_j alpha + q_j beta >= 0` for feasibility. That is an O(n · D)
+//! step, not an LP.
+
+use crate::Frac;
+use crate::search::facets::{affine_coordinates, behaviours, extreme_rays};
+use std::collections::{HashSet, VecDeque};
+
+fn dot(a: &[Frac], b: &[Frac]) -> Frac {
+    let mut total = Frac::zero();
+    for (x, y) in a.iter().zip(b.iter()) {
+        total = total.add(&x.mul(y));
+    }
+    total
+}
+
+fn to_frac(v: &[i128]) -> Vec<Frac> {
+    v.iter().map(|x| Frac::new(*x, 1)).collect()
+}
+
+fn gcd(mut a: i128, mut b: i128) -> i128 {
+    if a < 0 {
+        a = -a;
+    }
+    if b < 0 {
+        b = -b;
+    }
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
+
+/// Scale a rational vector to a primitive integer vector, keeping its direction (sign included).
+fn primitive(v: &[Frac]) -> Vec<i128> {
+    let mut common = 1i128;
+    for x in v {
+        common = common / gcd(common, x.denominator()) * x.denominator();
+    }
+    let mut ints: Vec<i128> = v
+        .iter()
+        .map(|x| x.numerator() * (common / x.denominator()))
+        .collect();
+    let mut g = 0i128;
+    for x in &ints {
+        g = gcd(g, *x);
+    }
+    if g > 1 {
+        for x in &mut ints {
+            *x /= g;
+        }
+    }
+    ints
+}
+
+/// Reduced row echelon form over the rationals, with the pivot columns.
+fn reduce(rows: &[Vec<Frac>], dim: usize) -> (Vec<Vec<Frac>>, Vec<usize>) {
+    let mut m: Vec<Vec<Frac>> = rows.to_vec();
+    let mut pivots: Vec<usize> = Vec::new();
+    let mut r = 0usize;
+    for column in 0..dim {
+        let mut found = None;
+        for row in r..m.len() {
+            if !m[row][column].is_zero() {
+                found = Some(row);
+                break;
+            }
+        }
+        let Some(p) = found else { continue };
+        m.swap(r, p);
+        let value = m[r][column].clone();
+        for c in 0..dim {
+            m[r][c] = m[r][c].div(&value);
+        }
+        for i in 0..m.len() {
+            if i != r && !m[i][column].is_zero() {
+                let factor = m[i][column].clone();
+                for c in 0..dim {
+                    m[i][c] = m[i][c].sub(&m[r][c].mul(&factor));
+                }
+            }
+        }
+        pivots.push(column);
+        r += 1;
+        if r == m.len() {
+            break;
+        }
+    }
+    (m, pivots)
+}
+
+/// A basis of the null space of `rows`, one vector per free column.
+fn null_basis(rows: &[Vec<Frac>], dim: usize) -> Vec<Vec<Frac>> {
+    let (reduced, pivots) = reduce(rows, dim);
+    let mut out: Vec<Vec<Frac>> = Vec::new();
+    for free in 0..dim {
+        if pivots.contains(&free) {
+            continue;
+        }
+        let mut v = vec![Frac::zero(); dim];
+        v[free] = Frac::one();
+        for (i, p) in pivots.iter().enumerate() {
+            v[*p] = reduced[i][free].neg();
+        }
+        out.push(v);
+    }
+    out
+}
+
+/// Which rows are tight (vanish) at the ray.
+fn tight_of(y: &[Frac], rows: &[Vec<Frac>]) -> Vec<usize> {
+    (0..rows.len())
+        .filter(|i| dot(&rows[*i], y).is_zero())
+        .collect()
+}
+
+/// The ridges of the facet whose tight vertices are `tight`: the facets of `conv(tight)`, each given as the
+/// subset of `tight` lying on it.
+fn ridges(tight: &[usize], vertices: &[Vec<i128>]) -> Vec<Vec<usize>> {
+    let points: Vec<Vec<i128>> = tight.iter().map(|i| vertices[*i].clone()).collect();
+    let (coordinates, _dim) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let rays = extreme_rays(&rows);
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for ray in &rays {
+        let y = to_frac(ray);
+        let ridge: Vec<usize> = tight_of(&y, &rows).iter().map(|j| tight[*j]).collect();
+        out.push(ridge);
+    }
+    out
+}
+
+/// The facet across a ridge: the extreme ray of `{y : a_r . y = 0 for r in ridge} cap C` that is not `current`.
+fn neighbour(ridge: &[usize], rows: &[Vec<Frac>], current: &[i128], dim: usize) -> Vec<i128> {
+    let subset: Vec<Vec<Frac>> = ridge.iter().map(|&i| rows[i].clone()).collect();
+    let basis = null_basis(&subset, dim);
+    assert!(
+        basis.len() == 2,
+        "a ridge's rows should leave a 2-dimensional null space, got {} (rank {})",
+        basis.len(),
+        dim - basis.len()
+    );
+    let (u, v) = (&basis[0], &basis[1]);
+    let mut candidates: Vec<Vec<i128>> = Vec::new();
+    for row in rows {
+        let p = dot(row, u);
+        let q = dot(row, v);
+        if p.is_zero() && q.is_zero() {
+            continue;
+        }
+        for sign in [1i128, -1i128] {
+            let alpha = q.mul(&Frac::new(sign, 1));
+            let beta = p.mul(&Frac::new(-sign, 1));
+            let mut feasible = true;
+            for other in rows {
+                let pp = dot(other, u);
+                let qq = dot(other, v);
+                if pp.mul(&alpha).add(&qq.mul(&beta)).numerator() < 0 {
+                    feasible = false;
+                    break;
+                }
+            }
+            if feasible {
+                let y: Vec<Frac> = (0..dim)
+                    .map(|k| u[k].mul(&alpha).add(&v[k].mul(&beta)))
+                    .collect();
+                let ray = primitive(&y);
+                if ray != current {
+                    candidates.push(ray);
+                }
+            }
+        }
+    }
+    assert!(
+        !candidates.is_empty(),
+        "a ridge produced no second facet besides the current one"
+    );
+    candidates[0].clone()
+}
+
+/// The facets of the local polytope of the scenario by gift wrapping from the positivity facet
+/// `p(0, 0 | 0, 0) >= 0`, whose tight vertices are the behaviours that put probability zero there.
+pub fn gift_wrap(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<Vec<i128>> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let d = dim + 1; // homogenised
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let tight_seed: Vec<usize> = (0..n)
+        .filter(|i| {
+            let fa = *i / fibres_b;
+            let g = *i % fibres_b;
+            !(fa % outcomes_a == 0 && g % outcomes_b == 0)
+        })
+        .collect();
+    let seed_rows: Vec<Vec<Frac>> = tight_seed.iter().map(|i| rows[*i].clone()).collect();
+    let seed_nullity = null_basis(&seed_rows, d);
+    assert!(
+        seed_nullity.len() == 1,
+        "the positivity tight set should leave a 1-dimensional null space, got {}",
+        seed_nullity.len()
+    );
+    let mut seed = primitive(&seed_nullity[0]);
+    // orient: a facet ray is non-negative on every row
+    if rows
+        .iter()
+        .any(|row| dot(row, &to_frac(&seed)).numerator() < 0)
+    {
+        seed = seed.iter().map(|x| -x).collect();
+    }
+
+    let mut seen: HashSet<Vec<i128>> = HashSet::new();
+    let mut queue: VecDeque<Vec<i128>> = VecDeque::new();
+    let mut out: Vec<Vec<i128>> = Vec::new();
+    seen.insert(seed.clone());
+    queue.push_back(seed);
+    while let Some(ray) = queue.pop_front() {
+        out.push(ray.clone());
+        let y = to_frac(&ray);
+        let tight = tight_of(&y, &rows);
+        for ridge in ridges(&tight, &vertices) {
+            let next = neighbour(&ridge, &rows, &ray, d);
+            if seen.insert(next.clone()) {
+                queue.push_back(next);
+            }
+        }
+    }
+    out
+}

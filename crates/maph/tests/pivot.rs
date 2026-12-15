@@ -1,0 +1,94 @@
+//! The gift-wrapping enumerator, checked against the double description on the rungs where the latter finishes.
+
+use maph::Frac;
+use maph::search::facets::{affine_coordinates, behaviours, enumerate};
+use maph::search::pivot::gift_wrap;
+
+fn rows_of(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> (Vec<Vec<Frac>>, Vec<Vec<i128>>) {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, _) = affine_coordinates(&vertices);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    (rows, vertices)
+}
+
+fn tight_masks(rays: &[Vec<i128>], rows: &[Vec<Frac>]) -> Vec<Vec<u64>> {
+    let words = rows.len().div_ceil(64);
+    rays.iter()
+        .map(|ray| {
+            let y: Vec<Frac> = ray.iter().map(|x| Frac::new(*x, 1)).collect();
+            let mut mask = vec![0u64; words];
+            for (i, row) in rows.iter().enumerate() {
+                let mut total = Frac::zero();
+                for (a, b) in row.iter().zip(y.iter()) {
+                    total = total.add(&a.mul(b));
+                }
+                assert!(
+                    total.numerator() >= 0,
+                    "a facet ray went negative on a vertex"
+                );
+                if total.is_zero() {
+                    mask[i / 64] |= 1u64 << (i % 64);
+                }
+            }
+            mask
+        })
+        .collect()
+}
+
+#[test]
+fn the_two_enumerators_agree_on_the_small_rungs() {
+    // the two cheapest rungs, so the suite stays fast; the ladder is the ignored test below
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 3, 2)] {
+        let (rows, _vertices) = rows_of(scenario.0, scenario.1, scenario.2, scenario.3);
+        let dd = enumerate(scenario.0, scenario.1, scenario.2, scenario.3);
+        let gw = gift_wrap(scenario.0, scenario.1, scenario.2, scenario.3);
+        let mut a = tight_masks(&dd.facets, &rows);
+        let mut b = tight_masks(&gw, &rows);
+        a.sort();
+        b.sort();
+        assert_eq!(
+            a.len(),
+            b.len(),
+            "gift wrapping gave {} facets against the double description's {} for {scenario:?}",
+            b.len(),
+            a.len()
+        );
+        assert_eq!(
+            a, b,
+            "the two enumerators disagree on the facets of {scenario:?}"
+        );
+    }
+}
+#[test]
+#[ignore]
+fn swing_timing() {
+    for scenario in [
+        (2usize, 2, 2, 2),
+        (2, 2, 3, 2),
+        (2, 3, 2, 2),
+        (2, 4, 2, 2),
+        (2, 2, 3, 3),
+        (2, 3, 2, 3),
+        (2, 2, 4, 3),
+    ] {
+        let start = std::time::Instant::now();
+        let gw = gift_wrap(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!(
+            "{scenario:?}: {} facets by gift wrapping in {:.2}s",
+            gw.len(),
+            start.elapsed().as_secs_f64()
+        );
+    }
+}
