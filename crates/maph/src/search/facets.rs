@@ -257,6 +257,7 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
         rows.len()
     );
     let dim = rows[0].len();
+    let clock = std::time::Instant::now();
     let integer_rows: Vec<Vec<i128>> = rows.iter().map(|r| integer_ray(r)).collect();
 
     // d independent rows to start from
@@ -437,6 +438,16 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
                     }
                 }
             }
+        }
+        if std::env::var_os("FACETS_TRACE").is_some() {
+            eprintln!(
+                "row {i}/{}: {} rays ({} pos, {} neg) at {:.1}s",
+                rows.len(),
+                next_rays.len(),
+                positive.len(),
+                negative.len(),
+                clock.elapsed().as_secs_f64()
+            );
         }
         rays = next_rays;
         masks = next_masks;
