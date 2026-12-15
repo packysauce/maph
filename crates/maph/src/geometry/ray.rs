@@ -16,9 +16,7 @@ use maph_macros::maph;
 
 use crate::frac::Frac;
 use crate::matrix::determinant_bareiss;
-use crate::structure::pga::{
-    E1, E2, E3, E012, E013, E023, E123, PSEUDOSCALAR, Pga, direction, homogeneous, point,
-};
+use crate::structure::pga::{Blade, Pga, direction, homogeneous, point};
 
 /// Read a point's homogeneous coordinates `(x, y, z, w)` off its trivector coefficients.
 ///
@@ -26,10 +24,10 @@ use crate::structure::pga::{
 /// and this is its inverse.
 pub const fn coordinates(at: &Pga) -> [i64; 4] {
     [
-        -at.coefficient(E023),
-        at.coefficient(E013),
-        -at.coefficient(E012),
-        at.coefficient(E123),
+        -at.coefficient(Blade::E023),
+        at.coefficient(Blade::E013),
+        -at.coefficient(Blade::E012),
+        at.coefficient(Blade::E123),
     ]
 }
 
@@ -151,9 +149,9 @@ pub const fn barycentric(p0: &Pga, p1: &Pga, p2: &Pga, at: &Pga) -> Option<[Frac
         return None;
     }
     let normal = [
-        face.coefficient(E1),
-        face.coefficient(E2),
-        face.coefficient(E3),
+        face.coefficient(Blade::E1),
+        face.coefficient(Blade::E2),
+        face.coefficient(Blade::E3),
     ];
     let a = coordinates(p0);
     let b = coordinates(p1);
@@ -439,7 +437,7 @@ impl Triangle {
         let d = ray.direction();
         let along = face
             .wedge(&direction(d[0], d[1], d[2]))
-            .coefficient(PSEUDOSCALAR);
+            .coefficient(Blade::PSEUDOSCALAR);
         Some(TriangleHit {
             t,
             weights,
@@ -729,7 +727,7 @@ fn the_triangle_hit_lies_on_the_ray_inside_and_faces_with_the_winding() {
             let ray = Ray::new(origin, heading);
             let along = face
                 .wedge(&direction(heading[0], heading[1], heading[2]))
-                .coefficient(PSEUDOSCALAR);
+                .coefficient(Blade::PSEUDOSCALAR);
             match triangle.hit(&ray) {
                 Some(hit) => {
                     assert!(!face.is_zero(), "a hit on a flat triangle");

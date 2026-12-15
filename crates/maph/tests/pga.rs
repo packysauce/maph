@@ -1,6 +1,6 @@
 //! Projective geometric algebra, reached from outside the crate.
 
-use maph::pga::{E0, E1, E2, PSEUDOSCALAR, Pga, direction, homogeneous, plane, point};
+use maph::pga::{Blade, Pga, direction, homogeneous, plane, point};
 
 #[test]
 fn the_pga_claims_hold() {
@@ -29,7 +29,11 @@ fn a_ray_hits_a_wall_at_a_rational_point() {
         "the hit is off the line"
     );
     // the facing: the plane's equation read on the direction is 6, the side the ray enters from
-    assert_eq!(wall.wedge(&direction(3, 0, 6)).coefficient(PSEUDOSCALAR), 6);
+    assert_eq!(
+        wall.wedge(&direction(3, 0, 6))
+            .coefficient(Blade::PSEUDOSCALAR),
+        6
+    );
 }
 
 /// The plane through the three unit points is `x + y + z = 1`.
@@ -44,22 +48,31 @@ fn the_plane_through_three_unit_points_closes_as_expected() {
 #[test]
 fn the_side_is_the_equation_and_its_sign_flips() {
     let wall = plane(1, 0, 0, 0);
-    assert_eq!(wall.wedge(&point(3, 2, 1)).coefficient(PSEUDOSCALAR), 3);
-    assert_eq!(wall.wedge(&point(-3, 2, 1)).coefficient(PSEUDOSCALAR), -3);
+    assert_eq!(
+        wall.wedge(&point(3, 2, 1)).coefficient(Blade::PSEUDOSCALAR),
+        3
+    );
+    assert_eq!(
+        wall.wedge(&point(-3, 2, 1))
+            .coefficient(Blade::PSEUDOSCALAR),
+        -3
+    );
     assert!(wall.wedge(&point(0, 7, 7)).is_zero());
 }
 
 /// The mask table: `e1 e2 = e12`, `e2 e1 = -e12`, `e0² = 0`.
 #[test]
 fn the_masks_name_the_blades_they_say() {
-    let e0 = Pga::basis(E0);
-    let e1 = Pga::basis(E1);
-    let e2 = Pga::basis(E2);
-    assert!(e1.mul(&e2).same(&Pga::basis(0b0110)));
-    assert!(e2.mul(&e1).same(&Pga::basis(0b0110).scale(-1)));
+    let e0 = Pga::basis(Blade::E0);
+    let e1 = Pga::basis(Blade::E1);
+    let e2 = Pga::basis(Blade::E2);
+    let e12 = Pga::basis(Blade::E1.union(Blade::E2));
+    assert_eq!(e12.coefficient(Blade::E1.union(Blade::E2)), 1);
+    assert!(e1.mul(&e2).same(&e12));
+    assert!(e2.mul(&e1).same(&e12.scale(-1)));
     assert!(e0.mul(&e0).is_zero());
     // and `e1 ∧ e2` is the line, while `e1 · e2` is the zero scalar
-    assert!(e1.wedge(&e2).same(&Pga::basis(0b0110)));
+    assert!(e1.wedge(&e2).same(&e12));
     assert_eq!(e1.inner(&e1).scalar_part(), 1);
     assert_eq!(e1.inner(&e2).scalar_part(), 0);
 }
