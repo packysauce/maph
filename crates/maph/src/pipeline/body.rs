@@ -12,6 +12,7 @@
 
 use crate::operators::{OPS, OpSpec};
 use crate::rewrite::{BodyGraph, NodeId, Parameter, Source};
+use crate::structure::pga::{Pga, homogeneous, plane};
 
 /// A value in a body under construction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,4 +180,60 @@ impl Body {
             ty: op.output,
         }
     }
+}
+
+/// Evaluate a PGA3 body graph exactly: one value out, one per declared parameter in.
+///
+/// The graph is walked in [`BodyGraph::evaluation_order`]; each node's row picks the operation in
+/// [`crate::structure::pga`], so the evaluator adds no arithmetic of its own. A literal boundary is a scalar,
+/// a parameter is read from `reads` by position, and a graph that is ill-typed, cyclic, short of a parameter or
+/// carries an operation this evaluator does not know is an error rather than a wrong number.
+pub fn evaluate(graph: &BodyGraph, reads: &[Pga]) -> Result<Pga, String> {
+    if let Some(why) = graph.ill_typed() {
+        return Err(format!("{why}"));
+    }
+    let order = graph
+        .evaluation_order()
+        .map_err(|node| format!("the graph closes a cycle at node {node}"))?;
+    let mut values: Vec<Pga> = vec![Pga::zero(); graph.len()];
+    for id in order {
+        let node = graph.node(id);
+        let read = |index: usize| -> Result<Pga, String> {
+            let source = node
+                .inputs
+                .get(index)
+                .ok_or_else(|| format!("`{}` is missing input {index}", node.op.name))?;
+            match *source {
+                Source::Node(input) => Ok(values[input as usize]),
+                Source::Fixed(value) => Ok(Pga::scalar(value)),
+                Source::Parameter(index) => reads
+                    .get(index as usize)
+                    .copied()
+                    .ok_or_else(|| format!("parameter {index} was not supplied")),
+            }
+        };
+        let scalar = |index: usize| -> Result<i64, String> {
+            let value = read(index)?;
+            if !value.is_grade(0) {
+                return Err(format!("`{}` input {index} is not a scalar", node.op.name));
+            }
+            Ok(value.scalar_part())
+        };
+        let value = match (node.op.algebra, node.op.name) {
+            ("PGA3", "plane") => plane(scalar(0)?, scalar(1)?, scalar(2)?, scalar(3)?),
+            ("PGA3", "point") => homogeneous(scalar(0)?, scalar(1)?, scalar(2)?, scalar(3)?),
+            ("PGA3", "wedge") => read(0)?.wedge(&read(1)?),
+            ("PGA3", "dual") => read(0)?.dual(),
+            ("PGA3", "reverse") => read(0)?.reverse(),
+            ("PGA3", "inner") => read(0)?.inner(&read(1)?),
+            (algebra, name) => {
+                return Err(format!("the evaluator does not know `{algebra}` `{name}`"));
+            }
+        };
+        values[id as usize] = value;
+    }
+    values
+        .get(graph.output as usize)
+        .copied()
+        .ok_or_else(|| "the graph has no output".to_string())
 }

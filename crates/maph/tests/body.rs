@@ -125,3 +125,41 @@ fn ill_typed_catches_a_swapped_edge() {
     assert_eq!(why.wants, "PGA3:t");
     assert_eq!(why.gets, "PGA3:v");
 }
+
+/// The closure evaluated: the graph's eye → target → wall meet agrees with the direct call, and it is the
+/// rational point `(5/2, 0, 5)` on the ray.
+#[test]
+fn the_camera_graph_evaluates_to_the_same_hit_as_the_direct_call() {
+    let mut b = Body::new();
+    let eye = b.parameter("eye", "PGA3:t");
+    let target = b.parameter("target", "PGA3:t");
+    let ray = b.join(eye, target);
+    let wall = b.plane(0, 0, 1, -5);
+    let hit = b.wedge(ray, wall);
+    let graph = b.build(hit);
+
+    let eye_value = maph::pga::point(0, 0, 0);
+    let target_value = maph::pga::point(3, 0, 6);
+    let out = maph::body::evaluate(&graph, &[eye_value, target_value]).expect("evaluates");
+    let direct = eye_value
+        .join(&target_value)
+        .wedge(&maph::pga::plane(0, 0, 1, -5));
+    assert!(
+        out.same(&direct),
+        "the evaluated closure disagreed with the direct call"
+    );
+    assert!(out.is_grade(3));
+    assert!(out.proportional(&maph::pga::homogeneous(5, 0, 10, 2)));
+
+    // a short reads list is an error, not a default
+    assert!(maph::body::evaluate(&graph, &[eye_value]).is_err());
+    // and a closed graph with no parameters is the constant case
+    let mut c = Body::new();
+    let at = c.point(1, 2, 3, 1);
+    let wall = c.plane(1, 0, 0, -1);
+    let side = c.wedge(wall, at);
+    let closed = c.build(side);
+    let value = maph::body::evaluate(&closed, &[]).expect("evaluates");
+    assert!(value.is_grade(4));
+    assert_eq!(value.coefficient(maph::pga::PSEUDOSCALAR), 0);
+}
