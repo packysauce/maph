@@ -234,6 +234,7 @@ disagree (two hits an ulp apart is the classic one).
 | `intersect(mode)`, `window`, `advance` (query ops) | `geometry/query.rs` | add |
 | `Ray`, `parameter`, `at`, `barycentric`, `inside` (meet a plane, read `t` as `Frac`, weights by Cramer) | `geometry/ray.rs` | **done** |
 | `Block`, `slab` → `[enter, exit]`, `Miss` certificate (`Parallel`, `Disjoint`) re-checked by `holds` | `geometry/ray.rs` | **done**; `intersect(mode)`, `window`, `advance` still **add** |
+| `Triangle`, `TriangleHit`, `Triangle::hit` (strictly in front and inside; `front` = sign of `Π ∧ D`) | `geometry/ray.rs` | **done** (this slice); degenerate rays — in the plane, on an edge, on a vertex — are refused, the counter comes with the query |
 | `Metal` dialect, MSL visitor, `intersector` template | `pipeline/lower.rs`, `maph-macros` | add |
 | `wedge` spelling | `operation_targets` — the one *algebra* op with no target spelling in any dialect (`Graph`'s `var`/`zero`/`one` are the expression vocabulary, not algebra ops) | the PGA3 plane∧point→side spelling is in (`pga_side`); the line-valued `wedge` rows still have none |
 
