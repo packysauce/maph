@@ -324,18 +324,25 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
 
         let mut next_rays: Vec<Vec<i128>> = Vec::new();
         let mut next_masks: Vec<[u64; WORDS]> = Vec::new();
-        let mut seen: Vec<Vec<i128>> = Vec::new();
+        let mut position_of: std::collections::HashMap<Vec<i128>, usize> =
+            std::collections::HashMap::new();
         for t in positive.iter().chain(zero.iter()) {
-            if seen.contains(&rays[*t]) {
-                continue;
-            }
-            seen.push(rays[*t].clone());
-            next_rays.push(rays[*t].clone());
             let mut mask = masks[*t];
             if signs[*t] == 0 {
                 set_bit(&mut mask, i);
             }
-            next_masks.push(mask);
+            match position_of.get(&rays[*t]) {
+                Some(&at) => {
+                    for w in 0..WORDS {
+                        next_masks[at][w] |= mask[w];
+                    }
+                }
+                None => {
+                    position_of.insert(rays[*t].clone(), next_rays.len());
+                    next_rays.push(rays[*t].clone());
+                    next_masks.push(mask);
+                }
+            }
         }
         // The pair search is independent per `tp`, so it is a parallel map. Collection keeps the order
         // of `positive`, so the ray list comes out in the same order the sequential loop would give:
@@ -407,14 +414,25 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
                 out
             })
             .collect();
+        // A new ray can coincide in direction with one already in the list (degenerate cones, or two adjacent
+        // pairs producing the same direction). Its zero set is then the UNION of what each derivation proved
+        // tight: dropping the second mask left an incomplete zero set, and adjacency tests downstream then
+        // misjudged -- which showed up as facet counts that depended on the order of the rows
+        // ((2,2,3,2) came out 48 for some orderings and 49, 50, 51, 52, 55 for others).
         for group in produced {
             for (fresh, mask) in group {
-                if seen.contains(&fresh) {
-                    continue;
+                match position_of.get(&fresh) {
+                    Some(&at) => {
+                        for w in 0..WORDS {
+                            next_masks[at][w] |= mask[w];
+                        }
+                    }
+                    None => {
+                        position_of.insert(fresh.clone(), next_rays.len());
+                        next_rays.push(fresh);
+                        next_masks.push(mask);
+                    }
                 }
-                seen.push(fresh.clone());
-                next_rays.push(fresh);
-                next_masks.push(mask);
             }
         }
         rays = next_rays;
