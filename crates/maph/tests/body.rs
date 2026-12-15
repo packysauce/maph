@@ -217,3 +217,22 @@ fn the_camera_graph_evaluates_to_the_same_hit_as_the_direct_call() {
     assert!(value.is_grade(4));
     assert_eq!(value.coefficient(maph::pga::PSEUDOSCALAR), 0);
 }
+
+/// The typecheck reads a parameter's declared algebra, so a boundary typed at the call site is checked like any
+/// other edge.
+#[test]
+fn ill_typed_checks_a_parameters_declared_algebra() {
+    let mut b = Body::new();
+    let wall = b.parameter("wall", "PGA3:v");
+    let at = b.parameter("at", "PGA3:t");
+    let side = b.wedge(wall, at);
+    let mut graph = b.build(side);
+    assert!(graph.ill_typed().is_none());
+    // declare the plane parameter as a point: the boundary now disagrees with the socket it feeds
+    graph.parameters[0].algebra = "PGA3:t";
+    let why = graph
+        .ill_typed()
+        .expect("the mistyped parameter must be refused");
+    assert_eq!(why.wants, "PGA3:v");
+    assert_eq!(why.gets, "PGA3:t");
+}
