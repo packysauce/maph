@@ -800,7 +800,7 @@ fn pga_wedge_plane_point() {
         crate::structure::pga::point(1, 0, 1),
     );
     assert_eq!(
-        side.coefficient(crate::structure::pga::PSEUDOSCALAR),
+        side.coefficient(crate::structure::pga::Blade::PSEUDOSCALAR),
         8,
         "the side is not the plane's equation read at the point"
     );
@@ -844,8 +844,8 @@ fn pga_inner_planes() {
 fn pga_plane_constructor() {
     let wall = crate::structure::pga::plane(1, 2, 3, 4);
     assert!(wall.is_grade(1), "a plane is not a 1-vector");
-    assert_eq!(wall.coefficient(crate::structure::pga::E1), 1);
-    assert_eq!(wall.coefficient(crate::structure::pga::E0), 4);
+    assert_eq!(wall.coefficient(crate::structure::pga::Blade::E1), 1);
+    assert_eq!(wall.coefficient(crate::structure::pga::Blade::E0), 4);
 }
 
 fn pga_point_constructor() {
