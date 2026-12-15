@@ -28,6 +28,7 @@ pub use maph_macros::{glsl, wgsl};
 
 pub mod bonnet;
 pub mod cyclotomic;
+pub mod projective;
 pub mod quaternion;
 pub mod vector;
 pub mod volume;

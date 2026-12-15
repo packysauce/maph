@@ -1,7 +1,7 @@
 //! The body builder: handles in, a typed graph out.
 
 use maph::body::{Body, Value};
-use maph::lower::{Emit, EmitError, Glsl};
+use maph::lower::{Emit, EmitError, Glsl, Wgsl};
 use maph::operators::OPS;
 
 /// Camera, point at, fire: the graph is the closure.
@@ -90,18 +90,72 @@ fn boundaries_are_not_nodes_and_cannot_be_a_root() {
     assert!(three.node().is_none());
 }
 
-/// Lowering refuses a PGA3 type as unsupported by the shader dialect, naming both halves.
+/// Lowering spells the plane/point subset: a side test lowers to a dot product, in GLSL and in WGSL.
 #[test]
-fn a_pga_graph_is_refused_by_the_glsl_dialect_as_unsupported() {
+fn a_plane_side_graph_lowers_to_glsl_and_wgsl() {
     let mut b = Body::new();
-    let wall = b.plane(0, 0, 1, -5);
-    let at = b.point(0, 0, 0, 1);
+    let wall = b.parameter("wall", "PGA3:v");
+    let at = b.parameter("at", "PGA3:t");
     let side = b.wedge(wall, at);
     let graph = b.build(side);
     assert!(graph.ill_typed().is_none());
+    let wgsl = Wgsl.emit(&graph).expect("WGSL emits");
+    assert!(
+        wgsl.contains("fn pga_side(wall: vec4<f32>, at: vec4<f32>) -> f32"),
+        "WGSL has no pga_side definition:\n{wgsl}"
+    );
+    assert!(wgsl.contains("let n0 = pga_side(wall, at);"), "{wgsl}");
+    let glsl = Glsl.emit(&graph).expect("GLSL emits");
+    assert!(
+        glsl.contains("float pga_side(vec4 wall, vec4 at)"),
+        "GLSL has no pga_side definition:\n{glsl}"
+    );
+    assert!(glsl.contains("float n0 = pga_side(wall, at);"), "{glsl}");
+}
+
+/// The dual spells differently in its two directions: a plane's dual is the coordinates, a point's is their
+/// negation.
+#[test]
+fn the_dual_lowers_by_direction() {
+    let mut b = Body::new();
+    let wall = b.parameter("wall", "PGA3:v");
+    let point = b.dual(wall);
+    let graph = b.build(point);
+    let wgsl = Wgsl.emit(&graph).expect("WGSL emits");
+    assert!(wgsl.contains("pga_dual_to_point(wall)"), "{wgsl}");
+
+    let mut c = Body::new();
+    let at = c.parameter("at", "PGA3:t");
+    let plane = c.dual(at);
+    let back = c.build(plane);
+    let wgsl = Wgsl.emit(&back).expect("WGSL emits");
+    assert!(wgsl.contains("pga_dual_to_plane(at)"), "{wgsl}");
+}
+
+/// A constructor with literal coordinates emits a call packing the four scalars.
+#[test]
+fn a_point_constructor_emits_the_coordinate_pack() {
+    let mut b = Body::new();
+    let at = b.point(1, 2, 3, 1);
+    let wall = b.plane(0, 0, 1, 0);
+    let side = b.wedge(wall, at);
+    let graph = b.build(side);
+    let glsl = Glsl.emit(&graph).expect("GLSL emits");
+    assert!(glsl.contains("pga_coords(1.0, 2.0, 3.0, 1.0)"), "{glsl}");
+    assert!(glsl.contains("pga_coords(0.0, 0.0, 1.0, 0.0)"), "{glsl}");
+}
+
+/// A line is six coefficients and has no spelling: the graph that makes one is refused naming the type.
+#[test]
+fn a_line_producing_graph_is_refused_as_unsupported() {
+    let mut b = Body::new();
+    let pa = b.plane(1, 0, 0, 0);
+    let pb = b.plane(0, 1, 0, 0);
+    let line = b.wedge(pa, pb);
+    let graph = b.build(line);
     match Glsl.emit(&graph) {
         Err(EmitError::Unsupported { algebra, target }) => {
-            assert_eq!(algebra, "PGA3:v");
+            assert_eq!(algebra, "PGA3:b");
             assert_eq!(target, "glsl");
         }
         other => panic!("expected Unsupported, got {other:?}"),
