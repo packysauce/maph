@@ -12,6 +12,11 @@
 //! `r`. `computes_product` checks that identity on **every** triple of entries; that is 64 equations for
 //! `<2,2,2>` and 729 for `<3,3,3>` -- the system Laderman's 1976 note prints.
 //!
+//! Two schemes compose by **Kronecker product** (`kronecker`): the tensor product of their trilinear forms gives
+//! `R R'` products for `<M M', N N', P P'>` -- Strassen with itself is Strassen on 2x2 blocks, 49 for `<4,4,4>`.
+//! That is the same tensor statement as [`crate::matrix::kron`] one level up: `kron` tensors matrices, this
+//! tensors the schemes that multiply them.
+//!
 //! Lower bounds are a different question and are not in this module. The ones worth knowing: 7 is minimal for
 //! `<2,2,2>` (Winograd, Hopcroft-Kerr), 23 is the rank of `<3,3,3>` over F_2 (Tomar 2026, computer-assisted) and
 //! the best all-fields lower bound is 19 (Blaser).
@@ -465,4 +470,95 @@ impl LadermanMultipliesThreeByThreeInTwentyThree {
         );
         Self
     }
+}
+// --- composition: the Kronecker product of two schemes ------------------------------------------------
+
+/// A form whose entries were computed at run time (a composition) rather than written down.
+pub type OwnedForm = Vec<(i8, usize)>;
+
+/// A scheme whose forms were built at run time: [`Product`] with owned forms.
+pub struct OwnedProduct {
+    pub left: OwnedForm,
+    pub right: OwnedForm,
+    pub out: OwnedForm,
+}
+
+/// The identity check of [`computes_product`], for a scheme assembled at run time.
+pub fn computes_owned_product<const M: usize, const N: usize, const P: usize>(
+    scheme: &[OwnedProduct],
+) -> bool {
+    let at = |form: &OwnedForm, index: usize| -> i32 {
+        let mut t = 0usize;
+        while t < form.len() {
+            if form[t].1 == index {
+                return form[t].0 as i32;
+            }
+            t += 1;
+        }
+        0
+    };
+    for a in 0..M * N {
+        let (i, k) = (a / N, a % N);
+        for b in 0..N * P {
+            let (kk, j) = (b / P, b % P);
+            for c in 0..M * P {
+                let (ii, jj) = (c / P, c % P);
+                let mut total = 0i32;
+                for product in scheme {
+                    total += at(&product.left, a) * at(&product.right, b) * at(&product.out, c);
+                }
+                let expected = if i == ii && k == kk && j == jj { 1 } else { 0 };
+                if total != expected {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// The tensor product of two forms: the flat index `(i, i')` of the big matrix, in row-major order.
+fn tensor_form(a: Form, cols: usize, b: Form, cols2: usize, rows2: usize) -> OwnedForm {
+    let mut out: OwnedForm = Vec::new();
+    for (ca, ia) in a {
+        let i = ia / cols;
+        let k = ia % cols;
+        for (cb, ib) in b {
+            let i2 = ib / cols2;
+            let k2 = ib % cols2;
+            let flat = (i * rows2 + i2) * (cols * cols2) + (k * cols2 + k2);
+            out.push((ca * cb, flat));
+        }
+    }
+    out
+}
+
+/// The **Kronecker product** of two schemes: the tensor product of their trilinear forms.
+///
+/// `sum_r alpha_r (x) beta_r (x) gamma_r` tensored with `sum_s alpha'_s (x) beta'_s (x) gamma'_s` is
+/// `sum_{r,s} (alpha_r (x) alpha'_s) (x) (beta_r (x) beta'_s) (x) (gamma_r (x) gamma'_s)`: `R * R'` products,
+/// and the shape multiplies, so `<M,N,P> (x) <M',N',P'> = <MM', NN', PP'>`. Strassen with itself is Strassen on
+/// 2x2 blocks: 49 products for <4,4,4>.
+pub fn kronecker<
+    const M: usize,
+    const N: usize,
+    const P: usize,
+    const M2: usize,
+    const N2: usize,
+    const P2: usize,
+>(
+    first: &[Product],
+    second: &[Product],
+) -> Vec<OwnedProduct> {
+    let mut out: Vec<OwnedProduct> = Vec::with_capacity(first.len() * second.len());
+    for r in first {
+        for s in second {
+            out.push(OwnedProduct {
+                left: tensor_form(r.left, N, s.left, N2, M2),
+                right: tensor_form(r.right, P, s.right, P2, N2),
+                out: tensor_form(r.out, P, s.out, P2, M2),
+            });
+        }
+    }
+    out
 }
