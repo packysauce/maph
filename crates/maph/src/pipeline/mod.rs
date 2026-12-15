@@ -4,6 +4,8 @@
 //! generated (`toolbox_generated`), and the rest exist because a fact that is only in the compiler is not yet a fact a
 //! person can check.
 
+#[cfg(all(feature = "std", feature = "registry"))]
+pub mod body;
 #[cfg(feature = "std")]
 pub mod breakit;
 #[cfg(all(feature = "std", feature = "registry"))]

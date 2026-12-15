@@ -59,10 +59,14 @@ pub const E3: u8 = 0b1000;
 /// The mask of the pseudoscalar `e0123`.
 pub const PSEUDOSCALAR: u8 = 0b1111;
 
-const E012: u8 = E0 | E1 | E2;
-const E013: u8 = E0 | E1 | E3;
-const E023: u8 = E0 | E2 | E3;
-const E123: u8 = E1 | E2 | E3;
+/// The mask of the `e012` blade: a point's `z` coefficient, negated.
+pub const E012: u8 = E0 | E1 | E2;
+/// The mask of the `e013` blade: a point's `y` coefficient.
+pub const E013: u8 = E0 | E1 | E3;
+/// The mask of the `e023` blade: a point's `x` coefficient, negated.
+pub const E023: u8 = E0 | E2 | E3;
+/// The mask of the `e123` blade: a point's homogeneous weight `w`.
+pub const E123: u8 = E1 | E2 | E3;
 
 /// The number of basis vectors in a mask: its grade.
 pub const fn grade_of(mask: u8) -> u8 {

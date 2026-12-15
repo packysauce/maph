@@ -231,6 +231,7 @@ disagree (two hits an ulp apart is the classic one).
 | emitter type table as data, not a `match` | `pipeline/lower.rs::type_name` | change |
 | builder handle (`Value<A>` over `NodeId`) | `geometry/query.rs` (or `pipeline/`) | add |
 | `intersect(mode)`, `window`, `advance`, `miss`, hit record | `geometry/query.rs` | add |
+| `Ray`, `parameter`, `at`, `barycentric`, `inside` (meet a plane, read `t` as `Frac`, weights by Cramer) | `geometry/ray.rs` | **done**; box slab / miss certificate and `intersect(mode)` still **add** |
 | `Metal` dialect, MSL visitor, `intersector` template | `pipeline/lower.rs`, `maph-macros` | add |
 | `wedge` spelling | `operation_targets` — the one *algebra* op with no target spelling in any dialect (`Graph`'s `var`/`zero`/`one` are the expression vocabulary, not algebra ops) | fill once PGA rows exist |
 
