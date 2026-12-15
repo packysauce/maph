@@ -1,152 +1,15 @@
-//! The symmetry group on the vertices, its orbits, and whether an orbit-respecting row order beats the
-//! natural one in the double description.
+//! The symmetry group on the vertices, its orbits, and the facet classes they give.
 
-use maph::orbit::{orbit_count, orbit_size, orbits};
-use std::time::Instant;
+use maph::search::facets::{facet_orbits, vertex_generators};
+use std::collections::HashSet;
 
-/// A scenario: (settings_a, outcomes_a, settings_b, outcomes_b).
-type Scenario = (usize, usize, usize, usize);
-
-/// Vertex order matches `search::facets::behaviours`: `f * outcomes_b^settings_b + g`.
-fn vertex_index(scenario: Scenario, f: usize, g: usize) -> usize {
-    f * scenario.3.pow(scenario.2 as u32) + g
-}
-
-fn fibres(scenario: Scenario) -> (usize, usize) {
-    (
-        scenario.1.pow(scenario.0 as u32),
-        scenario.3.pow(scenario.2 as u32),
-    )
-}
-
-/// The answer function `x -> outcome` read out of the mixed-radix number `f`.
-fn answer(number: usize, outcomes: usize, setting: usize) -> usize {
-    (number / outcomes.pow(setting as u32)) % outcomes
-}
-
-fn with_answer(number: usize, outcomes: usize, setting: usize, value: usize) -> usize {
-    let place = outcomes.pow(setting as u32);
-    let old = (number / place) % outcomes;
-    if value >= old {
-        number + (value - old) * place
-    } else {
-        number - (old - value) * place
-    }
-}
-
-fn permute_answers(number: usize, outcomes: usize, settings: usize, image: &[usize]) -> usize {
-    let mut out = number;
-    for x in 0..settings {
-        out = with_answer(out, outcomes, x, image[answer(number, outcomes, x)]);
-    }
-    out
-}
-
-fn permutations(n: usize) -> Vec<Vec<usize>> {
-    let mut out = Vec::new();
-    let mut current: Vec<usize> = (0..n).collect();
-    fn rec(k: usize, current: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
-        if k == current.len() {
-            out.push(current.clone());
-            return;
-        }
-        for i in k..current.len() {
-            current.swap(k, i);
-            rec(k + 1, current, out);
-            current.swap(k, i);
-        }
-    }
-    rec(0, &mut current, &mut out);
-    out
-}
-
-/// Generators of G as permutations of the vertex indices: settings relabels, per-setting outcome relabels,
-/// party exchange.
-fn generators(scenario: Scenario) -> Vec<Vec<usize>> {
-    let (sa, oa, sb, ob) = scenario;
-    let (fa, fb) = fibres(scenario);
-    let n = fa * fb;
-    let mut gens = Vec::new();
-
-    // outcome relabels for Alice, one setting at a time
-    for x in 0..sa {
-        for sigma in permutations(oa) {
-            let mut g = vec![0usize; n];
-            for f in 0..fa {
-                for gg in 0..fb {
-                    let f2 = permute_answers(f, oa, sa, &sigma);
-                    g[vertex_index(scenario, f, gg)] = vertex_index(scenario, f2, gg);
-                }
-            }
-            gens.push(g);
-        }
-    }
-    // outcome relabels for Bob
-    for y in 0..sb {
-        for sigma in permutations(ob) {
-            let mut g = vec![0usize; n];
-            for f in 0..fa {
-                for gg in 0..fb {
-                    let g2 = permute_answers(gg, ob, sb, &sigma);
-                    g[vertex_index(scenario, f, gg)] = vertex_index(scenario, f, g2);
-                }
-            }
-            gens.push(g);
-            break; // one setting relabel is enough for the orbit sweep: the orbit is the same for all y
-        }
-    }
-    // setting swaps
-    if sa == 2 {
-        let mut g = vec![0usize; n];
-        for f in 0..fa {
-            for gg in 0..fb {
-                // swap the two settings' answers
-                let a0 = answer(f, oa, 0);
-                let a1 = answer(f, oa, 1);
-                let mut f2 = f;
-                f2 = with_answer(f2, oa, 0, a1);
-                f2 = with_answer(f2, oa, 1, a0);
-                g[vertex_index(scenario, f, gg)] = vertex_index(scenario, f2, gg);
-            }
-        }
-        gens.push(g);
-    }
-    if sb == 2 {
-        let mut g = vec![0usize; n];
-        for f in 0..fa {
-            for gg in 0..fb {
-                let b0 = answer(gg, ob, 0);
-                let b1 = answer(gg, ob, 1);
-                let mut g2 = gg;
-                g2 = with_answer(g2, ob, 0, b1);
-                g2 = with_answer(g2, ob, 1, b0);
-                g[vertex_index(scenario, f, gg)] = vertex_index(scenario, f, g2);
-            }
-        }
-        gens.push(g);
-    }
-    if scenario.1 == scenario.3 && sa == sb {
-        let mut g = vec![0usize; n];
-        for f in 0..fa {
-            for gg in 0..fb {
-                g[vertex_index(scenario, f, gg)] = vertex_index(scenario, gg, f);
-            }
-        }
-        gens.push(g);
-    }
-    gens
-}
-
-/// The orbits of G on the vertices, as lists of vertex indices (runtime sizes, so a hand union sweep).
-fn orbit_classes(scenario: Scenario) -> Vec<Vec<usize>> {
-    let gens = generators(scenario);
-    let (fa, fb) = fibres(scenario);
-    let n = fa * fb;
+/// The orbits of the group on the vertices, as lists of vertex indices.
+fn orbit_classes(n: usize, gens: &[Vec<usize>]) -> Vec<Vec<usize>> {
     let mut rep: Vec<usize> = (0..n).collect();
     let mut changed = true;
     while changed {
         changed = false;
-        for g in &gens {
+        for g in gens {
             for i in 0..n {
                 let other = g[i];
                 if rep[other] < rep[i] {
@@ -169,66 +32,73 @@ fn orbit_classes(scenario: Scenario) -> Vec<Vec<usize>> {
     classes
 }
 
-fn time_order(scenario: Scenario, order: &[usize]) -> (usize, f64) {
-    use maph::Frac;
-    use maph::search::facets::{affine_coordinates, behaviours, extreme_rays};
-    use std::time::Instant;
-    let vertices = behaviours(scenario.0, scenario.1, scenario.2, scenario.3);
-    let permuted: Vec<Vec<i128>> = order.iter().map(|i| vertices[*i].clone()).collect();
-    let (coordinates, _dim) = affine_coordinates(&permuted);
-    let rows: Vec<Vec<Frac>> = coordinates
-        .iter()
-        .map(|x| {
-            let mut row = x.clone();
-            row.push(Frac::one());
-            row
-        })
-        .collect();
-    let start = Instant::now();
-    let rays = extreme_rays(&rows);
-    (rays.len(), start.elapsed().as_secs_f64())
+/// The order of the group the generators close to (small scenarios only: this enumerates every element).
+fn group_order(n: usize, gens: &[Vec<usize>]) -> usize {
+    let compose = |a: &[usize], b: &[usize]| -> Vec<usize> { (0..n).map(|i| a[b[i]]).collect() };
+    let mut identity: Vec<usize> = (0..n).collect();
+    let mut seen: HashSet<Vec<usize>> = HashSet::new();
+    let mut stack: Vec<Vec<usize>> = vec![identity.clone()];
+    seen.insert(identity.clone());
+    while let Some(current) = stack.pop() {
+        for g in gens {
+            let product = compose(g, &current);
+            if seen.insert(product.clone()) {
+                stack.push(product);
+            }
+        }
+    }
+    identity.clear();
+    seen.len()
 }
 
 #[test]
-#[ignore]
-fn orbit_sizes() {
-    for scenario in [(2usize, 2, 2, 2), (2, 4, 2, 4)] {
-        let gens = generators(scenario);
-        let classes = orbit_classes(scenario);
-        let (fa, fb) = fibres(scenario);
-        let n = fa * fb;
+fn the_vertex_orbits_are_the_known_ones() {
+    // The site's group: per-setting outcome relabels, setting relabels, party exchange.
+    // Per-setting outcome relabels reach every answer function, so the action is transitive on the vertices.
+    let cases: [((usize, usize, usize, usize), Vec<usize>); 2] =
+        [((2, 2, 2, 2), vec![16]), ((2, 4, 2, 4), vec![256])];
+    for (scenario, expected) in cases {
+        let gens = vertex_generators(scenario.0, scenario.1, scenario.2, scenario.3);
+        let vertices = scenario.1.pow(scenario.0 as u32) * scenario.3.pow(scenario.2 as u32);
+        let classes = orbit_classes(vertices, &gens);
         let mut sizes: Vec<usize> = classes.iter().map(|c| c.len()).collect();
         sizes.sort_unstable_by(|a, b| b.cmp(a));
-        println!(
-            "{scenario:?}: {} vertices, {} generators, {} orbits, sizes {sizes:?}",
-            n,
-            gens.len(),
-            classes.len()
-        );
+        assert_eq!(sizes, expected, "vertex orbits of {scenario:?}");
     }
 }
 
 #[test]
+fn the_small_group_has_order_128() {
+    // |G| = sa! sb! (oa!)^sa (ob!)^sb 2 = 2 * 2 * 2^2 * 2^2 * 2 = 128.
+    let gens = vertex_generators(2, 2, 2, 2);
+    assert_eq!(group_order(16, &gens), 128);
+}
+
+#[test]
+fn the_small_polytope_has_two_facet_classes() {
+    // The rule-generated facets split 16 positivity + 8 correlation; the enumeration must give the same split.
+    let sizes = facet_orbits(2, 2, 2, 2);
+    assert_eq!(sizes.iter().sum::<usize>(), 24, "24 facets");
+    assert_eq!(sizes, vec![16, 8], "two facet classes, of 16 and 8");
+}
+
+#[test]
 #[ignore]
-fn orbit_row_order() {
-    // (2,3,2,3): 81 vertices, dim 24, 1116 facets. natural order 0.18s; random order 4-11s.
-    let scenario = (2usize, 3, 2, 3);
-    let n = 81usize;
-    let identity: Vec<usize> = (0..n).collect();
-    println!("identity    {:?}", time_order(scenario, &identity));
-
-    let classes = orbit_classes(scenario);
-    let mut sizes: Vec<usize> = classes.iter().map(|c| c.len()).collect();
-    sizes.sort_unstable_by(|a, b| b.cmp(a));
-    println!("orbit sizes {sizes:?}");
-
-    let mut desc = classes.clone();
-    desc.sort_by_key(|c| std::cmp::Reverse(c.len()));
-    let order_desc: Vec<usize> = desc.iter().flatten().cloned().collect();
-    println!("orbits desc {:?}", time_order(scenario, &order_desc));
-
-    let mut asc = classes.clone();
-    asc.sort_by_key(|c| c.len());
-    let order_asc: Vec<usize> = asc.iter().flatten().cloned().collect();
-    println!("orbits asc  {:?}", time_order(scenario, &order_asc));
+fn facet_class_ladder() {
+    for scenario in [
+        (2usize, 2, 2, 2),
+        (2, 2, 3, 2),
+        (2, 3, 2, 2),
+        (2, 4, 2, 2),
+        (2, 2, 3, 3),
+        (2, 3, 2, 3),
+        (2, 2, 4, 3),
+    ] {
+        let sizes = facet_orbits(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!(
+            "{scenario:?}: {} facets in {} classes, sizes {sizes:?}",
+            sizes.iter().sum::<usize>(),
+            sizes.len()
+        );
+    }
 }
