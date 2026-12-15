@@ -43,6 +43,9 @@ cli = ["std", "registry", "dep:maph-args", "dep:clap", "dep:anyhow", "dep:tracin
 
 [dependencies]
 maph-macros = { path = "../maph-macros" }
+# The blade masks of `structure::pga`: a macro_rules flag type (no proc macro, no dependencies, `no_std`), with
+# `const fn` union/intersection/contains/difference so the claims can still be const-evaluated.
+bitflags = "2"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 inventory = { version = "0.3", optional = true }

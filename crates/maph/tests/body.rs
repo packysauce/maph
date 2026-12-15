@@ -215,7 +215,7 @@ fn the_camera_graph_evaluates_to_the_same_hit_as_the_direct_call() {
     let closed = c.build(side);
     let value = maph::body::evaluate(&closed, &[]).expect("evaluates");
     assert!(value.is_grade(4));
-    assert_eq!(value.coefficient(maph::pga::PSEUDOSCALAR), 0);
+    assert_eq!(value.coefficient(maph::pga::Blade::PSEUDOSCALAR), 0);
 }
 
 /// The typecheck reads a parameter's declared algebra, so a boundary typed at the call site is checked like any

@@ -6,7 +6,9 @@
 //! `e1² = e2² = e3² = +1`. A value is `[i64; 16]`, one coefficient per blade, and a blade is named by the
 //! four-bit mask of its basis vectors — bit 0 is `e0`, bit 1 is `e1`, bit 2 is `e2`, bit 3 is `e3` — multiplied
 //! out in ascending order. Mask `0b0101 = 5` is `e01`, mask `0b1110 = 14` is `e123`, mask `0b1111 = 15` is the
-//! pseudoscalar `e0123 = I`.
+//! pseudoscalar `e0123 = I`. The mask is the flag type [`Blade`] (`bitflags`): `Blade::E0`…`Blade::E3` are the
+//! basis bits, the composite names (`Blade::E012`, `Blade::PSEUDOSCALAR`) are flags too, and union of disjoint
+//! basis blades is their wedge.
 //!
 //! | grade | blades | reads as |
 //! |---|---|---|
@@ -45,49 +47,56 @@
 //! [`Pga::proportional`] and products of small coordinates stay small. A meet, a join and a side test are
 //! wedges and products of whole numbers — no square root and no division — so incidence is exact for any
 //! integer coordinates, and a rational point is an integer point after clearing denominators.
+use bitflags::bitflags;
 use maph_macros::maph;
 
-/// Bit 0 of a mask: `e0`, the projective direction.
-pub const E0: u8 = 0b0001;
-/// Bit 1 of a mask: `e1`.
-pub const E1: u8 = 0b0010;
-/// Bit 2 of a mask: `e2`.
-pub const E2: u8 = 0b0100;
-/// Bit 3 of a mask: `e3`.
-pub const E3: u8 = 0b1000;
-
-/// The mask of the pseudoscalar `e0123`.
-pub const PSEUDOSCALAR: u8 = 0b1111;
-
-/// The mask of the `e012` blade: a point's `z` coefficient, negated.
-pub const E012: u8 = E0 | E1 | E2;
-/// The mask of the `e013` blade: a point's `y` coefficient.
-pub const E013: u8 = E0 | E1 | E3;
-/// The mask of the `e023` blade: a point's `x` coefficient, negated.
-pub const E023: u8 = E0 | E2 | E3;
-/// The mask of the `e123` blade: a point's homogeneous weight `w`.
-pub const E123: u8 = E1 | E2 | E3;
-
-/// The number of basis vectors in a mask: its grade.
-pub const fn grade_of(mask: u8) -> u8 {
-    let mut bits = 0u8;
-    let mut shift = 0u8;
-    while shift < 4 {
-        bits += (mask >> shift) & 1;
-        shift += 1;
+bitflags! {
+    /// A blade of `Cl(3,0,1)`, named by the four basis vectors it is the product of: bit 0 is `e0`, bit 1 is
+    /// `e1`, bit 2 is `e2`, bit 3 is `e3`.
+    ///
+    /// The unit flags are the basis vectors, the composite flags are the blades the conventions read through:
+    /// union is the wedge of disjoint basis blades, so `E0.union(E1)` is `e01` and `E012` is `e0 ∧ e1 ∧ e2`.
+    /// The empty set is the scalar blade `1`. The backing type is `u8` and the flags are the mask the
+    /// coefficient array is indexed by.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct Blade: u8 {
+        /// `e0`, the projective direction: `e0² = 0`.
+        const E0 = 1 << 0;
+        /// `e1`.
+        const E1 = 1 << 1;
+        /// `e2`.
+        const E2 = 1 << 2;
+        /// `e3`.
+        const E3 = 1 << 3;
+        /// `e012`: a point's `z` coefficient, negated.
+        const E012 = Self::E0.bits() | Self::E1.bits() | Self::E2.bits();
+        /// `e013`: a point's `y` coefficient.
+        const E013 = Self::E0.bits() | Self::E1.bits() | Self::E3.bits();
+        /// `e023`: a point's `x` coefficient, negated.
+        const E023 = Self::E0.bits() | Self::E2.bits() | Self::E3.bits();
+        /// `e123`: a point's homogeneous weight `w`.
+        const E123 = Self::E1.bits() | Self::E2.bits() | Self::E3.bits();
+        /// `e0123 = I`, the pseudoscalar: `plane ∧ point` is a multiple of it, and the multiple is the side.
+        const PSEUDOSCALAR = Self::E0.bits() | Self::E1.bits() | Self::E2.bits() | Self::E3.bits();
     }
-    bits
 }
 
-/// The sign of sorting the concatenated basis of two disjoint masks into ascending order.
-const fn swap_parity(left: u8, right: u8) -> i8 {
+/// The number of basis vectors in a blade: its grade.
+pub const fn grade_of(mask: Blade) -> u8 {
+    mask.bits().count_ones() as u8
+}
+
+/// The sign of sorting the concatenated basis of two disjoint blades into ascending order.
+const fn swap_parity(left: Blade, right: Blade) -> i8 {
+    let l = left.bits();
+    let r = right.bits();
     let mut swaps = 0u32;
     let mut i = 0u8;
     while i < 4 {
-        if (left >> i) & 1 == 1 {
+        if (l >> i) & 1 == 1 {
             let mut j = 0u8;
             while j < i {
-                if (right >> j) & 1 == 1 {
+                if (r >> j) & 1 == 1 {
                     swaps += 1;
                 }
                 j += 1;
@@ -98,12 +107,12 @@ const fn swap_parity(left: u8, right: u8) -> i8 {
     if swaps % 2 == 0 { 1 } else { -1 }
 }
 
-/// `e_left · e_right = sign · e_mask`, or sign `0` when both masks hold `e0` and the product is zero.
-const fn blade_product(left: u8, right: u8) -> (i8, u8) {
-    if left & right & E0 != 0 {
-        return (0, 0);
+/// `e_left · e_right = sign · e_blade`, or sign `0` when both hold `e0` and the product is zero.
+const fn blade_product(left: Blade, right: Blade) -> (i8, Blade) {
+    if left.intersects(Blade::E0) && right.intersects(Blade::E0) {
+        return (0, Blade::empty());
     }
-    (swap_parity(left, right), left ^ right)
+    (swap_parity(left, right), left.symmetric_difference(right))
 }
 
 /// A value of `Cl(3,0,1)`: sixteen blade coefficients in mask order.
@@ -113,10 +122,10 @@ pub struct Pga([i64; 16]);
 /// A plane `a x + b y + c z + d w = 0`, as the 1-vector `a e1 + b e2 + c e3 + d e0`.
 pub const fn plane(a: i64, b: i64, c: i64, d: i64) -> Pga {
     let mut out = [0i64; 16];
-    out[E1 as usize] = a;
-    out[E2 as usize] = b;
-    out[E3 as usize] = c;
-    out[E0 as usize] = d;
+    out[Blade::E1.bits() as usize] = a;
+    out[Blade::E2.bits() as usize] = b;
+    out[Blade::E3.bits() as usize] = c;
+    out[Blade::E0.bits() as usize] = d;
     Pga(out)
 }
 
@@ -133,10 +142,10 @@ pub const fn direction(x: i64, y: i64, z: i64) -> Pga {
 /// A point in homogeneous coordinates `(x, y, z, w)`: `w e123 + x e032 + y e013 + z e021`.
 pub const fn homogeneous(x: i64, y: i64, z: i64, w: i64) -> Pga {
     let mut out = [0i64; 16];
-    out[E123 as usize] = w;
-    out[E023 as usize] = -x;
-    out[E013 as usize] = y;
-    out[E012 as usize] = -z;
+    out[Blade::E123.bits() as usize] = w;
+    out[Blade::E023.bits() as usize] = -x;
+    out[Blade::E013.bits() as usize] = y;
+    out[Blade::E012.bits() as usize] = -z;
     Pga(out)
 }
 
@@ -154,17 +163,17 @@ impl Pga {
     }
 
     /// One basis blade by its mask: `e_S = ∏ e_i` for the bits of `S` in ascending order.
-    pub const fn basis(mask: u8) -> Self {
-        assert!((mask as usize) < 16, "a blade is a four-bit mask");
+    pub const fn basis(mask: Blade) -> Self {
+        assert!(mask.bits() < 16, "a blade is a four-bit mask");
         let mut out = [0i64; 16];
-        out[mask as usize] = 1;
+        out[mask.bits() as usize] = 1;
         Self(out)
     }
 
     /// One blade's coefficient.
-    pub const fn coefficient(&self, mask: u8) -> i64 {
-        assert!((mask as usize) < 16, "a blade is a four-bit mask");
-        self.0[mask as usize]
+    pub const fn coefficient(&self, mask: Blade) -> i64 {
+        assert!(mask.bits() < 16, "a blade is a four-bit mask");
+        self.0[mask.bits() as usize]
     }
 
     /// Is every coefficient zero?
@@ -197,7 +206,7 @@ impl Pga {
     pub const fn is_grade(&self, grade: u8) -> bool {
         let mut mask = 0usize;
         while mask < 16 {
-            if self.0[mask] != 0 && grade_of(mask as u8) != grade {
+            if self.0[mask] != 0 && grade_of(Blade::from_bits_retain(mask as u8)) != grade {
                 return false;
             }
             mask += 1;
@@ -268,9 +277,12 @@ impl Pga {
                 while right < 16 {
                     let b = other.0[right];
                     if b != 0 {
-                        let (sign, mask) = blade_product(left as u8, right as u8);
+                        let (sign, blade) = blade_product(
+                            Blade::from_bits_retain(left as u8),
+                            Blade::from_bits_retain(right as u8),
+                        );
                         if sign != 0 {
-                            sum[mask as usize] += sign as i128 * a as i128 * b as i128;
+                            sum[blade.bits() as usize] += sign as i128 * a as i128 * b as i128;
                         }
                     }
                     right += 1;
@@ -291,9 +303,11 @@ impl Pga {
                 let mut right = 0usize;
                 while right < 16 {
                     let b = other.0[right];
-                    if b != 0 && (left as u8 & right as u8) == 0 {
-                        let sign = swap_parity(left as u8, right as u8);
-                        sum[(left ^ right) as usize] += sign as i128 * a as i128 * b as i128;
+                    let l = Blade::from_bits_retain(left as u8);
+                    let r = Blade::from_bits_retain(right as u8);
+                    if b != 0 && !l.intersects(r) {
+                        let sign = swap_parity(l, r);
+                        sum[l.union(r).bits() as usize] += sign as i128 * a as i128 * b as i128;
                     }
                     right += 1;
                 }
@@ -308,7 +322,7 @@ impl Pga {
         let mut out = [0i64; 16];
         let mut mask = 0usize;
         while mask < 16 {
-            let grade = grade_of(mask as u8);
+            let grade = grade_of(Blade::from_bits_retain(mask as u8));
             let sign = if grade == 2 || grade == 3 { -1 } else { 1 };
             out[mask] = sign * self.0[mask];
             mask += 1;
@@ -323,9 +337,10 @@ impl Pga {
         while mask < 16 {
             let c = self.0[mask];
             if c != 0 {
-                let complement = PSEUDOSCALAR ^ mask as u8;
-                let sign = swap_parity(mask as u8, complement);
-                out[complement as usize] = sign as i64 * c;
+                let blade = Blade::from_bits_retain(mask as u8);
+                let complement = Blade::PSEUDOSCALAR.symmetric_difference(blade);
+                let sign = swap_parity(blade, complement);
+                out[complement.bits() as usize] = sign as i64 * c;
             }
             mask += 1;
         }
@@ -400,14 +415,14 @@ fn the_side_of_a_plane_is_its_pseudoscalar() {
             let [x, y, z] = POINTS[p];
             let side = wall.wedge(&point(x, y, z));
             assert!(
-                side.coefficient(PSEUDOSCALAR) == a * x + b * y + c * z + d,
+                side.coefficient(Blade::PSEUDOSCALAR) == a * x + b * y + c * z + d,
                 "the pseudoscalar coefficient is not the plane's equation read at the point"
             );
             let mut mask = 0usize;
             while mask < 16 {
-                if mask != PSEUDOSCALAR as usize {
+                if mask != Blade::PSEUDOSCALAR.bits() as usize {
                     assert!(
-                        side.coefficient(mask as u8) == 0,
+                        side.coefficient(Blade::from_bits_retain(mask as u8)) == 0,
                         "a plane wedge a point left a blade that is not the pseudoscalar"
                     );
                 }
@@ -494,7 +509,7 @@ fn the_join_of_two_points_holds_them() {
     }
     let z_axis = point(0, 0, 0).join(&point(0, 0, 1));
     assert!(
-        z_axis.proportional(&Pga::basis(E1 | E2)),
+        z_axis.proportional(&Pga::basis(Blade::E1.union(Blade::E2))),
         "the join of two points on the z-axis is not e12"
     );
 }
@@ -550,11 +565,11 @@ fn the_plane_through_three_points_holds_them() {
 fn the_geometric_product_is_associative() {
     let zero = Pga::zero();
     let one = Pga::scalar(1);
-    let e0 = Pga::basis(E0);
+    let e0 = Pga::basis(Blade::E0);
     assert!(e0.mul(&e0).same(&zero), "e0 squared is not zero");
     let mut axis = 1u8;
     while axis <= 3 {
-        let e = Pga::basis(1 << axis);
+        let e = Pga::basis(Blade::from_bits_retain(1 << axis));
         assert!(
             e.mul(&e).same(&one),
             "a Euclidean basis vector squared is not one"
@@ -565,11 +580,11 @@ fn the_geometric_product_is_associative() {
     while left_mask < 16 {
         let mut right_mask = 0u8;
         while right_mask < 16 {
-            let left = Pga::basis(left_mask);
-            let right = Pga::basis(right_mask);
+            let left = Pga::basis(Blade::from_bits_retain(left_mask));
+            let right = Pga::basis(Blade::from_bits_retain(right_mask));
             let mut third_mask = 0u8;
             while third_mask < 16 {
-                let third = Pga::basis(third_mask);
+                let third = Pga::basis(Blade::from_bits_retain(third_mask));
                 let here = left.mul(&right).mul(&third);
                 let there = left.mul(&right.mul(&third));
                 assert!(
@@ -590,10 +605,10 @@ fn the_geometric_product_is_associative() {
 /// mask — so `dual` on a point is a plane and on a line it is a line.
 #[maph(subject = crate::subject::Geometry)]
 fn the_dual_pairs_a_blade_with_the_pseudoscalar() {
-    let work = Pga::basis(PSEUDOSCALAR);
+    let work = Pga::basis(Blade::PSEUDOSCALAR);
     let mut mask = 0u8;
     while mask < 16 {
-        let blade = Pga::basis(mask);
+        let blade = Pga::basis(Blade::from_bits_retain(mask));
         let complement = blade.dual();
         assert!(
             blade.wedge(&complement).same(&work),
@@ -601,12 +616,15 @@ fn the_dual_pairs_a_blade_with_the_pseudoscalar() {
         );
         let mut other = 0usize;
         while other < 16 {
-            let expected = if other == (PSEUDOSCALAR ^ mask) as usize {
+            let complement_mask = Blade::PSEUDOSCALAR
+                .symmetric_difference(Blade::from_bits_retain(mask))
+                .bits();
+            let expected = if other == complement_mask as usize {
                 1
             } else {
                 0
             };
-            let value = complement.coefficient(other as u8);
+            let value = complement.coefficient(Blade::from_bits_retain(other as u8));
             assert!(
                 value == expected || value == -expected,
                 "the dual has a coefficient on the wrong blade"
@@ -624,9 +642,9 @@ fn the_dual_pairs_a_blade_with_the_pseudoscalar() {
 fn the_reverse_is_a_sign_of_the_grade() {
     let mut mask = 0u8;
     while mask < 16 {
-        let blade = Pga::basis(mask);
+        let blade = Pga::basis(Blade::from_bits_retain(mask));
         let reversed = blade.reverse();
-        let grade = grade_of(mask);
+        let grade = grade_of(Blade::from_bits_retain(mask));
         let sign = if grade == 2 || grade == 3 { -1 } else { 1 };
         assert!(
             reversed.same(&blade.scale(sign)),

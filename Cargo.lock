@@ -516,6 +516,7 @@ name = "maph"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bitflags",
  "clap",
  "inventory",
  "maph-args",
