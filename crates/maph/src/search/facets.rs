@@ -317,10 +317,13 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
         // whose indices are not bounded by `i`
         let top = if i > chosen_max { i } else { chosen_max };
         let words_used = top / 64 + 1;
-        let signs: Vec<i8> = rays.iter().map(|r| sign_of(dot_integers(a, r))).collect();
-        let positive: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] > 0).collect();
-        let negative: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] < 0).collect();
-        let zero: Vec<usize> = (0..rays.len()).filter(|t| signs[*t] == 0).collect();
+        // The values a . r, not their signs: the new ray is a . p * q - a . q * p, so the magnitudes matter.
+        // Using only the signs (that is, +-1 in place of a . p and a . q) gives q + p, which is on the cutting
+        // hyperplane only when |a . p| == |a . q| -- an order-dependent bug.
+        let dots: Vec<i128> = rays.iter().map(|r| dot_integers(a, r)).collect();
+        let positive: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] > 0).collect();
+        let negative: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] < 0).collect();
+        let zero: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] == 0).collect();
 
         let mut next_rays: Vec<Vec<i128>> = Vec::new();
         let mut next_masks: Vec<[u64; WORDS]> = Vec::new();
@@ -328,7 +331,7 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
             std::collections::HashMap::new();
         for t in positive.iter().chain(zero.iter()) {
             let mut mask = masks[*t];
-            if signs[*t] == 0 {
+            if dots[*t] == 0 {
                 set_bit(&mut mask, i);
             }
             match position_of.get(&rays[*t]) {
@@ -383,14 +386,14 @@ pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
                     if !adjacent {
                         continue;
                     }
-                    let sp = signs[*tp] as i128;
-                    let sn = signs[*tn] as i128;
+                    let dp = dots[*tp];
+                    let dq = dots[*tn];
                     let mut fresh = vec![0i128; dim];
                     for k in 0..dim {
-                        fresh[k] = sp
+                        fresh[k] = dp
                             .checked_mul(rays[*tn][k])
                             .and_then(|left| {
-                                sn.checked_mul(rays[*tp][k])
+                                dq.checked_mul(rays[*tp][k])
                                     .and_then(|right| left.checked_sub(right))
                             })
                             .expect("a new ray overflowed i128");
