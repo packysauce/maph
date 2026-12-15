@@ -31,6 +31,7 @@ pub mod octonion;
 pub mod orbit;
 pub mod pair;
 pub mod pauli;
+pub mod pga;
 pub mod physics;
 pub mod planes;
 pub mod quadratic;
