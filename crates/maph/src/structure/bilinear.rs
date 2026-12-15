@@ -46,12 +46,62 @@ const fn at(form: Form, index: usize) -> i32 {
     0
 }
 
-/// Does the scheme compute `C = A B` for an `M x N` times an `N x P` matrix?
+/// Does the scheme compute `scale` times the product for an `M x N` times an `N x P` matrix?
 ///
 /// The coefficient of the monomial `A_a B_b C_c` in `sum_r alpha_r(A) beta_r(B) gamma_r(C)` is
-/// `sum_r at(alpha_r, a) at(beta_r, b) at(gamma_r, c)`; on the right-hand side it is 1 when `a = (i, k)`,
-/// `b = (k, j)`, `c = (i, j)` share the contraction index `k`, and 0 otherwise.
+/// `sum_r at(alpha_r, a) at(beta_r, b) at(gamma_r, c)`; on the right-hand side it is `scale` when `a = (i, k)`,
+/// `b = (k, j)`, `c = (i, j)` share the contraction index `k`, and 0 otherwise. [`computes_product`] is the case
+/// `scale = 1`; a scheme with dyadic coefficients is integerised by scaling all three factors by 8, which scales
+/// the identity by 512.
+pub const fn computes_scaled_product<const M: usize, const N: usize, const P: usize>(
+    scheme: &[Product],
+    scale: i32,
+) -> bool {
+    let mut a = 0usize;
+    while a < M * N {
+        let i = a / N;
+        let k = a % N;
+        let mut b = 0usize;
+        while b < N * P {
+            let kk = b / P;
+            let j = b % P;
+            let mut c = 0usize;
+            while c < M * P {
+                let ii = c / P;
+                let jj = c % P;
+                let mut total = 0i32;
+                let mut r = 0usize;
+                while r < scheme.len() {
+                    total += at(scheme[r].left, a) * at(scheme[r].right, b) * at(scheme[r].out, c);
+                    r += 1;
+                }
+                let expected = if i == ii && k == kk && j == jj {
+                    scale
+                } else {
+                    0
+                };
+                if total != expected {
+                    return false;
+                }
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    true
+}
+
+/// Does the scheme compute the product exactly, over the integers (`scale = 1`)?
 pub const fn computes_product<const M: usize, const N: usize, const P: usize>(
+    scheme: &[Product],
+) -> bool {
+    computes_scaled_product::<M, N, P>(scheme, 1)
+}
+
+/// Does the scheme compute the product **over the two-element field**? The coefficients are 0 or 1 and the
+/// identity is read modulo two: the tensor rank over F_2, not over Z.
+pub const fn computes_product_mod_two<const M: usize, const N: usize, const P: usize>(
     scheme: &[Product],
 ) -> bool {
     let mut a = 0usize;
@@ -72,8 +122,14 @@ pub const fn computes_product<const M: usize, const N: usize, const P: usize>(
                     total += at(scheme[r].left, a) * at(scheme[r].right, b) * at(scheme[r].out, c);
                     r += 1;
                 }
+                let remainder = total % 2;
+                let residue = if remainder < 0 {
+                    remainder + 2
+                } else {
+                    remainder
+                };
                 let expected = if i == ii && k == kk && j == jj { 1 } else { 0 };
-                if total != expected {
+                if residue != expected {
                     return false;
                 }
                 c += 1;
@@ -122,7 +178,7 @@ pub const fn addition_count<const M: usize, const N: usize, const P: usize>(
 }
 
 /// Strassen's seven products for `<2,2,2>`: `A` flat as `2i + k`, `B` as `2k + j`, `C` as `2i + j`.
-pub const fn strassen() -> [Product; 7] {
+pub const fn seven_products_2x2() -> [Product; 7] {
     [
         // M1 = (a11 + a22)(b11 + b22);  C11 += M1, C22 += M1
         Product {
@@ -218,7 +274,7 @@ pub const fn schoolbook_2x2() -> [Product; 8] {
 
 /// Laderman's 23 products for `<3,3,3>` (Notices Amer. Math. Soc. / Bull. Amer. Math. Soc. 82 (1976), 190),
 /// coefficients in `{-1, 0, 1}` so it works over any ring. `A`, `B`, `C` flat as `3i + k`, `3k + j`, `3i + j`.
-pub const fn laderman() -> [Product; 23] {
+pub const fn twenty_three_products_3x3() -> [Product; 23] {
     // a11..a33 = 0..8, b11..b33 = 0..8, c11..c33 = 0..8
     [
         // m1 = (a11 + a12 + a13 - a21 - a22 - a32 - a33) b22 ; C12 +=
@@ -368,12 +424,12 @@ pub const fn laderman() -> [Product; 23] {
 /// the two controls hold: the schoolbook eight passes the same check, and a scheme with one coefficient changed
 /// fails it -- so the check is not "yes to everything" nor a count.
 #[maph(subject = crate::subject::Algebra, const_check = true)]
-pub struct StrassenMultipliesTwoByTwoInSeven;
+pub struct SevenProductsMultiplyTwoByTwo;
 
-impl StrassenMultipliesTwoByTwoInSeven {
+impl SevenProductsMultiplyTwoByTwo {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        let scheme = strassen();
+        let scheme = seven_products_2x2();
         assert!(
             computes_product::<2, 2, 2>(&scheme),
             "the seven products do not expand to C = A B on every triple of entries"
@@ -426,12 +482,12 @@ impl StrassenMultipliesTwoByTwoInSeven {
 /// The identity holds on all 729 triples of entries -- the system of 729 equations in 621 unknowns that his note
 /// prints -- for coefficients in {-1, 0, 1}, so it holds over any ring. The schoolbook 27 passes the same check.
 #[maph(subject = crate::subject::Algebra, const_check = true)]
-pub struct LadermanMultipliesThreeByThreeInTwentyThree;
+pub struct TwentyThreeProductsMultiplyThreeByThree;
 
-impl LadermanMultipliesThreeByThreeInTwentyThree {
+impl TwentyThreeProductsMultiplyThreeByThree {
     /// Hand over the claim, or refuse.
     pub const fn witness() -> Self {
-        let scheme = laderman();
+        let scheme = twenty_three_products_3x3();
         assert!(
             computes_product::<3, 3, 3>(&scheme),
             "the 23 products do not expand to C = A B on every triple of entries"
@@ -561,4 +617,1451 @@ pub fn kronecker<
         }
     }
     out
+}
+// --- the 4x4 schemes: 47 over the two-element field, 48 over Q -----------------------------------------
+
+/// The accumulator for `<4,4,4>`: every product is pushed into the 4096 triples its three forms touch, which
+/// costs `|left| |right| |out|` additions per product rather than a scan of all three forms at each of the 4096
+/// triples. The generic [`computes_scaled_product`] does the scan and is too many steps for the const evaluator
+/// on a 48-product 4x4 scheme (which is why this one exists).
+const fn four_by_four_accumulator(scheme: &[Product]) -> [i32; 4096] {
+    let mut acc = [0i32; 4096];
+    let mut r = 0usize;
+    while r < scheme.len() {
+        let p = &scheme[r];
+        let mut li = 0usize;
+        while li < p.left.len() {
+            let (lc, a) = p.left[li];
+            let mut ri = 0usize;
+            while ri < p.right.len() {
+                let (rc, b) = p.right[ri];
+                let mut oi = 0usize;
+                while oi < p.out.len() {
+                    let (oc, c) = p.out[oi];
+                    acc[(a * 16 + b) * 16 + c] += lc as i32 * rc as i32 * oc as i32;
+                    oi += 1;
+                }
+                ri += 1;
+            }
+            li += 1;
+        }
+        r += 1;
+    }
+    acc
+}
+
+/// Does the 4x4 scheme compute `scale` times the product, over the integers?
+const fn four_by_four_identity(scheme: &[Product], scale: i32) -> bool {
+    let acc = four_by_four_accumulator(scheme);
+    let mut a = 0usize;
+    while a < 16 {
+        let mut b = 0usize;
+        while b < 16 {
+            let mut c = 0usize;
+            while c < 16 {
+                let expected = if a / 4 == c / 4 && a % 4 == b / 4 && b % 4 == c % 4 {
+                    scale
+                } else {
+                    0
+                };
+                if acc[(a * 16 + b) * 16 + c] != expected {
+                    return false;
+                }
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    true
+}
+
+/// Does the 4x4 scheme compute the product over the two-element field?
+const fn four_by_four_identity_mod_two(scheme: &[Product]) -> bool {
+    let acc = four_by_four_accumulator(scheme);
+    let mut a = 0usize;
+    while a < 16 {
+        let mut b = 0usize;
+        while b < 16 {
+            let mut c = 0usize;
+            while c < 16 {
+                let remainder = acc[(a * 16 + b) * 16 + c] % 2;
+                let residue = if remainder < 0 {
+                    remainder + 2
+                } else {
+                    remainder
+                };
+                let expected = if a / 4 == c / 4 && a % 4 == b / 4 && b % 4 == c % 4 {
+                    1
+                } else {
+                    0
+                };
+                if residue != expected {
+                    return false;
+                }
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    true
+}
+
+/// 47 products for `<4,4,4>` over the two-element field, the scheme a reinforcement-learning search found
+/// (Fawzi et al., Nature 2022), which first went below 49 -- two levels of seven products. Coefficients are 0
+/// and 1, so the identity holds modulo two only: over the integers these 47 products are not a scheme.
+pub const fn forty_seven_products_4x4_mod_two() -> [Product; 47] {
+    [
+        Product {
+            left: &[(1, 2)],
+            right: &[(1, 8)],
+            out: &[(1, 0), (1, 1), (1, 4)],
+        },
+        Product {
+            left: &[(1, 2), (1, 5), (1, 6)],
+            right: &[(1, 4), (1, 7), (1, 11)],
+            out: &[(1, 3), (1, 4)],
+        },
+        Product {
+            left: &[(1, 2), (1, 4), (1, 6)],
+            right: &[(1, 0), (1, 2), (1, 10)],
+            out: &[(1, 2), (1, 4)],
+        },
+        Product {
+            left: &[(1, 2), (1, 6)],
+            right: &[(1, 0), (1, 2), (1, 4), (1, 7), (1, 8), (1, 10), (1, 11)],
+            out: &[(1, 4)],
+        },
+        Product {
+            left: &[(1, 0)],
+            right: &[(1, 0)],
+            out: &[(1, 0), (1, 2), (1, 8)],
+        },
+        Product {
+            left: &[(1, 0), (1, 8)],
+            right: &[(1, 0), (1, 1), (1, 3), (1, 4), (1, 7), (1, 8), (1, 9)],
+            out: &[(1, 8)],
+        },
+        Product {
+            left: &[(1, 0), (1, 8), (1, 10)],
+            right: &[(1, 1), (1, 8), (1, 9)],
+            out: &[(1, 1), (1, 8)],
+        },
+        Product {
+            left: &[(1, 0), (1, 1), (1, 2), (1, 5), (1, 6), (1, 8), (1, 9)],
+            right: &[(1, 4), (1, 7)],
+            out: &[(1, 3)],
+        },
+        Product {
+            left: &[(1, 1), (1, 12), (1, 13)],
+            right: &[(1, 0), (1, 2), (1, 6)],
+            out: &[(1, 2), (1, 12)],
+        },
+        Product {
+            left: &[(1, 1), (1, 13), (1, 14)],
+            right: &[(1, 5), (1, 8), (1, 9)],
+            out: &[(1, 1), (1, 12)],
+        },
+        Product {
+            left: &[(1, 1), (1, 13)],
+            right: &[(1, 0), (1, 2), (1, 4), (1, 5), (1, 6), (1, 8), (1, 9)],
+            out: &[(1, 12)],
+        },
+        Product {
+            left: &[(1, 0), (1, 1), (1, 2), (1, 4), (1, 6), (1, 12), (1, 13)],
+            right: &[(1, 0), (1, 2)],
+            out: &[(1, 2)],
+        },
+        Product {
+            left: &[(1, 0), (1, 1), (1, 2), (1, 8), (1, 10), (1, 13), (1, 14)],
+            right: &[(1, 8), (1, 9)],
+            out: &[(1, 1)],
+        },
+        Product {
+            left: &[(1, 12)],
+            right: &[(1, 1), (1, 2), (1, 6), (1, 12), (1, 13)],
+            out: &[(1, 10), (1, 12), (1, 14)],
+        },
+        Product {
+            left: &[(1, 3), (1, 12), (1, 15)],
+            right: &[(1, 1), (1, 12), (1, 13)],
+            out: &[(1, 1), (1, 9), (1, 10), (1, 12), (1, 13), (1, 14)],
+        },
+        Product {
+            left: &[(1, 3), (1, 15)],
+            right: &[(1, 1), (1, 10), (1, 12), (1, 13), (1, 14)],
+            out: &[(1, 5), (1, 10), (1, 12), (1, 13), (1, 14)],
+        },
+        Product {
+            left: &[(1, 0), (1, 8), (1, 9)],
+            right: &[(1, 3), (1, 4), (1, 7)],
+            out: &[(1, 3), (1, 8)],
+        },
+        Product {
+            left: &[(1, 3), (1, 9), (1, 11), (1, 12), (1, 15)],
+            right: &[(1, 12), (1, 13)],
+            out: &[(1, 1), (1, 9), (1, 10), (1, 13), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 9), (1, 11)],
+            right: &[(1, 5), (1, 12), (1, 13)],
+            out: &[(1, 1), (1, 8), (1, 9), (1, 11), (1, 13), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 11)],
+            right: &[(1, 5), (1, 11), (1, 12), (1, 13), (1, 15)],
+            out: &[(1, 5), (1, 8), (1, 9), (1, 11), (1, 15)],
+        },
+        Product {
+            left: &[(1, 5)],
+            right: &[(1, 6), (1, 7), (1, 11), (1, 12), (1, 14)],
+            out: &[(1, 4), (1, 7), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 5), (1, 7)],
+            right: &[(1, 6), (1, 12), (1, 14)],
+            out: &[(1, 2), (1, 4), (1, 6), (1, 7), (1, 14), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 14), (1, 15)],
+            right: &[(1, 10), (1, 12), (1, 14)],
+            out: &[(1, 2), (1, 5), (1, 6), (1, 12), (1, 13), (1, 14)],
+        },
+        Product {
+            left: &[(1, 3), (1, 4), (1, 6), (1, 14), (1, 15)],
+            right: &[(1, 10)],
+            out: &[(1, 2), (1, 5), (1, 6)],
+        },
+        Product {
+            left: &[(1, 3), (1, 5), (1, 11), (1, 14)],
+            right: &[(1, 5), (1, 11), (1, 12), (1, 14)],
+            out: &[(1, 5), (1, 15)],
+        },
+        Product {
+            left: &[(1, 10)],
+            right: &[(1, 1), (1, 9), (1, 11), (1, 12), (1, 15)],
+            out: &[(1, 5), (1, 8), (1, 9)],
+        },
+        Product {
+            left: &[(1, 3), (1, 7)],
+            right: &[(1, 3), (1, 6), (1, 12), (1, 14), (1, 15)],
+            out: &[(1, 4), (1, 6), (1, 7), (1, 10), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 4), (1, 7)],
+            right: &[(1, 3), (1, 12), (1, 15)],
+            out: &[(1, 3), (1, 4), (1, 6), (1, 7), (1, 10), (1, 11)],
+        },
+        Product {
+            left: &[(1, 3), (1, 9), (1, 11), (1, 13), (1, 14)],
+            right: &[(1, 5)],
+            out: &[(1, 1), (1, 13), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 5), (1, 7), (1, 14), (1, 15)],
+            right: &[(1, 12), (1, 14)],
+            out: &[(1, 2), (1, 5), (1, 6), (1, 14), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3)],
+            right: &[(1, 12)],
+            out: &[
+                (1, 0),
+                (1, 1),
+                (1, 2),
+                (1, 3),
+                (1, 4),
+                (1, 6),
+                (1, 7),
+                (1, 8),
+                (1, 9),
+                (1, 11),
+                (1, 12),
+                (1, 13),
+                (1, 14),
+            ],
+        },
+        Product {
+            left: &[(1, 3), (1, 10), (1, 11)],
+            right: &[(1, 11), (1, 12), (1, 15)],
+            out: &[(1, 3), (1, 5), (1, 7), (1, 8), (1, 9), (1, 11)],
+        },
+        Product {
+            left: &[(1, 4), (1, 8), (1, 12)],
+            right: &[(1, 1), (1, 2), (1, 3)],
+            out: &[(1, 10)],
+        },
+        Product {
+            left: &[(1, 3), (1, 5), (1, 7), (1, 12), (1, 13)],
+            right: &[(1, 6)],
+            out: &[(1, 2), (1, 14), (1, 15)],
+        },
+        Product {
+            left: &[(1, 7), (1, 11), (1, 15)],
+            right: &[(1, 13), (1, 14), (1, 15)],
+            out: &[(1, 5), (1, 10), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 5), (1, 6), (1, 10), (1, 11)],
+            right: &[(1, 11)],
+            out: &[(1, 3), (1, 5), (1, 7)],
+        },
+        Product {
+            left: &[(1, 6), (1, 10), (1, 14)],
+            right: &[(1, 9), (1, 10), (1, 11)],
+            out: &[(1, 5)],
+        },
+        Product {
+            left: &[(1, 5), (1, 9), (1, 13)],
+            right: &[(1, 5), (1, 6), (1, 7)],
+            out: &[(1, 15)],
+        },
+        Product {
+            left: &[(1, 1)],
+            right: &[(1, 4)],
+            out: &[(1, 0), (1, 3), (1, 12)],
+        },
+        Product {
+            left: &[(1, 3), (1, 4), (1, 7), (1, 10), (1, 11)],
+            right: &[(1, 12), (1, 15)],
+            out: &[(1, 3), (1, 5), (1, 7), (1, 10), (1, 11)],
+        },
+        Product {
+            left: &[(1, 14)],
+            right: &[(1, 5), (1, 9), (1, 10), (1, 12), (1, 14)],
+            out: &[(1, 5), (1, 12), (1, 13)],
+        },
+        Product {
+            left: &[(1, 4)],
+            right: &[(1, 2), (1, 3), (1, 10), (1, 12), (1, 15)],
+            out: &[(1, 4), (1, 6), (1, 10)],
+        },
+        Product {
+            left: &[(1, 3), (1, 4), (1, 7), (1, 8), (1, 9)],
+            right: &[(1, 3)],
+            out: &[(1, 3), (1, 10), (1, 11)],
+        },
+        Product {
+            left: &[(1, 3), (1, 7), (1, 9), (1, 12)],
+            right: &[(1, 3), (1, 6), (1, 12), (1, 13)],
+            out: &[(1, 10), (1, 15)],
+        },
+        Product {
+            left: &[(1, 9)],
+            right: &[(1, 3), (1, 5), (1, 7), (1, 12), (1, 13)],
+            out: &[(1, 8), (1, 11), (1, 15)],
+        },
+        Product {
+            left: &[(1, 3), (1, 4), (1, 10), (1, 15)],
+            right: &[(1, 1), (1, 10), (1, 12), (1, 15)],
+            out: &[(1, 5), (1, 10)],
+        },
+        Product {
+            left: &[(1, 3), (1, 8), (1, 10), (1, 12), (1, 15)],
+            right: &[(1, 1)],
+            out: &[(1, 1), (1, 9), (1, 10)],
+        },
+    ]
+}
+
+/// 48 products for `<4,4,4>` over Q: the rationalisation (Dumas-Pernet-Sedoglavic 2025) of the complex
+/// AlphaEvolve scheme of the same rank. Dyadic coefficients, multiplied by 8 here, so the entries lie in
+/// -8..=8 and the identity reads `sum_r alpha beta gamma = 512 delta`. Over Z the rational scheme is not valid,
+/// which is why the scale is not 1.
+pub const fn forty_eight_products_4x4_rational() -> [Product; 48] {
+    [
+        Product {
+            left: &[
+                (-8, 0),
+                (8, 1),
+                (8, 2),
+                (8, 3),
+                (-8, 4),
+                (8, 5),
+                (8, 6),
+                (8, 7),
+                (8, 8),
+                (-8, 9),
+                (-8, 10),
+                (-8, 11),
+                (-8, 12),
+                (8, 13),
+                (8, 14),
+                (8, 15),
+            ],
+            right: &[(-8, 8), (-8, 12)],
+            out: &[(2, 8), (-2, 9), (2, 11), (-2, 12), (2, 13), (-2, 15)],
+        },
+        Product {
+            left: &[(-8, 0), (8, 4), (8, 8), (-8, 12)],
+            right: &[(8, 1), (8, 3), (-8, 5), (-8, 7)],
+            out: &[(-4, 0), (-4, 3), (4, 4), (4, 7)],
+        },
+        Product {
+            left: &[(8, 2), (-8, 6), (-8, 10), (-8, 14)],
+            right: &[(8, 1), (8, 9)],
+            out: &[(-4, 5), (4, 6), (-4, 13), (4, 14)],
+        },
+        Product {
+            left: &[
+                (-8, 2),
+                (-8, 3),
+                (-8, 6),
+                (-8, 7),
+                (8, 10),
+                (-8, 11),
+                (8, 14),
+                (-8, 15),
+            ],
+            right: &[(8, 9), (8, 10), (8, 12), (-8, 14)],
+            out: &[
+                (-4, 1),
+                (2, 2),
+                (2, 3),
+                (-4, 5),
+                (2, 6),
+                (2, 7),
+                (2, 10),
+                (-2, 11),
+                (2, 14),
+                (-2, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 1),
+                (-8, 2),
+                (8, 3),
+                (8, 4),
+                (8, 5),
+                (8, 6),
+                (-8, 7),
+                (-8, 8),
+                (-8, 9),
+                (-8, 10),
+                (8, 11),
+                (-8, 12),
+                (-8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[(8, 0), (-8, 2), (-8, 3), (8, 4), (-8, 6), (-8, 7)],
+            out: &[(2, 11), (2, 15)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 1),
+                (-8, 2),
+                (8, 3),
+                (-8, 4),
+                (-8, 5),
+                (8, 6),
+                (-8, 7),
+                (-8, 8),
+                (-8, 9),
+                (8, 10),
+                (-8, 11),
+                (8, 12),
+                (8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[(8, 5), (8, 7), (8, 13), (8, 15)],
+            out: &[(2, 4), (-2, 5), (2, 6), (-2, 12), (2, 13), (-2, 14)],
+        },
+        Product {
+            left: &[(8, 3), (-8, 7), (-8, 11), (-8, 15)],
+            right: &[(-8, 5), (8, 13)],
+            out: &[(4, 1), (-4, 3), (-4, 9), (4, 11)],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 1),
+                (-8, 2),
+                (8, 3),
+                (8, 4),
+                (8, 5),
+                (8, 6),
+                (-8, 7),
+                (-8, 8),
+                (-8, 9),
+                (-8, 10),
+                (8, 11),
+                (8, 12),
+                (8, 13),
+                (8, 14),
+                (-8, 15),
+            ],
+            right: &[(8, 0), (-8, 3), (8, 8), (-8, 11)],
+            out: &[(-2, 7), (-2, 15)],
+        },
+        Product {
+            left: &[
+                (8, 2),
+                (8, 3),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (-8, 9),
+                (8, 12),
+                (-8, 13),
+            ],
+            right: &[
+                (-8, 0),
+                (-8, 1),
+                (8, 2),
+                (8, 3),
+                (8, 4),
+                (8, 5),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (-8, 9),
+                (-8, 10),
+                (-8, 11),
+                (8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            out: &[
+                (1, 0),
+                (-1, 1),
+                (-1, 2),
+                (1, 3),
+                (-1, 4),
+                (1, 5),
+                (1, 6),
+                (-1, 7),
+                (1, 8),
+                (-1, 9),
+                (1, 10),
+                (1, 11),
+                (1, 12),
+                (-1, 13),
+                (1, 14),
+                (1, 15),
+            ],
+        },
+        Product {
+            left: &[(8, 0), (8, 4), (8, 8), (-8, 12)],
+            right: &[(8, 1), (8, 2), (8, 3), (-8, 9), (-8, 10), (-8, 11)],
+            out: &[(4, 0), (4, 3), (4, 8), (4, 11)],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 1),
+                (-8, 2),
+                (8, 3),
+                (8, 4),
+                (8, 5),
+                (8, 6),
+                (-8, 7),
+                (8, 8),
+                (8, 9),
+                (8, 10),
+                (-8, 11),
+                (-8, 12),
+                (-8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[(8, 5), (8, 7), (-8, 13), (-8, 15)],
+            out: &[(-2, 3), (2, 11)],
+        },
+        Product {
+            left: &[
+                (8, 1),
+                (8, 3),
+                (-8, 4),
+                (8, 6),
+                (8, 9),
+                (8, 11),
+                (-8, 12),
+                (8, 14),
+            ],
+            right: &[
+                (-8, 0),
+                (-8, 1),
+                (-8, 2),
+                (8, 3),
+                (8, 4),
+                (-8, 5),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (8, 9),
+                (8, 10),
+                (-8, 11),
+                (8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            out: &[
+                (2, 0),
+                (-2, 1),
+                (1, 2),
+                (1, 3),
+                (1, 6),
+                (-1, 7),
+                (2, 8),
+                (-2, 9),
+                (1, 10),
+                (1, 11),
+                (1, 14),
+                (-1, 15),
+            ],
+        },
+        Product {
+            left: &[(8, 2), (-8, 6), (8, 10), (8, 14)],
+            right: &[(8, 0), (-8, 2), (-8, 3), (-8, 8), (8, 10), (8, 11)],
+            out: &[(-4, 1), (4, 2), (-4, 9), (4, 10)],
+        },
+        Product {
+            left: &[(8, 2), (8, 6), (-8, 10), (-8, 14)],
+            right: &[(8, 8), (-8, 10), (-8, 12), (8, 14)],
+            out: &[(4, 1), (-4, 2), (4, 5), (-4, 6)],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 2),
+                (-8, 4),
+                (8, 6),
+                (8, 8),
+                (8, 10),
+                (-8, 12),
+                (8, 14),
+            ],
+            right: &[(8, 1), (-8, 8)],
+            out: &[
+                (2, 0),
+                (-2, 1),
+                (2, 2),
+                (2, 3),
+                (-2, 4),
+                (-2, 5),
+                (2, 6),
+                (-2, 7),
+                (-2, 8),
+                (2, 9),
+                (-2, 10),
+                (-2, 11),
+                (-2, 12),
+                (-2, 13),
+                (2, 14),
+                (-2, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 1),
+                (8, 2),
+                (-8, 3),
+                (8, 4),
+                (8, 5),
+                (-8, 6),
+                (8, 7),
+                (-8, 8),
+                (-8, 9),
+                (8, 10),
+                (-8, 11),
+                (8, 12),
+                (8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[(8, 0), (-8, 3), (-8, 8), (8, 11)],
+            out: &[(-2, 0), (2, 1), (-2, 2), (-2, 8), (2, 9), (-2, 10)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 1),
+                (8, 4),
+                (8, 5),
+                (-8, 8),
+                (8, 9),
+                (-8, 12),
+                (8, 13),
+            ],
+            right: &[(-8, 1), (-8, 2), (8, 4), (-8, 6)],
+            out: &[
+                (-2, 2),
+                (2, 3),
+                (-2, 6),
+                (2, 7),
+                (4, 8),
+                (2, 10),
+                (2, 11),
+                (4, 12),
+                (2, 14),
+                (2, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (8, 1),
+                (8, 2),
+                (8, 3),
+                (-8, 4),
+                (8, 5),
+                (8, 6),
+                (8, 7),
+                (8, 8),
+                (-8, 9),
+                (-8, 10),
+                (-8, 11),
+                (8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            right: &[(8, 4), (-8, 6), (8, 12), (-8, 14)],
+            out: &[(2, 4), (-2, 5), (2, 7), (-2, 12), (2, 13), (-2, 15)],
+        },
+        Product {
+            left: &[
+                (8, 1),
+                (8, 3),
+                (-8, 4),
+                (8, 6),
+                (-8, 9),
+                (-8, 11),
+                (8, 12),
+                (-8, 14),
+            ],
+            right: &[
+                (8, 0),
+                (-8, 1),
+                (-8, 2),
+                (-8, 3),
+                (8, 4),
+                (8, 5),
+                (-8, 6),
+                (8, 7),
+                (-8, 8),
+                (8, 9),
+                (8, 10),
+                (8, 11),
+                (8, 12),
+                (8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            out: &[
+                (-1, 2),
+                (1, 3),
+                (-2, 4),
+                (2, 5),
+                (-1, 6),
+                (-1, 7),
+                (1, 10),
+                (-1, 11),
+                (2, 12),
+                (-2, 13),
+                (1, 14),
+                (1, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (8, 1),
+                (-8, 2),
+                (-8, 3),
+                (-8, 4),
+                (8, 5),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (-8, 9),
+                (8, 10),
+                (8, 11),
+                (8, 12),
+                (-8, 13),
+                (8, 14),
+                (8, 15),
+            ],
+            right: &[(-8, 4), (8, 6), (8, 12), (-8, 14)],
+            out: &[(2, 2), (-2, 10)],
+        },
+        Product {
+            left: &[(8, 2), (-8, 6), (-8, 10), (8, 14)],
+            right: &[(8, 9), (8, 11), (8, 13), (8, 15)],
+            out: &[(-4, 9), (4, 10), (4, 13), (-4, 14)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 2),
+                (-8, 5),
+                (8, 7),
+                (8, 8),
+                (8, 10),
+                (-8, 13),
+                (8, 15),
+            ],
+            right: &[
+                (8, 0),
+                (8, 1),
+                (8, 2),
+                (-8, 3),
+                (-8, 4),
+                (8, 5),
+                (8, 6),
+                (8, 7),
+                (8, 8),
+                (8, 9),
+                (8, 10),
+                (-8, 11),
+                (8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            out: &[
+                (1, 2),
+                (-1, 3),
+                (-1, 6),
+                (-1, 7),
+                (1, 10),
+                (-1, 11),
+                (-1, 14),
+                (-1, 15),
+            ],
+        },
+        Product {
+            left: &[(-8, 3), (8, 7), (-8, 11), (-8, 15)],
+            right: &[(8, 4), (-8, 6), (-8, 7), (8, 12), (-8, 14), (-8, 15)],
+            out: &[(4, 5), (-4, 7), (-4, 13), (4, 15)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (-8, 1),
+                (8, 2),
+                (8, 3),
+                (-8, 4),
+                (8, 5),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (-8, 9),
+                (8, 10),
+                (8, 11),
+                (8, 12),
+                (-8, 13),
+                (8, 14),
+                (8, 15),
+            ],
+            right: &[(8, 0), (-8, 2), (-8, 3), (-8, 4), (8, 6), (8, 7)],
+            out: &[(-2, 2), (2, 6)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 1),
+                (-8, 4),
+                (-8, 5),
+                (8, 10),
+                (-8, 11),
+                (8, 14),
+                (-8, 15),
+            ],
+            right: &[
+                (8, 0),
+                (8, 1),
+                (-8, 2),
+                (-8, 3),
+                (8, 4),
+                (8, 5),
+                (-8, 6),
+                (-8, 7),
+                (-8, 8),
+                (8, 9),
+                (8, 10),
+                (8, 11),
+                (8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            out: &[
+                (-1, 0),
+                (1, 1),
+                (-1, 2),
+                (-1, 3),
+                (1, 4),
+                (-1, 5),
+                (1, 6),
+                (1, 7),
+                (-1, 8),
+                (1, 9),
+                (-1, 10),
+                (1, 11),
+                (-1, 12),
+                (1, 13),
+                (-1, 14),
+                (1, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (-8, 1),
+                (8, 2),
+                (8, 3),
+                (8, 4),
+                (-8, 5),
+                (8, 6),
+                (8, 7),
+                (8, 8),
+                (-8, 9),
+                (8, 10),
+                (8, 11),
+                (-8, 12),
+                (8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            right: &[(-8, 9), (-8, 10), (-8, 11), (-8, 13), (-8, 14), (-8, 15)],
+            out: &[(-2, 10), (2, 14)],
+        },
+        Product {
+            left: &[(8, 1), (8, 5), (8, 9), (8, 13)],
+            right: &[(-8, 1), (-8, 2), (-8, 5), (-8, 6)],
+            out: &[(-4, 8), (-4, 10), (-4, 12), (-4, 14)],
+        },
+        Product {
+            left: &[
+                (-8, 2),
+                (-8, 3),
+                (-8, 6),
+                (-8, 7),
+                (-8, 8),
+                (8, 9),
+                (8, 12),
+                (-8, 13),
+            ],
+            right: &[
+                (-8, 0),
+                (8, 1),
+                (8, 2),
+                (8, 3),
+                (8, 4),
+                (-8, 5),
+                (-8, 6),
+                (-8, 7),
+                (-8, 8),
+                (-8, 9),
+                (-8, 10),
+                (-8, 11),
+                (-8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            out: &[
+                (1, 0),
+                (-1, 1),
+                (1, 2),
+                (1, 3),
+                (1, 4),
+                (-1, 5),
+                (1, 6),
+                (1, 7),
+                (1, 8),
+                (-1, 9),
+                (-1, 10),
+                (1, 11),
+                (-1, 12),
+                (1, 13),
+                (1, 14),
+                (-1, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (-8, 1),
+                (-8, 2),
+                (-8, 3),
+                (-8, 4),
+                (8, 5),
+                (8, 6),
+                (8, 7),
+                (-8, 8),
+                (8, 9),
+                (8, 10),
+                (8, 11),
+                (-8, 12),
+                (8, 13),
+                (8, 14),
+                (8, 15),
+            ],
+            right: &[(-8, 1), (8, 5)],
+            out: &[(2, 0), (-2, 1), (2, 3), (-2, 4), (2, 5), (-2, 7)],
+        },
+        Product {
+            left: &[(8, 3), (8, 7), (8, 11), (8, 15)],
+            right: &[(-8, 9), (-8, 10), (8, 13), (8, 14)],
+            out: &[(4, 1), (-4, 3), (4, 5), (-4, 7)],
+        },
+        Product {
+            left: &[(8, 1), (-8, 5), (8, 9), (-8, 13)],
+            right: &[(8, 0), (-8, 3), (-8, 4), (8, 7)],
+            out: &[(-4, 0), (-4, 2), (4, 4), (4, 6)],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 2),
+                (8, 5),
+                (-8, 7),
+                (8, 8),
+                (8, 10),
+                (-8, 13),
+                (8, 15),
+            ],
+            right: &[
+                (-8, 0),
+                (8, 1),
+                (8, 2),
+                (8, 3),
+                (-8, 4),
+                (-8, 5),
+                (8, 6),
+                (-8, 7),
+                (-8, 8),
+                (8, 9),
+                (8, 10),
+                (8, 11),
+                (8, 12),
+                (8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            out: &[
+                (-1, 2),
+                (-1, 3),
+                (1, 6),
+                (-1, 7),
+                (1, 10),
+                (1, 11),
+                (-1, 14),
+                (1, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 1),
+                (8, 2),
+                (-8, 3),
+                (8, 4),
+                (8, 5),
+                (-8, 6),
+                (8, 7),
+                (8, 8),
+                (8, 9),
+                (-8, 10),
+                (8, 11),
+                (8, 12),
+                (8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[(-8, 1), (-8, 5)],
+            out: &[(2, 8), (-2, 9), (2, 10), (2, 12), (-2, 13), (2, 14)],
+        },
+        Product {
+            left: &[
+                (8, 2),
+                (8, 3),
+                (-8, 6),
+                (-8, 7),
+                (-8, 10),
+                (8, 11),
+                (8, 14),
+                (-8, 15),
+            ],
+            right: &[(8, 8), (-8, 11), (-8, 13), (-8, 15)],
+            out: &[
+                (2, 2),
+                (-2, 3),
+                (-2, 6),
+                (2, 7),
+                (-4, 9),
+                (2, 10),
+                (2, 11),
+                (4, 13),
+                (-2, 14),
+                (-2, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 1),
+                (8, 4),
+                (8, 5),
+                (8, 10),
+                (-8, 11),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[
+                (8, 0),
+                (-8, 1),
+                (-8, 2),
+                (-8, 3),
+                (8, 4),
+                (-8, 5),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (8, 9),
+                (8, 10),
+                (8, 11),
+                (-8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            out: &[
+                (1, 0),
+                (-1, 1),
+                (1, 2),
+                (-1, 3),
+                (1, 4),
+                (-1, 5),
+                (1, 6),
+                (-1, 7),
+                (1, 8),
+                (-1, 9),
+                (1, 10),
+                (1, 11),
+                (-1, 12),
+                (1, 13),
+                (-1, 14),
+                (-1, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (-8, 1),
+                (8, 2),
+                (8, 3),
+                (8, 4),
+                (-8, 5),
+                (8, 6),
+                (8, 7),
+                (8, 8),
+                (-8, 9),
+                (8, 10),
+                (8, 11),
+                (8, 12),
+                (-8, 13),
+                (8, 14),
+                (8, 15),
+            ],
+            right: &[(-8, 1), (-8, 2), (-8, 9), (-8, 10)],
+            out: &[(-2, 6), (-2, 14)],
+        },
+        Product {
+            left: &[(-8, 1), (-8, 5), (-8, 9), (8, 13)],
+            right: &[(-8, 5), (-8, 6), (-8, 7), (-8, 13), (-8, 14), (-8, 15)],
+            out: &[(4, 4), (4, 6), (-4, 12), (-4, 14)],
+        },
+        Product {
+            left: &[
+                (8, 1),
+                (8, 3),
+                (8, 5),
+                (-8, 7),
+                (8, 9),
+                (8, 11),
+                (-8, 13),
+                (8, 15),
+            ],
+            right: &[(8, 4), (-8, 6), (-8, 7), (-8, 13), (-8, 14), (-8, 15)],
+            out: &[
+                (-2, 0),
+                (2, 1),
+                (-2, 2),
+                (-2, 3),
+                (2, 4),
+                (2, 5),
+                (2, 6),
+                (-2, 7),
+                (-2, 8),
+                (2, 9),
+                (-2, 10),
+                (-2, 11),
+                (-2, 12),
+                (-2, 13),
+                (-2, 14),
+                (2, 15),
+            ],
+        },
+        Product {
+            left: &[(-8, 1), (-8, 5), (8, 9), (-8, 13)],
+            right: &[(8, 4), (-8, 12)],
+            out: &[(-4, 0), (-4, 2), (4, 8), (4, 10)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 1),
+                (-8, 4),
+                (-8, 5),
+                (-8, 8),
+                (8, 9),
+                (8, 12),
+                (-8, 13),
+            ],
+            right: &[(-8, 0), (8, 3), (-8, 5), (-8, 7)],
+            out: &[
+                (-4, 0),
+                (-2, 2),
+                (-2, 3),
+                (4, 4),
+                (2, 6),
+                (2, 7),
+                (2, 10),
+                (-2, 11),
+                (-2, 14),
+                (2, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (-8, 1),
+                (-8, 2),
+                (-8, 3),
+                (8, 4),
+                (-8, 5),
+                (-8, 6),
+                (-8, 7),
+                (8, 8),
+                (-8, 9),
+                (-8, 10),
+                (-8, 11),
+                (8, 12),
+                (-8, 13),
+                (-8, 14),
+                (-8, 15),
+            ],
+            right: &[(8, 1), (8, 2), (-8, 9), (-8, 10)],
+            out: &[(-2, 0), (2, 1), (-2, 3), (-2, 8), (2, 9), (-2, 11)],
+        },
+        Product {
+            left: &[(8, 3), (-8, 7), (8, 11), (-8, 15)],
+            right: &[(8, 8), (-8, 11), (8, 12), (-8, 15)],
+            out: &[(4, 9), (-4, 11), (-4, 13), (4, 15)],
+        },
+        Product {
+            left: &[(-8, 0), (-8, 4), (8, 8), (-8, 12)],
+            right: &[(8, 0), (8, 8)],
+            out: &[(-4, 4), (-4, 7), (-4, 12), (-4, 15)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 2),
+                (8, 4),
+                (-8, 6),
+                (8, 8),
+                (8, 10),
+                (-8, 12),
+                (8, 14),
+            ],
+            right: &[(-8, 0), (8, 2), (8, 3), (-8, 9), (-8, 10), (-8, 11)],
+            out: &[
+                (-2, 0),
+                (-2, 1),
+                (2, 2),
+                (-2, 3),
+                (2, 4),
+                (-2, 5),
+                (2, 6),
+                (2, 7),
+                (-2, 8),
+                (-2, 9),
+                (2, 10),
+                (-2, 11),
+                (-2, 12),
+                (2, 13),
+                (-2, 14),
+                (-2, 15),
+            ],
+        },
+        Product {
+            left: &[
+                (-8, 0),
+                (-8, 1),
+                (8, 2),
+                (-8, 3),
+                (-8, 4),
+                (-8, 5),
+                (8, 6),
+                (-8, 7),
+                (8, 8),
+                (8, 9),
+                (-8, 10),
+                (8, 11),
+                (-8, 12),
+                (-8, 13),
+                (8, 14),
+                (-8, 15),
+            ],
+            right: &[(-8, 8), (8, 12)],
+            out: &[(-2, 0), (2, 1), (-2, 2), (-2, 4), (2, 5), (-2, 6)],
+        },
+        Product {
+            left: &[
+                (8, 0),
+                (8, 1),
+                (8, 2),
+                (-8, 3),
+                (8, 4),
+                (8, 5),
+                (8, 6),
+                (-8, 7),
+                (8, 8),
+                (8, 9),
+                (8, 10),
+                (-8, 11),
+                (-8, 12),
+                (-8, 13),
+                (-8, 14),
+                (8, 15),
+            ],
+            right: &[(-8, 9), (-8, 10), (-8, 11), (8, 13), (8, 14), (8, 15)],
+            out: &[(-2, 3), (-2, 7)],
+        },
+        Product {
+            left: &[(-8, 0), (-8, 4), (8, 8), (8, 12)],
+            right: &[(8, 0), (-8, 2), (8, 4), (-8, 6)],
+            out: &[(4, 8), (4, 11), (4, 12), (4, 15)],
+        },
+        Product {
+            left: &[
+                (8, 1),
+                (8, 3),
+                (8, 5),
+                (-8, 7),
+                (-8, 9),
+                (-8, 11),
+                (8, 13),
+                (-8, 15),
+            ],
+            right: &[(8, 5), (8, 12)],
+            out: &[
+                (2, 0),
+                (2, 1),
+                (2, 2),
+                (-2, 3),
+                (-2, 4),
+                (2, 5),
+                (-2, 6),
+                (-2, 7),
+                (-2, 8),
+                (-2, 9),
+                (-2, 10),
+                (2, 11),
+                (-2, 12),
+                (2, 13),
+                (-2, 14),
+                (-2, 15),
+            ],
+        },
+    ]
+}
+
+/// **47 products multiply two 4x4 matrices over the two-element field**, and are not a scheme over the integers.
+///
+/// The identity holds on all 4096 triples modulo two, the count is 47 (not 49), and both controls hold: the same
+/// coefficients fail the exact check (so the two-element reading is not an accident), and one product's output
+/// dropped fails the modulo-two check.
+#[maph(subject = crate::subject::Algebra, const_check = true)]
+pub struct FortySevenProductsMultiplyFourByFourOverTwoBits;
+
+impl FortySevenProductsMultiplyFourByFourOverTwoBits {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let scheme = forty_seven_products_4x4_mod_two();
+        assert!(
+            four_by_four_identity_mod_two(&scheme),
+            "the 47 products do not expand to C = A B modulo two on every triple of entries"
+        );
+        assert!(scheme.len() == 47, "the scheme was not 47 products");
+        assert!(
+            !four_by_four_identity(&scheme, 1),
+            "the same coefficients also multiply over Z, so the modulo-two reading was not the substance"
+        );
+        let mut broken = scheme;
+        broken[0] = Product {
+            left: &[(1, 2)],
+            right: &[(1, 8)],
+            out: &[(1, 0)],
+        };
+        assert!(
+            !four_by_four_identity_mod_two(&broken),
+            "a scheme with one output form cut to a single entry still passed the modulo-two check"
+        );
+        let between = [scheme[0], scheme[1], scheme[2]];
+        assert!(
+            !four_by_four_identity_mod_two(&between),
+            "three products already expanded to the whole 4x4 product modulo two"
+        );
+        Self
+    }
+}
+
+/// **48 rational products multiply two 4x4 matrices**, which is below the 49 of two levels of seven products.
+///
+/// The identity holds on all 4096 triples at scale 512 (the coefficients are the rationals times 8), the count
+/// is 48, and the controls hold: at scale 1 it fails (the scheme is not integral) and dropping the last product's
+/// output fails.
+#[maph(subject = crate::subject::Algebra, const_check = true)]
+pub struct FortyEightRationalProductsMultiplyFourByFour;
+
+impl FortyEightRationalProductsMultiplyFourByFour {
+    /// Hand over the claim, or refuse.
+    pub const fn witness() -> Self {
+        let scheme = forty_eight_products_4x4_rational();
+        assert!(
+            four_by_four_identity(&scheme, 512),
+            "the 48 integerised products do not expand to 512 times C = A B on every triple of entries"
+        );
+        assert!(scheme.len() == 48, "the scheme was not 48 products");
+        assert!(
+            !four_by_four_identity(&scheme, 1),
+            "the scaled 48 multiply at scale 1 too, so the scale is not 512"
+        );
+        let mut broken = scheme;
+        let last = scheme[47];
+        broken[47] = Product {
+            left: last.left,
+            right: last.right,
+            out: &[],
+        };
+        assert!(
+            !four_by_four_identity(&broken, 512),
+            "dropping the last product's output still passed the identity at scale 512"
+        );
+        Self
+    }
 }
