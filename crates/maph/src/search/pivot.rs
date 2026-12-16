@@ -21,7 +21,7 @@ use crate::Frac;
 use crate::search::facets::{
     affine_coordinates, behaviours, extreme_rays, orbit_of_mask, tight_mask, vertex_generators,
 };
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 fn dot(a: &[Frac], b: &[Frac]) -> Frac {
     let mut total = Frac::zero();
@@ -267,6 +267,137 @@ pub fn gift_wrap(
     }
     out
 }
+
+/// The orbit sizes of the classes the walk finds: the number of facets related to each representative.
+pub fn class_walk_orbit_sizes(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<usize> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, _) = affine_coordinates(&vertices);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let faces = gift_wrap_classes(settings_a, outcomes_a, settings_b, outcomes_b);
+    let mut sizes: Vec<usize> = faces
+        .iter()
+        .map(|ray| orbit_of_mask(&tight_mask(ray, &coordinates), &generators, n).len())
+        .collect();
+    sizes.sort_unstable_by(|a, b| b.cmp(a));
+    sizes
+}
+/// The mask of a vertex set.
+fn mask_of(indices: &[usize], n: usize) -> Vec<u64> {
+    let mut mask = vec![0u64; n.div_ceil(64)];
+    for &i in indices {
+        mask[i / 64] |= 1u64 << (i % 64);
+    }
+    mask
+}
+
+/// Generators of the stabiliser of a vertex set, by Schreier's lemma over the orbit traversal.
+///
+/// The traversal walks the orbit of the set, carrying for each visited mask one group element that reaches it
+/// (`g_m` with `g_m M = m`). For every visited mask and every generator `s`, `g_{s m}^{-1} s g_m` fixes `M`;
+/// those elements generate the stabiliser. `None` when the orbit is larger than `limit`, so that a big class
+/// skips the deduction instead of paying for it.
+fn stabiliser_generators(
+    mask: &[u64],
+    generators: &[Vec<usize>],
+    n: usize,
+    limit: usize,
+) -> Option<Vec<Vec<usize>>> {
+    let apply = |m: &[u64], g: &[usize]| -> Vec<u64> {
+        let mut out = vec![0u64; m.len()];
+        for i in 0..n {
+            if (m[i / 64] >> (i % 64)) & 1 == 1 {
+                let image = g[i];
+                out[image / 64] |= 1u64 << (image % 64);
+            }
+        }
+        out
+    };
+    let compose = |p: &[usize], q: &[usize]| -> Vec<usize> { (0..n).map(|i| p[q[i]]).collect() };
+    let inverse = |p: &[usize]| -> Vec<usize> {
+        let mut out = vec![0usize; n];
+        for (i, &v) in p.iter().enumerate() {
+            out[v] = i;
+        }
+        out
+    };
+
+    let mut index: HashMap<Vec<u64>, usize> = HashMap::new();
+    let mut masks: Vec<Vec<u64>> = vec![mask.to_vec()];
+    let mut perms: Vec<Vec<usize>> = vec![(0..n).collect()];
+    index.insert(mask.to_vec(), 0);
+    let mut head = 0usize;
+    while head < masks.len() {
+        if masks.len() > limit {
+            return None;
+        }
+        let current = masks[head].clone();
+        let g = perms[head].clone();
+        for s in generators {
+            let image = apply(&current, s);
+            if !index.contains_key(&image) {
+                index.insert(image.clone(), masks.len());
+                masks.push(image);
+                perms.push(compose(s, &g));
+            }
+        }
+        head += 1;
+    }
+
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    let mut seen: HashSet<Vec<usize>> = HashSet::new();
+    for i in 0..masks.len() {
+        for s in generators {
+            let image = apply(&masks[i], s);
+            let j = index[&image];
+            let h = compose(&inverse(&perms[j]), &compose(s, &perms[i]));
+            if h.iter().enumerate().any(|(k, &v)| k != v) && seen.insert(h.clone()) {
+                out.push(h);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// One ridge per orbit of the ridges under the facet's stabiliser.
+///
+/// A stabiliser element carries the facet to itself, so it carries a ridge to a ridge and the facet across a
+/// ridge to the facet across the image: ridges in one orbit have neighbours in one class. One swing per orbit.
+fn ridge_orbits(ridges: Vec<Vec<usize>>, stabilisers: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    let image = |r: &[usize], g: &[usize]| -> Vec<usize> {
+        let mut v: Vec<usize> = r.iter().map(|&i| g[i]).collect();
+        v.sort_unstable();
+        v
+    };
+    let mut remaining: HashSet<Vec<usize>> = ridges
+        .into_iter()
+        .map(|mut r| {
+            r.sort_unstable();
+            r
+        })
+        .collect();
+    let mut reps: Vec<Vec<usize>> = Vec::new();
+    while let Some(start) = remaining.iter().next().cloned() {
+        remaining.remove(&start);
+        reps.push(start.clone());
+        let mut stack = vec![start];
+        while let Some(current) = stack.pop() {
+            for g in stabilisers {
+                let next = image(&current, g);
+                if remaining.remove(&next) {
+                    stack.push(next);
+                }
+            }
+        }
+    }
+    reps
+}
+
 /// The facets **up to symmetry**: walk class representatives only.
 ///
 /// Every facet is a swing away -- but the swings out of one facet are permuted by the stabiliser of that facet,
@@ -324,19 +455,34 @@ pub fn gift_wrap_classes(
     let mut seen: HashSet<Vec<u64>> = HashSet::new();
     let mut queue: VecDeque<Vec<i128>> = VecDeque::new();
     let mut out: Vec<Vec<i128>> = Vec::new();
+    let mut total_ridges = 0usize;
+    let mut total_swings = 0usize;
     seen.insert(class_of(&seed));
     queue.push_back(seed);
     while let Some(ray) = queue.pop_front() {
         out.push(ray.clone());
         let y = to_frac(&ray);
         let tight = tight_of(&y, &rows);
-        for ridge in ridges(&tight, &vertices) {
+        let all_ridges = ridges(&tight, &vertices);
+        total_ridges += all_ridges.len();
+        let swings = match stabiliser_generators(&mask_of(&tight, n), &generators, n, 4000) {
+            Some(stab) => ridge_orbits(all_ridges, &stab),
+            None => all_ridges,
+        };
+        total_swings += swings.len();
+        for ridge in swings {
             let next = neighbour(&ridge, &rows, &ray, d);
             let key = class_of(&next);
             if seen.insert(key) {
                 queue.push_back(next);
             }
         }
+    }
+    if std::env::var("PIVOT_TRACE").is_ok() {
+        println!(
+            "({settings_a},{outcomes_a},{settings_b},{outcomes_b}): {} classes, ridges {total_ridges}, swings {total_swings}",
+            out.len()
+        );
     }
     out
 }

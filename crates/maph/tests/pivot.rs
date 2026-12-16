@@ -2,7 +2,7 @@
 
 use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, enumerate};
-use maph::search::pivot::{gift_wrap, gift_wrap_classes};
+use maph::search::pivot::{class_walk_orbit_sizes, gift_wrap, gift_wrap_classes};
 
 fn rows_of(
     settings_a: usize,
@@ -127,5 +127,14 @@ fn class_walk_timing() {
             classes.len(),
             start.elapsed().as_secs_f64()
         );
+    }
+}
+#[test]
+fn the_ridge_orbits_do_not_change_the_classes() {
+    use maph::search::facets::facet_orbits;
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 3, 2), (2, 3, 2, 2), (2, 4, 2, 2)] {
+        let found = class_walk_orbit_sizes(scenario.0, scenario.1, scenario.2, scenario.3);
+        let expected = facet_orbits(scenario.0, scenario.1, scenario.2, scenario.3);
+        assert_eq!(found, expected, "class orbit sizes differ for {scenario:?}");
     }
 }
