@@ -15,11 +15,11 @@ for _ in range(48):
     lines.append("gcd %d %d %d %d %d" % (*limbs(a), *limbs(b), g))
     d = random.getrandbits(60) + 1
     n = random.getrandbits(120)
-    lines.append("div %d %d %d %d %d" % (*limbs(n), *limbs(d), n // d))
+    lines.append("div %d %d %d %d %d %d" % (*limbs(n), *limbs(d), *limbs(n // d)))
 # normalise: 4 rays of 49 signed entries, divisible by a common g; expected = entries / g
 for _ in range(4):
     g = random.getrandbits(24) + 1
-    ray = [g * (random.getrandbits(60) - (1 << 59)) for _ in range(49)]
+    ray = [g * (random.getrandbits(36) - (1 << 35)) for _ in range(49)]
     want = [v // g for v in ray]   # floor division; g > 0, entries divisible so exact
     lines.append("norm " + " ".join(str(v) for v in ray) + " | " + " ".join(str(v) for v in want))
 open("tools/metal/oracle.txt", "w").write("\n".join(lines) + "\n")

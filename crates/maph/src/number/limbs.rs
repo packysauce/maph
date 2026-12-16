@@ -309,19 +309,20 @@ pub const fn divide128(n_lo: u64, n_hi: u64, d_lo: u64, d_hi: u64, out: &mut [u6
     let mut r_hi: u64 = 0;
     let mut q_lo: u64 = 0;
     let mut q_hi: u64 = 0;
-    let mut k: i32 = 127;
-    while k >= 0 {
-        // bring down bit k of n
-        let mut bit: u64 = 0;
-        if k >= 64 {
-            bit = (n_hi >> (k - 64)) & 1;
-        } else {
-            bit = (n_lo >> k) & 1;
-        }
-        // remainder <<= 1 | bit
+    // the quotient mask walks down from the top bit: built by doubling, so no typed literal is needed
+    let mut top: u64 = 1;
+    let mut s: usize = 0;
+    while s < 63 {
+        top = top << 1;
+        s += 1;
+    }
+    // high half of the dividend: bits 127 down to 64
+    let mut b: i32 = 127;
+    let mut place: u64 = top;
+    while b >= 64 {
+        let bit: u64 = (n_hi >> (b - 64)) & 1;
         r_hi = (r_hi << 1) | (r_lo >> 63);
         r_lo = (r_lo << 1) | bit;
-        // if remainder >= divisor: subtract and set the quotient bit
         if !less128(r_lo, r_hi, d_lo, d_hi) {
             let s_lo: u64 = r_lo - d_lo;
             let mut s_hi: u64 = r_hi - d_hi;
@@ -330,13 +331,29 @@ pub const fn divide128(n_lo: u64, n_hi: u64, d_lo: u64, d_hi: u64, out: &mut [u6
             }
             r_lo = s_lo;
             r_hi = s_hi;
-            if k >= 64 {
-                q_hi |= 1 << (k - 64);
-            } else {
-                q_lo |= 1 << k;
-            }
+            q_hi |= place;
         }
-        k -= 1;
+        place = place >> 1;
+        b -= 1;
+    }
+    // low half: bits 63 down to 0
+    place = top;
+    while b >= 0 {
+        let bit: u64 = (n_lo >> b) & 1;
+        r_hi = (r_hi << 1) | (r_lo >> 63);
+        r_lo = (r_lo << 1) | bit;
+        if !less128(r_lo, r_hi, d_lo, d_hi) {
+            let s_lo: u64 = r_lo - d_lo;
+            let mut s_hi: u64 = r_hi - d_hi;
+            if r_lo < d_lo {
+                s_hi -= 1;
+            }
+            r_lo = s_lo;
+            r_hi = s_hi;
+            q_lo |= place;
+        }
+        place = place >> 1;
+        b -= 1;
     }
     out[0] = q_lo;
     out[1] = q_hi;

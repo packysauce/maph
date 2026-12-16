@@ -64,3 +64,14 @@ today). 8 is the open problem; 9 is the deliverable that only exists once 8 is c
   divide, normalise inputs + expected from Python big integers); `oracle_check.swift` runs the emitted
   kernels and compares. **Status: oracle_check crashes (SIGTRAP, no message yet) — not green.**
 - `ROW_DOTS_OK` and the five old checks still pass; 14 limb tests pass.
+
+## 2026-12-16 later
+
+- `oracle_check` runs and prints its breakdown: **gcd 48/48 ✓, divide 48/48 ✓, normalise 0/4 ✗ (ORACLE_BAD 196)**.
+- Bug found and fixed on the way: `1 << b` in `divide128` emitted as C `int` shift → high quotient bits lost on the
+  GPU for b ≥ 32. Replaced with a mask built by doubling (`top` via 63 shifts, halved with `>>`), no typed
+  literal needed. Rust tests still pass; the oracle confirms the divide is right on device now.
+- `normalise_ray` emitted MSL reads correctly (gcd loop over entries, `gcd128(g[0], g[1], a_lo, a_hi, next)`,
+  `if ((g[0] | g[1]) != 0) { return divide_ray(g[0], g[1], lo, hi); }`) but on device the entries come back
+  unchanged — the gcd path inside `normalise_ray` is suspect (the emitted `divide_ray`/`divide128` are fine by
+  the oracle). Next: print `g[0], g[1]` from the kernel or run one entry through it.
