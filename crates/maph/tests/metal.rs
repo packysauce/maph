@@ -130,3 +130,36 @@ fn write_the_metal_check_inputs() {
     std::fs::write(format!("{dir}/input.bin"), &bytes).unwrap();
     println!("wrote {dir}/grid.metal and {dir}/input.bin ({count} masks)");
 }
+
+/// The batch path through the external runner: `METAL_GRID_RUNNER` names the compiled `grid_batch`
+/// (`swiftc -O tools/metal/grid_batch.swift -o grid_batch`). Absent the runner, nothing to check.
+#[test]
+fn the_metal_batch_runner_agrees_with_the_cpu() {
+    if std::env::var("METAL_GRID_RUNNER").is_err() {
+        return;
+    }
+    let mut state = 0x0fed_cba9_8765_4321u64;
+    let mut masks: Vec<[u64; 4]> = Vec::new();
+    for _ in 0..40 {
+        let mut mask = [0u64; 4];
+        for word in &mut mask {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            *word = state;
+        }
+        masks.push(mask);
+    }
+    let done = maph::search::kernel::canonical_masks_metal(&masks).expect("the runner answered");
+    assert_eq!(done.len(), masks.len());
+    for (mask, got) in masks.iter().zip(&done) {
+        let want = canonical_mask_by_grid(2, 4, 2, 4, mask).expect("grid group");
+        assert_eq!(got.to_vec(), want);
+    }
+    // the empty batch is the empty answer
+    assert!(
+        maph::search::kernel::canonical_masks_metal(&[])
+            .unwrap()
+            .is_empty()
+    );
+}

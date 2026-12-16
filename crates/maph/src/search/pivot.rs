@@ -1077,14 +1077,46 @@ pub fn class_walk_from(
         }
         total_swings += swings.len();
         let swing_total = swings.len();
-        let mut swung = 0usize;
-        for ridge in swings {
-            let next = neighbour(&ridge, &rows, &ray, d);
-            let key = class_of(&next);
+        // the neighbours first (one CPU linear solve each), then every mask's canonical form in one batch:
+        // through the Metal runner when one is named and the scenario is the target's square grid, otherwise
+        // the CPU form per mask
+        let nexts: Vec<Vec<i128>> = swings
+            .iter()
+            .map(|ridge| neighbour(ridge, &rows, &ray, d))
+            .collect();
+        let masks: Vec<Vec<u64>> = nexts
+            .iter()
+            .map(|next| tight_mask(next, &coordinates))
+            .collect();
+        let gpu = settings_a == 2
+            && outcomes_a == 4
+            && settings_b == 2
+            && outcomes_b == 4
+            && masks.iter().all(|mask| mask.len() == 4)
+            && std::env::var("METAL_GRID_RUNNER").is_ok();
+        let keys: Vec<Vec<u64>> = if gpu {
+            let packed: Vec<[u64; 4]> = masks
+                .iter()
+                .map(|mask| [mask[0], mask[1], mask[2], mask[3]])
+                .collect();
+            match crate::search::kernel::canonical_masks_metal(&packed) {
+                Some(done) => done.into_iter().map(|words| words.to_vec()).collect(),
+                None => masks
+                    .iter()
+                    .map(|mask| canonical_mask_slice(mask, &generators, group.as_ref(), 20_000))
+                    .collect(),
+            }
+        } else {
+            masks
+                .iter()
+                .map(|mask| canonical_mask_slice(mask, &generators, group.as_ref(), 20_000))
+                .collect()
+        };
+        for (index, (next, key)) in nexts.into_iter().zip(keys).enumerate() {
             if seen.insert(key) {
                 queue.push_back(next);
             }
-            swung += 1;
+            let swung = index + 1;
             if traced && (swung % 50 == 0 || swung == swing_total) {
                 println!(
                     "class {}: swing {swung}/{swing_total} at {:.1}s",

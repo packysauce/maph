@@ -310,3 +310,81 @@ kernel void grid_canonical(device const ulong* masks [[buffer(0)]],
 
     Some(out)
 }
+
+/// The batch protocol: `count` as a `u32`, then `count` x 4 `u64` little-endian. Request and response are the
+/// same shape (input masks in, canonical forms out).
+pub fn encode_masks(masks: &[[u64; 4]]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(4 + masks.len() * 32);
+    bytes.extend_from_slice(&(masks.len() as u32).to_le_bytes());
+    for mask in masks {
+        for word in mask {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+    }
+    bytes
+}
+
+/// The batch protocol, read back.
+pub fn decode_masks(bytes: &[u8]) -> Option<Vec<[u64; 4]>> {
+    if bytes.len() < 4 {
+        return None;
+    }
+    let count = u32::from_le_bytes(bytes[..4].try_into().ok()?) as usize;
+    if bytes.len() != 4 + count * 32 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(count);
+    for index in 0..count {
+        let mut mask = [0u64; 4];
+        for word in 0..4 {
+            let at = 4 + (index * 4 + word) * 8;
+            mask[word] = u64::from_le_bytes(bytes[at..at + 8].try_into().ok()?);
+        }
+        out.push(mask);
+    }
+    Some(out)
+}
+
+/// Canonicalise masks in one Metal dispatch by running the external runner named by `METAL_GRID_RUNNER`
+/// (arguments: the `.metal` source path, the request file, the response file). `None` when no runner is
+/// named or it fails — the caller then falls back to the CPU grid form.
+///
+/// The GPU is a process, not a dependency: maph has no Metal bindings, and the walk spawns the runner once
+/// per batch (one batch is a class's swing list).
+pub fn canonical_masks_metal(masks: &[[u64; 4]]) -> Option<Vec<[u64; 4]>> {
+    if masks.is_empty() {
+        return Some(Vec::new());
+    }
+    let runner = std::env::var("METAL_GRID_RUNNER").ok()?;
+    let source = grid_canonical_metal_source()?;
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let stem = format!("maph_metal_{pid}");
+    let metal = dir.join(format!("{stem}.metal"));
+    let request = dir.join(format!("{stem}.request"));
+    let response = dir.join(format!("{stem}.response"));
+    std::fs::write(&metal, source).ok()?;
+    std::fs::write(&request, encode_masks(masks)).ok()?;
+    let _ = std::fs::remove_file(&response);
+    let status = std::process::Command::new(&runner)
+        .arg(&metal)
+        .arg(&request)
+        .arg(&response)
+        .status()
+        .ok()?;
+    let out = if status.success() {
+        std::fs::read(&response)
+            .ok()
+            .and_then(|bytes| decode_masks(&bytes))
+    } else {
+        None
+    };
+    let _ = std::fs::remove_file(&metal);
+    let _ = std::fs::remove_file(&request);
+    let _ = std::fs::remove_file(&response);
+    let out = out?;
+    if out.len() != masks.len() {
+        return None;
+    }
+    Some(out)
+}

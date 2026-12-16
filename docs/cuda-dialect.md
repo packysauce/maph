@@ -220,3 +220,20 @@ masks against ~224 s on CPU (29.3 ms each).
 
 Not done yet: the walk still canonicalises on the CPU; a `PIVOT_GPU` hook (batch the swing masks, one
 dispatch, read back) is the piece that would make this pay in the enumeration itself.
+
+## The GPU in the walk: `METAL_GRID_RUNNER` (2026-12-16)
+
+The batch protocol is `search/kernel.rs`: `encode_masks`/`decode_masks` (a `u32` count then `count` x 4 `u64`
+little-endian) and `canonical_masks_metal(masks)`, which writes the request, runs the external runner named by
+`METAL_GRID_RUNNER` (arguments: the `.metal` source path, the request, the response), and reads the answers
+back — `None` when no runner is named or it fails, so the CPU path is always the fallback. The runner is
+`tools/metal/grid_batch.swift` (`swiftc -O grid_batch.swift -o grid_batch`), the same kernel as
+`grid_check.swift` without the comparison.
+
+`class_walk_from` batches a class's swings: the neighbours are computed first (CPU), their tight masks
+collected, and every canonical form obtained in one dispatch when the scenario is the target's square grid
+(2,4,2,4) and a runner is named; otherwise `canonical_mask_slice` per mask as before. GPU and CPU canonical
+forms are the same value (both are the least mask over the group), so the checkpoint keys do not change.
+
+Test: `tests/metal.rs::the_metal_batch_runner_agrees_with_the_cpu` (runs when `METAL_GRID_RUNNER` is set;
+40 random masks against `canonical_mask_by_grid`).
