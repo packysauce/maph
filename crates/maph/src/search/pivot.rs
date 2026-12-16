@@ -457,18 +457,35 @@ pub fn gift_wrap_classes(
     let mut out: Vec<Vec<i128>> = Vec::new();
     let mut total_ridges = 0usize;
     let mut total_swings = 0usize;
+    let traced = std::env::var("PIVOT_TRACE").is_ok();
+    let started = std::time::Instant::now();
     seen.insert(class_of(&seed));
     queue.push_back(seed);
     while let Some(ray) = queue.pop_front() {
         out.push(ray.clone());
         let y = to_frac(&ray);
         let tight = tight_of(&y, &rows);
+        let ridge_start = std::time::Instant::now();
         let all_ridges = ridges(&tight, &vertices);
-        total_ridges += all_ridges.len();
+        let ridge_count = all_ridges.len();
+        total_ridges += ridge_count;
         let swings = match stabiliser_generators(&mask_of(&tight, n), &generators, n, 4000) {
             Some(stab) => ridge_orbits(all_ridges, &stab),
             None => all_ridges,
         };
+        if traced {
+            let orbit = orbit_of_mask(&mask_of(&tight, n), &generators, n);
+            println!(
+                "class {}: orbit {}, {} tight vertices, {} ridges -> {} swings ({} s in ridges, {:.1}s total)",
+                out.len(),
+                orbit.len(),
+                tight.len(),
+                ridge_count,
+                swings.len(),
+                ridge_start.elapsed().as_secs_f64(),
+                started.elapsed().as_secs_f64()
+            );
+        }
         total_swings += swings.len();
         for ridge in swings {
             let next = neighbour(&ridge, &rows, &ray, d);
@@ -478,11 +495,55 @@ pub fn gift_wrap_classes(
             }
         }
     }
-    if std::env::var("PIVOT_TRACE").is_ok() {
+    if traced {
         println!(
-            "({settings_a},{outcomes_a},{settings_b},{outcomes_b}): {} classes, ridges {total_ridges}, swings {total_swings}",
-            out.len()
+            "({settings_a},{outcomes_a},{settings_b},{outcomes_b}): {} classes, ridges {total_ridges}, swings {total_swings} in {:.1}s",
+            out.len(),
+            started.elapsed().as_secs_f64()
         );
     }
     out
+}
+/// Probe: the ridges of the seed (positivity) facet, with its tight vertices shuffled by `shuffle` (0 = natural
+/// order), returning the ridge count and the seconds spent in the ridge double description.
+///
+/// The ridge DD is the bottleneck the profile shows; the question this probe answers is whether its row order
+/// is as lucky as the whole polytope's natural order (0.168 s vs 4.4-11.4 s shuffled at (2,3,2,3)).
+pub fn seed_ridge_probe(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    shuffle: u64,
+) -> (usize, f64) {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let mut tight: Vec<usize> = (0..n)
+        .filter(|i| {
+            let fa = *i / fibres_b;
+            let g = *i % fibres_b;
+            !(fa % outcomes_a == 0 && g % outcomes_b == 0)
+        })
+        .collect();
+    match shuffle {
+        0 => {}
+        1 => tight.reverse(),
+        2 => tight.sort_by_key(|i| (vertices[*i].iter().filter(|x| **x != 0).count(), *i)),
+        seed => {
+            let mut state = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            for i in (1..tight.len()).rev() {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                let j = (state >> 33) as usize % (i + 1);
+                tight.swap(i, j);
+            }
+        }
+    }
+    let start = std::time::Instant::now();
+    let r = ridges(&tight, &vertices);
+    (r.len(), start.elapsed().as_secs_f64())
 }

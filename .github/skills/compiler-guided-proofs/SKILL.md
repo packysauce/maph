@@ -137,6 +137,7 @@ cannot reach is not one.
 - 🧱 the refusals: [docs/why-no-mathlib.md](docs/why-no-mathlib.md), [docs/what-we-refuse.md](docs/what-we-refuse.md)
 - 🕰️ the reasoning, in order: [docs/insights.md](docs/insights.md)
 - 📐 geometric algebra on the GPU path: [docs/geometric-algebra.md](docs/geometric-algebra.md)
+- 🧊 facet enumeration of the Bell local polytope, up to symmetry: [docs/facet-enumeration.md](docs/facet-enumeration.md)
 
 Dedicated to the giants whose footsteps we follow: `maph cites` names every source, and the absences say the rest.
 

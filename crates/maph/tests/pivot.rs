@@ -2,7 +2,7 @@
 
 use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, enumerate};
-use maph::search::pivot::{class_walk_orbit_sizes, gift_wrap, gift_wrap_classes};
+use maph::search::pivot::{class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, seed_ridge_probe};
 
 fn rows_of(
     settings_a: usize,
@@ -169,4 +169,31 @@ fn class_walk_target() {
         classes.len(),
         start.elapsed().as_secs_f64()
     );
+}
+#[test]
+#[ignore]
+fn profile_2323() {
+    let classes = class_walk_orbit_sizes(2, 3, 2, 3);
+    println!("orbit sizes {classes:?}");
+}
+#[test]
+#[ignore]
+fn ridge_probe() {
+    for scenario in [(2usize, 2, 4, 3), (2, 3, 2, 4)] {
+        for seed in [0u64, 1, 2] {
+            let (count, secs) =
+                seed_ridge_probe(scenario.0, scenario.1, scenario.2, scenario.3, seed);
+            println!("{scenario:?} shuffle {seed}: {count} ridges in {secs:.2}s");
+        }
+    }
+}
+#[test]
+#[ignore]
+fn target_ridge_trace() {
+    let order: u64 = std::env::var("RIDGE_ORDER")
+        .unwrap_or_else(|_| "0".to_string())
+        .parse()
+        .unwrap();
+    let (count, secs) = seed_ridge_probe(2, 4, 2, 4, order);
+    println!("target seed ridges (order {order}): {count} in {secs:.1}s");
 }

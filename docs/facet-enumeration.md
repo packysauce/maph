@@ -128,5 +128,16 @@ above (row order, ray growth ×1.105/row, the intermediate-state wall).
 The DD's intermediate state grows by ×1.105 per row: at the target, 122,331 rays at row 161 of 256
 after 646 s, projected `2·10^8` rays and ~500 GB at peak. The pivot walk has no intermediate, and the
 ridge-orbit dedupe removed the swings from the profile — a `sample` of the running `(2,4,2,4)` walk is
-100% inside `facets::sweep` (the ridge DD: 47 dimensions, tight sets up to 240 rows). That DD is the
-remaining cost, and this is where the target stands.
+100% inside `facets::sweep` (the ridge DD: 47 dimensions, tight sets up to 240 rows).
+
+That ridge DD is the same wall one level down. Traced (`FACETS_TRACE`, release, `seed_ridge_probe`):
+at the target's seed facet the ridge DD reaches row 149 of 240 with 75,256 rays at 136.7 s, growing
+about ×1.15 per row (row 142: 27,670 rays; 149: 75,256) — the top-level DD's wall in miniature. Row
+order inside the ridge DD is violent: at (2,2,4,3) the natural order takes 0.17 s, reversed 0.12 s,
+weight-sorted 0.16 s, and a random shuffle of the same 132 rows exceeds 200 s (1000×). At (2,3,2,4)
+the seed ridge DD is 13-19 s in the three structured orders. Ordering cannot save the target: the
+reversed order still reaches tens of thousands of rays by row 147.
+
+So the remaining acts are: seed a level-1 pivot walk (a facet of `conv(T)` from an exact LP on
+`{z : z·r ≥ 0, r ∈ T}`, whose extreme rays are the ridges) and run the same class walk with the
+facet's stabiliser `K = stab_G(F)`; or a ridge routine that does not go through a DD.
