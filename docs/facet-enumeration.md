@@ -159,5 +159,42 @@ arithmetic, dot products of the same rows recomputed inside the candidate loop).
 | (2,2,4,3) | 1.41 -> 0.27 s | 11.6 -> 1.6 s |
 | (2,3,2,4) | 14.1 -> 9.1 s | 80 -> 23.4 s |
 
-The level-1 walk still loses to the DD at every rung (3x at (2,3,2,4)); the remaining cost there is
-`null_basis`/`reduce` in `Frac`, per ridge.
+The level-1 walk still loses to the DD at every rung (3x at (2,3,2,4)). A second `sample` after the fix
+put its cost in `facets::sweep` itself — the 74 separate sub-ridge DDs, against one DD that shares work —
+so the walk was shelved and the sweep became the target.
+
+## what the sweep was spending its time on
+
+A counting allocator and an allocation-free bump arena settled the first question: (2,3,2,4) makes
+1,060,204 allocations totalling 721 MiB, and the bump arena is no faster (18.1 s against 18.6 s), so the
+allocator is 0.2% of the run. `RUSTFLAGS="-C target-cpu=native"` turns on `popcnt`, `mulx` and 32-byte
+`vmovdqu` copies in the closure and changes nothing (38.22 s against 38.04 s). Holding the rays end to end
+in one `Vec<i128>` instead of `Vec<Vec<i128>>` changes nothing either (18.75 s against 18.36 s on 14
+threads): pointer chasing was not the cost.
+
+Counters (`FACETS_COUNT=1`) said where it was: 38,634,650 pairs pass the popcount prune, only 0.27% of
+them (103,038) are adjacent, and the scan for a witness against adjacency takes 2.46·10^11 candidate steps.
+
+| change | scan steps at (2,3,2,4) | wall time (release, 14 threads) |
+|---|---|---|
+| full scan of the live rays | 2.46·10^11 | 18 s |
+| rays end to end in one allocation, bucketed dedupe | unchanged | 18 s |
+| scan the shortest posting list of the common zero set | 9.85·10^10 | 9.5 s |
+| the same list walked from its end | 4.10·10^10 | 4.3 s |
+| the same list walked largest zero set first | 2.13·10^9 | 1.2 s |
+
+That last line is the whole one: the witness is nearly always among the first 55 entries of a candidate
+list of 6,300, because the ray that kills a pair has a larger zero set than either of the pair. A scan of
+the candidate list took 40% of it, from the end 17%, largest-first 0.9%. On the rung ladder the class walk
+at (2,3,2,4) went from 14.1 s to 3.1 s, and the whole DD of that rung from 29 s to 1.2 s.
+
+What does *not* matter, measured: the allocation pattern, the instruction set (`native`), the ray layout,
+the two-level recursion. What does: which candidates are tested, and in what order.
+
+### on z-order (Morton) coding
+
+maph already has the Morton interleave (`number/tower.rs::interleave`, used by `number/address.rs` and
+`analysis/rate.rs`), and `number/address.rs` records the negative: the interleaved order jumps the whole
+side, so its addresses carry no notion of nearness. Nothing in the enumeration used it. The table above is
+the ordered-scan lever: "largest zero set first" is a coarse z-order on masks (more bits set, larger
+interleaved key), and walking the candidate list from that end is what removed 46× of the scan.
