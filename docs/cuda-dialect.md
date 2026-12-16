@@ -414,17 +414,21 @@ Still to do for the DD: slice parameters (`&mut [u64; N]`) and the pair-combine 
 
 ## The partition step: `row_signs` — one thread per row (2026-12-16)
 
-`number/limbs.rs::row_signs<const DIM, const RAYS, const FLAT>(row_lo: &[u64; DIM], row_hi, ray_lo:
-&[u64; FLAT], ray_hi, out: &mut [i64; RAYS])`: the DD's sign partition for one row against a whole ridge set
-of `RAYS` rays stored flat (`FLAT = RAYS·DIM`; stable Rust forbids `[u64; RAYS * DIM]` in a signature, so
-`FLAT` is a third const parameter — the attribute folds all three: `#[metal(DIM = 49, RAYS = 128, FLAT = 6272)]`).
+`number/limbs.rs::row_signs<const DIM, const RAYS>(row_lo: &[u64; DIM], row_hi, ray_lo: &[u64], ray_hi,
+out: &mut [i64])`: the DD's sign partition for one row against a whole ridge set of `RAYS` rays stored flat
+(ray `j` occupies `[j·DIM, (j+1)·DIM)`), `#[metal(DIM = 49, RAYS = 128)]`.
 
-The walker learned two things for it: a reference-to-array parameter (`&[T; N]`, `&mut [T; N]`) is the same C
-array parameter as `[T; N]` (a pointer — so `out[j] = …` writes the caller's buffer), and an array length may
-be a folded arithmetic expression of const parameters. Emitted:
+The flat buffers are **slices**, not `[u64; RAYS * DIM]`: stable Rust forbids a const expression on generic
+parameters in a signature (`generic_const_exprs` is nightly), and the emitted C does not need the product —
+an array parameter decays to a pointer, so the length in its brackets is decoration. Slices emit as pointers
+and the loop bounds use the folded `DIM` and `RAYS`; only a *local* array needs a real number, and those are
+fixed literal sizes. (Shape-typing the product in Rust — a `Mul<RAYS, DIM>` wrapper unpacked by the emitter —
+would buy nothing for parameters and cannot store the data itself on stable Rust either.) The walker learned
+a reference-to-array parameter (`&[T; N]`), a slice parameter (`&[T]` → `T* name`), and folded arithmetic
+array lengths. Emitted:
 
 ```metal
-void row_signs(ulong row_lo[49], ulong row_hi[49], ulong ray_lo[6272], ulong ray_hi[6272], long out[128]) {
+void row_signs(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, long* out) {
     ulong j = 0;
     while ((j < 128)) { … ulong b_lo = ray_lo[((j * 49) + i)]; … out[j] = 1; … j += 1; }
 }

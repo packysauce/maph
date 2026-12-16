@@ -40,6 +40,11 @@ pub(crate) trait Spelling {
     fn array_parameter(name: &str, element: &str, length: &str) -> String {
         format!("{element} {name}[{length}]")
     }
+    /// A parameter whose type is a slice (`&[T]`): a pointer; the length is the caller's business (a C array
+    /// parameter decays to a pointer anyway, so a slice needs no folded product in its type).
+    fn slice_parameter(name: &str, element: &str) -> String {
+        format!("{element}* {name}")
+    }
     /// The header of a counted `for` loop, up to and including the opening brace.
     fn for_header(counter: &str, start: &str, comparison: &str, end: &str) -> String;
     /// The opening line of a function, up to and including the opening brace; `parameters` are ready
@@ -484,6 +489,18 @@ fn fold_length(
         })
 }
 
+/// The slice inside `&[T]` or `&mut [T]`.
+fn slice_of(ty: &syn::Type) -> Option<&syn::TypeSlice> {
+    match ty {
+        syn::Type::Reference(reference) => match &*reference.elem {
+            syn::Type::Slice(slice) => Some(slice),
+            _ => None,
+        },
+        syn::Type::Paren(paren) => slice_of(&paren.elem),
+        _ => None,
+    }
+}
+
 /// The array type inside `&[T; N]`, `&mut [T; N]` or `[T; N]`.
 fn array_of(ty: &syn::Type) -> Option<&syn::TypeArray> {
     match ty {
@@ -567,7 +584,10 @@ pub(crate) fn definition<S: Spelling>(
                         let length = fold_length(&array.len, values, S::NAME)?;
                         S::array_parameter(&name, &element, &length)
                     }
-                    None => S::parameter(&name, &S::ty(&typed.ty)?),
+                    None => match slice_of(&typed.ty) {
+                        Some(slice) => S::slice_parameter(&name, &S::ty(&slice.elem)?),
+                        None => S::parameter(&name, &S::ty(&typed.ty)?),
+                    },
                 };
                 parameters.push(declaration);
             }

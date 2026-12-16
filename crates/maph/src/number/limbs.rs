@@ -68,14 +68,18 @@ pub const fn dot_sign<const DIM: usize>(
 
 /// Signs of `row · ray_j` for `RAYS` rays stored flat (ray `j` occupies `[j·DIM, (j+1)·DIM)`); `out[j]`
 /// receives `-1`, `0` or `1`. One call is one row against a whole ridge set — the sweep's partition step.
-#[cuda(DIM = 49, RAYS = 128, FLAT = 6272)]
-#[metal(DIM = 49, RAYS = 128, FLAT = 6272)]
-pub const fn row_signs<const DIM: usize, const RAYS: usize, const FLAT: usize>(
+///
+/// The flat buffers are slices, not `[u64; RAYS * DIM]`: stable Rust forbids a const expression on generic
+/// parameters in a signature, and the emitted C does not need the product — an array parameter decays to a
+/// pointer, so `ray_lo` is `ulong* ray_lo` and the loop bounds come from the folded `DIM` and `RAYS`.
+#[cuda(DIM = 49, RAYS = 128)]
+#[metal(DIM = 49, RAYS = 128)]
+pub const fn row_signs<const DIM: usize, const RAYS: usize>(
     row_lo: &[u64; DIM],
     row_hi: &[u64; DIM],
-    ray_lo: &[u64; FLAT],
-    ray_hi: &[u64; FLAT],
-    out: &mut [i64; RAYS],
+    ray_lo: &[u64],
+    ray_hi: &[u64],
+    out: &mut [i64],
 ) {
     let mut j: usize = 0;
     while j < RAYS {
