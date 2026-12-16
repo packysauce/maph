@@ -491,3 +491,21 @@ against exact `i128` dots), and on the M4 Max: `tools/metal/combine_check.swift 
 **`COMBINE_OK`** (4096 contractions of dim 49 vs Swift integer arithmetic) at **57.6 ns per contraction**
 (4096 threads, one per contraction). Still to add for the DD kernel proper: the gcd normalisation of the fresh
 ray and the adjacency/pair enumeration itself (the witnesses).
+
+## The gcd of the fresh ray, in limbs (2026-12-16)
+
+`number/limbs.rs` gained the normalisation step's arithmetic: `less128` (two-limb compare), `gcd128(a_lo,
+a_hi, b_lo, b_hi, out: &mut [u64; 2])` — Stein's binary gcd over the limbs (strip the twos the two *share*
+into a shift count, strip twos from the difference uncounted, subtract the smaller, shift the count back at
+the end). Two bugs on the way: counting every stripped two (the result came out ×2^69) and subtracting after
+the twos had made the two equal (the difference went to zero and the strip loop spun forever — `x <= y` must
+be checked *after* the strip, not only at the top of the loop).
+
+Emitted as `void gcd128(ulong a_lo, ulong a_hi, ulong b_lo, ulong b_hi, ulong out[2])` (the out param is a
+`&mut [u64; 2]` pointer), verified:
+- `tests/limbs.rs::gcd128_is_the_gcd_of_two_limb_values` — 200 random two-limb pairs against Euclid over
+  `u128`, plus zeros, equal values and powers of two (the shift path);
+- `tools/metal/gcd_check.swift <path-to-maph>` — `GCD_OK` on 4096 GPU pairs.
+
+Still to write: the per-entry division by the gcd (long division of a 128-bit entry by the two-limb gcd) and
+wiring `row_signs` / `row_dots` / `combine_rays` / `gcd128` into one per-pair kernel for the walk.

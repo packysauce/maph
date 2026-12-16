@@ -1,7 +1,7 @@
 //! Two-limb 128-bit dot sign: the Rust const body, its emitted CUDA and Metal text, and a CPU timing the
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
-use maph::number::limbs::{combine_rays, dot_sign, mul_hi, row_dots, row_signs};
+use maph::number::limbs::{combine_rays, dot_sign, gcd128, mul_hi, row_dots, row_signs};
 
 fn limbs_of(value: i128) -> (u64, u64) {
     let bits = value as u128;
@@ -326,6 +326,81 @@ fn row_dots_and_combine_emit_for_metal_and_cuda() {
     );
     assert!(
         cuda.contains("void row_dots(unsigned long long row_lo[49]"),
+        "{cuda}"
+    );
+}
+
+/// `gcd128` is the gcd of two unsigned two-limb values: binary gcd over the limbs against Euclid over `u128`.
+#[test]
+fn gcd128_is_the_gcd_of_two_limb_values() {
+    fn reference(mut a: u128, mut b: u128) -> u128 {
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        a
+    }
+    let mut state: u64 = 0x0BAD_F00D_1234_5678;
+    let mut next = || -> u128 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let hi = (state >> 40) as u128;
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (hi << 24) | (state >> 40) as u128
+    };
+    for round in 0..200 {
+        let common = 1 + (round as u128 % 37) * 6;
+        let a = next() * common;
+        let b = next() * common;
+        let mut out = [0u64; 2];
+        gcd128(
+            a as u64,
+            (a >> 64) as u64,
+            b as u64,
+            (b >> 64) as u64,
+            &mut out,
+        );
+        let got = out[0] as u128 | ((out[1] as u128) << 64);
+        assert_eq!(got, reference(a, b), "a={a} b={b}");
+    }
+    // zeros, equal values and powers of two (the shift path)
+    for (a, b) in [
+        (0u128, 0u128),
+        (0, 12),
+        (12, 0),
+        (1 << 100, 1 << 37),
+        (1 << 90, 3 << 90),
+        (u128::from(u64::MAX), u128::from(u64::MAX)),
+    ] {
+        let mut out = [0u64; 2];
+        gcd128(
+            a as u64,
+            (a >> 64) as u64,
+            b as u64,
+            (b >> 64) as u64,
+            &mut out,
+        );
+        let got = out[0] as u128 | ((out[1] as u128) << 64);
+        assert_eq!(got, reference(a, b), "a={a} b={b}");
+    }
+}
+
+/// The emitted MSL/CUDA carries the gcd and its comparison helper.
+#[test]
+fn gcd128_emits_for_metal_and_cuda() {
+    let metal = maph::gl::metal_roots();
+    assert!(
+        metal.contains("void gcd128(ulong a_lo, ulong a_hi, ulong b_lo, ulong b_hi, ulong out[2])"),
+        "the MSL gcd128 signature is missing:\n{metal}"
+    );
+    assert!(metal.contains("bool less128("), "{metal}");
+    let cuda = maph::gl::cuda_roots();
+    assert!(
+        cuda.contains("void gcd128(unsigned long long a_lo"),
         "{cuda}"
     );
 }

@@ -198,3 +198,103 @@ pub const fn combine_rays<const DIM: usize>(
         k += 1;
     }
 }
+
+/// The count of leading zero bits of a 64-bit word — the body's own name for the intrinsic the table maps
+/// (`clz` in MSL, `__clzll` in CUDA).
+pub const fn leading_zeros(x: u64) -> u32 {
+    x.leading_zeros()
+}
+
+/// The count of trailing zero bits of a non-zero 64-bit word: `63 - clz` of its lowest set bit.
+pub const fn trailing_zeros(x: u64) -> u32 {
+    63 - leading_zeros(x & ((!x) + 1))
+}
+
+/// Is the two-limb unsigned value `(a_lo, a_hi)` strictly less than `(b_lo, b_hi)`?
+#[cuda]
+#[metal]
+pub const fn less128(a_lo: u64, a_hi: u64, b_lo: u64, b_hi: u64) -> bool {
+    let mut less: bool = false;
+    if a_hi < b_hi {
+        less = true;
+    } else {
+        if a_hi == b_hi {
+            if a_lo < b_lo {
+                less = true;
+            }
+        }
+    }
+    less
+}
+
+/// The greatest common divisor of two non-negative two-limb values (Stein's binary algorithm: shift out the
+/// twos, subtract the smaller from the larger, shift the count back in at the end). The limbs of the sweep's
+/// ray entries are non-negative here — the caller takes the absolute value of an i128 first.
+#[cuda]
+#[metal]
+pub const fn gcd128(a_lo: u64, a_hi: u64, b_lo: u64, b_hi: u64, out: &mut [u64; 2]) {
+    let mut x_lo: u64 = a_lo;
+    let mut x_hi: u64 = a_hi;
+    let mut y_lo: u64 = b_lo;
+    let mut y_hi: u64 = b_hi;
+    let mut r_lo: u64 = 0;
+    let mut r_hi: u64 = 0;
+    if (x_lo | x_hi) == 0 {
+        r_lo = y_lo;
+        r_hi = y_hi;
+    } else {
+        if (y_lo | y_hi) == 0 {
+            r_lo = x_lo;
+            r_hi = x_hi;
+        } else {
+            // the twos the two share: the only twos that belong in the gcd
+            let mut shift: usize = 0;
+            while ((x_lo & 1) == 0) && ((y_lo & 1) == 0) {
+                x_lo = (x_lo >> 1) | (x_hi << 63);
+                x_hi = x_hi >> 1;
+                y_lo = (y_lo >> 1) | (y_hi << 63);
+                y_hi = y_hi >> 1;
+                shift += 1;
+            }
+            // both are now not both even; subtract the smaller, strip the twos of the difference
+            while !((x_lo == y_lo) && (x_hi == y_hi)) {
+                while (x_lo & 1) == 0 {
+                    x_lo = (x_lo >> 1) | (x_hi << 63);
+                    x_hi = x_hi >> 1;
+                }
+                while (y_lo & 1) == 0 {
+                    y_lo = (y_lo >> 1) | (y_hi << 63);
+                    y_hi = y_hi >> 1;
+                }
+                // the twos may have made them equal: the end, not a subtraction to zero
+                if !((x_lo == y_lo) && (x_hi == y_hi)) {
+                    if less128(x_lo, x_hi, y_lo, y_hi) {
+                        let t_lo: u64 = x_lo;
+                        let t_hi: u64 = x_hi;
+                        x_lo = y_lo;
+                        x_hi = y_hi;
+                        y_lo = t_lo;
+                        y_hi = t_hi;
+                    }
+                    let n_lo: u64 = x_lo - y_lo;
+                    let mut n_hi: u64 = x_hi - y_hi;
+                    if x_lo < y_lo {
+                        n_hi -= 1;
+                    }
+                    x_lo = n_lo;
+                    x_hi = n_hi;
+                }
+            }
+            r_lo = x_lo;
+            r_hi = x_hi;
+            let mut done: usize = 0;
+            while done < shift {
+                r_hi = (r_hi << 1) | (r_lo >> 63);
+                r_lo = r_lo << 1;
+                done += 1;
+            }
+        }
+    }
+    out[0] = r_lo;
+    out[1] = r_hi;
+}
