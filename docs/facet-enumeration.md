@@ -138,6 +138,14 @@ weight-sorted 0.16 s, and a random shuffle of the same 132 rows exceeds 200 s (1
 the seed ridge DD is 13-19 s in the three structured orders. Ordering cannot save the target: the
 reversed order still reaches tens of thousands of rays by row 147.
 
-So the remaining acts are: seed a level-1 pivot walk (a facet of `conv(T)` from an exact LP on
-`{z : z·r ≥ 0, r ∈ T}`, whose extreme rays are the ridges) and run the same class walk with the
-facet's stabiliser `K = stab_G(F)`; or a ridge routine that does not go through a DD.
+The seed facet's own structure: its stabiliser `K = stab_G(F)` has order 41,472 at the target
+(`(S_3 × S_4)² ⋊ C_2` for the positivity facet, orbit 64) and acts on the 240 tight vertices with **two**
+orbits `[144, 96]`; at every rung all other positivity facets adjacent to the seed give positivity ridges
+(13 of 17 at (2,2,2,2), 46 of 370 at (2,2,4,3), and all 63 of them at the target). Ridge sizes at
+(2,3,2,4): median 52 of 132 tight vertices.
+
+The level-1 class walk (`PIVOT_WALK=1`, `facet_classes_of`) was implemented: recursive ADM with `K`,
+seeded from a positivity ridge. It is **correct** (same swing counts at every rung) and **slower**: at
+(2,3,2,3) 1.6 s against the DD's 0.29 s; at (2,3,2,4) 80 s against 14.5 s. The profile of the walk
+shows the cost is not the per-ridge DD (21 ms) but `orbit_of_mask` under `K` run per sub-ridge — so a
+faster canonicaliser (or a memoised orbit), not more recursion, is the next thing to try.
