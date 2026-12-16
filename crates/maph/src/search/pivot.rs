@@ -183,26 +183,41 @@ pub fn ridges_with_retry(
     attempts: u64,
 ) -> Option<Vec<Vec<usize>>> {
     let traced = std::env::var("PIVOT_TRACE").is_ok();
+    let weight = |v: usize| vertices[v].iter().filter(|x| **x != 0).count();
     let mut order: Vec<usize> = tight.to_vec();
     for attempt in 0..attempts.max(1) {
-        if attempt > 0 {
-            let mut state = attempt
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            for i in (1..order.len()).rev() {
-                state = state
+        // The structured orders come before the shuffles: they are the ones that have ever been good.
+        match attempt {
+            0 => {}
+            1 => order.reverse(),
+            2 => order.sort_by_key(|v| (weight(*v), *v)),
+            3 => order.sort_by_key(|v| (std::cmp::Reverse(weight(*v)), std::cmp::Reverse(*v))),
+            seed => {
+                let mut state = seed
                     .wrapping_mul(6364136223846793005)
                     .wrapping_add(1442695040888963407);
-                let j = (state >> 33) as usize % (i + 1);
-                order.swap(i, j);
+                for i in (1..order.len()).rev() {
+                    state = state
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    let j = (state >> 33) as usize % (i + 1);
+                    order.swap(i, j);
+                }
             }
         }
+        let label = match attempt {
+            0 => "natural",
+            1 => "reversed",
+            2 => "weight asc",
+            3 => "weight desc",
+            _ => "shuffle",
+        };
         let start = std::time::Instant::now();
         match ridges_attempt(&order, vertices, cap) {
             Some(ridges) => {
                 if traced {
                     println!(
-                        "ridges: attempt {attempt} gave {} ridges in {:.1}s",
+                        "ridges: attempt {attempt} ({label}) gave {} ridges in {:.1}s",
                         ridges.len(),
                         start.elapsed().as_secs_f64()
                     );
@@ -212,7 +227,7 @@ pub fn ridges_with_retry(
             None => {
                 if traced {
                     println!(
-                        "ridges: attempt {attempt} abandoned at the cap in {:.1}s",
+                        "ridges: attempt {attempt} ({label}) abandoned at the cap in {:.1}s",
                         start.elapsed().as_secs_f64()
                     );
                 }
