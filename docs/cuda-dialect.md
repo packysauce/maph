@@ -1,0 +1,85 @@
+# The CUDA dialect — why, what exists, what it takes
+
+Notes from the session that enumerated the (2,4,2,4) Bell polytope and found the one step worth
+moving to a GPU. Written to be picked up cold.
+
+## Where the search got to
+
+Target: lefttosolve.com's *"Complete list of facet classes of the two-setting, four-outcome bipartite
+Bell polytope"* — `(2,2,4,4)`, 256 deterministic behaviours, dim 48, |G| = 2,654,208, N = number of
+G-classes of facets. Jesus & Zambrini Cruzeiro list 34 classes (11,665,992 facets) without a
+completeness claim; Staufenbiel recovers 34 by sampling.
+
+Our class walk (`search/pivot.rs::class_walk_from`, seeded from the smallest sampled neighbour's
+facet) drained its queue: **34 classes, 5 unresolved at the DD cap** in 324 s on puter. Closing the
+5 holes gives the adjacency-closed certificate the site's contract asks for.
+
+Speed work on the way there:
+
+- `memory/facets.rs`: `Mask<const W: usize>([u64; W])` by value; `apply` is a `const fn`.
+- The symmetry group on the Alice-by-Bob grid (`fibres_a × fibres_b`, `v = fa*fibres_b + fb`):
+  each element is a row permutation times a column permutation (a setting permutation and one outcome
+  permutation per setting, the wreath action on base-`o` digits), plus a transpose when the scenario
+  is symmetric. `grid_group` lists them (1152 × 1152 at the target).
+- `canonical_mask_grid` / `canonical_mask` (hybrid: orbit walk while ≤ 20 000 elements, grid form
+  beyond): the canonical form equals `orbit_of_mask(..)[0]`. 2 s → **36 ms** per target mask
+  (75 ms with `Vec<u64>`, 36 ms after `Mask<W>`).
+- `canonical_grid_const::<W, R, C>(mask, rows, cols, swap)` runs in `const`; a test bakes the
+  positivity canonical form of (2,2,2,2) and (2,2,3,2) at compile time and checks it against the
+  orbit walk and the runtime form. (2,3,2,4)'s const form exceeds the const-eval budget.)
+- `PIVOT_CHECKPOINT=<path>` writes the walk state after every class to `<path>.<sa><oa><sb><ob>`
+  (per scenario) and resumes from it.
+- Benchmarks (same HEAD): M4 Max 14 cores native — grid canonical 34.3 ms/mask, 2324 walk 3.15 s;
+  Ryzen 9 5950X 32 threads — 45.8 ms, 5.07 s; 5950X native is no better (50.5 ms, 5.06 s).
+
+## The one CUDA-shaped step
+
+The canonicaliser is "min over (row perm × col perm) of a packed 256-bit word array": 1.33 M
+independent candidates per mask, each a few 16-bit shift/mask/permute ops, no data dependence, 32
+bytes in / 32 bytes out. One thread per candidate and a block reduction is the kernel. The walk is
+~268 s of canonicalising out of 324 s.
+
+NOT GPU-shaped: orbit BFS (hash set, pointer chase), `sweep` (DD is row-sequential with a growing
+ray list), `neighbour` (RREF/null_basis over Frac).
+
+## What the lowering stack has, and where the copying is
+
+- `pipeline/lower.rs`: `Dialect { name, spell }` (Glsl, Blender, Wgsl, Wesl) + `Spellings{scalar,
+  vec2, vec4}` + `emit_graph<D: Dialect>` (gpu_header flag, definitions fn) + `Emit` trait, refusal
+  kinds Empty/Cyclic/Uncovered/Unsupported/Nullary/UnboundParameter.
+- `operators.rs`: `OpSpec{algebra,name,inputs,output,witness}`; `OperationTargets{glsl,wgsl,blender}`
+  resolved by signature via `targets_of`; ~40 rows; const claim `the_two_columns_are_filled_together`.
+- `ir.rs`: `GlslFn/ShaderNode`, `WgslFn/WgslNode`, `ToShaderNode/ToWgslNode`, inventory collection.
+- `gl/mod.rs`: Rust stand-ins (V2..V4, sqrt); `with_dependencies` / `wgsl_with_dependencies`; 52
+  `#[glsl]`/`#[wgsl]` bodies; CLI verbs `maph glsl`, `maph wgsl`.
+- **The macro side has no dialect abstraction**: `maph-macros/src/glsl.rs` (928 L) and `wgsl.rs`
+  (623 L) each carry their own `struct Body` walker; WGSL imports only `calls_marked`, `field_row`,
+  `pascal_case`, `signature_row` from GLSL. `ast.rs` (`AstGraph`) is shared but used only by
+  `calls_marked`.
+
+## Plan
+
+1. **Dialect-parameterise the macro walker** (`maph-macros/src/shader.rs`): a `Spelling` trait
+   (NAME, HAS_WHILE, DEFAULT_CEILING, ty/binop/unop/literal, call rename, local decl, for header,
+   signature) with one `Body<S: Spelling>`; Glsl and Wgsl become tables (~60–120 L each), refusal
+   messages come from `S::NAME`. Gate: snapshot the emitted text of the 52 bodies before/after —
+   must be byte-identical; the refusal tests stay.
+2. **Then `#[cuda]` is a `Spelling` impl**, not a copy: type table (`u64 → unsigned long long`...),
+   bitwise binops, `__popcll`/`__ffsll`/`__clzll` renames, `__device__` in signature.
+3. `ir.rs` CudaFn/CudaNode/ToCudaNode + inventory; `OperationTargets.cuda` column (fill from the
+   glsl spelling where they coincide; extend the const claim to three columns); `lower.rs`
+   `struct Cuda` Dialect + `impl Emit for Cuda` (CUDA is C-like → the GLSL branch, `Spellings{scalar
+   "float", vec2 "float2", vec4 "float4"}`) + `cuda_with_dependencies`; `gl/mod.rs` re-exports and
+   helpers; CLI verb `maph cuda --node`.
+
+## Gaps the shader subset has today (independent of the dialect refactor)
+
+- **No bitwise operators**: both `glsl_binop` and `wgsl_binop` accept only `+ - * / % && || == != <
+  <= > >=`. No `& | ^ << >>`. The canonicaliser is nothing but those. (Adds to GLSL/WGSL too.)
+- **64-bit integers map to `int`**: `glsl_ty` sends `u64/i64/usize/isize` to `int` (32-bit in GLSL).
+  CUDA needs `unsigned long long` / `long long` plus popcount / trailing-zeros / leading-zeros
+  intrinsic rows.
+- **Threads, pointers, reduction**: the stack emits one scalar function ("deliberately a function,
+  not a complete shader: the entry point, uniforms and wrapper belong to the host"). A kernel wants
+  pointer parameters, `threadIdx.x`-indexed loops, and `__shfl_xor_sync`-style reduction. Keep the
+  reduction in a hand-written `__global__` wrapper, as the repo does for entry points.
