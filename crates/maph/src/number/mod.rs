@@ -8,6 +8,7 @@ pub mod address;
 pub mod binary;
 pub mod circle;
 pub mod coins;
+pub mod cylinder;
 pub mod divisors;
 pub mod double;
 pub mod fix;
