@@ -1187,6 +1187,132 @@ pub(crate) fn canonical_mask<const W: usize>(
     *orbit.iter().min().expect("the orbit has the mask in it")
 }
 
+/// One pass of the grid canonicaliser, in `const`: the mask's rows by value and the permutation tables as
+/// slices, so nothing is allocated.
+const fn canonical_grid_pass<const W: usize, const R: usize, const C: usize>(
+    rows: &[u64; 64],
+    row_perms: &[[u16; R]],
+    col_perms: &[[u16; C]],
+    best: &mut [u64; W],
+    have_best: &mut bool,
+) {
+    let per_word = 64 / C;
+    let mut ri = 0usize;
+    while ri < row_perms.len() {
+        let row_perm = &row_perms[ri];
+        let mut permuted = [0u64; 64];
+        let mut k = 0usize;
+        while k < R {
+            permuted[row_perm[k] as usize] = rows[k];
+            k += 1;
+        }
+        let mut ci = 0usize;
+        while ci < col_perms.len() {
+            let col_perm = &col_perms[ci];
+            let mut cand = [0u64; W];
+            let mut verdict = if *have_best { 0i32 } else { -1i32 };
+            let mut j = 0usize;
+            while j < W {
+                let mut w = 0u64;
+                let mut kk = 0usize;
+                while kk < per_word {
+                    let fa = j * per_word + kk;
+                    if fa < R {
+                        let mut x = permuted[fa];
+                        let mut t = 0u64;
+                        while x != 0 {
+                            let b = x.trailing_zeros() as usize;
+                            t |= 1u64 << col_perm[b];
+                            x &= x - 1;
+                        }
+                        w |= t << (kk * C);
+                    }
+                    kk += 1;
+                }
+                cand[j] = w;
+                if verdict == 0 {
+                    if w > best[j] {
+                        verdict = 1;
+                    } else if w < best[j] {
+                        verdict = -1;
+                    }
+                }
+                j += 1;
+            }
+            if verdict < 0 {
+                *best = cand;
+                *have_best = true;
+            }
+            ci += 1;
+        }
+        ri += 1;
+    }
+}
+
+/// The canonical form of a mask under the grid group, **at compile time**: the mask is by value, the
+/// permutation tables are slices of fixed-width arrays, and nothing is allocated.
+///
+/// `rows` permutes Alice's `R` fibres, `cols` Bob's `C`, the `R * C` vertices are packed `C` to a row with `C`
+/// dividing 64 so no row straddles a word, and `swap` transposes the square grid after the same pass. This is
+/// the same function as [`canonical_mask_grid`], in the shape the const evaluator takes.
+pub const fn canonical_grid_const<const W: usize, const R: usize, const C: usize>(
+    mask: [u64; W],
+    rows_perms: &[[u16; R]],
+    col_perms: &[[u16; C]],
+    swap: bool,
+) -> [u64; W] {
+    assert!(C <= 64 && 64 % C == 0, "a row must divide a word");
+    assert!(R <= 64, "the rows are held in a 64-entry array");
+    assert!(
+        W == (R * C + 63) / 64,
+        "the word count is the grid's vertex count over 64"
+    );
+    let row_mask = if C == 64 { u64::MAX } else { (1u64 << C) - 1 };
+    let mut rows = [0u64; 64];
+    let mut fa = 0usize;
+    while fa < R {
+        rows[fa] = (mask[(fa * C) / 64] >> ((fa * C) % 64)) & row_mask;
+        fa += 1;
+    }
+    let mut best = [0u64; W];
+    let mut have_best = false;
+    canonical_grid_pass::<W, R, C>(&rows, rows_perms, col_perms, &mut best, &mut have_best);
+    if swap {
+        assert!(R == C, "the transpose needs a square grid");
+        let mut transposed = [0u64; 64];
+        let mut f = 0usize;
+        while f < R {
+            let mut x = rows[f];
+            while x != 0 {
+                let b = x.trailing_zeros() as usize;
+                transposed[b] |= 1u64 << f;
+                x &= x - 1;
+            }
+            f += 1;
+        }
+        canonical_grid_pass_transposed::<W, R, C>(
+            &transposed,
+            col_perms,
+            rows_perms,
+            &mut best,
+            &mut have_best,
+        );
+    }
+    assert!(have_best, "the group is never empty");
+    best
+}
+
+/// The transposed pass: the transposed grid's rows are Alice's columns, so the two tables swap roles.
+const fn canonical_grid_pass_transposed<const W: usize, const R: usize, const C: usize>(
+    transposed: &[u64; 64],
+    col_perms: &[[u16; C]],
+    row_perms: &[[u16; R]],
+    best: &mut [u64; W],
+    have_best: &mut bool,
+) {
+    canonical_grid_pass::<W, C, R>(transposed, col_perms, row_perms, best, have_best);
+}
+
 /// [`canonical_mask_grid`] for a mask given as a slice, dispatching the const-generic word count on the
 /// length.
 pub(crate) fn canonical_mask_grid_slice(mask: &[u64], group: &GridGroup) -> Vec<u64> {

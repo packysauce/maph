@@ -2,7 +2,8 @@
 
 use maph::Frac;
 use maph::search::facets::{
-    affine_coordinates, behaviours, enumerate, extreme_rays, rank, vertex_generators,
+    affine_coordinates, behaviours, canonical_grid_const, enumerate, extreme_rays, rank,
+    vertex_generators,
 };
 use maph::search::pivot::{
     canonical_mask_by_grid, canonical_mask_by_orbit, class_walk_from_sampled_neighbour,
@@ -730,4 +731,180 @@ fn the_grid_canonical_form_agrees_with_the_orbit_walk() {
         total / 20,
         worst
     );
+}
+
+// --- the canonicaliser at compile time -------------------------------------------------------------
+
+/// Permutations of `0..n` by counting base-`n` strings and keeping the ones that use each value once.
+const fn perm_list(n: usize) -> ([[u8; 4]; 24], usize) {
+    let mut out = [[0u8; 4]; 24];
+    let mut count = 0usize;
+    let mut total = 1usize;
+    let mut i = 0usize;
+    while i < n {
+        total *= n;
+        i += 1;
+    }
+    let mut code = 0usize;
+    while code < total {
+        let mut p = [0u8; 4];
+        let mut c = code;
+        let mut used = 0u32;
+        let mut ok = true;
+        let mut k = 0usize;
+        while k < n {
+            let v = c % n;
+            c /= n;
+            if (used >> v) & 1 == 1 {
+                ok = false;
+            }
+            used |= 1 << v;
+            p[k] = v as u8;
+            k += 1;
+        }
+        if ok {
+            out[count] = p;
+            count += 1;
+        }
+        code += 1;
+    }
+    (out, count)
+}
+
+/// A party's fibre permutations, in `const`: a setting permutation and one outcome permutation per setting.
+const fn fibre_perm_list<const FIBRES: usize, const MAX: usize>(
+    settings: usize,
+    outcomes: usize,
+    out: &mut [[u16; FIBRES]; MAX],
+) -> usize {
+    let (sp, sp_n) = perm_list(settings);
+    let (vp, vp_n) = perm_list(outcomes);
+    let mut count = 0usize;
+    let mut si = 0usize;
+    while si < sp_n {
+        let mut choices = 1usize;
+        let mut i = 0usize;
+        while i < settings {
+            choices *= vp_n;
+            i += 1;
+        }
+        let mut pick = 0usize;
+        while pick < choices {
+            let mut code = pick;
+            let mut chosen = [0usize; 4];
+            let mut k = 0usize;
+            while k < settings {
+                chosen[k] = code % vp_n;
+                code /= vp_n;
+                k += 1;
+            }
+            let mut map = [0u16; FIBRES];
+            let mut f = 0usize;
+            while f < FIBRES {
+                let mut image = 0usize;
+                let mut place = 1usize;
+                let mut i = 0usize;
+                while i < settings {
+                    let mut p = 1usize;
+                    let mut j = 0usize;
+                    while j < sp[si][i] as usize {
+                        p *= outcomes;
+                        j += 1;
+                    }
+                    let source = (f / p) % outcomes;
+                    image += vp[chosen[i]][source] as usize * place;
+                    place *= outcomes;
+                    i += 1;
+                }
+                map[f] = image as u16;
+                f += 1;
+            }
+            out[count] = map;
+            count += 1;
+            pick += 1;
+        }
+        si += 1;
+    }
+    count
+}
+
+/// The positivity tight mask: every behaviour except `a0 = 0 and b0 = 0`.
+const fn positivity_mask<const W: usize>(
+    fibres_a: usize,
+    fibres_b: usize,
+    outcomes_a: usize,
+    outcomes_b: usize,
+) -> [u64; W] {
+    let mut mask = [0u64; W];
+    let mut fa = 0usize;
+    while fa < fibres_a {
+        let mut fb = 0usize;
+        while fb < fibres_b {
+            if fa % outcomes_a != 0 || fb % outcomes_b != 0 {
+                let v = fa * fibres_b + fb;
+                mask[v / 64] |= 1u64 << (v % 64);
+            }
+            fb += 1;
+        }
+        fa += 1;
+    }
+    mask
+}
+
+// (2,2,2,2): 4 x 4 behaviours, one word, the parties exchangeable
+const ROWS_2222: [[u16; 4]; 8] = {
+    let mut out = [[0u16; 4]; 8];
+    let n = fibre_perm_list::<4, 8>(2, 2, &mut out);
+    assert!(n == 8, "the (2,2) fibre group has order 2! (2!)^2 = 8");
+    out
+};
+const MASK_2222: [u64; 1] = positivity_mask::<1>(4, 4, 2, 2);
+const CANON_2222: [u64; 1] =
+    canonical_grid_const::<1, 4, 4>(MASK_2222, &ROWS_2222, &ROWS_2222, true);
+
+// (2,2,3,2): 4 Alice x 8 Bob behaviours, one word, the parties differ
+const ROWS_2232: [[u16; 4]; 8] = {
+    let mut out = [[0u16; 4]; 8];
+    let n = fibre_perm_list::<4, 8>(2, 2, &mut out);
+    assert!(n == 8);
+    out
+};
+const COLS_2232: [[u16; 8]; 48] = {
+    let mut out = [[0u16; 8]; 48];
+    let n = fibre_perm_list::<8, 48>(3, 2, &mut out);
+    assert!(n == 48, "the (3,2) fibre group has order 3! (2!)^3 = 48");
+    out
+};
+const MASK_2232: [u64; 1] = positivity_mask::<1>(4, 8, 2, 2);
+const CANON_2232: [u64; 1] =
+    canonical_grid_const::<1, 4, 8>(MASK_2232, &ROWS_2232, &COLS_2232, false);
+
+/// The canonicaliser evaluates at compile time: the const form of the positivity mask's canonical form is a
+/// `const` item, and it equals what the orbit walk and the runtime grid form say.
+#[test]
+fn the_canonical_form_is_a_compile_time_value() {
+    let cases: [(&str, Vec<u64>, Vec<u64>, Vec<u64>); 2] = [
+        (
+            "(2,2,2,2)",
+            CANON_2222.to_vec(),
+            canonical_mask_by_orbit(2, 2, 2, 2, &MASK_2222),
+            canonical_mask_by_grid(2, 2, 2, 2, &MASK_2222).unwrap(),
+        ),
+        (
+            "(2,2,3,2)",
+            CANON_2232.to_vec(),
+            canonical_mask_by_orbit(2, 2, 3, 2, &MASK_2232),
+            canonical_mask_by_grid(2, 2, 3, 2, &MASK_2232).unwrap(),
+        ),
+    ];
+    for (name, at_const, orbit, grid) in cases {
+        assert_eq!(
+            at_const, orbit,
+            "{name}: the const form disagrees with the orbit walk"
+        );
+        assert_eq!(
+            at_const, grid,
+            "{name}: the const form disagrees with the runtime grid form"
+        );
+    }
 }
