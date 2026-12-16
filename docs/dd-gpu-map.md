@@ -75,3 +75,20 @@ today). 8 is the open problem; 9 is the deliverable that only exists once 8 is c
   `if ((g[0] | g[1]) != 0) { return divide_ray(g[0], g[1], lo, hi); }`) but on device the entries come back
   unchanged — the gcd path inside `normalise_ray` is suspect (the emitted `divide_ray`/`divide128` are fine by
   the oracle). Next: print `g[0], g[1]` from the kernel or run one entry through it.
+
+## 2026-12-16 metal debugging notes (normalise_ray)
+
+How to see inside an emitted MSL body without a debugger: take the text from `maph metal --node X`, add a
+`device ulong* dbg [[buffer(2)]]` parameter to the function, write `dbg[0] = g[0]; dbg[1] = g[1];` at the
+line of interest, wrap it in a kernel that copies the buffers in/out of thread-local arrays, run ONE thread
+and print the buffer. That is `/tmp/norm_probe.swift`.
+
+What it shows:
+- Input `[240, 360, 0, …]` (all positive, two non-zero): `g = 120, out = [2, 3]` — the emitted
+  `normalise_ray` is **correct** for that case.
+- Input = the first real oracle line (49 entries, mixed signs, magnitudes ~1e16): `g = 1, out = (75495551853997920,
+  hi = 1)` — gcd collapsed to 1 and the high limb came out 1. So the fault is in the emitted gcd/divide path
+  for mixed-sign large entries, not the Swift harness (harness copy-in/out already matches the probe).
+Next suspect: `gcd128` when called with a two-limb value whose `hi` is `UInt64.max` after the abs step
+(`!a_hi` on a negative whose `a_lo != 0` → `a_hi = 0`, fine; but `a_lo == 0` case gives `!max + 1 = 0`), or
+`divide128` with `d_hi = 0, d_lo = 1`. One thread + dbg prints settles it in a minute.

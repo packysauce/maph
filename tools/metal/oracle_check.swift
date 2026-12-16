@@ -25,7 +25,10 @@ kernel void dk(device const ulong* n [[buffer(0)]], device const ulong* d [[buff
     out[t*2] = r[0]; out[t*2+1] = r[1];
 }
 kernel void nk(device ulong* lo [[buffer(0)]], device ulong* hi [[buffer(1)]], uint t [[thread_position_in_grid]]) {
-    normalise_ray(lo + t * 49, hi + t * 49);
+    ulong lo2[49]; ulong hi2[49];
+    for (uint i = 0; i < 49; i++) { lo2[i] = lo[t * 49 + i]; hi2[i] = hi[t * 49 + i]; }
+    normalise_ray(lo2, hi2);
+    for (uint i = 0; i < 49; i++) { lo[t * 49 + i] = lo2[i]; hi[t * 49 + i] = hi2[i]; }
 }
 """
 let device = MTLCreateSystemDefaultDevice()!
