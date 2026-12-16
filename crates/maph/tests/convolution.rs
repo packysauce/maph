@@ -1,8 +1,8 @@
 //! The cylinder read in reverse: the diagonals of the outer product, the carries that blur them, and the
 //! no-carry band where the product's bits are the cross-sections.
 
-use maph::cylinder::{carries, carry_mass, diagonal, flatten, width};
-use maph::number::cylinder::TheDiagonalsRebuildTheProduct;
+use maph::convolution::{carries, carry_mass, diagonal, flatten, width};
+use maph::number::convolution::TheDiagonalsRebuildTheProduct;
 
 /// A small worked case: 3 ⊗ 3 is the cylinder with sections (1, 2, 1) — one carry — and it flattens to 9,
 /// not to the bits of (1, 2, 1).

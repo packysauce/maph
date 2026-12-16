@@ -1,4 +1,30 @@
-//! The cylinder, read in reverse: a product of two bit-vectors is the flattening of their outer product.
+//! Bit convolution and its carries: what a product of bit-vectors destroys when it is flattened.
+//!
+//! Search terms: carry, carries, carryless multiplication, carriless, bit convolution, polynomial
+//! multiplication at 2, outer product diagonals, anti-diagonal sums, rank-1 tensor, factoring, extrusion.
+//!
+//! A product of two numbers is a **bit convolution**: with `a_i`, `b_j` the bits,
+//!
+//! ```text
+//!   P[k] = sum_{i + j = k} a_i b_j          the anti-diagonal sums of the outer product a ⊗ b
+//!   N    = a * b = sum_k P[k] 2^k           the flattening
+//! ```
+//!
+//! The CAD picture (a circle profile swept along a line gives a cylinder) is the outer product `a ⊗ b`:
+//! the diagonals are its cross-sections, and the number `N` is what you see when the solid is flattened
+//! onto one axis. Reversing the extrusion (factoring) means recovering the profile and the path from the
+//! solid.
+//!
+//! What the flattening destroys is the **carry**: a diagonal with `P[k] ≥ 2` has already forgotten which
+//! `(i, j)` pairs made it. Where no diagonal reaches two the cylinder is readable straight off `N`'s bits
+//! — [`TheNoCarryCaseIsTheProductOfPopcounts`] states exactly that — and every carry is a place where the
+//! flattened number no longer determines its own profile. Carries are also the no-carry band: diagonals
+//! with `P[k] < 2` are the cells that can only read 0 or 1.
+//!
+//! In `n` factors the object is the rank-1 tensor `a ⊗ b ⊗ …`; the functions here are the `K = 2` case
+//! over `u64`.
+//!
+//! //! The cylinder, read in reverse: a product of two bit-vectors is the flattening of their outer product.
 //!
 //! CAD picture: a **circle** (the profile, `a`'s bits) swept along a **line** (the path, `b`'s bits) gives a
 //! **cylinder** — the outer product `a ⊗ b`. Its cross-sections are the diagonals
