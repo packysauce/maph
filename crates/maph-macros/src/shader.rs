@@ -29,10 +29,22 @@ pub(crate) trait Spelling {
     fn call_name(name: &str) -> String;
     /// One local declaration (mutable as Rust marked it).
     fn local(mutable: bool, ty: &str, name: &str, value: &str) -> String;
+    /// One parameter declaration, in the dialect's own order (`ty name` or `name: ty`).
+    fn parameter(name: &str, ty: &str) -> String;
+    /// A local whose type is a fixed-size array, filled with `count` copies of `value`.
+    fn local_array(element: &str, length: &str, name: &str, value: &str, count: usize) -> String {
+        let values: Vec<&str> = core::iter::repeat_n(value, count).collect();
+        format!("{element} {name}[{length}] = {{ {} }};", values.join(", "))
+    }
+    /// A parameter whose type is a fixed-size array (`&[T; N]` by value in the body).
+    fn array_parameter(name: &str, element: &str, length: &str) -> String {
+        format!("{element} {name}[{length}]")
+    }
     /// The header of a counted `for` loop, up to and including the opening brace.
     fn for_header(counter: &str, start: &str, comparison: &str, end: &str) -> String;
-    /// The opening line of a function, up to and including the opening brace.
-    fn signature(name: &str, parameters: &[(String, String)], returns: Option<&str>) -> String;
+    /// The opening line of a function, up to and including the opening brace; `parameters` are ready
+    /// declarations ([`Spelling::parameter`] or [`Spelling::array_parameter`]).
+    fn signature(name: &str, parameters: &[String], returns: Option<&str>) -> String;
 }
 
 /// The writer: a Rust body walked into one dialect's source, one statement at a time.
@@ -69,6 +81,54 @@ impl<S: Spelling> Body<S> {
         self.out.push('\n');
     }
 
+    /// The type an untyped local takes from its initialiser: an integer literal whose suffix names a Rust
+    /// integer type (`0i64` is a `long`). Anything else has no inferred type to spell.
+    fn suffixed_type(&self, expression: &syn::Expr) -> Option<syn::Type> {
+        if let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Int(value),
+            ..
+        }) = expression
+        {
+            let suffix = value.suffix();
+            if !suffix.is_empty() {
+                return syn::parse_str::<syn::Type>(suffix).ok();
+            }
+        }
+        None
+    }
+
+    /// An array length: a literal, or a const generic parameter folded to its value.
+    fn array_length(&self, length: &syn::Expr) -> Result<String, syn::Error> {
+        match length {
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(value),
+                ..
+            }) => Ok(value.base10_digits().to_string()),
+            syn::Expr::Path(path) => {
+                if let Some(ident) = path.path.get_ident() {
+                    let name = ident.to_string();
+                    if let Some((_, literal)) = self.consts.iter().find(|(key, _)| *key == name) {
+                        return Ok(literal.clone());
+                    }
+                }
+                Err(syn::Error::new_spanned(
+                    length,
+                    format!(
+                        "a {} array length must be a literal or a folded const parameter",
+                        S::NAME
+                    ),
+                ))
+            }
+            other => Err(syn::Error::new_spanned(
+                other,
+                format!(
+                    "a {} array length must be a literal or a folded const parameter",
+                    S::NAME
+                ),
+            )),
+        }
+    }
+
     pub(crate) fn block(&mut self, block: &syn::Block) -> Result<(), syn::Error> {
         let count = block.stmts.len();
         for (index, statement) in block.stmts.iter().enumerate() {
@@ -82,9 +142,15 @@ impl<S: Spelling> Body<S> {
             syn::Stmt::Local(local) => {
                 // syn 3 keeps `let x: f32 = ...` as a typed *pattern*; the annotation is required, because the
                 // target has no inferred locals and the token stream does not carry a type anywhere else.
+                let Some(init) = &local.init else {
+                    return Err(syn::Error::new_spanned(
+                        &local.pat,
+                        format!("a {} local needs a value", S::NAME),
+                    ));
+                };
                 let (pattern, ty) = match &local.pat {
                     syn::Pat::Type(typed) => match &*typed.pat {
-                        syn::Pat::Ident(pattern) => (pattern, &typed.ty),
+                        syn::Pat::Ident(pattern) => (pattern, (*typed.ty).clone()),
                         other => {
                             return Err(syn::Error::new_spanned(
                                 other,
@@ -92,6 +158,19 @@ impl<S: Spelling> Body<S> {
                             ));
                         }
                     },
+                    // `let mut total = 0i64;`: the suffix names the type; the emitted text must still be typed
+                    syn::Pat::Ident(pattern) => {
+                        let Some(ty) = self.suffixed_type(&init.expr) else {
+                            return Err(syn::Error::new_spanned(
+                                pattern,
+                                format!(
+                                    "a {} local needs a type annotation or a suffixed literal: `let x: f32 = ...`",
+                                    S::NAME
+                                ),
+                            ));
+                        };
+                        (pattern, ty)
+                    }
                     other => {
                         return Err(syn::Error::new_spanned(
                             other,
@@ -102,14 +181,32 @@ impl<S: Spelling> Body<S> {
                         ));
                     }
                 };
-                let Some(init) = &local.init else {
-                    return Err(syn::Error::new_spanned(
-                        &local.pat,
-                        format!("a {} local needs a value", S::NAME),
-                    ));
-                };
                 let name = pattern.ident.to_string();
-                let ty = S::ty(ty)?;
+                // a fixed-size array local: `[0u64; 4]` is a repeat, filled here
+                if let syn::Type::Array(array) = &ty {
+                    let element = S::ty(&array.elem)?;
+                    let length = self.array_length(&array.len)?;
+                    if let syn::Expr::Repeat(repeat) = &*init.expr {
+                        let value = self.expression(&repeat.expr)?;
+                        let count: usize = length.parse().map_err(|_| {
+                            syn::Error::new_spanned(
+                                &array.len,
+                                format!("a {} array repeat wants a literal length", S::NAME),
+                            )
+                        })?;
+                        let line = S::local_array(&element, &length, &name, &value, count);
+                        self.line(&line);
+                        return Ok(());
+                    }
+                    return Err(syn::Error::new_spanned(
+                        &init.expr,
+                        format!(
+                            "a {} array local is written as a repeat: `[0u64; n]`",
+                            S::NAME
+                        ),
+                    ));
+                }
+                let ty = S::ty(&ty)?;
                 let value = self.expression(&init.expr)?;
                 let line = S::local(pattern.mutability.is_some(), &ty, &name, &value);
                 self.line(&line);
@@ -140,6 +237,23 @@ impl<S: Spelling> Body<S> {
                 let left = self.expression(&it.left)?;
                 let right = self.expression(&it.right)?;
                 self.line(&format!("{left} = {right};"));
+                Ok(())
+            }
+            // `total += x`, `mask[i] |= ...`: the assign-operator family, written as it reads
+            syn::Expr::Binary(binary) => {
+                let Some(op) = assign_operator(&binary.op) else {
+                    let value = self.expression(expression)?;
+                    return if last {
+                        self.line(&format!("return {value};"));
+                        Ok(())
+                    } else {
+                        self.line(&format!("{value};"));
+                        Ok(())
+                    };
+                };
+                let left = self.expression(&binary.left)?;
+                let right = self.expression(&binary.right)?;
+                self.line(&format!("{left} {op}= {right};"));
                 Ok(())
             }
             syn::Expr::Break(_) => {
@@ -318,6 +432,11 @@ impl<S: Spelling> Body<S> {
                     arguments.join(", ")
                 )
             }
+            syn::Expr::Index(index) => {
+                let base = self.expression(&index.expr)?;
+                let at = self.expression(&index.index)?;
+                format!("{base}[{at}]")
+            }
             syn::Expr::Field(field) => {
                 let base = self.expression(&field.base)?;
                 let member = match &field.member {
@@ -341,6 +460,23 @@ impl<S: Spelling> Body<S> {
             }
         })
     }
+}
+
+/// The compound-assignment operator a `BinOp` is, when it is one.
+fn assign_operator(op: &syn::BinOp) -> Option<&'static str> {
+    Some(match op {
+        syn::BinOp::AddAssign(_) => "+",
+        syn::BinOp::SubAssign(_) => "-",
+        syn::BinOp::MulAssign(_) => "*",
+        syn::BinOp::DivAssign(_) => "/",
+        syn::BinOp::RemAssign(_) => "%",
+        syn::BinOp::BitXorAssign(_) => "^",
+        syn::BinOp::BitAndAssign(_) => "&",
+        syn::BinOp::BitOrAssign(_) => "|",
+        syn::BinOp::ShlAssign(_) => "<<",
+        syn::BinOp::ShrAssign(_) => ">>",
+        _ => return None,
+    })
 }
 
 /// One function, written in the dialect's spelling.
@@ -379,7 +515,7 @@ pub(crate) fn definition<S: Spelling>(
         }
     }
     let name = function.sig.ident.to_string();
-    let mut parameters: Vec<(String, String)> = Vec::new();
+    let mut parameters: Vec<String> = Vec::new();
     for argument in &function.sig.inputs {
         match argument {
             syn::FnArg::Typed(typed) => {
@@ -389,7 +525,52 @@ pub(crate) fn definition<S: Spelling>(
                         format!("a {} parameter must name one variable", S::NAME),
                     ));
                 };
-                parameters.push((pattern.ident.to_string(), S::ty(&typed.ty)?));
+                let name = pattern.ident.to_string();
+                let declaration = match &*typed.ty {
+                    syn::Type::Array(array) => {
+                        let element = S::ty(&array.elem)?;
+                        let length = match &array.len {
+                            syn::Expr::Lit(syn::ExprLit {
+                                lit: syn::Lit::Int(value),
+                                ..
+                            }) => value.base10_digits().to_string(),
+                            syn::Expr::Path(path) => {
+                                let folded = path
+                                    .path
+                                    .get_ident()
+                                    .and_then(|ident| {
+                                        let wanted = ident.to_string();
+                                        values
+                                            .iter()
+                                            .find(|(key, _)| *key == wanted)
+                                            .map(|(_, literal)| literal.clone())
+                                    })
+                                    .ok_or_else(|| {
+                                        syn::Error::new_spanned(
+                                            &array.len,
+                                            format!(
+                                                "a {} array length must be a literal or a const parameter with a value",
+                                                S::NAME
+                                            ),
+                                        )
+                                    })?;
+                                folded
+                            }
+                            other => {
+                                return Err(syn::Error::new_spanned(
+                                    other,
+                                    format!(
+                                        "a {} array length must be a literal or a const parameter with a value",
+                                        S::NAME
+                                    ),
+                                ));
+                            }
+                        };
+                        S::array_parameter(&name, &element, &length)
+                    }
+                    other => S::parameter(&name, &S::ty(other)?),
+                };
+                parameters.push(declaration);
             }
             syn::FnArg::Receiver(receiver) => {
                 return Err(syn::Error::new_spanned(

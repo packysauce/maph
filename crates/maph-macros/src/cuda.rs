@@ -232,15 +232,15 @@ impl crate::shader::Spelling for Cuda {
         format!("for (int {counter} = {start}; {counter} {comparison} {end}; {counter}++) {{")
     }
 
-    fn signature(name: &str, parameters: &[(String, String)], returns: Option<&str>) -> String {
-        let arguments: Vec<String> = parameters
-            .iter()
-            .map(|(name, ty)| format!("{ty} {name}"))
-            .collect();
+    fn parameter(name: &str, ty: &str) -> String {
+        format!("{ty} {name}")
+    }
+
+    fn signature(name: &str, parameters: &[String], returns: Option<&str>) -> String {
         format!(
             "__device__ {} {name}({}) {{",
             returns.unwrap_or("void"),
-            arguments.join(", ")
+            parameters.join(", ")
         )
     }
 }

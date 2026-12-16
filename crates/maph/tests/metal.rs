@@ -252,3 +252,28 @@ fn a_renamed_body_emits_its_own_definition() {
         "the gamma definition's own dependencies (cmul) are missing: {text}"
     );
 }
+
+/// An existing const fn over a fixed-size array (`moment::second_moment`) is a MSL body: array parameter,
+/// array indexing, compound assignment, and the const generic length folded to its value.
+#[test]
+fn a_const_fn_over_an_array_emits_for_metal_and_cuda() {
+    let metal = maph::gl::metal_roots();
+    assert!(
+        metal.contains("long second_moment(long family[3])"),
+        "the MSL body is missing or mis-shaped:\n{metal}"
+    );
+    assert!(
+        metal.contains("total += (family[index] * family[index]);"),
+        "{metal}"
+    );
+    assert!(metal.contains("while ((index < 3))"), "{metal}");
+    let cuda = maph::gl::cuda_roots();
+    assert!(
+        cuda.contains("long long second_moment(long long family[3])"),
+        "{cuda}"
+    );
+    assert!(
+        cuda.contains("total += (family[index] * family[index]);"),
+        "{cuda}"
+    );
+}

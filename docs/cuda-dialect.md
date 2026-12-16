@@ -321,3 +321,35 @@ So the next real step for a GPU DD is a sub-walker-type decision first (rays as 
 mod primes; a `sample` of a fixed-cap ray array with a length argument, the shape the const DD already proposed),
 then the small subset additions (index, compound assign, `for i in 0..n` over a counter with an array), and only
 then the three kernels.
+
+## Arrays, indexing, compound assignment (2026-12-16)
+
+The walker learned the constructs the const-fn algorithms use: fixed-size array parameters (`[T; N]` and the
+folded const parameter form `[T; SIZE]`), array locals as repeats (`[0u64; N]`), indexing in expressions and on
+the left of `=`, compound assignment (`+=  -=  *=  /=  %=  &=  |=  ^=  <<=  >>=`), and untyped locals when the
+initialiser is a suffixed literal (`let mut total = 0i64` → `long total = 0`). `Spelling` gained `parameter`
+(`ty name` vs WGSL's `name: ty`), `array_parameter`, `local_array`, and `signature` now takes ready parameter
+declarations.
+
+Validated by a real existing const fn, `analysis/moment.rs::second_moment<const SIZE>` (`#[metal(SIZE = 3)]`,
+`#[cuda(SIZE = 3)]`) and `total`:
+
+```metal
+long second_moment(long family[3]) {
+    long total = 0;
+    ulong index = 0;
+    while ((index < 3)) {
+        total += (family[index] * family[index]);
+        index += 1;
+    }
+    return total;
+}
+```
+
+ran on the M4 Max GPU: `second_moment(1,2,3) = 14`, `total = 6`. Test:
+`tests/metal.rs::a_const_fn_over_an_array_emits_for_metal_and_cuda`. GLSL/WGSL snapshot byte-identical;
+478 lib tests pass.
+
+Still refused, in the sweep's way: `assert!` in a body (`count_at_least` was left unannotated for that),
+`i128` (no 128-bit integer in MSL — the type-table decision), slices (`&[i128]`, `&mut [u64; N]`), iterators
+(`.iter().zip`, `.chunks_exact`), closures, and method intrinsics (`checked_mul`, `.expect`).

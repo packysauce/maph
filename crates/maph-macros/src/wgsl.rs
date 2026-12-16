@@ -212,14 +212,14 @@ impl crate::shader::Spelling for Wgsl {
         )
     }
 
-    fn signature(name: &str, parameters: &[(String, String)], returns: Option<&str>) -> String {
-        let arguments: Vec<String> = parameters
-            .iter()
-            .map(|(name, ty)| format!("{name}: {ty}"))
-            .collect();
+    fn parameter(name: &str, ty: &str) -> String {
+        format!("{name}: {ty}")
+    }
+
+    fn signature(name: &str, parameters: &[String], returns: Option<&str>) -> String {
         match returns {
-            Some(returns) => format!("fn {name}({}) -> {returns} {{", arguments.join(", ")),
-            None => format!("fn {name}({}) {{", arguments.join(", ")),
+            Some(returns) => format!("fn {name}({}) -> {returns} {{", parameters.join(", ")),
+            None => format!("fn {name}({}) {{", parameters.join(", ")),
         }
     }
 }
