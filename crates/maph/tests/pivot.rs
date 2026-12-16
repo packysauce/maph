@@ -7,7 +7,7 @@ use maph::search::facets::{
 use maph::search::pivot::{
     class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, ray_action, seed_positivity_ridge_dims,
     seed_ridge_analysis, seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_retry,
-    seed_ridge_sizes, seed_stabiliser_orbits,
+    seed_ridge_sample, seed_ridge_sizes, seed_stabiliser_orbits,
 };
 
 fn rows_of(
@@ -339,6 +339,30 @@ fn the_ray_action_of_a_row_permutation_permutes_the_dots() {
         println!(
             "scenario {scenario:?}: ray action checked on {} generators",
             3
+        );
+    }
+}
+
+/// A capped sample of the seed facet's ridge double description: how many of the rays it holds are facets
+/// of `conv(T)`, and how small their tight sets get — the seed the class walk wants is a facet with a small
+/// tight set, because the ridge double description is over that tight set.
+#[test]
+#[ignore]
+fn ridge_sample_target() {
+    let cap: usize = std::env::var("PIVOT_CAP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(200_000);
+    for scenario in [(2usize, 3, 2, 4), (2, 4, 2, 4)] {
+        let start = std::time::Instant::now();
+        let (rays, facets, rows, sizes) =
+            seed_ridge_sample(scenario.0, scenario.1, scenario.2, scenario.3, cap);
+        println!(
+            "{scenario:?} cap {cap}: {rays} rays after {rows} rows, {facets} facets; tight sizes min {:?} median {:?} max {:?} in {:.1}s",
+            sizes.first(),
+            sizes.get(sizes.len() / 2),
+            sizes.last(),
+            start.elapsed().as_secs_f64()
         );
     }
 }

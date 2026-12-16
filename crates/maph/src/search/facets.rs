@@ -283,6 +283,25 @@ pub fn sweep_capped(
     stop_after: usize,
     cap: usize,
 ) -> Option<(Vec<Vec<i128>>, Vec<[u64; WORDS]>, Vec<usize>)> {
+    let (rays, masks, done, exceeded) = sweep_state(rows, stop_after, cap);
+    if exceeded {
+        None
+    } else {
+        Some((rays, masks, done))
+    }
+}
+
+/// The sweep, returning where it stood when it stopped: the rays, their masks, the rows done, and whether
+/// the cap was what stopped it.
+///
+/// The rays at that moment are valid inequalities of the cone of the rows done so far -- a large cheap sample
+/// of covectors that the remaining rows then mostly keep (at (2,3,2,4) 13,187 of the 17,364 rays at the
+/// peak are still facets at the end).
+pub fn sweep_state(
+    rows: &[Vec<Frac>],
+    stop_after: usize,
+    cap: usize,
+) -> (Vec<Vec<i128>>, Vec<[u64; WORDS]>, Vec<usize>, bool) {
     assert!(!rows.is_empty(), "no rows to enumerate");
     assert!(
         rows.len() <= CAPACITY,
@@ -566,7 +585,8 @@ pub fn sweep_capped(
             break;
         }
         if masks.len() > cap {
-            return None;
+            let rays: Vec<Vec<i128>> = rays.chunks_exact(dim).map(|r| r.to_vec()).collect();
+            return (rays, masks, done, true);
         }
     }
     if std::env::var_os("FACETS_COUNT").is_some() {
@@ -585,7 +605,7 @@ pub fn sweep_capped(
         );
     }
     let rays: Vec<Vec<i128>> = rays.chunks_exact(dim).map(|r| r.to_vec()).collect();
-    Some((rays, masks, done))
+    (rays, masks, done, false)
 }
 
 /// Where a ray already sits in the flat list, if it does.

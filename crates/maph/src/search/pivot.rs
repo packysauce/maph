@@ -922,6 +922,75 @@ pub fn seed_ridge_retry(
     Some((ridges.len(), start.elapsed().as_secs_f64()))
 }
 
+/// A capped sample of the seed facet's ridge double description: how many rays there were when the cap
+/// stopped it, how many of them are facets of `conv(T)`, and the tight-set sizes of those.
+pub fn seed_ridge_sample(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    cap: usize,
+) -> (usize, usize, usize, Vec<usize>) {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let tight: Vec<usize> = (0..n)
+        .filter(|i| {
+            let fa = *i / fibres_b;
+            let g = *i % fibres_b;
+            !(fa % outcomes_a == 0 && g % outcomes_b == 0)
+        })
+        .collect();
+    let points: Vec<Vec<i128>> = tight.iter().map(|i| vertices[*i].clone()).collect();
+    let (coordinates, _dim) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let dim = rows[0].len();
+    let start = std::time::Instant::now();
+    let (rays, _masks, done, exceeded) = crate::search::facets::sweep_state(&rows, usize::MAX, cap);
+    let seconds = start.elapsed().as_secs_f64();
+    let mut facets = 0usize;
+    let mut sizes: Vec<usize> = Vec::new();
+    for ray in &rays {
+        let y = to_frac(ray);
+        // a ray of the cone of the rows so far is only a facet once it is valid on *every* row
+        let valid = rows.iter().all(|row| {
+            let mut total = Frac::zero();
+            for (x, c) in row.iter().zip(y.iter()) {
+                total = total.add(&x.mul(c));
+            }
+            total.numerator() >= 0
+        });
+        if !valid {
+            continue;
+        }
+        let tau = tight_of(&y, &rows);
+        let sub: Vec<Vec<Frac>> = tau.iter().map(|j| rows[*j].clone()).collect();
+        if rank(&sub) == dim - 1 {
+            facets += 1;
+            sizes.push(tau.len());
+        }
+    }
+    sizes.sort_unstable();
+    if std::env::var("PIVOT_TRACE").is_ok() {
+        println!(
+            "sample: {} rays after {} rows in {:.1}s (exceeded {exceeded}), {facets} of them facets, tight sizes {:?}..{:?}",
+            rays.len(),
+            done.len(),
+            seconds,
+            sizes.first(),
+            sizes.last()
+        );
+    }
+    (rays.len(), facets, done.len(), sizes)
+}
+
 /// Probe: the ridges of the seed (positivity) facet, with its tight vertices shuffled by `shuffle` (0 = natural
 /// order), returning the ridge count and the seconds spent in the ridge double description.
 ///
