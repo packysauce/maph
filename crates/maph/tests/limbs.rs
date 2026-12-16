@@ -155,7 +155,8 @@ fn the_cpu_limb_dot_is_the_baseline() {
 fn row_signs_agrees_with_the_exact_signs() {
     const DIM: usize = 49;
     const RAYS: usize = 128;
-    const FLAT: usize = RAYS * DIM;
+    const LOG: usize = 6;
+    const SLOTS: usize = RAYS << LOG;
     let mut state: u64 = 0x5DEE_CE66_D1CE_4E5B;
     let mut next = || -> i64 {
         state = state
@@ -169,14 +170,20 @@ fn row_signs_agrees_with_the_exact_signs() {
     }
     let row_lo = row.map(|v| limbs_of(v as i128).0);
     let row_hi = row.map(|v| limbs_of(v as i128).1);
-    let mut rays = [0i64; FLAT];
-    for value in &mut rays {
-        *value = next();
+    // the beano layout: ray j, entry i at (j << LOG) | i
+    let mut rays = [0i64; RAYS * DIM];
+    let mut slots = [0i64; SLOTS];
+    for j in 0..RAYS {
+        for i in 0..DIM {
+            let value = next();
+            rays[j * DIM + i] = value;
+            slots[(j << LOG) | i] = value;
+        }
     }
-    let ray_lo = rays.map(|v| limbs_of(v as i128).0);
-    let ray_hi = rays.map(|v| limbs_of(v as i128).1);
+    let ray_lo = slots.map(|v| limbs_of(v as i128).0);
+    let ray_hi = slots.map(|v| limbs_of(v as i128).1);
     let mut out = [0i64; RAYS];
-    row_signs::<DIM, RAYS>(&row_lo, &row_hi, &ray_lo, &ray_hi, &mut out);
+    row_signs::<DIM, RAYS, LOG>(&row_lo, &row_hi, &ray_lo, &ray_hi, &mut out);
     for j in 0..RAYS {
         let exact: i128 = (0..DIM)
             .map(|i| row[i] as i128 * rays[j * DIM + i] as i128)

@@ -66,15 +66,17 @@ pub const fn dot_sign<const DIM: usize>(
     0
 }
 
-/// Signs of `row · ray_j` for `RAYS` rays stored flat (ray `j` occupies `[j·DIM, (j+1)·DIM)`); `out[j]`
-/// receives `-1`, `0` or `1`. One call is one row against a whole ridge set — the sweep's partition step.
+/// Signs of `row · ray_j` for `RAYS` rays; `out[j]` receives `-1`, `0` or `1`. One call is one row against a
+/// whole ridge set — the sweep's partition step.
 ///
-/// The flat buffers are slices, not `[u64; RAYS * DIM]`: stable Rust forbids a const expression on generic
-/// parameters in a signature, and the emitted C does not need the product — an array parameter decays to a
-/// pointer, so `ray_lo` is `ulong* ray_lo` and the loop bounds come from the folded `DIM` and `RAYS`.
-#[cuda(DIM = 49, RAYS = 128)]
-#[metal(DIM = 49, RAYS = 128)]
-pub const fn row_signs<const DIM: usize, const RAYS: usize>(
+/// The rays are addressed by the **beano**: ray `j`, entry `i` lives at `(j << LOG) | i`, so the shape is
+/// the bit-join `(ray bits, entry bits)` (7 + 6 = 13 → 8192 slots for 128 × 49) and no product is computed
+/// anywhere — not in Rust (where stable forbids `[u64; RAYS * DIM]`, both by const parameter and by type-level
+/// tower: the probe in docs/cuda-dialect.md) and not in the emitted address arithmetic (a shift and an or).
+/// Measured the same speed as `j * 49 + i` (1.72 vs 1.73 ns per dot) at 30 % more slots.
+#[cuda(DIM = 49, RAYS = 128, LOG = 6)]
+#[metal(DIM = 49, RAYS = 128, LOG = 6)]
+pub const fn row_signs<const DIM: usize, const RAYS: usize, const LOG: usize>(
     row_lo: &[u64; DIM],
     row_hi: &[u64; DIM],
     ray_lo: &[u64],
@@ -89,8 +91,8 @@ pub const fn row_signs<const DIM: usize, const RAYS: usize>(
         while i < DIM {
             let a_lo: u64 = row_lo[i];
             let a_hi: u64 = row_hi[i];
-            let b_lo: u64 = ray_lo[j * DIM + i];
-            let b_hi: u64 = ray_hi[j * DIM + i];
+            let b_lo: u64 = ray_lo[(j << LOG) | i];
+            let b_hi: u64 = ray_hi[(j << LOG) | i];
             let p_lo: u64 = a_lo * b_lo;
             let p_hi: u64 = mul_hi(a_lo, b_lo) + a_lo * b_hi + a_hi * b_lo;
             let next: u64 = sum_lo + p_lo;

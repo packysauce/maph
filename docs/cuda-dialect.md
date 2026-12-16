@@ -439,3 +439,30 @@ void row_signs(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi,
 
 **2.065 ms for 8192 rows × 128 rays = 1,048,576 dots → 1.97 ns per dot** (CPU 48.9 ns → **25×**). With only
 512 rows it was 25 ns/dot because 512 threads do not fill the GPU — the shape matters more than the code.
+
+## The beano shape: rays at `(j << 6) | i` — no product anywhere (2026-12-16)
+
+A ray set is not a `[u64; RAYS * DIM]`; it is the bit-join of its two shapes. Ray `j`, entry `i` lives at
+`(j << LOG) | i` (`LOG = 6`, 64 slots per ray, `DIM = 49` ≤ 64), so 128 rays occupy `128 << 6 = 8192` slots and
+nothing multiplies two lengths — the index is a shift and an or, in Rust and in the emitted MSL alike:
+
+```metal
+void row_signs(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, long* out) {
+    …
+    ulong b_lo = ray_lo[(((j << 6)) | i)];
+```
+
+Why the tower rather than a product: it is the only route that works in *both* places. On the Rust side,
+stable forbids a generic const expression in an array length even through the type-level tower — probed:
+const parameters in `<Mul<A, B> as Count>::N` are refused (`generic parameters may not be used in const
+operations`), and type-level numbers (`Nat` trait with `Twice`/`TwicePlusOne` markers, `Product<A, B>` with
+`const N = A::N * B::N`) are refused the same way (`type parameters may not be used in const
+expressions`) — that wall is why the parameter is a slice. The beano needs no length in a type at all: the
+shape is the pair of bit widths, and the buffer's size is `1 << (ray_bits + dim_bits)`.
+
+Cost, measured (`/tmp/beano_bench.swift`, both variants on the same 8192 rows × 128 rays):
+`j * 49 + i` 1.72 ns/dot (6272 slots) vs `(j << 6) | i` 1.73 ns/dot (8192 slots) — the address arithmetic is
+not the bottleneck, so the beano form is free and buys a 30 % padding in exchange for alignment. That padding
+is likely what the GPU wants anyway: power-of-two strides keep the rows aligned to sector boundaries (the
+same reason Morton/Z-order and shared-memory padding keep showing up). Verified on the GPU with the beano
+layout: `ROW_SIGNS_OK`, 1.84 ns/dot at 8192 × 128 (`tools/metal/row_signs_check.swift`).

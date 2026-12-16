@@ -28,22 +28,24 @@ let source = "#include <metal_stdlib>\nusing namespace metal;\n" + emitted + wra
 let lib = try device.makeLibrary(source: source, options: nil)
 let pso = try device.makeComputePipelineState(function: lib.makeFunction(name: "rows")!)
 let q = device.makeCommandQueue()!
-let dim = 49, rays = 128, rows = 8192
+let dim = 49, rays = 128, rows = 8192, log = 6
 var state: UInt64 = 0x1234_5678_9ABC_DEF1
 func next() -> Int64 {
     state = state &* 6364136223846793005 &+ 1442695040888963407
     return Int64(bitPattern: state >> 21) % 1_000_000
 }
+// the beano layout: ray j, entry i at (j << log) | i
 var rayVals = [Int64](repeating: 0, count: rays * dim)
-for i in 0..<rayVals.count { rayVals[i] = next() }
+var raySlots = [Int64](repeating: 0, count: rays << log)
+for j in 0..<rays { for i in 0..<dim { let v = next(); rayVals[j * dim + i] = v; raySlots[(j << log) | i] = v } }
 var rowVals = [Int64](repeating: 0, count: rows * dim)
 for i in 0..<rowVals.count { rowVals[i] = next() }
 func lo(_ v: Int64) -> UInt64 { UInt64(bitPattern: v) }
 func hi(_ v: Int64) -> UInt64 { v < 0 ? UInt64.max : 0 }
 let rowLo = device.makeBuffer(bytes: rowVals.map(lo), length: rows * dim * 8, options: .storageModeShared)!
 let rowHi = device.makeBuffer(bytes: rowVals.map(hi), length: rows * dim * 8, options: .storageModeShared)!
-let rayLo = device.makeBuffer(bytes: rayVals.map(lo), length: rays * dim * 8, options: .storageModeShared)!
-let rayHi = device.makeBuffer(bytes: rayVals.map(hi), length: rays * dim * 8, options: .storageModeShared)!
+let rayLo = device.makeBuffer(bytes: raySlots.map(lo), length: (rays << log) * 8, options: .storageModeShared)!
+let rayHi = device.makeBuffer(bytes: raySlots.map(hi), length: (rays << log) * 8, options: .storageModeShared)!
 let outBuf = device.makeBuffer(length: rows * rays * 8, options: .storageModeShared)!
 func run() {
     let cb = q.makeCommandBuffer()!
