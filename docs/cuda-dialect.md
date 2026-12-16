@@ -529,3 +529,10 @@ exact `i128` division), plus the emitted signatures. 14 limb tests pass.
 Now all five arithmetic pieces of the DD exist as emitted kernels: `row_signs`, `row_dots`, `combine_rays`,
 `gcd128`, `divide128`/`divide_ray`. Remaining: the per-pair kernel that chains them and the wiring of
 `sweep_state` to call it (plus the adjacency/dedupe pass), and a GPU-side check of divide/gcd together.
+
+## One command for the emitted Metal checks (2026-12-16)
+
+`tools/metal/run_checks.sh <path-to-maph>` builds and runs every on-device check of the emitted arithmetic:
+`limbs_check` (dot_sign), `row_signs_check`, `combine_check`, `gcd_check`, `divide_check` (new: `divide_ray`
+on 1024 threads × 49 entries vs Swift division). Prints one line per kernel; all five green:
+LIMBS_OK · ROW_SIGNS_OK · COMBINE_OK · GCD_OK · DIVIDE_OK.
