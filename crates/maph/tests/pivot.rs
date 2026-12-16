@@ -138,3 +138,35 @@ fn the_ridge_orbits_do_not_change_the_classes() {
         assert_eq!(found, expected, "class orbit sizes differ for {scenario:?}");
     }
 }
+#[test]
+#[ignore]
+fn cross_check_2324() {
+    use maph::search::facets::facet_orbits;
+    let start = std::time::Instant::now();
+    let walk = class_walk_orbit_sizes(2, 3, 2, 4);
+    println!(
+        "walk: {} classes {walk:?} in {:.1}s",
+        walk.len(),
+        start.elapsed().as_secs_f64()
+    );
+    let start = std::time::Instant::now();
+    let dd = facet_orbits(2, 3, 2, 4);
+    println!(
+        "dd:   {} classes {dd:?} in {:.1}s",
+        dd.len(),
+        start.elapsed().as_secs_f64()
+    );
+    assert_eq!(walk, dd);
+}
+
+#[test]
+#[ignore]
+fn class_walk_target() {
+    let start = std::time::Instant::now();
+    let classes = gift_wrap_classes(2, 4, 2, 4);
+    println!(
+        "target: {} classes in {:.1}s",
+        classes.len(),
+        start.elapsed().as_secs_f64()
+    );
+}
