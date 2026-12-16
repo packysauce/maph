@@ -652,7 +652,10 @@ fn the_checkpoint_resumes_a_finished_walk() {
     unsafe { std::env::set_var("PIVOT_CHECKPOINT", path) };
     unsafe { std::env::set_var("PIVOT_TRACE", "1") };
     let first = gift_wrap_classes(2, 3, 2, 3);
-    assert!(std::fs::metadata(path).is_ok(), "no checkpoint written");
+    assert!(
+        std::fs::metadata(format!("{path}.2323")).is_ok(),
+        "no checkpoint written"
+    );
     let second = gift_wrap_classes(2, 3, 2, 3);
     assert_eq!(first, second);
     unsafe { std::env::remove_var("PIVOT_CHECKPOINT") };

@@ -984,7 +984,11 @@ pub fn class_walk_from(
     let mut unresolved = 0usize;
     let traced = std::env::var("PIVOT_TRACE").is_ok();
     let started = std::time::Instant::now();
-    let checkpoint = std::env::var("PIVOT_CHECKPOINT").ok();
+    // the scenario is in the file's name as well as in its header: two scenarios walked in one process must
+    // not overwrite each other's state
+    let checkpoint = std::env::var("PIVOT_CHECKPOINT")
+        .ok()
+        .map(|p| format!("{p}.{settings_a}{outcomes_a}{settings_b}{outcomes_b}"));
     let scenario_tag = format!("{settings_a} {outcomes_a} {settings_b} {outcomes_b}");
     if let Some(path) = &checkpoint {
         if let Some((done, waiting, keys)) = load_checkpoint(path, &scenario_tag) {
