@@ -11,43 +11,54 @@
 //! The Rust bodies are the shader bodies. `#[glsl]` reads each one and emits the definition, the node row and the
 //! inventory submission; `#[wgsl]` does the same for WGSL.
 use crate::gl::{V4, vec4};
-use maph_macros::{glsl, wgsl};
+use maph_macros::{cuda, glsl, metal, wgsl};
 
 use crate::ir::{
-    BlenderNode, Operation, ShaderNode, ToBlenderNode, ToShaderNode, ToWgslNode, WgslNode,
+    BlenderNode, CudaNode, MetalNode, Operation, ShaderNode, ToBlenderNode, ToCudaNode,
+    ToMetalNode, ToShaderNode, ToWgslNode, WgslNode,
 };
 
 /// Pack four coordinates into a `V4`: a plane's `(a, b, c, d)` or a point's `(x, y, z, w)`.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn pga_coords(a: f32, b: f32, c: f32, d: f32) -> V4 {
     vec4(a, b, c, d)
 }
 
 /// The side of the plane `(a, b, c, d)` at the point `(x, y, z, w)`: `a x + b y + c z + d w`.
 #[glsl(domain = "planes as (a,b,c,d), points as homogeneous (x,y,z,w)")]
+#[cuda(domain = "planes as (a,b,c,d), points as homogeneous (x,y,z,w)")]
 #[wgsl(domain = "planes as (a,b,c,d), points as homogeneous (x,y,z,w)")]
+#[metal(domain = "planes as (a,b,c,d), points as homogeneous (x,y,z,w)")]
 pub fn pga_side(wall: V4, at: V4) -> f32 {
     wall.x * at.x + wall.y * at.y + wall.z * at.z + wall.w * at.w
 }
 
 /// The normals' dot product of two planes: `a a' + b b' + c c'`.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn pga_inner(left: V4, right: V4) -> f32 {
     left.x * right.x + left.y * right.y + left.z * right.z
 }
 
 /// The dual of a plane, as a homogeneous point: the same four coordinates.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn pga_dual_to_point(plane: V4) -> V4 {
     vec4(plane.x, plane.y, plane.z, plane.w)
 }
 
 /// The dual of a homogeneous point, as a plane: the coordinates negated.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn pga_dual_to_plane(at: V4) -> V4 {
     vec4(-at.x, -at.y, -at.z, -at.w)
 }
@@ -296,4 +307,148 @@ mod tests {
             6.0
         );
     }
+}
+
+impl ToCudaNode for PgaPoint {
+    const NODE: CudaNode = CudaNode {
+        name: "pga_coords",
+        node: None,
+        root: &CUDA_PGA_COORDS,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for PgaPoint {
+    const NODE: MetalNode = MetalNode {
+        name: "pga_coords",
+        node: None,
+        root: &METAL_PGA_COORDS,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for PgaPlane {
+    const NODE: CudaNode = CudaNode {
+        name: "pga_coords",
+        node: None,
+        root: &CUDA_PGA_COORDS,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for PgaPlane {
+    const NODE: MetalNode = MetalNode {
+        name: "pga_coords",
+        node: None,
+        root: &METAL_PGA_COORDS,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for PgaSide {
+    const NODE: CudaNode = CudaNode {
+        name: "pga_side",
+        node: None,
+        root: &CUDA_PGA_SIDE,
+        domain: Some("planes as (a,b,c,d), points as homogeneous (x,y,z,w)"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for PgaSide {
+    const NODE: MetalNode = MetalNode {
+        name: "pga_side",
+        node: None,
+        root: &METAL_PGA_SIDE,
+        domain: Some("planes as (a,b,c,d), points as homogeneous (x,y,z,w)"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for PgaInner {
+    const NODE: CudaNode = CudaNode {
+        name: "pga_inner",
+        node: None,
+        root: &CUDA_PGA_INNER,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for PgaInner {
+    const NODE: MetalNode = MetalNode {
+        name: "pga_inner",
+        node: None,
+        root: &METAL_PGA_INNER,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for PgaDualToPoint {
+    const NODE: CudaNode = CudaNode {
+        name: "pga_dual_to_point",
+        node: None,
+        root: &CUDA_PGA_DUAL_TO_POINT,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for PgaDualToPoint {
+    const NODE: MetalNode = MetalNode {
+        name: "pga_dual_to_point",
+        node: None,
+        root: &METAL_PGA_DUAL_TO_POINT,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for PgaDualToPlane {
+    const NODE: CudaNode = CudaNode {
+        name: "pga_dual_to_plane",
+        node: None,
+        root: &CUDA_PGA_DUAL_TO_PLANE,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for PgaDualToPlane {
+    const NODE: MetalNode = MetalNode {
+        name: "pga_dual_to_plane",
+        node: None,
+        root: &METAL_PGA_DUAL_TO_PLANE,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
 }

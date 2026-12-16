@@ -882,13 +882,15 @@ impl OperationTargets {
         O: crate::ir::Operation
             + crate::ir::ToShaderNode
             + crate::ir::ToWgslNode
+            + crate::ir::ToCudaNode
+            + crate::ir::ToMetalNode
             + crate::ir::ToBlenderNode,
     {
         Self {
             glsl: Some(<O as crate::ir::ToShaderNode>::NODE.name),
             wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.name),
-            cuda: None,
-            metal: None,
+            cuda: Some(<O as crate::ir::ToCudaNode>::NODE.name),
+            metal: Some(<O as crate::ir::ToMetalNode>::NODE.name),
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
         }
     }
@@ -988,28 +990,38 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Complex2", "act") => Some(OperationTargets::spelling(
             Some("cmul"),
             Some("cmul"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group"))
+        )
+        .with_cuda(Some("cmul"))
+        .with_metal(Some("cmul"))),
         ("Complex2", "reverse") => Some(OperationTargets::spelling(
             Some("cdiv"),
             Some("cdiv"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("cdiv"))
+        .with_metal(Some("cdiv"))),
         ("Complex2", "norm") => Some(OperationTargets::spelling(
             Some("length"),
             Some("length"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("length"))
+        .with_metal(Some("length"))),
         ("Complex2", "normalize") => Some(OperationTargets::spelling(
             Some("normalize"),
             Some("normalize"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("normalize"))
+        .with_metal(Some("normalize"))),
         ("Complex2", "inverse") => Some(OperationTargets::spelling(
             Some("cdiv"),
             Some("cdiv"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group"))
+        )
+        .with_cuda(Some("cdiv"))
+        .with_metal(Some("cdiv"))),
         ("Complex2", "exp") => Some(OperationTargets::of::<ComplexExp>()),
         ("Complex2", "log") => Some(OperationTargets::of::<ComplexLog>()),
         ("Complex2", "sin") => Some(OperationTargets::of::<ComplexSin>()),
@@ -1022,8 +1034,10 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Complex2", "inner") => Some(OperationTargets::spelling(
             Some("dot"),
             Some("dot"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("dot"))
+        .with_metal(Some("dot"))),
         ("Complex2", "wedge") => Some(OperationTargets::spelling(None, None, None)),
         ("Quaternion", "compose") => Some(OperationTargets::of::<QuaternionMul>()),
         ("Quaternion", "act") => Some(OperationTargets::of::<QuaternionAct>()),
@@ -1031,28 +1045,38 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Quaternion", "norm") => Some(OperationTargets::spelling(
             Some("length"),
             Some("length"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeMath"))
+        )
+        .with_cuda(Some("length"))
+        .with_metal(Some("length"))),
         ("Quaternion", "normalize") => Some(OperationTargets::spelling(
             Some("normalize"),
             Some("normalize"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("normalize"))
+        .with_metal(Some("normalize"))),
         ("Quaternion", "inverse") => Some(OperationTargets::spelling(
             Some("qconj"),
             Some("qconj"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group"))
+        )
+        .with_cuda(Some("qconj"))
+        .with_metal(Some("qconj"))),
         ("Quaternion", "gproduct") => Some(OperationTargets::spelling(
             Some("qmul"),
             Some("qmul"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group"))
+        )
+        .with_cuda(Some("qmul"))
+        .with_metal(Some("qmul"))),
         ("Quaternion", "inner") => Some(OperationTargets::spelling(
             Some("dot"),
             Some("dot"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("dot"))
+        .with_metal(Some("dot"))),
         ("Rotor", "turn") => Some(OperationTargets::spelling(
             Some("float"),
             Some("f32"),

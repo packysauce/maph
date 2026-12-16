@@ -273,3 +273,26 @@ That list is the work queue: each of those rows is one of the `#[glsl]`/`#[wgsl]
 that needs `#[cuda]`/`#[metal]` twins (the same function, the shared walker), then `OperationTargets::of::<O>()`
 can carry their `cuda`/`metal` columns instead of hand-filled strings. Tests:
 `pipeline::step::tests::a_step_emits_cuda_and_metal` and `every_registered_step_writes_cuda_and_metal`.
+
+## All shader bodies carry four rows; 5 leaves with no spelling (2026-12-16)
+
+Sweep: every `#[glsl(...)]`/`#[wgsl(...)]` body in `crates/maph/src/gl/*.rs` now also carries
+`#[cuda(...)]`/`#[metal(...)]` (same args, same body — one walker, one AST). `OperationTargets::of::<O>()` gained
+the `ToCudaNode + ToMetalNode` bounds and fills the `cuda`/`metal` columns from the markers; the hand-written
+`ToCudaNode`/`ToMetalNode` impls for the hand-marked rows (Complex2/Quaternion families in zeta.rs, quaternion.rs,
+projective.rs) were added mirroring the WGSL impls (`root: &CUDA_X`/`&METAL_X`); the imports of `CUDA_*`/`METAL_*`
+rows in `gl/bonnet.rs` were filled to match the existing `GLSL_*`/`WGSL_*` lists; and the hand-spelled rows that
+share a spelling (`cmul`, `cdiv`, `length`, `normalize`, `dot`, `qconj`, `qmul`) got `with_cuda`/`with_metal` of the
+same string. `crates/maph/src/gl/*` rows: **51 MSL bodies, 12 bound to a function** (`maph metal --report`).
+
+`maph metal --steps | cuda --steps`: all three registered steps write for both targets, and the operator table's
+bare rows fell from 29 to **5: `wedge`, `turn`, `mul_matrix`, `mul_vector`, `scale`** — those are `None` in every
+target (no spelling anywhere yet).
+
+The `glsl`/`wgsl` text is unchanged by the sweep: `tests/shader_snapshot.rs` diff is byte-identical.
+Tests: `tests/metal.rs::the_complex_rows_are_leaves_for_cuda_and_metal` (every Complex2/Quaternion row has both
+columns; `cgamma`, `zeta_series`, `cmul`, `cdiv`, `clog` present in both modules).
+
+Known seam: a row's `name` is its node name (`"gamma"`), while the emitted body's function is `cgamma` — pre-existing
+in GLSL/WGSL, `_definitions` matches `root.name`, so a graph that calls a renamed body needs that resolution fixed
+for all four targets at once.

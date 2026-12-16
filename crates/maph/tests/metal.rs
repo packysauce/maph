@@ -163,3 +163,57 @@ fn the_metal_batch_runner_agrees_with_the_cpu() {
             .is_empty()
     );
 }
+
+/// γ and its family are leaves for CUDA and Metal like any other row: the same Rust body carries four rows.
+#[test]
+fn the_complex_rows_are_leaves_for_cuda_and_metal() {
+    use maph::operators::{OPS, targets_of};
+    for (algebra, name) in [
+        ("Complex2", "gamma"),
+        ("Complex2", "zeta"),
+        ("Complex2", "chi"),
+        ("Complex2", "zeta_prime"),
+        ("Complex2", "zeta_series"),
+        ("Complex2", "sin"),
+        ("Complex2", "powr"),
+        ("Complex2", "exp"),
+        ("Complex2", "log"),
+        ("Complex2", "compose"),
+        ("Complex2", "act"),
+        ("Complex2", "reverse"),
+        ("Complex2", "norm"),
+        ("Complex2", "normalize"),
+        ("Complex2", "inverse"),
+        ("Complex2", "inner"),
+        ("Quaternion", "compose"),
+        ("Quaternion", "act"),
+        ("Quaternion", "reverse"),
+        ("Quaternion", "norm"),
+        ("Quaternion", "normalize"),
+        ("Quaternion", "inverse"),
+        ("Quaternion", "gproduct"),
+        ("Quaternion", "inner"),
+    ] {
+        let spec = OPS
+            .iter()
+            .find(|spec| spec.algebra == algebra && spec.name == name)
+            .unwrap_or_else(|| panic!("no row {algebra}/{name}"));
+        let targets =
+            targets_of(spec).unwrap_or_else(|| panic!("{algebra}/{name} is not in the table"));
+        assert!(
+            targets.cuda.is_some(),
+            "{algebra}/{name} has no CUDA spelling"
+        );
+        assert!(
+            targets.metal.is_some(),
+            "{algebra}/{name} has no MSL spelling"
+        );
+    }
+    // the bodies are in the CUDA and MSL modules
+    let cuda = maph::gl::cuda_roots();
+    let metal = maph::gl::metal_roots();
+    for needle in ["cgamma", "zeta_series", "cmul", "cdiv", "clog"] {
+        assert!(cuda.contains(needle), "CUDA roots lack {needle}");
+        assert!(metal.contains(needle), "MSL roots lack {needle}");
+    }
+}
