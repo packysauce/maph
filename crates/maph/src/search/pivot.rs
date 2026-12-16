@@ -19,8 +19,8 @@
 
 use crate::Frac;
 use crate::search::facets::{
-    affine_coordinates, behaviours, extreme_rays, extreme_rays_capped, orbit_of_mask, rank,
-    tight_mask, vertex_generators,
+    affine_coordinates, behaviours, canonical_mask_grid_slice, canonical_mask_slice, extreme_rays,
+    extreme_rays_capped, grid_group, orbit_of_mask, rank, tight_mask, vertex_generators,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -815,6 +815,46 @@ fn positivity_seed(
     seed
 }
 
+/// The canonical form of a vertex mask under the scenario's group, by walking the orbit.
+pub fn canonical_mask_by_orbit(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    mask: &[u64],
+) -> Vec<u64> {
+    let n = behaviours(settings_a, outcomes_a, settings_b, outcomes_b).len();
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    orbit_of_mask(mask, &generators, n)[0].clone()
+}
+
+/// The canonical form of a vertex mask under the scenario's group, computed on the Alice-by-Bob grid;
+/// `None` when the scenario is not one the direct form handles.
+pub fn canonical_mask_by_grid(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    mask: &[u64],
+) -> Option<Vec<u64>> {
+    let group = grid_group(settings_a, outcomes_a, settings_b, outcomes_b)?;
+    Some(canonical_mask_grid_slice(mask, &group))
+}
+
+/// The canonical form by whichever route is cheaper: the orbit walk while it stays under 20,000 elements,
+/// the grid group beyond that.
+pub fn canonical_mask_hybrid(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    mask: &[u64],
+) -> Vec<u64> {
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let group = grid_group(settings_a, outcomes_a, settings_b, outcomes_b);
+    canonical_mask_slice(mask, &generators, group.as_ref(), 20_000)
+}
+
 /// A checkpoint of the class walk: the classes done, the rays still queued, and the canonical keys seen.
 ///
 /// The walk's state between classes is only those three things — a double description's intermediates do not
@@ -930,10 +970,10 @@ pub fn class_walk_from(
         })
         .collect();
     let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let group = grid_group(settings_a, outcomes_a, settings_b, outcomes_b);
     let class_of = |ray: &[i128]| -> Vec<u64> {
         let mask = tight_mask(ray, &coordinates);
-        let orbit = orbit_of_mask(&mask, &generators, n);
-        orbit[0].clone()
+        canonical_mask_slice(&mask, &generators, group.as_ref(), 20_000)
     };
 
     let mut seen: HashSet<Vec<u64>> = HashSet::new();

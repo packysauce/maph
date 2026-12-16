@@ -5,10 +5,10 @@ use maph::search::facets::{
     affine_coordinates, behaviours, enumerate, extreme_rays, rank, vertex_generators,
 };
 use maph::search::pivot::{
-    class_walk_from_sampled_neighbour, class_walk_orbit_sizes, gift_wrap, gift_wrap_classes,
-    ray_action, seed_positivity_ridge_dims, seed_ridge_analysis, seed_ridge_neighbours,
-    seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_retry, seed_ridge_sample,
-    seed_ridge_sizes, seed_stabiliser_orbits,
+    canonical_mask_by_grid, canonical_mask_by_orbit, class_walk_from_sampled_neighbour,
+    class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, ray_action, seed_positivity_ridge_dims,
+    seed_ridge_analysis, seed_ridge_neighbours, seed_ridge_probe, seed_ridge_refine_probe,
+    seed_ridge_retry, seed_ridge_sample, seed_ridge_sizes, seed_stabiliser_orbits,
 };
 
 fn rows_of(
@@ -656,4 +656,78 @@ fn the_checkpoint_resumes_a_finished_walk() {
     assert_eq!(first, second);
     unsafe { std::env::remove_var("PIVOT_CHECKPOINT") };
     unsafe { std::env::remove_var("PIVOT_TRACE") };
+}
+
+/// The grid group's canonical form is the orbit walk's canonical form, and it is cheaper where orbits are big.
+#[test]
+#[ignore]
+fn the_grid_canonical_form_agrees_with_the_orbit_walk() {
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 3, 2), (2, 3, 2, 2), (2, 3, 2, 4)] {
+        let (sa, oa, sb, ob) = scenario;
+        let n = behaviours(sa, oa, sb, ob).len();
+        let words = n.div_ceil(64);
+        let mut state = 0x243f6a8885a308d3u64;
+        for _ in 0..5 {
+            let mut mask = vec![0u64; words];
+            for w in mask.iter_mut() {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                *w = state ^ (state >> 29);
+            }
+            if n % 64 != 0 {
+                let last = words - 1;
+                mask[last] &= (1u64 << (n % 64)) - 1;
+            }
+            let grid = canonical_mask_by_grid(sa, oa, sb, ob, &mask).expect("grid group");
+            let orbit = canonical_mask_by_orbit(sa, oa, sb, ob, &mask);
+            assert_eq!(grid, orbit, "{scenario:?}");
+        }
+    }
+    // the target: the positivity tight mask (orbit 64 there), then timing over random masks
+    let (sa, oa, sb, ob) = (2usize, 4usize, 2usize, 4usize);
+    let n = behaviours(sa, oa, sb, ob).len();
+    let words = n.div_ceil(64);
+    let fa_n = oa.pow(sa as u32);
+    let fb_n = ob.pow(sb as u32);
+    let mut positive = vec![!0u64; words];
+    for fa in 0..fa_n {
+        for fb in 0..fb_n {
+            if fa % oa == 0 && fb % ob == 0 {
+                let v = fa * fb_n + fb;
+                positive[v / 64] &= !(1u64 << (v % 64));
+            }
+        }
+    }
+    if n % 64 != 0 {
+        let last = words - 1;
+        positive[last] &= (1u64 << (n % 64)) - 1;
+    }
+    let grid = canonical_mask_by_grid(sa, oa, sb, ob, &positive).unwrap();
+    let orbit = canonical_mask_by_orbit(sa, oa, sb, ob, &positive);
+    assert_eq!(grid, orbit);
+    let mut state = 0x13198a2e03707344u64;
+    let mut worst = std::time::Duration::ZERO;
+    let mut total = std::time::Duration::ZERO;
+    for _ in 0..20 {
+        let mut mask = vec![0u64; words];
+        for w in mask.iter_mut() {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            *w = state ^ (state >> 31);
+        }
+        let t = std::time::Instant::now();
+        let _ = canonical_mask_by_grid(sa, oa, sb, ob, &mask).unwrap();
+        let d = t.elapsed();
+        total += d;
+        if d > worst {
+            worst = d;
+        }
+    }
+    println!(
+        "target grid canonical over 20 random masks: mean {:?}, max {:?}",
+        total / 20,
+        worst
+    );
 }

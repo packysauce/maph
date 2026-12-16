@@ -888,21 +888,8 @@ pub(crate) fn orbit_of_mask(
     generators: &[Vec<usize>],
     vertex_count: usize,
 ) -> Vec<Vec<u64>> {
-    let apply = |m: &[u64], g: &[usize]| -> Vec<u64> {
-        let mut out = vec![0u64; m.len()];
-        for (word_index, &word) in m.iter().enumerate() {
-            let mut w = word;
-            while w != 0 {
-                let bit = w.trailing_zeros() as usize;
-                let i = word_index * 64 + bit;
-                let image = g[i];
-                out[image / 64] |= 1u64 << (image % 64);
-                w &= w - 1;
-            }
-        }
-        let _ = vertex_count;
-        out
-    };
+    let _ = vertex_count;
+    let apply = apply_generator;
     let mut seen: HashSet<Vec<u64>> = HashSet::new();
     let mut stack: Vec<Vec<u64>> = vec![mask.to_vec()];
     seen.insert(mask.to_vec());
@@ -917,6 +904,334 @@ pub(crate) fn orbit_of_mask(
     let mut orbit: Vec<Vec<u64>> = seen.into_iter().collect();
     orbit.sort();
     orbit
+}
+
+/// One generator applied to a vertex mask: each set bit moves to its image.
+fn apply_generator(m: &[u64], g: &[usize]) -> Vec<u64> {
+    let mut out = vec![0u64; m.len()];
+    for (word_index, &word) in m.iter().enumerate() {
+        let mut w = word;
+        while w != 0 {
+            let bit = w.trailing_zeros() as usize;
+            let i = word_index * 64 + bit;
+            let image = g[i];
+            out[image / 64] |= 1u64 << (image % 64);
+            w &= w - 1;
+        }
+    }
+    out
+}
+
+/// A scenario's symmetry group seen on the Alice-by-Bob grid.
+///
+/// A vertex is `fa * fibres_b + fb`: `fa` is Alice's answer function in base `outcomes_a`, `fb` Bob's in base
+/// `outcomes_b`. A setting relabel permutes the digits and an outcome relabel applies a value permutation per
+/// digit, so the group on one party's answer functions is the automorphism group of the Hamming scheme
+/// `H(settings, outcomes)` — a setting permutation plus one value permutation per setting. On the grid that is
+/// a permutation of the rows (Alice's fibres) times one of the columns (Bob's), plus the transpose when the
+/// scenario is the same on both sides.
+pub(crate) struct GridGroup {
+    fibres_a: usize,
+    fibres_b: usize,
+    rows: Vec<Vec<u16>>,
+    cols: Vec<Vec<u16>>,
+    swap: bool,
+}
+
+/// Every permutation of `0..n`.
+fn permutations_of(n: usize) -> Vec<Vec<usize>> {
+    fn go(k: usize, current: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
+        if k == current.len() {
+            out.push(current.clone());
+            return;
+        }
+        for i in k..current.len() {
+            current.swap(k, i);
+            go(k + 1, current, out);
+            current.swap(k, i);
+        }
+    }
+    let mut out = Vec::new();
+    let mut current: Vec<usize> = (0..n).collect();
+    go(0, &mut current, &mut out);
+    out
+}
+
+/// Every permutation of a party's answer functions induced by a setting relabel and outcome relabels.
+fn fibre_permutations(settings: usize, outcomes: usize) -> Vec<Vec<u16>> {
+    let fibres = outcomes.pow(settings as u32);
+    let setting_perms = permutations_of(settings);
+    let value_perms = permutations_of(outcomes);
+    let choices = value_perms.len().pow(settings as u32);
+    let mut out: Vec<Vec<u16>> = Vec::with_capacity(setting_perms.len() * choices);
+    for sigma in &setting_perms {
+        for pick in 0..choices {
+            let mut code = pick;
+            let mut chosen: Vec<usize> = Vec::with_capacity(settings);
+            for _ in 0..settings {
+                chosen.push(code % value_perms.len());
+                code /= value_perms.len();
+            }
+            let mut map = vec![0u16; fibres];
+            for (fa, slot) in map.iter_mut().enumerate() {
+                let mut image = 0usize;
+                for i in 0..settings {
+                    let source = answer_at(fa, outcomes, sigma[i]);
+                    let value = value_perms[chosen[i]][source];
+                    image += value * outcomes.pow(i as u32);
+                }
+                *slot = image as u16;
+            }
+            out.push(map);
+        }
+    }
+    out
+}
+
+/// The grid group of a scenario, when the grid is small enough for the direct canonical form.
+///
+/// `None` when a row does not divide a 64-bit word (so rows would straddle words) or when the two sides are
+/// too big to enumerate.
+pub(crate) fn grid_group(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Option<GridGroup> {
+    let fibres_a = outcomes_a.pow(settings_a as u32);
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    if fibres_a > 64 || fibres_b > 64 || 64 % fibres_b != 0 {
+        return None;
+    }
+    let rows = fibre_permutations(settings_a, outcomes_a);
+    let cols = fibre_permutations(settings_b, outcomes_b);
+    if rows.len() * cols.len() * 2 > 4_000_000 {
+        return None;
+    }
+    Some(GridGroup {
+        fibres_a,
+        fibres_b,
+        rows,
+        cols,
+        swap: settings_a == settings_b && outcomes_a == outcomes_b,
+    })
+}
+
+/// A vertex mask: one bit per vertex, held by value in `W` 64-bit words.
+///
+/// The word count is a const generic, so a scenario's vertex count is part of the type rather than a length:
+/// no allocation, `Copy`, and every operation here is a `const fn`. `W = 4` is the 256-vertex target, `W = 3`
+/// the 144-vertex rung.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub(crate) struct Mask<const W: usize>(pub [u64; W]);
+
+impl<const W: usize> Mask<W> {
+    pub(crate) const fn zero() -> Self {
+        Mask([0u64; W])
+    }
+
+    pub(crate) fn from_slice(slice: &[u64]) -> Self {
+        let mut out = [0u64; W];
+        let take = slice.len().min(W);
+        out[..take].copy_from_slice(&slice[..take]);
+        Mask(out)
+    }
+
+    pub(crate) fn to_vec(&self) -> Vec<u64> {
+        self.0.to_vec()
+    }
+
+    /// A generator applied to the mask: every set bit moves to its image.
+    pub(crate) const fn apply(&self, g: &[usize]) -> Self {
+        let mut out = [0u64; W];
+        let mut wi = 0usize;
+        while wi < W {
+            let mut w = self.0[wi];
+            while w != 0 {
+                let bit = w.trailing_zeros() as usize;
+                let i = wi * 64 + bit;
+                if i < g.len() {
+                    let image = g[i];
+                    out[image / 64] |= 1u64 << (image % 64);
+                }
+                w &= w - 1;
+            }
+            wi += 1;
+        }
+        Mask(out)
+    }
+}
+
+/// The canonical form of a mask, computed on the Alice-by-Bob grid instead of by walking the orbit.
+///
+/// Same canonical form as `orbit_of_mask(..)[0]` — the least mask in the orbit, word by word — but the search
+/// runs over the structured group (a row permutation times a column permutation, plus the transpose) with an
+/// early exit per word, so the cost is the group's size times a few row lookups rather than the orbit's size
+/// times eight generator applications. Rows are `fibres_b` bits wide and packed so no row straddles a word.
+pub(crate) fn canonical_mask_grid<const W: usize>(mask: &Mask<W>, group: &GridGroup) -> Mask<W> {
+    let fa_n = group.fibres_a;
+    let fb_n = group.fibres_b;
+    let per_word = 64 / fb_n;
+    assert_eq!(
+        W,
+        (fa_n * fb_n).div_ceil(64),
+        "the word count is the grid's"
+    );
+    let row_mask = if fb_n == 64 {
+        u64::MAX
+    } else {
+        (1u64 << fb_n) - 1
+    };
+    let mut rows = [0u64; 64];
+    for (fa, slot) in rows.iter_mut().enumerate().take(fa_n) {
+        *slot = (mask.0[(fa * fb_n) / 64] >> ((fa * fb_n) % 64)) & row_mask;
+    }
+    let apply_word = |w: u64, p: &[u16]| -> u64 {
+        let mut out = 0u64;
+        let mut x = w;
+        while x != 0 {
+            let b = x.trailing_zeros() as usize;
+            out |= 1u64 << p[b];
+            x &= x - 1;
+        }
+        out
+    };
+    let mut best: Option<[u64; W]> = None;
+    let mut run = |rows: &[u64],
+                   row_perms: &[Vec<u16>],
+                   col_perms: &[Vec<u16>],
+                   best: &mut Option<[u64; W]>| {
+        let mut permuted = [0u64; 64];
+        for row_perm in row_perms {
+            for (fa, &row) in rows.iter().enumerate().take(fa_n) {
+                permuted[row_perm[fa] as usize] = row;
+            }
+            for col_perm in col_perms {
+                let mut cand = [0u64; W];
+                // 0 = equal so far, -1 = already smaller (accept), 1 = larger (discard)
+                let mut verdict = if best.is_some() { 0i8 } else { -1i8 };
+                for j in 0..W {
+                    let mut w = 0u64;
+                    for k in 0..per_word {
+                        let fa = j * per_word + k;
+                        if fa < fa_n {
+                            w |= apply_word(permuted[fa], col_perm) << (k * fb_n);
+                        }
+                    }
+                    cand[j] = w;
+                    if verdict == 0 {
+                        if let Some(b) = best.as_ref() {
+                            if w > b[j] {
+                                verdict = 1;
+                                break;
+                            }
+                            if w < b[j] {
+                                verdict = -1;
+                            }
+                        }
+                    }
+                }
+                if verdict < 0 {
+                    *best = Some(cand);
+                }
+            }
+        }
+    };
+    run(&rows, &group.rows, &group.cols, &mut best);
+    if group.swap {
+        // transpose the grid: the swap sends (fa, fb) to (fb, fa), and the shape is square here
+        let mut transposed = [0u64; 64];
+        for (fa, &row) in rows.iter().enumerate().take(fa_n) {
+            let mut x = row;
+            while x != 0 {
+                let b = x.trailing_zeros() as usize;
+                transposed[b] |= 1u64 << fa;
+                x &= x - 1;
+            }
+        }
+        run(&transposed, &group.cols, &group.rows, &mut best);
+    }
+    Mask(best.expect("the group is never empty"))
+}
+
+/// The canonical form of a vertex mask by whichever route is cheaper.
+///
+/// The orbit walk costs the orbit's size times the generators, which is tiny for small classes and seconds for
+/// the 663,552-element one; the grid form costs the group's size (1.3 million pairs at the target) whatever the
+/// mask. So the walk runs with a cap and the grid form takes over once the orbit passes it.
+pub(crate) fn canonical_mask<const W: usize>(
+    mask: &Mask<W>,
+    generators: &[Vec<usize>],
+    group: Option<&GridGroup>,
+    cap: usize,
+) -> Mask<W> {
+    let Some(grid) = group else {
+        return Mask::from_slice(&orbit_of_mask(&mask.0, generators, 0)[0]);
+    };
+    let start = *mask;
+    let mut seen: HashSet<Mask<W>> = HashSet::new();
+    let mut stack: Vec<Mask<W>> = vec![start];
+    seen.insert(start);
+    while let Some(current) = stack.pop() {
+        for g in generators {
+            let image = current.apply(g);
+            if seen.insert(image) {
+                if seen.len() > cap {
+                    return canonical_mask_grid(mask, grid);
+                }
+                stack.push(image);
+            }
+        }
+    }
+    let orbit: Vec<Mask<W>> = seen.into_iter().collect();
+    *orbit.iter().min().expect("the orbit has the mask in it")
+}
+
+/// [`canonical_mask_grid`] for a mask given as a slice, dispatching the const-generic word count on the
+/// length.
+pub(crate) fn canonical_mask_grid_slice(mask: &[u64], group: &GridGroup) -> Vec<u64> {
+    macro_rules! arm {
+        ($w:expr) => {
+            canonical_mask_grid(&Mask::<$w>::from_slice(mask), group).to_vec()
+        };
+    }
+    match mask.len() {
+        1 => arm!(1),
+        2 => arm!(2),
+        3 => arm!(3),
+        4 => arm!(4),
+        5 => arm!(5),
+        6 => arm!(6),
+        7 => arm!(7),
+        8 => arm!(8),
+        _ => panic!("a grid mask is at most 512 vertices"),
+    }
+}
+
+/// [`canonical_mask`] for a mask given as a slice: the const-generic word count is dispatched on the length,
+/// and a mask wider than eight words falls back to the plain orbit walk.
+pub(crate) fn canonical_mask_slice(
+    mask: &[u64],
+    generators: &[Vec<usize>],
+    group: Option<&GridGroup>,
+    cap: usize,
+) -> Vec<u64> {
+    macro_rules! arm {
+        ($w:expr) => {
+            canonical_mask(&Mask::<$w>::from_slice(mask), generators, group, cap).to_vec()
+        };
+    }
+    match mask.len() {
+        1 => arm!(1),
+        2 => arm!(2),
+        3 => arm!(3),
+        4 => arm!(4),
+        5 => arm!(5),
+        6 => arm!(6),
+        7 => arm!(7),
+        8 => arm!(8),
+        _ => orbit_of_mask(mask, generators, 0)[0].clone(),
+    }
 }
 
 /// The tight vertex set of a facet, as a bit mask: the vertices where its affine form vanishes.
