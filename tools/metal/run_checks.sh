@@ -1,5 +1,6 @@
 #!/bin/sh
 # Build and run every Metal check against the built maph binary: run_checks.sh <path-to-maph>
+# The missing _OK lines (the map of what is left) are in docs/dd-gpu-map.md
 set -e
 MAPH="${1:?usage: run_checks.sh <path-to-maph>}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

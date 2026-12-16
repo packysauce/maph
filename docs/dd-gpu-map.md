@@ -1,0 +1,54 @@
+# The DD on the GPU — the `_OK` lines still to earn
+
+`tools/metal/run_checks.sh <path-to-maph>` is the harness. The lines that print today are **OK**; this file is
+the map of the lines that do not exist yet. Each entry: the line a check should print, what it proves, and
+where the piece lives.
+
+## Green today (for reference)
+
+| line | proves |
+|---|---|
+| `LIMBS_OK` | `dot_sign` emitted MSL = exact sign, 65536 dots of dim 49 (7.9 ns/dot) |
+| `ROW_SIGNS_OK` | `row_signs` = exact signs of one row against 128 beano-addressed rays (1.99 ns/dot) |
+| `COMBINE_OK` | `combine_rays` = i_a(p ∧ q) = (a·p) q − (a·q) p, 4096 contractions (62.6 ns/contraction) |
+| `GCD_OK` | `gcd128` = Stein binary gcd of two two-limb values, 4096 GPU pairs |
+| `DIVIDE_OK` | `divide_ray` = signed two-limb division by the gcd, 1024 threads × 49 entries |
+| `METAL_GRID_OK` | the grid canonicaliser (bit mangler) on the walk's masks, 130 masks |
+
+## The lines still missing (the map)
+
+1. **`ROW_DOTS_OK`** — `row_dots` on the device = the exact two-limb dot *values* for 128 beano-addressed rays
+   (so far only `tests/limbs.rs` checks it on the CPU). Needs: `tools/metal/row_dots_check.swift`. No new
+   kernel code — just the check.
+2. **`NORMALISE_OK`** — gcd + divide together on the device: for a fresh ray, `gcd128` over its 49 entries,
+   then `divide_ray`, and the result has gcd 1 and equals the CPU `i128` normalisation. Needs a chained
+   emitted function (`gcd` over an array + divide) — small addition to `number/limbs.rs`.
+3. **`PAIR_OK`** — one adjacent pair on the device through all four kernels in sequence:
+   `row_dots` → `combine_rays` → `gcd128` → `divide_ray` produces the fresh ray that
+   `sweep_state` produces for the same pair. Needs the per-pair kernel emitted from Rust (the first new
+   kernel after the arithmetic pieces).
+4. **`SMALL_STEP_OK`** — one DD row step (partition rays by sign of `row · ray`, pair the opposite sides,
+   emit + normalise the fresh rays, dedupe) on the GPU = the CPU `sweep_state` step for a small rung
+   (e.g. (2,2,2,2)). Needs the pair kernel + adjacency (see 5) + a dedupe check.
+5. **`ADJACENCY_OK`** — the witness scan (posting list, popdesc order, early exit) on the GPU = the CPU
+   adjacency verdicts for the same pairs on a rung. Currently the adjacency test is CPU-only (`sweep_state`).
+6. **`SWEEP_RUNG_OK`** — the whole ridge DD for a small rung on the GPU = CPU `sweep_state` ray list and
+   counts (bit-for-bit same rays, since the arithmetic is exact).
+7. **`WALK_GPU_OK`** — the class walk with the GPU DD *and* the GPU canonicaliser = the CPU walk's keys and
+   class count at (2,3,2,4) (the rung both finish on). Today only the canonicaliser is on the GPU; the walk
+   is `METAL_GRID_RUNNER=grid_batch`, 82.4 s vs 247.0 s.
+8. **`TARGET_WALK_OK`** — the (2,4,2,4) class walk with no unresolved classes. This is the *answer* line, not
+   a kernel line: it needs the 240-tight-vertex seed's ridge DD to get past its degeneration (Abandoned at
+   the cap in every row order; a different adjacency route, or an orbit-wise step, or a different seed —
+   not more speed).
+9. **`CERT_OK`** — the certificate the lefttosolve answer would be: N classes closed under adjacency, one
+   facet inequality per class, its tight vertices, every ridge adjacency mapped to a listed class, no
+   unresolved entries. Needs 8 plus a writer.
+
+## Order the lines go green in
+
+`ROW_DOTS_OK` → `NORMALISE_OK` → `PAIR_OK` → `SMALL_STEP_OK` → `ADJACENCY_OK` → `SWEEP_RUNG_OK` →
+`WALK_GPU_OK` → `TARGET_WALK_OK` → `CERT_OK`.
+
+Lines 1–7 are engineering (each is an emitted Rust body + a Swift check on the model of the five that print
+today). 8 is the open problem; 9 is the deliverable that only exists once 8 is closed.
