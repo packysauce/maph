@@ -1,0 +1,377 @@
+//! One body, one walker, a table per dialect.
+//!
+//! The Rust-subset visitor used to exist once per shader target (`glsl.rs` and `wgsl.rs` each had their own
+//! `Body`), differing only in spelling: type names, the shape of a local declaration, the header of a counted
+//! loop, the signature. The walker here is the one copy; a dialect is a [`Spelling`] impl of tables and three
+//! formatting functions.
+//!
+//! Everything outside the subset is a **compile error naming the construct**, as before. The message prefix is
+//! the dialect's [`Spelling::NAME`].
+
+/// The dialect table: everything the walker needs that is spelling rather than structure.
+pub(crate) trait Spelling {
+    /// The name a refusal prints.
+    const NAME: &'static str;
+    /// Whether the target has a real `while`.
+    const HAS_WHILE: bool;
+    /// The ceiling a `while` is rendered with when the target has none.
+    const DEFAULT_CEILING: u32;
+
+    /// The target's spelling of a Rust type.
+    fn ty(ty: &syn::Type) -> Result<String, syn::Error>;
+    /// A binary operator as the target writes it.
+    fn binop(op: &syn::BinOp) -> Result<&'static str, syn::Error>;
+    /// A prefix operator as the target writes it.
+    fn unop(op: &syn::UnOp) -> Result<&'static str, syn::Error>;
+    /// A literal as the target writes it.
+    fn literal(lit: &syn::Lit) -> Result<String, syn::Error>;
+    /// The target's name for a call the body makes.
+    fn call_name(name: &str) -> String;
+    /// One local declaration (mutable as Rust marked it).
+    fn local(mutable: bool, ty: &str, name: &str, value: &str) -> String;
+    /// The header of a counted `for` loop, up to and including the opening brace.
+    fn for_header(counter: &str, start: &str, comparison: &str, end: &str) -> String;
+    /// The opening line of a function, up to and including the opening brace.
+    fn signature(name: &str, parameters: &[(String, String)], returns: Option<&str>) -> String;
+}
+
+/// The writer: a Rust body walked into one dialect's source, one statement at a time.
+pub(crate) struct Body<S: Spelling> {
+    pub(crate) indent: usize,
+    pub(crate) out: String,
+    /// The ceiling a `while` is rendered with when the dialect has no `while`, and a counter so nested loops do
+    /// not share a name.
+    pub(crate) ceiling: u32,
+    pub(crate) loops: usize,
+    pub(crate) marker: core::marker::PhantomData<S>,
+}
+
+impl<S: Spelling> Body<S> {
+    pub(crate) fn new(ceiling: Option<u32>) -> Self {
+        Body {
+            indent: 1,
+            out: String::new(),
+            ceiling: ceiling.unwrap_or(S::DEFAULT_CEILING),
+            loops: 0,
+            marker: core::marker::PhantomData,
+        }
+    }
+
+    fn line(&mut self, text: &str) {
+        for _ in 0..self.indent {
+            self.out.push_str("    ");
+        }
+        self.out.push_str(text);
+        self.out.push('\n');
+    }
+
+    pub(crate) fn block(&mut self, block: &syn::Block) -> Result<(), syn::Error> {
+        let count = block.stmts.len();
+        for (index, statement) in block.stmts.iter().enumerate() {
+            self.statement(statement, index + 1 == count)?;
+        }
+        Ok(())
+    }
+
+    fn statement(&mut self, statement: &syn::Stmt, last: bool) -> Result<(), syn::Error> {
+        match statement {
+            syn::Stmt::Local(local) => {
+                // syn 3 keeps `let x: f32 = ...` as a typed *pattern*; the annotation is required, because the
+                // target has no inferred locals and the token stream does not carry a type anywhere else.
+                let (pattern, ty) = match &local.pat {
+                    syn::Pat::Type(typed) => match &*typed.pat {
+                        syn::Pat::Ident(pattern) => (pattern, &typed.ty),
+                        other => {
+                            return Err(syn::Error::new_spanned(
+                                other,
+                                format!("a {} local must name one variable", S::NAME),
+                            ));
+                        }
+                    },
+                    other => {
+                        return Err(syn::Error::new_spanned(
+                            other,
+                            format!(
+                                "a {} local needs a type annotation: `let x: f32 = ...`",
+                                S::NAME
+                            ),
+                        ));
+                    }
+                };
+                let Some(init) = &local.init else {
+                    return Err(syn::Error::new_spanned(
+                        &local.pat,
+                        format!("a {} local needs a value", S::NAME),
+                    ));
+                };
+                let name = pattern.ident.to_string();
+                let ty = S::ty(ty)?;
+                let value = self.expression(&init.expr)?;
+                let line = S::local(pattern.mutability.is_some(), &ty, &name, &value);
+                self.line(&line);
+                Ok(())
+            }
+            syn::Stmt::Expr(expression, _) => self.expression_statement(expression, last),
+            syn::Stmt::Item(item) => Err(syn::Error::new_spanned(
+                item,
+                format!("a {} body holds no nested items", S::NAME),
+            )),
+            syn::Stmt::Macro(mac) => Err(syn::Error::new_spanned(
+                mac,
+                format!("{} cannot render a macro in a body", S::NAME),
+            )),
+        }
+    }
+
+    fn expression_statement(
+        &mut self,
+        expression: &syn::Expr,
+        last: bool,
+    ) -> Result<(), syn::Error> {
+        match expression {
+            syn::Expr::If(it) => self.if_statement(it),
+            syn::Expr::While(it) => self.while_statement(it),
+            syn::Expr::ForLoop(it) => self.for_statement(it),
+            syn::Expr::Assign(it) => {
+                let left = self.expression(&it.left)?;
+                let right = self.expression(&it.right)?;
+                self.line(&format!("{left} = {right};"));
+                Ok(())
+            }
+            syn::Expr::Break(_) => {
+                self.line("break;");
+                Ok(())
+            }
+            syn::Expr::Continue(_) => {
+                self.line("continue;");
+                Ok(())
+            }
+            syn::Expr::Return(it) => {
+                let value = match &it.expr {
+                    Some(value) => format!(" {}", self.expression(value)?),
+                    None => String::new(),
+                };
+                self.line(&format!("return{value};"));
+                Ok(())
+            }
+            other => {
+                let value = self.expression(other)?;
+                if last {
+                    self.line(&format!("return {value};"));
+                } else {
+                    self.line(&format!("{value};"));
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn if_statement(&mut self, it: &syn::ExprIf) -> Result<(), syn::Error> {
+        let condition = self.expression(&it.cond)?;
+        self.line(&format!("if ({condition}) {{"));
+        self.indent += 1;
+        self.block(&it.then_branch)?;
+        self.indent -= 1;
+        match &it.else_branch {
+            Some((_, alternative)) => match &**alternative {
+                syn::Expr::If(nested) => {
+                    self.line("} else {");
+                    self.indent += 1;
+                    self.if_statement(nested)?;
+                    self.indent -= 1;
+                    self.line("}");
+                }
+                syn::Expr::Block(block) => {
+                    self.line("} else {");
+                    self.indent += 1;
+                    self.block(&block.block)?;
+                    self.indent -= 1;
+                    self.line("}");
+                }
+                other => {
+                    return Err(syn::Error::new_spanned(
+                        other,
+                        format!("{} only knows `else if` and `else {{ }}`", S::NAME),
+                    ));
+                }
+            },
+            None => self.line("}"),
+        }
+        Ok(())
+    }
+
+    fn for_statement(&mut self, it: &syn::ExprForLoop) -> Result<(), syn::Error> {
+        let syn::Pat::Ident(pattern) = &*it.pat else {
+            return Err(syn::Error::new_spanned(
+                &it.pat,
+                format!("a {} loop must name one counter", S::NAME),
+            ));
+        };
+        let syn::Expr::Range(range) = &*it.expr else {
+            return Err(syn::Error::new_spanned(
+                &it.expr,
+                format!("a {} loop must be over `0..n` or `0..=n`", S::NAME),
+            ));
+        };
+        let start = match &range.start {
+            Some(start) => self.expression(start)?,
+            None => "0".to_string(),
+        };
+        let Some(end) = &range.end else {
+            return Err(syn::Error::new_spanned(
+                &it.expr,
+                format!("a {} loop needs an end", S::NAME),
+            ));
+        };
+        let end = self.expression(end)?;
+        let comparison = match range.limits {
+            syn::RangeLimits::Closed(_) => "<=",
+            syn::RangeLimits::HalfOpen(_) => "<",
+        };
+        let counter = pattern.ident.to_string();
+        let header = S::for_header(&counter, &start, comparison, &end);
+        self.line(&header);
+        self.indent += 1;
+        self.block(&it.body)?;
+        self.indent -= 1;
+        self.line("}");
+        Ok(())
+    }
+
+    /// A Rust `while` in a dialect that has one stays the loop the author wrote; one that does not gets a
+    /// counted loop with a constant ceiling and an early `break` on the data-dependent test (GLSL ES 1.00 has
+    /// no `while`, and a `for` whose condition is not a constant expression is refused too).
+    fn while_statement(&mut self, it: &syn::ExprWhile) -> Result<(), syn::Error> {
+        let condition = self.expression(&it.cond)?;
+        if S::HAS_WHILE {
+            self.line(&format!("while ({condition}) {{"));
+            self.indent += 1;
+            self.block(&it.body)?;
+            self.indent -= 1;
+            self.line("}");
+            return Ok(());
+        }
+        let index = self.loops;
+        self.loops += 1;
+        let counter = format!("_loop{index}");
+        let header = S::for_header(&counter, "0", "<", &format!("{}", self.ceiling));
+        self.line(&header);
+        self.indent += 1;
+        self.line(&format!("if (!{condition}) {{ break; }}"));
+        self.block(&it.body)?;
+        self.indent -= 1;
+        self.line("}");
+        Ok(())
+    }
+
+    fn expression(&mut self, expression: &syn::Expr) -> Result<String, syn::Error> {
+        Ok(match expression {
+            syn::Expr::Lit(lit) => S::literal(&lit.lit)?,
+            syn::Expr::Path(path) => {
+                let Some(ident) = path.path.get_ident() else {
+                    return Err(syn::Error::new_spanned(
+                        path,
+                        format!("{} cannot render a multi-segment path", S::NAME),
+                    ));
+                };
+                ident.to_string()
+            }
+            syn::Expr::Paren(paren) => format!("({})", self.expression(&paren.expr)?),
+            syn::Expr::Binary(binary) => {
+                let left = self.expression(&binary.left)?;
+                let right = self.expression(&binary.right)?;
+                format!("({left} {} {right})", S::binop(&binary.op)?)
+            }
+            syn::Expr::Unary(unary) => {
+                let value = self.expression(&unary.expr)?;
+                format!("({}{value})", S::unop(&unary.op)?)
+            }
+            syn::Expr::Call(call) => {
+                let syn::Expr::Path(function) = &*call.func else {
+                    return Err(syn::Error::new_spanned(
+                        &call.func,
+                        format!("{} can only call a named function", S::NAME),
+                    ));
+                };
+                let Some(name) = function.path.get_ident() else {
+                    return Err(syn::Error::new_spanned(
+                        function,
+                        format!("{} can only call a bare function name", S::NAME),
+                    ));
+                };
+                let mut arguments = Vec::new();
+                for argument in &call.args {
+                    arguments.push(self.expression(argument)?);
+                }
+                format!(
+                    "{}({})",
+                    S::call_name(&name.to_string()),
+                    arguments.join(", ")
+                )
+            }
+            syn::Expr::Field(field) => {
+                let base = self.expression(&field.base)?;
+                let member = match &field.member {
+                    syn::Member::Named(name) => name.to_string(),
+                    syn::Member::Unnamed(index) => index.index.to_string(),
+                };
+                format!("{base}.{member}")
+            }
+            syn::Expr::Cast(cast) => {
+                let value = self.expression(&cast.expr)?;
+                format!("{}({value})", S::ty(&cast.ty)?)
+            }
+            other => {
+                return Err(syn::Error::new_spanned(
+                    other,
+                    format!(
+                        "{} cannot render this expression; the subset is literals, paths, calls, fields, casts, binary, unary and parentheses",
+                        S::NAME
+                    ),
+                ));
+            }
+        })
+    }
+}
+
+/// One function, written in the dialect's spelling.
+pub(crate) fn definition<S: Spelling>(
+    function: &syn::ItemFn,
+    ceiling: Option<u32>,
+) -> Result<String, syn::Error> {
+    if !function.sig.generics.params.is_empty() {
+        return Err(syn::Error::new_spanned(
+            &function.sig.generics,
+            format!("{} has no generics; write a monomorphic function", S::NAME),
+        ));
+    }
+    let name = function.sig.ident.to_string();
+    let mut parameters: Vec<(String, String)> = Vec::new();
+    for argument in &function.sig.inputs {
+        match argument {
+            syn::FnArg::Typed(typed) => {
+                let syn::Pat::Ident(pattern) = &*typed.pat else {
+                    return Err(syn::Error::new_spanned(
+                        typed,
+                        format!("a {} parameter must name one variable", S::NAME),
+                    ));
+                };
+                parameters.push((pattern.ident.to_string(), S::ty(&typed.ty)?));
+            }
+            syn::FnArg::Receiver(receiver) => {
+                return Err(syn::Error::new_spanned(
+                    receiver,
+                    format!("{} functions have no `self`", S::NAME),
+                ));
+            }
+        }
+    }
+    let returns = match &function.sig.output {
+        syn::ReturnType::Default => None,
+        syn::ReturnType::Type(_, ty) => Some(S::ty(ty)?),
+    };
+    let mut body = Body::<S>::new(ceiling);
+    body.block(&function.block)?;
+    let signature = S::signature(&name, &parameters, returns.as_deref());
+    Ok(format!("{signature}\n{}}}\n", body.out))
+}

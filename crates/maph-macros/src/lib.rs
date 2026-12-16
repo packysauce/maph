@@ -8,6 +8,7 @@ mod ast;
 mod formula;
 mod glsl;
 mod math;
+mod shader;
 mod wgsl;
 
 /// Render a Rust function (or a literal constant) as GLSL, and emit `GLSL_<NAME>`.
