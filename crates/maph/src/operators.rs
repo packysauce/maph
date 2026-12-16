@@ -886,11 +886,13 @@ impl OperationTargets {
             + crate::ir::ToMetalNode
             + crate::ir::ToBlenderNode,
     {
+        // the spelling is the emitted function's name, which is what the call text and the definitions walk
+        // both resolve by; a row's `name` is its node name and may differ (gamma is emitted as `cgamma`)
         Self {
-            glsl: Some(<O as crate::ir::ToShaderNode>::NODE.name),
-            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.name),
-            cuda: Some(<O as crate::ir::ToCudaNode>::NODE.name),
-            metal: Some(<O as crate::ir::ToMetalNode>::NODE.name),
+            glsl: Some(<O as crate::ir::ToShaderNode>::NODE.root.name),
+            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.root.name),
+            cuda: Some(<O as crate::ir::ToCudaNode>::NODE.root.name),
+            metal: Some(<O as crate::ir::ToMetalNode>::NODE.root.name),
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
         }
     }

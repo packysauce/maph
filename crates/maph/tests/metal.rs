@@ -217,3 +217,38 @@ fn the_complex_rows_are_leaves_for_cuda_and_metal() {
         assert!(metal.contains(needle), "MSL roots lack {needle}");
     }
 }
+
+/// A renamed body resolves: `gamma`'s row spells `cgamma` (the emitted function), and the definition comes with
+/// the call. Before the spelling was the node name the emitted body called a name with no definition.
+#[test]
+fn a_renamed_body_emits_its_own_definition() {
+    use maph::lower::{Emit, Metal};
+    use maph::operators::OPS;
+    use maph::rewrite::{BodyGraph, Parameter, Source};
+    let gamma = OPS
+        .iter()
+        .find(|spec| spec.algebra == "Complex2" && spec.name == "gamma")
+        .expect("the gamma row");
+    let mut graph = BodyGraph::new();
+    graph.parameters.push(Parameter {
+        name: "z",
+        algebra: "Complex2",
+    });
+    graph.output = graph.add_node(gamma, vec![Source::Parameter(0)]);
+    let text = Metal
+        .emit(&graph)
+        .expect("the gamma graph writes for Metal");
+    assert!(text.contains("cgamma("), "no call to cgamma: {text}");
+    assert!(
+        !text.contains(" gamma("),
+        "the node name leaked into the call: {text}"
+    );
+    assert!(
+        text.contains("float2 cgamma(float2 z)"),
+        "no cgamma definition: {text}"
+    );
+    assert!(
+        text.contains("cmul("),
+        "the gamma definition's own dependencies (cmul) are missing: {text}"
+    );
+}

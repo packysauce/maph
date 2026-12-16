@@ -293,6 +293,7 @@ The `glsl`/`wgsl` text is unchanged by the sweep: `tests/shader_snapshot.rs` dif
 Tests: `tests/metal.rs::the_complex_rows_are_leaves_for_cuda_and_metal` (every Complex2/Quaternion row has both
 columns; `cgamma`, `zeta_series`, `cmul`, `cdiv`, `clog` present in both modules).
 
-Known seam: a row's `name` is its node name (`"gamma"`), while the emitted body's function is `cgamma` — pre-existing
-in GLSL/WGSL, `_definitions` matches `root.name`, so a graph that calls a renamed body needs that resolution fixed
-for all four targets at once.
+Fixed: `OperationTargets::of::<O>()` spelled `NODE.name` (the node name, `"gamma"`) while the emitted body is
+`cgamma` and `_definitions` matches `root.name` — a graph calling a renamed body emitted a call with no definition.
+The spelling is now `NODE.root.name` for all four targets; a graph calling gamma emits `cgamma(z)` *and* its
+definition (`float2 cgamma(float2 z) …`; test `a_renamed_body_emits_its_own_definition`).
