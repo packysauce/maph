@@ -1,9 +1,11 @@
 //! The gift-wrapping enumerator, checked against the double description on the rungs where the latter finishes.
 
 use maph::Frac;
-use maph::search::facets::{affine_coordinates, behaviours, enumerate};
+use maph::search::facets::{
+    affine_coordinates, behaviours, enumerate, extreme_rays, rank, vertex_generators,
+};
 use maph::search::pivot::{
-    class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, seed_positivity_ridge_dims,
+    class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, ray_action, seed_positivity_ridge_dims,
     seed_ridge_analysis, seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_retry,
     seed_ridge_sizes, seed_stabiliser_orbits,
 };
@@ -278,4 +280,65 @@ fn ridge_retry_target() {
         "ridge_retry_target: cap {cap}, {attempts} attempts -> {got:?} in {:.1}s",
         start.elapsed().as_secs_f64()
     );
+}
+
+/// A row permutation acts on the dual rays contragrediently: the map `ray_action` takes a ray `y` to the
+/// ray `y'` satisfying `y' . a_{perm[j]} = y . a_j` on every row, and it is a linear map, not a
+/// permutation of the ray's entries.
+#[test]
+#[ignore]
+fn the_ray_action_of_a_row_permutation_permutes_the_dots() {
+    for scenario in [(2usize, 2, 3, 2), (2, 3, 2, 3)] {
+        let vertices = behaviours(scenario.0, scenario.1, scenario.2, scenario.3);
+        let (coordinates, _) = affine_coordinates(&vertices);
+        let rows: Vec<Vec<Frac>> = coordinates
+            .iter()
+            .map(|x| {
+                let mut r = x.clone();
+                r.push(Frac::one());
+                r
+            })
+            .collect();
+        let rays = extreme_rays(&rows);
+        let dim = rows[0].len();
+        let fold = |a: &[Frac], b: &[Frac]| -> Frac {
+            let mut total = Frac::zero();
+            for (x, y) in a.iter().zip(b.iter()) {
+                total = total.add(&x.mul(y));
+            }
+            total
+        };
+        for g in vertex_generators(scenario.0, scenario.1, scenario.2, scenario.3)
+            .iter()
+            .take(3)
+        {
+            let m = ray_action(&rows, g);
+            assert_eq!(m.len(), dim);
+            for ray in rays.iter().take(8) {
+                let y: Vec<Frac> = ray.iter().map(|x| Frac::new(*x, 1)).collect();
+                let mapped: Vec<Frac> = (0..dim)
+                    .map(|r| {
+                        let mut total = Frac::zero();
+                        for k in 0..dim {
+                            total = total.add(&m[r][k].mul(&y[k]));
+                        }
+                        total
+                    })
+                    .collect();
+                for j in 0..rows.len() {
+                    let left = fold(&mapped, &rows[g[j]]);
+                    let right = fold(&y, &rows[j]);
+                    assert!(
+                        left.sub(&right).is_zero(),
+                        "the ray action did not permute the dots: row {j}"
+                    );
+                }
+            }
+        }
+        let _ = rank(&rows);
+        println!(
+            "scenario {scenario:?}: ray action checked on {} generators",
+            3
+        );
+    }
 }

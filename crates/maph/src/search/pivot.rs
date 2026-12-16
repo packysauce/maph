@@ -19,8 +19,8 @@
 
 use crate::Frac;
 use crate::search::facets::{
-    affine_coordinates, behaviours, extreme_rays, extreme_rays_capped, orbit_of_mask, tight_mask,
-    vertex_generators,
+    affine_coordinates, behaviours, extreme_rays, extreme_rays_capped, orbit_of_mask, rank,
+    tight_mask, vertex_generators,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -139,6 +139,82 @@ fn tight_of(y: &[Frac], rows: &[Vec<Frac>]) -> Vec<usize> {
 /// subset of `tight` lying on it.
 fn ridges(tight: &[usize], vertices: &[Vec<i128>]) -> Vec<Vec<usize>> {
     ridges_with_retry(tight, vertices, None, 1).expect("no cap means no attempt is abandoned")
+}
+
+/// The action of a permutation of the rows on the dual rays: the linear map taking `y` to the `y'` with
+/// `y' . a_{perm[j]} = y . a_j` for every row `j`.
+///
+/// A facet's symmetry group acts by permuting its rows (the tight vertices). Keeping a double description's
+/// rays as orbit representatives means carrying the whole permutation group along, and on the rays a row
+/// permutation acts *contragrediently*: the rays live in the dual space, so this is a linear map, not a
+/// permutation of the ray's entries.
+pub fn ray_action(rows: &[Vec<Frac>], perm: &[usize]) -> Vec<Vec<Frac>> {
+    let dim = rows[0].len();
+    let mut chosen: Vec<usize> = Vec::new();
+    let mut span: Vec<Vec<Frac>> = Vec::new();
+    for (j, _) in rows.iter().enumerate() {
+        let image = rows[perm[j]].clone();
+        let mut candidate = span.clone();
+        candidate.push(image.clone());
+        if rank(&candidate) > span.len() {
+            span.push(image);
+            chosen.push(j);
+            if span.len() == dim {
+                break;
+            }
+        }
+    }
+    assert_eq!(chosen.len(), dim, "the rows do not span their space");
+    // B has the images a_{perm[j_k]} as rows and C has a_{j_k}. The condition y' . a_{perm[j_k]} = y . a_{j_k}
+    // reads B y' = C y as column vectors, so y' = B^{-1} C y.
+    let b: Vec<Vec<Frac>> = chosen.iter().map(|j| rows[perm[*j]].clone()).collect();
+    let c: Vec<Vec<Frac>> = chosen.iter().map(|j| rows[*j].clone()).collect();
+    let inverse = inverse_matrix(&b);
+    let mut m = vec![vec![Frac::zero(); dim]; dim];
+    for (r, row) in m.iter_mut().enumerate() {
+        for (cidx, cell) in row.iter_mut().enumerate() {
+            let mut total = Frac::zero();
+            for k in 0..dim {
+                total = total.add(&inverse[r][k].mul(&c[k][cidx]));
+            }
+            *cell = total;
+        }
+    }
+    m
+}
+
+/// The inverse of a square matrix over the rationals, by Gauss-Jordan.
+fn inverse_matrix(a: &[Vec<Frac>]) -> Vec<Vec<Frac>> {
+    let dim = a.len();
+    let mut m: Vec<Vec<Frac>> = a
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut r = row.clone();
+            r.extend((0..dim).map(|j| if i == j { Frac::one() } else { Frac::zero() }));
+            r
+        })
+        .collect();
+    for c in 0..dim {
+        let pivot = (c..dim)
+            .find(|r| !m[*r][c].is_zero())
+            .expect("singular matrix");
+        m.swap(c, pivot);
+        let value = m[c][c];
+        for cell in &mut m[c] {
+            *cell = cell.div(&value);
+        }
+        let top: Vec<Frac> = m[c].clone();
+        for (r, row) in m.iter_mut().enumerate() {
+            if r != c && !row[c].is_zero() {
+                let factor = row[c];
+                for (cell, lead) in row.iter_mut().zip(top.iter()) {
+                    *cell = cell.sub(&factor.mul(lead));
+                }
+            }
+        }
+    }
+    m.into_iter().map(|row| row[dim..].to_vec()).collect()
 }
 
 /// The ridges of the facet on `tight`, in the order those vertices are given; `None` if a sweep's
