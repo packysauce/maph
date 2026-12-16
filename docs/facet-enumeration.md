@@ -146,6 +146,18 @@ orbits `[144, 96]`; at every rung all other positivity facets adjacent to the se
 
 The level-1 class walk (`PIVOT_WALK=1`, `facet_classes_of`) was implemented: recursive ADM with `K`,
 seeded from a positivity ridge. It is **correct** (same swing counts at every rung) and **slower**: at
-(2,3,2,3) 1.6 s against the DD's 0.29 s; at (2,3,2,4) 80 s against 14.5 s. The profile of the walk
-shows the cost is not the per-ridge DD (21 ms) but `orbit_of_mask` under `K` run per sub-ridge — so a
-faster canonicaliser (or a memoised orbit), not more recursion, is the next thing to try.
+(2,3,2,3) 1.6 s against the DD's 0.29 s; at (2,3,2,4) 80 s against 14.5 s.
+
+The first guess for that (canonicalisation under `K`) was wrong: a memoised orbit table and set-bit mask
+application moved 80 s to 71 s, and a `sample` of the walk put the time in `pivot::neighbour` (Frac
+arithmetic, dot products of the same rows recomputed inside the candidate loop). Precomputing `row·u` and
+`row·v` once per call instead of once per (candidate, row) pair fixed it:
+
+| rung | class walk (DD ridges) | level-1 walk |
+|---|---|---|
+| (2,3,2,3) | 0.24 -> 0.10 s | 1.6 -> 0.42 s |
+| (2,2,4,3) | 1.41 -> 0.27 s | 11.6 -> 1.6 s |
+| (2,3,2,4) | 14.1 -> 9.1 s | 80 -> 23.4 s |
+
+The level-1 walk still loses to the DD at every rung (3x at (2,3,2,4)); the remaining cost there is
+`null_basis`/`reduce` in `Frac`, per ridge.

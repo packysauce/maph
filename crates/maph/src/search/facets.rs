@@ -723,12 +723,17 @@ pub(crate) fn orbit_of_mask(
 ) -> Vec<Vec<u64>> {
     let apply = |m: &[u64], g: &[usize]| -> Vec<u64> {
         let mut out = vec![0u64; m.len()];
-        for i in 0..vertex_count {
-            if (m[i / 64] >> (i % 64)) & 1 == 1 {
+        for (word_index, &word) in m.iter().enumerate() {
+            let mut w = word;
+            while w != 0 {
+                let bit = w.trailing_zeros() as usize;
+                let i = word_index * 64 + bit;
                 let image = g[i];
                 out[image / 64] |= 1u64 << (image % 64);
+                w &= w - 1;
             }
         }
+        let _ = vertex_count;
         out
     };
     let mut seen: HashSet<Vec<u64>> = HashSet::new();

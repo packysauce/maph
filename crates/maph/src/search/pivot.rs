@@ -167,10 +167,13 @@ fn neighbour(ridge: &[usize], rows: &[Vec<Frac>], current: &[i128], dim: usize) 
         dim - basis.len()
     );
     let (u, v) = (&basis[0], &basis[1]);
+    // row . u and row . v are the same for every candidate: compute them once, not once per (candidate, row) pair
+    let pu: Vec<Frac> = rows.iter().map(|row| dot(row, u)).collect();
+    let qv: Vec<Frac> = rows.iter().map(|row| dot(row, v)).collect();
     let mut candidates: Vec<Vec<i128>> = Vec::new();
-    for row in rows {
-        let p = dot(row, u);
-        let q = dot(row, v);
+    for j in 0..rows.len() {
+        let p = &pu[j];
+        let q = &qv[j];
         if p.is_zero() && q.is_zero() {
             continue;
         }
@@ -178,10 +181,8 @@ fn neighbour(ridge: &[usize], rows: &[Vec<Frac>], current: &[i128], dim: usize) 
             let alpha = q.mul(&Frac::new(sign, 1));
             let beta = p.mul(&Frac::new(-sign, 1));
             let mut feasible = true;
-            for other in rows {
-                let pp = dot(other, u);
-                let qq = dot(other, v);
-                if pp.mul(&alpha).add(&qq.mul(&beta)).numerator() < 0 {
+            for i in 0..rows.len() {
+                if pu[i].mul(&alpha).add(&qv[i].mul(&beta)).numerator() < 0 {
                     feasible = false;
                     break;
                 }
@@ -420,9 +421,20 @@ fn facet_classes_of(
             r
         })
         .collect();
-    let class_of = |ray: &[i128]| -> Vec<u64> {
+    // Canonical form under the group, cached for every member of every orbit already enumerated: the walk asks
+    // for the canonical form of a neighbour's mask far more often than once per orbit.
+    let mut cache: HashMap<Vec<u64>, Vec<u64>> = HashMap::new();
+    let class_of = |ray: &[i128], cache: &mut HashMap<Vec<u64>, Vec<u64>>| -> Vec<u64> {
         let mask = tight_mask(ray, &coordinates);
-        orbit_of_mask(&mask, generators, n)[0].clone()
+        if let Some(hit) = cache.get(&mask) {
+            return hit.clone();
+        }
+        let orbit = orbit_of_mask(&mask, generators, n);
+        let canonical = orbit[0].clone();
+        for member in orbit {
+            cache.insert(member, canonical.clone());
+        }
+        canonical
     };
     let seed_rows: Vec<Vec<Frac>> = seed_tight.iter().map(|i| rows[*i].clone()).collect();
     let seed_nullity = null_basis(&seed_rows, d);
@@ -441,7 +453,7 @@ fn facet_classes_of(
     let mut seen: HashSet<Vec<u64>> = HashSet::new();
     let mut queue: VecDeque<Vec<i128>> = VecDeque::new();
     let mut out: Vec<Vec<usize>> = Vec::new();
-    seen.insert(class_of(&seed));
+    seen.insert(class_of(&seed, &mut cache));
     queue.push_back(seed);
     while let Some(ray) = queue.pop_front() {
         let y = to_frac(&ray);
@@ -454,7 +466,7 @@ fn facet_classes_of(
         };
         for ridge in swings {
             let next = neighbour(&ridge, &rows, &ray, d);
-            let key = class_of(&next);
+            let key = class_of(&next, &mut cache);
             if seen.insert(key) {
                 queue.push_back(next);
             }
