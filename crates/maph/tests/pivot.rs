@@ -5,9 +5,10 @@ use maph::search::facets::{
     affine_coordinates, behaviours, enumerate, extreme_rays, rank, vertex_generators,
 };
 use maph::search::pivot::{
-    class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, ray_action, seed_positivity_ridge_dims,
-    seed_ridge_analysis, seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_retry,
-    seed_ridge_sample, seed_ridge_sizes, seed_stabiliser_orbits,
+    class_walk_from_sampled_neighbour, class_walk_orbit_sizes, gift_wrap, gift_wrap_classes,
+    ray_action, seed_positivity_ridge_dims, seed_ridge_analysis, seed_ridge_neighbours,
+    seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_retry, seed_ridge_sample,
+    seed_ridge_sizes, seed_stabiliser_orbits,
 };
 
 fn rows_of(
@@ -362,6 +363,52 @@ fn ridge_sample_target() {
             sizes.first(),
             sizes.get(sizes.len() / 2),
             sizes.last(),
+            start.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// The facets across the sampled ridges of the seed facet: the default family's tight-set sizes. A small
+/// one is the seed the class walk wants — the seed itself is the biggest facet of the polytope.
+#[test]
+#[ignore]
+fn ridge_neighbour_sizes() {
+    let cap: usize = std::env::var("PIVOT_CAP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20_000);
+    for scenario in [(2usize, 3, 2, 4), (2, 4, 2, 4)] {
+        let start = std::time::Instant::now();
+        let (rays, found) =
+            seed_ridge_neighbours(scenario.0, scenario.1, scenario.2, scenario.3, cap);
+        let sizes: Vec<usize> = found.iter().map(|x| x.0).collect();
+        println!(
+            "{scenario:?} cap {cap}: {rays} rays, {} neighbours across the sampled ridges; tight sizes min {:?} median {:?} max {:?} in {:.1}s",
+            sizes.len(),
+            sizes.first(),
+            sizes.get(sizes.len() / 2),
+            sizes.last(),
+            start.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// The class walk from the smallest facet the sampled ridges lead to — the way round the ridge double
+/// description of the positivity facet, which is the biggest facet of the polytope.
+#[test]
+#[ignore]
+fn class_walk_from_sampled_small_facet() {
+    let cap: usize = std::env::var("PIVOT_CAP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(150_000);
+    for scenario in [(2usize, 3, 2, 4), (2, 4, 2, 4)] {
+        let start = std::time::Instant::now();
+        let classes =
+            class_walk_from_sampled_neighbour(scenario.0, scenario.1, scenario.2, scenario.3, cap);
+        println!(
+            "{scenario:?}: {} classes from the sampled small facet in {:.1}s",
+            classes.len(),
             start.elapsed().as_secs_f64()
         );
     }

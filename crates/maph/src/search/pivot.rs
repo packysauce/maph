@@ -766,6 +766,18 @@ pub fn gift_wrap_classes(
     settings_b: usize,
     outcomes_b: usize,
 ) -> Vec<Vec<i128>> {
+    let seed = positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b);
+    class_walk_from(settings_a, outcomes_a, settings_b, outcomes_b, seed)
+}
+
+/// The ray of the positivity facet: zero on the behaviours where somebody answers `(0, 0)` to `(0, 0)` and
+/// non-negative on the rest.
+fn positivity_seed(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<i128> {
     let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
     let n = vertices.len();
     let (coordinates, dim) = affine_coordinates(&vertices);
@@ -778,13 +790,6 @@ pub fn gift_wrap_classes(
             r
         })
         .collect();
-    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
-    let class_of = |ray: &[i128]| -> Vec<u64> {
-        let mask = tight_mask(ray, &coordinates);
-        let orbit = orbit_of_mask(&mask, &generators, n);
-        orbit[0].clone()
-    };
-
     let fibres_b = outcomes_b.pow(settings_b as u32);
     let tight_seed: Vec<usize> = (0..n)
         .filter(|i| {
@@ -807,6 +812,34 @@ pub fn gift_wrap_classes(
     {
         seed = seed.iter().map(|x| -x).collect();
     }
+    seed
+}
+
+pub fn class_walk_from(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    seed: Vec<i128>,
+) -> Vec<Vec<i128>> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let d = dim + 1;
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let class_of = |ray: &[i128]| -> Vec<u64> {
+        let mask = tight_mask(ray, &coordinates);
+        let orbit = orbit_of_mask(&mask, &generators, n);
+        orbit[0].clone()
+    };
 
     let mut seen: HashSet<Vec<u64>> = HashSet::new();
     let mut queue: VecDeque<Vec<i128>> = VecDeque::new();
@@ -989,6 +1022,118 @@ pub fn seed_ridge_sample(
         );
     }
     (rays.len(), facets, done.len(), sizes)
+}
+
+/// The facets across the sampled ridges of the seed facet: how many rays the cap held, and the sorted
+/// tight-set sizes of the facets those ridges lead to.
+///
+/// Every sampled ridge of the seed facet is shared with exactly one other facet of the Bell polytope; the
+/// pivot [`neighbour`] gives that facet, and its tight set is the cone the class walk would have to double
+/// describe next. A facet with a small tight set is the seed worth starting the walk from: at (2,3,2,4) the
+/// seed itself has 132 tight vertices where the other classes have 53 to 84.
+pub fn seed_ridge_neighbours(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    cap: usize,
+) -> (usize, Vec<(usize, Vec<i128>)>) {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let tight: Vec<usize> = (0..n)
+        .filter(|i| {
+            let fa = *i / fibres_b;
+            let g = *i % fibres_b;
+            !(fa % outcomes_a == 0 && g % outcomes_b == 0)
+        })
+        .collect();
+
+    // the top-level coordinate system, the one the class walk pivots in
+    let (coordinates, _) = affine_coordinates(&vertices);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let dim = rows[0].len();
+
+    // the seed facet's ray: zero on its tight rows, non-negative on every row
+    let tight_rows: Vec<Vec<Frac>> = tight.iter().map(|&i| rows[i].clone()).collect();
+    let mut basis = null_basis(&tight_rows, dim);
+    assert_eq!(basis.len(), 1, "the seed's tight rows should be a facet");
+    let mut seed = basis.pop().unwrap();
+    let sample_pos = rows
+        .iter()
+        .map(|row| dot(row, &seed))
+        .find(|x| !x.is_zero())
+        .expect("the seed ray is not zero on every row");
+    if sample_pos.numerator() < 0 {
+        seed = seed.iter().map(|x| x.neg()).collect();
+    }
+    assert!(
+        rows.iter().all(|row| dot(row, &seed).numerator() >= 0),
+        "the seed ray is not dual-feasible"
+    );
+    let seed_ray = primitive(&seed);
+
+    // sample the seed facet's ridges: a capped double description of conv(T)
+    let points: Vec<Vec<i128>> = tight.iter().map(|i| vertices[*i].clone()).collect();
+    let (q_coordinates, _) = affine_coordinates(&points);
+    let q_rows: Vec<Vec<Frac>> = q_coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let q_dim = q_rows[0].len();
+    let (rays, _masks, _done, _exceeded) =
+        crate::search::facets::sweep_state(&q_rows, usize::MAX, cap);
+    let mut found: Vec<(usize, Vec<i128>)> = Vec::new();
+    for ray in &rays {
+        let y = to_frac(ray);
+        if !q_rows.iter().all(|row| dot(row, &y).numerator() >= 0) {
+            continue;
+        }
+        let tau = tight_of(&y, &q_rows);
+        let sub: Vec<Vec<Frac>> = tau.iter().map(|j| q_rows[*j].clone()).collect();
+        if rank(&sub) != q_dim - 1 {
+            continue;
+        }
+        let ridge: Vec<usize> = tau.iter().map(|j| tight[*j]).collect();
+        let next = neighbour(&ridge, &rows, &seed_ray, dim);
+        let next_tight = tight_of(&to_frac(&next), &rows);
+        found.push((next_tight.len(), next));
+    }
+    found.sort_by_key(|x| x.0);
+    (rays.len(), found)
+}
+
+/// The class walk seeded from the smallest facet the sampled ridges lead to, rather than from the
+/// positivity facet.
+///
+/// The walk's cost is the ridge double description of each class representative, and the positivity facet
+/// is the biggest facet of the polytope: at (2,3,2,4) it has 132 tight vertices where the other eight
+/// classes have 53 to 84.
+pub fn class_walk_from_sampled_neighbour(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    cap: usize,
+) -> Vec<Vec<i128>> {
+    let (_, found) = seed_ridge_neighbours(settings_a, outcomes_a, settings_b, outcomes_b, cap);
+    let seed = found
+        .into_iter()
+        .next()
+        .map(|x| x.1)
+        .expect("no sampled ridge led to a facet");
+    class_walk_from(settings_a, outcomes_a, settings_b, outcomes_b, seed)
 }
 
 /// Probe: the ridges of the seed (positivity) facet, with its tight vertices shuffled by `shuffle` (0 = natural
