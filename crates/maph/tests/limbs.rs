@@ -1,7 +1,7 @@
 //! Two-limb 128-bit dot sign: the Rust const body, its emitted CUDA and Metal text, and a CPU timing the
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
-use maph::number::limbs::{dot_sign, mul_hi, row_signs};
+use maph::number::limbs::{combine_rays, dot_sign, mul_hi, row_dots, row_signs};
 
 fn limbs_of(value: i128) -> (u64, u64) {
     let bits = value as u128;
@@ -214,4 +214,103 @@ fn row_signs_emits_with_offsetting_pointers() {
         cuda.contains("void row_signs(unsigned long long row_lo[49]"),
         "the CUDA row_signs signature is missing:\n{cuda}"
     );
+}
+
+/// `row_dots` writes the limb pairs of `row · ray_j` — the magnitudes, not the signs, at the beano addresses.
+#[test]
+fn row_dots_are_the_exact_two_limb_dots() {
+    const DIM: usize = 49;
+    const RAYS: usize = 128;
+    const LOG: usize = 6;
+    let mut state: u64 = 0x7F4A_7C15_0D1B_5A3F;
+    let mut next = || -> i64 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (state >> 21) as i64 % 1_000_000
+    };
+    let mut row = [0i64; DIM];
+    for value in &mut row {
+        *value = next();
+    }
+    let row_lo = row.map(|v| limbs_of(v as i128).0);
+    let row_hi = row.map(|v| limbs_of(v as i128).1);
+    let mut rays = [0i64; RAYS * DIM];
+    let mut slots = [0i64; RAYS << LOG];
+    for j in 0..RAYS {
+        for i in 0..DIM {
+            let value = next();
+            rays[j * DIM + i] = value;
+            slots[(j << LOG) | i] = value;
+        }
+    }
+    let ray_lo = slots.map(|v| limbs_of(v as i128).0);
+    let ray_hi = slots.map(|v| limbs_of(v as i128).1);
+    let mut out_lo = [0u64; RAYS];
+    let mut out_hi = [0u64; RAYS];
+    row_dots::<DIM, RAYS, LOG>(&row_lo, &row_hi, &ray_lo, &ray_hi, &mut out_lo, &mut out_hi);
+    for j in 0..RAYS {
+        let exact: i128 = (0..DIM)
+            .map(|i| row[i] as i128 * rays[j * DIM + i] as i128)
+            .sum();
+        assert_eq!((out_lo[j], out_hi[j]), limbs_of(exact), "ray {j}");
+    }
+}
+
+/// `combine_rays` is the contraction `(a·p) q − (a·q) p`, with the borrow between the two limbs exercised by
+/// both signs of the difference.
+#[test]
+fn combine_rays_is_the_contraction() {
+    const DIM: usize = 49;
+    let mut state: u64 = 0x1B36_9D4B_3F27_C1E5;
+    let mut next = |bound: i64| -> i64 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (state >> 33) as i64 % bound
+    };
+    for _ in 0..64 {
+        let mut p = [0i64; DIM];
+        let mut q = [0i64; DIM];
+        for value in &mut p {
+            *value = next(61) - 30;
+        }
+        for value in &mut q {
+            *value = next(61) - 30;
+        }
+        let dp = next(2001) - 1000;
+        let dq = next(2001) - 1000;
+        let (dplo, dphi) = limbs_of(dp as i128);
+        let (dqlo, dqhi) = limbs_of(dq as i128);
+        let p_lo = p.map(|v| limbs_of(v as i128).0);
+        let p_hi = p.map(|v| limbs_of(v as i128).1);
+        let q_lo = q.map(|v| limbs_of(v as i128).0);
+        let q_hi = q.map(|v| limbs_of(v as i128).1);
+        let mut out_lo = [0u64; DIM];
+        let mut out_hi = [0u64; DIM];
+        combine_rays::<DIM>(
+            dplo, dphi, &q_lo, &q_hi, dqlo, dqhi, &p_lo, &p_hi, &mut out_lo, &mut out_hi,
+        );
+        for k in 0..DIM {
+            let want = dp as i128 * q[k] as i128 - dq as i128 * p[k] as i128;
+            assert_eq!((out_lo[k], out_hi[k]), limbs_of(want), "entry {k}");
+        }
+    }
+}
+
+/// The emitted MSL/CUDA carries both bodies with the folded shape.
+#[test]
+fn row_dots_and_combine_emit_for_metal_and_cuda() {
+    let metal = maph::gl::metal_roots();
+    assert!(
+        metal.contains("void row_dots(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, ulong* out_lo, ulong* out_hi)"),
+        "the MSL row_dots signature is missing:\n{metal}"
+    );
+    assert!(
+        metal.contains("void combine_rays(ulong dp_lo, ulong dp_hi, ulong q_lo[49], ulong q_hi[49], ulong dq_lo, ulong dq_hi, ulong p_lo[49], ulong p_hi[49], ulong out_lo[49], ulong out_hi[49])"),
+        "the MSL combine_rays signature is missing:\n{metal}"
+    );
+    let cuda = maph::gl::cuda_roots();
+    assert!(cuda.contains("void combine_rays(unsigned long long dp_lo"), "{cuda}");
+    assert!(cuda.contains("void row_dots(unsigned long long row_lo[49]"), "{cuda}");
 }

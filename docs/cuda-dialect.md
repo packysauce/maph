@@ -466,3 +466,28 @@ not the bottleneck, so the beano form is free and buys a 30 % padding in exchang
 is likely what the GPU wants anyway: power-of-two strides keep the rows aligned to sector boundaries (the
 same reason Morton/Z-order and shared-memory padding keep showing up). Verified on the GPU with the beano
 layout: `ROW_SIGNS_OK`, 1.84 ns/dot at 8192 × 128 (`tools/metal/row_signs_check.swift`).
+
+## The combine: the contraction `i_a(p ∧ q)` on the GPU (2026-12-16)
+
+The DD's combine is exterior algebra: `(a·p) q − (a·q) p = i_a(p ∧ q)`, the contraction of the bivector `p ∧ q`
+with the row `a`. Emitted from Rust in `number/limbs.rs`, no new type or table entry:
+
+- `row_dots<DIM, RAYS, LOG>(row_lo, row_hi: &[u64; DIM], ray_lo, ray_hi: &[u64], out_lo, out_hi: &mut [u64])`
+  — the same beano-indexed loop as `row_signs`, writing the **limb pairs of the dot values** (the magnitudes
+  the combine needs, not just the signs).
+- `combine_rays<DIM>(dp_lo, dp_hi, q_lo, q_hi: &[u64; DIM], dq_lo, dq_hi, p_lo, p_hi: &[u64; DIM], out_lo,
+  out_hi: &mut [u64; DIM])` — per entry: `left = dp·q[k]`, `right = dq·p[k]` (low 128 bits of a 128×128
+  product: `lo = a·b`, `hi = mul_hi(a, b) + a·b_hi + a_hi·b`), then the two's-complement difference with the
+  borrow out of the low limb (`if left_lo < right_lo { hi -= 1 }`).
+
+```metal
+void combine_rays(ulong dp_lo, ulong dp_hi, ulong q_lo[49], ulong q_hi[49], ulong dq_lo, ulong dq_hi,
+                  ulong p_lo[49], ulong p_hi[49], ulong out_lo[49], ulong out_hi[49])
+```
+
+Verified: `tests/limbs.rs::combine_rays_is_the_contraction` (64 random `(p, q, dp, dq)` vs exact `i128`,
+both signs of the difference, so the borrow path is taken), `row_dots_are_the_exact_two_limb_dots` (128 rays
+against exact `i128` dots), and on the M4 Max: `tools/metal/combine_check.swift <path-to-maph>` →
+**`COMBINE_OK`** (4096 contractions of dim 49 vs Swift integer arithmetic) at **57.6 ns per contraction**
+(4096 threads, one per contraction). Still to add for the DD kernel proper: the gcd normalisation of the fresh
+ray and the adjacency/pair enumeration itself (the witnesses).
