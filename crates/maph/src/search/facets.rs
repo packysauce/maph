@@ -391,12 +391,37 @@ pub fn sweep(
                 }
             }
         }
+        // The scanner walks each candidate list in this order. A witness against adjacency is usually a ray
+        // appended after the pair it kills, so the list is walked from its end: that alone cut the scan from
+        // 40% to 17% of the candidates at (2,3,2,4).
+        let order = std::env::var("FACETS_ORDER").unwrap_or_else(|_| "reverse".to_string());
+        match order.as_str() {
+            "forward" => {}
+            "reverse" => {
+                for list in &mut posting {
+                    list.reverse();
+                }
+            }
+            "popdesc" => {
+                let pop: Vec<u32> = masks
+                    .iter()
+                    .take(live)
+                    .map(|m| (0..words_used).map(|w| m[w].count_ones()).sum())
+                    .collect();
+                for list in &mut posting {
+                    list.sort_by(|a, b| pop[*b].cmp(&pop[*a]).then(b.cmp(a)));
+                }
+            }
+            other => panic!("unknown FACETS_ORDER {other}"),
+        }
         let produced: Vec<Vec<(Vec<i128>, [u64; WORDS])>> = positive
             .par_iter()
             .map(|tp| {
                 let mut out: Vec<(Vec<i128>, [u64; WORDS])> = Vec::new();
                 let mut checks = 0u64;
                 let mut passes = 0u64;
+                let mut candidates = 0u64;
+                let mut found_any = 0u64;
                 for tn in &negative {
                     let mut inter = [0u64; WORDS];
                     let mut shared = 0u32;
@@ -423,14 +448,17 @@ pub fn sweep(
                             bits &= bits - 1;
                         }
                     }
+                    let list = shortest.expect("a pair sharing dim - 2 rows shares a row");
+                    candidates += list.len() as u64;
                     let mut adjacent = true;
-                    for &other in shortest.expect("a pair sharing dim - 2 rows shares a row") {
+                    for &other in list {
                         checks += 1;
                         if other != *tp
                             && other != *tn
                             && contains_words(&masks[other], &inter, words_used)
                         {
                             adjacent = false;
+                            found_any += 1;
                             break;
                         }
                     }
@@ -470,6 +498,8 @@ pub fn sweep(
                 PRUNE.fetch_add(passes, std::sync::atomic::Ordering::Relaxed);
                 SCAN.fetch_add(checks, std::sync::atomic::Ordering::Relaxed);
                 ADJACENT.fetch_add(out.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                CANDIDATES.fetch_add(candidates, std::sync::atomic::Ordering::Relaxed);
+                FOUND.fetch_add(found_any, std::sync::atomic::Ordering::Relaxed);
                 out
             })
             .collect();
@@ -515,10 +545,14 @@ pub fn sweep(
         let passes = PRUNE.load(Relaxed).max(1);
         let steps = SCAN.load(Relaxed);
         eprintln!(
-            "counts: prune passes {passes}, adjacent {} ({:.2}% of passes), scan steps {steps} ({:.0} per pass)",
+            "counts: prune passes {passes}, adjacent {} ({:.2}% of passes), witness found {}, candidate lists total {} ({:.0} per pass), scan steps {steps} ({:.0} per pass, {:.1}% of the candidate lists)",
             ADJACENT.load(Relaxed),
             100.0 * ADJACENT.load(Relaxed) as f64 / passes as f64,
+            FOUND.load(Relaxed),
+            CANDIDATES.load(Relaxed),
+            CANDIDATES.load(Relaxed) as f64 / passes as f64,
             steps as f64 / passes as f64,
+            100.0 * steps as f64 / CANDIDATES.load(Relaxed).max(1) as f64,
         );
     }
     let rays: Vec<Vec<i128>> = rays.chunks_exact(dim).map(|r| r.to_vec()).collect();
@@ -561,6 +595,10 @@ fn ray_hash(ray: &[i128]) -> u64 {
 pub static PRUNE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 pub static SCAN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 pub static ADJACENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Sum of the shortest candidate list over the passing pairs: what a full scan costs.
+pub static CANDIDATES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Pairs whose witness was found in the list at all (the rest are adjacent).
+pub static FOUND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 fn fold(a: &[Frac], b: &[Frac]) -> Frac {
     let mut total = Frac::zero();
