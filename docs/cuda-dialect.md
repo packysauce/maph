@@ -353,3 +353,28 @@ ran on the M4 Max GPU: `second_moment(1,2,3) = 14`, `total = 6`. Test:
 Still refused, in the sweep's way: `assert!` in a body (`count_at_least` was left unannotated for that),
 `i128` (no 128-bit integer in MSL — the type-table decision), slices (`&[i128]`, `&mut [u64; N]`), iterators
 (`.iter().zip`, `.chunks_exact`), closures, and method intrinsics (`checked_mul`, `.expect`).
+
+## i128 on the GPU: both representations, benchmarked (2026-12-16)
+
+The choice the sweep forces: exact 128-bit integers on a GPU that has none.
+
+- **two-limb**: an i128 as `(u64 lo, u64 hi)` two's complement; a product is `lo = a.lo*b.lo`,
+  `hi = mulhi64(a.lo,b.lo) + a.lo*b.hi + a.hi*b.lo` with `mulhi64` built from four 32-bit multiplies;
+  accumulate with a carry check. One thread per (row, ray): 49 products, sign returned directly.
+- **residues mod primes**: four 31-bit primes (2^31−1 and neighbours) so a product < 2^62 fits a `u64`;
+  each 128-bit entry reduces via `hi·2^64 + lo` (two u64 muls), with the two's-complement correction
+  `−2^128 mod p` when `hi` has the top bit set; the dot accumulates per prime.
+
+`tools/metal/imul_bench.metal` + `imul_bench.swift` (run `swiftc -O imul_bench.swift -o imul_bench && ./imul_bench <dir>`):
+65536 dots of dim 49 over random `|x| ≤ 10^6` entries, both verified against a Swift Int64 reference
+(signs and all four residues) for 64 dots:
+
+| representation | time | per dot | entry throughput |
+|---|---|---|---|
+| two-limb i128 | 0.284 ms | 4.33 ns | 11.3 G entries/s |
+| 4 primes (31-bit) | 1.815 ms | 27.7 ns | 1.8 G entries/s |
+
+The limb form is **6.4× faster** and gives the exact sign with no reconstruction; matrix (c) — the residues
+only say what the value is mod each prime, and deciding the *sign* of a dot from residues needs CRT, i.e. a
+128-bit reconstruction, which is the limb form again. So: **limbs**. (The residue form keeps a place only if a
+kernel needs modular arithmetic anyway — the normalise/dedupe step could hash mod primes.)
