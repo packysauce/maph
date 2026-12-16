@@ -1,7 +1,9 @@
 //! Two-limb 128-bit dot sign: the Rust const body, its emitted CUDA and Metal text, and a CPU timing the
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
-use maph::number::limbs::{combine_rays, dot_sign, gcd128, mul_hi, row_dots, row_signs};
+use maph::number::limbs::{
+    combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, row_dots, row_signs,
+};
 
 fn limbs_of(value: i128) -> (u64, u64) {
     let bits = value as u128;
@@ -401,6 +403,113 @@ fn gcd128_emits_for_metal_and_cuda() {
     let cuda = maph::gl::cuda_roots();
     assert!(
         cuda.contains("void gcd128(unsigned long long a_lo"),
+        "{cuda}"
+    );
+}
+
+/// `divide128` is the unsigned quotient of two two-limb values: long division against `u128` arithmetic.
+#[test]
+fn divide128_is_the_unsigned_quotient() {
+    let mut state: u64 = 0x1357_9BDF_2468_ACE0;
+    let mut next = || -> u128 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let hi = (state >> 30) as u128;
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (hi << 34) | (state >> 30) as u128
+    };
+    for _ in 0..200 {
+        let n = next();
+        let d = 1 + next() % (1u128 << 60);
+        let mut out = [0u64; 2];
+        divide128(
+            n as u64,
+            (n >> 64) as u64,
+            d as u64,
+            (d >> 64) as u64,
+            &mut out,
+        );
+        let q = out[0] as u128 | ((out[1] as u128) << 64);
+        assert_eq!(q, n / d, "n={n} d={d}");
+    }
+    // exact cases: zero, one, a power-of-two divisor, and divisor > dividend
+    for (n, d) in [
+        (0u128, 1u128),
+        (5, 5),
+        (77, 1),
+        (1 << 100, 1 << 50),
+        (12345, 1 << 90),
+        (u128::MAX / 3, 7),
+    ] {
+        let mut out = [0u64; 2];
+        divide128(
+            n as u64,
+            (n >> 64) as u64,
+            d as u64,
+            (d >> 64) as u64,
+            &mut out,
+        );
+        assert_eq!(
+            out[0] as u128 | ((out[1] as u128) << 64),
+            n / d,
+            "n={n} d={d}"
+        );
+    }
+}
+
+/// `divide_ray` divides a signed ray (limb pairs) by the positive gcd, keeping each entry's sign.
+#[test]
+fn divide_ray_is_the_signed_division() {
+    const DIM: usize = 49;
+    let mut state: u64 = 0xDEAD_BEEF_0BAD_CAFE;
+    let mut next = || -> i128 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let hi = (state >> 34) as i128;
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let v = (hi << 30) | (state >> 34) as i128;
+        if state >> 63 == 1 { -v } else { v }
+    };
+    for _ in 0..20 {
+        let g = 1 + (next().unsigned_abs() % 1_000_000) as i128;
+        let mut ray = [0i128; DIM];
+        for value in &mut ray {
+            *value = next() * g;
+        }
+        let mut lo = ray.map(|v| limbs_of(v).0);
+        let mut hi = ray.map(|v| limbs_of(v).1);
+        let (gl, gh) = limbs_of(g);
+        divide_ray::<DIM>(gl, gh, &mut lo, &mut hi);
+        for k in 0..DIM {
+            let got = lo[k] as i128 | ((hi[k] as i128) << 64);
+            assert_eq!(got, ray[k] / g, "entry {k}");
+        }
+    }
+}
+
+/// The emitted MSL/CUDA carries the division bodies.
+#[test]
+fn the_division_emits_for_metal_and_cuda() {
+    let metal = maph::gl::metal_roots();
+    assert!(
+        metal.contains(
+            "void divide128(ulong n_lo, ulong n_hi, ulong d_lo, ulong d_hi, ulong out[2])"
+        ),
+        "the MSL divide128 signature is missing:\n{metal}"
+    );
+    assert!(
+        metal.contains("void divide_ray(ulong d_lo, ulong d_hi, ulong lo[49], ulong hi[49])"),
+        "{metal}"
+    );
+    let cuda = maph::gl::cuda_roots();
+    assert!(
+        cuda.contains("void divide128(unsigned long long n_lo"),
         "{cuda}"
     );
 }

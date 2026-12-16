@@ -509,3 +509,23 @@ Emitted as `void gcd128(ulong a_lo, ulong a_hi, ulong b_lo, ulong b_hi, ulong ou
 
 Still to write: the per-entry division by the gcd (long division of a 128-bit entry by the two-limb gcd) and
 wiring `row_signs` / `row_dots` / `combine_rays` / `gcd128` into one per-pair kernel for the walk.
+
+## The divide: 128 ÷ 128 in limbs (2026-12-16)
+
+The last piece of "gcd normalise": `number/limbs.rs` gained `divide128(n_lo, n_hi, d_lo, d_hi, out: &mut [u64; 2])`
+— long division one bit at a time (shift the remainder left, bring down bit `k` of `n`, subtract the
+divisor when it fits) — and `divide_ray<DIM>(d_lo, d_hi, lo: &mut [u64; DIM], hi: &mut [u64; DIM])`, which
+divides all 49 signed entries in place: take off the sign, `divide128` on the magnitude, put the sign back.
+The long division is written inline in `divide_ray` because a local array cannot be passed by `&mut` in the
+walker subset (that's the same refusal `&mut q` hit).
+
+Emitted: `void divide128(ulong n_lo, ulong n_hi, ulong d_lo, ulong d_hi, ulong out[2])`,
+`void divide_ray(ulong d_lo, ulong d_hi, ulong lo[49], ulong hi[49])`.
+
+Verified: `tests/limbs.rs::divide128_is_the_unsigned_quotient` (200 random two-limb pairs + zeros, powers
+of two, divisor > dividend, `u128::MAX/3`), `divide_ray_is_the_signed_division` (20 random rays × gcd =
+exact `i128` division), plus the emitted signatures. 14 limb tests pass.
+
+Now all five arithmetic pieces of the DD exist as emitted kernels: `row_signs`, `row_dots`, `combine_rays`,
+`gcd128`, `divide128`/`divide_ray`. Remaining: the per-pair kernel that chains them and the wiring of
+`sweep_state` to call it (plus the adjacency/dedupe pass), and a GPU-side check of divide/gcd together.

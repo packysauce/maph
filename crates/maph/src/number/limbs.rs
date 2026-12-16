@@ -298,3 +298,115 @@ pub const fn gcd128(a_lo: u64, a_hi: u64, b_lo: u64, b_hi: u64, out: &mut [u64; 
     out[0] = r_lo;
     out[1] = r_hi;
 }
+
+/// Unsigned division of a two-limb value by a non-zero two-limb divisor: long division one bit at a time
+/// (shift the remainder left, bring down the next bit of `n`, subtract the divisor when it fits).
+/// `out[0]` is the quotient's low limb, `out[1]` its high limb; the remainder is dropped.
+#[cuda]
+#[metal]
+pub const fn divide128(n_lo: u64, n_hi: u64, d_lo: u64, d_hi: u64, out: &mut [u64; 2]) {
+    let mut r_lo: u64 = 0;
+    let mut r_hi: u64 = 0;
+    let mut q_lo: u64 = 0;
+    let mut q_hi: u64 = 0;
+    let mut k: i32 = 127;
+    while k >= 0 {
+        // bring down bit k of n
+        let mut bit: u64 = 0;
+        if k >= 64 {
+            bit = (n_hi >> (k - 64)) & 1;
+        } else {
+            bit = (n_lo >> k) & 1;
+        }
+        // remainder <<= 1 | bit
+        r_hi = (r_hi << 1) | (r_lo >> 63);
+        r_lo = (r_lo << 1) | bit;
+        // if remainder >= divisor: subtract and set the quotient bit
+        if !less128(r_lo, r_hi, d_lo, d_hi) {
+            let s_lo: u64 = r_lo - d_lo;
+            let mut s_hi: u64 = r_hi - d_hi;
+            if r_lo < d_lo {
+                s_hi -= 1;
+            }
+            r_lo = s_lo;
+            r_hi = s_hi;
+            if k >= 64 {
+                q_hi |= 1 << (k - 64);
+            } else {
+                q_lo |= 1 << k;
+            }
+        }
+        k -= 1;
+    }
+    out[0] = q_lo;
+    out[1] = q_hi;
+}
+
+/// Divide every entry of a ray (each a signed two-limb value) by the positive two-limb divisor, in place:
+/// the sign is taken off, [`divide128`] runs on the magnitude, and the sign is put back.
+#[cuda(DIM = 49)]
+#[metal(DIM = 49)]
+pub const fn divide_ray<const DIM: usize>(
+    d_lo: u64,
+    d_hi: u64,
+    lo: &mut [u64; DIM],
+    hi: &mut [u64; DIM],
+) {
+    let mut k: usize = 0;
+    while k < DIM {
+        let mut a_lo: u64 = lo[k];
+        let mut a_hi: u64 = hi[k];
+        let negative: bool = (a_hi >> 63) != 0;
+        if negative {
+            // absolute value: two's complement negate
+            a_lo = !a_lo + 1;
+            if a_lo == 0 {
+                a_hi = !a_hi + 1;
+            } else {
+                a_hi = !a_hi;
+            }
+        }
+        // the same long division as divide128, inline (a local array cannot be passed by &mut here)
+        let mut r_lo: u64 = 0;
+        let mut r_hi: u64 = 0;
+        let mut q_lo: u64 = 0;
+        let mut q_hi: u64 = 0;
+        let mut b: i32 = 127;
+        while b >= 0 {
+            let mut bit: u64 = 0;
+            if b >= 64 {
+                bit = (a_hi >> (b - 64)) & 1;
+            } else {
+                bit = (a_lo >> b) & 1;
+            }
+            r_hi = (r_hi << 1) | (r_lo >> 63);
+            r_lo = (r_lo << 1) | bit;
+            if !less128(r_lo, r_hi, d_lo, d_hi) {
+                let s_lo: u64 = r_lo - d_lo;
+                let mut s_hi: u64 = r_hi - d_hi;
+                if r_lo < d_lo {
+                    s_hi -= 1;
+                }
+                r_lo = s_lo;
+                r_hi = s_hi;
+                if b >= 64 {
+                    q_hi |= 1 << (b - 64);
+                } else {
+                    q_lo |= 1 << b;
+                }
+            }
+            b -= 1;
+        }
+        if negative {
+            q_lo = !q_lo + 1;
+            if q_lo == 0 {
+                q_hi = !q_hi + 1;
+            } else {
+                q_hi = !q_hi;
+            }
+        }
+        lo[k] = q_lo;
+        hi[k] = q_hi;
+        k += 1;
+    }
+}
