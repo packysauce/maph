@@ -290,6 +290,18 @@ pub enum Verb {
         #[arg(long)]
         report: bool,
     },
+    /// print the CUDA module: every `#[cuda]` body, or one node with its dependencies, or the grid kernel
+    Cuda {
+        /// print one CUDA node and its dependencies instead of the whole module
+        #[arg(long)]
+        node: Option<String>,
+        /// print the CUDA table, its fields and its provenance
+        #[arg(long)]
+        report: bool,
+        /// print the grid canonicaliser's `.cu` source: the emitted bodies, the tables and the `__global__` wrapper
+        #[arg(long)]
+        kernel: bool,
+    },
     /// the algebra/operator table, and its trait witnesses
     Algebra {
         /// run every `OpSpec` witness; fail if a declared pair has no impl

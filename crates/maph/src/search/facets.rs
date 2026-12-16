@@ -962,6 +962,54 @@ pub const fn mangle_row(w: u64, sigma: u64, p0: u64, p1: u64) -> u64 {
     out
 }
 
+/// One word of a grid candidate: four rows of the mask, each moved by the column element and packed a row
+/// width apart.
+///
+/// A word is four rows of `FIBRE` bits packed at shifts `0, FIBRE, 2*FIBRE, 3*FIBRE`; the target's fibre is
+/// 16 (two settings of four outcomes), which is the default. The width is a const generic, and the emitter
+/// spells the default as the literal — the target has no generics, and the number is what the body means.
+#[cuda(FIBRE = 16)]
+pub const fn candidate_word<const FIBRE: usize>(
+    a: u64,
+    b: u64,
+    c: u64,
+    d: u64,
+    sigma: u64,
+    p0: u64,
+    p1: u64,
+) -> u64 {
+    let r0: u64 = mangle_row(a, sigma, p0, p1);
+    let r1: u64 = mangle_row(b, sigma, p0, p1);
+    let r2: u64 = mangle_row(c, sigma, p0, p1);
+    let r3: u64 = mangle_row(d, sigma, p0, p1);
+    r0 | (r1 << FIBRE) | (r2 << (FIBRE << 1)) | (r3 << (FIBRE * 3))
+}
+
+/// Is the candidate `(a0..a3)` lexicographically smaller than `(b0..b3)`? The canonical form is the least mask,
+/// word by word in order.
+#[cuda]
+pub const fn candidate_less(
+    a0: u64,
+    a1: u64,
+    a2: u64,
+    a3: u64,
+    b0: u64,
+    b1: u64,
+    b2: u64,
+    b3: u64,
+) -> bool {
+    if a0 != b0 {
+        return a0 < b0;
+    }
+    if a1 != b1 {
+        return a1 < b1;
+    }
+    if a2 != b2 {
+        return a2 < b2;
+    }
+    a3 < b3
+}
+
 /// One generator applied to a vertex mask: each set bit moves to its image.
 fn apply_generator(m: &[u64], g: &[usize]) -> Vec<u64> {
     let mut out = vec![0u64; m.len()];
@@ -996,6 +1044,28 @@ pub(crate) struct GridGroup {
     row_recipes: Vec<(u64, u64, u64)>,
     col_recipes: Vec<(u64, u64, u64)>,
     swap: bool,
+}
+
+impl GridGroup {
+    /// Bob's fibre width in bits (16 at the target: two settings of four outcomes).
+    pub(crate) fn fibre_width(&self) -> usize {
+        self.fibres_b
+    }
+
+    /// Alice's fibre permutations, each a table of `fibres_a` destinations.
+    pub(crate) fn rows(&self) -> &[Vec<u16>] {
+        &self.rows
+    }
+
+    /// Bob's fibre permutations.
+    pub(crate) fn cols(&self) -> &[Vec<u16>] {
+        &self.cols
+    }
+
+    /// Bob's fibre permutations as [`mangle_row`] recipes, when the fibre is (2,4); empty otherwise.
+    pub(crate) fn col_recipes(&self) -> &[(u64, u64, u64)] {
+        &self.col_recipes
+    }
 }
 
 /// Every permutation of `0..n`.

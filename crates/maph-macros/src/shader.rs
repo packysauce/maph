@@ -39,6 +39,9 @@ pub(crate) trait Spelling {
 pub(crate) struct Body<S: Spelling> {
     pub(crate) indent: usize,
     pub(crate) out: String,
+    /// Const generic parameters folded to the value the attribute gives them, spelled as a literal in the
+    /// emitted text.
+    pub(crate) consts: Vec<(String, String)>,
     /// The ceiling a `while` is rendered with when the dialect has no `while`, and a counter so nested loops do
     /// not share a name.
     pub(crate) ceiling: u32,
@@ -51,6 +54,7 @@ impl<S: Spelling> Body<S> {
         Body {
             indent: 1,
             out: String::new(),
+            consts: Vec::new(),
             ceiling: ceiling.unwrap_or(S::DEFAULT_CEILING),
             loops: 0,
             marker: core::marker::PhantomData,
@@ -274,7 +278,12 @@ impl<S: Spelling> Body<S> {
                         format!("{} cannot render a multi-segment path", S::NAME),
                     ));
                 };
-                ident.to_string()
+                let name = ident.to_string();
+                // a const generic parameter is its default value in the emitted text
+                match self.consts.iter().find(|(parameter, _)| *parameter == name) {
+                    Some((_, literal)) => literal.clone(),
+                    None => name,
+                }
             }
             syn::Expr::Paren(paren) => format!("({})", self.expression(&paren.expr)?),
             syn::Expr::Binary(binary) => {
@@ -338,12 +347,36 @@ impl<S: Spelling> Body<S> {
 pub(crate) fn definition<S: Spelling>(
     function: &syn::ItemFn,
     ceiling: Option<u32>,
+    values: &[(String, String)],
 ) -> Result<String, syn::Error> {
-    if !function.sig.generics.params.is_empty() {
-        return Err(syn::Error::new_spanned(
-            &function.sig.generics,
-            format!("{} has no generics; write a monomorphic function", S::NAME),
-        ));
+    // const generics are allowed when the attribute supplies their value: the value is what the body means and
+    // the emitted text spells it as a literal. Type and lifetime parameters have no rendering at all.
+    let mut folded: Vec<(String, String)> = Vec::new();
+    for parameter in &function.sig.generics.params {
+        match parameter {
+            syn::GenericParam::Const(parameter) => {
+                let name = parameter.ident.to_string();
+                let Some((_, literal)) = values.iter().find(|(key, _)| *key == name) else {
+                    return Err(syn::Error::new_spanned(
+                        parameter,
+                        format!(
+                            "a {} const parameter needs its value in the attribute, e.g. `{name} = 16`",
+                            S::NAME
+                        ),
+                    ));
+                };
+                folded.push((name, literal.clone()));
+            }
+            other => {
+                return Err(syn::Error::new_spanned(
+                    other,
+                    format!(
+                        "{} has no type or lifetime parameters; write a monomorphic function",
+                        S::NAME
+                    ),
+                ));
+            }
+        }
     }
     let name = function.sig.ident.to_string();
     let mut parameters: Vec<(String, String)> = Vec::new();
@@ -371,6 +404,7 @@ pub(crate) fn definition<S: Spelling>(
         syn::ReturnType::Type(_, ty) => Some(S::ty(ty)?),
     };
     let mut body = Body::<S>::new(ceiling);
+    body.consts = folded;
     body.block(&function.block)?;
     let signature = S::signature(&name, &parameters, returns.as_deref());
     Ok(format!("{signature}\n{}}}\n", body.out))

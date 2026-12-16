@@ -31,6 +31,7 @@
 
 pub mod facets;
 pub mod four_cycles;
+pub mod kernel;
 pub mod pivot;
 
 use std::fmt;

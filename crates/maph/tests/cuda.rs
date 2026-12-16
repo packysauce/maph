@@ -85,3 +85,44 @@ fn the_bit_mangler_is_emitted_as_cuda() {
         );
     }
 }
+
+/// The grid canonicaliser's `.cu` source: the emitted bodies, the group's tables, the kernel wrapper.
+#[test]
+fn the_grid_canonical_kernel_source_assembles() {
+    let source =
+        maph::search::kernel::grid_canonical_source().expect("the target has a grid group");
+    if let Ok(path) = std::env::var("CUDA_SOURCE") {
+        std::fs::write(path, &source).unwrap();
+    }
+    assert!(
+        source.contains("__device__ unsigned long long mangle_row("),
+        "{source}"
+    );
+    assert!(
+        source.contains("__device__ unsigned long long candidate_word("),
+        "{source}"
+    );
+    assert!(
+        source.contains("__device__ bool candidate_less("),
+        "{source}"
+    );
+    assert!(
+        source.contains("__constant__ unsigned short kRowPerm[1152][16]"),
+        "the row table is missing or mis-shaped"
+    );
+    assert!(
+        source.contains("__constant__ unsigned long long kColRecipe[1152][3]"),
+        "the recipe table is missing or mis-shaped"
+    );
+    // 1152 table rows each
+    assert_eq!(source.matches("},\n").count(), 1152 * 2, "table sizes");
+    assert!(
+        source.contains("__global__ void grid_canonical("),
+        "{source}"
+    );
+    assert!(source.contains("candidate_less(") && source.contains("__syncthreads()"));
+    // the emitted body is the registry's body, not a second copy
+    assert!(source.contains(maph::search::facets::CUDA_MANGLE_ROW.definition));
+    assert!(source.contains(maph::search::facets::CUDA_CANDIDATE_WORD.definition));
+    assert!(source.contains(maph::search::facets::CUDA_CANDIDATE_LESS.definition));
+}

@@ -32,6 +32,8 @@ pub(crate) struct CudaArgs {
     pub(crate) node: Option<String>,
     pub(crate) domain: Option<String>,
     pub(crate) error: Option<String>,
+    /// Const generic parameters and the integer each one means in the emitted text: `#[cuda(FIBRE = 16)]`.
+    pub(crate) consts: Vec<(String, String)>,
 }
 
 impl syn::parse::Parse for CudaArgs {
@@ -59,12 +61,20 @@ impl syn::parse::Parse for CudaArgs {
                     }
                 }
                 other => {
-                    return Err(syn::Error::new(
-                        keyword.span(),
-                        format!(
-                            "`#[cuda]` takes `deps(A, B)`, `node = \"...\"`, `domain = \"...\"` or `error = \"...\"`, not `{other}`"
-                        ),
-                    ));
+                    // anything else in the form `NAME = 16` folds a const generic parameter to that literal
+                    if input.peek(syn::Token![=]) {
+                        input.parse::<syn::Token![=]>()?;
+                        let value: syn::LitInt = input.parse()?;
+                        args.consts
+                            .push((other.to_string(), value.base10_digits().to_string()));
+                    } else {
+                        return Err(syn::Error::new(
+                            keyword.span(),
+                            format!(
+                                "`#[cuda]` takes `deps(A, B)`, `node = \"...\"`, `domain = \"...\"`, `error = \"...\"` or a const parameter `NAME = 16`, not `{other}`"
+                            ),
+                        ));
+                    }
                 }
             }
             if input.peek(syn::Token![,]) {
@@ -235,8 +245,8 @@ impl crate::shader::Spelling for Cuda {
     }
 }
 
-fn definition(function: &syn::ItemFn) -> Result<String, syn::Error> {
-    crate::shader::definition::<Cuda>(function, None)
+fn definition(function: &syn::ItemFn, consts: &[(String, String)]) -> Result<String, syn::Error> {
+    crate::shader::definition::<Cuda>(function, None, consts)
 }
 
 pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
@@ -252,7 +262,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
     match parsed {
         syn::Item::Fn(function) => {
             let name = function.sig.ident.clone();
-            let text = match definition(&function) {
+            let text = match definition(&function, &arguments.consts) {
                 Ok(text) => text,
                 Err(error) => return error.to_compile_error().into(),
             };

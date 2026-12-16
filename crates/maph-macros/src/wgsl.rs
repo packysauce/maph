@@ -225,7 +225,7 @@ impl crate::shader::Spelling for Wgsl {
 }
 
 fn definition(function: &syn::ItemFn) -> Result<String, syn::Error> {
-    crate::shader::definition::<Wgsl>(function, None)
+    crate::shader::definition::<Wgsl>(function, None, &[])
 }
 
 pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {

@@ -318,7 +318,7 @@ impl crate::shader::Spelling for Glsl {
 }
 
 fn definition(function: &syn::ItemFn, ceiling: Option<u32>) -> Result<String, syn::Error> {
-    crate::shader::definition::<Glsl>(function, ceiling)
+    crate::shader::definition::<Glsl>(function, ceiling, &[])
 }
 
 /// The functions a body calls, minus builtins and control-flow words. These become `GLSL_*` dependencies.

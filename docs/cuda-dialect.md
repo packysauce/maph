@@ -137,3 +137,27 @@ per-element row move as **masks and shifts only**, marked `#[cuda]` and `const f
 
 Next: the `__global__` wrapper (one thread per (row_perm, col_perm) pair, 1.33 M at the target, a
 `__shfl_xor_sync` word-wise min-reduction), and making `canonical_grid_const` take the recipes too.
+
+## The kernel source is assembled (2026-12-16, later)
+
+- `search/kernel.rs::grid_canonical_source()` builds the whole `.cu` text: the emitted `#[cuda]` bodies
+  (`mangle_row`, `candidate_word`, `candidate_less`) via `gl::cuda_with_dependencies`, the group's tables as
+  `__constant__ unsigned short kRowPerm[1152][16]` and `__constant__ unsigned long long kColRecipe[1152][3]`,
+  and `__global__ void grid_canonical(const unsigned long long* masks, unsigned long long* out, int count)` —
+  one block per mask, one thread per (row permutation, column permutation) pair (1,327,104; twice with the
+  transpose pass), the least candidate reduced word by word in `__shared__` memory with `candidate_less`.
+  The text passes `clang++ -std=c++17 -fsyntax-only` with CUDA keywords stubbed (`__global__`, `__device__`,
+  `__constant__`, `__shared__`, `threadIdx`, `blockIdx`, `blockDim`, `__syncthreads`); there is no GPU or nvcc
+  on this machine or on puter, so that is a syntax gate, not a run.
+- The two comparison/assembly bodies are `#[cuda]` nodes in `search/facets.rs`:
+  `candidate_word<const FIBRE: usize>` (four rows packed at shifts `0, FIBRE, 2*FIBRE, 3*FIBRE`) and
+  `candidate_less` (the lexicographic order on four words).
+- **Const generics in the shader macro**: a `#[cuda(NAME = 16)]` attribute folds a const generic parameter to
+  that literal in the emitted text (`(r1 << 16)`, `(16 << 1)`, `(16 * 3)`); `shader.rs::definition` refuses
+  type/lifetime parameters as before and now refuses a const parameter without its value. GLSL/WGSL pass no
+  values, so their text is unchanged (snapshot identical). `candidate_less`'s arity is the word count, so
+  making IT const-generic wants array types in the subset (`[u64; W]`) — not there yet.
+- CLI: `maph cuda [--node NAME] [--report] [--kernel]` (`--kernel` prints the grid kernel source).
+- puter: the cap-200,000 walk finished with **34 classes, 1 unresolved** (was 5 at 20k), 488.9 s; the remaining
+  hole is the 240-tight-vertex facet of class 2 whose ridge DD passes 200k rays in every order tried
+  (`~/maph_walk3.log`). A fresh walk at `PIVOT_CAP=1000000` is running as `~/maph_walk4.log`.
