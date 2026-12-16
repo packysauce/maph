@@ -20,7 +20,7 @@ where the piece lives.
 1. **`ROW_DOTS_OK`** (done: `tools/metal/row_dots_check.swift` prints it) — `row_dots` on the device = the exact two-limb dot *values* for 128 beano-addressed rays
    (so far only `tests/limbs.rs` checks it on the CPU). Needs: `tools/metal/row_dots_check.swift`. No new
    kernel code — just the check.
-2. **`NORMALISE_OK`** (kernel emitted: `normalise_ray`; oracle written, check crashes — see 2026-12-16 note) — gcd + divide together on the device: for a fresh ray, `gcd128` over its 49 entries,
+2. **`NORMALISE_OK`** (done: `oracle_check.swift` → `ORACLE_OK`: gcd, divide, normalise all match the oracle values) (kernel emitted: `normalise_ray`; oracle written, check crashes — see 2026-12-16 note) — gcd + divide together on the device: for a fresh ray, `gcd128` over its 49 entries,
    then `divide_ray`, and the result has gcd 1 and equals the CPU `i128` normalisation. Needs a chained
    emitted function (`gcd` over an array + divide) — small addition to `number/limbs.rs`.
 3. **`PAIR_OK`** — one adjacent pair on the device through all four kernels in sequence:
@@ -92,3 +92,15 @@ What it shows:
 Next suspect: `gcd128` when called with a two-limb value whose `hi` is `UInt64.max` after the abs step
 (`!a_hi` on a negative whose `a_lo != 0` → `a_hi = 0`, fine; but `a_lo == 0` case gives `!max + 1 = 0`), or
 `divide128` with `d_hi = 0, d_lo = 1`. One thread + dbg prints settles it in a minute.
+
+## 2026-12-16 fixed: `!` on an integer is logical NOT in the dialects
+
+Per-iteration dbg dump: `a_lo = 1` after the abs step. Cause: the walker emits Rust `!x` verbatim, and in
+C/MSL `!x` on an integer is *logical* negation (`!lo + 1` = 1), not bitwise. `~` is the bitwise operator.
+Fix in `number/limbs.rs` today: `ones64()` (built by 63 shifts, no literal) and `ones64() - x` wherever the
+body would write `!x`; bools still use `!` and that is correct. **Walker hazard**: until the walker learns to
+emit `~` for integer operands, bodies must not use `!` on integers (also affects the old `leading_zeros`
+bit trick, now written the same way).
+
+`ORACLE_OK`: gcd 48/48, divide 48/48, normalise 4/4 against `tools/metal/oracle.txt` on the M4 Max.
+`run_checks.sh` now runs `row_dots_check` and `oracle_check` too.

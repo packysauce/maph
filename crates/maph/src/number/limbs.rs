@@ -207,7 +207,7 @@ pub const fn leading_zeros(x: u64) -> u32 {
 
 /// The count of trailing zero bits of a non-zero 64-bit word: `63 - clz` of its lowest set bit.
 pub const fn trailing_zeros(x: u64) -> u32 {
-    63 - leading_zeros(x & ((!x) + 1))
+    63 - leading_zeros(x & ((ones64() - x) + 1))
 }
 
 /// Is the two-limb unsigned value `(a_lo, a_hi)` strictly less than `(b_lo, b_hi)`?
@@ -299,6 +299,21 @@ pub const fn gcd128(a_lo: u64, a_hi: u64, b_lo: u64, b_hi: u64, out: &mut [u64; 
     out[1] = r_hi;
 }
 
+/// All 64 bits set, built without a literal so it needs no typed-literal spelling in the dialects.
+/// Used where the Rust body would write bitwise complement: in the emitted C `!` on an integer is *logical*
+/// negation, so the complement is written `ones64() - x` instead.
+#[cuda]
+#[metal]
+pub const fn ones64() -> u64 {
+    let mut v: u64 = 0;
+    let mut i: usize = 0;
+    while i < 64 {
+        v = (v << 1) | 1;
+        i += 1;
+    }
+    v
+}
+
 /// Unsigned division of a two-limb value by a non-zero two-limb divisor: long division one bit at a time
 /// (shift the remainder left, bring down the next bit of `n`, subtract the divisor when it fits).
 /// `out[0]` is the quotient's low limb, `out[1]` its high limb; the remainder is dropped.
@@ -376,11 +391,11 @@ pub const fn divide_ray<const DIM: usize>(
         let negative: bool = (a_hi >> 63) != 0;
         if negative {
             // absolute value: two's complement negate
-            a_lo = !a_lo + 1;
+            a_lo = ones64() - a_lo + 1;
             if a_lo == 0 {
-                a_hi = !a_hi + 1;
+                a_hi = ones64() - a_hi + 1;
             } else {
-                a_hi = !a_hi;
+                a_hi = ones64() - a_hi;
             }
         }
         let mut q: [u64; 2] = [0; 2];
@@ -388,11 +403,11 @@ pub const fn divide_ray<const DIM: usize>(
         let mut q_lo: u64 = q[0];
         let mut q_hi: u64 = q[1];
         if negative {
-            q_lo = !q_lo + 1;
+            q_lo = ones64() - q_lo + 1;
             if q_lo == 0 {
-                q_hi = !q_hi + 1;
+                q_hi = ones64() - q_hi + 1;
             } else {
-                q_hi = !q_hi;
+                q_hi = ones64() - q_hi;
             }
         }
         lo[k] = q_lo;
@@ -413,11 +428,11 @@ pub const fn normalise_ray<const DIM: usize>(lo: &mut [u64; DIM], hi: &mut [u64;
         let mut a_hi: u64 = hi[k];
         if (a_hi >> 63) != 0 {
             // absolute value of a negative two's-complement entry
-            a_lo = !a_lo + 1;
+            a_lo = ones64() - a_lo + 1;
             if a_lo == 0 {
-                a_hi = !a_hi + 1;
+                a_hi = ones64() - a_hi + 1;
             } else {
-                a_hi = !a_hi;
+                a_hi = ones64() - a_hi;
             }
         }
         let mut next: [u64; 2] = [0; 2];
