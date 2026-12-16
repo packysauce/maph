@@ -297,3 +297,27 @@ Fixed: `OperationTargets::of::<O>()` spelled `NODE.name` (the node name, `"gamma
 `cgamma` and `_definitions` matches `root.name` — a graph calling a renamed body emitted a call with no definition.
 The spelling is now `NODE.root.name` for all four targets; a graph calling gamma emits `cgamma(z)` *and* its
 definition (`float2 cgamma(float2 z) …`; test `a_renamed_body_emits_its_own_definition`).
+
+## The sweep code as Metal: the error trail (2026-12-16)
+
+Annotating `sweep_state` / `dot_integers` / `set_bit` in `search/facets.rs` with `#[metal]` + `#[cuda]` — purely a
+probe, the annotations are not kept — the walker refuses in this order (each refusal names the construct):
+
+1. **Types.** `i128` (the rays), `&[i128]` (slice params), `&mut [u64; WORDS]`, `&[Vec<Frac>]` — none are in the
+   `Spelling::ty` tables (`MSL has no type for this; use f32, i32, u32, i64, u64, bool, V2, V3 or V4`).
+2. **Untyped locals.** `let mut total = 0i128;` — `a MSL local needs a type annotation`; the sweep relies on Rust
+   inference everywhere (`let dots: Vec<i128> = …` is typed, but `let mut total = 0i128` is not).
+3. **Indexing and compound assignment.** `mask[index / 64] |= 1u64 << (index % 64);` — `cannot render this
+   expression`; the walker has no `Expr::Index` and no assign-operators (`|=`, `&=`, `+=`).
+4. **Iterators and closures.** `for (x, y) in a.iter().zip(b.iter())`, `.chunks_exact(dim).map(|r| …)`,
+   `.collect()` — `a MSL loop must be over 0..n` / method calls / closures are all outside the subset.
+5. **Exact arithmetic.** `checked_add` / `checked_mul` / `.expect(...)` are methods; and MSL has no 128-bit
+   integer at all, so the ray's i128 needs a two-limb emulation or modular residues — a type-table decision, not a
+   spelling one (`i128 -> long` would silently truncate; that lie was used only to reach step 2 in the probe).
+6. Host-side verbs in `sweep_state` (`Instant::now()`, `std::env`, `assert!`, `Vec` growth) are not kernel code by
+   construction; the kernel-shaped part is the pair loop (`dot_integers` + the sign partition + the combine).
+
+So the next real step for a GPU DD is a sub-walker-type decision first (rays as `[u64; 2]` limbs or `u32` residues
+mod primes; a `sample` of a fixed-cap ray array with a length argument, the shape the const DD already proposed),
+then the small subset additions (index, compound assign, `for i in 0..n` over a counter with an array), and only
+then the three kernels.
