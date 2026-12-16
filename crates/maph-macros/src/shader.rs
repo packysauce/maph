@@ -411,6 +411,9 @@ impl<S: Spelling> Body<S> {
                     arguments.join(", ")
                 )
             }
+            // `&x` / `&mut x`: an array argument already decays to a pointer, so the reference is written
+            // as its inner expression
+            syn::Expr::Reference(reference) => self.expression(&reference.expr)?,
             syn::Expr::Index(index) => {
                 let base = self.expression(&index.expr)?;
                 let at = self.expression(&index.index)?;

@@ -366,37 +366,10 @@ pub const fn divide_ray<const DIM: usize>(
                 a_hi = !a_hi;
             }
         }
-        // the same long division as divide128, inline (a local array cannot be passed by &mut here)
-        let mut r_lo: u64 = 0;
-        let mut r_hi: u64 = 0;
-        let mut q_lo: u64 = 0;
-        let mut q_hi: u64 = 0;
-        let mut b: i32 = 127;
-        while b >= 0 {
-            let mut bit: u64 = 0;
-            if b >= 64 {
-                bit = (a_hi >> (b - 64)) & 1;
-            } else {
-                bit = (a_lo >> b) & 1;
-            }
-            r_hi = (r_hi << 1) | (r_lo >> 63);
-            r_lo = (r_lo << 1) | bit;
-            if !less128(r_lo, r_hi, d_lo, d_hi) {
-                let s_lo: u64 = r_lo - d_lo;
-                let mut s_hi: u64 = r_hi - d_hi;
-                if r_lo < d_lo {
-                    s_hi -= 1;
-                }
-                r_lo = s_lo;
-                r_hi = s_hi;
-                if b >= 64 {
-                    q_hi |= 1 << (b - 64);
-                } else {
-                    q_lo |= 1 << b;
-                }
-            }
-            b -= 1;
-        }
+        let mut q: [u64; 2] = [0; 2];
+        divide128(a_lo, a_hi, d_lo, d_hi, &mut q);
+        let mut q_lo: u64 = q[0];
+        let mut q_hi: u64 = q[1];
         if negative {
             q_lo = !q_lo + 1;
             if q_lo == 0 {
@@ -408,5 +381,36 @@ pub const fn divide_ray<const DIM: usize>(
         lo[k] = q_lo;
         hi[k] = q_hi;
         k += 1;
+    }
+}
+
+/// Normalise a ray in place: the gcd of all `DIM` entries (absolute values), then every entry divided by it.
+/// The result has gcd 1, as `sweep_state` leaves each fresh ray.
+#[cuda(DIM = 49)]
+#[metal(DIM = 49)]
+pub const fn normalise_ray<const DIM: usize>(lo: &mut [u64; DIM], hi: &mut [u64; DIM]) {
+    let mut g: [u64; 2] = [0; 2];
+    let mut k: usize = 0;
+    while k < DIM {
+        let mut a_lo: u64 = lo[k];
+        let mut a_hi: u64 = hi[k];
+        if (a_hi >> 63) != 0 {
+            // absolute value of a negative two's-complement entry
+            a_lo = !a_lo + 1;
+            if a_lo == 0 {
+                a_hi = !a_hi + 1;
+            } else {
+                a_hi = !a_hi;
+            }
+        }
+        let mut next: [u64; 2] = [0; 2];
+        gcd128(g[0], g[1], a_lo, a_hi, &mut next);
+        g[0] = next[0];
+        g[1] = next[1];
+        k += 1;
+    }
+    // a zero ray (all entries zero) leaves the gcd at zero: divide only when there is a divisor
+    if (g[0] | g[1]) != 0 {
+        divide_ray(g[0], g[1], lo, hi);
     }
 }

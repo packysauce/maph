@@ -17,10 +17,10 @@ where the piece lives.
 
 ## The lines still missing (the map)
 
-1. **`ROW_DOTS_OK`** — `row_dots` on the device = the exact two-limb dot *values* for 128 beano-addressed rays
+1. **`ROW_DOTS_OK`** (done: `tools/metal/row_dots_check.swift` prints it) — `row_dots` on the device = the exact two-limb dot *values* for 128 beano-addressed rays
    (so far only `tests/limbs.rs` checks it on the CPU). Needs: `tools/metal/row_dots_check.swift`. No new
    kernel code — just the check.
-2. **`NORMALISE_OK`** — gcd + divide together on the device: for a fresh ray, `gcd128` over its 49 entries,
+2. **`NORMALISE_OK`** (kernel emitted: `normalise_ray`; oracle written, check crashes — see 2026-12-16 note) — gcd + divide together on the device: for a fresh ray, `gcd128` over its 49 entries,
    then `divide_ray`, and the result has gcd 1 and equals the CPU `i128` normalisation. Needs a chained
    emitted function (`gcd` over an array + divide) — small addition to `number/limbs.rs`.
 3. **`PAIR_OK`** — one adjacent pair on the device through all four kernels in sequence:
@@ -52,3 +52,15 @@ where the piece lives.
 
 Lines 1–7 are engineering (each is an emitted Rust body + a Swift check on the model of the five that print
 today). 8 is the open problem; 9 is the deliverable that only exists once 8 is closed.
+
+## 2026-12-16 progress
+
+- `ROW_DOTS_OK` green (`tools/metal/row_dots_check.swift`).
+- `normalise_ray<DIM>` emitted (gcd over all entries via `gcd128`, then `divide_ray`): metal `void
+  normalise_ray(ulong lo[49], ulong hi[49])`. Walker learned `&x`/`&mut x` expressions (array args already
+  decay to pointers), so `divide_ray` now calls `divide128` with `&mut q` — no second copy of the division.
+- Oracle approach (user's steer): values that check the GPU does the right thing come from an oracle, not
+  from a second implementation of the algorithm. `tools/metal/make_oracle.py` writes `oracle.txt` (gcd,
+  divide, normalise inputs + expected from Python big integers); `oracle_check.swift` runs the emitted
+  kernels and compares. **Status: oracle_check crashes (SIGTRAP, no message yet) — not green.**
+- `ROW_DOTS_OK` and the five old checks still pass; 14 limb tests pass.
