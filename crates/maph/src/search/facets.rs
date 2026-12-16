@@ -332,6 +332,14 @@ pub fn sweep(
             continue;
         }
         let a = &integer_rows[i];
+        if std::env::var_os("FACETS_TRACE").is_some() {
+            eprintln!(
+                "row {i}/{}: begin, {} rays at {:.1}s",
+                rows.len(),
+                rays.len() / dim,
+                clock.elapsed().as_secs_f64()
+            );
+        }
         // the words that can hold a bit: any row index already processed, including the initial `chosen` rows,
         // whose indices are not bounded by `i`
         let top = if i > chosen_max { i } else { chosen_max };

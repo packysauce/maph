@@ -603,6 +603,14 @@ pub fn gift_wrap_classes(
         out.push(ray.clone());
         let y = to_frac(&ray);
         let tight = tight_of(&y, &rows);
+        if traced {
+            println!(
+                "class {}: start, {} tight vertices at {:.1}s",
+                out.len(),
+                tight.len(),
+                started.elapsed().as_secs_f64()
+            );
+        }
         let ridge_start = std::time::Instant::now();
         let all_ridges = if recurse && first {
             match ridges_by_walk(&vertices, &tight, &generators, n) {
@@ -632,11 +640,21 @@ pub fn gift_wrap_classes(
             );
         }
         total_swings += swings.len();
+        let swing_total = swings.len();
+        let mut swung = 0usize;
         for ridge in swings {
             let next = neighbour(&ridge, &rows, &ray, d);
             let key = class_of(&next);
             if seen.insert(key) {
                 queue.push_back(next);
+            }
+            swung += 1;
+            if traced && (swung % 50 == 0 || swung == swing_total) {
+                println!(
+                    "class {}: swing {swung}/{swing_total} at {:.1}s",
+                    out.len(),
+                    started.elapsed().as_secs_f64()
+                );
             }
         }
     }
