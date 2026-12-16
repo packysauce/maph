@@ -378,3 +378,36 @@ The limb form is **6.4× faster** and gives the exact sign with no reconstructio
 only say what the value is mod each prime, and deciding the *sign* of a dot from residues needs CRT, i.e. a
 128-bit reconstruction, which is the limb form again. So: **limbs**. (The residue form keeps a place only if a
 kernel needs modular arithmetic anyway — the normalise/dedupe step could hash mod primes.)
+
+## The dot/sign kernel from Rust on the GPU (2026-12-16)
+
+`crates/maph/src/number/limbs.rs`: `mul_hi(a, b)` (high half of a 64×64 product, four 32-bit multiplies) and
+`dot_sign<const DIM: usize>(row_lo, row_hi, ray_lo, ray_hi) -> i32` — both plain Rust const fns carrying
+`#[cuda]` / `#[metal]` (`#[cuda(DIM = 49)]  #[metal(DIM = 49)]` folds the ray length into the emitted text).
+The walker emitted both **with no refusals**: no new type-table entries were needed, because the limb form *is*
+u64 arithmetic, not a new type. Emitted MSL (48 lines including `mul_hi`):
+
+```metal
+int dot_sign(ulong row_lo[49], ulong row_hi[49], ulong ray_lo[49], ulong ray_hi[49]) {
+    ulong sum_lo = 0;
+    ulong sum_hi = 0;
+    ulong i = 0;
+    while ((i < 49)) { … sum_hi += p_hi; sum_lo = next; i += 1; }
+    if ((((sum_hi >> 63)) != 0)) { return (-1); }
+    …
+}
+```
+
+`tools/metal/limbs_check.swift <path-to-maph>` runs the *emitted* text (prepending the includes and a 6-line
+dispatch wrapper; the wrapper passes pointers into the ray buffer, no copy):
+
+- `LIMBS_OK` — signs on the GPU match the exact `i64` reference for 64 random dots.
+- **GPU 7.55 ns per 49-dim dot** (65536 dots, one thread each) vs **CPU 48.9 ns** for the same Rust const fn
+  (`tests/limbs.rs::the_cpu_limb_dot_is_the_baseline`) — **6.5×**. (The hand-written version from the
+  representation benchmark was 4.3–5.7 ns; the gap is the emitted loop's four indexed array parameters.)
+  With the wrapper copying into local arrays per thread instead of passing pointers it was 14.0 ns.
+
+`tests/limbs.rs`: `mul_hi` is the high half over 250 random u64 pairs (+ the `u64::MAX` case), `dot_sign` is
+the exact sign over 500 random rows/rays (plus the zero ray), the CUDA/MSL signatures are as above.
+Still to do for the DD: slice parameters (`&mut [u64; N]`) and the pair-combine kernel; the sign partition
+(`dot_sign` on every row) is the piece now on the GPU.

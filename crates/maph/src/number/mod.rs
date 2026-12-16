@@ -15,6 +15,7 @@ pub mod frac;
 pub mod index;
 #[cfg(feature = "std")]
 pub mod inert;
+pub mod limbs;
 pub mod log2;
 pub mod monomial;
 pub mod order;
