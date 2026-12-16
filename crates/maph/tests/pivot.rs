@@ -413,3 +413,247 @@ fn class_walk_from_sampled_small_facet() {
         );
     }
 }
+
+/// What the tight masks of the class representatives look like on the Alice-by-Bob grid.
+///
+/// A vertex index is `fa * fibres_b + fb`: `fa` is Alice's answer function in base `outcomes_a`, `fb` Bob's
+/// in base `outcomes_b`. So a tight mask is a `fibres_a` by `fibres_b` grid, and a facet is a set of
+/// behaviour pairs. The question is whether those sets have a shape (rectangles, conditions on settings)
+/// or are arbitrary.
+#[test]
+#[ignore]
+fn class_mask_grids() {
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 3, 2), (2, 3, 2, 3), (2, 3, 2, 4)] {
+        let (sa, oa, sb, ob) = scenario;
+        let fa_n = (oa as usize).pow(sa as u32);
+        let fb_n = (ob as usize).pow(sb as u32);
+        let classes = gift_wrap_classes(sa, oa, sb, ob);
+        let vertices = behaviours(sa, oa, sb, ob);
+        let (coordinates, _dim) = affine_coordinates(&vertices);
+        println!(
+            "== scenario {scenario:?}: {} vertices = {fa_n} Alice x {fb_n} Bob, {} classes",
+            vertices.len(),
+            classes.len()
+        );
+        for (ci, ray) in classes.iter().enumerate() {
+            let mut rows = vec![0u64; fa_n];
+            let mut total = 0usize;
+            for v in 0..vertices.len() {
+                let mut s = maph::Frac::zero();
+                for k in 0..ray.len() {
+                    let x = if k < coordinates[v].len() {
+                        coordinates[v][k].clone()
+                    } else {
+                        maph::Frac::one()
+                    };
+                    s = s.add(&x.mul(&maph::Frac::new(ray[k], 1)));
+                }
+                if s.is_zero() {
+                    let fa = v / fb_n;
+                    let fb = v % fb_n;
+                    rows[fa] |= 1u64 << fb;
+                    total += 1;
+                }
+            }
+            let viol = vertices.len() - total;
+            // rectangle test: are the violating rows' masks identical (one Alice condition) and column-wise separable?
+            let mut viol_rows = Vec::new();
+            for fa in 0..fa_n {
+                let m = rows[fa];
+                if m != (if fb_n == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << fb_n) - 1
+                }) {
+                    viol_rows.push((fa, m));
+                }
+            }
+            let distinct: std::collections::BTreeSet<u64> = viol_rows.iter().map(|x| x.1).collect();
+            println!(
+                "  class {}: tight {total}/{}, loose {viol}; loose rows {} distinct row patterns {}",
+                ci + 1,
+                vertices.len(),
+                viol_rows.len(),
+                distinct.len()
+            );
+            if viol_rows.len() <= 16 {
+                for (fa, m) in &viol_rows {
+                    println!(
+                        "     row {fa:3} loose cols: {m:0width$b}",
+                        width = fb_n.min(16)
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Digit cylinders on one party's fibre index: `a_i = v` is the set of answer functions whose answer at
+/// setting `i` is `v`.
+fn cylinders(
+    fibres: usize,
+    base: usize,
+    settings: usize,
+    prefix: &str,
+) -> Vec<(String, Vec<usize>)> {
+    let mut out = Vec::new();
+    for i in 0..settings {
+        let p = base.pow(i as u32);
+        for v in 0..base {
+            let set: Vec<usize> = (0..fibres).filter(|f| (f / p) % base == v).collect();
+            out.push((format!("{prefix}{i}={v}"), set));
+        }
+    }
+    out.push((format!("{prefix}any"), (0..fibres).collect()));
+    out
+}
+
+/// Can the loose (violated) behaviour set of each class be written as a union of digit cylinders
+/// `a_i = v and b_j = w`? Greedy exact cover: take the largest cylinder inside the loose set, repeat.
+#[test]
+#[ignore]
+fn class_mask_cylinders() {
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 3, 2), (2, 3, 2, 3), (2, 3, 2, 4)] {
+        let (sa, oa, sb, ob) = scenario;
+        let fa_n = (oa as usize).pow(sa as u32);
+        let fb_n = (ob as usize).pow(sb as u32);
+        let classes = gift_wrap_classes(sa, oa, sb, ob);
+        let vertices = behaviours(sa, oa, sb, ob);
+        let (coordinates, _dim) = affine_coordinates(&vertices);
+        let ca = cylinders(fa_n, oa as usize, sa, "a");
+        let cb = cylinders(fb_n, ob as usize, sb, "b");
+        println!("== {scenario:?}: {} classes, {fa_n}x{fb_n}", classes.len());
+        for (ci, ray) in classes.iter().enumerate() {
+            let mut loose: std::collections::BTreeSet<(usize, usize)> =
+                std::collections::BTreeSet::new();
+            for v in 0..vertices.len() {
+                let mut s = maph::Frac::zero();
+                for k in 0..ray.len() {
+                    let x = if k < coordinates[v].len() {
+                        coordinates[v][k].clone()
+                    } else {
+                        maph::Frac::one()
+                    };
+                    s = s.add(&x.mul(&maph::Frac::new(ray[k], 1)));
+                }
+                if !s.is_zero() {
+                    loose.insert((v / fb_n, v % fb_n));
+                }
+            }
+            // per-row shape: is this row's loose column set empty, one digit cylinder, a complement of one,
+            // or something else?
+            let mut per_row = std::collections::BTreeMap::new();
+            for fa in 0..fa_n {
+                let cols: std::collections::BTreeSet<usize> = loose
+                    .iter()
+                    .filter(|(a, _)| *a == fa)
+                    .map(|(_, b)| *b)
+                    .collect();
+                let all_b: std::collections::BTreeSet<usize> = (0..fb_n).collect();
+                let kind = if cols.is_empty() {
+                    "empty".to_string()
+                } else if cols == all_b {
+                    "all".to_string()
+                } else if let Some((label, _)) = cb.iter().find(|(_, s)| {
+                    s.iter()
+                        .copied()
+                        .collect::<std::collections::BTreeSet<usize>>()
+                        == cols
+                }) {
+                    format!("{label}")
+                } else if let Some((label, _)) = cb.iter().find(|(_, s)| {
+                    all_b
+                        .difference(&s.iter().copied().collect())
+                        .copied()
+                        .collect::<std::collections::BTreeSet<usize>>()
+                        == cols
+                }) {
+                    format!("not {label}")
+                } else {
+                    "other".to_string()
+                };
+                *per_row.entry(kind).or_insert(0usize) += 1;
+            }
+            println!("  class {}: row shapes {per_row:?}", ci + 1);
+            // greedy exact cover with cylinders
+            let mut rest: std::collections::BTreeSet<(usize, usize)> = loose.clone();
+            let mut cover: Vec<String> = Vec::new();
+            while !rest.is_empty() {
+                let mut best: Option<(usize, String)> = None;
+                for (la, sa_set) in &ca {
+                    for (lb, sb_set) in &cb {
+                        // the whole cylinder must lie inside the loose set, not only its intersection
+                        // with what is left to cover
+                        let all: Vec<(usize, usize)> = sa_set
+                            .iter()
+                            .flat_map(|a| sb_set.iter().map(move |b| (*a, *b)))
+                            .collect();
+                        if !all.iter().all(|c| loose.contains(c)) {
+                            continue;
+                        }
+                        let covered = all.iter().filter(|c| rest.contains(c)).count();
+                        if covered == 0 {
+                            continue;
+                        }
+                        if best.as_ref().is_none_or(|x| covered > x.0) {
+                            best = Some((covered, format!("{la} & {lb}")));
+                        }
+                    }
+                }
+                match best {
+                    Some((n, label)) => {
+                        cover.push(format!("{label} [{n}]"));
+                        // remove the covered cells
+                        let parts: Vec<&str> = label.split(" & ").collect();
+                        let (la, lb) = (parts[0], parts[1]);
+                        let sa_set = ca
+                            .iter()
+                            .find(|x| x.0 == la)
+                            .map(|x| x.1.clone())
+                            .unwrap_or_default();
+                        let sb_set = cb
+                            .iter()
+                            .find(|x| x.0 == lb)
+                            .map(|x| x.1.clone())
+                            .unwrap_or_default();
+                        for a in &sa_set {
+                            for b in &sb_set {
+                                rest.remove(&(*a, *b));
+                            }
+                        }
+                    }
+                    None => break,
+                }
+            }
+            println!(
+                "  class {}: loose {} cells, covered {} cylinders, uncovered {}",
+                ci + 1,
+                loose.len(),
+                cover.len(),
+                rest.len()
+            );
+            if cover.len() <= 8 {
+                for c in &cover {
+                    println!("      {c}");
+                }
+            }
+        }
+    }
+}
+
+/// The walk's checkpoint round-trips: a finished walk reloads as the same classes without swinging again.
+#[test]
+#[ignore]
+fn the_checkpoint_resumes_a_finished_walk() {
+    let path = "/tmp/maph_ck_resume.txt";
+    let _ = std::fs::remove_file(path);
+    // SAFETY: this test is single-threaded and runs with --ignored on its own
+    unsafe { std::env::set_var("PIVOT_CHECKPOINT", path) };
+    unsafe { std::env::set_var("PIVOT_TRACE", "1") };
+    let first = gift_wrap_classes(2, 3, 2, 3);
+    assert!(std::fs::metadata(path).is_ok(), "no checkpoint written");
+    let second = gift_wrap_classes(2, 3, 2, 3);
+    assert_eq!(first, second);
+    unsafe { std::env::remove_var("PIVOT_CHECKPOINT") };
+    unsafe { std::env::remove_var("PIVOT_TRACE") };
+}

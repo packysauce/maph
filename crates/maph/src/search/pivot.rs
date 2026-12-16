@@ -815,6 +815,101 @@ fn positivity_seed(
     seed
 }
 
+/// A checkpoint of the class walk: the classes done, the rays still queued, and the canonical keys seen.
+///
+/// The walk's state between classes is only those three things — a double description's intermediates do not
+/// outlive the class that made them — so a walk killed by a time cap or a reboot can continue from the last
+/// class it finished. `PIVOT_CHECKPOINT=<path>` turns it on: the file is written after every class and read
+/// back at the start if it exists.
+fn save_checkpoint(
+    path: &str,
+    scenario: &str,
+    out: &[Vec<i128>],
+    queue: &VecDeque<Vec<i128>>,
+    seen: &HashSet<Vec<u64>>,
+) {
+    let ray_line = |ray: &Vec<i128>| {
+        format!(
+            "{}\n",
+            ray.iter()
+                .map(|x| x.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+    };
+    let mut text = String::from("maph class walk checkpoint v1\n");
+    text.push_str(&format!("scenario {scenario}\n"));
+    text.push_str(&format!("out {}\n", out.len()));
+    for ray in out {
+        text.push_str(&ray_line(ray));
+    }
+    text.push_str(&format!("queue {}\n", queue.len()));
+    for ray in queue {
+        text.push_str(&ray_line(ray));
+    }
+    text.push_str(&format!("seen {}\n", seen.len()));
+    for mask in seen {
+        text.push_str(&format!(
+            "{}\n",
+            mask.iter()
+                .map(|w| format!("{w:x}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        ));
+    }
+    let temporary = format!("{path}.tmp");
+    if std::fs::write(&temporary, text).is_ok() {
+        let _ = std::fs::rename(&temporary, path);
+    }
+}
+
+fn load_checkpoint(
+    path: &str,
+    scenario: &str,
+) -> Option<(Vec<Vec<i128>>, VecDeque<Vec<i128>>, HashSet<Vec<u64>>)> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut lines = text.lines();
+    if !lines.next()?.starts_with("maph class walk checkpoint") {
+        return None;
+    }
+    if lines.next()? != format!("scenario {scenario}") {
+        // a checkpoint from another scenario is not this walk's state
+        return None;
+    }
+    let mut out: Vec<Vec<i128>> = Vec::new();
+    let mut queue: VecDeque<Vec<i128>> = VecDeque::new();
+    let mut seen: HashSet<Vec<u64>> = HashSet::new();
+    while let Some(line) = lines.next() {
+        let mut parts = line.split_whitespace();
+        let tag = parts.next()?.to_string();
+        let count: usize = parts.next()?.parse().ok()?;
+        for _ in 0..count {
+            let row = lines.next()?;
+            match tag.as_str() {
+                "out" => out.push(
+                    row.split_whitespace()
+                        .map(|x| x.parse::<i128>().ok())
+                        .collect::<Option<Vec<_>>>()?,
+                ),
+                "queue" => queue.push_back(
+                    row.split_whitespace()
+                        .map(|x| x.parse::<i128>().ok())
+                        .collect::<Option<Vec<_>>>()?,
+                ),
+                "seen" => {
+                    seen.insert(
+                        row.split_whitespace()
+                            .map(|x| u64::from_str_radix(x, 16).ok())
+                            .collect::<Option<Vec<_>>>()?,
+                    );
+                }
+                _ => return None,
+            }
+        }
+    }
+    Some((out, queue, seen))
+}
+
 pub fn class_walk_from(
     settings_a: usize,
     outcomes_a: usize,
@@ -846,10 +941,30 @@ pub fn class_walk_from(
     let mut out: Vec<Vec<i128>> = Vec::new();
     let mut total_ridges = 0usize;
     let mut total_swings = 0usize;
+    let mut unresolved = 0usize;
     let traced = std::env::var("PIVOT_TRACE").is_ok();
     let started = std::time::Instant::now();
-    seen.insert(class_of(&seed));
-    queue.push_back(seed);
+    let checkpoint = std::env::var("PIVOT_CHECKPOINT").ok();
+    let scenario_tag = format!("{settings_a} {outcomes_a} {settings_b} {outcomes_b}");
+    if let Some(path) = &checkpoint {
+        if let Some((done, waiting, keys)) = load_checkpoint(path, &scenario_tag) {
+            out = done;
+            queue = waiting;
+            seen = keys;
+            if traced {
+                println!(
+                    "checkpoint: resumed {} classes done, {} rays queued at {:.1}s",
+                    out.len(),
+                    queue.len(),
+                    started.elapsed().as_secs_f64()
+                );
+            }
+        }
+    }
+    if out.is_empty() {
+        seen.insert(class_of(&seed));
+        queue.push_back(seed);
+    }
     let recurse = std::env::var("PIVOT_WALK").is_ok();
     while let Some(ray) = queue.pop_front() {
         let first = out.is_empty();
@@ -870,16 +985,32 @@ pub fn class_walk_from(
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(1);
+        // A class whose ridge list hits the cap is left unresolved and the walk goes on: the cap is a
+        // budget on the double description, and a class abandoned by it is reported, not guessed at.
         let walk_long = |t: &[usize], v: &[Vec<i128>], c: Option<usize>, a: u64| {
-            ridges_with_retry_in_group(t, v, c, a, &generators, n).unwrap_or_else(|| ridges(t, v))
+            ridges_with_retry_in_group(t, v, c, a, &generators, n)
         };
-        let all_ridges = if recurse && first {
+        let got_ridges = if recurse && first {
             match ridges_by_walk(&vertices, &tight, &generators, n) {
-                Some(list) => list,
+                Some(list) => Some(list),
                 None => walk_long(&tight, &vertices, cap, attempts),
             }
         } else {
             walk_long(&tight, &vertices, cap, attempts)
+        };
+        let Some(all_ridges) = got_ridges else {
+            if traced {
+                println!(
+                    "class {}: ridge list abandoned at the cap at {:.1}s, unresolved",
+                    out.len(),
+                    started.elapsed().as_secs_f64()
+                );
+            }
+            unresolved += 1;
+            if let Some(path) = &checkpoint {
+                save_checkpoint(path, &scenario_tag, &out, &queue, &seen);
+            }
+            continue;
         };
         let ridge_count = all_ridges.len();
         total_ridges += ridge_count;
@@ -918,10 +1049,13 @@ pub fn class_walk_from(
                 );
             }
         }
+        if let Some(path) = &checkpoint {
+            save_checkpoint(path, &scenario_tag, &out, &queue, &seen);
+        }
     }
     if traced {
         println!(
-            "({settings_a},{outcomes_a},{settings_b},{outcomes_b}): {} classes, ridges {total_ridges}, swings {total_swings} in {:.1}s",
+            "({settings_a},{outcomes_a},{settings_b},{outcomes_b}): {} classes ({unresolved} unresolved at the cap), ridges {total_ridges}, swings {total_swings} in {:.1}s",
             out.len(),
             started.elapsed().as_secs_f64()
         );
