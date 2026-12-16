@@ -289,7 +289,16 @@ fn combine_rays_is_the_contraction() {
         let mut out_lo = [0u64; DIM];
         let mut out_hi = [0u64; DIM];
         combine_rays::<DIM>(
-            dplo, dphi, &q_lo, &q_hi, dqlo, dqhi, &p_lo, &p_hi, &mut out_lo, &mut out_hi,
+            dplo,
+            dphi,
+            &q_lo,
+            &q_hi,
+            dqlo,
+            dqhi,
+            &p_lo,
+            &p_hi,
+            &mut out_lo,
+            &mut out_hi,
         );
         for k in 0..DIM {
             let want = dp as i128 * q[k] as i128 - dq as i128 * p[k] as i128;
@@ -311,6 +320,12 @@ fn row_dots_and_combine_emit_for_metal_and_cuda() {
         "the MSL combine_rays signature is missing:\n{metal}"
     );
     let cuda = maph::gl::cuda_roots();
-    assert!(cuda.contains("void combine_rays(unsigned long long dp_lo"), "{cuda}");
-    assert!(cuda.contains("void row_dots(unsigned long long row_lo[49]"), "{cuda}");
+    assert!(
+        cuda.contains("void combine_rays(unsigned long long dp_lo"),
+        "{cuda}"
+    );
+    assert!(
+        cuda.contains("void row_dots(unsigned long long row_lo[49]"),
+        "{cuda}"
+    );
 }
