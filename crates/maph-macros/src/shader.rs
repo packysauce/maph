@@ -97,36 +97,10 @@ impl<S: Spelling> Body<S> {
         None
     }
 
-    /// An array length: a literal, or a const generic parameter folded to its value.
+    /// An array length: a literal, or a const generic parameter folded to its value (and simple sums and
+    /// products of those, so `[u64; RAYS * DIM]` is one flat buffer).
     fn array_length(&self, length: &syn::Expr) -> Result<String, syn::Error> {
-        match length {
-            syn::Expr::Lit(syn::ExprLit {
-                lit: syn::Lit::Int(value),
-                ..
-            }) => Ok(value.base10_digits().to_string()),
-            syn::Expr::Path(path) => {
-                if let Some(ident) = path.path.get_ident() {
-                    let name = ident.to_string();
-                    if let Some((_, literal)) = self.consts.iter().find(|(key, _)| *key == name) {
-                        return Ok(literal.clone());
-                    }
-                }
-                Err(syn::Error::new_spanned(
-                    length,
-                    format!(
-                        "a {} array length must be a literal or a folded const parameter",
-                        S::NAME
-                    ),
-                ))
-            }
-            other => Err(syn::Error::new_spanned(
-                other,
-                format!(
-                    "a {} array length must be a literal or a folded const parameter",
-                    S::NAME
-                ),
-            )),
-        }
+        fold_length(length, &self.consts, S::NAME)
     }
 
     pub(crate) fn block(&mut self, block: &syn::Block) -> Result<(), syn::Error> {
@@ -183,7 +157,7 @@ impl<S: Spelling> Body<S> {
                 };
                 let name = pattern.ident.to_string();
                 // a fixed-size array local: `[0u64; 4]` is a repeat, filled here
-                if let syn::Type::Array(array) = &ty {
+                if let Some(array) = array_of(&ty) {
                     let element = S::ty(&array.elem)?;
                     let length = self.array_length(&array.len)?;
                     if let syn::Expr::Repeat(repeat) = &*init.expr {
@@ -462,6 +436,67 @@ impl<S: Spelling> Body<S> {
     }
 }
 
+/// An array length folded to a decimal literal: a literal, a folded const parameter, and sums and products
+/// of those.
+fn fold_length(
+    length: &syn::Expr,
+    values: &[(String, String)],
+    dialect: &str,
+) -> Result<String, syn::Error> {
+    fn number(expr: &syn::Expr, values: &[(String, String)], dialect: &str) -> Option<i128> {
+        match expr {
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(value),
+                ..
+            }) => value.base10_parse::<i128>().ok(),
+            syn::Expr::Path(path) => {
+                let ident = path.path.get_ident()?;
+                let wanted = ident.to_string();
+                values
+                    .iter()
+                    .find(|(key, _)| *key == wanted)
+                    .and_then(|(_, literal)| literal.parse::<i128>().ok())
+            }
+            syn::Expr::Binary(binary) => {
+                let left = number(&binary.left, values, dialect)?;
+                let right = number(&binary.right, values, dialect)?;
+                match binary.op {
+                    syn::BinOp::Add(_) => Some(left + right),
+                    syn::BinOp::Sub(_) => Some(left - right),
+                    syn::BinOp::Mul(_) => Some(left * right),
+                    syn::BinOp::Div(_) => Some(left / right),
+                    _ => None,
+                }
+            }
+            syn::Expr::Paren(paren) => number(&paren.expr, values, dialect),
+            _ => None,
+        }
+    }
+    number(length, values, dialect)
+        .map(|value| value.to_string())
+        .ok_or_else(|| {
+            syn::Error::new_spanned(
+                length,
+                format!(
+                    "a {dialect} array length must be a literal or a const parameter with a value"
+                ),
+            )
+        })
+}
+
+/// The array type inside `&[T; N]`, `&mut [T; N]` or `[T; N]`.
+fn array_of(ty: &syn::Type) -> Option<&syn::TypeArray> {
+    match ty {
+        syn::Type::Array(array) => Some(array),
+        syn::Type::Reference(reference) => match &*reference.elem {
+            syn::Type::Array(array) => Some(array),
+            _ => None,
+        },
+        syn::Type::Paren(paren) => array_of(&paren.elem),
+        _ => None,
+    }
+}
+
 /// The compound-assignment operator a `BinOp` is, when it is one.
 fn assign_operator(op: &syn::BinOp) -> Option<&'static str> {
     Some(match op {
@@ -526,49 +561,13 @@ pub(crate) fn definition<S: Spelling>(
                     ));
                 };
                 let name = pattern.ident.to_string();
-                let declaration = match &*typed.ty {
-                    syn::Type::Array(array) => {
+                let declaration = match array_of(&typed.ty) {
+                    Some(array) => {
                         let element = S::ty(&array.elem)?;
-                        let length = match &array.len {
-                            syn::Expr::Lit(syn::ExprLit {
-                                lit: syn::Lit::Int(value),
-                                ..
-                            }) => value.base10_digits().to_string(),
-                            syn::Expr::Path(path) => {
-                                let folded = path
-                                    .path
-                                    .get_ident()
-                                    .and_then(|ident| {
-                                        let wanted = ident.to_string();
-                                        values
-                                            .iter()
-                                            .find(|(key, _)| *key == wanted)
-                                            .map(|(_, literal)| literal.clone())
-                                    })
-                                    .ok_or_else(|| {
-                                        syn::Error::new_spanned(
-                                            &array.len,
-                                            format!(
-                                                "a {} array length must be a literal or a const parameter with a value",
-                                                S::NAME
-                                            ),
-                                        )
-                                    })?;
-                                folded
-                            }
-                            other => {
-                                return Err(syn::Error::new_spanned(
-                                    other,
-                                    format!(
-                                        "a {} array length must be a literal or a const parameter with a value",
-                                        S::NAME
-                                    ),
-                                ));
-                            }
-                        };
+                        let length = fold_length(&array.len, values, S::NAME)?;
                         S::array_parameter(&name, &element, &length)
                     }
-                    other => S::parameter(&name, &S::ty(other)?),
+                    None => S::parameter(&name, &S::ty(&typed.ty)?),
                 };
                 parameters.push(declaration);
             }

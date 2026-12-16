@@ -1,7 +1,7 @@
 //! Two-limb 128-bit dot sign: the Rust const body, its emitted CUDA and Metal text, and a CPU timing the
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
-use maph::number::limbs::{dot_sign, mul_hi};
+use maph::number::limbs::{dot_sign, mul_hi, row_signs};
 
 fn limbs_of(value: i128) -> (u64, u64) {
     let bits = value as u128;
@@ -148,4 +148,63 @@ fn the_cpu_limb_dot_is_the_baseline() {
         elapsed / dots as f64 * 1e9
     );
     assert!(checksum != i64::MIN);
+}
+
+/// `row_signs` fills the per-ray signs of one row against a flat ridge set, in the same limb arithmetic.
+#[test]
+fn row_signs_agrees_with_the_exact_signs() {
+    const DIM: usize = 49;
+    const RAYS: usize = 128;
+    const FLAT: usize = RAYS * DIM;
+    let mut state: u64 = 0x5DEE_CE66_D1CE_4E5B;
+    let mut next = || -> i64 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (state >> 21) as i64 % 1_000_000
+    };
+    let mut row = [0i64; DIM];
+    for value in &mut row {
+        *value = next();
+    }
+    let row_lo = row.map(|v| limbs_of(v as i128).0);
+    let row_hi = row.map(|v| limbs_of(v as i128).1);
+    let mut rays = [0i64; FLAT];
+    for value in &mut rays {
+        *value = next();
+    }
+    let ray_lo = rays.map(|v| limbs_of(v as i128).0);
+    let ray_hi = rays.map(|v| limbs_of(v as i128).1);
+    let mut out = [0i64; RAYS];
+    row_signs::<DIM, RAYS, FLAT>(&row_lo, &row_hi, &ray_lo, &ray_hi, &mut out);
+    for j in 0..RAYS {
+        let exact: i128 = (0..DIM)
+            .map(|i| row[i] as i128 * rays[j * DIM + i] as i128)
+            .sum();
+        let want = if exact > 0 {
+            1
+        } else if exact < 0 {
+            -1
+        } else {
+            0
+        };
+        assert_eq!(out[j], want, "ray {j}");
+    }
+}
+
+/// The emitted `row_signs` takes pointers (`&[T; N]` parameters are C array parameters) and the folded lengths.
+#[test]
+fn row_signs_emits_with_offsetting_pointers() {
+    let metal = maph::gl::metal_roots();
+    assert!(
+        metal.contains(
+            "void row_signs(ulong row_lo[49], ulong row_hi[49], ulong ray_lo[6272], ulong ray_hi[6272], long out[128])"
+        ),
+        "the MSL row_signs signature is missing:\n{metal}"
+    );
+    let cuda = maph::gl::cuda_roots();
+    assert!(
+        cuda.contains("void row_signs(unsigned long long row_lo[49]"),
+        "the CUDA row_signs signature is missing:\n{cuda}"
+    );
 }

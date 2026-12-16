@@ -411,3 +411,27 @@ dispatch wrapper; the wrapper passes pointers into the ray buffer, no copy):
 the exact sign over 500 random rows/rays (plus the zero ray), the CUDA/MSL signatures are as above.
 Still to do for the DD: slice parameters (`&mut [u64; N]`) and the pair-combine kernel; the sign partition
 (`dot_sign` on every row) is the piece now on the GPU.
+
+## The partition step: `row_signs` — one thread per row (2026-12-16)
+
+`number/limbs.rs::row_signs<const DIM, const RAYS, const FLAT>(row_lo: &[u64; DIM], row_hi, ray_lo:
+&[u64; FLAT], ray_hi, out: &mut [i64; RAYS])`: the DD's sign partition for one row against a whole ridge set
+of `RAYS` rays stored flat (`FLAT = RAYS·DIM`; stable Rust forbids `[u64; RAYS * DIM]` in a signature, so
+`FLAT` is a third const parameter — the attribute folds all three: `#[metal(DIM = 49, RAYS = 128, FLAT = 6272)]`).
+
+The walker learned two things for it: a reference-to-array parameter (`&[T; N]`, `&mut [T; N]`) is the same C
+array parameter as `[T; N]` (a pointer — so `out[j] = …` writes the caller's buffer), and an array length may
+be a folded arithmetic expression of const parameters. Emitted:
+
+```metal
+void row_signs(ulong row_lo[49], ulong row_hi[49], ulong ray_lo[6272], ulong ray_hi[6272], long out[128]) {
+    ulong j = 0;
+    while ((j < 128)) { … ulong b_lo = ray_lo[((j * 49) + i)]; … out[j] = 1; … j += 1; }
+}
+```
+
+`tools/metal/row_signs_check.swift <path-to-maph>` runs it as a kernel (one thread per row, `out + t·128`):
+**`ROW_SIGNS_OK`** (first 8 rows × 128 rays vs the exact CPU sign), and with 8192 rows:
+
+**2.065 ms for 8192 rows × 128 rays = 1,048,576 dots → 1.97 ns per dot** (CPU 48.9 ns → **25×**). With only
+512 rows it was 25 ns/dot because 512 threads do not fill the GPU — the shape matters more than the code.

@@ -65,3 +65,51 @@ pub const fn dot_sign<const DIM: usize>(
     }
     0
 }
+
+/// Signs of `row · ray_j` for `RAYS` rays stored flat (ray `j` occupies `[j·DIM, (j+1)·DIM)`); `out[j]`
+/// receives `-1`, `0` or `1`. One call is one row against a whole ridge set — the sweep's partition step.
+#[cuda(DIM = 49, RAYS = 128, FLAT = 6272)]
+#[metal(DIM = 49, RAYS = 128, FLAT = 6272)]
+pub const fn row_signs<const DIM: usize, const RAYS: usize, const FLAT: usize>(
+    row_lo: &[u64; DIM],
+    row_hi: &[u64; DIM],
+    ray_lo: &[u64; FLAT],
+    ray_hi: &[u64; FLAT],
+    out: &mut [i64; RAYS],
+) {
+    let mut j: usize = 0;
+    while j < RAYS {
+        let mut sum_lo: u64 = 0;
+        let mut sum_hi: u64 = 0;
+        let mut i: usize = 0;
+        while i < DIM {
+            let a_lo: u64 = row_lo[i];
+            let a_hi: u64 = row_hi[i];
+            let b_lo: u64 = ray_lo[j * DIM + i];
+            let b_hi: u64 = ray_hi[j * DIM + i];
+            let p_lo: u64 = a_lo * b_lo;
+            let p_hi: u64 = mul_hi(a_lo, b_lo) + a_lo * b_hi + a_hi * b_lo;
+            let next: u64 = sum_lo + p_lo;
+            if next < sum_lo {
+                sum_hi += 1;
+            }
+            sum_hi += p_hi;
+            sum_lo = next;
+            i += 1;
+        }
+        if (sum_hi >> 63) != 0 {
+            out[j] = -1;
+        } else {
+            if sum_hi != 0 {
+                out[j] = 1;
+            } else {
+                if sum_lo != 0 {
+                    out[j] = 1;
+                } else {
+                    out[j] = 0;
+                }
+            }
+        }
+        j += 1;
+    }
+}
