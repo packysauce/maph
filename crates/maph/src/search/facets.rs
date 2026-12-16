@@ -394,7 +394,7 @@ pub fn sweep(
         // The scanner walks each candidate list in this order. A witness against adjacency is usually a ray
         // appended after the pair it kills, so the list is walked from its end: that alone cut the scan from
         // 40% to 17% of the candidates at (2,3,2,4).
-        let order = std::env::var("FACETS_ORDER").unwrap_or_else(|_| "reverse".to_string());
+        let order = std::env::var("FACETS_ORDER").unwrap_or_else(|_| "popdesc".to_string());
         match order.as_str() {
             "forward" => {}
             "reverse" => {
