@@ -2,7 +2,11 @@
 
 use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, enumerate};
-use maph::search::pivot::{class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, seed_ridge_probe};
+use maph::search::pivot::{
+    class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, seed_positivity_ridge_dims,
+    seed_ridge_analysis, seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_sizes,
+    seed_stabiliser_orbits,
+};
 
 fn rows_of(
     settings_a: usize,
@@ -196,4 +200,60 @@ fn target_ridge_trace() {
         .unwrap();
     let (count, secs) = seed_ridge_probe(2, 4, 2, 4, order);
     println!("target seed ridges (order {order}): {count} in {secs:.1}s");
+}
+#[test]
+#[ignore]
+fn seed_ridges_that_are_positivity() {
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 4, 3)] {
+        let (ridges, positivity) =
+            seed_ridge_analysis(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!("{scenario:?}: {ridges} ridges, {positivity} are positivity facets");
+    }
+}
+#[test]
+#[ignore]
+fn seed_stabiliser_orbits_sizes() {
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 4, 3), (2, 4, 2, 4)] {
+        let sizes = seed_stabiliser_orbits(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!(
+            "{scenario:?}: {} orbits on the tight vertices: {sizes:?}",
+            sizes.len()
+        );
+    }
+}
+#[test]
+#[ignore]
+fn positivity_seed_ridges() {
+    for scenario in [(2usize, 2, 2, 2), (2, 2, 4, 3), (2, 4, 2, 4)] {
+        let (dim, dims) =
+            seed_positivity_ridge_dims(scenario.0, scenario.1, scenario.2, scenario.3);
+        let ridges = dims.iter().filter(|d| **d + 1 == dim).count();
+        let mut hist = std::collections::BTreeMap::new();
+        for d in &dims {
+            *hist.entry(*d).or_insert(0usize) += 1;
+        }
+        println!("{scenario:?}: dim Q {dim}, {ridges} positivity ridges; dim histogram {hist:?}");
+    }
+}
+#[test]
+#[ignore]
+fn ridge_sizes() {
+    for scenario in [(2usize, 2, 4, 3), (2, 3, 2, 4)] {
+        let sizes = seed_ridge_sizes(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!(
+            "{scenario:?}: {} ridges, size min {} median {} max {}",
+            sizes.len(),
+            sizes[0],
+            sizes[sizes.len() / 2],
+            sizes[sizes.len() - 1]
+        );
+    }
+}
+#[test]
+#[ignore]
+fn ridge_refine_cost() {
+    for scenario in [(2usize, 2, 4, 3), (2, 3, 2, 4)] {
+        let (sub, secs) = seed_ridge_refine_probe(scenario.0, scenario.1, scenario.2, scenario.3);
+        println!("{scenario:?}: one ridge's facets: {sub} sub-ridges in {secs:.3}s");
+    }
 }
