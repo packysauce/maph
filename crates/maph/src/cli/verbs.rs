@@ -1963,7 +1963,10 @@ pub fn wgsl(node: Option<&str>, report: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn cuda(node: Option<&str>, report: bool, kernel: bool) -> Result<(), String> {
+pub fn cuda(node: Option<&str>, report: bool, kernel: bool, steps: bool) -> Result<(), String> {
+    if steps {
+        return steps_for_target("cuda");
+    }
     if kernel {
         let source = maph::search::kernel::grid_canonical_source()
             .ok_or_else(|| "no grid group at the target".to_string())?;
@@ -2015,7 +2018,61 @@ pub fn cuda(node: Option<&str>, report: bool, kernel: bool) -> Result<(), String
     Ok(())
 }
 
-pub fn metal(node: Option<&str>, report: bool, kernel: bool) -> Result<(), String> {
+/// Emit every registered step for one target and report each: written, or the leaf that is missing.
+///
+/// This is the "what do we still have to metal-ize" list: the graph is the step's `BodyGraph`, the leaves are
+/// the operations without a spelling for the target.
+pub fn steps_for_target(target: &str) -> Result<(), String> {
+    let mut ok = 0usize;
+    let mut missing = 0usize;
+    for step in maph::step::steps() {
+        let emitted = match target {
+            "metal" => step.metal(),
+            _ => step.cuda(),
+        };
+        match emitted {
+            Ok(text) => {
+                ok += 1;
+                let first = text
+                    .lines()
+                    .find(|line| !line.trim().is_empty())
+                    .unwrap_or("");
+                println!("  {:<18} ok      {}", step.name, first.trim());
+            }
+            Err(error) => {
+                missing += 1;
+                println!("  {:<18} missing {error}", step.name);
+            }
+        }
+    }
+    println!("{target}: {ok} step(s) written, {missing} with a missing leaf");
+    // the operator table's leaves for this target: what an arbitrary graph would still need
+    let mut bare: Vec<&str> = Vec::new();
+    for spec in maph::operators::OPS {
+        let Some(targets) = maph::operators::operation_targets(spec.algebra, spec.name) else {
+            continue;
+        };
+        let spelled = match target {
+            "metal" => targets.metal.is_some(),
+            _ => targets.cuda.is_some(),
+        };
+        if !spelled {
+            bare.push(spec.name);
+        }
+    }
+    println!(
+        "{target}: {} of {} operator row(s) with no spelling: {}",
+        bare.len(),
+        maph::operators::OPS.len(),
+        bare.join(", ")
+    );
+    Ok(())
+}
+
+pub fn metal(node: Option<&str>, report: bool, kernel: bool, steps: bool) -> Result<(), String> {
+    if steps {
+        return steps_for_target("metal");
+    }
     if kernel {
         let source = maph::search::kernel::grid_canonical_metal_source()
             .ok_or_else(|| "no grid group at the target".to_string())?;

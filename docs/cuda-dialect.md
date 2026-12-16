@@ -248,3 +248,28 @@ Measured, same Mac, same test (`class_walk_from_sampled_small_facet`, release, `
 Same 34 classes, same keys. The GPU removed ~165 s (the canonicalisation, ~7,700 swing masks at ~21-29 ms each
 on the CPU → 1.03 ms each in batches); the rest of the walk is `tight_mask`/`neighbour`/the DD, which stayed
 where it was. Launch overhead is ~0.3 s of MSL compile per class batch.
+
+## The graph's leaves, and the first whole graphs to write (2026-12-16)
+
+`Step` (a graph with named inputs: `cells.rule90`, `heat.diffuse`, `em.advance`) now has `Step::cuda()` and
+`Step::metal()` next to `wgsl()`/`glsl()`. The only thing missing for them was the `Graph` vocabulary's
+operator spellings in `OperationTargets` (`+`, `*`, `-`), now filled with `with_cuda`/`with_metal` — the leaves
+(`var`, `zero`, `one`) were already dialect-free (arguments and literals).
+
+`maph metal --steps` / `maph cuda --steps` walks the step registry, emits each graph for the target, and prints
+`ok` or the leaf it refused on, then lists the operator rows with no spelling at all:
+
+```
+  cells.rule90       ok      float emitted(float left, float right) {
+  heat.diffuse       ok      float emitted(float u, float left, float right, float k) {
+  em.advance         ok      float emitted(float here, float next, float previous, float courant) {
+metal: 3 step(s) written, 0 with a missing leaf
+metal: 29 of 39 operator row(s) with no spelling: compose, act, reverse, norm, normalize, inverse, exp, log,
+inner, wedge, sin, powr, gamma, zeta_series, chi, zeta, zeta_prime, compose, act, reverse, norm, normalize,
+inverse, gproduct, inner, turn, mul_matrix, mul_vector, scale
+```
+
+That list is the work queue: each of those rows is one of the `#[glsl]`/`#[wgsl]` bodies in `crates/maph/src/gl/`
+that needs `#[cuda]`/`#[metal]` twins (the same function, the shared walker), then `OperationTargets::of::<O>()`
+can carry their `cuda`/`metal` columns instead of hand-filled strings. Tests:
+`pipeline::step::tests::a_step_emits_cuda_and_metal` and `every_registered_step_writes_cuda_and_metal`.

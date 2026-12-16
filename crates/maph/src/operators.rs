@@ -969,9 +969,21 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Graph", "var") => Some(OperationTargets::spelling(None, None, None)),
         ("Graph", "zero") => Some(OperationTargets::spelling(None, None, None)),
         ("Graph", "one") => Some(OperationTargets::spelling(None, None, None)),
-        ("Graph", "add") => Some(OperationTargets::spelling(Some("+"), Some("+"), None)),
-        ("Graph", "mul") => Some(OperationTargets::spelling(Some("*"), Some("*"), None)),
-        ("Graph", "neg") => Some(OperationTargets::spelling(Some("-"), Some("-"), None)),
+        ("Graph", "add") => Some(
+            OperationTargets::spelling(Some("+"), Some("+"), None)
+                .with_cuda(Some("+"))
+                .with_metal(Some("+")),
+        ),
+        ("Graph", "mul") => Some(
+            OperationTargets::spelling(Some("*"), Some("*"), None)
+                .with_cuda(Some("*"))
+                .with_metal(Some("*")),
+        ),
+        ("Graph", "neg") => Some(
+            OperationTargets::spelling(Some("-"), Some("-"), None)
+                .with_cuda(Some("-"))
+                .with_metal(Some("-")),
+        ),
         ("Complex2", "compose") => Some(OperationTargets::of::<ComplexMul>()),
         ("Complex2", "act") => Some(OperationTargets::spelling(
             Some("cmul"),

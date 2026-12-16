@@ -301,6 +301,9 @@ pub enum Verb {
         /// print the grid canonicaliser's `.cu` source: the emitted bodies, the tables and the `__global__` wrapper
         #[arg(long)]
         kernel: bool,
+        /// emit every registered step for this target and print what is missing, if anything
+        #[arg(long)]
+        steps: bool,
     },
     /// print the Metal module: every `#[metal]` body, or one node with its dependencies, or the grid kernel
     Metal {
@@ -313,6 +316,9 @@ pub enum Verb {
         /// print the grid canonicaliser's `.metal` source: the emitted bodies, the tables and the `kernel` wrapper
         #[arg(long)]
         kernel: bool,
+        /// emit every registered step for this target and print what is missing, if anything
+        #[arg(long)]
+        steps: bool,
     },
     /// the algebra/operator table, and its trait witnesses
     Algebra {
