@@ -19,7 +19,8 @@
 
 use crate::Frac;
 use crate::search::facets::{
-    affine_coordinates, behaviours, extreme_rays, orbit_of_mask, tight_mask, vertex_generators,
+    affine_coordinates, behaviours, extreme_rays, extreme_rays_capped, orbit_of_mask, tight_mask,
+    vertex_generators,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -137,6 +138,16 @@ fn tight_of(y: &[Frac], rows: &[Vec<Frac>]) -> Vec<usize> {
 /// The ridges of the facet whose tight vertices are `tight`: the facets of `conv(tight)`, each given as the
 /// subset of `tight` lying on it.
 fn ridges(tight: &[usize], vertices: &[Vec<i128>]) -> Vec<Vec<usize>> {
+    ridges_with_retry(tight, vertices, None, 1).expect("no cap means no attempt is abandoned")
+}
+
+/// The ridges of the facet on `tight`, in the order those vertices are given; `None` if a sweep's
+/// intermediate ray list passes `cap` (only when a cap is set).
+fn ridges_attempt(
+    tight: &[usize],
+    vertices: &[Vec<i128>],
+    cap: Option<usize>,
+) -> Option<Vec<Vec<usize>>> {
     let points: Vec<Vec<i128>> = tight.iter().map(|i| vertices[*i].clone()).collect();
     let (coordinates, _dim) = affine_coordinates(&points);
     let rows: Vec<Vec<Frac>> = coordinates
@@ -147,14 +158,68 @@ fn ridges(tight: &[usize], vertices: &[Vec<i128>]) -> Vec<Vec<usize>> {
             r
         })
         .collect();
-    let rays = extreme_rays(&rows);
+    let rays = match cap {
+        Some(cap) => extreme_rays_capped(&rows, cap)?,
+        None => extreme_rays(&rows),
+    };
     let mut out: Vec<Vec<usize>> = Vec::new();
     for ray in &rays {
         let y = to_frac(ray);
         let ridge: Vec<usize> = tight_of(&y, &rows).iter().map(|j| tight[*j]).collect();
         out.push(ridge);
     }
-    out
+    Some(out)
+}
+
+/// The ridges, retried in shuffled row orders until an attempt stays under `cap` rays.
+///
+/// The ridge list is the facet's own, so an attempt whose intermediate ray list is blowing up can be
+/// thrown away and the same rows presented again in another order. (The wall at (2,4,2,4) is exactly that:
+/// the seed facet's ridge double description passes a million rays at row 196 of 240.)
+pub fn ridges_with_retry(
+    tight: &[usize],
+    vertices: &[Vec<i128>],
+    cap: Option<usize>,
+    attempts: u64,
+) -> Option<Vec<Vec<usize>>> {
+    let traced = std::env::var("PIVOT_TRACE").is_ok();
+    let mut order: Vec<usize> = tight.to_vec();
+    for attempt in 0..attempts.max(1) {
+        if attempt > 0 {
+            let mut state = attempt
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            for i in (1..order.len()).rev() {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                let j = (state >> 33) as usize % (i + 1);
+                order.swap(i, j);
+            }
+        }
+        let start = std::time::Instant::now();
+        match ridges_attempt(&order, vertices, cap) {
+            Some(ridges) => {
+                if traced {
+                    println!(
+                        "ridges: attempt {attempt} gave {} ridges in {:.1}s",
+                        ridges.len(),
+                        start.elapsed().as_secs_f64()
+                    );
+                }
+                return Some(ridges);
+            }
+            None => {
+                if traced {
+                    println!(
+                        "ridges: attempt {attempt} abandoned at the cap in {:.1}s",
+                        start.elapsed().as_secs_f64()
+                    );
+                }
+            }
+        }
+    }
+    None
 }
 
 /// The facet across a ridge: the extreme ray of `{y : a_r . y = 0 for r in ridge} cap C` that is not `current`.
@@ -612,13 +677,20 @@ pub fn gift_wrap_classes(
             );
         }
         let ridge_start = std::time::Instant::now();
+        let cap = std::env::var("PIVOT_CAP").ok().and_then(|v| v.parse().ok());
+        let attempts = std::env::var("PIVOT_ATTEMPTS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1);
         let all_ridges = if recurse && first {
             match ridges_by_walk(&vertices, &tight, &generators, n) {
                 Some(list) => list,
-                None => ridges(&tight, &vertices),
+                None => ridges_with_retry(&tight, &vertices, cap, attempts)
+                    .unwrap_or_else(|| ridges(&tight, &vertices)),
             }
         } else {
-            ridges(&tight, &vertices)
+            ridges_with_retry(&tight, &vertices, cap, attempts)
+                .unwrap_or_else(|| ridges(&tight, &vertices))
         };
         let ridge_count = all_ridges.len();
         total_ridges += ridge_count;
@@ -667,6 +739,31 @@ pub fn gift_wrap_classes(
     }
     out
 }
+/// The seed (positivity) facet's ridges through the capped retry: `(count, seconds)` or `None` if every
+/// attempt was abandoned.
+pub fn seed_ridge_retry(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    cap: usize,
+    attempts: u64,
+) -> Option<(usize, f64)> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let tight: Vec<usize> = (0..n)
+        .filter(|i| {
+            let fa = *i / fibres_b;
+            let g = *i % fibres_b;
+            !(fa % outcomes_a == 0 && g % outcomes_b == 0)
+        })
+        .collect();
+    let start = std::time::Instant::now();
+    let ridges = ridges_with_retry(&tight, &vertices, Some(cap), attempts)?;
+    Some((ridges.len(), start.elapsed().as_secs_f64()))
+}
+
 /// Probe: the ridges of the seed (positivity) facet, with its tight vertices shuffled by `shuffle` (0 = natural
 /// order), returning the ridge count and the seconds spent in the ridge double description.
 ///

@@ -252,8 +252,17 @@ fn contains_words(outer: &[u64; WORDS], inner: &[u64; WORDS], words: usize) -> b
 /// `rows` must span their space: pass homogenised vertices `(x, 1)` in the affine coordinates, whose rank is
 /// `affine_dimension + 1` by construction.
 pub fn extreme_rays(rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
-    let (rays, _masks, _done) = sweep(rows, usize::MAX);
-    rays
+    extreme_rays_capped(rows, usize::MAX).expect("no cap was set")
+}
+
+/// The same, abandoned (`None`) once a row's ray list exceeds `cap`.
+///
+/// The intermediate ray list is not monotone in the order the rows are given: at (2,2,4,3) the natural
+/// order reaches 400 rays where a shuffled order of the same rows exceeds 10^5. A caller that can try
+/// another order throws away a run that is blowing up here instead of waiting for the memory.
+pub fn extreme_rays_capped(rows: &[Vec<Frac>], cap: usize) -> Option<Vec<Vec<i128>>> {
+    let (rays, _masks, _done) = sweep_capped(rows, usize::MAX, cap)?;
+    Some(rays)
 }
 
 /// One pass of the sweep, stopped once `stop_after` rows have been added.
@@ -265,6 +274,15 @@ pub fn sweep(
     rows: &[Vec<Frac>],
     stop_after: usize,
 ) -> (Vec<Vec<i128>>, Vec<[u64; WORDS]>, Vec<usize>) {
+    sweep_capped(rows, stop_after, usize::MAX).expect("no cap was set")
+}
+
+/// The same as [`sweep`], abandoned (`None`) once a row's ray list exceeds `cap` rays.
+pub fn sweep_capped(
+    rows: &[Vec<Frac>],
+    stop_after: usize,
+    cap: usize,
+) -> Option<(Vec<Vec<i128>>, Vec<[u64; WORDS]>, Vec<usize>)> {
     assert!(!rows.is_empty(), "no rows to enumerate");
     assert!(
         rows.len() <= CAPACITY,
@@ -547,6 +565,9 @@ pub fn sweep(
         if done.len() >= stop_after {
             break;
         }
+        if masks.len() > cap {
+            return None;
+        }
     }
     if std::env::var_os("FACETS_COUNT").is_some() {
         use std::sync::atomic::Ordering::Relaxed;
@@ -564,7 +585,7 @@ pub fn sweep(
         );
     }
     let rays: Vec<Vec<i128>> = rays.chunks_exact(dim).map(|r| r.to_vec()).collect();
-    (rays, masks, done)
+    Some((rays, masks, done))
 }
 
 /// Where a ray already sits in the flat list, if it does.

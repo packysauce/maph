@@ -4,8 +4,8 @@ use maph::Frac;
 use maph::search::facets::{affine_coordinates, behaviours, enumerate};
 use maph::search::pivot::{
     class_walk_orbit_sizes, gift_wrap, gift_wrap_classes, seed_positivity_ridge_dims,
-    seed_ridge_analysis, seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_sizes,
-    seed_stabiliser_orbits,
+    seed_ridge_analysis, seed_ridge_probe, seed_ridge_refine_probe, seed_ridge_retry,
+    seed_ridge_sizes, seed_stabiliser_orbits,
 };
 
 fn rows_of(
@@ -256,4 +256,26 @@ fn ridge_refine_cost() {
         let (sub, secs) = seed_ridge_refine_probe(scenario.0, scenario.1, scenario.2, scenario.3);
         println!("{scenario:?}: one ridge's facets: {sub} sub-ridges in {secs:.3}s");
     }
+}
+
+/// The seed facet's ridges with a cap on the sweep's intermediate rays, retrying in shuffled row orders.
+/// Uncapped at (2,4,2,4) the sweep passes a million rays at row 196 of 240; the question is whether
+/// throwing that attempt away and presenting the same rows in another order stays under.
+#[test]
+#[ignore]
+fn ridge_retry_target() {
+    let cap: usize = std::env::var("PIVOT_CAP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2_000_000);
+    let attempts: u64 = std::env::var("PIVOT_ATTEMPTS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4);
+    let start = std::time::Instant::now();
+    let got = seed_ridge_retry(2, 4, 2, 4, cap, attempts);
+    println!(
+        "ridge_retry_target: cap {cap}, {attempts} attempts -> {got:?} in {:.1}s",
+        start.elapsed().as_secs_f64()
+    );
 }
