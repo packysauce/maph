@@ -237,3 +237,14 @@ forms are the same value (both are the least mask over the group), so the checkp
 
 Test: `tests/metal.rs::the_metal_batch_runner_agrees_with_the_cpu` (runs when `METAL_GRID_RUNNER` is set;
 40 random masks against `canonical_mask_by_grid`).
+
+Measured, same Mac, same test (`class_walk_from_sampled_small_facet`, release, `PIVOT_CAP=20000`):
+
+| run | (2,4,2,4) walk |
+|---|---|
+| CPU (`canonical_mask_slice` per mask) | 34 classes in **247.0 s** |
+| GPU (`METAL_GRID_RUNNER=grid_batch`) | 34 classes in **82.4 s** |
+
+Same 34 classes, same keys. The GPU removed ~165 s (the canonicalisation, ~7,700 swing masks at ~21-29 ms each
+on the CPU → 1.03 ms each in batches); the rest of the walk is `tight_mask`/`neighbour`/the DD, which stayed
+where it was. Launch overhead is ~0.3 s of MSL compile per class batch.
