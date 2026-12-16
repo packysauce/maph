@@ -112,3 +112,28 @@ ray list), `neighbour` (RREF/null_basis over Frac).
 - `stub`-out the missing CUDA constructs when wanted: pointer/array types, `threadIdx.x`, and a reduction
   helper — for now the kernel wrapper is hand-written around the emitted `__device__` functions.
 - add the bitwise operators to the GLSL/WGSL tables as well if desired (snapshot shows nothing uses them).
+
+## The bit mangler is real now (2026-12-16)
+
+`search/facets.rs::mangle_row(w: u64, sigma: u64, p0: u64, p1: u64) -> u64` is the grid canonicaliser's
+per-element row move as **masks and shifts only**, marked `#[cuda]` and `const fn`:
+
+- index of a row bit is `value + 4*setting` (two settings of four outcomes, a 16-bit row);
+- a value permutation is an 8-bit code per setting (`p >> 2v & 3` is the image of `v`) applied as four masked
+  shifts: value `v` occupies positions `{v + 4k}` (low digit) or `{4v + k}` (high digit), moving to `t` is a
+  shift by `t - v` or `4(t - v)` (left or right chosen at run time, since `t - v` can be negative);
+- the setting swap is the transpose of the 4x4 bit grid: swap index bit 0 with bit 2 and bit 1 with bit 3,
+  two masked shift exchanges (`& 0x0A0A`, `d = 3`, then `& 0x00CC`, `d = 6`), derived and checked against the
+  table over all 65,536 rows;
+- `fibre_permutations` now returns the recipe for every element (`(sigma, p0, p1)`) alongside the 16-entry
+  table, and `GridGroup` carries `row_recipes` / `col_recipes`; `canonical_mask_grid` uses the mangler when
+  they are there (the (2,4) fibre) and the table bit-walk otherwise.
+- Gates: unit tests `search::facets::mangler::the_bit_mangler_agrees_with_the_table` (all 1152 column
+  elements x 8 random rows against the table) and `..._is_a_permutation` (weight preserved); the integration
+  test `the_grid_canonical_form_agrees_with_the_orbit_walk` still agrees; `tests/cuda.rs` checks the emitted
+  `__device__ unsigned long long mangle_row(...)` text.
+- Measured (Apple Silicon, plain release): grid canonical over 20 random masks **29.3 ms mean / 30.1 ms max**
+  (was 34.3 ms native with the table walk); class walk at (2,3,2,4) **3.11 s** (was 3.57 s).
+
+Next: the `__global__` wrapper (one thread per (row_perm, col_perm) pair, 1.33 M at the target, a
+`__shfl_xor_sync` word-wise min-reduction), and making `canonical_grid_const` take the recipes too.

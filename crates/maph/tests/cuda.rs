@@ -60,3 +60,28 @@ fn a_popcount_call_is_the_intrinsic() {
     );
     assert!(text.contains("__popcll(x)"), "no intrinsic: {text}");
 }
+
+/// The bit mangler of the grid canonicaliser is a `#[cuda]` body: masks and shifts over a 16-bit row.
+#[test]
+fn the_bit_mangler_is_emitted_as_cuda() {
+    let text = cuda_roots();
+    assert!(
+        text.contains(
+            "__device__ unsigned long long mangle_row(unsigned long long w, unsigned long long sigma, unsigned long long p0, unsigned long long p1)"
+        ),
+        "the bit mangler is not a CUDA body: {text}"
+    );
+    // the masks and shifts of the recipe, as the integer literal spelling emits them (decimal)
+    for needle in [
+        "(x & ((4369 << v)))",        // 0x1111: the low digit's value masks
+        "(x & ((15 << ((v << 2)))))", // 0xF: the high digit's value masks
+        "& 2570",                     // 0x0A0A: the first transpose exchange (index bit 0 with 2)
+        "& 204",                      // 0x00CC: the second (index bit 1 with 3)
+        "((p0 >> ((v << 1)))) & 3",   // the two-bit value-permutation code
+    ] {
+        assert!(
+            text.contains(needle),
+            "expected {needle} in the mangler: {text}"
+        );
+    }
+}

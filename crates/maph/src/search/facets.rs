@@ -31,6 +31,7 @@
 //!   the numbers small for the scenarios here; where it would not, `checked_*` refuses rather than wrapping.
 
 use crate::Frac;
+use maph_macros::cuda;
 use rayon::prelude::*;
 
 /// Words in a zero-set bit mask. Eight words hold 512 rows; the `(2, 2, 4, 4)` vertex count is 256.
@@ -906,6 +907,61 @@ pub(crate) fn orbit_of_mask(
     orbit
 }
 
+/// The bit mangler: one column element of the grid group on a 16-bit row (two settings of four outcomes),
+/// written as masks and shifts rather than a 16-entry table.
+///
+/// A row's bit positions are `d0 + 4*d1`: setting 0's answer value is the low two bits of the position,
+/// setting 1's the high two. A group element is a setting swap `sigma` and one value permutation per setting,
+/// each a code `p` whose bits `2v..2v+1` hold the image of value `v`. Every move is a masked shift: value `v`
+/// occupies positions `{v + 4k}` (low digit) or `{4v + k}` (high digit), so moving it to `t` is a shift by
+/// `t - v` (low) or `4(t - v)` (high), and the setting swap is the transpose of the 4x4 bit grid (index bit 0
+/// with bit 2, bit 1 with bit 3 — two masked shift exchanges).
+///
+/// It is `const` because the shift recipe is the same thing the const canonicaliser wants, and a `#[cuda]`
+/// body because a GPU thread is one (row, element) pair.
+#[cuda]
+pub const fn mangle_row(w: u64, sigma: u64, p0: u64, p1: u64) -> u64 {
+    let mut x: u64 = w;
+    if sigma != 0 {
+        // the setting swap exchanges the two digits of the index, which is the transpose of the 4x4 grid the
+        // row is: index bit 0 with bit 2, then bit 1 with bit 3, each a masked shift exchange
+        let t0: u64 = (x ^ (x >> 3)) & 0x0A0A;
+        x = x ^ t0 ^ (t0 << 3);
+        let t1: u64 = (x ^ (x >> 6)) & 0x00CC;
+        x = x ^ t1 ^ (t1 << 6);
+    }
+    // the low digit: value v sits at positions {v + 4k}, a move to t is a shift by t - v. The four `v` are a
+    // partition of the row and their images are disjoint (a value permutation is a permutation), so the OR is
+    // the whole move
+    let mut v: u64 = 0;
+    let mut out: u64 = 0;
+    while v < 4 {
+        let t: u64 = (p0 >> (v << 1)) & 3;
+        let bits: u64 = x & (0x1111 << v);
+        if t >= v {
+            out = out | (bits << (t - v));
+        } else {
+            out = out | (bits >> (v - t));
+        }
+        v = v + 1;
+    }
+    // the high digit: value v sits at positions {4v + k}, a move to t is a shift by 4(t - v)
+    x = out;
+    out = 0;
+    v = 0;
+    while v < 4 {
+        let t: u64 = (p1 >> (v << 1)) & 3;
+        let bits: u64 = x & (0xF << (v << 2));
+        if t >= v {
+            out = out | (bits << ((t - v) << 2));
+        } else {
+            out = out | (bits >> ((v - t) << 2));
+        }
+        v = v + 1;
+    }
+    out
+}
+
 /// One generator applied to a vertex mask: each set bit moves to its image.
 fn apply_generator(m: &[u64], g: &[usize]) -> Vec<u64> {
     let mut out = vec![0u64; m.len()];
@@ -935,6 +991,10 @@ pub(crate) struct GridGroup {
     fibres_b: usize,
     rows: Vec<Vec<u16>>,
     cols: Vec<Vec<u16>>,
+    /// The row and column elements as recipes for [`mangle_row`], when the fibre is two settings of four
+    /// outcomes; empty otherwise, and the tables are then walked bit by bit.
+    row_recipes: Vec<(u64, u64, u64)>,
+    col_recipes: Vec<(u64, u64, u64)>,
     swap: bool,
 }
 
@@ -958,12 +1018,20 @@ fn permutations_of(n: usize) -> Vec<Vec<usize>> {
 }
 
 /// Every permutation of a party's answer functions induced by a setting relabel and outcome relabels.
-fn fibre_permutations(settings: usize, outcomes: usize) -> Vec<Vec<u16>> {
+fn fibre_permutations(settings: usize, outcomes: usize) -> (Vec<Vec<u16>>, Vec<(u64, u64, u64)>) {
     let fibres = outcomes.pow(settings as u32);
     let setting_perms = permutations_of(settings);
     let value_perms = permutations_of(outcomes);
     let choices = value_perms.len().pow(settings as u32);
+    // the recipes are for two settings of four outcomes, the target's fibre: a swap flag and one 8-bit
+    // value-permutation code per setting, which is what [`mangle_row`] takes
+    let recipes = settings == 2 && outcomes == 4;
     let mut out: Vec<Vec<u16>> = Vec::with_capacity(setting_perms.len() * choices);
+    let mut out_recipes: Vec<(u64, u64, u64)> = if recipes {
+        Vec::with_capacity(setting_perms.len() * choices)
+    } else {
+        Vec::new()
+    };
     for sigma in &setting_perms {
         for pick in 0..choices {
             let mut code = pick;
@@ -983,9 +1051,21 @@ fn fibre_permutations(settings: usize, outcomes: usize) -> Vec<Vec<u16>> {
                 *slot = image as u16;
             }
             out.push(map);
+            if recipes {
+                let mut codes = [0u64; 2];
+                for i in 0..2 {
+                    let mut p = 0u64;
+                    for value in 0..4 {
+                        p |= (value_perms[chosen[i]][value] as u64) << (2 * value);
+                    }
+                    codes[i] = p;
+                }
+                let swap = u64::from(sigma[0] != 0);
+                out_recipes.push((swap, codes[0], codes[1]));
+            }
         }
     }
-    out
+    (out, out_recipes)
 }
 
 /// The grid group of a scenario, when the grid is small enough for the direct canonical form.
@@ -1003,8 +1083,8 @@ pub(crate) fn grid_group(
     if fibres_a > 64 || fibres_b > 64 || 64 % fibres_b != 0 {
         return None;
     }
-    let rows = fibre_permutations(settings_a, outcomes_a);
-    let cols = fibre_permutations(settings_b, outcomes_b);
+    let (rows, row_recipes) = fibre_permutations(settings_a, outcomes_a);
+    let (cols, col_recipes) = fibre_permutations(settings_b, outcomes_b);
     if rows.len() * cols.len() * 2 > 4_000_000 {
         return None;
     }
@@ -1013,6 +1093,8 @@ pub(crate) fn grid_group(
         fibres_b,
         rows,
         cols,
+        row_recipes,
+        col_recipes,
         swap: settings_a == settings_b && outcomes_a == outcomes_b,
     })
 }
@@ -1100,13 +1182,14 @@ pub(crate) fn canonical_mask_grid<const W: usize>(mask: &Mask<W>, group: &GridGr
     let mut run = |rows: &[u64],
                    row_perms: &[Vec<u16>],
                    col_perms: &[Vec<u16>],
+                   recipes: &[(u64, u64, u64)],
                    best: &mut Option<[u64; W]>| {
         let mut permuted = [0u64; 64];
         for row_perm in row_perms {
             for (fa, &row) in rows.iter().enumerate().take(fa_n) {
                 permuted[row_perm[fa] as usize] = row;
             }
-            for col_perm in col_perms {
+            for (ci, col_perm) in col_perms.iter().enumerate() {
                 let mut cand = [0u64; W];
                 // 0 = equal so far, -1 = already smaller (accept), 1 = larger (discard)
                 let mut verdict = if best.is_some() { 0i8 } else { -1i8 };
@@ -1115,7 +1198,13 @@ pub(crate) fn canonical_mask_grid<const W: usize>(mask: &Mask<W>, group: &GridGr
                     for k in 0..per_word {
                         let fa = j * per_word + k;
                         if fa < fa_n {
-                            w |= apply_word(permuted[fa], col_perm) << (k * fb_n);
+                            let mapped = if recipes.is_empty() {
+                                apply_word(permuted[fa], col_perm)
+                            } else {
+                                let (sigma, p0, p1) = recipes[ci];
+                                mangle_row(permuted[fa], sigma, p0, p1)
+                            };
+                            w |= mapped << (k * fb_n);
                         }
                     }
                     cand[j] = w;
@@ -1137,7 +1226,13 @@ pub(crate) fn canonical_mask_grid<const W: usize>(mask: &Mask<W>, group: &GridGr
             }
         }
     };
-    run(&rows, &group.rows, &group.cols, &mut best);
+    run(
+        &rows,
+        &group.rows,
+        &group.cols,
+        &group.col_recipes,
+        &mut best,
+    );
     if group.swap {
         // transpose the grid: the swap sends (fa, fb) to (fb, fa), and the shape is square here
         let mut transposed = [0u64; 64];
@@ -1149,7 +1244,13 @@ pub(crate) fn canonical_mask_grid<const W: usize>(mask: &Mask<W>, group: &GridGr
                 x &= x - 1;
             }
         }
-        run(&transposed, &group.cols, &group.rows, &mut best);
+        run(
+            &transposed,
+            &group.cols,
+            &group.rows,
+            &group.row_recipes,
+            &mut best,
+        );
     }
     Mask(best.expect("the group is never empty"))
 }
@@ -1412,4 +1513,53 @@ pub fn facet_orbits(
     }
     sizes.sort_unstable_by(|a, b| b.cmp(a));
     sizes
+}
+
+#[cfg(test)]
+mod mangler {
+    use super::*;
+
+    /// The bit mangler against the table: every column element of the target's fibre group on rows of every
+    /// weight, and the table has to be the composition the recipe claims (a swap and two value permutations).
+    #[test]
+    fn the_bit_mangler_agrees_with_the_table() {
+        let (tables, recipes) = fibre_permutations(2, 4);
+        assert_eq!(tables.len(), 1152);
+        assert_eq!(recipes.len(), 1152);
+        let mut state = 0x1234_5678_9abc_def0u64;
+        for (table, &(sigma, p0, p1)) in tables.iter().zip(&recipes) {
+            for _ in 0..8 {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                let w = (state >> 48) & 0xFFFF;
+                let mut expected = 0u64;
+                let mut x = w;
+                while x != 0 {
+                    let b = x.trailing_zeros() as usize;
+                    expected |= 1u64 << table[b];
+                    x &= x - 1;
+                }
+                assert_eq!(
+                    mangle_row(w, sigma, p0, p1),
+                    expected,
+                    "w={w:016b} sigma={sigma} p0={p0:08b} p1={p1:08b}"
+                );
+            }
+        }
+    }
+
+    /// Every row bit is placed exactly once, so the mangler preserves the row's weight for every element.
+    #[test]
+    fn the_bit_mangler_is_a_permutation() {
+        let (_, recipes) = fibre_permutations(2, 4);
+        for &(sigma, p0, p1) in &recipes {
+            for mask in [0x0001u64, 0x8000, 0x1111, 0xF0F0, 0xAAAA, 0xFFFF] {
+                assert_eq!(
+                    mangle_row(mask, sigma, p0, p1).count_ones(),
+                    mask.count_ones()
+                );
+            }
+        }
+    }
 }
