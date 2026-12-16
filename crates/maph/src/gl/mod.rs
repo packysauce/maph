@@ -20,11 +20,12 @@
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
 pub use crate::ir::{
-    Field, GlslFn, Port, ShaderNode, Signature, ToShaderNode, ToWgslNode, WgslFn, WgslNode,
+    CudaFn, CudaNode, Field, GlslFn, Port, ShaderNode, Signature, ToCudaNode, ToShaderNode,
+    ToWgslNode, WgslFn, WgslNode,
 };
 #[cfg(feature = "registry")]
-pub use crate::ir::{shader_nodes, wgsl_nodes};
-pub use maph_macros::{glsl, wgsl};
+pub use crate::ir::{cuda_nodes, shader_nodes, wgsl_nodes};
+pub use maph_macros::{cuda, glsl, wgsl};
 
 pub mod bonnet;
 pub mod cyclotomic;
@@ -322,6 +323,51 @@ pub fn wgsl_roots() -> String {
 /// Without the registry there is no population to walk.
 #[cfg(not(feature = "registry"))]
 pub fn wgsl_roots() -> String {
+    String::new()
+}
+
+/// Several CUDA roots, walked with one visited set: shared dependencies appear once.
+pub fn cuda_with_dependencies(roots: &[&CudaFn]) -> String {
+    fn walk<'a>(function: &'a CudaFn, seen: &mut Vec<&'a str>, out: &mut String) {
+        if seen.contains(&function.name) {
+            return;
+        }
+        seen.push(function.name);
+        for dependency in function.dependencies {
+            walk(dependency, seen, out);
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(function.definition);
+    }
+
+    let mut seen = Vec::new();
+    let mut out = String::new();
+    for root in roots {
+        walk(root, &mut seen, &mut out);
+    }
+    out
+}
+
+impl CudaFn {
+    /// The definition, preceded by every definition it depends on, each appearing once.
+    pub fn with_dependencies(&self) -> String {
+        cuda_with_dependencies(&[self])
+    }
+}
+
+/// Every CUDA root, in name order, with dependencies first.
+#[cfg(feature = "registry")]
+pub fn cuda_roots() -> String {
+    let mut roots: Vec<&CudaFn> = crate::ir::cuda_nodes().map(|node| node.root).collect();
+    roots.sort_by_key(|root| root.name);
+    cuda_with_dependencies(&roots)
+}
+
+/// Without the registry there is no population to walk.
+#[cfg(not(feature = "registry"))]
+pub fn cuda_roots() -> String {
     String::new()
 }
 

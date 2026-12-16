@@ -83,3 +83,32 @@ ray list), `neighbour` (RREF/null_basis over Frac).
   not a complete shader: the entry point, uniforms and wrapper belong to the host"). A kernel wants
   pointer parameters, `threadIdx.x`-indexed loops, and `__shfl_xor_sync`-style reduction. Keep the
   reduction in a hand-written `__global__` wrapper, as the repo does for entry points.
+
+## Landed (2026-12-16)
+
+- `3fb00452` — the `Spelling` refactor: `maph-macros/src/shader.rs` holds one `Body<S: Spelling>` walker and
+  `definition::<S>`; `Glsl` and `Wgsl` are table impls in `glsl.rs` / `wgsl.rs` (928+623 L → 377 shared +
+  659 + 373 incl. row plumbing); `tests/shader_snapshot.rs` writes `shader_roots()` + `wgsl_roots()` and the
+  before/after diff is byte-identical.
+- `#[cuda]` — `maph-macros/src/cuda.rs`: adjusted spelling (u64 → `unsigned long long`, i64 → `long long`,
+  u32 → `unsigned int`, V2..V4 → `float2..4`), the **bitwise operators added** (`& | ^ << >>` — only in the
+  CUDA table so far), `popcount`/`leading_zeros` renamed to `__popcll`/`__clzll` (and filtered out of the
+  dependency list), `atan` → `atan2`, `__device__` on the signature, C-style locals and `for (int …)`.
+- `ir.rs`: `CudaFn`/`CudaNode`/`ToCudaNode` + `inventory::collect!(CudaNode)` + `cuda_nodes()`.
+- `gl/mod.rs`: re-exports `cuda`, `CudaFn`, `CudaNode`, `ToCudaNode`, `cuda_nodes`; `cuda_with_dependencies`,
+  `cuda_roots`; `CudaFn::with_dependencies`.
+- `pipeline/lower.rs`: `struct Cuda` impl `Dialect` (spells `targets.cuda`) and `impl Emit for Cuda`
+  (`Spellings{scalar "float", vec2 "float2", vec4 "float4"}`, C-like declarations, `cuda_definitions`).
+- `operators.rs`: `OperationTargets.cuda: Option<&'static str>` (default `None` in `of`/`spelling`,
+  `with_cuda` to fill by hand).
+- `tests/cuda.rs`: a `#[cuda]` bit-mangler body (`u64` args, `& | ^ << >>`, `while`) emits
+  `__device__ unsigned long long bit_mix(...)`, and a `popcount` call emits `__popcll(x)`.
+
+## Still to do
+
+- Fill `OperationTargets.cuda` per row (or add `#[cuda]` bodies alongside the `#[glsl]`/`#[wgsl]` pairs) so
+  `Emit for Cuda` covers the operator table; add a CI/const claim for the third column.
+- CLI verb `maph cuda --node` (copy of `maph wgsl --node`).
+- `stub`-out the missing CUDA constructs when wanted: pointer/array types, `threadIdx.x`, and a reduction
+  helper — for now the kernel wrapper is hand-written around the emitted `__device__` functions.
+- add the bitwise operators to the GLSL/WGSL tables as well if desired (snapshot shows nothing uses them).

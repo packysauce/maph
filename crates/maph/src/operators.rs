@@ -867,6 +867,8 @@ pub struct OperationTargets {
     pub glsl: Option<&'static str>,
     /// The WGSL spelling.
     pub wgsl: Option<&'static str>,
+    /// The CUDA spelling: `None` until a marker carries a `#[cuda]` row, or until a row says so by hand.
+    pub cuda: Option<&'static str>,
     /// The Blender node or group.
     pub blender: Option<crate::ir::BlenderNode>,
 }
@@ -883,6 +885,7 @@ impl OperationTargets {
         Self {
             glsl: Some(<O as crate::ir::ToShaderNode>::NODE.name),
             wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.name),
+            cuda: None,
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
         }
     }
@@ -896,8 +899,15 @@ impl OperationTargets {
         Self {
             glsl,
             wgsl,
+            cuda: None,
             blender,
         }
+    }
+
+    /// The same row with a CUDA spelling filled in by hand (a built-in name, or a shared helper).
+    pub const fn with_cuda(mut self, cuda: Option<&'static str>) -> Self {
+        self.cuda = cuda;
+        self
     }
 
     /// The Blender idname or group name, if the target has one.

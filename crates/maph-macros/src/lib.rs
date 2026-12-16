@@ -5,6 +5,7 @@ use quote::{ToTokens, quote};
 use syn::{Data, DeriveInput, Fields, LitInt, parse_macro_input, parse_quote};
 
 mod ast;
+mod cuda;
 mod formula;
 mod glsl;
 mod math;
@@ -32,6 +33,17 @@ pub fn glsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn wgsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
     wgsl::expand(arguments, item)
+}
+
+/// The CUDA rendering of a Rust function body: one `__device__` function in CUDA C.
+///
+/// Same subset as `#[glsl]`/`#[wgsl]` (one walker in `shader.rs`), with the CUDA spelling: 64-bit integer
+/// types, the bitwise operators, `__popcll`/`__clzll` for the popcount helpers, `__device__` on the
+/// signature. Threads, pointers and reductions are not in the subset — the `__global__` wrapper is the
+/// host's, as the GLSL entry point is.
+#[proc_macro_attribute]
+pub fn cuda(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    cuda::expand(arguments, item)
 }
 
 /// A small ideal-format front end for the const formula graph.
