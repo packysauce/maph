@@ -201,3 +201,22 @@ re-derivation (64 random `(w, sigma, p0, p1)`): all 64 agree.
 
 Still open: puter's RTX 3090 + CUDA is unavailable right now, so the `.cu` text has only the clang syntax
 check; the CUDA runtime path is untested until that machine is back.
+
+## The Metal kernel against the walk's own masks (2026-12-16)
+
+`METAL_CHECK_MASKS=<file>` makes `write_the_metal_check_inputs` append masks to the check: one per line, four
+hex words. Fed the 34 class masks from the walk's checkpoint (`maph_walk3.ckpt.2424`, the `seen` section):
+
+```
+METAL_GRID_OK: 130 masks, GPU and CPU agree      (96 random + 34 class masks)
+```
+
+and all 34 of them are canonical fixed points (`canonical == mask` on CPU and on GPU), as they must be — the
+walk writes representatives.
+
+Throughput (16384 masks, M4 Max, dispatch-only, 3 runs): threadgroup 64 → 1.03 ms/mask (16.8 s), 128 → 1.03,
+256 → 1.05, 512 → 1.12 — linear in the count, ~155 GOPS of integer work, so ~8 s for the walk's 7,662 swing
+masks against ~224 s on CPU (29.3 ms each).
+
+Not done yet: the walk still canonicalises on the CPU; a `PIVOT_GPU` hook (batch the swing masks, one
+dispatch, read back) is the piece that would make this pay in the enumeration itself.

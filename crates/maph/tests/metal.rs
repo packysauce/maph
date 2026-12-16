@@ -96,6 +96,24 @@ fn write_the_metal_check_inputs() {
         mask[0] |= 0xFFFF;
         masks.push(mask);
     }
+    // the real masks of the walk, when given: one per line, four hex words (`METAL_CHECK_MASKS`)
+    if let Ok(path) = std::env::var("METAL_CHECK_MASKS") {
+        let text = std::fs::read_to_string(path).unwrap();
+        for line in text.lines() {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            if words.len() != 4 {
+                continue;
+            }
+            let mask: [u64; 4] = [
+                u64::from_str_radix(words[0], 16).unwrap(),
+                u64::from_str_radix(words[1], 16).unwrap(),
+                u64::from_str_radix(words[2], 16).unwrap(),
+                u64::from_str_radix(words[3], 16).unwrap(),
+            ];
+            masks.push(mask);
+        }
+    }
+    let count = masks.len();
     let mut bytes: Vec<u8> = Vec::new();
     bytes.extend_from_slice(&(count as u32).to_le_bytes());
     for mask in &masks {
