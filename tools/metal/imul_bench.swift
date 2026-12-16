@@ -2,7 +2,8 @@ import Foundation
 import Metal
 
 let device = MTLCreateSystemDefaultDevice()!
-let source = try String(contentsOfFile: Bundle-free: the metal source sits beside this script, encoding: .utf8)
+let here = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
+let source = try String(contentsOfFile: here + "/imul_bench.metal", encoding: .utf8)
 let lib = try device.makeLibrary(source: source, options: nil)
 let limbsPso = try device.makeComputePipelineState(function: lib.makeFunction(name: "dots_limbs")!)
 let modPso = try device.makeComputePipelineState(function: lib.makeFunction(name: "dots_mod")!)
