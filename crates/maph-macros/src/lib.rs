@@ -9,6 +9,7 @@ mod cuda;
 mod formula;
 mod glsl;
 mod math;
+mod metal;
 mod shader;
 mod wgsl;
 
@@ -44,6 +45,16 @@ pub fn wgsl(arguments: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn cuda(arguments: TokenStream, item: TokenStream) -> TokenStream {
     cuda::expand(arguments, item)
+}
+
+/// The Metal Shading Language rendering of a Rust function body.
+///
+/// Same subset and same walker as the other dialects: 64-bit integers as `ulong`/`long`, the bitwise
+/// operators, `popcount`/`clz`, C-style locals and `for (int i = ...)`. The emitted body is a plain function;
+/// kernels (buffers, threadgroup memory, barriers) are the host's wrapper.
+#[proc_macro_attribute]
+pub fn metal(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    metal::expand(arguments, item)
 }
 
 /// A small ideal-format front end for the const formula graph.

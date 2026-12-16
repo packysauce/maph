@@ -869,6 +869,8 @@ pub struct OperationTargets {
     pub wgsl: Option<&'static str>,
     /// The CUDA spelling: `None` until a marker carries a `#[cuda]` row, or until a row says so by hand.
     pub cuda: Option<&'static str>,
+    /// The MSL spelling: `None` until a marker carries a `#[metal]` row, or until a row says so by hand.
+    pub metal: Option<&'static str>,
     /// The Blender node or group.
     pub blender: Option<crate::ir::BlenderNode>,
 }
@@ -886,6 +888,7 @@ impl OperationTargets {
             glsl: Some(<O as crate::ir::ToShaderNode>::NODE.name),
             wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.name),
             cuda: None,
+            metal: None,
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
         }
     }
@@ -900,6 +903,7 @@ impl OperationTargets {
             glsl,
             wgsl,
             cuda: None,
+            metal: None,
             blender,
         }
     }
@@ -907,6 +911,12 @@ impl OperationTargets {
     /// The same row with a CUDA spelling filled in by hand (a built-in name, or a shared helper).
     pub const fn with_cuda(mut self, cuda: Option<&'static str>) -> Self {
         self.cuda = cuda;
+        self
+    }
+
+    /// The same row with an MSL spelling filled in by hand.
+    pub const fn with_metal(mut self, metal: Option<&'static str>) -> Self {
+        self.metal = metal;
         self
     }
 

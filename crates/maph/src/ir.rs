@@ -219,6 +219,51 @@ pub fn cuda_nodes() -> impl Iterator<Item = &'static CudaNode> {
     inventory::iter::<CudaNode>()
 }
 
+/// One MSL definition, and the definitions it calls.
+#[derive(Debug)]
+pub struct MetalFn {
+    /// The MSL name.
+    pub name: &'static str,
+    /// The definition, already rendered.
+    pub definition: &'static str,
+    /// The definitions this one calls.
+    pub dependencies: &'static [&'static MetalFn],
+}
+
+/// One node's MSL row.
+#[derive(Clone, Copy, Debug)]
+pub struct MetalNode {
+    /// The name the CLI takes.
+    pub name: &'static str,
+    /// The registry function this body belongs to, when there is one.
+    pub node: Option<&'static str>,
+    /// The emitted function.
+    pub root: &'static MetalFn,
+    /// Where the numeric body is the definition.
+    pub domain: Option<&'static str>,
+    /// The approximation bound, when the body is numeric.
+    pub error: Option<&'static str>,
+    /// The CPU evaluator, when the signature is inside the field ABI.
+    pub field: Option<Field>,
+    /// The input sockets and the return shape, when both are inside the ABI.
+    pub signature: Option<Signature>,
+}
+
+/// The node-side MSL contract.
+pub trait ToMetalNode {
+    /// The row.
+    const NODE: MetalNode;
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(MetalNode);
+
+/// Every MSL row, in the order the linker collected them.
+#[cfg(feature = "registry")]
+pub fn metal_nodes() -> impl Iterator<Item = &'static MetalNode> {
+    inventory::iter::<MetalNode>()
+}
+
 /// The node-side shader contract.
 pub trait ToShaderNode {
     /// The row.

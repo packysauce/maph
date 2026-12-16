@@ -161,3 +161,43 @@ Next: the `__global__` wrapper (one thread per (row_perm, col_perm) pair, 1.33 M
 - puter: the cap-200,000 walk finished with **34 classes, 1 unresolved** (was 5 at 20k), 488.9 s; the remaining
   hole is the 240-tight-vertex facet of class 2 whose ridge DD passes 200k rays in every order tried
   (`~/maph_walk3.log`). A fresh walk at `PIVOT_CAP=1000000` is running as `~/maph_walk4.log`.
+
+## Metal, and the first GPU run that verified (2026-12-16)
+
+The same walker, a fifth table: `maph-macros/src/metal.rs` (`#[metal]`), MSL spelling — `u64 → ulong`,
+`u32 → uint`, `f64` refused (no double in MSL), the bitwise operators, `popcount`/`clz`, plain
+`static`-less functions. Rows: `MetalFn`/`MetalNode`/`ToMetalNode` + inventory; `gl::metal_with_dependencies`,
+`gl::metal_roots`; `lower::Metal` `Dialect` + `Emit`; `OperationTargets.metal`; CLI `maph metal [--node]
+[--report] [--kernel]`. The three grid bodies carry both `#[cuda]` and `#[metal]` (`#[metal(FIBRE = 16)]`).
+
+`search/kernel.rs::grid_canonical_metal_source()` emits `grid.metal`: the emitted bodies, `constant ushort
+kRowPerm[1152][16]`, `constant ulong kColRecipe[1152][3]`, and
+
+```metal
+kernel void grid_canonical(device const ulong* masks [[buffer(0)]], device ulong* out [[buffer(1)]],
+                           constant uint& count [[buffer(2)]],
+                           uint mask_index [[threadgroup_position_in_grid]],
+                           uint tid [[thread_position_in_threadgroup]],
+                           uint tg_size [[threads_per_threadgroup]])
+```
+one threadgroup per mask, one thread per pair, `threadgroup ulong shared[4][256]` reduction with
+`threadgroup_barrier(mem_flags::mem_threadgroup)`.
+
+**Verification** (this Mac, Apple M4 Max, macOS 27.2.1): no Metal toolchain is installed (`xcrun metal` fails),
+so MSL is compiled at runtime with `MTLDevice.newLibrary(source:)`; `tools/metal/grid_check.swift` loads
+`grid.metal` + `input.bin`, dispatches 96 masks, and compares with the CPU reference. The Rust test
+`tests/metal.rs::write_the_metal_check_inputs` (run with `METAL_CHECK_DIR=<dir>`) writes both files from
+`canonical_mask_by_grid(2,4,2,4, ..)`:
+
+```
+$ swiftc -O tools/metal/grid_check.swift -o grid_check && ./grid_check <dir>
+METAL_GRID_OK: 96 masks, GPU and CPU agree
+```
+
+One bug found on the way, in the wrapper (both `.cu` and `.metal`): the transpose loop stepped `k < 4` over the
+row bits instead of all 16 (`for b in 0..MAPH_FIBRES`) — rows that lost bits made the kernel's answers look
+"smaller" than any real candidate. `mangle_row` itself was checked independently on the GPU against a Python
+re-derivation (64 random `(w, sigma, p0, p1)`): all 64 agree.
+
+Still open: puter's RTX 3090 + CUDA is unavailable right now, so the `.cu` text has only the clang syntax
+check; the CUDA runtime path is untested until that machine is back.

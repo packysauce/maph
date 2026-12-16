@@ -153,6 +153,23 @@ impl Dialect for Cuda {
     }
 }
 
+/// The Metal Shading Language spelling.
+///
+/// MSL is C++14: typed locals, `float2`/`float4` vectors, and the `#[metal]` table adds the bitwise operators
+/// and 64-bit integers (`ulong`, `long`) the GLSL and WGSL tables refuse. `Emit` produces one function, as it
+/// does for every other target; kernels are the host's wrapper.
+pub struct Metal;
+
+impl Dialect for Metal {
+    fn name(&self) -> &'static str {
+        "metal"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::targets_of(operation).and_then(|targets| targets.metal)
+    }
+}
+
 /// An operation the target has no spelling for.
 ///
 /// Both halves are carried on purpose: `wedge` alone is a missing row, `blender` alone is a missing target, and
@@ -321,7 +338,7 @@ fn pair() -> BodyGraph {
 
 #[cfg(feature = "std")]
 mod emit {
-    use super::{BodyGraph, Cuda, Dialect, Glsl, Uncovered, Wesl, Wgsl};
+    use super::{BodyGraph, Cuda, Dialect, Glsl, Metal, Uncovered, Wesl, Wgsl};
     use crate::rewrite::{NodeId, Source};
     use core::fmt;
 
@@ -668,6 +685,34 @@ mod emit {
                 },
                 false,
                 cuda_definitions,
+            )
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    fn metal_definitions(names: &[&str]) -> String {
+        let mut roots: Vec<&crate::ir::MetalFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::metal_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::metal_with_dependencies(&roots)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Metal {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            emit_graph(
+                self,
+                graph,
+                &Spellings {
+                    scalar: "float",
+                    vec2: "float2",
+                    vec4: "float4",
+                },
+                false,
+                metal_definitions,
             )
         }
     }

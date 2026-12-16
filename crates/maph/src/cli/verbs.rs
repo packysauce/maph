@@ -2015,6 +2015,58 @@ pub fn cuda(node: Option<&str>, report: bool, kernel: bool) -> Result<(), String
     Ok(())
 }
 
+pub fn metal(node: Option<&str>, report: bool, kernel: bool) -> Result<(), String> {
+    if kernel {
+        let source = maph::search::kernel::grid_canonical_metal_source()
+            .ok_or_else(|| "no grid group at the target".to_string())?;
+        print!("{source}");
+        return Ok(());
+    }
+    if report {
+        let nodes: Vec<_> = maph::gl::metal_nodes().collect();
+        let bound = nodes.iter().filter(|node| node.node.is_some()).count();
+        println!(
+            "MSL nodes: {} ({bound} bound to a function, {} helper(s))",
+            nodes.len(),
+            nodes.len() - bound
+        );
+        println!();
+        println!(
+            "{:<22} {:<10} {:<20} {:<9} domain / error",
+            "node", "shader", "function", "field"
+        );
+        for shader in &nodes {
+            let field = shader
+                .field
+                .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                .unwrap_or_else(|| "-".to_string());
+            println!(
+                "{:<22} {:<10} {:<20} {:<9} {} / {}",
+                shader.name,
+                shader.root.name,
+                shader.node.unwrap_or("-"),
+                field,
+                shader.domain.unwrap_or("-"),
+                shader.error.unwrap_or("-"),
+            );
+        }
+        return Ok(());
+    }
+    if let Some(name) = node {
+        let Some(node) = maph::gl::metal_nodes().find(|node| node.root.name == name) else {
+            let available = maph::gl::metal_nodes()
+                .map(|node| node.root.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!("no MSL node `{name}`; available: {available}"));
+        };
+        print!("{}", node.root.with_dependencies());
+        return Ok(());
+    }
+    print!("{}", maph::gl::metal_roots());
+    Ok(())
+}
+
 pub fn glsl(
     write: Option<&str>,
     check: bool,

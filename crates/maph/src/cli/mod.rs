@@ -302,6 +302,18 @@ pub enum Verb {
         #[arg(long)]
         kernel: bool,
     },
+    /// print the Metal module: every `#[metal]` body, or one node with its dependencies, or the grid kernel
+    Metal {
+        /// print one MSL node and its dependencies instead of the whole module
+        #[arg(long)]
+        node: Option<String>,
+        /// print the MSL table, its fields and its provenance
+        #[arg(long)]
+        report: bool,
+        /// print the grid canonicaliser's `.metal` source: the emitted bodies, the tables and the `kernel` wrapper
+        #[arg(long)]
+        kernel: bool,
+    },
     /// the algebra/operator table, and its trait witnesses
     Algebra {
         /// run every `OpSpec` witness; fail if a declared pair has no impl

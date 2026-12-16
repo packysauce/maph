@@ -1,0 +1,114 @@
+//! The Metal dialect and the grid canonicaliser kernel it assembles.
+
+use maph::gl::{metal, metal_roots};
+use maph::search::kernel::grid_canonical_metal_source;
+use maph::search::pivot::canonical_mask_by_grid;
+
+fn popcount(x: u64) -> u32 {
+    x.count_ones()
+}
+
+/// The same kind of body the mangler is, in MSL: 64-bit integers, the bitwise operators, a while.
+#[metal(node = "bit_mix")]
+pub fn bit_mix(a: u64, b: u64, n: u32) -> u64 {
+    let mut x: u64 = a;
+    let mut i: u32 = 0;
+    while i < n {
+        x = (x >> 1) | ((x & 1) << 15);
+        i = i + 1;
+    }
+    x ^ b
+}
+
+/// A popcount call: MSL has `popcount` for integers.
+#[metal(node = "bits_of")]
+pub fn bits_of(x: u64) -> u32 {
+    popcount(x)
+}
+
+#[test]
+fn a_metal_body_uses_ulong_and_the_bitwise_operators() {
+    let text = metal_roots();
+    assert!(
+        text.contains("ulong bit_mix(ulong a, ulong b, uint n)"),
+        "the signature is not MSL's: {text}"
+    );
+    assert!(text.contains("(x >> 1)"), "{text}");
+    assert!(text.contains("(x & 1)"), "{text}");
+    assert!(text.contains("(x ^ b)"), "{text}");
+    assert!(text.contains("while ((i < n))"), "MSL has a while: {text}");
+}
+
+#[test]
+fn the_grid_canonical_metal_source_assembles() {
+    let source = grid_canonical_metal_source().expect("the target has a grid group");
+    assert!(source.contains("#include <metal_stdlib>"), "{source}");
+    assert!(
+        source.contains("ulong mangle_row(ulong w, ulong sigma, ulong p0, ulong p1)"),
+        "{source}"
+    );
+    assert!(source.contains("ulong candidate_word("), "{source}");
+    assert!(source.contains("bool candidate_less("), "{source}");
+    assert!(
+        source.contains("constant ushort kRowPerm[1152][16]"),
+        "the row table is missing or mis-shaped"
+    );
+    assert!(
+        source.contains("constant ulong kColRecipe[1152][3]"),
+        "the recipe table is missing or mis-shaped"
+    );
+    assert!(source.contains("kernel void grid_canonical("), "{source}");
+    assert!(
+        source.contains("threadgroup ulong shared[4][256]"),
+        "{source}"
+    );
+    assert!(
+        source.contains("threadgroup_barrier(mem_flags::mem_threadgroup)"),
+        "{source}"
+    );
+    assert!(
+        source.contains("[[buffer(0)]]") && source.contains("[[threadgroup_position_in_grid]]")
+    );
+}
+
+/// The masks and their canonical forms for the GPU check: `METAL_CHECK_DIR` set writes `grid.metal` and
+/// `input.bin` (a `u32` count, then count x 4 `u64` masks, then count x 4 `u64` expected forms, all
+/// little-endian) for `tools/metal/grid_check.swift` to run.
+#[test]
+fn write_the_metal_check_inputs() {
+    let Ok(dir) = std::env::var("METAL_CHECK_DIR") else {
+        return;
+    };
+    let source = grid_canonical_metal_source().expect("the target has a grid group");
+    std::fs::write(format!("{dir}/grid.metal"), &source).unwrap();
+    let mut state = 0x0123_4567_89ab_cdefu64;
+    let count = 96usize;
+    let mut masks: Vec<[u64; 4]> = Vec::with_capacity(count);
+    for _ in 0..count {
+        let mut mask = [0u64; 4];
+        for word in &mut mask {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            *word = state;
+        }
+        // blobby like the tight sets: the low sixteen bits are always set
+        mask[0] |= 0xFFFF;
+        masks.push(mask);
+    }
+    let mut bytes: Vec<u8> = Vec::new();
+    bytes.extend_from_slice(&(count as u32).to_le_bytes());
+    for mask in &masks {
+        for word in mask {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+    }
+    for mask in &masks {
+        let expected = canonical_mask_by_grid(2, 4, 2, 4, mask).expect("grid group");
+        for word in expected {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+    }
+    std::fs::write(format!("{dir}/input.bin"), &bytes).unwrap();
+    println!("wrote {dir}/grid.metal and {dir}/input.bin ({count} masks)");
+}

@@ -138,6 +138,11 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             report,
             kernel,
         } => cuda(node.as_deref(), report, kernel),
+        Verb::Metal {
+            node,
+            report,
+            kernel,
+        } => metal(node.as_deref(), report, kernel),
         Verb::Algebra { check } => algebra(check),
         #[cfg(feature = "registry")]
         Verb::Rewrite {

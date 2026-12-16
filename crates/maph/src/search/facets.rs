@@ -31,7 +31,7 @@
 //!   the numbers small for the scenarios here; where it would not, `checked_*` refuses rather than wrapping.
 
 use crate::Frac;
-use maph_macros::cuda;
+use maph_macros::{cuda, metal};
 use rayon::prelude::*;
 
 /// Words in a zero-set bit mask. Eight words hold 512 rows; the `(2, 2, 4, 4)` vertex count is 256.
@@ -920,6 +920,7 @@ pub(crate) fn orbit_of_mask(
 /// It is `const` because the shift recipe is the same thing the const canonicaliser wants, and a `#[cuda]`
 /// body because a GPU thread is one (row, element) pair.
 #[cuda]
+#[metal]
 pub const fn mangle_row(w: u64, sigma: u64, p0: u64, p1: u64) -> u64 {
     let mut x: u64 = w;
     if sigma != 0 {
@@ -969,6 +970,7 @@ pub const fn mangle_row(w: u64, sigma: u64, p0: u64, p1: u64) -> u64 {
 /// 16 (two settings of four outcomes), which is the default. The width is a const generic, and the emitter
 /// spells the default as the literal — the target has no generics, and the number is what the body means.
 #[cuda(FIBRE = 16)]
+#[metal(FIBRE = 16)]
 pub const fn candidate_word<const FIBRE: usize>(
     a: u64,
     b: u64,
@@ -988,6 +990,7 @@ pub const fn candidate_word<const FIBRE: usize>(
 /// Is the candidate `(a0..a3)` lexicographically smaller than `(b0..b3)`? The canonical form is the least mask,
 /// word by word in order.
 #[cuda]
+#[metal]
 pub const fn candidate_less(
     a0: u64,
     a1: u64,
