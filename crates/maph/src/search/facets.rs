@@ -103,10 +103,10 @@ pub fn behaviours(
                 .map(|y| (fb / outcomes_b.pow(y as u32)) % outcomes_b)
                 .collect();
             let mut row = vec![0i128; dim];
-            for x in 0..settings_a {
-                for y in 0..settings_b {
-                    let cell = ((x * settings_b + y) * outcomes_a + answers_a[x]) * outcomes_b
-                        + answers_b[y];
+            for (x, answer_a) in answers_a.iter().enumerate() {
+                for (y, answer_b) in answers_b.iter().enumerate() {
+                    let cell =
+                        ((x * settings_b + y) * outcomes_a + answer_a) * outcomes_b + answer_b;
                     row[cell] = 1;
                 }
             }
@@ -126,23 +126,24 @@ pub fn rank(rows: &[Vec<Frac>]) -> usize {
     let mut pivot_row = 0usize;
     for column in 0..columns {
         let mut pivot = None;
-        for r in pivot_row..m.len() {
-            if !m[r][column].is_zero() {
+        for (r, row) in m.iter().enumerate().skip(pivot_row) {
+            if !row[column].is_zero() {
                 pivot = Some(r);
                 break;
             }
         }
         let Some(p) = pivot else { continue };
         m.swap(pivot_row, p);
-        let pivot_value = m[pivot_row][column].clone();
-        for c in 0..columns {
-            m[pivot_row][c] = m[pivot_row][c].div(&pivot_value);
+        let pivot_value = m[pivot_row][column];
+        for cell in &mut m[pivot_row] {
+            *cell = cell.div(&pivot_value);
         }
-        for r in 0..m.len() {
-            if r != pivot_row && !m[r][column].is_zero() {
-                let factor = m[r][column].clone();
-                for c in 0..columns {
-                    m[r][c] = m[r][c].sub(&factor.mul(&m[pivot_row][c]));
+        let top: Vec<Frac> = m[pivot_row].clone();
+        for (r, row) in m.iter_mut().enumerate() {
+            if r != pivot_row && !row[column].is_zero() {
+                let factor = row[column];
+                for (cell, lead) in row.iter_mut().zip(top.iter()) {
+                    *cell = cell.sub(&factor.mul(lead));
                 }
             }
         }
@@ -161,23 +162,24 @@ fn null_vector(rows: &[Vec<Frac>], dim: usize) -> Vec<Frac> {
     let mut r = 0usize;
     for column in 0..dim {
         let mut pivot = None;
-        for row in r..m.len() {
-            if !m[row][column].is_zero() {
-                pivot = Some(row);
+        for (row_index, row) in m.iter().enumerate().skip(r) {
+            if !row[column].is_zero() {
+                pivot = Some(row_index);
                 break;
             }
         }
         let Some(p) = pivot else { continue };
         m.swap(r, p);
-        let value = m[r][column].clone();
-        for c in 0..dim {
-            m[r][c] = m[r][c].div(&value);
+        let value = m[r][column];
+        for cell in &mut m[r] {
+            *cell = cell.div(&value);
         }
-        for row in 0..m.len() {
-            if row != r && !m[row][column].is_zero() {
-                let factor = m[row][column].clone();
-                for c in 0..dim {
-                    m[row][c] = m[row][c].sub(&factor.mul(&m[r][c]));
+        let top: Vec<Frac> = m[r].clone();
+        for (row_index, row) in m.iter_mut().enumerate() {
+            if row_index != r && !row[column].is_zero() {
+                let factor = row[column];
+                for (cell, lead) in row.iter_mut().zip(top.iter()) {
+                    *cell = cell.sub(&factor.mul(lead));
                 }
             }
         }
@@ -293,7 +295,9 @@ pub fn sweep(
         span.len()
     );
 
-    let mut rays: Vec<Vec<i128>> = Vec::new();
+    // The rays sit end to end in one allocation: ray `t` is `rays[t * dim .. t * dim + dim]`. A
+    // `Vec<Vec<i128>>` put every ray in its own block, so each pass over the rays chased a pointer per ray.
+    let mut rays: Vec<i128> = Vec::new();
     let mut masks: Vec<[u64; WORDS]> = Vec::new();
     for j in 0..dim {
         let others: Vec<Vec<Frac>> = (0..dim)
@@ -304,11 +308,11 @@ pub fn sweep(
         if sign(&fold(&rows[chosen[j]], &y)) < 0 {
             y = y.iter().map(|x| x.neg()).collect();
         }
-        rays.push(integer_ray(&y));
+        rays.extend_from_slice(&integer_ray(&y));
         let mut mask = [0u64; WORDS];
-        for t in 0..dim {
+        for (t, row) in chosen.iter().enumerate() {
             if t != j {
-                set_bit(&mut mask, chosen[t]);
+                set_bit(&mut mask, *row);
             }
         }
         masks.push(mask);
@@ -335,29 +339,33 @@ pub fn sweep(
         // The values a . r, not their signs: the new ray is a . p * q - a . q * p, so the magnitudes matter.
         // Using only the signs (that is, +-1 in place of a . p and a . q) gives q + p, which is on the cutting
         // hyperplane only when |a . p| == |a . q| -- an order-dependent bug.
-        let dots: Vec<i128> = rays.iter().map(|r| dot_integers(a, r)).collect();
-        let positive: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] > 0).collect();
-        let negative: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] < 0).collect();
-        let zero: Vec<usize> = (0..rays.len()).filter(|t| dots[*t] == 0).collect();
+        let dots: Vec<i128> = rays.chunks_exact(dim).map(|r| dot_integers(a, r)).collect();
+        let live = dots.len();
+        let positive: Vec<usize> = (0..live).filter(|t| dots[*t] > 0).collect();
+        let negative: Vec<usize> = (0..live).filter(|t| dots[*t] < 0).collect();
+        let zero: Vec<usize> = (0..live).filter(|t| dots[*t] == 0).collect();
 
-        let mut next_rays: Vec<Vec<i128>> = Vec::new();
+        let mut next_rays: Vec<i128> = Vec::with_capacity((positive.len() + zero.len()) * dim);
         let mut next_masks: Vec<[u64; WORDS]> = Vec::new();
-        let mut position_of: std::collections::HashMap<Vec<i128>, usize> =
+        // A duplicate is found by hashing the ray and comparing against the few rays in that bucket, so the
+        // map no longer holds a clone of every ray: `HashMap<Vec<i128>, usize>` hashed `dim` `i128` and
+        // allocated the key, once per ray per row.
+        let mut buckets: std::collections::HashMap<u64, Vec<usize>> =
             std::collections::HashMap::new();
         for t in positive.iter().chain(zero.iter()) {
             let mut mask = masks[*t];
             if dots[*t] == 0 {
                 set_bit(&mut mask, i);
             }
-            match position_of.get(&rays[*t]) {
-                Some(&at) => {
+            let ray = &rays[*t * dim..*t * dim + dim];
+            match found(&next_rays, &buckets, dim, ray) {
+                Some(at) => {
                     for w in 0..WORDS {
                         next_masks[at][w] |= mask[w];
                     }
                 }
                 None => {
-                    position_of.insert(rays[*t].clone(), next_rays.len());
-                    next_rays.push(rays[*t].clone());
+                    seen(&mut next_rays, &mut buckets, dim, ray);
                     next_masks.push(mask);
                 }
             }
@@ -370,10 +378,25 @@ pub fn sweep(
         // answer is an intersection of list) was tried and is WORSE here: intersecting ~dim-2 lists of
         // m/64 words costs thousands of word operations per pair, where the early-exit scan below usually finds
         // its witness in tens of rays. Measured (2,2,4,3): 2.7s with the scan, 23.7s with the index.
+        // The witness against adjacency must vanish on every row in the pair's common zero set, so it sits in
+        // the posting list of every one of those rows. Scanning the shortest of those lists instead of every
+        // live ray is the same test over fewer candidates.
+        let mut posting: Vec<Vec<usize>> = vec![Vec::new(); words_used * 64];
+        for (t, mask) in masks.iter().take(live).enumerate() {
+            for word in 0..words_used {
+                let mut bits = mask[word];
+                while bits != 0 {
+                    posting[word * 64 + bits.trailing_zeros() as usize].push(t);
+                    bits &= bits - 1;
+                }
+            }
+        }
         let produced: Vec<Vec<(Vec<i128>, [u64; WORDS])>> = positive
             .par_iter()
             .map(|tp| {
                 let mut out: Vec<(Vec<i128>, [u64; WORDS])> = Vec::new();
+                let mut checks = 0u64;
+                let mut passes = 0u64;
                 for tn in &negative {
                     let mut inter = [0u64; WORDS];
                     let mut shared = 0u32;
@@ -387,9 +410,22 @@ pub fn sweep(
                     if (shared as usize) < dim - 2 {
                         continue;
                     }
+                    passes += 1;
                     // adjacent iff no third ray vanishes on everything both vanish on
+                    let mut shortest: Option<&Vec<usize>> = None;
+                    for word in 0..words_used {
+                        let mut bits = inter[word];
+                        while bits != 0 {
+                            let list = &posting[word * 64 + bits.trailing_zeros() as usize];
+                            if shortest.is_none_or(|s: &Vec<usize>| list.len() < s.len()) {
+                                shortest = Some(list);
+                            }
+                            bits &= bits - 1;
+                        }
+                    }
                     let mut adjacent = true;
-                    for other in 0..rays.len() {
+                    for &other in shortest.expect("a pair sharing dim - 2 rows shares a row") {
+                        checks += 1;
                         if other != *tp
                             && other != *tn
                             && contains_words(&masks[other], &inter, words_used)
@@ -403,12 +439,14 @@ pub fn sweep(
                     }
                     let dp = dots[*tp];
                     let dq = dots[*tn];
+                    let ray_p = &rays[*tp * dim..*tp * dim + dim];
+                    let ray_n = &rays[*tn * dim..*tn * dim + dim];
                     let mut fresh = vec![0i128; dim];
                     for k in 0..dim {
                         fresh[k] = dp
-                            .checked_mul(rays[*tn][k])
+                            .checked_mul(ray_n[k])
                             .and_then(|left| {
-                                dq.checked_mul(rays[*tp][k])
+                                dq.checked_mul(ray_p[k])
                                     .and_then(|right| left.checked_sub(right))
                             })
                             .expect("a new ray overflowed i128");
@@ -429,6 +467,9 @@ pub fn sweep(
                     set_bit(&mut mask, i);
                     out.push((fresh, mask));
                 }
+                PRUNE.fetch_add(passes, std::sync::atomic::Ordering::Relaxed);
+                SCAN.fetch_add(checks, std::sync::atomic::Ordering::Relaxed);
+                ADJACENT.fetch_add(out.len() as u64, std::sync::atomic::Ordering::Relaxed);
                 out
             })
             .collect();
@@ -439,15 +480,14 @@ pub fn sweep(
         // ((2,2,3,2) came out 48 for some orderings and 49, 50, 51, 52, 55 for others).
         for group in produced {
             for (fresh, mask) in group {
-                match position_of.get(&fresh) {
-                    Some(&at) => {
+                match found(&next_rays, &buckets, dim, &fresh) {
+                    Some(at) => {
                         for w in 0..WORDS {
                             next_masks[at][w] |= mask[w];
                         }
                     }
                     None => {
-                        position_of.insert(fresh.clone(), next_rays.len());
-                        next_rays.push(fresh);
+                        seen(&mut next_rays, &mut buckets, dim, &fresh);
                         next_masks.push(mask);
                     }
                 }
@@ -457,7 +497,7 @@ pub fn sweep(
             eprintln!(
                 "row {i}/{}: {} rays ({} pos, {} neg) at {:.1}s",
                 rows.len(),
-                next_rays.len(),
+                next_masks.len(),
                 positive.len(),
                 negative.len(),
                 clock.elapsed().as_secs_f64()
@@ -470,18 +510,57 @@ pub fn sweep(
             break;
         }
     }
+    if std::env::var_os("FACETS_COUNT").is_some() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let passes = PRUNE.load(Relaxed).max(1);
+        let steps = SCAN.load(Relaxed);
+        eprintln!(
+            "counts: prune passes {passes}, adjacent {} ({:.2}% of passes), scan steps {steps} ({:.0} per pass)",
+            ADJACENT.load(Relaxed),
+            100.0 * ADJACENT.load(Relaxed) as f64 / passes as f64,
+            steps as f64 / passes as f64,
+        );
+    }
+    let rays: Vec<Vec<i128>> = rays.chunks_exact(dim).map(|r| r.to_vec()).collect();
     (rays, masks, done)
 }
 
-fn sign_of(value: i128) -> i8 {
-    if value == 0 {
-        0
-    } else if value > 0 {
-        1
-    } else {
-        -1
-    }
+/// Where a ray already sits in the flat list, if it does.
+fn found(
+    rays: &[i128],
+    buckets: &std::collections::HashMap<u64, Vec<usize>>,
+    dim: usize,
+    ray: &[i128],
+) -> Option<usize> {
+    buckets
+        .get(&ray_hash(ray))?
+        .iter()
+        .copied()
+        .find(|&at| &rays[at * dim..at * dim + dim] == ray)
 }
+
+/// Append a ray that is not in the list yet, and note which bucket it is in.
+fn seen(
+    rays: &mut Vec<i128>,
+    buckets: &mut std::collections::HashMap<u64, Vec<usize>>,
+    dim: usize,
+    ray: &[i128],
+) {
+    let at = rays.len() / dim;
+    rays.extend_from_slice(ray);
+    buckets.entry(ray_hash(ray)).or_default().push(at);
+}
+
+fn ray_hash(ray: &[i128]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    ray.hash(&mut hasher);
+    hasher.finish()
+}
+
+pub static PRUNE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static SCAN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static ADJACENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 fn fold(a: &[Frac], b: &[Frac]) -> Frac {
     let mut total = Frac::zero();
@@ -517,11 +596,11 @@ pub fn affine_coordinates(vertices: &[Vec<i128>]) -> (Vec<Vec<Frac>>, usize) {
     // k columns of the basis matrix that are independent
     let mut columns: Vec<usize> = Vec::new();
     for column in 0..ambient {
-        let mut probe: Vec<Vec<Frac>> = basis.iter().map(|row| vec![row[column].clone()]).collect();
+        let mut probe: Vec<Vec<Frac>> = basis.iter().map(|row| vec![row[column]]).collect();
         let _ = &mut probe;
         columns.push(column);
         let sub: Vec<Vec<Frac>> = (0..k)
-            .map(|r| columns.iter().map(|c| basis[r][*c].clone()).collect())
+            .map(|r| columns.iter().map(|c| basis[r][*c]).collect())
             .collect();
         if rank(&sub) < columns.len() {
             columns.pop();
@@ -538,7 +617,7 @@ pub fn affine_coordinates(vertices: &[Vec<i128>]) -> (Vec<Vec<Frac>>, usize) {
         let mut m: Vec<Vec<Frac>> = (0..k)
             .map(|c_index| {
                 let column = columns[c_index];
-                let mut row: Vec<Frac> = (0..k).map(|r| basis[r][column].clone()).collect();
+                let mut row: Vec<Frac> = (0..k).map(|r| basis[r][column]).collect();
                 row.push(Frac::new(v[column] - base[column], 1));
                 row
             })
@@ -548,20 +627,21 @@ pub fn affine_coordinates(vertices: &[Vec<i128>]) -> (Vec<Vec<Frac>>, usize) {
                 .find(|r| !m[*r][c].is_zero())
                 .expect("singular basis");
             m.swap(c, pivot);
-            let value = m[c][c].clone();
-            for j in 0..=k {
-                m[c][j] = m[c][j].div(&value);
+            let value = m[c][c];
+            for cell in &mut m[c] {
+                *cell = cell.div(&value);
             }
-            for r in 0..k {
-                if r != c && !m[r][c].is_zero() {
-                    let factor = m[r][c].clone();
-                    for j in 0..=k {
-                        m[r][j] = m[r][j].sub(&factor.mul(&m[c][j]));
+            let top: Vec<Frac> = m[c].clone();
+            for (r, row) in m.iter_mut().enumerate() {
+                if r != c && !row[c].is_zero() {
+                    let factor = row[c];
+                    for (cell, lead) in row.iter_mut().zip(top.iter()) {
+                        *cell = cell.sub(&factor.mul(lead));
                     }
                 }
             }
         }
-        out.push((0..k).map(|r| m[r][k].clone()).collect());
+        out.push((0..k).map(|r| m[r][k]).collect());
     }
     (out, k)
 }

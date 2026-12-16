@@ -79,23 +79,24 @@ fn reduce(rows: &[Vec<Frac>], dim: usize) -> (Vec<Vec<Frac>>, Vec<usize>) {
     let mut r = 0usize;
     for column in 0..dim {
         let mut found = None;
-        for row in r..m.len() {
-            if !m[row][column].is_zero() {
-                found = Some(row);
+        for (row_index, row) in m.iter().enumerate().skip(r) {
+            if !row[column].is_zero() {
+                found = Some(row_index);
                 break;
             }
         }
         let Some(p) = found else { continue };
         m.swap(r, p);
-        let value = m[r][column].clone();
-        for c in 0..dim {
-            m[r][c] = m[r][c].div(&value);
+        let value = m[r][column];
+        for cell in &mut m[r] {
+            *cell = cell.div(&value);
         }
-        for i in 0..m.len() {
-            if i != r && !m[i][column].is_zero() {
-                let factor = m[i][column].clone();
-                for c in 0..dim {
-                    m[i][c] = m[i][c].sub(&m[r][c].mul(&factor));
+        let top: Vec<Frac> = m[r].clone();
+        for (row_index, row) in m.iter_mut().enumerate() {
+            if row_index != r && !row[column].is_zero() {
+                let factor = row[column];
+                for (cell, lead) in row.iter_mut().zip(top.iter()) {
+                    *cell = cell.sub(&lead.mul(&factor));
                 }
             }
         }
@@ -721,7 +722,7 @@ pub fn seed_ridge_analysis(
     let mut positivity = 0usize;
     for ridge in &ridges {
         let mut hit = false;
-        for c in 0..vertices[0].len() {
+        for (c, _) in vertices[0].iter().enumerate() {
             let t0: Vec<usize> = tight
                 .iter()
                 .copied()
