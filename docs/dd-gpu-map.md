@@ -23,7 +23,7 @@ where the piece lives.
 2. **`NORMALISE_OK`** (done: `oracle_check.swift` → `ORACLE_OK`: gcd, divide, normalise all match the oracle values) (kernel emitted: `normalise_ray`; oracle written, check crashes — see 2026-12-16 note) — gcd + divide together on the device: for a fresh ray, `gcd128` over its 49 entries,
    then `divide_ray`, and the result has gcd 1 and equals the CPU `i128` normalisation. Needs a chained
    emitted function (`gcd` over an array + divide) — small addition to `number/limbs.rs`.
-3. **`PAIR_OK`** — one adjacent pair on the device through all four kernels in sequence:
+3. **`PAIR_OK`** (done: `tools/metal/pair_check.swift` vs `pair_oracle.txt` → `PAIR_OK`) — one adjacent pair on the device through all four kernels in sequence:
    `row_dots` → `combine_rays` → `gcd128` → `divide_ray` produces the fresh ray that
    `sweep_state` produces for the same pair. Needs the per-pair kernel emitted from Rust (the first new
    kernel after the arithmetic pieces).
@@ -104,3 +104,13 @@ bit trick, now written the same way).
 
 `ORACLE_OK`: gcd 48/48, divide 48/48, normalise 4/4 against `tools/metal/oracle.txt` on the M4 Max.
 `run_checks.sh` now runs `row_dots_check` and `oracle_check` too.
+
+## 2026-12-16 `PAIR_OK`
+
+`number/limbs.rs::pair_ray<DIM, LOG>(row_lo, row_hi, ray_lo, ray_hi, p, q, out_lo, out_hi)` — the whole DD
+pair step in one emitted function: dot the row with ray p and ray q at their beano slots `(j << LOG) | i`,
+`combine_rays` (dp·q − dq·p), then `normalise_ray`. Emitted MSL:
+`void pair_ray(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, ulong p, ulong q, ulong out_lo[49], ulong out_hi[49])`.
+
+Oracle: the Rust test writes `tools/metal/pair_oracle.txt` (row, p, q, want — from the trusted i128 path) when
+`PAIR_ORACLE=<path>`; `pair_check.swift` runs one GPU thread and compares → `PAIR_OK`. 15 limb tests pass.

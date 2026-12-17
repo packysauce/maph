@@ -2,7 +2,7 @@
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
 use maph::number::limbs::{
-    combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, row_dots, row_signs,
+    combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, pair_ray, row_dots, row_signs,
 };
 
 fn limbs_of(value: i128) -> (u64, u64) {
@@ -512,4 +512,89 @@ fn the_division_emits_for_metal_and_cuda() {
         cuda.contains("void divide128(unsigned long long n_lo"),
         "{cuda}"
     );
+}
+
+/// `pair_ray` is the DD step for two rays: dp·q − dq·p (dp = row·p, dq = row·q), then gcd-normalised.
+#[test]
+fn pair_ray_is_the_contraction_normalised() {
+    const DIM: usize = 49;
+    const LOG: usize = 6;
+    const SLOTS: usize = 2 * 64; // two beano 64-wide slots
+    let mut state: u64 = 0x0BAD_F00D_1234_5678;
+    let mut next = || -> i64 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((state >> 33) as i64 % 1_000_003) - 500_001
+    };
+    for _ in 0..4 {
+        let row: Vec<i128> = (0..DIM).map(|_| next() as i128).collect();
+        // two rays stored at beano slots p = 0 and q = 1, in flat 128-entry buffers
+        let p_ray: Vec<i128> = (0..DIM).map(|_| next() as i128).collect();
+        let q_ray: Vec<i128> = (0..DIM).map(|_| next() as i128).collect();
+        let slot = |j: usize| (j << LOG);
+        let mut flat_lo = vec![0u64; SLOTS];
+        let mut flat_hi = vec![0u64; SLOTS];
+        for i in 0..DIM {
+            let (lo, hi) = limbs_of(p_ray[i]);
+            flat_lo[slot(0) | i] = lo;
+            flat_hi[slot(0) | i] = hi;
+            let (lo, hi) = limbs_of(q_ray[i]);
+            flat_lo[slot(1) | i] = lo;
+            flat_hi[slot(1) | i] = hi;
+        }
+        let r_lo: [u64; DIM] = std::array::from_fn(|i| limbs_of(row[i]).0);
+        let r_hi: [u64; DIM] = std::array::from_fn(|i| limbs_of(row[i]).1);
+        let mut out_lo = [0u64; DIM];
+        let mut out_hi = [0u64; DIM];
+        pair_ray::<DIM, LOG>(
+            &r_lo,
+            &r_hi,
+            &flat_lo,
+            &flat_hi,
+            0,
+            1,
+            &mut out_lo,
+            &mut out_hi,
+        );
+        // reference: i128 arithmetic
+        let dp: i128 = (0..DIM).map(|i| row[i] * p_ray[i]).sum();
+        let dq: i128 = (0..DIM).map(|i| row[i] * q_ray[i]).sum();
+        let fresh: Vec<i128> = (0..DIM).map(|i| dp * q_ray[i] - dq * p_ray[i]).collect();
+        let mut g: i128 = 0;
+        for v in &fresh {
+            g = gcd_i128(g, v.abs());
+        }
+        let mut want = [0i128; DIM];
+        for i in 0..DIM {
+            want[i] = fresh[i] / g;
+            let got = out_lo[i] as i128 | ((out_hi[i] as i128) << 64);
+            assert_eq!(got, want[i], "entry {i}");
+        }
+        if let Ok(path) = std::env::var("PAIR_ORACLE") {
+            let line = |v: &[i128]| {
+                v.iter()
+                    .map(|x| x.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let text = format!(
+                "row {}\np {}\nq {}\nwant {}\n",
+                line(&row),
+                line(&p_ray),
+                line(&q_ray),
+                line(&want)
+            );
+            std::fs::write(&path, text).unwrap();
+        }
+    }
+}
+
+fn gcd_i128(mut a: i128, mut b: i128) -> i128 {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
 }
