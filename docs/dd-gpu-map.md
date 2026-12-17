@@ -32,7 +32,7 @@ where the piece lives.
    (e.g. (2,2,2,2)). Needs the pair kernel + adjacency (see 5) + a dedupe check.
 5. **`ADJACENCY_OK`** (done: `tools/metal/adj_check.swift` + `adj_oracle.txt` → `ADJACENCY_OK`, 200 pairs) — the witness scan (posting list, popdesc order, early exit) on the GPU = the CPU
    adjacency verdicts for the same pairs on a rung. Currently the adjacency test is CPU-only (`sweep_state`).
-6. **`SWEEP_RUNG_OK`** — the whole ridge DD for a small rung on the GPU = CPU `sweep_state` ray list and
+6. **`SWEEP_RUNG_OK`** (done: `sweep_check.swift` vs `sweep_oracle.txt` → `SWEEP_OK`: all 7 pending rows of (2,2,2,2), final 24 rays = `sweep_state`, every intermediate state compared) — the whole ridge DD for a small rung on the GPU = CPU `sweep_state` ray list and
    counts (bit-for-bit same rays, since the arithmetic is exact).
 7. **`WALK_GPU_OK`** — the class walk with the GPU DD *and* the GPU canonicaliser = the CPU walk's keys and
    class count at (2,3,2,4) (the rung both finish on). Today only the canonicaliser is on the GPU; the walk
@@ -197,3 +197,13 @@ pair), carries positives/zeros, unions masks on duplicates, and compares the (ra
 (2 pairs, 2 fresh, 10 rays). The walker's emitted `ulong*` params are generic, so each kernel copies its
 inputs into thread-local arrays; the two emissions (dot_sign, pair_if_adjacent) are separate libraries to avoid
 duplicate dependency symbols. `run_checks.sh` now runs 10 checks.
+
+## 2026-12-17 `SWEEP_RUNG_OK`
+
+`tests/sweep_oracle.rs` (`SWEEP_ORACLE=<path>`) writes for (2,2,2,2): the rows in processing order with their
+indices, the basis state (9 rays), the final state (24 rays) and every intermediate state `state m` after m rows.
+`sweep_check.swift` runs each row as in `step_check` (dot_sign + pair_if_adjacent, host dedupe/mask union) and
+compares the tables after every row → **`SWEEP_OK`** (7 rows, 24 rays).
+Two bugs found by that comparison, both harness-only: the kernel copied only 8 beano slots (`8 * 64`) into its
+local flat arrays, so rays at slots ≥ 8 read as zero (fixed to `live * 64`); and a debug write into `out_lo[t*49+40]`
+showed up as a 4-ray mismatch at state 4 (removed). `run_checks.sh` now runs 11 checks.
