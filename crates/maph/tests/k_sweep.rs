@@ -1014,3 +1014,136 @@ fn wide_row_step_matches_sweep_state_in_2d() {
     got.sort();
     assert_eq!(got, want);
 }
+
+#[test]
+#[ignore = "runs the fixed-size Wide row step over all 96 cone rows"]
+fn the_96_cone_wide_sweep_matches_sweep_state() {
+    use maph::Frac;
+    use maph::search::facets::{affine_coordinates, behaviours, integer_ray, sweep_state};
+    use maph::search::wide::Wide;
+    type W2 = Wide<2>;
+    const D: usize = 39;
+    const CAP: usize = 1024;
+    let mask = vec![0u64; 4];
+    let _ = mask;
+    // Load the 240-tight positivity mask from the checkpoint
+    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
+    let masks_ck: Vec<Vec<u64>> = text
+        .lines()
+        .filter(|l| l.split_whitespace().count() == 4)
+        .map(|l| {
+            l.split_whitespace()
+                .map(|w| u64::from_str_radix(w, 16).unwrap())
+                .collect()
+        })
+        .collect();
+    let mask = masks_ck
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit96: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 96)
+        .expect("a 96-row orbit")
+        .iter()
+        .copied()
+        .collect();
+    let vertices = behaviours(2, 4, 2, 4);
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit96.contains(&tight[*p]))
+        .collect();
+    let points: Vec<Vec<i128>> = subset_positions
+        .iter()
+        .map(|p| vertices[tight[*p]].clone())
+        .collect();
+    let (coordinates, _) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    assert_eq!(rows.len(), 96);
+    assert_eq!(rows[0].len(), D);
+    let int_rows: Vec<[W2; D]> = rows
+        .iter()
+        .map(|r| {
+            let ir = integer_ray(r);
+            let mut w = [W2::from_i128(0); D];
+            for c in 0..D {
+                w[c] = W2::from_i128(ir[c]);
+            }
+            w
+        })
+        .collect();
+    // sweep_state's full result and the initial basis state
+    let (want_rays, _wm, _, _) = sweep_state(&rows, usize::MAX, 1_000_000);
+    let (init_rays, init_masks, _done, _) = sweep_state(&rows, D, 1_000_000);
+    let mut a_rays = [[W2::zero(); D]; CAP];
+    let mut a_masks = [[0u64; 4]; CAP];
+    let mut cur = init_rays.len();
+    for (i, ray) in init_rays.iter().enumerate() {
+        for c in 0..D {
+            a_rays[i][c] = W2::from_i128(ray[c]);
+        }
+        for w in 0..4 {
+            a_masks[i][w] = init_masks[i][w];
+        }
+    }
+    let mut b_rays = [[W2::zero(); D]; CAP];
+    let mut b_masks = [[0u64; 4]; CAP];
+    let mut complete = true;
+    let mut peak = cur;
+    let mut flip = false;
+    for (ri, row) in int_rows.iter().enumerate() {
+        let n = if !flip {
+            let (n, ok) = maph::search::orbits::row_step_wide::<D, CAP, CAP, 2, 4>(
+                &a_rays,
+                &a_masks,
+                cur,
+                row,
+                ri,
+                &mut b_rays,
+                &mut b_masks,
+            );
+            complete &= ok;
+            for i in 0..n {
+                a_rays[i] = b_rays[i];
+                a_masks[i] = b_masks[i];
+            }
+            n
+        } else {
+            unreachable!()
+        };
+        cur = n;
+        peak = peak.max(cur);
+        if ri < 5 || ri % 16 == 15 {
+            println!("row {ri}: rays {cur} complete {complete}");
+        }
+        if !complete {
+            break;
+        }
+    }
+    println!("wide 96-cone sweep: final {cur} rays, peak {peak}, complete {complete}");
+    assert!(complete, "arena overflowed");
+    let mut got: Vec<Vec<i128>> = Vec::new();
+    for i in 0..cur {
+        let mut v = vec![0i128; D];
+        for c in 0..D {
+            let mag = (a_rays[i][c].mag[0] as i128) | ((a_rays[i][c].mag[1] as i128) << 64);
+            v[c] = if a_rays[i][c].neg { -mag } else { mag };
+        }
+        got.push(v);
+    }
+    got.sort();
+    let mut want: Vec<Vec<i128>> = want_rays.clone();
+    want.sort();
+    assert_eq!(got, want);
+}
