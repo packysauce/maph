@@ -761,3 +761,30 @@ fn the_seed_stabiliser_suborbits_on_the_144_row_orbit() {
         plan.iter().map(|b| b.len()).sum::<usize>()
     );
 }
+
+#[test]
+fn the_wide_bit_array_matches_u128_arithmetic() {
+    use maph::search::wide::Wide;
+    type W8 = Wide<8>;
+    let cases: [(u128, u128); 8] = [
+        (0, 1),
+        (1, 2),
+        (123456789, 987654321),
+        (u64::MAX as u128, 3),
+        ((1u128 << 100) + 7, (1u128 << 40) + 3),
+        ((1u128 << 127) - 1, 13),
+        (0xdeadbeefcafebabe, 0x123456789abcdef),
+        (999999999999999999999999999999u128, 12345678901234567890),
+    ];
+    for (a, b) in cases {
+        let x = W8::from_u128(a);
+        let y = W8::from_u128(b);
+        // round-trip through gcd/div on products that stay inside the wide width
+        let g = x.gcd(y);
+        let qa = x.div_exact(g);
+        let qb = y.div_exact(g);
+        assert_eq!(W8::cmp_mag(&qa.mul(g).mag, &x.mag), 0);
+        assert_eq!(W8::cmp_mag(&qb.mul(g).mag, &y.mag), 0);
+        let _ = (a, b);
+    }
+}

@@ -35,6 +35,7 @@ pub mod four_cycles;
 pub mod kernel;
 pub mod orbits;
 pub mod pivot;
+pub mod wide;
 
 use std::fmt;
 use std::time::Duration;
