@@ -342,3 +342,25 @@ finds **unlisted 0**: every across-facet of every witness ridge lands on one of 
 (per-class witness counts [49,47,58,53,45,64,59,53,45,44,36,44,44,44,34,63,55,48,45,50,50,40,56,60,46,36,47,48,44,36,43,41,47,54]).
 Caveat: this closes class 1 (positivity facet) at class level — any facet adjacent to it is a G-image of a
 listed class. Completeness for the other 33 classes still rests on their ridge DDs from the walk.
+
+## 2026-12-17: the stateless dispatcher (sweep_runner retired)
+
+The old `sweep_runner.swift` reimplemented the row state machine in Swift (rays as `[[Int128]]`, a
+`Dictionary<[Int128],[UInt64]>` dedupe, pair enumeration). That duplicate implementation died on the target's
+big i128 values (an `Int64($0)!` trap) and then on memory (the Swift dictionary + pair buffers reached tens
+of GB at ~25k rays). Replaced by:
+
+- `tools/metal/metal_dispatch.swift` — **stateless**: compiles `dot_sign`+`sk` and `pair_if_adjacent`+`pk`
+  once and answers two line requests on stdin: `signs <live>` (row + rays -> `signs <ints>`) and
+  `pairs <live> <min_shared>` (row + rays|masks + `pos`/`neg` index lists -> `n <hits>` then
+  `v p q <49 lo hi>` lines). No sweep state.
+- `facets::sweep_on_gpu` now drives the row loop in Rust: per pending row, signs request -> pos/neg/zero in
+  Rust, pairs request -> hits, merge carried + zero (row bit) + fresh through the same `found`/`seen`
+  bucketed dedupe as the CPU path, masks kept in Rust. `SWEEP_RUNNER` now names `/tmp/metal_dispatch`.
+
+Two bugs found on the way: (1) dispatched threadgroups rounded up to 64 threads, so threads `t >= count`
+ran `pk` and wrote past `out_lo/out_hi`, corrupting high limbs (`-1` came back as `2^64-1`); fixed with
+`dispatchThreads` (exact count). (2) `sweep_on_gpu` silently returned `None` on a dead runner; it now
+traces the reason when `SWEEP_RUNNER_TRACE` is set.
+
+The target certificate now runs row by row without a cap (row 143 at ~27k rays in 40 s) instead of dying.
