@@ -280,3 +280,17 @@ other facet is found with `pivot::neighbour` (made `pub(crate)`) and its class l
 `tests/certificate.rs` (2,2,2,2) passes fast; `the_certificate_of_the_second_rung_closes` (ignored, explicit)
 on (2,3,2,4): **facet classes 9, closed under adjacency: yes, no unlisted**, 103 s, text at
 `/tmp/certificate_2324.txt`. Remaining for the target: a non-degenerate seed for (2,4,2,4) and a CLI verb.
+
+## 2026-12-18 the target wall, as math
+
+Seed (positivity) facet at (2,4,2,4): 240 tight vertices in dim 47. Its stabiliser K = stab_G(F) acts on those
+240 vertices in **two orbits, 144 + 96** (`seed_stabiliser_orbits`; test `stab_probe`). At (2,3,2,4): three
+orbits 72 + 36 + 24.
+Known: row-order shuffles do NOT cure the ridge DD blow-up (seed_ridge_probe), so it is not bad ordering;
+the intermediate cones genuinely have >10^6 extreme rays before the last rows cut them down.
+The symmetry handle: an order that adds whole K-orbits keeps the intermediate cone K-invariant, so its extreme
+rays come in K-orbits and one representative per orbit suffices (compression ~|K|/|stab(ray)|). Adding a
+partial orbit breaks invariance — so the orbit-wise update must add an orbit as one layer, not one row at a
+time. Alternative to price: the ridge polytope of the seed facet is the polar-ish object of the 144+96 orbit
+split; its rays (= ridges of F) may be enumerated as the extreme rays of the quotient cone (fundamental
+domain under K), which is SymPol's ADM-style symmetry handling.
