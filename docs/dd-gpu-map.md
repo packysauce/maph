@@ -114,3 +114,29 @@ pair step in one emitted function: dot the row with ray p and ray q at their bea
 
 Oracle: the Rust test writes `tools/metal/pair_oracle.txt` (row, p, q, want — from the trusted i128 path) when
 `PAIR_ORACLE=<path>`; `pair_check.swift` runs one GPU thread and compares → `PAIR_OK`. 15 limb tests pass.
+
+## `SMALL_STEP_OK` / `ADJACENCY_OK` — what the CPU step does (read from `sweep_state`, 2026-12-16)
+
+One row step, in `search/facets.rs::sweep_state`:
+
+1. `dots[t] = a · ray_t` (i128) for every live ray → split into `positive`, `negative`, `zero`.
+2. Rays on the positive and zero side go into `next` **unchanged** (zero gets bit `i` set in its mask).
+3. Positive × negative pairs: **adjacency test** first — a pair is adjacent iff no live ray has zero on every
+   row of their common zero set. Implemented as a witness scan over `posting[b]` (the rays whose mask has
+   bit b), walking the shortest of the common-zero rows' lists from its end (`FACETS_ORDER=popdesc`: sorted
+   by mask popcount desc). If a witness exists the pair is dead; else `fresh = (a·p)q − (a·q)p`, gcd-normalised
+   → `pair_ray` — and the fresh ray's new mask is the intersection of p's and q's masks (plus nothing: the
+   fresh ray is on the new hyperplane automatically).
+4. Dedupe fresh rays (hash bucket + slice compare), unioning masks for coinciding rays.
+
+So the next emitted kernel is the **witness scan**: given the common-zero row set V(p,q) (a bitmask of rows),
+decide whether any live ray r has `V(p,q) ⊆ zeros(r)`; the GPU version is `pair_ray` + this predicate per
+candidate pair. Plan for the slice:
+
+- `adjacent<ROWS>` emitted fn: args = pair masks (`&[u64]` words), the flat mask table of live rays
+  (`&[u64]` word per ray per word), ray count → bool (scans words with `&` and `!= 0` early exit).
+- Swift/oracle check: take a small rung's (2,2,2,2) live state from Rust (masks + ray pairs, oracle file),
+  run the emitted predicate on every positive×negative pair on the GPU, compare with the CPU adjacency
+  verdicts → **`ADJACENCY_OK`**.
+- Then wire `pair_ray` behind the predicate and one whole row step can be compared to `sweep_state` →
+  **`SMALL_STEP_OK`**.
