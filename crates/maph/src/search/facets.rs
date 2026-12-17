@@ -480,9 +480,17 @@ pub fn sweep_state(
     }
     // GPU path: if a runner is configured, run the pending rows' DD there instead of the CPU loop
     if let Some(runner) = sweep_runner() {
+        // With an unbounded stop (the ridge sweeps call this with usize::MAX) every remaining row goes
+        // to the GPU in one request: nothing but bookkeeping runs on the CPU. A finite stop still trims
+        // the pending list so a caller reading an intermediate state gets exactly that state.
+        let room = if stop_after >= rows.len() {
+            rows.len()
+        } else {
+            stop_after.saturating_sub(done.len())
+        };
         let pending: Vec<usize> = (0..rows.len())
             .filter(|i| !processed[*i])
-            .take(stop_after.saturating_sub(done.len()))
+            .take(room)
             .collect();
         if let Some((new_rays, new_masks)) =
             sweep_on_gpu(runner, dim, &pending, &integer_rows, &rays, &masks)
