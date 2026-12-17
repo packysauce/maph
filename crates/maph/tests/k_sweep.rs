@@ -88,3 +88,21 @@ fn the_positivity_facets_ridge_witnesses_land_on_listed_classes() {
         "unlisted across classes:\n{report}"
     );
 }
+
+/// Row orbits under the facet stabiliser for the checkpoint classes at (2,4,2,4).
+#[test]
+#[ignore = "reads /tmp/ckpt2424; run explicitly"]
+fn the_checkpoint_classes_row_orbit_probe() {
+    let (_rays, masks) = checkpoint();
+    for (k, m) in masks.iter().enumerate() {
+        let words: Vec<u64> = m.clone();
+        let pop: u32 = words.iter().map(|w| w.count_ones()).sum();
+        let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &words);
+        let sizes: Vec<usize> = orbits.iter().map(|o| o.len()).collect();
+        println!(
+            "class {k}: tight {pop}, orbits {} {:?}",
+            orbits.len(),
+            sizes
+        );
+    }
+}

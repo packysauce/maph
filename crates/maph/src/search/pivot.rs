@@ -294,6 +294,28 @@ fn row_orbits(tight: &[usize], generators: &[Vec<usize>], n: usize) -> Vec<Vec<u
     out
 }
 
+/// The orbits of a facet's tight rows under the facet's own stabiliser (the row orbits the orbit-wise DD
+/// would process as blocks). One Vec per orbit of vertices, each sorted.
+pub fn tight_row_orbits(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    mask: &[u64],
+) -> Vec<Vec<usize>> {
+    let n = outcomes_a.pow(settings_a as u32) * outcomes_b.pow(settings_b as u32);
+    let tight: Vec<usize> = (0..n)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let mut orbits = row_orbits(&tight, &generators, n);
+    for o in orbits.iter_mut() {
+        o.sort();
+    }
+    orbits.sort();
+    orbits
+}
+
 /// The same as [`ridges_with_retry`], with the group that stabilises the tight set, so one of the attempts
 /// can be orbit blocked: the rows of one orbit of the stabiliser, then the next. The rays of a cone are
 /// invariant under the stabiliser of the rows that made it, so that order is the one that keeps the
