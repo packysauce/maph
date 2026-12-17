@@ -961,6 +961,7 @@ fn wide_row_step_matches_sweep_state_in_2d() {
         vec![f(0), f(1), f(0)],
         vec![f(0), f(0), f(1)],
         vec![f(1), f(-1), f(0)],
+        vec![f(0), f(1), f(-1)],
     ];
     let (want_rays, _wm, _done, _ex) = sweep_state(&rows, usize::MAX, 100);
     let mut want: Vec<Vec<i128>> = want_rays.iter().map(|r| r.clone()).collect();
@@ -971,27 +972,40 @@ fn wide_row_step_matches_sweep_state_in_2d() {
         [W8::from_i128(0), W8::from_i128(0), W8::from_i128(1)],
     ];
     let init_masks = [[0b110u64], [0b101u64], [0b011u64]];
-    let row = [W8::from_i128(1), W8::from_i128(-1), W8::from_i128(0)];
-    let mut out_rays = [[W8::zero(); 3]; 16];
-    let mut out_masks = [[0u64; 1]; 16];
-    let (n, ok) = maph::search::orbits::row_step_wide::<3, 3, 16, 8, 1>(
+    let row3 = [W8::from_i128(1), W8::from_i128(-1), W8::from_i128(0)];
+    let row4 = [W8::from_i128(0), W8::from_i128(1), W8::from_i128(-1)];
+    let mut a_rays = [[W8::zero(); 3]; 16];
+    let mut a_masks = [[0u64; 1]; 16];
+    let (n1, ok1) = maph::search::orbits::row_step_wide::<3, 3, 16, 8, 1>(
         &init_rays,
         &init_masks,
         3,
-        &row,
+        &row3,
         3,
-        &mut out_rays,
-        &mut out_masks,
+        &mut a_rays,
+        &mut a_masks,
     );
-    assert!(ok);
+    assert!(ok1);
+    let mut b_rays = [[W8::zero(); 3]; 16];
+    let mut b_masks = [[0u64; 1]; 16];
+    let (n2, ok2) = maph::search::orbits::row_step_wide::<3, 16, 16, 8, 1>(
+        &a_rays,
+        &a_masks,
+        n1,
+        &row4,
+        4,
+        &mut b_rays,
+        &mut b_masks,
+    );
+    assert!(ok2);
     let mut got: Vec<Vec<i128>> = Vec::new();
-    for i in 0..n {
+    for i in 0..n2 {
         let mut v = Vec::new();
         for c in 0..3 {
-            let x = if out_rays[i][c].neg {
-                -(out_rays[i][c].mag[0] as i128)
+            let x = if b_rays[i][c].neg {
+                -(b_rays[i][c].mag[0] as i128)
             } else {
-                out_rays[i][c].mag[0] as i128
+                b_rays[i][c].mag[0] as i128
             };
             v.push(x);
         }
