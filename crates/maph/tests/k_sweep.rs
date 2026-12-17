@@ -1088,7 +1088,7 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
     let (init_rays, init_masks, _done, _) = sweep_state(&rows, D, 1_000_000);
     let mut a_rays = [[W2::zero(); D]; CAP];
     let mut a_masks = [[0u64; 4]; CAP];
-    let mut cur = init_rays.len();
+    let cur = init_rays.len();
     for (i, ray) in init_rays.iter().enumerate() {
         for c in 0..D {
             a_rays[i][c] = W2::from_i128(ray[c]);
@@ -1099,38 +1099,16 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
     }
     let mut b_rays = [[W2::zero(); D]; CAP];
     let mut b_masks = [[0u64; 4]; CAP];
-    let mut complete = true;
-    let mut peak = cur;
-    let mut flip = false;
-    for (ri, row) in int_rows.iter().enumerate() {
-        let n = if !flip {
-            let (n, ok) = maph::search::orbits::row_step_wide::<D, CAP, CAP, 2, 4>(
-                &a_rays,
-                &a_masks,
-                cur,
-                row,
-                ri,
-                &mut b_rays,
-                &mut b_masks,
-            );
-            complete &= ok;
-            for i in 0..n {
-                a_rays[i] = b_rays[i];
-                a_masks[i] = b_masks[i];
-            }
-            n
-        } else {
-            unreachable!()
-        };
-        cur = n;
-        peak = peak.max(cur);
-        if ri < 5 || ri % 16 == 15 {
-            println!("row {ri}: rays {cur} complete {complete}");
-        }
-        if !complete {
-            break;
-        }
-    }
+    let (cur, complete) = maph::search::orbits::sweep_wide::<D, CAP, 2, 4>(
+        &mut a_rays,
+        &mut a_masks,
+        cur,
+        &int_rows,
+        0,
+        &mut b_rays,
+        &mut b_masks,
+    );
+    let peak = cur;
     println!("wide 96-cone sweep: final {cur} rays, peak {peak}, complete {complete}");
     assert!(complete, "arena overflowed");
     let mut got: Vec<Vec<i128>> = Vec::new();

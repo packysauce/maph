@@ -391,3 +391,44 @@ pub fn row_step_wide<
     }
     (live, complete)
 }
+
+/// Sweep a fixed-size row step through a list of rows (fixed arrays, no heap): carries the arena
+/// forward with a caller-provided workspace, returning the final ray count. `complete` turns false on
+/// overflow of the arena (or the workspace, which has the same capacity).
+pub fn sweep_wide<const DIM: usize, const CAP: usize, const W: usize, const MWORDS: usize>(
+    rays: &mut [[Wide<W>; DIM]; CAP],
+    masks: &mut [[u64; MWORDS]; CAP],
+    count: usize,
+    rows: &[[Wide<W>; DIM]],
+    row_offset: usize,
+    work_rays: &mut [[Wide<W>; DIM]; CAP],
+    work_masks: &mut [[u64; MWORDS]; CAP],
+) -> (usize, bool) {
+    let mut cur = count;
+    let mut complete = true;
+    let mut ri = 0usize;
+    while ri < rows.len() {
+        let (n, ok) = row_step_wide::<DIM, CAP, CAP, W, MWORDS>(
+            rays,
+            masks,
+            cur,
+            &rows[ri],
+            row_offset + ri,
+            work_rays,
+            work_masks,
+        );
+        complete &= ok;
+        let mut i = 0usize;
+        while i < n {
+            rays[i] = work_rays[i];
+            masks[i] = work_masks[i];
+            i += 1;
+        }
+        cur = n;
+        if !complete {
+            break;
+        }
+        ri += 1;
+    }
+    (cur, complete)
+}
