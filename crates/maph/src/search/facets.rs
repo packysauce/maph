@@ -521,6 +521,25 @@ fn sweep_on_gpu(
         }
         rays_flat = next_rays;
         masks_now = next_masks;
+        if let Some(want) = std::env::var_os("SWEEP_DUMP_ROW") {
+            if want.to_string_lossy() == r.to_string() {
+                let total = masks_now.len();
+                let stride = (total / 1024).max(1);
+                let sampled: Vec<&[u64; WORDS]> = masks_now.iter().step_by(stride).collect();
+                let mut bytes = Vec::with_capacity(4 + sampled.len() * 32);
+                bytes.extend_from_slice(&(sampled.len() as u32).to_le_bytes());
+                for m in &sampled {
+                    for w in 0..WORDS {
+                        bytes.extend_from_slice(&m[w].to_le_bytes());
+                    }
+                }
+                std::fs::write("/tmp/sweep_masks.bin", &bytes).ok();
+                eprintln!(
+                    "gpu row {r}: dumped {} of {total} masks (stride {stride})",
+                    sampled.len()
+                );
+            }
+        }
         if trace {
             eprintln!(
                 "gpu row {r}: {} rays ({} pos, {} neg, {} zero)",

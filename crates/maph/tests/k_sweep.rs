@@ -104,6 +104,32 @@ fn the_checkpoint_classes_row_orbit_probe() {
             orbits.len(),
             sizes
         );
+        for o in orbits.iter() {
+            let set: std::collections::HashSet<usize> = o.iter().copied().collect();
+            let mut free: Vec<usize> = Vec::new();
+            let mut half: Vec<(usize, usize)> = Vec::new();
+            for b in 0..8 {
+                let flipped: std::collections::HashSet<usize> =
+                    set.iter().map(|v| v ^ (1 << b)).collect();
+                if flipped == set {
+                    free.push(b);
+                } else {
+                    let inside = set
+                        .iter()
+                        .filter(|v| set.contains(&(*v ^ (1 << b))))
+                        .count();
+                    if inside > 0 {
+                        half.push((b, inside));
+                    }
+                }
+            }
+            println!(
+                "  orbit {} free bits {:?} partial {:?}",
+                o.len(),
+                free,
+                half
+            );
+        }
     }
 }
 
