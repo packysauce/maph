@@ -152,7 +152,10 @@ fn the_positivity_ridge_orbit_block_probe() {
     // row position -> vertex index is `tight[pos]`
     let mut order: Vec<usize> = (0..rows.len()).collect();
     order.sort_by_key(|pos| {
-        (orbit_of.get(&tight[*pos]).copied().unwrap_or(usize::MAX), *pos)
+        (
+            orbit_of.get(&tight[*pos]).copied().unwrap_or(usize::MAX),
+            *pos,
+        )
     });
     let rows_blocked: Vec<Vec<Frac>> = order.iter().map(|p| rows[*p].clone()).collect();
     println!("orbit order: {:?}", order);
