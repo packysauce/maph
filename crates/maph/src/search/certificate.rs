@@ -204,7 +204,26 @@ pub fn certificate_of(
             ));
             continue;
         }
-        let ridges = ridges_with_retry(&tight, &vertices, None, 1).unwrap_or_default();
+        let cap: usize = std::env::var("CERT_CAP")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1_000_000);
+        let attempts: u64 = std::env::var("CERT_ATTEMPTS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(6);
+        let ridges = match ridges_with_retry(&tight, &vertices, Some(cap), attempts) {
+            Some(r) => r,
+            None => {
+                closed = false;
+                out.push_str(&format!(
+                    "class {index}: inequality [{}] tight [{}] ridges CAPPED({cap}) across [capped]\n",
+                    coefficients.join(" "),
+                    tight_text.join(" ")
+                ));
+                continue;
+            }
+        };
         ridge_count = ridges.len();
         let mut across: Vec<String> = Vec::new();
         for ridge in &ridges {
