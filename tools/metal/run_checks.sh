@@ -12,3 +12,11 @@ done
 if [ -n "$METAL_CHECK_DIR" ]; then
   "$HERE/../metal/grid_check" "$METAL_CHECK_DIR" 2>/dev/null || true
 fi
+# Offline MSL compile of the grid kernel: the Metal toolchain (xcodebuild -downloadComponent MetalToolchain)
+# catches MSL errors here instead of at runtime in grid_batch/grid_daemon.
+"$MAPH" metal --kernel > "$OUT/grid.metal"
+if xcrun -sdk macosx metal -c "$OUT/grid.metal" -o "$OUT/grid.air" 2>"$OUT/grid.err"; then
+  echo MSL_COMPILE_OK
+else
+  echo MSL_COMPILE_FAIL; cat "$OUT/grid.err"; exit 1
+fi
