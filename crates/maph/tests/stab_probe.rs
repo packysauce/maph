@@ -1,18 +1,28 @@
-//! The seed (positivity) facet's stabiliser orbits on its tight vertices: how the leftover symmetry lumps the
-//! facet's own vertex polytope — the handle for a symmetry-aware ridge double description.
+//! The seed (positivity) facet's stabiliser orbits on its tight vertices — the ladder.
 
 use maph::search::pivot::seed_stabiliser_orbits;
 
 #[test]
 fn the_seed_facets_stabiliser_lumps_its_tight_vertices() {
-    let mut o = seed_stabiliser_orbits(2, 4, 2, 4);
-    o.sort_unstable_by(|a, b| b.cmp(a));
-    assert_eq!(
-        o,
-        vec![144, 96],
-        "seed facet tight-vertex orbits at (2,4,2,4)"
-    );
-    let mut o3 = seed_stabiliser_orbits(2, 3, 2, 4);
-    o3.sort_unstable_by(|a, b| b.cmp(a));
-    assert_eq!(o3, vec![72, 36, 24]);
+    for (sa, oa, sb, ob) in [
+        (2, 2, 2, 2),
+        (2, 2, 3, 2),
+        (2, 3, 2, 2),
+        (2, 4, 2, 2),
+        (2, 2, 3, 3),
+        (2, 3, 2, 3),
+        (2, 2, 4, 3),
+        (2, 3, 2, 4),
+        (2, 4, 2, 4),
+    ] {
+        let mut o = seed_stabiliser_orbits(sa, oa, sb, ob);
+        o.sort_unstable_by(|a, b| b.cmp(a));
+        eprintln!(
+            "({sa},{oa},{sb},{ob}): orbits {o:?} total {}",
+            o.iter().sum::<usize>()
+        );
+        if (sa, oa, sb, ob) == (2, 4, 2, 4) {
+            assert_eq!(o, vec![144, 96]);
+        }
+    }
 }

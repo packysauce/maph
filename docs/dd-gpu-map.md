@@ -294,3 +294,21 @@ partial orbit breaks invariance — so the orbit-wise update must add an orbit a
 time. Alternative to price: the ridge polytope of the seed facet is the polar-ish object of the 144+96 orbit
 split; its rays (= ridges of F) may be enumerated as the extreme rays of the quotient cone (fundamental
 domain under K), which is SymPol's ADM-style symmetry handling.
+
+## 2026-12-18 stabiliser orbit ladder (seed / positivity facet)
+
+seed_stabiliser_orbits(sa,oa,sb,ob), largest first:
+
+| rung | orbits | total | shape |
+|---|---|---|---|
+| (2,2,2,2) | 8, 4 | 12 | 2:1 |
+| (2,2,3,2) | 8, 8, 8 | 24 | 1:1:1 |
+| (2,3,2,2) | 12, 12, 6 | 30 | 2:2:1 |
+| (2,4,2,2) | 24, 24, 8 | 56 | 3:3:1 |
+| (2,2,3,3) | 36, 36, 18 | 90 | 2:2:1 |
+| (2,3,2,3) | 36, 36 | 72 | 1:1 |
+| (2,2,4,3) | 108, 108, 54 | 270 | 2:2:1 |
+| (2,3,2,4) | 72, 36, 24 | 132 | 6:3:2 |
+| (2,4,2,4) | 144, 96 | 240 | 3:2 |
+
+Always 2–3 orbits: K never fixes or splits into many pieces — small orbit count, large orbits → good compression.
