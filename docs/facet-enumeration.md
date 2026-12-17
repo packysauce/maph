@@ -198,3 +198,65 @@ maph already has the Morton interleave (`number/tower.rs::interleave`, used by `
 side, so its addresses carry no notion of nearness. Nothing in the enumeration used it. The table above is
 the ordered-scan lever: "largest zero set first" is a coarse z-order on masks (more bits set, larger
 interleaved key), and walking the candidate list from that end is what removed 46× of the scan.
+
+## the 2-part and the 3-part: presence and structure
+
+Every group in this problem has a **{2,3}-group** order, and that is the whole reason the orbit sizes read
+as binary words. At the target
+
+    |G| = 2^15 · 3^4 = 32,768 · 81 = 2,654,208
+
+with `G = (S_4 ≀ S_2) × (S_4 ≀ S_2) ⋊ C_2`: the odd part is one `Z/3` per setting (`3^4`, four settings),
+everything else is a 2-group. By orbit–stabiliser every orbit size divides `|G|`, so every orbit size is
+`2^b · 3^a`; and the stabiliser of the seed facet `K = stab_G(F)` acts on its tight vertices in 2–3 orbits
+across the entire rung ladder:
+
+| rung | K-orbits on the seed's tight vertices | total | shape |
+|---|---|---|---|
+| (2,2,2,2) | 8, 4 | 12 | 2:1 |
+| (2,2,3,2) | 8, 8, 8 | 24 | 1:1:1 |
+| (2,3,2,2) | 12, 12, 6 | 30 | 2:2:1 |
+| (2,4,2,2) | 24, 24, 8 | 56 | 3:3:1 |
+| (2,2,3,3) | 36, 36, 18 | 90 | 2:2:1 |
+| (2,3,2,3) | 36, 36 | 72 | 1:1 |
+| (2,2,4,3) | 108, 108, 54 | 270 | 2:2:1 |
+| (2,3,2,4) | 72, 36, 24 | 132 | 6:3:2 |
+| (2,4,2,4) | 144, 96 | 240 | 3:2 |
+
+Every single size in the table is `2^b · 3^a` with `b ≤ 5`, `a ≤ 3`: 4, 6, 8, 12, 18, 24, 36, 54, 72, 96,
+108, 144. In binary that is the word for a power of three (`1`, `11`, `1001`, `11011`) shifted left by `b`
+— popcount 1, 2 or 4, trailing zeros equal to `b`. Odd factors other than `3^a` (5, 7, 15, 21, 45, 135)
+appear only in the *rung sums* (30, 56, 90, 270): they count orbits, they are not orbit structure.
+
+That gives two readings of the same bit mask, and they are the two factors of the symmetry group.
+
+**log2 — presence.** The 256-bit tight mask is pure presence: bit `i` says "behaviour `i` is tight". All
+the machinery on it is Boolean — AND, subset-containment for adjacency, the witness scan, the beano slot
+index `(j << 6) | i`, the grid/bit canonicaliser. The powers `2^b` in an orbit size are exactly the free
+binary moves: the 2-group part acting without fixed points (outcome zero/nonzero swaps, setting swaps,
+party exchange).
+
+**log3 — structure.** `S_4` has the normal series `S_4 ▹ A_4 ▹ V_4` with `A_4/V_4 ≅ Z/3`. That quotient is
+the *orientation of the three nonzero outcomes*: 4 outcomes = 1 zero + 3 nonzeros, so an outcome symbol is
+a presence bit times a trit (which of the three nonzero values). A `3^a` factor in an orbit size counts
+how many independent **ternary phases** the stabiliser still moves — one `Z/3` torsor per setting. On the
+target seed the two orbits trade a phase for a bit: `144 = 2^4·3^2` vs `96 = 2^5·3` (ratio 3:2). So the
+ladder's multiplicative shape is a type word of `(trits, bits)` pairings.
+
+**What is conjectured and how to check it.** The group theory is textbook and the `2^b·3^a` factorisation
+of orbit sizes is forced by `|G| ∈ {2,3}`-groups (Burnside: such groups are solvable, composition series
+with index 2 and 3 steps only). The *claim that the orbit index is combinatorial* — the orbits being the
+answer-type classes, not geometry — is not proved. Check: tag the seed's tight vertices by their
+zero-slot pattern (which `(setting, outcome)` carries the zero of `p(0,0|0,0)`), verify the 144 and 96
+sets are exactly the type classes; at (2,3,2,4) the three orbits 72, 36, 24 against its type word.
+
+**Consequence for canonicalisation (if it holds).** Two-pass: structure first (fix the trit tuple — the
+cyclic order of the three nonzero outcomes per setting), then presence (existing `canonical_mask_hybrid`
+over the 2-group/orbit BFS). Today only the presence pass exists; a phase key (the `Z/3` image of the
+relabelling that canonicalises a mask) is the missing log3 coordinate.
+
+**Not in the literature we cite.** Bremner–Sikiric–Schurmann and Dutour Sikirić treat symmetry as orbits
+and decomposition; nothing there splits the multiplicity into a 2-part channel and a 3-part channel. The
+"presence vs structure" reading is ours. (Three unrelated 3s live in this house: this orbit ladder's
+`Z/3`; the ternary bilinear schemes in `structure/bilinear.rs`; and NVIDIA GSP's `radix3` page-table depth
+in the driver notes on puter.)

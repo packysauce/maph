@@ -295,6 +295,8 @@ time. Alternative to price: the ridge polytope of the seed facet is the polar-is
 split; its rays (= ridges of F) may be enumerated as the extreme rays of the quotient cone (fundamental
 domain under K), which is SymPol's ADM-style symmetry handling.
 
+The home for this ladder and its reading is now `docs/facet-enumeration.md` ("the 2-part and the 3-part").
+
 ## 2026-12-18 stabiliser orbit ladder (seed / positivity facet)
 
 seed_stabiliser_orbits(sa,oa,sb,ob), largest first:
