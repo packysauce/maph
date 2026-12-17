@@ -364,19 +364,48 @@ fn sweep_on_gpu(
         ));
     }
     req.push_str("end\n");
+    let trace = std::env::var_os("SWEEP_RUNNER_TRACE").is_some();
     let mut lock = runner.lock().unwrap();
-    lock.stdin.write_all(req.as_bytes()).ok()?;
-    lock.stdin.flush().ok()?;
+    if let Err(e) = lock.stdin.write_all(req.as_bytes()) {
+        if trace {
+            eprintln!("gpu sweep: write request failed: {e}");
+        }
+        return None;
+    }
+    if let Err(e) = lock.stdin.flush() {
+        if trace {
+            eprintln!("gpu sweep: flush failed: {e}");
+        }
+        return None;
+    }
     let mut line = String::new();
     let mut count = 0usize;
     loop {
         line.clear();
-        lock.out.read_line(&mut line).ok()?;
+        if let Err(e) = lock.out.read_line(&mut line) {
+            if trace {
+                eprintln!("gpu sweep: read failed: {e}");
+            }
+            return None;
+        }
         if line.starts_with("final ") {
-            count = line.split_whitespace().nth(1)?.parse().ok()?;
-            break;
+            match line.split_whitespace().nth(1).and_then(|s| s.parse().ok()) {
+                Some(c) => {
+                    count = c;
+                    break;
+                }
+                None => {
+                    if trace {
+                        eprintln!("gpu sweep: bad final line: {line:?}");
+                    }
+                    return None;
+                }
+            }
         }
         if line.is_empty() {
+            if trace {
+                eprintln!("gpu sweep: runner closed stdout before final");
+            }
             return None;
         }
     }
@@ -384,17 +413,41 @@ fn sweep_on_gpu(
     let mut out_masks: Vec<[u64; WORDS]> = Vec::with_capacity(count);
     for _ in 0..count {
         line.clear();
-        lock.out.read_line(&mut line).ok()?;
-        let (ray_part, mask_part) = line.split_once('|')?;
-        let vals: Vec<i128> = ray_part
+        if lock.out.read_line(&mut line).is_err() {
+            return None;
+        }
+        let Some((ray_part, mask_part)) = line.split_once('|') else {
+            if trace {
+                eprintln!(
+                    "gpu sweep: no | in ray line: {:?}",
+                    &line[..line.len().min(80)]
+                );
+            }
+            return None;
+        };
+        let vals: Option<Vec<i128>> = ray_part
             .split_whitespace()
             .skip(1)
             .take(dim)
             .map(|s| s.parse().ok())
-            .collect::<Option<Vec<_>>>()?;
+            .collect::<Option<Vec<_>>>();
+        let Some(vals) = vals else {
+            if trace {
+                eprintln!("gpu sweep: ray value parse failed");
+            }
+            return None;
+        };
         let mut mask = [0u64; WORDS];
         for (w, tok) in mask_part.split_whitespace().take(4).enumerate() {
-            mask[w] = tok.parse().ok()?;
+            match tok.parse() {
+                Ok(x) => mask[w] = x,
+                Err(_) => {
+                    if trace {
+                        eprintln!("gpu sweep: mask parse failed");
+                    }
+                    return None;
+                }
+            }
         }
         out_rays.push(vals);
         out_masks.push(mask);
@@ -402,9 +455,14 @@ fn sweep_on_gpu(
     line.clear();
     loop {
         line.clear();
-        lock.out.read_line(&mut line).ok()?;
+        if lock.out.read_line(&mut line).is_err() {
+            return None;
+        }
         if line.starts_with("done") || line.is_empty() {
             break;
+        }
+        if trace {
+            eprintln!("gpu sweep: unexpected line after rays: {:?}", line);
         }
         return None;
     }
