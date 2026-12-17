@@ -2,8 +2,8 @@
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
 use maph::number::limbs::{
-    adjacent_pair, combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, pair_ray,
-    row_dots, row_signs,
+    adjacent_pair, combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, pair_if_adjacent,
+    pair_ray, row_dots, row_signs,
 };
 
 fn limbs_of(value: i128) -> (u64, u64) {
@@ -613,4 +613,71 @@ fn adjacent_pair_is_the_witness_predicate() {
     assert_eq!(adjacent_pair::<4>(&masks, 3, 0, 1, 4), 0); // shared 3 < 4
     masks[8] = 0b111;
     assert_eq!(adjacent_pair::<4>(&masks, 2, 0, 1, 2), 1); // ray 2 not live
+}
+
+/// `pair_if_adjacent`: 0 and no write unless the pair passes `adjacent_pair`; 1 and the fresh ray when it does.
+#[test]
+fn pair_if_adjacent_gates_pair_ray_on_adjacency() {
+    const DIM: usize = 49;
+    const LOG: usize = 6;
+    const WORDS: usize = 4;
+    let row_lo: [u64; DIM] = std::array::from_fn(|i| i as u64 + 1);
+    let row_hi = [0u64; DIM];
+    let mut flat_lo = vec![0u64; 128];
+    let mut flat_hi = vec![0u64; 128];
+    for i in 0..DIM {
+        flat_lo[i] = i as u64 + 2;
+        flat_lo[(1 << LOG) | i] = 2 * i as u64 + 1;
+    }
+    // masks: p and q share 3 rows, a third ray r contains the shared set -> not adjacent
+    let mut masks = vec![0u64; 3 * WORDS];
+    masks[0] = 0b111;
+    masks[WORDS] = 0b111;
+    masks[2 * WORDS] = 0b111;
+    let mut out_lo = [0u64; DIM];
+    let mut out_hi = [0u64; DIM];
+    let verdict = pair_if_adjacent::<DIM, LOG, WORDS>(
+        &row_lo,
+        &row_hi,
+        &flat_lo,
+        &flat_hi,
+        &masks,
+        3,
+        0,
+        1,
+        2,
+        &mut out_lo,
+        &mut out_hi,
+    );
+    assert_eq!(verdict, 0);
+    assert_eq!(out_lo, [0u64; DIM], "no write when not adjacent");
+    // drop the witness: the pair is adjacent and the fresh ray equals pair_ray's
+    let verdict = pair_if_adjacent::<DIM, LOG, WORDS>(
+        &row_lo,
+        &row_hi,
+        &flat_lo,
+        &flat_hi,
+        &masks,
+        2,
+        0,
+        1,
+        2,
+        &mut out_lo,
+        &mut out_hi,
+    );
+    assert_eq!(verdict, 1);
+    let mut want_lo = [0u64; DIM];
+    let mut want_hi = [0u64; DIM];
+    pair_ray::<DIM, LOG>(
+        &row_lo,
+        &row_hi,
+        &flat_lo,
+        &flat_hi,
+        0,
+        1,
+        &mut want_lo,
+        &mut want_hi,
+    );
+    assert_eq!(out_lo, want_lo);
+    assert_eq!(out_hi, want_hi);
 }

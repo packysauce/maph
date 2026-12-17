@@ -161,3 +161,17 @@ definition), `adj_check.swift` → `ADJACENCY_OK`. Rust test `adjacent_pair_is_t
 tight [v...]` from `gift_wrap_classes` + `tight_mask`. Test `tests/certificate.rs` on (2,2,2,2): 16 vertices,
 2 classes, every line well formed. Not yet: ridges per class mapped to classes (adjacency closure line), a
 seed parameter for the (2,4,2,4) walk (positivity seed degenerates), and a CLI verb.
+
+## 2026-12-17 SMALL_STEP in pieces: `pair_if_adjacent` and turbofish in the walker
+
+- `number/limbs.rs::pair_if_adjacent<DIM, LOG, WORDS>`: calls `adjacent_pair`, and on 1 calls `pair_ray` into
+  the out arrays and returns 1; on 0 returns 0 and writes nothing. Emitted:
+  `int pair_if_adjacent(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, ulong* masks, ulong live, ulong p, ulong q, ulong min_shared, ulong out_lo[49], ulong out_hi[49])`.
+  Rust test `pair_if_adjacent_gates_pair_ray_on_adjacency` (17 limb tests).
+- Walker: `f::<N>(…)` (turbofish) now emits as the bare call `f(…)` — previously `CUDA can only call a bare
+  function name`. Const args on calls are not carried into the emitted text, so the callee instantiation comes
+  from *its own* attribute (`adjacent_pair` is `WORDS = 4`); `pair_if_adjacent` therefore also declares
+  `WORDS = 4` for now.
+- Still open for SMALL_STEP_OK: the host loop over a row (signs via row_signs → positive×negative pairs →
+  pair_if_adjacent per pair → dedupe + mask union) hooked to a GPU runner and compared against `sweep_state` on
+  (2,2,2,2); masks on GPU would be `WORDS = 4` (256 rows) for the target.

@@ -555,3 +555,28 @@ pub const fn adjacent_pair<const WORDS: usize>(
     }
     adjacent
 }
+
+/// One adjacent pair of a DD row step: if the pair passes `adjacent_pair`, write the fresh ray (the
+/// `pair_ray` contraction, gcd-normalised) into `out`, and return 1; otherwise return 0 and leave `out` alone.
+#[cuda(DIM = 49, LOG = 6, WORDS = 4)]
+#[metal(DIM = 49, LOG = 6, WORDS = 4)]
+pub const fn pair_if_adjacent<const DIM: usize, const LOG: usize, const WORDS: usize>(
+    row_lo: &[u64; DIM],
+    row_hi: &[u64; DIM],
+    ray_lo: &[u64],
+    ray_hi: &[u64],
+    masks: &[u64],
+    live: usize,
+    p: usize,
+    q: usize,
+    min_shared: usize,
+    out_lo: &mut [u64; DIM],
+    out_hi: &mut [u64; DIM],
+) -> i32 {
+    let adjacent: i32 = adjacent_pair::<WORDS>(masks, live, p, q, min_shared);
+    if adjacent != 0 {
+        pair_ray::<DIM, LOG>(row_lo, row_hi, ray_lo, ray_hi, p, q, out_lo, out_hi);
+        return 1;
+    }
+    0
+}

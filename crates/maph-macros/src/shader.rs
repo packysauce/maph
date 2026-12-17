@@ -395,7 +395,8 @@ impl<S: Spelling> Body<S> {
                         format!("{} can only call a named function", S::NAME),
                     ));
                 };
-                let Some(name) = function.path.get_ident() else {
+                // a turbofish (`f::<N>(…)`) names the same function: the dialect emits the bare name
+                let Some(name) = function.path.segments.last().map(|segment| &segment.ident) else {
                     return Err(syn::Error::new_spanned(
                         function,
                         format!("{} can only call a bare function name", S::NAME),
