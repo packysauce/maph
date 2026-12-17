@@ -722,4 +722,13 @@ fn the_seed_stabiliser_suborbits_on_the_144_row_orbit() {
         h.len(),
         sizes
     );
+    let plan = maph::search::pivot::orbit_block_plan(&gens, &orbit144, 256);
+    let mut plan_sizes: Vec<usize> = plan.iter().map(|b| b.len()).collect();
+    plan_sizes.sort_unstable_by(|a, b| b.cmp(a));
+    println!(
+        "orbit block plan: {} blocks, sizes {:?}, total {}",
+        plan.len(),
+        plan_sizes,
+        plan.iter().map(|b| b.len()).sum::<usize>()
+    );
 }
