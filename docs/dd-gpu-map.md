@@ -175,3 +175,14 @@ seed parameter for the (2,4,2,4) walk (positivity seed degenerates), and a CLI v
 - Still open for SMALL_STEP_OK: the host loop over a row (signs via row_signs → positive×negative pairs →
   pair_if_adjacent per pair → dedupe + mask union) hooked to a GPU runner and compared against `sweep_state` on
   (2,2,2,2); masks on GPU would be `WORDS = 4` (256 rows) for the target.
+
+## 2026-12-17 SMALL_STEP: blocked on a seam in `sweep_state`
+
+Trying to write the step oracle hit this: `sweep_state(rows, stop_after, cap)` breaks only *after* it has
+processed a row and pushed it to `done`, and `done` starts with the chosen basis rows. At (2,2,2,2) that is
+dim = 9 (affine dim 8): `stop_after = 9, 10, 11` all return the same state (10 rays, `done` = 9 chosen + row 3).
+So the state *before* row 3 cannot be read out of `sweep_state` at all — every call already has one row applied.
+Needed seam: either expose the initial rays/masks construction, or have `sweep_state` check `stop_after` before
+the row (so `stop_after = dim` returns the initial basis state, 9 rays). With that, the step oracle is: before =
+stop_after dim, after = stop_after dim+1, and the row is the one in `done_after \ done_before`.
+`facets::integer_ray` is now `pub` (the test needs it).

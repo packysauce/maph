@@ -203,7 +203,7 @@ fn null_vector(rows: &[Vec<Frac>], dim: usize) -> Vec<Frac> {
 
 /// Scale a rational vector by a *positive* rational to a primitive integer vector. Direction is preserved: this is
 /// the only normalisation a ray may have.
-fn integer_ray(vector: &[Frac]) -> Vec<i128> {
+pub fn integer_ray(vector: &[Frac]) -> Vec<i128> {
     let mut common = 1i128;
     for x in vector {
         common = common / gcd(common, x.denominator()) * x.denominator();
