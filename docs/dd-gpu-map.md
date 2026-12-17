@@ -41,7 +41,7 @@ where the piece lives.
    a kernel line: it needs the 240-tight-vertex seed's ridge DD to get past its degeneration (Abandoned at
    the cap in every row order; a different adjacency route, or an orbit-wise step, or a different seed —
    not more speed).
-9. **`CERT_OK`** — the certificate the lefttosolve answer would be: N classes closed under adjacency, one
+9. **`CERT_OK`** (partly done: `certificate` now emits per-class ridge counts and `across [class indices]` plus a final `closed under adjacency: yes/no`; verified for (2,2,2,2) and (2,3,2,4) — 9 classes, closed, no unlisted, 103 s. Still open: (2,4,2,4) needs a non-degenerate seed, and a CLI verb) — the certificate the lefttosolve answer would be: N classes closed under adjacency, one
    facet inequality per class, its tight vertices, every ridge adjacency mapped to a listed class, no
    unresolved entries. Needs 8 plus a writer.
 
@@ -271,3 +271,12 @@ more than 128 rays, so the process crashed and `sweep_state` silently fell back 
 showed 0 GPU sweeps). Fixed: `flatLo` is `live * 64` in `sweep_check.swift` and `sweep_runner.swift`, and
 `min_shared` is now `dim - 3` (affine dim − 2; `sweep_state`'s `dim` is rows[0].len() = affine dim + 1).
 Re-run: 9 GPU sweeps engaged, **WALK_KEYS_MATCH** (`classes 9`), facets 4/4 with the runner, 11 checks green.
+
+## 2026-12-18 certificate closure
+
+`search/certificate.rs::certificate(sa,oa,sb,ob)` now lists, per class, `ridges N across [j …]` — every ridge's
+other facet is found with `pivot::neighbour` (made `pub(crate)`) and its class looked up by canonical mask key
+(`canonical_mask_hybrid` of the tight set) — and ends with `closed under adjacency: yes|no`. Tests:
+`tests/certificate.rs` (2,2,2,2) passes fast; `the_certificate_of_the_second_rung_closes` (ignored, explicit)
+on (2,3,2,4): **facet classes 9, closed under adjacency: yes, no unlisted**, 103 s, text at
+`/tmp/certificate_2324.txt`. Remaining for the target: a non-degenerate seed for (2,4,2,4) and a CLI verb.

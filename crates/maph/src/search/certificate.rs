@@ -6,7 +6,8 @@
 //! adjacency closure, CERT_OK.
 
 use super::facets::{affine_coordinates, behaviours, tight_mask};
-use super::pivot::gift_wrap_classes;
+use super::pivot::{canonical_mask_hybrid, gift_wrap_classes, neighbour, ridges_with_retry};
+use crate::number::frac::Frac;
 
 /// The certificate of the class walk started from `seed`, as text: header, then one block per class.
 pub fn certificate(
@@ -26,23 +27,72 @@ pub fn certificate(
         dim,
         classes.len()
     ));
+    // class keys: the canonical form of each representative's tight set, so a neighbour's class is a lookup
+    let keys: Vec<Vec<u64>> = classes
+        .iter()
+        .map(|ray| {
+            canonical_mask_hybrid(
+                settings_a,
+                outcomes_a,
+                settings_b,
+                outcomes_b,
+                &tight_mask(ray, &coordinates),
+            )
+        })
+        .collect();
+    let d = dim + 1;
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let mut closed = true;
     for (index, ray) in classes.iter().enumerate() {
         let mask = tight_mask(ray, &coordinates);
-        let mut tight: Vec<String> = Vec::new();
+        let mut tight: Vec<usize> = Vec::new();
         for (word, bits) in mask.iter().enumerate() {
             let mut bits = *bits;
             while bits != 0 {
-                let bit = bits.trailing_zeros() as usize;
-                tight.push((word * 64 + bit).to_string());
+                tight.push(word * 64 + bits.trailing_zeros() as usize);
                 bits &= bits - 1;
             }
         }
+        let tight_text: Vec<String> = tight.iter().map(|i| i.to_string()).collect();
         let coefficients: Vec<String> = ray.iter().map(|c| c.to_string()).collect();
+        // ridges of the representative; each ridge's other facet's class should be on the list
+        let ridges = ridges_with_retry(&tight, &vertices, None, 1).unwrap_or_default();
+        let mut across: Vec<String> = Vec::new();
+        for ridge in &ridges {
+            let other = neighbour(ridge, &rows, ray, d);
+            let key = canonical_mask_hybrid(
+                settings_a,
+                outcomes_a,
+                settings_b,
+                outcomes_b,
+                &tight_mask(&other, &coordinates),
+            );
+            match keys.iter().position(|k| *k == key) {
+                Some(j) => across.push(j.to_string()),
+                None => {
+                    across.push("unlisted".to_string());
+                    closed = false;
+                }
+            }
+        }
         out.push_str(&format!(
-            "class {index}: inequality [{}] tight [{}]\n",
+            "class {index}: inequality [{}] tight [{}] ridges {} across [{}]\n",
             coefficients.join(" "),
-            tight.join(" ")
+            tight_text.join(" "),
+            ridges.len(),
+            across.join(" ")
         ));
     }
+    out.push_str(&format!(
+        "closed under adjacency: {}\n",
+        if closed { "yes" } else { "no" }
+    ));
     out
 }

@@ -378,7 +378,12 @@ pub fn ridges_with_retry_in_group(
 }
 
 /// The facet across a ridge: the extreme ray of `{y : a_r . y = 0 for r in ridge} cap C` that is not `current`.
-fn neighbour(ridge: &[usize], rows: &[Vec<Frac>], current: &[i128], dim: usize) -> Vec<i128> {
+pub(crate) fn neighbour(
+    ridge: &[usize],
+    rows: &[Vec<Frac>],
+    current: &[i128],
+    dim: usize,
+) -> Vec<i128> {
     let subset: Vec<Vec<Frac>> = ridge.iter().map(|&i| rows[i].clone()).collect();
     let basis = null_basis(&subset, dim);
     assert!(
