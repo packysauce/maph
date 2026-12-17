@@ -432,3 +432,76 @@ pub fn sweep_wide<const DIM: usize, const CAP: usize, const W: usize, const MWOR
     }
     (cur, complete)
 }
+
+/// Expand orbit representatives into their full invariant ray set under the generator matrices
+/// (fixed arrays, bounded BFS over the output arena). Returns `(rays, count, complete)`.
+pub fn expand_orbits_wide<
+    const DIM: usize,
+    const CAP: usize,
+    const OUT: usize,
+    const W: usize,
+    const GENS: usize,
+>(
+    reps: &[[Wide<W>; DIM]; CAP],
+    rep_count: usize,
+    matrices: &[[[Wide<W>; DIM]; DIM]; GENS],
+    out: &mut [[Wide<W>; DIM]; OUT],
+) -> (usize, bool) {
+    let mut count = 0usize;
+    let mut complete = true;
+    let mut r = 0usize;
+    while r < rep_count {
+        let mut present = false;
+        let mut j = 0usize;
+        while j < count {
+            if out[j] == reps[r] {
+                present = true;
+                break;
+            }
+            j += 1;
+        }
+        if !present {
+            if count >= OUT {
+                complete = false;
+                break;
+            }
+            out[count] = reps[r];
+            count += 1;
+        }
+        let mut head = 0usize; // walk all current output entries; new images append after count
+        while head < count {
+            let mut gi = 0usize;
+            while gi < GENS {
+                let img = apply_wide::<DIM, W>(&matrices[gi], &out[head]);
+                let mut found = false;
+                let mut q = 0usize;
+                while q < count {
+                    if out[q] == img {
+                        found = true;
+                        break;
+                    }
+                    q += 1;
+                }
+                if !found {
+                    if count < OUT {
+                        out[count] = img;
+                        count += 1;
+                    } else {
+                        complete = false;
+                        break;
+                    }
+                }
+                gi += 1;
+            }
+            if !complete {
+                break;
+            }
+            head += 1;
+        }
+        if !complete {
+            break;
+        }
+        r += 1;
+    }
+    (count, complete)
+}
