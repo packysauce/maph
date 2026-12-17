@@ -183,6 +183,36 @@ pub fn ray_action(rows: &[Vec<Frac>], perm: &[usize]) -> Vec<Vec<Frac>> {
     m
 }
 
+/// The action of a row permutation on a list of integer rays (already primitive): each ray is mapped
+/// through [`ray_action`] and brought back to a primitive integer vector.
+///
+/// This is the piece an orbit-wise double description needs to carry rays as K-orbit representatives:
+/// the linear map on the dual space, applied to integer ray coordinates, then canonicalised.
+pub fn ray_action_on_rays(
+    rows: &[Vec<Frac>],
+    perm: &[usize],
+    rays: &[Vec<i128>],
+) -> Vec<Vec<i128>> {
+    let m = ray_action(rows, perm);
+    let dim = m.len();
+    rays.iter()
+        .map(|ray| {
+            let z: Vec<Frac> = (0..dim)
+                .map(|r| {
+                    let mut total = Frac::zero();
+                    for (c, cell) in m[r].iter().enumerate() {
+                        if *cell != Frac::zero() && ray[c] != 0 {
+                            total = total.add(&cell.mul(&Frac::new(ray[c], 1)));
+                        }
+                    }
+                    total
+                })
+                .collect();
+            primitive(&z)
+        })
+        .collect()
+}
+
 /// The inverse of a square matrix over the rationals, by Gauss-Jordan.
 fn inverse_matrix(a: &[Vec<Frac>]) -> Vec<Vec<Frac>> {
     let dim = a.len();
