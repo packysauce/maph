@@ -505,3 +505,53 @@ pub const fn pair_ray<const DIM: usize, const LOG: usize>(
     );
     normalise_ray(out_lo, out_hi);
 }
+
+/// The DD's adjacency predicate for one pair of rays, on GPU: the pair's common zero set is
+/// `inter = mask[p] & mask[q]`; the pair is adjacent iff `inter` has at least `min_shared` rows and no third
+/// live ray vanishes on all of them. `masks` is flat (`WORDS` words per ray); returns 1 adjacent, 0 not.
+#[cuda(WORDS = 4)]
+#[metal(WORDS = 4)]
+pub const fn adjacent_pair<const WORDS: usize>(
+    masks: &[u64],
+    live: usize,
+    p: usize,
+    q: usize,
+    min_shared: usize,
+) -> i32 {
+    let mut inter: [u64; WORDS] = [0; WORDS];
+    let mut shared: usize = 0;
+    let mut w: usize = 0;
+    while w < WORDS {
+        let v: u64 = masks[p * WORDS + w] & masks[q * WORDS + w];
+        inter[w] = v;
+        let mut bits: u64 = v;
+        while bits != 0 {
+            bits = bits & (bits - 1);
+            shared += 1;
+        }
+        w += 1;
+    }
+    if shared < min_shared {
+        return 0;
+    }
+    let mut adjacent: i32 = 1;
+    let mut t: usize = 0;
+    while t < live {
+        if t != p && t != q {
+            let mut contains: bool = true;
+            let mut ww: usize = 0;
+            while ww < WORDS {
+                let m: u64 = masks[t * WORDS + ww];
+                if (m & inter[ww]) != inter[ww] {
+                    contains = false;
+                }
+                ww += 1;
+            }
+            if contains {
+                adjacent = 0;
+            }
+        }
+        t += 1;
+    }
+    adjacent
+}

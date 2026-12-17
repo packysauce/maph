@@ -30,7 +30,7 @@ where the piece lives.
 4. **`SMALL_STEP_OK`** — one DD row step (partition rays by sign of `row · ray`, pair the opposite sides,
    emit + normalise the fresh rays, dedupe) on the GPU = the CPU `sweep_state` step for a small rung
    (e.g. (2,2,2,2)). Needs the pair kernel + adjacency (see 5) + a dedupe check.
-5. **`ADJACENCY_OK`** — the witness scan (posting list, popdesc order, early exit) on the GPU = the CPU
+5. **`ADJACENCY_OK`** (done: `tools/metal/adj_check.swift` + `adj_oracle.txt` → `ADJACENCY_OK`, 200 pairs) — the witness scan (posting list, popdesc order, early exit) on the GPU = the CPU
    adjacency verdicts for the same pairs on a rung. Currently the adjacency test is CPU-only (`sweep_state`).
 6. **`SWEEP_RUNG_OK`** — the whole ridge DD for a small rung on the GPU = CPU `sweep_state` ray list and
    counts (bit-for-bit same rays, since the arithmetic is exact).
@@ -140,3 +140,16 @@ candidate pair. Plan for the slice:
   verdicts → **`ADJACENCY_OK`**.
 - Then wire `pair_ray` behind the predicate and one whole row step can be compared to `sweep_state` →
   **`SMALL_STEP_OK`**.
+
+## 2026-12-16 `ADJACENCY_OK`
+
+`number/limbs.rs::adjacent_pair<WORDS>(masks, live, p, q, min_shared)` — emitted MSL
+`int adjacent_pair(ulong* masks, ulong live, ulong p, ulong q, ulong min_shared)`: `inter = mask[p] & mask[q]`,
+popcount by `bits &= bits - 1` (no intrinsic needed), `shared < min_shared` → 0, else 0 iff some third live
+ray contains `inter`. Note: the emitted `ulong*` parameter is a generic pointer, so a harness kernel must copy
+device buffers into a thread-local array before calling it (device pointer does not bind to the default
+address space).
+
+Oracle: `tools/metal/make_adj_oracle.py` → `adj_oracle.txt` (200 random mask tables, the verdict from the
+definition), `adj_check.swift` → `ADJACENCY_OK`. Rust test `adjacent_pair_is_the_witness_predicate`.
+9 checks in `run_checks.sh`; map #4 (SMALL_STEP) is now the only pre-sweep kernel left.

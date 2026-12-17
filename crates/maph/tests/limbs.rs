@@ -2,7 +2,8 @@
 //! GPU run in `tools/metal/limbs_check.swift` is compared against.
 
 use maph::number::limbs::{
-    combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, pair_ray, row_dots, row_signs,
+    adjacent_pair, combine_rays, divide_ray, divide128, dot_sign, gcd128, mul_hi, pair_ray,
+    row_dots, row_signs,
 };
 
 fn limbs_of(value: i128) -> (u64, u64) {
@@ -597,4 +598,19 @@ fn gcd_i128(mut a: i128, mut b: i128) -> i128 {
         b = t;
     }
     a
+}
+
+/// `adjacent_pair` is the witness predicate: no third live ray contains the pair's common zero set.
+#[test]
+fn adjacent_pair_is_the_witness_predicate() {
+    let mut masks = [0u64; 12];
+    masks[0] = 0b111;
+    masks[4] = 0b111; // ray 1
+    masks[8] = 0b110; // ray 2: does not contain 0b111
+    assert_eq!(adjacent_pair::<4>(&masks, 3, 0, 1, 2), 1);
+    masks[8] = 0b111; // ray 2 now contains the common zero set
+    assert_eq!(adjacent_pair::<4>(&masks, 3, 0, 1, 2), 0);
+    assert_eq!(adjacent_pair::<4>(&masks, 3, 0, 1, 4), 0); // shared 3 < 4
+    masks[8] = 0b111;
+    assert_eq!(adjacent_pair::<4>(&masks, 2, 0, 1, 2), 1); // ray 2 not live
 }
