@@ -947,6 +947,12 @@ fn the_wide_bit_array_matches_u128_arithmetic() {
     assert!(ok);
     assert_eq!(next, 3, "positive x plus the two zero y rays");
     assert_eq!(out_masks[1][0], 1u64, "the two y rays are tight on row 0");
+    // bitset sign split over the 2-D rays: +x bit0, -x bit1, +y bit2 -> zero on row (1,0)
+    let mut pos = [0u64; 1];
+    let mut neg = [0u64; 1];
+    let mut zero = [0u64; 1];
+    maph::search::block::row_split::<2, 8>(&rays, 4, &row, &mut pos, &mut neg, &mut zero);
+    assert_eq!((pos[0], neg[0], zero[0]), (0b0001, 0b0010, 0b1100));
 }
 
 #[test]
