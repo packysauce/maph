@@ -2,6 +2,7 @@
 //! candidate-pair bitsets, all slice-based so the same code sits on device buffers.
 
 use super::orbits::{combine_wide, dot_wide, sign_wide};
+
 use super::wide::Wide;
 
 /// The block capacity for the 144/240-row cones: 32,768 = 2^15 covers the 29,497-ray 144-cone.

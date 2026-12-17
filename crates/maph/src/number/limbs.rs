@@ -582,3 +582,85 @@ pub const fn pair_if_adjacent<const DIM: usize, const LOG: usize, const WORDS: u
     }
     0
 }
+/// The 32k-block pair kernel on flat row-major rays (`ray[p*DIM + i]`), the layout the block
+/// buffers use (unlike the `(j << LOG) | i` beano layout of the 128-ray kernels).
+#[cuda(DIM = 48)]
+#[metal(DIM = 48)]
+pub const fn block_pair_ray<const DIM: usize>(
+    row_lo: &[u64; DIM],
+    row_hi: &[u64; DIM],
+    ray_lo: &[u64],
+    ray_hi: &[u64],
+    p: usize,
+    q: usize,
+    out_lo: &mut [u64; DIM],
+    out_hi: &mut [u64; DIM],
+) {
+    let mut p_lo: [u64; DIM] = [0; DIM];
+    let mut p_hi: [u64; DIM] = [0; DIM];
+    let mut q_lo: [u64; DIM] = [0; DIM];
+    let mut q_hi: [u64; DIM] = [0; DIM];
+    let mut dp_lo: u64 = 0;
+    let mut dp_hi: u64 = 0;
+    let mut dq_lo: u64 = 0;
+    let mut dq_hi: u64 = 0;
+    let mut i: usize = 0;
+    while i < DIM {
+        let a_lo: u64 = row_lo[i];
+        let a_hi: u64 = row_hi[i];
+        let b_lo: u64 = ray_lo[p * DIM + i];
+        let b_hi: u64 = ray_hi[p * DIM + i];
+        p_lo[i] = b_lo;
+        p_hi[i] = b_hi;
+        let prod_lo: u64 = a_lo * b_lo;
+        let prod_hi: u64 = mul_hi(a_lo, b_lo) + a_lo * b_hi + a_hi * b_lo;
+        let next: u64 = dp_lo + prod_lo;
+        if next < dp_lo {
+            dp_hi += 1;
+        }
+        dp_hi += prod_hi;
+        dp_lo = next;
+        let c_lo: u64 = ray_lo[q * DIM + i];
+        let c_hi: u64 = ray_hi[q * DIM + i];
+        q_lo[i] = c_lo;
+        q_hi[i] = c_hi;
+        let prod2_lo: u64 = a_lo * c_lo;
+        let prod2_hi: u64 = mul_hi(a_lo, c_lo) + a_lo * c_hi + a_hi * c_lo;
+        let next2: u64 = dq_lo + prod2_lo;
+        if next2 < dq_lo {
+            dq_hi += 1;
+        }
+        dq_hi += prod2_hi;
+        dq_lo = next2;
+        i += 1;
+    }
+    combine_rays(
+        dp_lo, dp_hi, &q_lo, &q_hi, dq_lo, dq_hi, &p_lo, &p_hi, out_lo, out_hi,
+    );
+    normalise_ray(out_lo, out_hi);
+}
+
+/// One adjacent pair of a 32k-block row step: `adjacent_pair` on the flat mask table, then
+/// `block_pair_ray` on the flat row-major ray buffer. Returns 1 and writes `out` when adjacent.
+#[cuda(DIM = 48, WORDS = 4)]
+#[metal(DIM = 48, WORDS = 4)]
+pub const fn block_pair_if_adjacent<const DIM: usize, const WORDS: usize>(
+    row_lo: &[u64; DIM],
+    row_hi: &[u64; DIM],
+    ray_lo: &[u64],
+    ray_hi: &[u64],
+    masks: &[u64],
+    live: usize,
+    p: usize,
+    q: usize,
+    min_shared: usize,
+    out_lo: &mut [u64; DIM],
+    out_hi: &mut [u64; DIM],
+) -> i32 {
+    let adjacent: i32 = adjacent_pair::<WORDS>(masks, live, p, q, min_shared);
+    if adjacent != 0 {
+        block_pair_ray::<DIM>(row_lo, row_hi, ray_lo, ray_hi, p, q, out_lo, out_hi);
+        return 1;
+    }
+    0
+}
