@@ -206,8 +206,8 @@ as binary words. At the target
 
     |G| = 2^15 · 3^4 = 32,768 · 81 = 2,654,208
 
-with `G = (S_4 ≀ S_2) × (S_4 ≀ S_2) ⋊ C_2`: the odd part is one `Z/3` per setting (`3^4`, four settings),
-everything else is a 2-group. By orbit–stabiliser every orbit size divides `|G|`, so every orbit size is
+with `G = (S_4 ≀ S_2) × (S_4 ≀ S_2) ⋊ C_2`: the odd part is `3^4`, one `F_3` chief factor per setting (each `S_4` 
+contributes one), everything else a 2-group. By orbit–stabiliser every orbit size divides `|G|`, so every orbit size is
 `2^b · 3^a`; and the stabiliser of the seed facet `K = stab_G(F)` acts on its tight vertices in 2–3 orbits
 across the entire rung ladder:
 
@@ -236,12 +236,24 @@ index `(j << 6) | i`, the grid/bit canonicaliser. The powers `2^b` in an orbit s
 binary moves: the 2-group part acting without fixed points (outcome zero/nonzero swaps, setting swaps,
 party exchange).
 
-**log3 — structure.** `S_4` has the normal series `S_4 ▹ A_4 ▹ V_4` with `A_4/V_4 ≅ Z/3`. That quotient is
-the *orientation of the three nonzero outcomes*: 4 outcomes = 1 zero + 3 nonzeros, so an outcome symbol is
-a presence bit times a trit (which of the three nonzero values). A `3^a` factor in an orbit size counts
-how many independent **ternary phases** the stabiliser still moves — one `Z/3` torsor per setting. On the
-target seed the two orbits trade a phase for a bit: `144 = 2^4·3^2` vs `96 = 2^5·3` (ratio 3:2). So the
-ladder's multiplicative shape is a type word of `(trits, bits)` pairings.
+**log3 — structure.** `S_4` is solvable with the chief series `1 ◁ V_4 ◁ A_4 ◁ S_4`, whose factors are
+elementary abelian: `V_4 = F_2^2`, `A_4/V_4 = F_3^1`, `S_4/A_4 = F_2^1` (4·3·2 = 24). The single `F_3`
+factor is the odd prime showing up in `|G|`'s odd part; a `3^a` in an orbit size counts how many `F_3`
+chief factors are free. But be exact about what that factor is: `A_4/V_4 ≅ Z/3` is a **composition factor
+inside the chain**, not a quotient of `S_4`. `S_4` has no homomorphism onto `Z/3` — its abelianisation is
+`S_4/A_4 ≅ C_2` only (the sign). So the `3`-part is an extension datum, not a cyclic phase you can measure
+on an element; on an orbit you can measure only `v_3` of its size, a statistic, not a coordinate. Only the
+2-part is a genuine character (the parity/sign).
+
+**Primes present.** Because `|G| = 2·sa!·sb!·(oa!)^sa·(ob!)^sb`, the prime support is exactly the primes
+`p ≤ max(sa, sb, oa, ob)` that divide some factorial: at every rung here `max ≤ 4` → `{2, 3}` only
+(`S_2` = 2, `S_3` = 2·3, `S_4` = 2^3·3). A rung with 5 outcomes would bring 5 in (`S_5` = 2^3·3·5; at
+(2,5,2,5), `|G| = 2^15·3^4·5^4`) and 7 would bring 7 in, so a **per-prime place value tower would have one
+coordinate per prime ≤ max multiplicity** — but it stops being a digit tower above 4 outcomes: `S_5`
+contains `A_5`, simple non-abelian (order 60), so the chief series stops giving `F_p^d` factors, and there
+is no further `F_p`-vector-space stage to read a trit or a quintit from. Solvable (and so digit-readable)
+only for `max ≤ 4`. The honest object is therefore the chief series / `v_p` **profile** of the orbit
+sizes, not a homomorphism for each prime.
 
 **What is conjectured and how to check it.** The group theory is textbook and the `2^b·3^a` factorisation
 of orbit sizes is forced by `|G| ∈ {2,3}`-groups (Burnside: such groups are solvable, composition series
@@ -250,10 +262,11 @@ answer-type classes, not geometry — is not proved. Check: tag the seed's tight
 zero-slot pattern (which `(setting, outcome)` carries the zero of `p(0,0|0,0)`), verify the 144 and 96
 sets are exactly the type classes; at (2,3,2,4) the three orbits 72, 36, 24 against its type word.
 
-**Consequence for canonicalisation (if it holds).** Two-pass: structure first (fix the trit tuple — the
-cyclic order of the three nonzero outcomes per setting), then presence (existing `canonical_mask_hybrid`
-over the 2-group/orbit BFS). Today only the presence pass exists; a phase key (the `Z/3` image of the
-relabelling that canonicalises a mask) is the missing log3 coordinate.
+**Consequence for canonicalisation (if it holds).** Two-pass: structure first (the `F_3` chief-factor
+indexes — the coset in `A_4/V_4` of the relabelling that canonicalises a mask, which is well defined along
+the chain even though `S_4` has no map to `Z/3`), then presence (existing `canonical_mask_hybrid` over the
+2-group/orbit BFS). Today only the presence pass exists; the coset index in `A_4/V_4` is the missing log3
+datum.
 
 **Not in the literature we cite.** Bremner–Sikiric–Schurmann and Dutour Sikirić treat symmetry as orbits
 and decomposition; nothing there splits the multiplicity into a 2-part channel and a 3-part channel. The
