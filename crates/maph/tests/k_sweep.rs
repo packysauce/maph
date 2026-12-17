@@ -106,3 +106,66 @@ fn the_checkpoint_classes_row_orbit_probe() {
         );
     }
 }
+
+/// The positivity class's ridge double description in natural row order vs orbit-blocked order.
+/// Prints the ray count after every row (FACETS_TRACE for CPU, SWEEP_RUNNER_TRACE for GPU rows).
+#[test]
+#[ignore = "target facet ridge DD; reads /tmp/ckpt2424 and runs the sweep"]
+fn the_positivity_ridge_orbit_block_probe() {
+    use maph::Frac;
+    use maph::search::facets::{affine_coordinates, behaviours, sweep_state};
+
+    let (_rays, masks) = checkpoint();
+    // the checkpoint class with 240 tight vertices is the positivity facet
+    let mut idx = None;
+    for (k, m) in masks.iter().enumerate() {
+        let pop: u32 = m.iter().map(|w| w.count_ones()).sum();
+        if pop == 240 {
+            idx = Some(k);
+        }
+    }
+    let k = idx.expect("a 240-tight class");
+    let mask = &masks[k];
+    let vertices = behaviours(2, 4, 2, 4);
+    let tight: Vec<usize> = (0..vertices.len())
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let points: Vec<Vec<i128>> = tight.iter().map(|i| vertices[*i].clone()).collect();
+    let (coordinates, _) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    println!("rows {} dim {}", rows.len(), rows[0].len());
+
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, mask);
+    let mut orbit_of: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+    for (o, list) in orbits.iter().enumerate() {
+        for v in list {
+            orbit_of.insert(*v, o);
+        }
+    }
+    // row position -> vertex index is `tight[pos]`
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    order.sort_by_key(|pos| {
+        (orbit_of.get(&tight[*pos]).copied().unwrap_or(usize::MAX), *pos)
+    });
+    let rows_blocked: Vec<Vec<Frac>> = order.iter().map(|p| rows[*p].clone()).collect();
+    println!("orbit order: {:?}", order);
+    let cap: usize = 2_000_000;
+    let only_orbit = std::env::var_os("ORBIT_ONLY").is_some();
+    let modes: Vec<(&str, &Vec<Vec<Frac>>)> = if only_orbit {
+        vec![("orbit-blocked", &rows_blocked)]
+    } else {
+        vec![("natural", &rows), ("orbit-blocked", &rows_blocked)]
+    };
+    for (name, rs) in modes {
+        println!("=== {name} ===");
+        let (_rays, _masks, done, exceeded) = sweep_state(rs, usize::MAX, cap);
+        println!("{name}: done {} exceeded {exceeded}", done.len());
+    }
+}
