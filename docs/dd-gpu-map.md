@@ -153,3 +153,11 @@ address space).
 Oracle: `tools/metal/make_adj_oracle.py` → `adj_oracle.txt` (200 random mask tables, the verdict from the
 definition), `adj_check.swift` → `ADJACENCY_OK`. Rust test `adjacent_pair_is_the_witness_predicate`.
 9 checks in `run_checks.sh`; map #4 (SMALL_STEP) is now the only pre-sweep kernel left.
+
+## 2026-12-17 starting from the end: `certificate` (CERT_OK writer)
+
+`crates/maph/src/search/certificate.rs::certificate(sa, oa, sb, ob)` -> text: header (`maph facet certificate
+(sa,oa,sb,ob)`, vertex count, dimension, class count) then one block per class `class i: inequality [c...]
+tight [v...]` from `gift_wrap_classes` + `tight_mask`. Test `tests/certificate.rs` on (2,2,2,2): 16 vertices,
+2 classes, every line well formed. Not yet: ridges per class mapped to classes (adjacency closure line), a
+seed parameter for the (2,4,2,4) walk (positivity seed degenerates), and a CLI verb.

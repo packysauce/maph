@@ -29,6 +29,7 @@
 //! The driver is split: the vocabulary below is general, and [`four_cycles`] owns the enumeration. A second family
 //! moves the driver out of it; a first generalisation with one user would be a guess about what varies.
 
+pub mod certificate;
 pub mod facets;
 pub mod four_cycles;
 pub mod kernel;
