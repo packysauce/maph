@@ -2367,3 +2367,79 @@ pub fn order_compression_report(
     }
     out
 }
+
+/// Ridge-adjacency of the positivity facet to a class, by the digit-block complement: the positivity facet's
+/// tight set is every vertex except the block `{digit p_a = alpha} x {digit p_b = beta}` (16 vertices at the
+/// target), so its common tight set with a facet `F` is `T_F \ B`; `F` is adjacent to the positivity facet
+/// exactly when `rank(T_F \ B) = dim - 1`. Every G-image of the block is one of the `(sa*oa)*(sb*ob)` blocks, so
+/// this tests `classes * blocks` pairs instead of the whole group. Rank is exact (`facets::rank`, Frac).
+pub fn seed_block_ridge_hits(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> Vec<(usize, [usize; 4])> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let mut hits = Vec::new();
+    let digit = |v: usize, base: usize, k: usize| -> usize { (v / base.pow(k as u32)) % base };
+    for (k, mask) in class_masks.iter().enumerate() {
+        let mut set: Vec<usize> = Vec::new();
+        for (w, word) in mask.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                set.push(w * 64 + word.trailing_zeros() as usize);
+                word &= word - 1;
+            }
+        }
+        for pa in 0..settings_a {
+            for alpha in 0..outcomes_a {
+                for pb in 0..settings_b {
+                    for beta in 0..outcomes_b {
+                        let remaining: Vec<usize> = set
+                            .iter()
+                            .copied()
+                            .filter(|&v| {
+                                let fa = v / fibres_b;
+                                let fb = v % fibres_b;
+                                !(digit(fa, outcomes_a, pa) == alpha
+                                    && digit(fb, outcomes_b, pb) == beta)
+                            })
+                            .collect();
+                        if remaining.len() < dim - 1 {
+                            continue;
+                        }
+                        let sub: Vec<Vec<Frac>> =
+                            remaining.iter().map(|&v| rows[v].clone()).collect();
+                        let r = crate::search::facets::rank(&sub);
+                        if r == dim - 1 {
+                            hits.push((k, [pa, alpha, pb, beta]));
+                            break;
+                        }
+                    }
+                    if hits.last().is_some_and(|h| h.0 == k) {
+                        break;
+                    }
+                }
+                if hits.last().is_some_and(|h| h.0 == k) {
+                    break;
+                }
+            }
+            if hits.last().is_some_and(|h| h.0 == k) {
+                break;
+            }
+        }
+    }
+    hits
+}
