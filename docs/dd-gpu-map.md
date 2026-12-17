@@ -227,3 +227,22 @@ buffers into thread-local arrays: `pair_ray`, `pair_if_adjacent`, `adjacent_pair
 take device buffers directly. Only the small [49]-entry row and out arrays are still local copies.
 No ray-count ceiling from thread-local memory any more — the limit is device memory (~1.06 KB/ray).
 11 checks green; 17 limb tests; metal tests 7; snapshot OK.
+
+## 2026-12-17 adjacency coding bench: the witness scan wins, the bitset AND loses
+
+`tests/adj_bench.rs` (env `ADJ_BENCH_SCENARIO`) runs both adjacency tests over the same sampled pairs
+(≤ 20 000) at a mid-sweep state and asserts identical verdicts:
+
+| rung | live rays | pairs passing popcount | scan | transposed-bitset AND |
+|---|---|---|---|---|
+| (2,2,3,2) | 49 | 120 | 53 ns/pass (1028 steps) | 48 ns/pass (1326 word-ops) |
+| (2,3,2,3) | 665 | 4874 | 80 ns/pass (109 385 steps) | 142 ns/pass (1 354 056 word-ops) |
+| (2,3,2,4) | 4375 | 7285 | 145 ns/pass (218 299 steps) | 1265 ns/pass (18 471 162 word-ops) |
+
+Verdicts agreed everywhere. The scan wins 8.7× at (2,3,2,4) because a witness against adjacency usually
+turns up within ~30 candidate steps (posting lists walked from the popcount-sorted end), while the bitset
+AND pays |inter| × N/64 word-ops for every pair with no early exit. So: no coding change to the masks;
+the witness scan stays, on GPU too.
+What that did surface: the emitted `adjacent_pair` scanned **all** live rays even after a witness was found
+(no early exit). Added: on finding a containing ray it sets `t = live` (loop ends next step). GPU checks
+re-run: 11 green, 17 limb tests.

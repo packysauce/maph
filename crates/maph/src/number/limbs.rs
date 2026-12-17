@@ -548,7 +548,9 @@ pub const fn adjacent_pair<const WORDS: usize>(
                 ww += 1;
             }
             if contains {
+                // one witness is enough: stop scanning (t = live ends the loop after this step)
                 adjacent = 0;
+                t = live;
             }
         }
         t += 1;
