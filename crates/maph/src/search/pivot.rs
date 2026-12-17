@@ -2150,3 +2150,220 @@ pub fn shifted_family_test(
         hits_next as f64 / opps_next.max(1) as f64
     )
 }
+
+/// The distinct intersection masks of the seed facet with every facet `(t,k)(class)` of the polytope on a small
+/// rung. On (2,3,2,4) these are 19,128 masks — the whole facet list of that rung.
+pub fn facet_mask_family(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> Vec<Vec<u64>> {
+    use std::collections::{HashMap, HashSet};
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, _) = affine_coordinates(&vertices);
+    let seed = positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b);
+    let seed_mask = tight_mask(&seed, &coordinates);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let words = seed_mask.len();
+    let permute = |mask: &[u64], g: &[usize]| -> Vec<u64> {
+        let mut out = vec![0u64; words];
+        for (w, word) in mask.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                let b = w * 64 + word.trailing_zeros() as usize;
+                word &= word - 1;
+                let image = g[b];
+                out[image / 64] |= 1u64 << (image % 64);
+            }
+        }
+        out
+    };
+    let compose = |p: &[usize], q: &[usize]| -> Vec<usize> { (0..n).map(|i| p[q[i]]).collect() };
+    let inverse = |p: &[usize]| -> Vec<usize> {
+        let mut out = vec![0usize; n];
+        for (i, &v) in p.iter().enumerate() {
+            out[v] = i;
+        }
+        out
+    };
+    let k_gens =
+        stabiliser_generators(&seed_mask, &generators, n, 100_000).expect("seed stabiliser");
+    let id: Vec<u16> = (0..n as u16).collect();
+    let mut index: HashMap<Vec<u16>, usize> = HashMap::new();
+    index.insert(id.clone(), 0);
+    let mut elems: Vec<Vec<u16>> = vec![id];
+    let mut cursor = 0;
+    while cursor < elems.len() {
+        let e = elems[cursor].clone();
+        for g in &k_gens {
+            let c: Vec<u16> = (0..n).map(|i| g[e[i] as usize] as u16).collect();
+            if !index.contains_key(&c) {
+                index.insert(c.clone(), elems.len());
+                elems.push(c);
+            }
+        }
+        cursor += 1;
+    }
+    let mut orbit_index: HashMap<Vec<u64>, usize> = HashMap::new();
+    let mut orbit_masks: Vec<Vec<u64>> = vec![seed_mask.clone()];
+    let mut orbit_perms: Vec<Vec<usize>> = vec![(0..n).collect()];
+    orbit_index.insert(seed_mask.clone(), 0);
+    let mut cursor = 0;
+    while cursor < orbit_masks.len() {
+        let m = orbit_masks[cursor].clone();
+        let p = orbit_perms[cursor].clone();
+        for s in &generators {
+            let m2 = permute(&m, s);
+            if !orbit_index.contains_key(&m2) {
+                let p2 = compose(s, &p);
+                orbit_index.insert(m2.clone(), orbit_masks.len());
+                orbit_masks.push(m2);
+                orbit_perms.push(p2);
+            }
+        }
+        cursor += 1;
+    }
+    let cosets = orbit_masks.len();
+    let mut family: HashSet<Vec<u64>> = HashSet::new();
+    for e in &elems {
+        let e32: Vec<usize> = e.iter().map(|&x| x as usize).collect();
+        for m in class_masks {
+            let km = permute(m, &e32);
+            for t in 0..cosets {
+                let tinv = inverse(&orbit_perms[t]);
+                let s_ = permute(&seed_mask, &tinv);
+                let inter: Vec<u64> = (0..words).map(|w| km[w] & s_[w]).collect();
+                family.insert(permute(&inter, &orbit_perms[t]));
+            }
+        }
+    }
+    family.into_iter().collect()
+}
+
+/// Hilbert index of (x, y) in a 2^bits × 2^bits grid (Wikipedia's xy2d).
+fn hilbert_index(x: u32, y: u32, bits: u32) -> u32 {
+    let n = 1u32 << bits;
+    let mut d = 0u32;
+    let mut x = x;
+    let mut y = y;
+    let mut s = n >> 1;
+    while s > 0 {
+        let rx = u32::from((x & s) > 0);
+        let ry = u32::from((y & s) > 0);
+        d += s * s * ((3 * rx) ^ ry);
+        if ry == 0 {
+            if rx == 1 {
+                x = n - 1 - x;
+                y = n - 1 - y;
+            }
+            std::mem::swap(&mut x, &mut y);
+        }
+        s >>= 1;
+    }
+    d
+}
+
+/// How well does a vertex order compress the facet masks into bit-runs and dyadic intervals? For each order
+/// (natural fa-major, setting-interleaved digits, Morton/Z-order of (fa,fb), Hilbert order of (fa,fb)) sum the
+/// number of 1-runs and the number of dyadic intervals covering those runs, over all 19,128 masks.
+pub fn order_compression_report(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> String {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let family = facet_mask_family(settings_a, outcomes_a, settings_b, outcomes_b, class_masks);
+    let digit =
+        |v: usize, base: usize, k: usize| -> u32 { ((v / base.pow(k as u32)) % base) as u32 };
+    let mut orders: Vec<(&str, Vec<usize>)> = Vec::new();
+    let mut natural: Vec<usize> = (0..n).collect();
+    orders.push(("natural (fa-major)", std::mem::take(&mut natural)));
+    let mut setting: Vec<usize> = (0..n).collect();
+    setting.sort_by_key(|&v| {
+        let fa = v / fibres_b;
+        let fb = v % fibres_b;
+        let mut key: Vec<u32> = Vec::new();
+        for k in 0..settings_a.max(settings_b) {
+            if k < settings_a {
+                key.push(digit(fa, outcomes_a, k));
+            }
+            if k < settings_b {
+                key.push(digit(fb, outcomes_b, k));
+            }
+        }
+        key
+    });
+    orders.push(("setting-interleaved", setting));
+    let bits = 4u32;
+    let morton_key = |v: usize| -> u32 {
+        let fa = (v / fibres_b) as u32;
+        let fb = (v % fibres_b) as u32;
+        let mut key = 0u32;
+        for k in 0..bits {
+            key |= ((fa >> k) & 1) << (2 * k + 1);
+            key |= ((fb >> k) & 1) << (2 * k);
+        }
+        key
+    };
+    let mut morton: Vec<usize> = (0..n).collect();
+    morton.sort_by_key(|&v| morton_key(v));
+    orders.push(("morton (Z-order)", morton));
+    let mut hilbert: Vec<usize> = (0..n).collect();
+    hilbert.sort_by_key(|&v| hilbert_index((v / fibres_b) as u32, (v % fibres_b) as u32, bits));
+    orders.push(("hilbert", hilbert));
+    let mut out = format!(
+        "facet masks {}  n {}  (bits per axis {})\n",
+        family.len(),
+        n,
+        bits
+    );
+    for (name, order) in &orders {
+        let mut runs_sum = 0usize;
+        let mut runs_max = 0usize;
+        let mut dyadic_sum = 0usize;
+        let mut dyadic_max = 0usize;
+        for mask in &family {
+            let bit = |v: usize| (mask[v / 64] >> (v % 64)) & 1 == 1;
+            let mut runs = 0usize;
+            let mut dyadic = 0usize;
+            let mut k = 0usize;
+            while k < n {
+                if bit(order[k]) {
+                    let start = k;
+                    while k < n && bit(order[k]) {
+                        k += 1;
+                    }
+                    runs += 1;
+                    let mut x = start;
+                    while x < k {
+                        let mut len = 1usize;
+                        while x % (len * 2) == 0 && x + len * 2 <= k {
+                            len *= 2;
+                        }
+                        dyadic += 1;
+                        x += len;
+                    }
+                } else {
+                    k += 1;
+                }
+            }
+            runs_sum += runs;
+            runs_max = runs_max.max(runs);
+            dyadic_sum += dyadic;
+            dyadic_max = dyadic_max.max(dyadic);
+        }
+        out.push_str(&format!(
+            "{name}: runs avg {:.1} max {runs_max}  dyadic avg {:.1} max {dyadic_max}\n",
+            runs_sum as f64 / family.len() as f64,
+            dyadic_sum as f64 / family.len() as f64
+        ));
+    }
+    out
+}

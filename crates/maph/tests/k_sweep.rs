@@ -1,6 +1,7 @@
 //! How big is the K-sweep over the class list? Run the ridge-of-seed route and see where it blows up.
 use maph::search::pivot::{
-    class_masks_for, seed_ridge_rank_histogram, seed_ridge_scan_report_g, shifted_family_test,
+    class_masks_for, order_compression_report, seed_ridge_rank_histogram, seed_ridge_scan_report_g,
+    shifted_family_test,
 };
 
 #[test]
@@ -9,6 +10,7 @@ fn k_sweep_report() {
     let masks = class_masks_for(2, 3, 2, 4);
     eprintln!("{}", seed_ridge_scan_report_g(2, 3, 2, 4, &masks));
     eprintln!("rank: {}", seed_ridge_rank_histogram(2, 3, 2, 4, &masks));
+    eprintln!("{}", order_compression_report(2, 3, 2, 4, &masks));
     eprintln!(
         "shifted (2,2,2,2): {}",
         shifted_family_test(2, 2, 2, 2, &class_masks_for(2, 2, 2, 2))
