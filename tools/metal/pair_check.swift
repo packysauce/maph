@@ -13,13 +13,12 @@ func emit(_ node: String) -> String {
 let src = "#include <metal_stdlib>\nusing namespace metal;\n" + emit("pair_ray") + """
 
 kernel void pk(device const ulong* row_lo [[buffer(0)]], device const ulong* row_hi [[buffer(1)]],
-               device const ulong* flat_lo [[buffer(2)]], device const ulong* flat_hi [[buffer(3)]],
+               device ulong* flat_lo [[buffer(2)]], device ulong* flat_hi [[buffer(3)]],
                device ulong* out_lo [[buffer(4)]], device ulong* out_hi [[buffer(5)]],
                uint t [[thread_position_in_grid]]) {
-    ulong rl[49]; ulong rh[49]; ulong fl[128]; ulong fh[128]; ulong ol[49]; ulong oh[49];
+    ulong rl[49]; ulong rh[49]; ulong ol[49]; ulong oh[49];
     for (uint i = 0; i < 49; i++) { rl[i] = row_lo[i]; rh[i] = row_hi[i]; }
-    for (uint i = 0; i < 128; i++) { fl[i] = flat_lo[i]; fh[i] = flat_hi[i]; }
-    pair_ray(rl, rh, fl, fh, 0, 1, ol, oh);
+    pair_ray(rl, rh, flat_lo, flat_hi, 0, 1, ol, oh);
     for (uint i = 0; i < 49; i++) { out_lo[i] = ol[i]; out_hi[i] = oh[i]; }
 }
 """

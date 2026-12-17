@@ -218,3 +218,12 @@ Blocker to size first: `pair_ray`/`adjacent_pair` are pinned at `LOG = 6` (64-wi
 the harness kernels keep `fl[8192]`. At (2,3,2,4) live rays run into the thousands, so the emitted pair kernel
 needs a larger `LOG` (e.g. 12 -> 4096 slots) or a tiled layout; the kernel's local flat array grows with it
 (thread-local memory limit). `row_signs` is pinned at RAYS = 128 for the same reason.
+
+## 2026-12-17 Metal slice parameters are `device` pointers
+
+`Metal::slice_parameter` now spells `device ulong* name` (fixed-size array parameters stay generic, so local
+arrays still flow through them and `&mut` outputs work). Harness kernels no longer copy the flat ray / mask
+buffers into thread-local arrays: `pair_ray`, `pair_if_adjacent`, `adjacent_pair`, `row_signs`, `row_dots`
+take device buffers directly. Only the small [49]-entry row and out arrays are still local copies.
+No ray-count ceiling from thread-local memory any more — the limit is device memory (~1.06 KB/ray).
+11 checks green; 17 limb tests; metal tests 7; snapshot OK.

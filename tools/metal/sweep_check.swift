@@ -32,17 +32,15 @@ kernel void sk(device const ulong* row_lo [[buffer(0)]], device const ulong* row
 let pairLib = library("pair_if_adjacent", """
 
 kernel void pk(device const ulong* row_lo [[buffer(0)]], device const ulong* row_hi [[buffer(1)]],
-               device const ulong* flat_lo [[buffer(2)]], device const ulong* flat_hi [[buffer(3)]],
-               device const ulong* masks [[buffer(4)]], device const ulong* pairs [[buffer(5)]],
+               device ulong* flat_lo [[buffer(2)]], device ulong* flat_hi [[buffer(3)]],
+               device ulong* masks [[buffer(4)]], device const ulong* pairs [[buffer(5)]],
                device int* verdict [[buffer(6)]], device ulong* out_lo [[buffer(7)]], device ulong* out_hi [[buffer(8)]],
                device const ulong* params [[buffer(9)]], uint t [[thread_position_in_grid]]) {
     ulong live = params[0]; ulong min_shared = params[1];
-    ulong rl[49]; ulong rh[49]; ulong fl[8192]; ulong fh[8192]; ulong mk[1024]; ulong ol[49]; ulong oh[49];
+    ulong rl[49]; ulong rh[49]; ulong ol[49]; ulong oh[49];
     for (uint i = 0; i < 49; i++) { rl[i] = row_lo[i]; rh[i] = row_hi[i]; }
-    for (ulong i = 0; i < live * 64ul; i++) { fl[i] = flat_lo[i]; fh[i] = flat_hi[i]; }
-    for (ulong i = 0; i < live * 4ul; i++) { mk[i] = masks[i]; }
     ulong p = pairs[t * 2]; ulong qq = pairs[t * 2 + 1];
-    int v = pair_if_adjacent(rl, rh, fl, fh, mk, live, p, qq, min_shared, ol, oh);
+    int v = pair_if_adjacent(rl, rh, flat_lo, flat_hi, masks, live, p, qq, min_shared, ol, oh);
     verdict[t] = v;
     if (v != 0) { for (uint i = 0; i < 49; i++) { out_lo[t * 49 + i] = ol[i]; out_hi[t * 49 + i] = oh[i]; } }
 }

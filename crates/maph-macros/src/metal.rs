@@ -229,6 +229,12 @@ impl crate::shader::Spelling for Metal {
         format!("for (int {counter} = {start}; {counter} {comparison} {end}; {counter}++) {{")
     }
 
+    /// Slice parameters are MSL `device` pointers: kernels pass device buffers straight in, no thread-local
+    /// copy. (Fixed-size array parameters stay generic, so local arrays can still flow through them.)
+    fn slice_parameter(name: &str, element: &str) -> String {
+        format!("device {element}* {name}")
+    }
+
     fn parameter(name: &str, ty: &str) -> String {
         format!("{ty} {name}")
     }

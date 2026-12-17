@@ -11,14 +11,11 @@ func emit(_ node: String) -> String {
 }
 let src = "#include <metal_stdlib>\nusing namespace metal;\n" + emit("adjacent_pair") + """
 
-kernel void ak(device const ulong* masks [[buffer(0)]], device const ulong* off [[buffer(1)]],
+kernel void ak(device ulong* masks [[buffer(0)]], device const ulong* off [[buffer(1)]],
                device const ulong* live [[buffer(2)]], device const ulong* p [[buffer(3)]],
                device const ulong* q [[buffer(4)]], device const ulong* mins [[buffer(5)]],
                device int* out [[buffer(6)]], uint t [[thread_position_in_grid]]) {
-    ulong lm[256];
-    ulong n = live[t] * 4;
-    for (ulong i = 0; i < n; i++) { lm[i] = masks[off[t] + i]; }
-    out[t] = adjacent_pair(lm, live[t], p[t], q[t], mins[t]);
+    out[t] = adjacent_pair(masks + off[t], live[t], p[t], q[t], mins[t]);
 }
 """
 let lines = try String(contentsOfFile: dir + "/adj_oracle.txt", encoding: .utf8).split(separator: "\n")

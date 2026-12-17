@@ -208,7 +208,7 @@ fn row_signs_emits_with_offsetting_pointers() {
     let metal = maph::gl::metal_roots();
     assert!(
         metal.contains(
-            "void row_signs(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, long* out)"
+            "void row_signs(ulong row_lo[49], ulong row_hi[49], device ulong* ray_lo, device ulong* ray_hi, device long* out)"
         ),
         "the MSL row_signs signature is missing:\n{metal}"
     );
@@ -315,7 +315,7 @@ fn combine_rays_is_the_contraction() {
 fn row_dots_and_combine_emit_for_metal_and_cuda() {
     let metal = maph::gl::metal_roots();
     assert!(
-        metal.contains("void row_dots(ulong row_lo[49], ulong row_hi[49], ulong* ray_lo, ulong* ray_hi, ulong* out_lo, ulong* out_hi)"),
+        metal.contains("void row_dots(ulong row_lo[49], ulong row_hi[49], device ulong* ray_lo, device ulong* ray_hi, device ulong* out_lo, device ulong* out_hi)"),
         "the MSL row_dots signature is missing:\n{metal}"
     );
     assert!(
