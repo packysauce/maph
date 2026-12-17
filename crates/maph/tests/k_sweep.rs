@@ -1130,6 +1130,46 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
     let mut want: Vec<Vec<i128>> = want_rays.clone();
     want.sort();
     assert_eq!(got, want);
+    // The same 96-row sweep through the 32k block slices (heap buffers, 32768 slots, bitset row split)
+    {
+        const BCAP: usize = 32768;
+        let mut rays_v = vec![[W2::zero(); D]; BCAP];
+        let mut masks_v = vec![[0u64; 4]; BCAP];
+        for (i, ray) in init_rays.iter().enumerate() {
+            for c in 0..D {
+                rays_v[i][c] = W2::from_i128(ray[c]);
+            }
+            for w in 0..4 {
+                masks_v[i][w] = init_masks[i][w];
+            }
+        }
+        let mut wr_v = vec![[W2::zero(); D]; BCAP];
+        let mut wm_v = vec![[0u64; 4]; BCAP];
+        let mut posb = vec![0u64; BCAP / 64];
+        let mut negb = vec![0u64; BCAP / 64];
+        let mut zerob = vec![0u64; BCAP / 64];
+        let mut cand = vec![0u64; BCAP / 64];
+        let t1 = std::time::Instant::now();
+        let (bc, bok) = maph::search::block::sweep_block_slices::<D, 2, 4>(
+            &mut rays_v,
+            &mut masks_v,
+            init_rays.len(),
+            &int_rows,
+            0,
+            &mut wr_v,
+            &mut wm_v,
+            &mut posb,
+            &mut negb,
+            &mut zerob,
+            &mut cand,
+        );
+        println!(
+            "block 32768 sweep: {bc} rays, complete {bok}, {:.2}s",
+            t1.elapsed().as_secs_f64()
+        );
+        assert!(bok);
+        assert_eq!(bc, 244);
+    }
     // Orbit-reduce the fixed-size sweep's final 244 rays under K (generator matrices in Wide)
     let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
         .expect("stabiliser generators");

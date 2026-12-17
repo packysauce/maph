@@ -218,3 +218,51 @@ pub fn row_step_block<const DIM: usize, const W: usize, const MWORDS: usize>(
     }
     (live, complete)
 }
+
+/// Sweep a slice-backed block through all rows (host driver over the same buffer shapes the GPU
+/// kernel uses). Returns `(count, complete)`.
+pub fn sweep_block_slices<const DIM: usize, const W: usize, const MWORDS: usize>(
+    rays: &mut [[Wide<W>; DIM]],
+    masks: &mut [[u64; MWORDS]],
+    count: usize,
+    rows: &[[Wide<W>; DIM]],
+    row_offset: usize,
+    work_rays: &mut [[Wide<W>; DIM]],
+    work_masks: &mut [[u64; MWORDS]],
+    pos: &mut [u64],
+    neg: &mut [u64],
+    zero: &mut [u64],
+    cand: &mut [u64],
+) -> (usize, bool) {
+    let mut cur = count;
+    let mut complete = true;
+    let mut ri = 0usize;
+    while ri < rows.len() {
+        let (n, ok) = row_step_block::<DIM, W, MWORDS>(
+            rays,
+            masks,
+            cur,
+            &rows[ri],
+            row_offset + ri,
+            work_rays,
+            work_masks,
+            pos,
+            neg,
+            zero,
+            cand,
+        );
+        complete &= ok;
+        let mut i = 0usize;
+        while i < n {
+            rays[i] = work_rays[i];
+            masks[i] = work_masks[i];
+            i += 1;
+        }
+        cur = n;
+        if !complete {
+            break;
+        }
+        ri += 1;
+    }
+    (cur, complete)
+}
