@@ -2009,3 +2009,144 @@ pub fn seed_ridge_rank_histogram(
         ridge_like
     )
 }
+
+/// Is the family of face masks a *shifted family* (a combinatorial compression)? Under the natural vertex order,
+/// a family is shifted when replacing any `i` in a subset by any missing `j > i` keeps the subset in the family
+/// (Kruskal–Katona style). Tested on the distinct seed-intersection masks on the small rungs.
+pub fn shifted_family_test(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> String {
+    use std::collections::{HashMap, HashSet};
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let seed = positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b);
+    let seed_mask = tight_mask(&seed, &coordinates);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let words = seed_mask.len();
+    let permute = |mask: &[u64], g: &[usize]| -> Vec<u64> {
+        let mut out = vec![0u64; words];
+        for (w, word) in mask.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                let b = w * 64 + word.trailing_zeros() as usize;
+                word &= word - 1;
+                let image = g[b];
+                out[image / 64] |= 1u64 << (image % 64);
+            }
+        }
+        out
+    };
+    let compose = |p: &[usize], q: &[usize]| -> Vec<usize> { (0..n).map(|i| p[q[i]]).collect() };
+    let inverse = |p: &[usize]| -> Vec<usize> {
+        let mut out = vec![0usize; n];
+        for (i, &v) in p.iter().enumerate() {
+            out[v] = i;
+        }
+        out
+    };
+    let k_gens =
+        stabiliser_generators(&seed_mask, &generators, n, 100_000).expect("seed stabiliser");
+    let id: Vec<u16> = (0..n as u16).collect();
+    let mut index: HashMap<Vec<u16>, usize> = HashMap::new();
+    index.insert(id.clone(), 0);
+    let mut elems: Vec<Vec<u16>> = vec![id];
+    let mut cursor = 0;
+    while cursor < elems.len() {
+        let e = elems[cursor].clone();
+        for g in &k_gens {
+            let c: Vec<u16> = (0..n).map(|i| g[e[i] as usize] as u16).collect();
+            if !index.contains_key(&c) {
+                index.insert(c.clone(), elems.len());
+                elems.push(c);
+            }
+        }
+        cursor += 1;
+    }
+    let mut orbit_index: HashMap<Vec<u64>, usize> = HashMap::new();
+    let mut orbit_masks: Vec<Vec<u64>> = vec![seed_mask.clone()];
+    let mut orbit_perms: Vec<Vec<usize>> = vec![(0..n).collect()];
+    orbit_index.insert(seed_mask.clone(), 0);
+    let mut cursor = 0;
+    while cursor < orbit_masks.len() {
+        let m = orbit_masks[cursor].clone();
+        let p = orbit_perms[cursor].clone();
+        for s in &generators {
+            let m2 = permute(&m, s);
+            if !orbit_index.contains_key(&m2) {
+                let p2 = compose(s, &p);
+                orbit_index.insert(m2.clone(), orbit_masks.len());
+                orbit_masks.push(m2);
+                orbit_perms.push(p2);
+            }
+        }
+        cursor += 1;
+    }
+    let cosets = orbit_masks.len();
+    // distinct intersection masks of the seed with the (t,k)(class) facets, canonical: t(inter)
+    let mut family: HashSet<Vec<u64>> = HashSet::new();
+    for e in &elems {
+        let e32: Vec<usize> = e.iter().map(|&x| x as usize).collect();
+        for m in class_masks {
+            let km = permute(m, &e32);
+            for t in 0..cosets {
+                let tinv = inverse(&orbit_perms[t]);
+                let s_ = permute(&seed_mask, &tinv);
+                let inter: Vec<u64> = (0..words).map(|w| km[w] & s_[w]).collect();
+                family.insert(permute(&inter, &orbit_perms[t]));
+            }
+        }
+    }
+    // shifted family test
+    let mut opps = 0usize;
+    let mut hits = 0usize;
+    let mut opps_next = 0usize;
+    let mut hits_next = 0usize;
+    for mask in &family {
+        let mut set = Vec::new();
+        for (w, word) in mask.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                set.push(w * 64 + word.trailing_zeros() as usize);
+                word &= word - 1;
+            }
+        }
+        let present = |v: usize| (mask[v / 64] >> (v % 64)) & 1 == 1;
+        for &i in &set {
+            for j in 0..n {
+                if j <= i || present(j) {
+                    continue;
+                }
+                let mut repl = mask.clone();
+                repl[i / 64] &= !(1u64 << (i % 64));
+                repl[j / 64] |= 1u64 << (j % 64);
+                let inside = family.contains(&repl);
+                opps += 1;
+                if inside {
+                    hits += 1;
+                }
+                if j == i + 1 {
+                    opps_next += 1;
+                    if inside {
+                        hits_next += 1;
+                    }
+                }
+            }
+        }
+    }
+    format!(
+        "family {} masks (dim {})  shifts by any j>i: {}/{} = {:.3}  by j=i+1: {}/{} = {:.3}\n",
+        family.len(),
+        dim,
+        hits,
+        opps,
+        hits as f64 / opps.max(1) as f64,
+        hits_next,
+        opps_next,
+        hits_next as f64 / opps_next.max(1) as f64
+    )
+}
