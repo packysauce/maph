@@ -1881,3 +1881,131 @@ pub fn seed_ridge_scan_report_g(
     out.push_str(&format!("total t {:.2}s\n", t0.elapsed().as_secs_f64()));
     out
 }
+
+/// The same sweep, but with the rank of every distinct intersection mask: is "common tight set spans codim 2"
+/// (rank `dim - 1` homogenised) a sharp filter, or do almost all the 90M pairs give ridges?
+pub fn seed_ridge_rank_histogram(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> String {
+    use std::collections::HashMap;
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let seed = positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b);
+    let seed_mask = tight_mask(&seed, &coordinates);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let words = seed_mask.len();
+    let permute = |mask: &[u64], g: &[usize]| -> Vec<u64> {
+        let mut out = vec![0u64; words];
+        for (w, word) in mask.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                let b = w * 64 + word.trailing_zeros() as usize;
+                word &= word - 1;
+                let image = g[b];
+                out[image / 64] |= 1u64 << (image % 64);
+            }
+        }
+        out
+    };
+    let compose = |p: &[usize], q: &[usize]| -> Vec<usize> { (0..n).map(|i| p[q[i]]).collect() };
+    let inverse = |p: &[usize]| -> Vec<usize> {
+        let mut out = vec![0usize; n];
+        for (i, &v) in p.iter().enumerate() {
+            out[v] = i;
+        }
+        out
+    };
+    let k_gens =
+        stabiliser_generators(&seed_mask, &generators, n, 100_000).expect("seed stabiliser");
+    let id: Vec<u16> = (0..n as u16).collect();
+    let mut index: HashMap<Vec<u16>, usize> = HashMap::new();
+    index.insert(id.clone(), 0);
+    let mut elems: Vec<Vec<u16>> = vec![id];
+    let mut cursor = 0;
+    while cursor < elems.len() {
+        let e = elems[cursor].clone();
+        for g in &k_gens {
+            let c: Vec<u16> = (0..n).map(|i| g[e[i] as usize] as u16).collect();
+            if !index.contains_key(&c) {
+                index.insert(c.clone(), elems.len());
+                elems.push(c);
+            }
+        }
+        cursor += 1;
+    }
+    let mut orbit_index: HashMap<Vec<u64>, usize> = HashMap::new();
+    let mut orbit_masks: Vec<Vec<u64>> = vec![seed_mask.clone()];
+    let mut orbit_perms: Vec<Vec<usize>> = vec![(0..n).collect()];
+    orbit_index.insert(seed_mask.clone(), 0);
+    let mut cursor = 0;
+    while cursor < orbit_masks.len() {
+        let m = orbit_masks[cursor].clone();
+        let p = orbit_perms[cursor].clone();
+        for s in &generators {
+            let m2 = permute(&m, s);
+            if !orbit_index.contains_key(&m2) {
+                let p2 = compose(s, &p);
+                orbit_index.insert(m2.clone(), orbit_masks.len());
+                orbit_masks.push(m2);
+                orbit_perms.push(p2);
+            }
+        }
+        cursor += 1;
+    }
+    let cosets = orbit_masks.len();
+    let mut distinct: std::collections::HashSet<Vec<u64>> = std::collections::HashSet::new();
+    for e in &elems {
+        let e32: Vec<usize> = e.iter().map(|&x| x as usize).collect();
+        for m in class_masks {
+            let km = permute(m, &e32);
+            for t in 0..cosets {
+                let tinv = inverse(&orbit_perms[t]);
+                let s_ = permute(&seed_mask, &tinv);
+                let inter: Vec<u64> = (0..words).map(|w| km[w] & s_[w]).collect();
+                distinct.insert(inter);
+            }
+        }
+    }
+    let mut hist: HashMap<usize, usize> = HashMap::new();
+    let mut ridge_like = 0usize;
+    for m in &distinct {
+        let mut idx = Vec::new();
+        for (w, word) in m.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                idx.push(w * 64 + word.trailing_zeros() as usize);
+                word &= word - 1;
+            }
+        }
+        let sub: Vec<Vec<Frac>> = idx.iter().map(|&i| rows[i].clone()).collect();
+        let r = crate::search::facets::rank(&sub);
+        *hist.entry(r).or_insert(0) += 1;
+        if r == dim - 1 {
+            ridge_like += 1;
+        }
+    }
+    format!(
+        "distinct {}  rank histogram {:?}  rank==dim-1 ({}) count {}\n",
+        distinct.len(),
+        {
+            let mut v: Vec<(usize, usize)> = hist.into_iter().collect();
+            v.sort_unstable();
+            v
+        },
+        dim - 1,
+        ridge_like
+    )
+}
