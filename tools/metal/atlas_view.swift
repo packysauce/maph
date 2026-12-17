@@ -52,7 +52,9 @@ kernel void expand(device const ulong* masks [[buffer(0)]],
                    uint2 gid [[thread_position_in_grid]]) {
     uint px = gid.x / p.scale, py = gid.y / p.scale;
     uint tcol = px / TILE, trow = py / TILE;
-    uint idx = p.zAtlas != 0 ? interleave8(tcol, trow + p.start) : p.start + trow * p.cols + tcol;
+    uint idx = p.start + trow * p.cols + tcol;
+    if (p.zAtlas == 1) idx = interleave8(tcol, trow + p.start);
+    else if (p.zAtlas == 2) idx = interleave8(trow + p.start, tcol);
     uint lx = px % TILE, ly = py % TILE;
     uint on = 0;
     if (idx < count) {
@@ -255,6 +257,9 @@ final class StreamView: MTKView {
             renderer.zTile = renderer.zTile == 0 ? 1 : 0
         case "Z":
             renderer.zAtlas = renderer.zAtlas == 0 ? 1 : 0
+            renderer.start = 0
+        case "b":
+            renderer.zAtlas = (renderer.zAtlas + 1) % 3
             renderer.start = 0
         case " ":
             let page = max(Int(drawableSize.height) / (TILE * Int(renderer.scale)), 1) * Int(renderer.cols)

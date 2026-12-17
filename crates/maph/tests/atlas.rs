@@ -120,3 +120,25 @@ fn write_the_second_rung_atlas() {
         bytes.len()
     );
 }
+/// The same family in its own (walk) order, unsorted, for the layout comparisons.
+#[test]
+#[ignore = "writes /tmp/atlas_2324_walk.bin; run explicitly"]
+fn write_the_second_rung_atlas_in_family_order() {
+    let rays = gift_wrap_classes(2, 3, 2, 4);
+    let rows = rows_of(2, 3, 2, 4);
+    let class_masks = tight_masks(&rays, &rows);
+    let family = facet_mask_family(2, 3, 2, 4, &class_masks);
+    let masks: Vec<[u64; 4]> = family
+        .iter()
+        .map(|m| {
+            let mut v = [0u64; 4];
+            for (i, w) in m.iter().enumerate().take(4) {
+                v[i] = *w;
+            }
+            v
+        })
+        .collect();
+    let bytes = encode_masks(&masks);
+    std::fs::write("/tmp/atlas_2324_walk.bin", &bytes).unwrap();
+    println!("wrote /tmp/atlas_2324_walk.bin: {} masks", masks.len());
+}
