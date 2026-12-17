@@ -207,3 +207,14 @@ compares the tables after every row → **`SWEEP_OK`** (7 rows, 24 rays).
 Two bugs found by that comparison, both harness-only: the kernel copied only 8 beano slots (`8 * 64`) into its
 local flat arrays, so rays at slots ≥ 8 read as zero (fixed to `live * 64`); and a debug write into `out_lo[t*49+40]`
 showed up as a 4-ray mismatch at state 4 (removed). `run_checks.sh` now runs 11 checks.
+
+## Next: `WALK_GPU_OK` — wiring the GPU sweep into the walk
+
+`class_walk_from` calls `sweep_state`. Hook it the way the canonicaliser is hooked (`METAL_GRID_RUNNER`):
+env `SWEEP_RUNNER=<path to sweep binary>`; `sweep_state` writes the request in the oracle format (rows in
+order, basis state) to a temp file, runs the runner, reads back the final rays+masks. A generic
+`sweep_runner.swift` is `sweep_check.swift` without the oracle comparison.
+Blocker to size first: `pair_ray`/`adjacent_pair` are pinned at `LOG = 6` (64-wide beano slots, 128 rays max) and
+the harness kernels keep `fl[8192]`. At (2,3,2,4) live rays run into the thousands, so the emitted pair kernel
+needs a larger `LOG` (e.g. 12 -> 4096 slots) or a tiled layout; the kernel's local flat array grows with it
+(thread-local memory limit). `row_signs` is pinned at RAYS = 128 for the same reason.
