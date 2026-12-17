@@ -198,3 +198,88 @@ fn the_positivity_ridge_orbit_block_probe() {
         println!("{name}: done {} exceeded {exceeded}", done.len());
     }
 }
+
+/// Orbit sizes of the intermediate rays under the facet's stabiliser, from a full mask dump
+/// (/tmp/sweep_masks.bin written by SWEEP_DUMP_ROW=135 in the positivity ridge sweep).
+#[test]
+#[ignore = "reads /tmp/ckpt2424 and /tmp/sweep_masks.bin; no sweep"]
+fn the_intermediate_rays_orbit_sizes_under_the_facet_stabiliser() {
+    let (_rays, masks) = checkpoint();
+    let mask = masks
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let mut position = vec![usize::MAX; 256];
+    for (p, &v) in tight.iter().enumerate() {
+        position[v] = p;
+    }
+    let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let gens: Vec<Vec<usize>> = gens_full
+        .iter()
+        .map(|g| (0..240).map(|p| position[g[tight[p]]]).collect())
+        .collect();
+    println!("K generators: {}", gens.len());
+
+    let bytes = std::fs::read("/tmp/sweep_masks.bin").expect("mask dump");
+    let n = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let masks_all: Vec<[u64; 4]> = (0..n)
+        .map(|i| {
+            let mut m = [0u64; 4];
+            for w in 0..4 {
+                m[w] = u64::from_le_bytes(
+                    bytes[4 + 32 * i + 8 * w..4 + 32 * i + 8 * w + 8]
+                        .try_into()
+                        .unwrap(),
+                );
+            }
+            m
+        })
+        .collect();
+    println!("rays in dump: {n}");
+
+    let apply = |m: &[u64; 4], g: &[usize]| -> [u64; 4] {
+        let mut out = [0u64; 4];
+        for p in 0..240 {
+            if (m[p / 64] >> (p % 64)) & 1 == 1 {
+                let q = g[p];
+                out[q / 64] |= 1u64 << (q % 64);
+            }
+        }
+        out
+    };
+    // orbit of the first `sample` rays
+    let sample = n.min(200);
+    let mut seen: std::collections::HashSet<[u64; 4]> = std::collections::HashSet::new();
+    let mut orbit_sizes: Vec<usize> = Vec::new();
+    let mut orbits_covering = 0usize;
+    for i in 0..sample {
+        if seen.contains(&masks_all[i]) {
+            continue;
+        }
+        let mut stack = vec![masks_all[i]];
+        seen.insert(masks_all[i]);
+        let mut count = 0usize;
+        while let Some(m) = stack.pop() {
+            count += 1;
+            for g in gens.iter() {
+                let m2 = apply(&m, g);
+                if seen.insert(m2) {
+                    stack.push(m2);
+                }
+            }
+        }
+        orbit_sizes.push(count);
+        orbits_covering += count;
+    }
+    println!(
+        "first {sample} rays: {} orbits, sizes {:?}",
+        orbit_sizes.len(),
+        orbit_sizes
+    );
+    println!("covered rays {orbits_covering} (sample {sample})");
+}

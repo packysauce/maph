@@ -294,6 +294,20 @@ fn row_orbits(tight: &[usize], generators: &[Vec<usize>], n: usize) -> Vec<Vec<u
     out
 }
 
+/// Generators of the facet stabiliser in G, as permutations of the vertices (order `outcomes_a^settings_a *
+/// outcomes_b^settings_b`). `None` when the G-orbit of the facet exceeds the traversal limit.
+pub fn stabiliser_generators_of(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    mask: &[u64],
+) -> Option<Vec<Vec<usize>>> {
+    let n = outcomes_a.pow(settings_a as u32) * outcomes_b.pow(settings_b as u32);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    stabiliser_generators(mask, &generators, n, 500_000)
+}
+
 /// The orbits of a facet's tight rows under the facet's own stabiliser (the row orbits the orbit-wise DD
 /// would process as blocks). One Vec per orbit of vertices, each sorted.
 pub fn tight_row_orbits(

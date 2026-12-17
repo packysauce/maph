@@ -524,7 +524,7 @@ fn sweep_on_gpu(
         if let Some(want) = std::env::var_os("SWEEP_DUMP_ROW") {
             if want.to_string_lossy() == r.to_string() {
                 let total = masks_now.len();
-                let stride = (total / 1024).max(1);
+                let stride = if total <= 50_000 { 1 } else { total / 1024 };
                 let sampled: Vec<&[u64; WORDS]> = masks_now.iter().step_by(stride).collect();
                 let mut bytes = Vec::with_capacity(4 + sampled.len() * 32);
                 bytes.extend_from_slice(&(sampled.len() as u32).to_le_bytes());
