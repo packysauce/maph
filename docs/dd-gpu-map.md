@@ -312,3 +312,8 @@ seed_stabiliser_orbits(sa,oa,sb,ob), largest first:
 | (2,4,2,4) | 144, 96 | 240 | 3:2 |
 
 Always 2–3 orbits: K never fixes or splits into many pieces — small orbit count, large orbits → good compression.
+
+Bit reading of the orbit ladder: every orbit size is **2^b · 3^a** (b = 1..5, a = 0..3):
+4=2², 6=2·3, 8=2³, 12=2²·3, 18=2·3², 24=2³·3, 36=2²·3², 54=2·3³, 72=2³·3², 96=2⁵·3, 108=2²·3³, 144=2⁴·3².
+In binary that is the word for a power of 3 (1, 11, 1001, 11011) shifted left by b — popcount 1, 2 or 4.
+Odd factors other than 3^a (5, 7, 15, 21, 45, 135) occur only in the rung sums (30, 56, 90, 270).
