@@ -1023,7 +1023,7 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
     use maph::search::wide::Wide;
     type W2 = Wide<2>;
     const D: usize = 39;
-    const CAP: usize = 1024;
+    const CAP: usize = 600;
     let mask = vec![0u64; 4];
     let _ = mask;
     // Load the 240-tight positivity mask from the checkpoint
@@ -1146,4 +1146,53 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
     let mut want: Vec<Vec<i128>> = want_rays.clone();
     want.sort();
     assert_eq!(got, want);
+    // Orbit-reduce the fixed-size sweep's final 244 rays under K (generator matrices in Wide)
+    let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let mut pos = std::collections::HashMap::new();
+    for (i, &p) in subset_positions.iter().enumerate() {
+        pos.insert(tight[p], i);
+    }
+    let gens: Vec<Vec<usize>> = gens_full
+        .iter()
+        .map(|g| {
+            subset_positions
+                .iter()
+                .map(|p| pos[&g[tight[*p]]])
+                .collect()
+        })
+        .collect();
+    const G: usize = 11;
+    assert_eq!(gens.len(), G);
+    let mut mats = [[[W2::zero(); D]; D]; G];
+    for (gi, g) in gens.iter().enumerate() {
+        let m = maph::search::pivot::ray_action(&rows, g);
+        let mut lcm = W2::from_u128(1);
+        for row in m.iter() {
+            for f in row.iter() {
+                let d = W2::from_i128(f.denominator());
+                if !d.is_zero() {
+                    let gg = lcm.gcd(d);
+                    lcm = lcm.div_exact(gg).mul(d);
+                }
+            }
+        }
+        for r in 0..D {
+            for c in 0..D {
+                let num = W2::from_i128(m[r][c].numerator());
+                let den = W2::from_i128(m[r][c].denominator());
+                mats[gi][r][c] = num.mul(lcm.div_exact(den));
+            }
+        }
+    }
+    let table = maph::search::orbits::orbit_reduce_wide::<D, CAP, G, 2>(cur, &a_rays, &mats);
+    let mut sizes: Vec<u32> = table.size_of[..table.rep_count].to_vec();
+    sizes.sort_unstable();
+    println!(
+        "96-cone fixed-size sweep orbits: {} reps, sizes {:?}, complete {}",
+        table.rep_count, sizes, table.complete
+    );
+    assert!(table.complete);
+    assert_eq!(table.rep_count, 9);
+    assert_eq!(sizes, vec![8, 16, 16, 16, 24, 32, 36, 48, 48]);
 }
