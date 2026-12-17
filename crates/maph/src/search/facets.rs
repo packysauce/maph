@@ -369,6 +369,11 @@ pub fn sweep_state(
         if processed[i] {
             continue;
         }
+        // stop before beginning another row: with the check here, `stop_after = dim` returns the initial
+        // basis state, and `stop_after = dim + 1` the state after one row
+        if done.len() >= stop_after {
+            break;
+        }
         let a = &integer_rows[i];
         if std::env::var_os("FACETS_TRACE").is_some() {
             eprintln!(
@@ -582,9 +587,6 @@ pub fn sweep_state(
         rays = next_rays;
         masks = next_masks;
         done.push(i);
-        if done.len() >= stop_after {
-            break;
-        }
         if masks.len() > cap {
             let rays: Vec<Vec<i128>> = rays.chunks_exact(dim).map(|r| r.to_vec()).collect();
             return (rays, masks, done, true);

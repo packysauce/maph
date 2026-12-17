@@ -27,7 +27,7 @@ where the piece lives.
    `row_dots` → `combine_rays` → `gcd128` → `divide_ray` produces the fresh ray that
    `sweep_state` produces for the same pair. Needs the per-pair kernel emitted from Rust (the first new
    kernel after the arithmetic pieces).
-4. **`SMALL_STEP_OK`** — one DD row step (partition rays by sign of `row · ray`, pair the opposite sides,
+4. **`SMALL_STEP_OK`** (done: `step_check.swift` vs `step_oracle.txt` → `STEP_OK`, one row of (2,2,2,2) on the GPU equals `sweep_state`) — one DD row step (partition rays by sign of `row · ray`, pair the opposite sides,
    emit + normalise the fresh rays, dedupe) on the GPU = the CPU `sweep_state` step for a small rung
    (e.g. (2,2,2,2)). Needs the pair kernel + adjacency (see 5) + a dedupe check.
 5. **`ADJACENCY_OK`** (done: `tools/metal/adj_check.swift` + `adj_oracle.txt` → `ADJACENCY_OK`, 200 pairs) — the witness scan (posting list, popdesc order, early exit) on the GPU = the CPU
@@ -186,3 +186,14 @@ Needed seam: either expose the initial rays/masks construction, or have `sweep_s
 the row (so `stop_after = dim` returns the initial basis state, 9 rays). With that, the step oracle is: before =
 stop_after dim, after = stop_after dim+1, and the row is the one in `done_after \ done_before`.
 `facets::integer_ray` is now `pub` (the test needs it).
+
+## 2026-12-17 `SMALL_STEP_OK`
+
+`sweep_state` now checks `stop_after` *before* processing a row (`stop_after = dim + 1` returns the basis state,
+`+2` one row later); `tests/step_oracle.rs` (`STEP_ORACLE=<path>`) writes the row, the rays+masks before
+(9 rays) and after (10 rays) at (2,2,2,2), padded to DIM 49. `step_check.swift` runs signs with the emitted
+`dot_sign` (thread per live ray) and fresh rays with the emitted `pair_if_adjacent` (thread per positive×negative
+pair), carries positives/zeros, unions masks on duplicates, and compares the (ray, mask) sets → **`STEP_OK`**
+(2 pairs, 2 fresh, 10 rays). The walker's emitted `ulong*` params are generic, so each kernel copies its
+inputs into thread-local arrays; the two emissions (dot_sign, pair_if_adjacent) are separate libraries to avoid
+duplicate dependency symbols. `run_checks.sh` now runs 10 checks.
