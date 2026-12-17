@@ -384,6 +384,112 @@ fn the_96_row_orbit_cone_ray_orbits() {
         ray_sizes.iter().sum::<usize>(),
         orbit_of.iter().all(|&o| o != usize::MAX)
     );
+    // Exact Wide matrix action inside the kernel (no precomputed image table, no Frac).
+    {
+        use maph::search::wide::Wide;
+        type W8 = Wide<8>;
+        const D: usize = 39;
+        const CAP: usize = 244;
+        const G: usize = 11;
+        assert_eq!(rows[0].len(), D);
+        assert_eq!(rays.len(), CAP);
+        assert_eq!(gens.len(), G);
+        let mut mats = [[[W8::zero(); D]; D]; G];
+        for (gi, g) in gens.iter().enumerate() {
+            let m = maph::search::pivot::ray_action(&rows, g);
+            let mut lcm = W8::from_i128(1);
+            for row in m.iter() {
+                for f in row.iter() {
+                    let d = W8::from_i128(f.denominator());
+                    if !d.is_zero() {
+                        let gg = lcm.gcd(d);
+                        lcm = lcm.div_exact(gg).mul(d);
+                    }
+                }
+            }
+            for r in 0..D {
+                for c in 0..D {
+                    let num = W8::from_i128(m[r][c].numerator());
+                    let den = W8::from_i128(m[r][c].denominator());
+                    mats[gi][r][c] = num.mul(lcm.div_exact(den));
+                }
+            }
+            println!(
+                "gen {gi}: lcm bits {:?}",
+                lcm.mag.iter().rposition(|x| *x != 0)
+            );
+        }
+        let mut rays_fixed = [[W8::zero(); D]; CAP];
+        for (i, ray) in rays.iter().enumerate() {
+            for c in 0..D {
+                rays_fixed[i][c] = W8::from_i128(ray[c]);
+            }
+        }
+        // compare one image with the Frac path
+        let img0 = maph::search::pivot::ray_action_on_rays(&rows, &gens[0], &rays);
+        let got0 = maph::search::orbits::apply_wide::<D, 8>(&mats[0], &rays_fixed[0]);
+        let want0: [W8; D] = {
+            let mut w = [W8::zero(); D];
+            for c in 0..D {
+                w[c] = W8::from_i128(img0[0][c]);
+            }
+            w
+        };
+        println!("ray0 gen0 matches Wide: {}", got0 == want0);
+        if got0 != want0 {
+            for c in 0..6 {
+                println!(
+                    "c{c}: got neg {} mag {:?} want neg {} mag {:?}",
+                    got0[c].neg,
+                    &got0[c].mag[..2],
+                    want0[c].neg,
+                    &want0[c].mag[..2]
+                );
+            }
+        }
+        let mut bad = 0usize;
+        for (gi, g) in gens.iter().enumerate() {
+            let img = maph::search::pivot::ray_action_on_rays(&rows, g, &rays);
+            for (ri, ray) in img.iter().enumerate() {
+                let got = maph::search::orbits::apply_wide::<D, 8>(&mats[gi], &rays_fixed[ri]);
+                let mut ok = true;
+                for c in 0..D {
+                    let want = W8::from_i128(ray[c]);
+                    if got[c] != want {
+                        ok = false;
+                    }
+                }
+                if !ok {
+                    if bad < 3 {
+                        println!("mismatch gen {gi} ray {ri}");
+                        for c in 0..D {
+                            let want = W8::from_i128(ray[c]);
+                            if got[c] != want {
+                                println!(
+                                    " c{c} got neg {} limbs {:?} want neg {} limbs {:?}",
+                                    got[c].neg,
+                                    &got[c].mag[..3],
+                                    want.neg,
+                                    &want.mag[..3]
+                                );
+                                break;
+                            }
+                        }
+                    }
+                    bad += 1;
+                }
+            }
+        }
+        println!("Wide apply mismatches: {bad}");
+        let table =
+            maph::search::orbits::orbit_reduce_wide::<D, CAP, G, 8>(CAP, &rays_fixed, &mats);
+        let mut sizes: Vec<u32> = table.size_of[..table.rep_count].to_vec();
+        sizes.sort_unstable();
+        println!(
+            "Wide orbit_reduce_wide: {} orbits, sizes {:?}, complete {}",
+            table.rep_count, sizes, table.complete
+        );
+    }
     // The same orbit reduction in fixed-size, no-Vec form (search::orbits): the generator images are
     // tabulated once, then the kernel is counted loops over arrays only.
     {

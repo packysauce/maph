@@ -4,6 +4,8 @@
 //! denominators cleared; rays are projective so any positive scalar is irrelevant). Orbit traversal uses
 //! bounded arrays and counted loops, so the same body can be emitted as a Metal/CUDA kernel.
 
+use super::wide::Wide;
+
 /// Primitive integer ray: divide by the gcd of the coordinates and fix the sign convention (first
 /// nonzero coordinate positive). `const` and loop-only.
 pub const fn primitive_in_place<const DIM: usize>(v: &mut [i128; DIM]) {
@@ -92,6 +94,109 @@ pub fn orbit_reduce_actions<const CAP: usize, const GENS: usize>(
                 let mut gi = 0usize;
                 while gi < GENS {
                     let found = images[gi][k];
+                    if found == u32::MAX {
+                        table.complete = false;
+                    } else if table.orbit_of[found as usize] == u32::MAX {
+                        table.orbit_of[found as usize] = id;
+                        if top < CAP {
+                            stack[top] = found;
+                            top += 1;
+                        }
+                    }
+                    gi += 1;
+                }
+            }
+            table.size_of[id as usize] = size;
+        }
+        start += 1;
+    }
+    table
+}
+
+/// Primitive normalisation of a Wide ray vector (gcd over coordinates, first nonzero positive).
+pub fn primitive_wide<const DIM: usize, const W: usize>(v: &mut [Wide<W>; DIM]) {
+    let mut g = Wide::<W>::zero();
+    let mut i = 0;
+    while i < DIM {
+        if !v[i].is_zero() {
+            g = g.gcd(v[i]);
+        }
+        i += 1;
+    }
+    if g.is_zero() {
+        return;
+    }
+    let mut i = 0;
+    while i < DIM {
+        v[i] = v[i].div_exact(g);
+        i += 1;
+    }
+}
+
+/// Apply a cleared-denominator Wide generator matrix to a Wide ray and re-primitivise.
+pub fn apply_wide<const DIM: usize, const W: usize>(
+    matrix: &[[Wide<W>; DIM]; DIM],
+    ray: &[Wide<W>; DIM],
+) -> [Wide<W>; DIM] {
+    let mut out = [Wide::<W>::zero(); DIM];
+    let mut r = 0;
+    while r < DIM {
+        let mut total = Wide::<W>::zero();
+        let mut c = 0;
+        while c < DIM {
+            if !matrix[r][c].is_zero() && !ray[c].is_zero() {
+                total = total.add(matrix[r][c].mul(ray[c]));
+            }
+            c += 1;
+        }
+        out[r] = total;
+        r += 1;
+    }
+    primitive_wide(&mut out);
+    out
+}
+
+/// Orbit reduction with the group action evaluated inside the kernel in exact Wide arithmetic.
+pub fn orbit_reduce_wide<const DIM: usize, const CAP: usize, const GENS: usize, const W: usize>(
+    count: usize,
+    rays: &[[Wide<W>; DIM]; CAP],
+    matrices: &[[[Wide<W>; DIM]; DIM]; GENS],
+) -> OrbitTable<CAP> {
+    let mut table = OrbitTable::<CAP> {
+        reps: [0u32; CAP],
+        rep_count: 0,
+        orbit_of: [u32::MAX; CAP],
+        size_of: [0u32; CAP],
+        complete: true,
+    };
+    let mut stack = [0u32; CAP];
+    let mut start = 0usize;
+    while start < count {
+        if table.orbit_of[start] == u32::MAX {
+            let id = table.rep_count as u32;
+            table.reps[table.rep_count] = start as u32;
+            table.rep_count += 1;
+            let mut top = 0usize;
+            stack[0] = start as u32;
+            top += 1;
+            table.orbit_of[start] = id;
+            let mut size = 0u32;
+            while top > 0 {
+                top -= 1;
+                let k = stack[top] as usize;
+                size += 1;
+                let mut gi = 0usize;
+                while gi < GENS {
+                    let image = apply_wide::<DIM, W>(&matrices[gi], &rays[k]);
+                    let mut found = u32::MAX;
+                    let mut j = 0usize;
+                    while j < count {
+                        if rays[j] == image {
+                            found = j as u32;
+                            break;
+                        }
+                        j += 1;
+                    }
                     if found == u32::MAX {
                         table.complete = false;
                     } else if table.orbit_of[found as usize] == u32::MAX {
