@@ -1,32 +1,39 @@
-// The live mask atlas: every mask in a 4096x4096 texture, one 16x16 tile each, drawn in a window.
+// The live mask stream: the whole family painted left to right, wrapped at the window width.
 //
-//   atlas_view <masks.bin>
+//   atlas_view <masks.bin>                    (live window: scroll to pan the stream, pinch to zoom)
+//   atlas_view --png <masks.bin> <out.png>    (4096x4096, 256 tiles across, offscreen check)
 //
-// The file is the batch protocol (u32 count, then count x 4 u64 little-endian) — the same shape the GPU
-// runners use. Const generic shape: TILE = 16, COLS = 256, SIZE = 4096, so the atlas holds 65,536 tiles.
-// A compute kernel expands the mask buffer into an rgba8Uint texture (bit = cream, unset = dark); a render
-// pass draws that texture full screen. Build: `swiftc -O atlas_view.swift -o atlas_view`.
+// The stream is linear: tile i sits at column (i mod cols), row (i / cols). `cols` is not a property of the
+// data — the window size decides it (window pixels across / (TILE * scale)); resizing the window rewraps the
+// same stream. Shapes stay const generic: TILE = 16 bits per side, (start, cols, scale) is a small uniform
+// struct, and the mask buffer is the batch protocol file. Build:
+// `swiftc -O atlas_view.swift -o atlas_view`.
 import AppKit
 import Metal
 import MetalKit
 
 let TILE = 16
-let COLS = 256
-let SIZE = TILE * COLS
 
 let msl = """
 #include <metal_stdlib>
 using namespace metal;
 constant uint TILE = 16;
-constant uint COLS = 256;
+
+struct Params {
+    uint start;   // linear index of the tile at the top-left of the view
+    uint cols;    // tiles across the view (window width decides)
+    uint scale;   // window pixels per mask bit (1 = 16 px per tile side)
+};
 
 kernel void expand(device const ulong* masks [[buffer(0)]],
                    constant uint& count [[buffer(1)]],
+                   constant Params& p [[buffer(2)]],
                    texture2d<uint, access::write> out [[texture(0)]],
                    uint2 gid [[thread_position_in_grid]]) {
-    uint tx = gid.x / TILE, ty = gid.y / TILE;
-    uint idx = ty * COLS + tx;
-    uint lx = gid.x % TILE, ly = gid.y % TILE;
+    uint px = gid.x / p.scale, py = gid.y / p.scale;
+    uint tcol = px / TILE, trow = py / TILE;
+    uint idx = p.start + trow * p.cols + tcol;
+    uint lx = px % TILE, ly = py % TILE;
     uint on = 0;
     if (idx < count) {
         uint bit = ly * TILE + lx;
@@ -52,10 +59,10 @@ vertex VOut vs(uint vid [[vertex_id]]) {
     return o;
 }
 
-fragment float4 fs(VOut in [[stage_in]], texture2d<uint> atlas [[texture(0)]]) {
-    float2 size = float2(float(atlas.get_width()), float(atlas.get_height()));
+fragment float4 fs(VOut in [[stage_in]], texture2d<uint> view [[texture(0)]]) {
+    float2 size = float2(float(view.get_width()), float(view.get_height()));
     uint2 c = uint2(clamp(in.uv * size, float2(0.0), size - 1.0));
-    uint4 v = atlas.read(c);
+    uint4 v = view.read(c);
     return float4(float(v.x) / 255.0, float(v.y) / 255.0, float(v.z) / 255.0, 1.0);
 }
 """
@@ -66,9 +73,11 @@ final class Renderer: NSObject, MTKViewDelegate {
     let computePipeline: MTLComputePipelineState
     let renderPipeline: MTLRenderPipelineState
     let masksBuffer: MTLBuffer
-    let atlas: MTLTexture
     let count: UInt32
-    var expanded = false
+    var viewTexture: MTLTexture?
+    var start: UInt32 = 0
+    var scale: UInt32 = 1
+    var cols: UInt32 = 1
 
     init?(masksPath: String) {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -106,52 +115,116 @@ final class Renderer: NSObject, MTKViewDelegate {
                 memcpy(masksBuffer.contents(), raw.baseAddress! + 4, total)
             }
         }
-        let texDesc = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba8Uint, width: SIZE, height: SIZE, mipmapped: false)
-        texDesc.usage = [.shaderRead, .shaderWrite]
-        texDesc.storageMode = .shared
-        guard let atlas = device.makeTexture(descriptor: texDesc) else { return nil }
         self.device = device
         self.queue = queue
         self.computePipeline = computePipeline
         self.renderPipeline = renderPipeline
         self.masksBuffer = masksBuffer
-        self.atlas = atlas
-        self.count = UInt32(min(count, COLS * COLS))
+        self.count = UInt32(count)
     }
 
-    func expandAtlas(in commandBuffer: MTLCommandBuffer) {
-        guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
+    /// Resize the target texture to the drawable and rewrap the stream: cols = width / (TILE * scale).
+    func fit(width: Int, height: Int) {
+        if viewTexture == nil || viewTexture!.width != width || viewTexture!.height != height {
+            let desc = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .rgba8Uint, width: max(width, 1), height: max(height, 1), mipmapped: false)
+            desc.usage = [.shaderRead, .shaderWrite]
+            desc.storageMode = .shared
+            viewTexture = device.makeTexture(descriptor: desc)
+        }
+        cols = UInt32(max(Int(width) / (TILE * Int(scale)), 1))
+    }
+
+    func expand(in commandBuffer: MTLCommandBuffer, width: Int, height: Int) {
+        guard let texture = viewTexture, let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
         var n = count
+        var params = (start, cols, scale)
         let countBuffer = device.makeBuffer(bytes: &n, length: 4, options: .storageModeShared)!
+        let paramsBuffer = device.makeBuffer(bytes: &params, length: MemoryLayout.size(ofValue: params),
+                                             options: .storageModeShared)!
         encoder.setComputePipelineState(computePipeline)
         encoder.setBuffer(masksBuffer, offset: 0, index: 0)
         encoder.setBuffer(countBuffer, offset: 0, index: 1)
-        encoder.setTexture(atlas, index: 0)
-        encoder.dispatchThreadgroups(
-            MTLSize(width: COLS, height: COLS, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: TILE, height: TILE, depth: 1))
+        encoder.setBuffer(paramsBuffer, offset: 0, index: 2)
+        encoder.setTexture(texture, index: 0)
+        let tg = TILE
+        let groups = MTLSize(width: (width + tg - 1) / tg, height: (height + tg - 1) / tg, depth: 1)
+        encoder.dispatchThreadgroups(groups, threadsPerThreadgroup: MTLSize(width: tg, height: tg, depth: 1))
         encoder.endEncoding()
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        fit(width: Int(size.width), height: Int(size.height))
+    }
 
     func draw(in view: MTKView) {
-        guard let drawable = view.currentDrawable,
+        let width = Int(view.drawableSize.width), height = Int(view.drawableSize.height)
+        guard width > 0, height > 0, let drawable = view.currentDrawable,
               let pass = view.currentRenderPassDescriptor,
               let commandBuffer = queue.makeCommandBuffer()
         else { return }
-        if !expanded {
-            expandAtlas(in: commandBuffer)
-            expanded = true
-        }
-        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        fit(width: width, height: height)
+        expand(in: commandBuffer, width: width, height: height)
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass),
+              let texture = viewTexture
+        else { return }
         encoder.setRenderPipelineState(renderPipeline)
-        encoder.setFragmentTexture(atlas, index: 0)
+        encoder.setFragmentTexture(texture, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         commandBuffer.present(drawable)
         commandBuffer.commit()
+    }
+}
+
+/// The view that turns trackpad gestures into stream motion: two-finger scroll pans rows of the stream,
+/// pinch changes the pixel scale (and so the wrap width), space/j/k also pan.
+final class StreamView: MTKView {
+    weak var renderer: Renderer?
+    var scrollCarry: CGFloat = 0
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard let renderer else { return }
+        let tilePx = CGFloat(TILE * Int(renderer.scale))
+        scrollCarry += event.scrollingDeltaY
+        let rows = Int(scrollCarry / tilePx)
+        if rows != 0 {
+            scrollCarry -= CGFloat(rows) * tilePx
+            let delta = Int(rows) * Int(renderer.cols)
+            let next = Int(renderer.start) - delta
+            renderer.start = UInt32(max(next, 0))
+        }
+    }
+
+    override func magnify(with event: NSEvent) {
+        guard let renderer else { return }
+        let old = CGFloat(renderer.scale)
+        let next = min(max(old * (1 + event.magnification), 1), 16)
+        let rounded = UInt32(next.rounded())
+        if rounded != renderer.scale {
+            renderer.scale = rounded
+            let size = drawableSize
+            renderer.fit(width: Int(size.width), height: Int(size.height))
+        }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard let renderer else { return }
+        switch event.charactersIgnoringModifiers {
+        case " ":
+            let page = max(Int(drawableSize.height) / (TILE * Int(renderer.scale)), 1) * Int(renderer.cols)
+            renderer.start = UInt32(min(Int(renderer.start) + page, Int(renderer.count) - 1))
+        case "0":
+            renderer.start = 0
+        case "j":
+            renderer.start = UInt32(min(Int(renderer.start) + Int(renderer.cols), Int(renderer.count) - 1))
+        case "k":
+            renderer.start = UInt32(max(Int(renderer.start) - Int(renderer.cols), 0))
+        default:
+            super.keyDown(with: event)
+        }
     }
 }
 
@@ -165,28 +238,35 @@ guard let renderer = Renderer(masksPath: masksPath) else {
     FileHandle.standardError.write("renderer setup failed\n".data(using: .utf8)!)
     exit(2)
 }
+
 if args.count == 4 && args[1] == "--png" {
-    // Offscreen check: expand the atlas, read the texture back, write a PNG.
+    // Offscreen check: the same stream at 4096x4096, 256 tiles across.
+    let side = 4096
+    renderer.scale = 1
+    renderer.fit(width: side, height: side)
     let commandBuffer = renderer.queue.makeCommandBuffer()!
-    renderer.expandAtlas(in: commandBuffer)
-    let byteCount = SIZE * SIZE * 4
+    renderer.expand(in: commandBuffer, width: side, height: side)
+    let byteCount = side * side * 4
     let readback = renderer.device.makeBuffer(length: byteCount, options: .storageModeShared)!
     let blit = commandBuffer.makeBlitCommandEncoder()!
-    blit.copy(from: renderer.atlas, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-              sourceSize: MTLSize(width: SIZE, height: SIZE, depth: 1),
-              to: readback, destinationOffset: 0, destinationBytesPerRow: SIZE * 4, destinationBytesPerImage: byteCount)
+    blit.copy(from: renderer.viewTexture!, sourceSlice: 0, sourceLevel: 0,
+              sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+              sourceSize: MTLSize(width: side, height: side, depth: 1),
+              to: readback, destinationOffset: 0, destinationBytesPerRow: side * 4,
+              destinationBytesPerImage: byteCount)
     blit.endEncoding()
     commandBuffer.commit()
     commandBuffer.waitUntilCompleted()
     let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: SIZE, pixelsHigh: SIZE, bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: SIZE * 4, bitsPerPixel: 32)!
+        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: side * 4, bitsPerPixel: 32)!
     memcpy(rep.bitmapData!, readback.contents(), byteCount)
     let png = rep.representation(using: .png, properties: [:])!
     try! png.write(to: URL(fileURLWithPath: args[3]))
     print("wrote \(args[3])")
     exit(0)
 }
+
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let window = NSWindow(
@@ -194,12 +274,14 @@ let window = NSWindow(
     styleMask: [.titled, .closable, .resizable],
     backing: .buffered,
     defer: false)
-window.title = "maph mask atlas — \(renderer.count) tiles"
-let view = MTKView(frame: window.contentView!.bounds, device: renderer.device)
+window.title = "maph mask stream — \(renderer.count) tiles"
+let view = StreamView(frame: window.contentView!.bounds, device: renderer.device)
 view.colorPixelFormat = .bgra8Unorm
 view.delegate = renderer
+view.renderer = renderer
 view.autoresizingMask = [.width, .height]
 window.contentView!.addSubview(view)
 window.makeKeyAndOrderFront(nil)
+window.makeFirstResponder(view)
 app.activate(ignoringOtherApps: true)
 app.run()
