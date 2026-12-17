@@ -417,6 +417,95 @@ fn the_96_row_orbit_cone_ray_orbits() {
         sizes.len(),
         sizes
     );
+
+    // Orientation sheet: sign of row_i . ray_j, as a second 96-bit sheet at bit 128+.
+    // Check: zero iff mask bit set; then compare K-orbit partitions of presence-only vs doubled masks.
+    let integer_rows: Vec<Vec<i128>> = rows
+        .iter()
+        .map(|r| {
+            let mut common: i128 = 1;
+            for f in r.iter() {
+                let d = f.denominator();
+                let g = {
+                    let (mut a, mut b) = (common, d);
+                    while b != 0 {
+                        let t = a % b;
+                        a = b;
+                        b = t;
+                    }
+                    a
+                };
+                common = common / g * d;
+            }
+            r.iter()
+                .map(|f| f.numerator() * (common / f.denominator()))
+                .collect()
+        })
+        .collect();
+    let mut doubled: Vec<[u64; 8]> = Vec::new();
+    let mut mismatches = 0usize;
+    for (ri, ray) in rays.iter().enumerate() {
+        let mut d = masks_out[ri];
+        for i in 0..rows.len() {
+            let dot: i128 = integer_rows[i]
+                .iter()
+                .zip(ray.iter())
+                .map(|(a, b)| a * b)
+                .sum();
+            let zero = dot == 0;
+            let bit = (masks_out[ri][i / 64] >> (i % 64)) & 1 == 1;
+            if zero != bit {
+                mismatches += 1;
+            }
+            if dot > 0 {
+                d[(128 + i) / 64] |= 1u64 << ((128 + i) % 64);
+            }
+        }
+        doubled.push(d);
+    }
+    println!("sign/presence mismatches: {mismatches}");
+    let apply_d = |m: &[u64; 8], g: &[usize]| -> [u64; 8] {
+        let mut out = [0u64; 8];
+        for p in 0..rows.len() {
+            if (m[p / 64] >> (p % 64)) & 1 == 1 {
+                let q = g[p];
+                out[q / 64] |= 1u64 << (q % 64);
+            }
+            let sp = 128 + p;
+            if (m[sp / 64] >> (sp % 64)) & 1 == 1 {
+                let sq = 128 + g[p];
+                out[sq / 64] |= 1u64 << (sq % 64);
+            }
+        }
+        out
+    };
+    let mut seen_d: std::collections::HashSet<[u64; 8]> = std::collections::HashSet::new();
+    let mut sizes_d = Vec::new();
+    for m in doubled.iter() {
+        if seen_d.contains(m) {
+            continue;
+        }
+        let mut stack = vec![*m];
+        seen_d.insert(*m);
+        let mut count = 0usize;
+        while let Some(x) = stack.pop() {
+            count += 1;
+            for g in gens.iter() {
+                let y = apply_d(&x, g);
+                if seen_d.insert(y) {
+                    stack.push(y);
+                }
+            }
+        }
+        sizes_d.push(count);
+    }
+    println!(
+        "doubled-mask K-orbits: {} sizes {:?}",
+        sizes_d.len(),
+        sizes_d
+    );
+    let mutual: std::collections::HashSet<[u64; 8]> = doubled.iter().copied().collect();
+    println!("distinct doubled masks: {}", mutual.len());
     let mut bytes: Vec<u8> = Vec::new();
     bytes.extend_from_slice(&(masks_out.len() as u32).to_le_bytes());
     bytes.extend_from_slice(&(sizes.len() as u32).to_le_bytes());
