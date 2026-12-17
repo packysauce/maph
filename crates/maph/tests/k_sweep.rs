@@ -373,41 +373,16 @@ fn the_96_row_orbit_cone_ray_orbits() {
         .collect();
     // The same K-orbits computed through the contragredient linear action on the rays themselves,
     // not just on their zero-set masks.
-    let images: Vec<Vec<Vec<i128>>> = gens
-        .iter()
-        .map(|g| maph::search::pivot::ray_action_on_rays(&rows, g, &rays))
-        .collect();
-    let index_of: std::collections::HashMap<Vec<i128>, usize> = rays
-        .iter()
-        .enumerate()
-        .map(|(i, r)| (r.clone(), i))
-        .collect();
-    let mut ray_seen = vec![false; rays.len()];
-    let mut ray_sizes = Vec::new();
-    for i in 0..rays.len() {
-        if ray_seen[i] {
-            continue;
-        }
-        let mut stack = vec![i];
-        ray_seen[i] = true;
-        let mut count = 0usize;
-        while let Some(k) = stack.pop() {
-            count += 1;
-            for img in images.iter() {
-                if let Some(&j) = index_of.get(&img[k]) {
-                    if !ray_seen[j] {
-                        ray_seen[j] = true;
-                        stack.push(j);
-                    }
-                }
-            }
-        }
-        ray_sizes.push(count);
-    }
+    let (reps, ray_sizes, orbit_of) =
+        maph::search::pivot::orbit_reduce_rays(&rows, &gens, &rays).expect("rays are K-invariant");
+    let mut sorted_sizes = ray_sizes.clone();
+    sorted_sizes.sort_unstable();
     println!(
-        "K-orbits by ray coordinate action: {} sizes {:?}",
-        ray_sizes.len(),
-        ray_sizes
+        "K-orbits by ray coordinate action: {} reps, sizes {:?}, covering {} rays (all assigned: {})",
+        reps.len(),
+        sorted_sizes,
+        ray_sizes.iter().sum::<usize>(),
+        orbit_of.iter().all(|&o| o != usize::MAX)
     );
     let apply = |m: &[u64; 8], g: &[usize]| -> [u64; 8] {
         let mut out = [0u64; 8];
