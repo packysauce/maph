@@ -260,3 +260,134 @@ pub fn sign_wide<const W: usize>(x: &Wide<W>) -> i32 {
         1
     }
 }
+
+/// One double-description row step on a fixed-size ray arena with zero-set masks, in Wide arithmetic.
+///
+/// Adds the inequality `row >= 0` (at `row_index`): carries positive and zero rays (setting the row bit
+/// on zeros), combines adjacent positive×negative pairs (`fresh = (row·p) q - (row·q) p`), unions
+/// masks on duplicate rays, and writes the next state into `out_rays[..new_count]` / `out_masks`.
+/// Returns `(new_count, complete)`; `complete == false` means the output arena `OUT` overflowed.
+pub fn row_step_wide<
+    const DIM: usize,
+    const CAP: usize,
+    const OUT: usize,
+    const W: usize,
+    const MWORDS: usize,
+>(
+    rays: &[[Wide<W>; DIM]; CAP],
+    masks: &[[u64; MWORDS]; CAP],
+    count: usize,
+    row: &[Wide<W>; DIM],
+    row_index: usize,
+    out_rays: &mut [[Wide<W>; DIM]; OUT],
+    out_masks: &mut [[u64; MWORDS]; OUT],
+) -> (usize, bool) {
+    let mut dots = [Wide::<W>::zero(); CAP];
+    let mut signs = [0i8; CAP];
+    let mut i = 0;
+    while i < count {
+        dots[i] = dot_wide::<DIM, W>(row, &rays[i]);
+        signs[i] = sign_wide(&dots[i]) as i8;
+        i += 1;
+    }
+    let mut live = 0usize;
+    let mut complete = true;
+    let mut insert = |ray: [Wide<W>; DIM], mask: [u64; MWORDS]| {
+        let mut j = 0usize;
+        while j < live {
+            if out_rays[j] == ray {
+                let mut w = 0;
+                while w < MWORDS {
+                    out_masks[j][w] |= mask[w];
+                    w += 1;
+                }
+                return;
+            }
+            j += 1;
+        }
+        if live < OUT {
+            out_rays[live] = ray;
+            out_masks[live] = mask;
+            live += 1;
+        } else {
+            complete = false;
+        }
+    };
+    // positive and zero rays carry over (zeros get the row bit)
+    i = 0;
+    while i < count {
+        if signs[i] >= 0 {
+            let mut mask = masks[i];
+            if signs[i] == 0 && row_index / 64 < MWORDS {
+                mask[row_index / 64] |= 1u64 << (row_index % 64);
+            }
+            insert(rays[i], mask);
+        }
+        i += 1;
+    }
+    // adjacent opposite-sign pairs
+    let mut tp = 0usize;
+    while tp < count {
+        if signs[tp] > 0 {
+            let mut tn = 0usize;
+            while tn < count {
+                if signs[tn] < 0 {
+                    let mut inter = [0u64; MWORDS];
+                    let mut shared = 0u32;
+                    let mut w = 0;
+                    while w < MWORDS {
+                        inter[w] = masks[tp][w] & masks[tn][w];
+                        shared += inter[w].count_ones();
+                        w += 1;
+                    }
+                    if (shared as usize) >= DIM.saturating_sub(2) {
+                        // adjacent iff no third ray vanishes on everything both vanish on
+                        let mut adjacent = true;
+                        let mut other = 0usize;
+                        while other < count {
+                            if other != tp && other != tn {
+                                let mut contains = true;
+                                let mut w2 = 0;
+                                while w2 < MWORDS {
+                                    if inter[w2] & !masks[other][w2] != 0 {
+                                        contains = false;
+                                        break;
+                                    }
+                                    w2 += 1;
+                                }
+                                if contains {
+                                    adjacent = false;
+                                    break;
+                                }
+                            }
+                            other += 1;
+                        }
+                        if adjacent {
+                            let fresh =
+                                combine_wide::<DIM, W>(&rays[tp], &rays[tn], dots[tp], dots[tn]);
+                            let mut zero_ray = true;
+                            let mut k = 0;
+                            while k < DIM {
+                                if !fresh[k].is_zero() {
+                                    zero_ray = false;
+                                    break;
+                                }
+                                k += 1;
+                            }
+                            if !zero_ray {
+                                let mut mask = inter;
+                                if row_index / 64 < MWORDS {
+                                    mask[row_index / 64] |= 1u64 << (row_index % 64);
+                                }
+                                insert(fresh, mask);
+                            }
+                        }
+                    }
+                }
+                tn += 1;
+            }
+        }
+        tp += 1;
+    }
+    (live, complete)
+}

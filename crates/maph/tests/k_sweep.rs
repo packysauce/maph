@@ -924,4 +924,27 @@ fn the_wide_bit_array_matches_u128_arithmetic() {
         g = g.gcd(*x);
     }
     assert_eq!(g.mag[0], 1);
+    // one Wide row step in 2-D: +x kept, zeros on y kept with the row bit, negative dropped
+    let rays = [
+        [W8::from_i128(1), W8::from_i128(0)],
+        [W8::from_i128(-1), W8::from_i128(0)],
+        [W8::from_i128(0), W8::from_i128(1)],
+        [W8::from_i128(0), W8::from_i128(-1)],
+    ];
+    let masks = [[0u64; 1]; 4];
+    let row = [W8::from_i128(1), W8::from_i128(0)];
+    let mut out_rays = [[W8::zero(); 2]; 8];
+    let mut out_masks = [[0u64; 1]; 8];
+    let (next, ok) = maph::search::orbits::row_step_wide::<2, 4, 8, 8, 1>(
+        &rays,
+        &masks,
+        4,
+        &row,
+        0,
+        &mut out_rays,
+        &mut out_masks,
+    );
+    assert!(ok);
+    assert_eq!(next, 3, "positive x plus the two zero y rays");
+    assert_eq!(out_masks[1][0], 1u64, "the two y rays are tight on row 0");
 }
