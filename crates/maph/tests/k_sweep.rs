@@ -1,8 +1,31 @@
-//! How big is the K-sweep over the class list? Run the ridge-of-seed route and see where it blows up.
+//! How big is the K-sweep over the class list? And the digit-block witnesses for the positivity facet's ridges.
 use maph::search::pivot::{
-    class_masks_for, order_compression_report, seed_block_ridge_hits, seed_ridge_rank_histogram,
-    seed_ridge_scan_report_g, shifted_family_test,
+    class_masks_for, order_compression_report, seed_across_classes, seed_block_ridge_hits,
+    seed_ridge_rank_histogram, seed_ridge_scan_report_g, shifted_family_test,
 };
+
+fn checkpoint() -> (Vec<Vec<i128>>, Vec<Vec<u64>>) {
+    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
+    let rays: Vec<Vec<i128>> = text
+        .lines()
+        .filter(|l| l.split_whitespace().count() == 49)
+        .map(|l| {
+            l.split_whitespace()
+                .map(|x| x.parse::<i128>().unwrap())
+                .collect()
+        })
+        .collect();
+    let masks: Vec<Vec<u64>> = text
+        .lines()
+        .filter(|l| l.split_whitespace().count() == 4)
+        .map(|l| {
+            l.split_whitespace()
+                .map(|w| u64::from_str_radix(w, 16).unwrap())
+                .collect()
+        })
+        .collect();
+    (rays, masks)
+}
 
 #[test]
 #[ignore = "measurement probe"]
@@ -19,36 +42,17 @@ fn k_sweep_report() {
         "shifted (2,3,2,4): {}",
         shifted_family_test(2, 3, 2, 4, &masks)
     );
-    // target: class masks from the cap-1M checkpoint (ray line then 4 hex words)
-    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
-    let masks24: Vec<Vec<u64>> = text
-        .lines()
-        .filter(|l| l.split_whitespace().count() == 4)
-        .map(|l| {
-            l.split_whitespace()
-                .map(|w| u64::from_str_radix(w, 16).unwrap())
-                .collect()
-        })
-        .collect();
+    let (_, masks24) = checkpoint();
     eprintln!("target class masks {}", masks24.len());
     eprintln!("{}", seed_ridge_scan_report_g(2, 4, 2, 4, &masks24));
 }
 
 /// The positivity facet's ridge closure on the target, by the digit-block complement: every class must have a
-/// block whose deletion drops its tight-set rank to dim - 1.
+/// block whose deletion drops its tight-set rank to dim - 1 (exact Frac rank).
 #[test]
 #[ignore = "exact Frac ranks over 34 x 64 blocks; run explicitly"]
 fn the_positivity_facets_ridge_closure_covers_every_class() {
-    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
-    let masks: Vec<Vec<u64>> = text
-        .lines()
-        .filter(|l| l.split_whitespace().count() == 4)
-        .map(|l| {
-            l.split_whitespace()
-                .map(|w| u64::from_str_radix(w, 16).unwrap())
-                .collect()
-        })
-        .collect();
+    let (_, masks) = checkpoint();
     assert_eq!(masks.len(), 34);
     let t0 = std::time::Instant::now();
     let hits = seed_block_ridge_hits(2, 4, 2, 4, &masks);
@@ -62,9 +66,20 @@ fn the_positivity_facets_ridge_closure_covers_every_class() {
         t0.elapsed().as_secs_f64()
     );
     eprintln!("witnesses {:?}", hits);
-    assert_eq!(
-        covered.len(),
-        34,
-        "every class adjacent to the positivity facet"
+    assert_eq!(covered.len(), 34);
+}
+
+/// The across-facet check: every witness ridge's other facet must land on a listed class.
+#[test]
+#[ignore = "needs a checkpoint with rays and masks"]
+fn the_positivity_facets_ridge_witnesses_land_on_listed_classes() {
+    let (rays, masks) = checkpoint();
+    assert_eq!(rays.len(), 34);
+    assert_eq!(masks.len(), 34);
+    let report = seed_across_classes(2, 4, 2, 4, &rays, &masks);
+    eprintln!("{report}");
+    assert!(
+        report.contains("unlisted 0"),
+        "unlisted across classes:\n{report}"
     );
 }

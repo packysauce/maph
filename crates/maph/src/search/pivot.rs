@@ -2443,3 +2443,85 @@ pub fn seed_block_ridge_hits(
     }
     hits
 }
+
+/// The closure test the block witnesses enable: across each witness ridge of the positivity facet, compute the
+/// other facet (`pivot::neighbour`) and canonicalise its tight mask; report which listed class it lands in, and
+/// any facet whose class is not on the list (a facet the walk never found). `rays` and `masks` are the class
+/// representatives (affine rays and their tight masks).
+pub fn seed_across_classes(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    rays: &[Vec<i128>],
+    masks: &[Vec<u64>],
+) -> String {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let d = dim + 1;
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let fibres_b = outcomes_b.pow(settings_b as u32);
+    let keys: Vec<Vec<u64>> = rays
+        .iter()
+        .map(|ray| {
+            canonical_mask_hybrid(
+                settings_a,
+                outcomes_a,
+                settings_b,
+                outcomes_b,
+                &tight_mask(ray, &coordinates),
+            )
+        })
+        .collect();
+    let hits = seed_block_ridge_hits(settings_a, outcomes_a, settings_b, outcomes_b, masks);
+    let digit = |v: usize, base: usize, k: usize| -> usize { (v / base.pow(k as u32)) % base };
+    let mut unlisted = 0usize;
+    let mut rows_out: Vec<String> = Vec::new();
+    for (k, b) in &hits {
+        let [pa, alpha, pb, beta] = *b;
+        let mut ridge: Vec<usize> = Vec::new();
+        for (w, word) in masks[*k].iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                let v = w * 64 + word.trailing_zeros() as usize;
+                word &= word - 1;
+                let fa = v / fibres_b;
+                let fb = v % fibres_b;
+                if !(digit(fa, outcomes_a, pa) == alpha && digit(fb, outcomes_b, pb) == beta) {
+                    ridge.push(v);
+                }
+            }
+        }
+        let other = neighbour(&ridge, &rows, &rays[*k], d);
+        let key = canonical_mask_hybrid(
+            settings_a,
+            outcomes_a,
+            settings_b,
+            outcomes_b,
+            &tight_mask(&other, &coordinates),
+        );
+        match keys.iter().position(|x| *x == key) {
+            Some(j) => rows_out.push(format!("class {k} across -> class {j}")),
+            None => {
+                unlisted += 1;
+                rows_out.push(format!(
+                    "class {k} across -> UNLISTED (popcount {})",
+                    key.iter().map(|w| w.count_ones() as usize).sum::<usize>()
+                ));
+            }
+        }
+    }
+    format!(
+        "witnesses {}  unlisted {}\n{}\n",
+        hits.len(),
+        unlisted,
+        rows_out.join("\n")
+    )
+}
