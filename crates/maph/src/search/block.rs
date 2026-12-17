@@ -1,7 +1,7 @@
 //! The fixed-width 2^15-ray block layout for the GPU path: layout constants, bitset splits and
 //! candidate-pair bitsets, all slice-based so the same code sits on device buffers.
 
-use super::orbits::{dot_wide, sign_wide};
+use super::orbits::{combine_wide, dot_wide, sign_wide};
 use super::wide::Wide;
 
 /// The block capacity for the 144/240-row cones: 32,768 = 2^15 covers the 29,497-ray 144-cone.
@@ -105,4 +105,116 @@ pub fn candidate_row<const MWORDS: usize>(
         word += 1;
     }
     let _ = p;
+}
+
+/// One DD row step over slice-backed buffers (heap/device): uses `row_split` bitsets and
+/// `candidate_row` to enumerate adjacent positive×negative pairs, writes the next state into
+/// `out_rays`/`out_masks`, and returns `(new_count, complete)`.
+pub fn row_step_block<const DIM: usize, const W: usize, const MWORDS: usize>(
+    rays: &[[Wide<W>; DIM]],
+    masks: &[[u64; MWORDS]],
+    count: usize,
+    row: &[Wide<W>; DIM],
+    row_index: usize,
+    out_rays: &mut [[Wide<W>; DIM]],
+    out_masks: &mut [[u64; MWORDS]],
+    pos: &mut [u64],
+    neg: &mut [u64],
+    zero: &mut [u64],
+    cand: &mut [u64],
+) -> (usize, bool) {
+    row_split::<DIM, W>(rays, count, row, pos, neg, zero);
+    let words = (count + 63) / 64;
+    let mut live = 0usize;
+    let mut complete = true;
+    let mut insert = |ray: [Wide<W>; DIM], mask: [u64; MWORDS]| {
+        let mut j = 0usize;
+        while j < live {
+            if out_rays[j] == ray {
+                let mut w = 0;
+                while w < MWORDS {
+                    out_masks[j][w] |= mask[w];
+                    w += 1;
+                }
+                return;
+            }
+            j += 1;
+        }
+        if live < out_rays.len() {
+            out_rays[live] = ray;
+            out_masks[live] = mask;
+            live += 1;
+        } else {
+            complete = false;
+        }
+    };
+    // carry positive and zero rays
+    let mut word = 0usize;
+    while word < words {
+        let mut bits = pos[word] | zero[word];
+        while bits != 0 {
+            let b = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            let i = word * 64 + b;
+            if i < count {
+                let mut mask = masks[i];
+                if (zero[word] >> b) & 1 == 1 && row_index / 64 < MWORDS {
+                    mask[row_index / 64] |= 1u64 << (row_index % 64);
+                }
+                insert(rays[i], mask);
+            }
+        }
+        word += 1;
+    }
+    // pairs: for each positive p, candidate bitset over negatives
+    let mut pw = 0usize;
+    while pw < words {
+        let mut pbits = pos[pw];
+        while pbits != 0 {
+            let pb = pbits.trailing_zeros() as usize;
+            pbits &= pbits - 1;
+            let p = pw * 64 + pb;
+            if p < count {
+                candidate_row::<MWORDS>(p, p, p, DIM, masks, neg, count, cand);
+                let dp = dot_wide::<DIM, W>(row, &rays[p]);
+                let mut qw = 0usize;
+                while qw < words {
+                    let mut qbits = cand[qw];
+                    while qbits != 0 {
+                        let qb = qbits.trailing_zeros() as usize;
+                        qbits &= qbits - 1;
+                        let q = qw * 64 + qb;
+                        if q < count {
+                            let dq = dot_wide::<DIM, W>(row, &rays[q]);
+                            let fresh = combine_wide::<DIM, W>(&rays[p], &rays[q], dp, dq);
+                            let mut zero_ray = true;
+                            let mut k = 0usize;
+                            while k < DIM {
+                                if !fresh[k].is_zero() {
+                                    zero_ray = false;
+                                    break;
+                                }
+                                k += 1;
+                            }
+                            if !zero_ray {
+                                let mut mask = [0u64; MWORDS];
+                                let mut w = 0usize;
+                                while w < MWORDS {
+                                    mask[w] = masks[p][w] & masks[q][w];
+                                    w += 1;
+                                }
+                                if row_index / 64 < MWORDS {
+                                    mask[row_index / 64] |= 1u64 << (row_index % 64);
+                                }
+                                insert(fresh, mask);
+                            }
+                        }
+                    }
+                    qw += 1;
+                }
+            }
+        }
+        pw += 1;
+    }
+    (live, complete)
 }
