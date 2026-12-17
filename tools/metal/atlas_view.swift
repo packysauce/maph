@@ -20,10 +20,30 @@ using namespace metal;
 constant uint TILE = 16;
 
 struct Params {
-    uint start;   // linear index of the tile at the top-left of the view
+    uint start;   // linear index of the tile at the top-left of the view (or tile-row offset in zAtlas mode)
     uint cols;    // tiles across the view (window width decides)
     uint scale;   // window pixels per mask bit (1 = 16 px per tile side)
+    uint zTile;   // 1 = bit order inside the tile is Morton-interleaved (x low, y high)
+    uint zAtlas;  // 1 = tile index is Morton-interleaved over a 256x256 dyadic grid
 };
+
+inline uint interleave4(uint a, uint b) {
+    uint m = 0;
+    for (uint i = 0; i < 4; i++) {
+        m |= ((a >> i) & 1) << (2 * i);
+        m |= ((b >> i) & 1) << (2 * i + 1);
+    }
+    return m;
+}
+
+inline uint interleave8(uint a, uint b) {
+    uint m = 0;
+    for (uint i = 0; i < 8; i++) {
+        m |= ((a >> i) & 1) << (2 * i);
+        m |= ((b >> i) & 1) << (2 * i + 1);
+    }
+    return m;
+}
 
 kernel void expand(device const ulong* masks [[buffer(0)]],
                    constant uint& count [[buffer(1)]],
@@ -32,11 +52,11 @@ kernel void expand(device const ulong* masks [[buffer(0)]],
                    uint2 gid [[thread_position_in_grid]]) {
     uint px = gid.x / p.scale, py = gid.y / p.scale;
     uint tcol = px / TILE, trow = py / TILE;
-    uint idx = p.start + trow * p.cols + tcol;
+    uint idx = p.zAtlas != 0 ? interleave8(tcol, trow + p.start) : p.start + trow * p.cols + tcol;
     uint lx = px % TILE, ly = py % TILE;
     uint on = 0;
     if (idx < count) {
-        uint bit = ly * TILE + lx;
+        uint bit = p.zTile != 0 ? interleave4(lx, ly) : ly * TILE + lx;
         ulong w = masks[ulong(idx) * 4 + (bit >> 6)];
         on = uint((w >> (bit & 63)) & 1);
     }
@@ -80,6 +100,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     var cols: UInt32 = 1
     /// Explicit wrap width (tiles across) while sweeping frequencies; 0 = the window width decides.
     var manualCols: UInt32 = 0
+    var zTile: UInt32 = 0
+    var zAtlas: UInt32 = 0
 
     init?(masksPath: String) {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -141,7 +163,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     func expand(in commandBuffer: MTLCommandBuffer, width: Int, height: Int) {
         guard let texture = viewTexture, let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
         var n = count
-        var params = (start, cols, scale)
+        var params = (start, cols, scale, zTile, zAtlas)
         let countBuffer = device.makeBuffer(bytes: &n, length: 4, options: .storageModeShared)!
         let paramsBuffer = device.makeBuffer(bytes: &params, length: MemoryLayout.size(ofValue: params),
                                              options: .storageModeShared)!
@@ -167,7 +189,7 @@ final class Renderer: NSObject, MTKViewDelegate {
               let commandBuffer = queue.makeCommandBuffer()
         else { return }
         fit(width: width, height: height)
-        view.window?.title = "maph mask stream — \(count) tiles · cols \(cols) · scale \(scale) · start \(start)"
+        view.window?.title = "maph mask stream — \(count) tiles · cols \(cols) · scale \(scale) · start \(start) · zTile \(zTile) · zAtlas \(zAtlas)"
         expand(in: commandBuffer, width: width, height: height)
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass),
               let texture = viewTexture
@@ -196,9 +218,9 @@ final class StreamView: MTKView {
         let rows = Int(scrollCarry / tilePx)
         if rows != 0 {
             scrollCarry -= CGFloat(rows) * tilePx
-            let delta = Int(rows) * Int(renderer.cols)
+            let delta = renderer.zAtlas != 0 ? rows : rows * Int(renderer.cols)
             let next = Int(renderer.start) - delta
-            renderer.start = UInt32(max(next, 0))
+            renderer.start = UInt32(min(max(next, 0), 255))
         }
     }
 
@@ -229,6 +251,11 @@ final class StreamView: MTKView {
             renderer.manualCols = step
         case "w":
             renderer.manualCols = 0
+        case "z":
+            renderer.zTile = renderer.zTile == 0 ? 1 : 0
+        case "Z":
+            renderer.zAtlas = renderer.zAtlas == 0 ? 1 : 0
+            renderer.start = 0
         case " ":
             let page = max(Int(drawableSize.height) / (TILE * Int(renderer.scale)), 1) * Int(renderer.cols)
             renderer.start = UInt32(min(Int(renderer.start) + page, Int(renderer.count) - 1))
