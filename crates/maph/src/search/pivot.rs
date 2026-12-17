@@ -1576,3 +1576,308 @@ pub fn seed_ridge_refine_probe(
     let sub = ridges(&ridge, &vertices);
     (sub.len(), start.elapsed().as_secs_f64())
 }
+
+/// Probe for the ridge-of-the-seed-facet route that never runs the seed's own double description: a ridge of the
+/// positivity facet `F` is `T_F ∩ T_F'` for some facet `F'` adjacent to `F`, every facet is a `G`-image of a class
+/// representative, and `K = stab_G(F)` moves `F` along its own ridges — so sweeping `K` over the list of class
+/// masks finds every ridge, with the adjacent facet's class already known. This reports how big that sweep is
+/// (|K|, pairs, popcount survivor counts, distinct candidates) without computing a rank yet.
+pub fn seed_ridge_scan_report(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> String {
+    use std::collections::{HashMap, HashSet};
+    use std::time::Instant;
+    let t0 = Instant::now();
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let seed = positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b);
+    let seed_mask = tight_mask(&seed, &coordinates);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let k_gens =
+        stabiliser_generators(&seed_mask, &generators, n, 100_000).expect("seed stabiliser");
+    let mut out = String::new();
+    out.push_str(&format!(
+        "scenario ({settings_a},{outcomes_a},{settings_b},{outcomes_b}) n {n} dim {dim} words {} seed_tight {}\n",
+        seed_mask.len(),
+        seed_mask.iter().map(|w| w.count_ones() as usize).sum::<usize>(),
+    ));
+    out.push_str(&format!(
+        "K generators {}  t {:.3}s\n",
+        k_gens.len(),
+        t0.elapsed().as_secs_f64()
+    ));
+    // closure: K's elements by BFS over the generators, stored as u16 vertex images
+    let t1 = Instant::now();
+    let id: Vec<u16> = (0..n as u16).collect();
+    let mut index: HashMap<Vec<u16>, usize> = HashMap::new();
+    index.insert(id.clone(), 0);
+    let mut elems: Vec<Vec<u16>> = vec![id];
+    let mut cursor = 0;
+    while cursor < elems.len() {
+        let e = elems[cursor].clone();
+        for g in &k_gens {
+            let c: Vec<u16> = (0..n).map(|i| g[e[i] as usize] as u16).collect();
+            if !index.contains_key(&c) {
+                index.insert(c.clone(), elems.len());
+                elems.push(c);
+            }
+        }
+        cursor += 1;
+    }
+    out.push_str(&format!(
+        "K elements {}  memory {:.1} MB  t {:.3}s\n",
+        elems.len(),
+        (elems.len() * n * 2) as f64 / 1e6,
+        t1.elapsed().as_secs_f64()
+    ));
+    let t2 = Instant::now();
+    let words = seed_mask.len();
+    let mut hist: HashMap<usize, usize> = HashMap::new();
+    let mut survivors = 0usize;
+    let mut distinct: HashSet<Vec<u64>> = HashSet::new();
+    let mut per_class: Vec<usize> = vec![0; class_masks.len()];
+    let threshold = dim - 1; // a codim-2 face needs at least dim-1 independent rows... popcount must reach it
+    for (ci, m) in class_masks.iter().enumerate() {
+        let mut bits: Vec<usize> = Vec::new();
+        for (w, word) in m.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                bits.push(w * 64 + word.trailing_zeros() as usize);
+                word &= word - 1;
+            }
+        }
+        for e in &elems {
+            let mut inter = [0u64; 4];
+            for &b in &bits {
+                let image = e[b] as usize;
+                if (seed_mask[image / 64] >> (image % 64)) & 1 == 1 {
+                    inter[image / 64] |= 1u64 << (image % 64);
+                }
+            }
+            let c = inter[..words]
+                .iter()
+                .map(|w| w.count_ones() as usize)
+                .sum::<usize>();
+            *hist.entry(c).or_insert(0) += 1;
+            if c >= threshold {
+                survivors += 1;
+                per_class[ci] += 1;
+                distinct.insert(inter[..words].to_vec());
+            }
+        }
+    }
+    let mut top: Vec<(usize, usize)> = hist.into_iter().collect();
+    top.sort_unstable_by(|a, b| b.1.cmp(&a.1));
+    out.push_str(&format!(
+        "pairs {}  t {:.3}s  threshold popcount >= {}\n",
+        elems.len() * class_masks.len(),
+        t2.elapsed().as_secs_f64(),
+        threshold
+    ));
+    out.push_str(&format!(
+        "popcount top {}  survivors {}  distinct candidate masks {}  per-class survivors {:?}\n",
+        top.iter()
+            .take(8)
+            .map(|(c, n)| format!("{c}:{n}"))
+            .collect::<Vec<_>>()
+            .join(" "),
+        survivors,
+        distinct.len(),
+        per_class
+    ));
+    out.push_str(&format!("total t {:.3}s\n", t0.elapsed().as_secs_f64()));
+    out
+}
+
+/// The tight masks of the class representatives from `gift_wrap_classes` — the class list the K-sweep scans over.
+pub fn class_masks_for(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> Vec<Vec<u64>> {
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, _) = affine_coordinates(&vertices);
+    gift_wrap_classes(settings_a, outcomes_a, settings_b, outcomes_b)
+        .iter()
+        .map(|ray| tight_mask(ray, &coordinates))
+        .collect()
+}
+
+/// The K-sweep at full size: every facet of the polytope is `t(k(class))` with `t` a representative of `G/K` and
+/// `k` in `K`; since `|G/K|` is the seed's facet orbit (64 at the target), the pairs are `64 · |K| · classes`.
+/// A ridge of the seed is an intersection of the seed mask with a facet mask, so the scan measures how many pairs
+/// there are, what the popcount distribution looks like, and how many distinct candidate masks survive.
+pub fn seed_ridge_scan_report_g(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    class_masks: &[Vec<u64>],
+) -> String {
+    use std::collections::{HashMap, HashSet};
+    use std::time::Instant;
+    let t0 = Instant::now();
+    let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let n = vertices.len();
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let seed = positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b);
+    let seed_mask = tight_mask(&seed, &coordinates);
+    let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
+    let words = seed_mask.len();
+    let permute = |mask: &[u64], g: &[usize]| -> Vec<u64> {
+        let mut out = vec![0u64; words];
+        for (w, word) in mask.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                let b = w * 64 + word.trailing_zeros() as usize;
+                word &= word - 1;
+                let image = g[b];
+                out[image / 64] |= 1u64 << (image % 64);
+            }
+        }
+        out
+    };
+    let compose = |p: &[usize], q: &[usize]| -> Vec<usize> { (0..n).map(|i| p[q[i]]).collect() };
+    let inverse = |p: &[usize]| -> Vec<usize> {
+        let mut out = vec![0usize; n];
+        for (i, &v) in p.iter().enumerate() {
+            out[v] = i;
+        }
+        out
+    };
+    // K generators from Schreier, then K by closure
+    let k_gens =
+        stabiliser_generators(&seed_mask, &generators, n, 100_000).expect("seed stabiliser");
+    let id: Vec<u16> = (0..n as u16).collect();
+    let mut index: HashMap<Vec<u16>, usize> = HashMap::new();
+    index.insert(id.clone(), 0);
+    let mut elems: Vec<Vec<u16>> = vec![id];
+    let mut cursor = 0;
+    while cursor < elems.len() {
+        let e = elems[cursor].clone();
+        for g in &k_gens {
+            let c: Vec<u16> = (0..n).map(|i| g[e[i] as usize] as u16).collect();
+            if !index.contains_key(&c) {
+                index.insert(c.clone(), elems.len());
+                elems.push(c);
+            }
+        }
+        cursor += 1;
+    }
+    // coset representatives of K in G by BFS over the orbit of the seed mask, carrying the permutation that
+    // reaches each image
+    let mut orbit_index: HashMap<Vec<u64>, usize> = HashMap::new();
+    let mut orbit_masks: Vec<Vec<u64>> = vec![seed_mask.clone()];
+    let mut orbit_perms: Vec<Vec<usize>> = vec![(0..n).collect()];
+    orbit_index.insert(seed_mask.clone(), 0);
+    let mut cursor = 0;
+    while cursor < orbit_masks.len() {
+        let m = orbit_masks[cursor].clone();
+        let p = orbit_perms[cursor].clone();
+        for s in &generators {
+            // s acts on the left: (s·m) is permute(m, s^{-1})? keep convention: apply s forward to indices
+            let m2 = permute(&m, s);
+            if !orbit_index.contains_key(&m2) {
+                let p2 = compose(s, &p);
+                orbit_index.insert(m2.clone(), orbit_masks.len());
+                orbit_masks.push(m2);
+                orbit_perms.push(p2);
+            }
+        }
+        cursor += 1;
+    }
+    let cosets = orbit_masks.len();
+    let mut out = String::new();
+    out.push_str(&format!(
+        "scenario ({settings_a},{outcomes_a},{settings_b},{outcomes_b}) n {n} dim {dim} words {words} seed_tight {}\n",
+        seed_mask.iter().map(|w| w.count_ones() as usize).sum::<usize>()
+    ));
+    out.push_str(&format!(
+        "K elements {}  |G/K| (seed orbit) {}  classes {}  pairs {}  t {:.2}s\n",
+        elems.len(),
+        cosets,
+        class_masks.len(),
+        elems.len() * cosets * class_masks.len(),
+        t0.elapsed().as_secs_f64()
+    ));
+    // precompute k(class_j) for all k and j: |K| * classes masks
+    let t1 = Instant::now();
+    let mut table: Vec<Vec<Vec<u64>>> = Vec::with_capacity(elems.len());
+    for e in &elems {
+        let e32: Vec<usize> = e.iter().map(|&x| x as usize).collect();
+        let row: Vec<Vec<u64>> = class_masks.iter().map(|m| permute(m, &e32)).collect();
+        table.push(row);
+    }
+    out.push_str(&format!(
+        "table |K|*classes masks {}  memory {:.1} MB  t {:.2}s\n",
+        elems.len() * class_masks.len(),
+        (elems.len() * class_masks.len() * words * 8) as f64 / 1e6,
+        t1.elapsed().as_secs_f64()
+    ));
+    // scan: for each coset rep t and each seed-image s' = t^{-1}(seed), intersect k(class) with s', then map back
+    let t2 = Instant::now();
+    let threshold = dim - 1; // a codim-2 face needs at least dim-1 vertices in its tight set
+    let mut hist: HashMap<usize, usize> = HashMap::new();
+    let mut survivors = 0usize;
+    let mut distinct: HashSet<Vec<u64>> = HashSet::new();
+    let mut bucket: HashMap<usize, usize> = HashMap::new();
+    let mut capped = false;
+    let cap = 4_000_000usize;
+    for t in 0..cosets {
+        // t^{-1}
+        let tinv = inverse(&orbit_perms[t]);
+        // image masks s' = t(seed) wait: facets t(k(class)); intersection with seed = (t(k(class))) ∩ seed.
+        // pull back by t^{-1}: k(class) ∩ t^{-1}(seed). So use s' = permute(seed_mask, tinv)
+        let s_ = permute(&seed_mask, &tinv);
+        for row in &table {
+            for m in row {
+                let mut c = 0usize;
+                for w in 0..words {
+                    c += (m[w] & s_[w]).count_ones() as usize;
+                }
+                *hist.entry(c).or_insert(0) += 1;
+                *bucket.entry(c.min(240)).or_insert(0) += 1;
+                if c >= threshold {
+                    survivors += 1;
+                    let mut inter = vec![0u64; words];
+                    for w in 0..words {
+                        inter[w] = m[w] & s_[w];
+                    }
+                    let back = permute(&inter, &orbit_perms[t]);
+                    if distinct.len() < cap {
+                        distinct.insert(back);
+                    } else {
+                        capped = true;
+                    }
+                }
+            }
+        }
+    }
+    let mut top: Vec<(usize, usize)> = hist.into_iter().collect();
+    top.sort_unstable_by(|a, b| b.1.cmp(&a.1));
+    out.push_str(&format!(
+        "scan pairs {}  t {:.2}s  threshold popcount >= {}\n",
+        elems.len() * cosets * class_masks.len(),
+        t2.elapsed().as_secs_f64(),
+        threshold
+    ));
+    out.push_str(&format!(
+        "popcount top {}  survivors {}  distinct candidate masks {}{}\n",
+        top.iter()
+            .take(10)
+            .map(|(c, cnt)| format!("{c}:{cnt}"))
+            .collect::<Vec<_>>()
+            .join(" "),
+        survivors,
+        distinct.len(),
+        if capped { " (CAPPED)" } else { "" }
+    ));
+    out.push_str(&format!("total t {:.2}s\n", t0.elapsed().as_secs_f64()));
+    out
+}
