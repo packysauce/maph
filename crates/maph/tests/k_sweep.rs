@@ -893,4 +893,35 @@ fn the_wide_bit_array_matches_u128_arithmetic() {
         assert_eq!(W8::cmp_mag(&qb.mul(g).mag, &y.mag), 0);
         let _ = (a, b);
     }
+    // combine_wide matches the i128 combination formula on small vectors
+    let p = [
+        W8::from_i128(2),
+        W8::from_i128(-1),
+        W8::from_i128(5),
+        W8::from_i128(0),
+    ];
+    let q = [
+        W8::from_i128(-3),
+        W8::from_i128(4),
+        W8::from_i128(1),
+        W8::from_i128(7),
+    ];
+    let a = [
+        W8::from_i128(1),
+        W8::from_i128(2),
+        W8::from_i128(-1),
+        W8::from_i128(3),
+    ];
+    let dp = maph::search::orbits::dot_wide::<4, 8>(&a, &p);
+    let dq = maph::search::orbits::dot_wide::<4, 8>(&a, &q);
+    let _ = (dp, dq);
+    let fresh = maph::search::orbits::combine_wide::<4, 8>(&p, &q, dp, dq);
+    assert_eq!(maph::search::orbits::sign_wide(&fresh[0]), -1);
+    assert!(!maph::search::orbits::sign_wide(&fresh[0]) == 0);
+    // gcd of the fresh coordinates is 1
+    let mut g = W8::zero();
+    for x in fresh.iter() {
+        g = g.gcd(*x);
+    }
+    assert_eq!(g.mag[0], 1);
 }

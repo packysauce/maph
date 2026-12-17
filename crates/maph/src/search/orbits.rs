@@ -215,3 +215,48 @@ pub fn orbit_reduce_wide<const DIM: usize, const CAP: usize, const GENS: usize, 
     }
     table
 }
+
+/// Dot product of two Wide vectors (row · ray), exact in the fixed width.
+pub fn dot_wide<const DIM: usize, const W: usize>(
+    a: &[Wide<W>; DIM],
+    b: &[Wide<W>; DIM],
+) -> Wide<W> {
+    let mut total = Wide::<W>::zero();
+    let mut i = 0;
+    while i < DIM {
+        if !a[i].is_zero() && !b[i].is_zero() {
+            total = total.add(a[i].mul(b[i]));
+        }
+        i += 1;
+    }
+    total
+}
+
+/// The double-description combination of two rays on opposite sides of a row:
+/// `fresh = (a·p) q - (a·q) p`, then primitive. `dp` and `dq` are `a·p` and `a·q`.
+pub fn combine_wide<const DIM: usize, const W: usize>(
+    p: &[Wide<W>; DIM],
+    q: &[Wide<W>; DIM],
+    dp: Wide<W>,
+    dq: Wide<W>,
+) -> [Wide<W>; DIM] {
+    let mut out = [Wide::<W>::zero(); DIM];
+    let mut k = 0;
+    while k < DIM {
+        out[k] = dp.mul(q[k]).sub(dq.mul(p[k]));
+        k += 1;
+    }
+    primitive_wide(&mut out);
+    out
+}
+
+/// Sign of a Wide value: -1, 0 or 1.
+pub fn sign_wide<const W: usize>(x: &Wide<W>) -> i32 {
+    if x.is_zero() {
+        0
+    } else if x.neg {
+        -1
+    } else {
+        1
+    }
+}
