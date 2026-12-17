@@ -78,6 +78,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     var start: UInt32 = 0
     var scale: UInt32 = 1
     var cols: UInt32 = 1
+    /// Explicit wrap width (tiles across) while sweeping frequencies; 0 = the window width decides.
+    var manualCols: UInt32 = 0
 
     init?(masksPath: String) {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -132,7 +134,8 @@ final class Renderer: NSObject, MTKViewDelegate {
             desc.storageMode = .shared
             viewTexture = device.makeTexture(descriptor: desc)
         }
-        cols = UInt32(max(Int(width) / (TILE * Int(scale)), 1))
+        let windowCols = UInt32(max(Int(width) / (TILE * Int(scale)), 1))
+        cols = manualCols != 0 ? manualCols : windowCols
     }
 
     func expand(in commandBuffer: MTLCommandBuffer, width: Int, height: Int) {
@@ -164,6 +167,7 @@ final class Renderer: NSObject, MTKViewDelegate {
               let commandBuffer = queue.makeCommandBuffer()
         else { return }
         fit(width: width, height: height)
+        view.window?.title = "maph mask stream — \(count) tiles · cols \(cols) · scale \(scale) · start \(start)"
         expand(in: commandBuffer, width: width, height: height)
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass),
               let texture = viewTexture
@@ -210,9 +214,21 @@ final class StreamView: MTKView {
         }
     }
 
+    static let FREQS: [UInt32] = [16, 18, 24, 32, 36, 48, 56, 64, 72, 96, 128, 144, 192, 256, 288, 384, 512]
+
     override func keyDown(with event: NSEvent) {
         guard let renderer else { return }
         switch event.charactersIgnoringModifiers {
+        case ",":
+            let cur = renderer.manualCols == 0 ? renderer.cols : renderer.manualCols
+            let step = StreamView.FREQS.last(where: { $0 < cur }) ?? StreamView.FREQS[0]
+            renderer.manualCols = step
+        case ".":
+            let cur = renderer.manualCols == 0 ? renderer.cols : renderer.manualCols
+            let step = StreamView.FREQS.first(where: { $0 > cur }) ?? StreamView.FREQS.last!
+            renderer.manualCols = step
+        case "w":
+            renderer.manualCols = 0
         case " ":
             let page = max(Int(drawableSize.height) / (TILE * Int(renderer.scale)), 1) * Int(renderer.cols)
             renderer.start = UInt32(min(Int(renderer.start) + page, Int(renderer.count) - 1))
