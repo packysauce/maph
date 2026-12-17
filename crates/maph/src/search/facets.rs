@@ -408,6 +408,12 @@ fn sweep_on_gpu(
             }
             return None;
         }
+        if line.starts_with("capped ") {
+            if trace {
+                eprintln!("gpu sweep: runner capped: {}", line.trim());
+            }
+            return None;
+        }
     }
     let mut out_rays: Vec<Vec<i128>> = Vec::with_capacity(count);
     let mut out_masks: Vec<[u64; WORDS]> = Vec::with_capacity(count);

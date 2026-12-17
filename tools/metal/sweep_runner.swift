@@ -49,8 +49,8 @@ kernel void pk(device const ulong* row_lo [[buffer(0)]], device const ulong* row
 """)
 let psoSign = try device.makeComputePipelineState(function: signLib.makeFunction(name: "sk")!)
 let psoPair = try device.makeComputePipelineState(function: pairLib.makeFunction(name: "pk")!)
-func lo(_ v: Int64) -> UInt64 { UInt64(bitPattern: v) }
-func hi(_ v: Int64) -> UInt64 { v < 0 ? UInt64.max : 0 }
+func lo(_ v: Int128) -> UInt64 { UInt64(truncatingIfNeeded: v) }
+func hi(_ v: Int128) -> UInt64 { UInt64(truncatingIfNeeded: v >> 64) }
 func buf(_ a: [UInt64]) -> MTLBuffer { device.makeBuffer(bytes: a, length: max(a.count, 1) * 8, options: .storageModeShared)! }
 func dispatch(_ pso: MTLComputePipelineState, _ buffers: [MTLBuffer], _ threads: Int, _ group: Int) {
     let cb = q.makeCommandBuffer()!; let enc = cb.makeComputeCommandEncoder()!
@@ -60,17 +60,17 @@ func dispatch(_ pso: MTLComputePipelineState, _ buffers: [MTLBuffer], _ threads:
     enc.endEncoding(); cb.commit(); cb.waitUntilCompleted()
     if let e = cb.error { print("kernel error:", e); exit(1) }
 }
-struct State { var rays: [[Int64]]; var masks: [[UInt64]] }
+struct State { var rays: [[Int128]]; var masks: [[UInt64]] }
 func parseState(_ lines: ArraySlice<Substring>, _ count: Int) -> State {
     var st = State(rays: [], masks: [])
     for line in lines.prefix(count) {
         let parts = line.split(separator: "|")
-        st.rays.append(parts[0].split(separator: " ").dropFirst().map { Int64($0)! })
+        st.rays.append(parts[0].split(separator: " ").dropFirst().map { Int128($0)! })
         st.masks.append(parts[1].split(separator: " ").map { UInt64($0)! })
     }
     return st
 }
-func step(row: [Int64], rowIndex: Int, st: State, minShared: Int) -> State {
+func step(row: [Int128], rowIndex: Int, st: State, minShared: Int) -> State {
     let live = st.rays.count
     // signs
     let signsB = device.makeBuffer(length: live * 4, options: .storageModeShared)!
@@ -78,54 +78,61 @@ func step(row: [Int64], rowIndex: Int, st: State, minShared: Int) -> State {
     let signs = signsB.contents().bindMemory(to: Int32.self, capacity: live)
     var positive: [Int] = [], negative: [Int] = [], zero: [Int] = []
     for t in 0..<live { if signs[t] > 0 { positive.append(t) } else if signs[t] < 0 { negative.append(t) } else { zero.append(t) } }
-    // pairs
-    var pairsFlat: [UInt64] = []
-    for p in positive { for n in negative { pairsFlat += [UInt64(p), UInt64(n)] } }
-    let pairCount = pairsFlat.count / 2
-    var verdictB = device.makeBuffer(length: 4, options: .storageModeShared)!
-    var outLoB = device.makeBuffer(length: 8, options: .storageModeShared)!
-    var outHiB = device.makeBuffer(length: 8, options: .storageModeShared)!
-    if pairCount > 0 {
-        var flatLo = [UInt64](repeating: 0, count: live * 64), flatHi = flatLo
-        for t in 0..<live { for i in 0..<DIM { flatLo[(t << LOG) | i] = lo(st.rays[t][i]); flatHi[(t << LOG) | i] = hi(st.rays[t][i]) } }
-        var masksFlat: [UInt64] = []
-        for m in st.masks { masksFlat += m }
-        verdictB = device.makeBuffer(length: pairCount * 4, options: .storageModeShared)!
-        outLoB = device.makeBuffer(length: pairCount * DIM * 8, options: .storageModeShared)!
-        outHiB = device.makeBuffer(length: pairCount * DIM * 8, options: .storageModeShared)!
-        dispatch(psoPair, [buf(row.map(lo)), buf(row.map(hi)), buf(flatLo), buf(flatHi), buf(masksFlat), buf(pairsFlat), verdictB, outLoB, outHiB, buf([UInt64(live), UInt64(minShared)])], pairCount, 64)
-    } else {
-        verdictB = device.makeBuffer(length: 4, options: .storageModeShared)!
-    }
-    // host: merge carried + fresh, dedupe with mask union
-    let verdict = verdictB.contents().bindMemory(to: Int32.self, capacity: max(pairCount, 1))
-    let outLo = outLoB.contents().bindMemory(to: UInt64.self, capacity: max(pairCount, 1) * DIM)
-    let outHi = outHiB.contents().bindMemory(to: UInt64.self, capacity: max(pairCount, 1) * DIM)
     func withBit(_ m: [UInt64]) -> [UInt64] { var x = m; x[rowIndex / 64] |= 1 << UInt64(rowIndex % 64); return x }
-    var order: [[Int64]] = []
-    var table: [[Int64]: [UInt64]] = [:]
-    func merge(_ ray: [Int64], _ mask: [UInt64]) {
+    var order: [[Int128]] = []
+    var table: [[Int128]: [UInt64]] = [:]
+    func merge(_ ray: [Int128], _ mask: [UInt64]) {
         if var acc = table[ray] { for w in 0..<WORDS { acc[w] |= mask[w] }; table[ray] = acc }
         else { table[ray] = mask; order.append(ray) }
     }
     for t in positive { merge(st.rays[t], st.masks[t]) }
     for t in zero { merge(st.rays[t], withBit(st.masks[t])) }
-    for k in 0..<pairCount where verdict[k] != 0 {
-        let pp = Int(pairsFlat[k * 2]), qq = Int(pairsFlat[k * 2 + 1])
-        var ray = [Int64](repeating: 0, count: DIM)
-        for i in 0..<DIM { ray[i] = Int64(bitPattern: outLo[k * DIM + i]) | (Int64(bitPattern: outHi[k * DIM + i]) << 64) }
-        var inter = [UInt64](repeating: 0, count: WORDS)
-        for w in 0..<WORDS { inter[w] = st.masks[pp][w] & st.masks[qq][w] }
-        merge(ray, withBit(inter))
+    let neg = negative.count
+    let pairCount = positive.count * neg
+    if pairCount > 0 {
+        var flatLo = [UInt64](repeating: 0, count: live * 64), flatHi = flatLo
+        for t in 0..<live { for i in 0..<DIM { flatLo[(t << LOG) | i] = lo(st.rays[t][i]); flatHi[(t << LOG) | i] = hi(st.rays[t][i]) } }
+        var masksFlat: [UInt64] = []
+        for m in st.masks { masksFlat += m }
+        let chunk = 262144
+        var start = 0
+        while start < pairCount {
+            let n = min(chunk, pairCount - start)
+            var pairsFlat = [UInt64](repeating: 0, count: 2 * n)
+            for k in 0..<n {
+                let idx = start + k
+                pairsFlat[2 * k] = UInt64(positive[idx / neg])
+                pairsFlat[2 * k + 1] = UInt64(negative[idx % neg])
+            }
+            let verdictB = device.makeBuffer(length: n * 4, options: .storageModeShared)!
+            let outLoB = device.makeBuffer(length: n * DIM * 8, options: .storageModeShared)!
+            let outHiB = device.makeBuffer(length: n * DIM * 8, options: .storageModeShared)!
+            dispatch(psoPair, [buf(row.map(lo)), buf(row.map(hi)), buf(flatLo), buf(flatHi), buf(masksFlat), buf(pairsFlat), verdictB, outLoB, outHiB, buf([UInt64(live), UInt64(minShared)])], n, 64)
+            let verdict = verdictB.contents().bindMemory(to: Int32.self, capacity: n)
+            let outLo = outLoB.contents().bindMemory(to: UInt64.self, capacity: n * DIM)
+            let outHi = outHiB.contents().bindMemory(to: UInt64.self, capacity: n * DIM)
+            for k in 0..<n where verdict[k] != 0 {
+                let pp = Int(pairsFlat[k * 2]), qq = Int(pairsFlat[k * 2 + 1])
+                var ray = [Int128](repeating: 0, count: DIM)
+                for i in 0..<DIM {
+                    let limbs = (UInt128(outHi[k * DIM + i]) << 64) | UInt128(outLo[k * DIM + i])
+                    ray[i] = Int128(bitPattern: limbs)
+                }
+                var inter = [UInt64](repeating: 0, count: WORDS)
+                for w in 0..<WORDS { inter[w] = st.masks[pp][w] & st.masks[qq][w] }
+                merge(ray, withBit(inter))
+            }
+            start += n
+        }
     }
     return State(rays: order, masks: order.map { table[$0]! })
 }
 
 
-func parseRequest() -> (rows: [Int], rowVals: [[Int64]], initial: State, minShared: Int)? {
+func parseRequest() -> (rows: [Int], rowVals: [[Int128]], initial: State, minShared: Int)? {
     var minShared = 0
     var rowIdx: [Int] = []
-    var rowVals: [[Int64]] = []
+    var rowVals: [[Int128]] = []
     var initial = State(rays: [], masks: [])
     var count = 0
     var readingInitial = false
@@ -134,12 +141,12 @@ func parseRequest() -> (rows: [Int], rowVals: [[Int64]], initial: State, minShar
         if f.isEmpty { continue }
         switch f[0] {
         case "begin": minShared = Int(f[2])!
-        case "row": rowIdx.append(Int(f[1])!); rowVals.append(f.dropFirst(2).map { Int64($0)! })
+        case "row": rowIdx.append(Int(f[1])!); rowVals.append(f.dropFirst(2).map { Int128($0)! })
         case "initial": count = Int(f[1])!; readingInitial = true
         case "ray":
             if !readingInitial { return nil }
             let parts = line.split(separator: "|")
-            initial.rays.append(parts[0].split(separator: " ").dropFirst().map { Int64($0)! })
+            initial.rays.append(parts[0].split(separator: " ").dropFirst().map { Int128($0)! })
             initial.masks.append(parts[1].split(separator: " ").map { UInt64($0)! })
         case "end":
             return (rowIdx, rowVals, State(rays: initial.rays, masks: initial.masks), minShared)
@@ -150,10 +157,32 @@ func parseRequest() -> (rows: [Int], rowVals: [[Int64]], initial: State, minShar
     return nil
 }
 
+let sweepCap = Int(ProcessInfo.processInfo.environment["SWEEP_CAP"] ?? "") ?? 20_000
+let trace = ProcessInfo.processInfo.environment["SWEEP_TRACE"] != nil
+func err(_ s: String) {
+    FileHandle.standardError.write((s + "\n").data(using: .utf8)!)
+}
 while let req = parseRequest() {
     var st = req.initial
+    if trace {
+        err("req: rows \(req.rows.count) initial \(st.rays.count) minShared \(req.minShared) cap \(sweepCap)")
+    }
+    var capped = false
     for k in 0..<req.rows.count {
         st = step(row: req.rowVals[k], rowIndex: req.rows[k], st: st, minShared: req.minShared)
+        if trace {
+            err("row \(req.rows[k]) -> \(st.rays.count) rays")
+        }
+        if st.rays.count > sweepCap {
+            err("capped at \(st.rays.count) rays after \(k + 1) rows")
+            capped = true
+            break
+        }
+    }
+    if capped {
+        print("capped \(st.rays.count)")
+        fflush(stdout)
+        continue
     }
     print("final \(st.rays.count)")
     for t in 0..<st.rays.count {
