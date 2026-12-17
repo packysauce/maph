@@ -298,6 +298,119 @@ pub fn sweep_capped(
 /// The rays at that moment are valid inequalities of the cone of the rows done so far -- a large cheap sample
 /// of covectors that the remaining rows then mostly keep (at (2,3,2,4) 13,187 of the 17,364 rays at the
 /// peak are still facets at the end).
+/// A persistent GPU sweep runner (`SWEEP_RUNNER=<path>`): stdin/stdout line protocol, spawned once per process.
+struct SweepRunner {
+    stdin: std::process::ChildStdin,
+    out: std::io::BufReader<std::process::ChildStdout>,
+    _child: std::process::Child,
+}
+
+fn sweep_runner() -> Option<&'static std::sync::Mutex<SweepRunner>> {
+    static R: std::sync::OnceLock<Option<std::sync::Mutex<SweepRunner>>> =
+        std::sync::OnceLock::new();
+    R.get_or_init(|| {
+        let path = std::env::var_os("SWEEP_RUNNER")?;
+        let mut child = std::process::Command::new(path)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()?;
+        let stdin = child.stdin.take()?;
+        let out = std::io::BufReader::new(child.stdout.take()?);
+        Some(std::sync::Mutex::new(SweepRunner {
+            stdin,
+            out,
+            _child: child,
+        }))
+    })
+    .as_ref()
+}
+
+/// The GPU runner's sweep of the pending rows from the basis state: request on stdin, final state on stdout.
+/// Rays and rows are padded to the kernels' DIM = 49 with zeros; masks are 4 words.
+fn sweep_on_gpu(
+    runner: &std::sync::Mutex<SweepRunner>,
+    dim: usize,
+    pending: &[usize],
+    integer_rows: &[Vec<i128>],
+    rays: &[i128],
+    masks: &[[u64; WORDS]],
+) -> Option<(Vec<Vec<i128>>, Vec<[u64; WORDS]>)> {
+    use std::io::{BufRead, Write};
+    const PAD: usize = 49;
+    let pad = |v: &[i128]| -> String {
+        let mut parts: Vec<String> = v.iter().map(|x| x.to_string()).collect();
+        while parts.len() < PAD {
+            parts.push("0".to_string());
+        }
+        parts.join(" ")
+    };
+    let mut req = String::new();
+    req.push_str(&format!(
+        "begin {dim} {} {}\n",
+        dim.saturating_sub(2),
+        pending.len()
+    ));
+    for i in pending {
+        req.push_str(&format!("row {i} {}\n", pad(&integer_rows[*i])));
+    }
+    req.push_str(&format!("initial {}\n", rays.len() / dim));
+    for t in 0..rays.len() / dim {
+        let mask: Vec<String> = masks[t].iter().take(4).map(|w| w.to_string()).collect();
+        req.push_str(&format!(
+            "ray {} | {}\n",
+            pad(&rays[t * dim..t * dim + dim]),
+            mask.join(" ")
+        ));
+    }
+    req.push_str("end\n");
+    let mut lock = runner.lock().unwrap();
+    lock.stdin.write_all(req.as_bytes()).ok()?;
+    lock.stdin.flush().ok()?;
+    let mut line = String::new();
+    let mut count = 0usize;
+    loop {
+        line.clear();
+        lock.out.read_line(&mut line).ok()?;
+        if line.starts_with("final ") {
+            count = line.split_whitespace().nth(1)?.parse().ok()?;
+            break;
+        }
+        if line.is_empty() {
+            return None;
+        }
+    }
+    let mut out_rays: Vec<Vec<i128>> = Vec::with_capacity(count);
+    let mut out_masks: Vec<[u64; WORDS]> = Vec::with_capacity(count);
+    for _ in 0..count {
+        line.clear();
+        lock.out.read_line(&mut line).ok()?;
+        let (ray_part, mask_part) = line.split_once('|')?;
+        let vals: Vec<i128> = ray_part
+            .split_whitespace()
+            .skip(1)
+            .take(dim)
+            .map(|s| s.parse().ok())
+            .collect::<Option<Vec<_>>>()?;
+        let mut mask = [0u64; WORDS];
+        for (w, tok) in mask_part.split_whitespace().take(4).enumerate() {
+            mask[w] = tok.parse().ok()?;
+        }
+        out_rays.push(vals);
+        out_masks.push(mask);
+    }
+    line.clear();
+    loop {
+        line.clear();
+        lock.out.read_line(&mut line).ok()?;
+        if line.starts_with("done") || line.is_empty() {
+            break;
+        }
+        return None;
+    }
+    Some((out_rays, out_masks))
+}
+
 pub fn sweep_state(
     rows: &[Vec<Frac>],
     stop_after: usize,
@@ -363,6 +476,26 @@ pub fn sweep_state(
         processed[*i] = true;
         if *i > chosen_max {
             chosen_max = *i;
+        }
+    }
+    // GPU path: if a runner is configured, run the pending rows' DD there instead of the CPU loop
+    if let Some(runner) = sweep_runner() {
+        let pending: Vec<usize> = (0..rows.len())
+            .filter(|i| !processed[*i])
+            .take(stop_after.saturating_sub(done.len()))
+            .collect();
+        if let Some((new_rays, new_masks)) =
+            sweep_on_gpu(runner, dim, &pending, &integer_rows, &rays, &masks)
+        {
+            if std::env::var_os("SWEEP_RUNNER_TRACE").is_some() {
+                eprintln!(
+                    "gpu sweep: {} pending rows, {} rays",
+                    pending.len(),
+                    new_rays.len()
+                );
+            }
+            done.extend(pending);
+            return (new_rays, new_masks, done, false);
         }
     }
     for i in 0..rows.len() {

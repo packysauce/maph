@@ -34,7 +34,7 @@ where the piece lives.
    adjacency verdicts for the same pairs on a rung. Currently the adjacency test is CPU-only (`sweep_state`).
 6. **`SWEEP_RUNG_OK`** (done: `sweep_check.swift` vs `sweep_oracle.txt` → `SWEEP_OK`: all 7 pending rows of (2,2,2,2), final 24 rays = `sweep_state`, every intermediate state compared) — the whole ridge DD for a small rung on the GPU = CPU `sweep_state` ray list and
    counts (bit-for-bit same rays, since the arithmetic is exact).
-7. **`WALK_GPU_OK`** — the class walk with the GPU DD *and* the GPU canonicaliser = the CPU walk's keys and
+7. **`WALK_GPU_OK`** (done: `SWEEP_RUNNER` hook + `tools/metal/sweep_runner.swift`; class walk at (2,3,2,4): CPU and GPU-sweep runs give identical canonical class keys, 9 classes) — the class walk with the GPU DD *and* the GPU canonicaliser = the CPU walk's keys and
    class count at (2,3,2,4) (the rung both finish on). Today only the canonicaliser is on the GPU; the walk
    is `METAL_GRID_RUNNER=grid_batch`, 82.4 s vs 247.0 s.
 8. **`TARGET_WALK_OK`** — the (2,4,2,4) class walk with no unresolved classes. This is the *answer* line, not
@@ -246,3 +246,21 @@ the witness scan stays, on GPU too.
 What that did surface: the emitted `adjacent_pair` scanned **all** live rays even after a witness was found
 (no early exit). Added: on finding a containing ray it sets `t = live` (loop ends next step). GPU checks
 re-run: 11 green, 17 limb tests.
+
+## 2026-12-17 `WALK_GPU_OK`
+
+- `search/facets.rs::sweep_state` has a GPU path: when `SWEEP_RUNNER=<path>` is set, it spawns the runner once
+  per process (stdin/stdout line protocol) and sends the pending rows + basis state; the runner returns the
+  final rays and masks. Falls back to the CPU loop if the runner is absent or fails. `SWEEP_RUNNER_TRACE=1`
+  prints one line per GPU sweep.
+- `tools/metal/sweep_runner.swift`: persistent runner — compiles the emitted `dot_sign` and `pair_if_adjacent`
+  libraries once, then loops: read `begin …`/`row …`/`initial …`/`ray … | …`/`end`, run the rows on the GPU
+  (same step as `sweep_check`), write `final <n>`, rays+masks, `done`. `MAPH_BIN` names the maph binary
+  (default `/Users/packy/src/maph/target/release/maph`).
+- `tests/walk_gpu.rs` (`WALK_KEYS_OUT=<path>`, `WALK_SCENARIO` default `2,3,2,4`) writes the sorted canonical
+  class masks of the class walk (`gift_wrap_classes` + `canonical_mask_hybrid` of each rep's tight set).
+  CPU run vs `SWEEP_RUNNER=/tmp/sweep_runner` run: **WALK_KEYS_MATCH**, `classes 9`.
+- Facets tests (4) pass with the runner on; 11 Metal checks unaffected.
+
+Remaining on the map: #8 `TARGET_WALK_OK` (the 240-tight seed's ridge DD — open math) and #9 `CERT_OK`
+(ridge-closure lines in `certificate` + seed + CLI verb).
