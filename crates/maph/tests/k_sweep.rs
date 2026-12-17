@@ -366,15 +366,19 @@ fn the_96_row_orbit_cone_ray_orbits() {
     let mut seen: std::collections::HashSet<[u64; 8]> = std::collections::HashSet::new();
     let mut sizes = Vec::new();
     let mut sum = 0usize;
+    let mut orbit_of_mask: Vec<usize> = vec![0; masks_out.len()];
     for m in masks_out.iter() {
         if seen.contains(m) {
             continue;
         }
+        let orbit_id = sizes.len();
         let mut stack = vec![*m];
         seen.insert(*m);
         let mut count = 0usize;
+        let mut members: Vec<[u64; 8]> = Vec::new();
         while let Some(x) = stack.pop() {
             count += 1;
+            members.push(x);
             for g in gens.iter() {
                 let y = apply(&x, g);
                 if seen.insert(y) {
@@ -384,10 +388,30 @@ fn the_96_row_orbit_cone_ray_orbits() {
         }
         sizes.push(count);
         sum += count;
+        for (i, m0) in masks_out.iter().enumerate() {
+            if members.contains(m0) {
+                orbit_of_mask[i] = orbit_id;
+            }
+        }
     }
     println!(
         "K-orbits of rays: {} covering masks {sum}; sizes {:?}",
         sizes.len(),
         sizes
     );
+    let mut bytes: Vec<u8> = Vec::new();
+    bytes.extend_from_slice(&(masks_out.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&(sizes.len() as u32).to_le_bytes());
+    for s in sizes.iter() {
+        bytes.extend_from_slice(&(*s as u32).to_le_bytes());
+    }
+    for o in orbit_of_mask.iter() {
+        bytes.push(*o as u8);
+    }
+    for m in masks_out.iter() {
+        for w in m.iter() {
+            bytes.extend_from_slice(&w.to_le_bytes());
+        }
+    }
+    std::fs::write("/tmp/cone96.bin", &bytes).expect("write cone96 dump");
 }
