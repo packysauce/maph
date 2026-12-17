@@ -777,7 +777,7 @@ pub fn gift_wrap_classes(
 
 /// The ray of the positivity facet: zero on the behaviours where somebody answers `(0, 0)` to `(0, 0)` and
 /// non-negative on the rest.
-fn positivity_seed(
+pub(crate) fn positivity_seed(
     settings_a: usize,
     outcomes_a: usize,
     settings_b: usize,
