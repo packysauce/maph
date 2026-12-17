@@ -667,3 +667,59 @@ fn the_144_row_orbit_cone_ray_orbits() {
     }
     std::fs::write("/tmp/cone144.bin", &bytes).expect("write cone96 dump");
 }
+
+/// Suborbits of the seed stabiliser on its 144-row orbit after fixing one row: the sizes of the
+/// row-blocks available to a stabiliser-chain orbit-wise DD.
+#[test]
+#[ignore = "reads /tmp/ckpt2424"]
+fn the_seed_stabiliser_suborbits_on_the_144_row_orbit() {
+    let (_rays, masks) = checkpoint();
+    let mask = masks
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit144: Vec<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 144)
+        .expect("a 144-row orbit")
+        .clone();
+    let gens = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let v0 = orbit144[0];
+    let h = maph::search::pivot::stabiliser_of_point(&gens, v0, 256);
+    assert!(
+        h.iter().all(|g| g[v0] == v0),
+        "point stabiliser does not fix the point"
+    );
+    let in_orbit: std::collections::HashSet<usize> = orbit144.iter().copied().collect();
+    let mut visited = std::collections::HashSet::new();
+    let mut sizes = Vec::new();
+    for &start in orbit144.iter() {
+        if visited.contains(&start) {
+            continue;
+        }
+        let mut stack = vec![start];
+        visited.insert(start);
+        let mut count = 0usize;
+        while let Some(x) = stack.pop() {
+            count += 1;
+            for g in h.iter() {
+                let y = g[x];
+                if in_orbit.contains(&y) && !visited.contains(&y) {
+                    visited.insert(y);
+                    stack.push(y);
+                }
+            }
+        }
+        sizes.push(count);
+    }
+    sizes.sort_unstable_by(|a, b| b.cmp(a));
+    println!(
+        "K generators {}; point stabiliser generators {}; suborbit sizes on 144-orbit: {:?}",
+        gens.len(),
+        h.len(),
+        sizes
+    );
+}
