@@ -106,7 +106,7 @@ func step(row: [Int64], rowIndex: Int, st: State) -> State {
     var outLoB = device.makeBuffer(length: 8, options: .storageModeShared)!
     var outHiB = device.makeBuffer(length: 8, options: .storageModeShared)!
     if pairCount > 0 {
-        var flatLo = [UInt64](repeating: 0, count: 128 * 64), flatHi = flatLo
+        var flatLo = [UInt64](repeating: 0, count: live * 64), flatHi = flatLo
         for t in 0..<live { for i in 0..<DIM { flatLo[(t << LOG) | i] = lo(st.rays[t][i]); flatHi[(t << LOG) | i] = hi(st.rays[t][i]) } }
         var masksFlat: [UInt64] = []
         for m in st.masks { masksFlat += m }

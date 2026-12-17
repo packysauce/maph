@@ -264,3 +264,10 @@ re-run: 11 green, 17 limb tests.
 
 Remaining on the map: #8 `TARGET_WALK_OK` (the 240-tight seed's ridge DD — open math) and #9 `CERT_OK`
 (ridge-closure lines in `certificate` + seed + CLI verb).
+
+Correction to the `WALK_GPU_OK` entry above: the first walk comparison matched for the wrong reason — the
+runner was dying on the first request (its Swift `flatLo` was sized `128 * 64`, too small once a state has
+more than 128 rays, so the process crashed and `sweep_state` silently fell back to the CPU; `SWEEP_RUNNER_TRACE`
+showed 0 GPU sweeps). Fixed: `flatLo` is `live * 64` in `sweep_check.swift` and `sweep_runner.swift`, and
+`min_shared` is now `dim - 3` (affine dim − 2; `sweep_state`'s `dim` is rows[0].len() = affine dim + 1).
+Re-run: 9 GPU sweeps engaged, **WALK_KEYS_MATCH** (`classes 9`), facets 4/4 with the runner, 11 checks green.
