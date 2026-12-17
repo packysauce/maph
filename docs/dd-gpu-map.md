@@ -334,3 +334,11 @@ block is usually b0 = 1 — i.e. adjacency to the positivity facet is an outcome
 supplies the class-1 ray-closure "across" list the DD wall was blocking: class 1's neighbours are all 34
 classes. Remaining plumbing for CERT_OK at the target: give `certificate` a precomputed class list (from a
 checkpoint) and let the positivity class take its across list from the block table.
+
+All-hits closure run: `seed_block_ridge_hits` now returns every rank-47 (class, block) pair (no early exit) —
+**1,628 witnesses** over the 34 classes, and `seed_across_classes` (exact `pivot::neighbour` + canonical mask)
+finds **unlisted 0**: every across-facet of every witness ridge lands on one of the 34 listed classes.
+`cargo test --release --test k_sweep -- --ignored the_positivity`: both tests pass in 8.5 s
+(per-class witness counts [49,47,58,53,45,64,59,53,45,44,36,44,44,44,34,63,55,48,45,50,50,40,56,60,46,36,47,48,44,36,43,41,47,54]).
+Caveat: this closes class 1 (positivity facet) at class level — any facet adjacent to it is a G-image of a
+listed class. Completeness for the other 33 classes still rests on their ridge DDs from the walk.

@@ -65,8 +65,13 @@ fn the_positivity_facets_ridge_closure_covers_every_class() {
         masks.len(),
         t0.elapsed().as_secs_f64()
     );
-    eprintln!("witnesses {:?}", hits);
+    let mut per_class: Vec<usize> = vec![0; masks.len()];
+    for h in &hits {
+        per_class[h.0] += 1;
+    }
+    eprintln!("witnesses per class {:?}", per_class);
     assert_eq!(covered.len(), 34);
+    assert!(hits.len() > 34);
 }
 
 /// The across-facet check: every witness ridge's other facet must land on a listed class.

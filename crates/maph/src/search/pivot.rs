@@ -2381,7 +2381,6 @@ pub fn seed_block_ridge_hits(
     class_masks: &[Vec<u64>],
 ) -> Vec<(usize, [usize; 4])> {
     let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
-    let n = vertices.len();
     let (coordinates, dim) = affine_coordinates(&vertices);
     let rows: Vec<Vec<Frac>> = coordinates
         .iter()
@@ -2422,22 +2421,11 @@ pub fn seed_block_ridge_hits(
                         }
                         let sub: Vec<Vec<Frac>> =
                             remaining.iter().map(|&v| rows[v].clone()).collect();
-                        let r = crate::search::facets::rank(&sub);
-                        if r == dim - 1 {
+                        if crate::search::facets::rank(&sub) == dim - 1 {
                             hits.push((k, [pa, alpha, pb, beta]));
-                            break;
                         }
                     }
-                    if hits.last().is_some_and(|h| h.0 == k) {
-                        break;
-                    }
                 }
-                if hits.last().is_some_and(|h| h.0 == k) {
-                    break;
-                }
-            }
-            if hits.last().is_some_and(|h| h.0 == k) {
-                break;
             }
         }
     }
