@@ -1,0 +1,112 @@
+//! Fixed-size orbit reduction for rays: no `Vec`, no `HashMap`, no `Frac`.
+//!
+//! The group action is a list of integer matrices (the contragredient action of each generator with its
+//! denominators cleared; rays are projective so any positive scalar is irrelevant). Orbit traversal uses
+//! bounded arrays and counted loops, so the same body can be emitted as a Metal/CUDA kernel.
+
+/// Primitive integer ray: divide by the gcd of the coordinates and fix the sign convention (first
+/// nonzero coordinate positive). `const` and loop-only.
+pub const fn primitive_in_place<const DIM: usize>(v: &mut [i128; DIM]) {
+    let mut g: i128 = 0;
+    let mut i = 0;
+    while i < DIM {
+        let x = if v[i] < 0 { -v[i] } else { v[i] };
+        let mut a = g;
+        let mut b = x;
+        while b != 0 {
+            let t = a % b;
+            a = b;
+            b = t;
+        }
+        g = a;
+        i += 1;
+    }
+    if g == 0 {
+        return;
+    }
+    i = 0;
+    while i < DIM {
+        v[i] /= g;
+        i += 1;
+    }
+    i = 0;
+    while i < DIM {
+        if v[i] != 0 {
+            if v[i] < 0 {
+                let mut j = 0;
+                while j < DIM {
+                    v[j] = -v[j];
+                    j += 1;
+                }
+            }
+            return;
+        }
+        i += 1;
+    }
+}
+
+/// The orbit table of an invariant ray list under the given generator matrices.
+pub struct OrbitTable<const CAP: usize> {
+    /// Index of each orbit's first ray in the input.
+    pub reps: [u32; CAP],
+    pub rep_count: usize,
+    /// Orbit id of each ray, or `u32::MAX` when unassigned.
+    pub orbit_of: [u32; CAP],
+    /// Size of each orbit.
+    pub size_of: [u32; CAP],
+    /// False when some group image was missing from the ray list (the list was not invariant).
+    pub complete: bool,
+}
+
+/// Orbit table from precomputed generator images: `images[g][i]` is the index of generator `g`'s
+/// image of ray `i`, or `u32::MAX` if the list is not invariant. No matrices, no rationals, no heap;
+/// the group action itself is evaluated once into this table (for the row-permutation action on
+/// evaluations it is just a permutation, and for the dual coordinates it is `ray_action_on_rays`).
+pub fn orbit_reduce_actions<const CAP: usize, const GENS: usize>(
+    count: usize,
+    images: &[[u32; CAP]; GENS],
+) -> OrbitTable<CAP> {
+    let mut table = OrbitTable::<CAP> {
+        reps: [0u32; CAP],
+        rep_count: 0,
+        orbit_of: [u32::MAX; CAP],
+        size_of: [0u32; CAP],
+        complete: true,
+    };
+    let mut stack = [0u32; CAP];
+    let mut start = 0usize;
+    while start < count {
+        if table.orbit_of[start] == u32::MAX {
+            let id = table.rep_count as u32;
+            table.reps[table.rep_count] = start as u32;
+            table.rep_count += 1;
+            let mut top = 0usize;
+            stack[0] = start as u32;
+            top += 1;
+            table.orbit_of[start] = id;
+            let mut size = 0u32;
+            while top > 0 {
+                top -= 1;
+                let k = stack[top] as usize;
+                size += 1;
+                let mut gi = 0usize;
+                while gi < GENS {
+                    let found = images[gi][k];
+                    if found == u32::MAX {
+                        table.complete = false;
+                    } else if table.orbit_of[found as usize] == u32::MAX {
+                        table.orbit_of[found as usize] = id;
+                        if top < CAP {
+                            stack[top] = found;
+                            top += 1;
+                        }
+                    }
+                    gi += 1;
+                }
+            }
+            table.size_of[id as usize] = size;
+        }
+        start += 1;
+    }
+    table
+}

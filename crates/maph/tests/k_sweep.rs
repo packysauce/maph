@@ -384,6 +384,35 @@ fn the_96_row_orbit_cone_ray_orbits() {
         ray_sizes.iter().sum::<usize>(),
         orbit_of.iter().all(|&o| o != usize::MAX)
     );
+    // The same orbit reduction in fixed-size, no-Vec form (search::orbits): the generator images are
+    // tabulated once, then the kernel is counted loops over arrays only.
+    {
+        const CAP: usize = 244;
+        const G: usize = 11;
+        assert_eq!(rays.len(), CAP);
+        assert_eq!(gens.len(), G);
+        let index_of: std::collections::HashMap<Vec<i128>, u32> = rays
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (r.clone(), i as u32))
+            .collect();
+        let mut images = [[u32::MAX; CAP]; G];
+        for (gi, g) in gens.iter().enumerate() {
+            let img = maph::search::pivot::ray_action_on_rays(&rows, g, &rays);
+            for (i, ray) in img.iter().enumerate() {
+                if let Some(&j) = index_of.get(ray) {
+                    images[gi][i] = j;
+                }
+            }
+        }
+        let table = maph::search::orbits::orbit_reduce_actions::<CAP, G>(CAP, &images);
+        let mut sizes: Vec<u32> = table.size_of[..table.rep_count].to_vec();
+        sizes.sort_unstable();
+        println!(
+            "fixed-size orbit_reduce_actions: {} orbits, sizes {:?}, complete {}",
+            table.rep_count, sizes, table.complete
+        );
+    }
     let apply = |m: &[u64; 8], g: &[usize]| -> [u64; 8] {
         let mut out = [0u64; 8];
         for p in 0..rows.len() {
