@@ -351,9 +351,79 @@ pub fn decode_masks(bytes: &[u8]) -> Option<Vec<[u64; 4]>> {
 ///
 /// The GPU is a process, not a dependency: maph has no Metal bindings, and the walk spawns the runner once
 /// per batch (one batch is a class's swing list).
+/// The resident protocol behind `METAL_GRID_DAEMON`: one `runner metal.metal` process kept for the life of
+/// the maph process, with the MSL library compiled once at start-up. Each request is the batch protocol on
+/// the child's stdin; the answer is the same shape on its stdout. The pipe is one request at a time under a
+/// mutex, so batches never interleave. A child that dies is dropped and the next call respawns it.
+fn grid_daemon_request(metal: &str, request: &[u8]) -> Option<Vec<u8>> {
+    use std::io::{Read, Write};
+    use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+    use std::sync::{Mutex, OnceLock};
+
+    struct Slot {
+        stdin: ChildStdin,
+        stdout: ChildStdout,
+        child: Child,
+    }
+    static SLOT: OnceLock<Mutex<Option<Slot>>> = OnceLock::new();
+    let slot = SLOT.get_or_init(|| Mutex::new(None));
+    let mut guard = slot.lock().ok()?;
+    if guard.is_none() {
+        let runner = std::env::var("METAL_GRID_DAEMON").ok()?;
+        let path = std::env::temp_dir().join(format!("maph_daemon_{}.metal", std::process::id()));
+        std::fs::write(&path, metal).ok()?;
+        let mut child = Command::new(&runner)
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .ok()?;
+        let stdin = child.stdin.take()?;
+        let stdout = child.stdout.take()?;
+        *guard = Some(Slot {
+            stdin,
+            stdout,
+            child,
+        });
+    }
+    let s = match guard.as_mut() {
+        Some(s) => s,
+        None => return None,
+    };
+    if s.stdin.write_all(request).is_err() || s.stdin.flush().is_err() {
+        *guard = None;
+        return None;
+    }
+    let mut head = [0u8; 4];
+    if s.stdout.read_exact(&mut head).is_err() {
+        *guard = None;
+        return None;
+    }
+    let count = u32::from_le_bytes(head) as usize;
+    let mut body = vec![0u8; count * 32];
+    if s.stdout.read_exact(&mut body).is_err() {
+        *guard = None;
+        return None;
+    }
+    let mut out = Vec::with_capacity(4 + body.len());
+    out.extend_from_slice(&head);
+    out.extend_from_slice(&body);
+    Some(out)
+}
+
 pub fn canonical_masks_metal(masks: &[[u64; 4]]) -> Option<Vec<[u64; 4]>> {
     if masks.is_empty() {
         return Some(Vec::new());
+    }
+    if std::env::var("METAL_GRID_DAEMON").is_ok() {
+        let source = grid_canonical_metal_source()?;
+        let request = encode_masks(masks);
+        let bytes = grid_daemon_request(&source, &request)?;
+        let out = decode_masks(&bytes)?;
+        if out.len() != masks.len() {
+            return None;
+        }
+        return Some(out);
     }
     let runner = std::env::var("METAL_GRID_RUNNER").ok()?;
     let source = grid_canonical_metal_source()?;

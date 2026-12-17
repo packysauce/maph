@@ -135,7 +135,7 @@ fn write_the_metal_check_inputs() {
 /// (`swiftc -O tools/metal/grid_batch.swift -o grid_batch`). Absent the runner, nothing to check.
 #[test]
 fn the_metal_batch_runner_agrees_with_the_cpu() {
-    if std::env::var("METAL_GRID_RUNNER").is_err() {
+    if std::env::var("METAL_GRID_RUNNER").is_err() && std::env::var("METAL_GRID_DAEMON").is_err() {
         return;
     }
     let mut state = 0x0fed_cba9_8765_4321u64;

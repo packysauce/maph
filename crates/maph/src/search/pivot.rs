@@ -1098,7 +1098,8 @@ pub fn class_walk_from(
             && settings_b == 2
             && outcomes_b == 4
             && masks.iter().all(|mask| mask.len() == 4)
-            && std::env::var("METAL_GRID_RUNNER").is_ok();
+            && (std::env::var("METAL_GRID_RUNNER").is_ok()
+                || std::env::var("METAL_GRID_DAEMON").is_ok());
         let keys: Vec<Vec<u64>> = if gpu {
             let packed: Vec<[u64; 4]> = masks
                 .iter()
