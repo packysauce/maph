@@ -183,6 +183,24 @@ fn the_positivity_ridge_orbit_block_probe() {
             *pos,
         )
     });
+    if std::env::var_os("ORBIT_REVERSE").is_some() {
+        // order orbit blocks in the other order (144-orbit first)
+        let mut blocks: Vec<Vec<usize>> = Vec::new();
+        for p in order.iter() {
+            let o = orbit_of.get(&tight[*p]).copied().unwrap_or(usize::MAX);
+            if blocks
+                .last()
+                .map(|b| orbit_of.get(&tight[b[0]]).copied().unwrap_or(usize::MAX) == o)
+                .unwrap_or(false)
+            {
+                blocks.last_mut().unwrap().push(*p);
+            } else {
+                blocks.push(vec![*p]);
+            }
+        }
+        blocks.reverse();
+        order = blocks.into_iter().flatten().collect();
+    }
     let rows_blocked: Vec<Vec<Frac>> = order.iter().map(|p| rows[*p].clone()).collect();
     println!("orbit order: {:?}", order);
     let cap: usize = 2_000_000;
@@ -414,4 +432,136 @@ fn the_96_row_orbit_cone_ray_orbits() {
         }
     }
     std::fs::write("/tmp/cone96.bin", &bytes).expect("write cone96 dump");
+}
+
+/// The cone of the 144-row stabiliser orbit alone (a K-invariant slice of the positivity ridge DD):
+/// how many rays it has, and how they fall into K-orbits.
+#[test]
+#[ignore = "reads /tmp/ckpt2424; runs the sweep on the 96-row orbit"]
+fn the_144_row_orbit_cone_ray_orbits() {
+    use maph::Frac;
+    use maph::search::facets::{affine_coordinates, behaviours, sweep_state};
+
+    let (_rays, masks) = checkpoint();
+    let mask = masks
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit96: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 144)
+        .expect("a 144-row orbit")
+        .iter()
+        .copied()
+        .collect();
+
+    let vertices = behaviours(2, 4, 2, 4);
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit96.contains(&tight[*p]))
+        .collect();
+    let points: Vec<Vec<i128>> = subset_positions
+        .iter()
+        .map(|p| vertices[tight[*p]].clone())
+        .collect();
+    let (coordinates, _) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    println!("cone rows {} dim {}", rows.len(), rows[0].len());
+    let t0 = std::time::Instant::now();
+    let (rays, masks_out, done, exceeded) = sweep_state(&rows, usize::MAX, 500_000);
+    println!(
+        "rays {} masks {} done {} exceeded {exceeded} in {:.1}s",
+        rays.len(),
+        masks_out.len(),
+        done.len(),
+        t0.elapsed().as_secs_f64()
+    );
+    // K generators restricted to the 96-subset order
+    let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let mut pos = std::collections::HashMap::new();
+    for (i, &p) in subset_positions.iter().enumerate() {
+        pos.insert(tight[p], i);
+    }
+    let gens: Vec<Vec<usize>> = gens_full
+        .iter()
+        .map(|g| {
+            subset_positions
+                .iter()
+                .map(|p| pos[&g[tight[*p]]])
+                .collect()
+        })
+        .collect();
+    let apply = |m: &[u64; 8], g: &[usize]| -> [u64; 8] {
+        let mut out = [0u64; 8];
+        for p in 0..rows.len() {
+            if (m[p / 64] >> (p % 64)) & 1 == 1 {
+                let q = g[p];
+                out[q / 64] |= 1u64 << (q % 64);
+            }
+        }
+        out
+    };
+    let mut seen: std::collections::HashSet<[u64; 8]> = std::collections::HashSet::new();
+    let mut sizes = Vec::new();
+    let mut sum = 0usize;
+    let mut orbit_of_mask: Vec<usize> = vec![0; masks_out.len()];
+    for m in masks_out.iter() {
+        if seen.contains(m) {
+            continue;
+        }
+        let orbit_id = sizes.len();
+        let mut stack = vec![*m];
+        seen.insert(*m);
+        let mut count = 0usize;
+        let mut members: Vec<[u64; 8]> = Vec::new();
+        while let Some(x) = stack.pop() {
+            count += 1;
+            members.push(x);
+            for g in gens.iter() {
+                let y = apply(&x, g);
+                if seen.insert(y) {
+                    stack.push(y);
+                }
+            }
+        }
+        sizes.push(count);
+        sum += count;
+        for (i, m0) in masks_out.iter().enumerate() {
+            if members.contains(m0) {
+                orbit_of_mask[i] = orbit_id;
+            }
+        }
+    }
+    println!(
+        "K-orbits of rays: {} covering masks {sum}; sizes {:?}",
+        sizes.len(),
+        sizes
+    );
+    let mut bytes: Vec<u8> = Vec::new();
+    bytes.extend_from_slice(&(masks_out.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&(sizes.len() as u32).to_le_bytes());
+    for s in sizes.iter() {
+        bytes.extend_from_slice(&(*s as u32).to_le_bytes());
+    }
+    for o in orbit_of_mask.iter() {
+        bytes.push(*o as u8);
+    }
+    for m in masks_out.iter() {
+        for w in m.iter() {
+            bytes.extend_from_slice(&w.to_le_bytes());
+        }
+    }
+    std::fs::write("/tmp/cone144.bin", &bytes).expect("write cone96 dump");
 }
