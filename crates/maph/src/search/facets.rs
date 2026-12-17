@@ -326,8 +326,9 @@ fn sweep_runner() -> Option<&'static std::sync::Mutex<SweepRunner>> {
     .as_ref()
 }
 
-/// The GPU runner's sweep of the pending rows from the basis state: request on stdin, final state on stdout.
-/// Rays and rows are padded to the kernels' DIM = 49 with zeros; masks are 4 words.
+/// One row on the GPU: the row loop, the ray list, the dedupe and the masks are all Rust here; the
+/// dispatcher only answers the two kernels (`dot_sign` for the sign split, `pair_if_adjacent` for the
+/// fresh rays). Returns the state after all `pending` rows.
 fn sweep_on_gpu(
     runner: &std::sync::Mutex<SweepRunner>,
     dim: usize,
@@ -337,142 +338,204 @@ fn sweep_on_gpu(
     masks: &[[u64; WORDS]],
 ) -> Option<(Vec<Vec<i128>>, Vec<[u64; WORDS]>)> {
     use std::io::{BufRead, Write};
-    const PAD: usize = 49;
-    let pad = |v: &[i128]| -> String {
-        let mut parts: Vec<String> = v.iter().map(|x| x.to_string()).collect();
-        while parts.len() < PAD {
-            parts.push("0".to_string());
-        }
-        parts.join(" ")
-    };
-    let mut req = String::new();
-    req.push_str(&format!(
-        "begin {dim} {} {}\n",
-        dim.saturating_sub(2),
-        pending.len()
-    ));
-    for i in pending {
-        req.push_str(&format!("row {i} {}\n", pad(&integer_rows[*i])));
-    }
-    req.push_str(&format!("initial {}\n", rays.len() / dim));
-    for t in 0..rays.len() / dim {
-        let mask: Vec<String> = masks[t].iter().take(4).map(|w| w.to_string()).collect();
-        req.push_str(&format!(
-            "ray {} | {}\n",
-            pad(&rays[t * dim..t * dim + dim]),
-            mask.join(" ")
-        ));
-    }
-    req.push_str("end\n");
     let trace = std::env::var_os("SWEEP_RUNNER_TRACE").is_some();
+    let min_shared = dim.saturating_sub(2);
+    let fmt = |v: &[i128]| -> String {
+        v.iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut rays_flat: Vec<i128> = rays.to_vec();
+    let mut masks_now: Vec<[u64; WORDS]> = masks.to_vec();
     let mut lock = runner.lock().unwrap();
-    if let Err(e) = lock.stdin.write_all(req.as_bytes()) {
-        if trace {
-            eprintln!("gpu sweep: write request failed: {e}");
-        }
-        return None;
-    }
-    if let Err(e) = lock.stdin.flush() {
-        if trace {
-            eprintln!("gpu sweep: flush failed: {e}");
-        }
-        return None;
-    }
     let mut line = String::new();
-    let mut count = 0usize;
-    loop {
-        line.clear();
-        if let Err(e) = lock.out.read_line(&mut line) {
+    for &r in pending {
+        let a = &integer_rows[r];
+        let live = rays_flat.len() / dim;
+        // signs
+        let mut req = format!("signs {live}\nrow {}\n", fmt(a));
+        for t in 0..live {
+            req.push_str(&format!(
+                "ray {}\n",
+                fmt(&rays_flat[t * dim..t * dim + dim])
+            ));
+        }
+        req.push_str("end\n");
+        if let Err(e) = lock
+            .stdin
+            .write_all(req.as_bytes())
+            .and_then(|_| lock.stdin.flush())
+        {
             if trace {
-                eprintln!("gpu sweep: read failed: {e}");
+                eprintln!("gpu sweep: signs write failed: {e}");
             }
             return None;
         }
-        if line.starts_with("final ") {
-            match line.split_whitespace().nth(1).and_then(|s| s.parse().ok()) {
-                Some(c) => {
-                    count = c;
-                    break;
+        line.clear();
+        lock.out.read_line(&mut line).ok()?;
+        let mut it = line.split_whitespace();
+        if it.next()? != "signs" {
+            if trace {
+                eprintln!("gpu sweep: bad signs reply: {line:?}");
+            }
+            return None;
+        }
+        let mut signs: Vec<i32> = Vec::with_capacity(live);
+        for tok in it.take(live) {
+            signs.push(tok.parse().ok()?);
+        }
+        if signs.len() != live {
+            return None;
+        }
+        let mut positive: Vec<usize> = Vec::new();
+        let mut negative: Vec<usize> = Vec::new();
+        let mut zero: Vec<usize> = Vec::new();
+        for t in 0..live {
+            if signs[t] > 0 {
+                positive.push(t);
+            } else if signs[t] < 0 {
+                negative.push(t);
+            } else {
+                zero.push(t);
+            }
+        }
+        // pairs: fresh rays in the order (p outer, q inner)
+        let mut hits: Vec<(usize, usize, Vec<i128>)> = Vec::new();
+        if !positive.is_empty() && !negative.is_empty() {
+            let mut req = format!("pairs {live} {min_shared}\nrow {}\n", fmt(a));
+            for t in 0..live {
+                let m = masks_now[t];
+                req.push_str(&format!(
+                    "ray {} | {} {} {} {}\n",
+                    fmt(&rays_flat[t * dim..t * dim + dim]),
+                    m[0],
+                    m[1],
+                    m[2],
+                    m[3]
+                ));
+            }
+            req.push_str(&format!(
+                "pos {}\n",
+                positive
+                    .iter()
+                    .map(|x| x.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ));
+            req.push_str(&format!(
+                "neg {}\n",
+                negative
+                    .iter()
+                    .map(|x| x.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ));
+            req.push_str("end\n");
+            if let Err(e) = lock
+                .stdin
+                .write_all(req.as_bytes())
+                .and_then(|_| lock.stdin.flush())
+            {
+                if trace {
+                    eprintln!("gpu sweep: pairs write failed: {e}");
+                }
+                return None;
+            }
+            line.clear();
+            lock.out.read_line(&mut line).ok()?;
+            let mut it = line.split_whitespace();
+            if it.next()? != "n" {
+                if trace {
+                    eprintln!("gpu sweep: bad pairs reply: {line:?}");
+                }
+                return None;
+            }
+            let nhits: usize = it.next()?.parse().ok()?;
+            for _ in 0..nhits {
+                line.clear();
+                lock.out.read_line(&mut line).ok()?;
+                let mut it = line.split_whitespace();
+                if it.next()? != "v" {
+                    if trace {
+                        eprintln!("gpu sweep: bad hit line: {:?}", &line[..line.len().min(80)]);
+                    }
+                    return None;
+                }
+                let pp: usize = it.next()?.parse().ok()?;
+                let qq: usize = it.next()?.parse().ok()?;
+                let mut ray = vec![0i128; dim];
+                for v in ray.iter_mut() {
+                    let lo: u64 = it.next()?.parse().ok()?;
+                    let hi: u64 = it.next()?.parse().ok()?;
+                    *v = (((hi as u128) << 64) | lo as u128) as i128;
+                }
+                hits.push((pp, qq, ray));
+            }
+            line.clear();
+            lock.out.read_line(&mut line).ok()?;
+            if !line.starts_with("done") {
+                return None;
+            }
+        }
+        // merge: carried positive + zero (with the row bit), then the fresh rays; dedupe as the CPU path
+        let mut next_rays: Vec<i128> = Vec::new();
+        let mut next_masks: Vec<[u64; WORDS]> = Vec::new();
+        let mut buckets: std::collections::HashMap<u64, Vec<usize>> =
+            std::collections::HashMap::new();
+        for t in positive.iter().chain(zero.iter()) {
+            let mut mask = masks_now[*t];
+            if signs[*t] == 0 {
+                set_bit(&mut mask, r);
+            }
+            let ray = &rays_flat[*t * dim..*t * dim + dim];
+            match found(&next_rays, &buckets, dim, ray) {
+                Some(at) => {
+                    for w in 0..WORDS {
+                        next_masks[at][w] |= mask[w];
+                    }
                 }
                 None => {
-                    if trace {
-                        eprintln!("gpu sweep: bad final line: {line:?}");
-                    }
-                    return None;
+                    seen(&mut next_rays, &mut buckets, dim, ray);
+                    next_masks.push(mask);
                 }
             }
         }
-        if line.is_empty() {
-            if trace {
-                eprintln!("gpu sweep: runner closed stdout before final");
+        for (pp, qq, ray) in hits {
+            let mut mask = [0u64; WORDS];
+            for w in 0..WORDS {
+                mask[w] = masks_now[pp][w] & masks_now[qq][w];
             }
-            return None;
-        }
-        if line.starts_with("capped ") {
-            if trace {
-                eprintln!("gpu sweep: runner capped: {}", line.trim());
-            }
-            return None;
-        }
-    }
-    let mut out_rays: Vec<Vec<i128>> = Vec::with_capacity(count);
-    let mut out_masks: Vec<[u64; WORDS]> = Vec::with_capacity(count);
-    for _ in 0..count {
-        line.clear();
-        if lock.out.read_line(&mut line).is_err() {
-            return None;
-        }
-        let Some((ray_part, mask_part)) = line.split_once('|') else {
-            if trace {
-                eprintln!(
-                    "gpu sweep: no | in ray line: {:?}",
-                    &line[..line.len().min(80)]
-                );
-            }
-            return None;
-        };
-        let vals: Option<Vec<i128>> = ray_part
-            .split_whitespace()
-            .skip(1)
-            .take(dim)
-            .map(|s| s.parse().ok())
-            .collect::<Option<Vec<_>>>();
-        let Some(vals) = vals else {
-            if trace {
-                eprintln!("gpu sweep: ray value parse failed");
-            }
-            return None;
-        };
-        let mut mask = [0u64; WORDS];
-        for (w, tok) in mask_part.split_whitespace().take(4).enumerate() {
-            match tok.parse() {
-                Ok(x) => mask[w] = x,
-                Err(_) => {
-                    if trace {
-                        eprintln!("gpu sweep: mask parse failed");
+            set_bit(&mut mask, r);
+            match found(&next_rays, &buckets, dim, &ray) {
+                Some(at) => {
+                    for w in 0..WORDS {
+                        next_masks[at][w] |= mask[w];
                     }
-                    return None;
+                }
+                None => {
+                    seen(&mut next_rays, &mut buckets, dim, &ray);
+                    next_masks.push(mask);
                 }
             }
         }
-        out_rays.push(vals);
-        out_masks.push(mask);
-    }
-    line.clear();
-    loop {
-        line.clear();
-        if lock.out.read_line(&mut line).is_err() {
-            return None;
-        }
-        if line.starts_with("done") || line.is_empty() {
-            break;
-        }
+        rays_flat = next_rays;
+        masks_now = next_masks;
         if trace {
-            eprintln!("gpu sweep: unexpected line after rays: {:?}", line);
+            eprintln!(
+                "gpu row {r}: {} rays ({} pos, {} neg, {} zero)",
+                rays_flat.len() / dim,
+                positive.len(),
+                negative.len(),
+                zero.len()
+            );
         }
-        return None;
     }
-    Some((out_rays, out_masks))
+    let count = rays_flat.len() / dim;
+    let out_rays: Vec<Vec<i128>> = (0..count)
+        .map(|t| rays_flat[t * dim..t * dim + dim].to_vec())
+        .collect();
+    Some((out_rays, masks_now))
 }
 
 pub fn sweep_state(
