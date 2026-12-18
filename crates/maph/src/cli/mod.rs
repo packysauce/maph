@@ -314,6 +314,12 @@ pub enum Verb {
         /// print the combinator tree and the remaining budget
         #[arg(long)]
         explain: bool,
+        /// read the graph from a `GraphSpec` JSON file instead of the demo graph
+        #[arg(long)]
+        graph: Option<String>,
+        /// write the resulting graph JSON to a file
+        #[arg(long)]
+        out: Option<String>,
     },
     /// the `where` clauses the compiler infers; `--check` gates, `--write` adds
     Bounds {
