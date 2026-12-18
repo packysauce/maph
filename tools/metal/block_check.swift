@@ -103,4 +103,40 @@ print("fresh[0] lo=\(lo0[0]) hi=\(hi0[0]); fresh[1] lo=\(lo0[1]) hi=\(hi0[1])")
 if lo0[0] != 0 || hi0[0] != 0 || lo0[1] != 1 || hi0[1] != 0 { print("PAIR_FAIL value"); exit(1) }
 let m0 = bufOutMasks.contents().bindMemory(to: UInt64.self, capacity: 16)
 if (m0[0] >> 46) & 1 != 1 { print("PAIR_FAIL row bit"); exit(1) }
+// --- host row assembly: carry pos/zero with row bit on zeros, add the fresh rays, dedupe ---
+struct Ray { var lo: [UInt64]; var hi: [UInt64]; var mask: [UInt64] }
+var next: [Ray] = []
+let rayLoAll = bufRayLo.contents().bindMemory(to: UInt64.self, capacity: 2 * DIM)
+let rayHiAll = bufRayHi.contents().bindMemory(to: UInt64.self, capacity: 2 * DIM)
+let maskAll = bufMasks.contents().bindMemory(to: UInt64.self, capacity: 8)
+func addRay(_ lo: [UInt64], _ hi: [UInt64], _ mask: [UInt64]) {
+    for i in 0..<next.count where next[i].lo == lo && next[i].hi == hi {
+        for w in 0..<4 { next[i].mask[w] |= mask[w] }
+        return
+    }
+    next.append(Ray(lo: lo, hi: hi, mask: mask))
+}
+for k in 0..<Int(posCount) {
+    let idx = Int(bufPosI.contents().bindMemory(to: UInt32.self, capacity: 8)[k])
+    let lo = (0..<DIM).map { rayLoAll[idx * DIM + $0] }
+    let hi = (0..<DIM).map { rayHiAll[idx * DIM + $0] }
+    addRay(lo, hi, (0..<4).map { maskAll[idx * 4 + $0] })
+}
+for k in 0..<Int(zeroCount) {
+    let idx = Int(bufZeroI.contents().bindMemory(to: UInt32.self, capacity: 8)[k])
+    let lo = (0..<DIM).map { rayLoAll[idx * DIM + $0] }
+    let hi = (0..<DIM).map { rayHiAll[idx * DIM + $0] }
+    var mk = (0..<4).map { maskAll[idx * 4 + $0] }
+    mk[Int(rowIndex) >> 6] |= 1 << UInt64(Int(rowIndex) & 63)
+    addRay(lo, hi, mk)
+}
+for k in 0..<Int(outCount) {
+    let lo = (0..<DIM).map { lo0[k * DIM + $0] }
+    let hi = (0..<DIM).map { hi0[k * DIM + $0] }
+    addRay(lo, hi, (0..<4).map { m0[k * 4 + $0] })
+}
+print("row step: next rays \(next.count)")
+if next.count != 2 { print("ROW_FAIL count"); exit(1) }
+if next[0].lo[0] != 1 || next[0].mask[0] != masks[0] { print("ROW_FAIL carried"); exit(1) }
+if next[1].lo[1] != 1 || (next[1].mask[0] >> 46) & 1 != 1 { print("ROW_FAIL fresh"); exit(1) }
 print("BLOCK_METAL_OK")
