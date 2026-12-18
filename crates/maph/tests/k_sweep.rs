@@ -1978,6 +1978,66 @@ fn f3_hyperplane_patterns(k: usize) -> Vec<(Vec<u8>, Vec<u8>)> {
 }
 
 #[test]
+#[ignore = "reads /tmp/gens96.txt and /tmp/cone96.bin; builds the generic p-adic chart"]
+fn the_96_stabiliser_has_a_mixed_p_adic_chart() {
+    use maph::search::chart;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let c = chart::build(&gens, n);
+    println!(
+        "chart order {} primes {:?} layers {}",
+        c.order,
+        c.primes,
+        c.layers.len()
+    );
+    for layer in &c.layers {
+        println!(
+            "p={} sylow {} orbits {:?} ranks {:?} fp_coords {}",
+            layer.prime,
+            layer.sylow_order,
+            layer.orbits.iter().map(|o| o.len()).collect::<Vec<_>>(),
+            layer.orbit_rank,
+            layer.has_fp_coordinates
+        );
+    }
+    let cells = chart::joint_cells(&c);
+    println!(
+        "joint cells {} sizes {:?}",
+        cells.len(),
+        cells.iter().map(|x| x.len()).collect::<Vec<_>>()
+    );
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit + count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let constant = masks
+        .iter()
+        .filter(|mask| {
+            cells.iter().all(|cell| {
+                let first = ((*mask)[cell[0] / 64] >> (cell[0] % 64)) & 1;
+                cell.iter()
+                    .all(|&r| (((*mask)[r / 64] >> (r % 64)) & 1) == first)
+            })
+        })
+        .count();
+    println!("masks constant on joint p2 x p3 cells: {constant} / {count}");
+    let _ = off;
+}
+
+#[test]
 #[ignore = "reads /tmp/p3_row_coords.txt and /tmp/cone96.bin; classifies mask restrictions on F3^k orbits"]
 fn classify_96_masks_on_p3_orbits() {
     let coords = std::fs::read_to_string("/tmp/p3_row_coords.txt").expect("p3 coords");

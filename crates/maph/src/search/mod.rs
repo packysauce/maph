@@ -31,6 +31,7 @@
 
 pub mod block;
 pub mod certificate;
+pub mod chart;
 pub mod facets;
 pub mod four_cycles;
 pub mod group;
