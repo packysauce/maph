@@ -1978,6 +1978,36 @@ fn f3_hyperplane_patterns(k: usize) -> Vec<(Vec<u8>, Vec<u8>)> {
 }
 
 #[test]
+#[ignore = "builds charts for the vertex groups of other rungs to test the Pascal hypothesis"]
+fn chart_strata_on_other_rungs() {
+    use maph::search::chart;
+    use maph::search::facets::vertex_generators;
+    for (sa, oa, sb, ob) in [(2usize, 2usize, 2usize, 2usize), (2, 3, 2, 3)] {
+        let gens = vertex_generators(sa, oa, sb, ob);
+        let n = oa.pow(sa as u32) * ob.pow(sb as u32);
+        let config = chart::ChartConfig::new(&gens, n);
+        let c = config.build();
+        println!(
+            "scenario ({sa},{oa},{sb},{ob}) vertices {n} order {} primes {:?}",
+            c.order, c.primes
+        );
+        for layer in &c.layers {
+            let counts = chart::stratum_counts(layer);
+            println!(
+                "  p={} sylow={} orbits={:?} poly={} row={:?} fp={}",
+                layer.prime,
+                layer.sylow_order,
+                layer.orbits.iter().map(|o| o.len()).collect::<Vec<_>>(),
+                chart::stratum_polynomial(layer),
+                chart::normalised_stratum_row(layer),
+                layer.has_fp_coordinates
+            );
+            println!("    counts {:?}", counts);
+        }
+    }
+}
+
+#[test]
 #[ignore = "reads /tmp/gens96.txt; checks ChartConfig layers iterator and the Pascal hypothesis"]
 fn chart_config_layers_test_pascal_hypothesis() {
     use maph::search::chart;
@@ -2254,6 +2284,31 @@ fn the_144_stabiliser_has_a_mixed_p_adic_chart() {
                 chart::normalised_stratum_row(layer),
                 None,
                 "144 nonabelian p=2 has a gap, not a Pascal row"
+            );
+            let sylow2 = maph::search::group::sylow_p_subgroup(&gens, subset_positions.len(), 2);
+            let mut order_hist = std::collections::BTreeMap::new();
+            let mut fixed_hist = std::collections::BTreeMap::new();
+            for g in &sylow2 {
+                *order_hist
+                    .entry(maph::search::group::order(g))
+                    .or_insert(0usize) += 1;
+                let f = (0..subset_positions.len()).filter(|&i| g[i] == i).count();
+                *fixed_hist.entry(f).or_insert(0usize) += 1;
+            }
+            let center = sylow2
+                .iter()
+                .filter(|g| {
+                    sylow2.iter().take(8).all(|h| {
+                        maph::search::group::compose(g, h) == maph::search::group::compose(h, g)
+                    })
+                })
+                .count();
+            println!(
+                "144 sylow2 order={} orders={:?} fixed_hist={:?} center_possible>={} ",
+                sylow2.len(),
+                order_hist,
+                fixed_hist,
+                center
             );
         }
     }
