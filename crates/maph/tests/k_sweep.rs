@@ -2541,6 +2541,44 @@ fn canonical_orbit_reps_96_cone() {
     got_masks.sort();
     want_masks.sort();
     assert_eq!(got_masks, want_masks);
+    // Ternary sign sheets: exact dot signs as trits/bitplanes reproduce the zero-set masks.
+    use maph::search::ternary::{SignPlanes, Trit};
+    let int_rows: Vec<Vec<i128>> = rows
+        .iter()
+        .map(|r| maph::search::facets::integer_ray(r))
+        .collect();
+    let mut zero_total = 0usize;
+    let mut pos_total = 0usize;
+    let mut neg_total = 0usize;
+    for (ray_i, ray) in final_rays.iter().enumerate() {
+        let mut planes = SignPlanes::<2>::empty();
+        for (ri, row) in int_rows.iter().enumerate() {
+            let mut dot: i128 = 0;
+            for c in 0..D {
+                dot += row[c] * ray[c];
+            }
+            let t = Trit::from_sign(if dot > 0 {
+                1
+            } else if dot < 0 {
+                -1
+            } else {
+                0
+            });
+            planes.set(ri, t);
+            match t {
+                Trit::Zero => zero_total += 1,
+                Trit::Pos => pos_total += 1,
+                Trit::Neg => neg_total += 1,
+            }
+        }
+        let zm = planes.zero_mask(96);
+        assert_eq!(zm[0], final_masks[ray_i][0]);
+        assert_eq!(zm[1], final_masks[ray_i][1]);
+    }
+    println!(
+        "96-cone trit sheet over all rays: zero {zero_total}, pos {pos_total}, neg {neg_total}"
+    );
+    assert_eq!(zero_total + pos_total + neg_total, final_rays.len() * 96);
 }
 
 #[test]

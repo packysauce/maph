@@ -38,6 +38,7 @@ pub mod group;
 pub mod kernel;
 pub mod orbits;
 pub mod pivot;
+pub mod ternary;
 pub mod wide;
 
 use std::fmt;
