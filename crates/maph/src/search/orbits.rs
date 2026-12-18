@@ -525,6 +525,52 @@ pub fn canonical_orbit_wide<
     (best, count, complete)
 }
 
+/// Insert a ray into a fixed-size quotient state keyed by its canonical orbit representative.
+/// If the canonical representative is already present, its mask is unioned; otherwise the
+/// canonical ray, mask and orbit size are appended. Returns `(fresh, complete)`.
+pub fn quotient_insert_wide<
+    const DIM: usize,
+    const CAP: usize,
+    const OC: usize,
+    const GENS: usize,
+    const W: usize,
+    const MWORDS: usize,
+>(
+    ray: &[Wide<W>; DIM],
+    mask: [u64; MWORDS],
+    matrices: &[[[Wide<W>; DIM]; DIM]; GENS],
+    reps: &mut [[Wide<W>; DIM]; CAP],
+    rep_masks: &mut [[u64; MWORDS]; CAP],
+    rep_sizes: &mut [u32; CAP],
+    count: &mut usize,
+    workspace: &mut [[Wide<W>; DIM]; OC],
+) -> (bool, bool) {
+    let (canon, size, complete) =
+        canonical_orbit_wide::<DIM, OC, GENS, W>(ray, matrices, workspace);
+    let mut i = 0usize;
+    while i < *count {
+        if reps[i] == canon {
+            let mut w = 0usize;
+            while w < MWORDS {
+                rep_masks[i][w] |= mask[w];
+                w += 1;
+            }
+            return (false, complete);
+        }
+        i += 1;
+    }
+    if *count < CAP {
+        let i = *count;
+        reps[i] = canon;
+        rep_masks[i] = mask;
+        rep_sizes[i] = size as u32;
+        *count += 1;
+        (true, complete)
+    } else {
+        (false, false)
+    }
+}
+
 /// Expand orbit representatives into their full invariant ray set under the generator matrices
 /// (fixed arrays, bounded BFS over the output arena). Returns `(rays, count, complete)`.
 pub fn expand_orbits_wide<
