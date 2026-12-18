@@ -788,62 +788,114 @@ fn mask_of(indices: &[usize], n: usize) -> Vec<u64> {
 /// (`g_m` with `g_m M = m`). For every visited mask and every generator `s`, `g_{s m}^{-1} s g_m` fixes `M`;
 /// those elements generate the stabiliser. `None` when the orbit is larger than `limit`, so that a big class
 /// skips the deduction instead of paying for it.
+fn mask_hash_words(mask: &[u64]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &w in mask {
+        h ^= w;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn apply_perm_to_mask(mask: &[u64], perm: &[usize], n: usize, out: &mut [u64]) {
+    for x in out.iter_mut() {
+        *x = 0;
+    }
+    for i in 0..n {
+        if (mask[i / 64] >> (i % 64)) & 1 == 1 {
+            let image = perm[i];
+            out[image / 64] |= 1u64 << (image % 64);
+        }
+    }
+}
+
 fn stabiliser_generators(
     mask: &[u64],
     generators: &[Vec<usize>],
     n: usize,
     limit: usize,
 ) -> Option<Vec<Vec<usize>>> {
-    let apply = |m: &[u64], g: &[usize]| -> Vec<u64> {
-        let mut out = vec![0u64; m.len()];
-        for i in 0..n {
-            if (m[i / 64] >> (i % 64)) & 1 == 1 {
-                let image = g[i];
-                out[image / 64] |= 1u64 << (image % 64);
-            }
-        }
-        out
-    };
-    let compose = |p: &[usize], q: &[usize]| -> Vec<usize> { (0..n).map(|i| p[q[i]]).collect() };
-    let inverse = |p: &[usize]| -> Vec<usize> {
-        let mut out = vec![0usize; n];
-        for (i, &v) in p.iter().enumerate() {
-            out[v] = i;
-        }
-        out
-    };
-
-    let mut index: HashMap<Vec<u64>, usize> = HashMap::new();
-    let mut masks: Vec<Vec<u64>> = vec![mask.to_vec()];
-    let mut perms: Vec<Vec<usize>> = vec![(0..n).collect()];
-    index.insert(mask.to_vec(), 0);
+    let words = (n + 63) / 64;
+    let mut masks: Vec<u64> = vec![0u64; words];
+    masks[..words].copy_from_slice(&mask[..words]);
+    let mut perms: Vec<usize> = (0..n).collect();
+    let mut count = 1usize;
+    const TABLE: usize = 1 << 20;
+    let mut table = vec![0u32; TABLE];
+    let mut slot = (mask_hash_words(&masks[0..words]) as usize) & (TABLE - 1);
+    table[slot] = 1;
+    let mut image = vec![0u64; words];
     let mut head = 0usize;
-    while head < masks.len() {
-        if masks.len() > limit {
+    while head < count {
+        if count > limit {
             return None;
         }
-        let current = masks[head].clone();
-        let g = perms[head].clone();
+        let mbase = head * words;
+        let pbase = head * n;
         for s in generators {
-            let image = apply(&current, s);
-            if !index.contains_key(&image) {
-                index.insert(image.clone(), masks.len());
-                masks.push(image);
-                perms.push(compose(s, &g));
+            apply_perm_to_mask(&masks[mbase..mbase + words], s, n, &mut image);
+            let mut slot = (mask_hash_words(&image) as usize) & (TABLE - 1);
+            let mut probes = 0usize;
+            let found = loop {
+                if probes >= TABLE {
+                    return None;
+                }
+                let entry = table[slot];
+                if entry == 0 {
+                    break None;
+                }
+                let j = (entry - 1) as usize;
+                if masks[j * words..(j + 1) * words] == image[..] {
+                    break Some(j);
+                }
+                slot = (slot + 1) & (TABLE - 1);
+                probes += 1;
+            };
+            if found.is_none() {
+                let idx = count;
+                if idx >= (u32::MAX as usize) {
+                    return None;
+                }
+                masks.extend_from_slice(&image);
+                for i in 0..n {
+                    perms.push(s[perms[pbase + i]]);
+                }
+                table[slot] = (idx + 1) as u32;
+                count += 1;
             }
         }
         head += 1;
     }
 
+    let mut inverse = vec![0usize; count * n];
+    for j in 0..count {
+        for i in 0..n {
+            inverse[j * n + perms[j * n + i]] = i;
+        }
+    }
     let mut out: Vec<Vec<usize>> = Vec::new();
     let mut seen: HashSet<Vec<usize>> = HashSet::new();
-    for i in 0..masks.len() {
+    let mut hbuf = vec![0usize; n];
+    for i in 0..count {
         for s in generators {
-            let image = apply(&masks[i], s);
-            let j = index[&image];
-            let h = compose(&inverse(&perms[j]), &compose(s, &perms[i]));
-            if h.iter().enumerate().any(|(k, &v)| k != v) && seen.insert(h.clone()) {
-                out.push(h);
+            apply_perm_to_mask(&masks[i * words..(i + 1) * words], s, n, &mut image);
+            let mut slot = (mask_hash_words(&image) as usize) & (TABLE - 1);
+            let j = loop {
+                let entry = table[slot];
+                let j = (entry - 1) as usize;
+                if masks[j * words..(j + 1) * words] == image[..] {
+                    break j;
+                }
+                slot = (slot + 1) & (TABLE - 1);
+            };
+            for k in 0..n {
+                hbuf[k] = inverse[j * n + s[perms[i * n + k]]];
+            }
+            if hbuf.iter().enumerate().any(|(k, &v)| k != v) {
+                let h = hbuf.clone();
+                if seen.insert(h.clone()) {
+                    out.push(h);
+                }
             }
         }
     }
