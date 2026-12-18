@@ -372,13 +372,21 @@ pub const fn permute_mask_bytes<const W: usize, const N: usize, const PWORDS: us
     }
 }
 
-/// Apply a `u32` permutation to a mask (helper for [`stabiliser_generators_fixed`]).
+/// Apply a `u32` permutation to a mask into `out` (helper for [`stabiliser_generators_fixed`]).
+#[cuda(W = 4, N = 256)]
+#[metal(W = 4, N = 256)]
 pub const fn permute_mask_u32<const W: usize, const N: usize>(
     mask: &[u64; W],
     perm: &[u32; N],
-) -> [u64; W] {
-    let mut out = [0u64; W];
+    out: &mut [u64; W],
+) {
     let mut w: usize = 0;
+    while w < W {
+        out[w] = 0;
+        w += 1;
+    }
+    w = 0;
+    let one: u64 = 1;
     while w < W {
         let mut bits: u64 = mask[w];
         while bits != 0 {
@@ -393,13 +401,12 @@ pub const fn permute_mask_u32<const W: usize, const N: usize>(
             if p < N {
                 let q: usize = perm[p] as usize;
                 if q / 64 < W {
-                    out[q / 64] |= 1u64 << (q % 64);
+                    out[q / 64] |= one << (q % 64);
                 }
             }
         }
         w += 1;
     }
-    out
 }
 
 /// Fixed-size, heap-free stabiliser-generator enumeration: orbit BFS under `generators`
@@ -447,7 +454,8 @@ pub const fn stabiliser_generators_fixed<
     while head < count {
         let mut gi = 0usize;
         while gi < gen_count && gi < GENS {
-            let image = permute_mask_u32::<W, N>(&masks[head], &generators[gi]);
+            let mut image = [0u64; W];
+            permute_mask_u32::<W, N>(&masks[head], &generators[gi], &mut image);
             let h = mask_hash::<W>(&image) as usize;
             let mut slot = h & (TABLE - 1);
             let mut probes = 0usize;
@@ -489,7 +497,8 @@ pub const fn stabiliser_generators_fixed<
     while i < count {
         let mut gi = 0usize;
         while gi < gen_count && gi < GENS {
-            let image = permute_mask_u32::<W, N>(&masks[i], &generators[gi]);
+            let mut image = [0u64; W];
+            permute_mask_u32::<W, N>(&masks[i], &generators[gi], &mut image);
             let mut slot = (mask_hash::<W>(&image) as usize) & (TABLE - 1);
             let mut probes = 0usize;
             let mut j = usize::MAX;
