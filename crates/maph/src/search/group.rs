@@ -80,6 +80,43 @@ fn lcg(state: &mut u64) -> u64 {
     *state >> 33
 }
 
+/// Write an RGB image as an uncompressed 24-bit BMP (`rgb` is row-major, top row first).
+pub fn write_bmp(path: &str, width: usize, height: usize, rgb: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let row_bytes = width * 3;
+    let pad = (4 - (row_bytes % 4)) % 4;
+    let pad_row = row_bytes + pad;
+    let pixel_bytes = pad_row * height;
+    let file_size = 54 + pixel_bytes;
+    let mut out: Vec<u8> = Vec::with_capacity(file_size);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&(file_size as u32).to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(width as i32).to_le_bytes());
+    out.extend_from_slice(&(height as i32).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&(pixel_bytes as u32).to_le_bytes());
+    out.extend_from_slice(&2835u32.to_le_bytes());
+    out.extend_from_slice(&2835u32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    let zeros = vec![0u8; pad];
+    for y in (0..height).rev() {
+        for x in 0..width {
+            let i = (y * width + x) * 3;
+            out.push(rgb[i + 2]);
+            out.push(rgb[i + 1]);
+            out.push(rgb[i]);
+        }
+        out.extend_from_slice(&zeros);
+    }
+    std::fs::write(path, out)
+}
+
 /// A Sylow `p`-subgroup of the generated group: deterministic randomized greedy extension over all
 /// elements of `p`-power order, stopping when the subgroup reaches the full `p`-part of the group
 /// order. Returns the subgroup elements.

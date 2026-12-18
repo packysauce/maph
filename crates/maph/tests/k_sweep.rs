@@ -1409,6 +1409,157 @@ fn the_96_cone_block_metal_sweep_matches() {
 }
 
 #[test]
+#[ignore = "reads /tmp/gens96.txt and /tmp/cone96.bin; writes /tmp/sylow2_orbit*.bmp"]
+fn render_96_masks_on_sylow2_orbits() {
+    use maph::search::group;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let sylow2 = group::sylow_p_subgroup(&gens, n, 2);
+    let orbits = group::orbits_of_group(&sylow2, n);
+    let palette: [(u8, u8, u8); 12] = [
+        (255, 90, 90),
+        (255, 180, 60),
+        (255, 240, 80),
+        (140, 255, 90),
+        (80, 240, 160),
+        (70, 220, 240),
+        (90, 160, 255),
+        (150, 110, 255),
+        (230, 110, 255),
+        (255, 110, 190),
+        (200, 200, 200),
+        (160, 255, 220),
+    ];
+    for orbit in &orbits {
+        let rows = orbit.len() / 8;
+        let cols = 8usize;
+        let cell = 6usize;
+        let gap = 3usize;
+        let tile_w = cols * cell;
+        let tile_h = rows * cell;
+        let mut order: Vec<usize> = (0..count).collect();
+        order.sort_by_key(|&i| {
+            let mut pop = 0u32;
+            for li in 0..orbit.len() {
+                let r = orbit[li];
+                pop += ((masks[i][r / 64] >> (r % 64)) & 1) as u32;
+            }
+            (k_orbit[i], pop, masks[i])
+        });
+        let grid_cols = 16usize;
+        let grid_rows = (count + grid_cols - 1) / grid_cols;
+        let sw = tile_w + gap;
+        let sh = tile_h + gap;
+        let width = grid_cols * sw + gap;
+        let height = grid_rows * sh + gap;
+        let mut rgb = vec![0u8; width * height * 3];
+        for (yy, xx) in rgb.chunks_exact_mut(3).enumerate() {
+            let _ = yy;
+            xx[0] = 8;
+            xx[1] = 8;
+            xx[2] = 12;
+        }
+        for (t, &i) in order.iter().enumerate() {
+            let ox = (t % grid_cols) * sw + gap;
+            let oy = (t / grid_cols) * sh + gap;
+            let color = palette[(k_orbit[i] as usize) % palette.len()];
+            for li in 0..orbit.len() {
+                let r = orbit[li];
+                let bit = (masks[i][r / 64] >> (r % 64)) & 1 == 1;
+                let c = if bit { color } else { (22, 24, 34) };
+                let bx = ox + (li % cols) * cell;
+                let by = oy + (li / cols) * cell;
+                for dy in 0..cell {
+                    for dx in 0..cell {
+                        let ix = (by + dy) * width + (bx + dx);
+                        rgb[ix * 3] = c.0;
+                        rgb[ix * 3 + 1] = c.1;
+                        rgb[ix * 3 + 2] = c.2;
+                    }
+                }
+            }
+        }
+        let path = format!("/tmp/sylow2_orbit{}.bmp", orbit.len());
+        group::write_bmp(&path, width, height, &rgb).unwrap();
+        println!(
+            "wrote {path} ({width}x{height}) for orbit rows {}",
+            orbit.len()
+        );
+    }
+}
+
+#[test]
+#[ignore = "reads /tmp/gens96.txt"]
+fn the_96_row_stabiliser_has_p3_orbit_coordinates() {
+    use maph::search::group;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let sylow3 = group::sylow_p_subgroup(&gens, n, 3);
+    println!("Sylow 3 order {}", sylow3.len());
+    let orbits = group::orbits_of_group(&sylow3, n);
+    println!(
+        "Sylow 3 orbits {:?}",
+        orbits.iter().map(|o| o.len()).collect::<Vec<_>>()
+    );
+    for orbit in &orbits {
+        let (action, _index) = group::action_on_orbit(&sylow3, orbit);
+        let id: Vec<usize> = (0..orbit.len()).collect();
+        let naive: Vec<usize> = (0..orbit.len()).map(|i| (i + 1) % orbit.len()).collect();
+        let cycles3 = action.iter().all(|p| {
+            let p2 = group::compose(p, p);
+            let p3 = group::compose(p, &p2);
+            p3 == id
+        });
+        println!(
+            "orbit {} action order {} exponent 3: {cycles3} (naive cycle {})",
+            orbit.len(),
+            action.len(),
+            naive.len()
+        );
+        // kernel size = |Sylow3| / |action|
+        println!(
+            "  kernel {} stabiliser size {}",
+            sylow3.len() / action.len(),
+            sylow3.len() / orbit.len()
+        );
+    }
+    // how do the p3 orbits intersect the p2 orbits?
+    let sylow2 = group::sylow_p_subgroup(&gens, n, 2);
+    let orbits2 = group::orbits_of_group(&sylow2, n);
+    let mut table = vec![vec![0usize; orbits.len()]; orbits2.len()];
+    for (i, o2) in orbits2.iter().enumerate() {
+        let s2: std::collections::HashSet<usize> = o2.iter().copied().collect();
+        for (j, o3) in orbits.iter().enumerate() {
+            table[i][j] = o3.iter().filter(|x| s2.contains(x)).count();
+        }
+    }
+    println!("p2-orbits x p3-orbits intersection table: {table:?}");
+}
+
+#[test]
 #[ignore = "reads /tmp/gens96.txt"]
 fn the_96_row_stabiliser_has_xor_orbit_coordinates() {
     use maph::search::group;
