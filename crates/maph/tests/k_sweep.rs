@@ -2052,6 +2052,86 @@ fn chart_strata_on_other_rungs() {
 }
 
 #[test]
+#[ignore = "reads /tmp/cone144.bin; row frequency of zero sets (camera/row-knockout probe)"]
+fn cone144_row_frequency_probe() {
+    let bytes = std::fs::read("/tmp/cone144.bin").expect("cone144 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let word_off = 8 + 4 * norbit + count;
+    let rows = 144usize;
+    let mut freq = vec![0usize; rows];
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = word_off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        for r in 0..rows {
+            if (words[r / 64] >> (r % 64)) & 1 == 1 {
+                freq[r] += 1;
+            }
+        }
+    }
+    let mut order: Vec<usize> = (0..rows).collect();
+    order.sort_by_key(|&r| std::cmp::Reverse(freq[r]));
+    println!("cone144 rays {count}; row zero-set frequencies top 16:");
+    for &r in order.iter().take(16) {
+        println!(
+            "  row {r}: {} ({:.2}%)",
+            freq[r],
+            100.0 * freq[r] as f64 / count as f64
+        );
+    }
+    println!("bottom 8:");
+    for &r in order.iter().rev().take(8) {
+        println!(
+            "  row {r}: {} ({:.2}%)",
+            freq[r],
+            100.0 * freq[r] as f64 / count as f64
+        );
+    }
+    let total: usize = freq.iter().sum();
+    println!(
+        "mean zero-set size {:.2}, nonzero rows {}, zero rows {}",
+        total as f64 / count as f64,
+        freq.iter().filter(|&&f| f > 0).count(),
+        freq.iter().filter(|&&f| f == 0).count()
+    );
+    // Pair co-occurrence: how often two rows are both in a ray's zero set.
+    let mut co = vec![0usize; rows * rows];
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = word_off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        let mut bits: Vec<usize> = Vec::new();
+        for r in 0..rows {
+            if (words[r / 64] >> (r % 64)) & 1 == 1 {
+                bits.push(r);
+            }
+        }
+        for a in 0..bits.len() {
+            for b in a + 1..bits.len() {
+                co[bits[a] * rows + bits[b]] += 1;
+                co[bits[b] * rows + bits[a]] += 1;
+            }
+        }
+    }
+    let mut min = usize::MAX;
+    let mut max = 0usize;
+    for r in 0..rows {
+        for c in 0..rows {
+            if r != c {
+                min = min.min(co[r * rows + c]);
+                max = max.max(co[r * rows + c]);
+            }
+        }
+    }
+    println!("pair co-occurrence min {min}, max {max} ({min}..={max} out of {count})");
+}
+
+#[test]
 #[ignore = "generator-only Schreier-Sims order/orbits"]
 fn bsgs_generator_only_order_and_orbits() {
     use maph::search::group;
