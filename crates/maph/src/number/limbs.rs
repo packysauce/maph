@@ -664,3 +664,43 @@ pub const fn block_pair_if_adjacent<const DIM: usize, const WORDS: usize>(
     }
     0
 }
+
+/// Signs of `row · ray_p` on flat row-major rays (`ray[p*DIM + i]`), the 32k block layout.
+#[cuda(DIM = 48)]
+#[metal(DIM = 48)]
+pub const fn block_dot_sign<const DIM: usize>(
+    row_lo: &[u64; DIM],
+    row_hi: &[u64; DIM],
+    ray_lo: &[u64],
+    ray_hi: &[u64],
+    p: usize,
+) -> i32 {
+    let mut sum_lo: u64 = 0;
+    let mut sum_hi: u64 = 0;
+    let mut i: usize = 0;
+    while i < DIM {
+        let a_lo: u64 = row_lo[i];
+        let a_hi: u64 = row_hi[i];
+        let b_lo: u64 = ray_lo[p * DIM + i];
+        let b_hi: u64 = ray_hi[p * DIM + i];
+        let pr_lo: u64 = a_lo * b_lo;
+        let pr_hi: u64 = mul_hi(a_lo, b_lo) + a_lo * b_hi + a_hi * b_lo;
+        let next: u64 = sum_lo + pr_lo;
+        if next < sum_lo {
+            sum_hi += 1;
+        }
+        sum_hi += pr_hi;
+        sum_lo = next;
+        i += 1;
+    }
+    if (sum_hi >> 63) != 0 {
+        return -1;
+    }
+    if sum_hi != 0 {
+        return 1;
+    }
+    if sum_lo != 0 {
+        return 1;
+    }
+    0
+}
