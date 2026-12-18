@@ -60,16 +60,19 @@ pub const fn permute_mask_bits<const W: usize, const N: usize>(
 /// A small fixed generator set: the active slots are a few `u64`s and each permutation is
 /// `N` bytes (for `N <= 256`). `iter()` yields only active generators without allocation.
 #[derive(Clone, Copy)]
-pub struct GeneratorSet<const G: usize, const N: usize, const WORDS: usize> {
+pub struct GeneratorSet<const G: usize, const N: usize, const WORDS: usize, const PWORDS: usize> {
     active: [u64; WORDS],
-    perms: [[u32; N]; G],
+    /// Packed permutation entries: four 8-bit indices per `u32` word.
+    perms: [[u32; PWORDS]; G],
 }
 
-impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORDS> {
+impl<const G: usize, const N: usize, const WORDS: usize, const PWORDS: usize>
+    GeneratorSet<G, N, WORDS, PWORDS>
+{
     pub const fn empty() -> Self {
         Self {
             active: [0u64; WORDS],
-            perms: [[0u32; N]; G],
+            perms: [[0u32; PWORDS]; G],
         }
     }
 
@@ -79,11 +82,17 @@ impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORD
         }
         let mut i = 0usize;
         while i < N {
-            self.perms[slot][i] = if i < perm.len() {
-                perm[i] as u32
-            } else {
-                i as u32
-            };
+            let word = i / 4;
+            if word < PWORDS {
+                let value = if i < perm.len() {
+                    perm[i] as u32
+                } else {
+                    i as u32
+                };
+                let shift = (i % 4) * 8;
+                self.perms[slot][word] =
+                    (self.perms[slot][word] & !(0xffu32 << shift)) | ((value & 0xff) << shift);
+            }
             i += 1;
         }
         self.active[slot / 64] |= 1u64 << (slot % 64);
@@ -109,11 +118,11 @@ impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORD
         self.len() == 0
     }
 
-    pub const fn perms(&self) -> &[[u32; N]; G] {
+    pub const fn perms(&self) -> &[[u32; PWORDS]; G] {
         &self.perms
     }
 
-    pub fn iter(&self) -> GeneratorIter<'_, G, N, WORDS> {
+    pub fn iter(&self) -> GeneratorIter<'_, G, N, WORDS, PWORDS> {
         GeneratorIter {
             set: self,
             word: 0,
@@ -122,16 +131,22 @@ impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORD
     }
 }
 
-pub struct GeneratorIter<'a, const G: usize, const N: usize, const WORDS: usize> {
-    set: &'a GeneratorSet<G, N, WORDS>,
+pub struct GeneratorIter<
+    'a,
+    const G: usize,
+    const N: usize,
+    const WORDS: usize,
+    const PWORDS: usize,
+> {
+    set: &'a GeneratorSet<G, N, WORDS, PWORDS>,
     word: usize,
     bits: u64,
 }
 
-impl<'a, const G: usize, const N: usize, const WORDS: usize> Iterator
-    for GeneratorIter<'a, G, N, WORDS>
+impl<'a, const G: usize, const N: usize, const WORDS: usize, const PWORDS: usize> Iterator
+    for GeneratorIter<'a, G, N, WORDS, PWORDS>
 {
-    type Item = (usize, &'a [u32; N]);
+    type Item = (usize, &'a [u32; PWORDS]);
     fn next(&mut self) -> Option<Self::Item> {
         while self.word < WORDS {
             if self.bits != 0 {
@@ -203,11 +218,12 @@ pub const fn orbit_reduce_masks_indexed<
     const W: usize,
     const TABLE: usize,
     const GEN_WORDS: usize,
+    const GEN_PACKED: usize,
 >(
     masks: &[[u64; W]],
     count: usize,
     gen_count: usize,
-    gens: &GeneratorSet<GENS, N, GEN_WORDS>,
+    gens: &GeneratorSet<GENS, N, GEN_WORDS, GEN_PACKED>,
     table: &mut [u32; TABLE],
     orbit_of: &mut [u32],
     reps: &mut [u32],
@@ -276,7 +292,7 @@ pub const fn orbit_reduce_masks_indexed<
                         continue;
                     }
                     let mut img = [0u64; W];
-                    permute_mask_bytes::<W, N>(&masks[k], &gens.perms[gi], &mut img);
+                    permute_mask_bytes::<W, N, GEN_PACKED>(&masks[k], &gens.perms[gi], &mut img);
                     let mut found = u32::MAX;
                     let h = mask_hash::<W>(&img);
                     let mut slot = (h as usize) & (TABLE - 1);
@@ -316,11 +332,11 @@ pub const fn orbit_reduce_masks_indexed<
 
 /// Packed-generator variant of [`permute_mask_bits`] (`u32` permutation entries so the
 /// dialect type table can spell them).
-#[cuda(W = 4, N = 256)]
-#[metal(W = 4, N = 256)]
-pub const fn permute_mask_bytes<const W: usize, const N: usize>(
+#[cuda(W = 4, N = 256, PWORDS = 64)]
+#[metal(W = 4, N = 256, PWORDS = 64)]
+pub const fn permute_mask_bytes<const W: usize, const N: usize, const PWORDS: usize>(
     mask: &[u64; W],
-    perm: &[u32; N],
+    perm: &[u32; PWORDS],
     out: &mut [u64; W],
 ) {
     let mut w: usize = 0;
@@ -342,9 +358,13 @@ pub const fn permute_mask_bytes<const W: usize, const N: usize>(
             bits &= bits - 1;
             let p: usize = w * 64 + b;
             if p < N {
-                let q: usize = perm[p] as usize;
-                if q / 64 < W {
-                    out[q / 64] |= one << (q % 64);
+                let word: usize = p / 4;
+                if word < PWORDS {
+                    let shift: usize = (p % 4) * 8;
+                    let q: usize = ((perm[word] >> shift) & 0xffu32) as usize;
+                    if q / 64 < W {
+                        out[q / 64] |= one << (q % 64);
+                    }
                 }
             }
         }
@@ -461,21 +481,25 @@ mod tests {
     #[test]
     fn indexed_table_orbit_reduction_matches() {
         let masks: [[u64; 1]; 6] = [[1], [2], [4], [3], [6], [5]];
-        let mut gens = GeneratorSet::<1, 3, 1>::empty();
+        let mut gens = GeneratorSet::<1, 3, 1, 1>::empty();
         gens.set(0, &[1, 2, 0]);
         let mut table = [0u32; 16];
         let mut orbit = [u32::MAX; 6];
         let mut reps = [0u32; 6];
         let mut sizes = [0u32; 6];
         let mut stack = [0u32; 6];
-        let (rc, complete) = orbit_reduce_masks_indexed::<1, 3, 1, 16, 1>(
+        let (rc, complete) = orbit_reduce_masks_indexed::<1, 3, 1, 16, 1, 1>(
             &masks, 6, 1, &gens, &mut table, &mut orbit, &mut reps, &mut sizes, &mut stack,
         );
         assert!(complete);
         assert_eq!(rc, 2);
         assert_eq!(sizes[0], 3);
         assert_eq!(sizes[1], 3);
-        let slots: Vec<(usize, [u32; 3])> = gens.iter().map(|(s, p)| (s, *p)).collect();
-        assert_eq!(slots, vec![(0, [1u32, 2, 0])]);
+        let slots: Vec<(usize, [u32; 1])> = gens.iter().map(|(s, p)| (s, *p)).collect();
+        assert_eq!(slots.len(), 1);
+        assert_eq!(slots[0].0, 0);
+        assert_eq!(slots[0].1[0] & 0xff, 1);
+        assert_eq!((slots[0].1[0] >> 8) & 0xff, 2);
+        assert_eq!((slots[0].1[0] >> 16) & 0xff, 0);
     }
 }

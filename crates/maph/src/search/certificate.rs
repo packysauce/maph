@@ -170,7 +170,7 @@ fn ridge_orbit_reduce(
         })
         .collect();
     let gen_count = generators.len().min(GENS);
-    let mut gens_set = crate::search::orbit_masks::GeneratorSet::<GENS, N, 1>::empty();
+    let mut gens_set = crate::search::orbit_masks::GeneratorSet::<GENS, N, 1, 64>::empty();
     for (gi, g) in generators.iter().take(GENS).enumerate() {
         gens_set.set(gi, g);
     }
@@ -180,7 +180,7 @@ fn ridge_orbit_reduce(
     let mut sizes_u = vec![0u32; ridges.len()];
     let mut stack = vec![0u32; ridges.len()];
     let (rc, _complete) =
-        crate::search::orbit_masks::orbit_reduce_masks_indexed::<GENS, N, W, TABLE, 1>(
+        crate::search::orbit_masks::orbit_reduce_masks_indexed::<GENS, N, W, TABLE, 1, 64>(
             &masks,
             ridges.len(),
             gen_count,
