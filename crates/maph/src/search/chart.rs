@@ -236,46 +236,152 @@ pub fn strata_report(chart: &Chart) -> Vec<String> {
         .collect()
 }
 
+/// Maximum rank exponent / coefficient row length for the fixed-size stratum algebra.
+pub const MAX_RANKS: usize = 65;
+
+fn gcd(mut a: usize, mut b: usize) -> usize {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
+
+/// A fixed-size coefficient row, descending rank, without heap allocation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoeffRow {
+    pub coeffs: [usize; MAX_RANKS],
+    pub len: usize,
+}
+
+impl CoeffRow {
+    pub const fn empty() -> Self {
+        CoeffRow {
+            coeffs: [0; MAX_RANKS],
+            len: 0,
+        }
+    }
+
+    pub fn from_slice(s: &[usize]) -> Option<Self> {
+        if s.len() > MAX_RANKS {
+            return None;
+        }
+        let mut row = CoeffRow::empty();
+        row.len = s.len();
+        row.coeffs[..s.len()].copy_from_slice(s);
+        Some(row)
+    }
+
+    pub fn as_slice(&self) -> &[usize] {
+        &self.coeffs[..self.len]
+    }
+}
+
 /// Normalised coefficient row of a layer's stratum polynomial: ranks must be contiguous, the
 /// common scalar and monomial are stripped, and coefficients are returned highest rank first.
 /// A layer whose counts are a Pascal row reduced by `gcd` and `x^min` returns e.g. `[1, 2, 1]`.
-pub fn normalised_stratum_row(layer: &Layer) -> Option<Vec<usize>> {
-    let counts = stratum_counts(layer);
-    if counts.is_empty() {
-        return None;
-    }
-    let lo = *counts.keys().next()?;
-    let hi = *counts.keys().next_back()?;
-    if hi - lo + 1 != counts.len() {
-        return None;
-    }
-    let mut row: Vec<usize> = (lo..=hi).rev().map(|r| counts[&r]).collect();
-    let g = row.iter().copied().fold(0usize, |a, b| {
-        let (mut x, mut y) = (a, b);
-        while y != 0 {
-            let t = x % y;
-            x = y;
-            y = t;
+pub fn normalised_stratum_row(layer: &Layer) -> Option<CoeffRow> {
+    let mut counts = [0usize; MAX_RANKS];
+    let mut lo = usize::MAX;
+    let mut hi = 0usize;
+    for &rank in &layer.orbit_rank {
+        if rank >= MAX_RANKS {
+            return None;
         }
-        x
-    });
+        counts[rank] += 1;
+        lo = lo.min(rank);
+        hi = hi.max(rank);
+    }
+    if lo == usize::MAX || hi - lo + 1 != counts[lo..=hi].iter().filter(|&&c| c > 0).count() {
+        return None;
+    }
+    let mut row = CoeffRow::empty();
+    row.len = hi - lo + 1;
+    for (i, rank) in (lo..=hi).rev().enumerate() {
+        row.coeffs[i] = counts[rank];
+    }
+    let g = row.as_slice().iter().copied().fold(0usize, gcd);
     if g > 1 {
-        for c in &mut row {
+        for c in &mut row.coeffs[..row.len] {
             *c /= g;
         }
     }
     Some(row)
 }
 
-/// A Pascal row of `n` binomial coefficients (descending order).
-pub fn pascal_row(n: usize) -> Vec<usize> {
-    let mut row = vec![1usize];
-    for _ in 0..n {
-        let mut next = vec![1usize; row.len() + 1];
-        for i in 1..row.len() {
-            next[i] = row[i - 1] + row[i];
+/// One contiguous positive-rank block of a layer's stratum counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StratumBlock {
+    pub lo: usize,
+    pub hi: usize,
+    pub row: CoeffRow,
+}
+
+/// Fixed-size list of contiguous positive-rank blocks (rank 0 fixed points are separate).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StratumBlocks {
+    pub items: [Option<StratumBlock>; MAX_RANKS],
+    pub len: usize,
+}
+
+impl StratumBlocks {
+    pub fn as_slice(&self) -> &[Option<StratumBlock>] {
+        &self.items[..self.len]
+    }
+}
+
+/// Contiguous positive-rank blocks of a layer's stratum counts, each normalised by its scalar.
+/// Rank 0 (fixed points) is excluded: it is a separate stratum, not part of the moving blocks.
+pub fn stratum_blocks(layer: &Layer) -> StratumBlocks {
+    let mut counts = [0usize; MAX_RANKS];
+    for &rank in &layer.orbit_rank {
+        if rank < MAX_RANKS {
+            counts[rank] += 1;
         }
-        row = next;
+    }
+    let mut out = StratumBlocks {
+        items: [None; MAX_RANKS],
+        len: 0,
+    };
+    let mut rank = 1usize;
+    while rank < MAX_RANKS {
+        if counts[rank] == 0 {
+            rank += 1;
+            continue;
+        }
+        let lo = rank;
+        let mut hi = rank;
+        while hi + 1 < MAX_RANKS && counts[hi + 1] > 0 {
+            hi += 1;
+        }
+        let mut row = CoeffRow::empty();
+        row.len = hi - lo + 1;
+        for (i, r) in (lo..=hi).rev().enumerate() {
+            row.coeffs[i] = counts[r];
+        }
+        let g = row.as_slice().iter().copied().fold(0usize, gcd);
+        if g > 1 {
+            for c in &mut row.coeffs[..row.len] {
+                *c /= g;
+            }
+        }
+        out.items[out.len] = Some(StratumBlock { lo, hi, row });
+        out.len += 1;
+        rank = hi + 1;
+    }
+    out
+}
+
+/// A Pascal row of `n` coefficients as a const array (descending, symmetric = ascending).
+pub const fn pascal_row<const N: usize>() -> [usize; N] {
+    let mut row = [0usize; N];
+    let mut k = 0usize;
+    let mut value: u128 = 1;
+    while k < N {
+        row[k] = value as usize;
+        value = value * ((N - 1 - k) as u128) / ((k + 1) as u128);
+        k += 1;
     }
     row
 }

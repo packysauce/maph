@@ -2003,6 +2003,7 @@ fn chart_strata_on_other_rungs() {
                 layer.has_fp_coordinates
             );
             println!("    counts {:?}", counts);
+            println!("    blocks {:?}", chart::stratum_blocks(layer));
         }
     }
 }
@@ -2033,24 +2034,22 @@ fn chart_config_layers_test_pascal_hypothesis() {
         .collect();
     println!("strata iterator: {strata:?}");
     let layers: Vec<chart::Layer> = config.layers().collect();
+    let pascal2 = chart::CoeffRow::from_slice(&chart::pascal_row::<3>()).unwrap();
+    let pascal1 = chart::CoeffRow::from_slice(&chart::pascal_row::<2>()).unwrap();
     for layer in &layers {
         let row = chart::normalised_stratum_row(layer);
         println!(
             "p={} row={:?} pascal2={:?} pascal1={:?}",
             layer.prime,
-            row,
-            chart::pascal_row(2),
-            chart::pascal_row(1)
+            row.as_ref().map(|r| r.as_slice()),
+            pascal2.as_slice(),
+            pascal1.as_slice()
         );
         if layer.prime == 3 {
-            assert_eq!(row, Some(chart::pascal_row(2)), "p=3 must be Pascal row 2");
+            assert_eq!(row, Some(pascal2), "p=3 must be Pascal row 2");
         }
         if layer.prime == 2 && n == 96 {
-            assert_eq!(
-                row,
-                Some(chart::pascal_row(1)),
-                "p=2 on 96 must be Pascal row 1"
-            );
+            assert_eq!(row, Some(pascal1), "p=2 on 96 must be Pascal row 1");
         }
     }
     let only3 = chart::ChartConfig {
@@ -2276,7 +2275,7 @@ fn the_144_stabiliser_has_a_mixed_p_adic_chart() {
         if layer.prime == 3 {
             assert_eq!(
                 chart::normalised_stratum_row(layer),
-                Some(chart::pascal_row(2)),
+                chart::CoeffRow::from_slice(&chart::pascal_row::<3>()),
                 "144 p=3 must be Pascal row 2"
             );
         } else {
