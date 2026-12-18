@@ -62,14 +62,14 @@ pub const fn permute_mask_bits<const W: usize, const N: usize>(
 #[derive(Clone, Copy)]
 pub struct GeneratorSet<const G: usize, const N: usize, const WORDS: usize> {
     active: [u64; WORDS],
-    perms: [[u8; N]; G],
+    perms: [[u32; N]; G],
 }
 
 impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORDS> {
     pub const fn empty() -> Self {
         Self {
             active: [0u64; WORDS],
-            perms: [[0u8; N]; G],
+            perms: [[0u32; N]; G],
         }
     }
 
@@ -80,9 +80,9 @@ impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORD
         let mut i = 0usize;
         while i < N {
             self.perms[slot][i] = if i < perm.len() {
-                perm[i] as u8
+                perm[i] as u32
             } else {
-                i as u8
+                i as u32
             };
             i += 1;
         }
@@ -109,7 +109,7 @@ impl<const G: usize, const N: usize, const WORDS: usize> GeneratorSet<G, N, WORD
         self.len() == 0
     }
 
-    pub const fn perms(&self) -> &[[u8; N]; G] {
+    pub const fn perms(&self) -> &[[u32; N]; G] {
         &self.perms
     }
 
@@ -131,7 +131,7 @@ pub struct GeneratorIter<'a, const G: usize, const N: usize, const WORDS: usize>
 impl<'a, const G: usize, const N: usize, const WORDS: usize> Iterator
     for GeneratorIter<'a, G, N, WORDS>
 {
-    type Item = (usize, &'a [u8; N]);
+    type Item = (usize, &'a [u32; N]);
     fn next(&mut self) -> Option<Self::Item> {
         while self.word < WORDS {
             if self.bits != 0 {
@@ -314,10 +314,13 @@ pub const fn orbit_reduce_masks_indexed<
     (rep_count, complete)
 }
 
-/// Packed-generator variant of [`permute_mask_bits`] (`u8` permutation entries).
+/// Packed-generator variant of [`permute_mask_bits`] (`u32` permutation entries so the
+/// dialect type table can spell them).
+#[cuda(W = 4, N = 256)]
+#[metal(W = 4, N = 256)]
 pub const fn permute_mask_bytes<const W: usize, const N: usize>(
     mask: &[u64; W],
-    perm: &[u8; N],
+    perm: &[u32; N],
     out: &mut [u64; W],
 ) {
     let mut w: usize = 0;
@@ -472,7 +475,7 @@ mod tests {
         assert_eq!(rc, 2);
         assert_eq!(sizes[0], 3);
         assert_eq!(sizes[1], 3);
-        let slots: Vec<(usize, [u8; 3])> = gens.iter().map(|(s, p)| (s, *p)).collect();
-        assert_eq!(slots, vec![(0, [1u8, 2, 0])]);
+        let slots: Vec<(usize, [u32; 3])> = gens.iter().map(|(s, p)| (s, *p)).collect();
+        assert_eq!(slots, vec![(0, [1u32, 2, 0])]);
     }
 }
