@@ -1776,6 +1776,114 @@ fn render_p3_orbit27_tic_tac_toe_sheet() {
     println!("wrote /tmp/p3_orbit0_sheet.bmp ({width}x{height})");
 }
 
+/// The Collatz step on a label modulo an odd `m = 3^k`: divide even labels by two, send odd
+/// labels through `(3x + 1) / 2`, reduce modulo `m`. `2` is invertible modulo `m`, so this is a
+/// well-defined map on the ternary coordinate.
+fn collatz_ternary_step(x: usize, m: usize) -> usize {
+    if x % 2 == 0 {
+        (x / 2) % m
+    } else {
+        ((3 * x + 1) / 2) % m
+    }
+}
+
+#[test]
+#[ignore = "reads /tmp/p3_row_coords.txt and /tmp/cone96.bin; tests Collatz on ternary coordinates"]
+fn collatz_on_ternary_coordinates() {
+    // Parse the p3 coordinate map row -> (orbit, label).
+    let coords = std::fs::read_to_string("/tmp/p3_row_coords.txt").expect("p3 coords");
+    let mut by_orbit: std::collections::BTreeMap<usize, Vec<(usize, usize)>> =
+        std::collections::BTreeMap::new();
+    for line in coords.lines() {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let row: usize = parts[0].parse().unwrap();
+        let oi: usize = parts[1].trim_start_matches("orbit").parse().unwrap();
+        let label: usize = parts[2].trim_start_matches("label").parse().unwrap();
+        by_orbit.entry(oi).or_default().push((label, row));
+    }
+    for (_, rows) in by_orbit.iter_mut() {
+        rows.sort_unstable();
+    }
+    println!(
+        "p3 orbits: {:?}",
+        by_orbit.values().map(|v| v.len()).collect::<Vec<_>>()
+    );
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    // Cycle structure of the Collatz step on each ternary orbit size.
+    for (&oi, rows) in &by_orbit {
+        let m = rows.len();
+        let mut seen = vec![false; m];
+        let mut cycles = Vec::new();
+        for start in 0..m {
+            if seen[start] {
+                continue;
+            }
+            let mut x = start;
+            let mut len = 0usize;
+            while !seen[x] {
+                seen[x] = true;
+                x = collatz_ternary_step(x, m);
+                len += 1;
+            }
+            cycles.push(len);
+        }
+        cycles.sort_unstable();
+        println!("orbit {oi} (m={m}) collatz cycles: {cycles:?}");
+    }
+    // Correlation between a mask bit and the bit after one / two / three Collatz steps.
+    for (&oi, rows) in &by_orbit {
+        let m = rows.len();
+        let mut agree = [0f64; 4];
+        let mut base = 0f64;
+        let mut nbits = 0usize;
+        for mask in &masks {
+            let bits: Vec<u8> = rows
+                .iter()
+                .map(|&(_, row)| ((mask[row / 64] >> (row % 64)) & 1) as u8)
+                .collect();
+            let pop: usize = bits.iter().map(|&b| b as usize).sum();
+            let p1 = pop as f64 / m as f64;
+            base += p1 * p1 + (1.0 - p1) * (1.0 - p1);
+            for k in 0..4 {
+                for x in 0..m {
+                    let mut y = x;
+                    for _ in 0..k {
+                        y = collatz_ternary_step(y, m);
+                    }
+                    if bits[x] == bits[y] {
+                        agree[k] += 1.0;
+                    }
+                }
+            }
+            nbits += m;
+        }
+        let scale = (masks.len() * m) as f64;
+        println!(
+            "orbit {oi} (m={m}): collatz agreement k=0..3 = [{:.3}, {:.3}, {:.3}, {:.3}], random baseline {:.3}",
+            agree[0] / scale,
+            agree[1] / scale,
+            agree[2] / scale,
+            agree[3] / scale,
+            base / masks.len() as f64
+        );
+    }
+    let _ = k_orbit;
+}
+
 #[test]
 #[ignore = "reads /tmp/gens96.txt"]
 fn the_96_row_stabiliser_has_p3_orbit_coordinates() {
