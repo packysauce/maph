@@ -2498,6 +2498,57 @@ fn canonical_orbit_reps_96_cone() {
     println!("quotient_insert 96-cone: {q_count} reps, sizes {:?}", qs);
     assert_eq!(q_count, 9);
     assert_eq!(qs, vec![8, 16, 16, 16, 24, 32, 36, 48, 48]);
+    // Quotient row step with H = identity on the final 96-cone state: adding an already-processed
+    // row must carry all 244 rays unchanged (sizes 1 under identity).
+    let mut idmat = Box::new([[W::zero(); D]; D]);
+    for i in 0..D {
+        idmat[i][i] = W::from_i128(1);
+    }
+    let idmats = [*idmat];
+    let idperm: Vec<usize> = (0..96).collect();
+    let perms: [&[usize]; 1] = [idperm.as_slice()];
+    let mut rr = Box::new([[W::zero(); D]; 256]);
+    let mut rm = Box::new([[0u64; 8]; 256]);
+    let mut rs = Box::new([1u32; 256]);
+    let mut cur_count = 0usize;
+    for i in 0..final_rays.len() {
+        rr[i] = raws[i];
+        rm[i] = final_masks[i];
+    }
+    cur_count = final_rays.len();
+    let row_int = maph::search::facets::integer_ray(&rows[0]);
+    let mut row_w = [W::zero(); D];
+    for c in 0..D {
+        row_w[c] = W::from_i128(row_int[c]);
+    }
+    let mut out_r = Box::new([[W::zero(); D]; 256]);
+    let mut out_m = Box::new([[0u64; 8]; 256]);
+    let mut out_s = Box::new([0u32; 256]);
+    let mut out_count = 0usize;
+    let mut ws = Box::new([[W::zero(); D]; 64]);
+    let complete = maph::search::orbits::quotient_row_step_wide::<D, 256, 64, 1, 2, 8>(
+        &row_w,
+        0,
+        &idmats,
+        &perms,
+        &*rr,
+        &*rm,
+        &*rs,
+        cur_count,
+        &mut *out_r,
+        &mut *out_m,
+        &mut *out_s,
+        &mut out_count,
+        &mut *ws,
+    );
+    assert!(complete);
+    println!("quotient_row_step identity on 96-cone final: {out_count} reps");
+    assert_eq!(out_count, 244);
+    let mut got_masks: Vec<[u64; 8]> = out_m[..out_count].to_vec();
+    let mut want_masks: Vec<[u64; 8]> = final_masks.clone();
+    got_masks.sort();
+    want_masks.sort();
+    assert_eq!(got_masks, want_masks);
 }
 
 #[test]
