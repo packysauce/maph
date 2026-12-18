@@ -732,6 +732,60 @@ pub fn quotient_row_step_wide<
     complete
 }
 
+/// Fixed-size quotient state: canonical orbit representatives, their representative masks, and
+/// orbit sizes. Bundles the parallel arrays so callers can compose insert/iterate steps cleanly.
+pub struct QuotientState<const DIM: usize, const CAP: usize, const MWORDS: usize, const W: usize> {
+    pub rays: [[Wide<W>; DIM]; CAP],
+    pub masks: [[u64; MWORDS]; CAP],
+    pub sizes: [u32; CAP],
+    pub count: usize,
+}
+
+impl<const DIM: usize, const CAP: usize, const MWORDS: usize, const W: usize>
+    QuotientState<DIM, CAP, MWORDS, W>
+{
+    pub fn empty() -> Self {
+        Self {
+            rays: [[Wide::zero(); DIM]; CAP],
+            masks: [[0u64; MWORDS]; CAP],
+            sizes: [0u32; CAP],
+            count: 0,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.count = 0;
+    }
+
+    /// Iterate over the populated orbit representatives as `(ray, mask, orbit_size)`.
+    pub fn iter(&self) -> impl Iterator<Item = (&[Wide<W>; DIM], &[u64; MWORDS], u32)> {
+        self.rays[..self.count]
+            .iter()
+            .zip(self.masks[..self.count].iter())
+            .zip(self.sizes[..self.count].iter())
+            .map(|((r, m), &s)| (r, m, s))
+    }
+
+    pub fn insert<const OC: usize, const GENS: usize>(
+        &mut self,
+        ray: &[Wide<W>; DIM],
+        mask: [u64; MWORDS],
+        matrices: &[[[Wide<W>; DIM]; DIM]; GENS],
+        workspace: &mut [[Wide<W>; DIM]; OC],
+    ) -> (bool, bool) {
+        quotient_insert_wide::<DIM, CAP, OC, GENS, W, MWORDS>(
+            ray,
+            mask,
+            matrices,
+            &mut self.rays,
+            &mut self.masks,
+            &mut self.sizes,
+            &mut self.count,
+            workspace,
+        )
+    }
+}
+
 /// Expand orbit representatives into their full invariant ray set under the generator matrices
 /// (fixed arrays, bounded BFS over the output arena). Returns `(rays, count, complete)`.
 pub fn expand_orbits_wide<

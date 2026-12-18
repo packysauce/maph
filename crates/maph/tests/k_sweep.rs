@@ -2385,7 +2385,7 @@ fn render_cone_ray_mosaics() {
 fn canonical_orbit_reps_96_cone() {
     use maph::Frac;
     use maph::search::facets::{affine_coordinates, behaviours, sweep_state};
-    use maph::search::orbits::{canonical_orbit_wide, quotient_insert_wide};
+    use maph::search::orbits::{QuotientState, canonical_orbit_wide};
     use maph::search::wide::Wide;
     const D: usize = 39;
     const G: usize = 11;
@@ -2475,28 +2475,20 @@ fn canonical_orbit_reps_96_cone() {
     assert_eq!(seen_canon.len(), 9);
     assert_eq!(sizes, vec![8, 16, 16, 16, 24, 32, 36, 48, 48]);
     // Fixed-size quotient state: insert all 244 rays keyed by canonical representative.
-    let mut q_reps = Box::new([[W::zero(); D]; 256]);
-    let mut q_masks = Box::new([[0u64; 8]; 256]);
-    let mut q_sizes = Box::new([0u32; 256]);
-    let mut q_count = 0usize;
+    let mut state: Box<QuotientState<D, 256, 8, 2>> =
+        Box::new(QuotientState::<D, 256, 8, 2>::empty());
     let mut ws = Box::new([[W::zero(); D]; 64]);
     for (i, r) in raws.iter().enumerate() {
-        let (_, complete) = quotient_insert_wide::<D, 256, 64, G, 2, 8>(
-            r,
-            final_masks[i],
-            &mats,
-            &mut *q_reps,
-            &mut *q_masks,
-            &mut *q_sizes,
-            &mut q_count,
-            &mut *ws,
-        );
+        let (_, complete) = state.insert::<64, G>(r, final_masks[i], &mats, &mut *ws);
         assert!(complete);
     }
-    let mut qs = q_sizes[..q_count].to_vec();
+    let mut qs: Vec<u32> = state.iter().map(|(_, _, s)| s).collect();
     qs.sort_unstable();
-    println!("quotient_insert 96-cone: {q_count} reps, sizes {:?}", qs);
-    assert_eq!(q_count, 9);
+    println!(
+        "quotient_insert 96-cone: {} reps, sizes {:?}",
+        state.count, qs
+    );
+    assert_eq!(state.count, 9);
     assert_eq!(qs, vec![8, 16, 16, 16, 24, 32, 36, 48, 48]);
     // Quotient row step with H = identity on the final 96-cone state: adding an already-processed
     // row must carry all 244 rays unchanged (sizes 1 under identity).
