@@ -8,7 +8,7 @@
 use super::facets::{affine_coordinates, behaviours, tight_mask};
 use super::pivot::{
     Canonicaliser, canonical_mask_hybrid, gift_wrap_classes, neighbour, positivity_seed,
-    ridges_with_retry, seed_block_ridge_hits,
+    ridges_with_retry, seed_block_ridge_hits, stabiliser_generators_of,
 };
 use crate::number::frac::Frac;
 
@@ -148,6 +148,50 @@ fn canonicalize_batch(
             }
         })
         .collect()
+}
+
+/// Reduce a ridge list to orbits under the facet stabiliser generators.
+/// Returns `(ridge_orbit_id, orbit_rep_ridge_index, orbit_size)` with `ridge_orbit_id[i]` giving the
+/// orbit index of ridge `i`.
+fn ridge_orbit_reduce(
+    ridges: &[Vec<usize>],
+    generators: &[Vec<usize>],
+) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    let mut index: std::collections::HashMap<Vec<usize>, usize> =
+        std::collections::HashMap::with_capacity(ridges.len());
+    for (i, r) in ridges.iter().enumerate() {
+        index.insert(r.clone(), i);
+    }
+    let mut orbit_of = vec![usize::MAX; ridges.len()];
+    let mut reps: Vec<usize> = Vec::new();
+    let mut sizes: Vec<usize> = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+    for start in 0..ridges.len() {
+        if orbit_of[start] != usize::MAX {
+            continue;
+        }
+        let id = reps.len();
+        reps.push(start);
+        orbit_of[start] = id;
+        stack.clear();
+        stack.push(start);
+        let mut size = 0usize;
+        while let Some(k) = stack.pop() {
+            size += 1;
+            for g in generators {
+                let mut img: Vec<usize> = ridges[k].iter().map(|&v| g[v]).collect();
+                img.sort_unstable();
+                if let Some(&j) = index.get(&img) {
+                    if orbit_of[j] == usize::MAX {
+                        orbit_of[j] = id;
+                        stack.push(j);
+                    }
+                }
+            }
+        }
+        sizes.push(size);
+    }
+    (orbit_of, reps, sizes)
 }
 
 /// The certificate built from a precomputed class list (affine rays of the class representatives): for the
@@ -290,27 +334,36 @@ pub fn certificate_of(
             }
         };
         ridge_count = ridges.len();
-        let mut across: Vec<String> = Vec::new();
-        let raws: Vec<Vec<u64>> = ridges
+        let gens = stabiliser_generators_of(settings_a, outcomes_a, settings_b, outcomes_b, mask)
+            .unwrap_or_default();
+        let (orbit_of, rep_indices, orbit_sizes) = ridge_orbit_reduce(&ridges, &gens);
+        let rep_raws: Vec<Vec<u64>> = rep_indices
             .iter()
-            .map(|ridge| {
-                let other = neighbour(ridge, &rows, ray, d);
+            .map(|&ri| {
+                let other = neighbour(&ridges[ri], &rows, ray, d);
                 tight_mask(&other, &coordinates)
             })
             .collect();
-        let canon_keys = canonicalize_batch(&raws, &canon, &mut key_cache);
-        for key in canon_keys {
+        let rep_keys = canonicalize_batch(&rep_raws, &canon, &mut key_cache);
+        let mut rep_across = Vec::with_capacity(rep_keys.len());
+        for key in rep_keys {
             match keys.iter().position(|k| *k == key) {
-                Some(j) => across.push(j.to_string()),
+                Some(j) => rep_across.push(j.to_string()),
                 None => {
-                    across.push("unlisted".to_string());
+                    rep_across.push("unlisted".to_string());
                     closed = false;
                 }
             }
         }
+        let mut across: Vec<String> = Vec::with_capacity(ridges.len());
+        for &oid in &orbit_of {
+            across.push(rep_across[oid].clone());
+        }
         if trace {
             eprintln!(
-                "cert class {index}: ridges {ridge_count} {:.2}s cache {}",
+                "cert class {index}: ridges {ridge_count} orbit reps {} orbits {:?} {:.2}s cache {}",
+                rep_indices.len(),
+                orbit_sizes,
                 tclass.elapsed().as_secs_f64(),
                 key_cache.len()
             );
