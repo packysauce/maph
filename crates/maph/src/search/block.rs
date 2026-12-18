@@ -220,6 +220,155 @@ pub fn row_step_block<const DIM: usize, const W: usize, const MWORDS: usize>(
     (live, complete)
 }
 
+/// Buckets for the fixed-size open-addressed ray table (one `u32` index per bucket; empty is
+/// `u32::MAX`). Sized for the 32k block arena with load factor <= 1/2.
+pub const BLOCK_TABLE: usize = 1 << 16;
+
+/// FNV-style hash of a flat-layout ray, used by the fixed-size dedupe table.
+pub fn ray_hash<const DIM: usize, const W: usize>(ray: &[Wide<W>; DIM]) -> usize {
+    let mut h = 1469598103934665603u64;
+    let mut i = 0usize;
+    while i < DIM {
+        let v = if ray[i].neg { !0u64 } else { 0u64 };
+        h ^= v ^ ray[i].mag[0];
+        h = h.wrapping_mul(1099511628211);
+        if W > 1 {
+            h ^= ray[i].mag[1];
+            h = h.wrapping_mul(1099511628211);
+        }
+        i += 1;
+    }
+    h as usize
+}
+
+/// One DD row step with a fixed-size open-addressed dedupe table instead of linear scanning the
+/// live output. `table` must have length `BLOCK_TABLE` (or any power of two >= 2 * out cap) and is
+/// cleared to `u32::MAX` here.
+pub fn row_step_block_table<const DIM: usize, const W: usize, const MWORDS: usize>(
+    rays: &[[Wide<W>; DIM]],
+    masks: &[[u64; MWORDS]],
+    count: usize,
+    row: &[Wide<W>; DIM],
+    row_index: usize,
+    out_rays: &mut [[Wide<W>; DIM]],
+    out_masks: &mut [[u64; MWORDS]],
+    pos: &mut [u64],
+    neg: &mut [u64],
+    zero: &mut [u64],
+    cand: &mut [u64],
+    table: &mut [u32],
+) -> (usize, bool) {
+    let tslots = table.len();
+    let mut t = 0usize;
+    while t < tslots {
+        table[t] = u32::MAX;
+        t += 1;
+    }
+    row_split::<DIM, W>(rays, count, row, pos, neg, zero);
+    let words = (count + 63) / 64;
+    let mut live = 0usize;
+    let mut complete = true;
+    let mut insert = |ray: [Wide<W>; DIM], mask: [u64; MWORDS]| {
+        let mut slot = ray_hash::<DIM, W>(&ray) % tslots;
+        loop {
+            let entry = table[slot];
+            if entry == u32::MAX {
+                if live < out_rays.len() {
+                    out_rays[live] = ray;
+                    out_masks[live] = mask;
+                    table[slot] = live as u32;
+                    live += 1;
+                } else {
+                    complete = false;
+                }
+                return;
+            }
+            let j = entry as usize;
+            if out_rays[j] == ray {
+                let mut w = 0;
+                while w < MWORDS {
+                    out_masks[j][w] |= mask[w];
+                    w += 1;
+                }
+                return;
+            }
+            slot += 1;
+            if slot == tslots {
+                slot = 0;
+            }
+        }
+    };
+    // carry positive and zero rays
+    let mut word = 0usize;
+    while word < words {
+        let mut bits = pos[word] | zero[word];
+        while bits != 0 {
+            let b = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            let i = word * 64 + b;
+            if i < count {
+                let mut mask = masks[i];
+                if (zero[word] >> b) & 1 == 1 && row_index / 64 < MWORDS {
+                    mask[row_index / 64] |= 1u64 << (row_index % 64);
+                }
+                insert(rays[i], mask);
+            }
+        }
+        word += 1;
+    }
+    // pairs: for each positive p, candidate bitset over negatives
+    let mut pw = 0usize;
+    while pw < words {
+        let mut pbits = pos[pw];
+        while pbits != 0 {
+            let pb = pbits.trailing_zeros() as usize;
+            pbits &= pbits - 1;
+            let p = pw * 64 + pb;
+            if p < count {
+                candidate_row::<MWORDS>(p, p, p, DIM, masks, neg, count, cand);
+                let dp = dot_wide::<DIM, W>(row, &rays[p]);
+                let mut qw = 0usize;
+                while qw < words {
+                    let mut qbits = cand[qw];
+                    while qbits != 0 {
+                        let qb = qbits.trailing_zeros() as usize;
+                        qbits &= qbits - 1;
+                        let q = qw * 64 + qb;
+                        if q < count {
+                            let dq = dot_wide::<DIM, W>(row, &rays[q]);
+                            let fresh = combine_wide::<DIM, W>(&rays[p], &rays[q], dp, dq);
+                            let mut zero_ray = true;
+                            let mut k = 0usize;
+                            while k < DIM {
+                                if !fresh[k].is_zero() {
+                                    zero_ray = false;
+                                    break;
+                                }
+                                k += 1;
+                            }
+                            if !zero_ray {
+                                let mut mask = [0u64; MWORDS];
+                                let mut w = 0usize;
+                                while w < MWORDS {
+                                    mask[w] = masks[p][w] & masks[q][w];
+                                    w += 1;
+                                }
+                                if row_index / 64 < MWORDS {
+                                    mask[row_index / 64] |= 1u64 << (row_index % 64);
+                                }
+                                insert(fresh, mask);
+                            }
+                        }
+                    }
+                    qw += 1;
+                }
+            }
+        }
+        pw += 1;
+    }
+    (live, complete)
+}
+
 /// Sweep a slice-backed block through all rows (host driver over the same buffer shapes the GPU
 /// kernel uses). Returns `(count, complete)`.
 pub fn sweep_block_slices<const DIM: usize, const W: usize, const MWORDS: usize>(
@@ -251,6 +400,55 @@ pub fn sweep_block_slices<const DIM: usize, const W: usize, const MWORDS: usize>
             neg,
             zero,
             cand,
+        );
+        complete &= ok;
+        let mut i = 0usize;
+        while i < n {
+            rays[i] = work_rays[i];
+            masks[i] = work_masks[i];
+            i += 1;
+        }
+        cur = n;
+        if !complete {
+            break;
+        }
+        ri += 1;
+    }
+    (cur, complete)
+}
+
+/// Sweep a slice-backed block with the fixed-size open-addressed dedupe table.
+pub fn sweep_block_slices_table<const DIM: usize, const W: usize, const MWORDS: usize>(
+    rays: &mut [[Wide<W>; DIM]],
+    masks: &mut [[u64; MWORDS]],
+    count: usize,
+    rows: &[[Wide<W>; DIM]],
+    row_offset: usize,
+    work_rays: &mut [[Wide<W>; DIM]],
+    work_masks: &mut [[u64; MWORDS]],
+    pos: &mut [u64],
+    neg: &mut [u64],
+    zero: &mut [u64],
+    cand: &mut [u64],
+    table: &mut [u32],
+) -> (usize, bool) {
+    let mut cur = count;
+    let mut complete = true;
+    let mut ri = 0usize;
+    while ri < rows.len() {
+        let (n, ok) = row_step_block_table::<DIM, W, MWORDS>(
+            rays,
+            masks,
+            cur,
+            &rows[ri],
+            row_offset + ri,
+            work_rays,
+            work_masks,
+            pos,
+            neg,
+            zero,
+            cand,
+            table,
         );
         complete &= ok;
         let mut i = 0usize;

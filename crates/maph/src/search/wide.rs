@@ -4,7 +4,7 @@
 //! (the 39x39 dual action at the seed facet). All operations are counted loops over fixed arrays and
 //! no heap, so the same body can be emitted on the GPU together with the orbit kernels.
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Wide<const W: usize> {
     pub neg: bool,
     pub mag: [u64; W],

@@ -1169,6 +1169,49 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
         );
         assert!(bok);
         assert_eq!(bc, 244);
+        // Same 96-cone sweep with the fixed-size open-addressed dedupe table.
+        let mut rays_t = vec![[W2::zero(); D]; BCAP];
+        let mut masks_t = vec![[0u64; 4]; BCAP];
+        for (i, ray) in init_rays.iter().enumerate() {
+            for c in 0..D {
+                rays_t[i][c] = W2::from_i128(ray[c]);
+            }
+            for w in 0..4 {
+                masks_t[i][w] = init_masks[i][w];
+            }
+        }
+        let mut wr_t = vec![[W2::zero(); D]; BCAP];
+        let mut wm_t = vec![[0u64; 4]; BCAP];
+        let mut table = vec![u32::MAX; maph::search::block::BLOCK_TABLE];
+        let mut posb_t = vec![0u64; BCAP / 64];
+        let mut negb_t = vec![0u64; BCAP / 64];
+        let mut zerob_t = vec![0u64; BCAP / 64];
+        let mut cand_t = vec![0u64; BCAP / 64];
+        let t2 = std::time::Instant::now();
+        let (bc_t, bok_t) = maph::search::block::sweep_block_slices_table::<D, 2, 4>(
+            &mut rays_t,
+            &mut masks_t,
+            init_rays.len(),
+            &int_rows,
+            0,
+            &mut wr_t,
+            &mut wm_t,
+            &mut posb_t,
+            &mut negb_t,
+            &mut zerob_t,
+            &mut cand_t,
+            &mut table,
+        );
+        println!(
+            "block table sweep: {bc_t} rays, complete {bok_t}, {:.2}s",
+            t2.elapsed().as_secs_f64()
+        );
+        assert!(bok_t);
+        assert_eq!(bc_t, bc);
+        for i in 0..bc {
+            assert_eq!(rays_t[i], rays_v[i], "ray {i} differs with table dedupe");
+            assert_eq!(masks_t[i], masks_v[i], "mask {i} differs with table dedupe");
+        }
     }
     // Orbit-reduce the fixed-size sweep's final 244 rays under K (generator matrices in Wide)
     let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
