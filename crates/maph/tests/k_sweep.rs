@@ -2179,8 +2179,8 @@ fn render_cone_ray_mosaics() {
     let (_count96, sizes96, ids96, masks96) = load("/tmp/cone96.bin");
     let norbit = sizes96.len();
     let scale = 8usize;
-    let cols = 12usize;
-    let rows = 8usize;
+    let cols = 8usize;
+    let rows = 12usize;
     let grid_cols = 3usize;
     let grid_rows = (norbit + grid_cols - 1) / grid_cols;
     let gap = 2usize;
