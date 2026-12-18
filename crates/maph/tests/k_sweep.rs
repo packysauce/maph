@@ -1936,6 +1936,130 @@ fn inspect_purple_band_masks() {
     }
 }
 
+/// Enumerate all affine linear forms over F3^k: returns for each form and c the truth table
+/// indexed by base-3 digit labels `0..3^k`.
+fn f3_hyperplane_patterns(k: usize) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let m = 3usize.pow(k as u32);
+    let digits: Vec<Vec<u8>> = (0..m)
+        .map(|x| {
+            let mut v = Vec::new();
+            let mut y = x;
+            for _ in 0..k {
+                v.push((y % 3) as u8);
+                y /= 3;
+            }
+            v
+        })
+        .collect();
+    let mut out = Vec::new();
+    let total_forms = 3usize.pow(k as u32);
+    for a_code in 1..total_forms {
+        let mut a = Vec::new();
+        let mut y = a_code;
+        for _ in 0..k {
+            a.push((y % 3) as u8);
+            y /= 3;
+        }
+        for c in 0..3u8 {
+            let mut eq = vec![0u8; m];
+            let mut neq = vec![0u8; m];
+            for x in 0..m {
+                let mut s = c;
+                for i in 0..k {
+                    s = (s + a[i] * digits[x][i]) % 3;
+                }
+                eq[x] = (s == 0) as u8;
+                neq[x] = (s != 0) as u8;
+            }
+            out.push((eq, neq));
+        }
+    }
+    out
+}
+
+#[test]
+#[ignore = "reads /tmp/p3_row_coords.txt and /tmp/cone96.bin; classifies mask restrictions on F3^k orbits"]
+fn classify_96_masks_on_p3_orbits() {
+    let coords = std::fs::read_to_string("/tmp/p3_row_coords.txt").expect("p3 coords");
+    let mut by_orbit: std::collections::BTreeMap<usize, Vec<(usize, usize)>> =
+        std::collections::BTreeMap::new();
+    for line in coords.lines() {
+        let p: Vec<&str> = line.split_whitespace().collect();
+        let row: usize = p[0].parse().unwrap();
+        let oi: usize = p[1].trim_start_matches("orbit").parse().unwrap();
+        let label: usize = p[2].trim_start_matches("label").parse().unwrap();
+        by_orbit.entry(oi).or_default().push((label, row));
+    }
+    for v in by_orbit.values_mut() {
+        v.sort_unstable();
+    }
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let mut total = 0usize;
+    let mut summary = [0usize; 5]; // zero, one, hyperplane, complement, other
+    for (&oi, rows) in &by_orbit {
+        let m = rows.len();
+        let k = {
+            let mut k = 0;
+            let mut v = m;
+            while v > 1 {
+                v /= 3;
+                k += 1;
+            }
+            k
+        };
+        let patterns = f3_hyperplane_patterns(k);
+        let mut counts = [0usize; 5];
+        for mask in &masks {
+            let bits: Vec<u8> = rows
+                .iter()
+                .map(|&(_, row)| ((mask[row / 64] >> (row % 64)) & 1) as u8)
+                .collect();
+            let cls = if bits.iter().all(|&b| b == 0) {
+                0
+            } else if bits.iter().all(|&b| b == 1) {
+                1
+            } else if patterns.iter().any(|(eq, _)| eq == &bits) {
+                2
+            } else if patterns.iter().any(|(_, neq)| neq == &bits) {
+                3
+            } else {
+                4
+            };
+            counts[cls] += 1;
+            summary[cls] += 1;
+            total += 1;
+        }
+        println!(
+            "p3 orbit {oi} (m={m}, k={k}): zero {} one {} hyperplane {} complement {} other {}",
+            counts[0], counts[1], counts[2], counts[3], counts[4]
+        );
+    }
+    println!(
+        "TOTAL restrictions {total}: zero {} one {} hyperplane {} complement {} other {} ({:.1}% affine)",
+        summary[0],
+        summary[1],
+        summary[2],
+        summary[3],
+        summary[4],
+        100.0 * (summary[0] + summary[1] + summary[2] + summary[3]) as f64 / total as f64
+    );
+    let _ = k_orbit;
+}
+
 #[test]
 #[ignore = "reads /tmp/gens96.txt"]
 fn the_96_row_stabiliser_has_p3_orbit_coordinates() {
