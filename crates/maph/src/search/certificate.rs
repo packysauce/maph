@@ -170,30 +170,27 @@ fn ridge_orbit_reduce(
         })
         .collect();
     let gen_count = generators.len().min(GENS);
-    let mut gens_arr = Box::new([[0usize; N]; GENS]);
+    let mut gens_set = crate::search::orbit_masks::GeneratorSet::<GENS, N, 1>::empty();
     for (gi, g) in generators.iter().take(GENS).enumerate() {
-        let mut i = 0usize;
-        while i < N {
-            gens_arr[gi][i] = if i < g.len() { g[i] } else { i };
-            i += 1;
-        }
+        gens_set.set(gi, g);
     }
     let mut table: Box<[u32; TABLE]> = vec![0u32; TABLE].into_boxed_slice().try_into().unwrap();
     let mut orbit_u = vec![u32::MAX; ridges.len()];
     let mut reps_u = vec![0u32; ridges.len()];
     let mut sizes_u = vec![0u32; ridges.len()];
     let mut stack = vec![0u32; ridges.len()];
-    let (rc, _complete) = crate::search::orbit_masks::orbit_reduce_masks_indexed::<GENS, N, W, TABLE>(
-        &masks,
-        ridges.len(),
-        gen_count,
-        &gens_arr,
-        &mut *table,
-        &mut orbit_u,
-        &mut reps_u,
-        &mut sizes_u,
-        &mut stack,
-    );
+    let (rc, _complete) =
+        crate::search::orbit_masks::orbit_reduce_masks_indexed::<GENS, N, W, TABLE, 1>(
+            &masks,
+            ridges.len(),
+            gen_count,
+            &gens_set,
+            &mut *table,
+            &mut orbit_u,
+            &mut reps_u,
+            &mut sizes_u,
+            &mut stack,
+        );
     let orbit_of: Vec<usize> = orbit_u
         .into_iter()
         .map(|x| {
