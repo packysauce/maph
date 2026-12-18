@@ -106,6 +106,59 @@ pub fn build(generators: &[Perm], n: usize) -> Chart {
     }
 }
 
+/// A prime layer's rank stratum counts: rank (orbit exponent `p^rank`) -> number of orbits.
+pub fn stratum_counts(layer: &Layer) -> std::collections::BTreeMap<usize, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    for &rank in &layer.orbit_rank {
+        *counts.entry(rank).or_insert(0usize) += 1;
+    }
+    counts
+}
+
+/// The layer's orbit-size polynomial written in `x`, descending rank, e.g. `2x^3 + 4x^2 + 2x`.
+/// At `x = p` it evaluates to the number of rows covered by the layer.
+pub fn stratum_polynomial(layer: &Layer) -> String {
+    let counts = stratum_counts(layer);
+    let mut terms = Vec::new();
+    for (&rank, &count) in counts.iter().rev() {
+        let term = match rank {
+            0 => format!("{count}"),
+            1 => format!("{count}x"),
+            r => format!("{count}x^{r}"),
+        };
+        terms.push(term);
+    }
+    terms.join(" + ")
+}
+
+/// Evaluate a layer's stratum polynomial at its own prime — should recover the number of rows.
+pub fn stratum_total(chart: &Chart, layer: &Layer) -> usize {
+    layer
+        .orbit_rank
+        .iter()
+        .map(|&rank| layer.prime.pow(rank as u32))
+        .sum()
+}
+
+/// A summary line for every layer: `p, polynomial, value at p, given n`.
+pub fn strata_report(chart: &Chart) -> Vec<String> {
+    chart
+        .layers
+        .iter()
+        .map(|layer| {
+            format!(
+                "p={} sylow={} poly={} at p={} (rows {}) fp_coords={}",
+                layer.prime,
+                layer.sylow_order,
+                stratum_polynomial(layer),
+                stratum_total(chart, layer),
+                chart.n,
+                layer.has_fp_coordinates
+            )
+        })
+        .collect()
+}
+
 /// Partition the rows by their tuple of layer orbit indices. A mask constant on every cell is
 /// determined by orbit membership alone, before any within-orbit coordinate is used.
 pub fn joint_cells(chart: &Chart) -> Vec<Vec<usize>> {

@@ -1994,6 +1994,9 @@ fn the_96_stabiliser_has_a_mixed_p_adic_chart() {
         c.primes,
         c.layers.len()
     );
+    for line in chart::strata_report(&c) {
+        println!("{line}");
+    }
     for layer in &c.layers {
         println!(
             "p={} sylow {} orbits {:?} ranks {:?} fp_coords {}",
@@ -2118,6 +2121,76 @@ fn classify_96_masks_on_p3_orbits() {
         100.0 * (summary[0] + summary[1] + summary[2] + summary[3]) as f64 / total as f64
     );
     let _ = k_orbit;
+}
+
+#[test]
+#[ignore = "reads /tmp/ckpt2424; builds the p-adic chart of the 144-row orbit"]
+fn the_144_stabiliser_has_a_mixed_p_adic_chart() {
+    use maph::search::chart;
+    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
+    let masks_ck: Vec<Vec<u64>> = text
+        .lines()
+        .filter(|l| l.split_whitespace().count() == 4)
+        .map(|l| {
+            l.split_whitespace()
+                .map(|w| u64::from_str_radix(w, 16).unwrap())
+                .collect()
+        })
+        .collect();
+    let mask = masks_ck
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit144: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 144)
+        .expect("a 144-row orbit")
+        .iter()
+        .copied()
+        .collect();
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit144.contains(&tight[*p]))
+        .collect();
+    let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let mut pos = std::collections::HashMap::new();
+    for (i, &p) in subset_positions.iter().enumerate() {
+        pos.insert(tight[p], i);
+    }
+    let gens: Vec<Vec<usize>> = gens_full
+        .iter()
+        .map(|g| {
+            subset_positions
+                .iter()
+                .map(|p| pos[&g[tight[*p]]])
+                .collect()
+        })
+        .collect();
+    let c = chart::build(&gens, subset_positions.len());
+    println!(
+        "144 chart order {} primes {:?} layers {}",
+        c.order,
+        c.primes,
+        c.layers.len()
+    );
+    for line in chart::strata_report(&c) {
+        println!("{line}");
+    }
+    for layer in &c.layers {
+        println!(
+            "p={} sylow {} orbits {:?} ranks {:?} fp_coords {}",
+            layer.prime,
+            layer.sylow_order,
+            layer.orbits.iter().map(|o| o.len()).collect::<Vec<_>>(),
+            layer.orbit_rank,
+            layer.has_fp_coordinates
+        );
+    }
 }
 
 #[test]
