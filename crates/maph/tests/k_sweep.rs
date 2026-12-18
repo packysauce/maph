@@ -1978,6 +1978,61 @@ fn f3_hyperplane_patterns(k: usize) -> Vec<(Vec<u8>, Vec<u8>)> {
 }
 
 #[test]
+#[ignore = "reads /tmp/gens96.txt; checks ChartConfig layers iterator and the Pascal hypothesis"]
+fn chart_config_layers_test_pascal_hypothesis() {
+    use maph::search::chart;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let config = chart::ChartConfig::new(&gens, n);
+    let primes = config.primes();
+    assert_eq!(primes, vec![2, 3]);
+    let strata: Vec<(usize, Vec<usize>)> = config
+        .strata()
+        .map(|(p, counts)| {
+            let mut v = Vec::new();
+            for (&r, &c) in counts.iter().rev() {
+                v.push(c);
+                let _ = r;
+            }
+            (p, v)
+        })
+        .collect();
+    println!("strata iterator: {strata:?}");
+    let layers: Vec<chart::Layer> = config.layers().collect();
+    for layer in &layers {
+        let row = chart::normalised_stratum_row(layer);
+        println!(
+            "p={} row={:?} pascal2={:?} pascal1={:?}",
+            layer.prime,
+            row,
+            chart::pascal_row(2),
+            chart::pascal_row(1)
+        );
+        if layer.prime == 3 {
+            assert_eq!(row, Some(chart::pascal_row(2)), "p=3 must be Pascal row 2");
+        }
+        if layer.prime == 2 && n == 96 {
+            assert_eq!(
+                row,
+                Some(chart::pascal_row(1)),
+                "p=2 on 96 must be Pascal row 1"
+            );
+        }
+    }
+    let only3 = chart::ChartConfig {
+        generators: &gens,
+        n,
+        primes: Some(&[3]),
+    };
+    assert_eq!(only3.layers().count(), 1);
+    assert_eq!(config.joint_cells().len(), 16);
+}
+
+#[test]
 #[ignore = "reads /tmp/gens96.txt and /tmp/cone96.bin; builds the generic p-adic chart"]
 fn the_96_stabiliser_has_a_mixed_p_adic_chart() {
     use maph::search::chart;
@@ -2183,13 +2238,24 @@ fn the_144_stabiliser_has_a_mixed_p_adic_chart() {
     }
     for layer in &c.layers {
         println!(
-            "p={} sylow {} orbits {:?} ranks {:?} fp_coords {}",
+            "p={} row={:?} fp_coords {}",
             layer.prime,
-            layer.sylow_order,
-            layer.orbits.iter().map(|o| o.len()).collect::<Vec<_>>(),
-            layer.orbit_rank,
+            chart::normalised_stratum_row(layer),
             layer.has_fp_coordinates
         );
+        if layer.prime == 3 {
+            assert_eq!(
+                chart::normalised_stratum_row(layer),
+                Some(chart::pascal_row(2)),
+                "144 p=3 must be Pascal row 2"
+            );
+        } else {
+            assert_eq!(
+                chart::normalised_stratum_row(layer),
+                None,
+                "144 nonabelian p=2 has a gap, not a Pascal row"
+            );
+        }
     }
 }
 

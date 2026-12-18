@@ -46,64 +46,141 @@ fn prime_factors(mut x: usize) -> Vec<usize> {
     out
 }
 
-/// Build the p-adic chart of the action of `generators` on `0..n`.
-pub fn build(generators: &[Perm], n: usize) -> Chart {
-    let group_elements = group::closure(generators, n);
-    let order = group_elements.len();
-    let primes = prime_factors(order);
-    let mut layers = Vec::new();
-    for &p in &primes {
-        let sylow = group::sylow_p_subgroup(generators, n, p);
-        let orbits = group::orbits_of_group(&sylow, n);
-        let mut row_orbit = vec![usize::MAX; n];
-        let mut row_label = vec![0usize; n];
-        let mut orbit_rank = Vec::new();
-        let mut has_fp_coordinates = true;
-        for (oi, orbit) in orbits.iter().enumerate() {
-            let mut rank = 0usize;
-            let mut v = orbit.len();
-            while v > 1 && v % p == 0 {
-                v /= p;
-                rank += 1;
-            }
-            orbit_rank.push(rank);
-            for &row in orbit {
-                row_orbit[row] = oi;
-            }
-            let (action, index) = group::action_on_orbit(&sylow, orbit);
-            if v == 1 && group::is_abelian(&action) {
-                if let Some((_basis, labels)) =
-                    group::regular_fp_coordinates(&action, orbit.len(), p, rank)
-                {
-                    for (row, i) in index {
-                        row_label[row] = labels[&i];
-                    }
-                    continue;
+/// Configuration for a chart: the target data and the primes to expose.
+/// `primes: None` derives the primes from the group order (the only primes with non-trivial
+/// Sylow subgroups).
+#[derive(Clone, Copy)]
+pub struct ChartConfig<'a> {
+    pub generators: &'a [Perm],
+    pub n: usize,
+    pub primes: Option<&'a [usize]>,
+}
+
+impl<'a> ChartConfig<'a> {
+    pub fn new(generators: &'a [Perm], n: usize) -> Self {
+        ChartConfig {
+            generators,
+            n,
+            primes: None,
+        }
+    }
+
+    pub fn order(&self) -> usize {
+        group::closure(self.generators, self.n).len()
+    }
+
+    pub fn primes(&self) -> Vec<usize> {
+        match self.primes {
+            Some(ps) => ps.to_vec(),
+            None => prime_factors(self.order()),
+        }
+    }
+
+    /// Iterate the prime layers on demand: one Sylow computation per pulled layer.
+    pub fn layers(&self) -> LayerIter<'a> {
+        LayerIter {
+            config: *self,
+            primes: self.primes(),
+            index: 0,
+        }
+    }
+
+    /// Iterate `(p, rank stratum counts)` pairs.
+    pub fn strata(
+        &self,
+    ) -> impl Iterator<Item = (usize, std::collections::BTreeMap<usize, usize>)> {
+        self.layers()
+            .map(|layer| (layer.prime, stratum_counts(&layer)))
+    }
+
+    /// Joint orbit cells across all pulled layers.
+    pub fn joint_cells(&self) -> Vec<Vec<usize>> {
+        let layers: Vec<Layer> = self.layers().collect();
+        joint_cells_of(self.n, &layers)
+    }
+
+    /// Materialize the whole chart (kept for callers that want the owned struct).
+    pub fn build(&self) -> Chart {
+        let order = self.order();
+        let primes = self.primes();
+        let layers = self.layers().collect();
+        Chart {
+            n: self.n,
+            order,
+            primes,
+            layers,
+        }
+    }
+}
+
+/// Iterator that computes prime layers one at a time from a `ChartConfig`.
+pub struct LayerIter<'a> {
+    config: ChartConfig<'a>,
+    primes: Vec<usize>,
+    index: usize,
+}
+
+impl<'a> Iterator for LayerIter<'a> {
+    type Item = Layer;
+
+    fn next(&mut self) -> Option<Layer> {
+        let p = *self.primes.get(self.index)?;
+        self.index += 1;
+        Some(build_layer(self.config.generators, self.config.n, p))
+    }
+}
+
+/// Build one prime layer of the action of `generators` on `0..n`.
+pub fn build_layer(generators: &[Perm], n: usize, p: usize) -> Layer {
+    let sylow = group::sylow_p_subgroup(generators, n, p);
+    let orbits = group::orbits_of_group(&sylow, n);
+    let mut row_orbit = vec![usize::MAX; n];
+    let mut row_label = vec![0usize; n];
+    let mut orbit_rank = Vec::new();
+    let mut has_fp_coordinates = true;
+    for (oi, orbit) in orbits.iter().enumerate() {
+        let mut rank = 0usize;
+        let mut v = orbit.len();
+        while v > 1 && v % p == 0 {
+            v /= p;
+            rank += 1;
+        }
+        orbit_rank.push(rank);
+        for &row in orbit {
+            row_orbit[row] = oi;
+        }
+        let (action, index) = group::action_on_orbit(&sylow, orbit);
+        if v == 1 && group::is_abelian(&action) {
+            if let Some((_basis, labels)) =
+                group::regular_fp_coordinates(&action, orbit.len(), p, rank)
+            {
+                for (row, i) in index {
+                    row_label[row] = labels[&i];
                 }
-            }
-            has_fp_coordinates = false;
-            let mut sorted = orbit.clone();
-            sorted.sort_unstable();
-            for (i, &row) in sorted.iter().enumerate() {
-                row_label[row] = i;
+                continue;
             }
         }
-        layers.push(Layer {
-            prime: p,
-            sylow_order: sylow.len(),
-            orbits,
-            row_orbit,
-            row_label,
-            has_fp_coordinates,
-            orbit_rank,
-        });
+        has_fp_coordinates = false;
+        let mut sorted = orbit.clone();
+        sorted.sort_unstable();
+        for (i, &row) in sorted.iter().enumerate() {
+            row_label[row] = i;
+        }
     }
-    Chart {
-        n,
-        order,
-        primes,
-        layers,
+    Layer {
+        prime: p,
+        sylow_order: sylow.len(),
+        orbits,
+        row_orbit,
+        row_label,
+        has_fp_coordinates,
+        orbit_rank,
     }
+}
+
+/// Build the eager p-adic chart of the action of `generators` on `0..n`.
+pub fn build(generators: &[Perm], n: usize) -> Chart {
+    ChartConfig::new(generators, n).build()
 }
 
 /// A prime layer's rank stratum counts: rank (orbit exponent `p^rank`) -> number of orbits.
@@ -159,17 +236,62 @@ pub fn strata_report(chart: &Chart) -> Vec<String> {
         .collect()
 }
 
+/// Normalised coefficient row of a layer's stratum polynomial: ranks must be contiguous, the
+/// common scalar and monomial are stripped, and coefficients are returned highest rank first.
+/// A layer whose counts are a Pascal row reduced by `gcd` and `x^min` returns e.g. `[1, 2, 1]`.
+pub fn normalised_stratum_row(layer: &Layer) -> Option<Vec<usize>> {
+    let counts = stratum_counts(layer);
+    if counts.is_empty() {
+        return None;
+    }
+    let lo = *counts.keys().next()?;
+    let hi = *counts.keys().next_back()?;
+    if hi - lo + 1 != counts.len() {
+        return None;
+    }
+    let mut row: Vec<usize> = (lo..=hi).rev().map(|r| counts[&r]).collect();
+    let g = row.iter().copied().fold(0usize, |a, b| {
+        let (mut x, mut y) = (a, b);
+        while y != 0 {
+            let t = x % y;
+            x = y;
+            y = t;
+        }
+        x
+    });
+    if g > 1 {
+        for c in &mut row {
+            *c /= g;
+        }
+    }
+    Some(row)
+}
+
+/// A Pascal row of `n` binomial coefficients (descending order).
+pub fn pascal_row(n: usize) -> Vec<usize> {
+    let mut row = vec![1usize];
+    for _ in 0..n {
+        let mut next = vec![1usize; row.len() + 1];
+        for i in 1..row.len() {
+            next[i] = row[i - 1] + row[i];
+        }
+        row = next;
+    }
+    row
+}
+
 /// Partition the rows by their tuple of layer orbit indices. A mask constant on every cell is
 /// determined by orbit membership alone, before any within-orbit coordinate is used.
 pub fn joint_cells(chart: &Chart) -> Vec<Vec<usize>> {
+    joint_cells_of(chart.n, &chart.layers)
+}
+
+/// Joint cells for an explicit slice of layers.
+pub fn joint_cells_of(n: usize, layers: &[Layer]) -> Vec<Vec<usize>> {
     let mut map: std::collections::BTreeMap<Vec<usize>, Vec<usize>> =
         std::collections::BTreeMap::new();
-    for row in 0..chart.n {
-        let key: Vec<usize> = chart
-            .layers
-            .iter()
-            .map(|layer| layer.row_orbit[row])
-            .collect();
+    for row in 0..n {
+        let key: Vec<usize> = layers.iter().map(|layer| layer.row_orbit[row]).collect();
         map.entry(key).or_default().push(row);
     }
     map.into_values().collect()
