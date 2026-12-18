@@ -13,7 +13,7 @@ var cursor = 0
 let header = lines[cursor].split(separator: " "); cursor += 1
 let dim = Int(header[0])!
 let live0 = Int(header[1])!, nrows = Int(header[2])!
-let CAP = 32768
+let CAP = 1 << 16
 let WORDS = 4
 guard let device = MTLCreateSystemDefaultDevice(), let q = device.makeCommandQueue() else { print("no metal"); exit(2) }
 func lib(_ path: String) -> MTLLibrary {

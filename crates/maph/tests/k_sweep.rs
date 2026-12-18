@@ -803,6 +803,121 @@ fn the_144_row_orbit_cone_ray_orbits() {
     std::fs::write("/tmp/cone144.bin", &bytes).expect("write cone96 dump");
 }
 
+/// Dump the 144-row cone's initial basis state + all 144 rows in block_sweep's text format
+/// (`/tmp/block144.in`), for the 32k-block Metal sweep (`tools/metal/block_sweep.swift`).
+#[test]
+#[ignore = "reads /tmp/ckpt2424; writes /tmp/block144.in"]
+fn dump_block144_input() {
+    use maph::Frac;
+    use maph::search::facets::{affine_coordinates, behaviours, integer_ray, sweep_state};
+
+    let (_rays, masks) = checkpoint();
+    let mask = masks
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit144: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 144)
+        .expect("a 144-row orbit")
+        .iter()
+        .copied()
+        .collect();
+    let vertices = behaviours(2, 4, 2, 4);
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit144.contains(&tight[*p]))
+        .collect();
+    let points: Vec<Vec<i128>> = subset_positions
+        .iter()
+        .map(|p| vertices[tight[*p]].clone())
+        .collect();
+    let (coordinates, _) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let dim = rows[0].len();
+    let (init_rays, init_masks, done, _exceeded) = sweep_state(&rows, dim, 1_000_000);
+    println!(
+        "block144 input: dim {dim} rows {} init rays {} done {}",
+        rows.len(),
+        init_rays.len(),
+        done.len()
+    );
+    let mut text = String::new();
+    text.push_str(&format!("{} {} {}\n", dim, init_rays.len(), rows.len()));
+    for r in rows.iter() {
+        let ir = integer_ray(r);
+        let line: Vec<String> = ir.iter().map(|v| v.to_string()).collect();
+        text.push_str(&line.join(" "));
+        text.push('\n');
+    }
+    for (i, r) in init_rays.iter().enumerate() {
+        let line: Vec<String> = r.iter().map(|v| v.to_string()).collect();
+        text.push_str(&line.join(" "));
+        for w in 0..4 {
+            text.push(' ');
+            text.push_str(&format!("{:x}", init_masks[i][w]));
+        }
+        text.push('\n');
+    }
+    std::fs::write("/tmp/block144.in", text).expect("write block144 input");
+}
+
+/// Compare the 144-cone GPU block sweep output masks against `/tmp/cone144.bin`.
+#[test]
+#[ignore = "reads /tmp/block144_gpu.out and /tmp/cone144.bin"]
+fn block144_gpu_masks_match_cone144() {
+    let bytes = std::fs::read("/tmp/cone144.bin").expect("cone144 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let off = 8 + 4 * norbit + count;
+    let mut want: Vec<[u64; 4]> = Vec::with_capacity(count);
+    for i in 0..count {
+        let mut m = [0u64; 4];
+        for w in 0..4 {
+            let p = off + i * 64 + w * 8;
+            m[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        want.push(m);
+    }
+    let text = std::fs::read_to_string("/tmp/block144_gpu.out").expect("block144 out");
+    let mut lines = text.lines();
+    let got_count: usize = lines.next().unwrap().trim().parse().unwrap();
+    let mut got: Vec<[u64; 4]> = Vec::with_capacity(got_count);
+    for line in lines {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 4 {
+            continue;
+        }
+        let dim_len = parts.len() - 4;
+        let mut m = [0u64; 4];
+        for w in 0..4 {
+            m[w] = u64::from_str_radix(parts[dim_len + w], 16).unwrap();
+        }
+        got.push(m);
+    }
+    want.sort();
+    got.sort();
+    println!(
+        "block144 GPU masks: want {count}, got {} (parsed {}) equal {}",
+        got.len(),
+        got_count,
+        want == got
+    );
+    assert_eq!(count, got_count);
+    assert_eq!(want, got);
+}
+
 /// Suborbits of the seed stabiliser on its 144-row orbit after fixing one row: the sizes of the
 /// row-blocks available to a stabiliser-chain orbit-wise DD.
 #[test]

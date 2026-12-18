@@ -1,6 +1,6 @@
 #[test]
 fn emit_block_metal_sources() {
-    for dim in [39, 47, 48] {
+    for dim in [36, 39, 47, 48] {
         std::fs::write(
             format!("/tmp/block_pair_grid_{dim}.metal"),
             maph::search::kernel::block_pair_metal_source(dim),
