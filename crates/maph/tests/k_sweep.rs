@@ -1212,6 +1212,53 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
             assert_eq!(rays_t[i], rays_v[i], "ray {i} differs with table dedupe");
             assert_eq!(masks_t[i], masks_v[i], "mask {i} differs with table dedupe");
         }
+        // Same sweep with the posting-indexed adjacency scan.
+        let mut rays_p = vec![[W2::zero(); D]; BCAP];
+        let mut masks_p = vec![[0u64; 4]; BCAP];
+        for (i, ray) in init_rays.iter().enumerate() {
+            for c in 0..D {
+                rays_p[i][c] = W2::from_i128(ray[c]);
+            }
+            for w in 0..4 {
+                masks_p[i][w] = init_masks[i][w];
+            }
+        }
+        let mut wr_p = vec![[W2::zero(); D]; BCAP];
+        let mut wm_p = vec![[0u64; 4]; BCAP];
+        let mut table_p = vec![u32::MAX; maph::search::block::BLOCK_TABLE];
+        let mut postings = vec![0u64; 256 * maph::search::block::BLOCK_WORDS];
+        let mut post_counts = vec![0u32; 256];
+        let mut posb_p = vec![0u64; BCAP / 64];
+        let mut negb_p = vec![0u64; BCAP / 64];
+        let mut zerob_p = vec![0u64; BCAP / 64];
+        let mut cand_p = vec![0u64; BCAP / 64];
+        let t3 = std::time::Instant::now();
+        let (bc_p, bok_p) = maph::search::block::sweep_block_slices_indexed::<D, 2, 4>(
+            &mut rays_p,
+            &mut masks_p,
+            init_rays.len(),
+            &int_rows,
+            0,
+            &mut wr_p,
+            &mut wm_p,
+            &mut posb_p,
+            &mut negb_p,
+            &mut zerob_p,
+            &mut cand_p,
+            &mut table_p,
+            &mut postings,
+            &mut post_counts,
+        );
+        println!(
+            "block posted sweep: {bc_p} rays, complete {bok_p}, {:.2}s",
+            t3.elapsed().as_secs_f64()
+        );
+        assert!(bok_p);
+        assert_eq!(bc_p, bc);
+        for i in 0..bc {
+            assert_eq!(rays_p[i], rays_v[i], "ray {i} differs with posted scan");
+            assert_eq!(masks_p[i], masks_v[i], "mask {i} differs with posted scan");
+        }
     }
     // Orbit-reduce the fixed-size sweep's final 244 rays under K (generator matrices in Wide)
     let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
