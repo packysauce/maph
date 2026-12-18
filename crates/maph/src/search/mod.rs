@@ -33,6 +33,7 @@ pub mod block;
 pub mod certificate;
 pub mod facets;
 pub mod four_cycles;
+pub mod group;
 pub mod kernel;
 pub mod orbits;
 pub mod pivot;

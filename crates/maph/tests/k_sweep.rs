@@ -1407,3 +1407,116 @@ fn the_96_cone_block_metal_sweep_matches() {
     }
     assert_eq!(got, want);
 }
+
+#[test]
+#[ignore = "reads /tmp/gens96.txt"]
+fn the_96_row_stabiliser_has_xor_orbit_coordinates() {
+    use maph::search::group;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let group_elems = group::closure(&gens, n);
+    println!("K order {}", group_elems.len());
+    let sylow = group::sylow_p_subgroup(&gens, n, 2);
+    println!("Sylow 2 order {}", sylow.len());
+    let orbits = group::orbits_of_group(&sylow, n);
+    println!(
+        "Sylow 2 orbits {:?}",
+        orbits.iter().map(|o| o.len()).collect::<Vec<_>>()
+    );
+    for orbit in &orbits {
+        let rank = (orbit.len() as f64).log2().round() as usize;
+        let (action, index) = group::action_on_orbit(&sylow, orbit);
+        println!(
+            "orbit {} action order {} (rank {rank})",
+            orbit.len(),
+            action.len()
+        );
+        let identity_action: Vec<usize> = (0..orbit.len()).collect();
+        let all_involutions = action
+            .iter()
+            .all(|p| group::compose(p, p) == identity_action);
+        println!("  action exponent 2: {all_involutions}");
+        let Some((_basis, labels)) =
+            group::regular_xor_coordinates(&action, &(0..orbit.len()).collect::<Vec<_>>(), rank)
+        else {
+            println!(
+                "orbit {} (rank {rank}): no regular XOR coordinates",
+                orbit.len()
+            );
+            continue;
+        };
+        println!(
+            "orbit {} (rank {rank}): XOR coordinates found, {} labels",
+            orbit.len(),
+            labels.len()
+        );
+        let mut out = String::new();
+        for row in 0..n {
+            if let Some(&i) = index.get(&row) {
+                if let Some(label) = labels.get(&i) {
+                    out += &format!("{row} {label}\n");
+                }
+            }
+        }
+        std::fs::write(format!("/tmp/xor_labels_{}.txt", orbit.len()), out).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "writes /tmp/gens96.txt"]
+fn dump_96_generators() {
+    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
+    let masks_ck: Vec<Vec<u64>> = text
+        .lines()
+        .filter(|l| l.split_whitespace().count() == 4)
+        .map(|l| {
+            l.split_whitespace()
+                .map(|w| u64::from_str_radix(w, 16).unwrap())
+                .collect()
+        })
+        .collect();
+    let mask = masks_ck
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit96: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 96)
+        .expect("a 96-row orbit")
+        .iter()
+        .copied()
+        .collect();
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit96.contains(&tight[*p]))
+        .collect();
+    let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let mut pos = std::collections::HashMap::new();
+    for (i, &p) in subset_positions.iter().enumerate() {
+        pos.insert(tight[p], i);
+    }
+    let mut out = String::new();
+    out += &format!("{}\n", subset_positions.len());
+    for g in &gens_full {
+        let perm: Vec<usize> = subset_positions
+            .iter()
+            .map(|p| pos[&g[tight[*p]]])
+            .collect();
+        out += &(perm
+            .iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+            + "\n");
+    }
+    std::fs::write("/tmp/gens96.txt", out).unwrap();
+}
