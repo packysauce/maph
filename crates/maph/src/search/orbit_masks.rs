@@ -275,7 +275,8 @@ pub const fn orbit_reduce_masks_indexed<
                         gi += 1;
                         continue;
                     }
-                    let img = permute_mask_bytes::<W, N>(&masks[k], &gens.perms[gi]);
+                    let mut img = [0u64; W];
+                    permute_mask_bytes::<W, N>(&masks[k], &gens.perms[gi], &mut img);
                     let mut found = u32::MAX;
                     let h = mask_hash::<W>(&img);
                     let mut slot = (h as usize) & (TABLE - 1);
@@ -317,25 +318,35 @@ pub const fn orbit_reduce_masks_indexed<
 pub const fn permute_mask_bytes<const W: usize, const N: usize>(
     mask: &[u64; W],
     perm: &[u8; N],
-) -> [u64; W] {
-    let mut out = [0u64; W];
-    let mut w = 0usize;
+    out: &mut [u64; W],
+) {
+    let mut w: usize = 0;
     while w < W {
-        let mut bits = mask[w];
+        out[w] = 0;
+        w += 1;
+    }
+    w = 0;
+    let one: u64 = 1;
+    while w < W {
+        let mut bits: u64 = mask[w];
         while bits != 0 {
-            let b = bits.trailing_zeros() as usize;
+            let mut b: usize = 0;
+            let mut probe: u64 = 1;
+            while (bits & probe) == 0 {
+                b += 1;
+                probe <<= 1;
+            }
             bits &= bits - 1;
-            let p = w * 64 + b;
+            let p: usize = w * 64 + b;
             if p < N {
-                let q = perm[p] as usize;
+                let q: usize = perm[p] as usize;
                 if q / 64 < W {
-                    out[q / 64] |= 1u64 << (q % 64);
+                    out[q / 64] |= one << (q % 64);
                 }
             }
         }
         w += 1;
     }
-    out
 }
 
 /// Orbit table of a mask list under a list of permutation generators.
