@@ -155,6 +155,14 @@ pub fn sylow_p_subgroup(generators: &[Perm], n: usize, p: usize) -> Vec<Perm> {
             best = current;
         }
     }
+    // Sylow's first theorem guarantees a p-subgroup of this order exists. Returning a smaller
+    // p-subgroup silently would make every downstream orbit/rank count a lie.
+    assert!(
+        best.len() == target,
+        "greedy Sylow search reached {}/{}; the result is not a Sylow {p}-subgroup",
+        best.len(),
+        target
+    );
     best
 }
 

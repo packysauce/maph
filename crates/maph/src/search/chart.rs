@@ -130,6 +130,63 @@ impl<'a> Iterator for LayerIter<'a> {
     }
 }
 
+/// Lagrange/Sylow sanity checks on a layer: every orbit size is a power of `p` dividing
+/// `|P| = sylow_order`, the orbits cover `n`, and the fixed-point count matches `n mod p`
+/// (a p-group's non-fixed orbits have sizes divisible by p).
+pub fn validate_layer(layer: &Layer, n: usize) -> Result<(), String> {
+    let p = layer.prime;
+    if p < 2 {
+        return Err(format!("prime {p} is not prime"));
+    }
+    let mut v = layer.sylow_order;
+    while v % p == 0 && v > 1 {
+        v /= p;
+    }
+    if v != 1 || layer.sylow_order < 1 {
+        return Err(format!(
+            "Sylow order {} is not a power of {p}",
+            layer.sylow_order
+        ));
+    }
+    let mut total = 0usize;
+    let mut fixed = 0usize;
+    for (oi, orbit) in layer.orbits.iter().enumerate() {
+        let size = orbit.len();
+        if layer.sylow_order % size != 0 {
+            return Err(format!(
+                "orbit {oi} size {size} does not divide |P| {} (orbit-stabiliser)",
+                layer.sylow_order
+            ));
+        }
+        let mut q = size;
+        while q % p == 0 && q > 1 {
+            q /= p;
+        }
+        if q != 1 {
+            return Err(format!("orbit {oi} size {size} is not a power of {p}"));
+        }
+        if p.pow(layer.orbit_rank[oi] as u32) != size {
+            return Err(format!(
+                "orbit {oi} rank {} does not match size {size}",
+                layer.orbit_rank[oi]
+            ));
+        }
+        total += size;
+        if size == 1 {
+            fixed += 1;
+        }
+    }
+    if total != n {
+        return Err(format!("orbits cover {total} rows, expected {n}"));
+    }
+    if fixed % p != n % p {
+        return Err(format!(
+            "fixed points {fixed} not congruent to n={n} mod {p}"
+        ));
+    }
+    Ok(())
+}
+
 /// Build one prime layer of the action of `generators` on `0..n`.
 pub fn build_layer(generators: &[Perm], n: usize, p: usize) -> Layer {
     let sylow = group::sylow_p_subgroup(generators, n, p);
@@ -167,7 +224,7 @@ pub fn build_layer(generators: &[Perm], n: usize, p: usize) -> Layer {
             row_label[row] = i;
         }
     }
-    Layer {
+    let layer = Layer {
         prime: p,
         sylow_order: sylow.len(),
         orbits,
@@ -175,7 +232,11 @@ pub fn build_layer(generators: &[Perm], n: usize, p: usize) -> Layer {
         row_label,
         has_fp_coordinates,
         orbit_rank,
+    };
+    if let Err(e) = validate_layer(&layer, n) {
+        panic!("layer p={p} failed Sylow/Lagrange validation: {e}");
     }
+    layer
 }
 
 /// Build the eager p-adic chart of the action of `generators` on `0..n`.
