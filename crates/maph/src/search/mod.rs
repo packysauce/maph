@@ -37,6 +37,7 @@ pub mod facets;
 pub mod four_cycles;
 pub mod group;
 pub mod kernel;
+pub mod orbit_masks;
 pub mod orbits;
 pub mod pivot;
 pub mod ternary;

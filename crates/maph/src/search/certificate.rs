@@ -103,31 +103,28 @@ pub fn certificate(
 /// Canonicalise a batch of raw masks: GPU grid canonicaliser when a daemon/runner is configured,
 /// otherwise the precomputed CPU canonicaliser with a raw-mask cache.
 fn canonicalize_batch(
-    raws: &[Vec<u64>],
+    raws: &[[u64; 4]],
     canon: &Canonicaliser,
-    cache: &mut std::collections::HashMap<Vec<u64>, Vec<u64>>,
-) -> Vec<Vec<u64>> {
-    if !raws.is_empty() && raws.iter().all(|m| m.len() == 4) {
+    cache: &mut std::collections::HashMap<[u64; 4], [u64; 4]>,
+) -> Vec<[u64; 4]> {
+    if !raws.is_empty() {
         if std::env::var("METAL_GRID_DAEMON").is_ok() || std::env::var("METAL_GRID_RUNNER").is_ok()
         {
-            let mut out: Vec<Vec<u64>> = Vec::with_capacity(raws.len());
+            let mut out: Vec<[u64; 4]> = Vec::with_capacity(raws.len());
             let mut start = 0usize;
             while start < raws.len() {
                 let end = (start + 65_536).min(raws.len());
-                let packed: Vec<[u64; 4]> = raws[start..end]
-                    .iter()
-                    .map(|m| [m[0], m[1], m[2], m[3]])
-                    .collect();
-                if let Some(got) = crate::search::kernel::canonical_masks_metal(&packed) {
-                    out.extend(got.into_iter().map(|m| m.to_vec()));
+                if let Some(got) = crate::search::kernel::canonical_masks_metal(&raws[start..end]) {
+                    out.extend(got);
                 } else {
                     for raw in &raws[start..end] {
                         let k = match cache.get(raw) {
-                            Some(k) => k.clone(),
+                            Some(k) => *k,
                             None => {
-                                let k = canon.mask(raw);
-                                cache.insert(raw.clone(), k.clone());
-                                k
+                                let m = canon.mask(raw);
+                                let k4 = [m[0], m[1], m[2], m[3]];
+                                cache.insert(*raw, k4);
+                                k4
                             }
                         };
                         out.push(k);
@@ -140,11 +137,12 @@ fn canonicalize_batch(
     }
     raws.iter()
         .map(|raw| match cache.get(raw) {
-            Some(k) => k.clone(),
+            Some(k) => *k,
             None => {
-                let k = canon.mask(raw);
-                cache.insert(raw.clone(), k.clone());
-                k
+                let m = canon.mask(raw);
+                let k4 = [m[0], m[1], m[2], m[3]];
+                cache.insert(*raw, k4);
+                k4
             }
         })
         .collect()
@@ -157,10 +155,20 @@ fn ridge_orbit_reduce(
     ridges: &[Vec<usize>],
     generators: &[Vec<usize>],
 ) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
-    let mut index: std::collections::HashMap<Vec<usize>, usize> =
+    let masks: Vec<[u64; 4]> = ridges
+        .iter()
+        .map(|r| {
+            let mut m = [0u64; 4];
+            for &v in r {
+                m[v / 64] |= 1u64 << (v % 64);
+            }
+            m
+        })
+        .collect();
+    let mut index: std::collections::HashMap<[u64; 4], usize> =
         std::collections::HashMap::with_capacity(ridges.len());
-    for (i, r) in ridges.iter().enumerate() {
-        index.insert(r.clone(), i);
+    for (i, m) in masks.iter().enumerate() {
+        index.insert(*m, i);
     }
     let mut orbit_of = vec![usize::MAX; ridges.len()];
     let mut reps: Vec<usize> = Vec::new();
@@ -178,9 +186,9 @@ fn ridge_orbit_reduce(
         let mut size = 0usize;
         while let Some(k) = stack.pop() {
             size += 1;
+            let m = masks[k];
             for g in generators {
-                let mut img: Vec<usize> = ridges[k].iter().map(|&v| g[v]).collect();
-                img.sort_unstable();
+                let img = crate::search::orbits::permute_mask::<4>(&m, g);
                 if let Some(&j) = index.get(&img) {
                     if orbit_of[j] == usize::MAX {
                         orbit_of[j] = id;
@@ -207,17 +215,32 @@ pub fn certificate_of(
     let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
     let (coordinates, dim) = affine_coordinates(&vertices);
     let canon = Canonicaliser::new(settings_a, outcomes_a, settings_b, outcomes_b);
-    let masks: Vec<Vec<u64>> = rays.iter().map(|r| tight_mask(r, &coordinates)).collect();
-    let keys: Vec<Vec<u64>> = masks.iter().map(|m| canon.mask(m)).collect();
-    let mut key_cache: std::collections::HashMap<Vec<u64>, Vec<u64>> =
+    let masks: Vec<[u64; 4]> = rays
+        .iter()
+        .map(|r| {
+            let m = tight_mask(r, &coordinates);
+            [m[0], m[1], m[2], m[3]]
+        })
+        .collect();
+    let keys: Vec<[u64; 4]> = masks
+        .iter()
+        .map(|m| {
+            let k = canon.mask(m);
+            [k[0], k[1], k[2], k[3]]
+        })
+        .collect();
+    let mut key_cache: std::collections::HashMap<[u64; 4], [u64; 4]> =
         std::collections::HashMap::new();
     for (m, k) in masks.iter().zip(keys.iter()) {
-        key_cache.insert(m.clone(), k.clone());
+        key_cache.insert(*m, *k);
     }
-    let seed_mask = tight_mask(
-        &positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b),
-        &coordinates,
-    );
+    let seed_mask = {
+        let m = tight_mask(
+            &positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b),
+            &coordinates,
+        );
+        [m[0], m[1], m[2], m[3]]
+    };
     let seed_index = masks.iter().position(|m| *m == seed_mask);
     let d = dim + 1;
     let rows: Vec<Vec<Frac>> = coordinates
@@ -228,9 +251,11 @@ pub fn certificate_of(
             r
         })
         .collect();
-    let hits = match seed_index {
-        Some(_) => seed_block_ridge_hits(settings_a, outcomes_a, settings_b, outcomes_b, &masks),
-        None => Vec::new(),
+    let hits = if seed_index.is_some() {
+        let seed_vecs: Vec<Vec<u64>> = masks.iter().map(|m| m.to_vec()).collect();
+        seed_block_ridge_hits(settings_a, outcomes_a, settings_b, outcomes_b, &seed_vecs)
+    } else {
+        Vec::new()
     };
     let mut out = String::new();
     out.push_str(&format!(
@@ -278,13 +303,15 @@ pub fn certificate_of(
                     }
                 }
                 let other = neighbour(&ridge, &rows, &rays[*k], d);
-                let raw = tight_mask(&other, &coordinates);
+                let raw_m = tight_mask(&other, &coordinates);
+                let raw = [raw_m[0], raw_m[1], raw_m[2], raw_m[3]];
                 let key = match key_cache.get(&raw) {
-                    Some(k) => k.clone(),
+                    Some(k) => *k,
                     None => {
-                        let k = canon.mask(&raw);
-                        key_cache.insert(raw, k.clone());
-                        k
+                        let m = canon.mask(&raw);
+                        let k4 = [m[0], m[1], m[2], m[3]];
+                        key_cache.insert(raw, k4);
+                        k4
                     }
                 };
                 match keys.iter().position(|x| *x == key) {
@@ -337,28 +364,26 @@ pub fn certificate_of(
         let gens = stabiliser_generators_of(settings_a, outcomes_a, settings_b, outcomes_b, mask)
             .unwrap_or_default();
         let (orbit_of, rep_indices, orbit_sizes) = ridge_orbit_reduce(&ridges, &gens);
-        let rep_raws: Vec<Vec<u64>> = rep_indices
+        let rep_raws: Vec<[u64; 4]> = rep_indices
             .iter()
             .map(|&ri| {
                 let other = neighbour(&ridges[ri], &rows, ray, d);
-                tight_mask(&other, &coordinates)
+                let m = tight_mask(&other, &coordinates);
+                [m[0], m[1], m[2], m[3]]
             })
             .collect();
         let rep_keys = canonicalize_batch(&rep_raws, &canon, &mut key_cache);
-        let mut rep_across = Vec::with_capacity(rep_keys.len());
+        let mut rep_across: Vec<usize> = Vec::with_capacity(rep_keys.len());
         for key in rep_keys {
             match keys.iter().position(|k| *k == key) {
-                Some(j) => rep_across.push(j.to_string()),
+                Some(j) => rep_across.push(j),
                 None => {
-                    rep_across.push("unlisted".to_string());
+                    rep_across.push(usize::MAX);
                     closed = false;
                 }
             }
         }
-        let mut across: Vec<String> = Vec::with_capacity(ridges.len());
-        for &oid in &orbit_of {
-            across.push(rep_across[oid].clone());
-        }
+        let across: Vec<usize> = orbit_of.iter().map(|&oid| rep_across[oid]).collect();
         if trace {
             eprintln!(
                 "cert class {index}: ridges {ridge_count} orbit reps {} orbits {:?} {:.2}s cache {}",
@@ -368,13 +393,27 @@ pub fn certificate_of(
                 key_cache.len()
             );
         }
-        out.push_str(&format!(
-            "class {index}: inequality [{}] tight [{}] ridges {} across [{}]\n",
+        use std::fmt::Write as _;
+        let mut line = String::new();
+        let _ = write!(
+            &mut line,
+            "class {index}: inequality [{}] tight [{}] ridges {} across [",
             coefficients.join(" "),
             tight_text.join(" "),
-            ridge_count,
-            across.join(" ")
-        ));
+            ridge_count
+        );
+        for (i, &a) in across.iter().enumerate() {
+            if i > 0 {
+                line.push(' ');
+            }
+            if a == usize::MAX {
+                line.push_str("unlisted");
+            } else {
+                let _ = write!(&mut line, "{a}");
+            }
+        }
+        line.push_str("]\n");
+        out.push_str(&line);
     }
     out.push_str(&format!(
         "closed under adjacency: {}\n",
