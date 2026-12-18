@@ -91,6 +91,8 @@ enc2.setBuffer(bufOutMasks, offset: 0, index: 9); enc2.setBuffer(bufOutCount, of
 enc2.setBytes(&npos, length: 4, index: 11); enc2.setBytes(&nneg, length: 4, index: 12)
 enc2.setBytes(&live, length: 4, index: 13); enc2.setBytes(&minShared, length: 4, index: 14)
 enc2.setBytes(&rowIndex, length: 4, index: 15); enc2.setBytes(&outCap, length: 4, index: 16)
+var pairBase: UInt32 = 0
+enc2.setBytes(&pairBase, length: 4, index: 17)
 enc2.dispatchThreads(MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
 enc2.endEncoding(); cb2.commit(); cb2.waitUntilCompleted()
 let outCount = bufOutCount.contents().load(as: UInt32.self)

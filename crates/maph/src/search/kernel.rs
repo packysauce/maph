@@ -499,14 +499,23 @@ kernel void block_pair_grid(
     constant uint& min_shared [[buffer(14)]],
     constant uint& row_index [[buffer(15)]],
     constant uint& out_cap [[buffer(16)]],
+    constant uint& pair_base [[buffer(17)]],
     uint tid [[thread_position_in_grid]])
 {
     const uint total = npos * nneg;
-    if (tid >= total) return;
-    const uint ip = tid / nneg;
-    const uint iq = tid - ip * nneg;
+    const uint gid = tid + pair_base;
+    if (gid >= total) return;
+    const uint ip = gid / nneg;
+    const uint iq = gid - ip * nneg;
     const uint p = pos_idx[ip];
     const uint q = neg_idx[iq];
+    // Cheap shared-zero-row filter before the expensive adjacency witness scan and
+    // before zeroing the 2*DIM limb output registers.
+    uint shared = 0;
+    for (uint w = 0; w < 4; w++) {
+        shared += popcount(masks[(ulong)p * 4 + w] & masks[(ulong)q * 4 + w]);
+    }
+    if (shared < min_shared) return;
     ulong rlo[@DIM@] = {0};
     ulong rhi[@DIM@] = {0};
     ulong rowlo[@DIM@];

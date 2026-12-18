@@ -133,7 +133,7 @@ for (ri, row) in rows.enumerated() {
         (posIB, 5), (negIB, 6), (outLoB, 7), (outHiB, 8), (outMasksB, 9), (outCountB, 10)]
     if npos > 0 && nneg > 0 {
         let total = npos * nneg
-        // tile the pair grid if needed
+        // tile the pair grid: each chunk passes pair_base so the kernel can map tid -> global pair
         let tile = 1 << 20
         var base = 0
         while base < total {
@@ -142,12 +142,11 @@ for (ri, row) in rows.enumerated() {
             let e2 = cb2.makeComputeCommandEncoder()!
             e2.setComputePipelineState(psoPairs)
             for (b, i) in pairBufs { e2.setBuffer(b, offset: 0, index: i) }
-            // kernel uses tid directly for ip/iq; shift via pos/neg buffers: pass offset through base not supported,
-            // so dispatch whole grid once when total fits; otherwise fail loudly.
-            if base > 0 { print("pair grid too large to tile in this version"); exit(9) }
+            var base32 = UInt32(base)
             e2.setBytes(&npos32, length: 4, index: 11); e2.setBytes(&nneg32, length: 4, index: 12)
             e2.setBytes(&live32, length: 4, index: 13); e2.setBytes(&minShared, length: 4, index: 14)
             e2.setBytes(&rowIdx32, length: 4, index: 15); e2.setBytes(&outCap, length: 4, index: 16)
+            e2.setBytes(&base32, length: 4, index: 17)
             e2.dispatchThreads(MTLSize(width: chunk, height: 1, depth: 1),
                                threadsPerThreadgroup: MTLSize(width: min(64, max(chunk, 1)), height: 1, depth: 1))
             e2.endEncoding(); cb2.commit(); cb2.waitUntilCompleted()
