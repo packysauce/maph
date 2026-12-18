@@ -1,6 +1,10 @@
 //! Exploration tools for finite permutation groups: enumerate a generated group, find a Sylow
 //! p-subgroup, its orbits, and (when one exists) a regular elementary abelian subgroup giving
 //! XOR / p-adic digit coordinates on an orbit.
+//!
+//! This module is the group-theory side of the split: it knows permutations, subgroups and
+//! orbit tables, and imports no Clifford algebra. Clifford actions on faces enter through the
+//! separate bridge `search::clifford_action` (which depends on `structure::clifford`).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 

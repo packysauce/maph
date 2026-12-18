@@ -7,6 +7,7 @@
 pub mod algebra;
 pub mod braid;
 pub mod character;
+pub mod clifford;
 pub mod complex;
 pub mod contextuality;
 pub mod couplings;

@@ -32,6 +32,7 @@
 pub mod block;
 pub mod certificate;
 pub mod chart;
+pub mod clifford_action;
 pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
