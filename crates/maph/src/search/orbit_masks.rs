@@ -372,6 +372,195 @@ pub const fn permute_mask_bytes<const W: usize, const N: usize, const PWORDS: us
     }
 }
 
+/// Apply a `u32` permutation to a mask (helper for [`stabiliser_generators_fixed`]).
+pub const fn permute_mask_u32<const W: usize, const N: usize>(
+    mask: &[u64; W],
+    perm: &[u32; N],
+) -> [u64; W] {
+    let mut out = [0u64; W];
+    let mut w: usize = 0;
+    while w < W {
+        let mut bits: u64 = mask[w];
+        while bits != 0 {
+            let mut b: usize = 0;
+            let mut probe: u64 = 1;
+            while (bits & probe) == 0 {
+                b += 1;
+                probe <<= 1;
+            }
+            bits &= bits - 1;
+            let p: usize = w * 64 + b;
+            if p < N {
+                let q: usize = perm[p] as usize;
+                if q / 64 < W {
+                    out[q / 64] |= 1u64 << (q % 64);
+                }
+            }
+        }
+        w += 1;
+    }
+    out
+}
+
+/// Fixed-size, heap-free stabiliser-generator enumeration: orbit BFS under `generators`
+/// followed by the Schreier pass. Returns `false` if the orbit exceeds `CAP`/`TABLE`.
+pub const fn stabiliser_generators_fixed<
+    const N: usize,
+    const W: usize,
+    const GENS: usize,
+    const CAP: usize,
+    const TABLE: usize,
+    const OUT: usize,
+>(
+    target: &[u64; W],
+    generators: &[[u32; N]; GENS],
+    gen_count: usize,
+    masks: &mut [[u64; W]; CAP],
+    perms: &mut [[u32; N]; CAP],
+    table: &mut [u32; TABLE],
+    out: &mut [[u32; N]; OUT],
+    out_count: &mut usize,
+) -> bool {
+    if CAP == 0 || TABLE == 0 {
+        return false;
+    }
+    let mut count = 1usize;
+    let mut i = 0usize;
+    while i < W {
+        masks[0][i] = target[i];
+        i += 1;
+    }
+    let mut p = 0usize;
+    while p < N {
+        perms[0][p] = p as u32;
+        p += 1;
+    }
+    let mut t = 0usize;
+    while t < TABLE {
+        table[t] = 0;
+        t += 1;
+    }
+    let mut slot = (mask_hash::<W>(target) as usize) & (TABLE - 1);
+    table[slot] = 1;
+
+    let mut head = 0usize;
+    while head < count {
+        let mut gi = 0usize;
+        while gi < gen_count && gi < GENS {
+            let image = permute_mask_u32::<W, N>(&masks[head], &generators[gi]);
+            let h = mask_hash::<W>(&image) as usize;
+            let mut slot = h & (TABLE - 1);
+            let mut probes = 0usize;
+            let mut found = u32::MAX;
+            while probes < TABLE {
+                let entry = table[slot];
+                if entry == 0 {
+                    break;
+                }
+                let j = (entry - 1) as usize;
+                if mask_eq::<W>(&masks[j], &image) {
+                    found = j as u32;
+                    break;
+                }
+                slot = (slot + 1) & (TABLE - 1);
+                probes += 1;
+            }
+            if found == u32::MAX {
+                if count >= CAP {
+                    return false;
+                }
+                masks[count] = image;
+                let mut k = 0usize;
+                while k < N {
+                    perms[count][k] = generators[gi][perms[head][k] as usize];
+                    k += 1;
+                }
+                table[slot] = (count + 1) as u32;
+                count += 1;
+            }
+            gi += 1;
+        }
+        head += 1;
+    }
+
+    // Schreier pass: h = inverse(perms[j]) * s * perms[i] for every state i and generator s.
+    let mut nout = 0usize;
+    let mut i = 0usize;
+    while i < count {
+        let mut gi = 0usize;
+        while gi < gen_count && gi < GENS {
+            let image = permute_mask_u32::<W, N>(&masks[i], &generators[gi]);
+            let mut slot = (mask_hash::<W>(&image) as usize) & (TABLE - 1);
+            let mut probes = 0usize;
+            let mut j = usize::MAX;
+            while probes < TABLE {
+                let entry = table[slot];
+                if entry != 0 {
+                    let idx = (entry - 1) as usize;
+                    if mask_eq::<W>(&masks[idx], &image) {
+                        j = idx;
+                        break;
+                    }
+                }
+                slot = (slot + 1) & (TABLE - 1);
+                probes += 1;
+            }
+            if j == usize::MAX {
+                return false;
+            }
+            // hbuf = inverse(perms[j]) * generators[gi] * perms[i]
+            let mut h = [0u32; N];
+            let mut nonidentity = false;
+            let mut k = 0usize;
+            while k < N {
+                let val = generators[gi][perms[i][k] as usize];
+                let mut pos = 0usize;
+                while pos < N && perms[j][pos] != val {
+                    pos += 1;
+                }
+                h[k] = pos as u32;
+                if pos != k {
+                    nonidentity = true;
+                }
+                k += 1;
+            }
+            if nonidentity {
+                let mut seen = false;
+                let mut oi = 0usize;
+                while oi < nout {
+                    if mask_eq_bytes::<N>(&out[oi], &h) {
+                        seen = true;
+                        break;
+                    }
+                    oi += 1;
+                }
+                if !seen {
+                    if nout >= OUT {
+                        return false;
+                    }
+                    out[nout] = h;
+                    nout += 1;
+                }
+            }
+            gi += 1;
+        }
+        i += 1;
+    }
+    *out_count = nout;
+    true
+}
+
+pub const fn mask_eq_bytes<const N: usize>(a: &[u32; N], b: &[u32; N]) -> bool {
+    let mut i = 0usize;
+    while i < N {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 /// Orbit table of a mask list under a list of permutation generators.
 #[derive(Clone, Copy)]
 pub struct MaskOrbitTable<const CAP: usize> {
@@ -501,5 +690,30 @@ mod tests {
         assert_eq!(slots[0].1[0] & 0xff, 1);
         assert_eq!((slots[0].1[0] >> 8) & 0xff, 2);
         assert_eq!((slots[0].1[0] >> 16) & 0xff, 0);
+    }
+
+    #[test]
+    fn fixed_stabiliser_finds_schreier_generators() {
+        let target = [0b111u64];
+        let mut generators = [[0u32; 3]; 1];
+        generators[0] = [1, 2, 0];
+        let mut masks = [[0u64; 1]; 4];
+        let mut perms = [[0u32; 3]; 4];
+        let mut table = [0u32; 16];
+        let mut out = [[0u32; 3]; 4];
+        let mut nout = 0usize;
+        let ok = stabiliser_generators_fixed::<3, 1, 1, 4, 16, 4>(
+            &target,
+            &generators,
+            1,
+            &mut masks,
+            &mut perms,
+            &mut table,
+            &mut out,
+            &mut nout,
+        );
+        assert!(ok);
+        assert_eq!(nout, 1);
+        assert_eq!(out[0], [1, 2, 0]);
     }
 }
