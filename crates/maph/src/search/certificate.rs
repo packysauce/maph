@@ -155,50 +155,57 @@ fn ridge_orbit_reduce(
     ridges: &[Vec<usize>],
     generators: &[Vec<usize>],
 ) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
-    let masks: Vec<[u64; 4]> = ridges
+    const GENS: usize = 64;
+    const N: usize = 256;
+    const W: usize = 4;
+    const TABLE: usize = 1 << 18;
+    let masks: Vec<[u64; W]> = ridges
         .iter()
         .map(|r| {
-            let mut m = [0u64; 4];
+            let mut m = [0u64; W];
             for &v in r {
                 m[v / 64] |= 1u64 << (v % 64);
             }
             m
         })
         .collect();
-    let mut index: std::collections::HashMap<[u64; 4], usize> =
-        std::collections::HashMap::with_capacity(ridges.len());
-    for (i, m) in masks.iter().enumerate() {
-        index.insert(*m, i);
-    }
-    let mut orbit_of = vec![usize::MAX; ridges.len()];
-    let mut reps: Vec<usize> = Vec::new();
-    let mut sizes: Vec<usize> = Vec::new();
-    let mut stack: Vec<usize> = Vec::new();
-    for start in 0..ridges.len() {
-        if orbit_of[start] != usize::MAX {
-            continue;
+    let gen_count = generators.len().min(GENS);
+    let mut gens_arr = Box::new([[0usize; N]; GENS]);
+    for (gi, g) in generators.iter().take(GENS).enumerate() {
+        let mut i = 0usize;
+        while i < N {
+            gens_arr[gi][i] = if i < g.len() { g[i] } else { i };
+            i += 1;
         }
-        let id = reps.len();
-        reps.push(start);
-        orbit_of[start] = id;
-        stack.clear();
-        stack.push(start);
-        let mut size = 0usize;
-        while let Some(k) = stack.pop() {
-            size += 1;
-            let m = masks[k];
-            for g in generators {
-                let img = crate::search::orbits::permute_mask::<4>(&m, g);
-                if let Some(&j) = index.get(&img) {
-                    if orbit_of[j] == usize::MAX {
-                        orbit_of[j] = id;
-                        stack.push(j);
-                    }
-                }
+    }
+    let mut table: Box<[u32; TABLE]> = vec![0u32; TABLE].into_boxed_slice().try_into().unwrap();
+    let mut orbit_u = vec![u32::MAX; ridges.len()];
+    let mut reps_u = vec![0u32; ridges.len()];
+    let mut sizes_u = vec![0u32; ridges.len()];
+    let mut stack = vec![0u32; ridges.len()];
+    let (rc, _complete) = crate::search::orbit_masks::orbit_reduce_masks_indexed::<GENS, N, W, TABLE>(
+        &masks,
+        ridges.len(),
+        gen_count,
+        &gens_arr,
+        &mut *table,
+        &mut orbit_u,
+        &mut reps_u,
+        &mut sizes_u,
+        &mut stack,
+    );
+    let orbit_of: Vec<usize> = orbit_u
+        .into_iter()
+        .map(|x| {
+            if x == u32::MAX {
+                usize::MAX
+            } else {
+                x as usize
             }
-        }
-        sizes.push(size);
-    }
+        })
+        .collect();
+    let reps: Vec<usize> = reps_u[..rc].iter().map(|&x| x as usize).collect();
+    let sizes: Vec<usize> = sizes_u[..rc].iter().map(|&x| x as usize).collect();
     (orbit_of, reps, sizes)
 }
 
