@@ -7,41 +7,41 @@ import Metal
 
 let args = CommandLine.arguments
 guard args.count == 3 else { print("usage: block_sweep in out"); exit(2) }
+let text = try String(contentsOfFile: args[1], encoding: .utf8)
+let lines = text.split(separator: "\n").map(String.init)
+var cursor = 0
+let header = lines[cursor].split(separator: " "); cursor += 1
+let dim = Int(header[0])!
+let live0 = Int(header[1])!, nrows = Int(header[2])!
 let CAP = 32768
-let DIM = 48
 let WORDS = 4
 guard let device = MTLCreateSystemDefaultDevice(), let q = device.makeCommandQueue() else { print("no metal"); exit(2) }
 func lib(_ path: String) -> MTLLibrary {
     do { return try device.makeLibrary(source: try String(contentsOfFile: path, encoding: .utf8), options: nil) }
     catch { print("LIB ERROR \(path): \(error)"); exit(2) }
 }
-let signsLib = lib("/tmp/block_signs.metal")
-let pairLib = lib("/tmp/block_pair_grid.metal")
+let signsLib = lib("/tmp/block_signs_\(dim).metal")
+let pairLib = lib("/tmp/block_pair_grid_\(dim).metal")
 let psoSigns = try device.makeComputePipelineState(function: signsLib.makeFunction(name: "block_row_signs")!)
 let psoPairs = try device.makeComputePipelineState(function: pairLib.makeFunction(name: "block_pair_grid")!)
 
 // ---- parse input ----
-let text = try String(contentsOfFile: args[1], encoding: .utf8)
-let lines = text.split(separator: "\n").map(String.init)
-var cursor = 0
-let header = lines[cursor].split(separator: " "); cursor += 1
-let live0 = Int(header[1])!, nrows = Int(header[2])!
 var rows: [[Int128]] = []
 for _ in 0..<nrows {
     let v = lines[cursor].split(separator: " ").map { Int128($0)! }; cursor += 1
-    rows.append(v.count == DIM ? v : Array(v + [Int128](repeating: 0, count: DIM - v.count)))
+    rows.append(v.count == dim ? v : Array(v + [Int128](repeating: 0, count: dim - v.count)))
 }
 struct Ray { var lo: [UInt64]; var hi: [UInt64]; var mask: [UInt64] }
 func toRay(_ line: String) -> Ray {
     let parts = line.split(separator: " ")
-    let vals = parts[0..<DIM].map { Int128($0)! }
-    let m = parts[DIM..<(DIM + 4)].map { UInt64($0, radix: 16)! }
+    let vals = parts[0..<dim].map { Int128($0)! }
+    let m = parts[dim..<(dim + 4)].map { UInt64($0, radix: 16)! }
     return Ray(lo: vals.map { UInt64(truncatingIfNeeded: $0) },
                hi: vals.map { UInt64(truncatingIfNeeded: $0 >> 64) }, mask: Array(m))
 }
 func fromRay(_ r: Ray) -> String {
     var out: [String] = []
-    for i in 0..<DIM {
+    for i in 0..<dim {
         let v = Int128(bitPattern: (UInt128(r.hi[i]) << 64) | UInt128(r.lo[i]))
         out.append(String(v))
     }
@@ -52,13 +52,13 @@ var rays: [Ray] = []
 for _ in 0..<live0 { rays.append(toRay(lines[cursor])); cursor += 1 }
 
 // ---- buffers ----
-let rowLoB = device.makeBuffer(length: DIM * 8, options: .storageModeShared)!
-let rowHiB = device.makeBuffer(length: DIM * 8, options: .storageModeShared)!
-let rayLoB = device.makeBuffer(length: CAP * DIM * 8, options: .storageModeShared)!
-let rayHiB = device.makeBuffer(length: CAP * DIM * 8, options: .storageModeShared)!
+let rowLoB = device.makeBuffer(length: dim * 8, options: .storageModeShared)!
+let rowHiB = device.makeBuffer(length: dim * 8, options: .storageModeShared)!
+let rayLoB = device.makeBuffer(length: CAP * dim * 8, options: .storageModeShared)!
+let rayHiB = device.makeBuffer(length: CAP * dim * 8, options: .storageModeShared)!
 let masksB = device.makeBuffer(length: CAP * WORDS * 8, options: .storageModeShared)!
-let nextLoB = device.makeBuffer(length: CAP * DIM * 8, options: .storageModeShared)!
-let nextHiB = device.makeBuffer(length: CAP * DIM * 8, options: .storageModeShared)!
+let nextLoB = device.makeBuffer(length: CAP * dim * 8, options: .storageModeShared)!
+let nextHiB = device.makeBuffer(length: CAP * dim * 8, options: .storageModeShared)!
 let nextMasksB = device.makeBuffer(length: CAP * WORDS * 8, options: .storageModeShared)!
 let posWB = device.makeBuffer(length: CAP / 8, options: .storageModeShared)! // bytes = (CAP/32)*4 = CAP/8
 let negWB = device.makeBuffer(length: CAP / 8, options: .storageModeShared)!
@@ -69,17 +69,17 @@ let zeroIB = device.makeBuffer(length: CAP * 4, options: .storageModeShared)!
 let posCB = device.makeBuffer(length: 4, options: .storageModeShared)!
 let negCB = device.makeBuffer(length: 4, options: .storageModeShared)!
 let zeroCB = device.makeBuffer(length: 4, options: .storageModeShared)!
-let outLoB = device.makeBuffer(length: CAP * DIM * 8, options: .storageModeShared)!
-let outHiB = device.makeBuffer(length: CAP * DIM * 8, options: .storageModeShared)!
+let outLoB = device.makeBuffer(length: CAP * dim * 8, options: .storageModeShared)!
+let outHiB = device.makeBuffer(length: CAP * dim * 8, options: .storageModeShared)!
 let outMasksB = device.makeBuffer(length: CAP * WORDS * 8, options: .storageModeShared)!
 let outCountB = device.makeBuffer(length: 4, options: .storageModeShared)!
 
 func upload(_ rays: [Ray]) {
-    let lo = rayLoB.contents().bindMemory(to: UInt64.self, capacity: CAP * DIM)
-    let hi = rayHiB.contents().bindMemory(to: UInt64.self, capacity: CAP * DIM)
+    let lo = rayLoB.contents().bindMemory(to: UInt64.self, capacity: CAP * dim)
+    let hi = rayHiB.contents().bindMemory(to: UInt64.self, capacity: CAP * dim)
     let mk = masksB.contents().bindMemory(to: UInt64.self, capacity: CAP * WORDS)
     for (i, r) in rays.enumerated() {
-        for c in 0..<DIM { lo[i * DIM + c] = r.lo[c]; hi[i * DIM + c] = r.hi[c] }
+        for c in 0..<dim { lo[i * dim + c] = r.lo[c]; hi[i * dim + c] = r.hi[c] }
         for w in 0..<WORDS { mk[i * WORDS + w] = r.mask[w] }
     }
 }
@@ -99,9 +99,9 @@ var live = live0
 for (ri, row) in rows.enumerated() {
     // upload current state + row
     upload(rays)
-    let rl = rowLoB.contents().bindMemory(to: UInt64.self, capacity: DIM)
-    let rh = rowHiB.contents().bindMemory(to: UInt64.self, capacity: DIM)
-    for c in 0..<DIM { rl[c] = UInt64(truncatingIfNeeded: row[c]); rh[c] = UInt64(truncatingIfNeeded: row[c] >> 64) }
+    let rl = rowLoB.contents().bindMemory(to: UInt64.self, capacity: dim)
+    let rh = rowHiB.contents().bindMemory(to: UInt64.self, capacity: dim)
+    for c in 0..<dim { rl[c] = UInt64(truncatingIfNeeded: row[c]); rh[c] = UInt64(truncatingIfNeeded: row[c] >> 64) }
     // clear counters + bitsets
     memset(posCB.contents(), 0, 4); memset(negCB.contents(), 0, 4); memset(zeroCB.contents(), 0, 4)
     memset(posWB.contents(), 0, CAP / 8); memset(negWB.contents(), 0, CAP / 8); memset(zeroWB.contents(), 0, CAP / 8)
@@ -126,7 +126,7 @@ for (ri, row) in rows.enumerated() {
     if ri < 3 || ri % 16 == 15 { print("row \(ri): live \(live) pos \(npos) neg \(nneg) zero \(nzero)") }
     // pair kernel
     memset(outCountB.contents(), 0, 4)
-    var npos32 = UInt32(npos), nneg32 = UInt32(nneg), minShared = UInt32(DIM - 2)
+    var npos32 = UInt32(npos), nneg32 = UInt32(nneg), minShared = UInt32(dim - 2)
     var rowIdx32 = UInt32(ri), outCap = UInt32(CAP)
     let pairBufs: [(MTLBuffer, Int)] = [
         (rowLoB, 0), (rowHiB, 1), (rayLoB, 2), (rayHiB, 3), (masksB, 4),
@@ -175,27 +175,27 @@ for (ri, row) in rows.enumerated() {
         next.append(r)
         seen[h, default: []].append(slot)
     }
-    let loP = rayLoB.contents().bindMemory(to: UInt64.self, capacity: CAP * DIM)
-    let hiP = rayHiB.contents().bindMemory(to: UInt64.self, capacity: CAP * DIM)
+    let loP = rayLoB.contents().bindMemory(to: UInt64.self, capacity: CAP * dim)
+    let hiP = rayHiB.contents().bindMemory(to: UInt64.self, capacity: CAP * dim)
     let mkP = masksB.contents().bindMemory(to: UInt64.self, capacity: CAP * WORDS)
     for k in 0..<npos {
         let idx = Int(posIB.contents().bindMemory(to: UInt32.self, capacity: CAP)[k])
-        var r = Ray(lo: (0..<DIM).map { loP[idx * DIM + $0] }, hi: (0..<DIM).map { hiP[idx * DIM + $0] },
+        var r = Ray(lo: (0..<dim).map { loP[idx * dim + $0] }, hi: (0..<dim).map { hiP[idx * dim + $0] },
                     mask: (0..<WORDS).map { mkP[idx * WORDS + $0] })
         add(r); _ = r
     }
     for k in 0..<nzero {
         let idx = Int(zeroIB.contents().bindMemory(to: UInt32.self, capacity: CAP)[k])
-        var r = Ray(lo: (0..<DIM).map { loP[idx * DIM + $0] }, hi: (0..<DIM).map { hiP[idx * DIM + $0] },
+        var r = Ray(lo: (0..<dim).map { loP[idx * dim + $0] }, hi: (0..<dim).map { hiP[idx * dim + $0] },
                     mask: (0..<WORDS).map { mkP[idx * WORDS + $0] })
         r.mask[ri >> 6] |= 1 << UInt64(ri & 63)
         add(r)
     }
-    let olo = outLoB.contents().bindMemory(to: UInt64.self, capacity: CAP * DIM)
-    let ohi = outHiB.contents().bindMemory(to: UInt64.self, capacity: CAP * DIM)
+    let olo = outLoB.contents().bindMemory(to: UInt64.self, capacity: CAP * dim)
+    let ohi = outHiB.contents().bindMemory(to: UInt64.self, capacity: CAP * dim)
     let omk = outMasksB.contents().bindMemory(to: UInt64.self, capacity: CAP * WORDS)
     for k in 0..<fresh {
-        let r = Ray(lo: (0..<DIM).map { olo[k * DIM + $0] }, hi: (0..<DIM).map { ohi[k * DIM + $0] },
+        let r = Ray(lo: (0..<dim).map { olo[k * dim + $0] }, hi: (0..<dim).map { ohi[k * dim + $0] },
                     mask: (0..<WORDS).map { omk[k * WORDS + $0] })
         add(r)
     }

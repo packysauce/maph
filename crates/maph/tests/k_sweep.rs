@@ -1301,3 +1301,109 @@ fn the_block_metal_sweep_matches_sweep_state_in_48d() {
     }
     assert_eq!(got, want);
 }
+
+#[test]
+#[ignore = "runs the GPU block sweep on the 96-cone; needs /tmp/block_*_{39,48}.metal and /tmp/block_sweep"]
+fn the_96_cone_block_metal_sweep_matches() {
+    use maph::Frac;
+    use maph::search::facets::{affine_coordinates, behaviours, sweep_state};
+    let text = std::fs::read_to_string("/tmp/ckpt2424").expect("checkpoint");
+    let masks_ck: Vec<Vec<u64>> = text
+        .lines()
+        .filter(|l| l.split_whitespace().count() == 4)
+        .map(|l| {
+            l.split_whitespace()
+                .map(|w| u64::from_str_radix(w, 16).unwrap())
+                .collect()
+        })
+        .collect();
+    let mask = masks_ck
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit96: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 96)
+        .expect("a 96-row orbit")
+        .iter()
+        .copied()
+        .collect();
+    let vertices = behaviours(2, 4, 2, 4);
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit96.contains(&tight[*p]))
+        .collect();
+    let points: Vec<Vec<i128>> = subset_positions
+        .iter()
+        .map(|p| vertices[tight[*p]].clone())
+        .collect();
+    let (coordinates, _) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let int_rows: Vec<Vec<i128>> = rows
+        .iter()
+        .map(|r| maph::search::facets::integer_ray(r))
+        .collect();
+    let dim = rows[0].len();
+    let (want_rays, _wm, _, _) = sweep_state(&rows, usize::MAX, 1_000_000);
+    let (init_rays, init_masks, _done, _) = sweep_state(&rows, dim, 1_000_000);
+    let mut inp = format!("{dim} {} {}\n", init_rays.len(), int_rows.len());
+    for row in &int_rows {
+        inp += &(row
+            .iter()
+            .map(|v| v.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+            + "\n");
+    }
+    for (i, ray) in init_rays.iter().enumerate() {
+        inp += &(ray
+            .iter()
+            .map(|v| v.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+            + " ");
+        inp += &(init_masks[i]
+            .iter()
+            .map(|w| format!("{w:x}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+            + "\n");
+    }
+    std::fs::write("/tmp/block96.in", inp).unwrap();
+    let status = std::process::Command::new("/tmp/block_sweep")
+        .args(["/tmp/block96.in", "/tmp/block96.out"])
+        .status()
+        .expect("run block_sweep");
+    assert!(status.success(), "block_sweep failed");
+    let out = std::fs::read_to_string("/tmp/block96.out").unwrap();
+    let mut lines = out.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let mut got: Vec<Vec<i128>> = Vec::new();
+    for line in lines.take(n) {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        got.push(parts[..dim].iter().map(|x| x.parse().unwrap()).collect());
+    }
+    let mut want = want_rays.clone();
+    got.sort();
+    want.sort();
+    println!("dim {dim}: got {} want {}", got.len(), want.len());
+    if got != want {
+        println!(
+            "missing first: {:?}",
+            want.iter().find(|w| !got.contains(w))
+        );
+        println!("extra first: {:?}", got.iter().find(|g| !want.contains(g)));
+    }
+    assert_eq!(got, want);
+}
