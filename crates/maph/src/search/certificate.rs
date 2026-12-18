@@ -7,8 +7,8 @@
 
 use super::facets::{affine_coordinates, behaviours, tight_mask};
 use super::pivot::{
-    canonical_mask_hybrid, gift_wrap_classes, neighbour, positivity_seed, ridges_with_retry,
-    seed_block_ridge_hits,
+    Canonicaliser, canonical_mask_hybrid, gift_wrap_classes, neighbour, positivity_seed,
+    ridges_with_retry, seed_block_ridge_hits,
 };
 use crate::number::frac::Frac;
 
@@ -100,6 +100,56 @@ pub fn certificate(
     out
 }
 
+/// Canonicalise a batch of raw masks: GPU grid canonicaliser when a daemon/runner is configured,
+/// otherwise the precomputed CPU canonicaliser with a raw-mask cache.
+fn canonicalize_batch(
+    raws: &[Vec<u64>],
+    canon: &Canonicaliser,
+    cache: &mut std::collections::HashMap<Vec<u64>, Vec<u64>>,
+) -> Vec<Vec<u64>> {
+    if !raws.is_empty() && raws.iter().all(|m| m.len() == 4) {
+        if std::env::var("METAL_GRID_DAEMON").is_ok() || std::env::var("METAL_GRID_RUNNER").is_ok()
+        {
+            let mut out: Vec<Vec<u64>> = Vec::with_capacity(raws.len());
+            let mut start = 0usize;
+            while start < raws.len() {
+                let end = (start + 65_536).min(raws.len());
+                let packed: Vec<[u64; 4]> = raws[start..end]
+                    .iter()
+                    .map(|m| [m[0], m[1], m[2], m[3]])
+                    .collect();
+                if let Some(got) = crate::search::kernel::canonical_masks_metal(&packed) {
+                    out.extend(got.into_iter().map(|m| m.to_vec()));
+                } else {
+                    for raw in &raws[start..end] {
+                        let k = match cache.get(raw) {
+                            Some(k) => k.clone(),
+                            None => {
+                                let k = canon.mask(raw);
+                                cache.insert(raw.clone(), k.clone());
+                                k
+                            }
+                        };
+                        out.push(k);
+                    }
+                }
+                start = end;
+            }
+            return out;
+        }
+    }
+    raws.iter()
+        .map(|raw| match cache.get(raw) {
+            Some(k) => k.clone(),
+            None => {
+                let k = canon.mask(raw);
+                cache.insert(raw.clone(), k.clone());
+                k
+            }
+        })
+        .collect()
+}
+
 /// The certificate built from a precomputed class list (affine rays of the class representatives): for the
 /// positivity class, whose ridge DD is the expensive one, the across list is the digit-block closure
 /// (`seed_block_ridge_hits`, exact rank, across by `neighbour`) instead of the ridge DD.
@@ -112,11 +162,14 @@ pub fn certificate_of(
 ) -> String {
     let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
     let (coordinates, dim) = affine_coordinates(&vertices);
+    let canon = Canonicaliser::new(settings_a, outcomes_a, settings_b, outcomes_b);
     let masks: Vec<Vec<u64>> = rays.iter().map(|r| tight_mask(r, &coordinates)).collect();
-    let keys: Vec<Vec<u64>> = masks
-        .iter()
-        .map(|m| canonical_mask_hybrid(settings_a, outcomes_a, settings_b, outcomes_b, m))
-        .collect();
+    let keys: Vec<Vec<u64>> = masks.iter().map(|m| canon.mask(m)).collect();
+    let mut key_cache: std::collections::HashMap<Vec<u64>, Vec<u64>> =
+        std::collections::HashMap::new();
+    for (m, k) in masks.iter().zip(keys.iter()) {
+        key_cache.insert(m.clone(), k.clone());
+    }
     let seed_mask = tight_mask(
         &positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b),
         &coordinates,
@@ -145,6 +198,8 @@ pub fn certificate_of(
     ));
     let mut closed = true;
     for (index, ray) in rays.iter().enumerate() {
+        let tclass = std::time::Instant::now();
+        let trace = std::env::var_os("CERT_TRACE").is_some();
         let mask = &masks[index];
         let mut tight: Vec<usize> = Vec::new();
         for (word, bits) in mask.iter().enumerate() {
@@ -179,13 +234,15 @@ pub fn certificate_of(
                     }
                 }
                 let other = neighbour(&ridge, &rows, &rays[*k], d);
-                let key = canonical_mask_hybrid(
-                    settings_a,
-                    outcomes_a,
-                    settings_b,
-                    outcomes_b,
-                    &tight_mask(&other, &coordinates),
-                );
+                let raw = tight_mask(&other, &coordinates);
+                let key = match key_cache.get(&raw) {
+                    Some(k) => k.clone(),
+                    None => {
+                        let k = canon.mask(&raw);
+                        key_cache.insert(raw, k.clone());
+                        k
+                    }
+                };
                 match keys.iter().position(|x| *x == key) {
                     Some(j) => across.push(j.to_string()),
                     None => {
@@ -195,6 +252,14 @@ pub fn certificate_of(
                 }
             }
             ridge_count = hits.len();
+            if trace {
+                eprintln!(
+                    "cert class {index}: block hits {} {:.2}s cache {}",
+                    hits.len(),
+                    tclass.elapsed().as_secs_f64(),
+                    key_cache.len()
+                );
+            }
             out.push_str(&format!(
                 "class {index}: inequality [{}] tight [{}] ridges {} across [{}] (block closure)\n",
                 coefficients.join(" "),
@@ -226,15 +291,15 @@ pub fn certificate_of(
         };
         ridge_count = ridges.len();
         let mut across: Vec<String> = Vec::new();
-        for ridge in &ridges {
-            let other = neighbour(ridge, &rows, ray, d);
-            let key = canonical_mask_hybrid(
-                settings_a,
-                outcomes_a,
-                settings_b,
-                outcomes_b,
-                &tight_mask(&other, &coordinates),
-            );
+        let raws: Vec<Vec<u64>> = ridges
+            .iter()
+            .map(|ridge| {
+                let other = neighbour(ridge, &rows, ray, d);
+                tight_mask(&other, &coordinates)
+            })
+            .collect();
+        let canon_keys = canonicalize_batch(&raws, &canon, &mut key_cache);
+        for key in canon_keys {
             match keys.iter().position(|k| *k == key) {
                 Some(j) => across.push(j.to_string()),
                 None => {
@@ -242,6 +307,13 @@ pub fn certificate_of(
                     closed = false;
                 }
             }
+        }
+        if trace {
+            eprintln!(
+                "cert class {index}: ridges {ridge_count} {:.2}s cache {}",
+                tclass.elapsed().as_secs_f64(),
+                key_cache.len()
+            );
         }
         out.push_str(&format!(
             "class {index}: inequality [{}] tight [{}] ridges {} across [{}]\n",

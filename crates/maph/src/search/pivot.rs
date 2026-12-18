@@ -19,8 +19,9 @@
 
 use crate::Frac;
 use crate::search::facets::{
-    affine_coordinates, behaviours, canonical_mask_grid_slice, canonical_mask_slice, extreme_rays,
-    extreme_rays_capped, grid_group, orbit_of_mask, rank, tight_mask, vertex_generators,
+    GridGroup, affine_coordinates, behaviours, canonical_mask_grid_slice, canonical_mask_slice,
+    extreme_rays, extreme_rays_capped, grid_group, orbit_of_mask, rank, tight_mask,
+    vertex_generators,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -1116,6 +1117,26 @@ pub fn canonical_mask_hybrid(
     let generators = vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b);
     let group = grid_group(settings_a, outcomes_a, settings_b, outcomes_b);
     canonical_mask_slice(mask, &generators, group.as_ref(), 20_000)
+}
+
+/// Precomputed canonicaliser for one scenario: the generator list and grid group are built once
+/// and reused for every mask (the free `canonical_mask_hybrid` rebuilt both on every call).
+pub struct Canonicaliser {
+    generators: Vec<Vec<usize>>,
+    group: Option<GridGroup>,
+}
+
+impl Canonicaliser {
+    pub fn new(settings_a: usize, outcomes_a: usize, settings_b: usize, outcomes_b: usize) -> Self {
+        Self {
+            generators: vertex_generators(settings_a, outcomes_a, settings_b, outcomes_b),
+            group: grid_group(settings_a, outcomes_a, settings_b, outcomes_b),
+        }
+    }
+
+    pub fn mask(&self, mask: &[u64]) -> Vec<u64> {
+        canonical_mask_slice(mask, &self.generators, self.group.as_ref(), 20_000)
+    }
 }
 
 /// A checkpoint of the class walk: the classes done, the rays still queued, and the canonical keys seen.
