@@ -63,6 +63,9 @@ pub(crate) struct Body<S: Spelling> {
     /// not share a name.
     pub(crate) ceiling: u32,
     pub(crate) loops: usize,
+    /// Fixed-array parameters: (name, element type, length) so `for x in name.iter()` can be
+    /// lowered to an index loop without asking the caller for a length.
+    pub(crate) arrays: Vec<(String, String, String)>,
     pub(crate) marker: core::marker::PhantomData<S>,
 }
 
@@ -74,6 +77,7 @@ impl<S: Spelling> Body<S> {
             consts: Vec::new(),
             ceiling: ceiling.unwrap_or(S::DEFAULT_CEILING),
             loops: 0,
+            arrays: Vec::new(),
             marker: core::marker::PhantomData,
         }
     }
@@ -317,6 +321,37 @@ impl<S: Spelling> Body<S> {
                 format!("a {} loop must name one counter", S::NAME),
             ));
         };
+        // Structural iterator over a fixed-array parameter: `for x in arr.iter()` or `for x in arr`.
+        let iter_receiver = match &*it.expr {
+            syn::Expr::MethodCall(mc) if mc.method == "iter" => Some(&*mc.receiver),
+            syn::Expr::Path(_) => Some(&*it.expr),
+            _ => None,
+        };
+        if let Some(syn::Expr::Path(path)) = iter_receiver {
+            if let Some(ident) = path.path.get_ident() {
+                let recv = ident.to_string();
+                if let Some((_, elem, len)) = self
+                    .arrays
+                    .iter()
+                    .find(|(name, _, _)| *name == recv)
+                    .cloned()
+                {
+                    let index = self.loops;
+                    self.loops += 1;
+                    let counter = format!("_i{index}");
+                    let header = S::for_header(&counter, "0", "<", &len);
+                    self.line(&header);
+                    self.indent += 1;
+                    let value = format!("{recv}[{counter}]");
+                    let bind = S::local(false, &elem, &pattern.ident.to_string(), &value);
+                    self.line(&bind);
+                    self.block(&it.body)?;
+                    self.indent -= 1;
+                    self.line("}");
+                    return Ok(());
+                }
+            }
+        }
         let syn::Expr::Range(range) = &*it.expr else {
             return Err(syn::Error::new_spanned(
                 &it.expr,
@@ -610,6 +645,7 @@ pub(crate) fn definition<S: Spelling>(
     }
     let name = function.sig.ident.to_string();
     let mut parameters: Vec<String> = Vec::new();
+    let mut arrays: Vec<(String, String, String)> = Vec::new();
     for argument in &function.sig.inputs {
         match argument {
             syn::FnArg::Typed(typed) => {
@@ -624,6 +660,7 @@ pub(crate) fn definition<S: Spelling>(
                     Some(array) => {
                         let element = S::ty(&array.elem)?;
                         let length = fold_length(&array.len, &folded, S::NAME)?;
+                        arrays.push((name.clone(), element.clone(), length.clone()));
                         S::array_parameter(&name, &element, &length)
                     }
                     None => match slice_of(&typed.ty) {
@@ -647,6 +684,7 @@ pub(crate) fn definition<S: Spelling>(
     };
     let mut body = Body::<S>::new(ceiling);
     body.consts = folded;
+    body.arrays = arrays;
     body.block(&function.block)?;
     let signature = S::signature(&name, &parameters, returns.as_deref());
     Ok(format!("{signature}\n{}}}\n", body.out))

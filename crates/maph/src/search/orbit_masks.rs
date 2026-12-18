@@ -151,6 +151,18 @@ impl<'a, const G: usize, const N: usize, const WORDS: usize> Iterator
     }
 }
 
+/// Sum the words of a mask through a fixed-array iterator (`for x in mask.iter()`), a walker
+/// test for structural iterator lowering.
+#[cuda]
+#[metal]
+pub fn mask_word_sum(mask: [u64; 4]) -> u64 {
+    let mut total: u64 = 0;
+    for x in mask.iter() {
+        total += x;
+    }
+    total
+}
+
 /// FNV-style xor/shift hash of a fixed-size mask.
 #[cuda(W = 4)]
 #[metal(W = 4)]
