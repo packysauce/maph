@@ -2632,6 +2632,78 @@ fn quotient_row_step_synthetic_pair() {
 }
 
 #[test]
+#[ignore = "builds the (2,4,2,4) certificate from /tmp/ckpt2424 with block closure for the 240-tight class"]
+fn certificate_from_checkpoint_classes() {
+    use maph::search::certificate::certificate_of;
+    let (rays, _masks) = checkpoint();
+    let t0 = std::time::Instant::now();
+    let text = certificate_of(2, 4, 2, 4, &rays);
+    std::fs::write("/tmp/cert2424.txt", &text).expect("write certificate");
+    let closed = text.contains("closed under adjacency: yes");
+    println!(
+        "certificate classes {} chars {} closed {} in {:.2}s",
+        rays.len(),
+        text.len(),
+        closed,
+        t0.elapsed().as_secs_f64()
+    );
+    assert!(closed, "certificate is not adjacency-closed");
+}
+
+#[test]
+#[ignore = "runs ridges on the smallest-tight checkpoint class (class 21, 55 tight)"]
+fn small_seed_ridges_report() {
+    use maph::search::facets::behaviours;
+    use maph::search::pivot::ridges_with_retry;
+    let (_rays, masks) = checkpoint();
+    let idx = 21usize;
+    let vertices = behaviours(2, 4, 2, 4);
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (masks[idx][i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    println!("class {idx}: tight {}", tight.len());
+    let t0 = std::time::Instant::now();
+    let ridges = ridges_with_retry(&tight, &vertices, None, 1).expect("ridges");
+    println!(
+        "class {idx} ridges: {}, in {:.2}s",
+        ridges.len(),
+        t0.elapsed().as_secs_f64()
+    );
+    for (ci, m) in masks.iter().enumerate() {
+        let n: usize = m.iter().map(|w| w.count_ones()).sum::<u32>() as usize;
+        if n != 160 {
+            continue;
+        }
+        let t: Vec<usize> = (0..256)
+            .filter(|i| (m[i / 64] >> (i % 64)) & 1 == 1)
+            .collect();
+        let tt = std::time::Instant::now();
+        let r = ridges_with_retry(&t, &vertices, None, 1).expect("ridges");
+        println!(
+            "class {ci}: tight {n} ridges {} in {:.2}s",
+            r.len(),
+            tt.elapsed().as_secs_f64()
+        );
+    }
+}
+
+#[test]
+#[ignore = "prints tight-set sizes of the 34 checkpoint classes"]
+fn small_seed_tight_counts() {
+    let (_rays, masks) = checkpoint();
+    let mut counts: Vec<(usize, usize)> = masks
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m.iter().map(|w| w.count_ones()).sum::<u32>() as usize, i))
+        .collect();
+    counts.sort();
+    for (n, i) in &counts {
+        println!("class {i}: tight {n}");
+    }
+    println!("smallest: class {} tight {}", counts[0].1, counts[0].0);
+}
+
+#[test]
 #[ignore = "reads /tmp/cone144.bin; row frequency of zero sets (camera/row-knockout probe)"]
 fn cone144_row_frequency_probe() {
     let bytes = std::fs::read("/tmp/cone144.bin").expect("cone144 dump");
