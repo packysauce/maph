@@ -1220,3 +1220,84 @@ fn the_96_cone_wide_sweep_matches_sweep_state() {
     assert_eq!(table.rep_count, 9);
     assert_eq!(sizes, vec![8, 16, 16, 16, 24, 32, 36, 48, 48]);
 }
+
+#[test]
+#[ignore = "runs the GPU block sweep on a 48-D synthetic cone; needs /tmp/block_* sources and /tmp/block_sweep"]
+fn the_block_metal_sweep_matches_sweep_state_in_48d() {
+    use maph::Frac;
+    use maph::search::facets::sweep_state;
+    let mut rows: Vec<Vec<Frac>> = Vec::new();
+    for i in 0..48 {
+        let mut r = vec![Frac::zero(); 48];
+        r[i] = Frac::one();
+        rows.push(r);
+    }
+    for i in 0..8 {
+        let mut r = vec![Frac::zero(); 48];
+        r[i] = Frac::new(-1, 1);
+        r[i + 1] = Frac::one();
+        rows.push(r);
+    }
+    let int_rows: Vec<Vec<i128>> = rows
+        .iter()
+        .map(|r| maph::search::facets::integer_ray(r))
+        .collect();
+    let (want_rays, _wm, _, _) = sweep_state(&rows, usize::MAX, 1_000_000);
+    let (init_rays, init_masks, _done, _) = sweep_state(&rows, 48, 1_000_000);
+    let mut inp = String::new();
+    inp += &format!("48 {} {}\n", init_rays.len(), int_rows.len());
+    for row in &int_rows {
+        inp += &(row
+            .iter()
+            .map(|v| v.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+            + "\n");
+    }
+    for (i, ray) in init_rays.iter().enumerate() {
+        inp += &(ray
+            .iter()
+            .map(|v| v.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+            + " ");
+        inp += &(init_masks[i]
+            .iter()
+            .map(|w| format!("{w:x}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+            + "\n");
+    }
+    std::fs::write("/tmp/block48.in", inp).unwrap();
+    let status = std::process::Command::new("/tmp/block_sweep")
+        .args(["/tmp/block48.in", "/tmp/block48.out"])
+        .status()
+        .expect("run block_sweep");
+    assert!(status.success(), "block_sweep failed");
+    let out = std::fs::read_to_string("/tmp/block48.out").unwrap();
+    let mut lines = out.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let mut got: Vec<Vec<i128>> = Vec::new();
+    for line in lines.take(n) {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let v: Vec<i128> = parts[..48].iter().map(|x| x.parse().unwrap()).collect();
+        got.push(v);
+    }
+    let mut want = want_rays.clone();
+    got.sort();
+    want.sort();
+    println!("got {} want {}", got.len(), want.len());
+    if got != want {
+        for w in &want {
+            if !got.contains(w) {
+                println!("missing: {w:?}");
+            }
+        }
+        for g in &got {
+            if !want.contains(g) {
+                println!("extra: {g:?}");
+            }
+        }
+    }
+    assert_eq!(got, want);
+}
