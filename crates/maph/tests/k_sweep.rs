@@ -2099,6 +2099,171 @@ fn chart_strata_on_other_rungs() {
 }
 
 #[test]
+#[ignore = "reads /tmp/cone96.bin and /tmp/cone144.bin; writes /tmp/cone_orbits.bmp and /tmp/cone144_sample.bmp"]
+fn render_cone_ray_mosaics() {
+    use maph::search::group::write_bmp;
+    fn load(path: &str) -> (usize, Vec<u32>, Vec<u8>, Vec<[u64; 8]>) {
+        let bytes = std::fs::read(path).expect("cone dump");
+        let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+        let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        let mut off = 8;
+        let mut sizes = Vec::new();
+        for _ in 0..norbit {
+            sizes.push(u32::from_le_bytes(bytes[off..off + 4].try_into().unwrap()));
+            off += 4;
+        }
+        let ids: Vec<u8> = bytes[off..off + count].to_vec();
+        off += count;
+        let mut masks = Vec::new();
+        for i in 0..count {
+            let mut w = [0u64; 8];
+            for j in 0..8 {
+                let p = off + i * 64 + j * 8;
+                w[j] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+            }
+            masks.push(w);
+        }
+        (count, sizes, ids, masks)
+    }
+    fn draw_mask(
+        canvas: &mut [u8],
+        cw: usize,
+        tile_x: usize,
+        tile_y: usize,
+        scale: usize,
+        cols: usize,
+        rows: usize,
+        mask: &[u64; 8],
+        color: [u8; 3],
+    ) {
+        for y in 0..rows {
+            for x in 0..cols {
+                let bit = x + y * cols;
+                let on = (mask[bit / 64] >> (bit % 64)) & 1 == 1;
+                let px = tile_x + x * scale;
+                let py = tile_y + y * scale;
+                for dy in 0..scale {
+                    for dx in 0..scale {
+                        let idx = ((py + dy) * cw + (px + dx)) * 3;
+                        let c = if on { color } else { [22, 24, 30] };
+                        canvas[idx] = c[0];
+                        canvas[idx + 1] = c[1];
+                        canvas[idx + 2] = c[2];
+                    }
+                }
+            }
+        }
+    }
+    let palette = [
+        [90, 200, 255],
+        [255, 170, 70],
+        [150, 230, 120],
+        [255, 110, 150],
+        [180, 140, 255],
+        [255, 225, 100],
+        [100, 235, 210],
+        [255, 130, 90],
+        [160, 200, 120],
+        [200, 160, 255],
+        [255, 100, 220],
+        [120, 180, 255],
+        [240, 200, 120],
+        [120, 240, 150],
+        [255, 150, 200],
+        [140, 220, 255],
+        [230, 180, 110],
+        [190, 150, 230],
+        [160, 255, 130],
+    ];
+    // 96-cone: 9 orbit reps, 12x8 tile (96 row bits)
+    let (_count96, sizes96, ids96, masks96) = load("/tmp/cone96.bin");
+    let norbit = sizes96.len();
+    let scale = 8usize;
+    let cols = 12usize;
+    let rows = 8usize;
+    let grid_cols = 3usize;
+    let grid_rows = (norbit + grid_cols - 1) / grid_cols;
+    let gap = 2usize;
+    let cw = (cols * scale + gap) * grid_cols + gap;
+    let ch = (rows * scale + gap) * grid_rows + gap;
+    let mut canvas = vec![0u8; cw * ch * 3];
+    for o in 0..norbit {
+        let idx = (0..ids96.len()).find(|&i| ids96[i] as usize == o).unwrap();
+        let tx = gap + (o % grid_cols) * (cols * scale + gap);
+        let ty = gap + (o / grid_cols) * (rows * scale + gap);
+        draw_mask(
+            &mut canvas,
+            cw,
+            tx,
+            ty,
+            scale,
+            cols,
+            rows,
+            &masks96[idx],
+            palette[o % palette.len()],
+        );
+    }
+    write_bmp("/tmp/cone96_orbits.bmp", cw, ch, &canvas).unwrap();
+    // 144-cone: 19 orbit reps, 12x12 tile (144 row bits), 5 columns
+    let (count144, sizes144, ids144, masks144) = load("/tmp/cone144.bin");
+    let norbit = sizes144.len();
+    let cols = 12usize;
+    let rows = 12usize;
+    let grid_cols = 5usize;
+    let grid_rows = (norbit + grid_cols - 1) / grid_cols;
+    let cw = (cols * scale + gap) * grid_cols + gap;
+    let ch = (rows * scale + gap) * grid_rows + gap;
+    let mut canvas = vec![0u8; cw * ch * 3];
+    for o in 0..norbit {
+        let idx = (0..ids144.len())
+            .find(|&i| ids144[i] as usize == o)
+            .unwrap();
+        let tx = gap + (o % grid_cols) * (cols * scale + gap);
+        let ty = gap + (o / grid_cols) * (rows * scale + gap);
+        draw_mask(
+            &mut canvas,
+            cw,
+            tx,
+            ty,
+            scale,
+            cols,
+            rows,
+            &masks144[idx],
+            palette[o % palette.len()],
+        );
+    }
+    write_bmp("/tmp/cone144_orbits.bmp", cw, ch, &canvas).unwrap();
+    // 32 sampled 144-cone rays as an 8x4 contact sheet (12x12 each, 4x scale)
+    let scale = 4usize;
+    let grid_cols = 8usize;
+    let grid_rows = 4usize;
+    let cw = (cols * scale + gap) * grid_cols + gap;
+    let ch = (rows * scale + gap) * grid_rows + gap;
+    let mut canvas = vec![0u8; cw * ch * 3];
+    for k in 0..32usize {
+        let idx = (k * count144 / 32) % count144;
+        let tx = gap + (k % grid_cols) * (cols * scale + gap);
+        let ty = gap + (k / grid_cols) * (rows * scale + gap);
+        let col = palette[ids144[idx] as usize % palette.len()];
+        draw_mask(
+            &mut canvas,
+            cw,
+            tx,
+            ty,
+            scale,
+            cols,
+            rows,
+            &masks144[idx],
+            col,
+        );
+    }
+    write_bmp("/tmp/cone144_sample.bmp", cw, ch, &canvas).unwrap();
+    println!(
+        "wrote /tmp/cone96_orbits.bmp ({cw:?}) and /tmp/cone144_orbits.bmp and /tmp/cone144_sample.bmp"
+    );
+}
+
+#[test]
 #[ignore = "reads /tmp/cone144.bin; row frequency of zero sets (camera/row-knockout probe)"]
 fn cone144_row_frequency_probe() {
     let bytes = std::fs::read("/tmp/cone144.bin").expect("cone144 dump");
