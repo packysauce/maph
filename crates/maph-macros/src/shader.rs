@@ -66,6 +66,8 @@ pub(crate) struct Body<S: Spelling> {
     /// Fixed-array parameters: (name, element type, length) so `for x in name.iter()` can be
     /// lowered to an index loop without asking the caller for a length.
     pub(crate) arrays: Vec<(String, String, String)>,
+    /// Iterator-typed parameters: (name, item type) from `I: Iterator<Item = T>`.
+    pub(crate) iterators: Vec<(String, String)>,
     pub(crate) marker: core::marker::PhantomData<S>,
 }
 
@@ -78,6 +80,7 @@ impl<S: Spelling> Body<S> {
             ceiling: ceiling.unwrap_or(S::DEFAULT_CEILING),
             loops: 0,
             arrays: Vec::new(),
+            iterators: Vec::new(),
             marker: core::marker::PhantomData,
         }
     }
@@ -350,6 +353,25 @@ impl<S: Spelling> Body<S> {
                     self.line("}");
                     return Ok(());
                 }
+                if let Some((_, item)) = self
+                    .iterators
+                    .iter()
+                    .find(|(name, _)| *name == recv)
+                    .cloned()
+                {
+                    let bind = S::local(true, &item, &pattern.ident.to_string(), "0");
+                    self.line(&bind);
+                    let next = S::call_name("next");
+                    self.line(&format!(
+                        "while ({next}({recv}, &mut {})) {{",
+                        pattern.ident
+                    ));
+                    self.indent += 1;
+                    self.block(&it.body)?;
+                    self.indent -= 1;
+                    self.line("}");
+                    return Ok(());
+                }
             }
         }
         let syn::Expr::Range(range) = &*it.expr else {
@@ -612,6 +634,55 @@ fn assign_operator(op: &syn::BinOp) -> Option<&'static str> {
     })
 }
 
+/// The `Item` type of a type parameter bounded by `Iterator`/`IntoIterator` in the signature
+/// (either inline `I: Iterator<Item = T>` or in a `where` predicate).
+fn iterator_item(function: &syn::ItemFn, name: &str) -> Option<syn::Type> {
+    let scan_bounds =
+        |bounds: &syn::punctuated::Punctuated<syn::TypeParamBound, syn::token::Plus>| {
+            for bound in bounds {
+                if let syn::TypeParamBound::Trait(tb) = bound {
+                    if let Some(segment) = tb.path.segments.last() {
+                        if segment.ident == "Iterator" || segment.ident == "IntoIterator" {
+                            if let syn::PathArguments::AngleBracketed(args) = &segment.arguments {
+                                for arg in &args.args {
+                                    if let syn::GenericArgument::AssocType(binding) = arg {
+                                        if binding.ident == "Item" {
+                                            return Some(binding.ty.clone());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            None
+        };
+    for parameter in &function.sig.generics.params {
+        if let syn::GenericParam::Type(tp) = parameter {
+            if tp.ident == name {
+                if let Some(item) = scan_bounds(&tp.bounds) {
+                    return Some(item);
+                }
+            }
+        }
+    }
+    if let Some(where_clause) = &function.sig.generics.where_clause {
+        for predicate in &where_clause.predicates {
+            if let syn::WherePredicate::Type(pt) = predicate {
+                if let syn::Type::Path(path) = &pt.bounded_ty {
+                    if path.path.is_ident(name) {
+                        if let Some(item) = scan_bounds(&pt.bounds) {
+                            return Some(item);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 /// One function, written in the dialect's spelling.
 pub(crate) fn definition<S: Spelling>(
     function: &syn::ItemFn,
@@ -621,6 +692,7 @@ pub(crate) fn definition<S: Spelling>(
     // const generics are allowed when the attribute supplies their value: the value is what the body means and
     // the emitted text spells it as a literal. Type and lifetime parameters have no rendering at all.
     let mut folded: Vec<(String, String)> = Vec::new();
+    let mut type_items: Vec<(String, String)> = Vec::new();
     for parameter in &function.sig.generics.params {
         match parameter {
             syn::GenericParam::Const(parameter) => {
@@ -632,11 +704,28 @@ pub(crate) fn definition<S: Spelling>(
                     None => folded.push((name.clone(), format!("{{{{{name}}}}}"))),
                 }
             }
+            syn::GenericParam::Type(tp) => {
+                let name = tp.ident.to_string();
+                match iterator_item(function, &name) {
+                    Some(item) => {
+                        type_items.push((name, S::ty(&item)?));
+                    }
+                    None => {
+                        return Err(syn::Error::new_spanned(
+                            tp,
+                            format!(
+                                "{} only allows type parameters bounded by `Iterator<Item = T>`; `{name}` has no Item bound",
+                                S::NAME
+                            ),
+                        ));
+                    }
+                }
+            }
             other => {
                 return Err(syn::Error::new_spanned(
                     other,
                     format!(
-                        "{} has no type or lifetime parameters; write a monomorphic function",
+                        "{} has no lifetime parameters; write a monomorphic function",
                         S::NAME
                     ),
                 ));
@@ -646,6 +735,7 @@ pub(crate) fn definition<S: Spelling>(
     let name = function.sig.ident.to_string();
     let mut parameters: Vec<String> = Vec::new();
     let mut arrays: Vec<(String, String, String)> = Vec::new();
+    let mut iterators: Vec<(String, String)> = Vec::new();
     for argument in &function.sig.inputs {
         match argument {
             syn::FnArg::Typed(typed) => {
@@ -656,6 +746,17 @@ pub(crate) fn definition<S: Spelling>(
                     ));
                 };
                 let name = pattern.ident.to_string();
+                if let syn::Type::Path(path) = &*typed.ty {
+                    if let Some(ident) = path.path.get_ident() {
+                        if let Some((_, item)) =
+                            type_items.iter().find(|(n, _)| *n == ident.to_string())
+                        {
+                            iterators.push((name.clone(), item.clone()));
+                            parameters.push(S::slice_parameter(&name, item));
+                            continue;
+                        }
+                    }
+                }
                 let declaration = match array_of(&typed.ty) {
                     Some(array) => {
                         let element = S::ty(&array.elem)?;
@@ -685,6 +786,7 @@ pub(crate) fn definition<S: Spelling>(
     let mut body = Body::<S>::new(ceiling);
     body.consts = folded;
     body.arrays = arrays;
+    body.iterators = iterators;
     body.block(&function.block)?;
     let signature = S::signature(&name, &parameters, returns.as_deref());
     Ok(format!("{signature}\n{}}}\n", body.out))

@@ -163,6 +163,18 @@ pub fn mask_word_sum(mask: [u64; 4]) -> u64 {
     total
 }
 
+/// Iterator-typed parameter test: `I: Iterator<Item = u64>` lowers the loop to the
+/// `next(it, &mut x)` protocol with a typed item local.
+#[cuda]
+#[metal]
+pub fn iterator_sum<I: Iterator<Item = u64>>(it: I) -> u64 {
+    let mut total: u64 = 0;
+    for x in it {
+        total += x;
+    }
+    total
+}
+
 /// FNV-style xor/shift hash of a fixed-size mask.
 #[cuda(W = 4)]
 #[metal(W = 4)]
