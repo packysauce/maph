@@ -2378,6 +2378,104 @@ fn render_cone_ray_mosaics() {
     );
 }
 
+/// Canonical orbit representative + orbit size for the 96-cone's 9 K-orbits (fixed Wide<2> matrices
+/// from `ray_action_matrix_wide` + `canonical_orbit_wide`).
+#[test]
+#[ignore = "reads /tmp/ckpt2424; runs the 96-cone sweep"]
+fn canonical_orbit_reps_96_cone() {
+    use maph::Frac;
+    use maph::search::facets::{affine_coordinates, behaviours, sweep_state};
+    use maph::search::orbits::canonical_orbit_wide;
+    use maph::search::wide::Wide;
+    const D: usize = 39;
+    const G: usize = 11;
+    type W = Wide<2>;
+    let (_rays, masks) = checkpoint();
+    let mask = masks
+        .iter()
+        .find(|m| m.iter().map(|w| w.count_ones()).sum::<u32>() == 240)
+        .expect("the 240-tight class")
+        .clone();
+    let tight: Vec<usize> = (0..256)
+        .filter(|i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+        .collect();
+    let orbits = maph::search::pivot::tight_row_orbits(2, 4, 2, 4, &mask);
+    let orbit96: std::collections::HashSet<usize> = orbits
+        .iter()
+        .find(|o| o.len() == 96)
+        .expect("a 96-row orbit")
+        .iter()
+        .copied()
+        .collect();
+    let vertices = behaviours(2, 4, 2, 4);
+    let subset_positions: Vec<usize> = (0..tight.len())
+        .filter(|p| orbit96.contains(&tight[*p]))
+        .collect();
+    let points: Vec<Vec<i128>> = subset_positions
+        .iter()
+        .map(|p| vertices[tight[*p]].clone())
+        .collect();
+    let (coordinates, _) = affine_coordinates(&points);
+    let rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    assert_eq!(rows[0].len(), D);
+    let gens_full = maph::search::pivot::stabiliser_generators_of(2, 4, 2, 4, &mask)
+        .expect("stabiliser generators");
+    let mut pos = std::collections::HashMap::new();
+    for (i, &p) in subset_positions.iter().enumerate() {
+        pos.insert(tight[p], i);
+    }
+    let gens: Vec<Vec<usize>> = gens_full
+        .iter()
+        .map(|g| {
+            subset_positions
+                .iter()
+                .map(|p| pos[&g[tight[*p]]])
+                .collect()
+        })
+        .collect();
+    assert_eq!(gens.len(), G);
+    let mut mats = [[[W::zero(); D]; D]; G];
+    for gi in 0..G {
+        mats[gi] = maph::search::pivot::ray_action_matrix_wide::<D, 2>(&rows, &gens[gi]);
+    }
+    let (final_rays, _final_masks, _done, _) = sweep_state(&rows, usize::MAX, 1_000_000);
+    assert_eq!(final_rays.len(), 244);
+    let mut raws: Vec<[W; D]> = Vec::new();
+    for r in final_rays.iter() {
+        let mut w = [W::zero(); D];
+        for c in 0..D {
+            w[c] = W::from_i128(r[c]);
+        }
+        raws.push(w);
+    }
+    let mut seen_canon: Vec<[W; D]> = Vec::new();
+    let mut sizes: Vec<usize> = Vec::new();
+    for r in raws.iter() {
+        let mut ws = Box::new([[W::zero(); D]; 64]);
+        let (canon, size, complete) = canonical_orbit_wide::<D, 64, G, 2>(r, &mats, &mut *ws);
+        assert!(complete);
+        if !seen_canon.contains(&canon) {
+            seen_canon.push(canon);
+            sizes.push(size);
+        }
+    }
+    sizes.sort_unstable();
+    println!(
+        "canonical 96-cone orbits: {} reps, sizes {:?}",
+        seen_canon.len(),
+        sizes
+    );
+    assert_eq!(seen_canon.len(), 9);
+    assert_eq!(sizes, vec![8, 16, 16, 16, 24, 32, 36, 48, 48]);
+}
+
 #[test]
 #[ignore = "reads /tmp/cone144.bin; row frequency of zero sets (camera/row-knockout probe)"]
 fn cone144_row_frequency_probe() {

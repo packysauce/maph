@@ -433,6 +433,98 @@ pub fn sweep_wide<const DIM: usize, const CAP: usize, const W: usize, const MWOR
     (cur, complete)
 }
 
+/// Total order on signed Wide integers (any fixed order works for canonical representatives).
+pub fn cmp_wide<const W: usize>(a: &Wide<W>, b: &Wide<W>) -> i32 {
+    let sa = if a.is_zero() {
+        0
+    } else if a.neg {
+        -1
+    } else {
+        1
+    };
+    let sb = if b.is_zero() {
+        0
+    } else if b.neg {
+        -1
+    } else {
+        1
+    };
+    if sa != sb {
+        return if sa < sb { -1 } else { 1 };
+    }
+    if sa == 0 {
+        return 0;
+    }
+    let m = Wide::<W>::cmp_mag(&a.mag, &b.mag);
+    if sa > 0 { m } else { -m }
+}
+
+/// Lexicographic comparison of two rays in the fixed Wide order.
+pub fn cmp_ray_wide<const DIM: usize, const W: usize>(
+    a: &[Wide<W>; DIM],
+    b: &[Wide<W>; DIM],
+) -> i32 {
+    let mut i = 0usize;
+    while i < DIM {
+        let c = cmp_wide(&a[i], &b[i]);
+        if c != 0 {
+            return c;
+        }
+        i += 1;
+    }
+    0
+}
+
+/// Canonical (lexicographically least) representative of a ray's orbit under the generator
+/// matrices, computed by BFS in a caller-provided fixed workspace. Returns
+/// `(canonical_ray, orbit_size, complete)`.
+pub fn canonical_orbit_wide<
+    const DIM: usize,
+    const OC: usize,
+    const GENS: usize,
+    const W: usize,
+>(
+    ray: &[Wide<W>; DIM],
+    matrices: &[[[Wide<W>; DIM]; DIM]; GENS],
+    workspace: &mut [[Wide<W>; DIM]; OC],
+) -> ([Wide<W>; DIM], usize, bool) {
+    let mut count = 0usize;
+    let mut complete = true;
+    workspace[0] = *ray;
+    count = 1;
+    let mut best = *ray;
+    let mut head = 0usize;
+    while head < count {
+        let mut gi = 0usize;
+        while gi < GENS {
+            let img = apply_wide::<DIM, W>(&matrices[gi], &workspace[head]);
+            let mut found = false;
+            let mut j = 0usize;
+            while j < count {
+                if workspace[j] == img {
+                    found = true;
+                    break;
+                }
+                j += 1;
+            }
+            if !found {
+                if count < OC {
+                    workspace[count] = img;
+                    count += 1;
+                } else {
+                    complete = false;
+                }
+            }
+            if cmp_ray_wide::<DIM, W>(&img, &best) < 0 {
+                best = img;
+            }
+            gi += 1;
+        }
+        head += 1;
+    }
+    (best, count, complete)
+}
+
 /// Expand orbit representatives into their full invariant ray set under the generator matrices
 /// (fixed arrays, bounded BFS over the output arena). Returns `(rays, count, complete)`.
 pub fn expand_orbits_wide<
