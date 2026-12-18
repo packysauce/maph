@@ -1508,6 +1508,56 @@ fn render_96_masks_on_sylow2_orbits() {
 }
 
 #[test]
+#[ignore = "reads /tmp/gens96.txt and /tmp/cone96.bin; prints a tile from the orbit-64 sheet"]
+fn print_sylow2_orbit64_tile() {
+    use maph::search::group;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let sylow2 = group::sylow_p_subgroup(&gens, n, 2);
+    let orbits = group::orbits_of_group(&sylow2, n);
+    let orbit64 = orbits.iter().find(|o| o.len() == 64).unwrap();
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by_key(|&i| {
+        let mut pop = 0u32;
+        for &r in orbit64 {
+            pop += ((masks[i][r / 64] >> (r % 64)) & 1) as u32;
+        }
+        (k_orbit[i], pop, masks[i])
+    });
+    let t = 4 * 16 + 8;
+    let i = order[t];
+    println!("tile {} mask {} K-orbit {}", t, i, k_orbit[i]);
+    for y in 0..8 {
+        let mut row = String::new();
+        for x in 0..8 {
+            let r = orbit64[y * 8 + x];
+            let bit = (masks[i][r / 64] >> (r % 64)) & 1 == 1;
+            row.push(if bit { '#' } else { '.' });
+        }
+        println!("{row}");
+    }
+}
+
+#[test]
 #[ignore = "reads /tmp/gens96.txt"]
 fn the_96_row_stabiliser_has_p3_orbit_coordinates() {
     use maph::search::group;
