@@ -1558,6 +1558,225 @@ fn print_sylow2_orbit64_tile() {
 }
 
 #[test]
+#[ignore = "reads /tmp/gens96.txt and /tmp/cone96.bin; writes /tmp/sylow3_coordinate_sheet.bmp"]
+fn render_96_masks_in_p3_coordinates() {
+    use maph::search::group;
+    let raw = std::fs::read_to_string("/tmp/gens96.txt").expect("gens96 dump");
+    let mut lines = raw.lines();
+    let n: usize = lines.next().unwrap().parse().unwrap();
+    let gens: Vec<Vec<usize>> = lines
+        .map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let sylow3 = group::sylow_p_subgroup(&gens, n, 3);
+    let orbits = group::orbits_of_group(&sylow3, n);
+    let mut row_order: Vec<usize> = Vec::new();
+    let mut coord_lines = String::new();
+    for (oi, orbit) in orbits.iter().enumerate() {
+        let (action, index) = group::action_on_orbit(&sylow3, orbit);
+        let rank = {
+            let mut r = 0usize;
+            let mut v = orbit.len();
+            while v > 1 {
+                v /= 3;
+                r += 1;
+            }
+            r
+        };
+        println!(
+            "p3 orbit {oi}: len {} action {} abelian {} rank {}",
+            orbit.len(),
+            action.len(),
+            group::is_abelian(&action),
+            rank
+        );
+        match group::regular_fp_coordinates(&action, orbit.len(), 3, rank) {
+            Some((_basis, labels)) => {
+                let mut local: Vec<(usize, usize)> =
+                    index.iter().map(|(&row, &i)| (labels[&i], row)).collect();
+                local.sort_unstable();
+                for (label, row) in local {
+                    coord_lines += &format!("{row} orbit{oi} label{label}\n");
+                    row_order.push(row);
+                }
+            }
+            None => {
+                println!("  no F3 coordinates");
+                let mut sorted = orbit.clone();
+                sorted.sort_unstable();
+                row_order.extend(sorted);
+            }
+        }
+    }
+    assert_eq!(row_order.len(), n);
+    std::fs::write("/tmp/p3_row_coords.txt", coord_lines).unwrap();
+    let palette: [(u8, u8, u8); 12] = [
+        (255, 90, 90),
+        (255, 180, 60),
+        (255, 240, 80),
+        (140, 255, 90),
+        (80, 240, 160),
+        (70, 220, 240),
+        (90, 160, 255),
+        (150, 110, 255),
+        (230, 110, 255),
+        (255, 110, 190),
+        (200, 200, 200),
+        (160, 255, 220),
+    ];
+    let cols = 12usize;
+    let rows = 8usize;
+    let cell = 6usize;
+    let gap = 3usize;
+    let tile_w = cols * cell;
+    let tile_h = rows * cell;
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by_key(|&i| {
+        let mut pop = 0u32;
+        for &r in &row_order {
+            pop += ((masks[i][r / 64] >> (r % 64)) & 1) as u32;
+        }
+        (k_orbit[i], pop, masks[i])
+    });
+    let grid_cols = 16usize;
+    let grid_rows = (count + grid_cols - 1) / grid_cols;
+    let sw = tile_w + gap;
+    let sh = tile_h + gap;
+    let width = grid_cols * sw + gap;
+    let height = grid_rows * sh + gap;
+    let mut rgb = vec![0u8; width * height * 3];
+    for px in rgb.chunks_exact_mut(3) {
+        px[0] = 8;
+        px[1] = 8;
+        px[2] = 12;
+    }
+    for (t, &i) in order.iter().enumerate() {
+        let ox = (t % grid_cols) * sw + gap;
+        let oy = (t / grid_cols) * sh + gap;
+        let color = palette[(k_orbit[i] as usize) % palette.len()];
+        for (li, &r) in row_order.iter().enumerate() {
+            let bit = (masks[i][r / 64] >> (r % 64)) & 1 == 1;
+            let c = if bit { color } else { (22, 24, 34) };
+            let bx = ox + (li % cols) * cell;
+            let by = oy + (li / cols) * cell;
+            for dy in 0..cell {
+                for dx in 0..cell {
+                    let ix = (by + dy) * width + (bx + dx);
+                    rgb[ix * 3] = c.0;
+                    rgb[ix * 3 + 1] = c.1;
+                    rgb[ix * 3 + 2] = c.2;
+                }
+            }
+        }
+    }
+    group::write_bmp("/tmp/sylow3_coordinate_sheet.bmp", width, height, &rgb).unwrap();
+    println!("wrote /tmp/sylow3_coordinate_sheet.bmp ({width}x{height})");
+}
+
+#[test]
+#[ignore = "reads /tmp/p3_row_coords.txt and /tmp/cone96.bin; writes /tmp/p3_orbit0_sheet.bmp"]
+fn render_p3_orbit27_tic_tac_toe_sheet() {
+    use maph::search::group;
+    let coords = std::fs::read_to_string("/tmp/p3_row_coords.txt").expect("p3 coords");
+    let rows27: Vec<usize> = coords
+        .lines()
+        .filter(|l| l.contains("orbit0"))
+        .map(|l| l.split_whitespace().next().unwrap().parse().unwrap())
+        .collect();
+    assert_eq!(rows27.len(), 27);
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let palette: [(u8, u8, u8); 12] = [
+        (255, 90, 90),
+        (255, 180, 60),
+        (255, 240, 80),
+        (140, 255, 90),
+        (80, 240, 160),
+        (70, 220, 240),
+        (90, 160, 255),
+        (150, 110, 255),
+        (230, 110, 255),
+        (255, 110, 190),
+        (200, 200, 200),
+        (160, 255, 220),
+    ];
+    let cols = 9usize;
+    let rows = 3usize;
+    let cell = 7usize;
+    let gap = 3usize;
+    let tile_w = cols * cell;
+    let tile_h = rows * cell;
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by_key(|&i| {
+        let pop: u32 = rows27
+            .iter()
+            .map(|r| ((masks[i][r / 64] >> (r % 64)) & 1) as u32)
+            .sum();
+        (k_orbit[i], pop, masks[i])
+    });
+    let grid_cols = 16usize;
+    let grid_rows = (count + grid_cols - 1) / grid_cols;
+    let sw = tile_w + gap;
+    let sh = tile_h + gap;
+    let width = grid_cols * sw + gap;
+    let height = grid_rows * sh + gap;
+    let mut rgb = vec![0u8; width * height * 3];
+    for px in rgb.chunks_exact_mut(3) {
+        px[0] = 8;
+        px[1] = 8;
+        px[2] = 12;
+    }
+    for (t, &i) in order.iter().enumerate() {
+        let ox = (t % grid_cols) * sw + gap;
+        let oy = (t / grid_cols) * sh + gap;
+        let color = palette[(k_orbit[i] as usize) % palette.len()];
+        for (li, &r) in rows27.iter().enumerate() {
+            let bit = (masks[i][r / 64] >> (r % 64)) & 1 == 1;
+            let c = if bit { color } else { (22, 24, 34) };
+            let bx = ox + (li % cols) * cell;
+            let by = oy + (li / cols) * cell;
+            for dy in 0..cell {
+                for dx in 0..cell {
+                    let ix = (by + dy) * width + (bx + dx);
+                    rgb[ix * 3] = c.0;
+                    rgb[ix * 3 + 1] = c.1;
+                    rgb[ix * 3 + 2] = c.2;
+                }
+            }
+        }
+    }
+    group::write_bmp("/tmp/p3_orbit0_sheet.bmp", width, height, &rgb).unwrap();
+    println!("wrote /tmp/p3_orbit0_sheet.bmp ({width}x{height})");
+}
+
+#[test]
 #[ignore = "reads /tmp/gens96.txt"]
 fn the_96_row_stabiliser_has_p3_orbit_coordinates() {
     use maph::search::group;

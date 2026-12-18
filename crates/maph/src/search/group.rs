@@ -198,6 +198,91 @@ pub fn orbit_of(group: &[Perm], base: usize) -> HashSet<usize> {
     group.iter().map(|g| g[base]).collect()
 }
 
+/// True when every pair of group elements commutes.
+pub fn is_abelian(group: &[Perm]) -> bool {
+    for a in group {
+        for b in group {
+            if compose(a, b) != compose(b, a) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Coordinates on a transitive orbit under a regular elementary abelian `p`-group (action group
+/// already restricted to the orbit, acting on `0..orbit_len`): returns `(basis, labels)` with
+/// `labels[x]` the base-`p` digit vector in `0..p^rank`.
+pub fn regular_fp_coordinates(
+    action: &[Perm],
+    orbit_len: usize,
+    p: usize,
+    rank: usize,
+) -> Option<(Vec<Perm>, HashMap<usize, usize>)> {
+    let id = identity(orbit_len);
+    let generators: Vec<Perm> = action
+        .iter()
+        .filter(|g| **g != id && order(g) == p)
+        .cloned()
+        .collect();
+    let mut basis: Vec<Perm> = Vec::new();
+    let mut images: Vec<usize> = vec![0];
+    let want = p.pow(rank as u32);
+    for candidate in &generators {
+        if images.len() == want {
+            break;
+        }
+        if !basis
+            .iter()
+            .all(|b| compose(b, candidate) == compose(candidate, b))
+        {
+            continue;
+        }
+        // candidate must generate a new block of p cosets
+        let mut extended = Vec::new();
+        let mut powers: Vec<Perm> = vec![id.clone()];
+        for _ in 1..p {
+            let last = powers.last().unwrap();
+            powers.push(compose(candidate, last));
+        }
+        for x in &images {
+            for g in &powers {
+                extended.push(g[*x]);
+            }
+        }
+        extended.sort_unstable();
+        extended.dedup();
+        if extended.len() > images.len() {
+            basis.push(candidate.clone());
+            images = extended;
+        }
+    }
+    if images.len() != want || basis.len() != rank {
+        return None;
+    }
+    let mut labels: HashMap<usize, usize> = HashMap::new();
+    labels.insert(0, 0);
+    for (bit, g) in basis.iter().enumerate() {
+        let place = p.pow(bit as u32);
+        let current: Vec<(usize, usize)> = labels.iter().map(|(k, v)| (*k, *v)).collect();
+        let mut powers: Vec<Perm> = vec![id.clone()];
+        for _ in 1..p {
+            let last = powers.last().unwrap();
+            powers.push(compose(g, last));
+        }
+        for (x, label) in current {
+            for (digit, power) in powers.iter().enumerate() {
+                labels.entry(power[x]).or_insert(label + digit * place);
+            }
+        }
+    }
+    if labels.len() == want {
+        Some((basis, labels))
+    } else {
+        None
+    }
+}
+
 /// Find a regular elementary abelian 2-subgroup acting on `orbit`: `rank` commuting involutions
 /// whose action on any base point gives all `2^rank` points. Returns `(basis, labels)` where
 /// `labels[row]` is the XOR coordinate in `0..2^rank`, or `None` when the stabiliser has no such
