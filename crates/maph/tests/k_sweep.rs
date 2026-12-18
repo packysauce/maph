@@ -1885,6 +1885,58 @@ fn collatz_on_ternary_coordinates() {
 }
 
 #[test]
+#[ignore = "reads /tmp/p3_row_coords.txt and /tmp/cone96.bin; prints orbit-7/8 tiles"]
+fn inspect_purple_band_masks() {
+    let coords = std::fs::read_to_string("/tmp/p3_row_coords.txt").expect("p3 coords");
+    let rows27: Vec<(usize, usize)> = coords
+        .lines()
+        .filter(|l| l.contains("orbit0"))
+        .map(|l| {
+            let p: Vec<&str> = l.split_whitespace().collect();
+            (
+                p[2].trim_start_matches("label").parse().unwrap(),
+                p[0].parse().unwrap(),
+            )
+        })
+        .collect();
+    let bytes = std::fs::read("/tmp/cone96.bin").expect("cone96 dump");
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let norbit = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    let mut off = 8 + 4 * norbit;
+    let k_orbit: Vec<u8> = bytes[off..off + count].to_vec();
+    off += count;
+    let mut masks = Vec::new();
+    for i in 0..count {
+        let mut words = [0u64; 8];
+        for w in 0..8 {
+            let p = off + i * 64 + w * 8;
+            words[w] = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+        }
+        masks.push(words);
+    }
+    let mut shown = 0;
+    for i in 0..count {
+        if k_orbit[i] == 7 || k_orbit[i] == 8 {
+            println!("mask {i} K-orbit {}", k_orbit[i]);
+            for y in 0..3 {
+                let mut s = String::new();
+                for x in 0..9 {
+                    let label = x + 9 * y;
+                    let row = rows27.iter().find(|(l, _)| *l == label).unwrap().1;
+                    let bit = (masks[i][row / 64] >> (row % 64)) & 1 == 1;
+                    s.push(if bit { '#' } else { '.' });
+                }
+                println!("{s}");
+            }
+            shown += 1;
+            if shown >= 12 {
+                break;
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "reads /tmp/gens96.txt"]
 fn the_96_row_stabiliser_has_p3_orbit_coordinates() {
     use maph::search::group;
