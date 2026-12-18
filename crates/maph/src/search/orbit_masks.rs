@@ -4,7 +4,11 @@
 //! `[usize; N]`, and the orbit table is fixed `[u32; CAP]` storage. All functions are `const fn`
 //! so the same algorithm can be evaluated at compile time or emitted.
 
+use maph_macros::{cuda, metal};
+
 /// Equality of two fixed-size masks without slice/array trait comparisons (not const).
+#[cuda(W = 4)]
+#[metal(W = 4)]
 pub const fn mask_eq<const W: usize>(a: &[u64; W], b: &[u64; W]) -> bool {
     let mut i = 0usize;
     while i < W {
@@ -16,29 +20,41 @@ pub const fn mask_eq<const W: usize>(a: &[u64; W], b: &[u64; W]) -> bool {
     true
 }
 
-/// Move bit `p` to bit `perm[p]` for every set bit `p` of `mask`.
+/// Move bit `p` to bit `perm[p]` for every set bit `p` of `mask`, writing into `out`.
+#[cuda(W = 4, N = 256)]
+#[metal(W = 4, N = 256)]
 pub const fn permute_mask_bits<const W: usize, const N: usize>(
     mask: &[u64; W],
     perm: &[usize; N],
-) -> [u64; W] {
-    let mut out = [0u64; W];
+    out: &mut [u64; W],
+) {
     let mut w = 0usize;
     while w < W {
-        let mut bits = mask[w];
+        out[w] = 0;
+        w += 1;
+    }
+    w = 0;
+    let one: u64 = 1;
+    while w < W {
+        let mut bits: u64 = mask[w];
         while bits != 0 {
-            let b = bits.trailing_zeros() as usize;
+            let mut b: usize = 0;
+            let mut probe: u64 = 1;
+            while (bits & probe) == 0 {
+                b += 1;
+                probe <<= 1;
+            }
             bits &= bits - 1;
-            let p = w * 64 + b;
+            let p: usize = w * 64 + b;
             if p < N {
-                let q = perm[p];
+                let q: usize = perm[p];
                 if q / 64 < W {
-                    out[q / 64] |= 1u64 << (q % 64);
+                    out[q / 64] |= one << (q % 64);
                 }
             }
         }
         w += 1;
     }
-    out
 }
 
 /// A small fixed generator set: the active slots are a few `u64`s and each permutation is
@@ -135,15 +151,18 @@ impl<'a, const G: usize, const N: usize, const WORDS: usize> Iterator
     }
 }
 
-/// FNV-1a hash of a fixed-size mask.
+/// FNV-style xor/shift hash of a fixed-size mask.
+#[cuda(W = 4)]
+#[metal(W = 4)]
 pub const fn mask_hash<const W: usize>(mask: &[u64; W]) -> u64 {
-    let mut h = 0xcbf29ce484222325u64;
-    let mut i = 0usize;
+    let mut h: u64 = 0xcbf29ce484222325u64;
+    let mut i: usize = 0;
     while i < W {
-        let mut b = 0usize;
+        let mut b: usize = 0;
         while b < 8 {
-            h ^= (mask[i] >> (b * 8)) & 0xff;
-            h = h.wrapping_mul(0x100000001b3);
+            h ^= (mask[i] >> (b * 8)) & 0xffu64;
+            h = (h << 11) | (h >> 53);
+            h ^= h >> 7;
             b += 1;
         }
         i += 1;
@@ -339,7 +358,8 @@ pub const fn orbit_reduce_masks<
                 size += 1;
                 let mut gi = 0usize;
                 while gi < GENS {
-                    let img = permute_mask_bits::<W, N>(&masks[k], &gens[gi]);
+                    let mut img = [0u64; W];
+                    permute_mask_bits::<W, N>(&masks[k], &gens[gi], &mut img);
                     let mut found = u32::MAX;
                     let mut j = 0usize;
                     while j < count {
@@ -395,7 +415,8 @@ mod tests {
     #[test]
     fn permute_bits_moves_sets() {
         let p = [1usize, 2, 0];
-        let moved = permute_mask_bits::<1, 3>(&[0b001], &p);
+        let mut moved = [0u64; 1];
+        permute_mask_bits::<1, 3>(&[0b001], &p, &mut moved);
         assert_eq!(moved, [0b010]);
     }
 
