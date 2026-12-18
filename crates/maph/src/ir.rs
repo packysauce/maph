@@ -179,8 +179,15 @@ pub fn wgsl_nodes() -> impl Iterator<Item = &'static WgslNode> {
 pub struct CudaFn {
     /// The CUDA name.
     pub name: &'static str,
-    /// The definition, already rendered.
+    /// The definition, already rendered (attribute defaults folded; a generic with no attribute
+    /// keeps `{{NAME}}` placeholders and is rendered through [`CudaFn::render`]).
     pub definition: &'static str,
+    /// The definition with every const generic parameter as a `{{NAME}}` placeholder.
+    pub template: &'static str,
+    /// The const generic parameters, in declaration order.
+    pub params: &'static [&'static str],
+    /// The attribute-supplied defaults for parameters (`DIM = 49`), if any.
+    pub defaults: &'static [(&'static str, &'static str)],
     /// The definitions this one calls.
     pub dependencies: &'static [&'static CudaFn],
 }
@@ -224,8 +231,15 @@ pub fn cuda_nodes() -> impl Iterator<Item = &'static CudaNode> {
 pub struct MetalFn {
     /// The MSL name.
     pub name: &'static str,
-    /// The definition, already rendered.
+    /// The definition, already rendered (attribute defaults folded; a generic with no attribute
+    /// keeps `{{NAME}}` placeholders and is rendered through [`MetalFn::render`]).
     pub definition: &'static str,
+    /// The definition with every const generic parameter as a `{{NAME}}` placeholder.
+    pub template: &'static str,
+    /// The const generic parameters, in declaration order.
+    pub params: &'static [&'static str],
+    /// The attribute-supplied defaults for parameters (`DIM = 49`), if any.
+    pub defaults: &'static [(&'static str, &'static str)],
     /// The definitions this one calls.
     pub dependencies: &'static [&'static MetalFn],
 }

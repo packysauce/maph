@@ -167,14 +167,27 @@ impl<S: Spelling> Body<S> {
                     let length = self.array_length(&array.len)?;
                     if let syn::Expr::Repeat(repeat) = &*init.expr {
                         let value = self.expression(&repeat.expr)?;
-                        let count: usize = length.parse().map_err(|_| {
-                            syn::Error::new_spanned(
-                                &array.len,
-                                format!("a {} array repeat wants a literal length", S::NAME),
-                            )
-                        })?;
-                        let line = S::local_array(&element, &length, &name, &value, count);
-                        self.line(&line);
+                        match length.parse::<usize>() {
+                            Ok(count) => {
+                                let line = S::local_array(&element, &length, &name, &value, count);
+                                self.line(&line);
+                            }
+                            Err(_) => {
+                                // a symbolic length (`{{DIM}}`): only a zero repeat has a language
+                                // shorthand (`= {}`), which both MSL and CUDA accept
+                                if value != "0" {
+                                    return Err(syn::Error::new_spanned(
+                                        &repeat.expr,
+                                        format!(
+                                            "a {} array repeat with a symbolic length must repeat zero",
+                                            S::NAME
+                                        ),
+                                    ));
+                                }
+                                let line = format!("{element} {name}[{length}] = {{}};");
+                                self.line(&line);
+                            }
+                        }
                         return Ok(());
                     }
                     return Err(syn::Error::new_spanned(
@@ -481,16 +494,45 @@ fn fold_length(
             _ => None,
         }
     }
-    number(length, values, dialect)
-        .map(|value| value.to_string())
-        .ok_or_else(|| {
-            syn::Error::new_spanned(
-                length,
-                format!(
-                    "a {dialect} array length must be a literal or a const parameter with a value"
-                ),
-            )
-        })
+    fn symbolic(expr: &syn::Expr, values: &[(String, String)], dialect: &str) -> Option<String> {
+        match expr {
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(value),
+                ..
+            }) => Some(value.base10_digits().to_string()),
+            syn::Expr::Path(path) => {
+                let ident = path.path.get_ident()?;
+                let wanted = ident.to_string();
+                values
+                    .iter()
+                    .find(|(key, _)| *key == wanted)
+                    .map(|(_, value)| value.clone())
+            }
+            syn::Expr::Binary(binary) => {
+                let left = symbolic(&binary.left, values, dialect)?;
+                let right = symbolic(&binary.right, values, dialect)?;
+                let op = match binary.op {
+                    syn::BinOp::Add(_) => "+",
+                    syn::BinOp::Sub(_) => "-",
+                    syn::BinOp::Mul(_) => "*",
+                    syn::BinOp::Div(_) => "/",
+                    _ => return None,
+                };
+                Some(format!("({left} {op} {right})"))
+            }
+            syn::Expr::Paren(paren) => symbolic(&paren.expr, values, dialect),
+            _ => None,
+        }
+    }
+    if let Some(value) = number(length, values, dialect) {
+        return Ok(value.to_string());
+    }
+    symbolic(length, values, dialect).ok_or_else(|| {
+        syn::Error::new_spanned(
+            length,
+            format!("a {dialect} array length must be a literal or a const parameter with a value"),
+        )
+    })
 }
 
 /// The slice inside `&[T]` or `&mut [T]`.
@@ -548,16 +590,12 @@ pub(crate) fn definition<S: Spelling>(
         match parameter {
             syn::GenericParam::Const(parameter) => {
                 let name = parameter.ident.to_string();
-                let Some((_, literal)) = values.iter().find(|(key, _)| *key == name) else {
-                    return Err(syn::Error::new_spanned(
-                        parameter,
-                        format!(
-                            "a {} const parameter needs its value in the attribute, e.g. `{name} = 16`",
-                            S::NAME
-                        ),
-                    ));
-                };
-                folded.push((name, literal.clone()));
+                // a value in the attribute is the default spelling; otherwise the emitted text keeps
+                // a {{NAME}} placeholder for the CLI (`maph metal --node X --const NAME=...)` to fill.
+                match values.iter().find(|(key, _)| *key == name) {
+                    Some((_, literal)) => folded.push((name, literal.clone())),
+                    None => folded.push((name.clone(), format!("{{{{{name}}}}}"))),
+                }
             }
             other => {
                 return Err(syn::Error::new_spanned(
@@ -585,7 +623,7 @@ pub(crate) fn definition<S: Spelling>(
                 let declaration = match array_of(&typed.ty) {
                     Some(array) => {
                         let element = S::ty(&array.elem)?;
-                        let length = fold_length(&array.len, values, S::NAME)?;
+                        let length = fold_length(&array.len, &folded, S::NAME)?;
                         S::array_parameter(&name, &element, &length)
                     }
                     None => match slice_of(&typed.ty) {
@@ -612,4 +650,22 @@ pub(crate) fn definition<S: Spelling>(
     body.block(&function.block)?;
     let signature = S::signature(&name, &parameters, returns.as_deref());
     Ok(format!("{signature}\n{}}}\n", body.out))
+}
+
+/// A template spelling: every const generic parameter is left as a `{{NAME}}` placeholder so a
+/// host (the CLI, with `--const NAME=...`) can choose the instantiation, and one emitted body
+/// serves every dimension. `values` still provides defaults for the dialect's folding of anything
+/// that must be numeric at compile time; placeholders are substituted at render time in `gl`.
+pub(crate) fn template<S: Spelling>(
+    function: &syn::ItemFn,
+    ceiling: Option<u32>,
+) -> Result<String, syn::Error> {
+    let mut with_markers: Vec<(String, String)> = Vec::new();
+    for parameter in &function.sig.generics.params {
+        if let syn::GenericParam::Const(parameter) = parameter {
+            let name = parameter.ident.to_string();
+            with_markers.push((name.clone(), format!("{{{{{name}}}}}")));
+        }
+    }
+    definition::<S>(function, ceiling, &with_markers)
 }

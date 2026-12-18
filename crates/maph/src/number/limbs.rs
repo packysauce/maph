@@ -584,8 +584,8 @@ pub const fn pair_if_adjacent<const DIM: usize, const LOG: usize, const WORDS: u
 }
 /// The 32k-block pair kernel on flat row-major rays (`ray[p*DIM + i]`), the layout the block
 /// buffers use (unlike the `(j << LOG) | i` beano layout of the 128-ray kernels).
-#[cuda(DIM = 48)]
-#[metal(DIM = 48)]
+#[cuda]
+#[metal]
 pub const fn block_pair_ray<const DIM: usize>(
     row_lo: &[u64; DIM],
     row_hi: &[u64; DIM],
@@ -634,16 +634,16 @@ pub const fn block_pair_ray<const DIM: usize>(
         dq_lo = next2;
         i += 1;
     }
-    combine_rays_48(
+    combine_rays(
         dp_lo, dp_hi, &q_lo, &q_hi, dq_lo, dq_hi, &p_lo, &p_hi, out_lo, out_hi,
     );
-    normalise_ray_48(out_lo, out_hi);
+    normalise_ray(out_lo, out_hi);
 }
 
 /// One adjacent pair of a 32k-block row step: `adjacent_pair` on the flat mask table, then
 /// `block_pair_ray` on the flat row-major ray buffer. Returns 1 and writes `out` when adjacent.
-#[cuda(DIM = 48, WORDS = 4)]
-#[metal(DIM = 48, WORDS = 4)]
+#[cuda]
+#[metal]
 pub const fn block_pair_if_adjacent<const DIM: usize, const WORDS: usize>(
     row_lo: &[u64; DIM],
     row_hi: &[u64; DIM],
@@ -666,8 +666,8 @@ pub const fn block_pair_if_adjacent<const DIM: usize, const WORDS: usize>(
 }
 
 /// Signs of `row · ray_p` on flat row-major rays (`ray[p*DIM + i]`), the 32k block layout.
-#[cuda(DIM = 48)]
-#[metal(DIM = 48)]
+#[cuda]
+#[metal]
 pub const fn block_dot_sign<const DIM: usize>(
     row_lo: &[u64; DIM],
     row_hi: &[u64; DIM],
@@ -703,105 +703,4 @@ pub const fn block_dot_sign<const DIM: usize>(
         return 1;
     }
     0
-}
-
-#[cuda(DIM = 48)]
-#[metal(DIM = 48)]
-pub const fn combine_rays_48<const DIM: usize>(
-    dp_lo: u64,
-    dp_hi: u64,
-    q_lo: &[u64; DIM],
-    q_hi: &[u64; DIM],
-    dq_lo: u64,
-    dq_hi: u64,
-    p_lo: &[u64; DIM],
-    p_hi: &[u64; DIM],
-    out_lo: &mut [u64; DIM],
-    out_hi: &mut [u64; DIM],
-) {
-    let mut k: usize = 0;
-    while k < DIM {
-        let ql: u64 = q_lo[k];
-        let qh: u64 = q_hi[k];
-        let left_lo: u64 = dp_lo * ql;
-        let left_hi: u64 = mul_hi(dp_lo, ql) + dp_lo * qh + dp_hi * ql;
-        let pl: u64 = p_lo[k];
-        let ph: u64 = p_hi[k];
-        let right_lo: u64 = dq_lo * pl;
-        let right_hi: u64 = mul_hi(dq_lo, pl) + dq_lo * ph + dq_hi * pl;
-        let lo: u64 = left_lo - right_lo;
-        let mut hi: u64 = left_hi - right_hi;
-        if left_lo < right_lo {
-            hi -= 1;
-        }
-        out_lo[k] = lo;
-        out_hi[k] = hi;
-        k += 1;
-    }
-}
-
-#[cuda(DIM = 48)]
-#[metal(DIM = 48)]
-pub const fn divide_ray_48<const DIM: usize>(
-    d_lo: u64,
-    d_hi: u64,
-    lo: &mut [u64; DIM],
-    hi: &mut [u64; DIM],
-) {
-    let mut k: usize = 0;
-    while k < DIM {
-        let mut a_lo: u64 = lo[k];
-        let mut a_hi: u64 = hi[k];
-        let negative: bool = (a_hi >> 63) != 0;
-        if negative {
-            a_lo = ones64() - a_lo + 1;
-            if a_lo == 0 {
-                a_hi = ones64() - a_hi + 1;
-            } else {
-                a_hi = ones64() - a_hi;
-            }
-        }
-        let mut q: [u64; 2] = [0; 2];
-        divide128(a_lo, a_hi, d_lo, d_hi, &mut q);
-        let mut q_lo: u64 = q[0];
-        let mut q_hi: u64 = q[1];
-        if negative {
-            q_lo = ones64() - q_lo + 1;
-            if q_lo == 0 {
-                q_hi = ones64() - q_hi + 1;
-            } else {
-                q_hi = ones64() - q_hi;
-            }
-        }
-        lo[k] = q_lo;
-        hi[k] = q_hi;
-        k += 1;
-    }
-}
-
-#[cuda(DIM = 48)]
-#[metal(DIM = 48)]
-pub const fn normalise_ray_48<const DIM: usize>(lo: &mut [u64; DIM], hi: &mut [u64; DIM]) {
-    let mut g: [u64; 2] = [0; 2];
-    let mut k: usize = 0;
-    while k < DIM {
-        let mut a_lo: u64 = lo[k];
-        let mut a_hi: u64 = hi[k];
-        if (a_hi >> 63) != 0 {
-            a_lo = ones64() - a_lo + 1;
-            if a_lo == 0 {
-                a_hi = ones64() - a_hi + 1;
-            } else {
-                a_hi = ones64() - a_hi;
-            }
-        }
-        let mut next: [u64; 2] = [0; 2];
-        gcd128(g[0], g[1], a_lo, a_hi, &mut next);
-        g[0] = next[0];
-        g[1] = next[1];
-        k += 1;
-    }
-    if (g[0] | g[1]) != 0 {
-        divide_ray_48(g[0], g[1], lo, hi);
-    }
 }

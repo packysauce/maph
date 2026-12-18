@@ -277,3 +277,24 @@ fn a_const_fn_over_an_array_emits_for_metal_and_cuda() {
         "{cuda}"
     );
 }
+
+#[test]
+fn const_generic_parameters_are_cli_bindings() {
+    use maph::number::limbs::METAL_BLOCK_PAIR_RAY;
+    assert_eq!(METAL_BLOCK_PAIR_RAY.params, &["DIM"]);
+    assert!(METAL_BLOCK_PAIR_RAY.defaults.is_empty());
+    let bindings = vec![("DIM".to_string(), "39".to_string())];
+    let source = METAL_BLOCK_PAIR_RAY
+        .with_dependencies_bound(&bindings)
+        .expect("DIM=39 renders");
+    assert!(source.contains("void block_pair_ray(ulong row_lo[39]"));
+    assert!(source.contains("void combine_rays(ulong dp_lo, ulong dp_hi, ulong q_lo[39]"));
+    assert!(source.contains("void normalise_ray(ulong lo[39]"));
+    assert!(!source.contains("{{"));
+    assert!(
+        METAL_BLOCK_PAIR_RAY
+            .with_dependencies_bound(&[])
+            .unwrap_err()
+            .contains("missing value for const parameter `DIM`")
+    );
+}

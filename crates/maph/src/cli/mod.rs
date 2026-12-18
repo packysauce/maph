@@ -304,6 +304,9 @@ pub enum Verb {
         /// emit every registered step for this target and print what is missing, if anything
         #[arg(long)]
         steps: bool,
+        /// const generic value for a parameterized node, repeatable: `--const DIM=39`
+        #[arg(long = "const", value_name = "NAME=VALUE")]
+        consts: Vec<String>,
     },
     /// print the Metal module: every `#[metal]` body, or one node with its dependencies, or the grid kernel
     Metal {
@@ -319,6 +322,9 @@ pub enum Verb {
         /// emit every registered step for this target and print what is missing, if anything
         #[arg(long)]
         steps: bool,
+        /// const generic value for a parameterized node, repeatable: `--const DIM=39`
+        #[arg(long = "const", value_name = "NAME=VALUE")]
+        consts: Vec<String>,
     },
     /// the algebra/operator table, and its trait witnesses
     Algebra {

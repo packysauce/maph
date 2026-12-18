@@ -1963,7 +1963,32 @@ pub fn wgsl(node: Option<&str>, report: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn cuda(node: Option<&str>, report: bool, kernel: bool, steps: bool) -> Result<(), String> {
+/// Parse repeatable `--const NAME=VALUE` into ordered `(name, value)` bindings.
+fn parse_const_bindings(specs: &[String]) -> Result<Vec<(String, String)>, String> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for spec in specs {
+        let Some((name, value)) = spec.split_once('=') else {
+            return Err(format!("--const expects NAME=VALUE, got `{spec}`"));
+        };
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(format!("--const name `{name}` is not an identifier"));
+        }
+        if value.is_empty() || !value.chars().all(|c| c.is_ascii_digit()) {
+            return Err(format!("--const value `{value}` is not an integer literal"));
+        }
+        out.retain(|(key, _)| key != name);
+        out.push((name.to_string(), value.to_string()));
+    }
+    Ok(out)
+}
+
+pub fn cuda(
+    node: Option<&str>,
+    report: bool,
+    kernel: bool,
+    steps: bool,
+    consts: &[String],
+) -> Result<(), String> {
     if steps {
         return steps_for_target("cuda");
     }
@@ -2011,8 +2036,25 @@ pub fn cuda(node: Option<&str>, report: bool, kernel: bool, steps: bool) -> Resu
                 .join(", ");
             return Err(format!("no CUDA node `{name}`; available: {available}"));
         };
-        print!("{}", node.root.with_dependencies());
+        let bindings = parse_const_bindings(consts)?;
+        for (name, _) in &bindings {
+            if !node.root.params.contains(&name.as_str()) {
+                return Err(format!(
+                    "`{name}` is not a const parameter of `{}`; parameters: {}",
+                    node.root.name,
+                    if node.root.params.is_empty() {
+                        "none".to_string()
+                    } else {
+                        node.root.params.join(", ")
+                    }
+                ));
+            }
+        }
+        print!("{}", node.root.with_dependencies_bound(&bindings)?);
         return Ok(());
+    }
+    if !consts.is_empty() {
+        return Err("--const applies to one node: pass --node <name>".to_string());
     }
     print!("{}", maph::gl::cuda_roots());
     Ok(())
@@ -2069,7 +2111,13 @@ pub fn steps_for_target(target: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn metal(node: Option<&str>, report: bool, kernel: bool, steps: bool) -> Result<(), String> {
+pub fn metal(
+    node: Option<&str>,
+    report: bool,
+    kernel: bool,
+    steps: bool,
+    consts: &[String],
+) -> Result<(), String> {
     if steps {
         return steps_for_target("metal");
     }
@@ -2117,8 +2165,25 @@ pub fn metal(node: Option<&str>, report: bool, kernel: bool, steps: bool) -> Res
                 .join(", ");
             return Err(format!("no MSL node `{name}`; available: {available}"));
         };
-        print!("{}", node.root.with_dependencies());
+        let bindings = parse_const_bindings(consts)?;
+        for (name, _) in &bindings {
+            if !node.root.params.contains(&name.as_str()) {
+                return Err(format!(
+                    "`{name}` is not a const parameter of `{}`; parameters: {}",
+                    node.root.name,
+                    if node.root.params.is_empty() {
+                        "none".to_string()
+                    } else {
+                        node.root.params.join(", ")
+                    }
+                ));
+            }
+        }
+        print!("{}", node.root.with_dependencies_bound(&bindings)?);
         return Ok(());
+    }
+    if !consts.is_empty() {
+        return Err("--const applies to one node: pass --node <name>".to_string());
     }
     print!("{}", maph::gl::metal_roots());
     Ok(())

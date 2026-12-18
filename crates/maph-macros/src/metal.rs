@@ -269,6 +269,32 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
                 Ok(text) => text,
                 Err(error) => return error.to_compile_error().into(),
             };
+            let template_text = match crate::shader::template::<Metal>(&function, None) {
+                Ok(text) => text,
+                Err(error) => return error.to_compile_error().into(),
+            };
+            let param_names: Vec<syn::LitStr> = function
+                .sig
+                .generics
+                .params
+                .iter()
+                .filter_map(|parameter| match parameter {
+                    syn::GenericParam::Const(parameter) => Some(syn::LitStr::new(
+                        &parameter.ident.to_string(),
+                        parameter.ident.span(),
+                    )),
+                    _ => None,
+                })
+                .collect();
+            let default_rows: Vec<proc_macro2::TokenStream> = arguments
+                .consts
+                .iter()
+                .map(|(key, value)| {
+                    let key = syn::LitStr::new(key, function.sig.ident.span());
+                    let value = syn::LitStr::new(value, function.sig.ident.span());
+                    quote! { (#key, #value) }
+                })
+                .collect();
             let constant = format_ident!("METAL_{}", name.to_string().to_uppercase());
             let mut dependencies = calls_marked(&function, "METAL");
             // the METAL table renames a few Rust helpers to intrinsics; they are not rows to link against
@@ -288,6 +314,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
             let error_field = option_lit(arguments.error.clone(), name.span());
             let marker = format_ident!("{}MetalShader", pascal_case(&name.to_string()));
             let text = syn::LitStr::new(&text, name.span());
+            let template_text = syn::LitStr::new(&template_text, name.span());
             let (field_item, field_value) = field_row(&function, "metal");
             let signature_value = signature_row(&function);
             quote! {
@@ -299,6 +326,9 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
                 pub const #constant: ::maph::ir::MetalFn = ::maph::ir::MetalFn {
                     name: ::core::stringify!(#name),
                     definition: #text,
+                    template: #template_text,
+                    params: &[ #( #param_names ),* ],
+                    defaults: &[ #( #default_rows ),* ],
                     dependencies: &[ #( & #dependencies ),* ],
                 };
 
@@ -357,6 +387,9 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
                 pub const #constant: ::maph::ir::MetalFn = ::maph::ir::MetalFn {
                     name: ::core::stringify!(#name),
                     definition: #text,
+                    template: #text,
+                    params: &[],
+                    defaults: &[],
                     dependencies: &[],
                 };
 
