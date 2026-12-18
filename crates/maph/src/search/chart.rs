@@ -66,7 +66,8 @@ impl<'a> ChartConfig<'a> {
     }
 
     pub fn order(&self) -> usize {
-        group::closure(self.generators, self.n).len()
+        // Schreier–Sims chain product: no full group enumeration, so this survives large orders.
+        group::order_from_generators(self.generators, self.n)
     }
 
     pub fn primes(&self) -> Vec<usize> {
