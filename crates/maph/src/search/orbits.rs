@@ -571,6 +571,167 @@ pub fn quotient_insert_wide<
     }
 }
 
+/// Apply a row permutation to a zero-set mask: bit `p` moves to bit `perm[p]`.
+pub fn permute_mask<const MWORDS: usize>(mask: &[u64; MWORDS], perm: &[usize]) -> [u64; MWORDS] {
+    let mut out = [0u64; MWORDS];
+    let mut w = 0usize;
+    while w < MWORDS {
+        let mut bits = mask[w];
+        while bits != 0 {
+            let b = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            let p = w * 64 + b;
+            if p < perm.len() {
+                let q = perm[p];
+                if q / 64 < MWORDS {
+                    out[q / 64] |= 1u64 << (q % 64);
+                }
+            }
+        }
+        w += 1;
+    }
+    out
+}
+
+/// One quotient row step over an H-invariant quotient state, where `row` is fixed by H (so its
+/// sign is constant on each H-orbit). `mats[h]` and `perms[h]` are the linear action and row
+/// permutation of every element of H. Carries positive/zero orbit reps and enumerates adjacent
+/// positive×negative pairs as `(rep_i, h·rep_j)` modulo the simultaneous H-action; fresh rays are
+/// inserted by canonical orbit representative. Fixed arrays only; the group element list is the
+/// caller's finite H.
+pub fn quotient_row_step_wide<
+    const DIM: usize,
+    const CAP: usize,
+    const OC: usize,
+    const HORD: usize,
+    const W: usize,
+    const MWORDS: usize,
+>(
+    row: &[Wide<W>; DIM],
+    row_index: usize,
+    mats: &[[[Wide<W>; DIM]; DIM]; HORD],
+    perms: &[&[usize]; HORD],
+    reps: &[[Wide<W>; DIM]; CAP],
+    rep_masks: &[[u64; MWORDS]; CAP],
+    rep_sizes: &[u32; CAP],
+    count: usize,
+    out_reps: &mut [[Wide<W>; DIM]; CAP],
+    out_masks: &mut [[u64; MWORDS]; CAP],
+    out_sizes: &mut [u32; CAP],
+    out_count: &mut usize,
+    workspace: &mut [[Wide<W>; DIM]; OC],
+) -> bool {
+    let _ = rep_sizes;
+    *out_count = 0usize;
+    let mut complete = true;
+    let mut dots = [Wide::<W>::zero(); CAP];
+    let mut signs = [0i8; CAP];
+    let mut i = 0usize;
+    while i < count {
+        dots[i] = dot_wide::<DIM, W>(row, &reps[i]);
+        signs[i] = sign_wide(&dots[i]) as i8;
+        i += 1;
+    }
+    // carry positive and zero representatives (row bit on zeros)
+    i = 0;
+    while i < count {
+        if signs[i] >= 0 {
+            let mut mask = rep_masks[i];
+            if signs[i] == 0 && row_index / 64 < MWORDS {
+                mask[row_index / 64] |= 1u64 << (row_index % 64);
+            }
+            let (_, ok) = quotient_insert_wide::<DIM, CAP, OC, HORD, W, MWORDS>(
+                &reps[i], mask, mats, out_reps, out_masks, out_sizes, out_count, workspace,
+            );
+            complete &= ok;
+        }
+        i += 1;
+    }
+    // positive × negative orbit representatives; enumerate h·q for h in H
+    let mut pi = 0usize;
+    while pi < count {
+        if signs[pi] > 0 {
+            let mut ni = 0usize;
+            while ni < count {
+                if signs[ni] < 0 {
+                    let mut hi = 0usize;
+                    while hi < HORD {
+                        let q = apply_wide::<DIM, W>(&mats[hi], &reps[ni]);
+                        let qmask = permute_mask::<MWORDS>(&rep_masks[ni], perms[hi]);
+                        let mut inter = [0u64; MWORDS];
+                        let mut shared = 0u32;
+                        let mut w = 0usize;
+                        while w < MWORDS {
+                            inter[w] = rep_masks[pi][w] & qmask[w];
+                            shared += inter[w].count_ones();
+                            w += 1;
+                        }
+                        if (shared as usize) >= DIM.saturating_sub(2) {
+                            // witness scan over the full H-invariant state, row by row modulo H
+                            let mut adjacent = true;
+                            let mut ri = 0usize;
+                            'witness: while ri < count {
+                                let mut gi = 0usize;
+                                while gi < HORD {
+                                    let rimg = apply_wide::<DIM, W>(&mats[gi], &reps[ri]);
+                                    if rimg != reps[pi] && rimg != q {
+                                        let rmask =
+                                            permute_mask::<MWORDS>(&rep_masks[ri], perms[gi]);
+                                        let mut contains = true;
+                                        let mut w2 = 0usize;
+                                        while w2 < MWORDS {
+                                            if inter[w2] & !rmask[w2] != 0 {
+                                                contains = false;
+                                                break;
+                                            }
+                                            w2 += 1;
+                                        }
+                                        if contains {
+                                            adjacent = false;
+                                            break 'witness;
+                                        }
+                                    }
+                                    gi += 1;
+                                }
+                                ri += 1;
+                            }
+                            if adjacent {
+                                let dq = dot_wide::<DIM, W>(row, &q);
+                                let fresh = combine_wide::<DIM, W>(&reps[pi], &q, dots[pi], dq);
+                                let mut zero_ray = true;
+                                let mut k = 0usize;
+                                while k < DIM {
+                                    if !fresh[k].is_zero() {
+                                        zero_ray = false;
+                                        break;
+                                    }
+                                    k += 1;
+                                }
+                                if !zero_ray {
+                                    let mut mask = inter;
+                                    if row_index / 64 < MWORDS {
+                                        mask[row_index / 64] |= 1u64 << (row_index % 64);
+                                    }
+                                    let (_, ok) =
+                                        quotient_insert_wide::<DIM, CAP, OC, HORD, W, MWORDS>(
+                                            &fresh, mask, mats, out_reps, out_masks, out_sizes,
+                                            out_count, workspace,
+                                        );
+                                    complete &= ok;
+                                }
+                            }
+                        }
+                        hi += 1;
+                    }
+                }
+                ni += 1;
+            }
+        }
+        pi += 1;
+    }
+    complete
+}
+
 /// Expand orbit representatives into their full invariant ray set under the generator matrices
 /// (fixed arrays, bounded BFS over the output arena). Returns `(rays, count, complete)`.
 pub fn expand_orbits_wide<

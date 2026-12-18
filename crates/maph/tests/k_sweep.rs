@@ -2501,6 +2501,56 @@ fn canonical_orbit_reps_96_cone() {
 }
 
 #[test]
+fn quotient_row_step_synthetic_pair() {
+    use maph::search::orbits::quotient_row_step_wide;
+    use maph::search::wide::Wide;
+    type W = Wide<2>;
+    const DIM: usize = 2;
+    const CAP: usize = 4;
+    const OC: usize = 4;
+    let mats = [[[W::from_i128(1), W::zero()], [W::zero(), W::from_i128(1)]]];
+    let perm0 = [0usize, 1];
+    let perms = [&perm0[..]];
+    let mut reps = [[W::zero(); DIM]; CAP];
+    reps[0] = [W::from_i128(1), W::zero()];
+    reps[1] = [W::from_i128(-2), W::from_i128(1)];
+    let mut masks = [[0u64; 1]; CAP];
+    masks[0] = [2u64];
+    masks[1] = [1u64];
+    let sizes = [1u32; CAP];
+    let row = [W::from_i128(1), W::from_i128(1)];
+    let mut out_reps = [[W::zero(); DIM]; CAP];
+    let mut out_masks = [[0u64; 1]; CAP];
+    let mut out_sizes = [0u32; CAP];
+    let mut out_count = 0usize;
+    let mut ws = [[W::zero(); DIM]; OC];
+    let complete = quotient_row_step_wide::<DIM, CAP, OC, 1, 2, 1>(
+        &row,
+        2,
+        &mats,
+        &perms,
+        &reps,
+        &masks,
+        &sizes,
+        2,
+        &mut out_reps,
+        &mut out_masks,
+        &mut out_sizes,
+        &mut out_count,
+        &mut ws,
+    );
+    assert!(complete);
+    assert_eq!(out_count, 2);
+    // exact vectors: carry (1,0) mask 2; fresh (-1,1) mask 4
+    assert_eq!(out_reps[0], [W::from_i128(1), W::zero()]);
+    assert_eq!(out_masks[0], [2u64]);
+    assert_eq!(out_reps[1], [W::from_i128(-1), W::from_i128(1)]);
+    assert_eq!(out_masks[1], [4u64]);
+    assert_eq!(out_sizes[0], 1);
+    assert_eq!(out_sizes[1], 1);
+}
+
+#[test]
 #[ignore = "reads /tmp/cone144.bin; row frequency of zero sets (camera/row-knockout probe)"]
 fn cone144_row_frequency_probe() {
     let bytes = std::fs::read("/tmp/cone144.bin").expect("cone144 dump");
