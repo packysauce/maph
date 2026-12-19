@@ -1,31 +1,16 @@
-// The harness every portfolio scene shares.
+// Shared reactive workbench harness for `maph portfolio` ("analytic Desmos").
 //
-// A scene supplies one fragment shader, a declarative table of SliderSocket controls (matching Blender's
-// `NodeSocketFloat` / `NodeSocketInt` `(name, default, min, max, step)` shape), optional presets, and optional
-// hooks (`frame`, `drag`, `dragX`, `zoom`, `hover`, `key`). Everything else — the WebGL context, resize,
-// animation lifecycle (cleanly torn down on scene switch!), slider/preset/play/reset/hide-UI wiring, URL
-// hash state, hover coordinates, and shader compile error overlay — lives here once.
+// Each scene supplies:
+//   - a fragment shader (validated against `maph::gl::prelude()`),
+//   - declarative Blender-style `SliderSocket` specs (`id`, `uniform`, `label`, `min`, `max`, `step`, `value`),
+//   - optional landmark `presets`,
+//   - optional `sidePlot` callback to render a synchronized live 2D analytic chart in the right inspector rail,
+//   - optional `expr` callback returning a live formatted mathematical expression bar,
+//   - optional interaction hooks (`frame`, `drag`, `dragX`, `zoom`, `hover`, `key`).
 //
 // Loaded as a classic script, not a module: pages open cleanly from `file://` as well as GitHub Pages.
-// This file contains no mathematics and makes no claim.
+// Clean teardown (`dispose()`) guarantees zero leaked RAF loops, WebGL resources, or event listeners on scene switch.
 
-/**
- * @param {object} options
- * @param {string} options.fragment       fragment shader source (prelude + scene main)
- * @param {string[]} [options.uniforms]   uniform names beyond `u_res`, `u_time`, `u_mouse`, and slider uniforms
- * @param {Array<object>} [options.sockets]  declarative SliderSocket definitions: { id, uniform, label, min, max, step, value, fmt? }
- * @param {Array<object>} [options.presets]  declarative preset buttons: { label, values, accent? }
- * @param {HTMLElement} [options.deck]    container where slider & preset widgets are rendered
- * @param {HTMLElement} [options.readout] optional hover/status readout element
- * @param {boolean} [options.autoplay]    whether time advances automatically (default true)
- * @param {(uniforms, view, gl, state) => void} [options.frame]
- * @param {(view, dx, dy, state) => void} [options.drag]
- * @param {(view, dx, state) => void} [options.dragX]
- * @param {(view, deltaY, state) => void} [options.zoom]
- * @param {(view, mx, my, state) => string|void} [options.hover]
- * @param {(view, key, state) => void} [options.key]
- * @param {string} [options.canvas]
- */
 function maphView(options) {
   const canvas = document.getElementById(options.canvas || 'view');
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
@@ -86,7 +71,6 @@ function maphView(options) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
 
-  // Live socket state: every SliderSocket writes straight into `state[socket.id]` AND its GLSL uniform!
   const defaults = {};
   const state = {};
   const controls = {};
@@ -94,6 +78,16 @@ function maphView(options) {
     defaults[s.id] = s.value;
     state[s.id] = s.value;
   }
+
+  function formatVal(val, spec) {
+    if (spec.step >= 1) return String(Math.round(val));
+    if (spec.step >= 0.1) return val.toFixed(1);
+    return val.toFixed(2);
+  }
+
+  const sideCanvas = options.sideCanvas || null;
+  const sideCtx = sideCanvas ? sideCanvas.getContext('2d') : null;
+  let sideDirty = true;
 
   const view = {
     time: 0,
@@ -109,6 +103,7 @@ function maphView(options) {
     width: 0,
     height: 0,
     state,
+    markPlotDirty() { sideDirty = true; },
     setSocket(id, value) {
       const c = controls[id];
       if (!c) return;
@@ -116,55 +111,77 @@ function maphView(options) {
       state[id] = clamped;
       c.input.value = String(clamped);
       c.output.textContent = formatVal(clamped, c.spec);
+      sideDirty = true;
     },
     reset() {
       for (const s of sockets) view.setSocket(s.id, defaults[s.id]);
       view.zoom = 1;
       view.panX = 0;
       view.panY = 0;
+      sideDirty = true;
     },
   };
 
-  function formatVal(val, spec) {
-    if (spec.step >= 1) return String(Math.round(val));
-    if (spec.step >= 0.1) return val.toFixed(1);
-    return val.toFixed(2);
-  }
-
-  // Build reactive Blender-inspired slider deck + preset pills inside `options.deck`
+  // Build Pebble-observatory Desmos inspector cards inside `options.deck`
   const deck = options.deck;
   if (deck) {
     deck.innerHTML = '';
 
     if (presets.length > 0) {
+      const pWrap = document.createElement('div');
+      pWrap.className = 'deck-section';
+      const pHdr = document.createElement('div');
+      pHdr.className = 'sec-hdr';
+      pHdr.innerHTML = '<span>landmarks</span><strong>snap sockets</strong>';
+      pWrap.appendChild(pHdr);
+
       const pRow = document.createElement('div');
       pRow.className = 'preset-row';
       for (const p of presets) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'pill-btn' + (p.accent ? ' accent' : '');
+        btn.className = 'pill-btn' + (p.accent ? ' crit' : '');
         btn.textContent = p.label;
         btn.addEventListener('click', () => {
           for (const [k, v] of Object.entries(p.values || {})) {
             view.setSocket(k, v);
           }
+          sideDirty = true;
         });
         pRow.appendChild(btn);
       }
-      deck.appendChild(pRow);
+      pWrap.appendChild(pRow);
+      deck.appendChild(pWrap);
     }
 
     if (sockets.length > 0) {
+      const sWrap = document.createElement('div');
+      sWrap.className = 'deck-section';
+      const sHdr = document.createElement('div');
+      sHdr.className = 'sec-hdr';
+      sHdr.innerHTML = '<span>sockets</span><strong>' + sockets.length + ' uniform(s)</strong>';
+      sWrap.appendChild(sHdr);
+
       const grid = document.createElement('div');
       grid.className = 'socket-list';
       for (const spec of sockets) {
         const row = document.createElement('div');
         row.className = 'socket-row';
 
+        const top = document.createElement('div');
+        top.className = 'socket-top';
+
         const label = document.createElement('label');
         label.htmlFor = 'sock-' + spec.id;
         label.textContent = spec.label;
         label.title = spec.uniform + ' [' + spec.min + ' .. ' + spec.max + ']';
+
+        const output = document.createElement('output');
+        output.htmlFor = 'sock-' + spec.id;
+        output.textContent = formatVal(spec.value, spec);
+
+        top.appendChild(label);
+        top.appendChild(output);
 
         const input = document.createElement('input');
         input.type = 'range';
@@ -174,23 +191,20 @@ function maphView(options) {
         input.step = String(spec.step);
         input.value = String(spec.value);
 
-        const output = document.createElement('output');
-        output.htmlFor = input.id;
-        output.textContent = formatVal(spec.value, spec);
-
         input.addEventListener('input', () => {
           const v = Number(input.value);
           state[spec.id] = v;
           output.textContent = formatVal(v, spec);
+          sideDirty = true;
         });
 
-        row.appendChild(label);
+        row.appendChild(top);
         row.appendChild(input);
-        row.appendChild(output);
         grid.appendChild(row);
         controls[spec.id] = { spec, input, output };
       }
-      deck.appendChild(grid);
+      sWrap.appendChild(grid);
+      deck.appendChild(sWrap);
     }
 
     const actions = document.createElement('div');
@@ -198,10 +212,10 @@ function maphView(options) {
 
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
-    playBtn.className = 'pill-btn' + (view.playing ? ' active' : '');
+    playBtn.className = 'pill-btn' + (view.playing ? ' on' : '');
     const syncPlay = () => {
-      playBtn.textContent = view.playing ? 'pause' : 'play';
-      playBtn.classList.toggle('active', view.playing);
+      playBtn.textContent = view.playing ? 'pause t' : 'play t';
+      playBtn.classList.toggle('on', view.playing);
     };
     syncPlay();
     playBtn.addEventListener('click', () => {
@@ -221,23 +235,29 @@ function maphView(options) {
 
     const kbd = document.createElement('div');
     kbd.className = 'kbd-hint';
-    kbd.innerHTML = '<kbd>space</kbd> play · <kbd>r</kbd> reset · <kbd>h</kbd> hide ui';
+    kbd.innerHTML = '<kbd>space</kbd> play · <kbd>r</kbd> reset · <kbd>h</kbd> zen mode';
     deck.appendChild(kbd);
     view._syncPlay = syncPlay;
   }
 
-  function resize() {
+  function fitCanvas(el) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(1, Math.floor((rect.width || innerWidth) * dpr));
-    const h = Math.max(1, Math.floor((rect.height || innerHeight) * dpr));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    const rect = el.getBoundingClientRect();
+    const w = Math.max(1, Math.floor((rect.width || 300) * dpr));
+    const h = Math.max(1, Math.floor((rect.height || 180) * dpr));
+    if (el.width !== w || el.height !== h) {
+      el.width = w;
+      el.height = h;
     }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    view.width = canvas.width;
-    view.height = canvas.height;
+    return { w, h, dpr };
+  }
+
+  function resize() {
+    const { w, h } = fitCanvas(canvas);
+    gl.viewport(0, 0, w, h);
+    view.width = w;
+    view.height = h;
+    sideDirty = true;
   }
   resize();
 
@@ -276,11 +296,13 @@ function maphView(options) {
       view.panX -= dx / Math.max(rect.width, 1) / Math.max(view.zoom, 1e-6);
       view.panY += dy / Math.max(rect.height, 1) / Math.max(view.zoom, 1);
     }
+    sideDirty = true;
   };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
     view.zoom *= Math.exp(-e.deltaY * 0.001);
     if (options.zoom) options.zoom(view, e.deltaY, state);
+    sideDirty = true;
   };
   const onKeyDown = (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -321,13 +343,23 @@ function maphView(options) {
     gl.uniform1f(uniforms.u_time, view.time);
     if (uniforms.u_mouse) gl.uniform2f(uniforms.u_mouse, view.mouseX, view.mouseY);
 
-    // Push every SliderSocket straight to its GLSL uniform before scene hooks run
     for (const s of sockets) {
       const loc = uniforms[s.uniform];
       if (loc) gl.uniform1f(loc, state[s.id]);
     }
     if (options.frame) options.frame(uniforms, view, gl, state);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (options.expr && options.exprBox) {
+      const html = options.expr(view, state);
+      if (typeof html === 'string') options.exprBox.innerHTML = html;
+    }
+    if (options.sidePlot && sideCanvas && sideCtx && (sideDirty || options.sidePlotLive)) {
+      const { w, h, dpr } = fitCanvas(sideCanvas);
+      options.sidePlot(sideCtx, w, h, dpr, view, state);
+      sideDirty = false;
+    }
+
     rafId = requestAnimationFrame(frame);
   }
   rafId = requestAnimationFrame(frame);
