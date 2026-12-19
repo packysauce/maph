@@ -100,6 +100,17 @@ pub fn certificate(
     out
 }
 
+/// Left-pad or truncate a mask to four words: scenario 2424 has 256 vertices (4 words), 2324 has 144 (3 words).
+fn mask4(raw: &[u64]) -> [u64; 4] {
+    let mut out = [0u64; 4];
+    let mut i = 0usize;
+    while i < raw.len() && i < 4 {
+        out[i] = raw[i];
+        i += 1;
+    }
+    out
+}
+
 /// Canonicalise a batch of raw masks: GPU grid canonicaliser when a daemon/runner is configured,
 /// otherwise the precomputed CPU canonicaliser with a raw-mask cache.
 fn canonicalize_batch(
@@ -122,7 +133,7 @@ fn canonicalize_batch(
                             Some(k) => *k,
                             None => {
                                 let m = canon.mask(raw);
-                                let k4 = [m[0], m[1], m[2], m[3]];
+                                let k4 = mask4(&m);
                                 cache.insert(*raw, k4);
                                 k4
                             }
@@ -140,7 +151,7 @@ fn canonicalize_batch(
             Some(k) => *k,
             None => {
                 let m = canon.mask(raw);
-                let k4 = [m[0], m[1], m[2], m[3]];
+                let k4 = mask4(&m);
                 cache.insert(*raw, k4);
                 k4
             }
@@ -223,14 +234,14 @@ pub fn certificate_of(
         .iter()
         .map(|r| {
             let m = tight_mask(r, &coordinates);
-            [m[0], m[1], m[2], m[3]]
+            mask4(&m)
         })
         .collect();
     let keys: Vec<[u64; 4]> = masks
         .iter()
         .map(|m| {
             let k = canon.mask(m);
-            [k[0], k[1], k[2], k[3]]
+            mask4(&k)
         })
         .collect();
     let mut key_cache: std::collections::HashMap<[u64; 4], [u64; 4]> =
@@ -243,7 +254,7 @@ pub fn certificate_of(
             &positivity_seed(settings_a, outcomes_a, settings_b, outcomes_b),
             &coordinates,
         );
-        [m[0], m[1], m[2], m[3]]
+        mask4(&m)
     };
     let seed_index = masks.iter().position(|m| *m == seed_mask);
     let d = dim + 1;
@@ -308,12 +319,12 @@ pub fn certificate_of(
                 }
                 let other = neighbour(&ridge, &rows, &rays[*k], d);
                 let raw_m = tight_mask(&other, &coordinates);
-                let raw = [raw_m[0], raw_m[1], raw_m[2], raw_m[3]];
+                let raw = mask4(&raw_m);
                 let key = match key_cache.get(&raw) {
                     Some(k) => *k,
                     None => {
                         let m = canon.mask(&raw);
-                        let k4 = [m[0], m[1], m[2], m[3]];
+                        let k4 = mask4(&m);
                         key_cache.insert(raw, k4);
                         k4
                     }
@@ -373,7 +384,7 @@ pub fn certificate_of(
             .map(|&ri| {
                 let other = neighbour(&ridges[ri], &rows, ray, d);
                 let m = tight_mask(&other, &coordinates);
-                [m[0], m[1], m[2], m[3]]
+                mask4(&m)
             })
             .collect();
         let rep_keys = canonicalize_batch(&rep_raws, &canon, &mut key_cache);
