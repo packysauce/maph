@@ -2,34 +2,165 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>maph — the pictures</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maph — reactive portfolio</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #06070b; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: ew-resize; }
-  canvas.dragging { cursor: grabbing; }
-  .panel {
-    position: fixed; left: 16px; bottom: 16px;
-    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: #cfd6e4; background: rgba(6, 7, 11, .74);
-    border: 1px solid rgba(207, 214, 228, .18);
-    border-radius: 8px; padding: 10px 12px; pointer-events: none;
-    backdrop-filter: blur(6px); max-width: 46ch;
+  :root {
+    --bg: #050811;
+    --panel: rgba(9, 14, 26, 0.84);
+    --panel-solid: #0a1020;
+    --border: rgba(148, 180, 232, 0.18);
+    --ink: #e2eaf8;
+    --dim: #8394b4;
+    --gold: #ffd479;
+    --cyan: #62e3ff;
+    --mint: #6cf0b5;
+    --rose: #ff6b8b;
   }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+
+  header.bar {
+    flex: 0 0 auto; z-index: 10;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
+    padding: 8px 14px;
+    background: #080d18; border-bottom: 1px solid var(--border);
+  }
+  .brand h1 { margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: 0.03em; }
+  .brand h1 span { color: var(--cyan); }
+  .brand .sub { font-size: 10.5px; color: var(--dim); margin-top: 1px; }
+
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  nav.tabs a {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 7px; font-size: 11px;
+    color: var(--dim); text-decoration: none;
+    background: rgba(255, 255, 255, 0.03); border: 1px solid transparent;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+  nav.tabs a:hover { color: var(--ink); border-color: var(--border); }
+  nav.tabs a.on {
+    color: var(--cyan); background: rgba(98, 227, 255, 0.12);
+    border-color: rgba(98, 227, 255, 0.42); font-weight: 600;
+  }
+  nav.tabs .tag {
+    font-size: 9px; text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--gold); opacity: 0.85;
+  }
+
+  .stage {
+    flex: 1 1 auto; position: relative; min-height: 0; overflow: hidden;
+  }
+  canvas#view {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    cursor: grab;
+  }
+  canvas#view.dragging { cursor: grabbing; }
+
+  aside.deck {
+    position: absolute; right: 14px; top: 14px; bottom: 14px; z-index: 10; width: 256px;
+    max-height: calc(100% - 28px); overflow-y: auto;
+    padding: 11px 13px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(12px); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    display: flex; flex-direction: column; gap: 8px;
+    height: fit-content;
+  }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .socket-list { display: flex; flex-direction: column; gap: 6px; }
+  .socket-row {
+    display: grid; grid-template-columns: 74px 1fr 42px; gap: 7px; align-items: center;
+  }
+  .socket-row label {
+    color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .socket-row input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+  .socket-row output {
+    text-align: right; color: var(--gold); font-size: 10.5px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .deck-actions { display: flex; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border); }
+  .pill-btn {
+    background: rgba(255, 212, 121, 0.07); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 4px 7px; font: inherit; font-size: 10px; cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .pill-btn.accent {
+    border-color: rgba(255, 212, 121, 0.45); color: var(--gold);
+    background: rgba(255, 212, 121, 0.13);
+  }
+  .pill-btn.active {
+    border-color: rgba(108, 240, 181, 0.48); color: var(--mint);
+    background: rgba(108, 240, 181, 0.14);
+  }
+  .deck-actions .pill-btn { flex: 1; }
+
+  .hud-bottom {
+    position: absolute; left: 14px; top: 14px; bottom: 14px; z-index: 10;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
+    max-width: 36ch; pointer-events: none;
+  }
+  .panel, .readout {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 11px; backdrop-filter: blur(10px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36); font-size: 11px;
+    pointer-events: auto;
+  }
+  .panel { max-height: calc(100% - 44px); overflow-y: auto; }
   .panel b { color: #fff; font-weight: 600; }
-  .hint { color: #7f8aa3; }
+  .panel code { color: var(--cyan); font-size: 10.5px; }
+  .hint { color: var(--dim); }
   .q { color: #9ecbff; }
-  .a { color: #ffd479; }
-  .t { color: #8affb0; }
-  nav { position: fixed; right: 16px; bottom: 16px; text-align: right;
-        font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  nav a { color: #7f8aa3; text-decoration: none; display: block; }
-  nav a.on, nav a:hover { color: #fff; }
+  .a { color: var(--gold); }
+  .readout {
+    font-size: 10.5px; color: var(--cyan); font-variant-numeric: tabular-nums;
+    padding: 5px 10px;
+  }
+  .kbd-hint {
+    color: var(--dim); font-size: 9.5px; text-align: center;
+    padding-top: 2px; opacity: 0.85;
+  }
+  kbd {
+    display: inline-block; padding: 0 4px; border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; font-size: 9px;
+  }
+  body.ui-hidden aside.deck, body.ui-hidden .hud-bottom { display: none; }
+  #error {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: 64ch; padding: 16px 20px; display: none; z-index: 30;
+    color: #ffd7d7; background: rgba(60, 8, 8, 0.94); border: 1px solid #a33;
+    border-radius: 10px; white-space: pre-wrap;
+  }
+  @media (max-width: 780px) {
+    aside.deck { width: 218px; top: 10px; right: 10px; }
+    .hud-bottom { left: 10px; bottom: 10px; max-width: 30ch; }
+  }
 </style>
 </head>
 <body>
-<canvas id="view"></canvas>
-<div class="panel" id="panel"></div>
-<nav id="nav"></nav>
+<header class="bar">
+  <div class="brand">
+    <h1>maph · <span id="scene-title">reactive portfolio</span></h1>
+    <div class="sub" id="scene-sub">generated from Rust gl nodes + declarative SliderSocket controls</div>
+  </div>
+  <nav class="tabs" id="nav"></nav>
+</header>
+<div class="stage">
+  <canvas id="view"></canvas>
+  <aside class="deck" id="deck"></aside>
+  <div class="hud-bottom">
+    <div class="readout" id="readout">hover canvas for live coordinates · drag to interact</div>
+    <div class="panel" id="panel"></div>
+  </div>
+</div>
+<div id="error"></div>
 <script>
 const held = {};
 </script>
@@ -38,8 +169,24 @@ precision highp float;
 
 uniform vec2  u_res;
 uniform float u_time;
+uniform vec2  u_mouse;
 uniform float u_q;
 uniform float u_a;
+uniform float u_spin;
+uniform float u_mirror;
+uniform float u_sigma;
+uniform float u_t0;
+uniform float u_span;
+uniform float u_rings;
+uniform float u_spacing;
+uniform float u_width;
+uniform float u_charge;
+uniform float u_delta;
+uniform float u_exposure;
+uniform float u_theta;
+uniform float u_tilt;
+uniform float u_bands;
+uniform float u_speed;
 
 const float CRITICAL_LINE = 0.5;
 const float DOMAIN_HUE = 0.32;
@@ -261,6 +408,26 @@ vec2 newton_flow(vec2 s) {
     return (-cdiv(zeta(s), zeta_prime(s)));
 }
 
+vec4 pga_coords(float a, float b, float c, float d) {
+    return vec4(a, b, c, d);
+}
+
+vec4 pga_dual_to_plane(vec4 at) {
+    return vec4((-at.x), (-at.y), (-at.z), (-at.w));
+}
+
+vec4 pga_dual_to_point(vec4 plane) {
+    return vec4(plane.x, plane.y, plane.z, plane.w);
+}
+
+float pga_inner(vec4 left, vec4 right) {
+    return (((left.x * right.x) + (left.y * right.y)) + (left.z * right.z));
+}
+
+float pga_side(vec4 wall, vec4 at) {
+    return ((((wall.x * at.x) + (wall.y * at.y)) + (wall.z * at.z)) + (wall.w * at.w));
+}
+
 vec2 phase_gradient(vec2 s) {
     return i_times(cconj(log_derivative(s)));
 }
@@ -289,7 +456,6 @@ float rosette(float order, vec2 p, vec2 centre) {
 }
 </script>
 <script type="x-shader/x-fragment" id="scene-galois-stars">
-// distance from a point to the segment from "from" to "to"
 float segment_distance(vec2 point, vec2 from, vec2 to) {
   vec2 pa = point - from;
   vec2 ba = to - from;
@@ -297,20 +463,28 @@ float segment_distance(vec2 point, vec2 from, vec2 to) {
   return length(pa - ba * h);
 }
 
+vec2 rot2(vec2 v, float ang) {
+  float c = cos(ang);
+  float s = sin(ang);
+  return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
-  vec2 p = uv * 2.6;
+  vec2 p = rot2(uv * 2.55, -u_time * u_spin);
 
-  float q = u_q;
-  float a = u_a;
+  float q = floor(u_q + 0.5);
+  float a = mod(floor(u_a + 0.5), q);
 
-  vec3 colour = vec3(0.024, 0.027, 0.043);
+  vec3 colour = vec3(0.020, 0.026, 0.046);
+  float rad = length(p);
+  colour += vec3(0.018, 0.030, 0.055) * exp(-rad * rad * 0.9);
 
   float gon = 1e9;
   float star = 1e9;
   float mirror = 1e9;
 
-  for (int k = 0; k < 12; k++) {
+  for (int k = 0; k < 16; k++) {
     float fk = float(k);
     if (fk >= q) break;
     vec2 from  = root_point(fk, q);
@@ -322,102 +496,333 @@ void main() {
     mirror = min(mirror, segment_distance(p, from, back));
   }
 
-  float circle = abs(length(p) - 1.0);
+  float circle = abs(rad - 1.0);
+  colour = mix(colour, vec3(0.14, 0.20, 0.34), 1.0 - smoothstep(0.002, 0.006, circle));
+  colour = mix(colour, vec3(0.24, 0.30, 0.45), 1.0 - smoothstep(0.003, 0.009, gon));
+  colour = mix(colour, vec3(1.00, 0.42, 0.62), (1.0 - smoothstep(0.0018, 0.005, mirror)) * u_mirror);
+  colour += vec3(0.20, 0.46, 0.85) * exp(-star * 42.0) * 0.45;
+  colour = mix(colour, vec3(0.62, 0.88, 1.00), 1.0 - smoothstep(0.0012, 0.0045, star));
 
-  colour = mix(colour, vec3(0.16, 0.19, 0.30), 1.0 - smoothstep(0.004, 0.010, gon));
-  colour = mix(colour, vec3(1.00, 0.42, 0.62), 1.0 - smoothstep(0.0015, 0.004, mirror) * 0.55);
-  colour = mix(colour, vec3(0.62, 0.82, 1.00), 1.0 - smoothstep(0.0010, 0.0035, star));
-  colour = mix(colour, vec3(0.10, 0.12, 0.20), 1.0 - smoothstep(0.0015, 0.004, circle));
-
-  for (int k = 0; k < 12; k++) {
+  for (int k = 0; k < 16; k++) {
     float fk = float(k);
     if (fk >= q) break;
     vec2 v = root_point(fk, q);
     float d = length(p - v);
-    colour = mix(colour, vec3(0.90, 0.93, 1.00), 1.0 - smoothstep(0.010, 0.016, d));
+    colour += vec3(0.45, 0.72, 1.00) * exp(-d * 30.0) * 0.18;
+    colour = mix(colour, vec3(0.92, 0.96, 1.00), 1.0 - smoothstep(0.012, 0.019, d));
   }
   float origin_dot = length(p - root_point(0.0, q));
-  colour = mix(colour, vec3(1.00, 0.94, 0.72), 1.0 - smoothstep(0.016, 0.024, origin_dot));
+  colour = mix(colour, vec3(1.00, 0.90, 0.58), 1.0 - smoothstep(0.018, 0.026, origin_dot));
 
   gl_FragColor = vec4(colour, 1.0);
 }
 </script>
+<script type="application/json" id="meta-galois-stars">{"presets":[{"accent":true,"label":"q=7, a=3 (star)","values":{"a":3.0,"q":7.0}},{"accent":false,"label":"q=12, a=5 (coprime)","values":{"a":5.0,"q":12.0}},{"accent":false,"label":"q=12, a=4 (refused!)","values":{"a":4.0,"q":12.0}},{"accent":false,"label":"q=15, a=7","values":{"a":7.0,"q":15.0}}],"sockets":[{"id":"q","label":"order q","max":16.0,"min":3.0,"step":1.0,"uniform":"u_q","value":7.0},{"id":"a","label":"exp a","max":15.0,"min":1.0,"step":1.0,"uniform":"u_a","value":3.0},{"id":"spin","label":"orbit spin","max":1.0,"min":0.0,"step":0.009999999776482582,"uniform":"u_spin","value":0.18000000715255737},{"id":"mirror","label":"mirror ζ⁻¹","max":1.0,"min":0.0,"step":0.009999999776482582,"uniform":"u_mirror","value":0.550000011920929}]}</script>
 <div hidden id="panel-galois-stars">
-<b>σ<sub>a</sub> on the <span class="q">q</span>-gon</b> · drag to scrub <span class="t">t</span><br>
+<b>σ<sub>a</sub> on the <span class="q">q</span>-gon</b><br>
   <span class="q">q</span> = <span id="q">–</span> ·
   <span class="a">a</span> = <span id="a">–</span> ·
-  <span class="t">t</span> = <span id="t">–</span><br>
+  gcd = <span id="g">–</span> (<span id="status">–</span>)<br>
   <span class="hint">
-    the star is the orbit of ζ under σ<sub>a</sub>. the pale polygon is the q-gon; the pink edges
-    are the mirror ζ ↦ ζ<sup>−1</sup>. a must be coprime to q or the walk never closes — the crate
-    refuses that exponent, and this is why.
+    the star is the orbit of ζ under σ<sub>a</sub>; pink chords are conjugation ζ ↦ ζ<sup>−1</sup>.
+    when gcd(a, q) = 1 the walk visits every vertex in one closed star; when gcd &gt; 1 it collapses
+    into a sub-polygon — the exact exponent <code>Elem::galois</code> refuses at compile time.
   </span>
 </div>
-<span data-scene="galois-stars" data-title="σ_a on the q-gon" data-uniforms="u_q u_a"></span>
+<span data-scene="galois-stars" data-tag="algebra" data-title="σ_a on the q-gon" data-subtitle="cyclotomic roots ζ_q^k and Galois automorphism σ_a(ζ) = ζ^a · compiled from gl::cyclotomic" data-uniforms="" data-autoplay="true"></span>
 <script>held["galois-stars"] = String.raw`
 
-let t = 0.0;
-let lastTime = 0.0;
-
-const gcd = (x, y) => { while (y) { const z = x % y; x = y; y = z; } return x; };
-const order = (t) => 3 + Math.floor(t * 7 - 1e-9);
-
-// the coprime exponents above one: a = 1 is the identity and draws a degenerate star
-function exponent(t, q) {
-  const units = [];
-  for (let a = 2; a < q; a++) if (gcd(a, q) === 1) units.push(a);
-  if (units.length === 0) return 1;
-  const phase = (t * 7) % 1;
-  return units[Math.min(units.length - 1, Math.floor(phase * units.length))];
-}
-
-const qLabel = document.getElementById('q');
-const aLabel = document.getElementById('a');
-const tLabel = document.getElementById('t');
+const gcd = (x, y) => { x = Math.abs(x); y = Math.abs(y); while (y) { const z = x % y; x = y; y = z; } return x; };
+const qEl = document.getElementById('q');
+const aEl = document.getElementById('a');
+const gEl = document.getElementById('g');
+const sEl = document.getElementById('status');
 
 return {
-  dragX(view, dx) { t = (t + dx * 0.4 + 1) % 1; },
-  zoom(view, deltaY) { t = (t + deltaY * 0.0004 + 1) % 1; },
-  frame(u, view, gl) {
-    const dt = Math.min(view.time - lastTime, 0.05);
-    lastTime = view.time;
-    if (!view.dragging) t = (t + dt * 0.035) % 1;
+  dragX(view, dx, state) {
+    const q = Math.round(state.q);
+    let a = state.a + dx * 12;
+    if (a < 1) a = q - 1;
+    if (a >= q) a = 1;
+    view.setSocket('a', Math.max(1, Math.min(q - 1, Math.round(a))));
+  },
+  frame(u, view, gl, state) {
+    const q = Math.round(state.q);
+    const a = Math.round(state.a) % q;
+    const g = gcd(a, q);
+    if (qEl) qEl.textContent = String(q);
+    if (aEl) aEl.textContent = String(a);
+    if (gEl) gEl.textContent = String(g);
+    if (sEl) {
+      sEl.textContent = g === 1 && a > 0 ? 'coprime · single closed star' : 'shares factor · refused by maph';
+      sEl.style.color = g === 1 && a > 0 ? '#6cf0b5' : '#ff6b8b';
+    }
+  },
+};
+`;</script>
+<script type="x-shader/x-fragment" id="scene-zeta-domain">
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.x;
+  vec2 s = vec2(u_sigma, u_t0) + uv * u_span;
 
-    const q = order(t);
-    const a = exponent(t, q);
+  vec2 z = zeta(s);
+  float mag = length(z);
+  float phase = atan(z.y, z.x);
+  float hue = fract(phase / TAU + 0.5);
+  float l = log(mag + 1e-12);
+  float rings = (1.0 - u_rings) + u_rings * (0.5 + 0.5 * cos(TAU * l * 2.0));
+  vec3 col = hsv(hue, 0.88, 1.0) * rings;
+  col *= smoothstep(-8.5, -4.5, l);
 
-    qLabel.textContent = String(q);
-    aLabel.textContent = String(a);
-    tLabel.textContent = t.toFixed(3);
+  float px = u_span / u_res.x;
+  col = mix(col, vec3(0.55, 0.64, 0.82), (1.0 - smoothstep(0.0, px * 1.4, abs(s.y))) * 0.55);
+  col = mix(col, vec3(0.55, 0.64, 0.82), (1.0 - smoothstep(0.0, px * 1.4, abs(s.x))) * 0.55);
 
-    gl.uniform1f(u.u_q, q);
-    gl.uniform1f(u.u_a, a);
+  float crit = 1.0 - smoothstep(0.0, px * 1.8, abs(s.x - CRITICAL_LINE));
+  col = mix(col, vec3(1.0, 0.94, 0.72), crit * 0.50);
+
+  float pole = 1.0 - smoothstep(0.0, px * 6.0, length(s - vec2(1.0, 0.0)));
+  col = mix(col, vec3(1.0), pole);
+
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+</script>
+<script type="application/json" id="meta-zeta-domain">{"presets":[{"accent":true,"label":"γ₁ = 14.1347","values":{"sigma":0.5,"span":5.5,"t0":14.130000114440918}},{"accent":false,"label":"γ₂ = 21.0220","values":{"sigma":0.5,"span":5.5,"t0":21.020000457763672}},{"accent":false,"label":"γ₃ = 25.0109","values":{"sigma":0.5,"span":5.5,"t0":25.010000228881836}},{"accent":false,"label":"pole s = 1","values":{"sigma":0.5,"span":6.0,"t0":0.0}}],"sockets":[{"id":"sigma","label":"center σ","max":4.0,"min":-4.0,"step":0.009999999776482582,"uniform":"u_sigma","value":0.5},{"id":"t0","label":"height t","max":42.0,"min":-2.0,"step":0.05000000074505806,"uniform":"u_t0","value":14.130000114440918},{"id":"span","label":"span","max":24.0,"min":0.5,"step":0.05000000074505806,"uniform":"u_span","value":7.5},{"id":"rings","label":"rings","max":1.0,"min":0.0,"step":0.009999999776482582,"uniform":"u_rings","value":0.2800000011920929}]}</script>
+<div hidden id="panel-zeta-domain">
+<b>Riemann ζ(s)</b> · drag to pan · wheel to zoom<br>
+  <span class="hint">
+    every zero on the critical line Re(s) = ½ is a full rainbow pinwheel descending into a dark pit;
+    the simple pole at s = 1 blooms white with reversed hue winding. hover anywhere to read s = σ + it.
+  </span>
+</div>
+<span data-scene="zeta-domain" data-tag="zeta" data-title="ζ(s) domain colouring" data-subtitle="hue = arg ζ(s) · halving rings = log|ζ(s)| · compiled from gl::zeta" data-uniforms="" data-autoplay="false"></span>
+<script>held["zeta-domain"] = String.raw`
+
+return {
+  drag(view, dx, dy, state) {
+    const aspect = view.height / Math.max(view.width, 1);
+    view.setSocket('sigma', state.sigma - dx * state.span);
+    view.setSocket('t0', state.t0 + dy * state.span * aspect);
+  },
+  zoom(view, deltaY, state) {
+    const factor = Math.exp(deltaY * 0.0012);
+    view.setSocket('span', state.span * factor);
+  },
+  hover(view, mx, my, state) {
+    const aspect = view.height / Math.max(view.width, 1);
+    const sig = state.sigma + (mx - 0.5) * state.span;
+    const t = state.t0 + (my - 0.5) * state.span * aspect;
+    return `s = ${sig.toFixed(3)} + ${t.toFixed(3)}i  ·  |σ - ½| = ${Math.abs(sig - 0.5).toFixed(3)}`;
+  },
+};
+`;</script>
+<script type="x-shader/x-fragment" id="scene-zeta-bonnet">
+vec3 bonnet_palette(float phase) {
+  return 0.55 + 0.45 * cos(phase * 1.5 + vec3(0.0, 2.094, 4.188));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.x;
+  vec2 s = vec2(u_sigma, u_t0) + uv * u_span;
+
+  vec2 z = zeta(s);
+  float mag = length(z);
+  float phase = atan(z.y, z.x);
+  float energy = energy_density(s);
+  float slope = length(log_gradient(s));
+
+  float band = 0.08 + 0.92 * frill(phase + u_time * 0.25, u_spacing, u_width);
+  float shade = 0.22 + 0.78 * smoothstep(0.0, 1.8, slope);
+  vec3 tint = bonnet_palette(phase);
+
+  float height_glow = exp(-abs(log(max(mag, 1e-6))) * 1.15);
+  float lamp = u_charge * (1.0 - exp(-energy * 0.09));
+
+  vec3 col = tint * band * shade * (0.35 + 0.85 * height_glow);
+  col += vec3(1.0, 0.85, 0.48) * lamp * 0.85;
+
+  float px = u_span / u_res.x;
+  float crit = 1.0 - smoothstep(0.0, px * 1.5, abs(s.x - CRITICAL_LINE));
+  col = mix(col, vec3(1.0, 0.92, 0.65), crit * 0.35);
+
+  col = vec3(1.0) - exp(-col * 1.35);
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+</script>
+<script type="application/json" id="meta-zeta-bonnet">{"presets":[{"accent":true,"label":"first zero γ₁","values":{"sigma":0.5,"spacing":1.0499999523162842,"span":6.5,"t0":14.130000114440918}},{"accent":false,"label":"pair γ₂–γ₃","values":{"sigma":0.5,"spacing":0.7799999713897705,"span":8.5,"t0":23.0}},{"accent":false,"label":"fine ruffles","values":{"charge":0.949999988079071,"spacing":0.44999998807907104,"width":0.14000000059604645}}],"sockets":[{"id":"sigma","label":"center σ","max":3.0,"min":-2.0,"step":0.009999999776482582,"uniform":"u_sigma","value":0.5},{"id":"t0","label":"height t","max":38.0,"min":6.0,"step":0.05000000074505806,"uniform":"u_t0","value":14.130000114440918},{"id":"span","label":"span","max":16.0,"min":1.5,"step":0.05000000074505806,"uniform":"u_span","value":7.5},{"id":"spacing","label":"frill step","max":3.1415927410125732,"min":0.25,"step":0.009999999776482582,"uniform":"u_spacing","value":1.0499999523162842},{"id":"width","label":"frill width","max":0.75,"min":0.05000000074505806,"step":0.009999999776482582,"uniform":"u_width","value":0.2199999988079071},{"id":"charge","label":"lamplight","max":1.5,"min":0.0,"step":0.009999999776482582,"uniform":"u_charge","value":0.6499999761581421}]}</script>
+<div hidden id="panel-zeta-bonnet">
+<b>ζ as a phase bonnet</b> · drag to pan · wheel to zoom<br>
+  <span class="hint">
+    every frill is an isophase curve (a streamline of <code>newton_flow</code>); each zero on σ = ½ is
+    a full 2π phase turn radiating lamplight <code>energy_density(s) = |ζ′/ζ|²</code>.
+  </span>
+</div>
+<span data-scene="zeta-bonnet" data-tag="zeta" data-title="ζ phase bonnet" data-subtitle="isophase frills of newton_flow + lamplight |ζ′/ζ|² · compiled from gl::bonnet" data-uniforms="" data-autoplay="true"></span>
+<script>held["zeta-bonnet"] = String.raw`
+
+return {
+  drag(view, dx, dy, state) {
+    const aspect = view.height / Math.max(view.width, 1);
+    view.setSocket('sigma', state.sigma - dx * state.span);
+    view.setSocket('t0', state.t0 + dy * state.span * aspect);
+  },
+  zoom(view, deltaY, state) {
+    view.setSocket('span', state.span * Math.exp(deltaY * 0.0012));
+  },
+  hover(view, mx, my, state) {
+    const aspect = view.height / Math.max(view.width, 1);
+    const sig = state.sigma + (mx - 0.5) * state.span;
+    const t = state.t0 + (my - 0.5) * state.span * aspect;
+    return `s = ${sig.toFixed(3)} + ${t.toFixed(3)}i  ·  frill Δφ = ${state.spacing.toFixed(2)} rad`;
+  },
+};
+`;</script>
+<script type="x-shader/x-fragment" id="scene-zeta-emission">
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  vec2 s = vec2(CRITICAL_LINE + uv.x * u_span * 0.55, u_t0 + uv.y * u_span);
+
+  vec2 z = zeta(s);
+  float dist = length(z);
+  float glow = emission(dist, u_delta);
+  vec3 tint = domain_colour(s, u_time * 0.04);
+
+  vec3 col = vec3(0.018, 0.024, 0.042);
+  col += mix(tint, vec3(1.0, 0.88, 0.56), 0.55) * glow * u_exposure;
+  col += tint * 0.14 * exp(-dist * 0.65);
+
+  float px = u_span / u_res.y;
+  float crit = 1.0 - smoothstep(0.0, px * 1.4, abs(s.x - CRITICAL_LINE));
+  col += vec3(0.38, 0.78, 1.0) * crit * 0.25;
+
+  col = vec3(1.0) - exp(-col);
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script type="application/json" id="meta-zeta-emission">{"presets":[{"accent":true,"label":"first 3 zeros","values":{"delta":0.11999999731779099,"span":14.0,"t0":19.5}},{"accent":false,"label":"razor δ = 0.02","values":{"delta":0.019999999552965164,"exposure":2.200000047683716}},{"accent":false,"label":"wide δ = 0.45","values":{"delta":0.44999998807907104,"exposure":0.8999999761581421}}],"sockets":[{"id":"t0","label":"height t","max":42.0,"min":8.0,"step":0.05000000074505806,"uniform":"u_t0","value":18.0},{"id":"span","label":"span","max":24.0,"min":2.0,"step":0.10000000149011612,"uniform":"u_span","value":12.0},{"id":"delta","label":"margin δ","max":0.6000000238418579,"min":0.009999999776482582,"step":0.009999999776482582,"uniform":"u_delta","value":0.11999999731779099},{"id":"exposure","label":"exposure","max":3.0,"min":0.30000001192092896,"step":0.05000000074505806,"uniform":"u_exposure","value":1.350000023841858}]}</script>
+<div hidden id="panel-zeta-emission">
+<b>Critical-line emission</b> · δ is the certified error margin<br>
+  <span class="hint">
+    <code>emission(length(zeta(s)), δ)</code> turns the numerical uncertainty bracket into physical
+    glow width: tightening δ sharpens the zero-beacons on Re(s) = ½ until only true zeros survive.
+  </span>
+</div>
+<span data-scene="zeta-emission" data-tag="zeta" data-title="critical-line emission" data-subtitle="certified margin δ as luminous glow width · compiled from gl::zeta::emission" data-uniforms="" data-autoplay="true"></span>
+<script>held["zeta-emission"] = String.raw`
+
+return {
+  drag(view, dx, dy, state) {
+    view.setSocket('t0', state.t0 + dy * state.span);
+  },
+  zoom(view, deltaY, state) {
+    view.setSocket('span', state.span * Math.exp(deltaY * 0.0012));
+  },
+  hover(view, mx, my, state) {
+    const aspect = view.width / Math.max(view.height, 1);
+    const sig = 0.5 + (mx - 0.5) * state.span * 0.55 * aspect;
+    const t = state.t0 + (my - 0.5) * state.span;
+    return `s = ${sig.toFixed(3)} + ${t.toFixed(3)}i  ·  certified margin δ = ${state.delta.toFixed(2)}`;
+  },
+};
+`;</script>
+<script type="x-shader/x-fragment" id="scene-quaternion-rotor">
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
+  vec2 p = uv * 2.45;
+  float r2 = dot(p, p);
+
+  vec3 bg = vec3(0.020, 0.026, 0.048) + vec3(0.025, 0.045, 0.085) * exp(-r2 * 0.65);
+
+  float angle = u_theta + u_time * u_speed;
+  float half_a = 0.5 * angle;
+  vec3 axis = normalize(vec3(sin(u_tilt), cos(u_tilt), 0.35));
+  vec4 q = vec4(cos(half_a), axis * sin(half_a));
+
+  float ring_r = abs(length(p) - 1.12);
+  float ring = 1.0 - smoothstep(0.008, 0.022, ring_r);
+  vec3 spinor_col = q.x >= 0.0 ? vec3(0.42, 0.94, 0.72) : vec3(1.0, 0.42, 0.58);
+  vec3 col = mix(bg, spinor_col, ring * 0.78);
+
+  if (r2 <= 1.0) {
+    vec3 n = vec3(p.x, p.y, sqrt(max(0.0, 1.0 - r2)));
+    vec3 rn = qrot(q, n);
+
+    float lon = atan(rn.z, rn.x);
+    float lat = asin(clamp(rn.y, -1.0, 1.0));
+    float m_line = smoothstep(0.86, 0.97, abs(cos(lon * u_bands * 0.5)));
+    float p_line = smoothstep(0.86, 0.97, abs(cos(lat * u_bands * 0.5)));
+    float eq = 1.0 - smoothstep(0.015, 0.045, abs(rn.y));
+
+    vec3 base = mix(vec3(0.07, 0.14, 0.28), vec3(0.16, 0.48, 0.74), 0.5 + 0.5 * rn.y);
+    base = mix(base, vec3(0.62, 0.88, 1.0), max(m_line, p_line) * 0.55);
+    base = mix(base, vec3(1.0, 0.84, 0.45), eq * 0.85);
+
+    float pole_d = length(rn - axis);
+    base = mix(base, vec3(1.0, 0.96, 0.75), 1.0 - smoothstep(0.05, 0.11, pole_d));
+
+    vec3 light = normalize(vec3(0.55, 0.65, 0.85));
+    float diff = 0.25 + 0.75 * max(dot(n, light), 0.0);
+    float spec = pow(max(dot(reflect(-light, n), vec3(0.0, 0.0, 1.0)), 0.0), 28.0);
+    float rim = pow(1.0 - n.z, 2.8);
+
+    col = base * diff + vec3(0.85, 0.94, 1.0) * spec * 0.45 + spinor_col * rim * 0.42;
+  }
+
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script type="application/json" id="meta-quaternion-rotor">{"presets":[{"accent":true,"label":"quarter turn π/2","values":{"speed":0.0,"theta":1.5707963705062866}},{"accent":false,"label":"full 2π (q = −1!)","values":{"speed":0.0,"theta":6.2831854820251465}},{"accent":false,"label":"4π (q = +1)","values":{"speed":0.0,"theta":12.566370964050293}},{"accent":false,"label":"free spin","values":{"speed":0.6499999761581421}}],"sockets":[{"id":"theta","label":"angle θ","max":12.566370964050293,"min":0.0,"step":0.009999999776482582,"uniform":"u_theta","value":1.5707963705062866},{"id":"tilt","label":"axis tilt","max":1.5707963705062866,"min":-1.5707963705062866,"step":0.009999999776482582,"uniform":"u_tilt","value":0.550000011920929},{"id":"bands","label":"meridians","max":24.0,"min":4.0,"step":1.0,"uniform":"u_bands","value":12.0},{"id":"speed","label":"spin rate","max":2.0,"min":0.0,"step":0.019999999552965164,"uniform":"u_speed","value":0.44999998807907104}]}</script>
+<div hidden id="panel-quaternion-rotor">
+<b>SU(2) Quaternion Rotor</b> · drag to orbit · sliders control the spinor angle<br>
+  <span class="hint">
+    every point on the sphere is rotated by the generated sandwich <code>qrot(q, p)</code>.
+    sweep θ from 0 to 2π: the sphere returns home while the spinor ring turns half a cycle — the
+    double cover <code>SU(2) → SO(3)</code> made visible.
+  </span>
+</div>
+<span data-scene="quaternion-rotor" data-tag="geometry" data-title="SU(2) quaternion rotor" data-subtitle="3D sandwich q·v·q⁻¹ and double-cover spinor phase · compiled from gl::quaternion" data-uniforms="" data-autoplay="true"></span>
+<script>held["quaternion-rotor"] = String.raw`
+
+return {
+  drag(view, dx, dy, state) {
+    view.setSocket('theta', (state.theta + dx * 6.28 + 12.57) % 12.57);
+    view.setSocket('tilt', state.tilt + dy * 2.0);
+  },
+  hover(view, mx, my, state) {
+    const half = 0.5 * (state.theta + view.time * state.speed);
+    const sign = Math.cos(half) >= 0 ? '+1 (upper sheet)' : '−1 (lower sheet)';
+    return `θ = ${((state.theta + view.time * state.speed) % 12.566).toFixed(2)} rad  ·  cos(θ/2) = ${Math.cos(half).toFixed(3)} · ${sign}`;
   },
 };
 `;</script>
 <script>
-// The harness every page shares.
+// The harness every portfolio scene shares.
 //
-// A page supplies one fragment shader and one function that sets its uniforms from the view state. Everything else --
-// the context, the quad, the compile, the resize, the drag, the wheel, the keys, the frame loop, and the error panel
-// that shows a shader that failed to compile -- is here, once, so a new page is a shader and not a five-hundred-line
-// file.
+// A scene supplies one fragment shader, a declarative table of SliderSocket controls (matching Blender's
+// `NodeSocketFloat` / `NodeSocketInt` `(name, default, min, max, step)` shape), optional presets, and optional
+// hooks (`frame`, `drag`, `dragX`, `zoom`, `hover`, `key`). Everything else — the WebGL context, resize,
+// animation lifecycle (cleanly torn down on scene switch!), slider/preset/play/reset/hide-UI wiring, URL
+// hash state, hover coordinates, and shader compile error overlay — lives here once.
 //
-// Loaded as a classic script, not a module: a page opened from `file://` cannot load modules, and the pages are meant
-// to open by double-clicking.
-//
-// The generated GLSL block still belongs in the page, between its markers, because that is what `maph glsl --write`
-// splices. This file contains no mathematics and makes no claim.
+// Loaded as a classic script, not a module: pages open cleanly from `file://` as well as GitHub Pages.
+// This file contains no mathematics and makes no claim.
 
 /**
  * @param {object} options
- * @param {string} options.fragment  the fragment shader source, with the generated block already spliced in
- * @param {string[]} [options.uniforms]  uniform names to look up; `u_res` and `u_time` are always provided
- * @param {(uniforms: object, view: object, gl: WebGLRenderingContext) => void} [options.frame]  called per frame
- * @param {(view: object, dx: number) => void} [options.dragX]  horizontal drag; the default moves the pan
- * @param {(view: object, deltaY: number) => void} [options.zoom]  the wheel, after `view.zoom` is updated
- * @param {(view: object, key: string) => void} [options.key]  a key going down
- * @param {string} [options.canvas]  id of the canvas; defaults to `view`
+ * @param {string} options.fragment       fragment shader source (prelude + scene main)
+ * @param {string[]} [options.uniforms]   uniform names beyond `u_res`, `u_time`, `u_mouse`, and slider uniforms
+ * @param {Array<object>} [options.sockets]  declarative SliderSocket definitions: { id, uniform, label, min, max, step, value, fmt? }
+ * @param {Array<object>} [options.presets]  declarative preset buttons: { label, values, accent? }
+ * @param {HTMLElement} [options.deck]    container where slider & preset widgets are rendered
+ * @param {HTMLElement} [options.readout] optional hover/status readout element
+ * @param {boolean} [options.autoplay]    whether time advances automatically (default true)
+ * @param {(uniforms, view, gl, state) => void} [options.frame]
+ * @param {(view, dx, dy, state) => void} [options.drag]
+ * @param {(view, dx, state) => void} [options.dragX]
+ * @param {(view, deltaY, state) => void} [options.zoom]
+ * @param {(view, mx, my, state) => string|void} [options.hover]
+ * @param {(view, key, state) => void} [options.key]
+ * @param {string} [options.canvas]
  */
 function maphView(options) {
   const canvas = document.getElementById(options.canvas || 'view');
@@ -427,6 +832,9 @@ function maphView(options) {
     throw new Error('no webgl');
   }
 
+  const errBox = document.getElementById('error');
+  if (errBox) errBox.style.display = 'none';
+
   const vert = 'attribute vec2 a_pos;\nvoid main() { gl_Position = vec4(a_pos, 0.0, 1.0); }\n';
 
   function compile(type, source) {
@@ -435,17 +843,24 @@ function maphView(options) {
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
       const log = gl.getShaderInfoLog(s);
-      document.body.innerHTML =
-        '<pre style="color:#f88;font:12px monospace;padding:24px;white-space:pre-wrap">' +
-        log.replace(/</g, '&lt;') + '</pre>';
+      if (errBox) {
+        errBox.textContent = log;
+        errBox.style.display = 'block';
+      } else {
+        document.body.innerHTML =
+          '<pre style="color:#f88;font:12px monospace;padding:24px;white-space:pre-wrap">' +
+          log.replace(/</g, '&lt;') + '</pre>';
+      }
       throw new Error(log);
     }
     return s;
   }
 
+  const vs = compile(gl.VERTEX_SHADER, vert);
+  const fs = compile(gl.FRAGMENT_SHADER, options.fragment);
   const program = gl.createProgram();
-  gl.attachShader(program, compile(gl.VERTEX_SHADER, vert));
-  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, options.fragment));
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     throw new Error(gl.getProgramInfoLog(program));
@@ -459,105 +874,359 @@ function maphView(options) {
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
+  const sockets = options.sockets || [];
+  const presets = options.presets || [];
+  const uniformNames = new Set(['u_res', 'u_time', 'u_mouse', ...(options.uniforms || [])]);
+  for (const s of sockets) uniformNames.add(s.uniform);
+
   const uniforms = {};
-  for (const name of ['u_res', 'u_time', ...(options.uniforms || [])]) {
+  for (const name of uniformNames) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
 
-  // The view state, and the only state a page gets: a clock, a zoom, a pan, and which keys are down.
+  // Live socket state: every SliderSocket writes straight into `state[socket.id]` AND its GLSL uniform!
+  const defaults = {};
+  const state = {};
+  const controls = {};
+  for (const s of sockets) {
+    defaults[s.id] = s.value;
+    state[s.id] = s.value;
+  }
+
   const view = {
-    time: 0, zoom: 1, panX: 0, panY: 0, dragging: false, keys: Object.create(null),
-    width: 0, height: 0,
+    time: 0,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    mouseX: 0.5,
+    mouseY: 0.5,
+    hovering: false,
+    dragging: false,
+    playing: options.autoplay !== false,
+    keys: Object.create(null),
+    width: 0,
+    height: 0,
+    state,
+    setSocket(id, value) {
+      const c = controls[id];
+      if (!c) return;
+      const clamped = Math.min(c.spec.max, Math.max(c.spec.min, Number(value)));
+      state[id] = clamped;
+      c.input.value = String(clamped);
+      c.output.textContent = formatVal(clamped, c.spec);
+    },
+    reset() {
+      for (const s of sockets) view.setSocket(s.id, defaults[s.id]);
+      view.zoom = 1;
+      view.panX = 0;
+      view.panY = 0;
+    },
   };
+
+  function formatVal(val, spec) {
+    if (spec.step >= 1) return String(Math.round(val));
+    if (spec.step >= 0.1) return val.toFixed(1);
+    return val.toFixed(2);
+  }
+
+  // Build reactive Blender-inspired slider deck + preset pills inside `options.deck`
+  const deck = options.deck;
+  if (deck) {
+    deck.innerHTML = '';
+
+    if (presets.length > 0) {
+      const pRow = document.createElement('div');
+      pRow.className = 'preset-row';
+      for (const p of presets) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill-btn' + (p.accent ? ' accent' : '');
+        btn.textContent = p.label;
+        btn.addEventListener('click', () => {
+          for (const [k, v] of Object.entries(p.values || {})) {
+            view.setSocket(k, v);
+          }
+        });
+        pRow.appendChild(btn);
+      }
+      deck.appendChild(pRow);
+    }
+
+    if (sockets.length > 0) {
+      const grid = document.createElement('div');
+      grid.className = 'socket-list';
+      for (const spec of sockets) {
+        const row = document.createElement('div');
+        row.className = 'socket-row';
+
+        const label = document.createElement('label');
+        label.htmlFor = 'sock-' + spec.id;
+        label.textContent = spec.label;
+        label.title = spec.uniform + ' [' + spec.min + ' .. ' + spec.max + ']';
+
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.id = 'sock-' + spec.id;
+        input.min = String(spec.min);
+        input.max = String(spec.max);
+        input.step = String(spec.step);
+        input.value = String(spec.value);
+
+        const output = document.createElement('output');
+        output.htmlFor = input.id;
+        output.textContent = formatVal(spec.value, spec);
+
+        input.addEventListener('input', () => {
+          const v = Number(input.value);
+          state[spec.id] = v;
+          output.textContent = formatVal(v, spec);
+        });
+
+        row.appendChild(label);
+        row.appendChild(input);
+        row.appendChild(output);
+        grid.appendChild(row);
+        controls[spec.id] = { spec, input, output };
+      }
+      deck.appendChild(grid);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'deck-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'pill-btn' + (view.playing ? ' active' : '');
+    const syncPlay = () => {
+      playBtn.textContent = view.playing ? 'pause' : 'play';
+      playBtn.classList.toggle('active', view.playing);
+    };
+    syncPlay();
+    playBtn.addEventListener('click', () => {
+      view.playing = !view.playing;
+      syncPlay();
+    });
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'pill-btn';
+    resetBtn.textContent = 'reset';
+    resetBtn.addEventListener('click', () => view.reset());
+
+    actions.appendChild(playBtn);
+    actions.appendChild(resetBtn);
+    deck.appendChild(actions);
+
+    const kbd = document.createElement('div');
+    kbd.className = 'kbd-hint';
+    kbd.innerHTML = '<kbd>space</kbd> play · <kbd>r</kbd> reset · <kbd>h</kbd> hide ui';
+    deck.appendChild(kbd);
+    view._syncPlay = syncPlay;
+  }
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(innerWidth * dpr);
-    canvas.height = Math.floor(innerHeight * dpr);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor((rect.width || innerWidth) * dpr));
+    const h = Math.max(1, Math.floor((rect.height || innerHeight) * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
     view.width = canvas.width;
     view.height = canvas.height;
   }
-  addEventListener('resize', resize);
   resize();
 
-  let held = 0;
-  addEventListener('mousedown', (e) => { view.dragging = true; held = e.clientX; canvas.classList.add('dragging'); });
-  addEventListener('mouseup', () => { view.dragging = false; canvas.classList.remove('dragging'); });
-  addEventListener('mousemove', (e) => {
+  let heldX = 0;
+  let heldY = 0;
+  const onMouseDown = (e) => {
+    if (e.target !== canvas) return;
+    view.dragging = true;
+    heldX = e.clientX;
+    heldY = e.clientY;
+    canvas.classList.add('dragging');
+  };
+  const onMouseUp = () => {
+    view.dragging = false;
+    canvas.classList.remove('dragging');
+  };
+  const onMouseMove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    view.mouseX = (e.clientX - rect.left) / Math.max(rect.width, 1);
+    view.mouseY = 1.0 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+    view.hovering = e.target === canvas;
+    if (options.hover && options.readout && view.hovering) {
+      const msg = options.hover(view, view.mouseX, view.mouseY, state);
+      if (typeof msg === 'string') options.readout.textContent = msg;
+    }
     if (!view.dragging) return;
-    const dx = e.clientX - held;
-    held = e.clientX;
-    if (options.dragX) options.dragX(view, dx / innerWidth);
-    else view.panX -= dx / innerWidth / Math.max(view.zoom, 1e-6);
-  });
-  addEventListener('wheel', (e) => {
+    const dx = e.clientX - heldX;
+    const dy = e.clientY - heldY;
+    heldX = e.clientX;
+    heldY = e.clientY;
+    if (options.drag) {
+      options.drag(view, dx / Math.max(rect.width, 1), dy / Math.max(rect.height, 1), state);
+    } else if (options.dragX) {
+      options.dragX(view, dx / Math.max(rect.width, 1), state);
+    } else {
+      view.panX -= dx / Math.max(rect.width, 1) / Math.max(view.zoom, 1e-6);
+      view.panY += dy / Math.max(rect.height, 1) / Math.max(view.zoom, 1);
+    }
+  };
+  const onWheel = (e) => {
+    if (e.target !== canvas) return;
     view.zoom *= Math.exp(-e.deltaY * 0.001);
-    if (options.zoom) options.zoom(view, e.deltaY);
-  }, { passive: true });
-  addEventListener('keydown', (e) => { view.keys[e.key.toLowerCase()] = true; if (options.key) options.key(view, e.key); });
-  addEventListener('keyup', (e) => { view.keys[e.key.toLowerCase()] = false; });
+    if (options.zoom) options.zoom(view, e.deltaY, state);
+  };
+  const onKeyDown = (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    const k = e.key.toLowerCase();
+    view.keys[k] = true;
+    if (k === ' ') {
+      e.preventDefault();
+      view.playing = !view.playing;
+      if (view._syncPlay) view._syncPlay();
+    } else if (k === 'r') {
+      view.reset();
+    }
+    if (options.key) options.key(view, e.key, state);
+  };
+  const onKeyUp = (e) => {
+    view.keys[e.key.toLowerCase()] = false;
+  };
 
+  addEventListener('resize', resize);
+  addEventListener('mousedown', onMouseDown);
+  addEventListener('mouseup', onMouseUp);
+  addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('wheel', onWheel, { passive: true });
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
+
+  let rafId = 0;
   let last = performance.now();
+  let disposed = false;
+
   function frame(now) {
+    if (disposed) return;
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    view.time += dt;
+    if (view.playing) view.time += dt;
+
     gl.uniform2f(uniforms.u_res, view.width, view.height);
     gl.uniform1f(uniforms.u_time, view.time);
-    if (options.frame) options.frame(uniforms, view, gl);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+    if (uniforms.u_mouse) gl.uniform2f(uniforms.u_mouse, view.mouseX, view.mouseY);
 
-  return { gl, uniforms, view };
+    // Push every SliderSocket straight to its GLSL uniform before scene hooks run
+    for (const s of sockets) {
+      const loc = uniforms[s.uniform];
+      if (loc) gl.uniform1f(loc, state[s.id]);
+    }
+    if (options.frame) options.frame(uniforms, view, gl, state);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    rafId = requestAnimationFrame(frame);
+  }
+  rafId = requestAnimationFrame(frame);
+
+  function dispose() {
+    disposed = true;
+    cancelAnimationFrame(rafId);
+    removeEventListener('resize', resize);
+    removeEventListener('mousedown', onMouseDown);
+    removeEventListener('mouseup', onMouseUp);
+    removeEventListener('mousemove', onMouseMove);
+    canvas.removeEventListener('wheel', onWheel);
+    removeEventListener('keydown', onKeyDown);
+    removeEventListener('keyup', onKeyUp);
+    gl.deleteProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    gl.deleteBuffer(buffer);
+  }
+
+  return { gl, uniforms, view, state, dispose };
 }
 </script>
 <script>
 const nav = document.getElementById('nav');
+const deck = document.getElementById('deck');
 const panel = document.getElementById('panel');
+const readout = document.getElementById('readout');
+const titleEl = document.getElementById('scene-title');
+const subEl = document.getElementById('scene-sub');
 const prelude = document.getElementById('prelude').textContent;
 const scenes = [];
 
 for (const holder of document.querySelectorAll('[data-scene]')) {
   const name = holder.dataset.scene;
+  const meta = JSON.parse(document.getElementById('meta-' + name).textContent);
   scenes.push({
     name,
+    tag: holder.dataset.tag,
     title: holder.dataset.title,
+    subtitle: holder.dataset.subtitle,
     uniforms: holder.dataset.uniforms.split(' ').filter(Boolean),
+    autoplay: holder.dataset.autoplay === 'true',
+    sockets: meta.sockets || [],
+    presets: meta.presets || [],
     body: document.getElementById('scene-' + name).textContent,
     note: document.getElementById('panel-' + name).innerHTML,
     make: new Function(held[name]),
   });
 }
 
-if (scenes.length > 1) {
-  for (const scene of scenes) {
-    const a = document.createElement('a');
-    a.textContent = scene.title;
-    a.href = '#' + scene.name;
-    a.dataset.name = scene.name;
-    nav.appendChild(a);
-  }
+for (const scene of scenes) {
+  const a = document.createElement('a');
+  a.href = '#' + scene.name;
+  a.dataset.name = scene.name;
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = scene.tag;
+  a.appendChild(tag);
+  a.appendChild(document.createTextNode(scene.title));
+  nav.appendChild(a);
 }
 
+let activeView = null;
+
 function show(name) {
+  if (activeView && activeView.dispose) {
+    activeView.dispose();
+    activeView = null;
+  }
   const scene = scenes.find((s) => s.name === name) || scenes[0];
   panel.innerHTML = scene.note;
-  for (const a of nav.querySelectorAll('a')) a.classList.toggle('on', a.dataset.name === scene.name);
+  titleEl.textContent = scene.title;
+  subEl.textContent = scene.subtitle;
+  readout.textContent = 'hover canvas · drag to interact · wheel to zoom';
+  for (const a of nav.querySelectorAll('a')) {
+    a.classList.toggle('on', a.dataset.name === scene.name);
+  }
   document.title = 'maph — ' + scene.title;
-  const hooks = scene.make();
-  maphView({
+  const hooks = scene.make() || {};
+  activeView = maphView({
     fragment: prelude + scene.body,
     uniforms: scene.uniforms,
+    sockets: scene.sockets,
+    presets: scene.presets,
+    deck,
+    readout,
+    autoplay: scene.autoplay,
     frame: hooks.frame,
+    drag: hooks.drag,
     dragX: hooks.dragX,
     zoom: hooks.zoom,
+    hover: hooks.hover,
     key: hooks.key,
   });
 }
 
+addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.key.toLowerCase() === 'h') document.body.classList.toggle('ui-hidden');
+});
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 show(location.hash.slice(1));
 </script>
