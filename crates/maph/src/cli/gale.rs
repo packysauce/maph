@@ -8,10 +8,22 @@
 use std::path::Path;
 
 use maph::search::gale_dd::{
-    audit_checkpoint, dump_gale_matrix, enumerate_ns_vertices, gale_dual_dd, stabiliser_census,
+    HoloPolicy, audit_checkpoint, dump_gale_matrix, enumerate_ns_vertices_with_holo,
+    gale_dual_dd_with_holo, stabiliser_census,
 };
 
 use super::envelope;
+
+fn parse_holo_policy(spec: &str) -> Result<HoloPolicy, String> {
+    match spec.trim().to_ascii_lowercase().as_str() {
+        "auto" => Ok(HoloPolicy::Auto),
+        "force" | "on" => Ok(HoloPolicy::Force),
+        "off" | "none" => Ok(HoloPolicy::Off),
+        other => Err(format!(
+            "--holo expects `auto`, `force`, or `off`, got `{other}`"
+        )),
+    }
+}
 
 /// Parse a four-integer Bell scenario `sa,oa,sb,ob` (maph ordering: Alice settings/outcomes,
 /// Bob settings/outcomes — e.g. `2,4,2,4` for `(2,2,4,4)` and `2,3,3,3` for Alice 2×3, Bob 3×3).
@@ -42,8 +54,10 @@ pub fn gale(
     ridges_dir: Option<&str>,
     matrix: Option<&str>,
     ray_cap: usize,
+    holo: &str,
     json: bool,
 ) -> Result<(), String> {
+    let holo_policy = parse_holo_policy(holo)?;
     let Some(action) = action else {
         let help = "maph gale actions:\n\
                     \x20 stab   --checkpoint <ckpt>                         exact |Stab|, |Orbit|, total facets\n\
@@ -171,7 +185,7 @@ pub fn gale(
                 }
                 eqs.push(row);
             }
-            let res = gale_dual_dd(m, &eqs, ray_cap, false)?;
+            let res = gale_dual_dd_with_holo(m, &eqs, ray_cap, false, holo_policy)?;
             if json {
                 println!(
                     "{}",
@@ -213,7 +227,7 @@ pub fn gale(
         "ns" => {
             let spec = scenario.unwrap_or("2,4,2,4");
             let (sa, oa, sb, ob) = parse_scenario(spec)?;
-            let summary = enumerate_ns_vertices(sa, oa, sb, ob, ray_cap)?;
+            let summary = enumerate_ns_vertices_with_holo(sa, oa, sb, ob, ray_cap, holo_policy)?;
             if json {
                 println!(
                     "{}",

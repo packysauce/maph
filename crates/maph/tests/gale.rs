@@ -69,4 +69,34 @@ fn gale_dual_dd_recovers_chsh_positivity_ridges() {
     }
     assert_eq!(scenario_group_order(2, 2, 2, 2), 128);
     assert_eq!(scenario_group_order(2, 4, 2, 4), 2_654_208);
+
+    // HoloPolicy::Force promotes exact power-of-two multiples to leave a spare top word
+    assert_eq!(maph::structure::pow2_mask::words_for_bits_with_holo(64), 2);
+    assert_eq!(maph::structure::pow2_mask::words_for_bits_with_holo(65), 4);
+    assert_eq!(maph::structure::pow2_mask::words_for_bits_with_holo(128), 4);
+    assert_eq!(maph::structure::pow2_mask::words_for_bits_with_holo(192), 4);
+    assert_eq!(maph::structure::pow2_mask::words_for_bits_with_holo(193), 8);
+    assert_eq!(maph::structure::pow2_mask::words_for_bits_with_holo(256), 8);
+
+    // Auto, Force, and Off agree on exact ridge count
+    let res_force = maph::search::gale_dd::gale_dual_dd_with_holo(
+        tight.len(),
+        &eqs,
+        10_000,
+        false,
+        maph::search::gale_dd::HoloPolicy::Force,
+    )
+    .expect("Force succeeds");
+    let res_off = maph::search::gale_dd::gale_dual_dd_with_holo(
+        tight.len(),
+        &eqs,
+        10_000,
+        false,
+        maph::search::gale_dd::HoloPolicy::Off,
+    )
+    .expect("Off succeeds");
+    assert!(res_force.has_holo);
+    assert!(!res_off.has_holo);
+    assert_eq!(res_force.masks.len(), 17);
+    assert_eq!(res_off.masks.len(), 17);
 }

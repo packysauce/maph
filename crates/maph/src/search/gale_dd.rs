@@ -179,6 +179,20 @@ pub fn gale_constraints(homogenised_rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
     exact_nullspace_int(&vt, m)
 }
 
+/// Hologram policy for Gale-Dual DD.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum HoloPolicy {
+    /// Enable the top-word coprime-stride OR hologram whenever the tightest power-of-two
+    /// `Pow2Mask<W>` already leaves a spare 64-bit word free (`m_base <= (W - 1) * 64`).
+    #[default]
+    Auto,
+    /// Guarantee a spare 64-bit hologram word, promoting `W` to the next power of two when
+    /// `m_base > (W - 1) * 64` (e.g. `m_base = 128`: `Mask128` → `Mask256`).
+    Force,
+    /// Disable the hologram even when a spare top word is free (useful for clean A/B benchmarks).
+    Off,
+}
+
 /// Exact integer Gale-Dual DD monomorphised on a power-of-two [`Pow2Mask<W>`] with
 /// transposed 32-ray zero-bit slices, optional coprime-stride OR hologram in `w[W - 1]`,
 /// and parallel `rayon` pair screening.
@@ -187,6 +201,7 @@ fn gale_dual_dd_fixed<const W: usize>(
     eqs0: &[Vec<i128>],
     ray_cap: usize,
     want_rays: bool,
+    holo: HoloPolicy,
 ) -> GaleResult
 where
     Words<W>: Pow2,
@@ -205,7 +220,7 @@ where
         }
     }
     let m_base = base_cols.len();
-    let has_holo = m_base > 0 && m_base <= Pow2Mask::<W>::HOLO_CAP;
+    let has_holo = holo != HoloPolicy::Off && m_base > 0 && m_base <= Pow2Mask::<W>::HOLO_CAP;
     let eqs: Vec<Vec<i128>> = eqs0
         .iter()
         .map(|row| base_cols.iter().map(|&j| row[j]).collect())
@@ -532,22 +547,47 @@ where
 }
 
 /// Dispatch exact Gale-Dual DD to the smallest power-of-two [`Pow2Mask`] (`2..=64` words)
-/// covering `m` coordinates.
+/// covering `m` coordinates with default [`HoloPolicy::Auto`].
 pub fn gale_dual_dd(
     m: usize,
     eqs: &[Vec<i128>],
     ray_cap: usize,
     want_rays: bool,
 ) -> Result<GaleResult, String> {
-    match words_for_bits(m) {
-        2 => Ok(gale_dual_dd_fixed::<2>(m, eqs, ray_cap, want_rays)),
-        4 => Ok(gale_dual_dd_fixed::<4>(m, eqs, ray_cap, want_rays)),
-        8 => Ok(gale_dual_dd_fixed::<8>(m, eqs, ray_cap, want_rays)),
-        16 => Ok(gale_dual_dd_fixed::<16>(m, eqs, ray_cap, want_rays)),
-        32 => Ok(gale_dual_dd_fixed::<32>(m, eqs, ray_cap, want_rays)),
-        64 => Ok(gale_dual_dd_fixed::<64>(m, eqs, ray_cap, want_rays)),
+    gale_dual_dd_with_holo(m, eqs, ray_cap, want_rays, HoloPolicy::Auto)
+}
+
+/// Dispatch exact Gale-Dual DD with an explicit [`HoloPolicy`] (`Auto`, `Force`, or `Off`).
+///
+/// With `HoloPolicy::Force`, when the non-apex active width `m_base` leaves no spare 64-bit word
+/// in the tightest power-of-two mask (e.g. `m_base = 128` in `Mask128`), `W` is promoted to the
+/// next power of two (`Mask256`) so the coprime-stride OR hologram is enabled.
+pub fn gale_dual_dd_with_holo(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+    holo: HoloPolicy,
+) -> Result<GaleResult, String> {
+    let m_base = (0..m)
+        .filter(|&j| eqs.iter().any(|row| row[j] != 0))
+        .count();
+    let base_w = words_for_bits(m);
+    let w = match holo {
+        HoloPolicy::Force if m_base > 0 => base_w.max(
+            crate::structure::pow2_mask::words_for_bits_with_holo(m_base),
+        ),
+        _ => base_w,
+    };
+    match w {
+        2 => Ok(gale_dual_dd_fixed::<2>(m, eqs, ray_cap, want_rays, holo)),
+        4 => Ok(gale_dual_dd_fixed::<4>(m, eqs, ray_cap, want_rays, holo)),
+        8 => Ok(gale_dual_dd_fixed::<8>(m, eqs, ray_cap, want_rays, holo)),
+        16 => Ok(gale_dual_dd_fixed::<16>(m, eqs, ray_cap, want_rays, holo)),
+        32 => Ok(gale_dual_dd_fixed::<32>(m, eqs, ray_cap, want_rays, holo)),
+        64 => Ok(gale_dual_dd_fixed::<64>(m, eqs, ray_cap, want_rays, holo)),
         w => Err(format!(
-            "Gale matrix width m={m} needs {w} words (>{} bits), exceeding Pow2Mask<64>",
+            "Gale matrix width m={m} (m_base={m_base}, holo={holo:?}) needs {w} words (>{} bits), exceeding Pow2Mask<64>",
             64 * 64
         )),
     }
@@ -667,8 +707,27 @@ pub fn enumerate_ns_vertices(
     outcomes_b: usize,
     ray_cap: usize,
 ) -> Result<NsSummary, String> {
+    enumerate_ns_vertices_with_holo(
+        settings_a,
+        outcomes_a,
+        settings_b,
+        outcomes_b,
+        ray_cap,
+        HoloPolicy::Auto,
+    )
+}
+
+/// Enumerate all extreme points of `NS(s_a, o_a, s_b, o_b)` with an explicit [`HoloPolicy`].
+pub fn enumerate_ns_vertices_with_holo(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    ray_cap: usize,
+    holo: HoloPolicy,
+) -> Result<NsSummary, String> {
     let (m, dim, eqs) = ns_gale_constraints(settings_a, outcomes_a, settings_b, outcomes_b);
-    let res = gale_dual_dd(m, &eqs, ray_cap, false)?;
+    let res = gale_dual_dd_with_holo(m, &eqs, ray_cap, false, holo)?;
     let mut hist: BTreeMap<u32, usize> = BTreeMap::new();
     for mk in &res.masks {
         let pop: u32 = mk.iter().map(|w| w.count_ones()).sum();

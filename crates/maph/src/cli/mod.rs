@@ -229,6 +229,9 @@ pub enum Verb {
         /// maximum intermediate rays before capping Gale-Dual DD
         #[arg(long, default_value_t = 2_000_000)]
         ray_cap: usize,
+        /// coprime-stride hologram policy: `auto` (use spare top word when free), `force` (promote to next Pow2 width to guarantee a hologram word), or `off`
+        #[arg(long, default_value = "auto")]
+        holo: String,
     },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]
