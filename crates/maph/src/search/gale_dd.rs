@@ -1,0 +1,1394 @@
+//! Exact Gale-Dual Double Description, outer-box No-Signaling vertex enumeration, and
+//! pairwise incidence conservation audits over generic power-of-two bitmasks ([`Pow2Mask`]).
+//!
+//! This module collapses the exact certification pipeline originally prototyped in Pebble into
+//! pure `#![forbid(unsafe_code)]` Rust inside `maph::search`, ready to be driven from the CLI
+//! (`maph gale`) and compared bit-for-bit against the Haskell/Metal certificate numbers:
+//!
+//! 1. **Exact Gale constraints** (`gale_constraints`): given `m` homogenised tight vertices of
+//!    rank `r`, computes a primitive integer basis for the `k = m - r` affine dependencies
+//!    (`G^T s = 0`).
+//! 2. **Generic power-of-two Gale-Dual DD** (`gale_dual_dd`): starts from the `m` unit basis rays
+//!    of `s >= 0`, automatically peels pyramid apexes (zero columns of `G^T`), selects the
+//!    smallest power-of-two [`Pow2Mask`] (`2, 4, 8, 16, 32, 64` 64-bit words), packs the
+//!    coprime-stride OR hologram into the top padding word whenever `m_base <= (W - 1) * 64`,
+//!    and cuts by the `k` Gale equations using transposed 32-ray zero-bit slices (`zero_bit32`)
+//!    and parallel `rayon` pair screening with exact `i128` ray synthesis.
+//! 3. **No-Signaling outer-box polytope** (`ns_vertices`): builds the exact integer Gale
+//!    constraints of the No-Signaling polytope `NS(s_a, o_a, s_b, o_b)` (whose facets are the
+//!    positivity inequalities `p(a, b | x, y) >= 0` in Collins-Gisin coordinates) and runs
+//!    `gale_dual_dd` directly to enumerate all extreme points (e.g. `204,160` vertices for
+//!    `(2,2,4,4)`).
+//! 4. **528-pair incidence conservation audit** (`audit_checkpoint`): given a `maph` checkpoint
+//!    file (e.g. `cert/bell_2244_34classes.masks`), computes exact stabiliser/orbit sizes,
+//!    enumerates exact ridges for every non-positivity class (loading precomputed ridge files
+//!    when provided or solving on the fly with Gale DD), folds ridges into `Stab_G(F)`-orbits,
+//!    swings across every orbit representative in exact `Frac` arithmetic, and verifies
+//!    `|Orbit(i)| * N_{i->j} == |Orbit(j)| * N_{j->i}` across every pair plus exact divisibility
+//!    of the induced positivity-class ridge count.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
+use std::time::Instant;
+
+use rayon::prelude::*;
+
+use crate::Frac;
+use crate::search::facets::{affine_coordinates, behaviours, tight_mask, vertex_generators};
+use crate::search::group::{compose, order_from_generators};
+use crate::search::pivot::{Canonicaliser, neighbour, stabiliser_generators_of};
+use crate::structure::pow2_mask::{Pow2, Pow2Mask, Words, words_for_bits};
+
+/// Result of an exact Gale-Dual Double Description run.
+#[derive(Debug, Clone)]
+pub struct GaleResult {
+    /// Total number of columns `m` of the input Gale matrix.
+    pub m: usize,
+    /// Number of Gale equality constraints `k`.
+    pub k: usize,
+    /// Number of pyramid apexes (all-zero columns of `G^T`).
+    pub apexes: usize,
+    /// Number of non-apex base columns (`m - apexes`).
+    pub m_base: usize,
+    /// Power-of-two 64-bit word width chosen for [`Pow2Mask`].
+    pub mask_words: usize,
+    /// Whether the top 64-bit padding word held the coprime-stride OR hologram.
+    pub has_holo: bool,
+    /// Whether the run stopped early at `ray_cap`.
+    pub capped: bool,
+    /// Exact ridge-complement (or NS-vertex-support) bitmasks, each `mask_words` 64-bit words.
+    pub masks: Vec<Vec<u64>>,
+    /// Exact primitive non-negative integer ray vectors on the original `m` coordinates.
+    pub rays: Vec<Vec<i128>>,
+    /// Wall-clock duration in seconds.
+    pub elapsed_s: f64,
+}
+
+fn gcd_i128(mut a: i128, mut b: i128) -> i128 {
+    if a < 0 {
+        a = -a;
+    }
+    if b < 0 {
+        b = -b;
+    }
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
+
+fn lcm_i128(a: i128, b: i128) -> i128 {
+    if a == 0 || b == 0 {
+        0
+    } else {
+        (a / gcd_i128(a, b)) * b
+    }
+}
+
+/// Exact rational RREF on an `nrows x ncols` matrix; returns `(reduced_matrix, pivot_columns)`.
+fn rref_frac(rows: &[Vec<Frac>], ncols: usize) -> (Vec<Vec<Frac>>, Vec<usize>) {
+    let mut mat = rows.to_vec();
+    let nrows = mat.len();
+    let mut pivots = Vec::new();
+    let mut r = 0usize;
+    for c in 0..ncols {
+        if r >= nrows {
+            break;
+        }
+        let Some(piv) = (r..nrows).find(|&i| !mat[i][c].is_zero()) else {
+            continue;
+        };
+        mat.swap(r, piv);
+        let pv = mat[r][c];
+        for cell in &mut mat[r] {
+            *cell = cell.div(&pv);
+        }
+        let prow = mat[r].clone();
+        for (i, row) in mat.iter_mut().enumerate() {
+            if i != r && !row[c].is_zero() {
+                let fac = row[c];
+                for (cell, lead) in row.iter_mut().zip(prow.iter()) {
+                    if !lead.is_zero() {
+                        *cell = cell.sub(&fac.mul(lead));
+                    }
+                }
+            }
+        }
+        pivots.push(c);
+        r += 1;
+    }
+    (mat, pivots)
+}
+
+/// Exact primitive integer right-nullspace basis of an `nrows x ncols` rational matrix.
+/// Each returned vector has length `ncols` and `gcd == 1`.
+pub fn exact_nullspace_int(rows: &[Vec<Frac>], ncols: usize) -> Vec<Vec<i128>> {
+    let (reduced, pivots) = rref_frac(rows, ncols);
+    let mut is_piv = vec![false; ncols];
+    for &p in &pivots {
+        is_piv[p] = true;
+    }
+    let mut out = Vec::new();
+    for free in 0..ncols {
+        if is_piv[free] {
+            continue;
+        }
+        let mut vec = vec![Frac::zero(); ncols];
+        vec[free] = Frac::one();
+        for (pr, &pc) in pivots.iter().enumerate() {
+            vec[pc] = reduced[pr][free].neg();
+        }
+        let mut den = 1i128;
+        for x in &vec {
+            den = lcm_i128(den, x.denominator());
+        }
+        let mut ints: Vec<i128> = vec
+            .iter()
+            .map(|x| x.numerator() * (den / x.denominator()))
+            .collect();
+        let mut g = 0i128;
+        for &v in &ints {
+            g = gcd_i128(g, v);
+        }
+        if g > 1 {
+            for v in &mut ints {
+                *v /= g;
+            }
+        }
+        out.push(ints);
+    }
+    out
+}
+
+/// Compute the exact integer Gale constraint matrix `G^T` (`k x m`) for a set of homogenised
+/// rows (`m x dim`): every vector `s` in `im(V)` satisfies `G^T s = 0`.
+pub fn gale_constraints(homogenised_rows: &[Vec<Frac>]) -> Vec<Vec<i128>> {
+    let m = homogenised_rows.len();
+    if m == 0 {
+        return Vec::new();
+    }
+    let dim = homogenised_rows[0].len();
+    let mut vt = vec![vec![Frac::zero(); m]; dim];
+    for (i, row) in homogenised_rows.iter().enumerate() {
+        for (j, &val) in row.iter().enumerate() {
+            vt[j][i] = val;
+        }
+    }
+    exact_nullspace_int(&vt, m)
+}
+
+/// Exact integer Gale-Dual DD monomorphised on a power-of-two [`Pow2Mask<W>`] with
+/// transposed 32-ray zero-bit slices, optional coprime-stride OR hologram in `w[W - 1]`,
+/// and parallel `rayon` pair screening.
+fn gale_dual_dd_fixed<const W: usize>(
+    m: usize,
+    eqs0: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+) -> GaleResult
+where
+    Words<W>: Pow2,
+{
+    let t0 = Instant::now();
+    let k = eqs0.len();
+
+    // 1. Peel pyramid apexes (all-zero columns in G^T)
+    let mut apex_cols = Vec::new();
+    let mut base_cols = Vec::new();
+    for j in 0..m {
+        if eqs0.iter().all(|row| row[j] == 0) {
+            apex_cols.push(j);
+        } else {
+            base_cols.push(j);
+        }
+    }
+    let m_base = base_cols.len();
+    let has_holo = m_base > 0 && m_base <= Pow2Mask::<W>::HOLO_CAP;
+    let eqs: Vec<Vec<i128>> = eqs0
+        .iter()
+        .map(|row| base_cols.iter().map(|&j| row[j]).collect())
+        .collect();
+
+    // 2. Start from the `m_base` unit rays of the positive orthant `s >= 0`
+    let mut masks: Vec<Pow2Mask<W>> = (0..m_base)
+        .map(|i| {
+            let mut u = Pow2Mask::<W>::bit(i);
+            if has_holo {
+                u = u.with_coprime_holo(m_base);
+            }
+            u
+        })
+        .collect();
+    let mut pool: Vec<i128> = vec![0; m_base * m_base];
+    for i in 0..m_base {
+        pool[i * m_base + i] = 1;
+    }
+
+    let mut used = vec![false; k];
+    let mut capped = false;
+    let mask_bits = Pow2Mask::<W>::BITS;
+
+    for step in 0..k {
+        let n_rays = masks.len();
+        if n_rays == 0 {
+            break;
+        }
+
+        // Bucket-sort rays by real popcount so `pop_end[u_pop]` bounds all possible witnesses
+        let raw_pop: Vec<usize> = masks
+            .iter()
+            .map(|mk| mk.popcount_real(has_holo) as usize)
+            .collect();
+        let mut counts = vec![0usize; mask_bits + 2];
+        for &p in &raw_pop {
+            counts[p + 1] += 1;
+        }
+        for p in 1..=mask_bits + 1 {
+            counts[p] += counts[p - 1];
+        }
+        let mut pop_end = vec![0usize; mask_bits + 1];
+        for p in 0..=mask_bits {
+            pop_end[p] = counts[p + 1];
+        }
+        let mut s_masks = vec![Pow2Mask::<W>::zero(); n_rays];
+        let mut s_pool = vec![0i128; n_rays * m_base];
+        for i in 0..n_rays {
+            let dst = counts[raw_pop[i]];
+            counts[raw_pop[i]] += 1;
+            s_masks[dst] = masks[i];
+            s_pool[dst * m_base..(dst + 1) * m_base]
+                .copy_from_slice(&pool[i * m_base..(i + 1) * m_base]);
+        }
+        masks = s_masks;
+        pool = s_pool;
+
+        // Pick the remaining equation minimising |P| * |N| (ties broken by |P| + |N|)
+        let mut best_eq = 0usize;
+        let mut best_prod = u128::MAX;
+        let mut best_sum = usize::MAX;
+        for (r, row) in eqs.iter().enumerate() {
+            if used[r] {
+                continue;
+            }
+            let (mut np, mut nn) = (0usize, 0usize);
+            for i in 0..n_rays {
+                let v = &pool[i * m_base..(i + 1) * m_base];
+                let mut dot = 0i128;
+                for j in 0..m_base {
+                    dot += row[j] * v[j];
+                }
+                if dot > 0 {
+                    np += 1;
+                } else if dot < 0 {
+                    nn += 1;
+                }
+            }
+            let prod = (np as u128) * (nn as u128);
+            if prod < best_prod || (prod == best_prod && (np + nn) < best_sum) {
+                best_prod = prod;
+                best_sum = np + nn;
+                best_eq = r;
+            }
+        }
+        used[best_eq] = true;
+
+        let h = &eqs[best_eq];
+        let mut zeros: Vec<usize> = Vec::new();
+        let mut pos: Vec<(usize, i128)> = Vec::new();
+        let mut neg: Vec<(usize, i128)> = Vec::new();
+        for i in 0..n_rays {
+            let v = &pool[i * m_base..(i + 1) * m_base];
+            let mut dot = 0i128;
+            for j in 0..m_base {
+                dot += h[j] * v[j];
+            }
+            if dot == 0 {
+                zeros.push(i);
+            } else if dot > 0 {
+                pos.push((i, dot));
+            } else {
+                neg.push((i, dot));
+            }
+        }
+
+        // Build transposed 32-ray zero-bit table `zero_bit32[bit * rw_stride + word]`:
+        // bit `r` is 1 iff ray `r` has 0 at coordinate (or hologram slot) `bit`.
+        let n_rw32 = n_rays.div_ceil(32);
+        let rw_stride = (n_rw32 + 3) & !3;
+        let zb_rows = if has_holo { mask_bits } else { m_base };
+        let mut zero_bit32 = vec![u32::MAX; zb_rows * rw_stride];
+        let active_words = if has_holo { W } else { m_base.div_ceil(64) };
+        for (r, mk) in masks.iter().enumerate() {
+            let rw = r >> 5;
+            let clr = !(1u32 << (r & 31));
+            for wi in 0..active_words {
+                let mut x = mk.w[wi];
+                let base = wi * 64;
+                while x != 0 {
+                    let b = x.trailing_zeros() as usize;
+                    let idx = base + b;
+                    if idx < zb_rows {
+                        zero_bit32[idx * rw_stride + rw] &= clr;
+                    }
+                    x &= x - 1;
+                }
+            }
+        }
+
+        let max_u = step + 2;
+        let pos_masks: Vec<Pow2Mask<W>> = pos.iter().map(|&(i, _)| masks[i]).collect();
+        let neg_masks: Vec<Pow2Mask<W>> = neg.iter().map(|&(i, _)| masks[i]).collect();
+        let n_real_words = m_base.div_ceil(64);
+        let last_word_mask = if m_base % 64 == 0 {
+            u64::MAX
+        } else {
+            (1u64 << (m_base % 64)) - 1
+        };
+
+        // Screen & verify adjacent (p, n) pairs in parallel across all cores
+        let adj_pairs: Vec<(usize, usize)> = (0..pos.len())
+            .into_par_iter()
+            .flat_map_iter(|pi| {
+                let pm = pos_masks[pi];
+                let rp = pos[pi].0;
+                let wp = rp >> 5;
+                let bp = 1u32 << (rp & 31);
+                let mut local = Vec::new();
+                let mut z_bits = Vec::with_capacity(mask_bits);
+
+                for (ni, &nm) in neg_masks.iter().enumerate() {
+                    let u = pm.union(&nm);
+                    let u_pop = u.popcount_real(has_holo) as usize;
+                    if u_pop > max_u {
+                        continue;
+                    }
+                    let lim = pop_end[u_pop];
+                    if lim == 0 {
+                        local.push((pi, ni));
+                        continue;
+                    }
+                    z_bits.clear();
+                    // Check hologram zero-bits first (each kills witnesses across multiple coordinates!)
+                    if has_holo {
+                        let mut inv = !u.w[W - 1];
+                        let base = (W - 1) * 64;
+                        while inv != 0 {
+                            z_bits.push(base + inv.trailing_zeros() as usize);
+                            inv &= inv - 1;
+                        }
+                    }
+                    for wi in 0..n_real_words {
+                        let mut inv = !u.w[wi];
+                        if wi + 1 == n_real_words {
+                            inv &= last_word_mask;
+                        }
+                        let base = wi * 64;
+                        while inv != 0 {
+                            z_bits.push(base + inv.trailing_zeros() as usize);
+                            inv &= inv - 1;
+                        }
+                    }
+
+                    let rn = neg[ni].0;
+                    let wn = rn >> 5;
+                    let bn = 1u32 << (rn & 31);
+                    let n_rw = lim.div_ceil(32);
+                    let last_bits = lim & 31;
+                    let last_mask = if last_bits == 0 {
+                        u32::MAX
+                    } else {
+                        (1u32 << last_bits) - 1
+                    };
+
+                    let mut adj = true;
+                    for w in 0..n_rw {
+                        let mut cand = if w + 1 == n_rw { last_mask } else { u32::MAX };
+                        if w == wp {
+                            cand &= !bp;
+                        }
+                        if w == wn {
+                            cand &= !bn;
+                        }
+                        for &zb in &z_bits {
+                            cand &= zero_bit32[zb * rw_stride + w];
+                            if cand == 0 {
+                                break;
+                            }
+                        }
+                        if cand != 0 {
+                            adj = false;
+                            break;
+                        }
+                    }
+                    if adj {
+                        local.push((pi, ni));
+                    }
+                }
+                local
+            })
+            .collect();
+
+        // Synthesize next rays in exact i128 arithmetic
+        let next_n = zeros.len() + adj_pairs.len();
+        let mut next_masks = Vec::with_capacity(next_n);
+        let mut next_pool = vec![0i128; next_n * m_base];
+        for (dst, &src) in zeros.iter().enumerate() {
+            next_masks.push(masks[src]);
+            next_pool[dst * m_base..(dst + 1) * m_base]
+                .copy_from_slice(&pool[src * m_base..(src + 1) * m_base]);
+        }
+
+        let synth: Vec<(Pow2Mask<W>, Vec<i128>)> = adj_pairs
+            .par_iter()
+            .map(|&(pi, ni)| {
+                let (rp, dp) = pos[pi];
+                let (rn, dn) = neg[ni];
+                let a = -dn;
+                let b = dp;
+                let vp = &pool[rp * m_base..(rp + 1) * m_base];
+                let vn = &pool[rn * m_base..(rn + 1) * m_base];
+                let mut out = vec![0i128; m_base];
+                let mut g = 0i128;
+                for j in 0..m_base {
+                    let val = a
+                        .checked_mul(vp[j])
+                        .and_then(|x| b.checked_mul(vn[j]).and_then(|y| x.checked_add(y)))
+                        .expect("exact i128 ray synthesis overflowed");
+                    out[j] = val;
+                    if val != 0 {
+                        g = gcd_i128(g, val);
+                    }
+                }
+                if g > 1 {
+                    for x in &mut out {
+                        *x /= g;
+                    }
+                }
+                (pos_masks[pi].union(&neg_masks[ni]), out)
+            })
+            .collect();
+
+        for (offset, (mk, vec)) in synth.into_iter().enumerate() {
+            let dst = zeros.len() + offset;
+            next_masks.push(mk);
+            next_pool[dst * m_base..(dst + 1) * m_base].copy_from_slice(&vec);
+        }
+
+        masks = next_masks;
+        pool = next_pool;
+        if masks.len() > ray_cap {
+            capped = true;
+            break;
+        }
+    }
+
+    // 3. Reconstruct masks (and optional ray vectors) on the original `m` coordinates
+    let mut out_masks = Vec::with_capacity(apex_cols.len() + masks.len());
+    let mut out_rays = if want_rays {
+        Vec::with_capacity(apex_cols.len() + masks.len())
+    } else {
+        Vec::new()
+    };
+
+    for &col in &apex_cols {
+        out_masks.push(Pow2Mask::<W>::bit(col).w.to_vec());
+        if want_rays {
+            let mut v = vec![0i128; m];
+            v[col] = 1;
+            out_rays.push(v);
+        }
+    }
+    for (idx, mk) in masks.iter().enumerate() {
+        let mut lm = Pow2Mask::<W>::zero();
+        for (bi, &orig) in base_cols.iter().enumerate() {
+            if mk.test(bi) {
+                lm.w[orig / 64] |= 1u64 << (orig % 64);
+            }
+        }
+        out_masks.push(lm.w.to_vec());
+        if want_rays {
+            let mut v = vec![0i128; m];
+            for (bi, &orig) in base_cols.iter().enumerate() {
+                v[orig] = pool[idx * m_base + bi];
+            }
+            out_rays.push(v);
+        }
+    }
+
+    GaleResult {
+        m,
+        k,
+        apexes: apex_cols.len(),
+        m_base,
+        mask_words: W,
+        has_holo,
+        capped,
+        masks: out_masks,
+        rays: out_rays,
+        elapsed_s: t0.elapsed().as_secs_f64(),
+    }
+}
+
+/// Dispatch exact Gale-Dual DD to the smallest power-of-two [`Pow2Mask`] (`2..=64` words)
+/// covering `m` coordinates.
+pub fn gale_dual_dd(
+    m: usize,
+    eqs: &[Vec<i128>],
+    ray_cap: usize,
+    want_rays: bool,
+) -> Result<GaleResult, String> {
+    match words_for_bits(m) {
+        2 => Ok(gale_dual_dd_fixed::<2>(m, eqs, ray_cap, want_rays)),
+        4 => Ok(gale_dual_dd_fixed::<4>(m, eqs, ray_cap, want_rays)),
+        8 => Ok(gale_dual_dd_fixed::<8>(m, eqs, ray_cap, want_rays)),
+        16 => Ok(gale_dual_dd_fixed::<16>(m, eqs, ray_cap, want_rays)),
+        32 => Ok(gale_dual_dd_fixed::<32>(m, eqs, ray_cap, want_rays)),
+        64 => Ok(gale_dual_dd_fixed::<64>(m, eqs, ray_cap, want_rays)),
+        w => Err(format!(
+            "Gale matrix width m={m} needs {w} words (>{} bits), exceeding Pow2Mask<64>",
+            64 * 64
+        )),
+    }
+}
+
+/// Exact No-Signaling polytope `NS(s_a, o_a, s_b, o_b)` vertex enumeration via Gale-Dual DD!
+///
+/// The No-Signaling polytope has `m = s_a * s_b * o_a * o_b` non-negative probability entries
+/// `p(a, b | x, y) >= 0` subject to normalisation (`sum_{a,b} p(a,b|x,y) = 1`) and
+/// No-Signaling marginal equality (`sum_b p(a,b|x,y) = sum_b p(a,b|x,0)` and
+/// `sum_a p(a,b|x,y) = sum_a p(a,b|0,y)`).
+///
+/// Homogenising the `m` positivity inequalities in `(D + 1)` Collins-Gisin coordinates yields
+/// a Gale matrix with `k = m - (D + 1)` rows (e.g., `m = 64, D + 1 = 49, k = 15` for `(2,2,4,4)`).
+/// Running `gale_dual_dd` on those `k` rows enumerates 100% of the extreme points of `NS`!
+pub fn ns_gale_constraints(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> (usize, usize, Vec<Vec<i128>>) {
+    let m = settings_a * settings_b * outcomes_a * outcomes_b;
+    let cell = |x: usize, y: usize, a: usize, b: usize| -> usize {
+        ((x * settings_b + y) * outcomes_a + a) * outcomes_b + b
+    };
+
+    // Build exact linear equality system on `p in R^m`:
+    //   1. Normalisation: sum_{a,b} p(a,b|x,y) - sum_{a,b} p(a,b|0,0) = 0  for (x,y) != (0,0)
+    //   2. Alice No-Signaling: sum_b p(a,b|x,y) - sum_b p(a,b|x,0) = 0     for y > 0, a < o_a - 1
+    //   3. Bob No-Signaling:   sum_a p(a,b|x,y) - sum_a p(a,b|0,y) = 0     for x > 0, b < o_b - 1
+    let mut rows: Vec<Vec<Frac>> = Vec::new();
+    for x in 0..settings_a {
+        for y in 0..settings_b {
+            if x == 0 && y == 0 {
+                continue;
+            }
+            let mut r = vec![Frac::zero(); m];
+            for a in 0..outcomes_a {
+                for b in 0..outcomes_b {
+                    r[cell(x, y, a, b)] = Frac::one();
+                    r[cell(0, 0, a, b)] = Frac::new(-1, 1);
+                }
+            }
+            rows.push(r);
+        }
+    }
+    for x in 0..settings_a {
+        for y in 1..settings_b {
+            for a in 0..outcomes_a.saturating_sub(1) {
+                let mut r = vec![Frac::zero(); m];
+                for b in 0..outcomes_b {
+                    r[cell(x, y, a, b)] = Frac::one();
+                    r[cell(x, 0, a, b)] = Frac::new(-1, 1);
+                }
+                rows.push(r);
+            }
+        }
+    }
+    for x in 1..settings_a {
+        for y in 0..settings_b {
+            for b in 0..outcomes_b.saturating_sub(1) {
+                let mut r = vec![Frac::zero(); m];
+                for a in 0..outcomes_a {
+                    r[cell(x, y, a, b)] = Frac::one();
+                    r[cell(0, y, a, b)] = Frac::new(-1, 1);
+                }
+                rows.push(r);
+            }
+        }
+    }
+
+    // Reduce to an exact row-independent integer basis of the homogeneous NS cone
+    let (reduced, pivots) = rref_frac(&rows, m);
+    let mut eqs = Vec::with_capacity(pivots.len());
+    for pr in 0..pivots.len() {
+        let mut den = 1i128;
+        for x in &reduced[pr] {
+            den = lcm_i128(den, x.denominator());
+        }
+        let mut ints: Vec<i128> = reduced[pr]
+            .iter()
+            .map(|x| x.numerator() * (den / x.denominator()))
+            .collect();
+        let mut g = 0i128;
+        for &v in &ints {
+            g = gcd_i128(g, v);
+        }
+        if g > 1 {
+            for v in &mut ints {
+                *v /= g;
+            }
+        }
+        eqs.push(ints);
+    }
+    let dim = m - eqs.len() - 1;
+    (m, dim, eqs)
+}
+
+/// Summary of an exact `NS(s_a, o_a, s_b, o_b)` vertex enumeration.
+#[derive(Debug, Clone)]
+pub struct NsSummary {
+    pub scenario: (usize, usize, usize, usize),
+    pub m: usize,
+    pub dim: usize,
+    pub k: usize,
+    pub total_vertices: usize,
+    pub support_histogram: BTreeMap<u32, usize>,
+    pub elapsed_s: f64,
+    pub capped: bool,
+}
+
+/// Enumerate all extreme points of `NS(s_a, o_a, s_b, o_b)` using exact Gale-Dual DD.
+pub fn enumerate_ns_vertices(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    ray_cap: usize,
+) -> Result<NsSummary, String> {
+    let (m, dim, eqs) = ns_gale_constraints(settings_a, outcomes_a, settings_b, outcomes_b);
+    let res = gale_dual_dd(m, &eqs, ray_cap, false)?;
+    let mut hist: BTreeMap<u32, usize> = BTreeMap::new();
+    for mk in &res.masks {
+        let pop: u32 = mk.iter().map(|w| w.count_ones()).sum();
+        *hist.entry(pop).or_insert(0) += 1;
+    }
+    Ok(NsSummary {
+        scenario: (settings_a, outcomes_a, settings_b, outcomes_b),
+        m,
+        dim,
+        k: res.k,
+        total_vertices: res.masks.len(),
+        support_histogram: hist,
+        elapsed_s: res.elapsed_s,
+        capped: res.capped,
+    })
+}
+
+/// One class's row in a checkpoint stability & conservation audit.
+#[derive(Debug, Clone)]
+pub struct ClassAuditRow {
+    pub class_id: usize,
+    pub tight_count: usize,
+    pub gale_k: usize,
+    pub stab_order: usize,
+    pub orbit_size: usize,
+    pub is_positivity: bool,
+    pub ridge_count: usize,
+    pub stab_orbits: usize,
+    pub bad_swings: usize,
+}
+
+/// Full double-counting incidence conservation audit summary.
+#[derive(Debug, Clone)]
+pub struct ConservationAudit {
+    pub scenario: (usize, usize, usize, usize),
+    pub group_order: usize,
+    pub class_count: usize,
+    pub total_facets: usize,
+    pub positivity_class: Option<usize>,
+    pub pairs_checked: usize,
+    pub mismatches: usize,
+    pub total_bad_swings: usize,
+    pub total_rep_ridges: usize,
+    pub total_stab_orbits: usize,
+    pub global_same_class: u128,
+    pub global_cross_class: u128,
+    pub global_to_positivity: u128,
+    pub pos_ridges_per_facet: Option<u128>,
+    pub elapsed_s: f64,
+    pub classes: Vec<ClassAuditRow>,
+}
+
+/// Parse a `maph class walk checkpoint v1` file (returning scenario, `out` rays, and `seen` canonical masks).
+#[allow(clippy::type_complexity)]
+pub fn parse_checkpoint_file(
+    path: &Path,
+) -> Result<((usize, usize, usize, usize), Vec<Vec<i128>>, Vec<Vec<u64>>), String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+    let mut lines = text.lines();
+    let header = lines
+        .next()
+        .ok_or_else(|| "empty checkpoint file".to_string())?;
+    if !header.starts_with("maph class walk checkpoint") {
+        return Err(format!("unexpected checkpoint header: {header}"));
+    }
+    let scen_line = lines
+        .next()
+        .ok_or_else(|| "missing scenario line".to_string())?;
+    let scen_parts: Vec<&str> = scen_line.split_whitespace().collect();
+    if scen_parts.len() != 5 || scen_parts[0] != "scenario" {
+        return Err(format!("malformed scenario line: {scen_line}"));
+    }
+    let sa: usize = scen_parts[1].parse().map_err(|e| format!("sa: {e}"))?;
+    let oa: usize = scen_parts[2].parse().map_err(|e| format!("oa: {e}"))?;
+    let sb: usize = scen_parts[3].parse().map_err(|e| format!("sb: {e}"))?;
+    let ob: usize = scen_parts[4].parse().map_err(|e| format!("ob: {e}"))?;
+
+    let mut rays = Vec::new();
+    let mut seen_masks = Vec::new();
+    while let Some(line) = lines.next() {
+        let mut parts = line.split_whitespace();
+        let Some(tag) = parts.next() else { continue };
+        let count: usize = parts
+            .next()
+            .ok_or_else(|| format!("missing count for `{tag}`"))?
+            .parse()
+            .map_err(|e| format!("count for `{tag}`: {e}"))?;
+        for _ in 0..count {
+            let row = lines
+                .next()
+                .ok_or_else(|| format!("truncated `{tag}` section"))?;
+            if tag == "out" {
+                let ray = row
+                    .split_whitespace()
+                    .map(|x| {
+                        x.parse::<i128>()
+                            .map_err(|e| format!("ray coeff `{x}`: {e}"))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                rays.push(ray);
+            } else if tag == "seen" {
+                let mask = row
+                    .split_whitespace()
+                    .map(|h| u64::from_str_radix(h, 16).map_err(|e| format!("seen hex `{h}`: {e}")))
+                    .collect::<Result<Vec<_>, _>>()?;
+                seen_masks.push(mask);
+            }
+        }
+    }
+    Ok(((sa, oa, sb, ob), rays, seen_masks))
+}
+
+/// Reconstruct an exact primitive integer facet ray directly from its tight-vertex bitmask.
+fn ray_from_tight_mask(mask: &[u64], hom_rows: &[Vec<Frac>]) -> Result<Vec<i128>, String> {
+    let n = hom_rows.len();
+    let dim = hom_rows[0].len();
+    let mut sub = Vec::new();
+    for (i, row) in hom_rows.iter().enumerate().take(n) {
+        if mask
+            .get(i / 64)
+            .is_some_and(|&w| ((w >> (i % 64)) & 1) == 1)
+        {
+            sub.push(row.clone());
+        }
+    }
+    let basis = exact_nullspace_int(&sub, dim);
+    if basis.len() != 1 {
+        return Err(format!(
+            "tight mask did not determine a unique facet (nullity={})",
+            basis.len()
+        ));
+    }
+    let mut ray = basis[0].clone();
+    let neg = hom_rows.iter().any(|row| {
+        let mut s = Frac::zero();
+        for (a, &b) in row.iter().zip(ray.iter()) {
+            if b != 0 {
+                s = s.add(&a.mul(&Frac::new(b, 1)));
+            }
+        }
+        s.numerator() < 0
+    });
+    if neg {
+        for x in &mut ray {
+            *x = -*x;
+        }
+    }
+    Ok(ray)
+}
+
+#[allow(clippy::type_complexity)]
+fn checkpoint_classes(
+    ckpt_path: &Path,
+) -> Result<
+    (
+        (usize, usize, usize, usize),
+        Vec<Vec<Frac>>,
+        Vec<Vec<Frac>>,
+        usize,
+        Vec<(Vec<i128>, Vec<u64>)>,
+    ),
+    String,
+> {
+    let ((sa, oa, sb, ob), out_rays, seen_masks) = parse_checkpoint_file(ckpt_path)?;
+    let vertices = behaviours(sa, oa, sb, ob);
+    let (coordinates, dim) = affine_coordinates(&vertices);
+    let hom_rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let classes = if !seen_masks.is_empty() {
+        let mut out = Vec::with_capacity(seen_masks.len());
+        for mk in seen_masks {
+            let ray = ray_from_tight_mask(&mk, &hom_rows)?;
+            let tight = tight_mask(&ray, &coordinates);
+            out.push((ray, tight));
+        }
+        out
+    } else {
+        out_rays
+            .into_iter()
+            .map(|r| {
+                let tight = tight_mask(&r, &coordinates);
+                (r, tight)
+            })
+            .collect()
+    };
+    Ok(((sa, oa, sb, ob), coordinates, hom_rows, dim, classes))
+}
+
+fn load_ridge_complement_masks(path: &Path) -> Result<Vec<Vec<u64>>, String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let ws: Vec<&str> = line.split_whitespace().collect();
+        if ws.is_empty() {
+            continue;
+        }
+        let words = ws
+            .iter()
+            .map(|h| u64::from_str_radix(h, 16).map_err(|e| format!("hex `{h}`: {e}")))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.push(words);
+    }
+    Ok(out)
+}
+
+/// Compute the exact stabiliser elements of a facet mask using the grid group when available
+/// (instant — <50ms even for 1.3M-orbit classes!), falling back to `stabiliser_generators_of`.
+/// Returns `(stab_order, orbit_size, stab_generators)`.
+fn stabiliser_and_orbit(
+    sa: usize,
+    oa: usize,
+    sb: usize,
+    ob: usize,
+    mask: &[u64],
+    g_order: usize,
+) -> (usize, usize, Vec<Vec<usize>>) {
+    let n = oa.pow(sa as u32) * ob.pow(sb as u32);
+    if let Some(grid) = crate::search::facets::grid_group(sa, oa, sb, ob) {
+        let fa_n = oa.pow(sa as u32);
+        let fb_n = ob.pow(sb as u32);
+        let can_swap = sa == sb && oa == ob;
+        let row_mask = if fb_n == 64 {
+            u64::MAX
+        } else {
+            (1u64 << fb_n) - 1
+        };
+        let mut rows = vec![0u64; fa_n];
+        for (fa, slot) in rows.iter_mut().enumerate() {
+            let bit = fa * fb_n;
+            *slot = (mask[bit / 64] >> (bit % 64)) & row_mask;
+        }
+        let mut transposed = vec![0u64; fb_n];
+        if can_swap {
+            for (fa, &r) in rows.iter().enumerate() {
+                let mut x = r;
+                while x != 0 {
+                    let b = x.trailing_zeros() as usize;
+                    transposed[b] |= 1u64 << fa;
+                    x &= x - 1;
+                }
+            }
+        }
+        let row_pops: Vec<u32> = rows.iter().map(|r| r.count_ones()).collect();
+        let tr_pops: Vec<u32> = transposed.iter().map(|r| r.count_ones()).collect();
+        let apply_col = |r: u64, perm: &[u16]| -> u64 {
+            let mut out = 0u64;
+            let mut x = r;
+            while x != 0 {
+                let b = x.trailing_zeros() as usize;
+                out |= 1u64 << perm[b];
+                x &= x - 1;
+            }
+            out
+        };
+        let g_rows = grid.rows();
+        let g_cols = grid.cols();
+        let mut stab_perms: Vec<Vec<usize>> = Vec::new();
+        let mut scan_pass = |src_rows: &[u64], src_pops: &[u32], swapped: bool| {
+            for rp in g_rows {
+                if (0..fa_n).any(|fa| src_pops[fa] != row_pops[rp[fa] as usize]) {
+                    continue;
+                }
+                for cp in g_cols {
+                    let ok =
+                        (0..fa_n).all(|fa| apply_col(src_rows[fa], cp) == rows[rp[fa] as usize]);
+                    if ok {
+                        let mut perm = vec![0usize; n];
+                        for fa in 0..fa_n {
+                            for fb in 0..fb_n {
+                                let v = fa * fb_n + fb;
+                                let (fa1, fb1) = if swapped { (fb, fa) } else { (fa, fb) };
+                                let nfa = rp[fa1] as usize;
+                                let nfb = cp[fb1] as usize;
+                                perm[v] = nfa * fb_n + nfb;
+                            }
+                        }
+                        stab_perms.push(perm);
+                    }
+                }
+            }
+        };
+        scan_pass(&rows, &row_pops, false);
+        if can_swap {
+            scan_pass(&transposed, &tr_pops, true);
+        }
+        let stab = stab_perms.len().max(1);
+        let orb = g_order / stab;
+        return (stab, orb, stab_perms);
+    }
+    if let Some(gens) = stabiliser_generators_of(sa, oa, sb, ob, mask) {
+        let stab = order_from_generators(&gens, n);
+        let orb = g_order / stab;
+        return (stab, orb, gens);
+    }
+    let gens = vertex_generators(sa, oa, sb, ob);
+    let mut seen: BTreeSet<Vec<u64>> = BTreeSet::new();
+    let mut stack = vec![mask.to_vec()];
+    seen.insert(mask.to_vec());
+    let words = mask.len();
+    while let Some(cur) = stack.pop() {
+        for g in &gens {
+            let mut img = vec![0u64; words];
+            for i in 0..n {
+                if (cur[i / 64] >> (i % 64)) & 1 == 1 {
+                    let j = g[i];
+                    img[j / 64] |= 1u64 << (j % 64);
+                }
+            }
+            if seen.insert(img.clone()) {
+                stack.push(img);
+            }
+        }
+    }
+    let orb = seen.len();
+    (g_order / orb, orb, Vec::new())
+}
+
+/// Fold ridge vertex masks into exact orbits under `stab_gens` (BFS over generators).
+/// Returns `(representative_ridge_index, orbit_size)` pairs.
+fn fold_ridge_orbits(
+    ridge_masks: &[Vec<u64>],
+    stab_gens: &[Vec<usize>],
+    n: usize,
+) -> Vec<(usize, usize)> {
+    let words = n.div_ceil(64);
+    let mut seen: HashMap<Vec<u64>, bool> = HashMap::with_capacity(ridge_masks.len() * 2);
+    let mut out = Vec::new();
+    let mut img = vec![0u64; words];
+    for (idx, rm) in ridge_masks.iter().enumerate() {
+        if seen.contains_key(rm) {
+            continue;
+        }
+        // BFS the full Stab-orbit of `rm`
+        let mut queue = vec![rm.clone()];
+        seen.insert(rm.clone(), true);
+        let mut orb_sz = 1usize;
+        let mut head = 0usize;
+        while head < queue.len() {
+            let cur = queue[head].clone();
+            head += 1;
+            for g in stab_gens {
+                img.fill(0);
+                for (wi, &w) in cur.iter().enumerate() {
+                    let mut bits = w;
+                    while bits != 0 {
+                        let b = bits.trailing_zeros() as usize;
+                        let v = wi * 64 + b;
+                        if v < n {
+                            let to = g[v];
+                            img[to / 64] |= 1u64 << (to % 64);
+                        }
+                        bits &= bits - 1;
+                    }
+                }
+                if !seen.contains_key(&img) {
+                    seen.insert(img.clone(), true);
+                    queue.push(img.clone());
+                    orb_sz += 1;
+                }
+            }
+        }
+        out.push((idx, orb_sz));
+    }
+    out
+}
+
+/// Exact group order `|G| = sa! * sb! * (oa!)^sa * (ob!)^sb * (2 if sa==sb && oa==ob else 1)`.
+pub fn scenario_group_order(sa: usize, oa: usize, sb: usize, ob: usize) -> usize {
+    let fact = |k: usize| -> usize { (1..=k).product::<usize>().max(1) };
+    let mut g = fact(sa) * fact(sb) * fact(oa).pow(sa as u32) * fact(ob).pow(sb as u32);
+    if sa == sb && oa == ob {
+        g *= 2;
+    }
+    g
+}
+
+/// Compute exact stabiliser/orbit census for every class in a checkpoint file (`maph gale stab`).
+pub fn stabiliser_census(path: &Path) -> Result<(usize, Vec<ClassAuditRow>), String> {
+    let ((sa, oa, sb, ob), _coords, hom_rows, dim, classes) = checkpoint_classes(path)?;
+    let n = hom_rows.len();
+    let g_order = scenario_group_order(sa, oa, sb, ob);
+    let pos_tight = n - n / (oa * ob);
+
+    let mut rows = Vec::with_capacity(classes.len());
+    for (idx, (_ray, mask)) in classes.iter().enumerate() {
+        let m: usize = mask.iter().map(|w| w.count_ones() as usize).sum();
+        let (stab, orb, _) = stabiliser_and_orbit(sa, oa, sb, ob, mask, g_order);
+        rows.push(ClassAuditRow {
+            class_id: idx + 1,
+            tight_count: m,
+            gale_k: m.saturating_sub(dim),
+            stab_order: stab,
+            orbit_size: orb,
+            is_positivity: m == pos_tight,
+            ridge_count: 0,
+            stab_orbits: 0,
+            bad_swings: 0,
+        });
+    }
+    Ok((g_order, rows))
+}
+
+/// Dump the exact integer Gale matrix (`m k` + `k` rows) for 1-based class `class_id` in `ckpt_path`.
+pub fn dump_gale_matrix(ckpt_path: &Path, class_id: usize) -> Result<String, String> {
+    let (_scen, _coords, hom_rows, _dim, classes) = checkpoint_classes(ckpt_path)?;
+    if class_id == 0 || class_id > classes.len() {
+        return Err(format!(
+            "class_id {class_id} out of range 1..={}",
+            classes.len()
+        ));
+    }
+    let mask = &classes[class_id - 1].1;
+    let mut tight_rows = Vec::new();
+    for (i, row) in hom_rows.iter().enumerate() {
+        if (mask[i / 64] >> (i % 64)) & 1 == 1 {
+            tight_rows.push(row.clone());
+        }
+    }
+    let eqs = gale_constraints(&tight_rows);
+    let mut out = format!("{} {}\n", tight_rows.len(), eqs.len());
+    for row in eqs {
+        for (j, x) in row.iter().enumerate() {
+            if j > 0 {
+                out.push(' ');
+            }
+            out.push_str(&x.to_string());
+        }
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+/// Full pairwise double-counting incidence conservation audit across all non-positivity classes
+/// of a checkpoint (`maph gale audit`), matching Pebble's `--mace audit-matrix`!
+///
+/// If `ridges_dir` is provided and contains `ridges_<class_id>.txt` (e.g. from `gale_metal` for
+/// high-codimension mega-classes), those exact ridge-complement masks are loaded; every other
+/// non-positivity class is solved on the fly with exact Rust Gale-Dual DD!
+pub fn audit_checkpoint(
+    ckpt_path: &Path,
+    ridges_dir: Option<&Path>,
+    ray_cap: usize,
+) -> Result<ConservationAudit, String> {
+    let t0 = Instant::now();
+    let ((sa, oa, sb, ob), coordinates, hom_rows, dim, classes) = checkpoint_classes(ckpt_path)?;
+    let n = hom_rows.len();
+    let d = dim + 1;
+    let g_order = scenario_group_order(sa, oa, sb, ob);
+    let pos_tight = n - n / (oa * ob);
+    let canon = Canonicaliser::new(sa, oa, sb, ob);
+
+    let mut canon_to_class: HashMap<Vec<u64>, usize> = HashMap::new();
+    for (idx, (_ray, mk)) in classes.iter().enumerate() {
+        let cm = canon.mask(mk);
+        canon_to_class.insert(cm, idx + 1);
+    }
+
+    let mut positivity_class = None;
+    let mut class_rows = Vec::with_capacity(classes.len());
+    let mut incidence: HashMap<usize, HashMap<usize, u128>> = HashMap::new();
+    let mut total_bad = 0usize;
+    let mut total_rep_ridges = 0usize;
+    let mut total_stab_orbits = 0usize;
+    let words = n.div_ceil(64);
+
+    for (idx, (ray, mask)) in classes.iter().enumerate() {
+        let cid = idx + 1;
+        let tight: Vec<usize> = (0..n)
+            .filter(|&i| (mask[i / 64] >> (i % 64)) & 1 == 1)
+            .collect();
+        let m = tight.len();
+        let is_pos = m == pos_tight;
+        let (stab, orb, stab_gens) = stabiliser_and_orbit(sa, oa, sb, ob, mask, g_order);
+
+        if is_pos {
+            positivity_class = Some(cid);
+            class_rows.push(ClassAuditRow {
+                class_id: cid,
+                tight_count: m,
+                gale_k: m.saturating_sub(dim),
+                stab_order: stab,
+                orbit_size: orb,
+                is_positivity: true,
+                ridge_count: 0,
+                stab_orbits: 0,
+                bad_swings: 0,
+            });
+            continue;
+        }
+
+        // Load precomputed exact ridges if present in `ridges_dir`, else solve with exact Gale DD
+        let comp_masks: Vec<Vec<u64>> = if let Some(dir) = ridges_dir {
+            let p = dir.join(format!("ridges_{cid}.txt"));
+            if p.exists() {
+                load_ridge_complement_masks(&p)?
+            } else {
+                let sub: Vec<Vec<Frac>> = tight.iter().map(|&v| hom_rows[v].clone()).collect();
+                let eqs = gale_constraints(&sub);
+                let res = gale_dual_dd(m, &eqs, ray_cap, false)?;
+                if res.capped {
+                    return Err(format!("class #{cid} hit ray_cap {ray_cap} during Gale DD"));
+                }
+                res.masks
+            }
+        } else {
+            let sub: Vec<Vec<Frac>> = tight.iter().map(|&v| hom_rows[v].clone()).collect();
+            let eqs = gale_constraints(&sub);
+            let res = gale_dual_dd(m, &eqs, ray_cap, false)?;
+            if res.capped {
+                return Err(format!("class #{cid} hit ray_cap {ray_cap} during Gale DD"));
+            }
+            res.masks
+        };
+
+        // Convert complement masks (on 0..m) into ridge vertex masks (on 0..n)
+        let mut ridge_verts: Vec<Vec<usize>> = Vec::with_capacity(comp_masks.len());
+        let mut ridge_masks: Vec<Vec<u64>> = Vec::with_capacity(comp_masks.len());
+        for cm in &comp_masks {
+            let mut rv = Vec::with_capacity(m);
+            let mut rm = vec![0u64; words];
+            for (pos_i, &v) in tight.iter().enumerate() {
+                let in_comp = cm
+                    .get(pos_i / 64)
+                    .is_some_and(|&w| ((w >> (pos_i % 64)) & 1) == 1);
+                if !in_comp {
+                    rv.push(v);
+                    rm[v / 64] |= 1u64 << (v % 64);
+                }
+            }
+            ridge_verts.push(rv);
+            ridge_masks.push(rm);
+        }
+
+        // Fold into exact Stab_G(F)-orbits; if stab_gens is empty (trivial stabiliser), each ridge is its own orbit
+        let orbs: Vec<(usize, usize)> = if stab_gens.len() <= 1 {
+            (0..ridge_masks.len()).map(|i| (i, 1)).collect()
+        } else if stab_gens.len() == stab {
+            // Fast direct orbit fold when `stab_gens` is already the full stabiliser subgroup!
+            let mut seen: HashMap<Vec<u64>, bool> = HashMap::with_capacity(ridge_masks.len() * 2);
+            let mut out = Vec::new();
+            let mut img = vec![0u64; words];
+            for (ri, rm) in ridge_masks.iter().enumerate() {
+                if seen.contains_key(rm) {
+                    continue;
+                }
+                let mut orb_sz = 0usize;
+                for g in &stab_gens {
+                    img.fill(0);
+                    for (wi, &w) in rm.iter().enumerate() {
+                        let mut bits = w;
+                        while bits != 0 {
+                            let b = bits.trailing_zeros() as usize;
+                            let v = wi * 64 + b;
+                            if v < n {
+                                let to = g[v];
+                                img[to / 64] |= 1u64 << (to % 64);
+                            }
+                            bits &= bits - 1;
+                        }
+                    }
+                    if !seen.contains_key(&img) {
+                        seen.insert(img.clone(), true);
+                        orb_sz += 1;
+                    }
+                }
+                out.push((ri, orb_sz));
+            }
+            out
+        } else {
+            let mut gens_sym = stab_gens.clone();
+            for g in &stab_gens {
+                let mut inv = vec![0usize; n];
+                for (i, &to) in g.iter().enumerate() {
+                    inv[to] = i;
+                }
+                if compose(g, &inv).iter().enumerate().all(|(i, &v)| i == v) {
+                    gens_sym.push(inv);
+                }
+            }
+            fold_ridge_orbits(&ridge_masks, &gens_sym, n)
+        };
+
+        // Swing across every orbit representative in parallel across all cores!
+        let swung: Vec<(Option<usize>, usize)> = orbs
+            .par_iter()
+            .map(|&(ri, r_orb_sz)| {
+                let other = neighbour(&ridge_verts[ri], &hom_rows, ray, d);
+                let other_mask = tight_mask(&other, &coordinates);
+                let other_canon = canon.mask(&other_mask);
+                (canon_to_class.get(&other_canon).copied(), r_orb_sz)
+            })
+            .collect();
+        let mut counts: HashMap<usize, u128> = HashMap::new();
+        let mut bad = 0usize;
+        for (target, r_orb_sz) in swung {
+            match target {
+                Some(target_cid) => {
+                    *counts.entry(target_cid).or_insert(0) += r_orb_sz as u128;
+                }
+                None => {
+                    bad += 1;
+                }
+            }
+        }
+
+        total_bad += bad;
+        total_rep_ridges += comp_masks.len();
+        total_stab_orbits += orbs.len();
+        incidence.insert(cid, counts);
+        class_rows.push(ClassAuditRow {
+            class_id: cid,
+            tight_count: m,
+            gale_k: m.saturating_sub(dim),
+            stab_order: stab,
+            orbit_size: orb,
+            is_positivity: false,
+            ridge_count: comp_masks.len(),
+            stab_orbits: orbs.len(),
+            bad_swings: bad,
+        });
+    }
+
+    let orb_of: HashMap<usize, u128> = class_rows
+        .iter()
+        .map(|r| (r.class_id, r.orbit_size as u128))
+        .collect();
+    let non_pos: Vec<usize> = class_rows
+        .iter()
+        .filter(|r| !r.is_positivity)
+        .map(|r| r.class_id)
+        .collect();
+
+    let mut pairs_checked = 0usize;
+    let mut mismatches = 0usize;
+    let mut global_cross = 0u128;
+    for a in 0..non_pos.len() {
+        for b in (a + 1)..non_pos.len() {
+            let i = non_pos[a];
+            let j = non_pos[b];
+            pairs_checked += 1;
+            let nij = incidence
+                .get(&i)
+                .and_then(|m| m.get(&j))
+                .copied()
+                .unwrap_or(0);
+            let nji = incidence
+                .get(&j)
+                .and_then(|m| m.get(&i))
+                .copied()
+                .unwrap_or(0);
+            let lhs = orb_of[&i] * nij;
+            let rhs = orb_of[&j] * nji;
+            if lhs != rhs {
+                mismatches += 1;
+            }
+            global_cross += lhs;
+        }
+    }
+
+    let global_same: u128 = non_pos
+        .iter()
+        .map(|&i| {
+            let nii = incidence
+                .get(&i)
+                .and_then(|m| m.get(&i))
+                .copied()
+                .unwrap_or(0);
+            orb_of[&i] * nii
+        })
+        .sum();
+
+    let (global_to_pos, pos_per_facet) = if let Some(pid) = positivity_class {
+        let tot: u128 = non_pos
+            .iter()
+            .map(|&i| {
+                let nip = incidence
+                    .get(&i)
+                    .and_then(|m| m.get(&pid))
+                    .copied()
+                    .unwrap_or(0);
+                orb_of[&i] * nip
+            })
+            .sum();
+        let pos_orb = orb_of[&pid];
+        let per = if pos_orb > 0 && tot % pos_orb == 0 {
+            Some(tot / pos_orb)
+        } else {
+            None
+        };
+        (tot, per)
+    } else {
+        (0, None)
+    };
+
+    let total_facets: usize = class_rows.iter().map(|r| r.orbit_size).sum();
+
+    Ok(ConservationAudit {
+        scenario: (sa, oa, sb, ob),
+        group_order: g_order,
+        class_count: class_rows.len(),
+        total_facets,
+        positivity_class,
+        pairs_checked,
+        mismatches,
+        total_bad_swings: total_bad,
+        total_rep_ridges,
+        total_stab_orbits,
+        global_same_class: global_same,
+        global_cross_class: global_cross,
+        global_to_positivity: global_to_pos,
+        pos_ridges_per_facet: pos_per_facet,
+        elapsed_s: t0.elapsed().as_secs_f64(),
+        classes: class_rows,
+    })
+}

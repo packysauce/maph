@@ -36,6 +36,7 @@ pub mod clifford_action;
 pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
+pub mod gale_dd;
 pub mod group;
 pub mod kernel;
 pub mod orbit_masks;

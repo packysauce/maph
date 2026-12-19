@@ -1,0 +1,364 @@
+//! The `maph gale` verb: exact Gale-Dual DD, No-Signaling outer-box vertex enumeration,
+//! stabiliser/orbit census, Gale matrix dump, and full pairwise incidence conservation audits.
+//!
+//! Collapses Pebble's `--mace stab | gale-dump | audit-matrix` and NS outer-box vertex
+//! enumeration into one native `maph` CLI tool backed by `maph::structure::pow2_mask::Pow2Mask`
+//! and `maph::search::gale`.
+
+use std::path::Path;
+
+use maph::search::gale_dd::{
+    audit_checkpoint, dump_gale_matrix, enumerate_ns_vertices, gale_dual_dd, stabiliser_census,
+};
+
+use super::envelope;
+
+/// Parse a four-integer Bell scenario `sa,oa,sb,ob` (maph ordering: Alice settings/outcomes,
+/// Bob settings/outcomes — e.g. `2,4,2,4` for `(2,2,4,4)` and `2,3,3,3` for Alice 2×3, Bob 3×3).
+fn parse_scenario(spec: &str) -> Result<(usize, usize, usize, usize), String> {
+    let parts: Vec<usize> = spec
+        .split(',')
+        .map(|s| {
+            s.trim()
+                .parse::<usize>()
+                .map_err(|e| format!("scenario integer `{s}`: {e}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if parts.len() != 4 {
+        return Err(format!(
+            "scenario `{spec}` must have 4 comma-separated integers: sa,oa,sb,ob (e.g. 2,4,2,4)"
+        ));
+    }
+    Ok((parts[0], parts[1], parts[2], parts[3]))
+}
+
+/// Dispatch `maph gale <action> ...`.
+#[allow(clippy::too_many_arguments)]
+pub fn gale(
+    action: Option<&str>,
+    checkpoint: Option<&str>,
+    scenario: Option<&str>,
+    class: Option<usize>,
+    ridges_dir: Option<&str>,
+    matrix: Option<&str>,
+    ray_cap: usize,
+    json: bool,
+) -> Result<(), String> {
+    let Some(action) = action else {
+        let help = "maph gale actions:\n\
+                    \x20 stab   --checkpoint <ckpt>                         exact |Stab|, |Orbit|, total facets\n\
+                    \x20 dump   --checkpoint <ckpt> --class <1-based>       exact integer Gale matrix (m k)\n\
+                    \x20 solve  --matrix <gale_matrix.txt> [--ray-cap N]    exact Pow2Mask Gale-Dual DD\n\
+                    \x20 ns     --scenario <sa,oa,sb,ob> [--ray-cap N]      exact No-Signaling vertices\n\
+                    \x20 audit  --checkpoint <ckpt> [--ridges-dir <dir>]    exact pairwise conservation audit";
+        if json {
+            println!(
+                "{}",
+                envelope(
+                    "gale",
+                    true,
+                    serde_json::json!({
+                        "actions": ["stab", "dump", "solve", "ns", "audit"],
+                    }),
+                    None,
+                )
+            );
+        } else {
+            println!("{help}");
+        }
+        return Ok(());
+    };
+
+    match action {
+        "stab" => {
+            let ckpt = checkpoint
+                .ok_or_else(|| "`maph gale stab` requires --checkpoint <path>".to_string())?;
+            let (g_order, rows) = stabiliser_census(Path::new(ckpt))?;
+            let total_facets: usize = rows.iter().map(|r| r.orbit_size).sum();
+            if json {
+                let classes: Vec<_> = rows
+                    .iter()
+                    .map(|r| {
+                        serde_json::json!({
+                            "class": r.class_id,
+                            "m": r.tight_count,
+                            "k": r.gale_k,
+                            "stab": r.stab_order,
+                            "orbit": r.orbit_size,
+                            "positivity": r.is_positivity,
+                        })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "stab",
+                            "group_order": g_order,
+                            "class_count": rows.len(),
+                            "total_facets": total_facets,
+                            "classes": classes,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale stab: {} class(es), |G| = {}, total facets = {}",
+                    rows.len(),
+                    g_order,
+                    total_facets
+                );
+                for r in &rows {
+                    let tag = if r.is_positivity { " [POSITIVITY]" } else { "" };
+                    println!(
+                        "  Class #{:<2}: m={:<3} k={:<3} |Stab|={:<6} |Orbit|={:<8}{tag}",
+                        r.class_id, r.tight_count, r.gale_k, r.stab_order, r.orbit_size
+                    );
+                }
+            }
+            Ok(())
+        }
+        "dump" => {
+            let ckpt = checkpoint
+                .ok_or_else(|| "`maph gale dump` requires --checkpoint <path>".to_string())?;
+            let cid = class
+                .ok_or_else(|| "`maph gale dump` requires --class <1-based id>".to_string())?;
+            let text = dump_gale_matrix(Path::new(ckpt), cid)?;
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({"action": "dump", "class": cid, "matrix": text}),
+                        None,
+                    )
+                );
+            } else {
+                print!("{text}");
+            }
+            Ok(())
+        }
+        "solve" => {
+            let mpath =
+                matrix.ok_or_else(|| "`maph gale solve` requires --matrix <path>".to_string())?;
+            let raw =
+                std::fs::read_to_string(mpath).map_err(|e| format!("reading {mpath}: {e}"))?;
+            let mut tokens = raw.split_whitespace();
+            let m: usize = tokens
+                .next()
+                .ok_or_else(|| "missing m in Gale matrix".to_string())?
+                .parse()
+                .map_err(|e| format!("parsing m: {e}"))?;
+            let k: usize = tokens
+                .next()
+                .ok_or_else(|| "missing k in Gale matrix".to_string())?
+                .parse()
+                .map_err(|e| format!("parsing k: {e}"))?;
+            let mut eqs = Vec::with_capacity(k);
+            for r in 0..k {
+                let mut row = Vec::with_capacity(m);
+                for c in 0..m {
+                    let v: i128 = tokens
+                        .next()
+                        .ok_or_else(|| format!("truncated Gale matrix at ({r},{c})"))?
+                        .parse()
+                        .map_err(|e| format!("matrix entry ({r},{c}): {e}"))?;
+                    row.push(v);
+                }
+                eqs.push(row);
+            }
+            let res = gale_dual_dd(m, &eqs, ray_cap, false)?;
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "solve",
+                            "m": res.m,
+                            "k": res.k,
+                            "apexes": res.apexes,
+                            "m_base": res.m_base,
+                            "mask_bits": res.mask_words * 64,
+                            "has_holo": res.has_holo,
+                            "capped": res.capped,
+                            "ridges": res.masks.len(),
+                            "elapsed_s": res.elapsed_s,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale solve: m={} k={} (apexes={}, mBase={}, Mask{}[{}w64], holo={}) -> {} ridges{} in {:.3}s",
+                    res.m,
+                    res.k,
+                    res.apexes,
+                    res.m_base,
+                    res.mask_words * 64,
+                    res.mask_words,
+                    if res.has_holo { "ON" } else { "OFF" },
+                    res.masks.len(),
+                    if res.capped { " [CAPPED]" } else { "" },
+                    res.elapsed_s
+                );
+            }
+            Ok(())
+        }
+        "ns" => {
+            let spec = scenario.unwrap_or("2,4,2,4");
+            let (sa, oa, sb, ob) = parse_scenario(spec)?;
+            let summary = enumerate_ns_vertices(sa, oa, sb, ob, ray_cap)?;
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "ns",
+                            "scenario": [sa, oa, sb, ob],
+                            "m": summary.m,
+                            "dim": summary.dim,
+                            "k": summary.k,
+                            "total_vertices": summary.total_vertices,
+                            "support_histogram": summary.support_histogram,
+                            "capped": summary.capped,
+                            "elapsed_s": summary.elapsed_s,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale ns ({sa},{oa},{sb},{ob}): m={} dim={} k={} -> {} extreme points{} in {:.3}s",
+                    summary.m,
+                    summary.dim,
+                    summary.k,
+                    summary.total_vertices,
+                    if summary.capped { " [CAPPED]" } else { "" },
+                    summary.elapsed_s
+                );
+                for (pop, cnt) in &summary.support_histogram {
+                    println!("  support pop={pop:<3}: {cnt}");
+                }
+            }
+            Ok(())
+        }
+        "audit" => {
+            let ckpt = checkpoint
+                .ok_or_else(|| "`maph gale audit` requires --checkpoint <path>".to_string())?;
+            let audit = audit_checkpoint(Path::new(ckpt), ridges_dir.map(Path::new), ray_cap)?;
+            let pass = audit.total_bad_swings == 0
+                && audit.mismatches == 0
+                && audit.global_same_class % 2 == 0
+                && (audit.positivity_class.is_none() || audit.pos_ridges_per_facet.is_some());
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        pass,
+                        serde_json::json!({
+                            "action": "audit",
+                            "scenario": [audit.scenario.0, audit.scenario.1, audit.scenario.2, audit.scenario.3],
+                            "group_order": audit.group_order,
+                            "class_count": audit.class_count,
+                            "total_facets": audit.total_facets,
+                            "positivity_class": audit.positivity_class,
+                            "pairs_checked": audit.pairs_checked,
+                            "mismatches": audit.mismatches,
+                            "total_bad_swings": audit.total_bad_swings,
+                            "total_rep_ridges": audit.total_rep_ridges,
+                            "total_stab_orbits": audit.total_stab_orbits,
+                            "global_same_class": audit.global_same_class.to_string(),
+                            "global_cross_class": audit.global_cross_class.to_string(),
+                            "global_to_positivity": audit.global_to_positivity.to_string(),
+                            "pos_ridges_per_facet": audit.pos_ridges_per_facet.map(|x| x.to_string()),
+                            "elapsed_s": audit.elapsed_s,
+                        }),
+                        if pass {
+                            None
+                        } else {
+                            Some("conservation audit failed")
+                        },
+                    )
+                );
+            } else {
+                println!(
+                    "gale audit {:?}: {} classes, {} facets (|G| = {}) in {:.2}s",
+                    audit.scenario,
+                    audit.class_count,
+                    audit.total_facets,
+                    audit.group_order,
+                    audit.elapsed_s
+                );
+                for c in &audit.classes {
+                    if c.is_positivity {
+                        println!(
+                            "  Class #{:<2} [POSITIVITY]: m={:<3} |Orbit|={}",
+                            c.class_id, c.tight_count, c.orbit_size
+                        );
+                    } else {
+                        println!(
+                            "  Class #{:<2}: m={:<3} k={:<3} |Orbit|={:<8} ridges={:<7} stabOrbs={:<4} bad={}",
+                            c.class_id,
+                            c.tight_count,
+                            c.gale_k,
+                            c.orbit_size,
+                            c.ridge_count,
+                            c.stab_orbits,
+                            c.bad_swings
+                        );
+                    }
+                }
+                println!("  pairs checked        : {}", audit.pairs_checked);
+                println!(
+                    "  mismatches           : {} / {}",
+                    audit.mismatches, audit.pairs_checked
+                );
+                println!("  bad/unlisted swings  : {}", audit.total_bad_swings);
+                println!(
+                    "  total rep ridges     : {} ({} stab-orbits)",
+                    audit.total_rep_ridges, audit.total_stab_orbits
+                );
+                println!(
+                    "  global same-class    : {} (even={})",
+                    audit.global_same_class,
+                    audit.global_same_class % 2 == 0
+                );
+                println!("  global cross-class   : {}", audit.global_cross_class);
+                if let Some(per) = audit.pos_ridges_per_facet {
+                    println!(
+                        "  global -> positivity : {} ({} per positivity facet)",
+                        audit.global_to_positivity, per
+                    );
+                }
+                println!(
+                    "  verdict              : {}",
+                    if pass {
+                        "CONSERVATION_PASS"
+                    } else {
+                        "CONSERVATION_FAIL"
+                    }
+                );
+            }
+            if pass {
+                Ok(())
+            } else {
+                Err(format!(
+                    "conservation audit failed: {} mismatch(es), {} bad swing(s)",
+                    audit.mismatches, audit.total_bad_swings
+                ))
+            }
+        }
+        other => Err(format!(
+            "unknown `maph gale` action `{other}`; expected stab, dump, solve, ns, or audit"
+        )),
+    }
+}
