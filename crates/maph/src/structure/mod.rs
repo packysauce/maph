@@ -35,6 +35,7 @@ pub mod pauli;
 pub mod pga;
 pub mod physics;
 pub mod planes;
+pub mod pow2_mask;
 pub mod quadratic;
 pub mod quaternion;
 pub mod qubit;
