@@ -307,117 +307,248 @@ return {
 "#,
 };
 
-/// Interactive complex domain colouring of `ζ(s)` with live Hardy-slice profile along the critical line.
+/// 3D logarithmic penny-funnel terrain of `ζ(s)`: `y = log|ζ(s)|` with orthogonal Smith-chart gridlines.
 pub const ZETA_DOMAIN: Scene = Scene {
     name: "zeta-domain",
-    tag: "zeta",
-    title: "ζ(s) domain colouring",
-    subtitle: "hue = arg ζ(s) · halving rings = log|ζ(s)| · compiled from gl::zeta",
-    stage_title: "1. Complex Plane s = σ + it · Domain Colouring",
-    plot_title: "2. |ζ(σ + it)| Slice",
+    tag: "zeta 3D",
+    title: "ζ(s) 3D funnel",
+    subtitle: "3D surface y = log|ζ(s)| · orthogonal Smith-chart grid (|ζ| rings + arg ζ meridians) · gl::zeta",
+    stage_title: "1. 3D Logarithmic Funnel · y = log|ζ(σ + it)|",
+    plot_title: "2. |ζ(½ + it)| Slice",
     plot_meta: "gold = t · rose = zeros",
-    footer_note: "Every zero on Re(s) = ½ is a full rainbow pinwheel descending into a dark pit; the simple pole at s = 1 blooms white with opposite hue winding.",
-    panel: r#"<b>Riemann ζ(s)</b> · drag to pan · wheel to zoom<br>
+    footer_note: "Holomorphic maps are conformal like a Smith chart: log|ζ| rings and arg ζ phase rays stay perpendicular as they plunge down each zero's penny-machine throat.",
+    panel: r#"<b>3D ζ(s) Penny-Funnel</b> · drag to orbit · wheel to zoom<br>
   <span class="hint">
-    colours are lowered directly from <code>gl::zeta</code> (Euler–Maclaurin + Lanczos reflection).
-    the gold vertical line marks the critical line <code>σ = ½</code>.
+    zeros on <code>σ = ½</code> plunge down into logarithmic throats while <code>arg ζ</code> winds a full 2π around the neck (quantized circulation); the simple pole at <code>s = 1</code> erupts as a spire.
   </span>"#,
     uniforms: &[],
     sockets: &[
-        SliderSocket {
-            id: "sigma",
-            uniform: "u_sigma",
-            label: "center σ",
-            min: -4.0,
-            max: 4.0,
-            step: 0.01,
-            default: 0.5,
-        },
         SliderSocket {
             id: "t0",
             uniform: "u_t0",
             label: "height t",
             min: -2.0,
-            max: 42.0,
+            max: 32.0,
             step: 0.05,
             default: 14.13,
         },
         SliderSocket {
-            id: "span",
-            uniform: "u_span",
-            label: "span",
-            min: 0.5,
-            max: 24.0,
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "orbit yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: 0.62,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "orbit pitch",
+            min: 0.16,
+            max: 1.50,
+            step: 0.01,
+            default: 0.78,
+        },
+        SliderSocket {
+            id: "dist",
+            uniform: "u_dist",
+            label: "cam dist",
+            min: 3.0,
+            max: 14.0,
             step: 0.05,
-            default: 7.5,
+            default: 7.4,
+        },
+        SliderSocket {
+            id: "relief",
+            uniform: "u_relief",
+            label: "funnel depth",
+            min: 0.25,
+            max: 2.0,
+            step: 0.02,
+            default: 1.05,
         },
         SliderSocket {
             id: "rings",
             uniform: "u_rings",
-            label: "rings",
+            label: "smith grid",
             min: 0.0,
             max: 1.0,
             step: 0.01,
-            default: 0.28,
+            default: 0.65,
         },
     ],
     presets: &[
         Preset {
-            label: "γ₁ = 14.1347",
-            values: &[("sigma", 0.5), ("t0", 14.13), ("span", 5.5)],
+            label: "γ₁ penny funnel",
+            values: &[
+                ("t0", 14.13),
+                ("yaw", 0.62),
+                ("pitch", 0.78),
+                ("dist", 7.4),
+                ("relief", 1.1),
+            ],
             accent: true,
         },
         Preset {
-            label: "γ₂ = 21.0220",
-            values: &[("sigma", 0.5), ("t0", 21.02), ("span", 5.5)],
+            label: "down the throat",
+            values: &[
+                ("t0", 14.13),
+                ("yaw", 0.08),
+                ("pitch", 1.38),
+                ("dist", 5.6),
+                ("relief", 1.35),
+            ],
             accent: false,
         },
         Preset {
-            label: "γ₃ = 25.0109",
-            values: &[("sigma", 0.5), ("t0", 25.01), ("span", 5.5)],
+            label: "pole spire s=1",
+            values: &[
+                ("t0", 0.0),
+                ("yaw", 0.72),
+                ("pitch", 0.62),
+                ("dist", 8.2),
+                ("relief", 0.95),
+            ],
             accent: false,
         },
         Preset {
-            label: "pole s = 1",
-            values: &[("sigma", 0.5), ("t0", 0.0), ("span", 6.0)],
+            label: "canyon γ₁–γ₂",
+            values: &[
+                ("t0", 17.6),
+                ("yaw", 1.24),
+                ("pitch", 0.50),
+                ("dist", 9.6),
+                ("relief", 1.15),
+            ],
             accent: false,
         },
     ],
-    autoplay: false,
+    autoplay: true,
     main: r##"
-void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.x;
-  vec2 s = vec2(u_sigma, u_t0) + uv * u_span;
-
+float zeta_funnel_h(vec2 s) {
   vec2 z = zeta(s);
-  float mag = length(z);
-  float phase = atan(z.y, z.x);
-  float hue = fract(phase / TAU + 0.5);
-  float l = log(mag + 1e-12);
-  float rings = (1.0 - u_rings) + u_rings * (0.5 + 0.5 * cos(TAU * l * 2.0));
-  vec3 col = hsv(hue, 0.88, 1.0) * rings;
-  col *= smoothstep(-8.5, -4.5, l);
+  float l = clamp(log(length(z) + 1e-5), -3.6, 2.2);
+  return u_relief * l * 0.55;
+}
 
-  float px = u_span / u_res.x;
-  col = mix(col, vec3(0.55, 0.64, 0.82), (1.0 - smoothstep(0.0, px * 1.4, abs(s.y))) * 0.55);
-  col = mix(col, vec3(0.55, 0.64, 0.82), (1.0 - smoothstep(0.0, px * 1.4, abs(s.x))) * 0.55);
+vec3 funnel_normal(vec2 s, float eps) {
+  float h0 = zeta_funnel_h(s);
+  float hx = zeta_funnel_h(s + vec2(eps, 0.0));
+  float hz = zeta_funnel_h(s + vec2(0.0, eps));
+  return normalize(vec3(h0 - hx, eps, h0 - hz));
+}
 
-  float crit = 1.0 - smoothstep(0.0, px * 1.8, abs(s.x - CRITICAL_LINE));
-  col = mix(col, vec3(1.0, 0.94, 0.72), crit * 0.55);
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  vec3 target = vec3(CRITICAL_LINE, -0.35 * u_relief, u_t0);
+  vec3 eye = target + u_dist * vec3(
+    cos(u_pitch) * sin(u_yaw),
+    sin(u_pitch),
+    cos(u_pitch) * cos(u_yaw)
+  );
 
-  float pole = 1.0 - smoothstep(0.0, px * 6.0, length(s - vec2(1.0, 0.0)));
-  col = mix(col, vec3(1.0), pole);
+  vec3 fwd = normalize(target - eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 1.15 + uv.y * up * 1.15);
 
+  vec3 sky = mix(vec3(0.014, 0.020, 0.040), vec3(0.032, 0.056, 0.105), clamp(rd.y * 1.6 + 0.35, 0.0, 1.0));
+  vec3 col = sky;
+
+  float y_hi = 1.25 * u_relief;
+  float y_lo = -2.05 * u_relief;
+  float t_near = 0.2;
+  float t_far = 26.0;
+  if (abs(rd.y) > 1e-4) {
+    float t1 = (y_hi - eye.y) / rd.y;
+    float t2 = (y_lo - eye.y) / rd.y;
+    t_near = max(0.2, min(t1, t2));
+    t_far = min(26.0, max(t1, t2));
+  }
+
+  bool hit = false;
+  float t_hit = t_far;
+  if (t_far > t_near) {
+    float dt = (t_far - t_near) / 24.0;
+    float t_prev = t_near;
+    vec3 p0 = eye + rd * t_prev;
+    float d_prev = p0.y - zeta_funnel_h(p0.xz);
+    for (int i = 1; i <= 24; i++) {
+      float t_cur = t_near + dt * float(i);
+      vec3 p = eye + rd * t_cur;
+      float d = p.y - zeta_funnel_h(p.xz);
+      if (d <= 0.0) {
+        float lo = t_prev;
+        float hi = t_cur;
+        for (int j = 0; j < 4; j++) {
+          float mid = 0.5 * (lo + hi);
+          vec3 pm = eye + rd * mid;
+          if (pm.y - zeta_funnel_h(pm.xz) > 0.0) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        t_hit = 0.5 * (lo + hi);
+        hit = true;
+        break;
+      }
+      t_prev = t_cur;
+      d_prev = d;
+    }
+  }
+
+  if (hit) {
+    vec3 pos = eye + rd * t_hit;
+    vec2 s = pos.xz;
+    vec2 z = zeta(s);
+    float mag = length(z);
+    float l = log(mag + 1e-6);
+    float phase = atan(z.y, z.x);
+    float hue = fract(phase / TAU + 0.5);
+
+    vec3 n = funnel_normal(s, 0.045);
+    vec3 light = normalize(vec3(0.55, 0.78, 0.35));
+    float diff = 0.28 + 0.72 * max(dot(n, light), 0.0);
+    vec3 hvec = normalize(light - rd);
+    float spec = pow(max(dot(n, hvec), 0.0), 36.0);
+    float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+
+    // Orthogonal Smith-chart grid: log|zeta| halving rings and phase spokes
+    float log_grid = 1.0 - smoothstep(0.0, 0.14, abs(sin(PI * l * 1.45)));
+    float ang_grid = 1.0 - smoothstep(0.0, 0.12, abs(sin(phase * 6.0)));
+    float swirl = pow(0.5 + 0.5 * cos(phase * 3.0 - l * 2.2 - u_time * 1.1), 5.0);
+
+    vec3 base = hsv(hue, 0.84, 0.96);
+    float throat_ao = smoothstep(-3.8, -0.4, l);
+    base *= (0.30 + 0.70 * throat_ao);
+    base = mix(base, vec3(0.05, 0.08, 0.14), log_grid * 0.55 * u_rings);
+    base = mix(base, vec3(0.92, 0.97, 1.0), ang_grid * 0.28 * u_rings);
+    base += vec3(0.55, 0.92, 1.0) * swirl * 0.16 * u_rings;
+
+    // Gold critical-line ribbon draped down the 3D canyon
+    float crit = 1.0 - smoothstep(0.0, 0.042, abs(s.x - CRITICAL_LINE));
+    base = mix(base, vec3(1.0, 0.86, 0.45), crit * 0.75);
+
+    // Warm glow deep in the zero throat
+    float pit_glow = exp(-max(l + 3.2, 0.0) * 1.35);
+    col = base * diff + vec3(0.75, 0.90, 1.0) * spec * 0.48 + vec3(0.32, 0.72, 1.0) * fres * 0.22;
+    col += vec3(1.0, 0.82, 0.48) * pit_glow * 0.28;
+
+    float fog = 1.0 - exp(-max(t_hit - 3.0, 0.0) * 0.075);
+    col = mix(col, sky, clamp(fog, 0.0, 1.0));
+  }
+
+  col = vec3(1.0) - exp(-col * 1.25);
   gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
 }
 "##,
     frame: r#"
-const ZEROS = [14.1347, 21.0220, 25.0109, 30.4249, 32.9351, 37.5862, 40.9187];
+const ZEROS = [14.1347, 21.0220, 25.0109, 30.4249];
 function approxZetaMag(sig, t) {
-  // Lightweight Dirichlet-eta approximation for the 2D side-plot profile
   let re = 0, im = 0;
-  const N = 36;
-  for (let n = 1; n <= N; n++) {
+  for (let n = 1; n <= 36; n++) {
     const sgn = (n & 1) ? 1 : -1;
     const ln = Math.log(n);
     const m = sgn * Math.exp(-sig * ln);
@@ -427,30 +558,22 @@ function approxZetaMag(sig, t) {
   const dRe = 1 - Math.exp((1 - sig) * Math.LN2) * Math.cos(-t * Math.LN2);
   const dIm = -Math.exp((1 - sig) * Math.LN2) * Math.sin(-t * Math.LN2);
   const den = dRe * dRe + dIm * dIm + 1e-9;
-  const zr = (re * dRe + im * dIm) / den;
-  const zi = (im * dRe - re * dIm) / den;
-  return Math.hypot(zr, zi);
+  return Math.hypot((re * dRe + im * dIm) / den, (im * dRe - re * dIm) / den);
 }
 
 return {
   drag(view, dx, dy, state) {
-    const aspect = view.height / Math.max(view.width, 1);
-    view.setSocket('sigma', state.sigma - dx * state.span);
-    view.setSocket('t0', state.t0 + dy * state.span * aspect);
+    view.setSocket('yaw', state.yaw - dx * 3.6);
+    view.setSocket('pitch', state.pitch + dy * 2.2);
   },
   zoom(view, deltaY, state) {
-    view.setSocket('span', state.span * Math.exp(deltaY * 0.0012));
+    view.setSocket('dist', state.dist * Math.exp(deltaY * 0.001));
   },
   hover(view, mx, my, state) {
-    const aspect = view.height / Math.max(view.width, 1);
-    const sig = state.sigma + (mx - 0.5) * state.span;
-    const t = state.t0 + (my - 0.5) * state.span * aspect;
-    return `s = ${sig.toFixed(3)} + ${t.toFixed(3)}i  ·  |σ − ½| = ${Math.abs(sig - 0.5).toFixed(3)}`;
+    return `3D orbit · target s = 0.50 + ${state.t0.toFixed(2)}i  ·  yaw ${state.yaw.toFixed(2)}  ·  pitch ${state.pitch.toFixed(2)}`;
   },
   expr(view, state) {
-    const off = Math.abs(state.sigma - 0.5);
-    const badge = off < 0.02 ? '<b class="mint">ON CRITICAL LINE</b>' : `<b class="cyan">Δσ = ${off.toFixed(2)}</b>`;
-    return `s = <b class="gold">${state.sigma.toFixed(2)}</b> + <b class="gold">${state.t0.toFixed(2)}i</b> · span ${state.span.toFixed(1)} · ${badge}`;
+    return `y = <b class="gold">${state.relief.toFixed(2)}</b>·ln|ζ(s)| · target <b class="cyan">½ + ${state.t0.toFixed(2)}i</b> · <b class="mint">3D CONFORMAL</b>`;
   },
   sidePlot(ctx, w, h, dpr, view, state) {
     ctx.clearRect(0, 0, w, h);
@@ -458,12 +581,11 @@ return {
     ctx.fillRect(0, 0, w, h);
     const padL = 26 * dpr, padR = 10 * dpr, padT = 18 * dpr, padB = 20 * dpr;
     const pw = w - padL - padR, ph = h - padT - padB;
-    const tMin = Math.max(0.5, state.t0 - state.span * 0.85);
-    const tMax = Math.max(tMin + 2, state.t0 + state.span * 0.85);
+    const tMin = Math.max(0.5, state.t0 - 5.5);
+    const tMax = tMin + 11.0;
     const xOf = (t) => padL + ((t - tMin) / (tMax - tMin)) * pw;
-    const yOf = (m) => padT + ph - Math.min(1, m / 3.2) * ph;
+    const yOf = (m) => padT + ph - Math.min(1, m / 3.0) * ph;
 
-    // Zero ticks
     for (const g of ZEROS) {
       if (g >= tMin && g <= tMax) {
         const x = xOf(g);
@@ -474,30 +596,25 @@ return {
         ctx.beginPath(); ctx.arc(x, yOf(0), 2.8 * dpr, 0, Math.PI * 2); ctx.fill();
       }
     }
-
-    // Current t marker
     const cx = xOf(state.t0);
-    ctx.strokeStyle = 'rgba(255,212,121,0.75)';
+    ctx.strokeStyle = 'rgba(255,212,121,0.8)';
     ctx.setLineDash([3 * dpr, 3 * dpr]);
     ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + ph); ctx.stroke();
     ctx.setLineDash([]);
 
-    // Curve |zeta(sigma + it)|
     ctx.strokeStyle = '#62e3ff';
     ctx.lineWidth = 1.8 * dpr;
     ctx.beginPath();
-    const samples = 110;
-    for (let i = 0; i <= samples; i++) {
-      const t = tMin + (i / samples) * (tMax - tMin);
-      const m = approxZetaMag(Math.max(0.15, state.sigma), t);
-      const x = xOf(t), y = yOf(m);
+    for (let i = 0; i <= 110; i++) {
+      const t = tMin + (i / 110) * (tMax - tMin);
+      const x = xOf(t), y = yOf(approxZetaMag(0.5, t));
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
     ctx.fillStyle = '#8394b2';
     ctx.font = `${9 * dpr}px ui-monospace, monospace`;
-    ctx.fillText(`|ζ(${state.sigma.toFixed(2)}+it)| for t ∈ [${tMin.toFixed(1)}, ${tMax.toFixed(1)}]`, padL, 12 * dpr);
+    ctx.fillText(`|ζ(½ + it)| · t ∈ [${tMin.toFixed(1)}, ${tMax.toFixed(1)}]`, padL, 12 * dpr);
     ctx.fillText(tMin.toFixed(1), padL, h - 6 * dpr);
     ctx.textAlign = 'right';
     ctx.fillText(tMax.toFixed(1), w - padR, h - 6 * dpr);
@@ -507,67 +624,66 @@ return {
 "#,
 };
 
-/// `ζ` as a phase-frilled bonnet: `frill`, `energy_density`, and `log_gradient` from `gl::bonnet`.
+/// 3D pleated phase bonnet: physical 3D ruffles sculpted by `frill(arg ζ)` and lit by `energy_density`.
 pub const ZETA_BONNET: Scene = Scene {
     name: "zeta-bonnet",
-    tag: "zeta",
-    title: "ζ phase bonnet",
-    subtitle: "isophase frills of newton_flow + lamplight |ζ′/ζ|² · compiled from gl::bonnet",
-    stage_title: "1. Phase-Frilled Bonnet · frill + energy_density + log_gradient",
-    plot_title: "2. Isophase Frill",
+    tag: "zeta 3D",
+    title: "ζ 3D phase bonnet",
+    subtitle: "3D sculpted crochet pleats from frill(arg ζ) + glowing lamplight |ζ′/ζ|² · gl::bonnet",
+    stage_title: "1. 3D Sculpted Phase Bonnet · frill + energy_density",
+    plot_title: "2. Pleat Profile",
     plot_meta: "gold = frill(φ) · Δφ",
-    footer_note: "Every frill is a streamline of newton_flow(s) = −ζ/ζ′; each zero on σ = ½ is a full 2π phase turn radiating lamplight |ζ′/ζ|².",
-    panel: r#"<b>ζ as a phase bonnet</b> · drag to pan · wheel to zoom<br>
+    footer_note: "Each 3D ridge is a solid isophase pleat along newton_flow(s) = −ζ/ζ′ — orbiting reveals the pleated crown around each zero without flat rolling-shutter distortion.",
+    panel: r#"<b>3D ζ Phase Bonnet</b> · drag to orbit · wheel to zoom<br>
   <span class="hint">
-    every shader helper (<code>frill</code>, <code>energy_density</code>, <code>log_gradient</code>)
-    is lowered from <code>crates/maph/src/gl/bonnet.rs</code>.
+    <code>frill(phase, Δφ, w)</code> physically sculpts 3D crochet pleats out of the ζ manifold while <code>energy_density(s)</code> lights every zero crater like a warm lamp underneath.
   </span>"#,
     uniforms: &[],
     sockets: &[
-        SliderSocket {
-            id: "sigma",
-            uniform: "u_sigma",
-            label: "center σ",
-            min: -2.0,
-            max: 3.0,
-            step: 0.01,
-            default: 0.5,
-        },
         SliderSocket {
             id: "t0",
             uniform: "u_t0",
             label: "height t",
             min: 6.0,
-            max: 38.0,
+            max: 32.0,
             step: 0.05,
             default: 14.13,
         },
         SliderSocket {
-            id: "span",
-            uniform: "u_span",
-            label: "span",
-            min: 1.5,
-            max: 16.0,
-            step: 0.05,
-            default: 7.5,
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "orbit yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: -0.58,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "orbit pitch",
+            min: 0.18,
+            max: 1.48,
+            step: 0.01,
+            default: 0.72,
         },
         SliderSocket {
             id: "spacing",
             uniform: "u_spacing",
-            label: "frill step",
-            min: 0.25,
+            label: "pleat step",
+            min: 0.35,
             max: core::f32::consts::PI,
             step: 0.01,
-            default: 1.05,
+            default: 0.88,
         },
         SliderSocket {
-            id: "width",
-            uniform: "u_width",
-            label: "frill width",
-            min: 0.05,
-            max: 0.75,
+            id: "ruffle",
+            uniform: "u_ruffle",
+            label: "pleat height",
+            min: 0.0,
+            max: 1.2,
             step: 0.01,
-            default: 0.22,
+            default: 0.55,
         },
         SliderSocket {
             id: "charge",
@@ -576,89 +692,168 @@ pub const ZETA_BONNET: Scene = Scene {
             min: 0.0,
             max: 1.5,
             step: 0.01,
-            default: 0.65,
+            default: 0.85,
         },
     ],
     presets: &[
         Preset {
-            label: "first zero γ₁",
+            label: "γ₁ pleated crown",
             values: &[
-                ("sigma", 0.5),
                 ("t0", 14.13),
-                ("span", 6.5),
-                ("spacing", 1.05),
+                ("yaw", -0.58),
+                ("pitch", 0.72),
+                ("spacing", 0.88),
+                ("ruffle", 0.55),
             ],
             accent: true,
         },
         Preset {
             label: "pair γ₂–γ₃",
             values: &[
-                ("sigma", 0.5),
                 ("t0", 23.0),
-                ("span", 8.5),
-                ("spacing", 0.78),
+                ("yaw", -0.92),
+                ("pitch", 0.58),
+                ("spacing", 0.75),
+                ("ruffle", 0.62),
             ],
             accent: false,
         },
         Preset {
-            label: "fine ruffles",
-            values: &[("spacing", 0.45), ("width", 0.14), ("charge", 0.95)],
+            label: "deep crochet",
+            values: &[("spacing", 0.52), ("ruffle", 0.92), ("charge", 1.15)],
+            accent: false,
+        },
+        Preset {
+            label: "low skim",
+            values: &[("yaw", 1.18), ("pitch", 0.28), ("ruffle", 0.68)],
             accent: false,
         },
     ],
-    autoplay: true,
+    autoplay: false,
     main: r##"
 vec3 bonnet_palette(float phase) {
-  return 0.55 + 0.45 * cos(phase * 1.5 + vec3(0.0, 2.094, 4.188));
+  return 0.54 + 0.46 * cos(phase * 1.4 + vec3(0.0, 2.094, 4.188));
+}
+
+float bonnet_height(vec2 s) {
+  vec2 z = zeta(s);
+  float l = clamp(log(length(z) + 1e-5), -3.2, 2.0);
+  float phase = atan(z.y, z.x);
+  float pleat = frill(phase, u_spacing, 0.38);
+  return 0.36 * l + 0.42 * u_ruffle * pleat;
+}
+
+vec3 bonnet_normal(vec2 s, float eps) {
+  float h0 = bonnet_height(s);
+  float hx = bonnet_height(s + vec2(eps, 0.0));
+  float hz = bonnet_height(s + vec2(0.0, eps));
+  return normalize(vec3(h0 - hx, eps, h0 - hz));
 }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.x;
-  vec2 s = vec2(u_sigma, u_t0) + uv * u_span;
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  float cam_dist = 7.2;
+  vec3 target = vec3(CRITICAL_LINE, -0.15, u_t0);
+  float yaw = u_yaw + u_time * 0.14;
+  vec3 eye = target + cam_dist * vec3(
+    cos(u_pitch) * sin(yaw),
+    sin(u_pitch),
+    cos(u_pitch) * cos(yaw)
+  );
 
-  vec2 z = zeta(s);
-  float mag = length(z);
-  float phase = atan(z.y, z.x);
-  float energy = energy_density(s);
-  float slope = length(log_gradient(s));
+  vec3 fwd = normalize(target - eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 1.12 + uv.y * up * 1.12);
 
-  float band = 0.08 + 0.92 * frill(phase + u_time * 0.25, u_spacing, u_width);
-  float shade = 0.22 + 0.78 * smoothstep(0.0, 1.8, slope);
-  vec3 tint = bonnet_palette(phase);
+  vec3 sky = mix(vec3(0.014, 0.020, 0.042), vec3(0.036, 0.052, 0.095), clamp(rd.y * 1.5 + 0.35, 0.0, 1.0));
+  vec3 col = sky;
 
-  float height_glow = exp(-abs(log(max(mag, 1e-6))) * 1.15);
-  float lamp = u_charge * (1.0 - exp(-energy * 0.09));
+  float y_hi = 0.85 + 0.48 * u_ruffle;
+  float y_lo = -1.25;
+  float t_near = 0.2;
+  float t_far = 22.0;
+  if (abs(rd.y) > 1e-4) {
+    float t1 = (y_hi - eye.y) / rd.y;
+    float t2 = (y_lo - eye.y) / rd.y;
+    t_near = max(0.2, min(t1, t2));
+    t_far = min(22.0, max(t1, t2));
+  }
 
-  vec3 col = tint * band * shade * (0.35 + 0.85 * height_glow);
-  col += vec3(1.0, 0.85, 0.48) * lamp * 0.85;
+  bool hit = false;
+  float t_hit = t_far;
+  if (t_far > t_near) {
+    float dt = (t_far - t_near) / 48.0;
+    float t_prev = t_near;
+    for (int i = 1; i <= 48; i++) {
+      float t_cur = t_near + dt * float(i);
+      vec3 p = eye + rd * t_cur;
+      float d = p.y - bonnet_height(p.xz);
+      if (d <= 0.0) {
+        float lo = t_prev;
+        float hi = t_cur;
+        for (int j = 0; j < 5; j++) {
+          float mid = 0.5 * (lo + hi);
+          vec3 pm = eye + rd * mid;
+          if (pm.y - bonnet_height(pm.xz) > 0.0) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        t_hit = 0.5 * (lo + hi);
+        hit = true;
+        break;
+      }
+      t_prev = t_cur;
+    }
+  }
 
-  float px = u_span / u_res.x;
-  float crit = 1.0 - smoothstep(0.0, px * 1.5, abs(s.x - CRITICAL_LINE));
-  col = mix(col, vec3(1.0, 0.92, 0.65), crit * 0.35);
+  if (hit) {
+    vec3 pos = eye + rd * t_hit;
+    vec2 s = pos.xz;
+    vec2 z = zeta(s);
+    float phase = atan(z.y, z.x);
+    float pleat = frill(phase, u_spacing, 0.38);
+    float energy = energy_density(s);
+    vec3 n = bonnet_normal(s, 0.04);
 
-  col = vec3(1.0) - exp(-col * 1.35);
+    vec3 key = normalize(vec3(0.62, 0.74, 0.32));
+    vec3 fill = normalize(vec3(-0.70, 0.35, -0.55));
+    float diff = 0.22 + 0.72 * max(dot(n, key), 0.0) + 0.18 * max(dot(n, fill), 0.0);
+    float spec = pow(max(dot(n, normalize(key - rd)), 0.0), 42.0);
+    float rim = pow(1.0 - max(dot(n, -rd), 0.0), 2.6);
+
+    vec3 tint = bonnet_palette(phase);
+    vec3 fabric = mix(tint * 0.42, tint * 1.15, pleat);
+    float lamp = u_charge * (1.0 - exp(-energy * 0.10));
+
+    float crit = 1.0 - smoothstep(0.0, 0.036, abs(s.x - CRITICAL_LINE));
+    fabric = mix(fabric, vec3(1.0, 0.90, 0.55), crit * 0.45);
+
+    col = fabric * diff + vec3(0.88, 0.94, 1.0) * spec * 0.55 + tint * rim * 0.28;
+    col += vec3(1.0, 0.80, 0.42) * lamp * (0.65 + 0.35 * pleat);
+
+    float fog = 1.0 - exp(-max(t_hit - 3.5, 0.0) * 0.08);
+    col = mix(col, sky, clamp(fog, 0.0, 1.0));
+  }
+
+  col = vec3(1.0) - exp(-col * 1.25);
   gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
 }
 "##,
     frame: r#"
 return {
   drag(view, dx, dy, state) {
-    const aspect = view.height / Math.max(view.width, 1);
-    view.setSocket('sigma', state.sigma - dx * state.span);
-    view.setSocket('t0', state.t0 + dy * state.span * aspect);
-  },
-  zoom(view, deltaY, state) {
-    view.setSocket('span', state.span * Math.exp(deltaY * 0.0012));
+    view.setSocket('yaw', state.yaw - dx * 3.6);
+    view.setSocket('pitch', state.pitch + dy * 2.2);
   },
   hover(view, mx, my, state) {
-    const aspect = view.height / Math.max(view.width, 1);
-    const sig = state.sigma + (mx - 0.5) * state.span;
-    const t = state.t0 + (my - 0.5) * state.span * aspect;
-    return `s = ${sig.toFixed(3)} + ${t.toFixed(3)}i  ·  frill Δφ = ${state.spacing.toFixed(2)} rad`;
+    return `3D bonnet · t = ${state.t0.toFixed(2)}  ·  pleats/zero ≈ ${(2 * Math.PI / state.spacing).toFixed(1)}  ·  height ${state.ruffle.toFixed(2)}`;
   },
   expr(view, state) {
     const spokes = (2 * Math.PI / Math.max(state.spacing, 0.05)).toFixed(1);
-    return `frills/zero ≈ <b class="gold">${spokes}</b> · width <b class="cyan">${state.width.toFixed(2)}</b> · lamplight <b class="mint">${state.charge.toFixed(2)}</b>`;
+    return `3D pleats/zero ≈ <b class="gold">${spokes}</b> · height <b class="cyan">${state.ruffle.toFixed(2)}</b> · lamp <b class="mint">${state.charge.toFixed(2)}</b>`;
   },
   sidePlot(ctx, w, h, dpr, view, state) {
     ctx.clearRect(0, 0, w, h);
@@ -673,19 +868,18 @@ return {
     const N = 140;
     for (let i = 0; i <= N; i++) {
       const phi = -Math.PI + (i / N) * 2 * Math.PI;
-      const cell = ((phi % state.spacing) + state.spacing) % state.spacing;
-      const d = Math.min(cell, state.spacing - cell) / Math.max(state.spacing * 0.5, 1e-4);
-      const val = Math.max(0, 1 - d / Math.max(state.width, 0.02));
-      const smooth = val * val * (3 - 2 * val);
+      const d = Math.abs(Math.sin(Math.PI * phi / state.spacing));
+      const t = Math.min(1, d / 0.38);
+      const val = 1 - t * t * (3 - 2 * t);
       const x = padL + (i / N) * pw;
-      const y = padT + ph - smooth * ph * 0.88;
+      const y = padT + ph - val * state.ruffle * ph * 0.78;
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
     ctx.fillStyle = '#8394b2';
     ctx.font = `${9 * dpr}px ui-monospace, monospace`;
-    ctx.fillText(`frill(φ, Δφ=${state.spacing.toFixed(2)}, w=${state.width.toFixed(2)}) on [−π, π]`, padL, 12 * dpr);
+    ctx.fillText(`3D pleat relief: ${state.ruffle.toFixed(2)}·frill(φ, Δφ=${state.spacing.toFixed(2)})`, padL, 12 * dpr);
     ctx.fillText('−π', padL, h - 6 * dpr);
     ctx.textAlign = 'center';
     ctx.fillText('0', padL + pw * 0.5, h - 6 * dpr);
@@ -697,116 +891,264 @@ return {
 "#,
 };
 
-/// Certified emission glow along the critical line using `emission(distance, delta)` from `gl::zeta`.
+/// 3D Critical-Line Laser: look straight down `Re(s) = 1/2` into a white beam shooting to `±i∞`, or orbit sideways.
 pub const ZETA_EMISSION: Scene = Scene {
     name: "zeta-emission",
-    tag: "zeta",
-    title: "critical-line emission",
-    subtitle: "certified margin δ as luminous glow width · compiled from gl::zeta::emission",
-    stage_title: "1. Certified Zero Beacons · emission(|ζ(s)|, δ)",
-    plot_title: "2. Emission Curve",
-    plot_meta: "gold = glow · rose = δ",
-    footer_note: "Tightening the certified error margin δ sharpens the zero-beacons on Re(s) = ½ — turning numerical uncertainty into physical optical width.",
-    panel: r#"<b>Critical-line emission</b> · δ is the certified error margin<br>
+    tag: "zeta 3D",
+    title: "3D critical-line laser",
+    subtitle: "3D ray-cylinder emission along Re(s) = ½ over the complex plane · gl::zeta::emission",
+    stage_title: "1. 3D Critical-Line Beam · ray_cylinder + emission(|ζ|, δ)",
+    plot_title: "2. Optical Depth",
+    plot_meta: "gold = beam glow · rose = δ",
+    footer_note: "Sight straight down σ = ½ and the ray integrates the full length of the critical-line tube into a blazing white laser shooting to +i∞; step sideways (Δσ) to resolve the individual zeros.",
+    panel: r#"<b>3D Critical-Line Laser</b> · drag to look around · wheel changes eye height<br>
   <span class="hint">
-    <code>emission(length(zeta(s)), δ)</code> lights up only where |ζ(s)| falls inside the certified
-    error band around zero. drag vertically to climb up the critical strip.
+    the beam runs along <code>σ = ½</code> just above the complex plane. shrink <code>δ</code> or set <code>Δσ = 0, yaw = 0</code> to stare straight down the white laser into space.
   </span>"#,
     uniforms: &[],
     sockets: &[
         SliderSocket {
-            id: "t0",
-            uniform: "u_t0",
-            label: "height t",
-            min: 8.0,
-            max: 42.0,
-            step: 0.05,
-            default: 18.0,
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "look yaw",
+            min: -1.6,
+            max: 1.6,
+            step: 0.01,
+            default: 0.0,
         },
         SliderSocket {
-            id: "span",
-            uniform: "u_span",
-            label: "span",
-            min: 2.0,
-            max: 24.0,
-            step: 0.1,
-            default: 12.0,
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "look pitch",
+            min: -0.85,
+            max: 0.25,
+            step: 0.01,
+            default: -0.07,
+        },
+        SliderSocket {
+            id: "height",
+            uniform: "u_height",
+            label: "eye height",
+            min: 0.08,
+            max: 5.5,
+            step: 0.02,
+            default: 0.42,
+        },
+        SliderSocket {
+            id: "sigma",
+            uniform: "u_sigma",
+            label: "off-line Δσ",
+            min: -3.5,
+            max: 3.5,
+            step: 0.02,
+            default: 0.0,
         },
         SliderSocket {
             id: "delta",
             uniform: "u_delta",
-            label: "margin δ",
+            label: "beam δ",
             min: 0.01,
-            max: 0.60,
+            max: 0.50,
             step: 0.01,
-            default: 0.12,
+            default: 0.11,
         },
         SliderSocket {
             id: "exposure",
             uniform: "u_exposure",
             label: "exposure",
-            min: 0.3,
+            min: 0.4,
             max: 3.0,
             step: 0.05,
-            default: 1.35,
+            default: 1.55,
         },
     ],
     presets: &[
         Preset {
-            label: "first 3 zeros",
-            values: &[("t0", 19.5), ("span", 14.0), ("delta", 0.12)],
+            label: "laser down +i∞",
+            values: &[
+                ("yaw", 0.0),
+                ("pitch", -0.05),
+                ("height", 0.26),
+                ("sigma", 0.0),
+                ("delta", 0.10),
+                ("exposure", 1.75),
+            ],
             accent: true,
         },
         Preset {
             label: "razor δ = 0.02",
-            values: &[("delta", 0.02), ("exposure", 2.2)],
+            values: &[
+                ("yaw", 0.0),
+                ("pitch", -0.03),
+                ("height", 0.20),
+                ("sigma", 0.0),
+                ("delta", 0.02),
+                ("exposure", 2.35),
+            ],
             accent: false,
         },
         Preset {
-            label: "wide δ = 0.45",
-            values: &[("delta", 0.45), ("exposure", 0.9)],
+            label: "side flyover",
+            values: &[
+                ("yaw", -0.48),
+                ("pitch", -0.28),
+                ("height", 2.10),
+                ("sigma", 2.05),
+                ("delta", 0.14),
+                ("exposure", 1.35),
+            ],
+            accent: false,
+        },
+        Preset {
+            label: "high aerial",
+            values: &[
+                ("yaw", -0.28),
+                ("pitch", -0.62),
+                ("height", 4.60),
+                ("sigma", 1.50),
+                ("delta", 0.18),
+                ("exposure", 1.20),
+            ],
             accent: false,
         },
     ],
     autoplay: true,
     main: r##"
+float ray_beam_depth(vec3 ro, vec3 rd, float radius, float beam_y) {
+  vec2 o = vec2(ro.x, ro.y - beam_y);
+  vec2 d = vec2(rd.x, rd.y);
+  float a = dot(d, d);
+  if (a < 1e-6) {
+    return (dot(o, o) <= radius * radius) ? 60.0 : 0.0;
+  }
+  float b = 2.0 * dot(o, d);
+  float c = dot(o, o) - radius * radius;
+  float disc = b * b - 4.0 * a * c;
+  if (disc <= 0.0) return 0.0;
+  float r = sqrt(disc);
+  float t0 = max((-b - r) / (2.0 * a), 0.0);
+  float t1 = min((-b + r) / (2.0 * a), 85.0);
+  return max(0.0, t1 - t0);
+}
+
+float closest_beam_t(vec3 ro, vec3 rd, float beam_y) {
+  vec2 o = vec2(ro.x, ro.y - beam_y);
+  vec2 d = vec2(rd.x, rd.y);
+  float a = dot(d, d);
+  if (a < 1e-6) return ro.z + 10.0;
+  float s = max(-dot(o, d) / a, 0.0);
+  return ro.z + s * rd.z;
+}
+
+float ray_line_dist(vec3 ro, vec3 rd, float beam_y) {
+  // Perpendicular distance from the 3D ray to the 3D beam axis (0, beam_y, t) for t >= ro.z
+  vec2 o = vec2(ro.x, ro.y - beam_y);
+  vec2 d = vec2(rd.x, rd.y);
+  float a = dot(d, d);
+  if (a < 1e-6) return length(o);
+  float s = max(-dot(o, d) / a, 0.0);
+  vec3 closest_on_ray = ro + rd * s;
+  vec3 closest_on_beam = vec3(0.0, beam_y, max(closest_on_ray.z, ro.z));
+  return length(closest_on_ray - closest_on_beam);
+}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
-  vec2 s = vec2(CRITICAL_LINE + uv.x * u_span * 0.55, u_t0 + uv.y * u_span);
+  float beam_y = 0.28;
+  vec3 eye = vec3(u_sigma, u_height, 8.0 + mod(u_time * 0.45, 22.0));
 
-  vec2 z = zeta(s);
-  float dist = length(z);
-  float glow = emission(dist, u_delta);
-  vec3 tint = domain_colour(s, u_time * 0.04);
+  vec3 fwd = vec3(sin(u_yaw) * cos(u_pitch), sin(u_pitch), cos(u_yaw) * cos(u_pitch));
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
+  vec3 up = cross(fwd, right);
+  vec3 rd = normalize(fwd + uv.x * right * 1.15 + uv.y * up * 1.15);
 
-  vec3 col = vec3(0.014, 0.020, 0.038);
-  col += mix(tint, vec3(1.0, 0.88, 0.56), 0.55) * glow * u_exposure;
-  col += tint * 0.14 * exp(-dist * 0.65);
+  // Pitch-dark deep space sky with a crisp cold horizon band
+  vec3 sky = mix(vec3(0.006, 0.010, 0.022), vec3(0.018, 0.036, 0.075), exp(-abs(rd.y) * 14.0));
+  vec3 col = sky;
 
-  float px = u_span / u_res.y;
-  float crit = 1.0 - smoothstep(0.0, px * 1.4, abs(s.x - CRITICAL_LINE));
-  col += vec3(0.38, 0.78, 1.0) * crit * 0.28;
+  // Ground plane y = 0: the complex plane s = (0.5 + x) + i z
+  if (rd.y < -0.0005) {
+    float ground_t = -eye.y / rd.y;
+    if (ground_t > 0.0 && ground_t < 90.0) {
+      vec2 p = eye.xz + rd.xz * ground_t;
+      vec2 s = vec2(CRITICAL_LINE + p.x, p.y);
+      // Stay cleanly inside the float Lanczos reflection budget (REFLECTION_REACH = 30.0)
+      // so far-horizon pixels never hit 0/0 NaN in cgamma_lanczos!
+      float reach = length(s - vec2(CRITICAL_LINE, 0.0));
+      float valid = 1.0 - smoothstep(REFLECTION_REACH - 4.0, REFLECTION_REACH - 0.5, reach);
+      vec3 gcol = vec3(0.012, 0.018, 0.036);
+      if (valid > 0.001) {
+        vec2 z = zeta(s);
+        float mag = length(z);
+        vec3 dom = domain_colour(s, p.y) * 0.34;
+        dom *= smoothstep(-8.5, -4.5, log(mag + 1e-12));
+        gcol = mix(gcol, dom, valid);
+      }
 
-  col = vec3(1.0) - exp(-col);
-  gl_FragColor = vec4(col, 1.0);
+      // Crisp dark-observatory grid on the complex plane
+      vec2 gf = abs(fract(p) - 0.5);
+      float glines = smoothstep(0.475, 0.5, max(gf.x, gf.y));
+      gcol = gcol * 0.80 + vec3(0.08, 0.20, 0.36) * glines * 0.32;
+
+      // Ground glow under the critical line x = 0
+      float line_glow = emission(abs(p.x), max(u_delta * 1.1, 0.025));
+      gcol += vec3(0.42, 0.78, 1.0) * line_glow * 0.45;
+
+      float fog = 1.0 - exp(-ground_t * 0.065);
+      col = mix(gcol, sky, fog);
+    }
+  }
+
+  // 3D Critical-Line Laser Beam along (x = 0, y = beam_y, z -> +infinity)
+  // Compute angular separation from the beam line at each ray's closest point
+  float r_core = max(u_delta * 0.42, 0.008);
+  float depth = ray_beam_depth(eye, rd, r_core, beam_y);
+  vec2 o = vec2(eye.x, eye.y - beam_y);
+  vec2 d = vec2(rd.x, rd.y);
+  float a = dot(d, d);
+  float s_min = (a > 1e-6) ? max(-dot(o, d) / a, 0.0) : 10.0;
+  float dist_to_axis = length(o + d * s_min);
+  float t_beam = clamp(eye.z + s_min * rd.z, 0.0, REFLECTION_REACH - 1.5);
+
+  // Angular thickness falls off cleanly with distance along the ray
+  float ang_dist = dist_to_axis / max(s_min + 0.6, 0.6);
+  vec3 sheath_tint = mix(domain_colour(vec2(CRITICAL_LINE, t_beam), t_beam), vec3(0.48, 0.84, 1.0), 0.55);
+
+  float forward_mask = smoothstep(0.0, 0.35, rd.z);
+  float outer_halo = exp(-ang_dist / max(u_delta * 0.65, 0.014)) * forward_mask;
+  float inner_core = exp(-(ang_dist * ang_dist) / max(r_core * r_core * 0.35, 0.00004)) * forward_mask;
+
+  vec3 laser = sheath_tint * (depth * 0.09 + outer_halo * 0.55);
+  laser += vec3(1.0, 0.99, 0.97) * (depth * 0.24 + inner_core * 3.4);
+
+  // Pinpoint vanishing star flare straight at +i infinity when aligned down the line
+  vec3 inf_dir = vec3(0.0, 0.0, 1.0);
+  float align_eye = exp(-dot(o, o) * 2.2);
+  float align_ray = pow(max(dot(rd, inf_dir), 0.0), 420.0);
+  laser += vec3(1.0, 0.98, 0.92) * align_eye * align_ray * 8.0;
+
+  col += laser;
+  col = vec3(1.0) - exp(-col * u_exposure);
+  gl_FragColor = vec4(pow(col, vec3(0.95)), 1.0);
 }
 "##,
     frame: r#"
 return {
   drag(view, dx, dy, state) {
-    view.setSocket('t0', state.t0 + dy * state.span);
+    view.setSocket('yaw', state.yaw + dx * 2.4);
+    view.setSocket('pitch', state.pitch + dy * 1.6);
   },
   zoom(view, deltaY, state) {
-    view.setSocket('span', state.span * Math.exp(deltaY * 0.0012));
+    view.setSocket('height', state.height * Math.exp(deltaY * 0.001));
   },
   hover(view, mx, my, state) {
-    const aspect = view.width / Math.max(view.height, 1);
-    const sig = 0.5 + (mx - 0.5) * state.span * 0.55 * aspect;
-    const t = state.t0 + (my - 0.5) * state.span;
-    return `s = ${sig.toFixed(3)} + ${t.toFixed(3)}i  ·  certified margin δ = ${state.delta.toFixed(2)}`;
+    const aligned = Math.abs(state.sigma) < 0.08 && Math.abs(state.yaw) < 0.08;
+    return `eye (σ=${(0.5 + state.sigma).toFixed(2)}, y=${state.height.toFixed(2)})  ·  δ=${state.delta.toFixed(2)}  ·  ${aligned ? 'AXIAL LASER LOCKED' : 'oblique view'}`;
   },
   expr(view, state) {
-    return `t = <b class="gold">${state.t0.toFixed(2)}</b> · margin δ = <b class="rose">${state.delta.toFixed(2)}</b> · exposure <b class="cyan">${state.exposure.toFixed(2)}×</b>`;
+    const aligned = Math.abs(state.sigma) < 0.12 && Math.abs(state.yaw) < 0.12;
+    const mode = aligned ? '<b class="gold">WHITE LASER LOCK</b>' : '<b class="cyan">OBLIQUE FILAMENT</b>';
+    return `Δσ = <b class="gold">${state.sigma.toFixed(2)}</b> · δ = <b class="rose">${state.delta.toFixed(2)}</b> · ${mode}`;
   },
   sidePlot(ctx, w, h, dpr, view, state) {
     ctx.clearRect(0, 0, w, h);
@@ -814,55 +1156,56 @@ return {
     ctx.fillRect(0, 0, w, h);
     const padL = 18 * dpr, padR = 12 * dpr, padT = 18 * dpr, padB = 20 * dpr;
     const pw = w - padL - padR, ph = h - padT - padB;
-    const dMax = 1.0;
 
-    // Shaded error band [0, delta]
-    const dx = padL + Math.min(1, state.delta / dMax) * pw;
-    ctx.fillStyle = 'rgba(255,107,139,0.12)';
-    ctx.fillRect(padL, padT, dx - padL, ph);
-    ctx.strokeStyle = 'rgba(255,107,139,0.75)';
-    ctx.setLineDash([3 * dpr, 3 * dpr]);
-    ctx.beginPath(); ctx.moveTo(dx, padT); ctx.lineTo(dx, padT + ph); ctx.stroke();
-    ctx.setLineDash([]);
-
+    // Cross-section optical depth vs viewing angle away from critical line
     ctx.strokeStyle = '#ffd479';
     ctx.lineWidth = 2 * dpr;
     ctx.beginPath();
-    for (let i = 0; i <= 100; i++) {
-      const d = (i / 100) * dMax;
-      const g = Math.exp(-(d * d) / Math.max(2 * state.delta * state.delta, 1e-5));
-      const x = padL + (i / 100) * pw;
-      const y = padT + ph - g * ph * 0.90;
+    for (let i = 0; i <= 120; i++) {
+      const ang = -1.2 + (i / 120) * 2.4;
+      const sinA = Math.abs(Math.sin(ang));
+      const pathLen = Math.min(20, (2 * state.delta) / Math.max(sinA, state.delta / 10));
+      const intensity = 1 - Math.exp(-pathLen * 0.25 * state.exposure);
+      const x = padL + (i / 120) * pw;
+      const y = padT + ph - intensity * ph * 0.90;
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
+    // Current yaw marker
+    const curX = padL + ((Math.max(-1.2, Math.min(1.2, state.yaw)) + 1.2) / 2.4) * pw;
+    ctx.strokeStyle = 'rgba(255,107,139,0.8)';
+    ctx.setLineDash([3 * dpr, 3 * dpr]);
+    ctx.beginPath(); ctx.moveTo(curX, padT); ctx.lineTo(curX, padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+
     ctx.fillStyle = '#8394b2';
     ctx.font = `${9 * dpr}px ui-monospace, monospace`;
-    ctx.fillText(`emission(d, δ=${state.delta.toFixed(2)}) vs |ζ(s)|`, padL, 12 * dpr);
-    ctx.fillText('d = 0', padL, h - 6 * dpr);
+    ctx.fillText(`beam optical depth vs yaw (δ = ${state.delta.toFixed(2)})`, padL, 12 * dpr);
+    ctx.fillText('−70°', padL, h - 6 * dpr);
+    ctx.textAlign = 'center';
+    ctx.fillText('0° (laser!)', padL + pw * 0.5, h - 6 * dpr);
     ctx.textAlign = 'right';
-    ctx.fillText('d = 1.0', w - padR, h - 6 * dpr);
+    ctx.fillText('+70°', w - padR, h - 6 * dpr);
     ctx.textAlign = 'left';
   },
 };
 "#,
 };
 
-/// 3D Quaternion rotor sphere rendered with `qmul` and `qrot` from `gl::quaternion`.
+/// 3D Quaternion Rotor: a physical tangent arrow riding on S² + piercing rotation axis + twisted Dirac spinor belt.
 pub const QUATERNION_ROTOR: Scene = Scene {
     name: "quaternion-rotor",
-    tag: "geometry",
-    title: "SU(2) quaternion rotor",
-    subtitle: "3D sandwich q·v·q⁻¹ and double-cover spinor phase · compiled from gl::quaternion",
-    stage_title: "1. 3D Rotor Sphere · qrot(q, n) + Spinor Halo",
+    tag: "geometry 3D",
+    title: "SU(2) tangent arrow & belt",
+    subtitle: "UT(S²) ≅ SO(3): a tangent arrow on the sphere rotated by qrot(q, v) + 3D Dirac spinor belt · gl::quaternion",
+    stage_title: "1. Tangent Arrow on S² + Dirac Spinor Belt · qrot(q, v)",
     plot_title: "2. Spinor cos(θ/2)",
     plot_meta: "mint = +1 · rose = −1",
-    footer_note: "Sweep θ from 0 to 2π: the 3D sphere returns home while cos(θ/2) flips from +1 to −1 — exhibiting TheDoubleCoverHidesTheSign directly on the canvas.",
-    panel: r#"<b>SU(2) Quaternion Rotor</b> · drag to orbit · sliders control the spinor angle<br>
+    footer_note: "Every 3D rotation is a point + unit tangent arrow on S² (UT(S²) ≅ SO(3)). At 2π the gold tangent arrow returns home, but the 3D Dirac belt still has a 180° twist (rose, q = −1); 4π untwists it back to mint (q = +1).",
+    panel: r#"<b>Tangent Arrow on S² + Dirac Belt</b> · drag to orbit 3D camera<br>
   <span class="hint">
-    every pixel on the sphere is rotated by the generated sandwich <code>qrot(q, n)</code> from
-    <code>gl::quaternion</code>. the outer halo flips mint ↔ rose across the 2π sheet boundary.
+    <b>gold arrow</b> = tangent vector riding on S² · <b>white rod</b> = rotation axis û · <b>ribbon</b> = Dirac spinor belt twisting by θ/2 (mint = +1 sheet, rose = −1 sheet).
   </span>"#,
     uniforms: &[],
     sockets: &[
@@ -879,19 +1222,28 @@ pub const QUATERNION_ROTOR: Scene = Scene {
             id: "tilt",
             uniform: "u_tilt",
             label: "axis tilt",
-            min: -core::f32::consts::FRAC_PI_2,
-            max: core::f32::consts::FRAC_PI_2,
+            min: -1.35,
+            max: 1.35,
             step: 0.01,
-            default: 0.55,
+            default: 0.42,
         },
         SliderSocket {
-            id: "bands",
-            uniform: "u_bands",
-            label: "meridians",
-            min: 4.0,
-            max: 24.0,
-            step: 1.0,
-            default: 12.0,
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "cam yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: 0.62,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "cam pitch",
+            min: -1.1,
+            max: 1.1,
+            step: 0.01,
+            default: 0.36,
         },
         SliderSocket {
             id: "speed",
@@ -900,7 +1252,7 @@ pub const QUATERNION_ROTOR: Scene = Scene {
             min: 0.0,
             max: 2.0,
             step: 0.02,
-            default: 0.45,
+            default: 0.55,
         },
     ],
     presets: &[
@@ -910,85 +1262,218 @@ pub const QUATERNION_ROTOR: Scene = Scene {
             accent: true,
         },
         Preset {
-            label: "2π (q = −1!)",
+            label: "2π (belt twisted!)",
             values: &[("theta", core::f32::consts::TAU), ("speed", 0.0)],
             accent: false,
         },
         Preset {
-            label: "4π (q = +1)",
+            label: "4π (belt flat!)",
             values: &[("theta", 2.0 * core::f32::consts::TAU), ("speed", 0.0)],
             accent: false,
         },
         Preset {
-            label: "free spin",
+            label: "live spin",
             values: &[("speed", 0.65)],
             accent: false,
         },
     ],
     autoplay: true,
     main: r##"
-void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
-  vec2 p = uv * 2.45;
-  float r2 = dot(p, p);
+float sd_capsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a;
+  vec3 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
 
-  vec3 bg = vec3(0.016, 0.022, 0.044) + vec3(0.024, 0.046, 0.088) * exp(-r2 * 0.65);
+float sd_cone_tip(vec3 p, vec3 base, vec3 tip, float r0) {
+  vec3 ba = tip - base;
+  float len = length(ba);
+  vec3 pa = p - base;
+  float h = clamp(dot(pa, ba) / max(len * len, 1e-6), 0.0, 1.0);
+  float rad = r0 * (1.0 - h);
+  return length(pa - ba * h) - rad;
+}
 
-  float angle = u_theta + u_time * u_speed;
-  float half_a = 0.5 * angle;
-  vec3 axis = normalize(vec3(sin(u_tilt), cos(u_tilt), 0.35));
-  vec4 q = vec4(cos(half_a), axis * sin(half_a));
+vec2 scene_sdf(vec3 p, vec4 q, vec3 axis, float angle) {
+  // Base point on S^2 and tangent arrow basis, rotated live by generated qrot
+  vec3 p0 = normalize(vec3(0.0, 0.18, 0.98));
+  vec3 t0 = normalize(vec3(1.0, 0.0, 0.0));
+  vec3 b0 = normalize(cross(p0, t0));
 
-  float ring_r = abs(length(p) - 1.12);
-  float ring = 1.0 - smoothstep(0.008, 0.022, ring_r);
-  vec3 spinor_col = q.x >= 0.0 ? vec3(0.42, 0.94, 0.72) : vec3(1.0, 0.42, 0.58);
-  vec3 col = mix(bg, spinor_col, ring * 0.80);
+  vec3 bp = qrot(q, p0);
+  vec3 bt = qrot(q, t0);
+  vec3 bb = qrot(q, b0);
 
-  if (r2 <= 1.0) {
-    vec3 n = vec3(p.x, p.y, sqrt(max(0.0, 1.0 - r2)));
-    vec3 rn = qrot(q, n);
+  // 1. Rotation axis rod + north arrowhead
+  float d_axis = min(
+    sd_capsule(p, -axis * 1.48, axis * 1.48, 0.022),
+    sd_cone_tip(p, axis * 1.42, axis * 1.66, 0.068)
+  );
+  vec2 res = vec2(d_axis, 1.0);
 
-    float lon = atan(rn.z, rn.x);
-    float lat = asin(clamp(rn.y, -1.0, 1.0));
-    float m_line = smoothstep(0.86, 0.97, abs(cos(lon * u_bands * 0.5)));
-    float p_line = smoothstep(0.86, 0.97, abs(cos(lat * u_bands * 0.5)));
-    float eq = 1.0 - smoothstep(0.015, 0.045, abs(rn.y));
+  // 2. Gold tangent arrow pinned to S^2 at bp
+  vec3 a_start = bp * 1.015;
+  vec3 a_neck = a_start + bt * 0.56;
+  vec3 a_tip = a_start + bt * 0.78;
+  float d_gold = min(length(p - a_start) - 0.068, sd_capsule(p, a_start, a_neck, 0.032));
+  d_gold = min(d_gold, sd_cone_tip(p, a_neck, a_tip, 0.088));
+  if (d_gold < res.x) res = vec2(d_gold, 2.0);
 
-    vec3 base = mix(vec3(0.06, 0.14, 0.28), vec3(0.16, 0.48, 0.76), 0.5 + 0.5 * rn.y);
-    base = mix(base, vec3(0.38, 0.89, 1.0), max(m_line, p_line) * 0.55);
-    base = mix(base, vec3(1.0, 0.84, 0.45), eq * 0.85);
+  // 3. Cyan bitangent companion arrow in the tangent plane
+  vec3 c_neck = a_start + bb * 0.34;
+  vec3 c_tip = a_start + bb * 0.48;
+  float d_cyan = min(sd_capsule(p, a_start, c_neck, 0.020), sd_cone_tip(p, c_neck, c_tip, 0.056));
+  if (d_cyan < res.x) res = vec2(d_cyan, 3.0);
 
-    float pole_d = length(rn - axis);
-    base = mix(base, vec3(1.0, 0.96, 0.75), 1.0 - smoothstep(0.05, 0.11, pole_d));
+  // 4. Ghost start arrow at theta = 0 for reference
+  float d_ghost = sd_capsule(p, p0 * 1.015, p0 * 1.015 + t0 * 0.55, 0.013);
+  if (d_ghost < res.x) res = vec2(d_ghost, 4.0);
 
-    vec3 light = normalize(vec3(0.55, 0.65, 0.85));
-    float diff = 0.25 + 0.75 * max(dot(n, light), 0.0);
-    float spec = pow(max(dot(reflect(-light, n), vec3(0.0, 0.0, 1.0)), 0.0), 28.0);
-    float rim = pow(1.0 - n.z, 2.8);
-
-    col = base * diff + vec3(0.85, 0.94, 1.0) * spec * 0.45 + spinor_col * rim * 0.45;
+  // 5. 3D Dirac Spinor Belt: ribbon extending straight out to the right (+x) from the sphere equator,
+  // twisting cleanly by theta/2 along its length so 2pi = 180 deg twist (rose) and 4pi = flat (mint)!
+  vec3 belt_dir = normalize(vec3(1.0, 0.0, 0.12) - axis * dot(vec3(1.0, 0.0, 0.12), axis));
+  vec3 belt_side = normalize(cross(axis, belt_dir));
+  float s_along = dot(p, belt_dir);
+  float s_perp = dot(p, belt_side);
+  float s_up = dot(p, axis);
+  if (s_along > 0.96 && s_along < 2.28) {
+    float frac = clamp((s_along - 1.04) / 1.16, 0.0, 1.0);
+    float twist = 0.5 * angle * frac;
+    float ct = cos(twist);
+    float st = sin(twist);
+    float lx = s_perp * ct + s_up * st;
+    float ly = -s_perp * st + s_up * ct;
+    vec2 q2 = abs(vec2(lx, ly)) - vec2(0.20, 0.022);
+    float d_ribbon = (length(max(q2, 0.0)) + min(max(q2.x, q2.y), 0.0)) * 0.65;
+    float end_clip = max(1.04 - s_along, s_along - 2.20);
+    d_ribbon = max(d_ribbon, end_clip);
+    if (d_ribbon < res.x) res = vec2(d_ribbon, 5.0);
   }
 
-  gl_FragColor = vec4(col, 1.0);
+  return res;
+}
+
+vec3 calc_normal(vec3 p, vec4 q, vec3 axis, float angle) {
+  float e = 0.0025;
+  return normalize(vec3(
+    scene_sdf(p + vec3(e, 0.0, 0.0), q, axis, angle).x - scene_sdf(p - vec3(e, 0.0, 0.0), q, axis, angle).x,
+    scene_sdf(p + vec3(0.0, e, 0.0), q, axis, angle).x - scene_sdf(p - vec3(0.0, e, 0.0), q, axis, angle).x,
+    scene_sdf(p + vec3(0.0, 0.0, e), q, axis, angle).x - scene_sdf(p - vec3(0.0, 0.0, e), q, axis, angle).x
+  ));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  float angle = mod(u_theta + u_time * u_speed, 2.0 * TAU);
+  float half_a = 0.5 * angle;
+  vec3 axis = normalize(vec3(sin(u_tilt), cos(u_tilt), 0.22));
+  vec4 q = vec4(cos(half_a), axis * sin(half_a));
+  vec3 sheet_col = q.x >= 0.0 ? vec3(0.42, 0.94, 0.72) : vec3(1.0, 0.42, 0.56);
+
+  vec3 eye = 4.25 * vec3(cos(u_pitch) * sin(u_yaw), sin(u_pitch), cos(u_pitch) * cos(u_yaw));
+  vec3 fwd = normalize(-eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 0.95 + uv.y * up * 0.95);
+
+  vec3 bg = vec3(0.015, 0.022, 0.044) + vec3(0.022, 0.040, 0.082) * exp(-dot(uv, uv) * 1.8);
+  vec3 col = bg;
+
+  // Analytical translucent glass sphere S^2 (radius 1.0)
+  float b = dot(eye, rd);
+  float c = dot(eye, eye) - 1.0;
+  float disc = b * b - c;
+  float sphere_t = 1e6;
+  vec3 sphere_tint = vec3(0.0);
+  float sphere_alpha = 0.0;
+  if (disc > 0.0) {
+    float t0 = -b - sqrt(disc);
+    if (t0 > 0.0) {
+      sphere_t = t0;
+      vec3 sp = eye + rd * t0;
+      vec3 sn = normalize(sp);
+      // Faint rotated longitude/latitude grid on S^2
+      vec3 sr = qrot(qconj(q), sn);
+      float lon = atan(sr.z, sr.x);
+      float lat = asin(clamp(sr.y, -1.0, 1.0));
+      float wire = max(
+        smoothstep(0.92, 0.985, abs(cos(lon * 6.0))),
+        smoothstep(0.92, 0.985, abs(cos(lat * 6.0)))
+      );
+      float eq = 1.0 - smoothstep(0.012, 0.032, abs(dot(sn, axis)));
+      float rim = pow(1.0 - max(dot(sn, -rd), 0.0), 2.4);
+      sphere_tint = mix(vec3(0.08, 0.16, 0.30), vec3(0.38, 0.85, 1.0), wire * 0.45);
+      sphere_tint = mix(sphere_tint, vec3(1.0, 0.84, 0.45), eq * 0.55);
+      sphere_tint += sheet_col * rim * 0.55;
+      sphere_alpha = clamp(0.28 + 0.32 * wire + 0.38 * rim + 0.35 * eq, 0.0, 0.82);
+    }
+  }
+
+  // Raymarch solid 3D SDFs (axis rod, tangent arrows, Dirac spinor belt)
+  float t = 0.2;
+  float hit_mat = 0.0;
+  for (int i = 0; i < 84; i++) {
+    vec3 p = eye + rd * t;
+    vec2 h = scene_sdf(p, q, axis, angle);
+    if (h.x < 0.0022) {
+      hit_mat = h.y;
+      break;
+    }
+    t += min(h.x * 0.72, 0.24);
+    if (t > 9.5) break;
+  }
+
+  // Composite sphere and solid objects in depth order
+  if (hit_mat > 0.0) {
+    vec3 p = eye + rd * t;
+    vec3 n = calc_normal(p, q, axis, angle);
+    vec3 light = normalize(vec3(0.6, 0.78, 0.45));
+    float diff = 0.28 + 0.72 * max(dot(n, light), 0.0);
+    float spec = pow(max(dot(n, normalize(light - rd)), 0.0), 36.0);
+
+    vec3 base = vec3(0.85, 0.92, 1.0);
+    if (hit_mat < 1.5) base = vec3(0.86, 0.93, 1.0);          // axis rod
+    else if (hit_mat < 2.5) base = vec3(1.0, 0.82, 0.34);     // gold tangent arrow
+    else if (hit_mat < 3.5) base = vec3(0.36, 0.88, 1.0);     // cyan bitangent arrow
+    else if (hit_mat < 4.5) base = vec3(0.35, 0.45, 0.62);    // ghost start reference
+    else {
+      // Dirac spinor belt: top face vs underside stripe makes the 180-deg twist unmistakable!
+      float stripe = smoothstep(0.0, 0.04, abs(dot(n, axis)));
+      base = mix(vec3(0.95, 0.97, 1.0), sheet_col, 0.68 + 0.22 * stripe);
+    }
+
+    vec3 obj_col = base * diff + vec3(1.0) * spec * 0.45;
+    if (sphere_t < t) {
+      col = mix(obj_col, sphere_tint, sphere_alpha * 0.78);
+    } else {
+      col = obj_col;
+    }
+  } else if (sphere_t < 1e5) {
+    col = mix(bg, sphere_tint, sphere_alpha);
+  }
+
+  col = vec3(1.0) - exp(-col * 1.25);
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
 }
 "##,
     frame: r#"
 return {
   sidePlotLive: true,
   drag(view, dx, dy, state) {
-    view.setSocket('theta', (state.theta + dx * 6.283 + 12.566) % 12.566);
-    view.setSocket('tilt', state.tilt + dy * 2.0);
+    view.setSocket('yaw', state.yaw - dx * 3.8);
+    view.setSocket('pitch', state.pitch + dy * 2.4);
   },
   hover(view, mx, my, state) {
     const ang = (state.theta + view.time * state.speed) % (4 * Math.PI);
     const c = Math.cos(0.5 * ang);
-    return `θ = ${ang.toFixed(2)} rad (${(ang / Math.PI).toFixed(2)}π)  ·  cos(θ/2) = ${c.toFixed(3)}`;
+    return `θ = ${ang.toFixed(2)} rad (${(ang / Math.PI).toFixed(2)}π)  ·  belt twist = ${(ang * 90 / Math.PI).toFixed(0)}°  ·  q₀ = ${c.toFixed(3)}`;
   },
   expr(view, state) {
     const ang = (state.theta + view.time * state.speed) % (4 * Math.PI);
     const c = Math.cos(0.5 * ang);
-    const sheet = c >= 0 ? '<b class="mint">+1 SHEET</b>' : '<b class="rose">−1 SHEET</b>';
-    return `q = <b class="gold">${c.toFixed(2)}</b> + ${Math.sin(0.5 * ang).toFixed(2)}·û · ${sheet}`;
+    const sheet = c >= 0 ? '<b class="mint">+1 SHEET (UNTWISTED)</b>' : '<b class="rose">−1 SHEET (TWISTED)</b>';
+    return `θ = <b class="gold">${(ang / Math.PI).toFixed(2)}π</b> · cos(θ/2) = ${c.toFixed(2)} · ${sheet}`;
   },
   sidePlot(ctx, w, h, dpr, view, state) {
     ctx.clearRect(0, 0, w, h);
@@ -999,13 +1484,11 @@ return {
     const midY = padT + ph * 0.5;
     const FOUR_PI = 4 * Math.PI;
 
-    // Zero baseline & 2pi marker
     ctx.strokeStyle = 'rgba(131,148,178,0.28)';
     ctx.lineWidth = 1 * dpr;
     ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(w - padR, midY); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(padL + pw * 0.5, padT); ctx.lineTo(padL + pw * 0.5, padT + ph); ctx.stroke();
 
-    // cos(theta/2) colored by sign
     for (let i = 1; i <= 120; i++) {
       const a0 = ((i - 1) / 120) * FOUR_PI, a1 = (i / 120) * FOUR_PI;
       const y0 = midY - Math.cos(0.5 * a0) * ph * 0.42;
@@ -1018,7 +1501,6 @@ return {
       ctx.stroke();
     }
 
-    // Current angle dot
     const cur = ((state.theta + view.time * state.speed) % FOUR_PI + FOUR_PI) % FOUR_PI;
     const cx = padL + (cur / FOUR_PI) * pw;
     const cy = midY - Math.cos(0.5 * cur) * ph * 0.42;
@@ -1027,12 +1509,12 @@ return {
 
     ctx.fillStyle = '#8394b2';
     ctx.font = `${9 * dpr}px ui-monospace, monospace`;
-    ctx.fillText('spinor scalar q₀ = cos(θ/2) over [0, 4π]', padL, 12 * dpr);
+    ctx.fillText('spinor q₀ = cos(θ/2) · belt twist = θ/2', padL, 12 * dpr);
     ctx.fillText('0', padL, h - 6 * dpr);
     ctx.textAlign = 'center';
-    ctx.fillText('2π (−1)', padL + pw * 0.5, h - 6 * dpr);
+    ctx.fillText('2π (180° twist)', padL + pw * 0.5, h - 6 * dpr);
     ctx.textAlign = 'right';
-    ctx.fillText('4π (+1)', w - padR, h - 6 * dpr);
+    ctx.fillText('4π (flat)', w - padR, h - 6 * dpr);
     ctx.textAlign = 'left';
   },
 };
