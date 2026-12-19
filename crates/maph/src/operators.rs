@@ -581,6 +581,11 @@ pub const ALGEBRAS: &[AlgebraSpec] = &[
         dimension: Some(4),
         representations: &["Pga"],
     },
+    AlgebraSpec {
+        name: "Pow2Mask",
+        dimension: None,
+        representations: &["Pow2Mask<W>", "u64[] (WORDS, HOLO)"],
+    },
 ];
 
 fn v2_compose() {
@@ -860,6 +865,81 @@ fn pga_dual_line() {
     assert!(dual.is_grade(2), "the dual of a line is not a line");
 }
 
+fn pow2_mask_coprime_holo() {
+    let mask = crate::structure::pow2_mask::Pow2Mask::<4>::bit(3)
+        .union(&crate::structure::pow2_mask::Pow2Mask::<4>::bit(71));
+    let cpu = mask.coprime_holo(144);
+    let gpu = crate::number::limbs::gale_coprime_holo::<4>(&mask.w, 0, 144);
+    assert_eq!(
+        cpu, gpu,
+        "gale_coprime_holo disagrees with Pow2Mask::coprime_holo"
+    );
+}
+
+fn pow2_mask_union_pop() {
+    let p = crate::structure::pow2_mask::Pow2Mask::<4>::bit(5)
+        .union(&crate::structure::pow2_mask::Pow2Mask::<4>::bit(100))
+        .with_coprime_holo(144);
+    let q = crate::structure::pow2_mask::Pow2Mask::<4>::bit(100)
+        .union(&crate::structure::pow2_mask::Pow2Mask::<4>::bit(140))
+        .with_coprime_holo(144);
+    let mut flat = [0u64; 8];
+    let mut i = 0usize;
+    while i < 4 {
+        flat[i] = p.w[i];
+        flat[4 + i] = q.w[i];
+        i += 1;
+    }
+    assert_eq!(
+        crate::number::limbs::gale_union_pop::<4, 1>(&flat, 0, 1),
+        p.union_popcount(&q, true)
+    );
+    // HOLO=0 counts all WORDS (including any bits in the top word), matching `popcount_real(false)`
+    assert_eq!(
+        crate::number::limbs::gale_union_pop::<4, 0>(&flat, 0, 1),
+        p.union_popcount(&q, false)
+    );
+}
+
+fn pow2_mask_gale_adjacent() {
+    let p_raw = crate::structure::pow2_mask::Pow2Mask::<4>::bit(1);
+    let q_raw = crate::structure::pow2_mask::Pow2Mask::<4>::bit(2);
+    let r_raw = p_raw.union(&q_raw);
+    let p_holo = p_raw.with_coprime_holo(144);
+    let q_holo = q_raw.with_coprime_holo(144);
+    let r_holo = r_raw.with_coprime_holo(144);
+    let mut flat_raw = [0u64; 12];
+    let mut flat_holo = [0u64; 12];
+    let mut i = 0usize;
+    while i < 4 {
+        flat_raw[i] = p_raw.w[i];
+        flat_raw[4 + i] = q_raw.w[i];
+        flat_raw[8 + i] = r_raw.w[i];
+        flat_holo[i] = p_holo.w[i];
+        flat_holo[4 + i] = q_holo.w[i];
+        flat_holo[8 + i] = r_holo.w[i];
+        i += 1;
+    }
+    // With witness r present: not adjacent (both HOLO=1 and HOLO=0)
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 1>(&flat_holo, 3, 0, 1, 3),
+        0
+    );
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 0>(&flat_raw, 3, 0, 1, 3),
+        0
+    );
+    // Without witness r: adjacent (both HOLO=1 and HOLO=0)
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 1>(&flat_holo, 2, 0, 1, 3),
+        1
+    );
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 0>(&flat_raw, 2, 0, 1, 3),
+        1
+    );
+}
+
 /// The target rows an operation marker carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OperationTargets {
@@ -894,6 +974,17 @@ impl OperationTargets {
             cuda: Some(<O as crate::ir::ToCudaNode>::NODE.root.name),
             metal: Some(<O as crate::ir::ToMetalNode>::NODE.root.name),
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
+        }
+    }
+
+    /// Compute-only target spellings (CUDA + Metal), with no graphics (`glsl`/`wgsl`/`blender`) spelling.
+    pub const fn compute(cuda: &'static str, metal: &'static str) -> Self {
+        Self {
+            glsl: None,
+            wgsl: None,
+            cuda: Some(cuda),
+            metal: Some(metal),
+            blender: None,
         }
     }
 
@@ -1098,6 +1189,18 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
             Some("matN"),
             Some("matN"),
             Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
+        )),
+        ("Pow2Mask", "coprime_holo") => Some(OperationTargets::compute(
+            "gale_coprime_holo",
+            "gale_coprime_holo",
+        )),
+        ("Pow2Mask", "union_pop") => Some(OperationTargets::compute(
+            "gale_union_pop",
+            "gale_union_pop",
+        )),
+        ("Pow2Mask", "gale_adjacent") => Some(OperationTargets::compute(
+            "gale_adjacent_pair",
+            "gale_adjacent_pair",
         )),
         _ => None,
     })
@@ -1410,6 +1513,27 @@ pub const OPS: &[OpSpec] = &[
         inputs: &["PGA3:b"],
         output: "PGA3:b",
         witness: pga_dual_line,
+    },
+    OpSpec {
+        algebra: "Pow2Mask",
+        name: "coprime_holo",
+        inputs: &["MaskBuf", "Usize", "Usize"],
+        output: "U64",
+        witness: pow2_mask_coprime_holo,
+    },
+    OpSpec {
+        algebra: "Pow2Mask",
+        name: "union_pop",
+        inputs: &["MaskBuf", "Usize", "Usize"],
+        output: "U32",
+        witness: pow2_mask_union_pop,
+    },
+    OpSpec {
+        algebra: "Pow2Mask",
+        name: "gale_adjacent",
+        inputs: &["MaskBuf", "Usize", "Usize", "Usize", "U32"],
+        output: "I32",
+        witness: pow2_mask_gale_adjacent,
     },
 ];
 

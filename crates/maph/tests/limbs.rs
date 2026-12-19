@@ -681,3 +681,73 @@ fn pair_if_adjacent_gates_pair_ray_on_adjacency() {
     assert_eq!(out_lo, want_lo);
     assert_eq!(out_hi, want_hi);
 }
+
+#[test]
+fn gale_hologram_gpu_templates_agree_with_pow2_mask_and_emit_const_holo() {
+    use maph::number::limbs::{gale_adjacent_pair, gale_coprime_holo, gale_union_pop};
+    use maph::structure::pow2_mask::Pow2Mask;
+
+    // 1. Exact bit-for-bit agreement between Pow2Mask<W>::coprime_holo and GPU gale_coprime_holo<W>
+    let p4 = Pow2Mask::<4>::bit(3)
+        .union(&Pow2Mask::<4>::bit(71))
+        .union(&Pow2Mask::<4>::bit(140));
+    assert_eq!(p4.coprime_holo(144), gale_coprime_holo::<4>(&p4.w, 0, 144));
+
+    let p8 = Pow2Mask::<8>::bit(5)
+        .union(&Pow2Mask::<8>::bit(127))
+        .union(&Pow2Mask::<8>::bit(255));
+    assert_eq!(p8.coprime_holo(256), gale_coprime_holo::<8>(&p8.w, 0, 256));
+
+    // 2. Holographic vs non-holographic adjacency agree across Mask512 (W=8)
+    let a = Pow2Mask::<8>::bit(10).union(&Pow2Mask::<8>::bit(200));
+    let b = Pow2Mask::<8>::bit(200).union(&Pow2Mask::<8>::bit(250));
+    let w_sub = Pow2Mask::<8>::bit(10).union(&Pow2Mask::<8>::bit(250));
+    let w_out = Pow2Mask::<8>::bit(10).union(&Pow2Mask::<8>::bit(251));
+
+    let mut raw = Vec::new();
+    let mut holo = Vec::new();
+    for m in [a, b, w_out, w_sub] {
+        raw.extend_from_slice(&m.w);
+        holo.extend_from_slice(&m.with_coprime_holo(256).w);
+    }
+    assert_eq!(gale_union_pop::<8, 0>(&raw, 0, 1), 3);
+    assert_eq!(gale_union_pop::<8, 1>(&holo, 0, 1), 3);
+    // First 3 rays only (w_out is not a subset -> adjacent)
+    assert_eq!(gale_adjacent_pair::<8, 0>(&raw, 3, 0, 1, 4), 1);
+    assert_eq!(gale_adjacent_pair::<8, 1>(&holo, 3, 0, 1, 4), 1);
+    // Include w_sub -> witness kills adjacency
+    assert_eq!(gale_adjacent_pair::<8, 0>(&raw, 4, 0, 1, 4), 0);
+    assert_eq!(gale_adjacent_pair::<8, 1>(&holo, 4, 0, 1, 4), 0);
+
+    // 3. Emit MSL and CUDA with WORDS=8, HOLO=1 and WORDS=2, HOLO=0 via MetalFn / CudaFn templates
+    let msl_node = maph::gl::metal_nodes()
+        .find(|n| n.root.name == "gale_adjacent_pair")
+        .expect("gale_adjacent_pair MetalNode");
+    let msl_512 = msl_node
+        .root
+        .with_dependencies_bound(&[
+            ("WORDS".to_string(), "8".to_string()),
+            ("HOLO".to_string(), "1".to_string()),
+        ])
+        .expect("render MSL WORDS=8 HOLO=1");
+    assert!(msl_512.contains("ulong u_mask[8]"), "{msl_512}");
+    assert!(msl_512.contains("ulong real_words = (8 - 1);"), "{msl_512}");
+    assert!(msl_512.contains("popcount(v)"), "{msl_512}");
+
+    let cuda_node = maph::gl::cuda_nodes()
+        .find(|n| n.root.name == "gale_adjacent_pair")
+        .expect("gale_adjacent_pair CudaNode");
+    let cuda_128 = cuda_node
+        .root
+        .with_dependencies_bound(&[
+            ("WORDS".to_string(), "2".to_string()),
+            ("HOLO".to_string(), "0".to_string()),
+        ])
+        .expect("render CUDA WORDS=2 HOLO=0");
+    assert!(
+        cuda_128.contains("unsigned long long u_mask[2]"),
+        "{cuda_128}"
+    );
+    assert!(cuda_128.contains("__popcll(v)"), "{cuda_128}");
+    assert!(cuda_128.contains("if ((0 != 0))"), "{cuda_128}");
+}

@@ -8,6 +8,7 @@ use cli::Cli;
 use cli::Verb;
 use cli::codegen::{codegen, codegen_is_current, units};
 use cli::contribute::new;
+use cli::gale::gale;
 use cli::prove::prove;
 use cli::report::{Format, flow, report};
 use cli::reporting::toolbox_graph;
@@ -107,6 +108,24 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             dry_run,
         ),
         Verb::Search { family, n, target } => search(family.as_deref(), n, target),
+        Verb::Gale {
+            action,
+            checkpoint,
+            scenario,
+            class,
+            ridges_dir,
+            matrix,
+            ray_cap,
+        } => gale(
+            action.as_deref(),
+            checkpoint.as_deref(),
+            scenario.as_deref(),
+            class,
+            ridges_dir.as_deref(),
+            matrix.as_deref(),
+            ray_cap,
+            json,
+        ),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
         Verb::Site { check } => site(check),

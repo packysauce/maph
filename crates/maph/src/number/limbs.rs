@@ -199,6 +199,12 @@ pub const fn combine_rays<const DIM: usize>(
     }
 }
 
+/// Population count of a 64-bit word — the body's own name for the intrinsic the GPU tables map
+/// (`popcount` in MSL, `__popcll` in CUDA).
+pub const fn popcount(x: u64) -> u32 {
+    x.count_ones()
+}
+
 /// The count of leading zero bits of a 64-bit word — the body's own name for the intrinsic the table maps
 /// (`clz` in MSL, `__clzll` in CUDA).
 pub const fn leading_zeros(x: u64) -> u32 {
@@ -703,4 +709,187 @@ pub const fn block_dot_sign<const DIM: usize>(
         return 1;
     }
     0
+}
+
+/// The 64-bit coprime-stride prime table `{2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37}` as a pure
+/// `const fn` that emits identically to Rust, CUDA, and Metal Shading Language.
+#[cuda]
+#[metal]
+pub const fn coprime_holo_prime(slot: usize) -> usize {
+    let s: usize = slot % 12;
+    if s == 0 {
+        return 2;
+    }
+    if s == 1 {
+        return 3;
+    }
+    if s == 2 {
+        return 5;
+    }
+    if s == 3 {
+        return 7;
+    }
+    if s == 4 {
+        return 11;
+    }
+    if s == 5 {
+        return 13;
+    }
+    if s == 6 {
+        return 17;
+    }
+    if s == 7 {
+        return 19;
+    }
+    if s == 8 {
+        return 23;
+    }
+    if s == 9 {
+        return 29;
+    }
+    if s == 10 {
+        return 31;
+    }
+    37
+}
+
+/// Compute the 64-bit coprime-stride OR hologram for ray `idx` in `masks` (`WORDS` words per ray,
+/// active support width `m_base`), matching [`crate::structure::pow2_mask::Pow2Mask::coprime_holo`]
+/// bit for bit.
+///
+/// Returns `0` when `m_base == 0` or `m_base > (WORDS - 1) * 64` (no spare top word).
+#[cuda(WORDS = 4)]
+#[metal(WORDS = 4)]
+pub const fn gale_coprime_holo<const WORDS: usize>(
+    masks: &[u64],
+    idx: usize,
+    m_base: usize,
+) -> u64 {
+    if m_base == 0 || m_base > (WORDS - 1) * 64 {
+        return 0;
+    }
+    let raw: usize = (m_base + 63) / 64;
+    let mut fan_in: usize = raw;
+    if fan_in < 3 {
+        fan_in = 3;
+    }
+    if fan_in > 12 {
+        fan_in = 12;
+    }
+    let base: usize = idx * WORDS;
+    let mut h: u64 = 0;
+    let mut k: usize = 0;
+    while k < 64 {
+        let mut pos: usize = (k * 7) % m_base;
+        let mut acc: u64 = 0;
+        let mut f: usize = 0;
+        while f < fan_in {
+            let word: u64 = masks[base + (pos / 64)];
+            acc |= (word >> (pos % 64)) & 1;
+            pos = (pos + coprime_holo_prime(k + f * 3)) % m_base;
+            f += 1;
+        }
+        h |= acc << k;
+        k += 1;
+    }
+    h
+}
+
+/// Union population count of two rays `(p, q)` in a flat `WORDS`-word-per-ray mask buffer, ignoring
+/// the top `HOLO` hologram word(s) (`HOLO = 0` off, `HOLO = 1` on).
+///
+/// Compiles to hardware `popcount` in MSL and `__popcll` in CUDA, with `WORDS` and `HOLO` folded at
+/// template instantiation time (`maph metal --node gale_union_pop --const WORDS=8 --const HOLO=1`).
+#[cuda(WORDS = 4, HOLO = 1)]
+#[metal(WORDS = 4, HOLO = 1)]
+pub const fn gale_union_pop<const WORDS: usize, const HOLO: usize>(
+    masks: &[u64],
+    p: usize,
+    q: usize,
+) -> u32 {
+    let real_words: usize = WORDS - HOLO;
+    let p_base: usize = p * WORDS;
+    let q_base: usize = q * WORDS;
+    let mut total: u32 = 0;
+    let mut w: usize = 0;
+    while w < real_words {
+        let u: u64 = masks[p_base + w] | masks[q_base + w];
+        total += popcount(u);
+        w += 1;
+    }
+    total
+}
+
+/// Gale-Dual DD combinatorial adjacency test for a pair of rays `(p, q)` in a flat `WORDS`-word
+/// mask table with compile-time hologram switch `HOLO` (`0` = off, `1` = top word holds the
+/// coprime-stride OR hologram).
+///
+/// A pair `(p, q)` is Gale-dual adjacent iff:
+/// 1. `|supp(p) ∪ supp(q)| <= max_union` (counting only the `WORDS - HOLO` active words), and
+/// 2. no third live ray `t != p, q` has `supp(t) ⊆ supp(p) ∪ supp(q)`.
+///
+/// When `HOLO != 0`, each witness `t` is first screened by a single 64-bit word check on the
+/// hologram word `w = WORDS - 1`: `(holo_t & union_holo) != holo_t` immediately rejects `t` without
+/// touching the active words. When `HOLO == 0`, the `if (0 != 0)` guard folds away completely in
+/// both MSL and CUDA.
+#[cuda(WORDS = 4, HOLO = 1)]
+#[metal(WORDS = 4, HOLO = 1)]
+pub const fn gale_adjacent_pair<const WORDS: usize, const HOLO: usize>(
+    masks: &[u64],
+    live: usize,
+    p: usize,
+    q: usize,
+    max_union: u32,
+) -> i32 {
+    let real_words: usize = WORDS - HOLO;
+    let p_base: usize = p * WORDS;
+    let q_base: usize = q * WORDS;
+    let mut u_mask: [u64; WORDS] = [0; WORDS];
+    let mut u_pop: u32 = 0;
+    let mut w: usize = 0;
+    while w < real_words {
+        let v: u64 = masks[p_base + w] | masks[q_base + w];
+        u_mask[w] = v;
+        u_pop += popcount(v);
+        w += 1;
+    }
+    if u_pop > max_union {
+        return 0;
+    }
+    let mut u_holo: u64 = 0;
+    if HOLO != 0 {
+        u_holo = masks[p_base + (WORDS - 1)] | masks[q_base + (WORDS - 1)];
+        u_mask[WORDS - 1] = u_holo;
+    }
+    let mut adjacent: i32 = 1;
+    let mut t: usize = 0;
+    while t < live {
+        if t != p && t != q {
+            let t_base: usize = t * WORDS;
+            let mut subset: bool = true;
+            if HOLO != 0 {
+                let th: u64 = masks[t_base + (WORDS - 1)];
+                if (th & u_holo) != th {
+                    subset = false;
+                }
+            }
+            if subset {
+                let mut ww: usize = 0;
+                while ww < real_words {
+                    let mw: u64 = masks[t_base + ww];
+                    if (mw & u_mask[ww]) != mw {
+                        subset = false;
+                        ww = real_words;
+                    }
+                    ww += 1;
+                }
+            }
+            if subset {
+                adjacent = 0;
+                t = live;
+            }
+        }
+        t += 1;
+    }
+    adjacent
 }

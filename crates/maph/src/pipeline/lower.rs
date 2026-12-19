@@ -375,6 +375,8 @@ mod emit {
         },
         /// A node reads parameter `index`, and the graph declares no such parameter.
         UnboundParameter(u8),
+        /// A const-generic template parameter could not be instantiated for the target.
+        Template(String),
     }
 
     impl fmt::Display for EmitError {
@@ -392,6 +394,7 @@ mod emit {
                 Self::UnboundParameter(index) => {
                     write!(f, "parameter {index} is read but never declared")
                 }
+                Self::Template(why) => write!(f, "{why}"),
             }
         }
     }
@@ -406,6 +409,10 @@ mod emit {
         scalar: &'static str,
         vec2: &'static str,
         vec4: &'static str,
+        int32: Option<&'static str>,
+        uint32: Option<&'static str>,
+        uint64: Option<&'static str>,
+        mask_buf: Option<&'static str>,
     }
 
     fn type_name<'a>(algebra: &str, spellings: &'a Spellings) -> Option<&'a str> {
@@ -417,6 +424,11 @@ mod emit {
             // are scalars. Lines have six coefficients and have no spelling yet.
             "PGA3:v" | "PGA3:t" => Some(spellings.vec4),
             "PGA3:s" | "PGA3:ss" => Some(spellings.scalar),
+            // Compute-only integer and buffer types (CUDA / Metal).
+            "I32" => spellings.int32,
+            "U32" => spellings.uint32,
+            "U64" | "Usize" => spellings.uint64,
+            "MaskBuf" => spellings.mask_buf,
             _ => None,
         }
     }
@@ -445,17 +457,23 @@ mod emit {
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
                 Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4))
             }
+            "I32" if spellings.int32.is_some() => Some(value.to_string()),
+            "U32" if spellings.uint32.is_some() => Some(format!("{value}u")),
+            "U64" | "Usize" if spellings.uint64.is_some() => Some(value.to_string()),
             _ => None,
         }
     }
 
-    fn emit_graph<D: Dialect>(
+    fn emit_graph<D: Dialect, F>(
         dialect: &D,
         graph: &BodyGraph,
         spellings: &Spellings,
         gpu_header: bool,
-        definitions: fn(&[&str]) -> String,
-    ) -> Result<String, EmitError> {
+        definitions: F,
+    ) -> Result<String, EmitError>
+    where
+        F: Fn(&[&str]) -> Result<String, EmitError>,
+    {
         if graph.is_empty() {
             return Err(EmitError::Empty);
         }
@@ -553,7 +571,7 @@ mod emit {
             algebra,
             target: dialect.name(),
         })?;
-        let definitions = definitions(&names);
+        let definitions = definitions(&names)?;
         let mut text = String::new();
         if !definitions.is_empty() {
             text.push_str(&definitions);
@@ -589,131 +607,166 @@ mod emit {
     }
 
     #[cfg(feature = "registry")]
-    fn wgsl_definitions(names: &[&str]) -> String {
+    fn wgsl_definitions(names: &[&str]) -> Result<String, EmitError> {
         let mut roots: Vec<&crate::ir::WgslFn> = Vec::new();
         for name in names {
             if let Some(node) = crate::ir::wgsl_nodes().find(|node| node.root.name == *name) {
                 roots.push(node.root);
             }
         }
-        crate::gl::wgsl_with_dependencies(&roots)
+        Ok(crate::gl::wgsl_with_dependencies(&roots))
     }
 
     #[cfg(feature = "registry")]
-    fn glsl_definitions(names: &[&str]) -> String {
+    fn glsl_definitions(names: &[&str]) -> Result<String, EmitError> {
         let mut roots: Vec<&crate::ir::GlslFn> = Vec::new();
         for name in names {
             if let Some(node) = crate::ir::shader_nodes().find(|node| node.root.name == *name) {
                 roots.push(node.root);
             }
         }
-        crate::gl::with_dependencies(&roots)
+        Ok(crate::gl::with_dependencies(&roots))
     }
+
+    const GRAPHICS_WGSL: Spellings = Spellings {
+        scalar: "f32",
+        vec2: "vec2<f32>",
+        vec4: "vec4<f32>",
+        int32: None,
+        uint32: None,
+        uint64: None,
+        mask_buf: None,
+    };
+
+    const GRAPHICS_GLSL: Spellings = Spellings {
+        scalar: "float",
+        vec2: "vec2",
+        vec4: "vec4",
+        int32: None,
+        uint32: None,
+        uint64: None,
+        mask_buf: None,
+    };
+
+    const COMPUTE_CUDA: Spellings = Spellings {
+        scalar: "float",
+        vec2: "float2",
+        vec4: "float4",
+        int32: Some("int"),
+        uint32: Some("unsigned int"),
+        uint64: Some("unsigned long long"),
+        mask_buf: Some("unsigned long long*"),
+    };
+
+    const COMPUTE_METAL: Spellings = Spellings {
+        scalar: "float",
+        vec2: "float2",
+        vec4: "float4",
+        int32: Some("int"),
+        uint32: Some("uint"),
+        uint64: Some("ulong"),
+        mask_buf: Some("device ulong*"),
+    };
 
     #[cfg(feature = "registry")]
     impl Emit for Wgsl {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "f32",
-                    vec2: "vec2<f32>",
-                    vec4: "vec4<f32>",
-                },
-                true,
-                wgsl_definitions,
-            )
+            emit_graph(self, graph, &GRAPHICS_WGSL, true, wgsl_definitions)
         }
     }
 
     #[cfg(feature = "registry")]
     impl Emit for Wesl {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "f32",
-                    vec2: "vec2<f32>",
-                    vec4: "vec4<f32>",
-                },
-                true,
-                wgsl_definitions,
-            )
+            emit_graph(self, graph, &GRAPHICS_WGSL, true, wgsl_definitions)
         }
     }
 
     #[cfg(feature = "registry")]
     impl Emit for Glsl {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "float",
-                    vec2: "vec2",
-                    vec4: "vec4",
-                },
-                false,
-                glsl_definitions,
-            )
+            emit_graph(self, graph, &GRAPHICS_GLSL, false, glsl_definitions)
         }
     }
 
     #[cfg(feature = "registry")]
-    fn cuda_definitions(names: &[&str]) -> String {
+    fn cuda_definitions_bound(
+        names: &[&str],
+        bindings: &[(String, String)],
+    ) -> Result<String, EmitError> {
         let mut roots: Vec<&crate::ir::CudaFn> = Vec::new();
         for name in names {
             if let Some(node) = crate::ir::cuda_nodes().find(|node| node.root.name == *name) {
                 roots.push(node.root);
             }
         }
-        crate::gl::cuda_with_dependencies(&roots)
+        crate::gl::cuda_with_dependencies_bound(&roots, bindings).map_err(EmitError::Template)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Cuda {
+        /// Emit a [`BodyGraph`] as a CUDA function with explicit const-generic bindings
+        /// (e.g. `&[("WORDS", "8"), ("HOLO", "1")]`), instantiating every called `#[cuda]` template.
+        pub fn emit_bound(
+            &self,
+            graph: &BodyGraph,
+            bindings: &[(&str, usize)],
+        ) -> Result<String, EmitError> {
+            let owned: Vec<(String, String)> = bindings
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.to_string()))
+                .collect();
+            emit_graph(self, graph, &COMPUTE_CUDA, false, |names| {
+                cuda_definitions_bound(names, &owned)
+            })
+        }
     }
 
     #[cfg(feature = "registry")]
     impl Emit for Cuda {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "float",
-                    vec2: "float2",
-                    vec4: "float4",
-                },
-                false,
-                cuda_definitions,
-            )
+            self.emit_bound(graph, &[])
         }
     }
 
     #[cfg(feature = "registry")]
-    fn metal_definitions(names: &[&str]) -> String {
+    fn metal_definitions_bound(
+        names: &[&str],
+        bindings: &[(String, String)],
+    ) -> Result<String, EmitError> {
         let mut roots: Vec<&crate::ir::MetalFn> = Vec::new();
         for name in names {
             if let Some(node) = crate::ir::metal_nodes().find(|node| node.root.name == *name) {
                 roots.push(node.root);
             }
         }
-        crate::gl::metal_with_dependencies(&roots)
+        crate::gl::metal_with_dependencies_bound(&roots, bindings).map_err(EmitError::Template)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Metal {
+        /// Emit a [`BodyGraph`] as a Metal Shading Language function with explicit const-generic
+        /// bindings (e.g. `&[("WORDS", "8"), ("HOLO", "1")]`), instantiating every called `#[metal]`
+        /// template.
+        pub fn emit_bound(
+            &self,
+            graph: &BodyGraph,
+            bindings: &[(&str, usize)],
+        ) -> Result<String, EmitError> {
+            let owned: Vec<(String, String)> = bindings
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.to_string()))
+                .collect();
+            emit_graph(self, graph, &COMPUTE_METAL, false, |names| {
+                metal_definitions_bound(names, &owned)
+            })
+        }
     }
 
     #[cfg(feature = "registry")]
     impl Emit for Metal {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "float",
-                    vec2: "float2",
-                    vec4: "float4",
-                },
-                false,
-                metal_definitions,
-            )
+            self.emit_bound(graph, &[])
         }
     }
 
@@ -843,6 +896,90 @@ mod emit {
             let mut graph = BodyGraph::new();
             graph.output = graph.add_node(wedge, vec![Source::Fixed(0), Source::Fixed(1)]);
             assert!(matches!(Wgsl.emit(&graph), Err(EmitError::Uncovered(_))));
+        }
+
+        #[test]
+        fn pow2_mask_opspec_lowers_to_metal_and_cuda_with_const_holo() {
+            use crate::rewrite::Parameter;
+            let adj = OPS
+                .iter()
+                .find(|op| op.algebra == "Pow2Mask" && op.name == "gale_adjacent")
+                .expect("Pow2Mask/gale_adjacent OpSpec");
+            let mut graph = BodyGraph::new();
+            let masks = graph.add_parameter(Parameter {
+                name: "masks",
+                algebra: "MaskBuf",
+            });
+            let live = graph.add_parameter(Parameter {
+                name: "live",
+                algebra: "Usize",
+            });
+            let p = graph.add_parameter(Parameter {
+                name: "p",
+                algebra: "Usize",
+            });
+            let q = graph.add_parameter(Parameter {
+                name: "q",
+                algebra: "Usize",
+            });
+            let max_u = graph.add_parameter(Parameter {
+                name: "max_union",
+                algebra: "U32",
+            });
+            graph.output = graph.add_node(
+                adj,
+                vec![
+                    Source::Parameter(masks),
+                    Source::Parameter(live),
+                    Source::Parameter(p),
+                    Source::Parameter(q),
+                    Source::Parameter(max_u),
+                ],
+            );
+
+            // Graphics dialects refuse compute-only Pow2Mask ops cleanly
+            assert!(matches!(
+                Glsl.emit(&graph),
+                Err(EmitError::Unsupported { .. })
+            ));
+            assert!(matches!(
+                Wgsl.emit(&graph),
+                Err(EmitError::Unsupported { .. })
+            ));
+
+            // Metal lowering with explicit const bindings: Mask512 (WORDS=8) with hologram ON (HOLO=1)
+            let msl_on = Metal
+                .emit_bound(&graph, &[("WORDS", 8), ("HOLO", 1)])
+                .expect("Metal emits Pow2Mask/gale_adjacent with WORDS=8, HOLO=1");
+            assert!(msl_on.contains("ulong u_mask[8]"), "{msl_on}");
+            assert!(msl_on.contains("ulong real_words = (8 - 1);"), "{msl_on}");
+            assert!(msl_on.contains("if ((1 != 0))"), "{msl_on}");
+            assert!(msl_on.contains("popcount(v)"), "{msl_on}");
+            assert!(
+                msl_on.contains(
+                    "int emitted(device ulong* masks, ulong live, ulong p, ulong q, uint max_union)"
+                ),
+                "{msl_on}"
+            );
+
+            // Metal lowering with Mask128 (WORDS=2) and hologram OFF (HOLO=0)
+            let msl_off = Metal
+                .emit_bound(&graph, &[("WORDS", 2), ("HOLO", 0)])
+                .expect("Metal emits Pow2Mask/gale_adjacent with WORDS=2, HOLO=0");
+            assert!(msl_off.contains("ulong u_mask[2]"), "{msl_off}");
+            assert!(msl_off.contains("ulong real_words = (2 - 0);"), "{msl_off}");
+            assert!(msl_off.contains("if ((0 != 0))"), "{msl_off}");
+
+            // CUDA lowering with the exact same OpSpec graph and const bindings
+            let cuda_on = Cuda
+                .emit_bound(&graph, &[("WORDS", 8), ("HOLO", 1)])
+                .expect("CUDA emits Pow2Mask/gale_adjacent with WORDS=8, HOLO=1");
+            assert!(
+                cuda_on.contains("unsigned long long u_mask[8]"),
+                "{cuda_on}"
+            );
+            assert!(cuda_on.contains("__popcll(v)"), "{cuda_on}");
+            assert!(cuda_on.contains("if ((1 != 0))"), "{cuda_on}");
         }
     }
 }
