@@ -139,6 +139,8 @@ tools! {
     Conserved => "conserved", "Conservation laws", UnitsPhysics, Text, false, false, true, false;
     Ledger => "ledger", "Ledger", Proofs, Text, false, false, true, false;
     Glsl => "glsl", "GLSL", Picture, Text, true, false, true, false;
+    Cuda => "cuda", "CUDA", Picture, Text, true, false, true, false;
+    Metal => "metal", "Metal", Picture, Text, true, false, true, false;
     Portfolio => "portfolio", "Portfolio", Picture, Text, true, false, true, false;
     Wgsl => "wgsl", "WGSL", Picture, Text, true, false, true, false;
     Algebra => "algebra", "Algebras", Picture, Text, false, false, true, false;

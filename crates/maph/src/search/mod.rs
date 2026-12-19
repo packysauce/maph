@@ -29,9 +29,20 @@
 //! The driver is split: the vocabulary below is general, and [`four_cycles`] owns the enumeration. A second family
 //! moves the driver out of it; a first generalisation with one user would be a guess about what varies.
 
+pub mod block;
+pub mod certificate;
+pub mod chart;
+pub mod clifford_action;
+pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
+pub mod group;
+pub mod kernel;
+pub mod orbit_masks;
+pub mod orbits;
 pub mod pivot;
+pub mod ternary;
+pub mod wide;
 
 use std::fmt;
 use std::time::Duration;

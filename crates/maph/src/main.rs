@@ -133,6 +133,20 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             report,
         } => glsl(write.as_deref(), check, node.as_deref(), report),
         Verb::Wgsl { node, report } => wgsl(node.as_deref(), report),
+        Verb::Cuda {
+            node,
+            report,
+            kernel,
+            steps,
+            consts,
+        } => cuda(node.as_deref(), report, kernel, steps, &consts),
+        Verb::Metal {
+            node,
+            report,
+            kernel,
+            steps,
+            consts,
+        } => metal(node.as_deref(), report, kernel, steps, &consts),
         Verb::Algebra { check } => algebra(check),
         #[cfg(feature = "registry")]
         Verb::Rewrite {

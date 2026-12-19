@@ -1963,6 +1963,232 @@ pub fn wgsl(node: Option<&str>, report: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Parse repeatable `--const NAME=VALUE` into ordered `(name, value)` bindings.
+fn parse_const_bindings(specs: &[String]) -> Result<Vec<(String, String)>, String> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for spec in specs {
+        let Some((name, value)) = spec.split_once('=') else {
+            return Err(format!("--const expects NAME=VALUE, got `{spec}`"));
+        };
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(format!("--const name `{name}` is not an identifier"));
+        }
+        if value.is_empty() || !value.chars().all(|c| c.is_ascii_digit()) {
+            return Err(format!("--const value `{value}` is not an integer literal"));
+        }
+        out.retain(|(key, _)| key != name);
+        out.push((name.to_string(), value.to_string()));
+    }
+    Ok(out)
+}
+
+pub fn cuda(
+    node: Option<&str>,
+    report: bool,
+    kernel: bool,
+    steps: bool,
+    consts: &[String],
+) -> Result<(), String> {
+    if steps {
+        return steps_for_target("cuda");
+    }
+    if kernel {
+        let source = maph::search::kernel::grid_canonical_source()
+            .ok_or_else(|| "no grid group at the target".to_string())?;
+        print!("{source}");
+        return Ok(());
+    }
+    if report {
+        let nodes: Vec<_> = maph::gl::cuda_nodes().collect();
+        let bound = nodes.iter().filter(|node| node.node.is_some()).count();
+        println!(
+            "CUDA nodes: {} ({bound} bound to a function, {} helper(s))",
+            nodes.len(),
+            nodes.len() - bound
+        );
+        println!();
+        println!(
+            "{:<22} {:<10} {:<20} {:<9} domain / error",
+            "node", "shader", "function", "field"
+        );
+        for shader in &nodes {
+            let field = shader
+                .field
+                .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                .unwrap_or_else(|| "-".to_string());
+            println!(
+                "{:<22} {:<10} {:<20} {:<9} {} / {}",
+                shader.name,
+                shader.root.name,
+                shader.node.unwrap_or("-"),
+                field,
+                shader.domain.unwrap_or("-"),
+                shader.error.unwrap_or("-"),
+            );
+        }
+        return Ok(());
+    }
+    if let Some(name) = node {
+        let Some(node) = maph::gl::cuda_nodes().find(|node| node.root.name == name) else {
+            let available = maph::gl::cuda_nodes()
+                .map(|node| node.root.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!("no CUDA node `{name}`; available: {available}"));
+        };
+        let bindings = parse_const_bindings(consts)?;
+        for (name, _) in &bindings {
+            if !node.root.params.contains(&name.as_str()) {
+                return Err(format!(
+                    "`{name}` is not a const parameter of `{}`; parameters: {}",
+                    node.root.name,
+                    if node.root.params.is_empty() {
+                        "none".to_string()
+                    } else {
+                        node.root.params.join(", ")
+                    }
+                ));
+            }
+        }
+        print!("{}", node.root.with_dependencies_bound(&bindings)?);
+        return Ok(());
+    }
+    if !consts.is_empty() {
+        return Err("--const applies to one node: pass --node <name>".to_string());
+    }
+    print!("{}", maph::gl::cuda_roots());
+    Ok(())
+}
+
+/// Emit every registered step for one target and report each: written, or the leaf that is missing.
+///
+/// This is the "what do we still have to metal-ize" list: the graph is the step's `BodyGraph`, the leaves are
+/// the operations without a spelling for the target.
+pub fn steps_for_target(target: &str) -> Result<(), String> {
+    let mut ok = 0usize;
+    let mut missing = 0usize;
+    for step in maph::step::steps() {
+        let emitted = match target {
+            "metal" => step.metal(),
+            _ => step.cuda(),
+        };
+        match emitted {
+            Ok(text) => {
+                ok += 1;
+                let first = text
+                    .lines()
+                    .find(|line| !line.trim().is_empty())
+                    .unwrap_or("");
+                println!("  {:<18} ok      {}", step.name, first.trim());
+            }
+            Err(error) => {
+                missing += 1;
+                println!("  {:<18} missing {error}", step.name);
+            }
+        }
+    }
+    println!("{target}: {ok} step(s) written, {missing} with a missing leaf");
+    // the operator table's leaves for this target: what an arbitrary graph would still need
+    let mut bare: Vec<&str> = Vec::new();
+    for spec in maph::operators::OPS {
+        let Some(targets) = maph::operators::operation_targets(spec.algebra, spec.name) else {
+            continue;
+        };
+        let spelled = match target {
+            "metal" => targets.metal.is_some(),
+            _ => targets.cuda.is_some(),
+        };
+        if !spelled {
+            bare.push(spec.name);
+        }
+    }
+    println!(
+        "{target}: {} of {} operator row(s) with no spelling: {}",
+        bare.len(),
+        maph::operators::OPS.len(),
+        bare.join(", ")
+    );
+    Ok(())
+}
+
+pub fn metal(
+    node: Option<&str>,
+    report: bool,
+    kernel: bool,
+    steps: bool,
+    consts: &[String],
+) -> Result<(), String> {
+    if steps {
+        return steps_for_target("metal");
+    }
+    if kernel {
+        let source = maph::search::kernel::grid_canonical_metal_source()
+            .ok_or_else(|| "no grid group at the target".to_string())?;
+        print!("{source}");
+        return Ok(());
+    }
+    if report {
+        let nodes: Vec<_> = maph::gl::metal_nodes().collect();
+        let bound = nodes.iter().filter(|node| node.node.is_some()).count();
+        println!(
+            "MSL nodes: {} ({bound} bound to a function, {} helper(s))",
+            nodes.len(),
+            nodes.len() - bound
+        );
+        println!();
+        println!(
+            "{:<22} {:<10} {:<20} {:<9} domain / error",
+            "node", "shader", "function", "field"
+        );
+        for shader in &nodes {
+            let field = shader
+                .field
+                .map(|field| format!("{}->{}", field.inputs, field.outputs))
+                .unwrap_or_else(|| "-".to_string());
+            println!(
+                "{:<22} {:<10} {:<20} {:<9} {} / {}",
+                shader.name,
+                shader.root.name,
+                shader.node.unwrap_or("-"),
+                field,
+                shader.domain.unwrap_or("-"),
+                shader.error.unwrap_or("-"),
+            );
+        }
+        return Ok(());
+    }
+    if let Some(name) = node {
+        let Some(node) = maph::gl::metal_nodes().find(|node| node.root.name == name) else {
+            let available = maph::gl::metal_nodes()
+                .map(|node| node.root.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!("no MSL node `{name}`; available: {available}"));
+        };
+        let bindings = parse_const_bindings(consts)?;
+        for (name, _) in &bindings {
+            if !node.root.params.contains(&name.as_str()) {
+                return Err(format!(
+                    "`{name}` is not a const parameter of `{}`; parameters: {}",
+                    node.root.name,
+                    if node.root.params.is_empty() {
+                        "none".to_string()
+                    } else {
+                        node.root.params.join(", ")
+                    }
+                ));
+            }
+        }
+        print!("{}", node.root.with_dependencies_bound(&bindings)?);
+        return Ok(());
+    }
+    if !consts.is_empty() {
+        return Err("--const applies to one node: pass --node <name>".to_string());
+    }
+    print!("{}", maph::gl::metal_roots());
+    Ok(())
+}
+
 pub fn glsl(
     write: Option<&str>,
     check: bool,

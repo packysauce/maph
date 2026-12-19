@@ -4,7 +4,7 @@
 //! approximation, shelled around its zero set and damped by a Gaussian envelope: cheap enough to evaluate at every
 //! raymarch step, and structured enough that the density has sheets, tunnels, and holes rather than a single blob.
 
-use super::{V3, cos, exp, sin, wgsl};
+use super::{V3, cos, cuda, exp, metal, sin, wgsl};
 
 /// The trigonometric gyroid approximation, as a scalar density.
 ///
@@ -12,6 +12,8 @@ use super::{V3, cos, exp, sin, wgsl};
 /// gyroid minimal surface. The shell is `exp(-12 G²)`, and the envelope fades the box's corners so the camera sees
 /// the membrane rather than the cube it is clipped to.
 #[wgsl]
+#[metal]
+#[cuda]
 pub fn gyroid(s: V3) -> f32 {
     let gx: f32 = sin(6.0 * s.x) * cos(6.0 * s.y);
     let gy: f32 = sin(6.0 * s.y) * cos(6.0 * s.z);

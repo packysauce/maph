@@ -16,10 +16,11 @@
 // the attribute can render it; a rounded `f32` would change the emitted GLSL.
 #![allow(clippy::approx_constant, clippy::excessive_precision)]
 
-use maph_macros::{glsl, wgsl};
+use maph_macros::{cuda, glsl, metal, wgsl};
 
 use crate::ir::{
-    BlenderNode, Operation, ShaderNode, ToBlenderNode, ToShaderNode, ToWgslNode, WgslNode,
+    BlenderNode, CudaNode, MetalNode, Operation, ShaderNode, ToBlenderNode, ToCudaNode,
+    ToMetalNode, ToShaderNode, ToWgslNode, WgslNode,
 };
 
 use super::{
@@ -29,32 +30,44 @@ use super::{
 
 /// π, to the precision a `float` can carry.
 #[glsl(node = "pi", domain = "a float constant")]
+#[cuda(node = "pi", domain = "a float constant")]
 #[wgsl(node = "pi", domain = "a float constant")]
+#[metal(node = "pi", domain = "a float constant")]
 pub const PI: f32 = 3.141592653589793;
 
 /// Where the Dirichlet series stops being the definition in force: `Re s = 1`.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const SERIES_BOUNDARY: f32 = 1.0;
 
 /// The critical line: `Re s = 1/2`.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const CRITICAL_LINE: f32 = 0.5;
 
 /// The palette's fixed turn, so the hue at `s = 1/2` is not a special direction.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const DOMAIN_HUE: f32 = 0.32;
 
 /// The term count [`zeta_series`] starts at, and the floor of the ramp in `|t|`.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const SERIES_TERMS: f32 = 48.0;
 
 /// How many extra terms each unit of `|t|` buys.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const SERIES_SLOPE: f32 = 3.0;
 
 /// The ceiling the `float` loop can afford, as the loop bound itself.
@@ -64,13 +77,17 @@ pub const SERIES_SLOPE: f32 = 3.0;
 /// **budget radius**, and a page that wants to admit where its picture stops being ζ asks for it instead of typing a
 /// number.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const SERIES_TERM_CEILING: i32 = 200;
 
 /// The same ceiling as a `float`, for the clamp. Two spellings of one budget; the assertion below is the identity
 /// between them, because a GLSL constant must be a literal and cannot be derived.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const SERIES_TERM_LIMIT: f32 = 200.0;
 
 const _: () = assert!(
@@ -87,7 +104,9 @@ const _: () = assert!(
 /// and `R = 34` is 28%. The reach below is that measurement, not a guess, and a chart that wants a rim asks for
 /// the minimum of the two budgets rather than either one alone.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const REFLECTION_REACH: f32 = 30.0;
 
 /// Which half of the plane the definition is in.
@@ -129,14 +148,18 @@ const _: () = assert!(matches!(state_of::<1, 2>(), State::Reflected));
 
 /// Complex multiplication.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn cmul(a: V2, b: V2) -> V2 {
     vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x)
 }
 
 /// Complex division.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn cdiv(a: V2, b: V2) -> V2 {
     let d: f32 = dot(b, b);
     vec2((a.x * b.x + a.y * b.y) / d, (a.y * b.x - a.x * b.y) / d)
@@ -144,7 +167,9 @@ pub fn cdiv(a: V2, b: V2) -> V2 {
 
 /// Complex exponential.
 #[glsl(node = "exponential", domain = "the complex exponential")]
+#[cuda(node = "exponential", domain = "the complex exponential")]
 #[wgsl(node = "exponential", domain = "the complex exponential")]
+#[metal(node = "exponential", domain = "the complex exponential")]
 pub fn cexp(z: V2) -> V2 {
     let e: f32 = exp(z.x);
     vec2(e * cos(z.y), e * sin(z.y))
@@ -155,7 +180,15 @@ pub fn cexp(z: V2) -> V2 {
     node = "logarithm",
     domain = "the principal branch of the complex logarithm"
 )]
+#[cuda(
+    node = "logarithm",
+    domain = "the principal branch of the complex logarithm"
+)]
 #[wgsl(
+    node = "logarithm",
+    domain = "the principal branch of the complex logarithm"
+)]
+#[metal(
     node = "logarithm",
     domain = "the principal branch of the complex logarithm"
 )]
@@ -165,14 +198,18 @@ pub fn clog(z: V2) -> V2 {
 
 /// A real base to a complex power.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn cpowr(base: f32, z: V2) -> V2 {
     cexp(cmul(vec2(log(base), 0.0), z))
 }
 
 /// The complex sine, without recursion.
 #[glsl(node = "sine", domain = "the complex sine")]
+#[cuda(node = "sine", domain = "the complex sine")]
 #[wgsl(node = "sine", domain = "the complex sine")]
+#[metal(node = "sine", domain = "the complex sine")]
 pub fn csin(z: V2) -> V2 {
     let eb: f32 = exp(z.y);
     let ch: f32 = 0.5 * (eb + 1.0 / eb);
@@ -182,7 +219,9 @@ pub fn csin(z: V2) -> V2 {
 
 /// The Lanczos gamma, `g = 7`, coefficients unrolled because GLSL has no recursion.
 #[glsl(deps(PI))]
+#[cuda(deps(PI))]
 #[wgsl(deps(PI))]
+#[metal(deps(PI))]
 pub fn cgamma_lanczos(z: V2) -> V2 {
     let zz: V2 = vec2(z.x - 1.0, z.y);
     let mut x: V2 = vec2(0.99999999999980993, 0.0);
@@ -207,7 +246,19 @@ pub fn cgamma_lanczos(z: V2) -> V2 {
     domain = "Lanczos with the reflection branch for Re z < 0.5",
     error = "Lanczos is a float approximation"
 )]
+#[cuda(
+    deps(PI),
+    node = "gamma",
+    domain = "Lanczos with the reflection branch for Re z < 0.5",
+    error = "Lanczos is a float approximation"
+)]
 #[wgsl(
+    deps(PI),
+    node = "gamma",
+    domain = "Lanczos with the reflection branch for Re z < 0.5",
+    error = "Lanczos is a float approximation"
+)]
+#[metal(
     deps(PI),
     node = "gamma",
     domain = "Lanczos with the reflection branch for Re z < 0.5",
@@ -230,7 +281,9 @@ pub fn cgamma(z: V2) -> V2 {
 /// so the sum has to be cut later. [`SERIES_TERM_CEILING`] is the ceiling the `float` loop can afford, and it is the
 /// loop bound as well as the clamp, so the two cannot disagree.
 #[glsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
+#[cuda(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
 #[wgsl(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
+#[metal(deps(SERIES_TERMS, SERIES_SLOPE, SERIES_TERM_LIMIT, SERIES_TERM_CEILING))]
 pub fn zeta_series(s: V2) -> V2 {
     let terms: i32 = clamp(
         SERIES_TERMS + SERIES_SLOPE * abs(s.y),
@@ -271,7 +324,19 @@ pub fn zeta_series(s: V2) -> V2 {
     domain = "the completed zeta factor chi",
     error = "composed from the float gamma"
 )]
+#[cuda(
+    deps(PI),
+    node = "archimedean_factor",
+    domain = "the completed zeta factor chi",
+    error = "composed from the float gamma"
+)]
 #[wgsl(
+    deps(PI),
+    node = "archimedean_factor",
+    domain = "the completed zeta factor chi",
+    error = "composed from the float gamma"
+)]
+#[metal(
     deps(PI),
     node = "archimedean_factor",
     domain = "the completed zeta factor chi",
@@ -298,7 +363,19 @@ pub fn chi(s: V2) -> V2 {
     domain = "the Dirichlet series for Re s > 1; the reflection below it",
     error = "the series is truncated and the strip is blended on the render scale"
 )]
+#[cuda(
+    deps(SERIES_BOUNDARY, CRITICAL_LINE),
+    node = "zeta",
+    domain = "the Dirichlet series for Re s > 1; the reflection below it",
+    error = "the series is truncated and the strip is blended on the render scale"
+)]
 #[wgsl(
+    deps(SERIES_BOUNDARY, CRITICAL_LINE),
+    node = "zeta",
+    domain = "the Dirichlet series for Re s > 1; the reflection below it",
+    error = "the series is truncated and the strip is blended on the render scale"
+)]
+#[metal(
     deps(SERIES_BOUNDARY, CRITICAL_LINE),
     node = "zeta",
     domain = "the Dirichlet series for Re s > 1; the reflection below it",
@@ -318,7 +395,9 @@ pub fn zeta(s: V2) -> V2 {
 
 /// The HSV-to-RGB conversion the palette uses.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub fn hsv(h: f32, s: f32, v: f32) -> V3 {
     let i: f32 = floor(h * 6.0);
     let f: f32 = h * 6.0 - i;
@@ -349,7 +428,15 @@ pub fn hsv(h: f32, s: f32, v: f32) -> V3 {
     domain = "a finite difference of zeta",
     error = "the finite-difference step is 0.01 in the real direction"
 )]
+#[cuda(
+    domain = "a finite difference of zeta",
+    error = "the finite-difference step is 0.01 in the real direction"
+)]
 #[wgsl(
+    domain = "a finite difference of zeta",
+    error = "the finite-difference step is 0.01 in the real direction"
+)]
+#[metal(
     domain = "a finite difference of zeta",
     error = "the finite-difference step is 0.01 in the real direction"
 )]
@@ -362,7 +449,9 @@ pub fn zeta_prime(s: V2) -> V2 {
 
 /// The domain colouring: hue is the argument, brightness is the magnitude, and the drift keeps the phase turning.
 #[glsl(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
+#[cuda(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
 #[wgsl(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
+#[metal(deps(PI, DOMAIN_HUE), domain = "the palette, not the mathematics")]
 pub fn domain_colour(s: V2, t: f32) -> V3 {
     let z: V2 = zeta(s);
     let mag: f32 = length(z);
@@ -374,7 +463,9 @@ pub fn domain_colour(s: V2, t: f32) -> V3 {
 
 /// An `order`-spoked rosette at `centre`: the eye counts the spokes, so the order of a zero is a thing you can see.
 #[glsl(domain = "the render helper")]
+#[cuda(domain = "the render helper")]
 #[wgsl(domain = "the render helper")]
+#[metal(domain = "the render helper")]
 pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
     let d: V2 = p - centre;
     let r: f32 = length(d);
@@ -386,7 +477,9 @@ pub fn rosette(order: f32, p: V2, centre: V2) -> f32 {
 
 /// The cross-section of an emitter of half-width `delta`: a Gaussian in the distance from the critical line.
 #[glsl(domain = "the render helper")]
+#[cuda(domain = "the render helper")]
 #[wgsl(domain = "the render helper")]
+#[metal(domain = "the render helper")]
 pub fn emission(distance: f32, delta: f32) -> f32 {
     let x: f32 = distance / delta;
     exp(-x * x)
@@ -754,4 +847,244 @@ impl ToWgslNode for ZetaPrime {
 
 impl ToBlenderNode for ZetaPrime {
     const NODE: BlenderNode = BlenderNode::Group("maph.zeta_prime");
+}
+
+impl ToCudaNode for ComplexMul {
+    const NODE: CudaNode = CudaNode {
+        name: "cmul",
+        node: None,
+        root: &CUDA_CMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ComplexMul {
+    const NODE: MetalNode = MetalNode {
+        name: "cmul",
+        node: None,
+        root: &METAL_CMUL,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ComplexExp {
+    const NODE: CudaNode = CudaNode {
+        name: "cexp",
+        node: Some("exponential"),
+        root: &CUDA_CEXP,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ComplexExp {
+    const NODE: MetalNode = MetalNode {
+        name: "cexp",
+        node: Some("exponential"),
+        root: &METAL_CEXP,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ComplexLog {
+    const NODE: CudaNode = CudaNode {
+        name: "clog",
+        node: Some("logarithm"),
+        root: &CUDA_CLOG,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ComplexLog {
+    const NODE: MetalNode = MetalNode {
+        name: "clog",
+        node: Some("logarithm"),
+        root: &METAL_CLOG,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ComplexSin {
+    const NODE: CudaNode = CudaNode {
+        name: "csin",
+        node: Some("sine"),
+        root: &CUDA_CSIN,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ComplexSin {
+    const NODE: MetalNode = MetalNode {
+        name: "csin",
+        node: Some("sine"),
+        root: &METAL_CSIN,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ComplexPowr {
+    const NODE: CudaNode = CudaNode {
+        name: "cpowr",
+        node: None,
+        root: &CUDA_CPOWR,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ComplexPowr {
+    const NODE: MetalNode = MetalNode {
+        name: "cpowr",
+        node: None,
+        root: &METAL_CPOWR,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for GammaValue {
+    const NODE: CudaNode = CudaNode {
+        name: "cgamma",
+        node: Some("gamma"),
+        root: &CUDA_CGAMMA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for GammaValue {
+    const NODE: MetalNode = MetalNode {
+        name: "cgamma",
+        node: Some("gamma"),
+        root: &METAL_CGAMMA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaSeries {
+    const NODE: CudaNode = CudaNode {
+        name: "zeta_series",
+        node: None,
+        root: &CUDA_ZETA_SERIES,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaSeries {
+    const NODE: MetalNode = MetalNode {
+        name: "zeta_series",
+        node: None,
+        root: &METAL_ZETA_SERIES,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaChi {
+    const NODE: CudaNode = CudaNode {
+        name: "chi",
+        node: Some("archimedean_factor"),
+        root: &CUDA_CHI,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaChi {
+    const NODE: MetalNode = MetalNode {
+        name: "chi",
+        node: Some("archimedean_factor"),
+        root: &METAL_CHI,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaValue {
+    const NODE: CudaNode = CudaNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &CUDA_ZETA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaValue {
+    const NODE: MetalNode = MetalNode {
+        name: "zeta",
+        node: Some("zeta"),
+        root: &METAL_ZETA,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaPrime {
+    const NODE: CudaNode = CudaNode {
+        name: "zeta_prime",
+        node: None,
+        root: &CUDA_ZETA_PRIME,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaPrime {
+    const NODE: MetalNode = MetalNode {
+        name: "zeta_prime",
+        node: None,
+        root: &METAL_ZETA_PRIME,
+        domain: None,
+        error: None,
+        field: None,
+        signature: None,
+    };
 }

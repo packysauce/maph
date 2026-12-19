@@ -14,16 +14,20 @@
 #![allow(clippy::approx_constant, clippy::excessive_precision)]
 
 use super::{V2, cos, fract, sin, vec2};
-use maph_macros::{glsl, wgsl};
+use maph_macros::{cuda, glsl, metal, wgsl};
 
 /// **τ**, to the precision a `float` can carry: the whole turn the roots are counted in.
 #[glsl]
+#[cuda]
 #[wgsl]
+#[metal]
 pub const TAU: f32 = 6.283185307179586;
 
 /// `zeta_q^k` as a point on the unit circle, anticlockwise from one.
 #[glsl(domain = "the q-th roots of unity")]
+#[cuda(domain = "the q-th roots of unity")]
 #[wgsl(domain = "the q-th roots of unity")]
+#[metal(domain = "the q-th roots of unity")]
 pub fn root_point(k: f32, q: f32) -> V2 {
     let turn: f32 = TAU * (k / q);
     vec2(cos(turn), sin(turn))
@@ -34,7 +38,9 @@ pub fn root_point(k: f32, q: f32) -> V2 {
 /// A single closed star needs `a` coprime to `q`. The domain says so, because a figure that closes early looks like
 /// a shape rather than like a mistake.
 #[glsl(domain = "zeta -> zeta^a on the unit circle; a coprime to q is what makes one cycle")]
+#[cuda(domain = "zeta -> zeta^a on the unit circle; a coprime to q is what makes one cycle")]
 #[wgsl(domain = "zeta -> zeta^a on the unit circle; a coprime to q is what makes one cycle")]
+#[metal(domain = "zeta -> zeta^a on the unit circle; a coprime to q is what makes one cycle")]
 pub fn galois_point(k: f32, a: f32, q: f32) -> V2 {
     root_point(q * fract((a * k) / q), q)
 }
