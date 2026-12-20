@@ -125,11 +125,20 @@ pub trait Operation {
     const NAME: &'static str;
 }
 
-/// A Blender target: a native node, or a named node group this crate defines.
+/// A Blender target: a native node, a native node with an explicit `.operation` mode
+/// (e.g. `ShaderNodeMath` with `EXPONENT`, `ShaderNodeVectorMath` with `SCALE`), or a named
+/// node group this crate defines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlenderNode {
     /// A native Blender node idname.
     Native(&'static str),
+    /// A native Blender node idname paired with its `.operation` enum setting.
+    NativeOp {
+        /// The Blender `bl_idname` (e.g. `"ShaderNodeMath"` or `"ShaderNodeVectorMath"`).
+        idname: &'static str,
+        /// The Blender node's `operation` enum value (e.g. `"MULTIPLY"`, `"EXPONENT"`, `"ABSOLUTE"`).
+        operation: &'static str,
+    },
     /// A node group this crate defines.
     Group(&'static str),
 }
