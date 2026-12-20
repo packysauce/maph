@@ -758,7 +758,7 @@ pub struct Hit {
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 pub const REPORT_STYLE: &str = "\
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --maph-bg: var(--vscode-editor-background, #04070e);
   --maph-hdr: var(--vscode-sideBar-background, #080d18);
   --maph-panel: var(--vscode-editorWidget-background, #0b111e);
@@ -772,9 +772,8 @@ pub const REPORT_STYLE: &str = "\
   --maph-rose: var(--vscode-charts-red, #ff6b8b);
 }
 * { box-sizing: border-box; }
-body { background: var(--maph-bg); color: var(--maph-ink); margin: 0;
-       font-family: var(--vscode-font-family, ui-sans-serif, system-ui, -apple-system, sans-serif); }
-main { max-width: 1080px; margin: 0 auto; padding: 24px 22px 56px; }
+main { background: var(--maph-bg); color: var(--maph-ink);
+       max-width: 1080px; margin: 0 auto; padding: 24px 22px 56px; }
 h1 { font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
      font-size: 1.5rem; margin: 0 0 6px; letter-spacing: 0.02em; color: #fff; }
 .sub { color: var(--maph-dim); margin: 0 0 22px; font-size: 0.88rem; max-width: 74ch; }
