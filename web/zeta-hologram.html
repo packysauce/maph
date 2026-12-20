@@ -183,8 +183,27 @@ float arg_zeta(vec2 s) {
     return atan(z.y, z.x);
 }
 
+float borealis_density(float d) {
+    float ad = abs(d);
+    return (exp(((-42.0) * ad)) + (0.004 * exp(((-3.5) * ad))));
+}
+
 vec2 cconj(vec2 z) {
     return vec2(z.x, (-z.y));
+}
+
+vec2 chart_cylinder(vec3 p, float radius, float t_scale) {
+    float r = sqrt(((p.x * p.x) + (p.y * p.y)));
+    float theta = atan(p.y, p.x);
+    return vec2((0.5 + ((r - radius))), ((theta * t_scale) + p.z));
+}
+
+vec2 chart_torus(vec3 p, float major_r, float t_scale) {
+    float rho = sqrt(((p.x * p.x) + (p.z * p.z)));
+    float theta = atan(p.z, p.x);
+    float dx = (rho - major_r);
+    float tube_r = sqrt(((dx * dx) + (p.y * p.y)));
+    return vec2((0.5 + ((tube_r - 0.55))), (theta * t_scale));
 }
 
 vec2 clog_zeta(vec2 s) {

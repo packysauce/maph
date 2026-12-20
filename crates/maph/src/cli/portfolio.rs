@@ -85,6 +85,7 @@ pub struct Scene {
 pub const SCENES: &[Scene] = &[
     GALOIS_STARS,
     ZETA_DOMAIN,
+    ZETA_BOREALIS,
     ZETA_BONNET,
     ZETA_EMISSION,
     QUATERNION_ROTOR,
@@ -621,6 +622,279 @@ return {
     ctx.fillText(tMin.toFixed(1), padL, h - 6 * dpr);
     ctx.textAlign = 'right';
     ctx.fillText(tMax.toFixed(1), w - padR, h - 6 * dpr);
+    ctx.textAlign = 'left';
+  },
+};
+"#,
+};
+
+/// 3D Volumetric Zeta Borealis: combines `riemann.blend`'s two-layer exponential borealis density
+/// (`borealis_density`) with live cylindrical & toroidal axial wraps (`chart_cylinder`, `chart_torus`)!
+pub const ZETA_BOREALIS: Scene = Scene {
+    name: "zeta-borealis",
+    tag: "volume 3D",
+    title: "3D ζ borealis wrap",
+    subtitle: "volumetric SDF fog from borealis_density + chart_cylinder & chart_torus (same OpSpec nodes as Blender!)",
+    stage_title: "1. Volumetric Zeta Borealis · Planar / Cylinder / Torus Wrap",
+    plot_title: "2. Borealis Density",
+    plot_meta: "gold=core · cyan=mist",
+    footer_note: "Every shader node here (chart_cylinder, chart_torus, zeta, domain_colour, borealis_density) is a real OpSpec row in maph::operators::OPS that lowers identically to GLSL, WGSL, and Blender ShaderNodeTree!",
+    panel: r#"<b>3D Volumetric Zeta Borealis</b> · drag to orbit · switch chart wrap!<br>
+  <span class="hint">
+    uses <code>borealis_density(d) = e<sup>−42|d|</sup> + 0.004 e<sup>−3.5|d|</sup></code> (cloned from <code>riemann.blend</code>)
+    over live <code>chart_torus</code> / <code>chart_cylinder</code> wraps where <code>±it</code> loops around the ring with exact conjugate symmetry.
+  </span>"#,
+    uniforms: &[],
+    sockets: &[
+        SliderSocket {
+            id: "wrap",
+            uniform: "u_wrap",
+            label: "chart wrap",
+            min: 0.0,
+            max: 2.0,
+            step: 1.0,
+            default: 2.0,
+        },
+        SliderSocket {
+            id: "t_scale",
+            uniform: "u_t_scale",
+            label: "±i wind",
+            min: 2.0,
+            max: 9.0,
+            step: 0.1,
+            default: 6.2,
+        },
+        SliderSocket {
+            id: "shell_r",
+            uniform: "u_shell_r",
+            label: "major R",
+            min: 0.9,
+            max: 2.4,
+            step: 0.02,
+            default: 1.65,
+        },
+        SliderSocket {
+            id: "fog_gain",
+            uniform: "u_fog_gain",
+            label: "borealis",
+            min: 0.4,
+            max: 2.5,
+            step: 0.02,
+            default: 1.25,
+        },
+        SliderSocket {
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "orbit yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: 0.58,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "orbit pitch",
+            min: -1.15,
+            max: 1.15,
+            step: 0.01,
+            default: 0.46,
+        },
+    ],
+    presets: &[
+        Preset {
+            label: "torus wrap (±i ring)",
+            values: &[
+                ("wrap", 2.0),
+                ("t_scale", 6.2),
+                ("shell_r", 1.65),
+                ("fog_gain", 1.25),
+            ],
+            accent: true,
+        },
+        Preset {
+            label: "cylinder wrap",
+            values: &[
+                ("wrap", 1.0),
+                ("t_scale", 5.5),
+                ("shell_r", 1.25),
+                ("fog_gain", 1.35),
+            ],
+            accent: false,
+        },
+        Preset {
+            label: "planar borealis",
+            values: &[
+                ("wrap", 0.0),
+                ("t_scale", 6.0),
+                ("shell_r", 1.60),
+                ("fog_gain", 1.20),
+            ],
+            accent: false,
+        },
+        Preset {
+            label: "look down torus",
+            values: &[
+                ("wrap", 2.0),
+                ("yaw", 0.0),
+                ("pitch", 1.08),
+                ("t_scale", 7.2),
+            ],
+            accent: false,
+        },
+    ],
+    autoplay: true,
+    main: r##"
+// Sample the volumetric zeta borealis density + emission color at 3D world point p
+// using the exact OpSpec-lowered nodes: chart_cylinder, chart_torus, zeta, domain_colour, borealis_density.
+vec4 sample_borealis(vec3 p, float mode) {
+  vec2 s = vec2(0.5, 14.13);
+  float sdf_val = 0.0;
+  float env = 1.0;
+
+  if (mode < 0.5) {
+    // Mode 0: Planar riemann.blend borealis sheet floating inside a 3D box
+    s = vec2(0.5 + p.x * 1.15, 14.13 + p.z * u_t_scale * 0.42);
+    vec2 z = zeta(s);
+    float h = clamp(log(length(z) + 1e-4), -3.2, 2.2) * 0.32;
+    sdf_val = p.y - h;
+    env = exp(-dot(p.xz, p.xz) * 0.16) * exp(-p.y * p.y * 0.55);
+  } else if (mode < 1.5) {
+    // Mode 1: Axial Cylinder Wrap (+/- it wraps around the cylinder circumference!)
+    s = chart_cylinder(p, u_shell_r, u_t_scale);
+    s.y = clamp(s.y, -(REFLECTION_REACH - 2.0), REFLECTION_REACH - 2.0);
+    vec2 z = zeta(s);
+    float target_r = u_shell_r + clamp(log(length(z) + 1e-4), -2.5, 2.0) * 0.14;
+    float r = length(p.xy);
+    sdf_val = r - target_r;
+    env = exp(-p.z * p.z * 0.35) * smoothstep(0.25, 0.75, r);
+  } else {
+    // Mode 2: Torus Wrap (+/- it winds around the major ring with exact conjugate symmetry!)
+    s = chart_torus(p, u_shell_r, u_t_scale);
+    s.y = clamp(s.y, -(REFLECTION_REACH - 2.0), REFLECTION_REACH - 2.0);
+    vec2 z = zeta(s);
+    float rho = length(p.xz);
+    float tube_r = length(vec2(rho - u_shell_r, p.y));
+    float target_tube = 0.55 + clamp(log(length(z) + 1e-4), -2.4, 1.8) * 0.13;
+    sdf_val = tube_r - target_tube;
+    env = smoothstep(1.35, 0.55, tube_r);
+  }
+
+  // Exact two-layer exponential borealis from riemann.blend (also an OpSpec in maph!)
+  float glow = borealis_density(sdf_val * 0.42) * env;
+  vec3 tint = domain_colour(s, u_time * 0.25);
+  // Subtle gold highlight along the critical shell Re(s) = 0.5
+  float crit = exp(-abs(s.x - CRITICAL_LINE) * 14.0);
+  tint = mix(tint, vec3(1.0, 0.88, 0.52), crit * 0.35);
+  return vec4(tint, glow);
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  float yaw = u_yaw + u_time * 0.16;
+  vec3 eye = 4.65 * vec3(cos(u_pitch) * sin(yaw), sin(u_pitch), cos(u_pitch) * cos(yaw));
+  vec3 fwd = normalize(-eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 0.96 + uv.y * up * 0.96);
+
+  vec3 bg = mix(vec3(0.008, 0.012, 0.026), vec3(0.022, 0.036, 0.072), 0.5 + 0.5 * rd.y);
+  vec3 acc = vec3(0.0);
+  float trans = 1.0;
+
+  // Intersect bounding sphere R = 3.1 so every ray marches only through the active borealis volume
+  float b = dot(eye, rd);
+  float c = dot(eye, eye) - 9.61;
+  float disc = b * b - c;
+  if (disc > 0.0) {
+    float root = sqrt(disc);
+    float t0 = max(-b - root, 0.15);
+    float t1 = -b + root;
+    if (t1 > t0) {
+      float steps = 56.0;
+      float dt = (t1 - t0) / steps;
+      // Interleaved gradient noise jitter turns discrete raymarch shells into silky aurora fog!
+      float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      for (int i = 0; i < 56; i++) {
+        float t = t0 + (float(i) + jitter) * dt;
+        vec3 p = eye + rd * t;
+        vec4 s = sample_borealis(p, u_wrap);
+        float dens = s.w * u_fog_gain;
+        if (dens > 0.0006) {
+          // Camera-distance atmospheric haze tinting (matches riemann.blend's Camera Data -> 1 - exp(-0.05*D))
+          float haze = 1.0 - exp(-0.05 * t);
+          vec3 emit_col = mix(s.xyz, vec3(0.10, 0.13, 0.22), haze);
+          acc += trans * emit_col * dens * dt * 2.55;
+          trans *= exp(-dens * dt * 0.82);
+          if (trans < 0.02) break;
+        }
+      }
+    }
+  }
+
+  vec3 col = acc + bg * trans;
+  col = vec3(1.0) - exp(-col * 1.15);
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+"##,
+    frame: r#"
+const WRAP_LABELS = ['PLANAR SHEET (riemann.blend)', 'CYLINDER WRAP (±i around ring)', 'TORUS WRAP (conjugate ±i loop)'];
+return {
+  drag(view, dx, dy, state) {
+    view.setSocket('yaw', state.yaw - dx * 3.8);
+    view.setSocket('pitch', state.pitch + dy * 2.4);
+  },
+  hover(view, mx, my, state) {
+    const w = Math.round(state.wrap);
+    return `${WRAP_LABELS[w] || WRAP_LABELS[2]}  ·  ±i wind = ${state.t_scale.toFixed(1)}  ·  OpSpec-lowered to GLSL & Blender`;
+  },
+  expr(view, state) {
+    const w = Math.round(state.wrap);
+    const short = w === 0 ? 'PLANAR' : (w === 1 ? 'CYLINDER' : 'TORUS');
+    return `chart = <b class="gold">${short}</b> · t ∈ [<b class="cyan">−${(state.t_scale * Math.PI).toFixed(1)}</b>, +${(state.t_scale * Math.PI).toFixed(1)}] · <b class="mint">VOLUMETRIC SDF</b>`;
+  },
+  sidePlot(ctx, w, h, dpr, view, state) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#04070e';
+    ctx.fillRect(0, 0, w, h);
+    const padL = 16 * dpr, padR = 12 * dpr, padT = 18 * dpr, padB = 20 * dpr;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const dMax = 0.65;
+
+    // Soft mist layer (0.004 * exp(-3.5|d|), amplified x40 so the atmospheric tail is visible)
+    ctx.strokeStyle = '#62e3ff';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const d = -dMax + (i / 120) * 2 * dMax;
+      const mist = Math.min(1, 0.004 * Math.exp(-3.5 * Math.abs(d)) * 45 * state.fog_gain);
+      const x = padL + (i / 120) * pw;
+      const y = padT + ph - mist * ph * 0.85;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Sharp borealis core (exp(-42|d|))
+    ctx.strokeStyle = '#ffd479';
+    ctx.lineWidth = 2.0 * dpr;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const d = -dMax + (i / 120) * 2 * dMax;
+      const core = Math.exp(-42.0 * Math.abs(d));
+      const x = padL + (i / 120) * pw;
+      const y = padT + ph - core * ph * 0.90;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#8394b2';
+    ctx.font = `${9 * dpr}px ui-monospace, monospace`;
+    ctx.fillText('borealis_density(d) = e⁻⁴²|ᵈ| + 0.004 e⁻³·⁵|ᵈ|', padL, 12 * dpr);
+    ctx.fillText('−0.6', padL, h - 6 * dpr);
+    ctx.textAlign = 'center';
+    ctx.fillText('d = 0 (sheet)', padL + pw * 0.5, h - 6 * dpr);
+    ctx.textAlign = 'right';
+    ctx.fillText('+0.6', w - padR, h - 6 * dpr);
     ctx.textAlign = 'left';
   },
 };

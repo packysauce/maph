@@ -1077,6 +1077,346 @@ impl ToCudaNode for ZetaPrime {
     };
 }
 
+/// The domain colouring, `Zeta/domain_colour`: `(Complex2, Real) -> Vec3`.
+pub struct ZetaDomainColour;
+
+impl Operation for ZetaDomainColour {
+    const ALGEBRA: &'static str = "Zeta";
+    const NAME: &'static str = "domain_colour";
+}
+
+impl ToShaderNode for ZetaDomainColour {
+    const NODE: ShaderNode = ShaderNode {
+        name: "domain_colour",
+        node: None,
+        root: &GLSL_DOMAIN_COLOUR,
+        domain: Some("the palette, not the mathematics"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaDomainColour {
+    const NODE: WgslNode = WgslNode {
+        name: "domain_colour",
+        node: None,
+        root: &WGSL_DOMAIN_COLOUR,
+        domain: Some("the palette, not the mathematics"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaDomainColour {
+    const NODE: CudaNode = CudaNode {
+        name: "domain_colour",
+        node: None,
+        root: &CUDA_DOMAIN_COLOUR,
+        domain: Some("the palette, not the mathematics"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaDomainColour {
+    const NODE: MetalNode = MetalNode {
+        name: "domain_colour",
+        node: None,
+        root: &METAL_DOMAIN_COLOUR,
+        domain: Some("the palette, not the mathematics"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaDomainColour {
+    const NODE: BlenderNode = BlenderNode::Group("maph.domain_colour");
+}
+
+/// The emission cross-section, `Zeta/emission`: `(Real, Real) -> Real`.
+pub struct ZetaEmission;
+
+impl Operation for ZetaEmission {
+    const ALGEBRA: &'static str = "Zeta";
+    const NAME: &'static str = "emission";
+}
+
+impl ToShaderNode for ZetaEmission {
+    const NODE: ShaderNode = ShaderNode {
+        name: "emission",
+        node: None,
+        root: &GLSL_EMISSION,
+        domain: Some("the render helper"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaEmission {
+    const NODE: WgslNode = WgslNode {
+        name: "emission",
+        node: None,
+        root: &WGSL_EMISSION,
+        domain: Some("the render helper"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaEmission {
+    const NODE: CudaNode = CudaNode {
+        name: "emission",
+        node: None,
+        root: &CUDA_EMISSION,
+        domain: Some("the render helper"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaEmission {
+    const NODE: MetalNode = MetalNode {
+        name: "emission",
+        node: None,
+        root: &METAL_EMISSION,
+        domain: Some("the render helper"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaEmission {
+    const NODE: BlenderNode = BlenderNode::Group("maph.emission");
+}
+
+/// The volumetric borealis transfer function (matching `riemann.blend`'s `FieldMat`),
+/// `Zeta/borealis_density`: `exp(-42 * |d|) + 0.004 * exp(-3.5 * |d|)`.
+#[glsl(domain = "two-layer exponential borealis density around a signed distance d")]
+#[cuda(domain = "two-layer exponential borealis density around a signed distance d")]
+#[wgsl(domain = "two-layer exponential borealis density around a signed distance d")]
+#[metal(domain = "two-layer exponential borealis density around a signed distance d")]
+pub fn borealis_density(d: f32) -> f32 {
+    let ad: f32 = abs(d);
+    exp(-42.0 * ad) + 0.004 * exp(-3.5 * ad)
+}
+
+/// The borealis transfer marker, `Zeta/borealis_density`.
+pub struct ZetaBorealisDensity;
+
+impl Operation for ZetaBorealisDensity {
+    const ALGEBRA: &'static str = "Zeta";
+    const NAME: &'static str = "borealis_density";
+}
+
+impl ToShaderNode for ZetaBorealisDensity {
+    const NODE: ShaderNode = ShaderNode {
+        name: "borealis_density",
+        node: None,
+        root: &GLSL_BOREALIS_DENSITY,
+        domain: Some("two-layer exponential borealis density around a signed distance d"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ZetaBorealisDensity {
+    const NODE: WgslNode = WgslNode {
+        name: "borealis_density",
+        node: None,
+        root: &WGSL_BOREALIS_DENSITY,
+        domain: Some("two-layer exponential borealis density around a signed distance d"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ZetaBorealisDensity {
+    const NODE: CudaNode = CudaNode {
+        name: "borealis_density",
+        node: None,
+        root: &CUDA_BOREALIS_DENSITY,
+        domain: Some("two-layer exponential borealis density around a signed distance d"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ZetaBorealisDensity {
+    const NODE: MetalNode = MetalNode {
+        name: "borealis_density",
+        node: None,
+        root: &METAL_BOREALIS_DENSITY,
+        domain: Some("two-layer exponential borealis density around a signed distance d"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ZetaBorealisDensity {
+    const NODE: BlenderNode = BlenderNode::Group("maph.borealis_density");
+}
+
+/// Cylindrical chart wrap from 3D world position `p = (x, y, z)` to complex `s = (sigma, t)`:
+/// `sigma = 0.5 + (length(p.xy) - radius)`, `t = atan(p.y, p.x) * t_scale + p.z * axial_pitch`.
+///
+/// Wraps `+/- it` around the cylinder circumference while `sigma = 1/2` sits on the cylinder shell `r = radius`.
+#[glsl(domain = "axial-cylindrical chart mapping R^3 -> C")]
+#[cuda(domain = "axial-cylindrical chart mapping R^3 -> C")]
+#[wgsl(domain = "axial-cylindrical chart mapping R^3 -> C")]
+#[metal(domain = "axial-cylindrical chart mapping R^3 -> C")]
+pub fn chart_cylinder(p: V3, radius: f32, t_scale: f32) -> V2 {
+    let r: f32 = sqrt(p.x * p.x + p.y * p.y);
+    let theta: f32 = atan(p.y, p.x);
+    vec2(0.5 + (r - radius), theta * t_scale + p.z)
+}
+
+/// The cylindrical chart marker, `Chart/cylinder`.
+pub struct ChartCylinder;
+
+impl Operation for ChartCylinder {
+    const ALGEBRA: &'static str = "Chart";
+    const NAME: &'static str = "cylinder";
+}
+
+impl ToShaderNode for ChartCylinder {
+    const NODE: ShaderNode = ShaderNode {
+        name: "chart_cylinder",
+        node: None,
+        root: &GLSL_CHART_CYLINDER,
+        domain: Some("axial-cylindrical chart mapping R^3 -> C"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ChartCylinder {
+    const NODE: WgslNode = WgslNode {
+        name: "chart_cylinder",
+        node: None,
+        root: &WGSL_CHART_CYLINDER,
+        domain: Some("axial-cylindrical chart mapping R^3 -> C"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ChartCylinder {
+    const NODE: CudaNode = CudaNode {
+        name: "chart_cylinder",
+        node: None,
+        root: &CUDA_CHART_CYLINDER,
+        domain: Some("axial-cylindrical chart mapping R^3 -> C"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ChartCylinder {
+    const NODE: MetalNode = MetalNode {
+        name: "chart_cylinder",
+        node: None,
+        root: &METAL_CHART_CYLINDER,
+        domain: Some("axial-cylindrical chart mapping R^3 -> C"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ChartCylinder {
+    const NODE: BlenderNode = BlenderNode::Group("maph.chart_cylinder");
+}
+
+/// Toroidal chart wrap from 3D world position `p = (x, y, z)` to complex `s = (sigma, t)`:
+/// `+/- it` winds around the major torus ring (`theta = atan(p.z, p.x) * t_scale`, matching conjugate
+/// symmetry `zeta(conj s) = conj(zeta(s))`), while `sigma` runs radially out from the tube core (`0.5 + (tube_r - r0)`).
+#[glsl(domain = "toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring")]
+#[cuda(domain = "toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring")]
+#[wgsl(domain = "toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring")]
+#[metal(domain = "toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring")]
+pub fn chart_torus(p: V3, major_r: f32, t_scale: f32) -> V2 {
+    let rho: f32 = sqrt(p.x * p.x + p.z * p.z);
+    let theta: f32 = atan(p.z, p.x);
+    let dx: f32 = rho - major_r;
+    let tube_r: f32 = sqrt(dx * dx + p.y * p.y);
+    vec2(0.5 + (tube_r - 0.55), theta * t_scale)
+}
+
+/// The toroidal chart marker, `Chart/torus`.
+pub struct ChartTorus;
+
+impl Operation for ChartTorus {
+    const ALGEBRA: &'static str = "Chart";
+    const NAME: &'static str = "torus";
+}
+
+impl ToShaderNode for ChartTorus {
+    const NODE: ShaderNode = ShaderNode {
+        name: "chart_torus",
+        node: None,
+        root: &GLSL_CHART_TORUS,
+        domain: Some("toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToWgslNode for ChartTorus {
+    const NODE: WgslNode = WgslNode {
+        name: "chart_torus",
+        node: None,
+        root: &WGSL_CHART_TORUS,
+        domain: Some("toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToCudaNode for ChartTorus {
+    const NODE: CudaNode = CudaNode {
+        name: "chart_torus",
+        node: None,
+        root: &CUDA_CHART_TORUS,
+        domain: Some("toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToMetalNode for ChartTorus {
+    const NODE: MetalNode = MetalNode {
+        name: "chart_torus",
+        node: None,
+        root: &METAL_CHART_TORUS,
+        domain: Some("toroidal chart mapping R^3 -> C with conjugate symmetry on the major ring"),
+        error: None,
+        field: None,
+        signature: None,
+    };
+}
+
+impl ToBlenderNode for ChartTorus {
+    const NODE: BlenderNode = BlenderNode::Group("maph.chart_torus");
+}
+
 impl ToMetalNode for ZetaPrime {
     const NODE: MetalNode = MetalNode {
         name: "zeta_prime",

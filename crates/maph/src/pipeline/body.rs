@@ -35,8 +35,8 @@ impl Value {
     /// The node that produces the value, when it is a node and not a boundary.
     pub const fn node(&self) -> Option<NodeId> {
         match self.source {
-            Source::Node(id) => Some(id),
-            Source::Fixed(_) | Source::Parameter(_) => None,
+            Source::Node(id) | Source::NodePort(id, _) => Some(id),
+            Source::Fixed(_) | Source::FixedFloat(_) | Source::Parameter(_) => None,
         }
     }
 }
@@ -204,8 +204,12 @@ pub fn evaluate(graph: &BodyGraph, reads: &[Pga]) -> Result<Pga, String> {
                 .get(index)
                 .ok_or_else(|| format!("`{}` is missing input {index}", node.op.name))?;
             match *source {
-                Source::Node(input) => Ok(values[input as usize]),
+                Source::Node(input) | Source::NodePort(input, _) => Ok(values[input as usize]),
                 Source::Fixed(value) => Ok(Pga::scalar(value)),
+                Source::FixedFloat(bits) => Err(format!(
+                    "exact PGA3 evaluator refuses float literal {}",
+                    f32::from_bits(bits)
+                )),
                 Source::Parameter(index) => reads
                     .get(index as usize)
                     .copied()

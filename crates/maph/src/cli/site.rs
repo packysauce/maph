@@ -54,7 +54,7 @@ const BLURBS: &[(&str, &str)] = &[
     ),
     (
         "portfolio.html",
-        "the analytic Desmos workbench: 8 live scenes (3D zeta funnels, laser, Fourier mace, nested prime torus, SDR) with SliderSocket controls.",
+        "the analytic Desmos workbench: 9 live scenes (volumetric zeta borealis cylinder/torus wrap, 3D funnels, laser, Fourier mace, nested prime torus, SDR).",
     ),
     (
         "error-bound.html",

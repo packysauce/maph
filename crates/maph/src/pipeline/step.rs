@@ -102,8 +102,11 @@ impl Evaluator {
             let node = self.graph.node(index as u32);
             let read = |at: usize, values: &[f32]| -> Result<f32, String> {
                 match node.inputs.get(at) {
-                    Some(Source::Node(input)) => Ok(values[*input as usize]),
+                    Some(Source::Node(input)) | Some(Source::NodePort(input, _)) => {
+                        Ok(values[*input as usize])
+                    }
                     Some(Source::Fixed(value)) => Ok(*value as f32),
+                    Some(Source::FixedFloat(bits)) => Ok(f32::from_bits(*bits)),
                     Some(Source::Parameter(index)) => reads
                         .get(*index as usize)
                         .copied()
@@ -139,8 +142,11 @@ pub fn evaluate(graph: &BodyGraph, reads: &[f32]) -> Result<f32, String> {
         let node = graph.node(id);
         let read = |index: usize| -> Result<f32, String> {
             match node.inputs.get(index) {
-                Some(Source::Node(input)) => Ok(values[*input as usize]),
+                Some(Source::Node(input)) | Some(Source::NodePort(input, _)) => {
+                    Ok(values[*input as usize])
+                }
                 Some(Source::Fixed(value)) => Ok(*value as f32),
+                Some(Source::FixedFloat(bits)) => Ok(f32::from_bits(*bits)),
                 Some(Source::Parameter(index)) => reads
                     .get(*index as usize)
                     .copied()
