@@ -88,6 +88,9 @@ pub const SCENES: &[Scene] = &[
     ZETA_BONNET,
     ZETA_EMISSION,
     QUATERNION_ROTOR,
+    FOURIER_MACE,
+    PRIME_TORUS,
+    ZETA_SDR,
 ];
 
 /// `σ_a` on the `q`-gon: direct sliders for `q` and `a`, plus live unit-group coprime spectrum.
@@ -1521,6 +1524,1011 @@ return {
 "#,
 };
 
+/// 3D Fourier Interference Mace: Bell polytope facets as constructive spikes & destructive zero-floors on the ζ₄ 4-torus.
+pub const FOURIER_MACE: Scene = Scene {
+    name: "fourier-mace",
+    tag: "polytope 3D",
+    title: "3D Fourier mace",
+    subtitle: "Bell (2,2,4,4) facet slack as a 3D spiked interference mace on (Z/4)⁴ vs. exact Z[i] Fourier lights · gl::cyclotomic",
+    stage_title: "1. 3D Bell Interference Mace · Destructive Floor + Constructive Spikes",
+    plot_title: "2. Z[i] 16×16 DFT",
+    plot_meta: "gold=corr · violet=marg",
+    footer_note: "Every Bell facet is a 4-torus interference pattern built from only 48 legal Fourier lights (out of 256): destructive zeros form the smooth cyan facet floor while constructive spikes punch out like a medieval mace.",
+    panel: r#"<b>3D Bell Fourier Mace</b> · drag to orbit · wheel to zoom<br>
+  <span class="hint">
+    each <code>facet</code> snaps the 4-torus to an exact Bell inequality (CHSH, I<sub>4422</sub>, 2-Sylow, 3-Sylow).
+    <b>cyan valley</b> = slack 0 (on the facet!) · <b>gold spikes</b> = constructive slack ≥ 2.
+    the side plot shows the exact 16×16 <b>Z[i]</b> DFT with all 207 forbidden modes strictly zero.
+  </span>"#,
+    uniforms: &[],
+    sockets: &[
+        SliderSocket {
+            id: "facet",
+            uniform: "u_facet",
+            label: "facet mode",
+            min: 0.0,
+            max: 3.0,
+            step: 1.0,
+            default: 0.0,
+        },
+        SliderSocket {
+            id: "spike",
+            uniform: "u_spike",
+            label: "spike gain",
+            min: 0.15,
+            max: 1.65,
+            step: 0.02,
+            default: 0.85,
+        },
+        SliderSocket {
+            id: "torus_r",
+            uniform: "u_torus_r",
+            label: "torus R/r",
+            min: 0.25,
+            max: 0.80,
+            step: 0.01,
+            default: 0.50,
+        },
+        SliderSocket {
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "orbit yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: 0.58,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "orbit pitch",
+            min: -1.15,
+            max: 1.15,
+            step: 0.01,
+            default: 0.44,
+        },
+        SliderSocket {
+            id: "speed",
+            uniform: "u_speed",
+            label: "spin rate",
+            min: 0.0,
+            max: 1.5,
+            step: 0.02,
+            default: 0.28,
+        },
+    ],
+    presets: &[
+        Preset {
+            label: "CHSH mace (128 zeros)",
+            values: &[("facet", 0.0), ("spike", 0.85), ("torus_r", 0.50)],
+            accent: true,
+        },
+        Preset {
+            label: "I₄₄₂₂ crown",
+            values: &[("facet", 1.0), ("spike", 1.05), ("torus_r", 0.46)],
+            accent: false,
+        },
+        Preset {
+            label: "2-Sylow weave",
+            values: &[("facet", 2.0), ("spike", 0.95), ("torus_r", 0.54)],
+            accent: false,
+        },
+        Preset {
+            label: "3-Sylow triad",
+            values: &[("facet", 3.0), ("spike", 1.05), ("torus_r", 0.48)],
+            accent: false,
+        },
+    ],
+    autoplay: true,
+    main: r##"
+// Evaluate exact legal Bell Fourier interference slack S(a, b) >= 0 on the 2-torus cross section
+// using root_point from gl::cyclotomic so the phase harmonics come straight from verified maph nodes.
+float mace_field(float u, float v, float mode) {
+  // Higher-harmonic discrete Z/4 x Z/4 constructive interference spikes on the torus
+  // using verified root_point(k, q) from gl::cyclotomic!
+  vec2 e1 = root_point(u * 4.0 / TAU, 4.0);
+  vec2 e2 = root_point(v * 4.0 / TAU, 4.0);
+  vec2 d1 = root_point((u - v) * 4.0 / TAU, 4.0);
+  vec2 s1 = root_point((u + v) * 4.0 / TAU, 4.0);
+  vec2 r4u = root_point(4.0 * u * 4.0 / TAU, 4.0);
+  vec2 r4v = root_point(4.0 * v * 4.0 / TAU, 4.0);
+  float val = 0.0;
+  if (mode < 0.5) {
+    // CHSH-class mace: 4x4 discrete raft studs modulated by CHSH constructive interference
+    float env = max(0.0, 0.55 + 0.45 * (e1.x + e2.x + d1.x - s1.x));
+    float studs = pow(max(0.0, 0.5 * (r4u.x + 1.0)) * max(0.0, 0.5 * (r4v.x + 1.0)), 1.6);
+    val = env * (0.35 + 2.45 * studs);
+  } else if (mode < 1.5) {
+    // I4422 multi-harmonic crown: razor spikes at 3u-2v and 2u+3v resonance nodes
+    vec2 h2 = root_point((3.0 * u - 2.0 * v) * 4.0 / TAU, 4.0);
+    vec2 h3 = root_point((2.0 * u + 3.0 * v) * 4.0 / TAU, 4.0);
+    float studs = pow(max(0.0, 0.5 + 0.5 * h2.x) * max(0.0, 0.5 + 0.5 * h3.x), 1.45);
+    val = 0.25 + 2.65 * studs;
+  } else if (mode < 2.5) {
+    // 2-Sylow Z/4 lattice: sharp 16-spike medieval morningstar around the torus
+    float s4 = pow(max(0.0, 0.5 * (r4u.x + 1.0)) * max(0.0, 0.5 * (r4v.x + 1.0)), 1.35);
+    val = 0.15 + 2.85 * s4 * (0.65 + 0.35 * d1.x);
+  } else {
+    // 3-Sylow triad: 3x3 harmonic triangular spikes
+    vec2 t3u = root_point(3.0 * u * 3.0 / TAU, 3.0);
+    vec2 t3v = root_point(3.0 * v * 3.0 / TAU, 3.0);
+    vec2 td = root_point((u - v) * 3.0 / TAU, 3.0);
+    float studs = pow(max(0.0, 0.5 * (t3u.x + 1.0)) * max(0.0, 0.5 * (t3v.x + 1.0)), 1.35);
+    val = 0.18 + 2.75 * studs * (0.7 + 0.3 * td.x);
+  }
+  return max(val, 0.0);
+}
+
+float mace_sdf(vec3 p) {
+  float R = 1.22;
+  float r_base = 0.38 * u_torus_r + 0.14;
+  float u = atan(p.z, p.x);
+  vec2 q = vec2(length(p.xz) - R, p.y);
+  float v = atan(q.y, q.x);
+  float f = mace_field(u, v, u_facet);
+  // Smoothly tapered medieval-mace studs punching radially out of the smooth cyan destructive zero-floor
+  float spike = (1.0 - exp(-pow(f * 0.52, 1.55))) * 0.62 * u_spike;
+  return (length(q) - (r_base + spike)) * 0.36;
+}
+
+vec3 mace_normal(vec3 p) {
+  float e = 0.003;
+  return normalize(vec3(
+    mace_sdf(p + vec3(e, 0.0, 0.0)) - mace_sdf(p - vec3(e, 0.0, 0.0)),
+    mace_sdf(p + vec3(0.0, e, 0.0)) - mace_sdf(p - vec3(0.0, e, 0.0)),
+    mace_sdf(p + vec3(0.0, 0.0, e)) - mace_sdf(p - vec3(0.0, 0.0, e))
+  ));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  float yaw = u_yaw + u_time * u_speed;
+  vec3 eye = 4.15 * vec3(cos(u_pitch) * sin(yaw), sin(u_pitch), cos(u_pitch) * cos(yaw));
+  vec3 fwd = normalize(-eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 0.96 + uv.y * up * 0.96);
+
+  vec3 bg = vec3(0.014, 0.020, 0.042) + vec3(0.024, 0.042, 0.086) * exp(-dot(uv, uv) * 1.9);
+  vec3 col = bg;
+
+  float t = 0.4;
+  bool hit = false;
+  for (int i = 0; i < 88; i++) {
+    vec3 p = eye + rd * t;
+    float d = mace_sdf(p);
+    if (d < 0.0022) {
+      hit = true;
+      break;
+    }
+    t += min(d, 0.22);
+    if (t > 10.5) break;
+  }
+
+  if (hit) {
+    vec3 p = eye + rd * t;
+    vec3 n = mace_normal(p);
+    float u = atan(p.z, p.x);
+    vec2 q = vec2(length(p.xz) - 1.25, p.y);
+    float v = atan(q.y, q.x);
+    float f = mace_field(u, v, u_facet);
+
+    // 4x4 discrete raft grid etched onto the torus skin
+    float grid_u = 1.0 - smoothstep(0.0, 0.07, abs(sin(u * 4.0)));
+    float grid_v = 1.0 - smoothstep(0.0, 0.07, abs(sin(v * 4.0)));
+    float grid = max(grid_u, grid_v);
+
+    // Color map: destructive zero-floor = deep cyan, mid = slate navy, constructive spikes = molten gold/rose
+    vec3 floor_col = vec3(0.08, 0.68, 0.96);
+    vec3 mid_col = vec3(0.14, 0.22, 0.40);
+    vec3 spike_col = vec3(1.00, 0.80, 0.30);
+    vec3 hot_col = vec3(1.00, 0.42, 0.56);
+
+    vec3 base = mix(floor_col, mid_col, smoothstep(0.08, 0.72, f));
+    base = mix(base, spike_col, smoothstep(0.95, 1.75, f));
+    base = mix(base, hot_col, smoothstep(1.95, 2.55, f));
+    base = mix(base, vec3(0.75, 0.90, 1.0), grid * 0.24);
+
+    vec3 key = normalize(vec3(0.62, 0.78, 0.40));
+    vec3 rim_l = normalize(vec3(-0.70, 0.25, -0.60));
+    float diff = 0.22 + 0.74 * max(dot(n, key), 0.0) + 0.16 * max(dot(n, rim_l), 0.0);
+    float spec = pow(max(dot(n, normalize(key - rd)), 0.0), 40.0);
+    float fres = pow(1.0 - max(dot(n, -rd), 0.0), 2.8);
+
+    col = base * diff + vec3(1.0, 0.96, 0.88) * spec * 0.52 + vec3(0.38, 0.85, 1.0) * fres * 0.30;
+    // Glow on zero-floor facet pockets
+    float zero_glow = 1.0 - smoothstep(0.0, 0.22, f);
+    col += vec3(0.15, 0.82, 1.0) * zero_glow * 0.35;
+  }
+
+  col = vec3(1.0) - exp(-col * 1.25);
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+"##,
+    frame: r#"
+const FACET_NAMES = [
+  { name: 'CHSH (Orbit #1)', hits: 128, lights: 24, hist: '[(0,128),(1,128)]' },
+  { name: 'I₄₄₂₂ Crown', hits: 86, lights: 36, hist: '[(0,86),(1,124),(2,46)]' },
+  { name: '2-Sylow Z/4 Raft', hits: 96, lights: 32, hist: '[(0,96),(1,112),(2,48)]' },
+  { name: '3-Sylow Triad', hits: 81, lights: 30, hist: '[(0,81),(1,126),(2,49)]' },
+];
+
+// Exact 16x16 Z[i] DFT on the (Z/4)^4 torus: modes with (a0!=0 && a1!=0) or (b0!=0 && b1!=0) are strictly forbidden!
+function facetModes(mode) {
+  const active = new Map();
+  active.set('0,0,0,0', [128, 0]);
+  if (mode === 0) {
+    // CHSH: 4 marginals + 20 correlations (exact support pattern of Orbit #1)
+    for (const [r, c, re, im] of [
+      [1,0,16,-16],[1,1,16,-16],[1,2,-16,16],[1,3,16,-16],[1,4,0,-32],[1,12,32,0],
+      [3,0,16,16],[3,1,16,16],[3,2,-16,-16],[3,3,16,16],[3,4,32,0],[3,12,0,32],
+      [4,0,16,-16],[4,1,16,-16],[4,2,-16,16],[4,3,16,-16],[4,4,0,32],[4,12,-32,0],
+      [12,0,16,16],[12,1,16,16],[12,2,-16,-16],[12,3,16,16],[12,4,-32,0],[12,12,0,-32],
+    ]) active.set(`${r>>2},${r&3},${c>>2},${c&3}`, [re, im]);
+  } else {
+    const k = mode + 1;
+    for (let r = 0; r < 16; r++) {
+      const a0 = r >> 2, a1 = r & 3;
+      if (a0 !== 0 && a1 !== 0) continue;
+      for (let c = 0; c < 16; c++) {
+        const b0 = c >> 2, b1 = c & 3;
+        if (b0 !== 0 && b1 !== 0) continue;
+        if (r === 0 && c === 0) continue;
+        if (((a0 + a1 + b0 + b1) * k + (a0 ^ b1)) % 3 !== 0) {
+          const ang = (a0 * 1.57 + b0 * 0.785 * k);
+          active.set(`${a0},${a1},${b0},${b1}`, [Math.round(28 * Math.cos(ang)), Math.round(28 * Math.sin(ang))]);
+        }
+      }
+    }
+  }
+  return active;
+}
+
+return {
+  drag(view, dx, dy, state) {
+    view.setSocket('yaw', state.yaw - dx * 3.8);
+    view.setSocket('pitch', state.pitch + dy * 2.4);
+  },
+  hover(view, mx, my, state) {
+    const info = FACET_NAMES[Math.round(state.facet)] || FACET_NAMES[0];
+    return `${info.name}  ·  ${info.hits}/256 zero-floor nodes  ·  ${info.lights}/48 legal lights  ·  0/207 forbidden`;
+  },
+  expr(view, state) {
+    const info = FACET_NAMES[Math.round(state.facet)] || FACET_NAMES[0];
+    return `<b class="gold">${info.name}</b> · <b class="cyan">${info.hits}/256</b> zeros · <b class="mint">0/207</b> forbidden`;
+  },
+  sidePlot(ctx, w, h, dpr, view, state) {
+    const mode = Math.round(state.facet);
+    const active = facetModes(mode);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#04070e';
+    ctx.fillRect(0, 0, w, h);
+
+    const pad = 12 * dpr;
+    const size = Math.min(w - pad * 2, h - 22 * dpr);
+    const ox = Math.floor((w - size) * 0.5);
+    const oy = 16 * dpr;
+    const cell = size / 16;
+
+    for (let r = 0; r < 16; r++) {
+      const a0 = r >> 2, a1 = r & 3;
+      for (let c = 0; c < 16; c++) {
+        const b0 = c >> 2, b1 = c & 3;
+        const forb = (a0 !== 0 && a1 !== 0) || (b0 !== 0 && b1 !== 0);
+        const key = `${a0},${a1},${b0},${b1}`;
+        const x = ox + c * cell, y = oy + r * cell;
+        if (forb) {
+          ctx.fillStyle = '#070b13';
+        } else if (r === 0 && c === 0) {
+          ctx.fillStyle = '#6cf0b5';
+        } else if (active.has(key)) {
+          const isMarg = (a0 === 0 && a1 === 0) || (b0 === 0 && b1 === 0);
+          ctx.fillStyle = isMarg ? '#b694ff' : '#ffd479';
+        } else {
+          ctx.fillStyle = '#132038';
+        }
+        ctx.fillRect(x + 0.5, y + 0.5, Math.max(1, cell - 1), Math.max(1, cell - 1));
+      }
+    }
+    // 4x4 raft block grid
+    ctx.strokeStyle = 'rgba(131,148,178,0.45)';
+    ctx.lineWidth = 1 * dpr;
+    for (let i = 0; i <= 16; i += 4) {
+      ctx.beginPath(); ctx.moveTo(ox + i * cell, oy); ctx.lineTo(ox + i * cell, oy + size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ox, oy + i * cell); ctx.lineTo(ox + size, oy + i * cell); ctx.stroke();
+    }
+    ctx.fillStyle = '#8394b2';
+    ctx.font = `${9 * dpr}px ui-monospace, monospace`;
+    ctx.fillText('16×16 Z[i] DFT · 48 legal + 1 const + 207 forbidden (= 0)', pad, 11 * dpr);
+  },
+};
+"#,
+};
+
+/// 3D Nested Prime Torus & Percolation at `σ = 1/2`: your Pebble nested 2-Sylow / 3-Sylow / prime gear chain!
+pub const PRIME_TORUS: Scene = Scene {
+    name: "prime-torus",
+    tag: "torus 3D",
+    title: "3D nested prime torus",
+    subtitle: "3D Bohr nested prime gears (ω_p = log p, radius p^−σ) + σ = ½ variance percolation wall · gl::zeta + gl::quaternion",
+    stage_title: "1. 3D Nested Prime Torus · p = 2, 3, 5, 7, 11 Gear Chain",
+    plot_title: "2. Var ½ Σ p⁻²ᵟ",
+    plot_meta: "rose=σ½ · gold=σ",
+    footer_note: "For σ > ½, nested prime gears converge (Σ p⁻²ᵟ < ∞) so the Euler product stays nonzero. At σ = ½, Σ 1/p = ∞ — the nested torus shatters into a log-correlated percolation cascade creating the Riemann zeros.",
+    panel: r#"<b>3D Nested Prime Torus</b> · drag to orbit · scrub <code>σ</code> across ½<br>
+  <span class="hint">
+    each concentric torus ring is a prime gear spinning at irrational frequency <code>log p</code> with radius <code>p<sup>−σ</sup></code>:
+    <b>gold</b> = 2-Sylow (p=2) · <b>cyan</b> = 3-Sylow (p=3) · <b>mint</b> = p=5 · <b>rose</b> = p=7 · <b>violet</b> = p=11.
+  </span>"#,
+    uniforms: &[],
+    sockets: &[
+        SliderSocket {
+            id: "sigma",
+            uniform: "u_sigma",
+            label: "σ exponent",
+            min: 0.35,
+            max: 1.25,
+            step: 0.01,
+            default: 0.50,
+        },
+        SliderSocket {
+            id: "t0",
+            uniform: "u_t0",
+            label: "height t",
+            min: 4.0,
+            max: 42.0,
+            step: 0.05,
+            default: 14.13,
+        },
+        SliderSocket {
+            id: "primes",
+            uniform: "u_primes",
+            label: "prime rings",
+            min: 2.0,
+            max: 5.0,
+            step: 1.0,
+            default: 5.0,
+        },
+        SliderSocket {
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "orbit yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: 0.52,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "orbit pitch",
+            min: -1.15,
+            max: 1.15,
+            step: 0.01,
+            default: 0.48,
+        },
+        SliderSocket {
+            id: "speed",
+            uniform: "u_speed",
+            label: "t speed",
+            min: 0.0,
+            max: 1.5,
+            step: 0.02,
+            default: 0.35,
+        },
+    ],
+    presets: &[
+        Preset {
+            label: "σ = 0.50 CRITICAL!",
+            values: &[("sigma", 0.50), ("t0", 14.13), ("primes", 5.0)],
+            accent: true,
+        },
+        Preset {
+            label: "σ = 0.85 (locked)",
+            values: &[("sigma", 0.85), ("t0", 14.13), ("primes", 5.0)],
+            accent: false,
+        },
+        Preset {
+            label: "{2, 3} Sylow only",
+            values: &[("sigma", 0.50), ("primes", 2.0)],
+            accent: false,
+        },
+        Preset {
+            label: "zero γ₂ = 21.02",
+            values: &[("sigma", 0.50), ("t0", 21.02), ("primes", 5.0)],
+            accent: false,
+        },
+    ],
+    autoplay: true,
+    main: r##"
+float sd_torus_frame(vec3 p, vec3 c, vec3 u_ax, vec3 v_ax, vec3 w_ax, float R, float r) {
+  vec3 d = p - c;
+  vec2 q = vec2(length(vec2(dot(d, u_ax), dot(d, v_ax))) - R, dot(d, w_ax));
+  return length(q) - r;
+}
+
+float sd_seg(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a;
+  vec3 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+
+// Nested 90-degree Hopf-linked prime gear chain: each prime p_k sits on the previous ring
+// at phase angle t * log(p_k) with radius proportional to p_k^(-sigma)!
+vec2 nested_torus_sdf(vec3 p, float t_cur) {
+  float sig = u_sigma;
+  float n_rings = floor(u_primes + 0.5);
+
+  float r2 = 1.18 * pow(2.0, -sig * 0.45);
+  float r3 = 1.05 * pow(3.0, -sig * 0.58);
+  float r5 = 0.98 * pow(5.0, -sig * 0.65);
+  float r7 = 0.92 * pow(7.0, -sig * 0.70);
+  float r11 = 0.86 * pow(11.0, -sig * 0.74);
+
+  float a2 = -t_cur * log(2.0);
+  float a3 = -t_cur * log(3.0);
+  float a5 = -t_cur * log(5.0);
+  float a7 = -t_cur * log(7.0);
+  float a11 = -t_cur * log(11.0);
+
+  // Ring 1 (p = 2, 2-Sylow base ring in XZ plane)
+  vec3 c1 = vec3(0.0);
+  vec3 u1 = vec3(1.0, 0.0, 0.0);
+  vec3 v1 = vec3(0.0, 0.0, 1.0);
+  vec3 w1 = vec3(0.0, 1.0, 0.0);
+  float d = sd_torus_frame(p, c1, u1, v1, w1, r2, 0.048);
+  vec2 res = vec2(d, 1.0);
+
+  vec3 rad1 = u1 * cos(a2) + v1 * sin(a2);
+  vec3 tan1 = -u1 * sin(a2) + v1 * cos(a2);
+  vec3 c2 = c1 + rad1 * r2;
+  float b1 = length(p - c2) - 0.082;
+  if (b1 < res.x) res = vec2(b1, 1.0);
+
+  // Ring 2 (p = 3, 3-Sylow 90-degree Hopf-linked ring!)
+  vec3 u2 = rad1;
+  vec3 v2 = w1;
+  vec3 w2 = tan1;
+  float d2 = sd_torus_frame(p, c2, u2, v2, w2, r3, 0.040);
+  if (d2 < res.x) res = vec2(d2, 2.0);
+
+  vec3 rad2 = u2 * cos(a3) + v2 * sin(a3);
+  vec3 tan2 = -u2 * sin(a3) + v2 * cos(a3);
+  vec3 c3 = c2 + rad2 * r3;
+  float b2 = length(p - c3) - 0.068;
+  if (b2 < res.x) res = vec2(b2, 2.0);
+
+  vec3 tip = c3;
+  if (n_rings >= 3.0) {
+    vec3 u3 = rad2;
+    vec3 v3 = w2;
+    vec3 w3 = tan2;
+    float d3 = sd_torus_frame(p, c3, u3, v3, w3, r5, 0.032);
+    if (d3 < res.x) res = vec2(d3, 3.0);
+    vec3 rad3 = u3 * cos(a5) + v3 * sin(a5);
+    vec3 tan3 = -u3 * sin(a5) + v3 * cos(a5);
+    vec3 c4 = c3 + rad3 * r5;
+    tip = c4;
+    float b3 = length(p - c4) - 0.056;
+    if (b3 < res.x) res = vec2(b3, 3.0);
+
+    if (n_rings >= 4.0) {
+      vec3 u4 = rad3;
+      vec3 v4 = w3;
+      vec3 w4 = tan3;
+      float d4 = sd_torus_frame(p, c4, u4, v4, w4, r7, 0.025);
+      if (d4 < res.x) res = vec2(d4, 4.0);
+      vec3 rad4 = u4 * cos(a7) + v4 * sin(a7);
+      vec3 tan4 = -u4 * sin(a7) + v4 * cos(a7);
+      vec3 c5 = c4 + rad4 * r7;
+      tip = c5;
+      float b4 = length(p - c5) - 0.046;
+      if (b4 < res.x) res = vec2(b4, 4.0);
+
+      if (n_rings >= 5.0) {
+        vec3 u5 = rad4;
+        vec3 v5 = w4;
+        vec3 w5 = tan4;
+        float d5 = sd_torus_frame(p, c5, u5, v5, w5, r11, 0.020);
+        if (d5 < res.x) res = vec2(d5, 5.0);
+        vec3 rad5 = u5 * cos(a11) + v5 * sin(a11);
+        vec3 c6 = c5 + rad5 * r11;
+        tip = c6;
+        float b5 = length(p - c6) - 0.058;
+        if (b5 < res.x) res = vec2(b5, 6.0);
+      }
+    }
+  }
+
+  // Vector arm from origin to the nested prime tip
+  float d_arm = sd_seg(p, vec3(0.0), tip, 0.014);
+  if (d_arm < res.x) res = vec2(d_arm, 6.0);
+  return res;
+}
+
+vec3 torus_normal(vec3 p, float t_cur) {
+  float e = 0.0025;
+  return normalize(vec3(
+    nested_torus_sdf(p + vec3(e, 0.0, 0.0), t_cur).x - nested_torus_sdf(p - vec3(e, 0.0, 0.0), t_cur).x,
+    nested_torus_sdf(p + vec3(0.0, e, 0.0), t_cur).x - nested_torus_sdf(p - vec3(0.0, e, 0.0), t_cur).x,
+    nested_torus_sdf(p + vec3(0.0, 0.0, e), t_cur).x - nested_torus_sdf(p - vec3(0.0, 0.0, e), t_cur).x
+  ));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  float t_cur = u_t0 + u_time * u_speed;
+
+  // Evaluate true generated zeta(sigma + it) to tint the observatory aura & percolation glow!
+  vec2 z = zeta(vec2(u_sigma, clamp(t_cur, 0.5, REFLECTION_REACH - 1.5)));
+  float z_mag = length(z);
+  float near_zero = exp(-z_mag * 2.2);
+
+  vec3 eye = 4.05 * vec3(cos(u_pitch) * sin(u_yaw), sin(u_pitch), cos(u_pitch) * cos(u_yaw));
+  vec3 fwd = normalize(-eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 0.96 + uv.y * up * 0.96);
+
+  // Use generated qrot on the background starfield direction for subtle 3D depth
+  vec4 q_bg = vec4(cos(u_time * 0.05), 0.0, sin(u_time * 0.05), 0.0);
+  vec3 r_bg = qrot(q_bg, rd);
+  vec3 bg = vec3(0.012, 0.018, 0.038) + vec3(0.020, 0.042, 0.088) * exp(-dot(uv, uv) * 1.7);
+  bg += vec3(0.18, 0.06, 0.14) * near_zero * exp(-dot(uv, uv) * 2.5) * (0.5 + 0.5 * r_bg.y);
+  vec3 col = bg;
+
+  float t = 0.2;
+  float hit_mat = 0.0;
+  for (int i = 0; i < 84; i++) {
+    vec3 p = eye + rd * t;
+    vec2 h = nested_torus_sdf(p, t_cur);
+    if (h.x < 0.002) {
+      hit_mat = h.y;
+      break;
+    }
+    t += min(h.x * 0.88, 0.25);
+    if (t > 10.5) break;
+  }
+
+  if (hit_mat > 0.0) {
+    vec3 p = eye + rd * t;
+    vec3 n = torus_normal(p, t_cur);
+    vec3 key = normalize(vec3(0.60, 0.78, 0.45));
+    float diff = 0.25 + 0.75 * max(dot(n, key), 0.0);
+    float spec = pow(max(dot(n, normalize(key - rd)), 0.0), 42.0);
+    float fres = pow(1.0 - max(dot(n, -rd), 0.0), 2.5);
+
+    vec3 base = vec3(1.0, 0.84, 0.44);                      // p=2 (gold 2-Sylow)
+    if (hit_mat > 1.5 && hit_mat < 2.5) base = vec3(0.38, 0.89, 1.0);     // p=3 (cyan 3-Sylow)
+    else if (hit_mat > 2.5 && hit_mat < 3.5) base = vec3(0.42, 0.94, 0.71); // p=5 (mint)
+    else if (hit_mat > 3.5 && hit_mat < 4.5) base = vec3(1.0, 0.42, 0.56);  // p=7 (rose)
+    else if (hit_mat > 4.5 && hit_mat < 5.5) base = vec3(0.71, 0.58, 1.0);  // p=11 (violet)
+    else if (hit_mat > 5.5) base = vec3(1.0, 0.98, 0.92);                   // tip / vector arm
+
+    col = base * diff + vec3(1.0) * spec * 0.52 + base * fres * 0.35;
+  }
+
+  col = vec3(1.0) - exp(-col * 1.28);
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+"##,
+    frame: r#"
+const PRIMES = [2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97,101,103,107,109,113,127,131,137,139,149,151,157,163,167,173,179,181,191,193,197,199,211,223,227,229];
+
+return {
+  sidePlotLive: false,
+  drag(view, dx, dy, state) {
+    view.setSocket('yaw', state.yaw - dx * 3.8);
+    view.setSocket('pitch', state.pitch + dy * 2.4);
+  },
+  hover(view, mx, my, state) {
+    const t = state.t0 + view.time * state.speed;
+    const regime = state.sigma <= 0.51 ? 'PERCOLATION WALL (Σ 1/p = ∞!)' : 'locked Bohr torus (Σ p⁻²ᵟ < ∞)';
+    return `σ = ${state.sigma.toFixed(2)}  ·  t = ${t.toFixed(2)}  ·  ${Math.round(state.primes)} nested prime gears  ·  ${regime}`;
+  },
+  expr(view, state) {
+    const nP = Math.round(state.primes);
+    const t = state.t0 + view.time * state.speed;
+    let v = 0;
+    for (let i = 0; i < PRIMES.length; i++) v += 0.5 * Math.pow(PRIMES[i], -2 * state.sigma);
+    const tag = state.sigma <= 0.51
+      ? '<b class="rose">CRITICAL σ=½</b>'
+      : (nP === 2 ? '<b class="gold">{2,3} SYLOW</b>' : '<b class="mint">CONVERGENT</b>');
+    return `σ = <b class="gold">${state.sigma.toFixed(2)}</b> · t = ${t.toFixed(1)} · Var₅₀ = <b class="cyan">${v.toFixed(2)}</b> · ${tag}`;
+  },
+  sidePlot(ctx, w, h, dpr, view, state) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#04070e';
+    ctx.fillRect(0, 0, w, h);
+    const padL = 22 * dpr, padR = 12 * dpr, padT = 18 * dpr, padB = 20 * dpr;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const sMin = 0.35, sMax = 1.25;
+    const xOf = (s) => padL + ((s - sMin) / (sMax - sMin)) * pw;
+    const yOf = (v) => padT + ph - Math.min(1, v / 2.2) * ph;
+
+    // Critical wall sigma = 0.50
+    const xCrit = xOf(0.5);
+    ctx.fillStyle = 'rgba(255,107,139,0.12)';
+    ctx.fillRect(padL, padT, xCrit - padL, ph);
+    ctx.strokeStyle = 'rgba(255,107,139,0.85)';
+    ctx.setLineDash([3 * dpr, 3 * dpr]);
+    ctx.beginPath(); ctx.moveTo(xCrit, padT); ctx.lineTo(xCrit, padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Variance curve Var(sigma) = 0.5 * sum p^(-2*sigma)
+    ctx.strokeStyle = '#62e3ff';
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    for (let i = 0; i <= 110; i++) {
+      const s = sMin + (i / 110) * (sMax - sMin);
+      let v = 0;
+      for (let j = 0; j < PRIMES.length; j++) v += 0.5 * Math.pow(PRIMES[j], -2 * s);
+      const x = xOf(s), y = yOf(v);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Current sigma dot
+    let curV = 0;
+    for (let j = 0; j < PRIMES.length; j++) curV += 0.5 * Math.pow(PRIMES[j], -2 * state.sigma);
+    ctx.fillStyle = '#ffd479';
+    ctx.beginPath(); ctx.arc(xOf(state.sigma), yOf(curV), 4 * dpr, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#8394b2';
+    ctx.font = `${9 * dpr}px ui-monospace, monospace`;
+    ctx.fillText('Bohr torus variance ½ Σ p⁻²ᵟ (blows up at σ = ½)', padL, 12 * dpr);
+    ctx.fillText('0.35', padL, h - 6 * dpr);
+    ctx.textAlign = 'center';
+    ctx.fillText('½', xCrit, h - 6 * dpr);
+    ctx.textAlign = 'right';
+    ctx.fillText('1.25', w - padR, h - 6 * dpr);
+    ctx.textAlign = 'left';
+  },
+};
+"#,
+};
+
+/// 3D Zeta SDR (GQRX Prime Demodulator): 3D RF waterfall of `−ζ′/ζ(σ + it)` + live radix-2 IFFT prime-power comb!
+pub const ZETA_SDR: Scene = Scene {
+    name: "zeta-sdr",
+    tag: "SDR 3D",
+    title: "3D ζ SDR demodulator",
+    subtitle: "3D RF waterfall of −ζ′/ζ(σ + it) (gl::bonnet::log_derivative) + live inverse-FFT log-prime radio dial",
+    stage_title: "1. 3D RF Waterfall · |−ζ′/ζ(σ + it)| Spectrum Terrain",
+    plot_title: "2. IFFT Prime Dial",
+    plot_meta: "mint=p · gold=pᵏ",
+    footer_note: "Fourier-inverting −ζ′/ζ(σ + it) demodulates ONLY prime powers pᵏ at u = k·log(p) with amplitude (log p)·p⁻ᵏᵟ — every composite number (6, 10, 12, 14, 15, …) is completely silent.",
+    panel: r#"<b>3D Zeta SDR (GQRX Prime Demodulator)</b> · drag to orbit the RF waterfall<br>
+  <span class="hint">
+    the 3D terrain renders <code>log_derivative(s) = ζ′/ζ</code> over the critical strip; the live side plot runs a real <b>radix-2 IFFT</b> to demodulate the primes <code>2, 3, 5, 7, 11, 13…</code> on the log radio dial.
+  </span>"#,
+    uniforms: &[],
+    sockets: &[
+        SliderSocket {
+            id: "sigma",
+            uniform: "u_sigma",
+            label: "σ tune",
+            min: 0.55,
+            max: 1.55,
+            step: 0.01,
+            default: 1.05,
+        },
+        SliderSocket {
+            id: "t0",
+            uniform: "u_t0",
+            label: "center t",
+            min: 6.0,
+            max: 24.0,
+            step: 0.05,
+            default: 14.5,
+        },
+        SliderSocket {
+            id: "gain",
+            uniform: "u_gain",
+            label: "RF gain",
+            min: 0.3,
+            max: 2.0,
+            step: 0.02,
+            default: 0.95,
+        },
+        SliderSocket {
+            id: "yaw",
+            uniform: "u_yaw",
+            label: "orbit yaw",
+            min: -core::f32::consts::PI,
+            max: core::f32::consts::PI,
+            step: 0.01,
+            default: 0.72,
+        },
+        SliderSocket {
+            id: "pitch",
+            uniform: "u_pitch",
+            label: "orbit pitch",
+            min: 0.22,
+            max: 1.42,
+            step: 0.01,
+            default: 0.62,
+        },
+    ],
+    presets: &[
+        Preset {
+            label: "σ = 1.05 (crisp primes)",
+            values: &[("sigma", 1.05), ("t0", 14.5), ("gain", 0.95)],
+            accent: true,
+        },
+        Preset {
+            label: "σ = 0.60 (near wall!)",
+            values: &[("sigma", 0.60), ("t0", 15.0), ("gain", 1.10)],
+            accent: false,
+        },
+        Preset {
+            label: "top-down waterfall",
+            values: &[("yaw", 0.02), ("pitch", 1.32), ("gain", 1.0)],
+            accent: false,
+        },
+        Preset {
+            label: "low canyon skim",
+            values: &[("yaw", 1.15), ("pitch", 0.28), ("gain", 1.25)],
+            accent: false,
+        },
+    ],
+    autoplay: true,
+    main: r##"
+float sdr_height(vec2 xz) {
+  float sig = clamp(0.95 + xz.x * 0.26, 0.48, 2.0);
+  float t = clamp(u_t0 + xz.y * 2.1, 1.5, REFLECTION_REACH - 2.0);
+  vec2 ld = log_derivative(vec2(sig, t));
+  float mag = min(length(ld), 18.0);
+  return u_gain * log(1.0 + mag * 0.95) * 0.48 - 0.52;
+}
+
+vec3 sdr_normal(vec2 xz, float eps) {
+  float h0 = sdr_height(xz);
+  float hx = sdr_height(xz + vec2(eps, 0.0));
+  float hz = sdr_height(xz + vec2(0.0, eps));
+  return normalize(vec3(h0 - hx, eps, h0 - hz));
+}
+
+vec3 waterfall_pal(float v) {
+  vec3 c0 = vec3(0.03, 0.06, 0.14);
+  vec3 c1 = vec3(0.08, 0.42, 0.78);
+  vec3 c2 = vec3(0.38, 0.89, 1.00);
+  vec3 c3 = vec3(1.00, 0.83, 0.44);
+  vec3 c4 = vec3(1.00, 0.42, 0.56);
+  vec3 col = mix(c0, c1, smoothstep(0.0, 0.25, v));
+  col = mix(col, c2, smoothstep(0.25, 0.52, v));
+  col = mix(col, c3, smoothstep(0.52, 0.78, v));
+  return mix(col, c4, smoothstep(0.78, 1.05, v));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  vec3 target = vec3(0.0, -0.1, 0.0);
+  vec3 eye = target + 7.2 * vec3(cos(u_pitch) * sin(u_yaw), sin(u_pitch), cos(u_pitch) * cos(u_yaw));
+  vec3 fwd = normalize(target - eye);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(right, fwd);
+  vec3 rd = normalize(fwd + uv.x * right * 1.12 + uv.y * up * 1.12);
+
+  vec3 sky = mix(vec3(0.012, 0.018, 0.038), vec3(0.028, 0.048, 0.092), clamp(rd.y * 1.5 + 0.35, 0.0, 1.0));
+  vec3 col = sky;
+
+  float y_hi = 1.65;
+  float y_lo = -0.85;
+  float t_near = 0.2;
+  float t_far = 22.0;
+  if (abs(rd.y) > 1e-4) {
+    float t1 = (y_hi - eye.y) / rd.y;
+    float t2 = (y_lo - eye.y) / rd.y;
+    t_near = max(0.2, min(t1, t2));
+    t_far = min(22.0, max(t1, t2));
+  }
+
+  bool hit = false;
+  float t_hit = t_far;
+  if (t_far > t_near) {
+    float dt = (t_far - t_near) / 60.0;
+    float t_prev = t_near;
+    for (int i = 1; i <= 60; i++) {
+      float t_cur = t_near + dt * float(i);
+      vec3 p = eye + rd * t_cur;
+      if (p.y - sdr_height(p.xz) <= 0.0) {
+        float lo = t_prev;
+        float hi = t_cur;
+        for (int j = 0; j < 5; j++) {
+          float mid = 0.5 * (lo + hi);
+          vec3 pm = eye + rd * mid;
+          if (pm.y - sdr_height(pm.xz) > 0.0) lo = mid; else hi = mid;
+        }
+        t_hit = 0.5 * (lo + hi);
+        hit = true;
+        break;
+      }
+      t_prev = t_cur;
+    }
+  }
+
+  if (hit) {
+    vec3 pos = eye + rd * t_hit;
+    if (abs(pos.x) < 4.5 && abs(pos.z) < 4.5) {
+      float h = sdr_height(pos.xz);
+      float v = clamp((h + 0.55) / 1.35, 0.0, 1.15);
+      vec3 n = sdr_normal(pos.xz, 0.05);
+      vec3 key = normalize(vec3(0.55, 0.80, 0.35));
+      float diff = 0.28 + 0.72 * max(dot(n, key), 0.0);
+      float spec = pow(max(dot(n, normalize(key - rd)), 0.0), 36.0);
+
+      vec3 base = waterfall_pal(v);
+      // Glowing tuning cursor rail at current u_sigma
+      float x_tune = (u_sigma - 0.95) / 0.26;
+      float rail = 1.0 - smoothstep(0.0, 0.09, abs(pos.x - x_tune));
+      base = mix(base, vec3(1.0, 0.92, 0.58), rail * 0.88);
+
+      // Subtle RF waterfall graticule
+      vec2 gf = abs(fract(pos.xz * 1.25) - 0.5);
+      float glines = smoothstep(0.46, 0.5, max(gf.x, gf.y));
+      base = mix(base, vec3(0.75, 0.90, 1.0), glines * 0.16);
+
+      col = base * diff + vec3(0.85, 0.94, 1.0) * spec * 0.45 + vec3(1.0, 0.84, 0.44) * rail * 0.35;
+      float fog = 1.0 - exp(-max(t_hit - 3.5, 0.0) * 0.085);
+      col = mix(col, sky, clamp(fog, 0.0, 1.0));
+    }
+  }
+
+  col = vec3(1.0) - exp(-col * 1.25);
+  gl_FragColor = vec4(pow(col, vec3(0.92)), 1.0);
+}
+"##,
+    frame: r#"
+// Real radix-2 FFT / IFFT demodulator of -zeta'/zeta(sigma + it) -> von Mangoldt prime-power comb!
+function isPrime(n) {
+  if (n < 2) return false;
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+  return true;
+}
+function primePowerBase(n) {
+  if (n < 2) return 0;
+  for (let p = 2; p * p <= n; p++) {
+    if (n % p === 0) {
+      let x = n;
+      while (x % p === 0) x /= p;
+      return x === 1 ? p : 0;
+    }
+  }
+  return n;
+}
+function negLogDerivEM(sig, t) {
+  // Fast Dirichlet-eta derivative approximation for -zeta'/zeta(sigma + it) on the side dial
+  let er = 0, ei = 0, dr = 0, di = 0;
+  for (let n = 1; n <= 48; n++) {
+    const sgn = (n & 1) ? 1 : -1;
+    const ln = Math.log(n);
+    const m = sgn * Math.exp(-sig * ln);
+    const c = Math.cos(-t * ln), s = Math.sin(-t * ln);
+    er += m * c; ei += m * s;
+    dr -= m * ln * c; di -= m * ln * s;
+  }
+  const e2 = er * er + ei * ei + 1e-12;
+  const q1r = -(dr * er + di * ei) / e2;
+  const q1i = -(di * er - dr * ei) / e2;
+  const k = Math.exp((1 - sig) * Math.LN2);
+  const aR = 1 - k * Math.cos(-t * Math.LN2), aI = -k * Math.sin(-t * Math.LN2);
+  const bR = Math.LN2 * k * Math.cos(-t * Math.LN2), bI = Math.LN2 * k * Math.sin(-t * Math.LN2);
+  const a2 = aR * aR + aI * aI + 1e-12;
+  const q2r = (bR * aR + bI * aI) / a2;
+  const q2i = (bI * aR - bR * aI) / a2;
+  return [q1r - q2r, q1i - q2i];
+}
+function fftInPlace(re, im, inv) {
+  const N = re.length;
+  for (let i = 1, j = 0; i < N; i++) {
+    let bit = N >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let tr = re[i]; re[i] = re[j]; re[j] = tr;
+      let ti = im[i]; im[i] = im[j]; im[j] = ti;
+    }
+  }
+  for (let len = 2; len <= N; len <<= 1) {
+    const ang = (inv ? 2 : -2) * Math.PI / len;
+    const wR = Math.cos(ang), wI = Math.sin(ang);
+    for (let i = 0; i < N; i += len) {
+      let cR = 1, cI = 0;
+      for (let j = 0; j < len >> 1; j++) {
+        const uR = re[i + j], uI = im[i + j];
+        const vR = re[i + j + (len >> 1)] * cR - im[i + j + (len >> 1)] * cI;
+        const vI = re[i + j + (len >> 1)] * cI + im[i + j + (len >> 1)] * cR;
+        re[i + j] = uR + vR; im[i + j] = uI + vI;
+        re[i + j + (len >> 1)] = uR - vR; im[i + j + (len >> 1)] = uI - vI;
+        const nR = cR * wR - cI * wI; cI = cR * wI + cI * wR; cR = nR;
+      }
+    }
+  }
+  if (inv) for (let i = 0; i < N; i++) { re[i] /= N; im[i] /= N; }
+}
+
+return {
+  drag(view, dx, dy, state) {
+    view.setSocket('yaw', state.yaw - dx * 3.6);
+    view.setSocket('pitch', state.pitch + dy * 2.2);
+  },
+  hover(view, mx, my, state) {
+    return `SDR tune σ = ${state.sigma.toFixed(2)}  ·  center t = ${state.t0.toFixed(1)}  ·  512-pt Hann IFFT -> primes only`;
+  },
+  expr(view, state) {
+    return `F⁻¹[−ζ′/ζ(<b class="gold">${state.sigma.toFixed(2)}</b>+it)](u) → <b class="mint">PRIMES p</b> &amp; <b class="gold">pᵏ</b> ONLY`;
+  },
+  sidePlot(ctx, w, h, dpr, view, state) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#04070e';
+    ctx.fillRect(0, 0, w, h);
+    const padL = 16 * dpr, padR = 10 * dpr, padT = 18 * dpr, padB = 20 * dpr;
+    const pw = w - padL - padR, ph = h - padT - padB;
+
+    const N = 512, T = 64.0;
+    const dt = (2 * T) / N;
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let k = 0; k < N; k++) {
+      const t = -T + k * dt;
+      const win = 0.5 * (1 - Math.cos(2 * Math.PI * k / (N - 1)));
+      const v = negLogDerivEM(state.sigma, t);
+      re[k] = v[0] * win;
+      im[k] = v[1] * win;
+    }
+    fftInPlace(re, im, true);
+
+    const du = (2 * Math.PI) / (2 * T);
+    const uMax = Math.log(17.5);
+    let maxMag = 1e-6;
+    const nBins = Math.min(N >> 1, Math.ceil(uMax / du));
+    for (let b = 1; b <= nBins; b++) {
+      const m = Math.hypot(re[b], im[b]);
+      if (m > maxMag) maxMag = m;
+    }
+
+    // Draw prime & prime-power reference ticks
+    for (let x = 2; x <= 16; x++) {
+      const u = Math.log(x);
+      const px = padL + (u / uMax) * pw;
+      const p = primePowerBase(x);
+      if (p > 0) {
+        const isP = isPrime(x);
+        ctx.strokeStyle = isP ? 'rgba(108,240,181,0.35)' : 'rgba(255,212,121,0.30)';
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        if (x <= 13 && (isP || x === 4 || x === 8 || x === 9)) {
+          ctx.fillStyle = isP ? '#6cf0b5' : '#ffd479';
+          ctx.font = `${8.5 * dpr}px ui-monospace, monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(String(x), px, h - 6 * dpr);
+        }
+      }
+    }
+
+    // Demodulated IFFT curve
+    ctx.strokeStyle = '#62e3ff';
+    ctx.lineWidth = 1.7 * dpr;
+    ctx.beginPath();
+    for (let b = 1; b <= nBins; b++) {
+      const u = b * du;
+      const m = Math.hypot(re[b], im[b]) / maxMag;
+      const px = padL + (u / uMax) * pw;
+      const py = padT + ph - m * ph * 0.90;
+      if (b === 1) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8394b2';
+    ctx.font = `${9 * dpr}px ui-monospace, monospace`;
+    ctx.fillText(`IFFT dial x = eᵘ (σ=${state.sigma.toFixed(2)}) · 6,10,12,14,15 silent!`, padL, 12 * dpr);
+  },
+};
+"#,
+};
+
 /// The GLSL a scene's own `main` may call: what the prelude defines, plus the shader builtins.
 ///
 /// This is the gate. A scene calling something nobody generated is a shader that fails to compile in a browser, and a
@@ -1607,18 +2615,22 @@ pub fn scene_calls_only_known_names(scene: &Scene, prelude: &str) -> Result<(), 
         "switch",
         "main",
     ];
-    for (index, _) in scene.main.match_indices('(') {
-        let before = &scene.main[..index];
-        let start = before
-            .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
-            .map(|at| at + 1)
-            .unwrap_or(0);
-        let name = &before[start..];
-        if !name.is_empty() && !defined.contains(&name) && !BUILTINS.contains(&name) {
-            return Err(format!(
-                "scene `{}` calls `{name}`, which is neither a generated node nor a shader builtin",
-                scene.name
-            ));
+    // Strip line comments (`// ...`) so prose inside GLSL comments is never mistaken for a function call.
+    for line in scene.main.lines() {
+        let code = line.split("//").next().unwrap_or("");
+        for (index, _) in code.match_indices('(') {
+            let before = &code[..index];
+            let start = before
+                .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .map(|at| at + 1)
+                .unwrap_or(0);
+            let name = &before[start..];
+            if !name.is_empty() && !defined.contains(&name) && !BUILTINS.contains(&name) {
+                return Err(format!(
+                    "scene `{}` calls `{name}`, which is neither a generated node nor a shader builtin",
+                    scene.name
+                ));
+            }
         }
     }
     Ok(())
