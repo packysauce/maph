@@ -530,9 +530,11 @@ impl TwentyThreeProductsMultiplyThreeByThree {
 // --- composition: the Kronecker product of two schemes ------------------------------------------------
 
 /// A form whose entries were computed at run time (a composition) rather than written down.
+#[cfg(feature = "std")]
 pub type OwnedForm = Vec<(i8, usize)>;
 
 /// A scheme whose forms were built at run time: [`Product`] with owned forms.
+#[cfg(feature = "std")]
 pub struct OwnedProduct {
     pub left: OwnedForm,
     pub right: OwnedForm,
@@ -540,6 +542,7 @@ pub struct OwnedProduct {
 }
 
 /// The identity check of [`computes_product`], for a scheme assembled at run time.
+#[cfg(feature = "std")]
 pub fn computes_owned_product<const M: usize, const N: usize, const P: usize>(
     scheme: &[OwnedProduct],
 ) -> bool {
@@ -574,6 +577,7 @@ pub fn computes_owned_product<const M: usize, const N: usize, const P: usize>(
 }
 
 /// The tensor product of two forms: the flat index `(i, i')` of the big matrix, in row-major order.
+#[cfg(feature = "std")]
 fn tensor_form(a: Form, cols: usize, b: Form, cols2: usize, rows2: usize) -> OwnedForm {
     let mut out: OwnedForm = Vec::new();
     for (ca, ia) in a {
@@ -594,7 +598,8 @@ fn tensor_form(a: Form, cols: usize, b: Form, cols2: usize, rows2: usize) -> Own
 /// `sum_r alpha_r (x) beta_r (x) gamma_r` tensored with `sum_s alpha'_s (x) beta'_s (x) gamma'_s` is
 /// `sum_{r,s} (alpha_r (x) alpha'_s) (x) (beta_r (x) beta'_s) (x) (gamma_r (x) gamma'_s)`: `R * R'` products,
 /// and the shape multiplies, so `<M,N,P> (x) <M',N',P'> = <MM', NN', PP'>`. Strassen with itself is Strassen on
-/// 2x2 blocks: 49 products for <4,4,4>.
+/// 2x2 blocks: 49 products for `<4,4,4>`.
+#[cfg(feature = "std")]
 pub fn kronecker<
     const M: usize,
     const N: usize,
