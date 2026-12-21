@@ -880,7 +880,7 @@ fn ray_from_tight_mask(mask: &[u64], hom_rows: &[Vec<Frac>]) -> Result<Vec<i128>
 }
 
 #[allow(clippy::type_complexity)]
-fn checkpoint_classes(
+pub fn checkpoint_classes(
     ckpt_path: &Path,
 ) -> Result<
     (
