@@ -265,6 +265,19 @@ pub const fn words_for_bits(m: usize) -> usize {
     w
 }
 
+/// Smallest power-of-two 64-bit word count (`>= 2`) covering `m` active bits **plus** at least one
+/// spare 64-bit top word for the coprime-stride hologram (`m <= (W - 1) * 64`).
+///
+/// When `m` is an exact multiple of a power-of-two mask width (such as `m = 128` in `Mask128`),
+/// this promotes to the next power of two (`Mask256`, `W = 4`) so the hologram is guaranteed on.
+pub const fn words_for_bits_with_holo(m: usize) -> usize {
+    let mut w = 2usize;
+    while (w - 1) * 64 < m {
+        w *= 2;
+    }
+    w
+}
+
 /// **The coprime-stride hologram is a bitwise-OR homomorphism** across power-of-two mask widths:
 /// `H(p | n) == H(p) | H(n)` on `Pow2Mask<4>` (`m_base = 144`, `(2,2,4,4)` Class #7) and
 /// `Pow2Mask<8>` (`m_base = 256`, `(2,2,4,5)` Class #3).

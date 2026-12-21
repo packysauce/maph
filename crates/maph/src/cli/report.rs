@@ -757,34 +757,55 @@ pub struct Hit {
 ///   widget background explicitly; a transparent panel behind a translucent border reads as a misaligned box.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
 pub const REPORT_STYLE: &str = "\
-:root { color-scheme: light dark; }
-h1 { font-size: 1.45rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-.sub { color: var(--vscode-descriptionForeground, GrayText); margin: 0 0 20px; font-size: 0.88rem; }
-h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 26px 0 8px;
-     color: var(--vscode-descriptionForeground, GrayText); font-weight: 600; }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
-.stat { border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
-        border-radius: 6px; padding: 9px 11px; }
-.n { display: block; font-size: 1.45rem; font-weight: 650; line-height: 1.1;
-     font-variant-numeric: tabular-nums; }
-.l { font-size: 0.75rem; color: var(--vscode-descriptionForeground, GrayText); }
-.panel { overflow-x: auto; border: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.35));
-         border-radius: 6px; background: var(--vscode-editorWidget-background, Canvas); }
-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 5px 10px;
-         border-bottom: 1px solid var(--vscode-widget-border, rgba(127,127,127,0.25)); }
-th { font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
-     color: var(--vscode-descriptionForeground, GrayText);
-     background: var(--vscode-editorWidget-background, Canvas); }
+:root {
+  color-scheme: light dark;
+  --maph-bg: var(--vscode-editor-background, #04070e);
+  --maph-hdr: var(--vscode-sideBar-background, #080d18);
+  --maph-panel: var(--vscode-editorWidget-background, #0b111e);
+  --maph-card: var(--vscode-editorWidget-background, #0d1424);
+  --maph-border: var(--vscode-widget-border, #1c2b47);
+  --maph-ink: var(--vscode-editor-foreground, #e3ebf9);
+  --maph-dim: var(--vscode-descriptionForeground, #8394b2);
+  --maph-cyan: var(--vscode-charts-blue, #62e3ff);
+  --maph-gold: var(--vscode-charts-yellow, #ffd479);
+  --maph-mint: var(--vscode-charts-green, #6cf0b5);
+  --maph-rose: var(--vscode-charts-red, #ff6b8b);
+}
+* { box-sizing: border-box; }
+main { background: var(--maph-bg); color: var(--maph-ink);
+       max-width: 1080px; margin: 0 auto; padding: 24px 22px 56px; }
+h1 { font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
+     font-size: 1.5rem; margin: 0 0 6px; letter-spacing: 0.02em; color: #fff; }
+.sub { color: var(--maph-dim); margin: 0 0 22px; font-size: 0.88rem; max-width: 74ch; }
+h2 { font-family: var(--vscode-editor-font-family, ui-monospace, Menlo, monospace);
+     font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.11em; margin: 28px 0 10px;
+     color: var(--maph-dim); font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--maph-border); }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--maph-border); border-radius: 11px; padding: 11px 13px; background: var(--maph-card);
+        min-width: 0; overflow: hidden; }
+.n { display: block; font-family: var(--vscode-editor-font-family, ui-monospace, Menlo, monospace);
+     font-size: clamp(1rem, 1.35rem, 1.5rem); font-weight: 700; line-height: 1.2; color: var(--maph-gold);
+     font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.l { font-size: 0.72rem; color: var(--maph-dim); margin-top: 4px; display: block;
+     font-family: var(--vscode-editor-font-family, ui-monospace, Menlo, monospace); }
+.panel { overflow-x: auto; border: 1px solid var(--maph-border);
+         border-radius: 12px; background: var(--maph-panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 11px; border-bottom: 1px solid rgba(28, 43, 71, 0.72); }
+th { font-family: var(--vscode-editor-font-family, ui-monospace, Menlo, monospace);
+     font-weight: 700; font-size: 0.70rem; text-transform: uppercase; letter-spacing: 0.08em;
+     color: var(--maph-dim); background: var(--maph-hdr); }
 tbody tr:last-child td { border-bottom: none; }
-td.bad { color: var(--vscode-charts-red, #f14c4c); font-weight: 600; }
-td.ok { color: var(--vscode-charts-green, #89d185); font-weight: 600; }
-.bar { display: block; width: 100%; height: 6px; border-radius: 3px;
-       background: var(--vscode-widget-border, rgba(127,127,127,0.25)); }
-.bar span { display: block; height: 6px; border-radius: 3px;
-            background: var(--vscode-charts-blue, #4ea1ff); }
-td.muted { color: var(--vscode-descriptionForeground, GrayText); }
-code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 0.9em; }
+td.bad { color: var(--maph-rose); font-weight: 700; }
+td.ok { color: var(--maph-mint); font-weight: 700; }
+.bar { display: block; width: 100%; height: 7px; border-radius: 4px;
+       background: rgba(28, 43, 71, 0.8); overflow: hidden; }
+.bar span { display: block; height: 7px; border-radius: 4px;
+            background: linear-gradient(90deg, var(--maph-cyan), var(--maph-gold)); }
+td.muted { color: var(--maph-dim); }
+code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 0.88em;
+       color: var(--maph-cyan); background: rgba(98, 227, 255, 0.08);
+       padding: 1px 5px; border-radius: 4px; }
 ";
 /// Write the report, or check it is current.
 #[cfg(all(feature = "registry", feature = "fuzz"))]
