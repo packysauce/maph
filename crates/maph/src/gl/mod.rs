@@ -20,11 +20,12 @@
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
 pub use crate::ir::{
-    Field, GlslFn, Port, ShaderNode, Signature, ToShaderNode, ToWgslNode, WgslFn, WgslNode,
+    CudaFn, CudaNode, Field, GlslFn, MetalFn, MetalNode, Port, ShaderNode, Signature, ToCudaNode,
+    ToMetalNode, ToShaderNode, ToWgslNode, WgslFn, WgslNode,
 };
 #[cfg(feature = "registry")]
-pub use crate::ir::{shader_nodes, wgsl_nodes};
-pub use maph_macros::{glsl, wgsl};
+pub use crate::ir::{cuda_nodes, metal_nodes, shader_nodes, wgsl_nodes};
+pub use maph_macros::{cuda, glsl, metal, wgsl};
 
 pub mod bonnet;
 pub mod cyclotomic;
@@ -322,6 +323,247 @@ pub fn wgsl_roots() -> String {
 /// Without the registry there is no population to walk.
 #[cfg(not(feature = "registry"))]
 pub fn wgsl_roots() -> String {
+    String::new()
+}
+
+/// Fill a `{{NAME}}` template from a function's const generic parameters: attribute defaults
+/// first, then explicit bindings. Every parameter must receive an integer literal, and every
+/// binding must name a parameter; leftover placeholders are an error rather than broken source.
+pub fn render_const_template(
+    template: &str,
+    params: &[&str],
+    defaults: &[(&str, &str)],
+    bindings: &[(String, String)],
+) -> Result<String, String> {
+    for (name, value) in bindings {
+        if !params.contains(&name.as_str()) {
+            continue;
+        }
+        if value.is_empty() || !value.chars().all(|c| c.is_ascii_digit()) {
+            return Err(format!("`{name}={value}` is not an integer literal"));
+        }
+    }
+    let mut resolved: Vec<(String, String)> = defaults
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    for (name, value) in bindings {
+        if !params.contains(&name.as_str()) {
+            continue;
+        }
+        if let Some(slot) = resolved.iter_mut().find(|(key, _)| key == name) {
+            slot.1 = value.clone();
+        } else {
+            resolved.push((name.clone(), value.clone()));
+        }
+    }
+    let mut out = template.to_string();
+    for param in params {
+        let Some((_, value)) = resolved.iter().find(|(key, _)| key == param) else {
+            return Err(format!(
+                "missing value for const parameter `{param}`: pass `--const {param}=<int>`"
+            ));
+        };
+        out = out.replace(&format!("{{{{{param}}}}}"), value);
+    }
+    if out.contains("{{") {
+        return Err("unresolved template placeholder in emitted source".to_string());
+    }
+    Ok(out)
+}
+
+/// Several CUDA roots under one set of const generic bindings: shared dependencies appear once,
+/// each instantiated at the same values.
+pub fn cuda_with_dependencies_bound(
+    roots: &[&CudaFn],
+    bindings: &[(String, String)],
+) -> Result<String, String> {
+    fn walk<'a>(
+        function: &'a CudaFn,
+        seen: &mut Vec<&'a str>,
+        out: &mut String,
+        bindings: &[(String, String)],
+    ) -> Result<(), String> {
+        if seen.contains(&function.name) {
+            return Ok(());
+        }
+        seen.push(function.name);
+        for dependency in function.dependencies {
+            walk(dependency, seen, out, bindings)?;
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(&function.render(bindings)?);
+        Ok(())
+    }
+    let mut seen = Vec::new();
+    let mut out = String::new();
+    for root in roots {
+        walk(root, &mut seen, &mut out, bindings)?;
+    }
+    Ok(out)
+}
+
+/// Several CUDA roots with attribute defaults only; a parameterized template with no defaults
+/// falls back to its raw (placeholder) definition, which callers that need a concrete source
+/// should render through [`cuda_with_dependencies_bound`].
+pub fn cuda_with_dependencies(roots: &[&CudaFn]) -> String {
+    cuda_with_dependencies_bound(roots, &[]).unwrap_or_else(|_| {
+        fn walk<'a>(function: &'a CudaFn, seen: &mut Vec<&'a str>, out: &mut String) {
+            if seen.contains(&function.name) {
+                return;
+            }
+            seen.push(function.name);
+            for dependency in function.dependencies {
+                walk(dependency, seen, out);
+            }
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            out.push_str(function.definition);
+        }
+        let mut seen = Vec::new();
+        let mut out = String::new();
+        for root in roots {
+            walk(root, &mut seen, &mut out);
+        }
+        out
+    })
+}
+
+impl CudaFn {
+    /// Render the template at `bindings` over the attribute defaults.
+    pub fn render(&self, bindings: &[(String, String)]) -> Result<String, String> {
+        render_const_template(self.template, self.params, self.defaults, bindings)
+    }
+
+    /// The definition, preceded by every definition it depends on, each appearing once (defaults only).
+    pub fn with_dependencies(&self) -> String {
+        cuda_with_dependencies(&[self])
+    }
+
+    /// The same, with const generic bindings supplied by the caller.
+    pub fn with_dependencies_bound(&self, bindings: &[(String, String)]) -> Result<String, String> {
+        cuda_with_dependencies_bound(&[self], bindings)
+    }
+}
+
+/// Every CUDA root, in name order, with dependencies first.
+#[cfg(feature = "registry")]
+pub fn cuda_roots() -> String {
+    let mut roots: Vec<&CudaFn> = crate::ir::cuda_nodes()
+        .map(|node| node.root)
+        .filter(|root| {
+            root.params
+                .iter()
+                .all(|param| root.defaults.iter().any(|(name, _)| name == param))
+        })
+        .collect();
+    roots.sort_by_key(|root| root.name);
+    cuda_with_dependencies(&roots)
+}
+
+/// Without the registry there is no population to walk.
+#[cfg(not(feature = "registry"))]
+pub fn cuda_roots() -> String {
+    String::new()
+}
+
+/// Several MSL roots under one set of const generic bindings: shared dependencies appear once,
+/// each instantiated at the same values.
+pub fn metal_with_dependencies_bound(
+    roots: &[&MetalFn],
+    bindings: &[(String, String)],
+) -> Result<String, String> {
+    fn walk<'a>(
+        function: &'a MetalFn,
+        seen: &mut Vec<&'a str>,
+        out: &mut String,
+        bindings: &[(String, String)],
+    ) -> Result<(), String> {
+        if seen.contains(&function.name) {
+            return Ok(());
+        }
+        seen.push(function.name);
+        for dependency in function.dependencies {
+            walk(dependency, seen, out, bindings)?;
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(&function.render(bindings)?);
+        Ok(())
+    }
+    let mut seen = Vec::new();
+    let mut out = String::new();
+    for root in roots {
+        walk(root, &mut seen, &mut out, bindings)?;
+    }
+    Ok(out)
+}
+
+/// Several MSL roots with attribute defaults only; a parameterized template with no defaults
+/// falls back to its raw (placeholder) definition.
+pub fn metal_with_dependencies(roots: &[&MetalFn]) -> String {
+    metal_with_dependencies_bound(roots, &[]).unwrap_or_else(|_| {
+        fn walk<'a>(function: &'a MetalFn, seen: &mut Vec<&'a str>, out: &mut String) {
+            if seen.contains(&function.name) {
+                return;
+            }
+            seen.push(function.name);
+            for dependency in function.dependencies {
+                walk(dependency, seen, out);
+            }
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            out.push_str(function.definition);
+        }
+        let mut seen = Vec::new();
+        let mut out = String::new();
+        for root in roots {
+            walk(root, &mut seen, &mut out);
+        }
+        out
+    })
+}
+
+impl MetalFn {
+    /// Render the template at `bindings` over the attribute defaults.
+    pub fn render(&self, bindings: &[(String, String)]) -> Result<String, String> {
+        render_const_template(self.template, self.params, self.defaults, bindings)
+    }
+
+    /// The definition, preceded by every definition it depends on, each appearing once (defaults only).
+    pub fn with_dependencies(&self) -> String {
+        metal_with_dependencies(&[self])
+    }
+
+    /// The same, with const generic bindings supplied by the caller.
+    pub fn with_dependencies_bound(&self, bindings: &[(String, String)]) -> Result<String, String> {
+        metal_with_dependencies_bound(&[self], bindings)
+    }
+}
+
+/// Every MSL root, in name order, with dependencies first.
+#[cfg(feature = "registry")]
+pub fn metal_roots() -> String {
+    let mut roots: Vec<&MetalFn> = crate::ir::metal_nodes()
+        .map(|node| node.root)
+        .filter(|root| {
+            root.params
+                .iter()
+                .all(|param| root.defaults.iter().any(|(name, _)| name == param))
+        })
+        .collect();
+    roots.sort_by_key(|root| root.name);
+    metal_with_dependencies(&roots)
+}
+
+/// Without the registry there is no population to walk.
+#[cfg(not(feature = "registry"))]
+pub fn metal_roots() -> String {
     String::new()
 }
 

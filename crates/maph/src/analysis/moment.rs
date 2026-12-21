@@ -43,7 +43,7 @@
 //! ```
 
 use crate::matrix::Matrix;
-use maph_macros::maph;
+use maph_macros::{cuda, maph, metal};
 /// The sum of squares of a family.
 ///
 /// ```
@@ -52,6 +52,8 @@ use maph_macros::maph;
 /// assert_eq!(second_moment([1, 2, 3]), 14);
 /// assert_eq!(second_moment([0, 0, 0]), 0);
 /// ```
+#[cuda(SIZE = 3)]
+#[metal(SIZE = 3)]
 pub const fn second_moment<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
     let mut total = 0i64;
     let mut index = 0usize;
@@ -98,6 +100,8 @@ pub const fn count_at_least<const SIZE: usize>(family: [i64; SIZE], threshold: i
 /// assert_eq!(total([1, 2, 3]), 6);
 /// assert_eq!(total([3, 2, 1]), 6);
 /// ```
+#[cuda(SIZE = 3)]
+#[metal(SIZE = 3)]
 pub const fn total<const SIZE: usize>(family: [i64; SIZE]) -> i64 {
     let mut sum = 0i64;
     let mut index = 0usize;

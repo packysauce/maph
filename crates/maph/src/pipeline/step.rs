@@ -16,7 +16,7 @@
 //! — belongs to the host. FDTD needs two steps in a fixed order; heat needs one. That ordering is not a graph: a
 //! graph cannot carry a cycle (the numbering claim), and a leapfrog is exactly a cycle in time.
 
-use crate::lower::{Emit, EmitError, Glsl, Wgsl};
+use crate::lower::{Cuda, Emit, EmitError, Glsl, Metal, Wgsl};
 use crate::rewrite::{BodyGraph, Source};
 
 /// A step: its name, and the builder for its graph — which carries its own parameters.
@@ -42,6 +42,16 @@ impl Step {
     /// The step as a GLSL function.
     pub fn glsl(&self) -> Result<String, EmitError> {
         Glsl.emit(&self.graph())
+    }
+
+    /// The step as a CUDA C function.
+    pub fn cuda(&self) -> Result<String, EmitError> {
+        Cuda.emit(&self.graph())
+    }
+
+    /// The step as a Metal Shading Language function.
+    pub fn metal(&self) -> Result<String, EmitError> {
+        Metal.emit(&self.graph())
     }
 
     /// One value out, from one value per declared parameter.
@@ -92,8 +102,11 @@ impl Evaluator {
             let node = self.graph.node(index as u32);
             let read = |at: usize, values: &[f32]| -> Result<f32, String> {
                 match node.inputs.get(at) {
-                    Some(Source::Node(input)) => Ok(values[*input as usize]),
+                    Some(Source::Node(input)) | Some(Source::NodePort(input, _)) => {
+                        Ok(values[*input as usize])
+                    }
                     Some(Source::Fixed(value)) => Ok(*value as f32),
+                    Some(Source::FixedFloat(bits)) => Ok(f32::from_bits(*bits)),
                     Some(Source::Parameter(index)) => reads
                         .get(*index as usize)
                         .copied()
@@ -129,8 +142,11 @@ pub fn evaluate(graph: &BodyGraph, reads: &[f32]) -> Result<f32, String> {
         let node = graph.node(id);
         let read = |index: usize| -> Result<f32, String> {
             match node.inputs.get(index) {
-                Some(Source::Node(input)) => Ok(values[*input as usize]),
+                Some(Source::Node(input)) | Some(Source::NodePort(input, _)) => {
+                    Ok(values[*input as usize])
+                }
                 Some(Source::Fixed(value)) => Ok(*value as f32),
+                Some(Source::FixedFloat(bits)) => Ok(f32::from_bits(*bits)),
                 Some(Source::Parameter(index)) => reads
                     .get(*index as usize)
                     .copied()
@@ -208,6 +224,46 @@ mod tests {
         assert!(wgsl.contains(" + "), "{wgsl}");
         assert!(wgsl.contains(" * "), "{wgsl}");
         assert!(!wgsl.contains("add("), "{wgsl}");
+    }
+
+    /// The same graph writes for CUDA and Metal through the same leaves: infix operators, C locals.
+    #[test]
+    fn a_step_emits_cuda_and_metal() {
+        let step = Step {
+            name: "test.advance",
+            build: advance,
+        };
+        for (target, text) in [
+            ("cuda", step.cuda().expect("a kernel body")),
+            ("metal", step.metal().expect("a kernel body")),
+        ] {
+            assert!(
+                text.contains(
+                    "float emitted(float here, float next, float previous, float courant)"
+                ),
+                "{target}: {text}"
+            );
+            assert!(text.contains("(-n0)"), "{target}: {text}");
+            assert!(text.contains(" + "), "{target}: {text}");
+            assert!(text.contains(" * "), "{target}: {text}");
+            assert!(!text.contains("add("), "{target}: {text}");
+        }
+    }
+
+    /// Every registered step writes for both CUDA and Metal: the leaf vocabulary is filled for the graph.
+    #[cfg(feature = "registry")]
+    #[test]
+    fn every_registered_step_writes_cuda_and_metal() {
+        for step in crate::step::steps() {
+            let metal = step
+                .metal()
+                .unwrap_or_else(|error| panic!("{}: {error}", step.name));
+            let cuda = step
+                .cuda()
+                .unwrap_or_else(|error| panic!("{}: {error}", step.name));
+            assert!(metal.contains("float n"), "{metal}");
+            assert!(cuda.contains("float n"), "{cuda}");
+        }
     }
 
     #[test]

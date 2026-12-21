@@ -92,8 +92,24 @@ pub enum Source {
         /// Which of its outputs.
         port: u8,
     },
-    /// A constant, carried with the picture because it has no node to come from.
+    /// An integer constant, carried with the picture because it has no node to come from.
     Fixed(i64),
+    /// A floating-point constant stored as IEEE-754 `f32` bits so `Source` stays `Eq`.
+    FixedFloat(u32),
+    /// A named group input parameter, wired from `NodeGroupInput` when building a Blender node group.
+    Parameter {
+        /// Parameter index in declaration order.
+        index: u8,
+        /// Socket name on the group interface.
+        name: String,
+    },
+}
+
+impl Source {
+    /// Construct a floating-point constant source (`f32` stored as exact IEEE-754 bits).
+    pub const fn fixed_f32(value: f32) -> Self {
+        Self::FixedFloat(value.to_bits())
+    }
 }
 
 /// One input socket: a name, and where its value comes from.
@@ -105,19 +121,35 @@ pub struct Input {
     pub source: Source,
 }
 
-/// One node: a kind, and its input sockets in order.
+/// One node: a kind, an optional `.operation` mode (e.g. `ShaderNodeMath` -> `"EXPONENT"`),
+/// and its input sockets in order.
 #[derive(Refs, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Node {
     /// The kind, which the target program interprets.
     pub kind: String,
+    /// Optional Blender `.operation` enum setting (`MULTIPLY`, `EXPONENT`, `ABSOLUTE`, `SCALE`, ...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<String>,
     /// Its inputs.
     pub inputs: Vec<Input>,
+}
+
+/// One declared group input parameter on a [`Graph`], so open graphs lower cleanly into Blender node groups.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupParam {
+    /// Parameter socket name (e.g. `"pos"`, `"sigma"`, `"t"`).
+    pub name: String,
+    /// Algebraic type (`"Real"`, `"Vec3"`, `"Complex2"`, `"Quaternion"`).
+    pub algebra: String,
 }
 
 /// A graph that can only point backwards, which is what makes it acyclic by construction.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Graph {
     nodes: Vec<Node>,
+    /// Optional named group parameters when lowered from an open [`crate::rewrite::BodyGraph`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<GroupParam>,
 }
 
 /// A link that would point forwards, so it cannot be written.
@@ -130,6 +162,18 @@ impl Graph {
         let index = self.nodes.len() as u32;
         self.nodes.push(Node {
             kind: kind.to_string(),
+            operation: None,
+            inputs: Vec::new(),
+        });
+        index
+    }
+
+    /// Add a node with an explicit `.operation` mode (such as `ShaderNodeMath` + `"EXPONENT"`).
+    pub fn push_with_op(&mut self, kind: &str, operation: Option<&str>) -> u32 {
+        let index = self.nodes.len() as u32;
+        self.nodes.push(Node {
+            kind: kind.to_string(),
+            operation: operation.map(str::to_string),
             inputs: Vec::new(),
         });
         index
@@ -144,6 +188,7 @@ impl Graph {
         let index = self.nodes.len() as u32;
         self.nodes.push(Node {
             kind: kind.name.to_string(),
+            operation: None,
             inputs: kind
                 .inputs
                 .iter()
@@ -918,6 +963,7 @@ pub mod blender {
     pub const fn name_of(node: BlenderNode) -> &'static str {
         match node {
             BlenderNode::Native(idname) => idname,
+            BlenderNode::NativeOp { idname, .. } => idname,
             BlenderNode::Group(group) => group,
         }
     }
