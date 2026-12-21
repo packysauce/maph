@@ -73,6 +73,11 @@ pub trait Dialect {
 
     /// The target's spelling for this operation, when the table declares one.
     fn spell(&self, operation: &OpSpec) -> Option<&'static str>;
+
+    /// Optional `.operation` mode on the emitted node (used by Blender for `ShaderNodeMath` / `ShaderNodeVectorMath`).
+    fn operation(&self, _operation: &OpSpec) -> Option<&'static str> {
+        None
+    }
 }
 
 /// The shader spelling: a named function per operation.
@@ -98,6 +103,10 @@ impl Dialect for Blender {
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
         crate::operators::targets_of(operation).and_then(|targets| targets.blender_name())
+    }
+
+    fn operation(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::targets_of(operation).and_then(|targets| targets.blender_operation())
     }
 }
 
@@ -132,6 +141,41 @@ impl Dialect for Wesl {
 
     fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
         crate::operators::targets_of(operation).and_then(|targets| targets.wgsl)
+    }
+}
+
+/// The CUDA spelling.
+///
+/// CUDA C is C-like: typed locals (not WGSL's `let x: f32`), `float2`/`float4` vector types, and the CUDA
+/// table in `maph-macros/src/cuda.rs` adds the bitwise operators and 64-bit integer types the GLSL/WGSL
+/// tables refuse. What it does not add is threads, pointers or a reduction: `Emit` produces one function, as
+/// it does for every other target, and the `__global__` wrapper stays with the host.
+pub struct Cuda;
+
+impl Dialect for Cuda {
+    fn name(&self) -> &'static str {
+        "cuda"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::targets_of(operation).and_then(|targets| targets.cuda)
+    }
+}
+
+/// The Metal Shading Language spelling.
+///
+/// MSL is C++14: typed locals, `float2`/`float4` vectors, and the `#[metal]` table adds the bitwise operators
+/// and 64-bit integers (`ulong`, `long`) the GLSL and WGSL tables refuse. `Emit` produces one function, as it
+/// does for every other target; kernels are the host's wrapper.
+pub struct Metal;
+
+impl Dialect for Metal {
+    fn name(&self) -> &'static str {
+        "metal"
+    }
+
+    fn spell(&self, operation: &OpSpec) -> Option<&'static str> {
+        crate::operators::targets_of(operation).and_then(|targets| targets.metal)
     }
 }
 
@@ -218,7 +262,7 @@ impl BodyGraph {
             }
             state[id as usize] = 1;
             for input in graph.node(id).inputs {
-                if let Source::Node(input) = input {
+                if let Source::Node(input) | Source::NodePort(input, _) = input {
                     visit(graph, *input, state, out)?;
                 }
             }
@@ -237,14 +281,39 @@ impl BodyGraph {
 
     /// Lower into the port graph, in evaluation order, refusing the node it cannot spell.
     ///
-    /// The inputs are placed before the node that takes them, by construction, so [`Graph::feed`] cannot refuse a
-    /// forward link here: the order *is* the proof that the picture is writable.
+    /// A closed picture refuses open parameters (`NotLowerable::Open`); use [`BodyGraph::lower_group`]
+    /// when lowering an open shader/geometry node group with named `NodeGroupInput` parameters.
     pub fn lower<D: Dialect>(&self, dialect: D) -> Result<Graph, NotLowerable> {
+        self.lower_inner(dialect, false)
+    }
+
+    /// Lower an open or closed [`BodyGraph`] into a [`Graph`] node group, preserving declared
+    /// parameters (for `NodeGroupInput` sockets), `.operation` modes (`ShaderNodeMath`/`ShaderNodeVectorMath`),
+    /// output ports (`Source::NodePort`), and float constants (`Source::FixedFloat`).
+    pub fn lower_group<D: Dialect>(&self, dialect: D) -> Result<Graph, NotLowerable> {
+        self.lower_inner(dialect, true)
+    }
+
+    fn lower_inner<D: Dialect>(
+        &self,
+        dialect: D,
+        allow_parameters: bool,
+    ) -> Result<Graph, NotLowerable> {
         if let Some(why) = self.ill_typed() {
             return Err(NotLowerable::IllTyped(why));
         }
         let order = self.evaluation_order().map_err(NotLowerable::Cyclic)?;
         let mut graph = Graph::default();
+        if allow_parameters {
+            graph.parameters = self
+                .parameters
+                .iter()
+                .map(|p| crate::nodegraph::GroupParam {
+                    name: p.name.to_string(),
+                    algebra: p.algebra.to_string(),
+                })
+                .collect();
+        }
         // body node -> port node, for the nodes already placed
         let mut placed = vec![crate::rewrite::NodeId::MAX; self.len()];
         for id in order {
@@ -253,27 +322,50 @@ impl BodyGraph {
                 op: node.op.name,
                 target: dialect.name(),
             })?;
-            let at = graph.push(kind);
+            let at = graph.push_with_op(kind, dialect.operation(node.op));
             placed[id as usize] = at;
             for (index, input) in node.inputs.iter().enumerate() {
                 let source = match *input {
-                    Source::Node(input) => Port::Back {
+                    Source::Node(input) => {
+                        // SeparateXYZ channel ops select port 0/1/2 on the Blender node automatically
+                        let port = match (self.node(input).op.algebra, self.node(input).op.name) {
+                            ("Vec3", "y") => 1,
+                            ("Vec3", "z") => 2,
+                            _ => 0,
+                        };
+                        Port::Back {
+                            node: placed[input as usize],
+                            port,
+                        }
+                    }
+                    Source::NodePort(input, port) => Port::Back {
                         node: placed[input as usize],
-                        port: 0,
+                        port,
                     },
                     // a boundary value needs no placement, which is why it is the one case a graph can be closed
                     // with today: the operation table has no constant that any operation consumes
                     Source::Fixed(value) => Port::Fixed(value),
-                    // a parameter is an argument, and a picture is not a function
-                    Source::Parameter(_) => return Err(NotLowerable::Open(id)),
+                    Source::FixedFloat(bits) => Port::FixedFloat(bits),
+                    // a parameter is an argument: refused for closed pictures, wired to GroupInput for node groups
+                    Source::Parameter(pidx) => {
+                        if !allow_parameters {
+                            return Err(NotLowerable::Open(id));
+                        }
+                        let name = self
+                            .parameters
+                            .get(pidx as usize)
+                            .map(|p| p.name.to_string())
+                            .unwrap_or_else(|| format!("p{pidx}"));
+                        Port::Parameter { index: pidx, name }
+                    }
                 };
                 graph
                     .feed(at, &socket(index), source)
                     // the order was computed from these same edges, so a refusal here is a bug in the ordering
                     .map_err(|_| {
                         NotLowerable::Cyclic(match *input {
-                            Source::Node(input) => input,
-                            Source::Fixed(_) | Source::Parameter(_) => at,
+                            Source::Node(input) | Source::NodePort(input, _) => input,
+                            Source::Fixed(_) | Source::FixedFloat(_) | Source::Parameter(_) => at,
                         })
                     })?;
             }
@@ -303,7 +395,7 @@ fn pair() -> BodyGraph {
 
 #[cfg(feature = "std")]
 mod emit {
-    use super::{BodyGraph, Dialect, Glsl, Uncovered, Wesl, Wgsl};
+    use super::{BodyGraph, Cuda, Dialect, Glsl, Metal, Uncovered, Wesl, Wgsl};
     use crate::rewrite::{NodeId, Source};
     use core::fmt;
 
@@ -340,6 +432,8 @@ mod emit {
         },
         /// A node reads parameter `index`, and the graph declares no such parameter.
         UnboundParameter(u8),
+        /// A const-generic template parameter could not be instantiated for the target.
+        Template(String),
     }
 
     impl fmt::Display for EmitError {
@@ -357,6 +451,7 @@ mod emit {
                 Self::UnboundParameter(index) => {
                     write!(f, "parameter {index} is read but never declared")
                 }
+                Self::Template(why) => write!(f, "{why}"),
             }
         }
     }
@@ -370,26 +465,37 @@ mod emit {
     struct Spellings {
         scalar: &'static str,
         vec2: &'static str,
+        vec3: &'static str,
         vec4: &'static str,
+        int32: Option<&'static str>,
+        uint32: Option<&'static str>,
+        uint64: Option<&'static str>,
+        mask_buf: Option<&'static str>,
     }
 
     fn type_name<'a>(algebra: &str, spellings: &'a Spellings) -> Option<&'a str> {
         match algebra {
             "Real" | "Turn" => Some(spellings.scalar),
             "Complex2" | "Complex" => Some(spellings.vec2),
+            "Vec3" | "Color" => Some(spellings.vec3),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => Some(spellings.vec4),
             // PGA3: a plane `(a,b,c,d)` and a point `(x,y,z,w)` are four floats; the side and the inner product
             // are scalars. Lines have six coefficients and have no spelling yet.
             "PGA3:v" | "PGA3:t" => Some(spellings.vec4),
             "PGA3:s" | "PGA3:ss" => Some(spellings.scalar),
+            // Compute-only integer and buffer types (CUDA / Metal).
+            "I32" => spellings.int32,
+            "U32" => spellings.uint32,
+            "U64" | "Usize" => spellings.uint64,
+            "MaskBuf" => spellings.mask_buf,
             _ => None,
         }
     }
 
-    /// A spelling that is an operator is written infix; anything else is a call.
+    /// A spelling that is an operator or field swizzle is written infix/postfix; anything else is a call.
     ///
-    /// `operation_targets` spells the expression vocabulary `+`, `*` and `-`, because those are what a reader of the
-    /// generated source should see. A call emitter would write `+(a, b)`, so the spelling decides the form.
+    /// `operation_targets` spells the expression vocabulary `+`, `*`, `-` and component accessors `.x`/`.y`/`.z`,
+    /// because those are what a reader of the generated source should see.
     fn call_or_infix(spelling: &str, arguments: &[String]) -> String {
         match (spelling, arguments) {
             ("+", [left, right]) => format!("({left} + {right})"),
@@ -397,7 +503,30 @@ mod emit {
             ("*", [left, right]) => format!("({left} * {right})"),
             ("/", [left, right]) => format!("({left} / {right})"),
             ("-", [only]) => format!("(-{only})"),
+            (".x" | ".y" | ".z" | ".w", [only]) => format!("({only}{spelling})"),
             _ => format!("{spelling}({})", arguments.join(", ")),
+        }
+    }
+
+    fn format_f32(value: f32) -> String {
+        let s = format!("{value}");
+        if s.contains('.') || s.contains('e') || s.contains('E') {
+            s
+        } else {
+            format!("{s}.0")
+        }
+    }
+
+    fn float_literal(value: f32, algebra: &str, spellings: &Spellings) -> Option<String> {
+        let real = format_f32(value);
+        match algebra {
+            "Real" | "Turn" | "PGA3:s" | "PGA3:ss" => Some(real),
+            "Complex2" | "Complex" => Some(format!("{}({real}, 0.0)", spellings.vec2)),
+            "Vec3" | "Color" => Some(format!("{}({real}, {real}, {real})", spellings.vec3)),
+            "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
+                Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4))
+            }
+            _ => None,
         }
     }
 
@@ -407,20 +536,27 @@ mod emit {
             "Real" | "Turn" | "PGA3:s" | "PGA3:ss" => Some(real),
             // A boundary integer in a complex socket is on the real axis; in a quaternion socket it is the scalar.
             "Complex2" | "Complex" => Some(format!("{}({real}, 0.0)", spellings.vec2)),
+            "Vec3" | "Color" => Some(format!("{}({real}, {real}, {real})", spellings.vec3)),
             "Quaternion" | "Rotor" | "Vector3/Quaternion" => {
                 Some(format!("{}({real}, 0.0, 0.0, 0.0)", spellings.vec4))
             }
+            "I32" if spellings.int32.is_some() => Some(value.to_string()),
+            "U32" if spellings.uint32.is_some() => Some(format!("{value}u")),
+            "U64" | "Usize" if spellings.uint64.is_some() => Some(value.to_string()),
             _ => None,
         }
     }
 
-    fn emit_graph<D: Dialect>(
+    fn emit_graph<D: Dialect, F>(
         dialect: &D,
         graph: &BodyGraph,
         spellings: &Spellings,
         gpu_header: bool,
-        definitions: fn(&[&str]) -> String,
-    ) -> Result<String, EmitError> {
+        definitions: F,
+    ) -> Result<String, EmitError>
+    where
+        F: Fn(&[&str]) -> Result<String, EmitError>,
+    {
         if graph.is_empty() {
             return Err(EmitError::Empty);
         }
@@ -485,6 +621,12 @@ mod emit {
                 let argument =
                     match input {
                         Source::Node(input) => format!("n{input}"),
+                        Source::NodePort(input, port) => match port {
+                            0 => format!("(n{input}.x)"),
+                            1 => format!("(n{input}.y)"),
+                            2 => format!("(n{input}.z)"),
+                            _ => format!("(n{input}.w)"),
+                        },
                         Source::Fixed(value) => {
                             let algebra = node.op.inputs.get(index).copied().ok_or(
                                 EmitError::Unsupported {
@@ -496,6 +638,20 @@ mod emit {
                                 algebra,
                                 target: dialect.name(),
                             })?
+                        }
+                        Source::FixedFloat(bits) => {
+                            let algebra = node.op.inputs.get(index).copied().ok_or(
+                                EmitError::Unsupported {
+                                    algebra: node.op.name,
+                                    target: dialect.name(),
+                                },
+                            )?;
+                            float_literal(f32::from_bits(*bits), algebra, spellings).ok_or(
+                                EmitError::Unsupported {
+                                    algebra,
+                                    target: dialect.name(),
+                                },
+                            )?
                         }
                         Source::Parameter(index) => graph
                             .parameters
@@ -518,7 +674,7 @@ mod emit {
             algebra,
             target: dialect.name(),
         })?;
-        let definitions = definitions(&names);
+        let definitions = definitions(&names)?;
         let mut text = String::new();
         if !definitions.is_empty() {
             text.push_str(&definitions);
@@ -554,75 +710,170 @@ mod emit {
     }
 
     #[cfg(feature = "registry")]
-    fn wgsl_definitions(names: &[&str]) -> String {
+    fn wgsl_definitions(names: &[&str]) -> Result<String, EmitError> {
         let mut roots: Vec<&crate::ir::WgslFn> = Vec::new();
         for name in names {
             if let Some(node) = crate::ir::wgsl_nodes().find(|node| node.root.name == *name) {
                 roots.push(node.root);
             }
         }
-        crate::gl::wgsl_with_dependencies(&roots)
+        Ok(crate::gl::wgsl_with_dependencies(&roots))
     }
 
     #[cfg(feature = "registry")]
-    fn glsl_definitions(names: &[&str]) -> String {
+    fn glsl_definitions(names: &[&str]) -> Result<String, EmitError> {
         let mut roots: Vec<&crate::ir::GlslFn> = Vec::new();
         for name in names {
             if let Some(node) = crate::ir::shader_nodes().find(|node| node.root.name == *name) {
                 roots.push(node.root);
             }
         }
-        crate::gl::with_dependencies(&roots)
+        Ok(crate::gl::with_dependencies(&roots))
     }
+
+    const GRAPHICS_WGSL: Spellings = Spellings {
+        scalar: "f32",
+        vec2: "vec2<f32>",
+        vec3: "vec3<f32>",
+        vec4: "vec4<f32>",
+        int32: None,
+        uint32: None,
+        uint64: None,
+        mask_buf: None,
+    };
+
+    const GRAPHICS_GLSL: Spellings = Spellings {
+        scalar: "float",
+        vec2: "vec2",
+        vec3: "vec3",
+        vec4: "vec4",
+        int32: None,
+        uint32: None,
+        uint64: None,
+        mask_buf: None,
+    };
+
+    const COMPUTE_CUDA: Spellings = Spellings {
+        scalar: "float",
+        vec2: "float2",
+        vec3: "float3",
+        vec4: "float4",
+        int32: Some("int"),
+        uint32: Some("unsigned int"),
+        uint64: Some("unsigned long long"),
+        mask_buf: Some("unsigned long long*"),
+    };
+
+    const COMPUTE_METAL: Spellings = Spellings {
+        scalar: "float",
+        vec2: "float2",
+        vec3: "float3",
+        vec4: "float4",
+        int32: Some("int"),
+        uint32: Some("uint"),
+        uint64: Some("ulong"),
+        mask_buf: Some("device ulong*"),
+    };
 
     #[cfg(feature = "registry")]
     impl Emit for Wgsl {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "f32",
-                    vec2: "vec2<f32>",
-                    vec4: "vec4<f32>",
-                },
-                true,
-                wgsl_definitions,
-            )
+            emit_graph(self, graph, &GRAPHICS_WGSL, true, wgsl_definitions)
         }
     }
 
     #[cfg(feature = "registry")]
     impl Emit for Wesl {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "f32",
-                    vec2: "vec2<f32>",
-                    vec4: "vec4<f32>",
-                },
-                true,
-                wgsl_definitions,
-            )
+            emit_graph(self, graph, &GRAPHICS_WGSL, true, wgsl_definitions)
         }
     }
 
     #[cfg(feature = "registry")]
     impl Emit for Glsl {
         fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
-            emit_graph(
-                self,
-                graph,
-                &Spellings {
-                    scalar: "float",
-                    vec2: "vec2",
-                    vec4: "vec4",
-                },
-                false,
-                glsl_definitions,
-            )
+            emit_graph(self, graph, &GRAPHICS_GLSL, false, glsl_definitions)
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    fn cuda_definitions_bound(
+        names: &[&str],
+        bindings: &[(String, String)],
+    ) -> Result<String, EmitError> {
+        let mut roots: Vec<&crate::ir::CudaFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::cuda_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::cuda_with_dependencies_bound(&roots, bindings).map_err(EmitError::Template)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Cuda {
+        /// Emit a [`BodyGraph`] as a CUDA function with explicit const-generic bindings
+        /// (e.g. `&[("WORDS", "8"), ("HOLO", "1")]`), instantiating every called `#[cuda]` template.
+        pub fn emit_bound(
+            &self,
+            graph: &BodyGraph,
+            bindings: &[(&str, usize)],
+        ) -> Result<String, EmitError> {
+            let owned: Vec<(String, String)> = bindings
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.to_string()))
+                .collect();
+            emit_graph(self, graph, &COMPUTE_CUDA, false, |names| {
+                cuda_definitions_bound(names, &owned)
+            })
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Cuda {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            self.emit_bound(graph, &[])
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    fn metal_definitions_bound(
+        names: &[&str],
+        bindings: &[(String, String)],
+    ) -> Result<String, EmitError> {
+        let mut roots: Vec<&crate::ir::MetalFn> = Vec::new();
+        for name in names {
+            if let Some(node) = crate::ir::metal_nodes().find(|node| node.root.name == *name) {
+                roots.push(node.root);
+            }
+        }
+        crate::gl::metal_with_dependencies_bound(&roots, bindings).map_err(EmitError::Template)
+    }
+
+    #[cfg(feature = "registry")]
+    impl Metal {
+        /// Emit a [`BodyGraph`] as a Metal Shading Language function with explicit const-generic
+        /// bindings (e.g. `&[("WORDS", "8"), ("HOLO", "1")]`), instantiating every called `#[metal]`
+        /// template.
+        pub fn emit_bound(
+            &self,
+            graph: &BodyGraph,
+            bindings: &[(&str, usize)],
+        ) -> Result<String, EmitError> {
+            let owned: Vec<(String, String)> = bindings
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.to_string()))
+                .collect();
+            emit_graph(self, graph, &COMPUTE_METAL, false, |names| {
+                metal_definitions_bound(names, &owned)
+            })
+        }
+    }
+
+    #[cfg(feature = "registry")]
+    impl Emit for Metal {
+        fn emit(&self, graph: &BodyGraph) -> Result<String, EmitError> {
+            self.emit_bound(graph, &[])
         }
     }
 
@@ -753,6 +1004,244 @@ mod emit {
             graph.output = graph.add_node(wedge, vec![Source::Fixed(0), Source::Fixed(1)]);
             assert!(matches!(Wgsl.emit(&graph), Err(EmitError::Uncovered(_))));
         }
+
+        #[test]
+        fn pow2_mask_opspec_lowers_to_metal_and_cuda_with_const_holo() {
+            use crate::rewrite::Parameter;
+            let adj = OPS
+                .iter()
+                .find(|op| op.algebra == "Pow2Mask" && op.name == "gale_adjacent")
+                .expect("Pow2Mask/gale_adjacent OpSpec");
+            let mut graph = BodyGraph::new();
+            let masks = graph.add_parameter(Parameter {
+                name: "masks",
+                algebra: "MaskBuf",
+            });
+            let live = graph.add_parameter(Parameter {
+                name: "live",
+                algebra: "Usize",
+            });
+            let p = graph.add_parameter(Parameter {
+                name: "p",
+                algebra: "Usize",
+            });
+            let q = graph.add_parameter(Parameter {
+                name: "q",
+                algebra: "Usize",
+            });
+            let max_u = graph.add_parameter(Parameter {
+                name: "max_union",
+                algebra: "U32",
+            });
+            graph.output = graph.add_node(
+                adj,
+                vec![
+                    Source::Parameter(masks),
+                    Source::Parameter(live),
+                    Source::Parameter(p),
+                    Source::Parameter(q),
+                    Source::Parameter(max_u),
+                ],
+            );
+
+            // Graphics dialects refuse compute-only Pow2Mask ops cleanly
+            assert!(matches!(
+                Glsl.emit(&graph),
+                Err(EmitError::Unsupported { .. })
+            ));
+            assert!(matches!(
+                Wgsl.emit(&graph),
+                Err(EmitError::Unsupported { .. })
+            ));
+
+            // Metal lowering with explicit const bindings: Mask512 (WORDS=8) with hologram ON (HOLO=1)
+            let msl_on = Metal
+                .emit_bound(&graph, &[("WORDS", 8), ("HOLO", 1)])
+                .expect("Metal emits Pow2Mask/gale_adjacent with WORDS=8, HOLO=1");
+            assert!(msl_on.contains("ulong u_mask[8]"), "{msl_on}");
+            assert!(msl_on.contains("ulong real_words = (8 - 1);"), "{msl_on}");
+            assert!(msl_on.contains("if ((1 != 0))"), "{msl_on}");
+            assert!(msl_on.contains("popcount(v)"), "{msl_on}");
+            assert!(
+                msl_on.contains(
+                    "int emitted(device ulong* masks, ulong live, ulong p, ulong q, uint max_union)"
+                ),
+                "{msl_on}"
+            );
+
+            // Metal lowering with Mask128 (WORDS=2) and hologram OFF (HOLO=0)
+            let msl_off = Metal
+                .emit_bound(&graph, &[("WORDS", 2), ("HOLO", 0)])
+                .expect("Metal emits Pow2Mask/gale_adjacent with WORDS=2, HOLO=0");
+            assert!(msl_off.contains("ulong u_mask[2]"), "{msl_off}");
+            assert!(msl_off.contains("ulong real_words = (2 - 0);"), "{msl_off}");
+            assert!(msl_off.contains("if ((0 != 0))"), "{msl_off}");
+
+            // CUDA lowering with the exact same OpSpec graph and const bindings
+            let cuda_on = Cuda
+                .emit_bound(&graph, &[("WORDS", 8), ("HOLO", 1)])
+                .expect("CUDA emits Pow2Mask/gale_adjacent with WORDS=8, HOLO=1");
+            assert!(
+                cuda_on.contains("unsigned long long u_mask[8]"),
+                "{cuda_on}"
+            );
+            assert!(cuda_on.contains("__popcll(v)"), "{cuda_on}");
+            assert!(cuda_on.contains("if ((1 != 0))"), "{cuda_on}");
+        }
+
+        /// Build the exact `riemann.blend` two-layer volumetric borealis transfer graph from OpSpec rows:
+        /// `density(d) = 1.2 * (exp(-42.0 * |d|) + 0.004 * exp(-3.5 * |d|))`
+        /// and verify the EXACT same `BodyGraph` lowers to GLSL, WGSL, and a Blender `ShaderNodeTree`
+        /// with native `ShaderNodeMath` `.operation` modes, `FixedFloat` defaults, and `NodeGroupInput`!
+        #[test]
+        fn borealis_transfer_graph_lowers_to_glsl_wgsl_and_blender() {
+            use crate::lower::Blender;
+            use crate::rewrite::Parameter;
+
+            let op = |algebra: &str, name: &str| {
+                OPS.iter()
+                    .find(|o| o.algebra == algebra && o.name == name)
+                    .unwrap_or_else(|| panic!("missing OpSpec {algebra}/{name}"))
+            };
+
+            let mut g = BodyGraph::new();
+            let p_d = g.add_parameter(Parameter {
+                name: "d",
+                algebra: "Real",
+            });
+            let ad = g.add_node(op("Real", "abs"), vec![Source::Parameter(p_d)]);
+            let core_arg = g.add_node(
+                op("Real", "mul"),
+                vec![Source::Node(ad), Source::fixed_f32(-42.0)],
+            );
+            let core = g.add_node(op("Real", "exp"), vec![Source::Node(core_arg)]);
+            let mist_arg = g.add_node(
+                op("Real", "mul"),
+                vec![Source::Node(ad), Source::fixed_f32(-3.5)],
+            );
+            let mist_e = g.add_node(op("Real", "exp"), vec![Source::Node(mist_arg)]);
+            let mist = g.add_node(
+                op("Real", "mul"),
+                vec![Source::Node(mist_e), Source::fixed_f32(0.004)],
+            );
+            let sum = g.add_node(
+                op("Real", "add"),
+                vec![Source::Node(core), Source::Node(mist)],
+            );
+            g.output = g.add_node(
+                op("Real", "mul"),
+                vec![Source::Node(sum), Source::fixed_f32(1.2)],
+            );
+
+            // 1. GLSL lowering
+            let glsl = Glsl.emit(&g).expect("GLSL emits borealis transfer graph");
+            assert!(glsl.contains("float emitted(float d)"), "{glsl}");
+            assert!(glsl.contains("abs(d)"), "{glsl}");
+            assert!(glsl.contains("-42.0"), "{glsl}");
+            assert!(glsl.contains("0.004"), "{glsl}");
+            assert!(glsl.contains("1.2"), "{glsl}");
+
+            // 2. WGSL lowering
+            let wgsl = Wgsl.emit(&g).expect("WGSL emits borealis transfer graph");
+            assert!(wgsl.contains("fn emitted(d: f32) -> f32"), "{wgsl}");
+            assert!(wgsl.contains("exp("), "{wgsl}");
+
+            // 3. Blender ShaderNodeTree lowering via lower_group (preserves .operation + FixedFloat + GroupInput)
+            let bgraph = g
+                .lower_group(Blender)
+                .expect("Blender lowers borealis transfer group");
+            assert_eq!(bgraph.parameters.len(), 1);
+            assert_eq!(bgraph.parameters[0].name, "d");
+            assert_eq!(bgraph.nodes().len(), 8);
+            assert_eq!(bgraph.nodes()[0].kind, "ShaderNodeMath");
+            assert_eq!(bgraph.nodes()[0].operation.as_deref(), Some("ABSOLUTE"));
+            assert_eq!(bgraph.nodes()[1].operation.as_deref(), Some("MULTIPLY"));
+            assert_eq!(bgraph.nodes()[2].operation.as_deref(), Some("EXPONENT"));
+            assert_eq!(bgraph.nodes()[6].operation.as_deref(), Some("ADD"));
+            assert_eq!(bgraph.nodes()[7].operation.as_deref(), Some("MULTIPLY"));
+            assert!(matches!(
+                bgraph.nodes()[7].inputs[1].source,
+                crate::nodegraph::Source::FixedFloat(bits) if (f32::from_bits(bits) - 1.2).abs() < 1e-6
+            ));
+        }
+
+        /// Stack a full 3D volumetric zeta pipeline in one `BodyGraph`:
+        /// `pos: Vec3 -> Chart/torus -> Complex2/zeta -> Complex2/norm -> Real/log -> Zeta/borealis_density`
+        /// and confirm GLSL, WGSL, and Blender all lower the exact same graph without hand glue!
+        #[test]
+        fn volumetric_zeta_torus_borealis_pipeline_lowers_across_dialects() {
+            use crate::lower::Blender;
+            use crate::rewrite::Parameter;
+
+            let op = |algebra: &str, name: &str| {
+                OPS.iter()
+                    .find(|o| o.algebra == algebra && o.name == name)
+                    .unwrap_or_else(|| panic!("missing OpSpec {algebra}/{name}"))
+            };
+
+            let mut g = BodyGraph::new();
+            let pos = g.add_parameter(Parameter {
+                name: "pos",
+                algebra: "Vec3",
+            });
+            let s = g.add_node(
+                op("Chart", "torus"),
+                vec![
+                    Source::Parameter(pos),
+                    Source::fixed_f32(2.0),
+                    Source::fixed_f32(4.5),
+                ],
+            );
+            let z = g.add_node(op("Complex2", "zeta"), vec![Source::Node(s)]);
+            let mag = g.add_node(op("Complex2", "norm"), vec![Source::Node(z)]);
+            let lmag = g.add_node(op("Real", "log"), vec![Source::Node(mag)]);
+            let py = g.add_node(op("Vec3", "y"), vec![Source::Parameter(pos)]);
+            let dist = g.add_node(
+                op("Real", "sub"),
+                vec![Source::Node(py), Source::Node(lmag)],
+            );
+            g.output = g.add_node(op("Zeta", "borealis_density"), vec![Source::Node(dist)]);
+
+            let glsl = Glsl
+                .emit(&g)
+                .expect("GLSL emits full volumetric torus borealis");
+            for required in [
+                "vec2 chart_torus(",
+                "vec2 zeta(",
+                "float borealis_density(",
+                "float emitted(vec3 pos)",
+                "chart_torus(pos, 2.0, 4.5)",
+                "borealis_density(",
+            ] {
+                assert!(
+                    glsl.contains(required),
+                    "missing `{required}` in GLSL:\n{glsl}"
+                );
+            }
+
+            let wgsl = Wgsl
+                .emit(&g)
+                .expect("WGSL emits full volumetric torus borealis");
+            assert!(wgsl.contains("fn emitted(pos: vec3<f32>) -> f32"), "{wgsl}");
+            assert!(wgsl.contains("fn chart_torus("), "{wgsl}");
+            assert!(wgsl.contains("fn borealis_density("), "{wgsl}");
+
+            let bgraph = g
+                .lower_group(Blender)
+                .expect("Blender lowers full volumetric torus borealis group");
+            assert_eq!(bgraph.parameters[0].algebra, "Vec3");
+            // Post-order DFS evaluates `py` (input 0 of SUBTRACT) first, then the torus->zeta->norm->log chain!
+            assert_eq!(bgraph.nodes()[0].kind, "ShaderNodeSeparateXYZ");
+            assert_eq!(bgraph.nodes()[1].kind, "maph.chart_torus");
+            assert_eq!(bgraph.nodes()[2].kind, "maph.zeta");
+            // Input 0 of the SUBTRACT node must read port 1 (Y) of SeparateXYZ!
+            assert!(matches!(
+                bgraph.nodes()[5].inputs[0].source,
+                crate::nodegraph::Source::Back { node: 0, port: 1 }
+            ));
+            assert_eq!(bgraph.nodes()[5].operation.as_deref(), Some("SUBTRACT"));
+            assert_eq!(bgraph.nodes()[6].kind, "maph.borealis_density");
+        }
     }
 }
 
@@ -806,8 +1295,8 @@ mod tests {
                         (node as usize) < index,
                         "a link pointed forwards, which a picture cannot spell"
                     ),
-                    // a boundary value is carried, so it has no position to point from
-                    Port::Fixed(_) => {}
+                    // a boundary value or group input is carried, so it has no position to point from
+                    Port::Fixed(_) | Port::FixedFloat(_) | Port::Parameter { .. } => {}
                 }
             }
         }

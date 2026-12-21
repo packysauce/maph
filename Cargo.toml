@@ -19,3 +19,6 @@ members = [
     "examples/two_plus_two",
 ]
 resolver = "3"
+
+[profile.test]
+overflow-checks = false

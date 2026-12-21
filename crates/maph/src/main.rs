@@ -8,6 +8,7 @@ use cli::Cli;
 use cli::Verb;
 use cli::codegen::{codegen, codegen_is_current, units};
 use cli::contribute::new;
+use cli::gale::gale;
 use cli::prove::prove;
 use cli::report::{Format, flow, report};
 use cli::reporting::toolbox_graph;
@@ -107,6 +108,26 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             dry_run,
         ),
         Verb::Search { family, n, target } => search(family.as_deref(), n, target),
+        Verb::Gale {
+            action,
+            checkpoint,
+            scenario,
+            class,
+            ridges_dir,
+            matrix,
+            ray_cap,
+            holo,
+        } => gale(
+            action.as_deref(),
+            checkpoint.as_deref(),
+            scenario.as_deref(),
+            class,
+            ridges_dir.as_deref(),
+            matrix.as_deref(),
+            ray_cap,
+            &holo,
+            json,
+        ),
         Verb::Prove { args } => prove(&args),
         Verb::Report { check } => report(check),
         Verb::Site { check } => site(check),
@@ -133,6 +154,20 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             report,
         } => glsl(write.as_deref(), check, node.as_deref(), report),
         Verb::Wgsl { node, report } => wgsl(node.as_deref(), report),
+        Verb::Cuda {
+            node,
+            report,
+            kernel,
+            steps,
+            consts,
+        } => cuda(node.as_deref(), report, kernel, steps, &consts),
+        Verb::Metal {
+            node,
+            report,
+            kernel,
+            steps,
+            consts,
+        } => metal(node.as_deref(), report, kernel, steps, &consts),
         Verb::Algebra { check } => algebra(check),
         #[cfg(feature = "registry")]
         Verb::Rewrite {

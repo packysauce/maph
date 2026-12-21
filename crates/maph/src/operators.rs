@@ -12,7 +12,8 @@
 
 use crate::gl::quaternion::{QuaternionAct, QuaternionMul, QuaternionReverse, qconj, qmul, qrot};
 use crate::gl::zeta::{
-    ComplexExp, ComplexLog, ComplexMul, ComplexPowr, ComplexSin, GammaValue, ZetaChi, ZetaPrime,
+    ChartCylinder, ChartTorus, ComplexExp, ComplexLog, ComplexMul, ComplexPowr, ComplexSin,
+    GammaValue, ZetaBorealisDensity, ZetaChi, ZetaDomainColour, ZetaEmission, ZetaPrime,
     ZetaSeries, ZetaValue,
 };
 use crate::gl::{V2, V3, V4, atan, cos, exp, log, sin, sqrt};
@@ -581,6 +582,26 @@ pub const ALGEBRAS: &[AlgebraSpec] = &[
         dimension: Some(4),
         representations: &["Pga"],
     },
+    AlgebraSpec {
+        name: "Pow2Mask",
+        dimension: None,
+        representations: &["Pow2Mask<W>", "u64[] (WORDS, HOLO)"],
+    },
+    AlgebraSpec {
+        name: "Vec3",
+        dimension: Some(3),
+        representations: &["V3", "vec3", "vec3<f32>", "NodeSocketVector"],
+    },
+    AlgebraSpec {
+        name: "Chart",
+        dimension: None,
+        representations: &["R^3 -> C (cylinder, torus)"],
+    },
+    AlgebraSpec {
+        name: "Zeta",
+        dimension: None,
+        representations: &["domain_colour", "emission", "borealis_density"],
+    },
 ];
 
 fn v2_compose() {
@@ -860,6 +881,220 @@ fn pga_dual_line() {
     assert!(dual.is_grade(2), "the dual of a line is not a line");
 }
 
+fn pow2_mask_coprime_holo() {
+    let mask = crate::structure::pow2_mask::Pow2Mask::<4>::bit(3)
+        .union(&crate::structure::pow2_mask::Pow2Mask::<4>::bit(71));
+    let cpu = mask.coprime_holo(144);
+    let gpu = crate::number::limbs::gale_coprime_holo::<4>(&mask.w, 0, 144);
+    assert_eq!(
+        cpu, gpu,
+        "gale_coprime_holo disagrees with Pow2Mask::coprime_holo"
+    );
+}
+
+fn pow2_mask_union_pop() {
+    let p = crate::structure::pow2_mask::Pow2Mask::<4>::bit(5)
+        .union(&crate::structure::pow2_mask::Pow2Mask::<4>::bit(100))
+        .with_coprime_holo(144);
+    let q = crate::structure::pow2_mask::Pow2Mask::<4>::bit(100)
+        .union(&crate::structure::pow2_mask::Pow2Mask::<4>::bit(140))
+        .with_coprime_holo(144);
+    let mut flat = [0u64; 8];
+    let mut i = 0usize;
+    while i < 4 {
+        flat[i] = p.w[i];
+        flat[4 + i] = q.w[i];
+        i += 1;
+    }
+    assert_eq!(
+        crate::number::limbs::gale_union_pop::<4, 1>(&flat, 0, 1),
+        p.union_popcount(&q, true)
+    );
+    // HOLO=0 counts all WORDS (including any bits in the top word), matching `popcount_real(false)`
+    assert_eq!(
+        crate::number::limbs::gale_union_pop::<4, 0>(&flat, 0, 1),
+        p.union_popcount(&q, false)
+    );
+}
+
+fn pow2_mask_gale_adjacent() {
+    let p_raw = crate::structure::pow2_mask::Pow2Mask::<4>::bit(1);
+    let q_raw = crate::structure::pow2_mask::Pow2Mask::<4>::bit(2);
+    let r_raw = p_raw.union(&q_raw);
+    let p_holo = p_raw.with_coprime_holo(144);
+    let q_holo = q_raw.with_coprime_holo(144);
+    let r_holo = r_raw.with_coprime_holo(144);
+    let mut flat_raw = [0u64; 12];
+    let mut flat_holo = [0u64; 12];
+    let mut i = 0usize;
+    while i < 4 {
+        flat_raw[i] = p_raw.w[i];
+        flat_raw[4 + i] = q_raw.w[i];
+        flat_raw[8 + i] = r_raw.w[i];
+        flat_holo[i] = p_holo.w[i];
+        flat_holo[4 + i] = q_holo.w[i];
+        flat_holo[8 + i] = r_holo.w[i];
+        i += 1;
+    }
+    // With witness r present: not adjacent (both HOLO=1 and HOLO=0)
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 1>(&flat_holo, 3, 0, 1, 3),
+        0
+    );
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 0>(&flat_raw, 3, 0, 1, 3),
+        0
+    );
+    // Without witness r: adjacent (both HOLO=1 and HOLO=0)
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 1>(&flat_holo, 2, 0, 1, 3),
+        1
+    );
+    assert_eq!(
+        crate::number::limbs::gale_adjacent_pair::<4, 0>(&flat_raw, 2, 0, 1, 3),
+        1
+    );
+}
+
+fn real_add() {
+    let (a, b) = (
+        core::hint::black_box(1.5f32),
+        core::hint::black_box(2.25f32),
+    );
+    assert!(((a + b) - 3.75f32).abs() < 1e-6);
+}
+
+fn real_sub() {
+    let (a, b) = (
+        core::hint::black_box(3.5f32),
+        core::hint::black_box(1.25f32),
+    );
+    assert!(((a - b) - 2.25f32).abs() < 1e-6);
+}
+
+fn real_mul() {
+    let (a, b) = (core::hint::black_box(2.5f32), core::hint::black_box(3.0f32));
+    assert!(((a * b) - 7.5f32).abs() < 1e-6);
+}
+
+fn real_abs() {
+    assert_eq!(crate::gl::abs(-4.0), 4.0);
+}
+
+fn real_exp() {
+    assert!((exp(0.0) - 1.0).abs() < 1e-6);
+}
+
+fn real_log() {
+    assert!(log(1.0).abs() < 1e-6);
+}
+
+fn vec3_combine() {
+    let v = crate::gl::vec3(1.0, 2.0, 3.0);
+    assert_eq!(v.z, 3.0);
+}
+
+fn vec3_x() {
+    assert_eq!(
+        V3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0
+        }
+        .x,
+        1.0
+    );
+}
+
+fn vec3_y() {
+    assert_eq!(
+        V3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0
+        }
+        .y,
+        2.0
+    );
+}
+
+fn vec3_z() {
+    assert_eq!(
+        V3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0
+        }
+        .z,
+        3.0
+    );
+}
+
+fn vec3_scale() {
+    let v = V3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    } * 2.0;
+    assert_eq!(v.y, 4.0);
+}
+
+fn vec3_add() {
+    let v = V3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    } + V3 {
+        x: 4.0,
+        y: 5.0,
+        z: 6.0,
+    };
+    assert_eq!(v.z, 9.0);
+}
+
+fn chart_cylinder_witness() {
+    let s = crate::gl::zeta::chart_cylinder(
+        V3 {
+            x: 1.0,
+            y: 0.0,
+            z: 14.0,
+        },
+        1.0,
+        1.0,
+    );
+    assert!((s.x - 0.5).abs() < 1e-5);
+    assert!((s.y - 14.0).abs() < 1e-5);
+}
+
+fn chart_torus_witness() {
+    let s = crate::gl::zeta::chart_torus(
+        V3 {
+            x: 2.55,
+            y: 0.0,
+            z: 0.0,
+        },
+        2.0,
+        4.0,
+    );
+    assert!((s.x - 0.5).abs() < 1e-5);
+    assert!(s.y.abs() < 1e-5);
+}
+
+fn zeta_domain_colour_witness() {
+    let c = crate::gl::zeta::domain_colour(V2 { x: 2.0, y: 0.0 }, 0.0);
+    assert!(c.x.is_finite() && c.y.is_finite() && c.z.is_finite());
+}
+
+fn zeta_emission_witness() {
+    assert!((crate::gl::zeta::emission(0.0, 0.1) - 1.0).abs() < 1e-6);
+}
+
+fn zeta_borealis_density_witness() {
+    let d0 = crate::gl::zeta::borealis_density(0.0);
+    let d1 = crate::gl::zeta::borealis_density(1.0);
+    assert!(d0 > 1.0 && d1 < 0.01);
+}
+
 /// The target rows an operation marker carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OperationTargets {
@@ -867,6 +1102,10 @@ pub struct OperationTargets {
     pub glsl: Option<&'static str>,
     /// The WGSL spelling.
     pub wgsl: Option<&'static str>,
+    /// The CUDA spelling: `None` until a marker carries a `#[cuda]` row, or until a row says so by hand.
+    pub cuda: Option<&'static str>,
+    /// The MSL spelling: `None` until a marker carries a `#[metal]` row, or until a row says so by hand.
+    pub metal: Option<&'static str>,
     /// The Blender node or group.
     pub blender: Option<crate::ir::BlenderNode>,
 }
@@ -878,12 +1117,29 @@ impl OperationTargets {
         O: crate::ir::Operation
             + crate::ir::ToShaderNode
             + crate::ir::ToWgslNode
+            + crate::ir::ToCudaNode
+            + crate::ir::ToMetalNode
             + crate::ir::ToBlenderNode,
     {
+        // the spelling is the emitted function's name, which is what the call text and the definitions walk
+        // both resolve by; a row's `name` is its node name and may differ (gamma is emitted as `cgamma`)
         Self {
-            glsl: Some(<O as crate::ir::ToShaderNode>::NODE.name),
-            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.name),
+            glsl: Some(<O as crate::ir::ToShaderNode>::NODE.root.name),
+            wgsl: Some(<O as crate::ir::ToWgslNode>::NODE.root.name),
+            cuda: Some(<O as crate::ir::ToCudaNode>::NODE.root.name),
+            metal: Some(<O as crate::ir::ToMetalNode>::NODE.root.name),
             blender: Some(<O as crate::ir::ToBlenderNode>::NODE),
+        }
+    }
+
+    /// Compute-only target spellings (CUDA + Metal), with no graphics (`glsl`/`wgsl`/`blender`) spelling.
+    pub const fn compute(cuda: &'static str, metal: &'static str) -> Self {
+        Self {
+            glsl: None,
+            wgsl: None,
+            cuda: Some(cuda),
+            metal: Some(metal),
+            blender: None,
         }
     }
 
@@ -896,16 +1152,40 @@ impl OperationTargets {
         Self {
             glsl,
             wgsl,
+            cuda: None,
+            metal: None,
             blender,
         }
+    }
+
+    /// The same row with a CUDA spelling filled in by hand (a built-in name, or a shared helper).
+    pub const fn with_cuda(mut self, cuda: Option<&'static str>) -> Self {
+        self.cuda = cuda;
+        self
+    }
+
+    /// The same row with an MSL spelling filled in by hand.
+    pub const fn with_metal(mut self, metal: Option<&'static str>) -> Self {
+        self.metal = metal;
+        self
     }
 
     /// The Blender idname or group name, if the target has one.
     pub const fn blender_name(&self) -> Option<&'static str> {
         match self.blender {
             Some(crate::ir::BlenderNode::Native(idname)) => Some(idname),
+            Some(crate::ir::BlenderNode::NativeOp { idname, .. }) => Some(idname),
             Some(crate::ir::BlenderNode::Group(group)) => Some(group),
             None => None,
+        }
+    }
+
+    /// The Blender `.operation` enum setting when this operation maps to a mode-switched native node
+    /// (`ShaderNodeMath` / `ShaderNodeVectorMath`).
+    pub const fn blender_operation(&self) -> Option<&'static str> {
+        match self.blender {
+            Some(crate::ir::BlenderNode::NativeOp { operation, .. }) => Some(operation),
+            _ => None,
         }
     }
 }
@@ -949,35 +1229,57 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Graph", "var") => Some(OperationTargets::spelling(None, None, None)),
         ("Graph", "zero") => Some(OperationTargets::spelling(None, None, None)),
         ("Graph", "one") => Some(OperationTargets::spelling(None, None, None)),
-        ("Graph", "add") => Some(OperationTargets::spelling(Some("+"), Some("+"), None)),
-        ("Graph", "mul") => Some(OperationTargets::spelling(Some("*"), Some("*"), None)),
-        ("Graph", "neg") => Some(OperationTargets::spelling(Some("-"), Some("-"), None)),
+        ("Graph", "add") => Some(
+            OperationTargets::spelling(Some("+"), Some("+"), None)
+                .with_cuda(Some("+"))
+                .with_metal(Some("+")),
+        ),
+        ("Graph", "mul") => Some(
+            OperationTargets::spelling(Some("*"), Some("*"), None)
+                .with_cuda(Some("*"))
+                .with_metal(Some("*")),
+        ),
+        ("Graph", "neg") => Some(
+            OperationTargets::spelling(Some("-"), Some("-"), None)
+                .with_cuda(Some("-"))
+                .with_metal(Some("-")),
+        ),
         ("Complex2", "compose") => Some(OperationTargets::of::<ComplexMul>()),
         ("Complex2", "act") => Some(OperationTargets::spelling(
             Some("cmul"),
             Some("cmul"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group"))
+        )
+        .with_cuda(Some("cmul"))
+        .with_metal(Some("cmul"))),
         ("Complex2", "reverse") => Some(OperationTargets::spelling(
             Some("cdiv"),
             Some("cdiv"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("cdiv"))
+        .with_metal(Some("cdiv"))),
         ("Complex2", "norm") => Some(OperationTargets::spelling(
             Some("length"),
             Some("length"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("length"))
+        .with_metal(Some("length"))),
         ("Complex2", "normalize") => Some(OperationTargets::spelling(
             Some("normalize"),
             Some("normalize"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("normalize"))
+        .with_metal(Some("normalize"))),
         ("Complex2", "inverse") => Some(OperationTargets::spelling(
             Some("cdiv"),
             Some("cdiv"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath/Group"))
+        )
+        .with_cuda(Some("cdiv"))
+        .with_metal(Some("cdiv"))),
         ("Complex2", "exp") => Some(OperationTargets::of::<ComplexExp>()),
         ("Complex2", "log") => Some(OperationTargets::of::<ComplexLog>()),
         ("Complex2", "sin") => Some(OperationTargets::of::<ComplexSin>()),
@@ -990,8 +1292,10 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Complex2", "inner") => Some(OperationTargets::spelling(
             Some("dot"),
             Some("dot"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("dot"))
+        .with_metal(Some("dot"))),
         ("Complex2", "wedge") => Some(OperationTargets::spelling(None, None, None)),
         ("Quaternion", "compose") => Some(OperationTargets::of::<QuaternionMul>()),
         ("Quaternion", "act") => Some(OperationTargets::of::<QuaternionAct>()),
@@ -999,28 +1303,38 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
         ("Quaternion", "norm") => Some(OperationTargets::spelling(
             Some("length"),
             Some("length"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeMath"))
+        )
+        .with_cuda(Some("length"))
+        .with_metal(Some("length"))),
         ("Quaternion", "normalize") => Some(OperationTargets::spelling(
             Some("normalize"),
             Some("normalize"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("normalize"))
+        .with_metal(Some("normalize"))),
         ("Quaternion", "inverse") => Some(OperationTargets::spelling(
             Some("qconj"),
             Some("qconj"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group"))
+        )
+        .with_cuda(Some("qconj"))
+        .with_metal(Some("qconj"))),
         ("Quaternion", "gproduct") => Some(OperationTargets::spelling(
             Some("qmul"),
             Some("qmul"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ/Group"))
+        )
+        .with_cuda(Some("qmul"))
+        .with_metal(Some("qmul"))),
         ("Quaternion", "inner") => Some(OperationTargets::spelling(
             Some("dot"),
             Some("dot"),
-            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
-        )),
+            Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath"))
+        )
+        .with_cuda(Some("dot"))
+        .with_metal(Some("dot"))),
         ("Rotor", "turn") => Some(OperationTargets::spelling(
             Some("float"),
             Some("f32"),
@@ -1041,6 +1355,158 @@ pub const fn operation_targets(algebra: &str, name: &str) -> Option<OperationTar
             Some("matN"),
             Some(crate::ir::BlenderNode::Native("ShaderNodeVectorMath")),
         )),
+        ("Pow2Mask", "coprime_holo") => Some(OperationTargets::compute(
+            "gale_coprime_holo",
+            "gale_coprime_holo",
+        )),
+        ("Pow2Mask", "union_pop") => Some(OperationTargets::compute(
+            "gale_union_pop",
+            "gale_union_pop",
+        )),
+        ("Pow2Mask", "gale_adjacent") => Some(OperationTargets::compute(
+            "gale_adjacent_pair",
+            "gale_adjacent_pair",
+        )),
+        // Real scalar shader math (lowers to infix/builtins in GLSL/WGSL/CUDA/MSL and native ShaderNodeMath in Blender)
+        ("Real", "add") => Some(
+            OperationTargets::spelling(
+                Some("+"),
+                Some("+"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeMath",
+                    operation: "ADD",
+                }),
+            )
+            .with_cuda(Some("+"))
+            .with_metal(Some("+")),
+        ),
+        ("Real", "sub") => Some(
+            OperationTargets::spelling(
+                Some("-"),
+                Some("-"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeMath",
+                    operation: "SUBTRACT",
+                }),
+            )
+            .with_cuda(Some("-"))
+            .with_metal(Some("-")),
+        ),
+        ("Real", "mul") => Some(
+            OperationTargets::spelling(
+                Some("*"),
+                Some("*"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeMath",
+                    operation: "MULTIPLY",
+                }),
+            )
+            .with_cuda(Some("*"))
+            .with_metal(Some("*")),
+        ),
+        ("Real", "abs") => Some(
+            OperationTargets::spelling(
+                Some("abs"),
+                Some("abs"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeMath",
+                    operation: "ABSOLUTE",
+                }),
+            )
+            .with_cuda(Some("fabsf"))
+            .with_metal(Some("fabs")),
+        ),
+        ("Real", "exp") => Some(
+            OperationTargets::spelling(
+                Some("exp"),
+                Some("exp"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeMath",
+                    operation: "EXPONENT",
+                }),
+            )
+            .with_cuda(Some("expf"))
+            .with_metal(Some("exp")),
+        ),
+        ("Real", "log") => Some(
+            OperationTargets::spelling(
+                Some("log"),
+                Some("log"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeMath",
+                    operation: "LOGARITHM",
+                }),
+            )
+            .with_cuda(Some("logf"))
+            .with_metal(Some("log")),
+        ),
+        // Vec3 3D position / color plumbing
+        ("Vec3", "combine") => Some(
+            OperationTargets::spelling(
+                Some("vec3"),
+                Some("vec3<f32>"),
+                Some(crate::ir::BlenderNode::Native("ShaderNodeCombineXYZ")),
+            )
+            .with_cuda(Some("make_float3"))
+            .with_metal(Some("float3")),
+        ),
+        ("Vec3", "x") => Some(
+            OperationTargets::spelling(
+                Some(".x"),
+                Some(".x"),
+                Some(crate::ir::BlenderNode::Native("ShaderNodeSeparateXYZ")),
+            )
+            .with_cuda(Some(".x"))
+            .with_metal(Some(".x")),
+        ),
+        ("Vec3", "y") => Some(
+            OperationTargets::spelling(
+                Some(".y"),
+                Some(".y"),
+                Some(crate::ir::BlenderNode::Native("ShaderNodeSeparateXYZ")),
+            )
+            .with_cuda(Some(".y"))
+            .with_metal(Some(".y")),
+        ),
+        ("Vec3", "z") => Some(
+            OperationTargets::spelling(
+                Some(".z"),
+                Some(".z"),
+                Some(crate::ir::BlenderNode::Native("ShaderNodeSeparateXYZ")),
+            )
+            .with_cuda(Some(".z"))
+            .with_metal(Some(".z")),
+        ),
+        ("Vec3", "scale") => Some(
+            OperationTargets::spelling(
+                Some("*"),
+                Some("*"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeVectorMath",
+                    operation: "SCALE",
+                }),
+            )
+            .with_cuda(Some("*"))
+            .with_metal(Some("*")),
+        ),
+        ("Vec3", "add") => Some(
+            OperationTargets::spelling(
+                Some("+"),
+                Some("+"),
+                Some(crate::ir::BlenderNode::NativeOp {
+                    idname: "ShaderNodeVectorMath",
+                    operation: "ADD",
+                }),
+            )
+            .with_cuda(Some("+"))
+            .with_metal(Some("+")),
+        ),
+        // Chart wraps (R^3 -> C) and Zeta volumetric transfer functions
+        ("Chart", "cylinder") => Some(OperationTargets::of::<ChartCylinder>()),
+        ("Chart", "torus") => Some(OperationTargets::of::<ChartTorus>()),
+        ("Zeta", "domain_colour") => Some(OperationTargets::of::<ZetaDomainColour>()),
+        ("Zeta", "emission") => Some(OperationTargets::of::<ZetaEmission>()),
+        ("Zeta", "borealis_density") => Some(OperationTargets::of::<ZetaBorealisDensity>()),
         _ => None,
     })
 }
@@ -1352,6 +1818,146 @@ pub const OPS: &[OpSpec] = &[
         inputs: &["PGA3:b"],
         output: "PGA3:b",
         witness: pga_dual_line,
+    },
+    OpSpec {
+        algebra: "Pow2Mask",
+        name: "coprime_holo",
+        inputs: &["MaskBuf", "Usize", "Usize"],
+        output: "U64",
+        witness: pow2_mask_coprime_holo,
+    },
+    OpSpec {
+        algebra: "Pow2Mask",
+        name: "union_pop",
+        inputs: &["MaskBuf", "Usize", "Usize"],
+        output: "U32",
+        witness: pow2_mask_union_pop,
+    },
+    OpSpec {
+        algebra: "Pow2Mask",
+        name: "gale_adjacent",
+        inputs: &["MaskBuf", "Usize", "Usize", "Usize", "U32"],
+        output: "I32",
+        witness: pow2_mask_gale_adjacent,
+    },
+    OpSpec {
+        algebra: "Real",
+        name: "add",
+        inputs: &["Real", "Real"],
+        output: "Real",
+        witness: real_add,
+    },
+    OpSpec {
+        algebra: "Real",
+        name: "sub",
+        inputs: &["Real", "Real"],
+        output: "Real",
+        witness: real_sub,
+    },
+    OpSpec {
+        algebra: "Real",
+        name: "mul",
+        inputs: &["Real", "Real"],
+        output: "Real",
+        witness: real_mul,
+    },
+    OpSpec {
+        algebra: "Real",
+        name: "abs",
+        inputs: &["Real"],
+        output: "Real",
+        witness: real_abs,
+    },
+    OpSpec {
+        algebra: "Real",
+        name: "exp",
+        inputs: &["Real"],
+        output: "Real",
+        witness: real_exp,
+    },
+    OpSpec {
+        algebra: "Real",
+        name: "log",
+        inputs: &["Real"],
+        output: "Real",
+        witness: real_log,
+    },
+    OpSpec {
+        algebra: "Vec3",
+        name: "combine",
+        inputs: &["Real", "Real", "Real"],
+        output: "Vec3",
+        witness: vec3_combine,
+    },
+    OpSpec {
+        algebra: "Vec3",
+        name: "x",
+        inputs: &["Vec3"],
+        output: "Real",
+        witness: vec3_x,
+    },
+    OpSpec {
+        algebra: "Vec3",
+        name: "y",
+        inputs: &["Vec3"],
+        output: "Real",
+        witness: vec3_y,
+    },
+    OpSpec {
+        algebra: "Vec3",
+        name: "z",
+        inputs: &["Vec3"],
+        output: "Real",
+        witness: vec3_z,
+    },
+    OpSpec {
+        algebra: "Vec3",
+        name: "scale",
+        inputs: &["Vec3", "Real"],
+        output: "Vec3",
+        witness: vec3_scale,
+    },
+    OpSpec {
+        algebra: "Vec3",
+        name: "add",
+        inputs: &["Vec3", "Vec3"],
+        output: "Vec3",
+        witness: vec3_add,
+    },
+    OpSpec {
+        algebra: "Chart",
+        name: "cylinder",
+        inputs: &["Vec3", "Real", "Real"],
+        output: "Complex2",
+        witness: chart_cylinder_witness,
+    },
+    OpSpec {
+        algebra: "Chart",
+        name: "torus",
+        inputs: &["Vec3", "Real", "Real"],
+        output: "Complex2",
+        witness: chart_torus_witness,
+    },
+    OpSpec {
+        algebra: "Zeta",
+        name: "domain_colour",
+        inputs: &["Complex2", "Real"],
+        output: "Vec3",
+        witness: zeta_domain_colour_witness,
+    },
+    OpSpec {
+        algebra: "Zeta",
+        name: "emission",
+        inputs: &["Real", "Real"],
+        output: "Real",
+        witness: zeta_emission_witness,
+    },
+    OpSpec {
+        algebra: "Zeta",
+        name: "borealis_density",
+        inputs: &["Real"],
+        output: "Real",
+        witness: zeta_borealis_density_witness,
     },
 ];
 

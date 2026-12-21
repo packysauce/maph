@@ -33,6 +33,7 @@ pub mod bounds;
 pub mod codegen;
 pub mod contribute;
 pub mod errors;
+pub mod gale;
 pub mod pieces;
 pub mod portfolio;
 pub mod prove;
@@ -206,6 +207,32 @@ pub enum Verb {
         #[arg(long)]
         target: Option<usize>,
     },
+    /// exact Gale-Dual DD, No-Signaling outer-box vertices, and pairwise conservation audits
+    Gale {
+        /// action: `stab`, `dump`, `solve`, `ns`, or `audit`; omit to list actions
+        action: Option<String>,
+        /// path to a `maph class walk checkpoint v1` file
+        #[arg(long)]
+        checkpoint: Option<String>,
+        /// Bell scenario `sa,oa,sb,ob` (e.g. `2,4,2,4` or `2,3,3,3`) for `ns`
+        #[arg(long)]
+        scenario: Option<String>,
+        /// 1-based class index for `dump`
+        #[arg(long)]
+        class: Option<usize>,
+        /// optional directory with precomputed `ridges_<class>.txt` files for `audit`
+        #[arg(long)]
+        ridges_dir: Option<String>,
+        /// path to a Gale matrix (`m k` + `k` rows) for `solve`
+        #[arg(long)]
+        matrix: Option<String>,
+        /// maximum intermediate rays before capping Gale-Dual DD
+        #[arg(long, default_value_t = 2_000_000)]
+        ray_cap: usize,
+        /// coprime-stride hologram policy: `auto` (use spare top word when free), `force` (promote to next Pow2 width to guarantee a hologram word), or `off`
+        #[arg(long, default_value = "auto")]
+        holo: String,
+    },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]
     Prove {
@@ -289,6 +316,42 @@ pub enum Verb {
         /// print the WGSL table, its fields and its provenance
         #[arg(long)]
         report: bool,
+    },
+    /// print the CUDA module: every `#[cuda]` body, or one node with its dependencies, or the grid kernel
+    Cuda {
+        /// print one CUDA node and its dependencies instead of the whole module
+        #[arg(long)]
+        node: Option<String>,
+        /// print the CUDA table, its fields and its provenance
+        #[arg(long)]
+        report: bool,
+        /// print the grid canonicaliser's `.cu` source: the emitted bodies, the tables and the `__global__` wrapper
+        #[arg(long)]
+        kernel: bool,
+        /// emit every registered step for this target and print what is missing, if anything
+        #[arg(long)]
+        steps: bool,
+        /// const generic value for a parameterized node, repeatable: `--const DIM=39`
+        #[arg(long = "const", value_name = "NAME=VALUE")]
+        consts: Vec<String>,
+    },
+    /// print the Metal module: every `#[metal]` body, or one node with its dependencies, or the grid kernel
+    Metal {
+        /// print one MSL node and its dependencies instead of the whole module
+        #[arg(long)]
+        node: Option<String>,
+        /// print the MSL table, its fields and its provenance
+        #[arg(long)]
+        report: bool,
+        /// print the grid canonicaliser's `.metal` source: the emitted bodies, the tables and the `kernel` wrapper
+        #[arg(long)]
+        kernel: bool,
+        /// emit every registered step for this target and print what is missing, if anything
+        #[arg(long)]
+        steps: bool,
+        /// const generic value for a parameterized node, repeatable: `--const DIM=39`
+        #[arg(long = "const", value_name = "NAME=VALUE")]
+        consts: Vec<String>,
     },
     /// the algebra/operator table, and its trait witnesses
     Algebra {

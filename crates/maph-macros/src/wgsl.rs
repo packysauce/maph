@@ -171,311 +171,61 @@ fn wgsl_name(name: &str) -> &str {
     }
 }
 
-/// The writer: a Rust body walked into WGSL, one statement at a time.
-struct Body {
-    indent: usize,
-    out: String,
-}
+/// The WGSL spelling table for the shared walker in [`crate::shader`].
+pub(crate) struct Wgsl;
 
-impl Body {
-    fn line(&mut self, text: &str) {
-        for _ in 0..self.indent {
-            self.out.push_str("    ");
-        }
-        self.out.push_str(text);
-        self.out.push('\n');
+impl crate::shader::Spelling for Wgsl {
+    const NAME: &'static str = "WGSL";
+    /// WGSL has a `while`.
+    const HAS_WHILE: bool = true;
+    const DEFAULT_CEILING: u32 = 1024;
+
+    fn ty(ty: &syn::Type) -> Result<String, syn::Error> {
+        wgsl_ty(ty)
     }
 
-    fn block(&mut self, block: &syn::Block) -> Result<(), syn::Error> {
-        let count = block.stmts.len();
-        for (index, statement) in block.stmts.iter().enumerate() {
-            self.statement(statement, index + 1 == count)?;
-        }
-        Ok(())
+    fn binop(op: &syn::BinOp) -> Result<&'static str, syn::Error> {
+        wgsl_binop(op)
     }
 
-    fn statement(&mut self, statement: &syn::Stmt, last: bool) -> Result<(), syn::Error> {
-        match statement {
-            syn::Stmt::Local(local) => {
-                let (pattern, ty) = match &local.pat {
-                    syn::Pat::Type(typed) => match &*typed.pat {
-                        syn::Pat::Ident(pattern) => (pattern, &typed.ty),
-                        other => {
-                            return Err(syn::Error::new_spanned(
-                                other,
-                                "a WGSL local must name one variable",
-                            ));
-                        }
-                    },
-                    other => {
-                        return Err(syn::Error::new_spanned(
-                            other,
-                            "a WGSL local needs a type annotation: `let x: f32 = ...`",
-                        ));
-                    }
-                };
-                let Some(init) = &local.init else {
-                    return Err(syn::Error::new_spanned(
-                        &local.pat,
-                        "a WGSL local needs a value",
-                    ));
-                };
-                let name = pattern.ident.to_string();
-                let ty = wgsl_ty(ty)?;
-                let value = self.expression(&init.expr)?;
-                // `let` is immutable in WGSL; a Rust `let mut` is `var`, and the type is required either way.
-                let keyword = if pattern.mutability.is_some() {
-                    "var"
-                } else {
-                    "let"
-                };
-                self.line(&format!("{keyword} {name}: {ty} = {value};"));
-                Ok(())
-            }
-            syn::Stmt::Expr(expression, _) => self.expression_statement(expression, last),
-            syn::Stmt::Item(item) => Err(syn::Error::new_spanned(
-                item,
-                "a WGSL body holds no nested items",
-            )),
-            syn::Stmt::Macro(mac) => Err(syn::Error::new_spanned(
-                mac,
-                "WGSL cannot render a macro in a body",
-            )),
-        }
+    fn unop(op: &syn::UnOp) -> Result<&'static str, syn::Error> {
+        wgsl_unop(op)
     }
 
-    fn expression_statement(
-        &mut self,
-        expression: &syn::Expr,
-        last: bool,
-    ) -> Result<(), syn::Error> {
-        match expression {
-            syn::Expr::If(it) => self.if_statement(it),
-            syn::Expr::While(it) => self.while_statement(it),
-            syn::Expr::ForLoop(it) => self.for_statement(it),
-            syn::Expr::Assign(it) => {
-                let left = self.expression(&it.left)?;
-                let right = self.expression(&it.right)?;
-                self.line(&format!("{left} = {right};"));
-                Ok(())
-            }
-            syn::Expr::Break(_) => {
-                self.line("break;");
-                Ok(())
-            }
-            syn::Expr::Continue(_) => {
-                self.line("continue;");
-                Ok(())
-            }
-            syn::Expr::Return(it) => {
-                let value = match &it.expr {
-                    Some(value) => format!(" {}", self.expression(value)?),
-                    None => String::new(),
-                };
-                self.line(&format!("return{value};"));
-                Ok(())
-            }
-            other => {
-                let value = self.expression(other)?;
-                if last {
-                    self.line(&format!("return {value};"));
-                } else {
-                    self.line(&format!("{value};"));
-                }
-                Ok(())
-            }
-        }
+    fn literal(lit: &syn::Lit) -> Result<String, syn::Error> {
+        wgsl_literal(lit)
     }
 
-    fn if_statement(&mut self, it: &syn::ExprIf) -> Result<(), syn::Error> {
-        let condition = self.expression(&it.cond)?;
-        self.line(&format!("if ({condition}) {{"));
-        self.indent += 1;
-        self.block(&it.then_branch)?;
-        self.indent -= 1;
-        match &it.else_branch {
-            Some((_, alternative)) => match &**alternative {
-                syn::Expr::If(nested) => {
-                    self.line("} else {");
-                    self.indent += 1;
-                    self.if_statement(nested)?;
-                    self.indent -= 1;
-                    self.line("}");
-                }
-                syn::Expr::Block(block) => {
-                    self.line("} else {");
-                    self.indent += 1;
-                    self.block(&block.block)?;
-                    self.indent -= 1;
-                    self.line("}");
-                }
-                other => {
-                    return Err(syn::Error::new_spanned(
-                        other,
-                        "WGSL only knows `else if` and `else { }`",
-                    ));
-                }
-            },
-            None => self.line("}"),
-        }
-        Ok(())
+    fn call_name(name: &str) -> String {
+        wgsl_name(name).to_string()
     }
 
-    fn for_statement(&mut self, it: &syn::ExprForLoop) -> Result<(), syn::Error> {
-        let syn::Pat::Ident(pattern) = &*it.pat else {
-            return Err(syn::Error::new_spanned(
-                &it.pat,
-                "a WGSL loop must name one counter",
-            ));
-        };
-        let syn::Expr::Range(range) = &*it.expr else {
-            return Err(syn::Error::new_spanned(
-                &it.expr,
-                "a WGSL loop must be over `0..n` or `0..=n`",
-            ));
-        };
-        let start = match &range.start {
-            Some(start) => self.expression(start)?,
-            None => "0".to_string(),
-        };
-        let Some(end) = &range.end else {
-            return Err(syn::Error::new_spanned(
-                &it.expr,
-                "a WGSL loop needs an end",
-            ));
-        };
-        let end = self.expression(end)?;
-        let comparison = match range.limits {
-            syn::RangeLimits::Closed(_) => "<=",
-            syn::RangeLimits::HalfOpen(_) => "<",
-        };
-        let counter = pattern.ident.to_string();
-        self.line(&format!(
+    fn local(mutable: bool, ty: &str, name: &str, value: &str) -> String {
+        // `let` is immutable in WGSL; a Rust `let mut` is `var`, and the type is required either way.
+        let keyword = if mutable { "var" } else { "let" };
+        format!("{keyword} {name}: {ty} = {value};")
+    }
+
+    fn for_header(counter: &str, start: &str, comparison: &str, end: &str) -> String {
+        format!(
             "for (var {counter}: i32 = {start}; {counter} {comparison} {end}; {counter} = {counter} + 1) {{"
-        ));
-        self.indent += 1;
-        self.block(&it.body)?;
-        self.indent -= 1;
-        self.line("}");
-        Ok(())
+        )
     }
 
-    /// WGSL has a `while`, so the loop stays the loop the author wrote.
-    fn while_statement(&mut self, it: &syn::ExprWhile) -> Result<(), syn::Error> {
-        let condition = self.expression(&it.cond)?;
-        self.line(&format!("while ({condition}) {{"));
-        self.indent += 1;
-        self.block(&it.body)?;
-        self.indent -= 1;
-        self.line("}");
-        Ok(())
+    fn parameter(name: &str, ty: &str) -> String {
+        format!("{name}: {ty}")
     }
 
-    fn expression(&mut self, expression: &syn::Expr) -> Result<String, syn::Error> {
-        Ok(match expression {
-            syn::Expr::Lit(lit) => wgsl_literal(&lit.lit)?,
-            syn::Expr::Path(path) => {
-                let Some(ident) = path.path.get_ident() else {
-                    return Err(syn::Error::new_spanned(
-                        path,
-                        "WGSL cannot render a multi-segment path",
-                    ));
-                };
-                ident.to_string()
-            }
-            syn::Expr::Paren(paren) => format!("({})", self.expression(&paren.expr)?),
-            syn::Expr::Binary(binary) => {
-                let left = self.expression(&binary.left)?;
-                let right = self.expression(&binary.right)?;
-                format!("({left} {} {right})", wgsl_binop(&binary.op)?)
-            }
-            syn::Expr::Unary(unary) => {
-                let value = self.expression(&unary.expr)?;
-                format!("({}{value})", wgsl_unop(&unary.op)?)
-            }
-            syn::Expr::Call(call) => {
-                let syn::Expr::Path(function) = &*call.func else {
-                    return Err(syn::Error::new_spanned(
-                        &call.func,
-                        "WGSL can only call a named function",
-                    ));
-                };
-                let Some(name) = function.path.get_ident() else {
-                    return Err(syn::Error::new_spanned(
-                        function,
-                        "WGSL can only call a bare function name",
-                    ));
-                };
-                let mut arguments = Vec::new();
-                for argument in &call.args {
-                    arguments.push(self.expression(argument)?);
-                }
-                format!("{}({})", wgsl_name(&name.to_string()), arguments.join(", "))
-            }
-            syn::Expr::Field(field) => {
-                let base = self.expression(&field.base)?;
-                let member = match &field.member {
-                    syn::Member::Named(name) => name.to_string(),
-                    syn::Member::Unnamed(index) => index.index.to_string(),
-                };
-                format!("{base}.{member}")
-            }
-            syn::Expr::Cast(cast) => {
-                let value = self.expression(&cast.expr)?;
-                format!("{}({value})", wgsl_ty(&cast.ty)?)
-            }
-            other => {
-                return Err(syn::Error::new_spanned(
-                    other,
-                    "WGSL cannot render this expression; the subset is literals, paths, calls, fields, casts, binary, unary and parentheses",
-                ));
-            }
-        })
+    fn signature(name: &str, parameters: &[String], returns: Option<&str>) -> String {
+        match returns {
+            Some(returns) => format!("fn {name}({}) -> {returns} {{", parameters.join(", ")),
+            None => format!("fn {name}({}) {{", parameters.join(", ")),
+        }
     }
 }
 
 fn definition(function: &syn::ItemFn) -> Result<String, syn::Error> {
-    if !function.sig.generics.params.is_empty() {
-        return Err(syn::Error::new_spanned(
-            &function.sig.generics,
-            "WGSL has no generics; write a monomorphic function",
-        ));
-    }
-    let name = function.sig.ident.to_string();
-    let mut parameters = Vec::new();
-    for argument in &function.sig.inputs {
-        match argument {
-            syn::FnArg::Typed(typed) => {
-                let syn::Pat::Ident(pattern) = &*typed.pat else {
-                    return Err(syn::Error::new_spanned(
-                        typed,
-                        "a WGSL parameter must name one variable",
-                    ));
-                };
-                parameters.push(format!("{}: {}", pattern.ident, wgsl_ty(&typed.ty)?));
-            }
-            syn::FnArg::Receiver(receiver) => {
-                return Err(syn::Error::new_spanned(
-                    receiver,
-                    "WGSL functions have no `self`",
-                ));
-            }
-        }
-    }
-    let returns = match &function.sig.output {
-        syn::ReturnType::Default => String::new(),
-        syn::ReturnType::Type(_, ty) => format!(" -> {}", wgsl_ty(ty)?),
-    };
-    let mut body = Body {
-        indent: 1,
-        out: String::new(),
-    };
-    body.block(&function.block)?;
-    Ok(format!(
-        "fn {name}({}){returns} {{\n{}}}\n",
-        parameters.join(", "),
-        body.out
-    ))
+    crate::shader::definition::<Wgsl>(function, None, &[])
 }
 
 pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {

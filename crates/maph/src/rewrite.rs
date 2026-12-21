@@ -28,22 +28,33 @@ pub type NodeId = u32;
 
 /// Where an input's value comes from.
 ///
-/// The same two cases the port graph spells, and for the same reason: a value is either produced by a node in this
-/// graph or supplied from outside it. Without the second case no graph over this crate's operation table can ever be
+/// The same cases the port graph spells, and for the same reason: a value is either produced by a node in this
+/// graph or supplied from outside it. Without fixed literals no graph over this crate's operation table can ever be
 /// closed -- the table has one nullary operation (`turn`) and nothing consumes what it produces -- so a boundary is
 /// not a convenience, it is what makes a graph well formed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// The output of another node in this graph.
+    /// The primary output (port 0) of another node in this graph.
     Node(NodeId),
-    /// A value from outside: carried, not computed.
+    /// A specific output port of another node in this graph (e.g. X=0, Y=1, Z=2 on `SeparateXYZ`).
+    NodePort(NodeId, u8),
+    /// An integer value from outside: carried, not computed.
     Fixed(i64),
+    /// A floating-point value from outside, stored as exact IEEE-754 bits so `Source` stays `Eq`.
+    FixedFloat(u32),
     /// A value the **caller** supplies, by index into [`BodyGraph::parameters`].
     ///
     /// The distinction from [`Source::Fixed`] is the whole of "a function": a fixed value is a literal the graph
     /// closes over, and a parameter is an argument the graph is open over. A graph with parameters emits as
     /// `fn(p0, p1, ..)`, and one without emits as `fn()` — which is why the closed form came first.
     Parameter(u8),
+}
+
+impl Source {
+    /// Construct a floating-point constant source (`f32` stored as exact IEEE-754 bits).
+    pub const fn fixed_f32(value: f32) -> Self {
+        Self::FixedFloat(value.to_bits())
+    }
 }
 
 /// One value the caller supplies: the name it reads under, and the algebra that types it.
@@ -133,8 +144,10 @@ impl BodyGraph {
     fn replace(&mut self, old: NodeId, new: NodeId) {
         for inputs in &mut self.inputs {
             for input in inputs {
-                if *input == Source::Node(old) {
-                    *input = Source::Node(new);
+                match *input {
+                    Source::Node(id) if id == old => *input = Source::Node(new),
+                    Source::NodePort(id, port) if id == old => *input = Source::NodePort(new, port),
+                    _ => {}
                 }
             }
         }
@@ -151,14 +164,16 @@ impl BodyGraph {
     ///
     /// A **parameter** is checked against the socket it feeds, because [`Parameter`] declares its `algebra` — a
     /// named input whose type disagrees with its socket is the same error as a mismatched edge. A literal
-    /// [`Source::Fixed`] is still unchecked: it carries a number, not a declared type, and which algebra it supplies
-    /// is the caller's statement rather than the graph's.
+    /// [`Source::Fixed`] or [`Source::FixedFloat`] is still unchecked: it carries a number, not a declared type, and
+    /// which algebra it supplies is the caller's statement rather than the graph's.
     pub fn ill_typed(&self) -> Option<IllTyped> {
         for (id, inputs) in self.inputs.iter().enumerate() {
             let wants = self.op[id].inputs;
             for (index, input) in inputs.iter().enumerate() {
                 let gets = match input {
-                    Source::Node(source) => self.op[*source as usize].output,
+                    Source::Node(source) | Source::NodePort(source, _) => {
+                        self.op[*source as usize].output
+                    }
                     Source::Parameter(parameter) => {
                         match self.parameters.get(*parameter as usize) {
                             Some(parameter) => parameter.algebra,
@@ -166,7 +181,7 @@ impl BodyGraph {
                         }
                     }
                     // a literal boundary has no declared type; the caller states which algebra it supplies
-                    Source::Fixed(_) => continue,
+                    Source::Fixed(_) | Source::FixedFloat(_) => continue,
                 };
                 let Some(wants) = wants.get(index) else {
                     return Some(IllTyped {
@@ -204,7 +219,7 @@ impl BodyGraph {
             seen[at] = true;
             out.push(id);
             for input in &graph.inputs[at] {
-                if let Source::Node(input) = input {
+                if let Source::Node(input) | Source::NodePort(input, _) = input {
                     visit(graph, *input, seen, out);
                 }
             }
@@ -231,7 +246,7 @@ impl BodyGraph {
             }
             state[at] = 1;
             for input in &graph.inputs[at] {
-                if let Source::Node(input) = input {
+                if let Source::Node(input) | Source::NodePort(input, _) = input {
                     visit(graph, *input, state, cycles);
                 }
             }
@@ -291,7 +306,12 @@ impl BodyGraph {
             }
             match input {
                 Source::Node(input) => self.write_node(*input, f)?,
+                Source::NodePort(input, port) => {
+                    self.write_node(*input, f)?;
+                    write!(f, ".{port}")?;
+                }
                 Source::Fixed(value) => write!(f, "{value}")?,
+                Source::FixedFloat(bits) => write!(f, "{}", f32::from_bits(*bits))?,
                 Source::Parameter(index) => write!(
                     f,
                     "{}",
@@ -439,7 +459,10 @@ impl Pattern {
                         .all(|(pattern, input)| match input {
                             Source::Node(input) => pattern.matches(graph, *input, bindings),
                             // a pattern matches nodes, and a value from outside is not one
-                            Source::Fixed(_) | Source::Parameter(_) => false,
+                            Source::NodePort(_, _)
+                            | Source::Fixed(_)
+                            | Source::FixedFloat(_)
+                            | Source::Parameter(_) => false,
                         })
             }
         }

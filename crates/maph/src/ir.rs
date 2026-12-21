@@ -125,11 +125,20 @@ pub trait Operation {
     const NAME: &'static str;
 }
 
-/// A Blender target: a native node, or a named node group this crate defines.
+/// A Blender target: a native node, a native node with an explicit `.operation` mode
+/// (e.g. `ShaderNodeMath` with `EXPONENT`, `ShaderNodeVectorMath` with `SCALE`), or a named
+/// node group this crate defines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlenderNode {
     /// A native Blender node idname.
     Native(&'static str),
+    /// A native Blender node idname paired with its `.operation` enum setting.
+    NativeOp {
+        /// The Blender `bl_idname` (e.g. `"ShaderNodeMath"` or `"ShaderNodeVectorMath"`).
+        idname: &'static str,
+        /// The Blender node's `operation` enum value (e.g. `"MULTIPLY"`, `"EXPONENT"`, `"ABSOLUTE"`).
+        operation: &'static str,
+    },
     /// A node group this crate defines.
     Group(&'static str),
 }
@@ -172,6 +181,110 @@ inventory::collect!(WgslNode);
 #[cfg(feature = "registry")]
 pub fn wgsl_nodes() -> impl Iterator<Item = &'static WgslNode> {
     inventory::iter::<WgslNode>()
+}
+
+/// One CUDA definition, and the definitions it calls.
+#[derive(Debug)]
+pub struct CudaFn {
+    /// The CUDA name.
+    pub name: &'static str,
+    /// The definition, already rendered (attribute defaults folded; a generic with no attribute
+    /// keeps `{{NAME}}` placeholders and is rendered through [`CudaFn::render`]).
+    pub definition: &'static str,
+    /// The definition with every const generic parameter as a `{{NAME}}` placeholder.
+    pub template: &'static str,
+    /// The const generic parameters, in declaration order.
+    pub params: &'static [&'static str],
+    /// The attribute-supplied defaults for parameters (`DIM = 49`), if any.
+    pub defaults: &'static [(&'static str, &'static str)],
+    /// The definitions this one calls.
+    pub dependencies: &'static [&'static CudaFn],
+}
+
+/// One node's CUDA row.
+#[derive(Clone, Copy, Debug)]
+pub struct CudaNode {
+    /// The name `maph cuda --node` takes.
+    pub name: &'static str,
+    /// The registry function this body belongs to, when there is one.
+    pub node: Option<&'static str>,
+    /// The emitted function.
+    pub root: &'static CudaFn,
+    /// Where the numeric body is the definition.
+    pub domain: Option<&'static str>,
+    /// The approximation bound, when the body is numeric.
+    pub error: Option<&'static str>,
+    /// The CPU evaluator, when the signature is inside the field ABI.
+    pub field: Option<Field>,
+    /// The input sockets and the return shape, when both are inside the ABI.
+    pub signature: Option<Signature>,
+}
+
+/// The node-side CUDA contract.
+pub trait ToCudaNode {
+    /// The row.
+    const NODE: CudaNode;
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(CudaNode);
+
+/// Every CUDA row, in the order the linker collected them.
+#[cfg(feature = "registry")]
+pub fn cuda_nodes() -> impl Iterator<Item = &'static CudaNode> {
+    inventory::iter::<CudaNode>()
+}
+
+/// One MSL definition, and the definitions it calls.
+#[derive(Debug)]
+pub struct MetalFn {
+    /// The MSL name.
+    pub name: &'static str,
+    /// The definition, already rendered (attribute defaults folded; a generic with no attribute
+    /// keeps `{{NAME}}` placeholders and is rendered through [`MetalFn::render`]).
+    pub definition: &'static str,
+    /// The definition with every const generic parameter as a `{{NAME}}` placeholder.
+    pub template: &'static str,
+    /// The const generic parameters, in declaration order.
+    pub params: &'static [&'static str],
+    /// The attribute-supplied defaults for parameters (`DIM = 49`), if any.
+    pub defaults: &'static [(&'static str, &'static str)],
+    /// The definitions this one calls.
+    pub dependencies: &'static [&'static MetalFn],
+}
+
+/// One node's MSL row.
+#[derive(Clone, Copy, Debug)]
+pub struct MetalNode {
+    /// The name the CLI takes.
+    pub name: &'static str,
+    /// The registry function this body belongs to, when there is one.
+    pub node: Option<&'static str>,
+    /// The emitted function.
+    pub root: &'static MetalFn,
+    /// Where the numeric body is the definition.
+    pub domain: Option<&'static str>,
+    /// The approximation bound, when the body is numeric.
+    pub error: Option<&'static str>,
+    /// The CPU evaluator, when the signature is inside the field ABI.
+    pub field: Option<Field>,
+    /// The input sockets and the return shape, when both are inside the ABI.
+    pub signature: Option<Signature>,
+}
+
+/// The node-side MSL contract.
+pub trait ToMetalNode {
+    /// The row.
+    const NODE: MetalNode;
+}
+
+#[cfg(feature = "registry")]
+inventory::collect!(MetalNode);
+
+/// Every MSL row, in the order the linker collected them.
+#[cfg(feature = "registry")]
+pub fn metal_nodes() -> impl Iterator<Item = &'static MetalNode> {
+    inventory::iter::<MetalNode>()
 }
 
 /// The node-side shader contract.

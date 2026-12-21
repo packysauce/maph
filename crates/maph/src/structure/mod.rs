@@ -7,6 +7,7 @@
 pub mod algebra;
 pub mod braid;
 pub mod character;
+pub mod clifford;
 pub mod complex;
 pub mod contextuality;
 pub mod couplings;
@@ -34,6 +35,7 @@ pub mod pauli;
 pub mod pga;
 pub mod physics;
 pub mod planes;
+pub mod pow2_mask;
 pub mod quadratic;
 pub mod quaternion;
 pub mod qubit;

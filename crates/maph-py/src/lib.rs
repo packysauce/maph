@@ -22,6 +22,7 @@ fn maph_py(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(by_subject, module)?)?;
     module.add_function(wrap_pyfunction!(claim_graph, module)?)?;
     module.add_function(wrap_pyfunction!(demo_graph, module)?)?;
+    module.add_function(wrap_pyfunction!(borealis_graph, module)?)?;
     module.add_function(wrap_pyfunction!(build, module)?)?;
     Ok(())
 }
@@ -105,55 +106,170 @@ fn demo_graph() -> PyResult<String> {
     serde_json::to_string(&graph).map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
 }
 
+/// Lower the `riemann.blend` two-layer volumetric borealis transfer graph (`exp(-42|d|) + 0.004 exp(-3.5|d|)`)
+/// straight from `maph::operators::OPS` through `BodyGraph::lower_group(Blender)` as JSON ready for [`build`].
+#[pyfunction]
+fn borealis_graph() -> PyResult<String> {
+    use maph::lower::Blender;
+    use maph::operators::OPS;
+    use maph::rewrite::{BodyGraph, Parameter, Source as BodySource};
+
+    let op = |algebra: &str, name: &str| {
+        OPS.iter()
+            .find(|o| o.algebra == algebra && o.name == name)
+            .ok_or_else(|| {
+                pyo3::exceptions::PyRuntimeError::new_err(format!("missing OpSpec {algebra}/{name}"))
+            })
+    };
+    let mut g = BodyGraph::new();
+    let p_d = g.add_parameter(Parameter {
+        name: "d",
+        algebra: "Real",
+    });
+    let ad = g.add_node(op("Real", "abs")?, vec![BodySource::Parameter(p_d)]);
+    let core_arg = g.add_node(
+        op("Real", "mul")?,
+        vec![BodySource::Node(ad), BodySource::fixed_f32(-42.0)],
+    );
+    let core = g.add_node(op("Real", "exp")?, vec![BodySource::Node(core_arg)]);
+    let mist_arg = g.add_node(
+        op("Real", "mul")?,
+        vec![BodySource::Node(ad), BodySource::fixed_f32(-3.5)],
+    );
+    let mist_e = g.add_node(op("Real", "exp")?, vec![BodySource::Node(mist_arg)]);
+    let mist = g.add_node(
+        op("Real", "mul")?,
+        vec![BodySource::Node(mist_e), BodySource::fixed_f32(0.004)],
+    );
+    let sum = g.add_node(
+        op("Real", "add")?,
+        vec![BodySource::Node(core), BodySource::Node(mist)],
+    );
+    g.output = g.add_node(
+        op("Real", "mul")?,
+        vec![BodySource::Node(sum), BodySource::fixed_f32(1.2)],
+    );
+    let port = g.lower_group(Blender).map_err(|why| {
+        pyo3::exceptions::PyRuntimeError::new_err(format!("lowering failed: {why}"))
+    })?;
+    serde_json::to_string(&port)
+        .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
+}
+
 /// Build a graph in `bpy`: one node per step, one link per input.
 ///
-/// The walk is single pass because `Graph` can only point backwards, so a link's source node always exists by the
-/// time it is wired. Every failure names the node it happened on -- that is what the file could not do.
+/// Handles both GeometryNodeTree and ShaderNodeTree (`tree_type`), `.operation` modes on native
+/// `ShaderNodeMath`/`ShaderNodeVectorMath` nodes, `Source::FixedFloat` defaults, `NodeGroupInput`
+/// sockets when `graph.parameters` is non-empty, `NodeGroupOutput` wired to the final node, and
+/// `ShaderNodeGroup` calls when a node's kind names an existing `bpy.data.node_groups` entry.
 #[pyfunction]
-#[pyo3(signature = (graph_json, name="maph"))]
-fn build(py: Python<'_>, graph_json: &str, name: &str) -> PyResult<String> {
+#[pyo3(signature = (graph_json, name="maph", tree_type="GeometryNodeTree"))]
+fn build(py: Python<'_>, graph_json: &str, name: &str, tree_type: &str) -> PyResult<String> {
     let graph: Graph = serde_json::from_str(graph_json)
         .map_err(|error| pyo3::exceptions::PyValueError::new_err(format!("not a graph: {error}")))?;
 
     let bpy = py.import("bpy")?;
-    let group = bpy
-        .getattr("data")?
-        .getattr("node_groups")?
-        .call_method1("new", (name, "GeometryNodeTree"))?;
+    let node_groups = bpy.getattr("data")?.getattr("node_groups")?;
+    let group = node_groups.call_method1("new", (name, tree_type))?;
     let nodes = group.getattr("nodes")?;
     let links = group.getattr("links")?;
 
+    // If the graph declares parameters (lowered via `BodyGraph::lower_group`), create a NodeGroupInput
+    // and register its typed interface sockets so Blender exposes sliders / inputs automatically.
+    let group_input = if !graph.parameters.is_empty() {
+        let iface = group.getattr("interface")?;
+        for param in &graph.parameters {
+            let sock_type = match param.algebra.as_str() {
+                "Vec3" | "Color" | "Complex2" | "Complex" => "NodeSocketVector",
+                "I32" | "U32" => "NodeSocketInt",
+                _ => "NodeSocketFloat",
+            };
+            let kwargs = pyo3::types::PyDict::new(py);
+            kwargs.set_item("name", param.name.as_str())?;
+            kwargs.set_item("in_out", "INPUT")?;
+            kwargs.set_item("socket_type", sock_type)?;
+            iface.call_method("new_socket", (), Some(&kwargs))?;
+        }
+        let inp_node = nodes.call_method1("new", ("NodeGroupInput",))?;
+        inp_node.setattr("location", (-220.0, 0.0))?;
+        Some(inp_node)
+    } else {
+        None
+    };
+
     let mut made: Vec<Bound<'_, PyAny>> = Vec::new();
     for (index, node) in graph.nodes().iter().enumerate() {
-        let built = nodes.call_method1("new", (node.kind.as_str(),)).map_err(|error| {
-            pyo3::exceptions::PyRuntimeError::new_err(format!(
-                "node {index} (`{}`) was refused by Blender: {error}",
-                node.kind
-            ))
-        })?;
-        built.setattr("location", (index as f64 * 180.0, 0.0))?;
-        // Sockets are wired by **position**: the protocol's names are the definition's parameter names (`a`, `b`)
-        // and Blender's are Blender's (`A`, `B`), so translating would need a table per node kind. The declaration
-        // order is the contract both sides already share.
+        let built = if let Ok(existing_group) = node_groups.call_method1("get", (node.kind.as_str(),))
+            && !existing_group.is_none()
+        {
+            let group_id = if tree_type == "ShaderNodeTree" {
+                "ShaderNodeGroup"
+            } else {
+                "GeometryNodeGroup"
+            };
+            let gnode = nodes.call_method1("new", (group_id,))?;
+            gnode.setattr("node_tree", existing_group)?;
+            gnode.setattr("label", node.kind.as_str())?;
+            gnode
+        } else {
+            nodes.call_method1("new", (node.kind.as_str(),)).map_err(|error| {
+                pyo3::exceptions::PyRuntimeError::new_err(format!(
+                    "node {index} (`{}`) was refused by Blender: {error}",
+                    node.kind
+                ))
+            })?
+        };
+        if let Some(op) = &node.operation {
+            built.setattr("operation", op.as_str())?;
+        }
+        built.setattr("location", (index as f64 * 190.0, 0.0))?;
         for (slot, input) in node.inputs.iter().enumerate() {
             let into = built.getattr("inputs")?.get_item(slot)?;
-            match input.source {
+            match &input.source {
                 Source::Back { node: from, port } => {
-                    let source = made.get(from as usize).ok_or_else(|| {
+                    let source = made.get(*from as usize).ok_or_else(|| {
                         pyo3::exceptions::PyRuntimeError::new_err(format!(
                             "node {index} reads node {from}, which has not been built yet"
                         ))
                     })?;
-                    let out = source.getattr("outputs")?.get_item(port as usize)?;
+                    let out = source.getattr("outputs")?.get_item(*port as usize)?;
                     links.call_method1("new", (out, into))?;
                 }
                 Source::Fixed(value) => {
-                    // A constant has no node behind it, so it is written into the socket.
-                    into.setattr("default_value", value as f64)?;
+                    into.setattr("default_value", *value as f64)?;
+                }
+                Source::FixedFloat(bits) => {
+                    into.setattr("default_value", f32::from_bits(*bits) as f64)?;
+                }
+                Source::Parameter { index: pidx, .. } => {
+                    let inp_node = group_input.as_ref().ok_or_else(|| {
+                        pyo3::exceptions::PyRuntimeError::new_err(format!(
+                            "node {index} reads parameter {pidx}, but graph declared no parameters"
+                        ))
+                    })?;
+                    let out = inp_node.getattr("outputs")?.get_item(*pidx as usize)?;
+                    links.call_method1("new", (out, into))?;
                 }
             }
         }
         made.push(built);
+    }
+
+    // Wire the final node to NodeGroupOutput when parameters were declared (so it acts as a callable node group)
+    if !graph.parameters.is_empty()
+        && let Some(last) = made.last()
+    {
+        let iface = group.getattr("interface")?;
+        let kwargs = pyo3::types::PyDict::new(py);
+        kwargs.set_item("name", "Result")?;
+        kwargs.set_item("in_out", "OUTPUT")?;
+        kwargs.set_item("socket_type", "NodeSocketFloat")?;
+        iface.call_method("new_socket", (), Some(&kwargs))?;
+        let out_node = nodes.call_method1("new", ("NodeGroupOutput",))?;
+        out_node.setattr("location", (made.len() as f64 * 190.0, 0.0))?;
+        let out_sock = last.getattr("outputs")?.get_item(0)?;
+        let in_sock = out_node.getattr("inputs")?.get_item(0)?;
+        links.call_method1("new", (out_sock, in_sock))?;
     }
 
     Ok(format!(
