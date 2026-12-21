@@ -7,10 +7,12 @@
 
 use std::path::Path;
 
+use maph::search::adm::close_facet_by_recursive_adm;
 use maph::search::gale_dd::{
-    HoloPolicy, audit_checkpoint, dump_gale_matrix, enumerate_ns_vertices_with_holo,
-    gale_dual_dd_with_holo, stabiliser_census,
+    HoloPolicy, audit_checkpoint, checkpoint_classes, dump_gale_matrix,
+    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, stabiliser_census,
 };
+use maph::search::pivot::canonical_mask_hybrid;
 
 use super::envelope;
 
@@ -55,6 +57,7 @@ pub fn gale(
     matrix: Option<&str>,
     ray_cap: usize,
     holo: &str,
+    leaf_k: Option<usize>,
     json: bool,
 ) -> Result<(), String> {
     let holo_policy = parse_holo_policy(holo)?;
@@ -64,7 +67,8 @@ pub fn gale(
                     \x20 dump   --checkpoint <ckpt> --class <1-based>       exact integer Gale matrix (m k)\n\
                     \x20 solve  --matrix <gale_matrix.txt> [--ray-cap N]    exact Pow2Mask Gale-Dual DD\n\
                     \x20 ns     --scenario <sa,oa,sb,ob> [--ray-cap N]      exact No-Signaling vertices\n\
-                    \x20 audit  --checkpoint <ckpt> [--ridges-dir <dir>]    exact pairwise conservation audit";
+                    \x20 audit  --checkpoint <ckpt> [--ridges-dir <dir>]    exact pairwise conservation audit\n\
+                    \x20 adm    --checkpoint <ckpt> --class <1-based>       recursive ADM closure [--leaf-k N]";
         if json {
             println!(
                 "{}",
@@ -72,7 +76,7 @@ pub fn gale(
                     "gale",
                     true,
                     serde_json::json!({
-                        "actions": ["stab", "dump", "solve", "ns", "audit"],
+                        "actions": ["stab", "dump", "solve", "ns", "audit", "adm"],
                     }),
                     None,
                 )
@@ -371,8 +375,76 @@ pub fn gale(
                 ))
             }
         }
+        "adm" => {
+            let ckpt = checkpoint
+                .ok_or_else(|| "`maph gale adm` requires --checkpoint <path>".to_string())?;
+            let cid =
+                class.ok_or_else(|| "`maph gale adm` requires --class <1-based id>".to_string())?;
+            let leaf = leaf_k.unwrap_or(32);
+            let (scenario, _coords, _hom_rows, _dim, classes) =
+                checkpoint_classes(Path::new(ckpt))?;
+            if cid == 0 || cid > classes.len() {
+                return Err(format!("class_id {cid} out of range 1..={}", classes.len()));
+            }
+            let (sa, oa, sb, ob) = scenario;
+            let known: Vec<(usize, Vec<u64>)> = classes
+                .iter()
+                .enumerate()
+                .map(|(i, (_, mask))| (i + 1, canonical_mask_hybrid(sa, oa, sb, ob, mask)))
+                .collect();
+            let (ray, _mask) = &classes[cid - 1];
+            let report = close_facet_by_recursive_adm(sa, oa, sb, ob, leaf, ray, &known);
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "adm",
+                            "class": cid,
+                            "leaf_k": leaf,
+                            "stab_order": report.stab_order,
+                            "ridge_orbits": report.ridge_orbits,
+                            "total_ridges": report.total_ridges,
+                            "max_ridge_verts": report.max_ridge_verts,
+                            "max_sub_gale_k": report.max_sub_gale_k,
+                            "classes_hit": report.classes_hit,
+                            "unlisted": report.unlisted.len(),
+                            "truncated": report.truncated,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale adm: class #{cid}, |Stab| = {}, ridge orbits = {}, total ridges = {}, max |R| = {}, leaf k = {}",
+                    report.stab_order,
+                    report.ridge_orbits,
+                    report.total_ridges,
+                    report.max_ridge_verts,
+                    report.max_sub_gale_k
+                );
+                let hits = if report.classes_hit.is_empty() {
+                    "-".to_string()
+                } else {
+                    report
+                        .classes_hit
+                        .iter()
+                        .map(|c| c.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                println!("  classes hit          : {hits}");
+                println!("  unlisted facets      : {}", report.unlisted.len());
+                if report.truncated {
+                    println!("  TRUNCATED (a leaf exceeded the cap)");
+                }
+            }
+            Ok(())
+        }
         other => Err(format!(
-            "unknown `maph gale` action `{other}`; expected stab, dump, solve, ns, or audit"
+            "unknown `maph gale` action `{other}`; expected stab, dump, solve, ns, audit, or adm"
         )),
     }
 }

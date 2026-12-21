@@ -809,7 +809,8 @@ fn apply_perm_to_mask(mask: &[u64], perm: &[usize], n: usize, out: &mut [u64]) {
     }
 }
 
-fn stabiliser_generators(
+/// Generators of the subgroup fixing `mask`, as Schreier generators of the orbit walk.
+pub(crate) fn stabiliser_generators(
     mask: &[u64],
     generators: &[Vec<usize>],
     n: usize,

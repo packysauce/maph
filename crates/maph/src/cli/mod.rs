@@ -209,7 +209,7 @@ pub enum Verb {
     },
     /// exact Gale-Dual DD, No-Signaling outer-box vertices, and pairwise conservation audits
     Gale {
-        /// action: `stab`, `dump`, `solve`, `ns`, or `audit`; omit to list actions
+        /// action: `stab`, `dump`, `solve`, `ns`, `audit`, or `adm`; omit to list actions
         action: Option<String>,
         /// path to a `maph class walk checkpoint v1` file
         #[arg(long)]
@@ -232,6 +232,9 @@ pub enum Verb {
         /// coprime-stride hologram policy: `auto` (use spare top word when free), `force` (promote to next Pow2 width to guarantee a hologram word), or `off`
         #[arg(long, default_value = "auto")]
         holo: String,
+        /// leaf Gale dimension for `adm`'s recursion (default 32)
+        #[arg(long)]
+        leaf_k: Option<usize>,
     },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -377,6 +380,12 @@ pub enum Verb {
         /// print the combinator tree and the remaining budget
         #[arg(long)]
         explain: bool,
+        /// read the graph from a `GraphSpec` JSON file instead of the demo graph
+        #[arg(long)]
+        graph: Option<String>,
+        /// write the resulting graph JSON to a file
+        #[arg(long)]
+        out: Option<String>,
     },
     /// the `where` clauses the compiler infers; `--check` gates, `--write` adds
     Bounds {
