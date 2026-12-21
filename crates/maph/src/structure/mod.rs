@@ -5,6 +5,7 @@
 //! different scales: a free abelian group, a finite group, and a ring of entries.
 
 pub mod algebra;
+pub mod bilinear;
 pub mod braid;
 pub mod character;
 pub mod clifford;
