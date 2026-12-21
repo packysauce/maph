@@ -26,6 +26,7 @@ use super::facets::{
 use super::gale_dd::gale_constraints;
 use super::pivot::{canonical_mask_hybrid, neighbour, ridges_with_retry, stabiliser_generators};
 use crate::number::frac::Frac;
+use rayon::prelude::*;
 
 /// The orbit-traversal cap the walk's own stabiliser machinery uses.
 const TRAVERSAL_LIMIT: usize = 500_000;
@@ -769,6 +770,28 @@ fn is_subset(small: &[usize], big: &[usize]) -> bool {
 ///
 /// Returns `(orbit representatives, total facets, max leaf k)`. The recursion is exact and
 /// unbounded in depth: pyramid apexes are peeled first, so every step strictly decreases `k`.
+// thread-local scratch pool: each wave worker reuses one exact scratch across faces
+// instead of zeroing ~1.5MB of fractions per face.
+thread_local! {
+    static SCRATCH_POOL: std::cell::RefCell<Vec<CoreScratch>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+fn pooled_scratch(m: usize, d: usize) -> CoreScratch {
+    SCRATCH_POOL.with(|pool| {
+        let mut pool = pool.borrow_mut();
+        while let Some(scratch) = pool.last() {
+            if scratch.level.len() >= m * d {
+                return pool.pop().expect("the pool is nonempty");
+            }
+            pool.pop();
+        }
+        CoreScratch::new(m, d)
+    })
+}
+fn return_scratch(scratch: CoreScratch) {
+    SCRATCH_POOL.with(|pool| pool.borrow_mut().push(scratch));
+}
+
 fn facets_of_polytope_adm(
     leaf_max_k: usize,
     r: usize,
@@ -880,67 +903,86 @@ fn facets_of_polytope_adm(
     total += seed_orbit.len();
     queue.push_back(seed);
 
-    while let Some(face) = queue.pop_front() {
-        // the stabiliser of this facet inside the current group
-        let face_mask = subset_mask(&face, n);
-        let stab = stabiliser_generators(&face_mask, group, n, TRAVERSAL_LIMIT).unwrap_or_default();
-        // every ridge orbit of this facet, recursively
-        let (sub_reps, _, sub_max_k) = facets_of_polytope_adm(
-            leaf_max_k,
-            r - 1,
-            &face,
-            coords,
-            int_rows,
-            d,
-            n,
-            &stab,
-            scratch,
-        );
-        max_k = max_k.max(sub_max_k);
-        let face_rel: Vec<usize> = face.iter().map(|&v| position[v]).collect();
-        for sub in &sub_reps {
-            // the current polytope's rows, gathered for the const pivot
-            let sub_rel: Vec<usize> = sub.iter().map(|&v| position[v]).collect();
-            gather_rows(coords, verts, d, &mut scratch.level);
-            let next_count = pivot_face_generic(
-                &scratch.level,
-                verts.len(),
-                d,
-                r,
-                &face_rel,
-                &sub_rel,
-                &mut scratch.face,
-                &mut scratch.sub,
-                &mut scratch.pivots,
-                &mut scratch.nulls_a,
-                &mut scratch.nulls_b,
-                &mut scratch.h,
-                &mut scratch.u,
-                &mut scratch.out_idx,
-            );
-            if let Some(count) = next_count {
-                let next: Vec<usize> = scratch.out_idx[..count].iter().map(|&i| verts[i]).collect();
-                if is_subset(&next, verts) {
-                    // the neighbour across a ridge is a facet of `conv(verts)`: rank exactly r - 1
-                    gather_rows(coords, &next, d, &mut scratch.face);
-                    let next_rank =
-                        rref_flat(&mut scratch.face, next.len(), d, &mut scratch.pivots);
-                    assert_eq!(
-                        next_rank,
-                        r - 1,
-                        "a pivot neighbour of rank {next_rank} (want {}): {} verts from face {} + sub {}",
-                        r - 1,
-                        next.len(),
-                        face.len(),
-                        sub.len()
+    // the level rows are identical for every face in every wave — gather them once and share
+    // them read-only with every pivot; the pivot never writes its input rows.
+    gather_rows(coords, verts, d, &mut scratch.level);
+    let level_rows: &[Frac] = &scratch.level;
+
+    // the BFS runs in waves on the thread pool: each face's stabiliser search, child
+    // recursion and pivot sweep are independent, so a whole wave runs in parallel and the
+    // orbit ledger folds the neighbours serially after the join. The per-event rank
+    // re-check is a debug-only assert: the pivot guarantees the neighbour's rank, and the
+    // flat-agreement tests still enforce it on every debug build.
+    while !queue.is_empty() {
+        let wave: Vec<Vec<usize>> = queue.drain(..).collect();
+        let position_ref = &position;
+        let discovered: Vec<Option<(Vec<(Vec<usize>, Vec<u64>, usize)>, usize)>> = wave
+            .into_par_iter()
+            .map(|face| {
+                let mut local = pooled_scratch(verts.len(), d);
+                let face_mask = subset_mask(&face, n);
+                let stab = stabiliser_generators(&face_mask, group, n, TRAVERSAL_LIMIT)
+                    .unwrap_or_default();
+                let (sub_reps, _, sub_max_k) = facets_of_polytope_adm(
+                    leaf_max_k,
+                    r - 1,
+                    &face,
+                    coords,
+                    int_rows,
+                    d,
+                    n,
+                    &stab,
+                    &mut local,
+                );
+                let face_rel: Vec<usize> = face.iter().map(|&v| position_ref[v]).collect();
+                let mut found: Vec<(Vec<usize>, Vec<u64>, usize)> = Vec::new();
+                for sub in &sub_reps {
+                    let sub_rel: Vec<usize> = sub.iter().map(|&v| position_ref[v]).collect();
+                    let next_count = pivot_face_generic(
+                        level_rows,
+                        verts.len(),
+                        d,
+                        r,
+                        &face_rel,
+                        &sub_rel,
+                        &mut local.face,
+                        &mut local.sub,
+                        &mut local.pivots,
+                        &mut local.nulls_a,
+                        &mut local.nulls_b,
+                        &mut local.h,
+                        &mut local.u,
+                        &mut local.out_idx,
                     );
-                    let mask = subset_mask(&next, n);
-                    let orbit = orbit_of_mask(&mask, group, n);
-                    if seen.insert(orbit[0].clone()) {
-                        total += orbit.len();
-                        reps.push(next.clone());
-                        queue.push_back(next);
+                    if let Some(count) = next_count {
+                        let next: Vec<usize> =
+                            local.out_idx[..count].iter().map(|&i| verts[i]).collect();
+                        if is_subset(&next, verts) {
+                            #[cfg(debug_assertions)]
+                            {
+                                gather_rows(coords, &next, d, &mut local.face);
+                                let next_rank =
+                                    rref_flat(&mut local.face, next.len(), d, &mut local.pivots);
+                                assert_eq!(next_rank, r - 1, "a pivot neighbour lost its rank");
+                            }
+                            let mask = subset_mask(&next, n);
+                            let orbit = orbit_of_mask(&mask, group, n);
+                            found.push((next, orbit[0].clone(), orbit.len()));
+                        }
                     }
+                }
+                return_scratch(local);
+                Some((found, sub_max_k))
+            })
+            .collect();
+        for entry in discovered {
+            let (found, sub_max_k) = entry.expect("every wave face yields its entry");
+            max_k = max_k.max(sub_max_k);
+            for (next, canon, orbit_len) in found {
+                if seen.insert(canon) {
+                    total += orbit_len;
+                    reps.push(next.clone());
+                    queue.push_back(next);
                 }
             }
         }
