@@ -589,8 +589,12 @@ pub fn find_pass(name: &str) -> Option<&'static NamedPass> {
 pub enum SourceSpec {
     /// The output of another node.
     Node(NodeId),
+    /// A specific output port of another node, so multi-output operations round-trip exactly.
+    NodePort(NodeId, u8),
     /// A carried literal.
     Fixed(i64),
+    /// A carried floating-point literal, as exact IEEE-754 bits.
+    FixedFloat(u32),
     /// The caller's argument, by index.
     Parameter(u8),
 }
@@ -599,7 +603,9 @@ impl From<Source> for SourceSpec {
     fn from(source: Source) -> Self {
         match source {
             Source::Node(id) => SourceSpec::Node(id),
+            Source::NodePort(id, port) => SourceSpec::NodePort(id, port),
             Source::Fixed(value) => SourceSpec::Fixed(value),
+            Source::FixedFloat(bits) => SourceSpec::FixedFloat(bits),
             Source::Parameter(index) => SourceSpec::Parameter(index),
         }
     }
@@ -609,7 +615,9 @@ impl From<SourceSpec> for Source {
     fn from(source: SourceSpec) -> Self {
         match source {
             SourceSpec::Node(id) => Source::Node(id),
+            SourceSpec::NodePort(id, port) => Source::NodePort(id, port),
             SourceSpec::Fixed(value) => Source::Fixed(value),
+            SourceSpec::FixedFloat(bits) => Source::FixedFloat(bits),
             SourceSpec::Parameter(index) => Source::Parameter(index),
         }
     }
@@ -883,8 +891,12 @@ impl PatternSpec {
                         .iter()
                         .zip(node.inputs)
                         .all(|(pattern, input)| match input {
-                            Source::Node(input) => pattern.matches(graph, *input, bindings),
-                            Source::Fixed(_) | Source::Parameter(_) => false,
+                            Source::Node(input) | Source::NodePort(input, _) => {
+                                pattern.matches(graph, *input, bindings)
+                            }
+                            Source::Fixed(_) | Source::FixedFloat(_) | Source::Parameter(_) => {
+                                false
+                            }
                         })
             }
         }
