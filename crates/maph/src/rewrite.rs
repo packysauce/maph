@@ -8,6 +8,14 @@
 //!
 //! The rules are registered by `inventory`, so there is no central rule list. The named passes are
 //! registered the same way. A named pass may recurse; the budget is the stop.
+//!
+//! # The data boundary
+//!
+//! A pass does not have to be written in Rust. [`GraphSpec`] is the serialized graph (operation
+//! signatures plus sources), [`RuleSpec`] is a rule carried as data, and [`PassSpec::External`] runs a
+//! program with the graph JSON on stdin and reads the rewritten graph JSON from its stdout. A graph or
+//! rule read from outside is resolved against [`find_operation`] by signature, and a
+//! graph an external pass returns is re-checked with [`BodyGraph::ill_typed`] before it is accepted.
 #![cfg(all(feature = "std", feature = "registry"))]
 
 use crate::operators::OpSpec;
@@ -253,6 +261,39 @@ impl BodyGraph {
         cycles
     }
 
+    /// The graph as data: each node's operation signature and its sources.
+    ///
+    /// The inverse is [`GraphSpec::to_graph`]. The operation is named by `(algebra, name, output)` because
+    /// that is the signature [`find_operation`] resolves; the name alone collides across
+    /// algebras.
+    pub fn to_spec(&self) -> GraphSpec {
+        GraphSpec {
+            parameters: self
+                .parameters
+                .iter()
+                .map(|parameter| ParameterSpec {
+                    name: parameter.name.to_string(),
+                    algebra: parameter.algebra.to_string(),
+                })
+                .collect(),
+            nodes: (0..self.op.len())
+                .map(|index| {
+                    let op = self.op[index];
+                    NodeSpec {
+                        algebra: op.algebra.to_string(),
+                        name: op.name.to_string(),
+                        output: op.output.to_string(),
+                        inputs: self.inputs[index]
+                            .iter()
+                            .map(|source| SourceSpec::from(*source))
+                            .collect(),
+                    }
+                })
+                .collect(),
+            output: self.output,
+        }
+    }
+
     fn write_node(&self, id: NodeId, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let node = self.node(id);
         if node.inputs.is_empty() {
@@ -407,7 +448,10 @@ impl Pattern {
             },
             Pattern::Op(op, args) => {
                 let node = graph.node(id);
-                node.op.name == op.name
+                // the signature, not the name: `wedge`, `dual`, `norm` and others are rows in several algebras
+                node.op.algebra == op.algebra
+                    && node.op.name == op.name
+                    && node.op.output == op.output
                     && node.inputs.len() == args.len()
                     && args
                         .iter()
@@ -540,13 +584,441 @@ pub fn find_pass(name: &str) -> Option<&'static NamedPass> {
     passes().find(|pass| pass.name == name)
 }
 
+/// A value source as data: the serialized form of [`Source`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SourceSpec {
+    /// The output of another node.
+    Node(NodeId),
+    /// A specific output port of another node, so multi-output operations round-trip exactly.
+    NodePort(NodeId, u8),
+    /// A carried literal.
+    Fixed(i64),
+    /// A carried floating-point literal, as exact IEEE-754 bits.
+    FixedFloat(u32),
+    /// The caller's argument, by index.
+    Parameter(u8),
+}
+
+impl From<Source> for SourceSpec {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::Node(id) => SourceSpec::Node(id),
+            Source::NodePort(id, port) => SourceSpec::NodePort(id, port),
+            Source::Fixed(value) => SourceSpec::Fixed(value),
+            Source::FixedFloat(bits) => SourceSpec::FixedFloat(bits),
+            Source::Parameter(index) => SourceSpec::Parameter(index),
+        }
+    }
+}
+
+impl From<SourceSpec> for Source {
+    fn from(source: SourceSpec) -> Self {
+        match source {
+            SourceSpec::Node(id) => Source::Node(id),
+            SourceSpec::NodePort(id, port) => Source::NodePort(id, port),
+            SourceSpec::Fixed(value) => Source::Fixed(value),
+            SourceSpec::FixedFloat(bits) => Source::FixedFloat(bits),
+            SourceSpec::Parameter(index) => Source::Parameter(index),
+        }
+    }
+}
+
+/// One declared parameter, as data.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParameterSpec {
+    /// The name in the emitted signature.
+    pub name: String,
+    /// The algebra that types it.
+    pub algebra: String,
+}
+
+/// One node, as data: the operation signature and the inputs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeSpec {
+    /// The operation's algebra.
+    pub algebra: String,
+    /// The operation's name.
+    pub name: String,
+    /// The operation's output type; with the algebra and name it identifies the row.
+    pub output: String,
+    /// Its inputs, in order.
+    #[serde(default)]
+    pub inputs: Vec<SourceSpec>,
+}
+
+/// A whole graph as data: the JSON form an external pass reads and writes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphSpec {
+    /// The declared parameters, in order.
+    #[serde(default)]
+    pub parameters: Vec<ParameterSpec>,
+    /// The nodes, in id order.
+    pub nodes: Vec<NodeSpec>,
+    /// The root node.
+    #[serde(default)]
+    pub output: NodeId,
+}
+
+/// Why a [`GraphSpec`] is not a graph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GraphError {
+    /// A node names an operation no [`OpSpec`] row has.
+    UnknownOperation {
+        /// The node that named it.
+        node: usize,
+        /// The algebra it asked for.
+        algebra: String,
+        /// The name it asked for.
+        name: String,
+        /// The output type it asked for.
+        output: String,
+    },
+    /// The root is not a node.
+    OutputOutOfRange {
+        /// The root it named.
+        output: NodeId,
+        /// How many nodes the graph has.
+        nodes: usize,
+    },
+    /// An input points at a node that does not exist.
+    InputOutOfRange {
+        /// The node whose input is wrong.
+        node: usize,
+        /// Which input, by position.
+        input: usize,
+        /// The node it pointed at.
+        source: NodeId,
+        /// How many nodes the graph has.
+        nodes: usize,
+    },
+}
+
+impl fmt::Display for GraphError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            GraphError::UnknownOperation {
+                node,
+                algebra,
+                name,
+                output,
+            } => write!(
+                f,
+                "node {node} names no operation `{algebra}:{name}` with output `{output}`"
+            ),
+            GraphError::OutputOutOfRange { output, nodes } => {
+                write!(f, "root {output} is not one of the {nodes} node(s)")
+            }
+            GraphError::InputOutOfRange {
+                node,
+                input,
+                source,
+                nodes,
+            } => write!(
+                f,
+                "node {node} input {input} points at node {source}, past the {nodes} node(s)"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for GraphError {}
+
+impl GraphSpec {
+    /// Build the graph, resolving every node's operation by signature.
+    ///
+    /// The graph is checked structurally (every index in range, every operation a row) but not typed;
+    /// [`BodyGraph::ill_typed`] is the caller's check on the result.
+    pub fn to_graph(&self) -> Result<BodyGraph, GraphError> {
+        let mut graph = BodyGraph::new();
+        for parameter in &self.parameters {
+            graph.add_parameter(Parameter {
+                name: intern(&parameter.name),
+                algebra: intern(&parameter.algebra),
+            });
+        }
+        let nodes = self.nodes.len();
+        for (index, node) in self.nodes.iter().enumerate() {
+            let op = find_operation(&node.algebra, &node.name, &node.output).ok_or_else(|| {
+                GraphError::UnknownOperation {
+                    node: index,
+                    algebra: node.algebra.clone(),
+                    name: node.name.clone(),
+                    output: node.output.clone(),
+                }
+            })?;
+            let mut inputs = Vec::with_capacity(node.inputs.len());
+            for (slot, input) in node.inputs.iter().enumerate() {
+                if let SourceSpec::Node(source) = input
+                    && *source as usize >= nodes
+                {
+                    return Err(GraphError::InputOutOfRange {
+                        node: index,
+                        input: slot,
+                        source: *source,
+                        nodes,
+                    });
+                }
+                inputs.push(Source::from(*input));
+            }
+            graph.add_node(op, inputs);
+        }
+        if nodes == 0 {
+            graph.output = 0;
+        } else if self.output as usize >= nodes {
+            return Err(GraphError::OutputOutOfRange {
+                output: self.output,
+                nodes,
+            });
+        } else {
+            graph.output = self.output;
+        }
+        Ok(graph)
+    }
+}
+
+/// Make a deserialized name live as long as [`BodyGraph`]'s `&'static str` convention requires.
+///
+/// A graph read from outside carries owned strings; the leak is bounded by the distinct names a process
+/// loads. Like [`crate::operators::OPS`], parameter names are not things a pass churns.
+fn intern(text: &str) -> &'static str {
+    Box::leak(text.to_owned().into_boxed_str())
+}
+
+/// A pattern as data: the serialized form of [`Pattern`], naming operations by signature.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PatternSpec {
+    /// Bind (or require) a node.
+    Var(String),
+    /// Match an operation and its inputs.
+    Op {
+        /// The operation's algebra.
+        algebra: String,
+        /// The operation's name.
+        name: String,
+        /// The operation's output type.
+        output: String,
+        /// Its argument patterns.
+        #[serde(default)]
+        args: Vec<PatternSpec>,
+    },
+}
+
+/// Why a rule as data cannot be applied.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuleError {
+    /// A pattern names an operation no [`OpSpec`] row has.
+    UnknownOperation {
+        /// The algebra it asked for.
+        algebra: String,
+        /// The name it asked for.
+        name: String,
+        /// The output type it asked for.
+        output: String,
+    },
+    /// The replacement uses a variable the left-hand side never bound.
+    UnboundVariable(String),
+}
+
+impl fmt::Display for RuleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RuleError::UnknownOperation {
+                algebra,
+                name,
+                output,
+            } => write!(f, "no operation `{algebra}:{name}` with output `{output}`"),
+            RuleError::UnboundVariable(name) => {
+                write!(f, "the replacement's variable `{name}` is unbound")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RuleError {}
+
+impl PatternSpec {
+    /// Resolve every operation this pattern names.
+    pub fn check(&self) -> Result<(), RuleError> {
+        match self {
+            PatternSpec::Var(_) => Ok(()),
+            PatternSpec::Op {
+                algebra,
+                name,
+                output,
+                args,
+            } => {
+                find_operation(algebra, name, output).ok_or_else(|| {
+                    RuleError::UnknownOperation {
+                        algebra: algebra.clone(),
+                        name: name.clone(),
+                        output: output.clone(),
+                    }
+                })?;
+                for arg in args {
+                    arg.check()?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn matches(
+        &self,
+        graph: &BodyGraph,
+        id: NodeId,
+        bindings: &mut BTreeMap<String, NodeId>,
+    ) -> bool {
+        match self {
+            PatternSpec::Var(name) => match bindings.get(name).copied() {
+                Some(bound) => bound == id,
+                None => {
+                    bindings.insert(name.clone(), id);
+                    true
+                }
+            },
+            PatternSpec::Op {
+                algebra,
+                name,
+                output,
+                args,
+            } => {
+                let node = graph.node(id);
+                node.op.algebra == algebra
+                    && node.op.name == name
+                    && node.op.output == output
+                    && node.inputs.len() == args.len()
+                    && args
+                        .iter()
+                        .zip(node.inputs)
+                        .all(|(pattern, input)| match input {
+                            Source::Node(input) | Source::NodePort(input, _) => {
+                                pattern.matches(graph, *input, bindings)
+                            }
+                            Source::Fixed(_) | Source::FixedFloat(_) | Source::Parameter(_) => {
+                                false
+                            }
+                        })
+            }
+        }
+    }
+
+    fn build(
+        &self,
+        graph: &mut BodyGraph,
+        bindings: &BTreeMap<String, NodeId>,
+    ) -> Result<NodeId, RuleError> {
+        match self {
+            PatternSpec::Var(name) => bindings
+                .get(name)
+                .copied()
+                .ok_or_else(|| RuleError::UnboundVariable(name.clone())),
+            PatternSpec::Op {
+                algebra,
+                name,
+                output,
+                args,
+            } => {
+                let mut inputs = Vec::with_capacity(args.len());
+                for pattern in args {
+                    inputs.push(Source::Node(pattern.build(graph, bindings)?));
+                }
+                let op = find_operation(algebra, name, output).ok_or_else(|| {
+                    RuleError::UnknownOperation {
+                        algebra: algebra.clone(),
+                        name: name.clone(),
+                        output: output.clone(),
+                    }
+                })?;
+                Ok(graph.add_node(op, inputs))
+            }
+        }
+    }
+}
+
+/// A rewrite rule carried as data instead of as a Rust `const`.
+///
+/// The shape mirrors [`Rule`] without the `&'static` slots: operations are named by signature and resolved
+/// against [`find_operation`] when the rule fires. Guards are informational, the same
+/// way [`Guard::holds`] treats the static ones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleSpec {
+    /// The name; the pass file names it.
+    pub name: String,
+    /// The left-hand pattern.
+    pub lhs: PatternSpec,
+    /// The replacement.
+    pub rhs: PatternSpec,
+    /// The guards, by name.
+    #[serde(default)]
+    pub guards: Vec<String>,
+    /// The exact claim the rule rests on.
+    #[serde(default)]
+    pub claim: String,
+    /// A relative cost.
+    #[serde(default)]
+    pub cost: i64,
+}
+
+impl RuleSpec {
+    /// Check that every operation the rule names exists.
+    pub fn check(&self) -> Result<(), RuleError> {
+        self.lhs.check()?;
+        self.rhs.check()
+    }
+
+    /// Apply once, at the first matching node.
+    pub fn apply(&self, graph: &mut BodyGraph, budget: &mut Budget) -> Outcome {
+        if budget.steps == 0 {
+            return Outcome::Exhausted;
+        }
+        budget.steps -= 1;
+        for id in graph.reachable() {
+            let mut bindings = BTreeMap::new();
+            if !self.lhs.matches(graph, id, &mut bindings) {
+                continue;
+            }
+            let replacement = match self.rhs.build(graph, &bindings) {
+                Ok(replacement) => replacement,
+                Err(RuleError::UnknownOperation { .. }) => {
+                    return Outcome::Refused("the replacement names an unknown operation");
+                }
+                Err(RuleError::UnboundVariable(_)) => {
+                    return Outcome::Refused("the replacement has an unbound variable");
+                }
+            };
+            if replacement == id {
+                return Outcome::NoMatch;
+            }
+            graph.replace(id, replacement);
+            if graph.len() > budget.nodes {
+                return Outcome::Exhausted;
+            }
+            return Outcome::Changed(1);
+        }
+        Outcome::NoMatch
+    }
+}
+
 /// The serializable pass program.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum PassSpec {
     /// A rule by name.
     Rule(String),
+    /// A rule carried by the program itself, resolved by operation signature.
+    RuleSpec(RuleSpec),
     /// A named pass.
     Named(String),
+    /// Run an external program as the pass: the graph JSON on stdin, the rewritten graph JSON on stdout.
+    ///
+    /// The program exits zero on success; a non-zero exit is a refusal. The returned graph is resolved
+    /// against the operation table and checked with [`BodyGraph::ill_typed`] before it is accepted.
+    External {
+        /// The executable.
+        program: String,
+        /// Its arguments.
+        #[serde(default)]
+        args: Vec<String>,
+    },
     /// Run in order.
     Seq(Vec<PassSpec>),
     /// First change wins.
@@ -575,6 +1047,18 @@ impl PassSpec {
                 }
                 None => (graph, Outcome::Refused("unknown rule")),
             },
+            PassSpec::RuleSpec(rule) => {
+                let mut graph = graph;
+                let outcome = rule.apply(&mut graph, budget);
+                (graph, outcome)
+            }
+            PassSpec::External { program, args } => {
+                if budget.steps == 0 {
+                    return (graph, Outcome::Exhausted);
+                }
+                budget.steps -= 1;
+                run_external(program, args, graph, budget)
+            }
             PassSpec::Named(name) => {
                 if budget.steps == 0 {
                     return (graph, Outcome::Exhausted);
@@ -673,6 +1157,85 @@ impl PassSpec {
     }
 }
 
+/// Run a foreign pass: serialize the graph, write it to the program's stdin, read the graph back.
+///
+/// The exchange is one JSON document each way, the same stateless runner convention the GPU runners use. The
+/// returned graph is re-checked, so a pass written in another language cannot hand back a graph the crate
+/// would refuse to have built.
+fn run_external(
+    program: &str,
+    args: &[String],
+    graph: BodyGraph,
+    budget: &Budget,
+) -> (BodyGraph, Outcome) {
+    let before = graph.to_spec();
+    let input = match serde_json::to_vec(&before) {
+        Ok(input) => input,
+        Err(_) => return (graph, Outcome::Refused("the graph did not serialize")),
+    };
+    let spawned = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::inherit())
+        .spawn();
+    let mut child = match spawned {
+        Ok(child) => child,
+        Err(_) => return (graph, Outcome::Refused("the external pass did not start")),
+    };
+    // The writer gets its own thread so a pass that writes its answer before reading all of stdin cannot
+    // deadlock against a graph larger than the pipe buffer.
+    let Some(mut stdin) = child.stdin.take() else {
+        return (graph, Outcome::Refused("the external pass has no stdin"));
+    };
+    let writer = std::thread::spawn(move || {
+        use std::io::Write;
+        let _ = stdin.write_all(&input);
+    });
+    let output = child.wait_with_output();
+    let _ = writer.join();
+    let output = match output {
+        Ok(output) => output,
+        Err(_) => return (graph, Outcome::Refused("the external pass did not finish")),
+    };
+    if !output.status.success() {
+        return (graph, Outcome::Refused("the external pass exited non-zero"));
+    }
+    let spec: GraphSpec = match serde_json::from_slice(&output.stdout) {
+        Ok(spec) => spec,
+        Err(_) => {
+            return (
+                graph,
+                Outcome::Refused("the external pass wrote invalid graph JSON"),
+            );
+        }
+    };
+    let after = match spec.to_graph() {
+        Ok(after) => after,
+        Err(_) => {
+            return (
+                graph,
+                Outcome::Refused("the external pass returned an ill-formed graph"),
+            );
+        }
+    };
+    if after.ill_typed().is_some() {
+        return (
+            graph,
+            Outcome::Refused("the external pass returned an ill-typed graph"),
+        );
+    }
+    if after.len() > budget.nodes {
+        return (graph, Outcome::Exhausted);
+    }
+    let outcome = if spec == before {
+        Outcome::NoMatch
+    } else {
+        Outcome::Changed(1)
+    };
+    (after, outcome)
+}
+
 /// A program and its budget.
 pub struct PassProgram {
     /// The combinator tree.
@@ -737,6 +1300,21 @@ pub const NEG: OpSpec = OpSpec {
     output: "Real",
     witness: noop,
 };
+
+/// Find an operation row by its signature: algebra, name and output.
+///
+/// A name alone is not a key: `wedge`, `dual`, `norm`, `compose` and others are rows in more than one algebra,
+/// and two rows of one name can differ only in the algebra or the output. The expression rows above are not
+/// in [`crate::operators::OPS`], so the search covers both tables.
+pub fn find_operation(algebra: &str, name: &str, output: &str) -> Option<&'static OpSpec> {
+    let expression: [&'static OpSpec; 6] = [&VAR, &ZERO, &ONE, &ADD, &MUL, &NEG];
+    expression
+        .into_iter()
+        .chain(crate::operators::OPS.iter())
+        .find(|operation| {
+            operation.algebra == algebra && operation.name == name && operation.output == output
+        })
+}
 
 const ADD_ZERO_LHS: Pattern = Pattern::Op(&ADD, &[Pattern::Var("x"), Pattern::Op(&ZERO, &[])]);
 const MUL_ONE_LHS: Pattern = Pattern::Op(&MUL, &[Pattern::Var("x"), Pattern::Op(&ONE, &[])]);

@@ -1842,8 +1842,10 @@ pub fn rewrite(
     check: bool,
     report: bool,
     explain: bool,
+    graph_path: Option<&str>,
+    out: Option<&str>,
 ) -> Result<(), String> {
-    use maph::rewrite::{Budget, PassSpec, demo, find_pass, find_rule, passes, rules};
+    use maph::rewrite::{Budget, GraphSpec, PassSpec, demo, find_pass, find_rule, passes, rules};
 
     if check {
         let mut count = 0;
@@ -1889,10 +1891,32 @@ pub fn rewrite(
         }
     };
 
-    let graph = demo();
+    let graph = match graph_path {
+        Some(path) => {
+            let text =
+                std::fs::read_to_string(path).map_err(|why| format!("read {path}: {why}"))?;
+            let spec: GraphSpec =
+                serde_json::from_str(&text).map_err(|why| format!("parse {path}: {why}"))?;
+            let graph = spec.to_graph().map_err(|why| format!("{path}: {why}"))?;
+            if let Some(problem) = graph.ill_typed() {
+                return Err(format!("{path}: {problem}"));
+            }
+            graph
+        }
+        None => demo(),
+    };
     let before = graph.to_string();
     let mut budget = Budget::new(64, 64);
     let (after, outcome) = program.run(graph, &mut budget);
+    if let Some(path) = out {
+        let mut text = serde_json::to_string_pretty(&after.to_spec())
+            .map_err(|why| format!("write {path}: {why}"))?;
+        text.push('\n');
+        std::fs::write(path, text).map_err(|why| format!("write {path}: {why}"))?;
+        println!("outcome: {outcome:?}");
+        println!("wrote:   {path}");
+        return Ok(());
+    }
     println!("before: {before}");
     println!("after:  {after}");
     println!("outcome: {outcome:?}");
