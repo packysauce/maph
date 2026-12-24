@@ -25,7 +25,7 @@ pub struct Frac {
 /// Euclid runs on the signed values — the result's sign follows the last dividend, so the magnitude is taken at the
 /// end — because `i128::MIN` has no positive counterpart to start from. `new` refuses that pair before this is
 /// reached.
-const fn gcd(a: i128, b: i128) -> i128 {
+pub const fn gcd(a: i128, b: i128) -> i128 {
     let mut x = a;
     let mut y = b;
     while y != 0 {

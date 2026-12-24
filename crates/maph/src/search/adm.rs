@@ -792,6 +792,12 @@ fn return_scratch(scratch: CoreScratch) {
     SCRATCH_POOL.with(|pool| pool.borrow_mut().push(scratch));
 }
 
+/// The fraction core's own reduction, exposed for the integer row core's cross-agreement
+/// tests — the two reductions must agree on rank and pivot columns for identical input.
+pub fn rref_flat_public(work: &mut [Frac], rows: usize, dim: usize, pivots: &mut [usize]) -> usize {
+    rref_flat(work, rows, dim, pivots)
+}
+
 fn facets_of_polytope_adm(
     leaf_max_k: usize,
     r: usize,

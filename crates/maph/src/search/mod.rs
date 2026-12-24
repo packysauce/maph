@@ -39,6 +39,7 @@ pub mod facets;
 pub mod four_cycles;
 pub mod gale_dd;
 pub mod group;
+pub mod integer_rows;
 pub mod kernel;
 pub mod orbit_masks;
 pub mod orbits;
