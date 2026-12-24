@@ -1541,7 +1541,10 @@ pub fn walk_classes(
 
     // the exact DD over the gale rows: every extreme ray's zero set is a
     // facet's tight-vertex mask
-    let result = gale_dual_dd_with_holo(n, &gale_rows, ray_cap, true, holo)?;
+    // the exact DD over the gale rows, masks only: every extreme ray's
+    // support mask carries its zero set (the facet's tight vertices) as the
+    // complement, and the ray vectors themselves are never materialised
+    let result = gale_dual_dd_with_holo(n, &gale_rows, ray_cap, false, holo)?;
     if result.capped {
         return Err(format!(
             "the walk hit the ray cap ({ray_cap}); raise --ray-cap"
@@ -1557,26 +1560,29 @@ pub fn walk_classes(
             r
         })
         .collect();
+    // group the facet masks into classes under the scenario group, from the
+    // DD's support masks alone: the tight mask is the complement within the
+    // vertex count, and the class reps' rays are reconstructed lazily from
+    // their masks — the full ray set never needs materialising (it weighed
+    // `vertices * 16` bytes per facet, which at the wider rungs is tens of
+    // gigabytes and the OOM killer's territory)
     let mut class_of: std::collections::HashMap<Vec<u64>, usize> = std::collections::HashMap::new();
     let mut classes: Vec<WalkClass> = Vec::new();
     let mut rays: Vec<Vec<i128>> = Vec::new();
     let mut masks: Vec<Vec<u64>> = Vec::new();
-    let ray_by_mask: std::collections::HashMap<Vec<u64>, &Vec<i128>> = result
-        .rays
-        .iter()
-        .map(|r| {
-            let mut mk = vec![0u64; n.div_ceil(64)];
-            for (i, &v) in r.iter().enumerate() {
-                if v == 0 {
-                    mk[i / 64] |= 1 << (i % 64);
-                }
-            }
-            (mk, r)
-        })
-        .collect();
-    for (mk, _ray) in ray_by_mask.iter() {
+    let words = n.div_ceil(64);
+    let tail = n % 64;
+    for support in &result.masks {
+        let mut mk = vec![u64::MAX; words];
+        for (wi, &w) in support.iter().enumerate() {
+            mk[wi] = !w;
+        }
+        if tail != 0 {
+            let last = words - 1;
+            mk[last] &= (1u64 << tail) - 1;
+        }
         let canonical = crate::search::pivot::canonical_mask_hybrid(
-            settings_a, outcomes_a, settings_b, outcomes_b, mk,
+            settings_a, outcomes_a, settings_b, outcomes_b, &mk,
         );
         if let Some(&id) = class_of.get(&canonical) {
             classes[id - 1].orbit += 1;
@@ -1585,9 +1591,9 @@ pub fn walk_classes(
         let id = classes.len() + 1;
         class_of.insert(canonical, id);
         let m: usize = mk.iter().map(|w| w.count_ones() as usize).sum();
-        let ray = ray_from_tight_mask(mk, &hom_rows)?;
+        let ray = ray_from_tight_mask(&mk, &hom_rows)?;
         classes.push(WalkClass { id, m, orbit: 1 });
-        masks.push(mk.clone());
+        masks.push(mk);
         rays.push(ray);
     }
     let facets: usize = classes.iter().map(|c| c.orbit).sum();
@@ -1711,4 +1717,19 @@ pub fn walk_probe(
         capped: result.capped,
         elapsed_s: t0.elapsed().as_secs_f64(),
     })
+}
+
+/// The Collins-Gisin affine dimension of a scenario, as a formula: the
+/// joint block plus both parties' marginal blocks. The walked rank agrees
+/// at every rung ever enumerated — this is the corank law's engine
+/// (`m - k = this`), and the laws battery proves it live by walking.
+pub const fn cg_affine_dim(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+) -> usize {
+    settings_a * settings_b * (outcomes_a - 1) * (outcomes_b - 1)
+        + settings_a * (outcomes_a - 1)
+        + settings_b * (outcomes_b - 1)
 }

@@ -1,0 +1,1 @@
+{"rustc":13383937098559836816,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[15481973119957668846,"build_script_build",false,4958610193905974381]],"local":[{"RerunIfChanged":{"output":"release/build/crossbeam-deque/5b1d37b3850c59a4/run/stdout","paths":["build.rs"]}}],"rustflags":["-C","target-cpu=native"],"config":0,"compile_kind":0}
