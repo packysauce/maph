@@ -775,12 +775,12 @@ pub fn sweep_state(
                     }
                     passes += 1;
                     // adjacent iff no third ray vanishes on everything both vanish on
-                    let mut shortest: Option<&Vec<usize>> = None;
+                    let mut shortest: Option<&[usize]> = None;
                     for word in 0..words_used {
                         let mut bits = inter[word];
                         while bits != 0 {
                             let list = &posting[word * 64 + bits.trailing_zeros() as usize];
-                            if shortest.is_none_or(|s: &Vec<usize>| list.len() < s.len()) {
+                            if shortest.is_none_or(|s: &[usize]| list.len() < s.len()) {
                                 shortest = Some(list);
                             }
                             bits &= bits - 1;
