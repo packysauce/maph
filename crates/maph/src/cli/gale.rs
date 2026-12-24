@@ -60,6 +60,7 @@ pub fn gale(
     ray_cap: usize,
     holo: &str,
     leaf_k: Option<usize>,
+    out_path: Option<&str>,
     json: bool,
 ) -> Result<(), String> {
     let holo_policy = parse_holo_policy(holo)?;
@@ -378,6 +379,92 @@ pub fn gale(
                 ))
             }
         }
+        "walk" => {
+            let scen = scenario
+                .as_deref()
+                .ok_or_else(|| "`maph gale walk` requires --scenario <sa,oa,sb,ob>".to_string())?;
+            let parts: Vec<usize> = scen
+                .split(',')
+                .map(|x| {
+                    x.trim()
+                        .parse::<usize>()
+                        .map_err(|e| format!("--scenario part `{x}`: {e}"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            if parts.len() != 4 {
+                return Err(format!("--scenario expects <sa,oa,sb,ob>, got `{scen}`"));
+            }
+            let (sa, oa, sb, ob) = (parts[0], parts[1], parts[2], parts[3]);
+            let cap = if ray_cap == 2_000_000 {
+                10_000_000
+            } else {
+                ray_cap
+            };
+            let report = maph::search::gale_dd::walk_classes(sa, oa, sb, ob, cap, holo_policy)?;
+            if let Some(out) = out_path.as_deref() {
+                maph::search::gale_dd::write_checkpoint(
+                    Path::new(out),
+                    report.scenario,
+                    &report.rays,
+                    &report.masks,
+                )?;
+            }
+            if json {
+                let classes: Vec<_> = report
+                    .classes
+                    .iter()
+                    .map(|c| {
+                        serde_json::json!({
+                            "class": c.id, "m": c.m, "orbit": c.orbit,
+                        })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "walk",
+                            "scenario": report.scenario,
+                            "group_order": report.group_order,
+                            "vertices": report.vertices,
+                            "affine_dim": report.affine_dim,
+                            "gale_rows": report.gale_rows,
+                            "facets": report.facets,
+                            "capped": report.capped,
+                            "elapsed_s": report.elapsed_s,
+                            "class_count": report.classes.len(),
+                            "classes": classes,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale walk: scenario {},{},{},{}: {} vertices, affine dim {}, gale rows k={}, \
+                     {} facets in {} classes, |G| = {}, {:.1}s",
+                    sa,
+                    oa,
+                    sb,
+                    ob,
+                    report.vertices,
+                    report.affine_dim,
+                    report.gale_rows,
+                    report.facets,
+                    report.classes.len(),
+                    report.group_order,
+                    report.elapsed_s,
+                );
+                for c in &report.classes {
+                    println!("  Class #{:<2}: m={:<3} orbit={}", c.id, c.m, c.orbit);
+                }
+                if let Some(out) = out_path.as_deref() {
+                    println!("  checkpoint written: {out}");
+                }
+            }
+            Ok(())
+        }
         "census" => {
             let ckpt = checkpoint
                 .ok_or_else(|| "`maph gale census` requires --checkpoint <path>".to_string())?;
@@ -385,22 +472,27 @@ pub fn gale(
             if masks.is_empty() {
                 return Err("the checkpoint carries no certified masks".to_string());
             }
-            let report = census::census(&masks);
+            let report = census::census(scenario, &masks);
             // the laws, verified live against the stabiliser census
             let (g_order, rows) = stabiliser_census(Path::new(ckpt))?;
             let mut corank_law = true;
             let mut orbit_law = true;
+            let mut coranks: Vec<i64> = Vec::new();
             for r in &rows {
                 let row = report.classes.iter().find(|c| c.id == r.class_id);
                 if let Some(c) = row {
                     if c.m != r.tight_count {
                         corank_law = false;
                     }
+                    coranks.push(r.tight_count as i64 - r.gale_k as i64);
                 }
                 if r.stab_order * r.orbit_size != g_order {
                     orbit_law = false;
                 }
             }
+            coranks.sort_unstable();
+            coranks.dedup();
+            let corank_constant = corank_law && coranks.len() == 1;
             if json {
                 println!(
                     "{}",
@@ -424,10 +516,11 @@ pub fn gale(
                 );
             } else {
                 println!(
-                    "gale census: {} classes, |G| = {}, corank law {}, orbit-stabiliser law {}",
+                    "gale census: {} classes, |G| = {}, corank law {} (m-k = {}), orbit-stabiliser law {}",
                     report.classes.len(),
                     g_order,
-                    if corank_law { "HOLDS" } else { "BROKEN" },
+                    if corank_constant { "HOLDS" } else { "BROKEN" },
+                    coranks.first().copied().unwrap_or(-1),
                     if orbit_law { "HOLDS" } else { "BROKEN" },
                 );
                 println!(

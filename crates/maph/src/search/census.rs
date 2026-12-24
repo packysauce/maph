@@ -1,9 +1,9 @@
-//! The facet-class census: structural fingerprints of a certified checkpoint.
+//! The facet-class census: structural fingerprints of a certified family.
 //!
 //! The certified facet classes of a Bell polytope carry an addressing structure:
 //! the tight-vertex masks behave like routed addresses, with a hierarchy of
 //! coarse blocks, band-shaped regions, and a sparse alphabet of phase digits
-//! under the scenario's outcome 3-cycles. This module measures all of it from
+//! under the scenario's outcome cycles. This module measures all of it from
 //! the masks alone:
 //!
 //! - the **containment hierarchy** — which class's mask sits inside which,
@@ -11,7 +11,8 @@
 //! - the **strategy-grid rectangle covers** — how many maximal all-tight
 //!   rectangles each mask decomposes into (band structure);
 //! - the **flag-trit decomposition** — each outcome coordinate is one anchor
-//!   plus a cycled orbit (for four outcomes, a 3-cycle), and a mask is
+//!   plus a cycled orbit (a 3-cycle with a fixed point for four outcomes; a
+//!   full cycle over every outcome for three), and a mask is
 //!   *closure-complete* on a coordinate when every cycled block is either
 //!   wholly tight or wholly slack: it is blind to the cycle's phase;
 //! - the **phase alphabet** — the cross-class vocabulary of grid blocks that
@@ -24,7 +25,8 @@ use serde::Serialize;
 /// One coordinate's flag-trit reading.
 #[derive(Debug, Clone, Serialize)]
 pub struct TritCoord {
-    /// the outcome the cycled blocks are anchored on (the fixed point)
+    /// the outcome the cycled blocks are anchored on (the fixed point; zero
+    /// for anchor-free full cycles)
     pub anchor: usize,
     /// cycled blocks wholly tight or wholly slack
     pub closed: usize,
@@ -33,7 +35,7 @@ pub struct TritCoord {
 }
 
 impl TritCoord {
-    /// The share of cycled blocks closed under the anchor's cycle.
+    /// The share of cycled blocks closed under the cycle.
     pub fn closure(&self) -> f64 {
         if self.total == 0 {
             1.0
@@ -65,26 +67,27 @@ pub struct ClassRow {
 /// The whole-family census report.
 #[derive(Debug, Clone, Serialize)]
 pub struct CensusReport {
+    pub scenario: (usize, usize, usize, usize),
     pub classes: Vec<ClassRow>,
     /// (class id, count): classes containing at least two others up to two
     /// bits — the aggregates of the hierarchy, sorted by count
     pub contains: Vec<(usize, usize)>,
     /// the distinct phase-discriminating block positions across all classes,
-    /// as (grid line, high digit) pairs, per coordinate
+    /// as (grid line, strategy prefix) pairs, per coordinate
     pub phase_alphabet_a: Vec<(usize, usize)>,
     pub phase_alphabet_b: Vec<(usize, usize)>,
 }
 
 /// The tight cells of one mask in the strategy grid: vertex `v` indexes the
-/// pair `(row, col)` with `row` the first party's strategy (sixteen for two
-/// settings of four outcomes) and `col` the second's.
-fn cells(words: &[u64]) -> Vec<(usize, usize)> {
+/// pair `(row, col)` with `row` the first party's strategy (one per
+/// deterministic behaviour) and `col` the second's.
+fn cells(words: &[u64], rows: usize, cols: usize) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     for (wi, &w) in words.iter().enumerate() {
         for j in 0..64 {
             if (w >> j) & 1 == 1 {
                 let v = wi * 64 + j;
-                out.push((v / 16, v % 16));
+                out.push((v / cols, v % cols));
             }
         }
     }
@@ -105,7 +108,7 @@ pub fn containment_defect(a: &[u64], b: &[u64]) -> usize {
 /// stays tight, take the largest rectangle, remove it, repeat. A
 /// band-structured mask covers in a handful of rectangles; a phase-resolved
 /// one shatters.
-pub fn rectangle_cover(cells: &[(usize, usize)]) -> usize {
+pub fn rectangle_cover(cells: &[(usize, usize)], rows: usize, cols: usize) -> usize {
     let mut remaining: std::collections::HashSet<(usize, usize)> = cells.iter().copied().collect();
     let mut rects = 0usize;
     while !remaining.is_empty() {
@@ -113,11 +116,11 @@ pub fn rectangle_cover(cells: &[(usize, usize)]) -> usize {
         let mut best: Option<(usize, usize, usize, usize, usize)> = None; // (area, r0, r1, c0, c1)
         for &(r0, c0) in &remaining {
             let mut c1 = c0;
-            while c1 + 1 < 16 && tight(r0, c1 + 1) {
+            while c1 + 1 < cols && tight(r0, c1 + 1) {
                 c1 += 1;
             }
             let mut r1 = r0;
-            'grow: while r1 + 1 < 16 {
+            'grow: while r1 + 1 < rows {
                 for c in c0..=c1 {
                     if !tight(r1 + 1, c) {
                         break 'grow;
@@ -143,28 +146,51 @@ pub fn rectangle_cover(cells: &[(usize, usize)]) -> usize {
     rects
 }
 
-/// The flag-trit reading of one coordinate. A strategy is `high * 4 + low`
-/// with the high digit the first setting's outcome and the low the second's;
-/// every cycled block shares a grid line (a row for the column coordinate, a
-/// column for the row coordinate) and a high digit, with the low digit
-/// running over the non-anchor outcomes. The reading counts how many such
-/// blocks are wholly tight or wholly slack under that anchor.
-pub fn trit_reading(cells: &[(usize, usize)], anchor: usize, coordinate: char) -> TritCoord {
+/// The cycled low digits for one coordinate's outcome count: for four
+/// outcomes, the three non-anchor digits (a 3-cycle with a fixed point); for
+/// three, the full digit set (the cycle covers every outcome, anchor-free);
+/// for two or fewer, nothing — there is no phase structure to read.
+fn cycled_digits(outcomes: usize, anchor: usize) -> Vec<usize> {
+    match outcomes {
+        4 => (0..4).filter(|&o| o != anchor).collect(),
+        3 => vec![0, 1, 2],
+        _ => Vec::new(),
+    }
+}
+
+/// The flag-trit reading of one coordinate. A strategy is a mixed-radix
+/// number over the settings, each digit an outcome; the reading cycles the
+/// last setting's digit (place value one) and fixes the prefix. Every cycled
+/// block shares a grid line and a prefix; the reading counts how many such
+/// blocks are wholly tight or wholly slack.
+pub fn trit_reading(
+    cells: &[(usize, usize)],
+    anchor: usize,
+    coordinate: char,
+    rows: usize,
+    cols: usize,
+    outcomes: usize,
+) -> TritCoord {
     let tight: std::collections::HashSet<(usize, usize)> = cells.iter().copied().collect();
-    let cycled: Vec<usize> = (0..4).filter(|&o| o != anchor).collect();
+    let cycled = cycled_digits(outcomes, anchor);
+    let (lines, strat_span) = match coordinate {
+        'b' => (rows, cols),
+        _ => (cols, rows),
+    };
     let mut closed = 0usize;
     let mut total = 0usize;
-    let block = |line: usize, high: usize, o: usize| -> (usize, usize) {
-        match coordinate {
-            'b' => (line, high * 4 + o),
-            _ => (high * 4 + o, line),
-        }
-    };
-    for line in 0..16 {
-        for high in 0..4 {
+    for line in 0..lines {
+        for prefix in 0..strat_span / outcomes.max(1) {
             let ins = cycled
                 .iter()
-                .filter(|&&o| tight.contains(&block(line, high, o)))
+                .filter(|&&o| {
+                    let s = prefix * outcomes + o;
+                    let cell = match coordinate {
+                        'b' => (line, s),
+                        _ => (s, line),
+                    };
+                    tight.contains(&cell)
+                })
                 .count();
             if ins == 0 || ins == cycled.len() {
                 closed += 1;
@@ -180,10 +206,17 @@ pub fn trit_reading(cells: &[(usize, usize)], anchor: usize, coordinate: char) -
 }
 
 /// The best anchor for one coordinate: the fixed outcome maximising closure.
-pub fn best_anchor(cells: &[(usize, usize)], coordinate: char) -> TritCoord {
+/// For anchor-free outcome counts the reading is identical across choices.
+pub fn best_anchor(
+    cells: &[(usize, usize)],
+    coordinate: char,
+    rows: usize,
+    cols: usize,
+    outcomes: usize,
+) -> TritCoord {
     let mut best: Option<TritCoord> = None;
-    for anchor in 0..4 {
-        let reading = trit_reading(cells, anchor, coordinate);
+    for anchor in 0..outcomes.max(1) {
+        let reading = trit_reading(cells, anchor, coordinate, rows, cols, outcomes);
         if best
             .as_ref()
             .map(|b| reading.closed > b.closed)
@@ -197,38 +230,53 @@ pub fn best_anchor(cells: &[(usize, usize)], coordinate: char) -> TritCoord {
 
 /// The phase-discriminating blocks of one coordinate under its anchor: the
 /// cycled blocks that are neither wholly tight nor wholly slack, as
-/// `(grid line, high digit)` pairs.
-fn phase_blocks(cells: &[(usize, usize)], anchor: usize, coordinate: char) -> Vec<(usize, usize)> {
+/// `(grid line, strategy prefix)` pairs.
+fn phase_blocks(
+    cells: &[(usize, usize)],
+    anchor: usize,
+    coordinate: char,
+    rows: usize,
+    cols: usize,
+    outcomes: usize,
+) -> Vec<(usize, usize)> {
     let tight: std::collections::HashSet<(usize, usize)> = cells.iter().copied().collect();
-    let cycled: Vec<usize> = (0..4).filter(|&o| o != anchor).collect();
-    let block = |line: usize, high: usize, o: usize| -> (usize, usize) {
-        match coordinate {
-            'b' => (line, high * 4 + o),
-            _ => (high * 4 + o, line),
-        }
+    let cycled = cycled_digits(outcomes, anchor);
+    let (lines, strat_span) = match coordinate {
+        'b' => (rows, cols),
+        _ => (cols, rows),
     };
     let mut out = Vec::new();
-    for line in 0..16 {
-        for high in 0..4 {
+    for line in 0..lines {
+        for prefix in 0..strat_span / outcomes.max(1) {
             let ins = cycled
                 .iter()
-                .filter(|&&o| tight.contains(&block(line, high, o)))
+                .filter(|&&o| {
+                    let s = prefix * outcomes + o;
+                    let cell = match coordinate {
+                        'b' => (line, s),
+                        _ => (s, line),
+                    };
+                    tight.contains(&cell)
+                })
                 .count();
             if ins != 0 && ins != cycled.len() {
-                out.push((line, high));
+                out.push((line, prefix));
             }
         }
     }
     out
 }
 
-/// Run the whole census over a family of tight-vertex masks.
-pub fn census(masks: &[Vec<u64>]) -> CensusReport {
+/// Run the whole census over a family of tight-vertex masks for one scenario.
+pub fn census(scenario: (usize, usize, usize, usize), masks: &[Vec<u64>]) -> CensusReport {
+    let (sa, oa, sb, ob) = scenario;
+    let rows = oa.pow(sa as u32);
+    let cols = ob.pow(sb as u32);
     let mut classes = Vec::new();
     for (i, mask) in masks.iter().enumerate() {
-        let cells = cells(mask);
-        let trit_a = best_anchor(&cells, 'a');
-        let trit_b = best_anchor(&cells, 'b');
+        let cells = cells(mask, rows, cols);
+        let trit_a = best_anchor(&cells, 'a', rows, cols, oa);
+        let trit_b = best_anchor(&cells, 'b', rows, cols, ob);
         let phase_cells = (trit_a.total - trit_a.closed) + (trit_b.total - trit_b.closed);
         let my_m: usize = mask.iter().map(|w| w.count_ones() as usize).sum();
         let mut inside = Vec::new();
@@ -247,7 +295,7 @@ pub fn census(masks: &[Vec<u64>]) -> CensusReport {
             id: i + 1,
             m: my_m,
             inside,
-            cover: rectangle_cover(&cells),
+            cover: rectangle_cover(&cells, rows, cols),
             trit_a,
             trit_b,
             phase_cells,
@@ -271,15 +319,15 @@ pub fn census(masks: &[Vec<u64>]) -> CensusReport {
     let mut alphabet_a = Vec::new();
     let mut alphabet_b = Vec::new();
     for mask in masks {
-        let cells = cells(mask);
-        let ra = best_anchor(&cells, 'a');
-        let rb = best_anchor(&cells, 'b');
-        for block in phase_blocks(&cells, ra.anchor, 'a') {
+        let cells = cells(mask, rows, cols);
+        let ra = best_anchor(&cells, 'a', rows, cols, oa);
+        let rb = best_anchor(&cells, 'b', rows, cols, ob);
+        for block in phase_blocks(&cells, ra.anchor, 'a', rows, cols, oa) {
             if !alphabet_a.contains(&block) {
                 alphabet_a.push(block);
             }
         }
-        for block in phase_blocks(&cells, rb.anchor, 'b') {
+        for block in phase_blocks(&cells, rb.anchor, 'b', rows, cols, ob) {
             if !alphabet_b.contains(&block) {
                 alphabet_b.push(block);
             }
@@ -289,6 +337,7 @@ pub fn census(masks: &[Vec<u64>]) -> CensusReport {
     alphabet_b.sort();
 
     CensusReport {
+        scenario,
         classes,
         contains,
         phase_alphabet_a: alphabet_a,

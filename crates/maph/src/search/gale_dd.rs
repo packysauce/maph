@@ -1451,3 +1451,187 @@ pub fn audit_checkpoint(
         classes: class_rows,
     })
 }
+
+/// One facet class found by the walk: the representative's canonical mask,
+/// its orbit size, and its tight count.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct WalkClass {
+    pub id: usize,
+    pub m: usize,
+    pub orbit: usize,
+}
+
+/// The whole walk's report.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct WalkReport {
+    pub scenario: (usize, usize, usize, usize),
+    pub group_order: usize,
+    pub vertices: usize,
+    pub affine_dim: usize,
+    pub gale_rows: usize,
+    pub facets: usize,
+    pub capped: bool,
+    pub elapsed_s: f64,
+    pub classes: Vec<WalkClass>,
+    /// the representative facet rays, one per class, in Collins-Gisin
+    /// homogeneous coordinates
+    pub rays: Vec<Vec<i128>>,
+    /// the representative tight masks, one per class
+    pub masks: Vec<Vec<u64>>,
+}
+
+/// Walk a scenario's local polytope to its facet classes, exactly: enumerate
+/// the deterministic behaviours, lift them to homogeneous Collins-Gisin
+/// coordinates, take the integer nullspace of the vertex matrix (the gale
+/// rows over vertex indices), run the exact DD over it — every extreme
+/// slack-vector's zero set is a facet's tight-vertex mask — and group the
+/// masks into classes under the scenario group.
+pub fn walk_classes(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    ray_cap: usize,
+    holo: HoloPolicy,
+) -> Result<WalkReport, String> {
+    let t0 = std::time::Instant::now();
+    let vertices =
+        crate::search::facets::behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, affine_dim) = crate::search::facets::affine_coordinates(&vertices);
+    let n = vertices.len();
+    let dim1 = affine_dim + 1;
+
+    // the gale rows: the integer nullspace of the homogenised vertex
+    // matrix, transposed — one row per coordinate, one column per vertex
+    let mut transposed: Vec<Vec<Frac>> = Vec::with_capacity(dim1);
+    for d in 0..dim1 {
+        let mut row: Vec<Frac> = Vec::with_capacity(n);
+        for (i, coord) in coordinates.iter().enumerate() {
+            if d < affine_dim {
+                row.push(coord[d].clone());
+            } else {
+                row.push(Frac::one());
+            }
+        }
+        transposed.push(row);
+    }
+    // scale each coordinate row to integers, then reduce
+    let mut nums: Vec<i128> = vec![0i128; dim1 * n];
+    let mut dens: Vec<i128> = vec![1i128; dim1];
+    for (d, row) in transposed.iter().enumerate() {
+        dens[d] = crate::search::integer_rows::integer_row(row, &mut nums[d * n..][..n]);
+    }
+    let mut pivots: Vec<usize> = vec![0usize; n];
+    let rank =
+        crate::search::integer_rows::rref_integer(&mut nums, &mut dens, dim1, n, &mut pivots);
+    let mut gale_nums: Vec<i128> = vec![0i128; n * n];
+    let mut gale_dens: Vec<i128> = vec![1i128; n];
+    let k = crate::search::integer_rows::integer_nulls(
+        &nums,
+        rank,
+        n,
+        &pivots[..rank],
+        &mut gale_nums,
+        &mut gale_dens,
+    );
+    if k == 0 {
+        return Err("the vertex matrix has no nullspace: not a polytope".to_string());
+    }
+    let gale_rows: Vec<Vec<i128>> = (0..k).map(|q| gale_nums[q * n..][..n].to_vec()).collect();
+
+    // the exact DD over the gale rows: every extreme ray's zero set is a
+    // facet's tight-vertex mask
+    let result = gale_dual_dd_with_holo(n, &gale_rows, ray_cap, true, holo)?;
+    if result.capped {
+        return Err(format!(
+            "the walk hit the ray cap ({ray_cap}); raise --ray-cap"
+        ));
+    }
+
+    // group the facet masks into classes under the scenario group
+    let hom_rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let mut class_of: std::collections::HashMap<Vec<u64>, usize> = std::collections::HashMap::new();
+    let mut classes: Vec<WalkClass> = Vec::new();
+    let mut rays: Vec<Vec<i128>> = Vec::new();
+    let mut masks: Vec<Vec<u64>> = Vec::new();
+    let ray_by_mask: std::collections::HashMap<Vec<u64>, &Vec<i128>> = result
+        .rays
+        .iter()
+        .map(|r| {
+            let mut mk = vec![0u64; n.div_ceil(64)];
+            for (i, &v) in r.iter().enumerate() {
+                if v == 0 {
+                    mk[i / 64] |= 1 << (i % 64);
+                }
+            }
+            (mk, r)
+        })
+        .collect();
+    for (mk, _ray) in ray_by_mask.iter() {
+        let canonical = crate::search::pivot::canonical_mask_hybrid(
+            settings_a, outcomes_a, settings_b, outcomes_b, mk,
+        );
+        if let Some(&id) = class_of.get(&canonical) {
+            classes[id - 1].orbit += 1;
+            continue;
+        }
+        let id = classes.len() + 1;
+        class_of.insert(canonical, id);
+        let m: usize = mk.iter().map(|w| w.count_ones() as usize).sum();
+        let ray = ray_from_tight_mask(mk, &hom_rows)?;
+        classes.push(WalkClass { id, m, orbit: 1 });
+        masks.push(mk.clone());
+        rays.push(ray);
+    }
+    let facets: usize = classes.iter().map(|c| c.orbit).sum();
+    let g_order = scenario_group_order(settings_a, outcomes_a, settings_b, outcomes_b);
+    Ok(WalkReport {
+        scenario: (settings_a, outcomes_a, settings_b, outcomes_b),
+        group_order: g_order,
+        vertices: n,
+        affine_dim,
+        gale_rows: k,
+        facets,
+        capped: result.capped,
+        elapsed_s: t0.elapsed().as_secs_f64(),
+        classes,
+        rays,
+        masks,
+    })
+}
+
+/// Write a `maph class walk checkpoint v1` file from a walk report.
+pub fn write_checkpoint(
+    path: &std::path::Path,
+    scenario: (usize, usize, usize, usize),
+    rays: &[Vec<i128>],
+    masks: &[Vec<u64>],
+) -> Result<(), String> {
+    use std::io::Write as _;
+    let mut out = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    writeln!(out, "maph class walk checkpoint v1").map_err(|e| e.to_string())?;
+    writeln!(
+        out,
+        "scenario {} {} {} {}",
+        scenario.0, scenario.1, scenario.2, scenario.3
+    )
+    .map_err(|e| e.to_string())?;
+    writeln!(out, "out {}", rays.len()).map_err(|e| e.to_string())?;
+    for ray in rays {
+        let line: Vec<String> = ray.iter().map(|x| x.to_string()).collect();
+        writeln!(out, "{}", line.join(" ")).map_err(|e| e.to_string())?;
+    }
+    writeln!(out, "seen {}", masks.len()).map_err(|e| e.to_string())?;
+    for mask in masks {
+        let line: Vec<String> = mask.iter().map(|w| format!("{w:x}")).collect();
+        writeln!(out, "{}", line.join(" ")).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
