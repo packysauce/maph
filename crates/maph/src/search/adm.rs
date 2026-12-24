@@ -27,6 +27,7 @@ use super::gale_dd::gale_constraints;
 use super::pivot::{canonical_mask_hybrid, neighbour, ridges_with_retry, stabiliser_generators};
 use crate::number::frac::Frac;
 use rayon::prelude::*;
+use std::io::Write as _;
 
 /// The orbit-traversal cap the walk's own stabiliser machinery uses.
 const TRAVERSAL_LIMIT: usize = 500_000;
@@ -798,6 +799,90 @@ pub fn rref_flat_public(work: &mut [Frac], rows: usize, dim: usize, pivots: &mut
     rref_flat(work, rows, dim, pivots)
 }
 
+/// One memoised closure: the orbit representatives, the orbit-size total, and the level's
+/// largest leaf `k`, keyed by the face's absolute vertex mask.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct MemoEntry {
+    face: Vec<u64>,
+    reps: Vec<Vec<usize>>,
+    total: usize,
+    max_k: usize,
+}
+
+/// An incremental closure memo: one JSONL line per completed closure, so a killed run
+/// resumes with only its in-flight wave lost — the replayed skeleton pulls every finished
+/// subtree from the log instead of recursing. The key (a face's vertex mask) is
+/// deterministic for a given class, so the log is valid across runs and reboots.
+pub struct ClosureMemo {
+    entries:
+        std::sync::RwLock<std::collections::HashMap<Vec<u64>, (Vec<Vec<usize>>, usize, usize)>>,
+    log: std::sync::Mutex<Option<std::fs::File>>,
+}
+
+impl ClosureMemo {
+    /// Open (creating if absent) the memo at `path`, loading every well-formed line; a torn
+    /// final line from a killed run is skipped, not fatal.
+    pub fn open(path: &std::path::Path) -> std::io::Result<Self> {
+        let mut entries = std::collections::HashMap::new();
+        if let Ok(text) = std::fs::read_to_string(path) {
+            for line in text.lines() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                if let Ok(entry) = serde_json::from_str::<MemoEntry>(line) {
+                    entries.insert(entry.face, (entry.reps, entry.total, entry.max_k));
+                }
+            }
+        }
+        let log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .map(Some)?;
+        Ok(Self {
+            entries: std::sync::RwLock::new(entries),
+            log: std::sync::Mutex::new(log),
+        })
+    }
+
+    /// How many closures the memo carries.
+    pub fn len(&self) -> usize {
+        self.entries.read().expect("memo lock").len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn get(&self, face: &[u64]) -> Option<(Vec<Vec<usize>>, usize, usize)> {
+        self.entries.read().expect("memo lock").get(face).cloned()
+    }
+
+    fn put(&self, face: &[u64], reps: &[Vec<usize>], total: usize, max_k: usize) {
+        self.entries
+            .write()
+            .expect("memo lock")
+            .insert(face.to_vec(), (reps.to_vec(), total, max_k));
+        if let Ok(mut log) = self.log.lock() {
+            if let Some(file) = log.as_mut() {
+                let entry = MemoEntry {
+                    face: face.to_vec(),
+                    reps: reps.to_vec(),
+                    total,
+                    max_k,
+                };
+                let _ = serde_json::to_writer(&mut *file, &entry);
+                let _ = std::io::Write::write_all(file, b"\n");
+                let _ = file.flush();
+            }
+        }
+    }
+}
+
+/// `Pebble.Adm`'s `facetsOfPolytopeAdm`, memo-wrapped: every completed closure — leaf, peel
+/// or internal — is keyed by its vertex mask and logged as it finishes, and a repeat call
+/// returns the logged result instead of recursing. The mathematics is untouched: the body
+/// below is the original driver, called only on a memo miss.
 fn facets_of_polytope_adm(
     leaf_max_k: usize,
     r: usize,
@@ -808,6 +893,32 @@ fn facets_of_polytope_adm(
     n: usize,
     group: &[Vec<usize>],
     scratch: &mut CoreScratch,
+    memo: Option<&ClosureMemo>,
+) -> (Vec<Vec<usize>>, usize, usize) {
+    let key = subset_mask(verts, n);
+    if let Some((reps, total, max_k)) = memo.and_then(|m| m.get(&key)) {
+        return (reps, total, max_k);
+    }
+    let result = facets_of_polytope_adm_uncached(
+        leaf_max_k, r, verts, coords, int_rows, d, n, group, scratch, memo,
+    );
+    if let Some(m) = memo {
+        m.put(&key, &result.0, result.1, result.2);
+    }
+    result
+}
+
+fn facets_of_polytope_adm_uncached(
+    leaf_max_k: usize,
+    r: usize,
+    verts: &[usize],
+    coords: &[&[Frac]],
+    int_rows: &[Vec<i128>],
+    d: usize,
+    n: usize,
+    group: &[Vec<usize>],
+    scratch: &mut CoreScratch,
+    memo: Option<&ClosureMemo>,
 ) -> (Vec<Vec<usize>>, usize, usize) {
     let cur_k = verts.len().saturating_sub(r);
     if cur_k <= leaf_max_k || group.is_empty() {
@@ -849,6 +960,7 @@ fn facets_of_polytope_adm(
             n,
             group,
             scratch,
+            memo,
         );
         let mut lifted: Vec<Vec<usize>> = base_reps
             .into_iter()
@@ -939,6 +1051,7 @@ fn facets_of_polytope_adm(
                     n,
                     &stab,
                     &mut local,
+                    memo,
                 );
                 let face_rel: Vec<usize> = face.iter().map(|&v| position_ref[v]).collect();
                 let mut found: Vec<(Vec<usize>, Vec<u64>, usize)> = Vec::new();
@@ -1050,6 +1163,10 @@ pub fn group_order(
 /// its neighbouring facet, and that facet's canonical form is looked up in `known` (`(class id,
 /// canonical mask)` pairs). A neighbouring facet that is not on the list lands in
 /// `report.unlisted` — the class #35 detector, in the Haskell's terms.
+///
+/// Setting the `ADM_MEMO` environment variable to a path opens an incremental closure log
+/// there: every completed closure is appended as it finishes, and re-running with the same
+/// path resumes from it — a killed run loses only its in-flight wave.
 pub fn close_facet_by_recursive_adm(
     settings_a: usize,
     outcomes_a: usize,
@@ -1058,6 +1175,40 @@ pub fn close_facet_by_recursive_adm(
     leaf_max_k: usize,
     ray: &[i128],
     known: &[(usize, Vec<u64>)],
+) -> AdmReport {
+    let memo = match std::env::var("ADM_MEMO") {
+        Ok(path) => match ClosureMemo::open(std::path::Path::new(&path)) {
+            Ok(memo) => Some(memo),
+            Err(error) => {
+                eprintln!("maph: ADM_MEMO {path} unusable ({error}); running without a memo");
+                None
+            }
+        },
+        Err(_) => None,
+    };
+    close_facet_by_recursive_adm_with_memo(
+        settings_a,
+        outcomes_a,
+        settings_b,
+        outcomes_b,
+        leaf_max_k,
+        ray,
+        known,
+        memo.as_ref(),
+    )
+}
+
+/// [`close_facet_by_recursive_adm`] with an explicit closure memo, for tests and callers
+/// that manage the log themselves.
+pub fn close_facet_by_recursive_adm_with_memo(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    leaf_max_k: usize,
+    ray: &[i128],
+    known: &[(usize, Vec<u64>)],
+    memo: Option<&ClosureMemo>,
 ) -> AdmReport {
     let vertices = behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
     let n = vertices.len();
@@ -1106,6 +1257,7 @@ pub fn close_facet_by_recursive_adm(
         n,
         &stab,
         &mut scratch,
+        memo,
     );
 
     // swing each ridge-orbit representative across to its neighbouring facet and classify it
@@ -1229,6 +1381,7 @@ mod peel_probe {
             n,
             &group,
             &mut scratch,
+            None,
         );
 
         // every rep the recursion found must be a genuine flat facet (up to the face stabiliser)

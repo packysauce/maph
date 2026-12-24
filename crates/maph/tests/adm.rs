@@ -4,7 +4,10 @@
 //! `ADM_CHECKPOINT` points at the class-walk checkpoint.
 
 use maph::number::frac::Frac;
-use maph::search::adm::{close_facet_by_recursive_adm, pivot_face_generic, seed_facet_of};
+use maph::search::adm::{
+    ClosureMemo, close_facet_by_recursive_adm, close_facet_by_recursive_adm_with_memo,
+    pivot_face_generic, seed_facet_of,
+};
 use maph::search::facets::{affine_coordinates, behaviours};
 use maph::search::pivot::{canonical_mask_hybrid, gift_wrap_classes};
 
@@ -207,6 +210,71 @@ fn the_recursion_agrees_with_the_flat_leaf() {
         "a complete scenario swings nowhere unlisted"
     );
     assert!(!deep.classes_hit.is_empty());
+}
+
+/// The closure memo: a fresh deep run writes its closures to a log, and a second run loading
+/// that log must produce an identical report while adding nothing to it — every closure
+/// comes from the log, the recursion never runs. This is the reboot-resume contract.
+#[test]
+fn the_closure_memo_resumes_identically() {
+    let (sa, oa, sb, ob) = (2, 3, 2, 3);
+    let classes = gift_wrap_classes(sa, oa, sb, ob);
+    let vertices = behaviours(sa, oa, sb, ob);
+    let n = vertices.len();
+    let (coords, _dim) = affine_coordinates(&vertices);
+
+    let tight_sets: Vec<Vec<usize>> = classes.iter().map(|r| tight_of(r, &coords)).collect();
+    let known: Vec<(usize, Vec<u64>)> = classes
+        .iter()
+        .enumerate()
+        .zip(&tight_sets)
+        .map(|((i, _), tight)| {
+            (
+                i + 1,
+                canonical_mask_hybrid(sa, oa, sb, ob, &mask_of(tight, n)),
+            )
+        })
+        .collect();
+    let (ray, _tight) = classes
+        .iter()
+        .zip(&tight_sets)
+        .max_by_key(|(_, t)| t.len())
+        .expect("a class exists");
+
+    let path = std::env::temp_dir().join("maph_adm_closure_memo_test.jsonl");
+    let _ = std::fs::remove_file(&path);
+
+    // pass one: fresh closures, memoised as they complete
+    let writer = ClosureMemo::open(&path).expect("opening the memo");
+    let fresh =
+        close_facet_by_recursive_adm_with_memo(sa, oa, sb, ob, 40, ray, &known, Some(&writer));
+    assert!(!writer.is_empty(), "the fresh pass wrote closures");
+    let written = writer.len();
+    drop(writer);
+
+    // pass two: the reload carries every logged closure, and the run may not add one — the
+    // whole closure tree replays from the log alone
+    let reader = ClosureMemo::open(&path).expect("reloading the memo");
+    assert_eq!(
+        reader.len(),
+        written,
+        "the reload carries the logged closures"
+    );
+    let resumed =
+        close_facet_by_recursive_adm_with_memo(sa, oa, sb, ob, 40, ray, &known, Some(&reader));
+    assert_eq!(
+        reader.len(),
+        written,
+        "the resumed pass replayed from the memo alone"
+    );
+
+    assert_eq!(fresh.stab_order, resumed.stab_order);
+    assert_eq!(fresh.ridge_orbits, resumed.ridge_orbits);
+    assert_eq!(fresh.total_ridges, resumed.total_ridges);
+    assert_eq!(fresh.classes_hit, resumed.classes_hit);
+    assert_eq!(fresh.unlisted.len(), resumed.unlisted.len());
+    assert!(fresh.ridge_orbits > 0);
+    let _ = std::fs::remove_file(&path);
 }
 
 /// The class #6 closure of `(2,2,4,4)` against the Haskell-proven numbers
