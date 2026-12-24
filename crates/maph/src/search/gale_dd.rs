@@ -1572,18 +1572,32 @@ pub fn walk_classes(
     let mut masks: Vec<Vec<u64>> = Vec::new();
     let words = n.div_ceil(64);
     let tail = n % 64;
-    for support in &result.masks {
-        let mut mk = vec![u64::MAX; words];
-        for (wi, &w) in support.iter().enumerate() {
-            mk[wi] = !w;
-        }
-        if tail != 0 {
-            let last = words - 1;
-            mk[last] &= (1u64 << tail) - 1;
-        }
-        let canonical = crate::search::pivot::canonical_mask_hybrid(
-            settings_a, outcomes_a, settings_b, outcomes_b, &mk,
-        );
+    // the canonicalisation is the expensive per-mask work (an orbit walk of
+    // up to twenty thousand group elements each), so it runs as a parallel
+    // map over the DD's masks; `collect` preserves order, and only the cheap
+    // key-grouping pass below stays serial. A DD support is `mask_words`
+    // wide — the pow2-aligned width with the coprime-stride hologram riding
+    // the spare top word — while the tight mask holds the `n.div_ceil(64)`
+    // data words alone: complement those, never the hologram word.
+    let tight_and_canonical: Vec<(Vec<u64>, Vec<u64>)> = result
+        .masks
+        .par_iter()
+        .map(|support| {
+            let mut mk = vec![u64::MAX; words];
+            for wi in 0..words {
+                mk[wi] = !support[wi];
+            }
+            if tail != 0 {
+                let last = words - 1;
+                mk[last] &= (1u64 << tail) - 1;
+            }
+            let canonical = crate::search::pivot::canonical_mask_hybrid(
+                settings_a, outcomes_a, settings_b, outcomes_b, &mk,
+            );
+            (mk, canonical)
+        })
+        .collect();
+    for (mk, canonical) in tight_and_canonical {
         if let Some(&id) = class_of.get(&canonical) {
             classes[id - 1].orbit += 1;
             continue;
