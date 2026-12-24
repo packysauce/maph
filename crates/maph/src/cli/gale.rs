@@ -8,9 +8,11 @@
 use std::path::Path;
 
 use maph::search::adm::close_facet_by_recursive_adm;
+use maph::search::census;
 use maph::search::gale_dd::{
     HoloPolicy, audit_checkpoint, checkpoint_classes, dump_gale_matrix,
-    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, stabiliser_census,
+    enumerate_ns_vertices_with_holo, gale_dual_dd_with_holo, parse_checkpoint_file,
+    stabiliser_census,
 };
 use maph::search::pivot::canonical_mask_hybrid;
 
@@ -68,7 +70,8 @@ pub fn gale(
                     \x20 solve  --matrix <gale_matrix.txt> [--ray-cap N]    exact Pow2Mask Gale-Dual DD\n\
                     \x20 ns     --scenario <sa,oa,sb,ob> [--ray-cap N]      exact No-Signaling vertices\n\
                     \x20 audit  --checkpoint <ckpt> [--ridges-dir <dir>]    exact pairwise conservation audit\n\
-                    \x20 adm    --checkpoint <ckpt> --class <1-based>       recursive ADM closure [--leaf-k N]";
+                    \x20 adm    --checkpoint <ckpt> --class <1-based>       recursive ADM closure [--leaf-k N]\n\
+                    \x20 census --checkpoint <ckpt>                        the structural census: containment, bands, trits";
         if json {
             println!(
                 "{}",
@@ -374,6 +377,90 @@ pub fn gale(
                     audit.mismatches, audit.total_bad_swings
                 ))
             }
+        }
+        "census" => {
+            let ckpt = checkpoint
+                .ok_or_else(|| "`maph gale census` requires --checkpoint <path>".to_string())?;
+            let (scenario, _rays, masks) = parse_checkpoint_file(Path::new(ckpt))?;
+            if masks.is_empty() {
+                return Err("the checkpoint carries no certified masks".to_string());
+            }
+            let report = census::census(&masks);
+            // the laws, verified live against the stabiliser census
+            let (g_order, rows) = stabiliser_census(Path::new(ckpt))?;
+            let mut corank_law = true;
+            let mut orbit_law = true;
+            for r in &rows {
+                let row = report.classes.iter().find(|c| c.id == r.class_id);
+                if let Some(c) = row {
+                    if c.m != r.tight_count {
+                        corank_law = false;
+                    }
+                }
+                if r.stab_order * r.orbit_size != g_order {
+                    orbit_law = false;
+                }
+            }
+            if json {
+                println!(
+                    "{}",
+                    envelope(
+                        "gale",
+                        true,
+                        serde_json::json!({
+                            "action": "census",
+                            "scenario": scenario,
+                            "group_order": g_order,
+                            "class_count": report.classes.len(),
+                            "corank_law": corank_law,
+                            "orbit_stabiliser_law": orbit_law,
+                            "classes": report.classes,
+                            "contains": report.contains,
+                            "phase_alphabet_a": report.phase_alphabet_a,
+                            "phase_alphabet_b": report.phase_alphabet_b,
+                        }),
+                        None,
+                    )
+                );
+            } else {
+                println!(
+                    "gale census: {} classes, |G| = {}, corank law {}, orbit-stabiliser law {}",
+                    report.classes.len(),
+                    g_order,
+                    if corank_law { "HOLDS" } else { "BROKEN" },
+                    if orbit_law { "HOLDS" } else { "BROKEN" },
+                );
+                println!(
+                    "  aggregates (contain other classes up to 2 bits): {}",
+                    report
+                        .contains
+                        .iter()
+                        .map(|(id, n)| format!("#{id} x{n}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                println!(
+                    "  phase alphabet: {} + {} discriminating blocks (a/b coordinates)",
+                    report.phase_alphabet_a.len(),
+                    report.phase_alphabet_b.len(),
+                );
+                println!(
+                    "  {:>4} {:>4} {:>6} {:>8} {:>8} {:>6}",
+                    "cls", "m", "cover", "close-a", "close-b", "phase"
+                );
+                for c in &report.classes {
+                    println!(
+                        "  {:>4} {:>4} {:>6} {:>8} {:>8} {:>6}",
+                        format!("#{}", c.id),
+                        c.m,
+                        c.cover,
+                        format!("{:.2}", c.trit_a.closure()),
+                        format!("{:.2}", c.trit_b.closure()),
+                        c.phase_cells,
+                    );
+                }
+            }
+            Ok(())
         }
         "adm" => {
             let ckpt = checkpoint
