@@ -1635,3 +1635,80 @@ pub fn write_checkpoint(
     }
     Ok(())
 }
+
+/// Probe a scenario's local polytope without materialising facet rays: run
+/// the DD with masks only and report the facet count, stopping honestly at
+/// the ray cap. This is the feasibility instrument for the wide scenarios —
+/// the full walk's ray vectors weigh `vertices * 16` bytes each, which at
+/// ten million intermediates is a hundred gigabytes; the masks weigh a
+/// hundredth of that.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct WalkProbe {
+    pub scenario: (usize, usize, usize, usize),
+    pub vertices: usize,
+    pub affine_dim: usize,
+    pub gale_rows: usize,
+    pub facets: usize,
+    pub capped: bool,
+    pub elapsed_s: f64,
+}
+
+pub fn walk_probe(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    ray_cap: usize,
+    holo: HoloPolicy,
+) -> Result<WalkProbe, String> {
+    let t0 = std::time::Instant::now();
+    let vertices =
+        crate::search::facets::behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, affine_dim) = crate::search::facets::affine_coordinates(&vertices);
+    let n = vertices.len();
+    let dim1 = affine_dim + 1;
+    let mut transposed: Vec<Vec<Frac>> = Vec::with_capacity(dim1);
+    for d in 0..dim1 {
+        let mut row: Vec<Frac> = Vec::with_capacity(n);
+        for (i, coord) in coordinates.iter().enumerate() {
+            if d < affine_dim {
+                row.push(coord[d].clone());
+            } else {
+                row.push(Frac::one());
+            }
+        }
+        transposed.push(row);
+    }
+    let mut nums: Vec<i128> = vec![0i128; dim1 * n];
+    let mut dens: Vec<i128> = vec![1i128; dim1];
+    for (d, row) in transposed.iter().enumerate() {
+        dens[d] = crate::search::integer_rows::integer_row(row, &mut nums[d * n..][..n]);
+    }
+    let mut pivots: Vec<usize> = vec![0usize; n];
+    let rank =
+        crate::search::integer_rows::rref_integer(&mut nums, &mut dens, dim1, n, &mut pivots);
+    let mut gale_nums: Vec<i128> = vec![0i128; n * n];
+    let mut gale_dens: Vec<i128> = vec![1i128; n];
+    let k = crate::search::integer_rows::integer_nulls(
+        &nums,
+        rank,
+        n,
+        &pivots[..rank],
+        &mut gale_nums,
+        &mut gale_dens,
+    );
+    if k == 0 {
+        return Err("the vertex matrix has no nullspace: not a polytope".to_string());
+    }
+    let gale_rows: Vec<Vec<i128>> = (0..k).map(|q| gale_nums[q * n..][..n].to_vec()).collect();
+    let result = gale_dual_dd_with_holo(n, &gale_rows, ray_cap, false, holo)?;
+    Ok(WalkProbe {
+        scenario: (settings_a, outcomes_a, settings_b, outcomes_b),
+        vertices: n,
+        affine_dim,
+        gale_rows: k,
+        facets: result.masks.len(),
+        capped: result.capped,
+        elapsed_s: t0.elapsed().as_secs_f64(),
+    })
+}
