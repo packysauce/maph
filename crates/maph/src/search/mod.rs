@@ -31,6 +31,7 @@
 
 pub mod adm;
 pub mod block;
+pub mod census;
 pub mod certificate;
 pub mod chart;
 pub mod clifford_action;

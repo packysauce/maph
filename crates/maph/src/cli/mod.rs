@@ -235,6 +235,9 @@ pub enum Verb {
         /// leaf Gale dimension for `adm`'s recursion (default 32)
         #[arg(long)]
         leaf_k: Option<usize>,
+        /// path to write a checkpoint for `walk`
+        #[arg(long)]
+        out: Option<String>,
     },
     /// one claim or one idea, handed to Lean
     #[command(trailing_var_arg = true, allow_hyphen_values = true)]
