@@ -1445,6 +1445,22 @@ pub(crate) fn grid_group(
     if fibres_a > 64 || fibres_b > 64 || 64 % fibres_b != 0 {
         return None;
     }
+    // bail before materialising: the fibre permutation lists are built in
+    // full below, so their size is checked arithmetically first — at
+    // (2,2,2,8) Bob's list alone is 2 * 8!^2 = 3.2 billion permutations,
+    // and building it was the out-of-memory that killed the grouping
+    let fact = |n: usize| -> u64 {
+        let mut f = 1u64;
+        for i in 2..=n {
+            f = f.saturating_mul(i as u64);
+        }
+        f
+    };
+    let rows_n = fact(settings_a).saturating_mul(fact(outcomes_a).pow(settings_a as u32));
+    let cols_n = fact(settings_b).saturating_mul(fact(outcomes_b).pow(settings_b as u32));
+    if rows_n.saturating_mul(cols_n).saturating_mul(2) > 4_000_000 {
+        return None;
+    }
     let (rows, row_recipes) = fibre_permutations(settings_a, outcomes_a);
     let (cols, col_recipes) = fibre_permutations(settings_b, outcomes_b);
     if rows.len() * cols.len() * 2 > 4_000_000 {

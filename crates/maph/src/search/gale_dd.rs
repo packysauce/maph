@@ -1680,6 +1680,7 @@ pub fn walk_probe(
     outcomes_b: usize,
     ray_cap: usize,
     holo: HoloPolicy,
+    dump: Option<&std::path::Path>,
 ) -> Result<WalkProbe, String> {
     let t0 = std::time::Instant::now();
     let vertices =
@@ -1722,6 +1723,13 @@ pub fn walk_probe(
     }
     let gale_rows: Vec<Vec<i128>> = (0..k).map(|q| gale_nums[q * n..][..n].to_vec()).collect();
     let result = gale_dual_dd_with_holo(n, &gale_rows, ray_cap, false, holo)?;
+    // the phase split: optionally dump the support masks before the DD's ray
+    // pool (tens of GB at the wider rungs, retained by the allocator even
+    // after the result drops) dies with this process — the grouping then
+    // runs as its own process over the file, never sharing a heap with it
+    if let Some(path) = dump {
+        dump_support_masks(path, &result.masks)?;
+    }
     Ok(WalkProbe {
         scenario: (settings_a, outcomes_a, settings_b, outcomes_b),
         vertices: n,
@@ -1746,4 +1754,116 @@ pub const fn cg_affine_dim(
     settings_a * settings_b * (outcomes_a - 1) * (outcomes_b - 1)
         + settings_a * (outcomes_a - 1)
         + settings_b * (outcomes_b - 1)
+}
+
+/// Finish a walk from a dumped mask file: the complement-and-group half of
+/// [`walk_classes`] as its own entry point, so the DD's ray pool — tens of
+/// gigabytes at the wider rungs, retained by the allocator even after the
+/// GaleResult drops — never shares a process with the grouping phase. The
+/// dump side is `walk_probe` with `dump_masks`; this side reads the masks
+/// back, complements them into tight masks, groups them under the scenario
+/// group, and reconstructs the representative rays.
+pub fn group_classes(
+    settings_a: usize,
+    outcomes_a: usize,
+    settings_b: usize,
+    outcomes_b: usize,
+    supports: &[Vec<u64>],
+) -> Result<WalkReport, String> {
+    let t0 = std::time::Instant::now();
+    let vertices =
+        crate::search::facets::behaviours(settings_a, outcomes_a, settings_b, outcomes_b);
+    let (coordinates, affine_dim) = crate::search::facets::affine_coordinates(&vertices);
+    let n = vertices.len();
+    let hom_rows: Vec<Vec<Frac>> = coordinates
+        .iter()
+        .map(|x| {
+            let mut r = x.clone();
+            r.push(Frac::one());
+            r
+        })
+        .collect();
+    let mut class_of: std::collections::HashMap<Vec<u64>, usize> = std::collections::HashMap::new();
+    let mut classes: Vec<WalkClass> = Vec::new();
+    let mut rays: Vec<Vec<i128>> = Vec::new();
+    let mut masks: Vec<Vec<u64>> = Vec::new();
+    let words = n.div_ceil(64);
+    let tail = n % 64;
+    // the parallel canonicalisation over the dumped supports (the same map
+    // as the walk's, kept in its own process)
+    let tight_and_canonical: Vec<(Vec<u64>, Vec<u64>)> = supports
+        .par_iter()
+        .map(|support| {
+            let mut mk = vec![u64::MAX; words];
+            for wi in 0..words {
+                mk[wi] = !support[wi];
+            }
+            if tail != 0 {
+                let last = words - 1;
+                mk[last] &= (1u64 << tail) - 1;
+            }
+            let canonical = crate::search::pivot::canonical_mask_hybrid(
+                settings_a, outcomes_a, settings_b, outcomes_b, &mk,
+            );
+            (mk, canonical)
+        })
+        .collect();
+    for (mk, canonical) in tight_and_canonical {
+        if let Some(&id) = class_of.get(&canonical) {
+            classes[id - 1].orbit += 1;
+            continue;
+        }
+        let id = classes.len() + 1;
+        class_of.insert(canonical, id);
+        let m: usize = mk.iter().map(|w| w.count_ones() as usize).sum();
+        let ray = ray_from_tight_mask(&mk, &hom_rows)?;
+        classes.push(WalkClass { id, m, orbit: 1 });
+        masks.push(mk);
+        rays.push(ray);
+    }
+    let facets: usize = classes.iter().map(|c| c.orbit).sum();
+    let g_order = scenario_group_order(settings_a, outcomes_a, settings_b, outcomes_b);
+    Ok(WalkReport {
+        scenario: (settings_a, outcomes_a, settings_b, outcomes_b),
+        group_order: g_order,
+        vertices: n,
+        affine_dim,
+        gale_rows: 0,
+        facets,
+        capped: false,
+        elapsed_s: t0.elapsed().as_secs_f64(),
+        classes,
+        rays,
+        masks,
+    })
+}
+
+/// Dump a probe's support masks to a file, one hex-word line per ray — the
+/// raw facet list, durable and re-groupable without re-running the DD.
+pub fn dump_support_masks(path: &std::path::Path, supports: &[Vec<u64>]) -> Result<(), String> {
+    use std::io::Write as _;
+    let mut out = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    for support in supports {
+        let line: Vec<String> = support.iter().map(|w| format!("{w:x}")).collect();
+        writeln!(out, "{}", line.join(" ")).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Read a dumped support-mask file back.
+pub fn read_support_masks(path: &std::path::Path) -> Result<Vec<Vec<u64>>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let ws: Vec<&str> = line.split_whitespace().collect();
+        if ws.is_empty() {
+            continue;
+        }
+        let words = ws
+            .iter()
+            .map(|h| u64::from_str_radix(h, 16).map_err(|e| format!("hex `{h}`: {e}")))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.push(words);
+    }
+    Ok(out)
 }
