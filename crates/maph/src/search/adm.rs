@@ -728,6 +728,20 @@ struct CoreScratch {
     xbar: Vec<Frac>,
     slacks: Vec<Frac>,
     out_idx: Vec<usize>,
+    /// the swing direction pair and its integer scratch
+    h_int: Vec<i128>,
+    u_int: Vec<i128>,
+    int_rows: Vec<i128>,
+    int_dens: Vec<i128>,
+    /// integer copies of the face and ridge rows, their nulls, and the swing direction
+    work_int_face: Vec<i128>,
+    work_int_sub: Vec<i128>,
+    dens_int_face: Vec<i128>,
+    dens_int_sub: Vec<i128>,
+    nulls_int_face: Vec<i128>,
+    nulls_int_sub: Vec<i128>,
+    nulls_dens_face: Vec<i128>,
+    nulls_dens_sub: Vec<i128>,
 }
 
 impl CoreScratch {
@@ -746,6 +760,18 @@ impl CoreScratch {
             xbar: vec![Frac::zero(); d],
             slacks: vec![Frac::zero(); m],
             out_idx: vec![0usize; m],
+            int_rows: vec![0i128; m * d],
+            int_dens: vec![0i128; m],
+            h_int: vec![0i128; d],
+            u_int: vec![0i128; d],
+            work_int_face: vec![0i128; m * d],
+            work_int_sub: vec![0i128; m * d],
+            dens_int_face: vec![0i128; m],
+            dens_int_sub: vec![0i128; m],
+            nulls_int_face: vec![0i128; d * d],
+            nulls_int_sub: vec![0i128; d * d],
+            nulls_dens_face: vec![0i128; d],
+            nulls_dens_sub: vec![0i128; d],
         }
     }
 }
@@ -883,6 +909,253 @@ impl ClosureMemo {
 /// or internal — is keyed by its vertex mask and logged as it finishes, and a repeat call
 /// returns the logged result instead of recursing. The mathematics is untouched: the body
 /// below is the original driver, called only on a memo miss.
+/// The integer-row pivot: the same mathematics as [`pivot_face_generic`], with the level's
+/// rows gathered once as integers so every sign test below is a pure `i128` mul-add — the
+/// sign of a rational dot is the sign of its integer numerator, because the denominators
+/// are positive. The exact contact step `lam*` is kept as an unreduced `(num, den)` pair
+/// and compared by cross-multiplication, so the whole event spends no gcd at all.
+///
+/// Scratch: `work_*`/`dens_*` (`rows_count x d` and `rows_count`), `nulls_*` (`d x d` and
+/// `d`), `h`/`u` (`d`), `pivots` (`d`), `out` (`rows_count`). The `h`/`u` buffers are the
+/// swing direction pair: after the contact step, `u` receives `lam*·h + u` in place.
+pub fn pivot_face_integer(
+    row_nums: &[i128],
+    row_dens: &[i128],
+    rows_count: usize,
+    d: usize,
+    r: usize,
+    face: &[usize],
+    sub: &[usize],
+    work_face_nums: &mut [i128],
+    work_face_dens: &mut [i128],
+    work_sub_nums: &mut [i128],
+    work_sub_dens: &mut [i128],
+    nulls_face_nums: &mut [i128],
+    nulls_face_dens: &mut [i128],
+    nulls_sub_nums: &mut [i128],
+    nulls_sub_dens: &mut [i128],
+    h: &mut [i128],
+    u: &mut [i128],
+    pivots: &mut [usize],
+    out: &mut [usize],
+) -> Option<usize> {
+    if face.is_empty() || sub.is_empty() || face.len() == rows_count {
+        return None;
+    }
+    // the first vertex outside the facet, and the first facet vertex outside the ridge
+    let mut v_out: Option<usize> = None;
+    let mut i = 0usize;
+    while i < rows_count && v_out.is_none() {
+        let mut in_face = false;
+        let mut j = 0usize;
+        while j < face.len() {
+            if face[j] == i {
+                in_face = true;
+            }
+            j += 1;
+        }
+        if !in_face {
+            v_out = Some(i);
+        }
+        i += 1;
+    }
+    let v_out = v_out?;
+    let mut v_c: Option<usize> = None;
+    let mut i = 0usize;
+    while i < face.len() && v_c.is_none() {
+        let mut in_sub = false;
+        let mut j = 0usize;
+        while j < sub.len() {
+            if sub[j] == face[i] {
+                in_sub = true;
+            }
+            j += 1;
+        }
+        if !in_sub {
+            v_c = Some(face[i]);
+        }
+        i += 1;
+    }
+    let v_c = v_c?;
+
+    // the facet's nullspace over integer rows
+    for (i, &f) in face.iter().enumerate() {
+        for k in 0..d {
+            work_face_nums[i * d + k] = row_nums[f * d + k];
+        }
+        work_face_dens[i] = row_dens[f];
+    }
+    let face_rank =
+        super::integer_rows::rref_integer(work_face_nums, work_face_dens, face.len(), d, pivots);
+    if face_rank != r - 1 {
+        return None;
+    }
+    let nulls_face = super::integer_rows::integer_nulls(
+        work_face_nums,
+        face_rank,
+        d,
+        &pivots[..face_rank],
+        nulls_face_nums,
+        nulls_face_dens,
+    );
+
+    // `h`: the first facet-nullspace vector nonzero at the outside vertex, sign-fixed
+    // positive there — the sign of a dot is the sign of its integer numerator
+    let mut found_h = false;
+    let mut h_den: i128 = 1;
+    let mut idx = 0usize;
+    while idx < nulls_face && !found_h {
+        let base = idx * d;
+        let value = super::integer_rows::dot_int(
+            &nulls_face_nums[base..base + d],
+            &row_nums[v_out * d..v_out * d + d],
+        );
+        if value != 0 {
+            let flip = value < 0;
+            let mut j = 0usize;
+            while j < d {
+                h[j] = nulls_face_nums[base + j];
+                if flip {
+                    h[j] = h[j].checked_neg().expect("a pivot vector overflowed");
+                }
+                j += 1;
+            }
+            h_den = nulls_face_dens[idx];
+            found_h = true;
+        }
+        idx += 1;
+    }
+    if !found_h {
+        return None;
+    }
+    // invariant: `h` vanishes on the facet and is positive outside it — pure integer signs
+    for &f in face {
+        let value = super::integer_rows::dot_int(h, &row_nums[f * d..f * d + d]);
+        assert_eq!(value, 0, "h does not vanish on the facet");
+    }
+    for i in 0..rows_count {
+        if !face.contains(&i) {
+            let value = super::integer_rows::dot_int(h, &row_nums[i * d..i * d + d]);
+            assert!(value > 0, "h is not positive outside the facet");
+        }
+    }
+
+    // the ridge's nullspace
+    for (i, &s) in sub.iter().enumerate() {
+        for k in 0..d {
+            work_sub_nums[i * d + k] = row_nums[s * d + k];
+        }
+        work_sub_dens[i] = row_dens[s];
+    }
+    let sub_rank =
+        super::integer_rows::rref_integer(work_sub_nums, work_sub_dens, sub.len(), d, pivots);
+    if sub_rank != r - 2 {
+        return None;
+    }
+    let nulls_sub = super::integer_rows::integer_nulls(
+        work_sub_nums,
+        sub_rank,
+        d,
+        &pivots[..sub_rank],
+        nulls_sub_nums,
+        nulls_sub_dens,
+    );
+
+    // `u`: the first ridge-nullspace vector nonzero at the facet vertex outside the ridge
+    let mut found_u = false;
+    let mut u_den: i128 = 1;
+    let mut idx = 0usize;
+    while idx < nulls_sub && !found_u {
+        let base = idx * d;
+        let value = super::integer_rows::dot_int(
+            &nulls_sub_nums[base..base + d],
+            &row_nums[v_c * d..v_c * d + d],
+        );
+        if value != 0 {
+            let flip = value < 0;
+            let mut j = 0usize;
+            while j < d {
+                u[j] = nulls_sub_nums[base + j];
+                if flip {
+                    u[j] = u[j].checked_neg().expect("a pivot vector overflowed");
+                }
+                j += 1;
+            }
+            u_den = nulls_sub_dens[idx];
+            found_u = true;
+        }
+        idx += 1;
+    }
+    if !found_u {
+        return None;
+    }
+    for &s in sub {
+        let value = super::integer_rows::dot_int(u, &row_nums[s * d..s * d + d]);
+        assert_eq!(value, 0, "u does not vanish on the ridge");
+    }
+
+    // the exact cone boundary as an unreduced rational pair: the step for row `i` is
+    // `-uv/hv = -(E_i · h_den) / (u_den · D_i)` with `D_i > 0` outside the facet, so the
+    // LARGEST step compares by cross-multiplication and no gcd is spent
+    let mut lam: Option<(i128, i128)> = None;
+    for i in 0..rows_count {
+        if !face.contains(&i) {
+            let d_i = super::integer_rows::dot_int(h, &row_nums[i * d..i * d + d]);
+            let e_i = super::integer_rows::dot_int(u, &row_nums[i * d..i * d + d]);
+            let num = e_i
+                .checked_mul(h_den)
+                .and_then(|x| x.checked_neg())
+                .expect("a pivot step overflowed");
+            let den = u_den.checked_mul(d_i).expect("a pivot step overflowed");
+            lam = Some(match lam {
+                None => (num, den),
+                Some((best_num, best_den)) => {
+                    let left = num.checked_mul(best_den).expect("a pivot step overflowed");
+                    let right = best_num.checked_mul(den).expect("a pivot step overflowed");
+                    if left > right {
+                        (num, den)
+                    } else {
+                        (best_num, best_den)
+                    }
+                }
+            });
+        }
+    }
+    let (lam_num, lam_den) = lam?;
+
+    // `h_next = lam* . h + u` in place: the neighbour is everything it vanishes on, and
+    // the positive shared denominator `(lam_den · h_den · u_den)` never changes a zero
+    for j in 0..d {
+        let left = lam_num
+            .checked_mul(h[j])
+            .and_then(|x| x.checked_mul(u_den))
+            .expect("a pivot direction overflowed");
+        let right = lam_den
+            .checked_mul(h_den)
+            .and_then(|x| x.checked_mul(u[j]))
+            .expect("a pivot direction overflowed");
+        u[j] = left
+            .checked_add(right)
+            .expect("a pivot direction overflowed");
+    }
+    let mut count = 0usize;
+    for i in 0..rows_count {
+        let value = super::integer_rows::dot_int(u, &row_nums[i * d..i * d + d]);
+        if value == 0 {
+            out[count] = i;
+            count += 1;
+        }
+    }
+    if count == 0 || count == rows_count {
+        return None;
+    }
+    // invariant: the neighbour contains the whole ridge
+    for &s in sub {
+        assert!(out[..count].contains(&s), "the pivot lost a ridge vertex");
+    }
+    Some(count)
+}
+
 fn facets_of_polytope_adm(
     leaf_max_k: usize,
     r: usize,
@@ -1025,6 +1298,17 @@ fn facets_of_polytope_adm_uncached(
     // them read-only with every pivot; the pivot never writes its input rows.
     gather_rows(coords, verts, d, &mut scratch.level);
     let level_rows: &[Frac] = &scratch.level;
+    // the integer twins: once per call, shared read-only — every sign test below the pivot
+    // is then a pure `i128` mul-add
+    super::integer_rows::gather_integer_rows(
+        coords,
+        verts,
+        d,
+        &mut scratch.int_rows,
+        &mut scratch.int_dens,
+    );
+    let level_int_rows: &[i128] = &scratch.int_rows;
+    let level_int_dens: &[i128] = &scratch.int_dens;
 
     // the BFS runs in waves on the thread pool: each face's stabiliser search, child
     // recursion and pivot sweep are independent, so a whole wave runs in parallel and the
@@ -1057,22 +1341,93 @@ fn facets_of_polytope_adm_uncached(
                 let mut found: Vec<(Vec<usize>, Vec<u64>, usize)> = Vec::new();
                 for sub in &sub_reps {
                     let sub_rel: Vec<usize> = sub.iter().map(|&v| position_ref[v]).collect();
-                    let next_count = pivot_face_generic(
-                        level_rows,
+                    let next_count = pivot_face_integer(
+                        level_int_rows,
+                        level_int_dens,
                         verts.len(),
                         d,
                         r,
                         &face_rel,
                         &sub_rel,
-                        &mut local.face,
-                        &mut local.sub,
+                        &mut local.work_int_face,
+                        &mut local.dens_int_face,
+                        &mut local.work_int_sub,
+                        &mut local.dens_int_sub,
+                        &mut local.nulls_int_face,
+                        &mut local.nulls_dens_face,
+                        &mut local.nulls_int_sub,
+                        &mut local.nulls_dens_sub,
+                        &mut local.h_int,
+                        &mut local.u_int,
                         &mut local.pivots,
-                        &mut local.nulls_a,
-                        &mut local.nulls_b,
-                        &mut local.h,
-                        &mut local.u,
                         &mut local.out_idx,
                     );
+                    if let Some(count) = next_count {
+                        let mut frac_out = vec![0usize; verts.len()];
+                        let frac_count = pivot_face_generic(
+                            level_rows,
+                            verts.len(),
+                            d,
+                            r,
+                            &face_rel,
+                            &sub_rel,
+                            &mut local.face,
+                            &mut local.sub,
+                            &mut local.pivots,
+                            &mut local.nulls_a,
+                            &mut local.nulls_b,
+                            &mut local.h,
+                            &mut local.u,
+                            &mut frac_out,
+                        );
+                        if frac_count.map(|c| &frac_out[..c]) != Some(&local.out_idx[..count]) {
+                            eprintln!(
+                                "[pivot-diff] face {} sub {}: int {:?} frac {:?}",
+                                face.len(),
+                                sub.len(),
+                                &local.out_idx[..count],
+                                frac_count.map(|c| &frac_out[..c])
+                            );
+                            // the parallelism census: h's must be positive multiples
+                            let mut ratios: Vec<String> = Vec::new();
+                            let mut j = 0usize;
+                            while j < d {
+                                let mine = Frac::new(local.h_int[j], 1);
+                                if local.h[j].is_zero() {
+                                    ratios.push(format!("{}:frac0", j));
+                                } else {
+                                    let r = mine.div(&local.h[j]);
+                                    ratios.push(format!(
+                                        "{}:{}/{}",
+                                        j,
+                                        r.numerator(),
+                                        r.denominator()
+                                    ));
+                                }
+                                j += 1;
+                            }
+                            eprintln!("[pivot-diff] h_int/h_frac ratios: {}", ratios.join(","));
+                            let mut unext: Vec<String> = Vec::new();
+                            let mut j = 0usize;
+                            while j < d {
+                                unext.push(format!("{}", local.u_int[j]));
+                                j += 1;
+                            }
+                            eprintln!("[pivot-diff] h_next(int) = {}", unext.join(","));
+                            let mut uf: Vec<String> = Vec::new();
+                            let mut j = 0usize;
+                            while j < d {
+                                uf.push(format!(
+                                    "{}/{}",
+                                    local.u[j].numerator(),
+                                    local.u[j].denominator()
+                                ));
+                                j += 1;
+                            }
+                            eprintln!("[pivot-diff] u(frac) = {}", uf.join(","));
+                            panic!("the two pivots diverged");
+                        }
+                    }
                     if let Some(count) = next_count {
                         let next: Vec<usize> =
                             local.out_idx[..count].iter().map(|&i| verts[i]).collect();

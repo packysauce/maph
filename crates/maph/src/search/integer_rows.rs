@@ -43,6 +43,38 @@ pub fn integer_row(coords: &[Frac], nums: &mut [i128]) -> i128 {
     den
 }
 
+/// Gather a level's rows as integers, once per call: `verts` indexes the affine coordinate
+/// rows, each lifted by the homogenising one; `nums` receives `verts.len() x d` integer
+/// numerators and `dens` the per-row positive denominators. Every dot and every sign test
+/// below the pivot then runs in pure `i128`.
+pub fn gather_integer_rows(
+    coords: &[&[Frac]],
+    verts: &[usize],
+    d: usize,
+    nums: &mut [i128],
+    dens: &mut [i128],
+) {
+    let mut i = 0usize;
+    while i < verts.len() {
+        let mut row: Vec<Frac> = Vec::with_capacity(d);
+        row.push(Frac::one());
+        row.extend_from_slice(coords[verts[i]]);
+        dens[i] = integer_row(&row, &mut nums[i * d..][..d]);
+        i += 1;
+    }
+}
+
+/// The integer dot of two width-`dim` vectors — the sign is the only thing the pivot asks.
+pub fn dot_int(a: &[i128], b: &[i128]) -> i128 {
+    let mut total: i128 = 0;
+    let mut i = 0usize;
+    while i < a.len() && i < b.len() {
+        total = exact(total.checked_add(exact(a[i].checked_mul(b[i]))));
+        i += 1;
+    }
+    total
+}
+
 /// Reduce a row by the gcd of its denominator and every entry, keeping the denominator
 /// positive. One gcd chain per row instead of one per entry.
 fn reduce_row(nums: &mut [i128], den: &mut i128) {
@@ -174,9 +206,10 @@ pub fn rref_integer(
 /// one per vector). The denominators divide out of every equation, so the integer
 /// numerators alone define the system.
 ///
-/// A fully reduced row carries its pivot column and the free columns only, so the
-/// component at a pivot is a single ratio `-num[q][f] / v_q`, and the shared denominator
-/// is the product of the pivot values — reduced once at the end.
+/// The shared denominator is built one pivot at a time — scale the whole vector by the
+/// pivot, set the pivot's component, reduce — so the intermediate products stay small;
+/// the product of every pivot at once would overflow long before the final reduction
+/// could shrink it. A uniform scaling never leaves the nullspace.
 pub fn integer_nulls(
     nums: &[i128],
     rank: usize,
@@ -210,37 +243,55 @@ pub fn integer_nulls(
             count += 1;
             continue;
         }
-        // the shared denominator: the product of the pivot values
+        // the incremental construction: `x_f` starts at one, each pivot scales the whole
+        // vector and contributes its own component `-num[q][f] · (den / v_q)`
+        let mut x: Vec<i128> = vec![0i128; dim];
+        x[free] = 1;
         let mut den: i128 = 1;
-        let mut q = 0;
-        while q < rank {
-            den = exact(den.checked_mul(nums[q * dim + pivots[q]]));
-            q += 1;
-        }
-        let mut k = 0;
-        while k < dim {
-            out_nums[count * dim + k] = 0;
-            k += 1;
-        }
-        out_nums[count * dim + free] = den;
-        let mut q2 = 0;
-        while q2 < rank {
-            let piv_value = nums[q2 * dim + pivots[q2]];
+        for q in 0..rank {
+            let piv_value = nums[q * dim + pivots[q]];
+            let mut k = 0;
+            while k < dim {
+                x[k] = exact(x[k].checked_mul(piv_value));
+                k += 1;
+            }
+            den = exact(den.checked_mul(piv_value));
             let scale = exact(den.checked_div(piv_value));
-            let value = exact(nums[q2 * dim + free].checked_mul(scale));
-            out_nums[count * dim + pivots[q2]] = exact(value.checked_neg());
-            q2 += 1;
+            let value = exact(nums[q * dim + free].checked_mul(scale));
+            x[pivots[q]] = exact(value.checked_neg());
+            // keep the intermediate small: a uniform reduce never leaves the nullspace
+            let mut common = if den < 0 {
+                exact(den.checked_neg())
+            } else {
+                den
+            };
+            for &value in x.iter() {
+                if value != 0 {
+                    common = gcd(common, value);
+                    if common == 1 {
+                        break;
+                    }
+                }
+            }
+            if common > 1 {
+                den /= common;
+                for slot in x.iter_mut() {
+                    *slot /= common;
+                }
+            }
         }
         if den < 0 {
             den = exact(den.checked_neg());
-            let mut k = 0;
-            while k < dim {
-                out_nums[count * dim + k] = exact(out_nums[count * dim + k].checked_neg());
-                k += 1;
+            for slot in x.iter_mut() {
+                *slot = exact(slot.checked_neg());
             }
         }
+        let mut k = 0;
+        while k < dim {
+            out_nums[count * dim + k] = x[k];
+            k += 1;
+        }
         out_dens[count] = den;
-        reduce_row(&mut out_nums[count * dim..][..dim], &mut out_dens[count]);
         count += 1;
     }
     count
