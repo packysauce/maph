@@ -25,9 +25,9 @@ overflow-checks = false
 
 # The exact-arithmetic hot paths (i128 mul-add dots, the integer row
 # elimination, the DD's cut loops) live on cross-function inlining and tight
-# single-crcodegen loops. Cargo's release defaults split codegen into 16
-# units and skip LTO; both blunt that. One codegen unit and thin LTO are the
-# honest release shape for this crate.
+# single-crate codegen loops. Cargo's release defaults split codegen into 16
+# units and run only thin-local LTO; both blunt that. One codegen unit and
+# thin LTO are the honest release shape for this crate.
 [profile.release]
 opt-level = 3
 lto = "thin"
