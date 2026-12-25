@@ -20,6 +20,11 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Same rule as gates.yml: the pool rotates CPU generations, and a cached `target-cpu=native` artifact
+# SIGILLs on a runner from another generation (the 2026-12-25 receipts). Build for the pool's floor.
+env:
+  RUSTFLAGS: -Ctarget-cpu=x86-64-v3
+
 jobs:
   build:
     runs-on: ubuntu-latest
