@@ -1782,11 +1782,34 @@ pub const fn nesting_class_count(q: usize) -> usize {
     acc
 }
 
+/// The intermediate-size law, mid-solve leg — UNIFIED across the outcome
+/// width x: the live-set decay per cut is **x(x−1)(xq − (x−1))**.
+///
+/// Ten measured points, one closed form (the species_curves court): the
+/// binary family's 4q−2 is the x = 2 instance (q = 3..6 → 10, 14, 18,
+/// 22); the trit's steps are x = 3 (q = 3, 4, 5 → 42, 60, 78); the
+/// quat's are x = 4 (q = 3, 4 → 108, 156). The mechanism: the
+/// 2-marginal hierarchy — x(x−1) ordered outcome pairs, (x−1) reserved
+/// addresses in the width term.
+pub const fn mid_decay_step(x: usize, q: usize) -> usize {
+    x * (x - 1) * (x * q - (x - 1))
+}
+
+/// The intermediate-size law, third-order species: the 3-marginal's
+/// decay, x(x−1)(x−2)(q−1)². Four measured points: (x,q) = (3,3) → 24,
+/// (3,4) → 54, (3,5) → 96, (4,3) → 96. The quat (4,4) prediction 216 is
+/// registered and untested (its curve capped before the third species).
+pub const fn third_order_decay_step(x: usize, q: usize) -> usize {
+    x * (x - 1) * (x - 2) * (q - 1) * (q - 1)
+}
+
 /// The intermediate-size law, mid-solve leg: the binary family's live set
 /// decays by (4q − 2) per cut between switch-ons. CONFIRMED at q = 3, 4,
-/// 5, 6 — the regen curves measured −10, −14, −18, −22.
+/// 5, 6 — the regen curves measured −10, −14, −18, −22. This is the
+/// x = 2 instance of `mid_decay_step` — kept as the binary family's own
+/// name.
 pub const fn binary_mid_decay_step(q: usize) -> usize {
-    4 * q - 2
+    mid_decay_step(2, q)
 }
 
 /// The intermediate-size law, early leg: the live set descends by exactly

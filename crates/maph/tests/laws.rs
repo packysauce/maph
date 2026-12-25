@@ -199,7 +199,43 @@ fn the_const_laws_compute_the_walked_ledger() {
             "the decay const fn must reproduce the regen curve at q={q}"
         );
     }
-}
+
+    // the UNIFIED mid-solve law — x(x−1)(xq − (x−1)) — across the
+    // outcome-width ladder: nine measured points from the species
+    // court (scratch/species_curves.txt), one closed form
+    use maph::search::gale_dd::mid_decay_step;
+    const UNIFIED: [(usize, usize, usize); 9] = [
+        (2, 3, 10),
+        (2, 4, 14),
+        (2, 5, 18),
+        (2, 6, 22),
+        (3, 3, 42),
+        (3, 4, 60),
+        (3, 5, 78),
+        (4, 3, 108),
+        (4, 4, 156),
+    ];
+    for &(x, q, step) in &UNIFIED {
+        assert_eq!(
+            mid_decay_step(x, q),
+            step,
+            "the unified decay law at (x={x}, q={q})"
+        );
+    }
+
+    // the third-order species — x(x−1)(x−2)(q−1)² — four measured
+    // points; the quat (4,4) → 216 prediction is registered, untested
+    use maph::search::gale_dd::third_order_decay_step;
+    const THIRD: [(usize, usize, usize); 4] =
+        [(3, 3, 24), (3, 4, 54), (3, 5, 96), (4, 3, 96)];
+    for &(x, q, step) in &THIRD {
+        assert_eq!(
+            third_order_decay_step(x, q),
+            step,
+            "the third-order species at (x={x}, q={q})"
+        );
+    }
+    }
 
 #[test]
 fn the_nesting_ledger_q8_checkpoint() {
