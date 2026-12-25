@@ -1,0 +1,21 @@
+[package]
+name = "maph-gpu"
+version = "0.1.0"
+edition = "2024"
+description = "The Metal dispatch for maph's gale kernels — the unsafe surface, quarantined."
+
+# The parent crate forbids unsafe code outright, which is a selling point
+# worth keeping; the objc FFI lives here instead, in the one crate whose
+# entire job is the four extern declarations and the buffer plumbing. No
+# runtime dependency rides along: the objc surface is objc_msgSend,
+# sel_registerName, objc_getClass, and MTLCreateSystemDefaultDevice.
+
+[lib]
+name = "maph_gpu"
+path = "src/lib.rs"
+
+[dependencies]
+maph = { path = "../maph", default-features = false, features = ["std", "search"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString"] }
+objc2-metal = "0.3"

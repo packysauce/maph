@@ -45,10 +45,18 @@ stack is the reference, maph's `#[metal]` pipeline is the production line).
    engine of predict-verify, pairing with the exact verifier on the CPU.
    The exact-DD synthesis on GPU is a rung the reference never built; it
    is listed below as its own rung.
-4. **The dispatch path** — a `metal` feature (std-gated, like `registry`
-   and `probes`): the MTLDevice buffers in `GaleParams`' shape, the cut
-   loop driving screen → test → breed per gale row, the CPU DD as the
-   reference implementation at every step.
+4. **The dispatch path** — **done**: the sibling crate `maph-gpu`
+   (crates/maph-gpu), the unsafe surface quarantined from the parent's
+   `#![forbid(unsafe_code)]`. Originally hand-rolled objc FFI; it died to
+   the autoreleased-`MTLLibrary` lifetime (lldb: `doesNotRecognizeSelector`
+   on a corpse), and the generated `objc2-metal` bindings took over —
+   `Retained` objects everywhere, the unsafe confined to buffer creation,
+   the index writes, and the contents deref. The runtime compiles the
+   emitted source (defines + preamble baked in), marshals the buffers in
+   the `GaleParams` contract's shape, dispatches, and reads back. The
+   receipt: `the_gpu_screen_agrees_with_the_cpu_core` — the GPU screen's
+   candidate set equals the CPU core's, exactly, as sets; the test skips
+   cleanly on machines with no Metal device (CI).
 5. **The A/B harness** — `gale probe --metal` (or the head-to-head verb):
    same gale rows, CPU vs GPU, exact-match on the integer rays and the
    facet count; the walked rungs as fixtures (2222 → 2333 → 2234), the

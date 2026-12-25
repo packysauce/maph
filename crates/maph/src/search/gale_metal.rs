@@ -74,6 +74,15 @@ pub fn gale_screen_metal_source() -> String {
     s.push_str("// maph: the gale screen kernel, rung 1 of the Metal port.\n");
     s.push_str("// The reference: the playground's pebble_torus.metal, validated on\n");
     s.push_str("// Classes #6 and #8. The buffer layout is the contract.\n\n");
+    // the width defines, baked in (the runtime compile then needs no
+    // options dictionary): 4 x 64 data bits per ray, the hologram riding
+    // the spare top word. The preamble rides with the first source so the
+    // runtime compiler (newLibraryWithSource) sees a complete module —
+    // the xcrun receipts used to supply it from the driver script
+    s.push_str("#include <metal_stdlib>\nusing namespace metal;\n\n");
+    s.push_str("#ifndef GALE_MASK_U4\n#define GALE_MASK_U4 2u\n#endif\n");
+    s.push_str("#ifndef GALE_MASK_U32\n#define GALE_MASK_U32 8u\n#endif\n");
+    s.push_str("#ifndef GALE_MASK_BITS\n#define GALE_MASK_BITS 512u\n#endif\n\n");
     s.push_str("struct GaleParams {\n");
     s.push_str("    uint nPos;\n");
     s.push_str("    uint nNeg;\n");
