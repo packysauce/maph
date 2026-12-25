@@ -29,6 +29,9 @@ pub struct AbReport {
     pub cpu_ms: f64,
     pub gpu_ms: f64,
     pub sets_equal: bool,
+    /// true when the pools were giant and the comparison was count-only
+    /// (the kernel's atomic count vs the CPU's tally — still exact)
+    pub count_only: bool,
 }
 
 /// The screen A/B over the DD's real intermediate pools.
@@ -40,8 +43,12 @@ pub fn screen_ab(
     cut: usize,
 ) -> Result<AbReport, String> {
     let (m, k, rows) = ns_gale_constraints(sa, oa, sb, ob);
-    if cut >= k {
-        return Err(format!("cut {cut} beyond the {k} rows"));
+    // the bound is the rows' own length — the construction can normalise
+    // a dependent row away, so the tuple's k and rows.len() disagree; one
+    // clamp at the top covers both the prefix slice and the cut row
+    let cut = cut.min(rows.len().saturating_sub(1));
+    if k == 0 {
+        return Err("the scenario produced no rows".into());
     }
     // the prefix system: rows 0..cut — its DD output is the live set the
     // full DD holds entering cut `cut`
@@ -87,14 +94,23 @@ pub fn screen_ab(
     // the cut's dimension bound, exactly the DD's: max_u = step + 2
     let max_u = (cut + 2) as u32;
 
-    // the CPU screen: the shared core, the same filter
+    // the CPU screen: the shared core. Count-only when the pools are
+    // giant — materializing a billion candidates is its own problem (the
+    // CPU's Vec would be 18GB, the GPU's buffer is capped at 300M), and
+    // the count is the exact aggregate either way: the kernel's atomic
+    // counter tallies every pass, unbounded by the emit cap.
+    let count_only = pos.len() * neg.len() > 50_000_000;
     let t_cpu = Instant::now();
     let mut cpu: Vec<(u32, u32, u32)> = Vec::new();
+    let mut cpu_count: u64 = 0;
     for (pi, p) in pos.iter().enumerate() {
         for (ni, n) in neg.iter().enumerate() {
             let pop = pair_union_popcount_w4(p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], 0);
             if (pop as u32) <= max_u {
-                cpu.push((pi as u32, ni as u32, pop as u32));
+                cpu_count += 1;
+                if !count_only {
+                    cpu.push((pi as u32, ni as u32, pop as u32));
+                }
             }
         }
     }
@@ -103,24 +119,101 @@ pub fn screen_ab(
 
     // the GPU screen: the dispatched kernel over the same pools
     let t_gpu = Instant::now();
-    let gpu = screen_pairs_gpu(&pos, &neg, false, max_u)?;
+    let (gpu, gpu_total) = screen_pairs_gpu(&pos, &neg, false, max_u)?;
     let gpu_ms = t_gpu.elapsed().as_secs_f64() * 1000.0;
-    let mut gpu_sorted = gpu;
-    gpu_sorted.sort();
-
-    let sets_equal = cpu == gpu_sorted;
+    let sets_equal = if count_only {
+        gpu_total as u64 == cpu_count
+    } else {
+        let mut gpu_sorted = gpu;
+        gpu_sorted.sort();
+        gpu_sorted == cpu
+    };
     Ok(AbReport {
         scenario: (sa, oa, sb, ob),
         cut,
         pos: pos.len(),
         neg: neg.len(),
-        candidates: cpu.len(),
+        candidates: cpu_count as usize,
         cpu_ms,
         gpu_ms,
         sets_equal,
+        count_only,
     })
 }
 
+/// The regen sweep: the playground's `regen_all.sh` workflow, in-crate —
+/// for one NS scenario, the A/B at EVERY cut of the solve (the prefix-DD
+/// trick per cut), reporting the pool sizes, the candidate counts, both
+/// engines' timings, and the exact-set verdict. This is where the
+/// crossover lives or dies: the walked rungs' pools were too small, and
+/// the wider scenarios' mid-solve pools are where the GPU's O(pos x neg)
+/// parallelism either pays for its dispatch or the CPU keeps the loop.
+pub fn regen_sweep(
+    sa: usize,
+    oa: usize,
+    sb: usize,
+    ob: usize,
+    max_cut: Option<usize>,
+) -> Result<Vec<AbReport>, String> {
+    let (m, k, _rows) = ns_gale_constraints(sa, oa, sb, ob);
+    println!(
+        "regen ({sa},{oa},{sb},{ob}): m={m}, k={k} rows — the cut-by-cut A/B"
+    );
+    let mut out = Vec::new();
+    let last = max_cut.unwrap_or(k - 1).min(k - 1);
+    for cut in 1..=last {
+        let r = screen_ab(sa, oa, sb, ob, cut)?;
+        println!(
+            "  cut {:>2}: pools {:>5}x{:<5} candidates {:>7}  cpu {:>7.2}ms  gpu {:>6.2}ms  {}{}",
+            r.cut,
+            r.pos,
+            r.neg,
+            r.candidates,
+            r.cpu_ms,
+            r.gpu_ms,
+            if r.sets_equal { "EQUAL" } else { "DIFFER" },
+            if r.count_only { " (count-only)" } else { "" }
+        );
+        if !r.sets_equal {
+            return Err(format!(
+                "cut {cut}: the sets differ — the A/B is broken, stop the sweep"
+            ));
+        }
+        out.push(r);
+    }
+    Ok(out)
+}
+
+/// The full regen report: the scenario list of the playground's
+/// head-to-head era, every cut, plus the wider binary rungs — the
+/// artifact `regen_all.sh` used to produce, now from the crate.
+pub fn regen_report() -> Result<String, String> {
+    let mut text = String::from("maph-gpu regen — the NS solve, cut by cut, CPU vs GPU\n\n");
+    let scenarios: Vec<(usize, usize, usize, usize)> = vec![
+        (2, 2, 2, 2),
+        (2, 2, 2, 3),
+        (2, 2, 2, 4),
+        (2, 2, 2, 5),
+        (2, 3, 2, 3),
+        (2, 2, 2, 6),
+        (2, 2, 4, 4),
+    ];
+    for (sa, oa, sb, ob) in scenarios {
+        let reports = regen_sweep(sa, oa, sb, ob, None)?;
+        let total_cpu: f64 = reports.iter().map(|r| r.cpu_ms).sum();
+        let total_gpu: f64 = reports.iter().map(|r| r.gpu_ms).sum();
+        let biggest: usize = reports.iter().map(|r| r.candidates).max().unwrap_or(0);
+        let line = format!(
+            "({sa},{oa},{sb},{ob}): {} cuts, {:.1}ms cpu total, {:.1}ms gpu total, biggest cut {} candidates\n",
+            reports.len(),
+            total_cpu,
+            total_gpu,
+            biggest
+        );
+        text.push_str(&line);
+    }
+    Ok(text)
+}
 /// The full screen A/B across the walked rungs, printed as the receipt.
 pub fn screen_ab_sweep() -> Result<Vec<AbReport>, String> {
     let runs: Vec<((usize, usize, usize, usize), usize)> = vec![
@@ -156,7 +249,8 @@ pub fn adjacency_ab(
     ob: usize,
     cut: usize,
 ) -> Result<(usize, usize), String> {
-    let (m, k, rows) = ns_gale_constraints(sa, oa, sb, ob);
+    let (m, _k, rows) = ns_gale_constraints(sa, oa, sb, ob);
+    let cut = cut.min(rows.len().saturating_sub(1));
     let row = &rows[cut];
     let prefix: Vec<Vec<i128>> = rows[..cut].to_vec();
     let rays = if prefix.is_empty() {

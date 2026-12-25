@@ -25,14 +25,83 @@ use std::ffi::c_void;
 use std::ptr::NonNull;
 
 mod ab;
-pub use ab::{AbReport, adjacency_ab, screen_ab, screen_ab_sweep};
+pub use ab::{
+    adjacency_ab, regen_report, regen_sweep, screen_ab, screen_ab_sweep, AbReport,
+};
 
 type DeviceObj = Retained<ProtocolObject<dyn MTLDevice>>;
 type BufferObj = Retained<ProtocolObject<dyn MTLBuffer>>;
 
+/// The process-lifetime Metal context: the device, the queue, the
+/// runtime-compiled library, and the three pipelines — built once, then
+/// reused by every dispatch. The per-call library compile (~4ms) and
+/// pipeline build (~0.4ms) were the A/B's dominant dispatch cost; the
+/// cache removes them from the steady state.
+struct MetalCtx {
+    device: DeviceObj,
+    queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+    pipeline_screen: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    pipeline_adj: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    pipeline_breed: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+}
+
+// SAFETY: the objects are Apple-documented thread-safe — MTLDevice and
+// MTLCommandQueue are thread-safe by contract, and the pipeline states
+// are immutable after construction. The objc2 types don't carry the
+// marker because they can't prove it; this crate is the quarantine.
+unsafe impl Send for MetalCtx {}
+unsafe impl Sync for MetalCtx {}
+
+static CTX: std::sync::OnceLock<MetalCtx> = std::sync::OnceLock::new();
+
+fn metal_context() -> Result<&'static MetalCtx, String> {
+    if let Some(c) = CTX.get() {
+        return Ok(c);
+    }
+    let device: DeviceObj = unsafe { MTLCreateSystemDefaultDevice() }
+        .ok_or_else(|| "no Metal device on this system".to_string())?;
+    let queue = device
+        .newCommandQueue()
+        .ok_or_else(|| "the command queue refused to be created".to_string())?;
+    let source = format!(
+        "{}{}{}",
+        maph::search::gale_metal::gale_screen_metal_source(),
+        maph::search::gale_metal::gale_test_adj_metal_source(),
+        maph::search::gale_metal::gale_breed_metal_source(),
+    );
+    let src_ns = NSString::from_str(&source);
+    let library = unsafe {
+        device
+            .newLibraryWithSource_options_error(&src_ns, None)
+            .map_err(|e| format!("the runtime compile failed: {e:?}"))?
+    };
+    let pipeline = |name: &str| -> Result<Retained<ProtocolObject<dyn MTLComputePipelineState>>, String> {
+        let ns = NSString::from_str(name);
+        let f = unsafe { library.newFunctionWithName(&ns) }
+            .ok_or_else(|| format!("{name} was not in the compiled library"))?;
+        Ok(unsafe {
+            device
+                .newComputePipelineStateWithFunction_error(&f)
+                .map_err(|e| format!("the {name} pipeline refused to build: {e:?}"))?
+        })
+    };
+    let ctx = MetalCtx {
+        queue,
+        pipeline_screen: pipeline("gale_screen_pairs")?,
+        pipeline_adj: pipeline("gale_test_adj")?,
+        pipeline_breed: pipeline("breed_facets_z4")?,
+        device,
+    };
+    // a racing thread may have won the init; either ctx is correct
+    let _ = CTX.set(ctx);
+    Ok(CTX.get().expect("the context was just initialised"))
+}
+
 /// The GPU screen: dispatch `gale_screen_pairs` over the pos/neg support
 /// streams and return the emitted candidates `(pi, ni, uPop)` in arrival
-/// order (compare as sets — the atomic order is nondeterministic).
+/// order (compare as sets — the atomic order is nondeterministic) plus
+/// the TOTAL passing-pair count — exact even when the emitted set is
+/// capped at the 300M-slot buffer.
 ///
 /// The masks are the DD's `[u64; 4]` supports, marshalled little-endian
 /// into the contract's `uint4` streams (`GALE_MASK_U4 = 2`: 256 data bits
@@ -43,9 +112,20 @@ pub fn screen_pairs_gpu(
     neg: &[[u64; 4]],
     has_holo: bool,
     max_union: u32,
-) -> Result<Vec<(u32, u32, u32)>, String> {
+) -> Result<(Vec<(u32, u32, u32)>, u32), String> {
     let ray_u32 = 8usize; // GALE_MASK_U4(2) x 4 lanes
-    let max_out: u32 = (pos.len() * neg.len()).max(1) as u32;
+    // the emit cap: pos x neg can exceed u32 (the giant cuts), so clamp —
+    // the kernel's atomic COUNT stays exact regardless; only the emitted
+    // tail is cut at the cap
+    let max_out: u32 = (pos.len() * neg.len())
+        .min(300_000_000usize)
+        .max(1) as u32;
+
+    // the empty-pool guard: no pairs to screen, and Metal refuses
+    // zero-length newBufferWithBytes anyway
+    if pos.is_empty() || neg.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
 
     // marshal the masks into the uint4 streams: each u64 -> two u32 lanes
     let mut pos_bytes: Vec<u32> = Vec::with_capacity(pos.len() * ray_u32);
@@ -77,34 +157,12 @@ pub fn screen_pairs_gpu(
         has_holo as u32,
     ];
 
-    // the device and its queue (Retained: the bindings own the lifetimes
-    // that the hand-rolled route lost)
-    let device: DeviceObj = unsafe { MTLCreateSystemDefaultDevice() }
-        .ok_or_else(|| "no Metal device on this system".to_string())?;
-    let queue = device
-        .newCommandQueue()
-        .ok_or_else(|| "the command queue refused to be created".to_string())?;
-
-    // the library: compile the emitted source at runtime — the defines
-    // and the preamble are baked in, so the options are nil
-    let source = maph::search::gale_metal::gale_screen_metal_source();
-    let src_ns = NSString::from_str(&source);
-    let library = unsafe {
-        device
-            .newLibraryWithSource_options_error(&src_ns, None)
-            .map_err(|e| format!("the runtime compile failed: {e:?}"))?
-    };
-
-    // the function and the pipeline (newFunctionWithName: — the
-    // getFunctionWithName: of the reference era is deprecated away)
-    let fn_name = NSString::from_str("gale_screen_pairs");
-    let function = unsafe { library.newFunctionWithName(&fn_name) }
-        .ok_or_else(|| "gale_screen_pairs was not in the compiled library".to_string())?;
-    let pipeline = unsafe {
-        device
-            .newComputePipelineStateWithFunction_error(&function)
-            .map_err(|e| format!("the pipeline state refused to build: {e:?}"))?
-    };
+    // the cached context: device, queue, and this kernel's pipeline
+    // (built once per process; the buffers stay per-call)
+    let ctx = metal_context()?;
+    let queue = &ctx.queue;
+    let pipeline = &ctx.pipeline_screen;
+    let device = &ctx.device;
 
     // the buffers (shared storage on unified memory)
     let shared = MTLResourceOptions::from_bits_retain(0); // StorageModeShared
@@ -164,13 +222,14 @@ pub fn screen_pairs_gpu(
     // read back through the buffers' contents pointers
     let count = unsafe { *(count_buf.contents().as_ptr() as *const u32) };
     let cands_ptr = unsafe { cand_buf.contents().as_ptr() as *const (u32, u32, u32, u32) };
+    let total = count;
     let n = (count as usize).min(max_out as usize);
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let c = unsafe { *cands_ptr.add(i) };
         out.push((c.0, c.1, c.2));
     }
-    Ok(out)
+    Ok((out, total))
 }
 
 /// The GPU adjacency test: dispatch `gale_test_adj` over the candidate
@@ -225,33 +284,11 @@ pub fn test_adj_gpu(
         0,
     ];
 
-    let device: DeviceObj = unsafe { MTLCreateSystemDefaultDevice() }
-        .ok_or_else(|| "no Metal device on this system".to_string())?;
-    let queue = device
-        .newCommandQueue()
-        .ok_or_else(|| "the command queue refused to be created".to_string())?;
-
-    // the library: the screen source (which carries GaleParams and the
-    // defines) plus the adjacency source
-    let source = format!(
-        "{}{}",
-        maph::search::gale_metal::gale_screen_metal_source(),
-        maph::search::gale_metal::gale_test_adj_metal_source(),
-    );
-    let src_ns = NSString::from_str(&source);
-    let library = unsafe {
-        device
-            .newLibraryWithSource_options_error(&src_ns, None)
-            .map_err(|e| format!("the runtime compile failed: {e:?}"))?
-    };
-    let fn_name = NSString::from_str("gale_test_adj");
-    let function = unsafe { library.newFunctionWithName(&fn_name) }
-        .ok_or_else(|| "gale_test_adj was not in the compiled library".to_string())?;
-    let pipeline = unsafe {
-        device
-            .newComputePipelineStateWithFunction_error(&function)
-            .map_err(|e| format!("the pipeline state refused to build: {e:?}"))?
-    };
+    // the cached context and this kernel's pipeline
+    let ctx = metal_context()?;
+    let queue = &ctx.queue;
+    let pipeline = &ctx.pipeline_adj;
+    let device = &ctx.device;
 
     let shared = MTLResourceOptions::from_bits_retain(0);
     unsafe fn bytes_buf(
@@ -367,34 +404,11 @@ pub fn breed_gpu(
     let cfg: [u32; 4] = [num_parents, num_known, max_out, seed as u32];
     let seed_hi = [(seed >> 32) as u32];
 
-    let device: DeviceObj = unsafe { MTLCreateSystemDefaultDevice() }
-        .ok_or_else(|| "no Metal device on this system".to_string())?;
-    let queue = device
-        .newCommandQueue()
-        .ok_or_else(|| "the command queue refused to be created".to_string())?;
-
-    // the library: the screen source (GaleParams + defines + preamble)
-    // plus the adjacency and the breeder
-    let source = format!(
-        "{}{}{}",
-        maph::search::gale_metal::gale_screen_metal_source(),
-        maph::search::gale_metal::gale_test_adj_metal_source(),
-        maph::search::gale_metal::gale_breed_metal_source(),
-    );
-    let src_ns = NSString::from_str(&source);
-    let library = unsafe {
-        device
-            .newLibraryWithSource_options_error(&src_ns, None)
-            .map_err(|e| format!("the runtime compile failed: {e:?}"))?
-    };
-    let fn_name = NSString::from_str("breed_facets_z4");
-    let function = unsafe { library.newFunctionWithName(&fn_name) }
-        .ok_or_else(|| "breed_facets_z4 was not in the compiled library".to_string())?;
-    let pipeline = unsafe {
-        device
-            .newComputePipelineStateWithFunction_error(&function)
-            .map_err(|e| format!("the pipeline state refused to build: {e:?}"))?
-    };
+    // the cached context and this kernel's pipeline
+    let ctx = metal_context()?;
+    let queue = &ctx.queue;
+    let pipeline = &ctx.pipeline_breed;
+    let device = &ctx.device;
 
     let shared = MTLResourceOptions::from_bits_retain(0);
     unsafe fn u32_buf(
@@ -714,7 +728,7 @@ mod tests {
             !expected.is_empty(),
             "the fixture must breed survivors (got none — the patterns need adjusting)"
         );
-        expected.sort_by_key(|e| e.3);
+        expected.sort_by(|a, b| (a.3, a.1, a.2, &a.0).cmp(&(b.3, b.1, b.2, &b.0)));
 
         let gpu = match super::breed_gpu(&parents, &known_hashes, seed, attempts, 64) {
             Ok(v) => v,
@@ -725,7 +739,7 @@ mod tests {
             Err(e) => panic!("the GPU breeder must dispatch: {e}"),
         };
         let mut gpu_sorted = gpu;
-        gpu_sorted.sort_by_key(|e| e.3);
+        gpu_sorted.sort_by(|a, b| (a.3, a.1, a.2, &a.0).cmp(&(b.3, b.1, b.2, &b.0)));
         assert_eq!(
             gpu_sorted.len(),
             expected.len(),
@@ -933,7 +947,7 @@ mod tests {
         expected.sort();
 
         let gpu = match super::screen_pairs_gpu(&pos, &neg, false, max_union) {
-            Ok(v) => v,
+            Ok((v, _)) => v,
             Err(e) if e.contains("no Metal device") => {
                 eprintln!("skipped: {e}");
                 return;
