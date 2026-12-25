@@ -6,6 +6,9 @@
 # `maph-py` is outside the workspace (it is a `cdylib` for Blender, with its own `.cargo` settings), so its build
 # output lands beside it rather than in `/target`.
 crates/maph-py/target/
+# `maph-gpu` is outside the workspace for the same reason: `objc2` builds only on Apple targets, and the CI runner
+# is Linux — so it keeps its own lockfile and its own build output beside it.
+crates/maph-gpu/target/
 # `rustfmt` leaves these when it rewrites a file it could not parse.
 *.rs.bk
 
