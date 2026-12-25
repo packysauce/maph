@@ -23,7 +23,8 @@ fn main() {
     println!("g^2 (exact, rational part) = {:?}", exact);
     println!("|g|^2 (the modulus) = {:?}", g.squared_modulus());
     assert_eq!(
-        exact, Some(-3),
+        exact,
+        Some(-3),
         "the trit's Gauss sum must square to the Eisenstein discriminant"
     );
     // and the compile-time version of the same fact
