@@ -170,6 +170,73 @@ fn the_threshold_ledger_wide_rungs() {
 /// re-derived here (the m-spectrum from the stored masks), and the run's
 /// receipts (129,096 facets, two-phase timings) live in the snapshot doc.
 #[test]
+fn the_const_laws_compute_the_walked_ledger() {
+    use maph::search::gale_dd::{binary_mid_decay_step, nesting_class_count};
+
+    // the nesting law as compile-time arithmetic vs the counted truth:
+    // the seven walked rungs of the binary family
+    const Q: [usize; 7] = [2, 3, 4, 5, 6, 7, 8];
+    const WALKED: [usize; 7] = [2, 2, 4, 4, 7, 7, 11];
+    for i in 0..7 {
+        assert_eq!(
+            nesting_class_count(Q[i]),
+            WALKED[i],
+            "the nesting const fn must reproduce the walked ledger at q={}",
+            Q[i]
+        );
+    }
+    // and the q=8 verdict computed by rustc itself, at compile time
+    const Q8: usize = nesting_class_count(8);
+    const _: () = assert!(Q8 == 11, "the compile-time q=8 verdict");
+
+    // the mid-solve decay steps, measured in the regen curves
+    // (scratch/regen_full.txt): −(4q−2) per cut at q = 3..6
+    const STEPS: [(usize, usize); 4] = [(3, 10), (4, 14), (5, 18), (6, 22)];
+    for &(q, step) in &STEPS {
+        assert_eq!(
+            binary_mid_decay_step(q),
+            step,
+            "the decay const fn must reproduce the regen curve at q={q}"
+        );
+    }
+
+    // the UNIFIED mid-solve law — x(x−1)(xq − (x−1)) — across the
+    // outcome-width ladder: nine measured points from the species
+    // court (scratch/species_curves.txt), one closed form
+    use maph::search::gale_dd::mid_decay_step;
+    const UNIFIED: [(usize, usize, usize); 9] = [
+        (2, 3, 10),
+        (2, 4, 14),
+        (2, 5, 18),
+        (2, 6, 22),
+        (3, 3, 42),
+        (3, 4, 60),
+        (3, 5, 78),
+        (4, 3, 108),
+        (4, 4, 156),
+    ];
+    for &(x, q, step) in &UNIFIED {
+        assert_eq!(
+            mid_decay_step(x, q),
+            step,
+            "the unified decay law at (x={x}, q={q})"
+        );
+    }
+
+    // the third-order species — x(x−1)(x−2)(q−1)² — four measured
+    // points; the quat (4,4) → 216 prediction is registered, untested
+    use maph::search::gale_dd::third_order_decay_step;
+    const THIRD: [(usize, usize, usize); 4] = [(3, 3, 24), (3, 4, 54), (3, 5, 96), (4, 3, 96)];
+    for &(x, q, step) in &THIRD {
+        assert_eq!(
+            third_order_decay_step(x, q),
+            step,
+            "the third-order species at (x={x}, q={q})"
+        );
+    }
+}
+
+#[test]
 fn the_nesting_ledger_q8_checkpoint() {
     let path = std::path::PathBuf::from(std::env::var("LAWS_CERT_DIR").unwrap_or_else(|_| {
         // the playground's cert dir when present; skipped otherwise
