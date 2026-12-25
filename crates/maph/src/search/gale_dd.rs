@@ -445,7 +445,11 @@ where
             })
             .collect();
 
-        // Synthesize next rays in exact i128 arithmetic
+        // Synthesize next rays in exact i128 arithmetic — directly into
+        // the exact-capacity pool: no per-pair Vecs, no Vec-of-Vecs
+        // collect, no copy pass. Each adjacent pair owns one disjoint
+        // m_base slot (rayon proves the disjointness via the chunks), and
+        // its mask lands in the pre-sized mask array at the same offset.
         let next_n = zeros.len() + adj_pairs.len();
         let mut next_masks = Vec::with_capacity(next_n);
         let mut next_pool = vec![0i128; next_n * m_base];
@@ -454,17 +458,21 @@ where
             next_pool[dst * m_base..(dst + 1) * m_base]
                 .copy_from_slice(&pool[src * m_base..(src + 1) * m_base]);
         }
-
-        let synth: Vec<(Pow2Mask<W>, Vec<i128>)> = adj_pairs
-            .par_iter()
-            .map(|&(pi, ni)| {
+        let synth_base = zeros.len();
+        let mut synth_masks = vec![Pow2Mask::<W>::zero(); adj_pairs.len()];
+        next_pool
+            .par_chunks_exact_mut(m_base)
+            .skip(synth_base)
+            .zip(adj_pairs.par_iter())
+            .zip(synth_masks.par_iter_mut())
+            .for_each(|((out, &(pi, ni)), smk)| {
                 let (rp, dp) = pos[pi];
                 let (rn, dn) = neg[ni];
                 let a = -dn;
                 let b = dp;
                 let vp = &pool[rp * m_base..(rp + 1) * m_base];
                 let vn = &pool[rn * m_base..(rn + 1) * m_base];
-                let mut out = vec![0i128; m_base];
+                *smk = pos_masks[pi].union(&neg_masks[ni]);
                 let mut g = 0i128;
                 for j in 0..m_base {
                     let val = a
@@ -477,19 +485,12 @@ where
                     }
                 }
                 if g > 1 {
-                    for x in &mut out {
+                    for x in out.iter_mut() {
                         *x /= g;
                     }
                 }
-                (pos_masks[pi].union(&neg_masks[ni]), out)
-            })
-            .collect();
-
-        for (offset, (mk, vec)) in synth.into_iter().enumerate() {
-            let dst = zeros.len() + offset;
-            next_masks.push(mk);
-            next_pool[dst * m_base..(dst + 1) * m_base].copy_from_slice(&vec);
-        }
+            });
+        next_masks.extend(synth_masks);
 
         masks = next_masks;
         pool = next_pool;
@@ -1754,6 +1755,49 @@ pub const fn cg_affine_dim(
     settings_a * settings_b * (outcomes_a - 1) * (outcomes_b - 1)
         + settings_a * (outcomes_a - 1)
         + settings_b * (outcomes_b - 1)
+}
+
+/// The nesting law as calculation: the class count of the binary family
+/// L(2,2,2,q) — classes(q) = 2 + Σ_{p ≤ q−1, p odd prime} (p+1)/2.
+/// The prime test and the sum run at compile time. CONFIRMED against the
+/// walked ledger: q = 2..8 → 2, 2, 4, 4, 7, 7, 11 (the checkpoints).
+pub const fn nesting_class_count(q: usize) -> usize {
+    let mut acc = 2usize;
+    let mut p = 3usize;
+    while p + 1 <= q {
+        let mut d = 3usize;
+        let mut prime = true;
+        while d * d <= p {
+            if p % d == 0 {
+                prime = false;
+                break;
+            }
+            d += 2;
+        }
+        if prime {
+            acc += (p + 1) / 2;
+        }
+        p += 2;
+    }
+    acc
+}
+
+/// The intermediate-size law, mid-solve leg: the binary family's live set
+/// decays by (4q − 2) per cut between switch-ons. CONFIRMED at q = 3, 4,
+/// 5, 6 — the regen curves measured −10, −14, −18, −22.
+pub const fn binary_mid_decay_step(q: usize) -> usize {
+    4 * q - 2
+}
+
+/// The intermediate-size law, early leg: the live set descends by exactly
+/// 2 per cut from the cut-1 size, which is pos(row₀) + neg(row₀) — itself
+/// computable from the first gale row alone.
+pub const fn early_live_set(start: usize, cut_index: usize) -> usize {
+    if cut_index == 0 {
+        start
+    } else {
+        start.saturating_sub(2 * (cut_index - 1))
+    }
 }
 
 /// Finish a walk from a dumped mask file: the complement-and-group half of
