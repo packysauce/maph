@@ -30,6 +30,7 @@
 //! moves the driver out of it; a first generalisation with one user would be a guess about what varies.
 
 pub mod adm;
+pub mod bell;
 pub mod block;
 pub mod census;
 pub mod certificate;
