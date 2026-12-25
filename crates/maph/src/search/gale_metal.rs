@@ -262,9 +262,295 @@ pub fn gale_test_adj_metal_source() -> String {
     s
 }
 
+/// The symmetry map's arithmetic core: one vertex under one group element,
+/// in pure shifts — the move-group opcode of the facet machine, shared by
+/// the CPU breeder, the tests, and the GPU.
+///
+/// A vertex is four base-4 digits — Alice's two settings' outcomes in the
+/// high nibbles, Bob's in the low — and a group element is: the setting
+/// swaps (flags bit 0, bit 1), the party swap (bit 2), and one packed
+/// S₄ permutation per digit (`packed_*`: the 24-element table's byte, so
+/// the core never indexes a table — the driver or the kernel wrapper
+/// applies `p24[code % 24]` once and hands the byte here).
+///
+/// `#[metal]` and `#[cuda]` because the breeder's GPU threads apply
+/// thousands of these per kernel, and the subset is pure arithmetic:
+/// extracts, swaps, shifts, reassembles.
+#[metal]
+#[cuda]
+pub const fn sym_map_core(
+    v: u64,
+    packed_a0: u64,
+    packed_a1: u64,
+    packed_b0: u64,
+    packed_b1: u64,
+    flags: u64,
+) -> u64 {
+    let mut a0: u64 = (v >> 6) & 3;
+    let mut a1: u64 = (v >> 4) & 3;
+    let mut b0: u64 = (v >> 2) & 3;
+    let mut b1: u64 = v & 3;
+    // the setting swaps: exchange the digit pairs
+    if (flags & 1) != 0 {
+        let t: u64 = a0;
+        a0 = a1;
+        a1 = t;
+    }
+    if (flags & 2) != 0 {
+        let t: u64 = b0;
+        b0 = b1;
+        b1 = t;
+    }
+    // the party swap: the whole digit quadruple
+    if (flags & 4) != 0 {
+        let t0: u64 = a0;
+        let t1: u64 = a1;
+        a0 = b0;
+        a1 = b1;
+        b0 = t0;
+        b1 = t1;
+    }
+    // the per-digit S4 permutations, as shifts into the packed byte
+    a0 = (packed_a0 >> (a0 << 1)) & 3;
+    a1 = (packed_a1 >> (a1 << 1)) & 3;
+    b0 = (packed_b0 >> (b0 << 1)) & 3;
+    b1 = (packed_b1 >> (b1 << 1)) & 3;
+    (a0 << 6) | (a1 << 4) | (b0 << 2) | b1
+}
+
+/// The breeder's classifier: does a bred wave's (zero-floor hits,
+/// sharpness) pair fall in the facet window? The 2244's corank is 48 —
+/// a genuine facet's tight set starts there — and the sharpness cap keeps
+/// real facets (low max slack after the gcd divide) and discards the
+/// muddy combinations.
+///
+/// `#[metal]` and `#[cuda]` because every breeder thread ends with this
+/// verdict.
+#[metal]
+#[cuda]
+pub const fn breed_filter(hits: u64, max_s: u64) -> u64 {
+    let ok_hits: u64 = (hits >= 48 && hits <= 135) as u64;
+    let ok_sharp: u64 = (max_s < 16) as u64;
+    ok_hits & ok_sharp
+}
+
+/// The breeder kernel's MSL source — the stochastic facet generator: each
+/// thread picks two or three parents from the known set, applies random
+/// group elements in registers (`sym_map`), forms the exact integer
+/// combination weighted toward destructive interference (opposite signs —
+/// a new zero-floor needs the wave to cancel where neither parent
+/// touched), min-shifts, gcd-divides, classifies (`breed_filter`), and
+/// dedups against the known histogram hashes.
+///
+/// This is the *predict* engine of the predict-verify pipeline: the
+/// breeder proposes candidate waves; the exact verifier (`ray_from_tight_mask`,
+/// seconds per candidate) disposes. It is not the DD's deterministic
+/// synthesis — that rung the reference never built on GPU, and the plan
+/// lists it separately.
+pub fn gale_breed_metal_source() -> String {
+    let mut s = String::new();
+    s.push_str("// maph: the gale breeder kernel, rung 3 of the Metal port.\n");
+    s.push_str("// The reference: pebble_torus.metal's breed_facets_z4 — the stochastic\n");
+    s.push_str("// facet generator, the predict side of predict-verify.\n\n");
+    s.push_str("inline uint apply_perm4(uint perm_code, uint val) {\n");
+    s.push_str("    const uchar p24[24] = {\n");
+    s.push_str("        0xE4, 0xD8, 0xB4, 0x9C, 0x78, 0x6C,\n");
+    s.push_str("        0xE1, 0xD2, 0xB1, 0x93, 0x72, 0x63,\n");
+    s.push_str("        0xC6, 0xC9, 0x8E, 0x87, 0x4E, 0x4B,\n");
+    s.push_str("        0x36, 0x39, 0x2E, 0x27, 0x1E, 0x1B\n");
+    s.push_str("    };\n");
+    s.push_str("    return (uint(p24[perm_code % 24u]) >> (val * 2u)) & 3u;\n");
+    s.push_str("}\n\n");
+    s.push_str(
+        "inline uint sym_map(uint v, uint pa0, uint pa1, uint pb0, uint pb1, uint flags) {\n",
+    );
+    s.push_str("    uint a0 = (v >> 6u) & 3u;\n");
+    s.push_str("    uint a1 = (v >> 4u) & 3u;\n");
+    s.push_str("    uint b0 = (v >> 2u) & 3u;\n");
+    s.push_str("    uint b1 = v & 3u;\n");
+    s.push_str("    if (flags & 1u) { uint t = a0; a0 = a1; a1 = t; }\n");
+    s.push_str("    if (flags & 2u) { uint t = b0; b0 = b1; b1 = t; }\n");
+    s.push_str(
+        "    if (flags & 4u) { uint t0 = a0; uint t1 = a1; a0 = b0; a1 = b1; b0 = t0; b1 = t1; }\n",
+    );
+    s.push_str("    a0 = apply_perm4(pa0, a0);\n");
+    s.push_str("    a1 = apply_perm4(pa1, a1);\n");
+    s.push_str("    b0 = apply_perm4(pb0, b0);\n");
+    s.push_str("    b1 = apply_perm4(pb1, b1);\n");
+    s.push_str("    return (a0 << 6u) | (a1 << 4u) | (b0 << 2u) | b1;\n");
+    s.push_str("}\n\n");
+    s.push_str("inline ulong splitmix(thread ulong &state) {\n");
+    s.push_str("    state += 0x9e3779b97f4a7c15ul;\n");
+    s.push_str("    ulong z = state;\n");
+    s.push_str("    z = (z ^ (z >> 30u)) * 0xbf58476d1ce4e5b9ul;\n");
+    s.push_str("    z = (z ^ (z >> 27u)) * 0x94d049bb133111ebul;\n");
+    s.push_str("    return z ^ (z >> 31u);\n");
+    s.push_str("}\n\n");
+    s.push_str("kernel void breed_facets_z4(\n");
+    s.push_str("    device const int*   parents       [[buffer(0)]],\n");
+    s.push_str("    device const ulong* known_hashes  [[buffer(1)]],\n");
+    s.push_str("    device uint*        out_count     [[buffer(2)]],\n");
+    s.push_str("    device int*         out_waves     [[buffer(3)]],\n");
+    s.push_str("    device uint4*       out_meta      [[buffer(4)]],\n");
+    s.push_str("    constant uint4&     cfg           [[buffer(5)]],\n");
+    s.push_str("    constant uint&      seed_hi       [[buffer(6)]],\n");
+    s.push_str("    uint                gid           [[thread_position_in_grid]])\n");
+    s.push_str("{\n");
+    s.push_str("    uint num_parents = cfg.x;\n");
+    s.push_str("    uint num_known   = cfg.y;\n");
+    s.push_str("    uint max_out     = cfg.z;\n");
+    s.push_str("    ulong rng = ((ulong(seed_hi) << 32u) | ulong(cfg.w)) ^ (ulong(gid) * 0x9e3779b97f4a7c15ul + 0x517cc1b727220a95ul);\n\n");
+    s.push_str("    ulong r1 = splitmix(rng);\n");
+    s.push_str("    ulong r2 = splitmix(rng);\n");
+    s.push_str("    ulong r3 = splitmix(rng);\n\n");
+    s.push_str("    uint nonPos = num_parents - 1u;\n");
+    s.push_str("    uint pA = uint(r1 % ulong(nonPos)); if (pA >= 15u) pA += 1u;\n");
+    s.push_str("    uint pB = uint((r1 >> 16u) % ulong(nonPos)); if (pB >= 15u) pB += 1u;\n");
+    s.push_str("    uint pC = uint((r1 >> 32u) % ulong(nonPos)); if (pC >= 15u) pC += 1u;\n");
+    s.push_str("    bool three_way = ((r1 >> 48u) & 1u) == 0u;\n\n");
+    s.push_str("    const int posW[4] = { 1, 1, 2, 3 };\n");
+    s.push_str("    const int negW[4] = { -1, -1, -2, -3 };\n");
+    s.push_str("    int wA = posW[(r1 >> 50u) & 3u];\n");
+    s.push_str("    int wB = (((r1 >> 52u) & 3u) == 0u) ? posW[(r1 >> 54u) & 3u] : negW[(r1 >> 54u) & 3u];\n");
+    s.push_str("    int wC = three_way ? ((((r1 >> 56u) & 1u) == 0u) ? negW[(r1 >> 57u) & 3u] : posW[(r1 >> 57u) & 3u]) : 0;\n\n");
+    s.push_str("    uint pa0 = uint(r2 & 31u), pa1 = uint((r2 >> 5u) & 31u);\n");
+    s.push_str("    uint pb0 = uint((r2 >> 10u) & 31u), pb1 = uint((r2 >> 15u) & 31u);\n");
+    s.push_str("    uint flB = uint((r2 >> 20u) & 7u);\n\n");
+    s.push_str("    uint qa0 = uint(r3 & 31u), qa1 = uint((r3 >> 5u) & 31u);\n");
+    s.push_str("    uint qb0 = uint((r3 >> 10u) & 31u), qb1 = uint((r3 >> 15u) & 31u);\n");
+    s.push_str("    uint flC = uint((r3 >> 20u) & 7u);\n\n");
+    s.push_str("    uint offA = pA * 256u;\n");
+    s.push_str("    uint offB = pB * 256u;\n");
+    s.push_str("    uint offC = pC * 256u;\n\n");
+    s.push_str("    int wave[256];\n");
+    s.push_str("    int mn = 1000000000;\n");
+    s.push_str("    int mx = -1000000000;\n");
+    s.push_str("    for (uint v = 0u; v < 256u; ++v) {\n");
+    s.push_str("        int val = wA * parents[offA + v]\n");
+    s.push_str("                + wB * parents[offB + sym_map(v, pa0, pa1, pb0, pb1, flB)];\n");
+    s.push_str("        if (three_way) {\n");
+    s.push_str("            val += wC * parents[offC + sym_map(v, qa0, qa1, qb0, qb1, flC)];\n");
+    s.push_str("        }\n");
+    s.push_str("        wave[v] = val;\n");
+    s.push_str("        if (val < mn) mn = val;\n");
+    s.push_str("        if (val > mx) mx = val;\n");
+    s.push_str("    }\n");
+    s.push_str("    int spread = mx - mn;\n");
+    s.push_str("    if (spread <= 0) return;\n\n");
+    s.push_str("    int g = 0;\n");
+    s.push_str("    int hits = 0;\n");
+    s.push_str("    for (uint v = 0u; v < 256u; ++v) {\n");
+    s.push_str("        int s = wave[v] - mn;\n");
+    s.push_str("        wave[v] = s;\n");
+    s.push_str("        if (s == 0) hits += 1;\n");
+    s.push_str("        else {\n");
+    s.push_str("            int a = g, b = s;\n");
+    s.push_str("            while (b != 0) { int t = a % b; a = b; b = t; }\n");
+    s.push_str("            g = a;\n");
+    s.push_str("        }\n");
+    s.push_str("    }\n");
+    s.push_str("    if (hits < 48 || hits > 135 || g <= 0) return;\n\n");
+    s.push_str("    uint hist[16];\n");
+    s.push_str("    for (uint k = 0u; k < 16u; ++k) hist[k] = 0u;\n");
+    s.push_str("    int max_s = 0;\n");
+    s.push_str("    for (uint v = 0u; v < 256u; ++v) {\n");
+    s.push_str("        int s = wave[v] / g;\n");
+    s.push_str("        wave[v] = s;\n");
+    s.push_str("        if (s > max_s) max_s = s;\n");
+    s.push_str("        if (s < 16) hist[s] += 1u;\n");
+    s.push_str("    }\n");
+    s.push_str("    if (max_s >= 16) return;\n\n");
+    s.push_str("    ulong h = 14695981039346656037ul;\n");
+    s.push_str("    for (uint k = 0u; k < 16u; ++k) {\n");
+    s.push_str("        if (hist[k] > 0u) {\n");
+    s.push_str("            h ^= ulong(k);\n");
+    s.push_str("            h *= 1099511628211ul;\n");
+    s.push_str("            h ^= ulong(hist[k]);\n");
+    s.push_str("            h *= 1099511628211ul;\n");
+    s.push_str("        }\n");
+    s.push_str("    }\n\n");
+    s.push_str("    for (uint i = 0u; i < num_known; ++i) {\n");
+    s.push_str("        if (known_hashes[i] == h) return;\n");
+    s.push_str("    }\n\n");
+    s.push_str(
+        "    device atomic_uint* counter = reinterpret_cast<device atomic_uint*>(out_count);\n",
+    );
+    s.push_str("    uint slot = atomic_fetch_add_explicit(counter, 1u, memory_order_relaxed);\n");
+    s.push_str("    if (slot < max_out) {\n");
+    s.push_str("        uint out_off = slot * 256u;\n");
+    s.push_str("        for (uint v = 0u; v < 256u; ++v) out_waves[out_off + v] = wave[v];\n");
+    s.push_str("        out_meta[slot] = uint4(uint(hits), uint(max_s), uint(h & 0xfffffffful), uint(h >> 32u));\n");
+    s.push_str("    }\n");
+    s.push_str("}\n");
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sym_map_core_moves_digits_as_the_flags_demand() {
+        // the identity packed perms: each digit maps to itself (0xE4 = the
+        // identity nibble pack: 0->0, 1->1, 2->2, 3->3)
+        let id = 0xE4;
+        // identity: v comes back unchanged
+        assert_eq!(
+            sym_map_core(0b00_01_10_11, id, id, id, id, 0),
+            0b00_01_10_11
+        );
+        // Alice's setting swap: the two high digits exchange
+        assert_eq!(
+            sym_map_core(0b00_01_10_11, id, id, id, id, 1),
+            0b01_00_10_11
+        );
+        // Bob's setting swap: the two low digits exchange
+        assert_eq!(
+            sym_map_core(0b00_01_10_11, id, id, id, id, 2),
+            0b00_01_11_10
+        );
+        // the party swap: the whole quadruple
+        assert_eq!(
+            sym_map_core(0b00_01_10_11, id, id, id, id, 4),
+            0b10_11_00_01
+        );
+        // a packed perm that sends every digit to 0 (0x00 nibble pack)
+        let zero = 0x00;
+        assert_eq!(
+            sym_map_core(0b00_01_10_11, zero, id, id, id, 0),
+            0b00_01_10_11 & 0b00_11_1111 | 0
+        );
+        // 0xE4's nibbles: digit d -> d. 0xD8 = 0b11_01_10_00 read as
+        // nibbles low-to-high: digit 0 -> 0, 1 -> 2, 2 -> 1, 3 -> 3
+        let d8 = 0xD8;
+        // v = 1<<6: a0=1 -> 2
+        assert_eq!(sym_map_core(1 << 6, d8, id, id, id, 0) >> 6 & 3, 2);
+        // v = 1<<4: a1=1 -> 2
+        assert_eq!(sym_map_core(1 << 4, id, d8, id, id, 0) >> 4 & 3, 2);
+    }
+
+    #[test]
+    fn the_breed_filter_window_and_sharpness() {
+        // the m-window: the 2244's corank is the floor
+        assert_eq!(breed_filter(47, 5), 0);
+        assert_eq!(breed_filter(48, 5), 1);
+        assert_eq!(breed_filter(135, 5), 1);
+        assert_eq!(breed_filter(136, 5), 0);
+        // the sharpness cap
+        assert_eq!(breed_filter(100, 15), 1);
+        assert_eq!(breed_filter(100, 16), 0);
+    }
+
+    #[test]
+    fn the_breeder_kernel_source_is_registered_and_emits() {
+        let src = gale_breed_metal_source();
+        assert!(src.contains("kernel void breed_facets_z4"));
+        assert!(src.contains("inline uint sym_map"));
+        assert!(src.contains("inline ulong splitmix"));
+        assert!(src.contains("if (hits < 48 || hits > 135 || g <= 0) return;"));
+        assert!(src.contains("known_hashes[i] == h"));
+        assert!(src.contains("atomic_fetch_add_explicit"));
+    }
 
     #[test]
     fn the_screen_core_excises_the_hologram_and_counts_the_union() {

@@ -37,8 +37,14 @@ stack is the reference, maph's `#[metal]` pipeline is the production line).
    Pebble kernel, side by side, semantics identical.
 2. **The adjacency kernel** — `gale_test_adj` over the same candidate
    stream + the transposed table; the table already exists in the DD.
-3. **The breed kernel** — the synthesis, exact int; the i128/i64 question
-   resolved by the shader's own precedent (int arithmetic at m_base ≤ 64).
+3. **The breeder kernel** — `breed_facets_z4`, **the stochastic facet
+   generator**, not the DD's deterministic synthesis (a correction the
+   read of the reference forced): each GPU thread breeds two or three
+   known facets under random group elements with destructive-interference
+   weighting, min-shifts, gcd-divides, and classifies — the *predict*
+   engine of predict-verify, pairing with the exact verifier on the CPU.
+   The exact-DD synthesis on GPU is a rung the reference never built; it
+   is listed below as its own rung.
 4. **The dispatch path** — a `metal` feature (std-gated, like `registry`
    and `probes`): the MTLDevice buffers in `GaleParams`' shape, the cut
    loop driving screen → test → breed per gale row, the CPU DD as the
@@ -49,6 +55,11 @@ stack is the reference, maph's `#[metal]` pipeline is the production line).
    checkpoints must match exactly.
 6. **The regen pipeline** — the NS-matrix generation + solve + diff as
    maph verbs (the playground's `regen_all.sh` workflow, in-crate).
+7. **The exact-DD synthesis on GPU** — the rung the reference never
+   built: the deterministic cut arithmetic (the λ\* step, the exact
+   combination) as a kernel, exact i64 with overflow care. New work, not
+   a port; sized after the A/B harness says where the cut loop's time
+   actually goes.
 
 ## The rules
 
