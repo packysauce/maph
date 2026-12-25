@@ -226,8 +226,7 @@ fn the_const_laws_compute_the_walked_ledger() {
     // the third-order species — x(x−1)(x−2)(q−1)² — four measured
     // points; the quat (4,4) → 216 prediction is registered, untested
     use maph::search::gale_dd::third_order_decay_step;
-    const THIRD: [(usize, usize, usize); 4] =
-        [(3, 3, 24), (3, 4, 54), (3, 5, 96), (4, 3, 96)];
+    const THIRD: [(usize, usize, usize); 4] = [(3, 3, 24), (3, 4, 54), (3, 5, 96), (4, 3, 96)];
     for &(x, q, step) in &THIRD {
         assert_eq!(
             third_order_decay_step(x, q),
@@ -235,7 +234,7 @@ fn the_const_laws_compute_the_walked_ledger() {
             "the third-order species at (x={x}, q={q})"
         );
     }
-    }
+}
 
 #[test]
 fn the_nesting_ledger_q8_checkpoint() {

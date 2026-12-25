@@ -9,7 +9,7 @@
 //!
 //! usage: `cargo run --release -p maph --example size_curve -- 2,3,2,4 [max_cut]`
 
-use maph::search::gale_dd::{gale_dual_dd_with_holo, ns_gale_constraints, HoloPolicy};
+use maph::search::gale_dd::{HoloPolicy, gale_dual_dd_with_holo, ns_gale_constraints};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -18,7 +18,10 @@ fn main() {
         .unwrap_or_else(|| panic!("usage: size_curve sa,oa,sb,ob [max_cut]"));
     let parts: Vec<usize> = scen
         .split(',')
-        .map(|x| x.parse().unwrap_or_else(|e| panic!("scenario part `{x}`: {e}")))
+        .map(|x| {
+            x.parse()
+                .unwrap_or_else(|e| panic!("scenario part `{x}`: {e}"))
+        })
         .collect();
     assert_eq!(parts.len(), 4, "the scenario is sa,oa,sb,ob");
     let (sa, oa, sb, ob) = (parts[0], parts[1], parts[2], parts[3]);
