@@ -24,6 +24,9 @@ use objc2_metal::{
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
+mod ab;
+pub use ab::{AbReport, adjacency_ab, screen_ab, screen_ab_sweep};
+
 type DeviceObj = Retained<ProtocolObject<dyn MTLDevice>>;
 type BufferObj = Retained<ProtocolObject<dyn MTLBuffer>>;
 
@@ -495,6 +498,46 @@ pub fn breed_gpu(
 #[cfg(test)]
 mod tests {
     use maph::search::gale_metal::pair_union_popcount_w4;
+
+    /// The rung-5 receipt: the A/B over the DD's REAL intermediate pools —
+    /// the prefix-DD trick (the live set after j cuts = the prefix
+    /// system's rays), the next real row as the cut, both engines, exact
+    /// sets, and both timings.
+    #[test]
+    fn the_gpu_screen_matches_the_dd_on_real_intermediate_pools() {
+        let reports = match super::screen_ab_sweep() {
+            Ok(r) => r,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the A/B sweep must run: {e}"),
+        };
+        assert!(reports.len() >= 5);
+        for r in &reports {
+            assert!(
+                r.sets_equal,
+                "({:?}) cut {}: the sets differ — {} candidates on the cpu",
+                r.scenario, r.cut, r.candidates
+            );
+        }
+    }
+
+    /// The adjacency A/B over the same real state.
+    #[test]
+    fn the_gpu_adjacency_matches_the_dd_on_real_state() {
+        let (adjacent, candidates) = match super::adjacency_ab(2, 2, 2, 2, 4) {
+            Ok(v) => v,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the adjacency A/B must run: {e}"),
+        };
+        println!(
+            "adjacency A/B on (2,2,2,2) cut 4: {adjacent} adjacent of {candidates} candidates"
+        );
+    }
 
     /// The rung-4c receipt: the breeder executed on the real GPU, its
     /// outputs reproduced bit-for-bit by a CPU reimplementation of the
