@@ -1,0 +1,965 @@
+//! The Metal dispatch for maph's gale kernels — the unsafe surface,
+//! quarantined in the one crate whose job it is.
+//!
+//! Originally hand-rolled objc FFI (four extern declarations, zero
+//! dependencies); it died the death manual msgSend courts — an
+//! autoreleased `MTLLibrary` freed before its first message (lldb:
+//! `doesNotRecognizeSelector` on a corpse). The generated `objc2-metal`
+//! bindings own the object lifetimes properly (`Retained` everywhere),
+//! so the ugliness is theirs now: the driver below is the marshalling
+//! and the readback, with the unsafe confined to raw-pointer buffer
+//! creation, the buffer-index writes, and the contents deref.
+//!
+//! The kernel sources' `#define`s and preamble are baked in by maph's
+//! emit layer, so the runtime compile needs no options dictionary.
+
+use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
+use objc2_foundation::NSString;
+use objc2_metal::{
+    MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder,
+    MTLComputePipelineState, MTLCreateSystemDefaultDevice, MTLDevice, MTLFunction, MTLLibrary,
+    MTLResourceOptions, MTLSize,
+};
+use std::ffi::c_void;
+use std::ptr::NonNull;
+
+mod ab;
+pub use ab::{
+    adjacency_ab, regen_report, regen_sweep, screen_ab, screen_ab_sweep, AbReport,
+};
+
+type DeviceObj = Retained<ProtocolObject<dyn MTLDevice>>;
+type BufferObj = Retained<ProtocolObject<dyn MTLBuffer>>;
+
+/// The process-lifetime Metal context: the device, the queue, the
+/// runtime-compiled library, and the three pipelines — built once, then
+/// reused by every dispatch. The per-call library compile (~4ms) and
+/// pipeline build (~0.4ms) were the A/B's dominant dispatch cost; the
+/// cache removes them from the steady state.
+struct MetalCtx {
+    device: DeviceObj,
+    queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+    pipeline_screen: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    pipeline_adj: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    pipeline_breed: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+}
+
+// SAFETY: the objects are Apple-documented thread-safe — MTLDevice and
+// MTLCommandQueue are thread-safe by contract, and the pipeline states
+// are immutable after construction. The objc2 types don't carry the
+// marker because they can't prove it; this crate is the quarantine.
+unsafe impl Send for MetalCtx {}
+unsafe impl Sync for MetalCtx {}
+
+static CTX: std::sync::OnceLock<MetalCtx> = std::sync::OnceLock::new();
+
+fn metal_context() -> Result<&'static MetalCtx, String> {
+    if let Some(c) = CTX.get() {
+        return Ok(c);
+    }
+    let device: DeviceObj = unsafe { MTLCreateSystemDefaultDevice() }
+        .ok_or_else(|| "no Metal device on this system".to_string())?;
+    let queue = device
+        .newCommandQueue()
+        .ok_or_else(|| "the command queue refused to be created".to_string())?;
+    let source = format!(
+        "{}{}{}",
+        maph::search::gale_metal::gale_screen_metal_source(),
+        maph::search::gale_metal::gale_test_adj_metal_source(),
+        maph::search::gale_metal::gale_breed_metal_source(),
+    );
+    let src_ns = NSString::from_str(&source);
+    let library = unsafe {
+        device
+            .newLibraryWithSource_options_error(&src_ns, None)
+            .map_err(|e| format!("the runtime compile failed: {e:?}"))?
+    };
+    let pipeline = |name: &str| -> Result<Retained<ProtocolObject<dyn MTLComputePipelineState>>, String> {
+        let ns = NSString::from_str(name);
+        let f = unsafe { library.newFunctionWithName(&ns) }
+            .ok_or_else(|| format!("{name} was not in the compiled library"))?;
+        Ok(unsafe {
+            device
+                .newComputePipelineStateWithFunction_error(&f)
+                .map_err(|e| format!("the {name} pipeline refused to build: {e:?}"))?
+        })
+    };
+    let ctx = MetalCtx {
+        queue,
+        pipeline_screen: pipeline("gale_screen_pairs")?,
+        pipeline_adj: pipeline("gale_test_adj")?,
+        pipeline_breed: pipeline("breed_facets_z4")?,
+        device,
+    };
+    // a racing thread may have won the init; either ctx is correct
+    let _ = CTX.set(ctx);
+    Ok(CTX.get().expect("the context was just initialised"))
+}
+
+/// The GPU screen: dispatch `gale_screen_pairs` over the pos/neg support
+/// streams and return the emitted candidates `(pi, ni, uPop)` in arrival
+/// order (compare as sets — the atomic order is nondeterministic) plus
+/// the TOTAL passing-pair count — exact even when the emitted set is
+/// capped at the 300M-slot buffer.
+///
+/// The masks are the DD's `[u64; 4]` supports, marshalled little-endian
+/// into the contract's `uint4` streams (`GALE_MASK_U4 = 2`: 256 data bits
+/// per ray). `max_union` is the dimension-2 filter; `has_holo` excises
+/// the hologram word from the popcount.
+pub fn screen_pairs_gpu(
+    pos: &[[u64; 4]],
+    neg: &[[u64; 4]],
+    has_holo: bool,
+    max_union: u32,
+) -> Result<(Vec<(u32, u32, u32)>, u32), String> {
+    let ray_u32 = 8usize; // GALE_MASK_U4(2) x 4 lanes
+    // the emit cap: pos x neg can exceed u32 (the giant cuts), so clamp —
+    // the kernel's atomic COUNT stays exact regardless; only the emitted
+    // tail is cut at the cap
+    let max_out: u32 = (pos.len() * neg.len())
+        .min(300_000_000usize)
+        .max(1) as u32;
+
+    // the empty-pool guard: no pairs to screen, and Metal refuses
+    // zero-length newBufferWithBytes anyway
+    if pos.is_empty() || neg.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+
+    // marshal the masks into the uint4 streams: each u64 -> two u32 lanes
+    let mut pos_bytes: Vec<u32> = Vec::with_capacity(pos.len() * ray_u32);
+    let mut neg_bytes: Vec<u32> = Vec::with_capacity(neg.len() * ray_u32);
+    for m in pos {
+        for w in m {
+            pos_bytes.push(*w as u32);
+            pos_bytes.push((*w >> 32) as u32);
+        }
+    }
+    for m in neg {
+        for w in m {
+            neg_bytes.push(*w as u32);
+            neg_bytes.push((*w >> 32) as u32);
+        }
+    }
+
+    // GaleParams: nPos, nNeg, nStart, nEnd, mBase, maxUnion, rwStride,
+    // maxOut, hasHolo — 9 u32s
+    let cfg: [u32; 9] = [
+        pos.len() as u32,
+        neg.len() as u32,
+        0,
+        neg.len() as u32,
+        256,
+        max_union,
+        0,
+        max_out,
+        has_holo as u32,
+    ];
+
+    // the cached context: device, queue, and this kernel's pipeline
+    // (built once per process; the buffers stay per-call)
+    let ctx = metal_context()?;
+    let queue = &ctx.queue;
+    let pipeline = &ctx.pipeline_screen;
+    let device = &ctx.device;
+
+    // the buffers (shared storage on unified memory)
+    let shared = MTLResourceOptions::from_bits_retain(0); // StorageModeShared
+    unsafe fn bytes_buf(
+        device: &DeviceObj,
+        bytes: &[u32],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 4, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    let pos_buf = unsafe { bytes_buf(&device, &pos_bytes, shared)? };
+    let neg_buf = unsafe { bytes_buf(&device, &neg_bytes, shared)? };
+    let cfg_buf = unsafe { bytes_buf(&device, &cfg, shared)? };
+    let count_buf = unsafe { bytes_buf(&device, &[0u32; 1], shared)? };
+    let cand_u32: Vec<u32> = (0..max_out).flat_map(|_| [0u32; 4]).collect();
+    let cand_buf = unsafe { bytes_buf(&device, &cand_u32, shared)? };
+
+    // encode: the buffers at the contract's indices, then dispatch
+    let cmd = queue
+        .commandBuffer()
+        .ok_or_else(|| "the command buffer refused to be created".to_string())?;
+    let enc = cmd
+        .computeCommandEncoder()
+        .ok_or_else(|| "the encoder refused to be created".to_string())?;
+    enc.setComputePipelineState(&pipeline);
+    unsafe {
+        enc.setBuffer_offset_atIndex(Some(&pos_buf), 0, 0);
+        enc.setBuffer_offset_atIndex(Some(&neg_buf), 0, 1);
+        enc.setBuffer_offset_atIndex(Some(&count_buf), 0, 2);
+        enc.setBuffer_offset_atIndex(Some(&cand_buf), 0, 3);
+        enc.setBuffer_offset_atIndex(Some(&cfg_buf), 0, 4);
+    }
+    // the grid: (neg count, pos count, 1); the threads: (8, 8, 1) — the
+    // kernel guards its own bounds
+    enc.dispatchThreads_threadsPerThreadgroup(
+        MTLSize {
+            width: neg.len().max(1),
+            height: pos.len().max(1),
+            depth: 1,
+        },
+        MTLSize {
+            width: 8,
+            height: 8,
+            depth: 1,
+        },
+    );
+    enc.endEncoding();
+    cmd.commit();
+    cmd.waitUntilCompleted();
+
+    // read back through the buffers' contents pointers
+    let count = unsafe { *(count_buf.contents().as_ptr() as *const u32) };
+    let cands_ptr = unsafe { cand_buf.contents().as_ptr() as *const (u32, u32, u32, u32) };
+    let total = count;
+    let n = (count as usize).min(max_out as usize);
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let c = unsafe { *cands_ptr.add(i) };
+        out.push((c.0, c.1, c.2));
+    }
+    Ok((out, total))
+}
+
+/// The GPU adjacency test: dispatch `gale_test_adj` over the candidate
+/// stream the screen produced, and return the adjacent pairs `(pi, ni)`
+/// in arrival order (compare as sets).
+///
+/// The buffers follow the contract: the pos/neg support streams (the same
+/// marshal as the screen), the per-ray representative zero-bit indices,
+/// the per-`uPop` ray-count budget, the transposed `zeroBit32` table
+/// (`[bit * rw_stride + w]`, one ray-word per row), and the candidates as
+/// `uint4(pi, ni, uPop, 0)`. `m_base` bounds the data bits (the free-bit
+/// enumeration masks to it); `has_holo` is false in this rung's fixtures.
+pub fn test_adj_gpu(
+    pos: &[[u64; 4]],
+    neg: &[[u64; 4]],
+    pos_ray_idx: &[i32],
+    neg_ray_idx: &[i32],
+    pop_end: &[i32],
+    zero_bit32: &[u32],
+    rw_stride: usize,
+    cands: &[(u32, u32, u32)],
+    m_base: u32,
+    max_out: u32,
+) -> Result<Vec<(u32, u32)>, String> {
+    let ray_u32 = 8usize;
+    let mut pos_bytes: Vec<u32> = Vec::with_capacity(pos.len() * ray_u32);
+    let mut neg_bytes: Vec<u32> = Vec::with_capacity(neg.len() * ray_u32);
+    for m in pos {
+        for w in m {
+            pos_bytes.push(*w as u32);
+            pos_bytes.push((*w >> 32) as u32);
+        }
+    }
+    for m in neg {
+        for w in m {
+            neg_bytes.push(*w as u32);
+            neg_bytes.push((*w >> 32) as u32);
+        }
+    }
+    let cand_u32: Vec<u32> = cands.iter().flat_map(|c| [c.0, c.1, c.2, 0]).collect();
+
+    // GaleParams, the adjacency reading: nStart = the candidate count
+    let cfg: [u32; 9] = [
+        pos.len() as u32,
+        neg.len() as u32,
+        cands.len() as u32,
+        neg.len() as u32,
+        m_base,
+        0,
+        rw_stride as u32,
+        max_out,
+        0,
+    ];
+
+    // the cached context and this kernel's pipeline
+    let ctx = metal_context()?;
+    let queue = &ctx.queue;
+    let pipeline = &ctx.pipeline_adj;
+    let device = &ctx.device;
+
+    let shared = MTLResourceOptions::from_bits_retain(0);
+    unsafe fn bytes_buf(
+        device: &DeviceObj,
+        bytes: &[u32],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 4, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    unsafe fn i32_buf(
+        device: &DeviceObj,
+        bytes: &[i32],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 4, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    let pos_buf = unsafe { bytes_buf(&device, &pos_bytes, shared)? };
+    let neg_buf = unsafe { bytes_buf(&device, &neg_bytes, shared)? };
+    let pri_buf = unsafe { i32_buf(&device, pos_ray_idx, shared)? };
+    let nri_buf = unsafe { i32_buf(&device, neg_ray_idx, shared)? };
+    let pop_buf = unsafe { i32_buf(&device, pop_end, shared)? };
+    let zb_buf = unsafe { bytes_buf(&device, zero_bit32, shared)? };
+    let cand_buf = unsafe { bytes_buf(&device, &cand_u32, shared)? };
+    let count_buf = unsafe { bytes_buf(&device, &[0u32; 1], shared)? };
+    let out_u32: Vec<u32> = (0..max_out).flat_map(|_| [0u32; 2]).collect();
+    let out_buf = unsafe { bytes_buf(&device, &out_u32, shared)? };
+    let cfg_buf = unsafe { bytes_buf(&device, &cfg, shared)? };
+
+    let cmd = queue
+        .commandBuffer()
+        .ok_or_else(|| "the command buffer refused to be created".to_string())?;
+    let enc = cmd
+        .computeCommandEncoder()
+        .ok_or_else(|| "the encoder refused to be created".to_string())?;
+    enc.setComputePipelineState(&pipeline);
+    unsafe {
+        enc.setBuffer_offset_atIndex(Some(&pos_buf), 0, 0);
+        enc.setBuffer_offset_atIndex(Some(&neg_buf), 0, 1);
+        enc.setBuffer_offset_atIndex(Some(&pri_buf), 0, 2);
+        enc.setBuffer_offset_atIndex(Some(&nri_buf), 0, 3);
+        enc.setBuffer_offset_atIndex(Some(&pop_buf), 0, 4);
+        enc.setBuffer_offset_atIndex(Some(&zb_buf), 0, 5);
+        enc.setBuffer_offset_atIndex(Some(&cand_buf), 0, 6);
+        enc.setBuffer_offset_atIndex(Some(&count_buf), 0, 7);
+        enc.setBuffer_offset_atIndex(Some(&out_buf), 0, 8);
+        enc.setBuffer_offset_atIndex(Some(&cfg_buf), 0, 9);
+    }
+    // a 1D grid: one thread per candidate
+    enc.dispatchThreads_threadsPerThreadgroup(
+        MTLSize {
+            width: cands.len().max(1),
+            height: 1,
+            depth: 1,
+        },
+        MTLSize {
+            width: 32,
+            height: 1,
+            depth: 1,
+        },
+    );
+    enc.endEncoding();
+    cmd.commit();
+    cmd.waitUntilCompleted();
+
+    let count = unsafe { *(count_buf.contents().as_ptr() as *const u32) };
+    let out_ptr = unsafe { out_buf.contents().as_ptr() as *const (u32, u32) };
+    let n = (count as usize).min(max_out as usize);
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let p = unsafe { *out_ptr.add(i) };
+        out.push((p.0, p.1));
+    }
+    let _ = ray_u32;
+    Ok(out)
+}
+
+/// The GPU breeder: dispatch `breed_facets_z4` — the stochastic facet
+/// generator, the predict side of predict-verify. Each thread breeds two
+/// or three parent waves under random group elements with
+/// destructive-interference weighting, and the survivors (the m-window,
+/// the sharpness cap, the known-hash dedup) come back with their
+/// metadata. Deterministic per thread: the RNG is seeded by `gid`, so a
+/// CPU reimplementation with the same seed reproduces every output.
+///
+/// The buffers follow the reference contract: the parents as `i32` wave
+/// streams (256 per parent), the known histogram hashes, the counter, the
+/// wave output, the metadata, and the `uint4(num_parents, num_known,
+/// max_out, seed_lo)` + `seed_hi` configuration.
+pub fn breed_gpu(
+    parents: &[i32], // num_parents * 256
+    known_hashes: &[u64],
+    seed: u64,
+    attempts: u32,
+    max_out: u32,
+) -> Result<Vec<([i32; 256], u32, u32, u64)>, String> {
+    if parents.len() % 256 != 0 {
+        return Err("the parents must be 256-int waves".into());
+    }
+    let num_parents = (parents.len() / 256) as u32;
+    let num_known = known_hashes.len() as u32;
+    let cfg: [u32; 4] = [num_parents, num_known, max_out, seed as u32];
+    let seed_hi = [(seed >> 32) as u32];
+
+    // the cached context and this kernel's pipeline
+    let ctx = metal_context()?;
+    let queue = &ctx.queue;
+    let pipeline = &ctx.pipeline_breed;
+    let device = &ctx.device;
+
+    let shared = MTLResourceOptions::from_bits_retain(0);
+    unsafe fn u32_buf(
+        device: &DeviceObj,
+        bytes: &[u32],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 4, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    unsafe fn i32_buf(
+        device: &DeviceObj,
+        bytes: &[i32],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 4, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    unsafe fn u64_buf(
+        device: &DeviceObj,
+        bytes: &[u64],
+        opts: MTLResourceOptions,
+    ) -> Result<BufferObj, String> {
+        unsafe {
+            let ptr = NonNull::new(bytes.as_ptr() as *mut c_void)
+                .ok_or_else(|| "a zero-length buffer refused a pointer".to_string())?;
+            device
+                .newBufferWithBytes_length_options(ptr, bytes.len() * 8, opts)
+                .ok_or_else(|| "the buffer refused to be created".to_string())
+        }
+    }
+    let par_buf = unsafe { i32_buf(&device, parents, shared)? };
+    let kh_buf = unsafe { u64_buf(&device, known_hashes, shared)? };
+    let count_buf = unsafe { u32_buf(&device, &[0u32; 1], shared)? };
+    let out_waves = vec![0i32; max_out as usize * 256];
+    let wave_buf = unsafe { i32_buf(&device, &out_waves, shared)? };
+    let meta_u32 = vec![0u32; max_out as usize * 4];
+    let meta_buf = unsafe { u32_buf(&device, &meta_u32, shared)? };
+    let cfg_buf = unsafe { u32_buf(&device, &cfg, shared)? };
+    let seed_buf = unsafe { u32_buf(&device, &seed_hi, shared)? };
+
+    let cmd = queue
+        .commandBuffer()
+        .ok_or_else(|| "the command buffer refused to be created".to_string())?;
+    let enc = cmd
+        .computeCommandEncoder()
+        .ok_or_else(|| "the encoder refused to be created".to_string())?;
+    enc.setComputePipelineState(&pipeline);
+    unsafe {
+        enc.setBuffer_offset_atIndex(Some(&par_buf), 0, 0);
+        enc.setBuffer_offset_atIndex(Some(&kh_buf), 0, 1);
+        enc.setBuffer_offset_atIndex(Some(&count_buf), 0, 2);
+        enc.setBuffer_offset_atIndex(Some(&wave_buf), 0, 3);
+        enc.setBuffer_offset_atIndex(Some(&meta_buf), 0, 4);
+        enc.setBuffer_offset_atIndex(Some(&cfg_buf), 0, 5);
+        enc.setBuffer_offset_atIndex(Some(&seed_buf), 0, 6);
+    }
+    enc.dispatchThreads_threadsPerThreadgroup(
+        MTLSize {
+            width: (attempts as usize).max(1),
+            height: 1,
+            depth: 1,
+        },
+        MTLSize {
+            width: 32,
+            height: 1,
+            depth: 1,
+        },
+    );
+    enc.endEncoding();
+    cmd.commit();
+    cmd.waitUntilCompleted();
+
+    let count = unsafe { *(count_buf.contents().as_ptr() as *const u32) };
+    let waves_ptr = unsafe { wave_buf.contents().as_ptr() as *const i32 };
+    let meta_ptr = unsafe { meta_buf.contents().as_ptr() as *const (u32, u32, u32, u32) };
+    let n = (count as usize).min(max_out as usize);
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let m = unsafe { *meta_ptr.add(i) };
+        let mut wave = [0i32; 256];
+        for (v, slot) in wave.iter_mut().enumerate() {
+            *slot = unsafe { *waves_ptr.add(i * 256 + v) };
+        }
+        let hash = (m.2 as u64) | ((m.3 as u64) << 32);
+        out.push((wave, m.0, m.1, hash));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use maph::search::gale_metal::pair_union_popcount_w4;
+
+    /// The rung-5 receipt: the A/B over the DD's REAL intermediate pools —
+    /// the prefix-DD trick (the live set after j cuts = the prefix
+    /// system's rays), the next real row as the cut, both engines, exact
+    /// sets, and both timings.
+    #[test]
+    fn the_gpu_screen_matches_the_dd_on_real_intermediate_pools() {
+        let reports = match super::screen_ab_sweep() {
+            Ok(r) => r,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the A/B sweep must run: {e}"),
+        };
+        assert!(reports.len() >= 5);
+        for r in &reports {
+            assert!(
+                r.sets_equal,
+                "({:?}) cut {}: the sets differ — {} candidates on the cpu",
+                r.scenario, r.cut, r.candidates
+            );
+        }
+    }
+
+    /// The adjacency A/B over the same real state.
+    #[test]
+    fn the_gpu_adjacency_matches_the_dd_on_real_state() {
+        let (adjacent, candidates) = match super::adjacency_ab(2, 2, 2, 2, 4) {
+            Ok(v) => v,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the adjacency A/B must run: {e}"),
+        };
+        println!(
+            "adjacency A/B on (2,2,2,2) cut 4: {adjacent} adjacent of {candidates} candidates"
+        );
+    }
+
+    /// The rung-4c receipt: the breeder executed on the real GPU, its
+    /// outputs reproduced bit-for-bit by a CPU reimplementation of the
+    /// kernel's own path — splitmix, the parent picks, the weights,
+    /// sym_map, the wave, the gcd normalise, the filters, the hash.
+    #[test]
+    fn the_gpu_breeder_agrees_with_the_cpu() {
+        // the kernel's helpers, spelled in Rust
+        fn splitmix(state: &mut u64) -> u64 {
+            *state = state.wrapping_add(0x9e3779b97f4a7c15);
+            let mut z = *state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            z ^ (z >> 31)
+        }
+        const P24: [u8; 24] = [
+            0xE4, 0xD8, 0xB4, 0x9C, 0x78, 0x6C, 0xE1, 0xD2, 0xB1, 0x93, 0x72, 0x63, 0xC6, 0xC9,
+            0x8E, 0x87, 0x4E, 0x4B, 0x36, 0x39, 0x2E, 0x27, 0x1E, 0x1B,
+        ];
+        fn apply_perm4(perm_code: u32, val: u32) -> u32 {
+            ((P24[(perm_code % 24) as usize] as u32) >> (val * 2)) & 3
+        }
+        fn sym_map(v: u32, pa0: u32, pa1: u32, pb0: u32, pb1: u32, flags: u32) -> u32 {
+            let (mut a0, mut a1, mut b0, mut b1) =
+                ((v >> 6) & 3, (v >> 4) & 3, (v >> 2) & 3, v & 3);
+            if flags & 1 != 0 {
+                core::mem::swap(&mut a0, &mut a1);
+            }
+            if flags & 2 != 0 {
+                core::mem::swap(&mut b0, &mut b1);
+            }
+            if flags & 4 != 0 {
+                let (t0, t1) = (a0, a1);
+                a0 = b0;
+                a1 = b1;
+                b0 = t0;
+                b1 = t1;
+            }
+            a0 = apply_perm4(pa0, a0);
+            a1 = apply_perm4(pa1, a1);
+            b0 = apply_perm4(pb0, b0);
+            b1 = apply_perm4(pb1, b1);
+            (a0 << 6) | (a1 << 4) | (b0 << 2) | b1
+        }
+        fn gcd_i32(mut a: i32, mut b: i32) -> i32 {
+            while b != 0 {
+                let t = a % b;
+                a = b;
+                b = t;
+            }
+            a
+        }
+
+        // the parents: four waves, each value 2 on its own disjoint
+        // 64-vertex block and 1 elsewhere — the destructive combinations
+        // cancel on the untouched vertices, landing the zero count in
+        // the m-window
+        let parents: Vec<i32> = (0..4u32)
+            .flat_map(|p| (0..256u32).map(move |v| if (v / 64) == p { 2 } else { 1 }))
+            .collect();
+        let known_hashes: Vec<u64> = vec![0xDEAD_BEEF_DEAD_BEEF];
+        let seed: u64 = 0x1234_5678_9ABC_DEF0;
+        let attempts = 64u32;
+        let num_parents = 4u64;
+
+        // the CPU reimplementation, thread for thread
+        let mut expected: Vec<([i32; 256], u32, u32, u64)> = Vec::new();
+        for gid in 0..attempts as u64 {
+            let mut rng = seed
+                ^ gid
+                    .wrapping_mul(0x9e3779b97f4a7c15)
+                    .wrapping_add(0x517cc1b727220a95);
+            let r1 = splitmix(&mut rng);
+            let r2 = splitmix(&mut rng);
+            let r3 = splitmix(&mut rng);
+            let non_pos = num_parents - 1;
+            let mut p_a = (r1 % non_pos) as u32;
+            if p_a >= 15 {
+                p_a += 1;
+            }
+            let mut p_b = ((r1 >> 16) % non_pos) as u32;
+            if p_b >= 15 {
+                p_b += 1;
+            }
+            let mut p_c = ((r1 >> 32) % non_pos) as u32;
+            if p_c >= 15 {
+                p_c += 1;
+            }
+            let three_way = ((r1 >> 48) & 1) == 0;
+            const POS_W: [i32; 4] = [1, 1, 2, 3];
+            const NEG_W: [i32; 4] = [-1, -1, -2, -3];
+            let w_a = POS_W[((r1 >> 50) & 3) as usize];
+            let w_b = if ((r1 >> 52) & 3) == 0 {
+                POS_W[((r1 >> 54) & 3) as usize]
+            } else {
+                NEG_W[((r1 >> 54) & 3) as usize]
+            };
+            let w_c = if three_way {
+                if ((r1 >> 56) & 1) == 0 {
+                    NEG_W[((r1 >> 57) & 3) as usize]
+                } else {
+                    POS_W[((r1 >> 57) & 3) as usize]
+                }
+            } else {
+                0
+            };
+            let (pa0, pa1) = ((r2 & 31) as u32, ((r2 >> 5) & 31) as u32);
+            let (pb0, pb1) = (((r2 >> 10) & 31) as u32, ((r2 >> 15) & 31) as u32);
+            let fl_b = ((r2 >> 20) & 7) as u32;
+            let (qa0, qa1) = ((r3 & 31) as u32, ((r3 >> 5) & 31) as u32);
+            let (qb0, qb1) = (((r3 >> 10) & 31) as u32, ((r3 >> 15) & 31) as u32);
+            let fl_c = ((r3 >> 20) & 7) as u32;
+            let (off_a, off_b, off_c) =
+                (p_a as usize * 256, p_b as usize * 256, p_c as usize * 256);
+
+            let mut wave = [0i32; 256];
+            let (mut mn, mut mx) = (i32::MAX, i32::MIN);
+            for v in 0..256usize {
+                let mut val = w_a * parents[off_a + v]
+                    + w_b * parents[off_b + sym_map(v as u32, pa0, pa1, pb0, pb1, fl_b) as usize];
+                if three_way {
+                    val +=
+                        w_c * parents[off_c + sym_map(v as u32, qa0, qa1, qb0, qb1, fl_c) as usize];
+                }
+                wave[v] = val;
+                mn = mn.min(val);
+                mx = mx.max(val);
+            }
+            if mx - mn <= 0 {
+                continue;
+            }
+            let mut g = 0i32;
+            let mut hits = 0u32;
+            for v in 0..256usize {
+                let s = wave[v] - mn;
+                wave[v] = s;
+                if s == 0 {
+                    hits += 1;
+                } else {
+                    g = gcd_i32(g, s);
+                }
+            }
+            if !(48..=135).contains(&hits) || g <= 0 {
+                continue;
+            }
+            let mut hist = [0u32; 16];
+            let mut max_s = 0i32;
+            for v in 0..256usize {
+                let s = wave[v] / g;
+                wave[v] = s;
+                max_s = max_s.max(s);
+                if (s as usize) < 16 {
+                    hist[s as usize] += 1;
+                }
+            }
+            if max_s >= 16 {
+                continue;
+            }
+            let mut h: u64 = 14695981039346656037;
+            for k in 0..16usize {
+                if hist[k] > 0 {
+                    h ^= k as u64;
+                    h = h.wrapping_mul(1099511628211);
+                    h ^= hist[k] as u64;
+                    h = h.wrapping_mul(1099511628211);
+                }
+            }
+            if known_hashes.contains(&h) {
+                continue;
+            }
+            expected.push((wave, hits, max_s as u32, h));
+        }
+        assert!(
+            !expected.is_empty(),
+            "the fixture must breed survivors (got none — the patterns need adjusting)"
+        );
+        expected.sort_by(|a, b| (a.3, a.1, a.2, &a.0).cmp(&(b.3, b.1, b.2, &b.0)));
+
+        let gpu = match super::breed_gpu(&parents, &known_hashes, seed, attempts, 64) {
+            Ok(v) => v,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the GPU breeder must dispatch: {e}"),
+        };
+        let mut gpu_sorted = gpu;
+        gpu_sorted.sort_by(|a, b| (a.3, a.1, a.2, &a.0).cmp(&(b.3, b.1, b.2, &b.0)));
+        assert_eq!(
+            gpu_sorted.len(),
+            expected.len(),
+            "the survivor counts must match"
+        );
+        for (g, e) in gpu_sorted.iter().zip(expected.iter()) {
+            assert_eq!(g.3, e.3, "the hash");
+            assert_eq!(g.1, e.1, "the hits");
+            assert_eq!(g.2, e.2, "the sharpness");
+            assert_eq!(g.0, e.0, "the wave, value by value");
+        }
+    }
+
+    /// The rung-4b receipt: the adjacency kernel executed on the real GPU
+    /// over a fixture whose verdicts the CPU computes by the same
+    /// algorithm — the free bits, the popEnd budget, the self-exclusions,
+    /// and the third-ray block. Both verdict classes must appear.
+    #[test]
+    fn the_gpu_adjacency_agrees_with_the_cpu() {
+        // 8 rays over 16 data bits: supports as sets, masks as [u64; 4]
+        let bits16 = |s: &[u64]| -> [u64; 4] {
+            let mut m = [0u64; 4];
+            for &b in s {
+                m[(b / 64) as usize] |= 1u64 << (b % 64);
+            }
+            m
+        };
+        let pos: Vec<[u64; 4]> = vec![
+            bits16(&[0, 1]), // P0
+            bits16(&[2, 3]), // P1
+            bits16(&[0, 2]), // P2
+            bits16(&[4, 5]), // P3
+        ];
+        let neg: Vec<[u64; 4]> = vec![
+            bits16(&[1, 2]), // N0
+            bits16(&[6, 7]), // N1
+            bits16(&[0, 3]), // N2
+            bits16(&[8, 9]), // N3
+        ];
+        let all: Vec<&[u64; 4]> = pos.iter().chain(neg.iter()).collect();
+        let m_base = 16u32;
+        // the per-ray representative zero bits (lowest free bit)
+        let ray_idx = |m: &[u64; 4]| -> i32 {
+            for b in 0..m_base as u64 {
+                if (m[(b / 64) as usize] >> (b % 64)) & 1 == 0 {
+                    return b as i32;
+                }
+            }
+            -1
+        };
+        let pos_ray_idx: Vec<i32> = pos.iter().map(|m| ray_idx(m)).collect();
+        let neg_ray_idx: Vec<i32> = neg.iter().map(|m| ray_idx(m)).collect();
+        // the transposed table: row z = the ray-word of who vanishes at z
+        // (8 rays -> one u32 word per row)
+        let rw_stride = 1usize;
+        let mut zero_bit32 = vec![0u32; (m_base as usize) * rw_stride];
+        for z in 0..m_base as usize {
+            for r in 0..8 {
+                let m = all[r];
+                if (m[z / 64] >> (z % 64)) & 1 == 0 {
+                    zero_bit32[z * rw_stride] |= 1u32 << r;
+                }
+            }
+        }
+        // the budget: permissive (all 8 rays may cover the free bits)
+        let pop_end: Vec<i32> = vec![8; 256];
+
+        // the candidates: the screen over the fixture with maxUnion = 5
+        let mut cands: Vec<(u32, u32, u32)> = Vec::new();
+        for (pi, p) in pos.iter().enumerate() {
+            for (ni, n) in neg.iter().enumerate() {
+                let pop = pair_union_popcount_w4(p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], 0);
+                if pop <= 5 {
+                    cands.push((pi as u32, ni as u32, pop as u32));
+                }
+            }
+        }
+        assert!(
+            cands.len() >= 4,
+            "the fixture must screen several candidates"
+        );
+
+        // the CPU verdict by the kernel's own algorithm: adjacent iff no
+        // third ray (not the pair) vanishes on the union's every free bit
+        let mut expected: Vec<(u32, u32)> = Vec::new();
+        for &(pi, ni, u_pop) in &cands {
+            let limit = pop_end[u_pop as usize];
+            if limit <= 0 {
+                expected.push((pi, ni));
+                continue;
+            }
+            let union: [u64; 4] = {
+                let mut u = [0u64; 4];
+                for w in 0..4 {
+                    u[w] = pos[pi as usize][w] | neg[ni as usize][w];
+                }
+                u
+            };
+            let free: Vec<usize> = (0..m_base as usize)
+                .filter(|&z| (union[z / 64] >> (z % 64)) & 1 == 0)
+                .collect();
+            let blocked = free.is_empty();
+            let mut adjacent = !blocked;
+            if adjacent {
+                // any third ray whose support misses every free bit blocks
+                let limit_u = limit as usize;
+                'windows: for w_base in (0..limit_u).step_by(32) {
+                    let mut cand: u32 = if w_base + 32 <= limit_u {
+                        0xFFFFFFFF
+                    } else {
+                        (1u32 << (limit_u - w_base)) - 1
+                    };
+                    let rp = ray_idx(&pos[pi as usize]) as usize;
+                    let rn = ray_idx(&neg[ni as usize]) as usize + pos.len();
+                    if rp / 32 == w_base / 32 && rp >= w_base && rp < w_base + 32 {
+                        if w_base / 32 == rp / 32 {
+                            cand &= !(1u32 << (rp % 32));
+                        }
+                    }
+                    if rn / 32 == w_base / 32 && rn >= w_base && rn < w_base + 32 {
+                        cand &= !(1u32 << (rn % 32));
+                    }
+                    for &z in &free {
+                        cand &= zero_bit32[z * rw_stride + w_base / 32];
+                        if cand == 0 {
+                            continue 'windows;
+                        }
+                    }
+                    if cand != 0 {
+                        adjacent = false; // a third ray covers the free set
+                        break;
+                    }
+                }
+            }
+            if adjacent {
+                expected.push((pi, ni));
+            }
+        }
+        expected.sort();
+
+        let gpu = match super::test_adj_gpu(
+            &pos,
+            &neg,
+            &pos_ray_idx,
+            &neg_ray_idx,
+            &pop_end,
+            &zero_bit32,
+            rw_stride,
+            &cands,
+            m_base,
+            64,
+        ) {
+            Ok(v) => v,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the GPU adjacency must dispatch: {e}"),
+        };
+        let mut gpu_sorted = gpu;
+        gpu_sorted.sort();
+        assert_eq!(
+            gpu_sorted, expected,
+            "the GPU adjacency's verdicts must equal the CPU's, exactly"
+        );
+    }
+
+    /// The rung-4 receipt: the screen kernel executed on the real GPU over
+    /// a fixture whose candidate set the CPU core computes independently.
+    /// The two must agree exactly, as sets.
+    #[test]
+    fn the_gpu_screen_agrees_with_the_cpu_core() {
+        let bit = |b: u64| -> [u64; 4] {
+            let mut m = [0u64; 4];
+            m[(b / 64) as usize] = 1u64 << (b % 64);
+            m
+        };
+        let union_of = |a: &[u64; 4], b: &[u64; 4]| -> [u64; 4] {
+            [a[0] | b[0], a[1] | b[1], a[2] | b[2], a[3] | b[3]]
+        };
+        let pos: Vec<[u64; 4]> = vec![
+            union_of(&bit(0), &bit(1)),
+            union_of(&bit(1), &bit(2)),
+            union_of(&bit(2), &bit(3)),
+            union_of(&bit(3), &bit(4)),
+        ];
+        let neg: Vec<[u64; 4]> = vec![
+            union_of(&bit(1), &bit(2)),
+            union_of(&bit(5), &bit(6)),
+            union_of(&bit(2), &bit(3)),
+            union_of(&bit(7), &bit(8)),
+        ];
+        let max_union: u32 = 3; // 2+2 disjoint = 4 fails; any sharing = 3 passes
+
+        // the CPU expectation: the same filter the kernel applies
+        let mut expected: Vec<(u32, u32, u32)> = Vec::new();
+        for (pi, p) in pos.iter().enumerate() {
+            for (ni, n) in neg.iter().enumerate() {
+                let pop = pair_union_popcount_w4(p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], 0);
+                if (pop as u32) <= max_union {
+                    expected.push((pi as u32, ni as u32, pop as u32));
+                }
+            }
+        }
+        expected.sort();
+
+        let gpu = match super::screen_pairs_gpu(&pos, &neg, false, max_union) {
+            Ok((v, _)) => v,
+            Err(e) if e.contains("no Metal device") => {
+                eprintln!("skipped: {e}");
+                return;
+            }
+            Err(e) => panic!("the GPU screen must dispatch on this machine: {e}"),
+        };
+        let mut gpu_sorted = gpu;
+        gpu_sorted.sort();
+
+        assert_eq!(
+            gpu_sorted, expected,
+            "the GPU screen's candidate set must equal the CPU core's, exactly"
+        );
+    }
+}

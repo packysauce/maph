@@ -39,6 +39,7 @@ pub mod face_orbit;
 pub mod facets;
 pub mod four_cycles;
 pub mod gale_dd;
+pub mod gale_metal;
 pub mod group;
 pub mod integer_rows;
 pub mod kernel;
