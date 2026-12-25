@@ -122,8 +122,11 @@ pub fn write_products(products: &transcribe::Products) -> Result<bool, String> {
             .map_err(|e| e.to_string())?;
     }
 
-    let ledger: BTreeMap<&String, &Vec<String>> =
-        products.ledger.iter().map(|(m, a)| (m, a)).collect();
+    let ledger: BTreeMap<&str, &[String]> = products
+        .ledger
+        .iter()
+        .map(|(m, a)| (m.as_str(), a.as_slice()))
+        .collect();
     let text = serde_json::to_string_pretty(&ledger).map_err(|e| e.to_string())?;
     std::fs::write(Path::new(WORK).join("assumptions.json"), text).map_err(|e| e.to_string())?;
 

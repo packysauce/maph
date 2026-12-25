@@ -1205,7 +1205,7 @@ fn save_checkpoint(
     queue: &VecDeque<Vec<i128>>,
     seen: &HashSet<Vec<u64>>,
 ) {
-    let ray_line = |ray: &Vec<i128>| {
+    let ray_line = |ray: &[i128]| {
         format!(
             "{}\n",
             ray.iter()

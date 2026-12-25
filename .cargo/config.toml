@@ -1,0 +1,8 @@
+# Always build for the host CPU. The exact-arithmetic hot paths (i128 mul-add
+# dots, the integer row elimination) only vectorize when the compiler may
+# emit the host's full ISA; the baseline aarch64 target is unfathomably slow
+# without the NEON-adjacent instructions, and there is no reason ever to
+# build a baseline binary here. If a portable artifact is ever needed, build
+# it deliberately in a clean environment with RUSTFLAGS cleared.
+[build]
+rustflags = ["-C", "target-cpu=native"]

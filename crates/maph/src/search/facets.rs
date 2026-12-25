@@ -775,12 +775,12 @@ pub fn sweep_state(
                     }
                     passes += 1;
                     // adjacent iff no third ray vanishes on everything both vanish on
-                    let mut shortest: Option<&Vec<usize>> = None;
+                    let mut shortest: Option<&[usize]> = None;
                     for word in 0..words_used {
                         let mut bits = inter[word];
                         while bits != 0 {
                             let list = &posting[word * 64 + bits.trailing_zeros() as usize];
-                            if shortest.is_none_or(|s: &Vec<usize>| list.len() < s.len()) {
+                            if shortest.is_none_or(|s: &[usize]| list.len() < s.len()) {
                                 shortest = Some(list);
                             }
                             bits &= bits - 1;
@@ -1443,6 +1443,22 @@ pub(crate) fn grid_group(
     let fibres_a = outcomes_a.pow(settings_a as u32);
     let fibres_b = outcomes_b.pow(settings_b as u32);
     if fibres_a > 64 || fibres_b > 64 || 64 % fibres_b != 0 {
+        return None;
+    }
+    // bail before materialising: the fibre permutation lists are built in
+    // full below, so their size is checked arithmetically first — at
+    // (2,2,2,8) Bob's list alone is 2 * 8!^2 = 3.2 billion permutations,
+    // and building it was the out-of-memory that killed the grouping
+    let fact = |n: usize| -> u64 {
+        let mut f = 1u64;
+        for i in 2..=n {
+            f = f.saturating_mul(i as u64);
+        }
+        f
+    };
+    let rows_n = fact(settings_a).saturating_mul(fact(outcomes_a).pow(settings_a as u32));
+    let cols_n = fact(settings_b).saturating_mul(fact(outcomes_b).pow(settings_b as u32));
+    if rows_n.saturating_mul(cols_n).saturating_mul(2) > 4_000_000 {
         return None;
     }
     let (rows, row_recipes) = fibre_permutations(settings_a, outcomes_a);

@@ -118,6 +118,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             ray_cap,
             holo,
             leaf_k,
+            out,
         } => gale(
             action.as_deref(),
             checkpoint.as_deref(),
@@ -128,6 +129,7 @@ fn run(command: Verb, json: bool) -> Result<(), String> {
             ray_cap,
             &holo,
             leaf_k,
+            out.as_deref(),
             json,
         ),
         Verb::Prove { args } => prove(&args),
