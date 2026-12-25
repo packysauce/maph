@@ -46,6 +46,7 @@ pub mod kernel;
 pub mod orbit_masks;
 pub mod orbits;
 pub mod pivot;
+pub mod pivot_isa;
 pub mod ternary;
 pub mod wide;
 
