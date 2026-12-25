@@ -554,7 +554,13 @@ pub fn gale(
                 ray_cap
             };
             let report = maph::search::gale_dd::walk_classes(sa, oa, sb, ob, cap, holo_policy)?;
-            if let Some(out) = out_path.as_deref() {
+            // the walk's checkpoint write: `--out` is the primary, but
+            // `--checkpoint` writes too when `--out` is absent — the shared
+            // arg struct accepts both, and silently ignoring `--checkpoint`
+            // (the flag every OTHER verb uses for the checkpoint file) is a
+            // trap the two-phase rework left behind
+            let write_path = out_path.as_deref().or(checkpoint);
+            if let Some(out) = write_path {
                 maph::search::gale_dd::write_checkpoint(
                     Path::new(out),
                     report.scenario,
